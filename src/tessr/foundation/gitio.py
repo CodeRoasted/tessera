@@ -546,6 +546,12 @@ class Completed:
     def text(self) -> str:
         return self.stdout.decode("utf-8")
 
+    @property
+    def lines(self) -> list[str]:
+        """The output's lines, parted at a line feed alone: a ref, a remote or a path may hold any other character that
+        parts lines, and bytes that are no UTF-8, which stand as surrogates."""
+        return self.stdout.decode("utf-8", "surrogateescape").removesuffix("\n").split("\n") if self.stdout else []
+
 
 NO_OUTPUT = "no output from git"
 
@@ -812,7 +818,7 @@ class Git:
 
     def _remotes(self) -> list[Repository]:
         named = []
-        for line in self.check("remote").text.splitlines():
+        for line in self.check("remote").lines:
             if line and remote_fault(line):
                 _skipped_remote(line)
             elif line:
@@ -848,8 +854,8 @@ class Git:
     def refs(self, prefix: str, *more: str) -> dict[str, str]:
         """Every ref under `prefix` and each of `more`, by full name, in one `git for-each-ref`; within a plan that
         reads the remote (`overlaid`), each ref it read in place of the clone's."""
-        out = self.check("for-each-ref", "--format=%(refname) %(objectname)", prefix, *more).text
-        pairs = (line.split(" ", 1) for line in out.splitlines() if line)
+        out = self.check("for-each-ref", "--format=%(refname) %(objectname)", prefix, *more).lines
+        pairs = (line.split(" ", 1) for line in out if line)
         found = {name: oid for name, oid in pairs}
         read = _OVERLAY.get()
         if read is None:

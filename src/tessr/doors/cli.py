@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any, NoReturn
 
 from .. import Uninstalled, product_version, quantity
 from ..foundation import wire
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, fail, operand, quoted,
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, escaped, fail, operand, quoted,
                                  rendered)
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.runtime import is_terminal, pid_space
@@ -2836,12 +2836,12 @@ def _status_text(payload: dict[str, Any], paint: _Paint) -> str:
         lines += ["global registry:", *named]
     for ref in payload["undeclared"]:
         if not ref["is_ledger"]:
-            lines.append(f"undeclared ref {ref['ref']}: not a Tessera ledger, left untouched")
+            lines.append(f"undeclared ref {escaped(ref['ref'])}: not a Tessera ledger, left untouched")
         elif ref["status"] == "undeclared":
-            lines.append(f"ledger {ref['ref']} at counter {ref['counter']}, no longer declared "
+            lines.append(f"ledger {escaped(ref['ref'])} at counter {ref['counter']}, no longer declared "
                          f"(prefixes {', '.join(ref['prefixes'])})")
         else:
-            lines.append(f"undeclared ledger {ref['ref']} at counter {ref['counter']}")
+            lines.append(f"undeclared ledger {escaped(ref['ref'])} at counter {ref['counter']}")
         if ref["next"] is not None:
             lines.append(paint.next(ref["next"], "  "))
     if "debt" in payload:

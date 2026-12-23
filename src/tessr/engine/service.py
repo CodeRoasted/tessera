@@ -1689,7 +1689,7 @@ def _fetch_answer(remote: str, branch: str, keys: tuple[str, ...], held: dict[st
     def moves(kind: str, field: str, named: str = "", keys: list[str] | tuple[str, ...] = ()) -> list[dict[str, Any]]:
         prefix = namespaces[kind]
         names = sorted({*keys, *(name[len(prefix):] for name in (*held[kind], *now[kind]))},
-                       key=lambda name: name.encode("utf-8"))
+                       key=lambda name: name.encode("utf-8", "surrogateescape"))
         return [{field: named + name, "before": held[kind].get(prefix + name), "after": now[kind].get(prefix + name)}
                 for name in names]
 
@@ -3114,7 +3114,7 @@ class Service:
         files = self._warm_files
         if files is None:
             located = self.git.check("rev-parse", *(arg for name in WARM_GIT_FILES for arg in ("--git-path", name)))
-            files = tuple(Path(self.worktree) / line for line in located.text.splitlines())
+            files = tuple(Path(self.worktree) / line for line in located.lines)
             if not failed():
                 self._warm_files = files
         index_file, *history_files = files
@@ -3394,11 +3394,11 @@ class Service:
     def _revisions(self) -> list[tuple[str, str]]:
         """`tree`'s candidates (ADR-31.2.5): the three named trees, `HEAD`, then the local branches and the tags,
         each group in byte order, with their descriptions."""
-        listed = self.git.check("for-each-ref", "--format=%(refname)", "refs/heads", "refs/tags").text.splitlines()
+        listed = self.git.check("for-each-ref", "--format=%(refname)", "refs/heads", "refs/tags").lines
         branches = sorted((ref[len("refs/heads/"):] for ref in listed if ref.startswith("refs/heads/")),
-                          key=lambda name: name.encode("utf-8"))
+                          key=lambda name: name.encode("utf-8", "surrogateescape"))
         tags = sorted((ref[len("refs/tags/"):] for ref in listed if ref.startswith("refs/tags/")),
-                      key=lambda name: name.encode("utf-8"))
+                      key=lambda name: name.encode("utf-8", "surrogateescape"))
         return [*NAMED_TREES, ("HEAD", "HEAD"), *((name, "branch") for name in branches),
                 *((name, "tag") for name in tags)]
 
@@ -4479,7 +4479,7 @@ class Service:
         if listed.returncode != 0:
             raise _unreached(remote, "reading the default branch and the ledgers failed", listed, again)
         found: dict[str, str] = {}
-        for line in listed.text.splitlines():
+        for line in listed.lines:
             oid, _, name = line.partition("\t")
             if name == f"refs/heads/{branch}" or any(name.startswith(prefix) for prefix in sources.values()):
                 found[name] = oid

@@ -627,7 +627,7 @@ def package_witness() -> tuple[object, ...] | None:
 
 
 def canonical_json(value: Any) -> bytes:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8", "backslashreplace")
 
 
 def ledger_digest(heads: dict[str, str | None]) -> str:

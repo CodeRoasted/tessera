@@ -103,7 +103,7 @@ class Purge:
         if listed.returncode != 0:
             raise remote_error(remote, "listing the ledger, reset and floor refs failed", listed)
         refs = {}
-        for line in listed.text.splitlines():
+        for line in listed.lines:
             oid, _, name = line.partition("\t")
             if wanted(name):
                 refs[name] = oid

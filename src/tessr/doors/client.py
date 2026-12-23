@@ -458,7 +458,7 @@ def _toplevel(cwd: Path) -> tuple[Path, Path] | None:
     """The git working tree `cwd` lies in and its git directory, both from one `git rev-parse` (ADR-22.2); None
     outside any working tree."""
     result = Git(cwd).run("rev-parse", "--show-toplevel", "--absolute-git-dir")
-    lines = result.text.splitlines() if result.returncode == 0 else []
+    lines = result.lines if result.returncode == 0 else []
     return (Path(lines[0]), Path(lines[1])) if len(lines) == 2 else None
 
 
