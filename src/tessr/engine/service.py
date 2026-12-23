@@ -1125,18 +1125,13 @@ def _unwritten(registry: Registry, source: str, target: str, found: str) -> Tess
                 found, "fix the cause, then sync again, which renames each draft to its recorded number: tessr sync")
 
 
-def _section_left(line: str, moved: dict[str, str], finals: dict[str, str]) -> str:
-    """The `section` line `line`, computed before a sync writes, with its target as the sync leaves it: in its title,
-    each stale Address the sync rewrites (`moved`); in its Address and its title, each Provisional id it grants
-    (`finals`)."""
-    def written(text: str, new: dict[str, str], end: str) -> str:
-        old = "|".join(re.escape(token) for token in sorted(new, key=len, reverse=True))
-        return re.sub(rf"(?<![A-Za-z0-9_-])({old}){end}", lambda found: new[found[1]], text) if new else text
-
+def _section_left(line: str, moved: dict[str, str]) -> str:
+    """The `section` line `line`, computed before a sync writes, with each stale Address the sync rewrites (`moved`)
+    rewritten in its target's title."""
+    old = "|".join(re.escape(token) for token in sorted(moved, key=len, reverse=True))
     kind, source, source_title, target, title, body = line.split("\t")
-    title = written(title, moved, r"(?![A-Za-z0-9_-]|\.[A-Za-z0-9])")
-    return "\t".join([kind, source, source_title, *(written(text, finals, r"(?![A-Za-z0-9_-])")
-                                                    for text in (target, title)), body])
+    title = re.sub(rf"(?<![A-Za-z0-9_-])({old})(?![A-Za-z0-9_-]|\.[A-Za-z0-9])", lambda found: moved[found[1]], title)
+    return "\t".join([kind, source, source_title, target, title, body])
 
 
 def _moves_conflict(line: int, source: str, target: str, verb: str = "renumber") -> TesseraError:
@@ -3731,7 +3726,7 @@ class Service:
         rewrites += self._former_rewrites(state, heads, tree)
         facts = checking.draft_facts(state, heads, tree, self.index)
         granted = facts.granted
-        held = movesfile.read(tree, state.as_declared)
+        held = movesfile.read(tree, state.as_declared).through(lambda: granted)
         if granted or held.released or held.sections:
             judgements = self._judge(state, heads, tree)
             table = citation_table(self.git, tree, state, self.index,
@@ -6048,14 +6043,17 @@ class Service:
     def _branch_lines(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: WorktreeTree,
                       layout: _Layout) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
         """The `relink` lines (`_branch_relinks`) and the landing's lines (`_branch_landing`) a sync writes on a branch
-        other than the default, for its plan and its apply alike, computed before it writes anything (ADR-6.2): judged
-        on `tree` as `layout`'s rewrites of Citations and links leave it, the landing's with the `relink` lines in the
-        moves file. A line that rewriting introduces again needs none: the `section` line of a stale Citation it
-        rewrites is judged on `tree` as it stands, its target written as the sync leaves it. A landing's line that
-        gives a line of the moves file another target is refused `E-MOVES-CONFLICT`."""
+        other than the default, for its plan and its apply alike, computed before it writes anything (ADR-6.2). The
+        `relink` lines are judged on `tree` as `layout`'s rewrites of Citations and links leave it; the landing's on
+        `tree` with the stale Citations rewritten and the `relink` lines in the moves file, each draft named by its
+        Provisional id, since another clone may take its number before the push: a line that names one is read through
+        the Ledger's `map`. A citing line that rewriting introduces again needs none: the `section` line of a stale
+        Citation it rewrites is judged on `tree` as it stands, its title written as the sync leaves it. A landing's line
+        that gives a line of the moves file another target is refused `E-MOVES-CONFLICT`."""
         if checking.checked_out_branch(self.git, state) is None:
             return [], []
         edits = _citation_edits(layout.stale)
+        followed = {path: rewrite(tree.shown(path), changes) for path, changes in edits.items()}
         cited = {(citation.path, citation.line, citation.start) for citation, _ in layout.edits.citations}
         cited |= {(link.path, link.destination_line, link.start) for link in layout.edits.links}
         for path, changes in layout.edits.edits.items():
@@ -6074,11 +6072,11 @@ class Service:
             return self._branch_landing(state, heads, WorktreeTree(self.git, "worktree", tree.commit,
                                                                    {**overlay, **moves}, created))
 
-        landing = judged(rewritten)
+        again = {f"{path}:{line}" for path, line, _ in cited}
+        landing = [item for item in judged(followed) if item["location"] not in again]
         if layout.stale:
-            finals = {grant.name: final for grant, final, _ in layout.drafted()}
             moved = {citation.address: new for citation, new in layout.stale}
-            landing += [{**item, "line": _section_left(item["line"], moved, finals)} for item in judged({})
+            landing += [{**item, "line": _section_left(item["line"], moved)} for item in judged({})
                         if item["kind"] == movesfile.SECTION]
             landing = sorted({tuple(item.values()): item for item in landing}.values(),
                              key=lambda item: (item["address"].encode("utf-8"), item["location"].encode("utf-8")))

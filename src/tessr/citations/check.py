@@ -4426,7 +4426,7 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
             if registry.key not in epochs:
                 epochs[registry.key] = ledger.release_epochs(git, heads[registry.key].commit)
             if not adopted_again:
-                held = moving.read(tree, state.as_declared)
+                held = moving.read(tree, state.as_declared).through(lambda: granted_drafts(state, heads))
                 adopted_again.append((released.Released(git, index, state, judgements, tree), held.released,
                                       held.sections))
             reader, mapped, sections = adopted_again[0]

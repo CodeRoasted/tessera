@@ -2405,17 +2405,19 @@ class CitationJudge:
         """A Citation whose introducing commit the Entry's chain does not reach (ADR-6.2): its meaning is read at that
         commit, in the configuration it declares, at the Entry's file there. When that file holds a node at the
         Address, the lineage breaks at the chain's oldest step: the Citation resolves if the node at its Address now has
-        the title it had then, or a `confirm` line covers the break, and is `E-CITE-IDENTITY` otherwise; an Address that
-        held no node then keeps the rule for an Address that never held (`OUTSIDE`)."""
+        the title it had then, or a `confirm` line covers the break, every title compared as `follow` compares it
+        (`Granted`), and is `E-CITE-IDENTITY` otherwise; an Address that held no node then keeps the rule for an Address
+        that never held (`OUTSIDE`)."""
         address = citation.address
         changes = entry.timeline.changes
         then = self._node_in_commit(entry, attribution, address)
         if then is None or not changes or changes[-1].before is not None:
             return Verdict(citation, OUTSIDE)
-        key = (address, then.title, now.title if now is not None else None, then.body)
-        if now is not None and (now.title == then.title or any(
+        granted = Granted(lambda: drafts.granted_all(self.state, self.heads), self.state.as_declared)
+        key = (address, granted(then.title), granted(now.title) if now is not None else None, then.body)
+        if now is not None and (key[1] == key[2] or any(
                 isinstance(move, Confirmation)
-                and (move.address, move.source_title, move.target_title, move.source_body) == key
+                and (move.address, granted(move.source_title), granted(move.target_title), move.source_body) == key
                 for move in sections)):
             return Verdict(citation, RESOLVES, then.title, now.title)
         lineage = Lineage(False, address, then.title, changes[-1].commit, None, now.title if now else None,
@@ -2475,8 +2477,9 @@ class CitationJudge:
             state, _, owner = self._start(entry, origin)
             held = None if state is None else self._node_at(
                 state[1], entry, self._reader(owner, self._declared_by(entry, boundary)), address)
+        granted = Granted(lambda: drafts.granted_all(self.state, self.heads), self.state.as_declared)
         if held is not None and any(isinstance(move, Confirmation) and move.address == address
-                                    and move.source_title == move.target_title == held.title
+                                    and granted(move.source_title) == granted(move.target_title) == granted(held.title)
                                     and move.source_body == held.body for move in sections):
             if origin is None:
                 return Verdict(citation, RESOLVES, held.title, held.title)
