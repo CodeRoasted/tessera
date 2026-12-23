@@ -22,8 +22,8 @@ from support.view import ok
 from support.world import write_lf
 
 FETCH = "tessr system fetch"
-UPGRADE = f"{UPGRADE_TO}, then run tessr check: it names this project's own schema bump, if one is due"
-MOVE = f"move pub's configuration to schema {T} in its own repository, then {FETCH}"
+UPGRADE = f"{UPGRADE_TO}; then see whether this project needs a schema bump too: tessr check"
+MOVE = f"move pub's configuration to schema {T} in its own repository, then fetch it: {FETCH}"
 BOTH_CLONES = pytest.mark.parametrize("store", [HELD, None], ids=["the-release-s-store", "fresh"])
 """The clone whose store the release fetched, and a fresh one."""
 KEPT_OUT = pytest.mark.parametrize("store", [HELD_KEPT_OUT, EMPTY_KEPT_OUT])

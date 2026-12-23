@@ -20,7 +20,8 @@ module constant of another), a constant table read by a subscript, and the retur
 package, a list's items added by `append`, `extend` or `insert` included; and the fields of the records that carry a `next:` text by another name (`NEXT_FIELDS`). A command whose words
 hold a word of English no operand is (`PROSE`) has prose after it. An f-string is read with
 `{}` for each value it formats; a value the template does not hold literally is filled at run time, so a `{}` is
-read as a word."""
+read as a word. An f-string that formats a constant of the package is also read with the constant's text in its place
+(`Template.told`), so that a command the line takes from a constant is judged where it stands."""
 
 from __future__ import annotations
 
@@ -34,7 +35,7 @@ from pathlib import Path
 
 import pytest
 
-from support.world import run_bounded
+from support.world import run_bounded, write_lf
 from tessr.doors.cli import _parser
 from tessr.foundation import wire
 from tessr.foundation.errors import TesseraError
@@ -97,6 +98,8 @@ def _name(node: ast.AST) -> str | None:
 class Template:
     where: str
     text: str
+    told: str = ""
+    """`text` with each constant of the package it formats written out (`_Package._told`), as the collector read it."""
 
 
 class _Package:
@@ -186,13 +189,26 @@ class _Package:
                 visited.add(id(node))
                 text = literal(node)
                 if text is not None:
-                    reached.setdefault(id(node), Template(f"{where} (string at line {node.lineno})", text))
+                    told = self._told(module, node) if isinstance(node, ast.JoinedStr) else text
+                    reached.setdefault(id(node), Template(f"{where} (string at line {node.lineno})", text, told))
                     if isinstance(node, ast.JoinedStr):
                         stack.extend((module, part.value) for part in node.values
                                      if isinstance(part, ast.FormattedValue))
                     continue
                 stack.extend(self._parts(module, node))
         return list(reached.values())
+
+    def _told(self, module: Path, node: ast.JoinedStr) -> str:
+        """The text of an f-string with each constant it formats written out, `{}` for any other value: a command a
+        constant holds (`FETCH_NEXT`) stands in the line as one the f-string writes itself."""
+        out = []
+        for part in node.values:
+            bound = self._binding(module, part.value) if isinstance(part, ast.FormattedValue) \
+                and (_name(part.value) or "").isupper() else []
+            texts = {literal(value) for _, value in bound}
+            told = texts.pop() if len(texts) == 1 else None
+            out.append(part.value if isinstance(part, ast.Constant) else "{}" if told is None else told)
+        return "".join(out)
 
     def _parts(self, module: Path, node: ast.AST) -> list[tuple[Path, ast.AST]]:
         if isinstance(node, ast.IfExp):
@@ -813,6 +829,56 @@ def test_every_clause_of_a_next_carries_a_command_or_none_and_its_text_says_whic
     texts = sorted({template.text.split("\n", 1)[0] for template in next_templates()})
     found = [f"{text!r}: {'; '.join(defects)}" for text in texts for defects in [line_defects(text)] if defects]
     assert found == [], "\n".join(found)
+
+
+def told_defects(templates: list[Template]) -> dict[str, list[str]]:
+    """The first line of each template that formats a constant of the package, the constant written out, with how it
+    departs from the clauses' grammar (`line_defects`): a line that takes its command from a constant (`, then
+    {FETCH_NEXT}`) holds no command word of its own, so `line_defects` of its text alone passes it."""
+    lines = {template.told.split("\n", 1)[0] for template in templates if template.told != template.text}
+    return {line: defects for line in sorted(lines) if (defects := line_defects(line))}
+
+
+KNOWN_TOLD = (
+    "brief one of {}'s names or addresses, or tessr system fetch if it is newer than the fetch",
+    "cite it once {} binds it, then tessr system fetch",
+    "if {} was written in {} after its fetch at {}, tessr system fetch; else {}",
+    "land it in {}, then tessr system fetch",
+    "to read {}, declare it in .tessera/registries.toml: [scopes.{}] with its url, then tessr system fetch",
+)
+"""The lines of scopes that name their command in prose, as they stood when this reading was added: each departs from
+ADR-26.2.24.7, which exempts no text, and awaits its ruled wording. The list only shrinks."""
+
+
+def test_no_next_names_in_its_prose_a_command_it_takes_from_a_constant_but_the_lines_awaiting_their_wording():
+    # refs: AC-39
+    assert told_defects(list(next_templates())).keys() == set(KNOWN_TOLD)
+
+
+def test_the_scan_reads_a_command_a_line_takes_from_a_constant_after_then(tmp_path):
+    # refs: AC-39
+    """The collector and the judge on a planted package: the line of a foreign tip as first built, its command after
+    `, then `, is refused, though its text alone, `{}` for the command, passes; as ruled, after `: `, it passes; and a
+    value filled at run time stays `{}`."""
+    write_lf(tmp_path / "planted.py", """\
+FETCH_NEXT = "tessr system fetch"
+
+
+def built(scope):
+    return fail(next=f"move {scope}'s configuration in its own repository, then {FETCH_NEXT}")
+
+
+def ruled(scope):
+    return fail(next=f"move {scope}'s configuration in its own repository, then fetch it: {FETCH_NEXT}")
+
+
+def filled(scope, command):
+    return fail(next=f"move {scope}'s configuration in its own repository, then {command}")
+""")
+    templates = _Package(tmp_path).templates()
+    assert [defect for template in templates for defect in line_defects(template.text)] == []
+    line = "move {}'s configuration in its own repository, then tessr system fetch"
+    assert told_defects(templates) == {line: [f"a command in its prose: {line!r}"]}
 
 
 VALIDATION = "once its owner has reviewed the draft: tessr draft stop --digest {}"
