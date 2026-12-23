@@ -308,12 +308,18 @@ document. Run both lines, and commit `.tessera/moves` with the files. The branch
 - **When no line can say it,** the `next:` puts the names back, with `git mv` or `git checkout`, and the message says why.
   That is the case when a file's name states another number, when the name was a retired Entry's, and in a Temporary
   Registry.
+- **A file renamed over another Entry's file,** as `git mv old.md other.md` does, gets a choice. If the text is
+  `DEC-2`'s new version, run the `tessr retire DEC-1 --by DEC-2` it prints. If it was a mistake, or if `DEC-1` replaces
+  `DEC-2`, run its `git mv`. `check` then refuses `DEC-2`, and its `next:` restores the file, or retires `DEC-2` by
+  `DEC-1`.
 - **When the `next:` is `git merge origin/main`,** main already holds the change of names, and your branch is behind. On a
   release branch that never merges main, take the files alone: `git checkout origin/main -- <their paths on main>`, and
   `git rm` the file a shift left behind.
 - **A page rewritten in place keeps its number.** If you keep its old text under a new name, that copy is a new document:
   adopt it.
 - **Two files with the same text on main,** two empty files for instance, are never told apart.
+- **Two changes `check` does not see.** One is an exchange that landed on main with no check. The other is a change of
+  names with an Entry that main does not hold yet. Each number can then name the other document.
 
 ## 4. The rule a move is judged by
 
