@@ -4994,31 +4994,6 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     lists = asked.lists if asked is not None else ignore_lists(git, state, tree, tree_label)
     errors += lists.errors
     redeclared, named_before = changed_declarations(git, index, state, named, base_tree, changed)
-    names = naming.name_set(state, named) if named is not None else None
-    if redeclared:
-        table = naming.with_names(git, index, table, state.prefixes(), names)
-    edited = changed_nodes(index, state, tree, base_tree, changed, judgements, judge_tree) \
-        if base_tree is not None else Edited()
-    edited.whole |= redeclared
-
-    def turned(files: Iterable[str]) -> set[str]:
-        """Those of `files` the change leaves as they were and in which it can turn a verdict of C4 or C5: they write a
-        Citation, by address or, in either tree, by name, of what it adds, removes or retitles, or a link whose landing
-        it changes."""
-        kept_as = {path for path in files if path in table.blobs and path not in changed}
-        if base_tree is None or not kept_as:
-            return set()
-        cited = [*table.citations, *table.names]
-        if named_before is not None:
-            cited += naming.with_names(git, index, table, state.prefixes(), naming.name_set(state, named_before),
-                                       kept_as).names
-        return {citation.path for citation in cited if citation.path in kept_as and edited.turns(citation.address)} \
-            | landing_changed(index, git, tree, base_tree, table, kept_as, changed)
-
-    if touched is not None and changed is not None:
-        changed |= turned({*(entry.path for entry in lists.judged), *(path for path, _, _ in listed_debt)})
-    if named is not None and not redeclared:
-        table = naming.with_names(git, index, table, state.prefixes(), names, changed)
     tokens = {citation.location: citation for citation in [*table.citations, *table.former]}
     tokens.update({lookalike.location: lookalike for lookalike in table.padded})
 
@@ -5029,8 +5004,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         return whole or changed is None or error.path is None or error.path in changed
 
     def judged_entry(entry: EntryState) -> bool:
-        """Whether C6 reads, outlines and judges `entry`, whose findings are located in its file: a change of no other
-        file turns them, so selecting before judging gives what filtering after it gives (ADR-8.2)."""
+        """Whether C6 reads, outlines and judges `entry`: a change turns the shape of the entries of its own files alone,
+        so selecting before judging gives what filtering after it gives (ADR-8.2)."""
         return changed is None or entry.path in changed
 
     arms += list(ARMS[1:])
@@ -5166,6 +5141,32 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         counted = count_error(registry, judgements[key], tree)
         if counted is not None and in_scope(counted):
             errors.append(counted)
+    # note: the base is read after the judged tree's shapes, so that a shape's baseline is read down one history, once
+    names = naming.name_set(state, named) if named is not None else None
+    if redeclared:
+        table = naming.with_names(git, index, table, state.prefixes(), names)
+    edited = changed_nodes(index, state, tree, base_tree, changed, judgements, judge_tree) \
+        if base_tree is not None else Edited()
+    edited.whole |= redeclared
+
+    def turned(files: Iterable[str]) -> set[str]:
+        """Those of `files` the change leaves as they were and in which it can turn a verdict of C4 or C5: they write a
+        Citation, by address or, in either tree, by name, of what it adds, removes or retitles, or a link whose landing
+        it changes."""
+        kept_as = {path for path in files if path in table.blobs and path not in changed}
+        if base_tree is None or not kept_as:
+            return set()
+        cited = [*table.citations, *table.names]
+        if named_before is not None:
+            cited += naming.with_names(git, index, table, state.prefixes(), naming.name_set(state, named_before),
+                                       kept_as).names
+        return {citation.path for citation in cited if citation.path in kept_as and edited.turns(citation.address)} \
+            | landing_changed(index, git, tree, base_tree, table, kept_as, changed)
+
+    if touched is not None and changed is not None:
+        changed |= turned({*(entry.path for entry in lists.judged), *(path for path, _, _ in listed_debt)})
+    if named is not None and not redeclared:
+        table = naming.with_names(git, index, table, state.prefixes(), names, changed)
     if changed is not None:
         directives = table.directives if redeclared and not editor else None
         table = table.restricted(lambda citation: citation.path in changed or edited.holds(citation.address))
