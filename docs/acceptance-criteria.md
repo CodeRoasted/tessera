@@ -2192,8 +2192,8 @@ and a second clone that has fetched `plan`'s Ledger:
   it as it is; the floor refs/tessera/floor/PLN records its purge at counter 7, below this clone's mark at 9;
   expected <the mark's head> or a descendant, found no ref.` and `  next: raise the floor to this clone's mark: tessr
   ledger purge plan --plan`; a mark of another Registry, absent from every `purged` line, is refused, its `next:` the
-  push of its head; in each case no line of the output holds `git push` or `git update-ref` with
-  `refs/tessera/alloc/plan`;
+  one of a deleted Ledger (AC-draft-ac9003-2); in each case no line of the output holds `git push` or
+  `git update-ref` with `refs/tessera/alloc/plan`;
 - from that clone, `tessr ledger purge plan --plan` prints `refs/tessera/floor/PLN` from 7 to 9
   and a digest, and writes nothing; confirmed, one push without force writes a child of the floor commit at counter 9,
   its `purged` lines the first one and `plan\t<the mark's head>\t9\t<P>`, judged by the read-back; the next fetch
@@ -15611,7 +15611,8 @@ Ledger of `adr` is then rewound to the head `S`, at counter 4. Each clause runs 
   is refused `E-RELINK-STATE` where `main` does not state `ADR-5` in the file it names, or states it in `loose.md` too.
   In a tree that drafts it is refused `E-DRAFT-SHARED`, with `next: tessr draft stop --plan`.
 - **Where the adopted file had landed.** The same, with `loose.md` on `main` before the adoption, listed in
-  `citations.debt` or not. `tessr check`, in the worktree and `--tree default`, refuses `005-by-hand.md` with `next: if
+  `citations.debt` for a broken link it holds, or not listed. `tessr check`, in the worktree and
+  `--tree default`, refuses `005-by-hand.md` with `next: if
   ADR-5 is this file: tessr relink ADR-5 docs/adr/005-by-hand.md --now; if ADR-5 is docs/adr/loose.md: take ADR-5 out of
   this file's name and first line, then adopt it: tessr adopt <its path> --plan`. The first action, run as printed,
   exits 0; `tessr adopt docs/adr/loose.md` gives `ADR-6`, `tessr check --tree default` exits 0 in every clone that
@@ -15667,8 +15668,9 @@ document `Shard writes`, both as `DEC-draft-<a6>-1`. `a` validates first and is 
 - **A text-keyed table.** Two rows drafted under one id, their keys different, get two numbers.
 - **The limit.** With one title in both clones, or one path adopted in both, `b`'s validation prints the number of
   `a`'s, and git refuses to merge the two branches where the two files differ.
-- **The cost.** A `tessr check` and a validation of a tree whose drafts no `map` names run the git processes they ran
-  before.
+- **The cost.** In a clone level with the remote, which gave a number in `dec` and in the table `wip` since anything
+  landed, and whose tree holds two drafts of each that no `map` names, `tessr check` and the engine it starts run at
+  most 30 git processes, and the validation at most 259.
 
 ## AC-draft-65e3d9-2 — A place holds one Entry: no number is given for a path or a row key that the Ledger already holds
 
@@ -15709,4 +15711,5 @@ A remote holds the Ledger of `wip`, a table Registry keyed by its text in `docs/
 - **A name reads back.** In a Registry `log`, `file_name = "{n}-{title}.md"`, `counter_start = 2026`, `tessr mint log
   "10-year plan"` and the validation of a draft of that title exit 1 with `E-MINT-TITLE`, naming `2026-10-year-plan.md`,
   and give nothing. `tessr mint log "Rust 2"` gives `LOG-2026`.
-- **The cost.** A mint runs the git processes it ran before.
+- **The cost.** In a clone level with the remote, which gave a number in `dec` and in `wip` since anything landed, a
+  mint and the engine it starts run at most 38 git processes in `dec`, and 36 in `wip`.
