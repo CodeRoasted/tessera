@@ -1,4 +1,4 @@
-"""The races of a recording, where the promise is at stake (AC-draft-a47165-5, AC-draft-a47165-7, AC-draft-a47165-15): a
+"""The races of a recording, where the promise is at stake (AC-draft-a47165-5, AC-draft-a47165-6, AC-draft-a47165-7): a
 number never goes to two documents, whichever clone records, whichever landing the history shows first, and whatever is
 deleted or declared before the recording. Two recordings meet at the push itself: a `git` first on `PATH` holds each
 push until both clones have built their commit. No assertion depends on how fast anything runs."""
@@ -10,7 +10,7 @@ import threading
 
 import pytest
 
-from support.given import CONFIG, PLAIN, coded, config, given, passes, ran, refused, told
+from support.given import CONFIG, PLAIN, coded, config, given, passes, refused, told
 from support.world import command_shim, joined, path_first, run_bounded
 
 AT, BESIDE = "text/4033-x.md", "text/4033-other.md"
@@ -31,24 +31,22 @@ sys.exit(subprocess.run([{real!r}, *argv]).returncode)
 """A `git` that holds a push of a Ledger until two parties have come to theirs; one left alone says so and goes on."""
 
 
-@pytest.mark.parametrize("left, right", [("sync", "sync"), ("job", "job"), ("job", "sync")])
-def test_ac_draft_a47165_5_two_recordings_that_meet_at_the_push_grant_the_number_once(world, left, right):
+def test_ac_draft_a47165_5_two_recordings_that_meet_at_the_push_grant_the_number_once(world):
     fixture = given(world)
-    commit = fixture.land({AT: SELF})
+    fixture.land({AT: SELF})
     waiting, alone = world.root / "waiting", world.root / "alone"
     waiting.mkdir()
     real = shutil.which("git", path=world.env["PATH"])
     directory = command_shim(world.root / "held", "git",
                              HELD.format(waiting=str(waiting), alone=str(alone), real=real)).parent
-    commands = {"sync": ("sync",), "job": ("adopt", "--landed", "--at", commit)}
     answers = {}
 
-    def recorder(party: str, clone, verb: str) -> None:
+    def recorder(party: str, clone) -> None:
         env = {"PATH": path_first(directory, world.env["PATH"]), "GIVEN_PARTY": party}
-        answers[party] = world.tessr(clone, *commands[verb], env=env)
+        answers[party] = world.tessr(clone, "sync", env=env)
 
-    parties = [threading.Thread(target=recorder, args=("left", fixture.a, left)),
-               threading.Thread(target=recorder, args=("right", fixture.b, right))]
+    parties = [threading.Thread(target=recorder, args=("left", fixture.a)),
+               threading.Thread(target=recorder, args=("right", fixture.b))]
     for party in parties:
         party.start()
     for party in parties:
@@ -96,18 +94,6 @@ def test_ac_draft_a47165_7_two_landings_before_a_recording_are_granted_to_neithe
         said = fixture.tessr(clone, "sync")
         assert said.code == 1 and AT in told(said) and beside in told(said), told(said)
         assert fixture.recorded() == [], f"{order}: the recording chose a holder: {fixture.rows()[4033]}"
-
-
-def test_ac_draft_a47165_15_the_first_landings_late_job_still_finds_it_under_a_pull(world):
-    """The first landing's job runs once `main` shows another line of commits: the commit it names is still `main`'s,
-    and the number is the first document's, whatever the first-parent history of the tip shows."""
-    fixture = given(world)
-    late = fixture.fresh("late")
-    first = fixture.land({AT: SELF}, message="the first document")
-    pulled_under(fixture, late)
-    ran(fixture.tessr(fixture.fresh("job"), "adopt", "--landed", "--at", first), "the first landing's job")
-    assert fixture.rows()[4033][1] == "4033-x.md"
-    refused(fixture.check_main(), (TAKEN, BESIDE))
 
 
 @pytest.mark.parametrize("first_merged", ["left", "right"])

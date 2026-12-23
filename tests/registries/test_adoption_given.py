@@ -1,25 +1,18 @@
-"""The recording of a landed number, by `tessr sync` and by `tessr adopt --landed --at <commit>`, the command of the job
-on each push to the Default branch (AC-draft-a47165-5, AC-draft-a47165-15, AC-draft-a47165-16): what it grants, to
-which document, and all that it leaves alone. The races are in `test_adoption_given_races.py`. Whether a host lets a
-run's own token push `refs/tessera/` is not shown here: the remotes are local. Nothing here reads a clock or the
+"""The recording of a landed number by a maintainer's `tessr sync` after the merge, the one way it gets its row
+(AC-draft-a47165-5, AC-draft-a47165-15, AC-draft-a47165-16): what it grants, to which document, however long it waited,
+and all that it leaves alone. The races are in `test_adoption_given_races.py`. Nothing here reads a clock or the
 network."""
 
 from __future__ import annotations
 
 import pytest
 
-from support.given import (ALLOC, CONFIG, EXCLUDING, PLAIN, SECOND, SECOND_DOCUMENT, coded, config, findings,
-                           given, node_of, passes, ran, refused, state, told)
+from support.given import (ALLOC, CONFIG, EXCLUDING, PLAIN, SECOND, SECOND_DOCUMENT, coded, config, given, node_of, passes, ran, refused, state, told)
 from support.world import write_lf
 
 AT = "text/4033-x.md"
 SELF = "# Itself\n\nThe document that landed first with this number.\n"
 UNRECORDED, TAKEN, UNBOUND = "E-ENTRY-UNRECORDED", "E-ENTRY-TAKEN", "E-ENTRY-UNBOUND"
-
-
-def landed(fixture, commit: str, clone=None, *options: str):
-    """`tessr adopt --landed --at <commit>` as the job runs it, from a clone with the history whole."""
-    return fixture.tessr(fixture.fresh("job") if clone is None else clone, "adopt", "--landed", "--at", commit, *options)
 
 
 # A recording grants for good (AC-draft-a47165-5).
@@ -111,102 +104,95 @@ def test_ac_draft_a47165_5_a_new_file_at_the_old_path_of_a_moved_document_is_not
     assert " text/4033-y.md:" in node_of(ran(fixture.tessr(clone, "brief", "RFC-4033"), "brief"))
 
 
-# The job's command (AC-draft-a47165-15).
+# A maintainer's `tessr sync` (AC-draft-a47165-15).
 
-def drafted_retirement(fixture) -> None:
-    """The retirement of the second document, drafted on `main` and not recorded."""
-    clone = fixture.on_main(fixture.a)
-    ran(fixture.tessr(clone, "retire", "RFC-2", "--force"), "a drafted retirement")
-    fixture.commit(clone, {}, message="retire the second")
-    fixture.world.git(clone, "push", "-q", "origin", "main")
+Z, Q = "text/4035-z.md", "text/4037-q.md"
 
 
-@pytest.mark.parametrize("order", ["the-second-job-first", "the-first-job-first"])
-def test_ac_draft_a47165_15_the_first_of_two_landings_gets_the_number_in_any_order_of_the_jobs(world, order):
+def test_ac_draft_a47165_15_a_day_with_no_recording_is_recorded_whole_by_one_sync(world):
+    """Three merges and nobody records: `main` is red at each, a pull request is judged as on any day, and one run
+    clears it all at the same commit."""
     fixture = given(world)
-    first = fixture.land({AT: SELF})
-    second = fixture.land({"text/4033-other.md": PLAIN})
-    if order == "the-second-job-first":
-        answer = landed(fixture, second)
-        assert answer.code == 1 and AT in told(answer) and "text/4033-other.md" in told(answer), told(answer)
-        assert fixture.recorded() == []
-        ran(landed(fixture, first), "the first landing's job")
-    else:
-        ran(landed(fixture, first), "the first landing's job")
-        assert landed(fixture, second).code == 1
-    assert fixture.recorded() == [4033] and fixture.rows()[4033][1] == "4033-x.md"
-    refused(fixture.check_main(), (TAKEN, "text/4033-other.md"))
+    for number, path in enumerate((AT, Z, Q), 1):
+        fixture.branch(f"day-{number}", {path: f"# Day {number}\n\nThe text of proposal {number} of the day.\n"})
+    for number in (1, 2, 3):
+        fixture.merge(f"day-{number}")
+    refused(fixture.check_main(), (UNRECORDED, AT), (UNRECORDED, Z), (UNRECORDED, Q))
+    fixture.branch("citing", {"text/4050-w.md": "# W\n\nIt follows RFC-4033.\n"})
+    fixture.branch("same-number", {"text/4035-other.md": PLAIN})
+    fixture.branch("deleting", {Q: None})
+    passes(fixture.check_merge("citing"), notices=4)
+    refused(fixture.check_merge("same-number"), (TAKEN, "text/4035-other.md"))
+    answer = fixture.check_merge("deleting")
+    [finding] = refused(answer, (UNRECORDED, Q))
+    assert finding.next.startswith("wait until main records it"), finding
+    tip = fixture.tip()
+    lines = [line for line in fixture.record().out.splitlines() if line.startswith("recorded ")]
+    assert len(lines) == 3 and all(any(path in line for line in lines) for path in (AT, Z, Q)), lines
+    passes(fixture.check_main(), notices=0)
+    assert fixture.tip() == tip and fixture.recorded() == [4033, 4035, 4037]
+    refused(fixture.check_merge("same-number"), (TAKEN, "text/4035-other.md"))
+
+
+def test_ac_draft_a47165_15_a_document_deleted_since_has_spent_its_number(world):
+    fixture = given(world)
+    fixture.land({Z: PLAIN})
+    fixture.land({Z: None})
+    fixture.record()
+    assert fixture.recorded() == [4035]
+    refused(fixture.check_main(), (UNBOUND, Z))
+
+
+def test_ac_draft_a47165_15_a_landing_is_read_under_its_own_configuration(world):
+    fixture = given(world)
+    fixture.branch("cfg", {CONFIG: config(storage=EXCLUDING)})
+    fixture.land({"text/4036-v.md": PLAIN})
+    fixture.merge("cfg")
+    fixture.record()
+    assert fixture.recorded() == [4036] and fixture.rows()[4036][1] == "4036-v.md"
 
 
 def test_ac_draft_a47165_15_sync_records_the_rest_before_it_refuses_a_contested_number(world):
     fixture = given(world)
     fixture.land({AT: SELF})
     fixture.land({"text/4033-other.md": PLAIN})
-    third = "# Third\n\nA number that nobody contests.\n"
-    commit = fixture.land({"text/4050-w.md": third})
-    plan = ran(landed(fixture, commit, None, "--plan"), "adopt --landed --plan")
-    assert AT in told(plan) and "text/4033-other.md" in told(plan) and fixture.recorded() == [], told(plan)
+    fixture.land({"text/4050-w.md": "# Third\n\nA number that nobody contests.\n"})
+    before = fixture.shared()
+    plan = ran(fixture.tessr(fixture.a, "sync", "--plan"), "sync --plan")
+    assert AT in told(plan) and "text/4033-other.md" in told(plan) and fixture.shared() == before, told(plan)
     answer = fixture.tessr(fixture.a, "sync")
     assert answer.code == 1 and AT in told(answer) and "text/4033-other.md" in told(answer), told(answer)
     assert fixture.recorded() == [4050]
 
 
-@pytest.mark.parametrize("at", ["C1", "C2"])
-def test_ac_draft_a47165_15_a_landing_is_read_under_its_own_configuration(world, at):
-    fixture = given(world)
-    fixture.branch("cfg", {CONFIG: config(storage=EXCLUDING)})
-    commits = {"C1": fixture.land({"text/4036-v.md": PLAIN}), "C2": fixture.merge("cfg")}
-    ran(landed(fixture, commits[at]), f"the job of {at}")
-    assert fixture.recorded() == [4036] and fixture.rows()[4036][1] == "4036-v.md"
-
-
-def test_ac_draft_a47165_15_a_document_deleted_a_minute_later_has_spent_its_number(world):
-    fixture = given(world)
-    first = fixture.land({"text/4035-z.md": PLAIN})
-    fixture.land({"text/4035-z.md": None})
-    ran(landed(fixture, first), "the job of the landing, after the deletion")
-    assert fixture.recorded() == [4035]
-    refused(fixture.check_main(), (UNBOUND, "text/4035-z.md"))
-
-
-def test_ac_draft_a47165_15_it_records_no_ending_no_other_registry_and_writes_no_file(world):
+def test_ac_draft_a47165_15_a_file_of_a_counting_registry_nobody_adopted_is_granted_nothing(world):
     fixture = given(world, text=config(more=SECOND), documents=SECOND_DOCUMENT)
-    drafted_retirement(fixture)
-    commit = fixture.land({AT: SELF, "docs/dec/DEC-7.md": "# DEC-7 — By hand\n\nNobody adopted it.\n"})
+    fixture.land({AT: SELF, "docs/dec/DEC-7.md": "# DEC-7 — By hand\n\nNobody adopted it.\n"})
     counting = fixture.shared()["refs/tessera/alloc/dec"]
-    clone = fixture.on_main(fixture.a)
-    before = state(world, clone)
-    plan = ran(landed(fixture, commit, clone, "--plan"), "--plan")
-    assert "RFC-4033" in plan.out and fixture.recorded() == [], told(plan)
-    ran(landed(fixture, commit, clone), "adopt --landed")
-    assert fixture.recorded() == [4033]
-    assert fixture.rows()[2][0] == "active", "the drafted retirement waits for a validation"
-    assert fixture.shared()["refs/tessera/alloc/dec"] == counting
-    after = state(world, clone)
-    assert after[1:] == before[1:], "a file or the index changed"
-    head = fixture.head()
-    ran(landed(fixture, commit, clone), "the same job once more")
-    assert fixture.head() == head, "a job that runs twice writes once"
+    fixture.record()
+    assert fixture.recorded() == [4033] and fixture.shared()["refs/tessera/alloc/dec"] == counting
 
 
-def test_ac_draft_a47165_15_a_commit_main_does_not_contain_is_refused(world):
+def test_ac_draft_a47165_15_a_sync_from_another_branch_changes_no_document(world):
+    """The clone stands on a branch made before the landing, one document edited, one staged, one never added."""
     fixture = given(world)
+    clone = fixture.a
+    world.git(clone, "switch", "-q", "-c", "work")
+    fixture.edit(clone, {"text/0002-two.md": PLAIN})
+    write_lf(clone / "text/0001-one.md", "# One\n\nHalf written.\n")
+    write_lf(clone / "text/4060-mine.md", SELF.replace("landed first", "is still being written"))
     fixture.land({AT: SELF})
-    fixture.branch("pr", {"text/4050-w.md": PLAIN})
-    elsewhere = world.git(fixture.remote, "rev-parse", "refs/heads/pr")
-    before = fixture.shared()
-    for commit in (elsewhere, "0" * 39 + "1"):
-        answer = landed(fixture, commit)
-        assert answer.code == 1 and commit[:7] in told(answer) and "main" in told(answer), told(answer)
-        assert findings(answer)[0].code != "E-CLI-USAGE", told(answer)
-    assert fixture.shared() == before
+    before = state(world, clone)
+    fixture.record()
+    assert fixture.recorded() == [4033]
+    assert state(world, clone)[1:] == before[1:], "a document or the index changed"
 
 
 def test_ac_draft_a47165_15_it_records_the_moves_git_proves(world):
     fixture = given(world)
-    commit = fixture.land({}, (("text/0001-one.md", "text/0001-uno.md"),))
+    fixture.land({}, (("text/0001-one.md", "text/0001-uno.md"),))
     assert fixture.rows()[1][1] == "0001-one.md"
-    ran(landed(fixture, commit), "adopt --landed")
+    fixture.record()
     assert fixture.rows()[1][1] == "0001-uno.md"
 
 
@@ -221,9 +207,9 @@ def refusing(fixture, namespace: str) -> None:
 @pytest.mark.parametrize("namespace, records", [("refs/heads/", True), ("refs/tessera/", False)])
 def test_ac_draft_a47165_15_it_pushes_the_ledger_alone_and_quotes_a_refusal(world, namespace, records):
     fixture = given(world)
-    commit = fixture.land({AT: SELF})
+    fixture.land({AT: SELF})
     refusing(fixture, namespace)
-    answer = landed(fixture, commit)
+    answer = fixture.tessr(fixture.a, "sync")
     if records:
         ran(answer, "a Default branch nobody may push to")
         assert fixture.recorded() == [4033]
@@ -232,30 +218,37 @@ def test_ac_draft_a47165_15_it_pushes_the_ledger_alone_and_quotes_a_refusal(worl
         assert fixture.recorded() == []
 
 
+def prints_the_validation(fixture, clone) -> None:
+    before = fixture.shared()
+    answer = ran(fixture.tessr(clone, "sync"), "sync in a tree that drafts")
+    assert "draft" in answer.out and fixture.shared() == before, told(answer)
+
+
 def test_ac_draft_a47165_15_a_tree_that_drafts_records_nothing(world):
     fixture = given(world)
-    commit = fixture.land({AT: SELF})
+    fixture.land({AT: SELF})
     clone = fixture.on_main(fixture.a)
     world.git(clone, "switch", "-q", "-c", "work")
     ran(fixture.tessr(clone, "draft", "start"), "draft start")
-    answer = landed(fixture, commit, clone)
-    assert answer.code == 1 and [item.code for item in findings(answer)] == ["E-DRAFT-SHARED"], told(answer)
-    fixture.tessr(clone, "sync")
-    assert fixture.recorded() == [], "in a tree that drafts, tessr sync prints the validation and records nothing"
+    prints_the_validation(fixture, clone)
+    # The same clone records from a branch that does not draft.
+    fixture.record(fixture.on_main(clone))
+    assert fixture.recorded() == [4033]
 
 
-def test_ac_draft_a47165_15_a_repository_whose_every_branch_drafts_has_no_such_job(world):
-    fixture = given(world, text=config(more='\n[policy]\ndraft = "all"\n'))
-    answer = landed(fixture, fixture.land({AT: SELF}))
-    assert answer.code == 1 and [item.code for item in findings(answer)] == ["E-DRAFT-SHARED"], told(answer)
-    assert fixture.recorded() == []
+def test_ac_draft_a47165_15_a_repository_whose_every_branch_drafts_leaves_it_to_its_validations(world):
+    """The policy lands once the Ledger exists: `tessr init` creates none where every branch drafts."""
+    fixture = given(world)
+    fixture.land({CONFIG: config(more='\n[policy]\ndraft = "all"\n')})
+    fixture.land({AT: SELF})
+    refused(fixture.check_main(), (UNRECORDED, AT))
+    prints_the_validation(fixture, fixture.on_main(fixture.a))
 
 
 # A number that only a rebase merge shows (AC-draft-a47165-16).
 
-@pytest.mark.parametrize("by", ["job", "sync"])
 @pytest.mark.parametrize("edited", [False, True], ids=["moved-unchanged", "moved-and-edited"])
-def test_ac_draft_a47165_16_a_number_left_between_two_commits_of_one_push(world, by, edited):
+def test_ac_draft_a47165_16_a_number_left_between_two_commits_of_one_push(world, edited):
     fixture = given(world)
     host = fixture.on_main(fixture.host)
     fixture.commit(host, {"text/4040-w.md": SELF})
@@ -264,10 +257,7 @@ def test_ac_draft_a47165_16_a_number_left_between_two_commits_of_one_push(world,
     else:
         fixture.commit(host, {}, (("text/4040-w.md", "text/4041-w.md"),))
     world.git(host, "push", "-q", "origin", "main")
-    if by == "job":
-        ran(landed(fixture, fixture.tip()), "adopt --landed")
-    else:
-        fixture.record()
+    fixture.record()
     answer = fixture.check_merge(fixture.branch("pr", {"text/4040-v.md": PLAIN}))
     if edited:
         assert fixture.recorded() == [4040, 4041]

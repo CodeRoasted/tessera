@@ -31,11 +31,11 @@ def test_ac_draft_a47165_13_a_registry_with_no_ledger_is_judged(world):
     assert fixture.shared() == {}
 
 
-@pytest.mark.parametrize("command", [("init",), ("sync",), ("adopt", "--landed")], ids=["init", "sync", "landed"])
+@pytest.mark.parametrize("command", ["init", "sync"])
 def test_ac_draft_a47165_13_the_first_recording_creates_the_ledger(world, command):
     fixture = given(world, converge=False)
     fixture.land({AT: SELF})
-    answer = ran(fixture.tessr(fixture.on_main(fixture.a), *command), " ".join(command))
+    answer = ran(fixture.tessr(fixture.on_main(fixture.a), command), command)
     assert "E-ALLOC-ABSENT" not in told(answer)
     assert sorted(fixture.rows()) == [1, 2, 4030, 4033]
     passes(fixture.check_main(), notices=0)

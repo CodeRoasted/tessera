@@ -233,7 +233,7 @@ class Given:
         return self.check(self.merge_of(*names))
 
     def check_main(self, clone: Path | None = None) -> Result:
-        """The check of the Default branch's own commit, as the job on its push runs it."""
+        """The check of the Default branch's own commit, as the CI job of its push runs it."""
         return self.check(self.on_main(self.b if clone is None else clone), "default")
 
     def record(self, clone: Path | None = None) -> Result:
