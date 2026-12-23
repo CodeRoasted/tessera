@@ -30,9 +30,11 @@
 (*   one.                                                                   *)
 (* - Seen. A clone never grants a number that it saw granted to another     *)
 (*   holder, unless the Horizon freed it. It saw what its High-water mark   *)
-(*   reached. This one holds even when somebody rewinds or deletes the ref  *)
-(*   by hand. The others do not (ADR-2.4), so a file with a rewind checks   *)
-(*   Seen and Reported alone.                                               *)
+(*   reached, up to an ending that made it drop that mark. A Ledger put     *)
+(*   back after that, and rewound before the clone reads it again, is new   *)
+(*   to it (ADR-2.4). This one holds even when somebody rewinds or deletes  *)
+(*   the ref by hand. The others do not (ADR-2.4), so a file with a rewind  *)
+(*   checks Seen and Reported alone.                                        *)
 (*                                                                          *)
 (* THE EXCEPTIONS, and the record that states each one.                     *)
 (* - The Horizon frees a number when it moves to the commit that the purge  *)
@@ -229,7 +231,12 @@ Holds(c, x) == \E y \in at[c].held : x.id \in y.anc
 
 (* The grants that a clone saw: those of the heads it took as its mark. The *)
 (* plan of a button reads a head too, but a plan moves no mark (ADR-2.2).   *)
-Saw(c) == IF rem.ref = None \/ ~Accepts(c) THEN at[c].saw ELSE at[c].saw \cup rem.ref.rows
+(* A clone that drops its mark forgets the grants that were ended: from     *)
+(* then on their numbers are in the keeping of the floor or the witness.    *)
+Standing(saw, all) == {r \in saw : \E g \in all : <<g.n, g.h>> = r /\ g.e = 0}
+Saw(c) == IF ~Accepts(c) THEN at[c].saw
+          ELSE (IF Straight(at[c].mark) THEN at[c].saw ELSE Standing(at[c].saw, grants))
+               \cup (IF rem.ref = None THEN {} ELSE rem.ref.rows)
 
 MarkNow == IF rem.ref = None THEN None ELSE [led |-> rem.ref, kn |-> Known]
 
@@ -290,7 +297,7 @@ Create(c) ==
      IN Send("start", c, [id |-> id, anc |-> {id}, cnt |-> cnt, rows |-> {}, by |-> None, twice |-> FALSE],
              None, None, None)
   /\ wire' # wire
-  /\ at' = [at EXCEPT ![c].mark = None]
+  /\ at' = [at EXCEPT ![c].mark = None, ![c].saw = Saw(c)]
   /\ UNCHANGED <<rem, main, grants, told, past, made, left, home>>
 
 Next1(c, head, h) ==
@@ -387,7 +394,7 @@ Forget(c) ==
   /\ Idle(c) /\ ~at[c].main.decl /\ rem.wit # None /\ rem.ref = None /\ rem.floor = None
   /\ at[c].mark # None
   /\ Mended("a clear drops the mark") => Covered(at[c].mark)
-  /\ at' = [at EXCEPT ![c].mark = None]
+  /\ at' = [at EXCEPT ![c].mark = None, ![c].saw = Standing(@, grants)]
   /\ UNCHANGED <<late, rem, main, wire, grants, told, past, made, left, home>>
 
 (* An ended Ledger's head that this clone still holds: ADR-34.2.6.          *)
@@ -457,8 +464,6 @@ Takes(m) ==
 (* things to do by then, or a later fetch drops the mark.                   *)
 Arrive(m) ==
   /\ wire' = wire \ {m}
-  /\ \/ UNCHANGED at
-     \/ m.t \in {"purge", "clear"} /\ ~m.slow /\ Takes(m) = TRUE /\ at[m.who].mark # None /\ at' = [at EXCEPT ![m.who].mark = None]
   /\ IF ~Takes(m) THEN UNCHANGED <<rem, grants, past>>
      ELSE
      /\ rem' = CASE m.t \in {"mint", "start", "reset", "back"} -> [rem EXCEPT !.ref = m.com]
@@ -471,6 +476,9 @@ Arrive(m) ==
                          LET l == CHOOSE x \in m.floor.lines : x.k = m.floor.k IN Ended(l.p, l.cnt)
                     [] m.t = "clear" -> Moved(m.wit.p, Max({m.wit.cnt, IF m.on = None THEN 0 ELSE m.on.cnt}))
      /\ past' = IF MaxRewinds > 0 THEN past \cup ({rem'.ref} \ {None}) ELSE past
+  /\ \/ UNCHANGED at
+     \/ /\ m.t \in {"purge", "clear"} /\ ~m.slow /\ Takes(m) = TRUE /\ at[m.who].mark # None
+        /\ at' = [at EXCEPT ![m.who].mark = None, ![m.who].saw = Standing(@, grants')]
   /\ UNCHANGED <<late, main, told, made, left, home>>
 
 ---------------------------------------------------------------------------
