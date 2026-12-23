@@ -15320,6 +15320,8 @@ violates.
 
 ## AC-draft-e40477-1 — A read's answer states what it cost the engine, in its Server-Timing header
 
+Decided, not built: the cost told in the header, proved by the tests of the told cost.
+
 The answer to a read, a refusal included, carries the header `Server-Timing: engine;dur=<ms>`. The answer to a question
 (AC-601) adds `, refresh;dur=<ms>;desc="<n>"`: the time the question waited for refreshes, and how many it
 waited for, both 0 in an engine that keeps no state. The answer to any other request, and to one refused before the
