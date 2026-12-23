@@ -405,7 +405,7 @@ edit, what is left of the refresh comes on top (ADR-15.2.6). Each part is one me
 - **`command` hands over in doubt.** It prints only an answer the engine gave whole. Otherwise it starts the Python
   command, with the same arguments and before it writes a byte. This is the case of any other command, a fetch, an
   engine to start or replace, a peer that does not prove its key, or a folder where it finds no clone by reading `.git`,
-  a linked worktree's file included.
+  a linked worktree's file included. Section 2.1.1 says how.
 - **Python answers for a part** that is missing, does not load, was built for another `tessr`, was running when an
   engine died, or is not in `TESSR_NATIVE`, the list of the parts that may run native, all by default. `tessr system
   engine status` names each such part, and why.
@@ -414,10 +414,72 @@ edit, what is left of the refresh comes on top (ADR-15.2.6). Each part is one me
   gets no notice.
 - **A part stays for what it gains.** One that fails the test of AC-606 is removed.
 - **The parts lie outside the package directory**, since each holds the build digest, which covers every file there.
-- **C, with no library but the platform's own.** A wheel carries its platform's parts. An install from source compiles
-  nothing and runs in Python.
+- **C, with no library but the platform's own**, and none at all in `command` on Linux. A wheel carries its platform's
+  parts. An install from source compiles nothing and runs in Python.
 - **What breaks if this is wrong.** A native part that differs from Python gives two machines two answers. A defect of
   memory in `search` or `hint` ends the engine for every door of the clone.
+
+#### 2.1.1. The command on Linux x86-64
+
+- **Two files in `bin`.** The wheel places `tessr`, the program, and `.tessr-python`, a short Python script that runs
+  the command line. The installer writes its Python's path in the script's first line, as for every command it installs.
+  The program finds itself by `/proc/self/exe` and hands over by an `exec` of the script beside it. So a virtual
+  environment, `pip install --user`, `pipx`, `uv tool` and `uvx` each reach their own Python. An editable checkout has no
+  program. A moved virtual environment breaks that first line, as for every command in it: the program then prints
+  `E-INSTALL`, with `next:` to install again, and exits 2.
+- **The engine vouches for the program**, which hashes no file. At each request an engine already proves that its own
+  package on disk is of its build (section 3.15), and the installer's `RECORD`, beside the package, names the program
+  that came with it.
+  - The program sends its path in `X-Tessera-Program`, and the build compiled into it. A Python client names its
+    package's directory in `X-Tessera-Package`. The engine keeps its own package and the last 16 others.
+  - It serves the program only when the `RECORD` of a kept package names that path and that package is, at that request,
+    of the engine's build, by the witness and the digest of section 3.15. Otherwise it answers `E-ENGINE-VERSION` before
+    the body, and stops only if its own package changed.
+  - So the program of a second install, such as `uv tool` beside an MCP door run by `uvx`, hands over once in an engine's
+    life. The Python it starts names its package, and the next command is served.
+- **Static, with no C library**: the program makes its system calls itself. It needs no loader and puts nobody else's
+  code in the wheel.
+- **One wheel more.** `tools/native_wheel.py --out <dir>` builds the pure wheel, takes its build digest, compiles
+  `native/tessr.c` with it, and writes a second wheel: the same package directory and `METADATA`, the two files above, no
+  `entry_points.txt`, and the tag `py3-none-manylinux_2_17_x86_64.musllinux_1_1_x86_64`, since PyPI refuses
+  `linux_x86_64`. A release publishes both wheels and the source package, which holds no C and builds the pure one. `pip`
+  and `uv` rank a platform's wheel above `any`, and skip one that is not for their platform.
+- **No engine is waited for twice.**
+  - The hook's program hands over 600 ms after its start. Python counts its second from the process's creation, which an
+    `exec` does not change, so about 400 ms are left to ask again or to say that the engine is late.
+  - `find` and `brief` hand over when 2 s bring no go-ahead, which the engine sends before it works. Python then waits
+    its answer bound.
+  - After the go-ahead, the program waits as Python does, and hands over at the answer bound. The first argument of
+    `.tessr-python` is the seconds so waited, or `0`. Above `0`, Python asks nothing and fails `E-ENGINE-LOST` at once.
+- **The status speaks of the command asked.** `tessr system engine status` finds `command` itself, from the program that
+  its own package's `RECORD` names and from its own `TESSR_NATIVE`. The engine tells `search` and `hint`. `command` is
+  never named `it does not load`: when the program does not start, no `tessr` runs, and the user reads the system's error.
+- **Three differences from `python -m tessr` are meant.** The program never runs a `json.py` of the current folder, which
+  `-m` puts first: no installed `tessr` did. Ctrl-C ends it with no traceback, and Python follows. It answers where
+  `PATH` holds no `git`, since it needs none.
+- **The clone's path goes out before the peer proves the key**, in `X-Tessera-Git-Dir`, from every client. The engine
+  needs it to know its clone, and every account of the machine can read it already in the engine's command line
+  (`--repo <path>`). The question, and the folder it is asked from, wait for the proof.
+
+**Why no C library.** Measured on 2026-12-23, on an AMD Ryzen 7 7800X3D under WSL2, 4 000 runs of each in turn, under a
+load near 24. The sizes are those of trial programs.
+
+| C library | Size | An empty program, fastest and median | What it brings |
+|---|---|---|---|
+| none | 29 KB | 0.09 and 0.21 ms | start code and system calls of our own |
+| musl, static | 67 KB | 0.09 and 0.21 ms | its MIT notice in the package, and musl on every machine that builds |
+| glibc, static | 863 KB | 0.20 and 0.39 ms | the LGPL's terms for a static link: its notice, and the means to link again |
+| glibc, shared | 19 KB | 0.29 and 0.59 ms | a loader that NixOS lacks, so `tessr` would not start there |
+
+**Why these waits, and no hash.** On the same day, under loads of 27 to 34, a hash of the package's 5.2 MB took 5.9 ms at
+best, and the rest of the program's work before its request 0.2 ms. A go-ahead took 56 ms at worst in 600 requests, and
+Python's hook was ready to ask 332 ms after its creation at worst in 120 runs.
+
+**Not chosen.** A second command by an entry point: a shell offers it at each completion. A folder under `bin`: `uv`
+refuses such a wheel. The `python` beside the program: `pip install --user` has none, or another one.
+
+**What breaks if this is wrong.** Where an installer writes no `RECORD`, every command is Python's: right, and slow.
+Where another `tessr` hides the package from its own Python, the program answers by the package it came with.
 
 ## 3. Why
 
@@ -929,8 +991,8 @@ client's build, its own and the package's. `shutdown` is served as before.
   and the owner-only `engine.json` does not change that.
 - **What a squatter gets**: a process that holds the port of an engine that died, by its own stop or
   without its exit path, receives a request's line and headers, that is the
-  endpoint, a nonce, a proof under a key no engine holds any more, the build and a door's names, and
-  neither a body nor the key; no answer it gives is taken. What it costs: the clients
+  endpoint, a nonce, a proof under a key no engine holds any more, the build, a door's names and the paths of the
+  clone, the package and the program (section 2.1.1), and neither a body nor the key; no answer it gives is taken. What it costs: the clients
   that meet it wait until a new engine writes its file, or fail `E-ENGINE-UNREACHABLE` at their
   deadline when none does. The engine's availability against another account is defended (section 2).
 - **The proof is part of what every build keeps, from the first release on**: an engine of a later build is still
