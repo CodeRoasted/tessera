@@ -6254,6 +6254,9 @@ class Service:
         if any(grant.lines for items in grants.values() for grant in items) or consumed:
             paths.add(movesfile.MOVES_FILE)
         tree.rewritable(sorted(paths, key=lambda path: path.encode("utf-8", "surrogateescape")))
+        for path, changes in [*edits.edits.items(), *_citation_edits(stale).items()]:
+            # Computed here and thrown away: a rewrite that cannot be made fails before any number is granted.
+            rewrite((self.worktree / path).read_bytes(), changes)
         layout.edits, layout.stale = edits, stale
         return layout
 
