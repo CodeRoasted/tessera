@@ -13,10 +13,10 @@ Status: running
 |---|---|---|---|
 | 1. Schema upgrade, judge | judge's material being prepared; `heph/schema-upgrade` not pushed yet | | |
 | 2. Renamed files, judge | judge's material being prepared; `heph/dated-places` not pushed yet | | |
-| 3. What falsifies a citation | contract being checked | `epic/check--falsified` | |
+| 3. What falsifies a citation | contract being checked (`epic/check--falsified`); a builder on findings 4 (conflict and fence), 31, 38 | `epic/check--falsified-build-a` | |
 | 4. The hook's one verdict | red tests being written from `contract/hook-one-verdict` | `epic/check--hook-tests` | |
 | 5. The rest of the audits | contract being decided | `epic/check--audits` | |
-| 6. Many registries | waits for piece 2 | | |
+| 6. Many registries | red tests being written; the build waits for piece 2 | `epic/check--many-tests` | |
 | 7. Search for a tree judged two ways | waits for 3 and 4 | | |
 
 ## Decisions
@@ -38,4 +38,4 @@ None yet.
 
 ## Next step
 
-Launch the designers, the tester of piece 4 and the preparation of the two judges; then the builders of piece 3.
+Seven workers run since 18:10 UTC: two designers (3, 5), testers (4, 6), a builder (3a), the instruments of the judges (1, 2; kept in the container only, `/home/user/lab/judge1` and `judge2`). As each contract ends: a reviewer of the knowledge, then testers for the clauses with no test, then builders. When `heph/schema-upgrade` or `heph/dated-places` stops moving: its judge. Piece 4 is built on top of piece 1.
