@@ -178,7 +178,7 @@ def write_notes(repo: Path, notes: Mapping[int, str]) -> None:
         write_lf(repo / note(n), text)
 
 
-# -- the Entry the ratchet's criterion holds at P -----------------------------------------------------------------------------
+# -- the Entry AC-598 holds at P -----------------------------------------------------------------------------
 
 TITLE = "# NOTE-1 — One"
 ALPHA = (words("ant", 159), words("bee", 140))
