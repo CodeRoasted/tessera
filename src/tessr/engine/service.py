@@ -68,7 +68,7 @@ from ..citations import naming
 from . import bounds as bounding
 from ..foundation.wire import coordinate_text, ledger_digest, marked
 from ..registries.converge import NO_WORD
-from ..registries.landed import LandedAbove, LandedNumbers
+from ..registries.granting import Given, LandedAbove, LandedNumbers
 from ..registries import (adoption, converge, drafted, drafts, fetchlines, ledger, moves as movesfile,
                           names as naming_rows)
 from ..registries.granted import committer_day, committer_instant
@@ -1399,9 +1399,9 @@ def _day_edits(registry: Registry, draft: drafts.Draft, piece: bytes, day: str
     return out
 
 
-def _claimed(grants: list[_Grant]) -> set[int]:
-    return {grant.candidate.number for grant in grants
-            if grant.candidate is not None and grant.candidate.number is not None}
+def _claimed(grants: list[_Grant]) -> frozenset[int]:
+    return frozenset(grant.candidate.number for grant in grants
+                     if grant.candidate is not None and grant.candidate.number is not None)
 
 
 def _numbered(registry: Registry, grants: list[_Grant], head: ledger.LedgerHead, landed: LandedNumbers | None
@@ -1625,8 +1625,8 @@ class _Landings:
         self._found: dict[tuple[str, str], LandedNumbers] = {}
         self._tip: str | None = None
 
-    def moved(self) -> None:
-        self._tip = None
+    def moved(self, tip: str | None = None) -> None:
+        self._tip = tip
 
     def of(self, key: str) -> LandedNumbers | None:
         registry = self.state.registries.get(key)
@@ -1641,27 +1641,50 @@ class _Landings:
             found = self._found[self._tip, key] = converge.landed(self.git, self.index, self.state, registry, self._tip)
         return found
 
-    def refusal(self, key: str, counter: int) -> TesseraError:
+    def refusal(self, key: str, counter: int, number: int, granted: str | None = None) -> TesseraError:
         """Its `next:` puts the condition first, since nothing in the clone tells a number written by hand from a grant
-        the Ledger lost: `tessr explain` says how to know, then the claim (ADR-26.2.21), or `reused` where the file is
-        gone."""
+        the Ledger lost: `tessr explain` says how to know, then what a record written by hand takes: the claim
+        (ADR-26.2.21); its number given back, where the act was granted that very one (`_given_back`); or `reused` where
+        the file is gone."""
         registry, found = self.state.registries[key], self.of(key)
-        number = max([*found.stated, *found.removed])
         entry, branch = registry.entry_id(number), self.state.default_ref
         added = converge.added_by(self.git, self.index, self.state, registry, number, found.tip)
-        if number in found.stated:
+        if number in found.removed:
+            written = (f"if it was written by hand, land it as reused: [registries.{key}.reused] {number} = "
+                       f"\"{found.removed[number]}\" in {REGISTRIES_FILE}")
+        elif granted is not None:
+            written = self._given_back(registry, found, number, granted)
+        else:
             claimed = resolution.claim(self.git, self.index, replace(self.state, coordinate=found.tip), {key: {number}},
                                        [registry.path])
             written = f"if it is a record written by hand, claim it: {claimed}"
-        else:
-            written = (f"if it was written by hand, land it as reused: [registries.{key}.reused] {number} = \"{found.removed[number]}\" in "
-                   f"{REGISTRIES_FILE}")
+        again = registry.entry_id(counter + 1)
         return fail("E-ALLOC-LANDED", ledger.ledger_ref(key),
                     f"{entry} landed on {branch} at {added[:12]}, above the ledger's counter {counter}: it was written by "
-                    f"hand, or the ledger lost its grant and {registry.entry_id(counter + 1)} may be given already",
-                    f"no number of {key} on {branch} above {counter}", entry,
+                    f"hand, or the ledger lost its grant and {again} may be given already" if number > counter else
+                    f"{entry} landed on {branch} at {added[:12]}, in {self._landed_at(registry, found, number)}, and no "
+                    "ledger entry holds it: it is that document's number",
+                    f"no number of {key} on {branch} above {counter}" if number > counter else
+                    f"a number {branch} states in no other document", entry,
                     f"if tessr gave {entry}, if it is a mistake, or if you do not know: tessr explain E-ALLOC-LANDED; "
                     f"{written}")
+
+    @staticmethod
+    def _landed_at(registry: Registry, found: LandedNumbers, number: int) -> str:
+        """The document in which the default branch states `number`, the first in byte order of several."""
+        return registry.repo_path(min(found.stated[number], key=lambda place: place.encode("utf-8", "surrogateescape")))
+
+    def _given_back(self, registry: Registry, found: LandedNumbers, number: int, granted: str) -> str:
+        """What gives `number` to the document that landed under it, after an act was granted it at `granted` (ADR-2.2,
+        *The number then goes to the document that landed*): the relink that records it there, the merge that brings the
+        file first; the merge alone where the Ledger records that very place."""
+        entry = registry.entry_id(number)
+        brought = partial(resolution.brought, self.git, self.index, replace(self.state, coordinate=found.tip),
+                          {registry.key: {number}})
+        if granted in found.stated[number]:
+            return f"if it is a record written by hand, {entry} is its number: {brought(f'tessr resolve {entry}')}"
+        relink = f"tessr relink {entry} {operand(self._landed_at(registry, found, number))} --now"
+        return f"if it is a record written by hand, give it its number: {brought(relink)}"
 
 
 def _judged_again(run: Callable[..., T]) -> Callable[..., T]:
@@ -2212,10 +2235,10 @@ class Service:
         tree = CommitTree(self.git, DEFAULT, state.coordinate)
         return lambda floor: naming.creation(self.git, self.index, state, tree, floor, state.coordinate)
 
-    def _registry(self, state: DesiredState, key: str, again: str) -> Registry:
+    def _registry(self, state: DesiredState, key: str, again: Callable[[], str]) -> Registry:
         """The registry `state` declares under `key`, else `E-MINT-REGISTRY`: for a key the working tree's
         configuration declares and the default branch's does not, saying so, its `next` the configuration landed and
-        then `again`, the command run again (ADR-32.2.11); in a project that declares no global registry, its `next`
+        then what `again` gives, the command run again (ADR-32.2.11); in a project that declares no global registry, its `next`
         the declaration of one (ADR-32.2.12); else naming the declared keys, the global registry's among them: each
         caller answered that key before, `mint`, `status` and `ledger reset` by taking it."""
         if key in state.registries:
@@ -2226,7 +2249,7 @@ class Service:
             raise fail("E-MINT-REGISTRY", key, f"{key} is declared in your working tree and not yet on "
                        f"{state.default_ref}", f"one of {declared}, as the default branch declares them",
                        f'"{key}", declared in the working tree alone',
-                       self._landing_then("Declare Tessera registries", remote, branch, again))
+                       self._landing_then("Declare Tessera registries", remote, branch, again()))
         if state.names is None:
             raise fail("E-MINT-REGISTRY", key, "unknown registry, and this project declares no global registry to "
                        "declare a name in", f"one of {declared}", f'"{key}"', GLOBAL_DECLARE_NEXT)
@@ -3214,7 +3237,7 @@ class Service:
                                 "line": row["line"] if row else None, "names": ended.get(number, [])})
             return {"registry": key, "coordinate": checking.stamp(self.git, tree, state), "entries": entries[offset:],
                     "configuration": configuration}
-        registry = self._registry(state, key, f"tessr status {operand(key)}")
+        registry = self._registry(state, key, lambda: f"tessr status {operand(key)}")
         judgement = graph.judgements[key]
         entries = []
         for number in sorted(judgement.entries):
@@ -4732,13 +4755,14 @@ class Service:
         held = {kind: self.git.refs(prefix) for kind, prefix in namespaces.items()}
         tracking = _tracking(remote, branch)
         tracked = self.git.resolve(tracking)
-        listed = self.git.run("ls-remote", remote, f"refs/heads/{branch}", *(f"{prefix}*" for prefix in sources.values()))
+        listed = self.git.run("ls-remote", remote, f"refs/heads/{branch}", ledger.CLEARED_REF,
+                              *(f"{prefix}*" for prefix in sources.values()))
         if listed.returncode != 0:
             raise _unreached(remote, "reading the default branch and the ledgers failed", listed, again)
         found: dict[str, str] = {}
         for line in listed.text.splitlines():
             oid, _, name = line.partition("\t")
-            if name == f"refs/heads/{branch}" or any(name.startswith(prefix) for prefix in sources.values()):
+            if name in (f"refs/heads/{branch}", ledger.CLEARED_REF) or any(name.startswith(prefix) for prefix in sources.values()):
                 found[name] = oid
         if found:
             brought = self.git.run("fetch", "--no-auto-maintenance", "--no-write-fetch-head", "--refmap=", remote,
@@ -4750,7 +4774,8 @@ class Service:
                 raise fail("E-ALLOC-REMOTE", ", ".join(moved), "the remote refs moved while the plan read them",
                            "the commits git ls-remote listed", "other commits after the fetch",
                            f"plan it again: {again}")
-        read: dict[str, str | None] = {tracking: found.get(f"refs/heads/{branch}")}
+        read: dict[str, str | None] = {tracking: found.get(f"refs/heads/{branch}"),
+                                       ledger.cleared_ref(remote): found.get(ledger.CLEARED_REF)}
         now: dict[str, dict[str, str]] = {}
         for kind, prefix in namespaces.items():
             now[kind] = {prefix + name[len(sources[kind]):]: oid for name, oid in found.items()
@@ -4822,7 +4847,7 @@ class Service:
                     raise _also_global(request.registry, whole)
                 if request.aliases or request.into is not None:
                     raise _global_only(state, request.registry)
-                reg = self._registry(state, request.registry, self._mint_again(
+                reg = self._registry(state, request.registry, partial(self._mint_again,
                     replace(whole, provisional=typed[members[0]].provisional)))
                 kept = set(planned.get(reg.key, ()))
                 try:
@@ -5157,7 +5182,7 @@ class Service:
             raise fail("E-CLI-USAGE", "--provisional", "a provisional mint writes its draft and grants nothing, so it has "
                        "no plan", "--provisional or --plan", "both",
                        "drop --plan; to see the ids its drafts would get: tessr sync --plan")
-        reg = self._registry(state, request.registry, self._mint_again(request))
+        reg = self._registry(state, request.registry, partial(self._mint_again, request))
         units, _ = _batches([request])
         rows: set[str] = set()
         render = None
@@ -5177,7 +5202,7 @@ class Service:
             if head is None:
                 self._planned_start(state, [reg.key])
                 head = self._simulated_initial(state, reg)
-            above = allocator.landed_refusal(reg.key, head, (head.counter + 1,))
+            above = allocator.next_landed(reg.key, head)
             if above is not None:
                 raise above
             numbering = self._other_numbering(state, reg, head, request.command(reg.key))
@@ -6136,7 +6161,7 @@ class Service:
         waiting = allocator.local_ledgers() if not state.local_mode else {}
         missing = frozenset(key for key in state.ledger_keys() if key not in view and key not in waiting)
         above = [key for key, head in self._heads(state, view).items() if head is not None
-                 and allocator.landed_refusal(key, head, (head.counter + 1,)) is not None]
+                 and allocator.next_landed(key, head) is not None]
         if not missing and not above:
             return missing
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
@@ -6145,10 +6170,12 @@ class Service:
         grants = self._grants(state, tree, judgements)[0]
         self._name_candidates(state, tree, judgements, grants)
         for key in above:
-            refused = allocator.landed_refusal(key, heads[key], (
-                number for _, number, fresh in _numbered(state.registries[key], grants.get(key, []), heads[key],
-                                                         allocator.landings.of(key)) if fresh),
-                _claimed(grants.get(key, [])))
+            items = grants.get(key, [])
+            numbered = _numbered(state.registries[key], items, heads[key], allocator.landings.of(key))
+            refused = allocator.landed_refusal(key, heads[key], Given(
+                {number: grant.candidate.locator if grant.candidate is not None else ""
+                 for grant, (_, number, fresh) in zip(items, numbered) if fresh},
+                _claimed(items)))
             if refused is not None:
                 raise refused
         written = set(grants)
@@ -7487,7 +7514,8 @@ class Service:
             if plan_only:
                 floor = floors[registry.prefix].counter if registry.prefix in floors else None
                 rows = plan.assign(heads[key], registry.counter_start, floor)
-                refused = allocator.landed_refusal(key, heads[key], (row.number for row in rows), plan.claimed)
+                refused = allocator.landed_refusal(key, heads[key], Given({row.number: row.locator for row in rows},
+                                                                          plan.claimed))
                 if refused is not None:
                     raise refused
                 ledger_at, counter_at = heads[key].commit or None, heads[key].counter
@@ -10836,7 +10864,7 @@ class Service:
         state = self.desired()
         registry = state.names if state.names is not None and request.registry == state.names.key else \
             self._registry(state, request.registry,
-                           f"tessr ledger reset {operand(request.registry)}{' --plan' if plan_only else ''}")
+                           lambda: f"tessr ledger reset {operand(request.registry)}{' --plan' if plan_only else ''}")
         resetter = self.resetter(state)
         if plan_only:
             return {**resetter.plan(request, registry).json, "configuration": self._configuration(state)}

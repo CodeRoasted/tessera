@@ -18,10 +18,10 @@ from ..foundation.gitio import Git, stripped
 from . import ledger
 from .adoption import floor_error, portability_error, refused_name_error
 from .allocator import Allocator, ConvergenceRefusal, converging
-from .entries import history_digest, judge, shallow_error, stated_numbers
+from .entries import history_digest, judge, shallow_error, stated_numbers, stated_places
 from .forks import forked_next, holder_next
 from .granted import committer_day, next_commit_day
-from .landed import LandedNumbers
+from .granting import LandedNumbers
 from .index import DerivedIndex
 from .names import Creation
 from .trees import DEFAULT, CommitTree, Tree, history_cut
@@ -302,16 +302,10 @@ def stated_history(git: Git, index: DerivedIndex, registry: Registry, base: str,
     the history is empty. Kept in the derived index under `base`, the horizon and the storage table, so a later read
     at the same `base` starts none; `cut`, the digest of what cuts the history of a caller that reads it all the same
     (`landed`), is part of that key."""
-    key = {"base": base, "path": registry.path, "template": registry.template.source,
-           "prefixes": list(registry.prefixes), "exclude": list(registry.exclude),
-           **({"start": start} if start is not None else {}), **({"cut": cut} if cut is not None else {}),
-           **({"reused": [[number, commit] for number, commit in registry.reused]} if registry.reused else {})}
-    stored = index.get(REMOVED_KIND, key)
+    key = _history_key(registry, base, start, cut)
+    stored = _kept(index, key)
     if stored is not None:
-        return {"removed": {int(number): tuple(found) for number, found in stored["removed"].items()},
-                "present": {int(number): path for number, path in stored["present"].items()},
-                "conflicts": {int(number): tuple(found) for number, found in stored.get("conflicts", {}).items()},
-                "unwaived": {int(number): commit for number, commit in stored.get("unwaived", {}).items()}}
+        return stored
     view = git.history()
     held: dict[int, set[str]] = {}
     cuts: dict[str, list[int]] = {}
@@ -382,16 +376,19 @@ def stated_history(git: Git, index: DerivedIndex, registry: Registry, base: str,
 
 def landed(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, tip: str) -> LandedNumbers:
     """What `tip` shows of `registry`. Each read is kept in the derived index, the tree's by its object, the history's by
-    `tip`, and by what cuts it in a shallow or grafted clone, where it shows what it holds."""
+    `tip`, and by what cuts it in a shallow or grafted clone, where it shows what it holds: so a grant pays the reads once
+    per commit that lands. A history read whole is asked for first, since `tip` names it whatever the clone holds now."""
     spec = f"{tip}:{registry.object_path}"
     found = git.object_ids([spec])[spec]
-    stated = stated_numbers(git, index, registry, *found) if found is not None else set()
+    stated = stated_places(git, index, registry, *found) if found is not None else {}
     if registry.is_file:
-        return LandedNumbers(tip, frozenset(stated), {})
+        return LandedNumbers(tip, stated)
     start = _held_start(git, state)
-    cut = history_digest(git) if history_cut(git, tip, state.horizon) is not None else None
-    history = stated_history(git, index, registry, tip, start, cut)
-    return LandedNumbers(tip, frozenset(stated), {number: commit for number, (commit, _, _) in history["removed"].items()})
+    history = _kept(index, _history_key(registry, tip, start))
+    if history is None:
+        cut = history_digest(git) if history_cut(git, tip, state.horizon) is not None else None
+        history = stated_history(git, index, registry, tip, start, cut)
+    return LandedNumbers(tip, stated, {number: commit for number, (commit, _, _) in history["removed"].items()})
 
 
 def added_by(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, number: int, tip: str) -> str:
@@ -404,6 +401,25 @@ def _held_start(git: Git, state: DesiredState) -> str | None:
     """The start in force where this clone holds it; None in a shallow clone cut above it, whose boundary ends each read
     before it would."""
     return state.horizon if state.horizon is not None and git.has_commit(state.horizon) else None
+
+
+def _history_key(registry: Registry, base: str, start: str | None, cut: str | None = None) -> dict[str, Any]:
+    """The key of `stated_history`'s record."""
+    return {"base": base, "path": registry.path, "template": registry.template.source,
+            "prefixes": list(registry.prefixes), "exclude": list(registry.exclude),
+            **({"start": start} if start is not None else {}), **({"cut": cut} if cut is not None else {}),
+            **({"reused": [[number, commit] for number, commit in registry.reused]} if registry.reused else {})}
+
+
+def _kept(index: DerivedIndex, key: dict[str, Any]) -> dict[str, dict[int, Any]] | None:
+    """`stated_history`'s answer as the derived index keeps it under `key` (`_stored`), None when it keeps none."""
+    stored = index.get(REMOVED_KIND, key)
+    if stored is None:
+        return None
+    return {"removed": {int(number): tuple(found) for number, found in stored["removed"].items()},
+            "present": {int(number): path for number, path in stored["present"].items()},
+            "conflicts": {int(number): tuple(found) for number, found in stored.get("conflicts", {}).items()},
+            "unwaived": {int(number): commit for number, commit in stored.get("unwaived", {}).items()}}
 
 
 def _stored(index: DerivedIndex, key: dict[str, Any], removed: dict[int, tuple[str, str, str]],
@@ -1215,7 +1231,7 @@ def _adopt_projection(allocator: Allocator, key: str, first: Initial, heads: dic
         built = allocator.child(head, first.counter, list(first.rows), ledger.adopt_op(numbers),
                                 f"Adopt {', '.join(first.adopted)} into {key}\n",
                                 dates={row.number: first.day for row in first.rows if first.day is not None},
-                                claimed=[row.number for row in first.rows])
+                                claimed=frozenset(row.number for row in first.rows))
         return built, built.commit
 
     commit, _ = allocator.write({key: compute}, heads)[key]

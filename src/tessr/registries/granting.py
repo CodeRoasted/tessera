@@ -1,0 +1,114 @@
+"""What an act may give in a Registry (ADR-2.2): the one place where the numbers it gives are compared with the counters on
+record, with the numbers that landed on the default branch, and with the places the Ledger holds. The allocator asks
+it for every commit it builds and for every read-back (`Allocator.child`, `Allocator.write`), so no caller compares."""
+
+from __future__ import annotations
+
+from collections.abc import Collection, Iterable, Iterator, Mapping
+from dataclasses import dataclass, field
+from itertools import count
+from typing import Protocol
+
+from ..config.template import fold_key
+from ..foundation.errors import TesseraError
+from .ledger import RELEASED, Row
+
+
+@dataclass(frozen=True)
+class Given:
+    """The numbers one act gives in a Registry: `places`, the locator each is given to; `claimed`, those the documents it
+    adopts state, none for a number the counter gave; `gone`, those it records removed, which it gives to no document."""
+
+    places: Mapping[int, str]
+    claimed: frozenset[int] = frozenset()
+    gone: frozenset[int] = frozenset()
+
+@dataclass(frozen=True)
+class LandedNumbers:
+    """The numbers the default branch's commit `tip` shows of one Registry: `stated`, those its tree states in the
+    storage, each with the locators that state it, and `removed`, those its history down to the start in force stated and
+    no file of `tip` does, each with the commit that removed it (`converge.landed`); none for a File registry."""
+
+    tip: str
+    stated: Mapping[int, tuple[str, ...]]
+    removed: Mapping[int, str] = field(default_factory=dict)
+
+    def above(self, counter: int) -> int | None:
+        """The greatest number above `counter`, None when there is none."""
+        greatest = max([counter, *self.stated, *self.removed])
+        return greatest if greatest > counter else None
+
+    def elsewhere(self, given: Given) -> int | None:
+        """The greatest number of `given` that `tip` states in another document than the one it is given to: a claimed one
+        at another place, and one the counter gave at any. None when there is none."""
+        return max((number for number, place in given.places.items() if number in self.stated
+                    and number not in given.gone and not (number in given.claimed and place in self.stated[number])), default=None)
+
+    def stops(self, given: Given, counter: int) -> int | None:
+        """The number that landed for which an act may not give `given` on a Ledger at `counter`, None when it may: the
+        greatest above the counter, where one is given at or below it and the act does not claim it where it landed; else
+        one given elsewhere than it landed."""
+        greatest = self.above(counter)
+        if greatest is not None and any(counter < number <= greatest for number in given.places) and not (
+                greatest in given.gone or greatest in given.claimed and given.places.get(greatest) in self.stated.get(greatest, ())):
+            return greatest
+        return self.elsewhere(given)
+
+    def overtakes(self, given: Given, counter: int) -> int | None:
+        """The number that landed for which `given`, granted, is given to nobody: `counter` is the one the grant's
+        read-back shows. None when it stands."""
+        elsewhere = self.elsewhere(given)
+        return elsewhere if elsewhere is not None else self.above(counter)
+
+
+class Landings(Protocol):
+    """What a grant asks of the default branch (`Allocator`)."""
+
+    def of(self, key: str) -> LandedNumbers | None:
+        """What the default branch, as the last fetch left it, shows of the Registry `key`; None for a Ledger whose
+        numbers no storage states, the Global registry's."""
+
+    def moved(self, tip: str | None = None) -> None:
+        """A fetch ran: the default branch is at `tip`, read again when None."""
+
+    def refusal(self, key: str, counter: int, number: int, granted: str | None = None) -> TesseraError:
+        """`E-ALLOC-LANDED` of a grant on the Ledger `key` at `counter`, for `number`, which landed; `granted`, the locator
+        the Ledger now records it at, where the refused act gave that very number."""
+
+
+class LandedAbove(TesseraError):
+    """`E-ALLOC-LANDED`; `settled`, whether the run fetched again before it, so that no ref read a moment before another
+    makes it (ADR-2.2)."""
+
+    def __init__(self, refused: TesseraError, settled: bool = False):
+        super().__init__(refused.diagnostics[0])
+        self.settled = settled
+
+
+def following(counter: int, passed: Collection[int] = ()) -> Iterator[int]:
+    """The numbers a grant gives above `counter`, in order, those of `passed` over."""
+    return (number for number in count(counter + 1) if number not in passed)
+
+
+class Places:
+    """The places one Registry's Entries hold (ADR-2.2, *A place holds one Entry*): each row's locator under full case
+    folding and NFC, a released row's left out."""
+
+    def __init__(self, rows: Iterable[Row]):
+        self._held = {fold_key(row.locator): row for row in rows if row.state != RELEASED}
+
+    def holder(self, locator: str) -> Row | None:
+        """The row that holds the place `locator`, None when it is free."""
+        return self._held.get(fold_key(locator))
+
+    def taken(self, rows: Iterable[Row]) -> tuple[Row, Row] | None:
+        """The first of `rows`, new rows of one commit, whose place an Entry holds, a row before it in the same commit
+        included, with that Entry's row; None when each place is free."""
+        added: dict[str, Row] = {}
+        for row in rows:
+            key = fold_key(row.locator)
+            holder = self._held.get(key) or added.get(key)
+            if holder is not None:
+                return row, holder
+            added[key] = row
+        return None
