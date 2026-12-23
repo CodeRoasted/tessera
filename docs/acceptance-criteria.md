@@ -15689,8 +15689,17 @@ A remote holds the Ledger of `wip`, a table Registry keyed by its text in `docs/
   this row a number of its own, change its title, edit line 2 of .tessera/moves to its new key, then grant it: tessr
   sync; if WIP-1 is this very row, delete that line`. Its first action done, `tessr check` exits 0 and the validation
   gives `WIP-2`.
-- **One commit.** Two rows whose keys are equal under full case folding and NFC, granted by one validation or one
-  adoption, are refused the same way, and neither is given a number.
+- **A draft committed before its place changed.** So it is where that draft was committed first: `tessr check` exits 0
+  before the validation and after its commit, and `tessr resolve WIP-1` is refused `E-RESOLVE-PENDING`. So it is for
+  `docs/dec/loose.md`, drafted in `b` and adopted as `DEC-1` in `a`, then moved in `b` to `docs/dec/other.md`, edited or
+  not, with its line edited: the validation gives it `DEC-2`. So it is for a name of the Global registry, changed in its
+  row and in its line. Where `b` has merged the row of `WIP-1`, then deletes it, `WIP-1` is `E-ENTRY-UNBOUND`.
+- **A plan is refused where its act is.** `tessr mint wip "fix, login" --plan` is refused `E-MINT-EXISTS`, the `--plan`
+  of that adoption `E-ADOPT-KNOWN`, with the lines of the act, and neither announces a number. In a tree that drafts,
+  the mint drafts, so neither it nor its plan is refused.
+- **One commit.** Two rows of one key, `Straße plan` and `STRASSE plan`, are refused `E-ADOPT-DUPLICATE` at each row, by
+  `tessr adopt` and by `tessr sync` over their two `draft` lines. Two files whose paths are equal under full case folding
+  and NFC are refused `E-ADOPT-CASE` at each. None is given a number.
 - **A path another Entry was moved to.** `DEC-1` stands at `docs/dec/DEC-2.md`, moved there by a rename that landed. A
   mint that would write that path gives no number, and is refused `E-ALLOC-LANDED`.
 - **Case and accents.** With `docs/dec/dec-002-five.md` tracked, a validation that would write `DEC-002-five.md` is

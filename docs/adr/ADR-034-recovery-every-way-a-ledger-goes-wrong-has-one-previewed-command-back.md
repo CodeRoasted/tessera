@@ -457,6 +457,14 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     and edit its line, so that sync grants it a number of its own, or, where that Entry is this very file, to
     delete the line. For a row keyed by its
     text, the `next:` changes its title and the key in its line (ADR-2.2).
+  - **A commit that holds a place under a `draft` line shows the draft there, not the Entry**, for a file, a row and a
+    declared name alike, unless the `map` gives the line's id that Entry's number. The index reads the same. An Entry
+    that the history shows at its place in no other way is pending in that tree, neither unbound nor followed (ADR-5.2).
+    The Moves file's history is read only for an Entry gone from a place that the history held.
+    **What breaks if this is wrong:** a draft of `docs/dec/loose.md` is committed, another clone adopts its own file
+    there as `DEC-1`, and the drafter does what the `next:` says. The moved file is then read as `DEC-1`, `tessr check`
+    finds nothing, and the validation gives it no number: `DEC-1` means two documents. For a row, the check refuses
+    `E-ENTRY-UNBOUND`, and its `next:` offers to relink the other clone's number to the drafter's row.
   - An act with `--now` that grants a locator a `draft` line of its own tree names grants that line's
     Provisional id and writes its `map` line, for a name too: a teammate who adopts the drafter's file on the
     drafter's branch leaves the line inert, not in conflict.
