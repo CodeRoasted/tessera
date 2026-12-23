@@ -532,8 +532,8 @@ the Knowledge graph holds that edge.
 - **The engine carries a matcher of its own.** It cannot use Python's regular-expression library, which
   backtracks. One implementation serves a clone and an imported Knowledge base (ADR-30.2.6).
 - **The passage score has two users** (ADR-35.2.3). A change to it changes the packet's order and `find`'s.
-- **A Registry that declares no field gets little from stage 3.** On this repository on 2026-12-06, the decision
-  records and the criteria declare none. The field `Build` is their first (ADR-1.2).
+- **A Registry that declares no field gets little from stage 3.** In this repository the decision records declare none,
+  and the criteria declare one, `Status` (ADR-1.2).
 - **`find` is measured again when it is built.** The briefing measurements of December 2026 ran a prototype whose
   parts reached by `follow` stood among the hits, and whose patterns ran on a backtracking library. The built read
   is measured on the same tasks before the kit tells an agent to use it first.

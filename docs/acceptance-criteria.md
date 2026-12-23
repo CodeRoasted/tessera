@@ -12309,28 +12309,32 @@ built` in the lead of 2.1, and `ADR-2` writes no line:
 - `tessr setup detect --shape` proposes neither key;
 - `tessr check --propose` and `tessr find` read the same value for every node above.
 
-## AC-509 — The decision records and criteria of Tessera state their build state in the field Build; no document of either holds the prose mark outside a code span, and no test reads it
+## AC-509 — Every criterion of Tessera is cited by a test or holds the word postponed, never both
 
-Decided, not built: build state as the declared field `Build`, proved by tests of this repository's own suite.
+Decided, not built: the state of a criterion computed from its tests, proved by a test of this repository's own suite.
 
-- The configuration declares `Build` on the shapes of `adr` and of `acceptance`: an `enum` of `decided` and `built`,
-  not required, with `default = "built"` and `inherit = true`.
-- No document of `docs/adr` or of `docs/acceptance-criteria.md` holds `not built` outside a code span.
-- No file under `tests` or `tools` holds the prose mark as a string a test compares with a document's text.
-- A criterion whose `Build` is `decided` and that a test names fails the suite, and so does a criterion whose
-  `Build` is `built` and that no test names, the criteria that are documents aside; the suite reads the values from
-  `tessr find acceptance --where 'Build = decided' --json`.
-- `tessr check --tree default` exits 0.
+A test cites a criterion in a line `# refs:` under its header or its class's, by the criterion's id or by the Address
+of one of its clauses, which counts for the whole criterion. A test's name, a docstring and any other comment cite
+nothing. A criterion is postponed when its field `Status`, which the shape of `acceptance` declares as an `enum` of the
+one value `postponed`, not required, holds that value. The suite reads the field as `tessr find` does.
 
-## AC-510 — A decision part marked decided whose every citing criterion is built fails the suite of Tessera
+- A criterion with no field that a test cites passes: it is built.
+- A criterion with the field that no test cites passes: it is postponed.
+- A criterion with no field that no test cites fails the suite, which names it as forgotten. A criterion met by a
+  published document, which the suite lists with its reason, passes.
+- A criterion with the field that a test cites fails the suite, which names it and the test.
+- Each of the four is proved on planted criteria, one of them cited by a clause's Address alone.
+- `tessr check --tree staged` refuses `**Status:** built` in a criterion, `E-SHAPE-FIELD`.
 
-Decided, not built: the stale mark on a decision, proved by a test of this repository's own suite.
+## AC-510 — No document of Tessera says in prose what is built, and the word postponed stands on a whole criterion alone
 
-The suite reads the parts of `adr` whose `Build` is `decided` from `tessr find`, and for each the criteria that cite
-it or a section under it from `tessr brief`. It fails, naming the part, when a part marked `decided` has at least
-one citing criterion and every citing criterion's `Build` is `built`. A part that no criterion cites does not fail
-it. On a copy of the tree where the last `decided` criterion of one part is set to `built`, the test fails and
-names that part; with the part's own line set to `built`, it passes.
+Decided, not built: no mark in prose, proved by a test of this repository's own suite.
+
+- No document of a declared Registry holds, outside code, `decided, not built` or `decided and not built`, in any case
+  and across a line break.
+- In `docs/acceptance-criteria.md`, every line that opens with `**Status:**`, after a list marker or not, is the field
+  of its criterion. One inside a clause, where no reader takes it for a field, fails the suite, which names the line.
+- On a copy of the tree with either planted in one document, the test fails and names the file and the line.
 
 ## AC-511 — The follow option of find adds, after the hits, the parts one Citation away from them, each with how it was reached, under caps of its own
 

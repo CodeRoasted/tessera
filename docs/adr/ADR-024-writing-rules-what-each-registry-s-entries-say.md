@@ -36,6 +36,9 @@ history.
   - **A reason is reference when it tells the reader what they will meet**: "so the next command starts it
     again". A reason that says why this design beat another is a decision: it lives in its ADR, and the guide
     cites that section.
+- **Build state is neither, and no prose states it** (RUL-198). Whether something is built is computed from the tests
+  that cite its criterion. No Entry says `decided, not built`, "not yet built" or `built on <date>`. The one word written
+  is `postponed`, on a criterion (ADR-1.2).
 
 ### 2.2. The User guide: reference, and no history
 
@@ -160,7 +163,7 @@ that knowledge. Whether the rule becomes hard is ruled when they exist.
   - **No output.** Nothing `tessr` prints is quoted, save an error code or the few words of a message by which a
     reader recognises their situation.
   - **Nothing unbuilt.** A case is reference (section 2.1): it states what the current build does, and is rewritten
-    when the behaviour changes. It names no command and no behaviour that is decided and not built, and writes no
+    when the behaviour changes. It names no command and no behaviour that the build does not carry, and writes no
     "soon" and no "not yet". Where the build offers nothing, the answer says so first, then what remains.
   - **Every answer points**, and to the place that holds what the answer left out, never to a neighbouring topic.
     A sentence that restates the place it points to is cut.

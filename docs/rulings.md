@@ -1490,7 +1490,7 @@ section "Two towers".
 4. **`AC-142` is retired**: it records a measurement, not a requirement.
 5. **The nineteen mechanical inconsistencies an audit of the registries found are corrected** as that audit proposed.
 
-   One of them gave the decision records a single convention for build state (ADR-1.2), which RUL-198 restates as the declared field `Build`.
+   One of them gave the decision records a single convention for build state (ADR-1.2), which RUL-198 replaces: build state is computed, and a decision record holds none.
 
 **Informs:** RUL-139; RUL-147; RUL-155; RUL-159; RUL-164.
 
@@ -1960,7 +1960,7 @@ The review is advice. It blocks nothing and writes nothing into a Registry, and 
 
 **Informs:** RUL-155; RUL-161; RUL-171; ADR-30; ADR-33.2.8; ADR-33.2.9.
 
-## RUL-198 — tessr find is opened: a read of one Registry a query, filtered by what its configuration declares, in a repository and over a Knowledge base file; build state becomes a declared field
+## RUL-198 — tessr find is opened: a read of one Registry a query, filtered by what its configuration declares, in a repository and over a Knowledge base file; build state is computed from the tests, and the one word written is postponed
 
 **Date:** 2026-12-06.
 
@@ -1983,12 +1983,19 @@ The review is advice. It blocks nothing and writes nothing into a Registry, and 
    them.
 6. **The Entry shape gains two keys, `inherit` and `default`.** A field read from front matter is decided when the
    first repository that writes its fields there is adopted.
-7. **Build state becomes a declared field, `Build`**, on the decision records and the criteria, in place of the
-   prose mark. It is written on an Entry or a heading alone: a list item that is decided and not built gets a
-   heading, and with it an Address. RUL-166's point 5 is rewritten to say so. The mark stays until the migration
-   that replaces it.
-8. **What reminds a pull request to update the records** is two tests of this repository's own suite, then an
-   advisory tier of the consistency review. The product gains no notice for it now.
+7. **A state that the graph can compute is never written in prose.** Whether a criterion is built is computed from the
+   tests that cite it. One word is written, `postponed`, on a criterion, because it states an intention that the graph
+   cannot know. A test of this repository's own suite judges the rest:
+   - nothing written and a test cites it: built;
+   - `postponed` and no test cites it: postponed, on purpose;
+   - nothing written and no test cites it: forgotten, and refused;
+   - `postponed` and a test cites it: a false mark, and refused.
+
+   Whether a test proves what it cites stays a reviewer's judgement. A decision record, a ruling and a guide hold no
+   mark: what they say is as built as the criteria they cite. A clause whose build has not come becomes a criterion of
+   its own. The mark in prose stays until the migration that replaces it.
+8. **What reminds a pull request to update the records** is the test of point 7, then an advisory tier of the
+   consistency review. The product gains no notice for it now.
 9. **`find` follows one hop along citations, on request.** It walks local citations of an Address and links,
    between two entries, never a declared name and never a foreign Citation. The parts it reaches stand in a list
    of their own after the hits, each with how it was reached, under caps of their own.
@@ -1997,9 +2004,10 @@ The review is advice. It blocks nothing and writes nothing into a Registry, and 
     measurements behind these three sentences stay private (RUL-170, point 4).
 
 The decisions rest on the briefing measurements of December 2026, made with four prototypes on this repository's own
-records and on a public corpus of numbered documents. Nothing here is built.
+records and on a public corpus of numbered documents.
 
-**Informs:** RUL-157; RUL-166; RUL-170; ADR-36; ADR-1.2; ADR-12.2; ADR-21.2; ADR-26.2.1; ADR-30; ADR-35.2.3.
+**Informs:** RUL-157; RUL-166; RUL-170; ADR-36; ADR-1.2; ADR-12.2; ADR-21.2; ADR-24.2.1; ADR-26.2.1; ADR-30;
+ADR-35.2.3.
 
 ## RUL-199 — Adopting public repositories: a reused number is declared so, a nested Registry is declared by commands, number 0 and one numbering across folders stay limits, and a Registry may declare its id width
 
