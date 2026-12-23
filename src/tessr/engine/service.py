@@ -405,14 +405,21 @@ def _spread(found: dict[int, TesseraError], owners: list[int], pending: list[int
 
 def _folded(requests: list[MintRequest], owners: list[int],
             outcomes: list[dict[str, Any] | TesseraError | None]) -> list[dict[str, Any] | TesseraError]:
-    """One outcome per request from its units' outcomes (`_batches`): the first refusal among them; else, without
-    `--also`, its one Entry; else the Entry of its own title with `also`, the Entries of its `--also` titles in
+    """One outcome per request from its units' outcomes (`_batches`): the first refusal among them, and once numbers were
+    granted (`E-MINT-WRITE`, `E-ALLOC-MARK`) every one, since each names its own, the first one's message naming each
+    Entry of the batch that was written (ADR-2.2); else, without `--also`, its one Entry; else the Entry of its own title with `also`, the Entries of its `--also` titles in
     order."""
     folded: list[dict[str, Any] | TesseraError] = []
     for index, request in enumerate(requests):
         mine = [outcome for outcome, owner in zip(outcomes, owners) if owner == index]
         refused = next((outcome for outcome in mine if isinstance(outcome, TesseraError)), None)
-        if refused is not None:
+        told = [error for outcome in mine if isinstance(outcome, TesseraError) for error in outcome.diagnostics]
+        if request.also and any(error.code in ("E-MINT-WRITE", "E-ALLOC-MARK") for error in told):
+            written = ", ".join(f"{outcome['id']} {outcome['path']}" for outcome in mine if isinstance(outcome, dict))
+            if written:
+                told[0] = replace(told[0], message=f"{told[0].message}; written: {written}")
+            folded.append(_single(told))
+        elif refused is not None:
             folded.append(refused)
         elif request.also:
             folded.append({**mine[0], "also": mine[1:]})
@@ -1126,6 +1133,18 @@ def _unwritten(granted: str, location: str, what: str, expected: str, found: OSE
     return fail("E-SYNC-CONFLICT", location, f"{what} after {granted} were granted; they stay granted and "
                 "sync stops here", expected, found if isinstance(found, str) else _os_error(found),
                 f"fix the cause, then {again}")
+
+
+def _entry_unwritten(entry_id: str, path: str, line: bytes, failed: OSError, row: bool = False) -> TesseraError:
+    """`E-MINT-WRITE` (ADR-2.2): `entry_id` is granted, and its file at `path`, or its row there, could not be written.
+    `line`, what a mint writes, its first line kept, stands in `expected` alone: a title may hold the text of a
+    command, which no `next:` repeats."""
+    first = line.split(b"\n", 1)[0].decode("utf-8").rstrip("\r")
+    expected, by_hand = ((f'in {path}, the row "{first}"', f"the row expected above in {path} by hand") if row else
+                         (f'a file at {path} whose first line is "{first}"',
+                          f"{path} by hand with the first line expected above"))
+    return fail("E-MINT-WRITE", path, f"{entry_id} is granted, and {path} could not be written", expected,
+                _os_error(failed), f"fix the cause, then write {by_hand}")
 
 
 def _os_error(failed: OSError) -> str:
@@ -5024,6 +5043,8 @@ class Service:
             self._write_declaring_row(registry, target, row, f"; {entry_id} stays owned")
         except TesseraError as exc:
             return exc
+        except OSError as failed:
+            return _entry_unwritten(entry_id, target, row, failed, row=True)
         return {"plan": False, "id": entry_id, "number": number, "address": entry_id, "path": target,
                 "provisional": False, "ledger": commit, "names": [item.to_json() for item in previews]}
 
@@ -5420,7 +5441,12 @@ class Service:
         oversized = _oversized_error(path, f"; {minted.entry_id} stays owned")
         if oversized is not None:
             return oversized
-        if not _write_new(self.worktree / path, reg.entry_bytes(minted.number, title, minted.day)):
+        data = reg.entry_bytes(minted.number, title, minted.day)
+        try:
+            created = _write_new(self.worktree / path, data)
+        except OSError as failed:
+            return _entry_unwritten(minted.entry_id, path, data, failed)
+        if not created:
             return fail("E-MINT-EXISTS", path, f"{minted.entry_id} is granted, and the file already at its path is now "
                         f"its document", "no file at the entry path", "an existing file",
                         f"keep it as {minted.entry_id}, or move it away and retire {minted.entry_id}")
@@ -5502,7 +5528,8 @@ class Service:
     def _write_file_row(self, reg: Registry, data: bytes | None, entry_id: str, title: str, owned: str,
                         granted: str | None = None) -> str:
         """Write one row carrying `entry_id` (final or provisional) and return its key; a heading row carries its
-        shape's skeleton, a `granted` field filled with `granted` (None for a provisional row)."""
+        shape's skeleton, a `granted` field filled with `granted` (None for a provisional row). A write that fails is
+        `E-MINT-WRITE` where the number is granted (`owned` says so), else raised."""
         form = reg.rows
         full = self.worktree / reg.path
         keys = set(self.index.rows(data, reg).keys())
@@ -5523,9 +5550,14 @@ class Service:
         if key in keys:
             raise fail("E-MINT-EXISTS", f"{reg.path}#{key}", f"a row with this key already exists{owned}",
                        "a key no row of the file has", f"the row {key}", "remove or rename the existing row")
-        full.parent.mkdir(parents=True, exist_ok=True)
-        mode = stat.S_IMODE(full.stat().st_mode) if full.exists() else 0o644
-        write_atomic(full, after, mode=mode)
+        try:
+            full.parent.mkdir(parents=True, exist_ok=True)
+            mode = stat.S_IMODE(full.stat().st_mode) if full.exists() else 0o644
+            write_atomic(full, after, mode=mode)
+        except OSError as failed:
+            if not owned:
+                raise
+            raise _entry_unwritten(entry_id, reg.path, row, failed, row=True) from failed
         return key
 
     def _provisional_outcome(self, reg: Registry, title: str) -> dict[str, Any] | TesseraError:
