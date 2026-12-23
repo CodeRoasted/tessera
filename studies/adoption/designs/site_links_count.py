@@ -331,9 +331,11 @@ def guess(name):
             continue
         total += 1
         folder = posixpath.dirname(path)
-        while folder:
-            if any(p in tree.paths for p in candidates(tree, path, destination, rule, folder)):
-                votes[folder] += 1
+        while True:
+            if any(p in tree.paths for p in candidates(tree, path, destination, rule, folder or ".")):
+                votes[folder or "."] += 1
+            if not folder:
+                break
             folder = posixpath.dirname(folder)
     print(f"{name}: {total} refused links start with /; {votes.most_common(3)}", flush=True)
 
