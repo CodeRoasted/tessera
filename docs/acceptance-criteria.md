@@ -15283,3 +15283,187 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
   declared field.
 - A declared field of another kind, such as a `date`, stands in none of these answers.
 - Over an import of the fixture, each answer is the same. Where the view withholds the field's line, no value is.
+
+## AC-draft-77aa66-2 — tessr init answers from file names alone where nothing is numbered, and opens no document before that answer
+
+Decided, not built.
+
+The fixture `prose` is a repository with a remote, whose `main` holds no `.tessera/`, a root `README.md` and forty files
+`docs/<subject>.md` in four folders, no name holding a digit. The fixture `records` holds
+`docs/decisions/0001-a.md` to `0012-l.md`, each titled `# <n>. <Subject>`.
+
+- **No document is opened.** Under an audit of opened files, `tessr init --plan` on `prose` opens no file whose path
+  ends in `.md` and asks git for the content of no such blob. With one file more, `docs/x/adr/index.md`, the same holds.
+- **Documents are opened only for a folder that may be declared.** On `records`, the same audit lists files.
+- **The verdict comes first.** At a terminal, on both fixtures, the verdict's first line is printed before any
+  question.
+- **One tree, one verdict.** `--plan --json` run twice, and in a second clone, gives the same bytes. Its `verdict` holds
+  `"answer": "no"` and `"documents": 41` on `prose`, and `"answer": "yes"` on `records`.
+
+## AC-draft-77aa66-3 — Where a repository numbers no document by its name, tessr init says that tessr is not for it, writes nothing on Enter, and offers the link check alone
+
+Decided, not built.
+
+The fixture `prose` is that of AC-draft-77aa66-2.
+
+- At a terminal, `tessr init` prints, as its first lines, `tessr is not for this repository: its documents are not
+  numbered one by one.`, `  read: the names of 41 tracked files, 41 of them documents`, `  numbers met: none` and `  not
+  read: the inside of a file, so not a number in a table, in a heading or in a data file`. Its one question is `Check
+  the links of these 41 Markdown documents, with no registry and no number? [y/N]`.
+- Enter prints `nothing written` and a `next:` that names `tessr init --links` and `tessr setup declare`, exits 0, and
+  leaves the working tree, the hooks, git's configuration and every ref byte-identical.
+- `tessr init --defaults`, and `tessr init` with no terminal, exit 1 with `E-INIT-EMPTY`, whose message starts with the
+  first line above, and write nothing. `tessr init --plan` prints the same text and exits 0.
+- **Pages in an order.** With `book/a/`, `book/b/` and `book/c/`, each holding `01-x.md` to `06-y.md`, in place of the
+  forty files, the verdict is the same, and one line reads `18 files in 3 folders count from the start in each
+  (book/a/01-x.md …): a place in an order`. No question names `book/a`.
+- **A small series is named, never hidden.** With `cases/case_101.md` to `case_106.md` added beside eighty files with no
+  digit, the verdict is **no**, and a `numbers met:` line reads `6 of 86 documents (cases/case_101.md …)`, the root
+  `README.md` left out of that fixture.
+
+## AC-draft-77aa66-4 — Where tessr can hold numbered documents only in part, tessr init names the reason, with its count and one example, and Enter declares nothing
+
+Decided, not built.
+
+Each fixture holds thirty Markdown documents with no digit in their names, beside the series it names. On each,
+`tessr init` at a terminal prints a first line that starts `tessr can hold these documents only in part: `, then the words
+below, and Enter at every question writes nothing and exits 0. `tessr init --defaults` exits 1 with `E-INIT-EMPTY`, its
+message that line.
+
+| Series | The line goes on |
+|---|---|
+| `peps/pep-0001.rst` to `pep-0020.rst` | `20 numbered files ending in .rst, a format tessr does not read as documents (peps/pep-0001.rst …)` |
+| `jep/<n>/README.adoc`, `<n>` from 1 to 20 | `20 numbered files ending in .adoc, a format tessr does not read as documents (jep/1/README.adoc …)` |
+| `en/0x10-V1-a.md` to `0x19-V10-j.md` | `most of 10 file names hold two numbers (en/0x10-V1-a.md …)` |
+| `criteria/1.1/index.md` to `criteria/4.5/index.md`, five to a theme | `20 documents are numbered in two parts (criteria/1.1 …)` |
+| `specs/#101 - A.md` to `#120 - T.md` | `20 file names begin with # (specs/#101 - A.md …)` |
+| `rules/SA1000.md` to `SA1019.md`, and the same names in `rules/ja` | `40 documents named SA<n> hold the same numbers in 2 folders (rules …)` |
+| `keps/sig-a/<n>-x/README.md` and `keps/sig-b/<n>-y/README.md`, ten numbers each, none shared | `20 numbered documents share one numbering over 2 folders (keps/sig-a holds 10)` |
+| `design/<n>-x.md`, twenty numbers from 2775 to 76331 | `20 documents use 20 of the numbers 2775 to 76331 (design/2775-x.md …)` |
+
+- The line after the last series' says that `tessr mint` would give 76332. No other line and no `next:` of these
+  fixtures holds `tessr adopt`.
+- With two series on one fixture, both lines print, and no more than three ever do.
+
+## AC-draft-77aa66-5 — A numbered folder is declared by Enter only where its documents state or are cited by their own numbers under one prefix, with at least half of the numbers in its range used
+
+Decided, not built.
+
+The fixture holds `notes/records/0001-a.md` to `0012-l.md`, a folder no recognised name covers. No verdict below is
+read from a folder's name.
+
+- **Cited.** With `README.md` writing `REC-0002`, `REC-0003` and `REC-0004`, `tessr init` asks `notes/records: 12 files.
+  Declare it as a registry? [Y/n]` with the prefix `[REC]`, and `tessr init --defaults` drafts it.
+- **Titled.** With `README.md` holding the one link `[REC 5](notes/records/0005-e.md)`, and seven of the twelve titled
+  `# <n>. <Subject>`, the same. With five of the twelve so titled, Enter declares nothing.
+- **Neither.** With no title that states a number and no citation, `tessr init` asks one question for every numbered
+  folder, `Declare one of these folders? Its path, or Enter for none [none]`, and Enter declares nothing. With fifteen
+  such folders it asks that one question.
+- **A longer id binds nothing.** With `README.md` writing `WSTG-REC-0002`, `WSTG-REC-0003` and `WSTG-REC-0004` in place
+  of the three ids, Enter declares nothing.
+- **Numbers far apart.** The same twelve files, cited as in the first item and numbered 7, 90, 400 and so on up to 9000,
+  are asked with `[y/N]`, and `--defaults` drafts no Registry. Under `docs/decisions` and at the repository root as
+  `rec-<n>-x.md`, the same. Nine files so numbered under `docs/decisions` are drafted.
+- **The full name.** `architecture-decision-record/0001-a.md` to `0012-l.md`, titled `# <n>. <Subject>`, is drafted by
+  `--defaults` with the prefix `ADR`.
+
+## AC-draft-77aa66-6 — A recognised folder that holds one page and no record is not offered, and a repository with no folder of documents is offered docs/adr with no as its default
+
+Decided, not built.
+
+- **A page is no record.** In a repository whose `a/adr/index.md` stands beside forty folders `a/<name>/index.md`,
+  `tessr init --defaults` exits 1 with `E-INIT-EMPTY` and writes nothing. At a terminal no question names `a/adr`, and a
+  line reads `a/adr is named like decision records and holds one page, index.md`.
+- **An empty collection is offered.** In a repository whose `docs/decisions` holds `README.md` alone, `tessr init`
+  asks `docs/decisions: 0 files. Declare it as a registry? [Y/n]`, and `--defaults` drafts it.
+- **Nothing is invented.** In a repository that holds `README.md` and `table.csv`, `tessr init` asks for `docs/adr`
+  with `[y/N]`. Enter writes no file and no hook and creates no folder. A yes drafts `adr` at `docs/adr`.
+
+## AC-draft-77aa66-7 — A configuration that declares no Registry and says links.alone = true is valid, and tessr check judges links and conflict markers under it
+
+Decided, not built.
+
+The fixture is a repository with a remote whose `main` holds no numbered document, `docs/a.md` with a relative link to
+`docs/gone.md`, and `docs/b.md` with a link that lands.
+
+- **Three ways, one file.** A yes to the link question, `tessr init --links`, and `tessr init --links --plan --json`'s
+  `"draft"` saved by hand give byte-identical configurations: `[links]` holds `alone = true`, `docs/a.md` is in
+  `citations.debt`, and there is no `[registries]`. `tessr setup validate --worktree` accepts it.
+- **One question for the debt.** At a terminal the findings are asked in one line, `1 finding in 1 of 2 files. Keep these
+  files as debt, or write nothing? [debt]`. `--plan` prints the count and writes nothing.
+- **What it judges.** Once it has landed, `tessr check` exits 0 and its verdict line ends `(links alone: no registry is
+  declared, so no id is judged)`. A commit that adds to `docs/b.md` a link to a missing file is refused
+  `E-LINK-TARGET`, one to a missing heading `E-LINK-ANCHOR`, and one with the three lines of a conflict
+  `E-CHECK-CONFLICT`. A commit that adds `ADR-7`, `https://example.org/gone` and nothing else passes.
+- **Never by omission.** The same file less `alone = true` is refused `E-CONFIG-SCHEMA`, as is `alone = false` with no
+  Registry. `alone = true` beside a `[registries.adr]` or a `[global]` is refused `E-CONFIG-SEMANTIC`, its `next:`
+  removing the key.
+
+## AC-draft-77aa66-8 — A repository that checks links alone holds no Ledger and grants no number, and declaring a Registry ends that state in one diff
+
+Decided, not built.
+
+On the landed fixture of AC-draft-77aa66-7:
+
+- `git ls-remote origin 'refs/tessera/*'` prints nothing after `tessr init`, `tessr check`, `tessr status` and a commit.
+- `tessr mint adr "A"` and `tessr adopt docs/a.md` exit 1, write nothing, and their `next:` names `tessr setup declare`.
+  `tessr status` exits 0 and prints `links alone: no registry is declared`.
+- `tessr setup declare docs --prefix DOC` writes one diff that adds the Registry and removes `alone = true`, and
+  leaves `citations.debt` as it was. Its `next:`, run as printed, lands it, and `tessr check` then judges ids.
+- A repository that declares a Registry and no `alone` key is judged as before: its answers of `tessr check --json` and
+  `tessr status --json` equal recorded ones that predate the key, and hold neither the word `alone` nor a new field.
+
+## AC-draft-77aa66-9 — No adoption gives a file a number other than the one its name states beside the prefix, and a file of a numbered series is withheld from the adoption of its folder
+
+Decided, not built.
+
+The fixture declares `tech` (prefix `TECH`, no `file_name`) at `t`, converged and holding no Entry. `t` holds
+`MASTG-TECH-0058.md`, `MASTG-TECH-0100.md`, `MASTG-TECH-0101.md`, `overview.md` and `notes-on-tech-3.md`.
+
+- **The folder withholds them.** `tessr adopt t --plan` prints `would adopt TECH-1	t/overview.md` and no other
+  `would adopt` line. It prints four `withheld` lines, that of the first file ending `(the name states 58; tessr would
+  give TECH-<n>)`, `<n>` a number other than 58. `tessr adopt t` grants one number.
+- **The path is refused.** `tessr adopt t/MASTG-TECH-0058.md` exits 1 with `E-ADOPT-STATED`, no ref of the remote moves,
+  and its `next:` names `tessr setup detect tech` and `tessr adopt t/MASTG-TECH-0058.md --ignore-name`.
+- **The way through.** `tessr adopt t/notes-on-tech-3.md --ignore-name` adopts it at the counter's next number.
+- **The right number.** With `file_name = "MASTG-TECH-{n:04}.md"` landed, `tessr adopt t` gives 58, 100 and 101.
+- **A number inside a name.** Under a Registry of prefix `V`, `0x15-V6-Authentication.md` alone in its folder is refused
+  `E-ADOPT-STATED` for 6.
+- **A series.** Under prefix `RULE`, `SA1000.md`, `SA1001.md` and `SA1002.md` are withheld, and `s3-backup.md` alone is
+  adopted. `2026-01-02-notes.md` is adopted as before.
+- **While drafting**, each refusal and each `withheld` line is the same.
+
+## AC-draft-77aa66-10 — Detection proposes a template with the text the file names share, and setup declare refuses a folder whose numbered documents are in a format no Registry holds
+
+Decided, not built.
+
+- **The shared text.** A folder of `SA1000.md` to `SA1019.md` and `README.md`: `tessr setup declare rules --prefix SA
+  --plan` proposes `file_name = "SA{n}.md"` and numbers 20. `MASTG-BEST-0001.md` to `0012.md` give
+  `MASTG-BEST-{n:04}.md`. A folder that one of the twelve templates numbers in full keeps that template.
+- **Another format is refused.** A folder `peps` of `pep-0001.rst` to `pep-0009.rst`: `tessr setup declare peps --prefix
+  PEP`, with and without `--plan`, exits 1, writes nothing, and prints `tessr: error[E-DECLARE-FORMAT]: peps: the
+  folder's numbered files are in a format tessr does not read as documents; expected numbered files ending in .md, found 9
+  ending in .rst (pep-0001.rst …)` and `next: if they are the documents to number, give them a name ending in .md; if not,
+  name the folder that holds them: tessr setup declare <folder>`. The same holds for `jep/<n>/README.adoc`, `<n>` from 1
+  to 9. In a build whose registries hold `.rst` and `.adoc` documents, the fixtures end in `.txt`, and both lines name
+  the three endings.
+- **Markdown decides.** With `0001-a.md` beside the nine `.rst` files, the declaration is written.
+  `diagram-1.png` to `diagram-9.png` in a folder of two Markdown documents refuse nothing.
+
+## AC-draft-77aa66-11 — tessr init names, before it writes the draft, each number history gave to two documents and a next number that a deleted file sets
+
+Decided, not built.
+
+The fixture's history on `main` holds `docs/decisions/0002-old.md`, deleted, and another document `0002-new.md` added
+since, beside `0001-a.md`, both titled with their number.
+
+- **A number given twice.** At a terminal, after the folder's questions, `tessr init` asks `DEC-2 named another document
+  in the past. Let it name the document that holds it today? [Y/n]`. Enter writes the number in
+  `[registries.decisions.reused]` with the commit that deleted the file, as `tessr setup declare --reused DEC-2` writes
+  it, and the printed `git commit` passes the hook. A no leaves the folder undeclared and writes nothing.
+- **A number long gone.** On a history that also held `0831-x.md`, deleted, `tessr init` asks first `The next number
+  would be DEC-832, not DEC-3: docs/decisions/0831-x.md, deleted on <date>, stated 831. Read history from after that
+  deletion, and give DEC-3? [y/N]`. Enter changes nothing, and `tessr mint decisions "A" --plan` then prints `DEC-832`. A
+  yes writes `[horizon] start`, and the same plan prints `DEC-3`.
+- `tessr init --plan` lists both questions with their defaults, and `--defaults` takes them.
+- On a history where neither happened, neither line prints.
