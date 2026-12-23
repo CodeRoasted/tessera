@@ -73,7 +73,7 @@ from ..registries import (adoption, converge, drafted, drafts, fetchlines, ledge
                           mapped, names as naming_rows)
 from ..registries.granted import committer_day, committer_instant
 from ..registries.allocator import (Allocator, ConvergenceRefusal, Fetched, First, Gone, Granted, LedgerLost, Minted, Pace,
-                                    Trusted, Wanting, mint_taken, nobody_told)
+                                    Trusted, Wanting, in_key_order, mint_taken, nobody_told)
 from ..registries.returning import ASKS as CONVERGE, ASKS_DRAFTING as STOP_PLAN, Absent, asking_command
 from ..registries.allocator import advance as allocator_advance, advances as allocator_advances
 from ..registries.entries import (BOUND, FOLLOWED, OTHER_KIND, RELINKED, SHALLOW, UNBOUND, EntryState, Judgement,
@@ -1651,6 +1651,20 @@ def _refusal(refused: dict[str, TesseraError]) -> TesseraError:
                                                      fuller.extra, fuller.listing)
 
 
+def _landed_beside(refused: TesseraError, actions: list[converge.Action]) -> TesseraError:
+    """`refused`, the `E-ALLOC-ABSENT` of a convergence that wrote `actions` first, its message ending with what landed, as a
+    push of several ledgers says it (`allocator.Landing.refuse`): the ledgers in key order, the floors, the witness."""
+    records = [action.detail for action in actions if action.kind == converge.RECORDS]
+    landed = [*in_key_order({action.registry for action in actions if action.kind not in ("create-directory", converge.RECORDS)}),
+              *(f"floor {item['prefix']} at {item['counter']}" for item in records if "prefix" in item),
+              *("the clear's witness" for item in records if "prefix" not in item)]
+    if not landed:
+        return refused
+    said = [replace(item, message=f"{item.message}; already landed: {', '.join(landed)}") if item.code == "E-ALLOC-ABSENT"
+            else item for item in refused.diagnostics]
+    return TesseraError(said if refused.is_list else said[0], refused.extra, refused.listing)
+
+
 def _noticed(answer: dict[str, Any], waiting: converge.Waiting | None) -> dict[str, Any]:
     """`init`'s answer, and the registries whose Ledger waits (ADR-2.2)."""
     if waiting is None:
@@ -2253,7 +2267,7 @@ class Service:
             starting if starting is not None else frozenset(state.ledger_keys()) if every else named or frozenset(),
             every)
         if every and refused:
-            raise _refusal(refused)
+            raise _landed_beside(_refusal(refused), actions if apply else [])
         return actions, heads
 
     def _converged(self, state: DesiredState, apply: bool, named: frozenset[str] | None, fetched: bool, record: bool,
@@ -4607,7 +4621,7 @@ class Service:
             actions, _, refused = run(replace(word, answered=word.answered | set(waiting.keys)))
             waiting = _waiting(refused)
         if refused and not (waits and all(refusal is waiting for refusal in refused.values())):
-            raise _refusal(refused)
+            raise _landed_beside(_refusal(refused), [] if plan_only else actions)
         held = {"waiting": waiting} if waiting is not None else {}
         path = self.worktree / attributes.ATTRIBUTES_FILE
         before = path.read_bytes().decode("utf-8", "surrogateescape") if path.is_file() else None
