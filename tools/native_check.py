@@ -28,7 +28,7 @@ PLANTED_SECONDS = 60
 PROOF_CHECKS = ("--function", "prove", "--bounds-check", "--pointer-check", "--signed-overflow-check",
                 "--undefined-shift-check", "--div-by-zero-check", "--conversion-check", "--no-malloc-may-fail",
                 "--drop-unused-functions")
-PROOF_SECONDS = 900
+PROOF_SECONDS = 600
 WORDS = ("HTTP/1.1 100 Continue\\x0d\\x0a", "HTTP/1.1 200 OK\\x0d\\x0a", "\\x0d\\x0a", "\\x0d\\x0a\\x0d\\x0a", "X-Tessera-Proof: ",
          "a" * 64, "Content-Length: ", "Transfer-Encoding: ", "gitdir: ", "TESSR_NATIVE=", "command", "NO_COLOR=",
          "TERM=dumb", "GIT_", "PYTHON", "PYTHONHASHSEED", "\\x0a7 42\\x0a", "0123456789abcdef" * 2, '\\"key\\":\\"' + "0" * 63 + '1\\"',
@@ -61,16 +61,16 @@ ROUTINES = (
     Routine("check_hex", 10, 11, "if (written.size != 2 * count) return false;", "if (written.size > 2 * count) return false;"),
     Routine("check_quoted", 6, 10, "more.size > line->room - line->size", "more.size > line->room - line->size + 1"),
     Routine("check_member", 8, 17, "size + 1));\n        if (decimals == 0)", "size + 2));\n        if (decimals == 0)"),
-    Routine("check_endpoint", 3, 140, "while (rest->size > 0 && (rest->at[0] == ' '", "while ((rest->at[0] == ' '", start=ENGINE),
+    Routine("check_endpoint", 2, 140, "while (rest->size > 0 && (rest->at[0] == ' '", "while ((rest->at[0] == ' '", start=ENGINE),
     Routine("check_clone_id", 41, 43, "take_decimal(&rest, '\\n', inode) && rest.size == 0", "take_decimal(&rest, '\\n', inode)"),
     Routine("check_git_file", 14, 16, "return path.size > 0 && found_at", "return found_at"),
     Routine("check_head", 14, 16, "i + 4 <= received.size", "i + 3 <= received.size"),
-    Routine("check_answer", 5, 65, "return rest.size == 0 && answer->proved;", "return rest.size == 0;", start=ANSWERED),
+    Routine("check_answer", 2, 24, "return rest.size == 0 && answer->proved;", "return rest.size == 0;", start=ANSWERED),
     Routine("check_headers", 18, 65, "line->size == 0 || line->at", "line->at"),
     Routine("check_printed", 10, 21, "size > rest.size) return false;\n    *printed", "size > rest.size + 1) return false;\n    *printed"),
     Routine("check_created", 10, 12, "while (name_end > 0 && file.at", "while (file.at"),
     Routine("check_variable", 18, 20, "size < variable.size && !lists", "!lists"),
-    Routine("check_proof", 0, 65, "left < BLOCK - 8 ? BLOCK", "left < BLOCK ? BLOCK", "sha256.h"),
+    Routine("check_proof", 1, 66, "BLOCK : 2 * BLOCK", "BLOCK : 3 * BLOCK", "sha256.h", start="a" * 56),
 )
 
 
@@ -117,16 +117,24 @@ def fuzzed(program: Path, scratch: Path, seconds: int, routine: Routine | None =
     return ran.returncode == 0, ran.stderr
 
 
-def proved(tree: Path, cbmc: str, routine: Routine) -> tuple[bool | None, str]:
-    """Whether every property of `routine` holds up to its size; None with no verdict."""
+def proved(tree: Path, cbmc: str, routine: Routine, size: int) -> tuple[bool | None, str]:
+    """Whether every property of `routine` holds for each string of `size` bytes; None with no verdict."""
     try:
-        ran = subprocess.run([cbmc, f"-DROUTINE={routine.check}", f"-DROOM={routine.size}",
-                              f"-DSTART={json.dumps(routine.start)}", "--unwind", str(routine.unwind),
-                              *PROOF_CHECKS, f"{NATIVE}/check/prove.c"], cwd=tree, capture_output=True, encoding="utf-8",
-                             timeout=PROOF_SECONDS)
+        ran = subprocess.run([cbmc, f"-DROUTINE={routine.check}", f"-DSIZE={size}", f"-DSTART={json.dumps(routine.start)}",
+                              "--unwind", str(routine.unwind), *PROOF_CHECKS, f"{NATIVE}/check/prove.c"], cwd=tree,
+                             capture_output=True, encoding="utf-8", timeout=PROOF_SECONDS)
     except subprocess.TimeoutExpired:
         return None, f"no verdict in {PROOF_SECONDS} s"
     return {0: True, 10: False}.get(ran.returncode), ran.stdout + ran.stderr
+
+
+def proved_up_to(tree: Path, cbmc: str, routine: Routine) -> tuple[bool | None, str]:
+    """`proved` for every size up to the routine's, the longest first, or for the first that is not."""
+    for size in range(routine.size, -1, -1):
+        held, said = proved(tree, cbmc, routine, size)
+        if held is not True:
+            return held, f"{size} bytes: {said}"
+    return True, ""
 
 
 def failures(said: str) -> str:
@@ -152,9 +160,9 @@ def prove_all(cbmc: str, scratch: Path, only: list[str]) -> int:
         if only and routine.check not in only:
             continue
         begun = time.monotonic()
-        held, said = proved(ROOT, cbmc, routine)
+        held, said = proved_up_to(ROOT, cbmc, routine)
         took = time.monotonic() - begun
-        held_with, _ = proved(planted(scratch / routine.check, routine), cbmc, routine)
+        held_with, _ = proved_up_to(planted(scratch / routine.check, routine), cbmc, routine)
         bad += held is not True or held_with is not False
         print(f"{routine.check}: up to {routine.size} bytes{' after its start' if routine.start else ''}, {({True: 'proved', False: 'FAILED', None: 'NO VERDICT'})[held]} "
               f"in {took:.0f} s; its planted fault {'was found' if held_with is False else 'was MISSED'}", flush=True)

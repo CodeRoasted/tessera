@@ -74,10 +74,9 @@ static void check_head(struct text any) {
 }
 
 static void check_answer(struct text any) {
-    u8 proof[PROOF];
+    static const char proof[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     struct answer answer;
-    for (u32 i = 0; i < PROOF; i++) proof[i] = 'a';
-    if (!answer_read(any, proof, &answer)) return;
+    if (!answer_read(any, (const u8 *)proof, &answer)) return;
     HOLDS(answer.proved && answer.status < 1000 && any.size > PROOF && head_end(any, any.size - 4) == any.size);
     HOLDS(answer.sized || answer.length == 0);
 }

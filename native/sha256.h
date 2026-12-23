@@ -51,9 +51,9 @@ static void digest(const u8 first[BLOCK], struct text message, u8 out[DIGEST]) {
     last[left] = 0x80;
     usize size = left < BLOCK - 8 ? BLOCK : 2 * BLOCK;
     u64 bits = ((u64)message.size + BLOCK) * 8;
-    for (u32 i = 0; i < 8; i++) last[size - 1 - i] = (u8)(bits >> (8 * i));
+    for (u32 i = 0; i < 8; i++) last[size - 1 - i] = (u8)(bits >> (8 * i) & 0xff);
     for (usize i = 0; i < size; i += BLOCK) block_add(state, last + i);
-    for (u32 i = 0; i < DIGEST; i++) out[i] = (u8)(state[i / 4] >> (24 - 8 * (i % 4)));
+    for (u32 i = 0; i < DIGEST; i++) out[i] = (u8)(state[i / 4] >> (24 - 8 * (i % 4)) & 0xff);
 }
 
 /* The proof of `key` for `message`, as the headers write it. */
