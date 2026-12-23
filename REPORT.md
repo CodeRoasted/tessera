@@ -74,7 +74,7 @@ Each decision takes the simplest rule that keeps a promise the records already m
 
 **Left to the owner:**
 
-1. **f.** `ADR-25.2.6.1` and `ADR-26.2.6` promise that the editor never reaches the network. `ADR-1`'s amendment of
+1. **f.** `ADR-25.2.6.1` and `ADR-26.2.8` promise that the editor never reaches the network. `ADR-1`'s amendment of
    2026-12-15 says that the doors ask the remote when the clone records no `HEAD` for it, and that a refused answer is not
    kept. One of two written promises must yield, and it is a trade: a clone made with `--single-branch` works in the editor
    only because it asks. *Recommendation:* the editor's requests never ask. They use an answer that a command already got,
