@@ -133,15 +133,19 @@ def temporary_name(path: Path) -> Path:
 
 def write_atomic(path: Path, data: bytes, mode: int = 0o644) -> None:
     """`data` at `path` by a rename of a temporary file written and synced first; the rename is retried for at most
-    2 s while another handle holds `path` open (`replace`)."""
+    2 s while another handle holds `path` open (`replace`). A step that fails names `path`, never the temporary file."""
     tmp = temporary_name(path)
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY, mode)
     try:
-        os.write(fd, data)
-        os.fsync(fd)
-    finally:
-        os.close(fd)
-    replace(tmp, path)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY, mode)
+        try:
+            os.write(fd, data)
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        replace(tmp, path)
+    except OSError as failed:
+        failed.filename = str(path)
+        raise
 
 
 PRIVATE_SDDL = "D:P(A;;FA;;;{sid})"

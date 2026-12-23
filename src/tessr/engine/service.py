@@ -13,13 +13,13 @@ import threading
 import time
 import tomllib
 from concurrent.futures import Future
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from functools import partial
 from dataclasses import dataclass, field, replace
 from datetime import date
 from importlib import resources
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping, NamedTuple, TypeVar
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, Mapping, NamedTuple, TypeVar
 
 from .. import product_version, quantity
 from ..citations import check as checking, identity, released, scanpool
@@ -978,7 +978,9 @@ def provisional_text(entry_id: str, title: str, reg: Registry) -> bytes:
 
 
 def _write_new(path: Path, data: bytes) -> bool:
-    """Create `path` with `data`, and its missing parent directories; False when it already exists."""
+    """Create `path` with `data`, and its missing parent directories; False when it already exists. The path is taken by
+    an empty file, which `data` then replaces whole: a write that fails deletes it, and a process killed there leaves
+    it empty (ADR-3.2)."""
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
     except (FileExistsError, NotADirectoryError):
@@ -987,10 +989,12 @@ def _write_new(path: Path, data: bytes) -> bool:
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | BINARY, 0o644)
     except FileExistsError:
         return False
+    os.close(fd)
     try:
-        os.write(fd, data)
-    finally:
-        os.close(fd)
+        write_atomic(path, data)
+    except OSError:
+        path.unlink(missing_ok=True)
+        raise
     return True
 
 
@@ -1115,14 +1119,17 @@ def _rewrites_json(rewrites: list[tuple[Citation, str]]) -> list[dict[str, Any]]
              "to": new} for citation, new in rewrites]
 
 
-def _unwritten(registry: Registry, source: str, target: str, found: str) -> TesseraError:
-    """A write sync could not make after a registry's commit was pushed (AC-275): its numbers stay granted and
-    recorded in the map, sync stops there, and the next sync renames each draft to its recorded number."""
-    draft = registry.draft_of(source)
-    what = f"the draft {draft} could not be written at {target}" if draft is not None else f"{source} could not be rewritten"
-    return fail("E-SYNC-CONFLICT", draft or source, f"{what} after the numbers of {registry.key} were granted; they stay "
-                "granted and sync stops here", f"a writable {target} with no file at it" if draft else f"a writable {source}",
-                found, "fix the cause, then sync again, which renames each draft to its recorded number: tessr sync")
+def _unwritten(granted: str, location: str, what: str, expected: str, found: OSError | str) -> TesseraError:
+    """A step sync could not make after the numbers `granted` names were granted (AC-275): the
+    numbers stay granted and recorded in the map, sync stops there, and the next run goes on (ADR-2.2)."""
+    again = f"validate again: {STOP} --plan" if movesfile.VALIDATING.get() else "sync again: tessr sync"
+    return fail("E-SYNC-CONFLICT", location, f"{what} after {granted} were granted; they stay granted and "
+                "sync stops here", expected, found if isinstance(found, str) else _os_error(found),
+                f"fix the cause, then {again}")
+
+
+def _os_error(failed: OSError) -> str:
+    return f"{type(failed).__name__}: {failed.strerror or failed}"
 
 
 def _moves_conflict(line: int, source: str, target: str, verb: str = "renumber") -> TesseraError:
@@ -5820,22 +5827,23 @@ class Service:
         mappings, written = self._sync_drafts(state, self.allocator(state).local_view() if landed.wrote or successors
                                               else fetched)
         bound = successors + self._sync_drafted_names(state)
-        stale, follows = self._stale_apply()
-        written |= {item["path"] for item in stale}
-        relinks = self._branch_relinks(state, self._heads(state, fetched))
-        if relinks:
-            written |= {movesfile.MOVES_FILE, *self._append_moves([movesfile.relink_line(item["id"], item["path"])
-                                                                   for item in relinks])}
-        landing = self._branch_landing(state, self._heads(state, fetched))
-        if landing:
-            written |= {movesfile.MOVES_FILE, *self._append_moves([item["line"] + "\n" for item in landing])}
-        moves, removed = self._record_moves(state), self._record_removals(state)
-        deleted = self._delete_recorded_relinks(state) + self._delete_inert(state)
-        if deleted:
-            written.add(movesfile.MOVES_FILE)
-        stopped = self._stop_drafting() if validate else None
-        if stopped is not None:
-            written.add(movesfile.MOVES_FILE)
+        with self._after_grants("the numbers of this sync" if mappings or bound else ""):
+            stale, follows = self._stale_apply()
+            written |= {item["path"] for item in stale}
+            relinks = self._branch_relinks(state, self._heads(state, fetched))
+            if relinks:
+                written |= {movesfile.MOVES_FILE, *self._append_moves([movesfile.relink_line(item["id"], item["path"])
+                                                                       for item in relinks])}
+            landing = self._branch_landing(state, self._heads(state, fetched))
+            if landing:
+                written |= {movesfile.MOVES_FILE, *self._append_moves([item["line"] + "\n" for item in landing])}
+            moves, removed = self._record_moves(state), self._record_removals(state)
+            deleted = self._delete_recorded_relinks(state) + self._delete_inert(state)
+            if deleted:
+                written.add(movesfile.MOVES_FILE)
+            stopped = self._stop_drafting() if validate else None
+            if stopped is not None:
+                written.add(movesfile.MOVES_FILE)
         endings = self._endings(state, self._heads(state, self.allocator(state).local_view()), set()) if validate else []
         return {"mappings": mappings, "stale": stale, "relinks": relinks, "landing": landing,
                 "moves": landed.relinks + moves,
@@ -5868,7 +5876,8 @@ class Service:
         """Refuse `E-DRAFT-FINDINGS` at `location` where the working tree holds a finding a commit refuses
         (ADR-34.2.11.1): judged as the commit hook judges a staged tree, every finding `tessr check` reports there, the
         unfinished ones included, less what the validation itself clears: the drafts it grants, read as a drafting
-        branch reads them wherever the tree stands (`checking.run`'s `validating`), and the line `drafting` it deletes.
+        branch reads them wherever the tree stands (`checking.run`'s `validating`), one of the two copies a stopped
+        run left of a document (`_second_copies`), and the line `drafting` it deletes.
         A validation grants nothing to a tree its own commit would be refused in; nothing is read from the remote and
         nothing is written. Judged once per coordinate within the request (`_judged_once`): the apply of a validation
         reuses its plan's judgement while nothing the judgement reads moved."""
@@ -5878,7 +5887,9 @@ class Service:
         def findings() -> list[Diagnostic]:
             judged = checking.run(self.history_git, self.index, WORKTREE, False, self._cache, self._ledgers_read,
                                   reach=reach, validating=True)
-            return [error for error in [*judged.errors, *judged.unfinished] if error.code != "E-MOVES-DRAFTING"]
+            left = [error for error in [*judged.errors, *judged.unfinished] if error.code != "E-MOVES-DRAFTING"]
+            copies = self._second_copies(state, tree) if left and state else ()
+            return [error for error in left if error.path not in copies]
 
         state = reach.configured[1]
         left = findings() if state is None else self._judged_once("validation", self.history_git, tree, state, (),
@@ -5888,6 +5899,20 @@ class Service:
             raise fail("E-DRAFT-FINDINGS", location, f"this tree holds {counted} a commit refuses, and a validation "
                        "grants nothing to a tree its own commit would be refused in", "a tree tessr check passes",
                        counted, "tessr check")
+
+    def _second_copies(self, state: DesiredState, tree: Tree) -> set[str]:
+        """Where a draft file and the final file a stopped run left of it (`_left_by_a_stop`) both stand, the one whose
+        findings the validation leaves out (ADR-2.2, *The validation judges one copy of each document*): the draft file
+        once each such final file of its Registry is whole, else the final file."""
+        heads, copies = self._heads(state, self.allocator(state).local_view()), {}
+        for draft in drafts.stated(state, tree, self.index.rows):
+            final = drafts.granted(draft.registry, heads[draft.registry.key]).get(draft.entry_id)
+            if draft.row is None and draft.member is None and final is not None:
+                path = draft.registry.entry_path(parse_address(final).number, _draft_source(self.worktree, draft)[1])
+                copies.setdefault(draft.registry.key, []).append(
+                    (draft.path, path, self._left_by_a_stop(state, draft, final, path)))
+        return {source if all(left for _, _, left in items) else path
+                for items in copies.values() for source, path, held in items if held is not None}
 
     def _stop_drafting(self) -> dict[str, list[str]] | None:
         """The line `drafting` deleted from the working tree's Moves file and nothing else, the file deleted when no
@@ -6407,10 +6432,10 @@ class Service:
         retry, a final path held by another file (`E-SYNC-CONFLICT`) or holding a component over 255 bytes
         (`E-MINT-TITLE`), a candidate `adopt` refuses against that head, refuse that registry and stop the sync, the
         registries that landed granted and written. Each registry's files are written once its commit landed, in key
-        order, before the ledgers that lost are built again: its draft files renamed, its rows' ids, every Citation of
-        its drafts and every link to a renamed file rewritten, and the moves file's lines it consumed deleted. A write
-        that fails then keeps every number of that commit granted, and the next sync renames each draft to its
-        recorded number. The mappings, in key order, and every path it wrote, removed or created."""
+        order, before the ledgers that lost are built again: its final files, its rows' ids, every Citation of
+        its drafts and every link to a renamed file rewritten, the moves file's lines it consumed deleted, then its draft
+        files, last (ADR-2.2). A step that fails or a process killed there keeps every number of that commit granted, and
+        the next sync goes on (`_left_by_a_stop`). The mappings, in key order, and every path it wrote, removed or created."""
         heads = self._act_heads(state, fetched)
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         layout = self._sync_layout(state, tree, heads)
@@ -6432,9 +6457,9 @@ class Service:
                           if grant.kind == movesfile.ADOPT and fresh]
             if candidates:
                 adoption.AdoptionPlan(registry, candidates).assign(head, registry.counter_start, floor)
-            for grant, (final, number, _) in zip(items, numbered):
+            for grant, (final, number, granted) in zip(items, numbered):
                 if grant.kind == movesfile.DRAFT and not registry.is_file:
-                    self._final_path_refusal(grant, layout.final_path(grant, number), final)
+                    self._final_path_refusal(state, grant, layout.final_path(grant, number), final, granted)
             fresh = [(grant, final, number) for grant, (final, number, granted) in zip(items, numbered) if granted]
             recorded = dict(head.granted)
             days = {grant.name: day if granted else recorded.get(number)
@@ -6467,11 +6492,16 @@ class Service:
             if moves_bytes is not None and deleted:
                 full = self.worktree / movesfile.MOVES_FILE
                 left = movesfile.without(moves_bytes, deleted)
-                if left:
-                    write_atomic(full, left, mode=stat.S_IMODE(full.stat().st_mode))
-                else:
-                    full.unlink(missing_ok=True)
+                with self._after_grants(f"the numbers of {key}"):
+                    if left:
+                        write_atomic(full, left, mode=stat.S_IMODE(full.stat().st_mode))
+                    else:
+                        full.unlink(missing_ok=True)
                 written.add(movesfile.MOVES_FILE)
+            with self._after_grants(f"the numbers of {key}"):
+                for grant in items:
+                    if grant.kind == movesfile.DRAFT and not grant.registry.is_file:
+                        (self.worktree / grant.draft.path).unlink(missing_ok=True)
 
         keys = sorted({*layout.grants, *layout.consumed}, key=lambda key: key.encode("utf-8"))
         if keys:
@@ -6498,23 +6528,93 @@ class Service:
                       final.encode("ascii"), source, count=1)
         return rowform.LOCATOR_MARK + final, self.git.object_oid("blob", data)
 
-    def _final_path_refusal(self, grant: _Grant, path: str, final: str) -> None:
+    def _final_path_refusal(self, state: DesiredState, grant: _Grant, path: str, final: str, fresh: bool) -> None:
         """A draft file's final path, the template's rendering of `final`, refused before its registry's commit is
         pushed: a component over 255 bytes (`E-MINT-TITLE`), or another file at it (`E-SYNC-CONFLICT`); nothing is
-        granted in that registry."""
+        granted in that registry. A file a stopped run left there is sync's own, unless this run grants the number
+        (`fresh`)."""
         oversized = _oversized_error(path, f"; nothing of {grant.registry.key} is granted")
         if oversized is not None:
             raise oversized
         full = self.worktree / path
-        if path != grant.draft.path and (full.exists() or full.is_symlink()):
+        if path != grant.draft.path and (full.exists() or full.is_symlink()) \
+                and (fresh or self._left_by_a_stop(state, grant.draft, final, path) is None):
             raise fail("E-SYNC-CONFLICT", path, f"another file holds the final path of {grant.name}, {final}; nothing "
                        f"of {grant.registry.key} is granted", "no file at the final path", "an existing file",
                        f"move {path} away, then sync again: tessr sync")
 
+    def _left_by_a_stop(self, state: DesiredState, draft: drafts.Draft, final: str, path: str) -> bytes | None:
+        """The bytes at `path`, the final path of the draft file `draft` that the `map` gives `final`, where a run stopped
+        after that grant left them (ADR-2.2): none, or byte for byte what this run would write there, compared once every
+        Provisional id a `map` gives one final id, and every link to a file named after one, is rewritten in both, so a
+        draft already deleted changes nothing. None for any other file. Asked only where a file stands at `path`."""
+        from ..migrations import move as moving
+
+        full = self.worktree / path
+        if full.is_symlink() or not full.is_file():
+            return None
+        held = full.read_bytes()
+        if not held:
+            return held
+        heads = {key: head for key, head in self._act_heads(state, self.allocator(state).local_view()).items()
+                 if head is not None}
+        finals: dict[str, set[str]] = {}
+        renamed = []
+        for key, head in heads.items():
+            registry = state.registries.get(key)
+            rows = {registry.entry_id(row.number): row.locator for row in head.rows} if registry is not None else {}
+            for name, given in head.drafts:
+                finals.setdefault(state.as_declared(name), set()).add(state.as_declared(given))
+                locator = rows.get(state.as_declared(given))
+                if locator is not None and not registry.is_file:
+                    renamed += [moving.Move(registry.repo_path(f"{prefix}{name[name.index('-draft-'):]}.md"),
+                                            self._recorded(registry, locator)) for prefix in registry.prefixes]
+        ids = {name: next(iter(given)) for name, given in finals.items() if len(given) == 1} | {draft.entry_id: final}
+        renamed.append(moving.Move(draft.path, path))
+        relocated = moving.Relocated(renamed, [*self._listed(), *(move.source for move in renamed)])
+
+        def settled(source: str, data: bytes) -> bytes:
+            links = moving.edits(moving.link_rewrites(source, data, relocated, True), source)
+            return drafts.settled(rewrite(data, links), ids, state.as_declared)
+
+        data = (self.worktree / draft.path).read_bytes()
+        day = dict(heads[draft.registry.key].granted).get(parse_address(final).number)
+        if day is not None:
+            data = rewrite(data, [edit[:4] for edit in _day_edits(draft.registry, draft, data, day)])
+        return held if settled(path, held) == settled(draft.path, data) else None
+
+    def _listed(self) -> list[str]:
+        """Every file git lists in the working tree, tracked or not, its ignored files aside, in path order."""
+        return sorted({record.decode("utf-8", "surrogateescape") for record in self.git.check(
+            "ls-files", "-z", "--cached", "--others", "--exclude-standard").stdout.split(b"\0") if record},
+            key=lambda path: path.encode("utf-8", "surrogateescape"))
+
+    @contextmanager
+    def _after_grants(self, granted: str) -> Iterator[None]:
+        """Refuse `E-SYNC-CONFLICT` a file of the working tree that cannot be written or deleted once `granted` are
+        granted (`_unwritten`); any other failure is raised as it is, and each one where `granted` is empty."""
+        try:
+            yield
+        except OSError as failed:
+            path = self._file_of(failed)
+            if path is None or not granted:
+                raise
+            raise _unwritten(granted, path, f"{path} could not be written or deleted", f"a writable {path}",
+                             failed) from failed
+
+    def _file_of(self, failed: OSError) -> str | None:
+        """The file of the working tree `failed` names, None where it names none."""
+        try:
+            path = Path(failed.filename).relative_to(self.worktree).as_posix()
+        except (TypeError, ValueError):
+            return None
+        return None if path.startswith(".git/") else path
+
     def _write_grants(self, state: DesiredState, layout: _Layout, registry: Registry, items: list[_Grant],
                       numbered: list[tuple[str, int, bool]], days: dict[str, str]) -> tuple[list[dict[str, Any]], set[str]]:
-        """Write one registry's grants, its ledger commit pushed (or none needed): each draft file renamed to its final
-        path, its id line rewritten, every other byte kept; each draft row's id rewritten in place; every Citation of
+        """Write one registry's grants, its ledger commit pushed (or none needed): first each draft's final file, its id
+        line rewritten, every other byte kept, the draft file left for the caller to delete, and a final file a stopped
+        run left kept, or filled where it is empty (`_left_by_a_stop`); each draft row's id rewritten in place; every Citation of
         its drafts rewritten to the final id, a segment kept, and every link to a renamed file rewritten as `tessr
         move` rewrites it (RUL-125), each read from the working tree as it stands now. A text-keyed row and a
         candidate an `adopt` line names keep their bytes. The mappings, in grant order, and every path written: each
@@ -6523,24 +6623,27 @@ class Service:
         drafted = [(grant, final, layout.final_path(grant, number)) for grant, (final, number, _) in zip(items, numbered)
                    if grant.kind == movesfile.DRAFT]
         edits = self._grant_edits(state, tree, drafted, days)
-        for source, target in edits.targets.items():
-            full = self.worktree / source
-            try:
-                created = _write_new(self.worktree / target, rewrite(full.read_bytes(), edits.edits.get(source, [])))
-                if created:
-                    full.unlink()
-            except OSError as exc:
-                raise _unwritten(registry, source, target, f"{type(exc).__name__}: {exc.strerror or exc}") from exc
-            if not created:
-                raise _unwritten(registry, source, target, "an existing file")
+        given = {grant.name for grant, (_, _, fresh) in zip(items, numbered) if not fresh}
+        for grant, final, target in drafted:
+            source = grant.draft.path
+            if source not in edits.targets:
+                continue
+            data = rewrite((self.worktree / source).read_bytes(), edits.edits.get(source, []))
+            with self._after_grants(f"the numbers of {registry.key}"):
+                if _write_new(self.worktree / target, data):
+                    continue
+                left = self._left_by_a_stop(state, grant.draft, final, target) if grant.name in given else None
+                if left == b"":
+                    write_atomic(self.worktree / target, data)
+            if left is None:
+                raise _unwritten(f"the numbers of {registry.key}", grant.name, f"the draft {grant.name} could not be "
+                                 f"written at {target}", f"a writable {target} with no file at it", "an existing file")
         for path, changes in edits.edits.items():
             if path in edits.targets:
                 continue
             full = self.worktree / path
-            try:
+            with self._after_grants(f"the numbers of {registry.key}"):
                 write_atomic(full, rewrite(full.read_bytes(), changes), mode=stat.S_IMODE(full.stat().st_mode))
-            except OSError as exc:
-                raise _unwritten(registry, path, path, f"{type(exc).__name__}: {exc.strerror or exc}") from exc
         out = []
         for grant, (final, number, _) in zip(items, numbered):
             draft = grant.kind == movesfile.DRAFT
@@ -6603,9 +6706,7 @@ class Service:
             from ..migrations import move as moving
 
             names = {target: grant.name for grant, _, target in drafted}
-            listed = sorted({record.decode("utf-8", "surrogateescape") for record in self.git.check(
-                "ls-files", "-z", "--cached", "--others", "--exclude-standard").stdout.split(b"\0") if record},
-                key=lambda path: path.encode("utf-8", "surrogateescape"))
+            listed = self._listed()
             relocated = moving.Relocated([moving.Move(source, target)
                                                 for source, target in out.targets.items()], listed)
             markdown = [path for path in listed if path.endswith(".md") and not path.startswith(".tessera/")
