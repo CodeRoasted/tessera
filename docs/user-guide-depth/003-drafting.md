@@ -161,7 +161,8 @@ remote-tracking ref, no High-water mark and no `FETCH_HEAD`. It writes no file, 
 Its first line, `read from origin (not fetched)`, stands where `tessr sync` prints its fetch line. It then lists, in
 this order:
 
-1. each grant in the order sync would make it, with the final id it would get against the heads it read;
+1. each grant in the order sync would make it, with the final id it would get against the heads it read, then each
+   drafted adoption that a clone validated before, `already granted: <id> <path>`;
 2. every Citation and link it would rewrite;
 3. each drafted name it would bind, `would bind "<name>" to <id>`, and in a tree that drafts, before them, the
    successor of each drafted rename;
