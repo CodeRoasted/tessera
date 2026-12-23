@@ -5965,13 +5965,36 @@ class Service:
                      paths: set[str | None], finals: dict[str, str]) -> dict[str, bytes]:
         """Each file of `paths` that the validation judges as its run will leave it (ADR-2.2), and its bytes so: each
         Provisional id a `map` of `heads` gives one final id, and that the tree states no draft of, rewritten to it, and in
-        a draft file of `finals` each link to a file named after one; the Moves file without its `draft` lines of one."""
-        stated = {draft.entry_id for draft in drafts.stated(state, tree, self.index.rows)}
+        a draft file of `finals` each link to a file named after one; the Moves file without its `draft` lines of one;
+        and a final id or a final file the run has yet to write, as `tessr fix` names one between two runs, read as its
+        draft."""
+        from ..migrations import move as moving
+
+        drafted = drafts.stated(state, tree, self.index.rows)
+        stated = {draft.entry_id for draft in drafted}
+        waiting: dict[bytes, bytes] = {}
+        unmoved: list[moving.Move] = []
+        for draft in drafted:
+            final = drafts.granted(draft.registry, heads.get(draft.registry.key)).get(draft.entry_id)
+            if final is None or draft.member is not None or self._worktree_bytes(finals.get(draft.path, "")):
+                continue
+            waiting[final.encode("ascii")] = draft.written.encode("ascii")
+            if draft.row is None:
+                unmoved.append(moving.Move(draft.registry.entry_path(
+                    parse_address(final).number, _draft_source(self.worktree, draft)[1]), draft.path))
+        drafts_of = moving.Relocated(unmoved, [move.source for move in unmoved])
+        ids = re.compile(rb"(?<![A-Za-z0-9_-])(?:" + b"|".join(waiting) + rb")(?![A-Za-z0-9_-])") if waiting else None
         settled = self._settling(state, {key: head for key, head in heads.items() if head is not None}, stated)
         out = {}
         for path in sorted(path for path in paths if path is not None and not path.startswith(".tessera/")):
             data = self._worktree_bytes(path)
-            if data is not None and (after := settled(path, data, path in finals)) != data:
+            if data is None:
+                continue
+            after = settled(path, data, path in finals)
+            if ids is not None:
+                after = rewrite(after, moving.edits(moving.link_rewrites(path, after, drafts_of, True), path))
+                after = ids.sub(lambda found: waiting[found[0]], after)
+            if after != data:
                 out[path] = after
         if movesfile.MOVES_FILE in paths:
             data, given = self._worktree_bytes(movesfile.MOVES_FILE), drafts.granted_all(state, heads)
