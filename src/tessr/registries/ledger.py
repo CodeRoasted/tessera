@@ -323,6 +323,8 @@ class DraftState:
     draft: str
     member: str | None
     final: str | None
+    taken: tuple[int, ...] = ()
+    """The numbers that lines of that id gave this draft though a floor or the clear's witness held them."""
 
 
 @dataclass(frozen=True)
@@ -355,6 +357,13 @@ class LedgerHead:
     `check.shield_drafts`): each such Entry is pending in that tree, its recorded locator read as no file there."""
     stated: tuple[DraftState, ...] = ()
     """The drafts of the judged tree whose Provisional id a line of `drafts` holds (ADR-2.2)."""
+
+    @property
+    def giving(self) -> tuple[DraftPair, ...]:
+        """The lines of `drafts` that give a number: each but those whose number the Ledger released, which names no document
+        (ADR-13.2)."""
+        released = {row.number for row in self.rows if row.state == RELEASED}
+        return tuple(pair for pair in self.drafts if int(pair[1].rpartition("-")[2]) not in released) if released else self.drafts
 
     @property
     def binds_names(self) -> bool:
@@ -1100,11 +1109,12 @@ def successors(head: LedgerHead | None, declared: Callable[[str], str]) -> dict[
 @dataclass(frozen=True)
 class GrantedUnder:
     """What one Ledger commit states of a number it gave: the `title` of a mint, None for an adoption; the `place` its row
-    records; and the clone that gave it, None for an initialisation."""
+    records; the clone that gave it, None for an initialisation; and the commit."""
 
     title: str | None
     place: str | None
     clone: str | None
+    commit: str
 
 
 def granted_under(git: Git, head: str, numbers: set[int]) -> dict[int, list[GrantedUnder]]:
@@ -1128,7 +1138,7 @@ def granted_under(git: Git, head: str, numbers: set[int]) -> dict[int, list[Gran
         at = read[commit]
         row = at.row(number) if at is not None else None
         out.setdefault(number, []).append(GrantedUnder(title, row.locator if row is not None else None,
-                                                       at.minter_clone if at is not None else None))
+                                                       at.minter_clone if at is not None else None, commit))
     return out
 
 
@@ -1235,20 +1245,26 @@ class Floor:
         return replace(self, counter=max(line[2] for line in kept), purged=kept) if kept else None
 
 
-def held_purge(git: Git, floor: Floor | None, key: str) -> str | None:
-    """The way back from the purge of `key`'s Ledger that `floor` records, while this clone holds the deleted head
-    (ADR-34.2.6): the reset's plan joining it (`purge_undo`), for the last such purge; None when the floor records
-    none, or this clone holds no head it deleted."""
+def held_purge(git: Git, floors: dict[str, Floor], prefix: str, key: str, cleared: int | None) -> str | None:
+    """The way back from the purge of `key`'s Ledger that the floor of `prefix` records, while this clone holds the
+    deleted head (ADR-34.2.6): the reset's plan joining it (`way_back`), for the last such purge; None when the floor
+    records none, or this clone holds no head it deleted. `floors` and `cleared`, the counter the clear's witness
+    records for `prefix`, are those the horizon in force reads: with them the counter that purge printed."""
+    floor = floors.get(prefix)
     heads = [deleted for registry, deleted, _, _ in floor.purged if registry == key] if floor is not None else []
     held = next((head for head in reversed(heads) if git.has_commit(head)), None)
-    return purge_undo(key, held) if held is not None else None
+    if held is None:
+        return None
+    recorded = [found.counter for found in floors.values() if found.records(key, held)]
+    return way_back(key, held, max([cleared or 0, *recorded]))
 
 
-def purge_undo(key: str, head: str) -> str:
-    """The command that puts back the Ledger of `key` a purge deleted, its head `head` (ADR-34.2.6): the reset's plan
-    joining that head, which with no Ledger on the remote ends on the plain push that restores it. Run once `key` is
-    declared again."""
-    return f"tessr ledger reset {operand(key)} --plan --include {head}"
+def way_back(key: str, head: str, counter: int) -> str:
+    """The command that puts back the Ledger of `key` a purge or a clear deleted, its head `head` (ADR-34.2.6): the
+    reset's plan joining that head, which with no Ledger on the remote ends on the plain push that restores it. Run once
+    `key` is declared again. `counter` is the greatest that still holds a number (ADR-13.2): the head can stand below
+    it, where the remote was rewound first, and pushed back alone it would give a number twice."""
+    return f"tessr ledger reset {operand(key)} --plan --include {head} --floor {counter}"
 
 
 def undo_first(key: str, undo: str | None, otherwise: str) -> str:
@@ -1404,6 +1420,17 @@ def merged_counters(earlier: Cleared | None, recorded: dict[str, int], read: str
     return tuple((prefix, counter, commit) for prefix, (counter, commit) in lines.items())
 
 
+def joined_cleared(git: Git, held: Cleared, made: Cleared) -> BuiltCommit:
+    """The witness after `held`, the remote's, that carries `made`, one made in Local mode, too: every ref either lists
+    deleted, each prefix's greater counter with the newer commit, and the newer horizon (ADR-13.2)."""
+    lines = {line[0]: line for line in held.counters}
+    for prefix, counter, read in made.counters:
+        _, reached, before = lines.get(prefix, (prefix, counter, read))
+        lines[prefix] = (prefix, max(reached, counter), read if git.is_ancestor(before, read) else before)
+    start = made.start if held.start is None or made.start is not None and git.is_ancestor(held.start, made.start) else held.start
+    return build_cleared(git, (*held.deleted, *made.deleted), start, held.commit, tuple(lines.values()))
+
+
 def read_cleared(git: Git, commit: str) -> Cleared | None:
     """The witness at `commit`, or None when `commit` is not a witness commit: a malformed line of its `cleared`,
     `start` or `counters` file makes it none."""
@@ -1435,6 +1462,22 @@ def cleared_at(git: Git, remote: str) -> Cleared | None:
     """The witness as this clone last saw it (`cleared_ref`), None when it holds none or the ref holds no witness."""
     commit = git.resolve(cleared_ref(remote))
     return read_cleared(git, commit) if commit is not None else None
+
+
+def fetched_counters(git: Git, listed: dict[str, str], prefix: str, behind: Callable[[str], bool]) -> list[int]:
+    """The counters that the floors of `prefix` and the witnesses in this clone's view of each remote record, of the refs
+    `listed`, as the horizon reads them: what a clone in Local mode counts from beside its own (ADR-13.2)."""
+    out: list[int] = []
+    for name, commit in listed.items():
+        if name.startswith(FETCHED_FLOOR_PREFIX) and name.endswith(f"/{prefix}"):
+            floor = read_floor(git, commit)
+            floor = floor.in_force(behind) if floor is not None and floor.prefix == prefix else None
+            out += [floor.counter] if floor is not None else []
+        elif name.startswith(FETCHED_CLEARED_PREFIX):
+            cleared = read_cleared(git, commit)
+            counter = cleared.in_force(prefix, behind) if cleared is not None else None
+            out += [counter] if counter is not None else []
+    return out
 
 
 def cleared_start(git: Git, remote: str) -> str | None:

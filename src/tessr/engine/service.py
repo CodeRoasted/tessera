@@ -1640,8 +1640,11 @@ def _waiting(refused: dict[str, TesseraError]) -> converge.Waiting | None:
 
 
 def _refusal(refused: dict[str, TesseraError]) -> TesseraError:
-    """The refusals of a convergence as one, each once."""
-    return _single(list(dict.fromkeys(diagnostic for refusal in refused.values() for diagnostic in refusal.diagnostics)))
+    """The refusals of a convergence as one, each once, with what the first that holds more than findings adds."""
+    found = _single(list(dict.fromkeys(diagnostic for refusal in refused.values() for diagnostic in refusal.diagnostics)))
+    fuller = next((refusal for refusal in refused.values() if refusal.extra), None)
+    return found if fuller is None else TesseraError(found.diagnostics if found.is_list else found.diagnostics[0],
+                                                     fuller.extra, fuller.listing)
 
 
 def _noticed(answer: dict[str, Any], waiting: converge.Waiting | None) -> dict[str, Any]:
@@ -2387,8 +2390,9 @@ class Service:
         view = allocator.view_refs()
         refs = allocator.local_view(view)
         floors = allocator.floors(view)
-        undo = {key: found for key, registry in state.registries.items() if key not in refs
-                and (found := ledger.held_purge(self.git, floors.get(registry.prefix), key)) is not None}
+        undo = {key: found for key, registry in state.registries.items() if key not in refs and registry.prefix in floors
+                and (found := ledger.held_purge(self.git, floors, registry.prefix, key,
+                                                converge.cleared_counter(self.git, state, registry.prefix))) is not None}
         return checking.LedgerView(refs, self._heads(state, refs),
                                    {prefix: floor.counter for prefix, floor in floors.items()}, view, undo)
 
@@ -4834,6 +4838,7 @@ class Service:
             allocator.accept(listed)
             return listed
 
+        allocator.settle_published()
         listed = fetch()
         gone = allocator.gone(listed, word.returned)
         if gone:
@@ -4985,7 +4990,8 @@ class Service:
                 try:
                     for count, index in enumerate(members):
                         self._check_title(reg, requests[index].title)
-                        self._check_count(reg, groups.get(request.registry, []) + members[:count])
+                        self._check_count(reg, groups.get(request.registry, []) + members[:count] + [
+                            other for other in drafting if requests[other].registry == request.registry])
                         if reg.is_file:
                             renders[reg.key] = self._check_row(reg, requests[index].title,
                                                                planned.setdefault(reg.key, set()))
@@ -5015,7 +5021,10 @@ class Service:
                     groups = {key: indices for key, indices in groups.items()
                               if key not in first.won and key not in first.below}
                 if groups:
-                    self._grant(state, allocator, groups, requests, owners, renders, outcomes, first, named)
+                    try:
+                        self._grant(state, allocator, groups, requests, owners, renders, outcomes, first, named)
+                    finally:
+                        allocator.release()
         except ConvergenceRefusal as refused:
             exc = refused if refused.registry in named else _afar(refused)
             for index in range(len(requests)):
@@ -5864,9 +5873,11 @@ class Service:
     def _check_row(self, reg: Registry, title: str, planned: set[str]):
         """Refuse a mint into a file registry before any number is allocated: a table-row file
         without a row table (`E-MINT-NO-TABLE`), a text key the file or this group already holds
-        (`E-MINT-EXISTS`). Returns the rendering of the rows this registry's mint writes."""
+        (`E-MINT-EXISTS`), a row the file would not read back as an entry (`_check_read_back`). Returns the rendering of
+        the rows this registry's mint writes."""
         form = reg.rows
         if form.on == rowform.HEADING:
+            self._check_read_back(reg, self._file_bytes(reg), title)
             return lambda number, title, day: (rowform.LOCATOR_MARK + reg.entry_id(number),
                                                self._heading_row(reg, reg.entry_id(number), title, day))
         data = self._file_bytes(reg)
@@ -5885,6 +5896,7 @@ class Service:
                            "a title whose key no row of the file has", f"the key {key}",
                            "mint another title, or use the existing row")
             planned.add(key)
+        self._check_read_back(reg, data, title)
 
         def render(number: int, title: str, day: str) -> tuple[str, bytes]:
             entry_id = reg.entry_id(number)
@@ -5892,6 +5904,33 @@ class Service:
             return rowform.LOCATOR_MARK + locator, rowform.table_row_bytes(form, names, entry_id, title)
 
         return render
+
+    def _check_read_back(self, reg: Registry, data: bytes | None, title: str) -> None:
+        """Refuse a mint whose row the file would not read back as an entry, before a number or a draft is spent on it
+        (ADR-9.2): the file's bytes with the row in place are read as every reader reads them, under a number no row
+        holds. Where a plain title is not read back either, the file is at fault, `E-FORM-ROWS`: it ends inside a block
+        that holds whatever is appended. Else the title is, `E-MINT-TITLE`: its text leaves the row with no key or no
+        title."""
+        def read(data: bytes | None) -> rowform.RowTable:
+            return rowform.read_rows(data, reg.rows, reg.prefix, list(reg.peers), reg.slugs, reg.former)
+
+        before = read(data)
+        entry_id = reg.entry_id(max([reg.counter_start - 1, *(row.number or 0 for row in before.rows)]) + 1)
+
+        def reads(title: str) -> bool:
+            after, key = self._with_row(reg, data, entry_id, title, "", None)
+            table = read(after)
+            return key != "" and table.find(key) is not None and len(table.errors) <= len(before.errors)
+
+        if reads(title):
+            return
+        if reg.rows.on == rowform.HEADING and not reads("Title"):
+            raise fail("E-FORM-ROWS", reg.path, "a row appended to the file would be read as no entry; nothing is granted",
+                       "a file whose last block is closed", "a code fence, a comment or an HTML block still open at its "
+                       "end", f"close it at the end of {reg.path}, then mint again")
+        raise fail("E-MINT-TITLE", "title", "the title is not acceptable",
+                   f"a title whose row {reg.path} reads back as an entry", f"{sent(title)}, whose row states no title",
+                   "write markup as code, or pass a title in plain words")
 
     def _write_row(self, reg: Registry, minted: Minted, title: str) -> dict[str, Any] | TesseraError:
         """Write a minted row into the registry's file: a heading row appended at its end (the
@@ -5912,7 +5951,8 @@ class Service:
 
     def _check_count(self, reg: Registry, planned: list[int]) -> None:
         """`E-MINT-COUNT` before any number is allocated: the working tree already holds `max_entries`
-        entries of the registry, counting the mints this group already plans into it."""
+        entries of the registry, its drafts counted as `check` counts them (`checking.counted_members`), and the mints
+        this group already plans into it."""
         cap = reg.shape.max_entries if reg.shape is not None else None
         if cap is None:
             return
@@ -5920,7 +5960,7 @@ class Service:
             held = len(self.index.rows(self._file_bytes(reg), reg).rows)
         else:
             held = sum(1 for path in WorktreeTree(self.git, "worktree", head_commit(self.git)).files(reg.path)
-                       if reg.is_candidate(path))
+                       if reg.is_candidate(path) or reg.draft_of(path) is not None)
         count = held + len(planned)
         if count >= cap:
             raise fail("E-MINT-COUNT", reg.key,
@@ -5933,23 +5973,9 @@ class Service:
                         granted: str | None = None) -> str:
         """Write one row carrying `entry_id` (final or provisional) and return its key; a heading row carries its
         shape's skeleton, a `granted` field filled with `granted` (None for a provisional row)."""
-        form = reg.rows
         full = self.worktree / reg.path
         keys = set(self.index.rows(data, reg).keys())
-        if form.on == rowform.HEADING:
-            key = entry_id
-            row = self._heading_row(reg, entry_id, title, granted)
-            after = row if data is None else data + b"\n" + row
-        else:
-            header = rowform.table_header(data, form) if data is not None else None
-            if header is None:
-                raise fail("E-MINT-NO-TABLE", reg.path, f"the registry's file holds no row table{owned}",
-                           f"a table whose header holds the column {form.column}", "no such table",
-                           f"write the table's header row and delimiter row in {reg.path}")
-            names, line = header
-            key = entry_id if form.key == rowform.ID_KEY else rowform.row_text_key(title, reg.slugs)
-            row = rowform.table_row_bytes(form, names, entry_id, title, rowform.line_terminator(data, line))
-            after = rowform.insert_after_line(data, line, row)
+        after, key = self._with_row(reg, data, entry_id, title, owned, granted)
         if key in keys:
             raise fail("E-MINT-EXISTS", f"{reg.path}#{key}", f"a row with this key already exists{owned}",
                        "a key no row of the file has", f"the row {key}", "remove or rename the existing row")
@@ -5957,6 +5983,23 @@ class Service:
         mode = stat.S_IMODE(full.stat().st_mode) if full.exists() else 0o644
         write_atomic(full, after, mode=mode)
         return key
+
+    def _with_row(self, reg: Registry, data: bytes | None, entry_id: str, title: str, owned: str,
+                  granted: str | None) -> tuple[bytes, str]:
+        """The file's bytes `data` with the row of `entry_id` in place, as a mint writes it, and that row's key."""
+        form = reg.rows
+        if form.on == rowform.HEADING:
+            row = self._heading_row(reg, entry_id, title, granted)
+            return row if data is None else data + b"\n" + row, entry_id
+        header = rowform.table_header(data, form) if data is not None else None
+        if header is None:
+            raise fail("E-MINT-NO-TABLE", reg.path, f"the registry's file holds no row table{owned}",
+                       f"a table whose header holds the column {form.column}", "no such table",
+                       f"write the table's header row and delimiter row in {reg.path}")
+        names, line = header
+        key = entry_id if form.key == rowform.ID_KEY else rowform.row_text_key(title, reg.slugs)
+        row = rowform.table_row_bytes(form, names, entry_id, title, rowform.line_terminator(data, line))
+        return rowform.insert_after_line(data, line, row), key
 
     def _provisional_outcome(self, reg: Registry, title: str) -> dict[str, Any] | TesseraError:
         try:
@@ -6970,7 +7013,6 @@ class Service:
         path it wrote, removed or created."""
         tree, heads, layout = self._act_layout(state, fetched)
         allocator = layout.allocator
-        floors = allocator.floors(allocator.listed())
         moves_bytes = (self.worktree / movesfile.MOVES_FILE).read_bytes() if (
             self.worktree / movesfile.MOVES_FILE).is_file() else None
         deleted: set[int] = set()
@@ -6982,12 +7024,13 @@ class Service:
             registry = state.registries[key]
             head = heads[key] if head.commit == heads[key].commit else self._as_drafted(state, {key: head}, tree)[key]
             items = layout.grants.get(key, [])
-            floor = floors[registry.prefix].counter if registry.prefix in floors else None
             numbered = _numbered(allocator, registry, items, head)
             candidates = [grant.candidate for grant, (_, _, fresh) in zip(items, numbered)
                           if grant.kind == movesfile.ADOPT and fresh]
             if candidates:
-                adoption.AdoptionPlan(registry, candidates).assign(head, allocator.counter(registry, head), floor,
+                held = allocator.floors(allocator.listed()).get(registry.prefix)
+                adoption.AdoptionPlan(registry, candidates).assign(head, allocator.counter(registry, head),
+                                                                   held.counter if held is not None else None,
                                                                    _draft_taken(layout, items, numbered))
             for grant, (final, number, _) in zip(items, numbered):
                 if grant.kind == movesfile.DRAFT and not registry.is_file:
@@ -7006,6 +7049,10 @@ class Service:
                          for grant, _, number in fresh)
             first, last = fresh[0][1], fresh[-1][1]
             verb = "Mint" if all(grant.kind == movesfile.DRAFT for grant, _, _ in fresh) else "Sync"
+            named = {grant.name if grant.kind == movesfile.DRAFT else grant.provisional for grant, _, _ in fresh}
+            taken = sorted({number for draft in head.stated if draft.draft in named for number in draft.taken})
+            rows += [ledger.Row(number, ledger.RELEASED, "", "") for number in taken]
+            op = "".join(f"release {number}\n" for number in taken) + op
             built = allocator.child(
                 head, max([head.counter, *(number for _, _, number in fresh)]), ledger.with_rows(head, rows), op,
                 f"{verb} {first}\n" if len(fresh) == 1 else f"{verb} {first} to {last}\n",
@@ -7746,14 +7793,14 @@ class Service:
         `"at": "creation"`, or `"at": "convergence"` for one of `converged`, a Ledger that had granted no number
         whose projection this convergence wrote (ADR-8.2), a registry with no assignment of its own included. On a plan, an assignment
         stating a number above the counter of this clone's ledger view carries `"above_view"`, that counter: the plan
-        never fetches, so it cannot tell a number granted since from one written by hand (AC-219). An
+        never fetches, so it cannot tell a number granted since from one written by hand (AC-219), and it refuses none
+        below a number that landed, but in Local mode. An
         assignment whose name is dated carries `"dated": true`: its name states no number (ADR-4.2, ADR-5.2); one whose
         name states an id of another numbering carries it, `"states"` (`adoption.states_foreign`, ADR-5.2). A report
         whose acts move the counter past numbers no row holds lists them under `"skipped"` (`converge.skipped_json`,
         ADR-5.2): those of the creation, `skipped` by registry key, then those of its assignments, above the counter
         of the head they are computed against."""
         allocator = self.allocator(state)
-        floors = allocator.floors(allocator.listed())
         created = created or {}
         skipped = skipped or {}
         reports = []
@@ -7768,8 +7815,7 @@ class Service:
             day = allocator.today()
             for key in sorted(plans, key=lambda key: key.encode("utf-8")):
                 registry = state.registries[key]
-                computes[key] = partial(self._adoption_commit, allocator, registry, plans[key],
-                                        floors[registry.prefix].counter if registry.prefix in floors else None, day,
+                computes[key] = partial(self._adoption_commit, allocator, registry, plans[key], day,
                                         self._drafted_locators(state, registry))
         if computes:
             written = allocator.write(computes, ids=lambda key, result: [state.registries[key].entry_id(row.number)
@@ -7787,9 +7833,10 @@ class Service:
             plan = plans[key]
             above: dict[int, int] = {}
             if plan_only:
-                floor = floors[registry.prefix].counter if registry.prefix in floors else None
-                rows = plan.assign(heads[key], allocator.counter(registry, heads[key]), floor)
-                refused = None if self._drafting() is not None else allocator.landed_refusal(
+                held = allocator.floors(allocator.listed()).get(registry.prefix)
+                rows = plan.assign(heads[key], allocator.counter(registry, heads[key]),
+                                   held.counter if held is not None else None)
+                refused = None if self._drafting() is not None or not state.local_mode else allocator.landed_refusal(
                     key, heads[key], Given({row.number: row.locator for row in rows}, plan.claimed))
                 if refused is not None:
                     raise refused
@@ -7813,13 +7860,14 @@ class Service:
         return reports
 
     @staticmethod
-    def _adoption_commit(allocator: Allocator, registry: Registry, plan: adoption.AdoptionPlan, floor: int | None,
-                         day: str, drafted: dict[str, str], head: ledger.LedgerHead
+    def _adoption_commit(allocator: Allocator, registry: Registry, plan: adoption.AdoptionPlan, day: str,
+                         drafted: dict[str, str], head: ledger.LedgerHead
                          ) -> tuple[ledger.BuiltCommit, tuple[list[ledger.Row], str, int]]:
         """The commit adopting `plan`'s candidates of `registry` on `head` (`_record_adoption`): their rows, assigned
         on that head, a drafted adoption's grant recorded in the `map` (`drafted`, its Provisional id by locator); and
-        the rows, the head and the counter they were counted from."""
-        rows = plan.assign(head, allocator.counter(registry, head), floor)
+        the rows, the head and the counter they were counted from. The floor is read on each attempt, as the counter is."""
+        held = allocator.floors(allocator.listed()).get(registry.prefix)
+        rows = plan.assign(head, allocator.counter(registry, head), held.counter if held is not None else None)
         numbers = [row.number for row in rows]
         granted = tuple((drafted[row.locator], registry.entry_id(row.number)) for row in rows if row.locator in drafted)
         built = allocator.child(head, max([head.counter, *numbers]), ledger.with_rows(head, rows),
@@ -8591,7 +8639,8 @@ class Service:
         """The successor `--by` names, as the address it resolves to: bound in the default branch's tree, of
         any declared registry, the global registry's included (judged in that tree against its head in `heads`),
         neither the entry nor an address inside it; otherwise E-RETIRE-BY. Since a retired entry is never bound, no
-        chain of successors can close on itself."""
+        chain of successors can close on itself: the retirements that tree's own Moves file drafts count, landed and
+        not recorded in a Ledger yet (`checking.drafted_acts`, ADR-34.2.9)."""
         entry_id = registry.entry_id(number)
         expected = f"an address bound in the default branch's tree, other than {entry_id} and its sections"
 
@@ -8603,6 +8652,7 @@ class Service:
             raise refused(f"{by}, the entry itself" if not parsed.segments else f"{by}, an address inside {entry_id}",
                           "name another entry as the successor")
         tree = CommitTree(self.git, DEFAULT, state.coordinate)
+        heads = checking.drafted_acts(self.git, self.index, state, tree, heads).heads
         try:
             found = resolve_address(
                 state, tree, by, self.index,
@@ -11180,47 +11230,112 @@ class Service:
         return purging.Purge(self.git, self.runtime, state)
 
     def purge(self, body: dict[str, Any], plan_only: bool) -> dict[str, Any]:
-        """`tessr ledger purge <registry> [--plan]`: the plan, which writes nothing, or the confirmed apply.
-        The git floor is checked before any other git call, as for `reset` (UGD-18)."""
+        """`tessr ledger purge <registry> [--plan]`: the plan, which writes nothing, or the confirmed apply, each
+        judging what is declared by the default branch as the remote holds it now (`_default_now`). The git floor is
+        checked before any other git call, as for `reset` (UGD-18)."""
         from ..recovery import purge as purging
 
         identity.check_git_version(self.git, purging.GIT_NEEDS)
         request = purging.request_of(body)
-        state = self.desired()
-        purger = self.purger(state)
-        if plan_only:
-            return {**purger.plan(request).json, "configuration": self._configuration(state)}
-        self._shared("tessr ledger purge")
-        confirm, digest = body.get("confirm"), body.get("digest")
-        return purger.apply(request, None if confirm is None else str(confirm), None if digest is None else str(digest))
+        _, _, branch, remote = locate_coordinate(self.git)
+        again = f"tessr ledger purge {operand(request.registry)} --plan"
+        read = self._default_now(remote, branch, again)
+        with gitio.overlaid(read):
+            state = self.desired()
+            purger = self.purger(state)
+            if plan_only:
+                return {**purger.plan(request).json, "configuration": self._configuration(state)}
+            self._shared("tessr ledger purge")
+            confirm, digest = body.get("confirm"), body.get("digest")
+            landed = purger.apply(request, None if confirm is None else str(confirm),
+                                  None if digest is None else str(digest))
+        self._take(read)
+        return landed
+
+    def _default_now(self, remote: str, branch: str, again: str) -> dict[str, str | None]:
+        """The default branch `branch` of `remote` as the remote holds it now, for a red button that deletes a Ledger
+        once its Registry is no longer declared (ADR-13.2): listed by `git ls-remote`, its objects brought by a fetch
+        that moves no ref and writes no `FETCH_HEAD`, and answered by the name of its remote-tracking ref, for
+        `gitio.overlaid`. The clone's own view may be older than a landing that declares the Registry again, and nothing
+        is deleted on its word: a remote that does not answer is refused `E-ALLOC-REMOTE`, its `next:` naming `again`,
+        and a branch it no longer holds `E-CONFIG-SOURCE`. Nothing in Local mode, whose default branch is the clone's
+        own."""
+        self.runtime.high_water()  # refused before the remote is read (AC-451), as `_read_remote` refuses it
+        if remote == "":
+            return {}
+        name = f"refs/heads/{branch}"
+        what = "reading the default branch failed"
+        listed = self.git.run("ls-remote", remote, name)
+        if listed.returncode != 0:
+            raise _unreached(remote, what, listed, again)
+        tip = next((oid for oid, _, found in (line.partition("\t") for line in listed.text.splitlines())
+                    if found == name), None)
+        if tip is None:
+            raise fail("E-CONFIG-SOURCE", head_ref(remote), f"the clone's record of the remote's HEAD names {branch}, a "
+                       "branch the remote no longer holds", f"{name} on {operand(remote)}", "no ref",
+                       fetch_and_record_next(self.git, remote))
+        if not self.git.has_commit(tip):
+            brought = self.git.run("fetch", "--no-auto-maintenance", "--no-write-fetch-head", "--refmap=", remote, name)
+            if brought.returncode != 0:
+                raise _unreached(remote, what, brought, again)
+            if not self.git.has_commit(tip):
+                raise fail("E-ALLOC-REMOTE", name, "the default branch moved while the plan read it", tip,
+                           "another commit after the fetch", f"plan it again: {again}")
+        return {_tracking(remote, branch): tip}
 
     def clear(self, body: dict[str, Any], plan_only: bool) -> dict[str, Any]:
         """`tessr setup clear [--plan]` (ADR-13, ADR-26.2.22): the plan, which writes nothing, or the confirmed apply,
         in two runs (ADR-13.2). While the Default branch declares a Registry, its configuration, located by the working
         tree's, makes the first run, the tree part; once a commit of it removed the configuration, the configuration
         that commit removed (`clear.cleared_state`) makes the second, the ledgers and the clone's part; with neither,
-        only the clone's part is read."""
+        only the clone's part is read. Which run it is follows from the default branch as the remote holds it now
+        (`_default_now`), never from the clone's last fetch: a configuration that landed again since declares its
+        ledgers live."""
         from ..recovery import clear as clearing
 
         identity.check_git_version(self.git, clearing.GIT_NEEDS)
-        state, removed = None, None
-        pointers = None if leads_to_file(self.worktree / REGISTRIES_FILE) else clearing.declaring(self.git)
-        if pointers is not None or leads_to_file(self.worktree / REGISTRIES_FILE):
+        read: dict[str, str | None] = {}
+        while True:
+            with gitio.overlaid(read):
+                state, removed = self._clears()
+                unread = [(remote, branch) for remote, branch in clearing.rests_on(self.git, state)
+                          if _tracking(remote, branch) not in read]
+            if not unread:
+                break
+            for remote, branch in unread:
+                read.update(self._default_now(remote, branch, "tessr setup clear --plan"))
+        with gitio.overlaid(read):
+            clearer = clearing.Clear(self.git, self.index, self.worktree, self.runtime.dir, state, removed,
+                                     self.runtime.high_water())
+            if plan_only:
+                return clearer.plan().json
+            self._shared("tessr setup clear")
+            confirm, digest = body.get("confirm"), body.get("digest")
+            applied = clearer.apply(None if confirm is None else str(confirm), None if digest is None else str(digest))
+        if not applied["nothing"]:
+            self._take(read)
+        return applied
+
+    def _take(self, read: dict[str, str | None]) -> None:
+        """The clone's view of each default branch moved to what an apply that landed read (`_default_now`), as a fetch
+        moves it: what the apply prints names that commit, and a later command locates it by this view."""
+        lines = [f"update {name} {tip}\n" for name, tip in read.items() if tip is not None]
+        if lines:
+            self.git.check("update-ref", "--stdin", input_bytes="".join(lines).encode("utf-8"))
+
+    def _clears(self) -> tuple[DesiredState | None, str | None]:
+        """The configuration a clear reads, and the commit that removed it from the default branch: None and None for
+        a clone whose default branch locates none, the commit None while the default branch still holds it."""
+        from ..recovery import clear as clearing
+
+        held = leads_to_file(self.worktree / REGISTRIES_FILE)
+        pointers = None if held else clearing.declaring(self.git)
+        if held or pointers is not None:
             try:
-                state = self.desired(pointers)
+                return self.desired(pointers), None
             except DesiredAbsent:
-                state = None
-        if state is None:
-            found = clearing.cleared_state(self.git)
-            if found is not None:
-                state, removed = found
-        clearer = clearing.Clear(self.git, self.index, self.worktree, self.runtime.dir, state, removed,
-                                 self.runtime.high_water())
-        if plan_only:
-            return clearer.plan().json
-        self._shared("tessr setup clear")
-        confirm, digest = body.get("confirm"), body.get("digest")
-        return clearer.apply(None if confirm is None else str(confirm), None if digest is None else str(digest))
+                pass
+        return clearing.cleared_state(self.git) or (None, None)
 
     def restore(self, body: dict[str, Any], plan_only: bool) -> dict[str, Any]:
         """`tessr ledger restore <id> | --name "<name>" [--plan]` (ADR-34.2.3): an ending returned to the same

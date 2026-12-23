@@ -1267,11 +1267,13 @@ def shallow_error(location: str, subject: str, reason: str, path: str | None = N
 def released_error(code: str, location: str, registry: Registry, entry: EntryState, epoch: int | None,
                    path: str | None = None) -> Diagnostic:
     """A citation (`E-CITE-RELEASED`) or a resolution (`E-RESOLVE-RELEASED`) of a released id: the
-    reset's epoch and the released row's last locator; `path`, the file `location` is in (`Diagnostic.path`)."""
+    reset's epoch and the released row's last locator, or, where no reset released it, that its number was taken already
+    when an act gave it (ADR-2.2); `path`, the file `location` is in (`Diagnostic.path`)."""
     former = (f"its document was {registry.repo_path(entry.row.locator)}" if entry.row.locator
               else "no document was recorded for it")
-    by = f"reset {epoch}" if epoch is not None else "a reset"
-    return Diagnostic(code, location, f"{entry.entry_id} was released by {by} of registry {registry.key} ({former})",
+    by = (f"released by reset {epoch} of registry {registry.key} ({former})" if epoch is not None else
+          f"released: another document had this number before a purge or a clear of registry {registry.key}")
+    return Diagnostic(code, location, f"{entry.entry_id} was {by}",
                       "an id that resolves", "a released id",
                       "cite the document's new id, which its adoption printed, or remove the citation", path=path)
 

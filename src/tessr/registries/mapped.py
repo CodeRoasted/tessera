@@ -11,10 +11,11 @@ from ..config.config import DesiredState, Registry
 from ..foundation.gitio import Git
 from . import converge, drafts, ledger
 from . import moves as movesfile
+from .entries import judge
 from .index import DerivedIndex
 from .ledger import DraftState, GrantedUnder, LedgerHead
 from .shown import History
-from .trees import Tree
+from .trees import DEFAULT, CommitTree, Tree
 
 Stated = Callable[[bytes], list[str]]
 """The titles or the places that a version of a file states under one Provisional id."""
@@ -36,8 +37,8 @@ def with_drafts(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[
                 ) -> dict[str, LedgerHead | None]:
     """`heads` as `tree` reads their `map` (`LedgerHead.stated`). A tree that states no draft of an id that a `map` holds
     starts no git process here."""
-    held = {key: {state.as_declared(draft) for draft, _ in head.drafts} for key, head in heads.items()
-            if head is not None and head.drafts}
+    held = {key: {state.as_declared(draft) for draft, _ in head.giving} for key, head in heads.items()
+            if head is not None and head.giving}
     if not held:
         return heads
     statements = _statements(index, state, tree, held)
@@ -45,7 +46,7 @@ def with_drafts(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[
     out = dict(heads)
     for key, found in statements.items():
         judge = _Judge(git, index, state, state.registries.get(key), heads[key], versions, {item.entry_id for item in found})
-        out[key] = replace(heads[key], stated=tuple(DraftState(item.entry_id, item.member, judge.number_of(item))
+        out[key] = replace(heads[key], stated=tuple(DraftState(item.entry_id, item.member, *judge.number_of(item))
                                                     for item in found))
     return out
 
@@ -96,24 +97,41 @@ class _Judge:
     def __init__(self, git: Git, index: DerivedIndex, state: DesiredState, registry: Registry | None, head: LedgerHead,
                  versions: "_Versions", ids: set[str]) -> None:
         self.git, self.index, self.state, self.registry, self.versions = git, index, state, registry, versions
+        self.head = head
+        self._records: tuple[int, list[str]] | None = None
         self.finals: dict[str, list[tuple[str, int]]] = {}
-        for draft, final in head.drafts:
+        for draft, final in head.giving:
             if state.as_declared(draft) in ids:
                 self.finals.setdefault(state.as_declared(draft), []).append(
                     (state.as_declared(final), int(final.rpartition("-")[2])))
         self.under = ledger.granted_under(git, head.commit, {number for found in self.finals.values() for _, number in found})
         self._landed: dict[int, tuple[str, ...]] | None = None
 
-    def number_of(self, statement: _Statement) -> str | None:
+    def number_of(self, statement: _Statement) -> tuple[str | None, tuple[int, ...]]:
         """The final id the `map` gives the draft of `statement`, None where each line of its id is another document's: the
-        line whose number was given under its title or place now, else under the newest earlier one that matches."""
+        line whose number was given under its title or place now, else under the newest earlier one that matches. Then the
+        numbers it was given that another document had (`_taken`), which it does not keep."""
+        taken: list[int] = []
         for value in self.versions.values(statement):
             for final, number in self.finals[statement.entry_id]:
                 given = self.under.get(number)
-                if given is None or any(self._same(statement, value, one) and not self._landed_elsewhere(number, one)
-                                        for one in given):
-                    return final
-        return None
+                own = [one for one in given or () if self._same(statement, value, one) and not self._landed_elsewhere(number, one)]
+                if given is None or any(not self._taken(number, one) for one in own):
+                    return final, tuple(taken)
+                taken += [number] if own and number not in taken else []
+        return None, tuple(taken)
+
+    def _taken(self, number: int, given: GrantedUnder) -> bool:
+        """Whether a floor or the clear's witness holds `number` though no Ledger that either lists as deleted gave it as
+        `given` did: another document had it, and the commit that releases this grant never landed (ADR-2.2, *Until that
+        release lands*). Not where the default branch states it, which `_landed_elsewhere` found in this very document."""
+        if self.registry is None or self._landed and number in self._landed:
+            return False
+        if self._records is None:
+            self._records = converge.records(self.git, self.state, self.registry)
+        counter, deleted = self._records
+        return number <= counter and not any(self.git.has_commit(head) and ledger.descends(self.git, head, given.commit)
+                                             for head in deleted)
 
     @staticmethod
     def _same(statement: _Statement, value: str, given: GrantedUnder) -> bool:
@@ -121,17 +139,31 @@ class _Judge:
 
     def _landed_elsewhere(self, number: int, given: GrantedUnder) -> bool:
         """Whether the default branch states `number` in another document than the one `given` gave it to: at another place,
-        or, for a mint, at that place in a document that never had its title."""
+        unless that document landed and is the one there now (`_moved_to`), or, for a mint, at that place in a document that
+        never had its title."""
         if self.registry is None or self.state.coordinate is None:
             return False
         if self._landed is None:
             self._landed = converge.stated_at(self.git, self.index, self.registry, self.state.coordinate)
         places = self._landed.get(number, ())
-        if not places or given.place in places and given.title is None:
+        if not places or given.place is None:
+            return bool(places)
+        if given.place in places and given.title is None:
             return False
-        return given.place not in places or not any(
-            given.title in self._titles(number, data) for data in self.versions.contents(self.state.coordinate,
-                                                                                        self._file(given.place)))
+        had = any(given.title is None or given.title in self._titles(number, data)
+                  for data in self.versions.contents(self.state.coordinate, self._file(given.place)))
+        return not had or given.place not in places and not self._moved_to(number, given.place).intersection(places)
+
+    def _moved_to(self, number: int, place: str) -> set[str]:
+        """Where the document that landed at `place` as `number` is now: the place the Ledger records, and the one the default
+        branch's tree binds it to from there, by a `relink` line that landed or by the exact moves git proves (ADR-5.2)."""
+        row = self.head.row(number)
+        if row is None:
+            return set()
+        entry = judge(self.git, self.registry, replace(self.head, rows=tuple(
+            replace(row, locator=place) if row.number == number else row for row in self.head.rows)),
+            CommitTree(self.git, DEFAULT, self.state.coordinate), self.index).entries.get(number)
+        return {row.locator, *([self.registry.locator(entry.member)] if entry is not None and entry.member is not None else [])}
 
     def _file(self, place: str) -> str:
         return self.registry.path if self.registry.is_file else self.registry.repo_path(place)
