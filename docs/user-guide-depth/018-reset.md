@@ -155,6 +155,7 @@ one, and nothing in it reads the order of its parents.
 | `witnesses:` and `W1` to `W5` | each witness, its value and where it was read (section 9) |
 | `floor <n> (set by <witness>)` | the floor, and the witness that set it |
 | `kept`, `retired`, `released` | the rows: the kept ids, the retired ids, and each released id with its last file and its reason |
+| `not listed: any entry given after <id>, …` and `citations on the default branch of numbers with no row: <n>` | only where `--floor` sets the floor above every number the joined histories gave: an Entry given later has no row here, and loses its number if its document states none. Then each Citation of a number at or below the floor that no row records, as `<path>:<line>:<column><TAB><id>`; `--json` lists them under `unseen` |
 | `citations of released ids on the default branch: <n>` | each Citation of a released id in your Default branch's tree, as `<path>:<line>:<column><TAB><id>`: the lines `check` will refuse once the reset lands |
 | `nothing to reset: applying this plan is refused` | only for a plan with nothing to do (section 8.3) |
 | `next:` | `tessr adopt <storage path> --plan` for the released documents, and `tessr check --tree default`; for a plan with nothing to do, the `next:` its apply's refusal gives, byte for byte (section 8.3), never `tessr check --tree default` alone |

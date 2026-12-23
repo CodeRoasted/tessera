@@ -172,8 +172,9 @@ number each clone saw last:
 - Answer `y` in the clone that saw the greatest number. Put back from one that was behind, the Ledger would give the
   later numbers again.
 - If the clone that saw the last number is gone, answer `n`. Choose a number above every one that was given, 40 here,
-  and start from it: `tessr ledger reset decisions --floor 40 --plan`, then the command it prints. The next number is
-  41. An Entry whose document does not state its number loses it, and the plan lists each one.
+  and start from it: `tessr ledger reset decisions --floor 40 --plan`, then the command it prints. The next mint gives
+  41. An Entry whose document does not state its number loses it. The plan lists those your clone knows. It cannot list
+  one given after the last number your clone saw, so it lists the citations of such numbers on your Default branch.
 
 Until then, what your other commands do depends on what the remote holds:
 

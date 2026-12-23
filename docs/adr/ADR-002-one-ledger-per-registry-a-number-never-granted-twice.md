@@ -611,9 +611,11 @@ discover it at merge.
     - **What is compared.** The Ledger commit that gave the number states the title of a mint, in its `mint <n> <title>`
       line, and the place of a drafted adoption, in the row it writes. The draft is the same one where the line that
       states its id has that title or that place, now or in an earlier state. That line is the first of a draft's file,
-      a row, or a `draft` line of the Moves file. Its earlier states are those that a commit of `HEAD`'s first-parent
-      history replaced by the next, back to a commit that adds the line, or removes it, with none in its place. So a
-      draft retitled, or a file moved, after another clone validated it keeps its number. A number whose title or place
+      a row, or a `draft` line of the Moves file. Its earlier states are read by following that line back from `HEAD`:
+      at each commit that touches its file, to the first parent that holds the line as it stands, else to the first that
+      holds a line of that id, and no further where none does. A merge is so followed into the branch that brought the
+      line, and never into one that brought another document under the id. So a draft retitled, or a file moved, after
+      another clone validated it keeps its number, on a branch that merged the change too. A number whose title or place
       no reachable commit of the Ledger states is the draft's.
     - **What follows.** Any other draft is one that no `map` records. `tessr check` reads it so, a Citation of its id in
       its tree is a Citation of it, and `tessr sync` gives it a new number and adds a second `map` line for that id.
@@ -627,10 +629,10 @@ discover it at merge.
         next: rewrite it as DEC-1 if it means "Cache reads"; or rewrite it as DEC-2 if it means "Shard writes"
       ```
     - **It errs towards a gap.** A draft retitled where this clone cannot see it, in a shallow clone or before its first
-      commit, takes a second number: the first is held by no file, and no mint gives it again.
+      commit, takes a second number: the first is given to nobody else.
     - **What it costs.** Nothing where the tree states no draft whose id a `map` holds, which is every run but the one
       after another clone's validation. There, one walk of that Ledger's commits per such draft, and one `git log` of
-      the file that states its id where the title or the place differs.
+      the file that states its id, and one batch read of its versions, where the title or the place differs.
   - A Citation of a Provisional id the `map` file holds is `E-CITE-STALE` in every tree that states no other draft of
     that id, with the rewrite to its final id, or the choice above where it has two.
   - **A Provisional id is written in its Registry's declared prefix**, the one `mint --provisional` uses. A
@@ -751,15 +753,16 @@ discover it at merge.
     above:
 
     ```
-    origin (https://github.com/acme/acme.git) no longer holds the ledger of adr, which this clone saw up to ADR-7, given on 2026-12-20. Put it back as this clone saw it? Answer no in a fork or a copy, or where another clone saw a later number, as tessr setup converge --plan prints it there: put it back from that clone. If the clone that saw the last number is gone, answer no and start above it: tessr ledger reset adr --floor <a number above it> --plan. Only the owner of these numbers answers: an agent stops and asks its user. [y/N]
+    origin (https://github.com/acme/acme.git) no longer holds the ledger of adr, which this clone saw up to ADR-7, given on 2026-12-20. Put it back as this clone saw it? Answer no in a fork or a copy, or where another clone saw a later number, as tessr setup converge --plan prints it there: put it back from that clone. If the clone that saw the last number is gone, answer no and start above it, which takes its number from each entry whose document states none: tessr ledger reset adr --floor <a number above it> --plan. Only the owner of these numbers answers: an agent stops and asks its user. [y/N]
     ```
 
     Several read `the ledgers of adr, notes, which this clone saw up to ADR-7, given on 2026-12-20, and NOTE-3, given on
     2026-11-02. Put them back as this clone saw them?`, and name `<registry>` in the reset. The day is the grant day of
     that number's row, left out where no row holds it. In Local mode one Ledger is the only one, so the question reads
-    `this clone no longer holds`, and after `saw it?`, `If a later number was given, answer no and start above it: tessr
-    ledger reset adr --floor <a number above it> --plan.` The head put back is the newest this clone holds, its mark or
-    the head its view of the remote stood at when the run began, since git's own fetch moves the view and no mark.
+    `this clone no longer holds`, and after `saw it?`, `If a later number was given, answer no and start above it, which
+    takes its number from each entry whose document states none: tessr ledger reset adr --floor <a number above it>
+    --plan.` The head put back is the newest this clone holds, its mark or the head its view of the remote stood at when
+    the run began, since git's own fetch moves the view and no mark.
 
     On `y`, each head is pushed as it stands, only where the ref is still absent, and judged by its read-back: the same
     commits and the same numbers, no reset. The run prints `put back ledger adr at <12 hex>` and goes on. On any other
@@ -774,6 +777,17 @@ discover it at merge.
       The reset keeps each Entry whose document states its number, and releases the others, the rows of a table keyed by
       its text and the files with no number (RUL-53), which its plan lists. The Global registry keeps every name. A
       clone that saw more and comes back is refused, and its `next:`, the reset's plan, joins what it holds.
+    - **What was given after this clone's head has no row**, so the plan cannot list it. A file whose name states such a
+      number gets it back by its adoption. A document that states none is given a new one. The plan says so, and lists
+      the only trace, each Citation on the Default branch of a number at or below the floor with no row. After the reset
+      each is `E-CITE-UNKNOWN`, until that adoption or a correction by hand. The digest covers them.
+
+      ```
+      not listed: any entry given after ADR-7, the last number this reset knows; one whose document states no number loses it
+      citations on the default branch of numbers with no row: 2
+        docs/note.md:1:5	ADR-8
+        docs/note.md:4:12	ADR-9
+      ```
     - **A reset of a deleted Ledger needs that number.** Where the remote holds none, or this clone in Local mode, and
       no floor and no witness records its end, a reset with no `--floor` above every other witness writes nothing. It
       ends as a reset with nothing to do, with the `next:` of `E-ALLOC-REGRESSION`. Applied from a clone that was
@@ -863,10 +877,21 @@ discover it at merge.
   - **The number then goes to the document that landed.** Its grant stays in the Ledger, held by the adopted file, or by
     no file after a mint. The second action of the refusal is `if it is a record written by hand, give it its number:
     git merge --ff-only origin/main && tessr relink ADR-5 docs/adr/005-by-hand.md --now`. Beside an unbound or pending
-    Entry (ADR-5.2), `tessr relink --now` accepts one that this tree binds, where C's tree states its number at the path
-    given and holds nothing at the place the Ledger records. The file that loses the number is an Unregistered file
-    again, and `tessr adopt` gives it the next one. Until then `tessr check` names that relink at the landed file, and
-    no adoption, which would be refused `E-ADOPT-NUMBER-TAKEN`.
+    Entry (ADR-5.2), `tessr relink --now` accepts one that this tree binds, where C's tree states its number in the
+    document at the path given and not in the one at the place the Ledger records. So it does for an adopted file that C
+    holds too, an older one or one listed in `citations.debt`. The file that loses the number is an Unregistered file
+    again, and `tessr adopt` gives it the next one. A tree that drafts refuses it `E-DRAFT-SHARED`, as every act with
+    `--now`. No line of the Moves file can state it, so the `next:` there is the validation, `tessr draft stop --plan`,
+    after which it runs.
+  - **What `tessr check` prints at the landed file depends on what the clone holds:**
+    - **The Entry is bound here to a file that C lacks.** The `next:` is that `tessr relink … --now` alone: what landed
+      holds the number.
+    - **The Entry is bound here to a file that C holds.** Both landed, and the number may be either's: an older file
+      that this refusal numbered, or an Entry whose number someone wrote in another file. The `next:` is a choice, `if
+      ADR-5 is this file: tessr relink ADR-5 docs/adr/005-by-hand.md --now; if ADR-5 is docs/adr/loose.md: take ADR-5
+      out of this file's name and first line, then adopt it: tessr adopt <its path> --plan`.
+    - **The Entry is pending here**, after a refused mint or in a clone that lacks the adopted file. The `next:` is the
+      choice of ADR-26.2.24.7 for a candidate that states a pending Entry's id.
   - **What is refused.** Every act that would give a number of the Registry at or below the greatest of them and above
     the counter: a final mint, an adoption, the commit hook's included, a validation, and the `--plan` of each. It is
     `E-ALLOC-LANDED`, exit 1, nothing given, and acts in other registries go on. One act passes: the adoption of the

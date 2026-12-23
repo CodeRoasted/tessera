@@ -21,17 +21,17 @@ list of things meant to end grows unless something bounds it: a planning file of
 - **A removal is final once its commit is on the default branch, recorded or not.** From the moment the commit that
   deletes the locator is on the first-parent history of the default branch the Desired state is read from (ADR-1.2), the
   Entry is removed in every tree, whatever that tree holds: a row or file a branch brings back reads as an unregistered
-  candidate whose number is taken, `E-ENTRY-UNREGISTERED`, its `next:` `<id> was removed by commit <sha12>: delete this
-  row, or reopen it under a new number: tessr mint <key> "<title>", then move its text there and delete this row` (`this
-  file` for a directory Registry), never `tessr adopt`, which refuses a taken number. In a table keyed by its text the
-  title is another one, since a removed row keeps its key (ADR-2.2). `sync` records the removal, so a clone that lacks
-  that history, and `mint`, read it from the Ledger, but no verdict waits for it, and CI needs no `sync` phase for
-  removal to hold. A deletion on a branch that has not landed is a removal in that branch's trees only, and restoring
-  the row there brings the Entry back. On the default branch a restoration is no undo: a revert of the close, and a
-  merge bringing the row back, are the same event there, a row present again after a commit that deleted its locator, so
-  the Entry stays removed, whatever deleted the locator, a row that vanished for one commit included. A repository whose
-  history holds a row deleted and restored on the default branch sees that row `E-ENTRY-UNREGISTERED` from the first
-  check of a build that reads removal from history; it follows the `next:`.
+  candidate whose number is taken, `E-ENTRY-UNREGISTERED`, its `next:` `if its work is done: delete this row; if it goes
+  on, reopen it under a new number, move its text there and delete this row: tessr mint <key> "<title>"` (`this file`
+  for a directory Registry), never `tessr adopt`, which refuses a taken number. In a table keyed by its text it reads
+  `reopen it under another title`: a removed row's title is not reused, since the row keeps its key (ADR-2.2). `sync`
+  records the removal, so a clone that lacks that history, and `mint`, read it from the Ledger, but no verdict waits for
+  it, and CI needs no `sync` phase for removal to hold. A deletion on a branch that has not landed is a removal in that
+  branch's trees only, and restoring the row there brings the Entry back. On the default branch a restoration is no
+  undo: a revert of the close, and a merge bringing the row back, are the same event there, a row present again after a
+  commit that deleted its locator, so the Entry stays removed, whatever deleted the locator, a row that vanished for one
+  commit included. A repository whose history holds a row deleted and restored on the default branch sees that row
+  `E-ENTRY-UNREGISTERED` from the first check of a build that reads removal from history; it follows the `next:`.
   - **Why from history, rather than a `sync` the project runs.** Two ways to run `sync` on time were weighed:
     - *The Action runs `tessr sync` on a push to the default branch.* It already fetches the Ledger refs, but it
       then writes them, so the workflow holds a token with push rights to `refs/tessera/*`, a secret the gate
