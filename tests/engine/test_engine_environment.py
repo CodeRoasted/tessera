@@ -61,15 +61,16 @@ def minted(said: Said | None, what: str) -> None:
     assert said is not None and said.code == 0, f"{what}: {said}"
 
 
-def waiting(world, clone: Path, callers: list[tuple[str, dict[str, str]]], gate: Gate) -> dict[str, Said | None]:
-    """The mint of each of `callers`, `(name to bind, environment)`: the first one's push held until every other
+def waiting(world, clone: Path, callers: list[tuple[str, dict[str, str]]], gate: Gate,
+            registry: str = "global") -> dict[str, Said | None]:
+    """The mint in `registry` of each of `callers`, `(name or title, environment)`: the first one's push held until every other
     waits on the queue, each put there after the one before. What each gave."""
     already = (world.root / "queued").read_bytes().count(b"\n") if (world.root / "queued").exists() else 0
     gate.hold_pushes()
     running = {}
     try:
         for at, (name, environment) in enumerate(callers, start=1):
-            running[name] = left_running(world, clone, environment, "mint", "global", name)
+            running[name] = left_running(world, clone, environment, "mint", registry, name)
             queued(world, already + at)
     finally:
         gate.let_pushes_go()
@@ -107,7 +108,21 @@ def test_mints_that_outlast_the_answer_bound_behind_others_pushes_are_all_answer
 
 def test_two_mints_of_one_environment_share_a_push_with_another_s_between_them(world):
     # refs: AC-draft-6aa761-1
-    """The two also have two dates, since a date makes no other environment, and each binding records its own."""
+    """Entries, whose mints main already serves by one push where they wait together."""
+    gate, here = Gate(world), patient(world)
+    clone = names_clone(world, gate)
+    started(world, clone, gate.caller(here, "starter"))
+    first, twice, between = (gate.caller(here, name) for name in ("first", "twice", "between"))
+    said = waiting(world, clone, [("First", first), ("Twice A", twice), ("Between", between), ("Twice B", twice)], gate,
+                   "dec")
+    for name, answer in said.items():
+        minted(answer, name)
+    assert gate.pushes() == ["first", "twice", "between"], gate.pushes()
+
+
+def test_two_names_of_one_environment_that_wait_together_each_record_their_own_date(world):
+    # refs: AC-draft-6aa761-1
+    """A date makes no other environment, and each binding records its own command's."""
     gate, here = Gate(world), patient(world)
     clone = names_clone(world, gate)
     started(world, clone, gate.caller(here, "starter"))
@@ -117,7 +132,6 @@ def test_two_mints_of_one_environment_share_a_push_with_another_s_between_them(w
                                   ("BoundTwiceB", signed(twice, "twice", 3))], gate)
     for name, answer in said.items():
         minted(answer, name)
-    assert gate.pushes() == ["first", "twice", "between"], gate.pushes()
     assert bindings(world) == {"BoundFirst": signature("first", 0), "BoundTwiceA": signature("twice", 1),
                                "BoundBetween": signature("between", 2), "BoundTwiceB": signature("twice", 3)}
 
