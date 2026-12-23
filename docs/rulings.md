@@ -2647,7 +2647,7 @@ of its own schema under its own gates.
    - **A value's meaning never changes under the same spelling** in Tessera's own schema: a new meaning is a new
      value, added, then the old value removed, the same two steps. A key or a value that no configuration holds and no
      release has carried may change its meaning as it stands (ADR-1.2). Among the other values, `enforce =
-     "new"` gaining the ratchet at schema 15 is the one exception (RUL-214).
+     "new"` at schema 15 is the one exception (RUL-214): it gains the ratchet, and changes which entries are old.
    - The decision records and criteria lead the build as always, marked decided, not built; the removal of
      the marks decided, not built lands after the bump, as an ordinary change judged by its configuration.
    - **While a criterion is marked decided, not built, no test's name states its number.** The suite refuses such a
@@ -2770,13 +2770,14 @@ file renamed, 159 test files rewritten to the new number):
 spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 
 1. **`"new"` keeps its spelling at schema 15 and gains the ratchet.** A cap judges an old Entry against the larger of
-   the cap and its size at the baseline (ADR-21.2), except `section_max_bytes` (RUL-215). `enforce` accepts
+   the cap and its size at the baseline (ADR-21.2), except `section_max_bytes` (RUL-215). Which entries are old is
+   RUL-draft-26e73e-4's. `enforce` accepts
    `"all"` and `"new"`, as at schema 14: no value is added and none is removed.
 2. **Why: the value means what it meant.** `"new"` still judges by the whole shape what its baseline does not hold,
-   and still grandfathers the debt of what it holds: an old Entry is never edited and never has to change to pass.
+   and still grandfathers the debt of what it holds: a document nobody changed never has to change to pass.
    The ratchet only stops that debt from growing. A value that let it grow with no bound would go unused.
-3. **This case only.** RUL-213.3.3 stands for every other value: a new meaning is a new value, added, then the old
-   value removed.
+3. **`"new"` only.** RUL-213.3.3 stands for every other value: a new meaning is a new value, added, then the old
+   value removed. `"new"` changes its meaning once, at schema 15: the ratchet, and which entries are old.
 4. **What it does to the bump.**
    - **The bump is still the `schema` line alone** (RUL-213.1, AC-593): no configuration rewrites `"new"`.
    - **The guide replay is unchanged, and AC-586 holds.** No chapter shows an old Entry growing under a cap, so every
@@ -2786,15 +2787,16 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
      replayed, so no gate sees it.
 5. **What breaks if this is wrong.** A reader who holds the meaning of schema 14 expects an old Entry to grow under
    `"new"`. The commit that grows it past its cap is refused, `E-SHAPE-BYTES`, `E-SHAPE-LINES` or `E-SHAPE-SECTIONS`,
-   naming the cap and, except under `section_max_bytes`, the size at the baseline, and the bump over such an
-   Entry is refused at the bump (AC-593). The misreading costs a refusal, never a document judged another way in silence. A repository that needs old entries
-   to grow past their caps gets a value of its own, added as point 3 says.
+   naming the cap and, except under `section_max_bytes`, the size at the baseline when that size is the limit, and the
+   bump over such an Entry is refused at the bump (AC-593). The misreading costs a refusal, never a document judged
+   another way in silence. A repository that needs old entries to grow past their caps gets a value of its own, added as
+   point 3 says.
 6. **Not chosen:**
    - **A new value, with `"new"` removed in the bump.** Every configuration under `"new"` would rewrite the value
      in its bump, for a meaning its readers already give the word.
    - **A third value, `"frozen"`, beside `"new"` and `"all"`.** It would go unused.
 
-**Informs:** RUL-213; ADR-1.2; ADR-21.2; AC-586; AC-592; AC-593.
+**Informs:** RUL-213; RUL-draft-26e73e-4; ADR-1.2; ADR-21.2; AC-586; AC-592; AC-593.
 
 ## RUL-215 — section_max_bytes counts each heading's own text, and an old text over it passes only while it is unchanged
 
@@ -2814,3 +2816,30 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 4. **What it costs:** ADR-21.4. **What stays open:** a way for a command's own rewrite to pass, this key included.
 
 **Informs:** RUL-213; RUL-214; ADR-1.2; ADR-8.2; ADR-21.2; ADR-21.5; AC-592; AC-597; AC-598.
+
+## RUL-draft-26e73e-4 — Under enforce = "new", what a Registry held at the baseline is never refused as it was, and an Entry is old by its number or by the text it was adopted with
+
+**Date:** 2026-12-23.
+
+**Decision:** settles which entries are old under `enforce = "new"` at schema 15 (ADR-21.2), and what the Ledger records
+to tell them (ADR-2.2).
+
+1. **What a Registry held at the baseline is never refused while it is unchanged**, whatever its number or place today.
+2. **An Entry is old when the baseline held its number, or the text it was adopted with.** It may be edited up to the
+   larger of each cap and its size at the baseline, `section_max_bytes` aside (RUL-215).
+3. **Everything else is new**, and meets the whole shape.
+4. **The Ledger dates each place it records**: with it stands the commit of the Default branch it was read at, from
+   schema 15 on. A Ledger begun before keeps its older places undated, and they are served by what is left: the number
+   in the file's name, the recorded place, and the exact text.
+5. **Why.** At schema 14, an Entry was old by its number, at the place the Ledger records today. That place moves, so a
+   document nobody had touched could be refused, and a new one pass as old.
+6. **Taken with it:**
+   - A document put back with an edit under its own number stays old.
+   - An exact copy of an old text passes.
+   - A document renumbered, then edited, is new. RUL-159.4 and RUL-199.3 treat a document known by its
+     text alone the same way: edited, it is another document.
+7. **What breaks if this is wrong.** A document edited after a renumbering, or edited before its adoption, is refused as
+   a new one, and its author puts its text back, or fits it to the shape. No untouched document is refused in any case.
+
+**Informs:** RUL-159; RUL-199; RUL-213; RUL-214; RUL-215; ADR-1.2; ADR-2.2; ADR-5.2; ADR-21.2; ADR-21.5; AC-439;
+AC-592; AC-593; AC-594; AC-595; AC-598; AC-draft-26e73e-1; AC-draft-26e73e-2; AC-draft-26e73e-3.
