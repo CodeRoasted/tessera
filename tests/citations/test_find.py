@@ -359,6 +359,19 @@ def test_ac499_every_written_filter_leaves_one_row_and_the_test_counts_the_same_
     assert addresses(found) == [f"{ADR}-3.2"]
 
 
+def test_ac499_a_word_held_in_several_parts_of_an_entry_counts_each_part_once(world):
+    # refs: AC-499
+    """`cache` stands in more parts of `adr` than it has entries: the words' row counts each part that holds it, as
+    the test counts them from the fixture's files."""
+    holding = [(part, passage) for part in fixture_parts()["adr"] for passage in part["passages"]
+               if "cache" in passage[2].lower()]
+    by_hand = {"entries": len({part["entry"] for part, _ in holding}),
+               "parts": len({part["address"] for part, _ in holding}), "passages": len(holding)}
+    assert by_hand["parts"] > by_hand["entries"], f"the premise: {by_hand}"
+    found = answer(world, finding_repo(world), "adr", "cache")
+    assert row_counts(found["stages"][-1]) == by_hand, found["stages"]
+
+
 def test_ac499_the_text_form_prints_the_same_rows_above_the_hits(world):
     repo = finding_repo(world)
     text = world.tessr(repo, "find", *STAGED)

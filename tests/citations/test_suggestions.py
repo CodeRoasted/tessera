@@ -124,6 +124,15 @@ def test_ac156_an_unknown_number(world):
         assert json.dumps(suggested).replace("DEC-21", "DEC-12345") == json.dumps(unsuggested), (suggested, unsuggested)
 
 
+def test_ac156_an_edit_that_leaves_a_leading_zero_names_no_number(world):
+    # refs: AC-156
+    """The `1` of `105` deleted leaves `05`, which writes no number: DEC-5, two edits away, is never offered, and
+    DEC-15 and DEC-10, one edit away, are, the nearest first."""
+    repo = suggestion_repo(world)
+    found = [item["address"] for item in offered(world, repo, "resolve", "DEC-105")]
+    assert found == ["DEC-15", "DEC-10"], found
+
+
 def test_ac156_a_retired_number_is_labelled(world):
     repo = suggestion_repo(world)
     assert world.tessr(repo, "retire", "--now", "DEC-11", "--force", "--reason", "withdrawn").code == 0
@@ -145,6 +154,15 @@ def test_ac156_a_global_number_no_row_declares_is_never_suggested(world):
     assert refused(world, repo, "brief", "NAME-4").err.startswith("tessr: error[E-RESOLVE-PENDING]: NAME-4: ")
     found = offered(world, repo, "resolve", "NAME-14")
     assert [(item["address"], item["why"]) for item in found] == [("NAME-1", "distance 1")], found
+
+
+def test_ac156_a_global_number_is_offered_with_the_name_its_row_declares(world):
+    # refs: AC-156
+    """`NAME-13` is one edit from `NAME-3` and `NAME-1`, the nearest first: each is offered with its title, the
+    primary name its row declares."""
+    repo = suggestion_repo(world)
+    found = [(item["address"], item["title"]) for item in offered(world, repo, "resolve", "NAME-13")]
+    assert found == [("NAME-3", "Door"), ("NAME-1", "Ledger")], found
 
 
 def test_ac39_each_suggestion_is_printed_on_its_own_line(world):
