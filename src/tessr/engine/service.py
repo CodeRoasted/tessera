@@ -1091,7 +1091,7 @@ def claim_next(claimed: str) -> str:
     return f"fetch the ledgers: {FETCH_NEXT}; if this notice stays, claim the number: {claimed}"
 
 
-SYNC_WRITES = ("ledgers", "grants", "relinks", "landing", "acts", "moves", "removed", "deleted_lines", "rewrites", "days", "links", "stale")
+SYNC_WRITES = ("ledgers", "grants", "bound", "relinks", "landing", "acts", "moves", "removed", "deleted_lines", "rewrites", "days", "links", "stale")
 """The lists of a sync's plan each of whose items the apply writes."""
 
 
@@ -5757,7 +5757,8 @@ class Service:
         queue (`fetch_scopes`).
 
         **The apply of a draft** (ADR-34.2.9): sync records what the Default branch's tree drafts, in the order of its
-        lines, one Ledger commit per Registry (`_record_landed`), lists each act as `"acts"`, and deletes from the
+        lines, one Ledger commit per Registry (`_record_landed`), lists each act as `"acts"` and each name it binds as
+        `"bound"`, in the plan too (`_planned_names`), and deletes from the
         working tree's Moves file every line of a drafted act then inert (`_delete_inert`), listed in
         `"deleted_lines"` as `{"line"}`. `--plan` lists those acts, the findings that keep a Registry's acts from being
         recorded (`"refused"`), and ends with a digest of the plan and of every Ledger head it read; `digest`, `sync
@@ -5810,10 +5811,15 @@ class Service:
         reach = {"fetch": fetch, "configuration": self._configuration(state), **ledger.floor_notices(floors)}
         _, fetched = self._converge(state, apply=True, fetched=fetch is not None, record=False)
         landed = self._record_landed(state)
-        successors = self._bind_drafted_successors(state) if validate else False
+        if self._planned_names(state, self.allocator(state).local_view()):
+            # What a name or a grant after it is refused for is found before the first of them is pushed.
+            self._signer()
+            self._sync_layout(state, WorktreeTree(self.git, "worktree", head_commit(self.git)),
+                              self._act_heads(state, self.allocator(state).local_view()))
+        successors = self._bind_drafted_successors(state) if validate else []
         mappings, written = self._sync_drafts(state, self.allocator(state).local_view() if landed.wrote or successors
                                               else fetched)
-        bound = self._sync_drafted_names(state)
+        bound = successors + self._sync_drafted_names(state)
         stale, follows = self._stale_apply()
         written |= {item["path"] for item in stale}
         relinks = self._branch_relinks(state, self._heads(state, fetched))
@@ -5981,27 +5987,56 @@ class Service:
         return self._named_next(state, pending, message, landed=False, held="it", then=then, why=why) if pending \
             else None
 
+    def _drafted_names(self, state: DesiredState, refs: dict[str, str]) -> dict[str, tuple[str, str]]:
+        """The drafted names sync binds against the Global registry's Ledger among `refs` (ADR-34.2.9): each `draft`
+        line of a declaring row whose Provisional id the Ledger's `map` does not grant and none of whose names the
+        Ledger binds, by the operand `tessr adopt` takes for it, `<file>#<name>`: its locator and its Provisional id."""
+        tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
+        if state.names is None:
+            return {}
+        listed = movesfile.read(tree, state.as_declared).named_drafts
+        if not listed:
+            return {}
+        head = checking.names_head(self.git, state, refs)
+        mapped = dict(head.drafts)
+        judged = naming_rows.judge_names(self.git, state, head, tree, self.index)
+        rows = {f"{row.path}#{naming_rows.name_key(row.names[0].name, state.slugs)}": row for row in judged.rows
+                if row.registry is None}
+        return {f"{rows[member].path}#{rows[member].names[0].name}": (member, provisional)
+                for _, provisional, member in listed
+                if provisional not in mapped and member in rows and state.names.declares_in(member.partition("#")[0])
+                and all(head.binding(declared.name) is None for declared in rows[member].names)}
+
+    def _planned_names(self, state: DesiredState, refs: dict[str, str]) -> list[dict[str, Any]]:
+        """The names sync would bind against the Ledgers among `refs`, in the order it binds them (ADR-34.2.9): under a
+        validation the successor of each drafted rename (`_drafted_successors`), then each drafted name
+        (`_drafted_names`) with the number it would get, every refusal of its binding raised. Each `{"path", "row",
+        "id", "number", "names": [{"name"}]}`, a successor's path and row those of its line of the Moves file."""
+        out = self._drafted_successors(state, refs) if movesfile.VALIDATING.get() else []
+        succeeding = {name["name"] for item in out for name in item["names"]}
+        drafted = self._drafted_names(state, refs)
+        if not drafted:
+            return out
+        counter = (checking.names_head(self.git, state, refs) if state.names.key in refs else self._planned_creation(
+            state, WorktreeTree(self.git, "worktree", head_commit(self.git)), state)).counter
+        for item in self.adopt_names(list(drafted), True)["names"]:
+            names = [{"name": name["name"]} for name in item["names"]]
+            if "at" in item or any(name["name"] in succeeding for name in names):
+                continue
+            if item["number"] is None:
+                counter += 1
+            number = item["number"] if item["number"] is not None else counter
+            out.append({"path": item["path"], "row": item["row"], "id": state.names.entry_id(number), "number": number,
+                        "names": names})
+        return out
+
     def _sync_drafted_names(self, state: DesiredState) -> list[dict[str, Any]]:
         """The drafted names sync binds once the drafts and the drafted adoptions are granted (`_sync_drafts`,
-        ADR-34.2.9): each `draft` line of a declaring row whose Provisional id the Ledger's `map` does not grant and
-        none of whose names the Ledger binds, bound as `tessr adopt <file>#<name>` binds it, its grant recorded in the
-        `map`. The rows bound, as `adopt` answers them."""
-        tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
-        bound: list[dict[str, Any]] = []
-        if state.names is not None:
-            head = checking.names_head(self.git, state, self.allocator(state).local_view())
-            mapped = dict(head.drafts)
-            judged = naming_rows.judge_names(self.git, state, head, tree, self.index)
-            rows = {f"{row.path}#{naming_rows.name_key(row.names[0].name, state.slugs)}": row for row in judged.rows
-                    if row.registry is None}
-            drafted = {member: provisional for _, provisional, member
-                       in movesfile.read(tree, state.as_declared).named_drafts
-                       if provisional not in mapped and member in rows and state.names.declares_in(member.partition("#")[0])
-                       and all(head.binding(declared.name) is None for declared in rows[member].names)}
-            if drafted:
-                bound = self.adopt_names([f"{rows[member].path}#{rows[member].names[0].name}" for member in drafted],
-                                         False, drafted)["names"]
-        return bound
+        ADR-34.2.9), each bound as `tessr adopt <file>#<name>` binds it, its grant recorded in the `map`. The rows
+        bound, as `adopt` answers them."""
+        drafted = self._drafted_names(state, self.allocator(state).local_view())
+        return self.adopt_names(list(drafted), False, {locator: provisional for locator, provisional
+                                                       in drafted.values()})["names"] if drafted else []
 
     def _branch_relinks(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None]) -> list[dict[str, str]]:
         """The `relink` lines sync writes on a branch other than the default (ADR-5.2): one per entry the working
@@ -6219,6 +6254,9 @@ class Service:
         if any(grant.lines for items in grants.values() for grant in items) or consumed:
             paths.add(movesfile.MOVES_FILE)
         tree.rewritable(sorted(paths, key=lambda path: path.encode("utf-8", "surrogateescape")))
+        for path, changes in [*edits.edits.items(), *_citation_edits(stale).items()]:
+            # Computed here and thrown away: a rewrite that cannot be made fails before any number is granted.
+            rewrite((self.worktree / path).read_bytes(), changes)
         layout.edits, layout.stale = edits, stale
         return layout
 
@@ -6270,7 +6308,8 @@ class Service:
     def _sync_plan(self, state: DesiredState, fetched: bool) -> dict[str, Any]:
         """`tessr sync --plan`: a read, after the fetch `sync` ran (`fetched`), or convergence's own; it lists
         under `"ledgers"` each Ledger its convergence would create, as `tessr setup converge --plan` lists it, where
-        there is one (ADR-34.2.11.4)."""
+        there is one (ADR-34.2.11.4), and under `"bound"` each name it would bind, where there is one
+        (`_planned_names`)."""
         actions, fetched = self._converge(state, apply=False, fetched=fetched)
         created = [{"registry": action.registry, "ref": action.detail["ref"]} for action in actions
                    if action.kind == "init-ledger"]
@@ -6300,7 +6339,9 @@ class Service:
         acts, refused, inert = self._planned_acts(state, fetched)
         above = self._stated_above(state, heads)
         endings = self._endings(state, heads, {item["line"] for item in inert}) if movesfile.VALIDATING.get() else []
+        names = self._planned_names(state, fetched)
         plan = {**({"ledgers": created} if created else {}), **({"endings": endings} if endings else {}),
+                **({"bound": names} if names else {}),
                 "grants": grants, "gaps": layout.gaps(judged), "relinks": self._branch_relinks(state, judged),
                 "landing": self._branch_landing(state, judged),
                 "acts": acts, "refused": refused, "moves": moves, "removed": removed, "deleted_lines": deleted + inert,
@@ -6456,9 +6497,9 @@ class Service:
             lead = f"# {grant.draft.written}".encode("utf-8")
             data = f"# {final}".encode("utf-8") + source[len(lead):]
             return registry.locator(layout.final_path(grant, number)), self.git.object_oid("blob", data)
-        text = re.sub(rf"(?<![A-Za-z0-9_-]){re.escape(grant.draft.written)}(?![A-Za-z0-9_-])", final,
-                      source.decode("utf-8"), count=1)
-        return rowform.LOCATOR_MARK + final, self.git.object_oid("blob", text.encode("utf-8"))
+        data = re.sub(rf"(?<![A-Za-z0-9_-]){re.escape(grant.draft.written)}(?![A-Za-z0-9_-])".encode("ascii"),
+                      final.encode("ascii"), source, count=1)
+        return rowform.LOCATOR_MARK + final, self.git.object_oid("blob", data)
 
     def _final_path_refusal(self, grant: _Grant, path: str, final: str) -> None:
         """A draft file's final path, the template's rendering of `final`, refused before its registry's commit is
@@ -7593,21 +7634,19 @@ class Service:
         commit, _ = allocator.write({registry.key: compute}, heads)[registry.key]
         return {**result, "ledger": commit, **({"next": row_next} if row_next is not None else {})}
 
-    def _bind_drafted_successors(self, state: DesiredState) -> bool:
-        """The validation's first write of the Global registry (ADR-34.2.9): the successor of each drafted rename of
-        the working tree's Moves file that no Ledger row binds, bound to its Entry by the signed commit
-        `_bind_successor` writes, in the order of the lines, before any other grant; a successor another clone bound
-        to another Entry meanwhile refuses `E-DRAFT-CONFLICT` at its line, before anything else is written. Whether it
-        bound one."""
+    def _drafted_successors(self, state: DesiredState, refs: dict[str, str]) -> list[dict[str, Any]]:
+        """The successor of each drafted rename of the working tree's Moves file that no row of the Global registry's
+        Ledger among `refs` binds (ADR-34.2.9), in the order of the lines, as `_planned_names` lists it; a successor
+        another clone bound to another Entry meanwhile refuses `E-DRAFT-CONFLICT` at its line."""
         registry = state.names
         if registry is None:
-            return False
+            return []
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         renames = [line for line in drafted.lines_of(movesfile.read(tree, state.as_declared))
                    if line.kind == movesfile.RETIRE_NAME and line.successor]
         if not renames:
-            return False
-        head = checking.names_head(self.git, state, self.allocator(state).local_view())
+            return []
+        head = checking.names_head(self.git, state, refs)
         wanted = []
         for line in renames:
             renamed, successor = head.binding(line.key), head.binding(line.successor)
@@ -7622,15 +7661,24 @@ class Service:
                            f'name another successor, in this line and in the row of "{line.key}"',
                            path=movesfile.MOVES_FILE)
             if successor is None:
-                wanted.append((renamed.number, line.successor))
+                wanted.append({"path": movesfile.MOVES_FILE, "row": line.line.number,
+                               "id": registry.entry_id(renamed.number), "number": renamed.number,
+                               "names": [{"name": line.successor}]})
+        return wanted
+
+    def _bind_drafted_successors(self, state: DesiredState) -> list[dict[str, Any]]:
+        """The validation's first write of the Global registry (ADR-34.2.9): each successor `_drafted_successors` lists
+        bound to its Entry by the signed commit `_bind_successor` writes, before any other grant. Those it bound."""
+        wanted = self._drafted_successors(state, self.allocator(state).local_view())
         if not wanted:
-            return False
+            return []
         reading = self._worktree_reading()
         coordinate = coordinate_text(checking.stamp(self.git, reading.tree, reading.judging))
         author = self._signer()
-        for number, name in wanted:
-            self._bind_successor(state, registry, number, name, [], coordinate, author, None)
-        return True
+        for item in wanted:
+            self._bind_successor(state, state.names, item["number"], item["names"][0]["name"], [], coordinate, author,
+                                 None)
+        return wanted
 
     def _bind_successor(self, state: DesiredState, registry: GlobalRegistry, number: int, name: str, previews: list,
                         coordinate: str, author: bytes, heads: dict[str, str] | None) -> str:
