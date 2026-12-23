@@ -432,23 +432,33 @@ def write_one(rule: FieldRule, facts: EntryFacts) -> str:
             f"{prefix or facts.prefix_of(facts.registry)}-<n>")
 
 
+def _written(address: str, width: int) -> str:
+    """The token of `width` characters that a citation of `address` is written with: what it holds beyond the Address
+    is its number's leading zeros (ADR-7.2)."""
+    prefix, dash, rest = address.partition("-")
+    return f"{prefix}{dash}{'0' * (width - len(address))}{rest}"
+
+
 def _value_error(rule: FieldRule, field: FieldLine, facts: EntryFacts) -> tuple[str, str] | None:
     """(expected, found) when the field's value does not fit its kind or its `cites`, else None."""
-    cited = [address for line, start, end, address in facts.citations if field.holds(line, start, end)]
+    cited = [(address, _written(address, end - start)) for line, start, end, address in facts.citations
+             if field.holds(line, start, end)]
     if rule.value == DATE and not is_date(field.value):
         return KINDS[DATE], _quoted(field.value)
     if rule.value == GRANTED and field.value != facts.granted:
         return _expected(rule, facts), _quoted(field.value)
     if rule.value == ENUM and field.value not in rule.values:
         return _expected(rule, facts), _quoted(field.value)
-    if rule.value == ADDRESSES and (not cited or field.value != ADDRESS_SEPARATOR.join(cited)):
+    if rule.value == ADDRESSES and (not cited or field.value != ADDRESS_SEPARATOR.join(
+            written for _, written in cited)):
         return KINDS[ADDRESSES], _quoted(field.value)
     if rule.cites:
-        for address in cited:
+        for address, written in cited:
             owner = cited_registry(address, facts.owners.get)
             if owner not in rule.cites:
                 return (f"citations of {_listed(rule.cites)} only",
-                        f"a citation of {address}" + (f", an entry of {owner}" if owner else ""))
+                        f"a citation of {written}" + (f" (read as {address})" if written != address else "")
+                        + (f", an entry of {owner}" if owner else ""))
     return None
 
 
