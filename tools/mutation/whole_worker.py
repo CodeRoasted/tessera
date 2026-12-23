@@ -54,7 +54,9 @@ _report = {"to": None}
 
 
 def _say(descriptor: int, answer: dict) -> None:
-    os.write(descriptor, (json.dumps(answer) + "\n").encode())
+    left = (json.dumps(answer) + "\n").encode()
+    while left:
+        left = left[os.write(descriptor, left):]
 
 
 def _started(code, _offset):
@@ -317,7 +319,7 @@ def pytest_runtestloop(session):
     functions = _functions()
     gc.collect()
     gc.freeze()
-    _say(OUT, {"ready": len(items), "ran": sorted(_ran), "errors": session.testsfailed})
+    _say(OUT, {"ready": sorted(items), "ran": sorted(_ran), "errors": session.testsfailed})
     with open("/dev/null") as _, os.fdopen(IN, "rb", closefd=False) as jobs:
         for line in jobs:
             job = json.loads(line)

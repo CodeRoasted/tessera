@@ -142,6 +142,12 @@ class Worker:
         self.number = self.failures = 0
         self.cpu = self.waited = 0.0
         self.ran: set[tuple[str, int]] = set()
+        self.items: set[str] = set()
+
+    def ready(self) -> None:
+        self.hold()
+        if self.process is None:
+            self.start()
 
     def hold(self) -> None:
         """Takes a slot, and lets it go for a moment every half hour, so that another long run gets its turn."""
@@ -182,6 +188,7 @@ class Worker:
         if ready is None or ready["errors"]:
             raise RuntimeError(f"the suite does not collect: see {self.scratch}/pytest.log")
         self.ran = {(name, line) for name, line in ready["ran"]}
+        self.items = set(ready["ready"])
 
     def answer(self) -> dict | None:
         line = self.reader.readline()
@@ -206,9 +213,7 @@ class Worker:
             fresh: bool = False, patient: bool = False) -> dict:
         """The tests on the copy with the mutants planted, until the first red one."""
         for _ in range(2):
-            self.hold()
-            if self.process is None:
-                self.start()
+            self.ready()
             fresh = fresh or self.fresh(mutants)
             self.number += 1
             base = self.scratch / f"t{self.number}"
@@ -426,12 +431,13 @@ class Campaign:
         after = [self.verdict.get(mark, {}).get("verdict") for mark in mutant["after"]]
         if any(verdict in ("killed", "timeout", "implied") for verdict in after):
             return self.write({"verdict": "implied", "wall": 0}, mutant)
+        worker.ready()
+        self.banned |= self.at.keys() - worker.items  # the map knows a test that this copy does not collect
         bits = self.reach(mutant)
         reaching = [test for test in self.map.tests(bits) if test not in self.banned]
         if not reaching:
             return self.write({"verdict": "unmapped" if self.map.waiting else "unreached", "reach": bits.bit_count(), "map": self.stamp, "wall": 0},
                               mutant)
-        worker.hold()
         budget = self.budget()
         if self.args.thin and mutant["file"].startswith(tuple(self.args.thin.split(","))):
             budget = max(2.0, budget / 2)
@@ -530,6 +536,8 @@ class Campaign:
 
     def second(self, worker: Worker, group: list[dict]) -> None:
         """The group's mutants together, over all their reaching tests that none has met."""
+        worker.ready()
+        self.banned |= self.at.keys() - worker.items
         rest = {m["id"]: self.left(m) for m in group}
         alive = {m["id"]: m for m in group}
         while alive and not self.over():
@@ -624,9 +632,7 @@ class Campaign:
                 if name == "second" and (self.args.no_second or self.map.waiting or self.over()):
                     break
                 if name == "second":
-                    workers[0].hold()
-                    if workers[0].process is None:
-                        workers[0].start()
+                    workers[0].ready()
                     self.early = workers[0].ran
                 filled = queue()
                 print(f"{time.strftime('%d %H:%M', time.gmtime())} {name} pass: {sum(map(len, filled))} mutants in "
