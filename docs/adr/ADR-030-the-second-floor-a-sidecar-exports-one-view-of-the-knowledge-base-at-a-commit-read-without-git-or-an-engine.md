@@ -298,9 +298,10 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
       `/v1/citers` answers it, in Unicode code points, sorted by their first column.
     - **What breaks without them.** Over an import, a brief by an ended name is refused where the clone answers it,
       a Global entry's brief carries no count of excluded files, and `citers` lists an outside citer with no range.
-  - **`recorded`**, on each root: the path its Ledger row records, whether or not the tree holds a file there. An
-    Entry removed, retired or moved since has no `path` in the tree, or another one, and the residue gate reads for the
-    recorded one too (section 2.5). The exporter writes it in no file. The field only adds, so the format number stays.
+  - **`recorded`**, on each root: the path its Ledger row records, whether or not the tree holds a file there. It is
+    whole, from the repository's root; for a row of a File registry it is that file's path, without the row's key; and
+    it is `null` only where the row records no path. An Entry removed, retired or moved since has no `path` in the
+    tree, or another one, and the residue gate reads for the recorded one too (section 2.5). The exporter writes it in no file. The field only adds, so the format number stays.
   - Order: nodes by Registry key in bytes, then number, a root before its sections; citations by root in node
     order, then `within`. Canonical JSON (UG-19.3).
   - A read (UG-21.1): it writes no file of the tree, no index, no Ledger and no ref, and never fetches, as the MCP
@@ -621,7 +622,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   - **a node has one title in the file.** It is computed once, from the served heading, whatever form writes the
     heading (`#`, a line of `=` or `-` under it, front matter), and every copy takes it: `equal_titles`, each hop of
     `superseded_by`, the index of `README.md`, the line above the text in `text.md`. So a Citation cut from a heading
-    is cut from every copy;
+    is cut from every copy. Front matter holds no link and no name that cites: a link to a withheld file in a title
+    written there is not cut, and the residue gate refuses its path, under every policy;
   - **a card's title is shown text.** A retired Entry the view selects shows its title and no text, so a Citation in
     that title meets `dangling` as any other does: `block` lists it, `remove` and `redact` cut it, and `allow` cuts
     the destination of a link to a withheld file, in the title of a card it shows too;
@@ -687,24 +689,33 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
       where it is a hit:
       - *anywhere*, when that name holds two words or more, one of them not a number, and says more than an Address:
         `001-acquire-initech`, `acquire-initech`, and `ADR-002-secret-plan` in `ADR-002-secret-plan.zip`;
-      - *only with a `/` just before or after it* otherwise: `rulings` is a word and `docs/rulings` a place. So it is
-        for a Registry's prefix and a number alone, `ADR-002`, which only `redact` refuses as an Address;
+      - *only with a `/` just before or after that last name* otherwise, the tail's own `/` included: `rulings` is a
+        word, and `docs/rulings` a place, as `priv/notes` is where the tail takes its folder in. So it is for a
+        Registry's prefix and a number alone, `ADR-002`, which only `redact` refuses as an Address;
     - *its anchor*, for a withheld section of a shown Entry: the slug of each reading of its title, just after a `#`,
       unless a shown heading has that slug.
 
     The configuration file, which declares a Registry's own names, is no withheld path.
+  - **A title has two slugs, and both are read**, here and under `redact`: Tessera's (UGD-8), and the anchor GitHub gives
+    a heading (ADR-8.2). `Décision d'achat` is `decision-d-achat` and `décision-dachat`, and a reader of the text may
+    have copied either.
   - **What is looked for under `redact` too: a word.** The Address of each withheld Entry, and of each withheld section
     of a shown one; each name of a withheld Global entry, an ended one included; and the title of each of these
     entries and sections, in each of its readings that holds two words or more and is no shown node's title, with the
     slug of that reading. The title of an Entry the tree no longer holds is the heading of its last text.
     - An Address written after `::` is another repository's, and no hit, unless the scope before it is this one's.
-    - A longer shown name, written whole, is that name: `Entry shape` shown is no hit of `Entry` withheld, as the
-      Citation grammar reads it.
+    - A longer shown name, written whole and in its own case, is that name: `Entry shape` shown is no hit of `Entry`
+      withheld, as the Citation grammar reads it. It shields a withheld title and its slugs as it does a name, since a
+      Global entry's title is its name.
   - **Under `block`, the words are read in the strings that stand in no root's text**, a table's header, a reason: no
     Citation is listed there, so the refusal `block` promises would not see one.
   - **A hit refuses the export**, `E-KB-RESIDUE`, and `--plan` lists each: the root, the file and line, or the field
     where there is no line, and the withheld thing as the repository writes it. A withheld node is listed once a line,
     by the longest of its things that stands there. The exporter never rewrites prose (RUL-147.1).
+  - **In `--json`, a place has six keys**, all present in each: `root`, the shown Entry's Address, `null` for the
+    configuration's; `path` and `line`, or `field` where the place has no line, the others `null`; `literal`, the
+    withheld thing as the repository writes it; and `group`, `line`, `history`, `name` or `configuration`, in the order
+    of the table below.
   - **The refusal says what to do, by kind of place.** The places are listed in four groups, in this order, each under
     its way out, and `next:` is the one of the first place listed. `<again>` is `tessr kb export <view>`, with
     `--policy <file>` when the command had it:
