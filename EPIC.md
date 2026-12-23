@@ -25,12 +25,12 @@ Status: running
 | 3a. Generated search over clones, git and faults | every kind of step and of fault has happened, every assertion was seen red on a planted fault; the 6 counted hours run since 20:58 UTC; three defects so far (3, 4 and 7); its red tests are being judged | `epic/proof--search-team` | `30581e8a` |
 | 3b. Generated search with the editor and agent doors open | to start | | |
 | 4a. Model: numbers with reset, purge, clear: 34 configurations, both releases of TLC agree; 11 red tests from 5 causes | done by its author, being judged | `epic/proof--model-numbers` | `52f8ebcd` |
-| 4b. Model: a draft validated by two people | running | `epic/proof--model-validation` | |
+| 4b. Model: a draft validated by two people, 21 configurations (one run on TLC 1.7.4 is left); 4 red tests | done by its author, being judged | `epic/proof--model-validation` | `13712ff8` |
 | 4c. Model: the engine that ends or is replaced, 26 configurations | judged: the model and its defect hold; four planted faults pass unseen, and the inputs tool proves less than it says. With a fresh repairer | `epic/proof--model-kept` | `65899f65` |
 | 5. The suite itself: 4 tests repaired, 5 cheaper forms proposed and not applied, no deletion proposed | done by its author, being judged | `epic/proof--suite-audit` | `b4e5797b` |
 | 6. Judges for each piece | the guide's map is being judged | | |
 | 6b. Red tests of answers 5 and 6, and of defect 5: 10 red, 3 controls green | done by its author, to be judged | `epic/proof--answers-red` | `c0cd2d39` |
-| 7. A rule for a citation of a draft's section (answer 6): the proposal and its cost | done by its designer, with its reviewer | `epic/proof--draft-sections` | `c0f1f02c` |
+| 7. A rule for a citation of a draft's section (answer 6): the proposal and its cost | reviewed: agrees but for a list, being amended by its designer | `epic/proof--draft-sections` | `c0f1f02c` |
 
 ## Decisions
 
@@ -116,7 +116,10 @@ Each has a strict expected failure on its branch. A fresh judge replays each bef
   - **D.** Publishing Local mode leaves the floors in the clone (`allocator.py:776`). 1 test. Still red on Trust.
   - **E.** The clone's part of a clear drops a mark that no witness covers. 1 test. Still red on Trust. Very rare.
 - `epic/proof--map-ac-4`, one test: `tessr status --json` dates a debt from a commit older than the horizon (AC-391). Harm: a wrong statement, nothing lost.
-- `epic/proof--model-validation`, three tests: `draft stop --digest` writes although the remote moved after its digest was judged; a validation refused between two files does not resume with the same command; a validated branch that merges a late draft passes the commit hook.
+- `epic/proof--model-validation`, three claims, each red on `main` and on `heph/ledger-trust`:
+  - `draft stop --digest` judges its digest, then fetches again (`service.py:5795`, `:5807`): it can grant other numbers than the plan, or record a retirement that no plan listed (ADR-34.2.9).
+  - A validation that stopped between two files does not resume with the same command in its own clone, `E-DRAFT-FINDINGS` (`check.py:3827`). Another clone finishes it.
+  - A validated branch that merges a late draft ends drafting with the draft ungranted, and nothing says so (`check.py:5504`). Its author calls it the likeliest of the three.
 
 ### Sentences of the documents that are false of today's tool (judged)
 
