@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ..config.config import (REGISTRIES_FILE, DesiredState, checked_out, cleared_on, format_context, recorded_head,
+from ..config.config import (REGISTRIES_FILE, DesiredState, GlobalRegistry, checked_out, cleared_on, format_context, recorded_head,
                              source_ref, state_from, validate_documents, validate_worktree)
 from ..foundation.errors import TesseraError, fail, operand, quoted
 from ..foundation.gitio import Completed, Git, push_refusal
@@ -40,6 +40,7 @@ from ..registries import agents, attributes, fetchlines, ledger, moves
 from ..registries.converge import granted_nothing
 from ..registries.entries import PENDING, judge, stated_numbers
 from ..registries.index import PRUNED_FILE, DerivedIndex
+from ..registries.names import ledger_primary, names_seen, registries_seen
 from ..registries.trees import DEFAULT, CommitTree
 from .reset import branch_moved, digest_of, read_back, remote_error, unmoved, verified
 
@@ -429,7 +430,7 @@ class Clear:
         which a reinstall then adopts active again, or is gone; each retired or released name of the Global registry,
         which a reinstall can bind again; and each active row whose number no commit of the Default branch's history
         states (`PENDING` there, ADR-13.2), which the witness's counter keeps taken and an adoption binds once its
-        file lands."""
+        file lands, or, for a Global entry, none of whose names it declares."""
         state = self.state
         if state is None or state.coordinate is None:
             return []
@@ -446,7 +447,7 @@ class Clear:
                 continue
             registry = state.registries.get(key)
             if registry is None:
-                out.extend(self._ended(key, head))
+                out.extend(self._ended(key, head, tree))
                 continue
             what = "row" if registry.is_file else "file"
             standing = (stated_numbers(self.git, self.index, registry, *stored[specs[key]])
@@ -469,9 +470,10 @@ class Clear:
                                          f"{operand(registry.repo_path(entry.row.locator))} --plan"})
         return out
 
-    def _ended(self, key: str, head: ledger.LedgerHead) -> list[dict[str, Any]]:
+    def _ended(self, key: str, head: ledger.LedgerHead, tree: CommitTree) -> list[dict[str, Any]]:
         """`_not_rebuilt`'s rows of a Ledger no Registry of the configuration holds as documents: the Global
-        registry's, each ended name, then each ended Entry with no such name; or one no longer declared."""
+        registry's, each ended name, listed by itself with its `name` where its Entry stays active, then each ended
+        Entry with no such name, and each active one never landed (`_unlanded`); or one no longer declared."""
         names = self.state.names if self.state is not None else None
         prefix = names.prefix if names is not None and names.key == key else head.prefixes[-1] if head.prefixes else key
         out = []
@@ -479,8 +481,12 @@ class Clear:
             if bound.state in (ledger.RETIRED, ledger.RELEASED):
                 successor = quoted(bound.successor) if bound.successor else head.successor(bound.number)
                 by = f"; its successor {successor} is forgotten" if successor else ""
-                out.append({"id": f"{prefix}-{bound.number}", "state": bound.state,
-                            "after": f"its name {quoted(bound.name)} can be granted again{by}"})
+                row = head.row(bound.number)
+                alone = row is not None and row.state == ledger.ACTIVE
+                out.append({"id": f"{prefix}-{bound.number}", **({"name": bound.name} if alone else {}),
+                            "state": bound.state,
+                            "after": f"it can be granted again{by}" if alone else
+                            f"its name {quoted(bound.name)} can be granted again{by}"})
         named = {bound.number for bound in head.names if bound.state in (ledger.RETIRED, ledger.RELEASED)}
         for row in head.rows:
             if row.state in (ledger.RETIRED, ledger.RELEASED) and row.number not in named:
@@ -488,7 +494,30 @@ class Clear:
                 out.append({"id": f"{prefix}-{row.number}", "state": row.state,
                             "after": f"its successor {by} is forgotten" if by is not None else
                             f"its number stays taken, and that it was {row.state} is forgotten"})
+        if names is not None and names.key == key:
+            out.extend(self._unlanded(names, head, tree))
         return sorted(out, key=lambda item: int(item["id"].rsplit("-", 1)[1]))
+
+    def _unlanded(self, registry: GlobalRegistry, head: ledger.LedgerHead, tree: CommitTree) -> list[dict[str, Any]]:
+        """Each active Global entry none of whose names the history of `tree`, the Default branch's, declares."""
+        assert self.state is not None
+        held: dict[int, list[ledger.NameBinding]] = {}
+        for bound in head.names:
+            held.setdefault(bound.number, []).append(bound)
+        seen = {*names_seen(self.git, registry, tree, self.index), *registries_seen(self.git, tree, self.index, head)}
+        out = []
+        for row in head.rows:
+            bindings = held.get(row.number, [])
+            active = {bound.name: bound for bound in bindings if bound.state == ledger.ACTIVE}
+            if row.state != ledger.ACTIVE or not active or any(bound.name in seen for bound in bindings):
+                continue
+            name = ledger_primary(row, active, self.state.slugs) or next(iter(active))
+            path = row.locator.rpartition("#")[0]
+            out.append({"id": registry.entry_id(row.number), "state": PENDING,
+                        "after": f"its name {quoted(name)} never on {self.state.default_branch}: the number stays taken; "
+                                 "once its row lands after a reinstall, it takes a new number: tessr adopt "
+                                 f"{operand(f'{path}#{name}')} --plan"})
+        return out
 
     # -- the plan ----------------------------------------------------------------------------------------------
 
