@@ -23,7 +23,7 @@ from collections import Counter
 from pathlib import Path
 
 from team_oracle import Broken, Known
-from team_steps import WEIGHTS, Team, draw_case
+from team_steps import WEIGHTS, Team, draw_case, setting_case
 
 ENGINE = '''
 if "tessr.engine.engine" in _a:
@@ -35,17 +35,17 @@ PLANTS = {
     from tessr.registries.allocator import Allocator, WON
     Allocator._verdicts = lambda self, writes, heads, written: {k: WON for k in writes}
 ''',
-    # 2: a write of a document drops a line of prose
+    # 2: a write of a document of more than two lines loses its last one
     "lost-line": '''
-    from tessr.foundation import runtime as _rt
     from tessr.engine import service as _sv
-    _wa = _rt.write_atomic
-    def _dropping(path, data, *a, **k):
-        lines = data.split(b"\\n")
-        if str(path).endswith(".md"): lines = [l for l in lines if not l.startswith((b"Prose ", b"Added "))]
-        return _wa(path, b"\\n".join(lines), *a, **k)
-    _rt.write_atomic = _dropping
-    if hasattr(_sv, "write_atomic"): _sv.write_atomic = _dropping
+    def _dropping(write):
+        def writes(path, data, *a, **k):
+            lines = data.split(b"\\n")
+            if str(path).endswith(".md") and sum(map(bool, lines)) > 2:
+                del lines[max(at for at, line in enumerate(lines) if line)]
+            return write(path, b"\\n".join(lines), *a, **k)
+        return writes
+    _sv.write_atomic, _sv._write_new = _dropping(_sv.write_atomic), _dropping(_sv._write_new)
 ''',
     # 3: the check forgets a citation whose section moved
     "silent-citation": '''
@@ -59,16 +59,18 @@ PLANTS = {
         return _dumps(value, *a, **k)
     _json.dumps = _quiet
 ''',
-    # 4: an engine that finds the file of one that was killed refuses every mint, and its next: line goes round
+    # 4: an engine that starts after one was killed refuses every mint, and its next: line goes round
     "stuck": '''
-    _left = _os.path.join(_os.getcwd(), ".git/tessera/engine.json")
-    if _os.path.exists(_left):
+    import atexit as _atexit
+    _mark = _os.path.join(_a[_a.index("--repo") + 1], ".git/planted")
+    if _os.path.exists(_mark):
         from tessr.engine import service as _sv
         from tessr.foundation.errors import fail
-        def _refuse(*a, **k):
-            raise fail("E-ENGINE-STATE", "engine.json", "planted", "none", "one", "tessr status")
-        for _name in ("mint", "mint_batch", "mint_many"):
-            if hasattr(_sv.Service, _name): setattr(_sv.Service, _name, _refuse)
+        def _refuse(self, requests):
+            return [fail("E-ALLOC-CONTENTION", "engine.json", "planted", "none", "one", "tessr status")] * len(requests)
+        _sv.Service.mint = _refuse
+    open(_mark, "w").close()
+    _atexit.register(lambda: _os.path.exists(_mark) and _os.unlink(_mark))
 ''',
     # 5: a warm engine leaves a finding out
     "warm": '''
@@ -96,12 +98,24 @@ def signature(broken: Broken) -> tuple[int, str]:
     return broken.rule, broken.kind
 
 
+READY: dict[int, Team] = {}
+
+
+def ready(number: int, scratch: Path, src: Path | None) -> Team:
+    """The team of a setting, built once for this process by the build under test, with no plant."""
+    if number not in READY:
+        team = Team(setting_case(number), scratch / f"setting-{number}", src=src)
+        team.prepare()
+        READY[number] = team
+    return READY[number]
+
+
 def play(case: dict, scratch: Path, plant: str = "", src: Path | None = None, keep: bool = False):
     """(what broke or None, the team as it ended, the traceback of the search's own failure or '')."""
     team, broken, failed = None, None, ""
     root = scratch / f"case-{case['seed'].replace(':', '-')}"
     try:
-        team = Team(case, root, ENGINE + PLANTS[plant] if plant else "", src)
+        team = Team(case, root, ENGINE + PLANTS[plant] if plant else "", src, ready(case["setting"], scratch, src))
         team.play()
     except Broken as said:
         broken = said
@@ -149,7 +163,7 @@ def main() -> int:
     parser.add_argument("--first", type=int, default=0, help="the first case")
     parser.add_argument("--cases", type=int, default=1_000_000)
     parser.add_argument("--minutes", type=float, default=0.0, help="begin no case after this many minutes")
-    parser.add_argument("--length", type=int, nargs=2, default=(18, 60), help="fewest and most steps of a case")
+    parser.add_argument("--length", type=int, nargs=2, default=(14, 26), help="fewest and most steps of a case; about 1 case in 7 is three times as long")
     parser.add_argument("--faults", type=float, default=0.3, help="the share of tessr steps a fault falls on")
     parser.add_argument("--only", default="", help="comma-separated steps to draw from; each may end in =<weight>")
     parser.add_argument("--replay", help="<seed>:<case>, or a file of steps that --steps wrote")
@@ -187,13 +201,15 @@ def main() -> int:
             for total, part in ((done, team.done), (hits, team.hits), (planned, team.planned), (notes, team.notes),
                                 (counts, team.oracle.counts), (limits, team.oracle.limits)):
                 total.update(part)
-        said = {"case": case["seed"], "steps": len(case["steps"]), "seconds": round(time.monotonic() - t, 1)}
+        said = {"case": case["seed"], "steps": len(case["steps"]), "done": team.at if team else 0,
+                "commands": team.oracle.counts["commands"] if team else 0, "seconds": round(time.monotonic() - t, 1),
+                "in tessr": round(team.world.spent, 1) if team else 0}
         if failed:
             own += 1
             said["search failed"] = failed.strip().splitlines()[-3:]
         if broken:
             failures += 1
-            said |= {"rule": broken.rule, "kind": broken.kind, "detail": broken.detail[:1500], "at": team.at}
+            said |= {"rule": broken.rule, "kind": broken.kind, "detail": broken.detail[:1500]}
         print(json.dumps(said, ensure_ascii=False), flush=True)
         if asked.log and (failed or broken):
             asked.log.mkdir(parents=True, exist_ok=True)
