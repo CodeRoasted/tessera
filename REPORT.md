@@ -100,7 +100,7 @@ DEC-4 retired, its file is gone; its number stays taken, and that it was retired
 WORD-1 retired, its name "Gate" can be granted again; its successor "Portal" is forgotten
 ```
 
-`ruff check src tests` (0.17.3): all checks passed. `tessr check --tree HEAD` of this branch at `d441841`, by this branch's
+`ruff check src tests` (0.17.3): all checks passed. `tessr check --tree HEAD` of this branch, this report included, by this branch's
 code, in a throwaway clone with its own bare remote: `✓ 0 findings`.
 
 ## 3. Failures left
