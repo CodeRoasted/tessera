@@ -405,15 +405,15 @@ class Oracle:
                 continue
             broke = (f"{label} at {path}:{number} means {wanted}: {was[label][1]}{was[label][2]} became {ident}{rest}, "
                      f"which is {marker or 'nothing'}, by {' '.join(ran.argv)}")
-            if state == "held" and self.meant(old, *was[label][1:]) == ("held", wanted):
-                raise Broken(3, "rewritten-wrong", broke)
             if "-draft-" in was[label][1]:
                 self.limits["a draft's section keeps no identity (ADR-34.2.11.1)"] += 1
                 continue
+            right_before = self.meant(old, *was[label][1:]) == ("held", wanted)
             head = Tree(committed(self.world, clone, "HEAD"))
             line = next((at for where, at, name, _, one, more in head.cites()
                          if where == path and name == label and (one, more) == was[label][1:]), None)
-            if state != "held" or line is None or self.written_wrong(clone, "HEAD", path, line, label, wanted):
+            wrong = self.written_wrong(clone, "HEAD", path, line, label, wanted) if line else ""
+            if state != "held" or wrong or (line is None and not right_before):
                 self.limits["rewritten, never committed right"] += 1
                 continue
             raise Broken(3, "rewritten-wrong", broke)
