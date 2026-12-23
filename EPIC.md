@@ -30,7 +30,7 @@ Status: running
 | 5. The suite itself: 4 tests repaired, 5 cheaper forms proposed and not applied, no deletion proposed | done by its author, being judged | `epic/proof--suite-audit` | `b4e5797b` |
 | 6. Judges for each piece | the guide's map is being judged | | |
 | 6b. Red tests of answers 5 and 6, and of defect 5: 10 red, 3 controls green | done by its author, to be judged | `epic/proof--answers-red` | `c0cd2d39` |
-| 7. A rule for a citation of a draft's section (answer 6): the proposal and its cost | reviewed: agrees but for a list, being amended by its designer | `epic/proof--draft-sections` | `c0f1f02c` |
+| 7. A rule for a citation of a draft's section (answer 6): `tools/measure/proposals/draft-sections.md` | **closed**: reviewed, amended on every point, merged. It waits for the repair of defect 8, for `contract/ledger-trust-2`, then for the owner's signature of its section 5 | `epic/proof--draft-sections` | `13d29016` |
 
 ## Decisions
 
