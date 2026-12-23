@@ -298,7 +298,9 @@ stopped for editing a section nobody cites.
     - **The reader of schema N** is one mapping, from a configuration of N to the same configuration as this build's
       schema spells it. The build that raises the number carries it, and no later build drops it. For 14 it changes the
       number alone, since schema 15 accepts every key of 14 (AC-593). A mapped configuration is then read as any
-      other: a defect in a key the arms after C1 read leaves the commit unreadable.
+      other: a defect in a key the arms after C1 read leaves the commit unreadable. Every reader of a commit's
+      configuration maps it, the one that finds what a repair is judged with (ADR-8.2) and the one that finds what `tessr
+      setup clear` removed (ADR-13.2) included.
     - **It never reads the tree a build judges, but for the base of `--changed`** (ADR-8.2). The Judged tree and the
       Desired state are still of this build's schema, and a file of another one is refused at its `schema` key. The base
       is judged only to tell which findings were there before a change: with its configuration as this reader maps it,

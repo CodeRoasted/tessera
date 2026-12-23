@@ -61,11 +61,11 @@ from typing import Any, Callable, Iterable, Mapping, Protocol
 from .. import quantity
 from ..config.config import (CANDIDATES_ALL, DIRECTORY, DURABLE, GLOBAL_KEY, GLOBAL_PREFIX, PATTERN_LISTS, REWRITTEN_LISTS,
                              REGISTRIES_FILE, SCHEMA_VERSION, UNREGISTERED,
-                             DesiredAbsent, DesiredElsewhere, DesiredRefused, DesiredState, Registry, describe, head_pointers,
+                             DesiredAbsent, DesiredElsewhere, DesiredNewer, DesiredRefused, DesiredState, Registry, describe, head_pointers,
                              cleared_on, first_committed, half_move, head_ref, recorded_head, bump_in_flight, format_context,
                              in_hook, load_desired, locate_coordinate, DefaultUnlocated, fetch_and_record_next,
                              worktree_files,
-                             readable_at, registries_at, rewrite_prefix, state_from, unreadable, untracked_links,
+                             readable_at, reads_schema, registries_at, rewrite_prefix, state_from, unreadable, untracked_links,
                              validate_documents, validate_worktree, worktree_pointers)
 from ..config import detect, wildmatch
 from ..config.template import DEFAULT_TEMPLATE, NUMBERED, REFUSED, Folded
@@ -1464,28 +1464,41 @@ def verified(state: DesiredState, judged: dict[str, dict[str, Any]]) -> DesiredS
 
 
 def bump_baseline_refusal(git: Git, commit: str, desired: dict[str, Any], judged: dict[str, Any], tree: Tree,
-                          desired_schema: int) -> Diagnostic | None:
-    """`E-CHECK-BUMP` for a schema bump no identity baseline carries (ADR-6.2, UGD-7.1), before C2: one that changes
-    the identity baseline; one whose default branch, `commit`, declares none; and one whose effective identity baseline,
-    advanced as every judgement advances it (`baseline.effective`), is not the bump's `HEAD`, so that the bump's tree is
-    not its read point (`baseline.read_point`). Its `next:` declares the identity baseline at the default branch's
-    tip."""
+                          desired_schema: int, where: Callable[[], Landing]) -> Diagnostic | None:
+    """`E-CHECK-BUMP` at the identity baseline, before C2 (ADR-6.2, UGD-7.1). A bump from a schema this build has no
+    reader of (`reads_schema`), whose history it cannot judge, needs an identity baseline that reaches it: it is refused
+    where the default branch, `commit`, declares none, or where the effective one, advanced as every judgement advances
+    it (`baseline.effective`), is not the bump's `HEAD`, so that the bump's tree is not its read point
+    (`baseline.read_point`); its `next:` declares one at the default branch's tip with a build of that schema, the only
+    one that can verify it. From every schema, a bump that would pass alone and changes the identity baseline is
+    refused, its `next:` landing the bump, then the change (`split_next` at `where`)."""
     current, _ = baselines.declared_of(desired)
     proposed, _ = baselines.declared_of(judged)
-    reaches = {"commit": tree.commit}.get(tree.kind, _judged_kind(tree))
-    if proposed != current:
-        why = "also changes the identity baseline"
-    elif current is None:
-        why = "is staged on a default branch that declares no identity baseline"
-    elif baselines.read_point(git, baselines.effective(git, current, commit, tree.commit), tree) == reaches:
-        return None
+    why = None if reads_schema(desired_schema) else _bump_unreached(git, commit, current, tree)
+    if why is not None:
+        expected = "a schema bump on the identity baseline, alone"
+        following = (f'with a tessr that reads schema {desired_schema}, set baseline = "{commit}" under [identity] and '
+                     f"land it alone, then stage the bump on it")
+    elif proposed != current:
+        why, expected = "also changes the identity baseline", "a schema bump alone"
+        parts = [(BUMP_PART, frozenset({SCHEMA_PATH})), ("the change to identity.baseline", frozenset())]
+        following = split_next(where(), parts, {REGISTRIES_FILE: judged})
     else:
-        why = (f"is not reached from the identity baseline {current[:12]}: a commit since it changes a judged path")
+        return None
     return Diagnostic("E-CHECK-BUMP", baselines.LOCATION,
                       f"the judged tree changes the configuration's schema from {desired_schema} to {SCHEMA_VERSION} "
-                      f"and {why}", "a schema bump on the identity baseline, alone", f"a schema bump that {why}",
-                      f"declare [identity] baseline = {commit} and land it alone, then stage the bump on it",
-                      path=REGISTRIES_FILE)
+                      f"and {why}", expected, f"a schema bump that {why}", following, path=REGISTRIES_FILE)
+
+
+def _bump_unreached(git: Git, commit: str, current: str | None, tree: Tree) -> str | None:
+    """Why the identity baseline `current` the default branch's `commit` declares does not reach the bump of `tree`;
+    None when the bump's tree is its read point."""
+    if current is None:
+        return "is staged on a default branch that declares no identity baseline"
+    reaches = tree.commit if tree.kind == "commit" else _judged_kind(tree)
+    if baselines.read_point(git, baselines.effective(git, current, commit, tree.commit), tree) == reaches:
+        return None
+    return f"is not reached from the identity baseline {current[:12]}: a commit since it changes a judged path"
 
 
 def candidate(git: Git, state: DesiredState, tree: Tree, lineage: bool | None) -> str | None:
@@ -1517,8 +1530,8 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
                   read: bool = False) -> tuple[Tree | None, DesiredState | None, list[Diagnostic], bool, Form | None]:
     """C1: the judged tree (the working tree with the editor buffers of `overlay`, `proposed` among them), the state the other arms
     judge with, the configuration defects, whether the other arms can run, and the schema bump when that state
-    is the judged tree's own configuration (UGD-7.1: the desired state is of a schema this tool does not
-    read; a bump that also changes the registry set, `citations.exclude`, a document form or a policy key is refused).
+    is the judged tree's own configuration (UGD-7.1: the desired state is of an older schema than this
+    tool's; a bump that also changes the registry set, `citations.exclude`, a document form or a policy key is refused).
     A relocation's verdict judges the relocated registries first, under the judged configuration with the ledgers
     `view` reads for it (UGD-7.1, *A file's path before the relocation*); the state returned is that configuration.
     A form change (ADR-8.2) is read before a declaration and
@@ -1563,7 +1576,8 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
     if not errors:
         documents, errors = validate_documents(contents, format_context(git))
     if unreadable(errors):
-        return tree, None, half_move(git, errors, contents) + _refused_desired(git, cache, errors), False, None
+        stated = documents.get(REGISTRIES_FILE, {}).get("schema")
+        return tree, None, _beside_desired(git, cache, half_move(git, errors, contents), stated, read), False, None
     try:
         state = load_desired(git, cache)
     except TesseraError as exc:
@@ -1586,7 +1600,7 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
             return tree, None, moving, False, None
         if moving is None:
             bump = bump_in_flight(git)
-            if bump is None and isinstance(exc, DesiredRefused) and not errors:
+            if bump is None and isinstance(exc, DesiredRefused) and not isinstance(exc, DesiredNewer) and not errors:
                 return tree, _repairing(git, tree, kind, exc, documents, contents[REGISTRIES_FILE]), [], True, None
             if bump is None:
                 reinstalled = horizon.reinstall_refusal(git, documents[REGISTRIES_FILE],
@@ -1615,7 +1629,8 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
                 parts = [(BUMP_PART, frozenset({SCHEMA_PATH})), (f"the change to {', '.join(changes)}", frozenset())]
                 return tree, None, [_bump_error(changes, desired_schema, split_next(bumping(), parts, documents))], \
                     False, None
-            unreached = bump_baseline_refusal(git, commit, desired, documents[REGISTRIES_FILE], tree, desired_schema)
+            unreached = bump_baseline_refusal(git, commit, desired, documents[REGISTRIES_FILE], tree, desired_schema,
+                                              bumping)
             if unreached is not None:
                 return tree, None, [unreached], False, None
             return tree, own(commit, branch), [], True, Bump(kind, desired_schema, SCHEMA_VERSION)
@@ -1775,17 +1790,25 @@ def _mode_change(git: Git, cache: dict, tree: Tree, documents: dict[str, dict[st
     return old
 
 
-def _refused_desired(git: Git, cache: dict, errors: list[Diagnostic]) -> list[Diagnostic]:
-    """The default branch's refusal beside a judged tree's own unreadable configuration (ADR-8.2), less what the tree's
-    own `errors` state (`_not_stated`). Empty when the Desired state reads, or is refused otherwise than by
-    validation."""
+def _beside_desired(git: Git, cache: dict, errors: list[Diagnostic], stated: Any, read: bool) -> list[Diagnostic]:
+    """`errors`, which leave a judged tree's own configuration unreadable, with the default branch's refusal beside them
+    (ADR-8.2), less what they state already (`_not_stated`); alone when the Desired state reads, or is refused otherwise
+    than by validation. `stated` is the tree's `schema`: where it is a number this tool does not judge with, and either
+    file is newer than this tool, the higher number alone is answered, since the upgrade it asks for comes first, and no
+    `next:` beside it sets a lower one. Of two equal numbers, `check` answers the tree's, the file it judges, and a read
+    verb (`read`) the default branch's, as every other command that reads it does."""
     try:
         load_desired(git, cache)
     except DesiredRefused as refused:
-        return _not_stated(refused, errors)
+        if type(stated) is int and stated != SCHEMA_VERSION:
+            if isinstance(refused, DesiredNewer) and (refused.schema > stated or read and refused.schema == stated):
+                return refused.diagnostics
+            if stated > SCHEMA_VERSION:
+                return errors
+        return errors + _not_stated(refused, errors)
     except TesseraError:
-        return []
-    return []
+        return errors
+    return errors
 
 
 def _not_stated(desired: TesseraError, errors: list[Diagnostic]) -> list[Diagnostic]:

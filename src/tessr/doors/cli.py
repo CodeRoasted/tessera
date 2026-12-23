@@ -2377,15 +2377,16 @@ def _ref_move(before: str | None, after: str | None) -> str:
     return f"{before[:CONFIGURATION_HEX]}..{after[:CONFIGURATION_HEX]}"
 
 
-def scope_fetched(item: dict[str, Any]) -> str:
+def scope_fetched(item: dict[str, Any], paint: _Paint) -> str:
     """The line of a foreign scope `tessr system fetch` or `tessr sync` fetched (ADR-33.2.3): `fetched`; or, for a tip
-    it kept out for its schema, the tip it kept and why, never `fetched`."""
+    it kept out for its schema, the tip it kept and why, never `fetched`, then what brings a verdict, on the line
+    below."""
     unread = item["unread"]
     if unread is None:
         return f"scope {item['scope']}: fetched"
     kept = f" kept at {item['kept'][:CONFIGURATION_HEX]}:" if item["kept"] is not None else ""
     return (f"scope {item['scope']}:{kept} its configuration at {unread['tip'][:CONFIGURATION_HEX]} is schema "
-            f"{unread['schema']}, which this build does not read")
+            f"{unread['schema']}, which this build does not read\n{paint.next(unread['next'], '  ')}")
 
 
 def scope_fetch_notice(item: dict[str, Any], paint: _Paint) -> str:
@@ -2396,12 +2397,13 @@ def scope_fetch_notice(item: dict[str, Any], paint: _Paint) -> str:
 
 
 def scope_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
-    """`check`'s scope notices (ADR-33.2.3, ADR-33.2.4): one per foreign scope cited whose Citations are unverified,
-    counting them and saying why, never fetched, its fetch failed, its configuration unreadable at its tip, or at a
-    schema this build does not read at every tip fetched; one per scope cited whose last fetch failed while a store
-    judged it, at its last coordinate; and one per scope whose last fetch kept a tip of another schema out, judged at
-    its last readable tip. A failure the lazy fetch does not retry yet adds when it will. Each with the fetch as its
-    `next:`, but the lazy fetch that took longer than a check waits, whose one line says to run it."""
+    """The scope notices of `check`, and of a `resolve` or a `brief` of a foreign Address (ADR-33.2.3, ADR-33.2.4): one
+    per foreign scope cited whose Citations are unverified, counting them and saying why, never fetched, its fetch
+    failed, its configuration unreadable at its tip, or at a schema this build does not read at every tip fetched; one
+    per scope cited whose last fetch failed while a store judged it, at its last coordinate; and one per scope whose
+    last fetch kept a tip of another schema out, judged at its last readable tip. A failure the lazy fetch does not
+    retry yet adds when it will. Each with the fetch as its `next:`, or, for a tip of a schema this build does not read,
+    what brings a verdict; but the lazy fetch that took longer than a check waits, whose one line says to run it."""
     out = []
     for scope, item in sorted(payload.get("scopes", {}).items()):
         if item["failed"] == wire.SCOPE_TOO_LONG:
@@ -2412,6 +2414,7 @@ def scope_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
         unread = (f"its configuration at {item['unread']['tip'][:CONFIGURATION_HEX]} is schema "
                   f"{item['unread']['schema']}, which this build does not read" if item["unread"] is not None else None)
         counted = f"{quantity(unverified, 'citation', 'citations')} unverified"
+        following = FETCH_NEXT if failed is not None or unread is None else item["unread"]["next"]
         if unverified and failed is None and unread is not None and item["tip"] is None:
             head = f"{scope}: {unread}; {counted}"
         elif unverified:
@@ -2424,7 +2427,7 @@ def scope_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
             continue
         if failed is not None and item["retry"] is not None:
             head += f"; not fetched again until {item['retry']}"
-        out.append(f"tessr: {paint.notice('scope')}: {head}\n{paint.next(FETCH_NEXT, '  ')}")
+        out.append(f"tessr: {paint.notice('scope')}: {head}\n{paint.next(following, '  ')}")
     return out
 
 
@@ -2435,14 +2438,14 @@ def scope_lines(payload: dict[str, Any]) -> list[str]:
             else f"scope {scope} not fetched" for scope, item in sorted(payload.get("scopes", {}).items())]
 
 
-def _fetch_text(payload: dict[str, Any]) -> str:
+def _fetch_text(payload: dict[str, Any], paint: _Paint) -> str:
     """`tessr system fetch`'s lines: the plan's command; under `--rebuild-marks`, each mark written and what
     was lost first (ADR-34.2.7); in Local mode, that there is nothing to fetch; else the
     default branch's move, or that none was fetched where the clone holds no default branch (ADR-1.2), then one line per Registry, its Ledger's move, the keys padded to one column. A plan's read
     of the remote, which moves no ref (ADR-26.2.24.3), says `read from <remote> (not fetched)` in place of `fetched
     from <remote>`. The repair of the lines of Tessera's in git's fetch configuration (ADR-2.2) is printed first, its
     `would` forms under a plan (`wire.fetch_lines_text`)."""
-    fetched = [scope_fetched(item) for item in payload.get("scopes", ()) if item["fetched"]]
+    fetched = [scope_fetched(item, paint) for item in payload.get("scopes", ()) if item["fetched"]]
     rebuilt = [f"mark {item['registry']} at {item['ledger']} (counter {item['counter']})"
                for item in payload.get("marks", ())] + ([payload["lost"]] if "lost" in payload else [])
     if payload.get("mode") == "local":
@@ -2962,7 +2965,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
                             if "fetch" in payload else ()),
                           *([paint.next(payload["next"])] if payload.get("next") else [])])
     if command == "system fetch":
-        return _fetch_text(payload)
+        return _fetch_text(payload, paint)
     if command == "setup converge":
         lines = []
         for action in payload["actions"]:
@@ -2995,10 +2998,10 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         return "\n".join(f"{entry['id']}\t{entry['path']}" + ("\t(provisional)" if entry["provisional"] else "")
                          for entry in (payload, *payload.get("also", ())))
     if command == "sync":
-        fetched = [_fetch_text(payload["fetch"])] if payload["fetch"] is not None else []
+        fetched = [_fetch_text(payload["fetch"], paint)] if payload["fetch"] is not None else []
         fetched += [f"configuration: {_configured(payload)}"] if payload["fetch"] is not None or _in_flight(payload) \
             else []
-        fetched += [scope_fetched(item) for item in payload.get("scopes", ()) if item["fetched"]]
+        fetched += [scope_fetched(item, paint) for item in payload.get("scopes", ()) if item["fetched"]]
         return "\n".join([*fetched, _sync_plan_text(payload) if "grants" in payload else _synced_text(payload),
                           *([paint.next(payload["next"])] if payload.get("next") is not None else [])])
     if command == "setup agents" and payload.get("plan"):
@@ -3691,6 +3694,11 @@ def brief_page_text(payload: dict[str, Any], paint: _Paint, verbose: bool) -> st
 
 
 
+def _bound_line(verb: str, row: dict[str, Any]) -> str:
+    """One row of names a sync binds, or would bind under its plan (ADR-34.2.9), with the id of its Entry."""
+    return f"{verb} {', '.join(chr(34) + item['name'] + chr(34) for item in row['names'])} to {row['id']}"
+
+
 def _synced_text(payload: dict[str, Any]) -> str:
     """`tessr sync`'s lines after its fetch: each grant and what it rewrote, the stale rewrites, the relink
     lines, the drafted acts recorded and each finding that kept a Registry's acts unrecorded, as `--plan` names it
@@ -3709,8 +3717,7 @@ def _synced_text(payload: dict[str, Any]) -> str:
     lines.extend(f"relinked {item['id']} {item['path']} (line in .tessera/moves)" for item in payload["relinks"])
     lines.extend(f"appended to .tessera/moves for the landing of {item['address']}: {item['line']}"
                  for item in _landing_lines(payload))
-    lines.extend(f"bound {', '.join(chr(34) + item['name'] + chr(34) for item in row['names'])} to {row['id']}"
-                 for row in payload.get("bound", ()))
+    lines.extend(_bound_line("bound", row) for row in payload.get("bound", ()))
     lines.extend(f"recorded {_drafted_text(item['line'])} in {item['registry']}" for item in payload.get("acts", ()))
     lines.extend(f"recorded nothing in its registry: {item['code']} at {item['location']}: {item['message']}"
                  for item in payload.get("refused", ()))
@@ -3776,7 +3783,8 @@ def _sync_plan_text(payload: dict[str, Any]) -> str:
     it (ADR-34.2.11.4), then each grant in grant order with the id it would get now, then each run of numbers
     a stated number makes the counter skip, its ids written with the prefix the plan gives it, then each relink line
     it would write on this branch, then every Citation and link it would rewrite, then each grant day it would write
-    on a draft's `granted` field line, then each stale rewrite, then each
+    on a draft's `granted` field line, then each stale rewrite, then each name it would bind, a drafted name's or a
+    drafted rename's successor (ADR-34.2.9), then each
     move and removal it would record on the ledgers and each recorded `relink` line it would delete from the working
     tree, then each drafted act of the Default branch it would record and each finding that keeps a Registry's acts from
     being recorded (ADR-34.2.9), then each line of a drafted act it would delete, recorded by then, `(recorded)` as the
@@ -3803,6 +3811,7 @@ def _sync_plan_text(payload: dict[str, Any]) -> str:
     lines += [f"would write {item['name']}: {item['day']} {item['path']}:{item['line']}" for item in payload["days"]]
     lines += [f"would rewrite stale {item['from']} -> {item['to']} at {item['path']}:{item['line']}:{item['column']}"
               for item in payload["stale"]]
+    lines += [_bound_line("would bind", row) for row in payload.get("bound", ())]
     lines += [f"would record {_drafted_text(item['line'])} in {item['registry']}" for item in payload["acts"]]
     lines += [f"would record nothing in its registry: {item['code']} at {item['location']}: {item['message']}"
               for item in payload["refused"]]
@@ -4677,6 +4686,9 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
             for item in payload.get("scopes", ()):
                 if not item["fetched"]:
                     print(scope_fetch_notice(item, colour.out))
+        if command in ("resolve", "brief"):
+            for notice in scope_notices(payload, colour.out):
+                print(notice)
         for line in floor_notices(payload, colour.out):
             print(line)
         if "refusal" in payload:

@@ -71,6 +71,13 @@ def test_ac43a_every_fixture_slug_is_nfc_and_a_fixed_point(policy):
     assert failures == [], f"{len(failures)} slugs not NFC or not fixed points under {policy}: {failures[:10]}"
 
 
+@pytest.mark.parametrize("heading,anchor", [("\uac01", "\uac01"), ("\u1100\u1161\u11a8", "\uac01"), ("\u1100\u11a8", "\u1100\u11a8")],
+                         ids=["a syllable", "its three jamo", "two jamo that make no syllable"])
+def test_a_hangul_heading_has_the_same_anchor_on_every_python(heading, anchor):
+    # refs: AC-168
+    assert slug(heading, "unicode") == anchor
+
+
 def test_slug_never_reads_the_runtime_tables():
     """Rendering must not depend on the Python runtime's Unicode version (3.12 ships 15.0.0, 3.13 15.1.0, 3.14 16.0.0)."""
     for module in (slug_module, template_module, unicode15):
