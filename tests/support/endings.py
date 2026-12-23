@@ -71,7 +71,7 @@ class Refused(RuntimeError):
     def __init__(self, result, what: str):
         super().__init__(f"{what}: exit {result.code}\nstdout: {result.out}\nstderr: {result.err}")
         named = re.search(r'error\[(E-[A-Z-]+)\]|"code":\s*"(E-[A-Z-]+)"', result.err + result.out)
-        self.code = (named[1] or named[2]) if named and result.code == 1 else None
+        self.code = (named[1] or named[2]) if named else None
 
 
 def done(result, what: str):
