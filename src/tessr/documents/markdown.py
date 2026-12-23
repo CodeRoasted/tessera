@@ -821,6 +821,8 @@ class Document:
     root: Block
     refmap: dict[str, tuple[str, str]]
     definitions: list["WrittenLink"] = field(default_factory=list)
+    conflicts: list[tuple[int, int, int]] = field(default_factory=list)
+    """Its unresolved merge conflicts, in order, each as its three marker lines (`conflicts`, `_unresolved`)."""
 
     @property
     def size(self) -> int:
@@ -833,46 +835,71 @@ CLOSING = re.compile(r">{7}(?: |\Z)")
 
 
 def conflicts(lines: list[tuple[int, str]]) -> list[tuple[int, int, int]]:
-    """The conflicts of a markdown file's lines outside code, `(number, text)` each in order: a line opening with
+    """The conflicts of a markdown file's `lines`, `(number, text)` each in order: a line opening with
     exactly seven `<` then a space or its end, a later line of exactly seven `=`, then a later line opening with
-    exactly seven `>` then a space or its end, each conflict as its three lines. An opening line before the middle one
-    starts the conflict afresh, so a `diff3` base (`|||||||`) belongs to it and a lone opening line opens none."""
+    exactly seven `>` then a space or its end, each conflict as its three lines. An opening line
+    starts the conflict afresh, so a `diff3` base (`|||||||`) belongs to it and a lone opening line opens none; one
+    after the middle line does only when a middle line of its own follows before the closing one, so an example left
+    unfinished in a code block takes no marker of a later conflict."""
     found: list[tuple[int, int, int]] = []
     opened: int | None = None
     middle: int | None = None
+    unfinished: tuple[int, int] | None = None
     for number, text in lines:
-        if OPENING.match(text) and middle is None:
-            opened = number
+        if OPENING.match(text):
+            if opened is not None and middle is not None:
+                unfinished = opened, middle
+            opened, middle = number, None
         elif opened is not None and middle is None and MIDDLE.match(text):
             middle = number
-        elif middle is not None and CLOSING.match(text):
-            found.append((opened, middle, number))
-            opened = middle = None
+        elif opened is not None and CLOSING.match(text) and (middle is not None or unfinished is not None):
+            found.append((opened, middle, number) if middle is not None else (*unfinished, number))
+            opened = middle = unfinished = None
     return found
 
 
-def _code_lines(block: Block) -> set[int]:
-    """The lines of the code and HTML blocks under `block`."""
+def _code_blocks(block: Block) -> list[tuple[int, int]]:
+    """The first and last line of each code and HTML block under `block`, in order."""
     if block.kind in ("code_block", "html_block"):
-        return set(range(block.start_line, max(block.end_line, block.start_line) + 1))
-    return {line for child in block.children for line in _code_lines(child)}
+        return [(block.start_line, max(block.end_line, block.start_line))]
+    return [lines for child in block.children for lines in _code_blocks(child)]
+
+
+def _unresolved(markers: list[tuple[int, str]], root: Block) -> list[tuple[int, int, int]]:
+    """The conflicts of a document's lines that can be a marker, `markers`, but those that are text (ADR-26.2.18): a
+    conflict one code or HTML block of `root` holds whole, from its first marker to its last."""
+    numbers = [number for number, _ in markers]
+    shown: set[int] = set()
+    for first, last in _code_blocks(root):
+        within = markers[bisect_left(numbers, first):bisect_right(numbers, last)]
+        for opened, _, closed in conflicts(within):
+            shown.update(range(opened, closed + 1))
+    return conflicts([marker for marker in markers if marker[0] not in shown])
 
 
 def parse(data: bytes, tables: bool = False) -> Document:
-    """The document `data` holds; its front matter is read as blank lines, and so are the marker lines of each merge
-    conflict outside code (ADR-26.2.18's definition, `conflicts`), so a marker never ends a paragraph, a row or a
-    section, and `=======` after a line of text is never a setext underline (ADR-8.2): each side's lines are read as
-    written. A document holding a conflict is parsed twice, the first parse telling its code."""
+    """The document `data` holds; its front matter is read as blank lines, and so are the marker lines of each
+    unresolved merge conflict (`_unresolved`), so a marker never ends a paragraph, a row or a section, and `=======`
+    after a line of text is never a setext underline (ADR-8.2): each side's lines are read as written. A document
+    holding a conflict is parsed twice, the first parse telling its code. The second adds the conflicts that only
+    blank marker lines bring out of code, an HTML block ending at a blank line; it takes back none, though the sides
+    of a conflict may then join into one code block."""
     lines = split_lines(data)
     front = front_matter_end(lines)
     read = [_blank(line) if line.number <= front else line for line in lines]
     document = _parsed(lines, read, tables)
-    code = _code_lines(document.root)
-    markers = {number for found in conflicts([(line.number, line.text) for line in read if line.number not in code])
-               for number in found}
-    if not markers:
+    if not _can_conflict(data):
         return document
-    return _parsed(lines, [_blank(line) if line.number in markers else line for line in read], tables)
+    markers = [(line.number, line.text) for line in lines
+               if OPENING.match(line.text) or MIDDLE.match(line.text) or CLOSING.match(line.text)]
+    found = _unresolved(markers, document.root)
+    if not found:
+        return document
+    blank = {number for conflict in found for number in conflict}
+    document = _parsed(lines, [_blank(line) if line.number in blank else line for line in read], tables)
+    document.conflicts = sorted(found + [conflict for conflict in _unresolved(markers, document.root)
+                                         if blank.isdisjoint(conflict)])
+    return document
 
 
 def _blank(line: SourceLine) -> SourceLine:
@@ -1005,6 +1032,13 @@ _OPENING_LINE = re.compile(rb"^<{7}(?: |\r|\n|\Z)", re.MULTILINE)
 _OPENING_LINE_CR = re.compile(rb"(?<=\r)<{7}(?: |\r|\n|\Z)")
 """A line that can open a merge conflict (`OPENING`), in a document's bytes, searched only in a document holding
 seven `<` in a row: at its start or after an LF, or, in a document holding a CR, after a CR."""
+
+
+def _can_conflict(data: bytes) -> bool:
+    """Whether the document `data` holds a line that can open a merge conflict (`_OPENING_LINE`)."""
+    return b"<<<<<<<" in data and bool(_OPENING_LINE.search(data) or b"\r" in data and _OPENING_LINE_CR.search(data))
+
+
 _FRONT_MATTER_LINE = re.compile(rb"---[ \t]*(?:\r|\n|\Z)")
 """A first line that can open front matter (`_FRONT_MATTER_OPEN`), in a document's bytes."""
 
@@ -1072,7 +1106,7 @@ def top_headings(data: bytes) -> TopHeadings:
     matter is split into lines first and its front matter blanked, as `parse` does; a document holding a line that
     can open a merge conflict (`OPENING`) is parsed whole, since `parse` then blanks the conflict's markers from a
     reading of the whole document."""
-    if b"<<<<<<<" in data and (_OPENING_LINE.search(data) or b"\r" in data and _OPENING_LINE_CR.search(data)):
+    if _can_conflict(data):
         document = parse(data, tables=True)
         return TopHeadings(document.source, [block for block in document.root.children if block.kind == "heading"])
     texts: _ListedTexts | _ByteTexts
