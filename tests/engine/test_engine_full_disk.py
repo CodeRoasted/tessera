@@ -7,13 +7,15 @@ from __future__ import annotations
 
 import errno
 import os
+import time
 
 import pytest
 
 from support.drafts import DRAFTS_REGISTRIES, FILES
 from support.failingwrites import PUBLISH, WINDOWS, WRITE, files
 from support.pairs import pairs
-from support.world import write_lf
+from support.world import removed, write_lf
+from tessr.doors.client import Client
 
 COMMANDS = {
     "fix": (("fix",), "one.md"),
@@ -62,7 +64,7 @@ def refused(copy, command: str, fault: str):
 
 
 @pytest.mark.parametrize("command,fault", [*((command, "ENOSPC") for command in COMMANDS),
-                                           *(("fix", fault) for fault in ("EDQUOT", *WINDOWS))])
+                                           *(("fix", fault) for fault in ("EDQUOT", *(WINDOWS if os.name == "nt" else ())))])
 def test_a_write_with_no_room_is_refused_as_a_limit_and_names_its_file(copy, command, fault):
     # refs: AC-draft-fd2ea1-4
     error, path = refused(copy, command, fault)
@@ -99,3 +101,47 @@ def test_a_fix_with_room_for_one_file_of_two_leaves_each_whole_and_finishes_once
     assert stopped.code == 2 and stopped.error()["code"] == "E-ENGINE-EXHAUSTED", stopped.out
     pair.faults.disarm()
     assert pair.run("fix").code == 0 and files(pair.clone) == fixed
+
+
+@pytest.mark.parametrize("error", ["ENOSPC", "EIO"])
+def test_a_read_whose_index_records_cannot_be_written_answers_as_without_a_failure(copy, error):
+    # refs: AC-draft-fd2ea1-4
+    pair, wrong = copy(), []
+    index = pair.clone / ".git/tessera/index"
+
+    def cold(*argv: str):
+        assert pair.run("system", "engine", "stop").code == 0
+        removed(index)
+        return pair.run(*argv)
+
+    for argv in (("check",), ("status",), ("brief", "DEC-1")):
+        pair.faults.disarm()
+        expected = cold(*argv)
+        assert files(index), f"{argv} writes no index record"
+        pair.faults.arm(index, error, WRITE, PUBLISH)
+        got = cold(*argv)
+        assert pair.faults.fired(), pair.faults.steps()
+        if got != expected:
+            wrong.append(f"{argv}: {got} for {expected}")
+    assert not wrong, "\n".join(wrong)
+
+
+def test_a_command_whose_engine_has_no_room_to_start_says_so_at_once(copy):
+    # refs: AC-draft-fd2ea1-4
+    pair = copy()
+    pair.faults.arm(pair.clone, "ENOSPC", WRITE, name="engine.json")
+    began = time.monotonic()
+    refused = pair.run("status", "--json")
+    took = time.monotonic() - began
+    assert pair.faults.fired(), pair.faults.steps()
+    assert refused.code == 2 and refused.error()["code"] == "E-ENGINE-EXHAUSTED", refused.out
+    error = refused.error()
+    path = error["found"].split(": ", 1)[0]
+    assert path in (".git/tessera/engine.json", (pair.clone / ".git/tessera/engine.json").as_posix()), error
+    assert "(ENOSPC)" in error["found"] and \
+        error["found"].endswith("before the request was sent, which changed nothing"), error
+    assert error["next"] == f"free space on the disk that holds {path}, then send the request again"
+    assert took < 5, f"{took:.1f} s"
+    assert not Client(pair.clone).engine_running() and pair.state("engine.json") is None
+    pair.faults.disarm()
+    assert pair.run("status").code == 0

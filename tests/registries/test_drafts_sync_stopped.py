@@ -21,14 +21,34 @@ from support.failingwrites import APPEAR, DELETE, EXIT, FOREIGN, PUBLISH, SYNC, 
 from support.pairs import Pair, pairs
 from support.world import write_lf
 
-COMMANDS = {"sync": ("sync",), "stop": ("draft", "stop")}
-NEXT = {"sync": ": tessr sync", "stop": (": tessr draft stop", ": tessr draft stop --plan")}
-"""How the `next:` of each ends: a validation is run again as its owner runs it, or read again first."""
-each_command = pytest.mark.parametrize("command", COMMANDS)
+COMMANDS = {"sync": ("sync",), "stop": ("draft", "stop"), "two": ("draft", "stop"),
+            "row": ("draft", "stop")}
+"""Each case, and its command. In `two` and `row`, validations too, the second draft is of another Registry, whose files
+are written once those of `adr` are and the draft of `adr` is deleted: a file of `design`, or a row of `tasks`. There
+`notes.md` cites and links to both drafts."""
+NEXT = {"sync": ": tessr sync", "stop": ": tessr draft stop --plan", "two": ": tessr draft stop --plan",
+        "row": ": tessr draft stop --plan"}
+"""How the `next:` of a step that fails ends."""
+each_command = pytest.mark.parametrize("command", ["sync", "stop"])
+each_case = pytest.mark.parametrize("command", COMMANDS)
 SHARES = 6
 each_share = pytest.mark.parametrize("share", range(SHARES))
 """The steps are read when the test runs, so a parameter takes every sixth one: no test is long, and none is left."""
 FINALS = ("docs/adr/DEC-1.md", "docs/adr/DEC-2.md")
+FINALS_OF = {"sync": FINALS, "stop": FINALS, "two": ("docs/adr/DEC-1.md", "docs/design/DN-1.md"),
+             "row": ("docs/adr/DEC-1.md", "docs/tasks.md")}
+SECOND = {"sync": "adr", "stop": "adr", "two": "design", "row": "tasks"}
+"""The Registry of each case's second draft."""
+TWO_REGISTRIES = DRAFTS_REGISTRIES + """
+[registries.design]
+prefix = "DN"
+title = "Design notes"
+counter_start = 1
+
+[registries.design.storage]
+kind = "directory"
+path = "docs/design"
+"""
 DEAD_LINK = "\nSee [a page](nowhere-at-all.md).\n"
 
 
@@ -40,21 +60,25 @@ def prose(word: str) -> str:
 PROSE = (prose("First"), prose("Second"))
 
 
-def drafted(drafting: bool):
+def drafted(command: str):
     def prepare(world, clone: Path) -> None:
         assert world.tessr(clone, "setup", "converge").code == 0
         world.git(clone, "checkout", "-q", "-b", "work")
-        if drafting:
+        if command != "sync":
             assert world.tessr(clone, "draft", "start").code == 0
-        ids = []
-        for title in ("First", "Second"):
-            minted = world.tessr(clone, "mint", "adr", title, "--provisional", "--json")
+        ids, paths = [], []
+        for registry, title in (("adr", "First"), (SECOND[command], "Second")):
+            minted = world.tessr(clone, "mint", registry, title, "--provisional", "--json")
             assert minted.code == 0, minted.out
             ids.append(minted.json()["id"])
-        for (own, other), text in zip((ids, ids[::-1]), PROSE):
-            with (clone / f"docs/adr/{own}.md").open("a", encoding="utf-8", newline="\n") as file:
-                file.write(f"\nBeside {other}, in [its file]({other}.md).\n\n{text}")
-        write_lf(clone / "notes.md", f"# Notes\n\nAs {ids[0]} says, in [its file](docs/adr/{ids[0]}.md).\n")
+            paths.append(minted.json()["path"])
+        for own, other, text in zip((0, 1), (1, 0), PROSE):
+            link = os.path.relpath(paths[other], os.path.dirname(paths[own])).replace(os.sep, "/")
+            with (clone / paths[own]).open("a", encoding="utf-8", newline="\n") as file:
+                file.write(f"\nBeside {ids[other]}, in [its file]({link}).\n\n{text}")
+        cited = [(ids[0], paths[0])] if SECOND[command] == "adr" else zip(ids, paths)
+        write_lf(clone / "notes.md", "# Notes\n" + "".join(f"\nAs {draft} says, in [its file]({path}).\n"
+                                                           for draft, path in cited))
         with (clone / MOVES).open("a", encoding="utf-8", newline="\n") as file:
             file.write("".join(f"draft\t{draft}\n" for draft in ids))
         world.commit_all(clone, "two drafts")
@@ -65,14 +89,16 @@ def drafted(drafting: bool):
 @pytest.fixture
 def sites(world):
     """`sites(command)`: a fresh copy of the pair whose clone `command` is to be run in."""
-    makers = {command: pairs(world, f"stopped-{command}", DRAFTS_REGISTRIES, FILES, drafted(command == "stop"))
+    makers = {command: pairs(world, f"stopped-{command}", TWO_REGISTRIES if command == "two" else DRAFTS_REGISTRIES,
+                             FILES, drafted(command))
               for command in COMMANDS}
     return lambda command: makers[command]()
 
 
 def drafts_of(site: Pair) -> tuple[str, str]:
-    """The two drafts' files, in the order they were minted."""
-    return tuple(sorted(path.relative_to(site.clone).as_posix() for path in site.clone.glob("docs/adr/DEC-draft-*.md")))
+    """The two drafts' files, in the order they are granted; a drafted row's is its Registry's."""
+    found = sorted(path.relative_to(site.clone).as_posix() for path in site.clone.glob("docs/*/*-draft-*.md"))
+    return tuple([*found, "docs/tasks.md"][:2])
 
 
 @dataclass(frozen=True)
@@ -100,16 +126,16 @@ def undisturbed(sites, command: str) -> Undisturbed:
     site.end()
     changed = {path for path in {*before, *tree} if before.get(path) != tree.get(path)}
     seen = {path for path in changed for _, step in steps if Path(path).name in step}
-    assert changed == {*FINALS, *drafts, "notes.md", MOVES}, changed
+    assert changed == {*FINALS_OF[command], *drafts, "notes.md", MOVES}, changed
     assert seen == changed, f"written by no function of `os`, so stopped at by no test: {sorted(changed - seen)}"
     assert "draft-" not in b"".join(tree.values()).decode("utf-8"), "a link or a Citation still names a draft"
     return RUNS.setdefault((command, drafts), Undisturbed(steps, tree, drafts))
 
 
-def lost(site: Pair, drafts: tuple[str, str]) -> list[str]:
+def lost(site: Pair, command: str, drafts: tuple[str, str]) -> list[str]:
     """What a stopped run did to the drafts: a prose whole in neither its draft file nor its final file, a file cut."""
     tree, found = whole(files(site.clone)), []
-    for draft, final, text in zip(drafts, FINALS, PROSE):
+    for draft, final, text in zip(drafts, FINALS_OF[command], PROSE):
         held = [path for path in (draft, final) if text.encode() in tree.get(path, b"")]
         if not held:
             found.append(f"the prose of {draft} is whole in no file")
@@ -156,7 +182,7 @@ def test_every_file_is_whole_and_synced_before_the_first_draft_is_deleted(sites,
 
 
 @each_share
-@each_command
+@each_case
 def test_an_engine_that_dies_at_any_step_loses_no_document_and_the_next_run_finishes(sites, command, share):
     # refs: AC-draft-fd2ea1-2
     expected, wrong = undisturbed(sites, command), []
@@ -168,8 +194,8 @@ def test_an_engine_that_dies_at_any_step_loses_no_document_and_the_next_run_fini
         stopped = site.run(*COMMANDS[command])
         assert site.faults.fired() and stopped.code != 0, (step, stopped)
         site.faults.disarm()
-        found = lost(site, expected.drafts)
-        if command == "stop" and not drafting(site):
+        found = lost(site, command, expected.drafts)
+        if command != "sync" and not drafting(site):
             found.append("the line `drafting` is gone")
         wrong += told(step, at, found + finished(site, command, expected))
         site.end()
@@ -178,7 +204,7 @@ def test_an_engine_that_dies_at_any_step_loses_no_document_and_the_next_run_fini
 
 @pytest.mark.parametrize("error", ["ENOSPC", "EIO"])
 @each_share
-@each_command
+@each_case
 def test_a_step_that_fails_is_refused_and_the_next_run_finishes(sites, command, share, error):
     # refs: AC-draft-fd2ea1-2
     expected, wrong = undisturbed(sites, command), []
@@ -188,7 +214,7 @@ def test_a_step_that_fails_is_refused_and_the_next_run_finishes(sites, command, 
         stopped = site.run(*COMMANDS[command], "--json")
         assert site.faults.fired(), step
         site.faults.disarm()
-        found = lost(site, expected.drafts)
+        found = lost(site, command, expected.drafts)
         if stopped.code == 0:
             found.append("exit 0")
         else:
@@ -201,10 +227,10 @@ def test_a_step_that_fails_is_refused_and_the_next_run_finishes(sites, command, 
             elif not refused["next"].endswith(NEXT[command]):
                 found.append(f"next: {refused['next']}")
         tree = files(site.clone)
-        found += [f"{path} is left empty" for path in FINALS if tree.get(path) == b""]
+        found += [f"{path} is left empty" for path in FINALS_OF[command] if tree.get(path) == b""]
         if step[0] != DELETE:  # a temporary file whose own deletion fails stays
             found += [f"{path} is left" for path in tree if path not in whole(tree)]
-        if command == "stop" and not drafting(site):
+        if command != "sync" and not drafting(site):
             found.append("the line `drafting` is gone")
         wrong += told(step, at, found + finished(site, command, expected))
         site.end()
@@ -243,6 +269,87 @@ def test_the_drafts_a_stop_left_beside_their_final_files_are_finished(sites, com
     if fixed:
         assert "E-ENGINE" not in site.run("fix").err
     assert finished(site, command, expected) == []
+
+
+def stopped_early(sites, command: str) -> Pair:
+    """A copy whose run was stopped once its numbers were granted, before its first step."""
+    site = sites(command)
+    site.faults.arm(site.clone, EXIT, at=0, after_push=True, lasting=False)
+    assert site.run(*COMMANDS[command]).code != 0 and site.faults.fired()
+    site.faults.disarm()
+    return site
+
+
+def test_the_file_of_a_registry_s_rows_is_written_before_the_files_that_cite_them(sites):
+    # refs: AC-draft-fd2ea1-2
+    expected = undisturbed(sites, "row")
+    deleted = expected.steps.index((DELETE, expected.drafts[0]))
+    after = [path for step, path in expected.steps[deleted + 1:] if step == PUBLISH and path in expected.tree]
+    assert after and after[0] == "docs/tasks.md" and {"notes.md", FINALS[0]} <= set(after[1:]), expected.steps
+
+
+def row_rewritten(sites, expected: Undisturbed) -> Pair:
+    """A copy whose run was stopped once the row was rewritten, before the next step: `notes.md` still cites the draft."""
+    site = sites("row")
+    deleted = expected.steps.index((DELETE, expected.drafts[0]))
+    at = next(at for at, step in enumerate(expected.steps) if at > deleted and step == (PUBLISH, "docs/tasks.md"))
+    site.faults.arm(site.clone, EXIT, at=at + 1, after_push=True, lasting=False)
+    assert site.run(*COMMANDS["row"]).code != 0 and site.faults.fired()
+    site.faults.disarm()
+    assert (site.clone / "docs/tasks.md").read_bytes() == expected.tree["docs/tasks.md"]
+    assert "CHORE-draft-" in (site.clone / "notes.md").read_text("utf-8")
+    return site
+
+
+def test_a_stop_after_the_row_is_rewritten_is_finished(sites):
+    # refs: AC-draft-fd2ea1-2
+    expected = undisturbed(sites, "row")
+    assert finished(row_rewritten(sites, expected), "row", expected) == []
+
+
+@pytest.mark.parametrize("rewritten", [False, True], ids=["control", "row-rewritten"])
+def test_a_citation_of_a_section_a_rewritten_row_does_not_have_still_refuses(sites, rewritten):
+    # refs: AC-draft-fd2ea1-2
+    """`control`: no run was stopped, and the Citation alone refuses the validation. The test above finishes the same
+    stop without that Citation."""
+    expected = undisturbed(sites, "row")
+    site = sites("row")
+    row = next(word for word in (site.clone / "docs/tasks.md").read_text("utf-8").split() if "CHORE-draft-" in word)
+    if rewritten:
+        site = row_rewritten(sites, expected)
+    with (site.clone / "notes.md").open("a", encoding="utf-8", newline="\n") as file:
+        file.write(f"\nAs {row}.9 says.\n")
+    before, shared = files(site.clone), site.shared()
+    refused = site.run("draft", "stop", "--json")
+    assert refused.code == 1 and refused.error()["code"] == "E-DRAFT-FINDINGS", refused.out
+    assert files(site.clone) == before and site.shared() == shared
+
+
+@pytest.mark.parametrize("kept", [0, 1], ids=["first", "second"])
+@each_command
+def test_a_draft_minted_after_a_stop_is_granted_as_the_one_left_is_finished(sites, command, kept):
+    # refs: AC-draft-fd2ea1-2
+    expected = undisturbed(sites, command)
+    site, _ = left_by_a_stop(sites, command, expected)
+    (site.clone / expected.drafts[1 - kept]).unlink()
+    minted = site.run("mint", "adr", "Third", "--provisional", "--json")
+    assert minted.code == 0, minted.out
+    again = site.run(*COMMANDS[command])
+    assert again.code == 0, again.err
+    assert whole(files(site.clone)) == {**expected.tree, "docs/adr/DEC-3.md": "# DEC-3 — Third\n".encode()}
+
+
+@each_command
+def test_a_final_file_edited_before_the_second_is_written_is_named(sites, command):
+    # refs: AC-draft-fd2ea1-2
+    expected = undisturbed(sites, command)
+    site = stopped_early(sites, command)
+    (site.clone / FINALS[0]).write_bytes(expected.tree[FINALS[0]].replace(b"line 150 is kept", b"line 150 is Kept"))
+    before, shared = files(site.clone), site.shared()
+    refused = site.run(*COMMANDS[command], "--json")
+    assert refused.code == 1, refused.out
+    assert (refused.error()["code"], refused.error()["location"]) == ("E-SYNC-CONFLICT", FINALS[0]), refused.out
+    assert files(site.clone) == before and site.shared() == shared
 
 
 @each_command

@@ -9,14 +9,27 @@ from pathlib import Path
 
 import pytest
 
-from support.drafts import DRAFTS_REGISTRIES, FILES
-from support.failingwrites import CREATE, WRITE, files, refuse_writes
+from support.drafts import ADR, DRAFTS_REGISTRIES, FILES
+from support.failingwrites import CREATE, FOLDER, WRITE, files, refuse_writes
 from support.pairs import pairs
 from support.world import write_lf
 from tessr.engine.service import MintRequest, Service
 
 LEXICON = "docs/lexicon.md"
 REGISTRIES = DRAFTS_REGISTRIES + """
+[registries.items]
+prefix = "ITEM"
+title = "Items"
+counter_start = 1
+
+[registries.items.storage]
+kind = "file"
+path = "rows/items.md"
+
+[registries.items.rows]
+on = "heading"
+level = 2
+
 [global]
 key = "lexicon"
 files = ["docs/lexicon.md"]
@@ -123,6 +136,84 @@ def test_a_title_that_holds_a_command_never_reaches_the_next_step(copy, title):
         refused = minted.error()
         assert (minted.code, refused["code"]) == (2, "E-MINT-WRITE"), minted.out
         assert refused["next"] == next_step.format(path=path) and title in refused["expected"], refused
+
+
+def judged(minted, exit_code: int, expected: list[tuple[str, int]], written: list[int]) -> list[dict]:
+    """The refusals of a batch, `(code, number)` each, in the order typed; the last alone lists what was written."""
+    refused = minted.error()
+    refused = refused if isinstance(refused, list) else [refused]
+    assert [(error["code"], error["location"]) for error in refused] == [
+        (code, f"docs/adr/DEC-{number}.md") for code, number in expected], minted.out
+    assert minted.code == exit_code, minted.out
+    assert all(f"DEC-{number} " in error["message"] for (_, number), error in zip(expected, refused)), refused
+    assert not [error for error in refused[:-1] if "; granted and written: " in error["found"]], refused
+    _, told, listed = refused[-1]["found"].partition("; granted and written: ")
+    assert bool(told) == bool(written), refused
+    assert listed == ", ".join(f"DEC-{number} in docs/adr/DEC-{number}.md" for number in written)
+    return refused
+
+
+@pytest.mark.parametrize("unwritten", [(4,), (5,), (4, 6), (4, 5, 6)], ids=["first", "second", "two", "all"])
+def test_a_batch_writes_each_entry_it_can_and_names_each_it_cannot_and_what_it_wrote(copy, unwritten):
+    # refs: AC-draft-fd2ea1-3
+    pair, titles = copy(), {4: "Four", 5: "Five", 6: "Six"}
+    before, held = files(pair.clone), pair.shared()[ADR]
+    pair.faults.arm(pair.clone, "ENOSPC", WRITE, name=tuple(f"DEC-{number}.md" for number in unwritten))
+    minted = pair.run("mint", "adr", "Four", "--also", "Five", "--also", "Six", "--json")
+    assert pair.faults.fired(), pair.faults.steps()
+    pair.faults.disarm()
+    written = [number for number in titles if number not in unwritten]
+    entries = {f"docs/adr/DEC-{number}.md": f"# DEC-{number} — {titles[number]}\n".encode() for number in written}
+    assert files(pair.clone) == {**before, **entries}
+    assert pair.world.git(pair.remote, "rev-list", "--count", f"{held}..{ADR}") == "1"
+    for number, error in zip(unwritten, judged(minted, 2, [("E-MINT-WRITE", number) for number in unwritten], written)):
+        assert error["expected"].endswith(f'"# DEC-{number} — {titles[number]}"'), error
+
+
+@pytest.mark.parametrize("at,unwritten", [(3, None), (3, 5), (1, None), (1, 8)],
+                         ids=["last", "last-and-first-unwritten", "first", "first-and-second-unwritten"])
+def test_a_batch_that_wins_a_number_whose_file_exists_hides_no_other_number(copy, world, at, unwritten):
+    # refs: AC-draft-fd2ea1-3
+    """Another clone takes some numbers between the fetch and the push, so a file at one the batch did not expect is met
+    only after the grant: DEC-7 is where the batch's last (`at` 3) or first (`at` 1) Entry goes."""
+    pair, titles = copy(), ["One more", "Two more", "Three more"]
+    held, first = pair.shared()[ADR], 8 - at
+    other = world.clone(pair.remote, "other")
+    for number in range(4, first):
+        assert world.tessr(other, "mint", "adr", f"Another clone's {number}").code == 0
+    theirs = pair.shared()[ADR]
+    world.git(pair.remote, "update-ref", ADR, held)
+    taken = pair.clone / "docs/adr/DEC-7.md"
+    write_lf(taken, "Another text.\n")
+    pair.faults.arm(pair.clone, "ENOSPC" if unwritten else None, WRITE, name=f"DEC-{unwritten}.md", after_push=True,
+                    race=(pair.remote, ADR, theirs))
+    minted = pair.run("mint", "adr", titles[0], "--also", titles[1], "--also", titles[2], "--json")
+    assert pair.faults.fired() == bool(unwritten)
+    pair.faults.disarm()
+    assert world.git(pair.remote, "rev-list", "--count", f"{theirs}..{ADR}") == "1"
+    assert taken.read_text("utf-8") == "Another text.\n"
+    written = [number for number in range(first, first + 3) if number not in (7, unwritten)]
+    for number in written:
+        text = (pair.clone / f"docs/adr/DEC-{number}.md").read_text("utf-8")
+        assert text == f"# DEC-{number} — {titles[number - first]}\n"
+    expected = sorted([("E-MINT-EXISTS", 7), *([("E-MINT-WRITE", unwritten)] if unwritten else [])],
+                      key=lambda refusal: refusal[1])
+    judged(minted, 2 if unwritten else 1, expected, written)
+
+
+def test_a_row_whose_folder_cannot_be_made_is_told_with_its_number(copy):
+    # refs: AC-draft-fd2ea1-3
+    pair, path = copy(), "rows/items.md"
+    pair.faults.arm(pair.clone, "ENOSPC", FOLDER, name="rows")
+    minted = pair.run("mint", "items", "Oil the hinges", "--json")
+    assert pair.faults.fired(), pair.faults.steps()
+    pair.faults.disarm()
+    refused = minted.error()
+    assert (minted.code, refused["code"], refused["location"]) == (2, "E-MINT-WRITE", path), minted.out
+    assert "ITEM-1 is granted" in refused["message"], refused
+    assert refused["expected"] == f'in {path}, the row "## ITEM-1 — Oil the hinges"'
+    assert refused["next"] == ROW_BY_HAND.format(path=path)
+    assert not (pair.clone / "rows").exists() and state(pair, "items", "ITEM-1") == "pending"
 
 
 def test_of_two_mints_of_one_ledger_commit_the_second_is_answered_as_if_alone(copy, monkeypatch):
