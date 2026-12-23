@@ -24,10 +24,10 @@ Status: running
 | 2b. Judging the survivors | only what survives every reaching test, after the second pass | | |
 | 3a. Generated search over clones, git and faults | judged: a good finder, whose clean runs prove less than they say (three excuses too wide, one assertion never seen red). Its author repairs the oracle; the hours go on until 03:00 UTC. Its red tests are repaired, `epic/proof--search-tests` `fff791f7`, and back with their judge | `epic/proof--search-team` | `1e19689e` |
 | 3b. Generated search with the editor and agent doors open | to start | | |
-| 4a. Model: numbers with reset, purge, clear: 34 configurations; 11 red tests from 5 causes. The model's passing files hold with the gaps **closed by proposals**: the design as built does not pass, and each file now says so | judged, repaired on every point, back with its judge | `epic/proof--model-numbers` | `f328e723` |
+| 4a. Model: numbers with reset, purge, clear: 34 configurations; 11 red tests from 5 causes. The model's passing files hold with the gaps **closed by proposals**: the design as built does not pass, and each file says so | **closed**: its judge's two last edits made word for word, merged | `epic/proof--model-numbers` | `965437f1` |
 | 4b. Model: a draft validated by two people, 21 configurations; 4 red tests | judged: the three behaviours are real; three repairs of the tests, three of the model (two planted faults passed unseen), with a fresh repairer | `epic/proof--model-validation` | `13712ff8` |
 | 4c. Model: the engine that ends or is replaced, 32 configurations; the inputs tool, 72 inputs, 0 wrong (24 of them prove nothing of what the engine keeps, and the tool says which) | **closed**: accepted by its judge, merged | `epic/proof--model-kept` | `5ed876fd` |
-| 5. The suite itself: 4 tests repaired, 5 cheaper forms proposed and not applied, no deletion proposed | judged: accepted but for a list (one repair had lost a proof; two of the five diffs need a line), with a fresh repairer | `epic/proof--suite-audit` | `b4e5797b` |
+| 5. The suite itself: 5 tests repaired, 5 cheaper forms proposed and not applied (about 1,080 s, 1.6 % of the test time), no deletion proposed | judged, repaired on every point, back with its judge | `epic/proof--suite-audit` | `ab1a1de1` |
 | 6. Judges for each piece | the guide's map is being judged | | |
 | 6b. Red tests of answers 5 and 6, and of defect 5: 11 strict expected failures and 4 controls | judged; the refused test is rewritten and follows all that `tessr` prints, `y` included; red on `main`, on `heph/ledger-trust` and under the judge's false repair. Back with its judge | `epic/proof--answers-red` | `96e17cc8` |
 | 7. A rule for a citation of a draft's section (answer 6): `tools/measure/proposals/draft-sections.md` | **closed**: reviewed, amended on every point, merged. It waits for the repair of defect 8, for `contract/ledger-trust-2`, then for the owner's signature of its section 5 | `epic/proof--draft-sections` | `13d29016` |
@@ -203,7 +203,7 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 
 Each is a strict expected failure: the suite turns red as soon as the repair is in and the mark is still there.
 - `kleio/whole-writes`: the 3 of `tests/foundation/test_runtime_short_write.py`.
-- `heph/ledger-trust`: the 2 of `tests/recovery/test_purge_stale_clone.py`, and three of `epic/proof--model-numbers`, whose set-up must first converge, as a person must start the first Ledger there (named at the head of `tests/support/endings.py`).
+- `heph/ledger-trust`: the 2 of `tests/recovery/test_purge_stale_clone.py`, and four of the numbers tests, named at the head of `tests/support/endings.py`: three must first run `setup converge`, as a person starts the first Ledger there, and the case `undone` only loses its mark.
 
 ## Ready
 
