@@ -15066,13 +15066,14 @@ compares the answer with the fresh one.
 - **One test per input.** Each change below leaves the three reads equal to the fresh answers. *Differs* means that the
   fixture makes the fresh answer change, so a stale answer fails the test:
   1. a tracked document's text: appended to; rewritten with the same length and its modification time restored;
-     replaced by a rename; truncated, then written; written through a hard link that lies outside the working tree
-     (*differs*, each);
+     replaced by a rename; truncated, then written; written through a hard link that lies outside the working tree; and
+     rewritten with the same length and time under `core.trustctime=false`, so that git does not list it (*differs*,
+     each);
   2. an untracked document made in a directory that was empty, and a directory moved in with a document inside
      (*differs*, both);
   3. a directory removed; and one renamed, then a document in it edited (*differs*, both);
-  4. the index alone: `git add`; and `git update-index --assume-unchanged` on a document that is then edited, an edit
-     the fresh answer does not hold;
+  4. the index alone: `git add`; and `git update-index --assume-unchanged` on a document whose text is then edited, an
+     edit that git does not list and that the fresh answer shows (*differs*);
   5. `HEAD`: another commit; and another branch at the same commit, asked with a refusal whose `next:` line depends on
      the branch checked out (*differs*, both);
   6. a Ledger ref moved, `git pack-refs --all`, a replace ref, and `git remote set-head`; the first again in a clone
@@ -15080,8 +15081,8 @@ compares the answer with the fresh one.
   7. in the git directory: a pattern that ignores an untracked document written to `info/exclude`, once with `info/`
      absent before, and once through a hard link that lies elsewhere; `core.excludesFile` set, in `config` and in
      `config.worktree`, to a file that ignores it (*differs*, each); `*.md text eol=crlf` in `info/attributes`; the id
-     of `HEAD` in `shallow` and in `info/grafts`; and another repository's object directory in
-     `objects/info/alternates`;
+     of `HEAD` in `shallow` and in `info/grafts`; another repository's object directory in `objects/info/alternates`;
+     and `MERGE_HEAD` removed by `git merge --quit`, in a clone whose names have no Ledger (*differs*);
   8. a file that git's configuration names, made to ignore the untracked document, or to name a file that does: the
      user's configuration; an `include.path` that did not exist; `$XDG_CONFIG_HOME/git/ignore`, which no configuration
      names; and an excludes file in `.git/`, in a new directory under `.git/`, and in an ignored directory of the
@@ -15093,9 +15094,16 @@ compares the answer with the fresh one.
   11. a folder that holds an untracked document becomes a repository: the files `git init` writes are created one at a
       time, in its order, and the question is asked after each (*differs* once); and one whose `.git` is a file, the
       git directory it names then moved (*differs*);
-  12. a Scope's store fetched for the first time, then its tip moved, then its Ledger ref moved (*differs*, each);
-  13. a mark raised above the Ledger's tip in the clone's `high-water.json`;
-  14. a file system mounted over a storage folder, where the test may use `sudo` (*differs*).
+  12. a Scope's store fetched for the first time, then its tip moved, then its Ledger ref moved, then the file beside
+      it that names a tip this build does not read written and removed (*differs*, each);
+  13. a mark raised above the Ledger's tip in the clone's `high-water.json`; and one that names a commit the clone does
+      not hold, which `git fetch` then brings by its id with no ref moved (*differs*);
+  14. a file system mounted over a storage folder, where the test may use `sudo` (*differs*);
+  15. the program of a clean filter, rewritten to give other text, where the document it converts was changed before
+      (*differs*).
+- **A write undone.** A refresh is held after it reads a document, and again before. Each time, the test writes that
+  document and puts it back, times included, on either side of the reading. The next answers are equal to the fresh
+  ones. Within one answer, the text and what is judged of it come from the same bytes.
 - **The same tests in a linked worktree**, with both git directories changed. Then the folder above it is renamed, and a
   copy with one document changed put in its place (*differs*).
 - **The package**, from a wheel, from one that `uv` hard-links and from an editable checkout. A module is changed in
@@ -15119,18 +15127,21 @@ compares the answer with the fresh one.
 - **The gate is apart.** With a false state put there by the test, `tessr check`, `tessr status`, `tessr resolve`,
   `tessr mint --plan` and `tessr fix --plan` answer as an engine that keeps none. With the package's files changed under
   an engine whose watch the test silences, `check` is refused `E-ENGINE-VERSION`.
-- **The trace.** `strace` records every file that the engine, and each git it starts, opens or looks for while each of
-  the three reads is answered. Each lies under a path the test declares, beside the item above that changes it or the
-  reason why it cannot change an answer.
+- **The source.** A test reads the source of the modules that the three reads run. It refuses each call that reads the
+  disk or starts a process outside the module that records reads, save in the functions it lists, each with its reason.
+- **The trace.** `strace` records every file that the engine, and each git it starts, opens or looks for while a state is
+  made and the three reads are answered, then while the next question proves that state. Each file of the first list is
+  in the second, or on the watch's list, or lies under a path the test declares, beside the reason why it cannot change
+  an answer. A git command that the digest does not run again opens only objects and files that the digest reads.
 
 ## AC-602 — Where no watch proves the kept state, find, brief and the Prompt hint give the same bytes more slowly, and the engine's status names the proof
 
 Decided, not built: the proofs of the kept state.
 
-The **digest** is taken over every input of the three reads, read again at each question. `tessr system engine status`,
-on a running engine, prints after its line `log` the line `kept`, which AC-269's list then gains. With `--json` the
-answer holds `"kept"`, an object of `proof` (`watch`, `digest`, `none`, or null before the first question) and `why`,
-null or the reason. The three reads, a question and the fresh answer are those of AC-601.
+The **digest** makes again, after the question came, each read that made the kept state, and compares the answers.
+`tessr system engine status`, on a running engine, prints after its line `log` the line `kept`, which AC-269's list then
+gains. With `--json` the answer holds `"kept"`, an object of `proof` (`watch`, `digest`, `none`, or null before the
+first question) and `why`, null or the reason. The three reads, a question and the fresh answer are those of AC-601.
 
 - **The line's texts.** `proved by the watch`; `proved by the digest: <why>`; `not kept: <why>`; and `nothing asked
   yet`. A test meets each reason:
@@ -15142,6 +15153,8 @@ null or the reason. The three reads, a question and the fresh answer are those o
   | `<path> is a link to a directory` | `.git/refs/heads` moved away and linked; a nested repository whose `.git` is a file |
   | `<path> cannot be read: <error>` | an untracked directory of mode 0 in the working tree |
   | `a submodule is checked out at <path>` | `git submodule update --init` |
+  | `a program converts <path>` | a changed document whose `filter` attribute is set |
+  | `git does not hold <id>` | a mark in `high-water.json` that names an absent commit |
   | `the watch needs <n> places, over a quarter of this user's limit of <m>` | `fs.inotify.max_user_watches` lowered, with `sudo` |
   | `the system refused the watch: <error>` | `fs.inotify.max_user_instances` used up by the test |
   | `TESSR_WATCH=0` | that variable set where the engine starts |
@@ -15152,9 +15165,9 @@ null or the reason. The three reads, a question and the fresh answer are those o
   | `the engine reads a knowledge folder once, when it starts` | a question in a knowledge folder |
 
   The last four reasons follow `not kept:`, the others `proved by the digest:`.
-- **The same bytes.** Under each reason but the last, the tests of AC-601 pass, those of the watch's limit
-  and of the trace aside. Where the line reads `not kept`, the clauses that need a kept state do not apply. On macOS and
-  Windows its items 6 and 14 run where the platform has them.
+- **The same bytes.** Under each reason but the last, the tests of AC-601 pass, that of the watch's limit aside. Where
+  the line reads `not kept`, the clauses that need a kept state do not apply. On macOS and Windows its items 6 and 14
+  run where the platform has them.
 - **No noise.** No output of the three reads mentions the watch, the digest or the kept state. The engine's log gains
   one line each time the proof changes, with its reason. A submodule removed, the next question is `proved by the
   watch` again.
@@ -15300,16 +15313,16 @@ percentile command time for `command`. A part that does not pass is removed from
 
 Decided, not built: the job that checks the model.
 
-The model is the folder `models/kept-answer`: `KeptAnswer.tla`, and one configuration file a run. The first line of a
-file `pass-<name>.cfg` states the distinct states the run finds, and that of a file `broken-<name>.cfg` the property it
-violates.
+The model is two folders, `models/kept-answer` with `KeptAnswer.tla` and `models/kept-record` with `KeptRecord.tla`,
+each with one configuration file a run. The first line of a file `pass-<name>.cfg` states the distinct states the run
+finds, and that of a file `broken-<name>.cfg` the property it violates.
 
-- **When it runs.** A pull request that changes a file of `models/kept-answer`, the record that decides it or the job's own workflow
-  alone runs the job.
+- **When it runs.** A pull request that changes a file of either folder, the record that decides them or the job's own
+  workflow alone runs the job, for both.
 - **What must pass.** Every `pass-live-*.cfg` ends with exit code 0, no error, and the count of distinct states its
   first line states.
-- **What must fail.** `broken-no-proof.cfg` ends with a violation of the property its first line names. A run that ends
-  in any other way fails the job.
+- **What must fail.** `broken-no-proof.cfg` of the first folder and `broken-forgotten.cfg` of the second each end with
+  a violation of the property their first line names. A run that ends in any other way fails the job.
 - **Started by hand**, the job runs every configuration under the same rules.
 - **The checker is pinned.** The job downloads TLC 1.7.4 and a Java by version and refuses either when its SHA-256 is
   not the one the workflow holds.
