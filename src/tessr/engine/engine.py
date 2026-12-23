@@ -884,7 +884,8 @@ def _refresh(engine: Engine, body: dict[str, Any], door: str | None) -> Callable
         if engine.service.lazy_fetch_paused():
             return None
         deadline = time.monotonic() + LAZY_FETCH_SECONDS
-        future = engine.enqueue(lambda: engine.service.lazy_fetch(deadline), Progress.own("lazy fetch"))
+        behind = engine.service.seen()
+        future = engine.enqueue(lambda: engine.service.lazy_fetch(deadline, behind), Progress.own("lazy fetch"))
         try:
             answer = future.result(max(0.0, deadline - time.monotonic()))
         except TimeoutError:

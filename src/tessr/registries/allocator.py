@@ -18,7 +18,7 @@ from dataclasses import dataclass, field, replace
 from typing import Callable, TypeVar
 
 from ..config.config import DesiredState, Registry, describe, head_ref, set_head_next
-from ..foundation.errors import TesseraError, fail, operand
+from ..foundation.errors import TesseraError, fail, operand, os_error
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import Runtime
 from ..foundation.settings import DEFAULT_RETRY_SECONDS, RETRY_ENV
@@ -31,6 +31,10 @@ CONTENTION_ATTEMPTS = 8
 """How many attempts of one Ledger write must have lost before it is refused `E-ALLOC-CONTENTION`, the retry budget
 having passed as well (ADR-2.2, *The bound*): a floor on the races the refusal speaks of, never the limit. A constant
 with no setting; it changes by a measurement (RUL-201)."""
+
+
+MARK_NEXT = "fix the cause, then write the mark: tessr system fetch"
+"""The `next:` of a mark that could not be written after a push (ADR-2.2), but for a sync's and a validation's."""
 
 
 def nobody_told() -> None:
@@ -285,13 +289,17 @@ class Allocator:
                  retry_seconds: float = DEFAULT_RETRY_SECONDS, pace: dict[str, Pace] | None = None,
                  rng: random.Random | None = None, sleep: Callable[[float], None] = time.sleep,
                  clock: Callable[[], float] = time.monotonic, today: Callable[[], str] = ledger.today,
-                 seen: dict[str, str] | None = None, lost: Callable[[], None] = nobody_told):
+                 seen: dict[str, str] | None = None, lost: Callable[[], None] = nobody_told, mark_next: str = MARK_NEXT):
         """`seen`, where the heads the current command read are recorded (`marked`), None when no mark moves by what
         it reads (a plan, the MCP door, the language server). `lost`, called once each attempt of a write has lost and
-        the write goes on, so the engine tells the clients waiting on it (ADR-3.4)."""
+        the write goes on, so the engine tells the clients waiting on it (ADR-3.4). `mark_next`, the `next:` of
+        `mark_refusal`."""
         self.git = git
         self.lost = lost
         self.seen = seen
+        self.mark_next = mark_next
+        self.unmarked: OSError | None = None
+        """Why the read-back of a push could not write a High-water mark (`read_back`)."""
         self.runtime = runtime
         self.state = state
         self.retry_seconds = retry_seconds
@@ -427,8 +435,9 @@ class Allocator:
     def fetch(self) -> dict[str, str]:
         """Refresh the view of every ledger head, of every reset ref and of every floor,
         and refuse a regression. A High-water file that does not read is refused first, before any fetch
-        (`E-ALLOC-MARK`, ADR-34.2.7)."""
+        (`E-ALLOC-MARK`, ADR-34.2.7), and each mark the command read a head ahead of moves first (`move_marks`)."""
         self.runtime.high_water()
+        self.move_marks()
         if not self.state.local_mode:
             result = self.git.run("fetch", "--quiet", "--no-tags", "--prune", "--no-write-fetch-head",
                                   "--no-auto-maintenance", "--no-write-commit-graph",
@@ -439,6 +448,28 @@ class Allocator:
         self.accept(heads)
         self.observe(heads)
         return heads
+
+    def move_marks(self) -> None:
+        """Rule 2 of the High-water mark before a fetch (ADR-2.2, *The next command moves the mark before it fetches*):
+        each mark behind a head the command read (`seen`) moves now, so one a push could not write stands before the
+        remote is read again. The `OSError` of a mark that cannot be written is raised."""
+        if self.seen:
+            advance(self.runtime, advances(self.git, self.runtime, self.remote, self.state.local_mode, self.seen))
+            self.seen.clear()
+
+    def mark_refusal(self, given: str) -> TesseraError:
+        """`E-ALLOC-MARK` of a push whose read-back could not write a mark (`unmarked`, ADR-2.2): `given`, what
+        landed."""
+        return fail("E-ALLOC-MARK", self.runtime.high_water_location(), f"{given}, and this clone's high-water mark is not "
+                    "written", "the mark of each ledger at the head this clone saw", os_error(self.unmarked), self.mark_next)
+
+    def _unmarked(self, landing: Landing, missing: Sequence[str]) -> Exception:
+        """What stops a write whose mark could not be written, once the files of what landed are: `mark_refusal`, naming
+        each number that landed and each Ledger of `missing` that did not; where nothing landed, the `OSError`."""
+        if not landing.landed:
+            return self.unmarked
+        given = [", ".join(landing.landed[key]) or f"the ledger of {key}" for key in in_key_order(landing.landed)]
+        return landing.refuse(self.mark_refusal(f"{', '.join(given)} landed"), missing)
 
     def observe(self, heads: dict[str, str]) -> None:
         """Record a read of the remote that brought `heads`, the Ledger heads of the view by key, and take from it the
@@ -472,7 +503,8 @@ class Allocator:
         as a mint fetches them and never the default branch, in one `git fetch --atomic`, so the view moves whole or
         not at all, under a deadline of `seconds`. None when git fails or the deadline passes: the view is then the
         one the run started with. Once fetched, every head is checked against this clone's high-water mark (`accept`),
-        a regressed ledger refused, and the view is the answer (`Fetched`), listed once. In local mode there is
+        a regressed ledger refused, and the view is the answer (`Fetched`), listed once; a mark that cannot be written
+        fails no read. In local mode there is
         nothing to fetch, and with no time left git is not started: None."""
         if self.state.local_mode or seconds <= 0:
             return None
@@ -483,7 +515,10 @@ class Allocator:
         if result is None or result.returncode != 0:
             return None
         view = self.fetched_refs()
-        self.accept(self.local_view(view))
+        try:
+            self.accept(self.local_view(view))
+        except OSError as failed:
+            self._mark_failed(failed)
         prefix = self._view_prefix()
         self.observe({name[len(prefix):]: oid for name, oid in view.items() if name.startswith(prefix)})
         return Fetched(view)
@@ -675,8 +710,19 @@ class Allocator:
 
     def read_back(self) -> dict[str, str]:
         """Read every ledger head back from where the counters live. In remote mode this is a fetch:
-        it returns the head and brings its objects, so a loser retries from it without another round trip."""
-        return self.fetch()
+        it returns the head and brings its objects, so a loser retries from it without another round trip. A mark it
+        cannot write is kept in `unmarked`: the push is judged all the same (ADR-2.2)."""
+        try:
+            return self.fetch()
+        except OSError as failed:
+            self._mark_failed(failed)
+            return self.fetched_view()
+
+    def _mark_failed(self, failed: OSError) -> None:
+        """Keep `failed` in `unmarked` where it is of the High-water file; any other is raised."""
+        if failed.filename != str(self.runtime.high_water_path):
+            raise failed
+        self.unmarked = failed
 
     def _write_refs(self, writes: dict[str, tuple[str, str | None]]) -> dict[str, Completed]:
         """Write the refs of `writes` (`push`), each key with what git answered for it: in local mode one atomic
@@ -717,7 +763,7 @@ class Allocator:
         every ref of `writes` judged again on that second read-back, its words for a ref pushed twice the second
         push's (ADR-2.2, *Each Ledger is judged alone*). That second push is made only by a clone that pushes (not in
         local mode), for each refused ref whose words name no refusal that can never pass (`PushRefusal.permanent`),
-        whatever time the write has taken: both pushes are one attempt, the first having lost no race, so a write that
+        whatever time the write has taken, unless a mark could not be written: both pushes are one attempt, the first having lost no race, so a write that
         the second loses has lost one attempt, and retries as after any other."""
         landing.pushed(len(writes))
         written = self._write_refs(writes)
@@ -726,7 +772,7 @@ class Allocator:
             key: writes[key] for key in in_key_order(writes)
             if settled.verdicts[key] == REFUSED and not push_refusal(
                 settled.written[key], self.remote, ledger.ledger_ref(key)).permanent}
-        if not again:
+        if not again or self.unmarked is not None:
             return settled
         return self._settle(writes, {**written, **self._write_refs(again)}, landing, ids)
 
@@ -771,6 +817,8 @@ class Allocator:
             raise fail("E-ALLOC-REMOTE", ledger.ledger_ref(registry), "the ledger could not be created",
                        "the ref present after the write", "no ref",
                        "check that the remote accepts refs/tessera/")
+        if self.unmarked is not None:
+            raise self._unmarked(Landing({registry: []}), [])
         return head
 
     def publish(self, registry: str, local_head: str, remote_head: str | None, resets: dict[str, str]) -> str | None:
@@ -826,6 +874,8 @@ class Allocator:
                           for name in [ledger_ref, *ledger.in_ref_order(prefix, [*resets, *others])])
         if not missing:
             if not held and not others:
+                if self.unmarked is not None:
+                    raise self._unmarked(Landing({registry: []}), [])
                 return heads.get(registry)
             parts = []
             if held:
@@ -966,6 +1016,8 @@ class Allocator:
             landed(key, won[key])
         refused = [key for key in order if settled.verdicts[key] == REFUSED]
         missing = [key for key in order if key not in won]
+        if self.unmarked is not None:
+            raise self._unmarked(landing, missing)
         if refused:
             raise landing.refuse(self._refusal(refused[0], settled.written[refused[0]]), missing)
         if missing:
@@ -1064,7 +1116,8 @@ class Allocator:
         A refusal stops the write with no further push: a compute's (raised against the head it is given, never
         retried), a ref the remote refused (`_refusal`), once more where `_attempt` pushed it twice, `E-ALLOC-CONTENTION`, a regression or a failed read-back
         (`_attempt`). Once a push carried several ledgers, its message ends with what landed, by `ids`, and what did
-        not (`Landing.refuse`). `started`, a first push that lost (`mint_first`), whose read-back `prefetched` is, and
+        not (`Landing.refuse`). So does a mark that could not be written, once `landed` is told what landed (`_unmarked`).
+        `started`, a first push that lost (`mint_first`), whose read-back `prefetched` is, and
         `landing` what it landed: the retries then go on from it at once, since the clone that lost never waits, and
         that push is the first attempt, the budget and the count both starting at it. Returns, by key, what its compute
         returned on the head it was done on, and the number of attempts it took.
@@ -1118,9 +1171,17 @@ class Allocator:
                 if settled.verdicts[key] == WON:
                     done[key] = (built[key][2], attempt)
                     landing.landed[key] = list(ids(key, built[key][2]))
-            self._hand(in_key_order([*finished, *(key for key in built if key in done)]), done, landed, landing,
-                       pending)
-            pending = [key for key in pending if key not in done]
+            missing = [key for key in pending if key not in done]
+            try:
+                self._hand(in_key_order([*finished, *(key for key in built if key in done)]), done, landed, landing,
+                           pending)
+            except TesseraError as failed:
+                if self.unmarked is None:
+                    raise
+                raise TesseraError([*failed.diagnostics, *self._unmarked(landing, missing).diagnostics]) from failed
+            pending = missing
+            if self.unmarked is not None:
+                raise self._unmarked(landing, pending)
             refused = [key for key in pending if settled.verdicts[key] == REFUSED]
             if refused:
                 raise landing.refuse(self._refusal(refused[0], settled.written[refused[0]]), pending)

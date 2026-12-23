@@ -151,7 +151,8 @@ CATALOG: dict[str, Code] = {
         (
          "This clone's High-water file, its record of the Ledger heads it saw, does not read. Every command "
          "that writes refuses it before any fetch: rebuild it from this clone's Ledger view with tessr system "
-         "fetch --rebuild-marks."),
+         "fetch --rebuild-marks. Or it could not be written after a grant: each number the message names is yours; "
+         "fix the cause, then run what the next: line says."),
         "docs/user-guide/017-the-ledger.md#6-when-your-clone-seems-confused"),
     "E-ALLOC-REGRESSION": Code(
         EXIT_REFUSED,
@@ -1533,6 +1534,11 @@ class TesseraError(Exception):
         if self.is_list:
             return [diag.to_json() for diag in self.diagnostics]
         return self.diagnostics[0].to_json()
+
+
+def os_error(failed: OSError) -> str:
+    """How a refusal's `found` names the OS error of a write it refuses."""
+    return f"{type(failed).__name__}: {failed.strerror or failed}"
 
 
 def fail(code: str, location: str, message: str, expected: str, found: str, next_action: str,
