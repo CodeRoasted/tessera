@@ -13,10 +13,10 @@ Status: running
 |---|---|---|---|
 | 1. Nine repairs of what deletes or loses | merged with main (one row of UGD-20), with a judge | `epic/numbers--repairs-nine` | `7dbd987b` |
 | 2. Three repairs of what falsifies | judged outside this epic: watch | `claude/tessr-defects-repair-ud8fyk` | `f0d80f7e` |
-| 3. A granted draft survives a full disk | design running | `epic/numbers--full-disk` | |
+| 3. A granted draft survives a full disk | contract written; its review refused it with 9 findings; the designer answers them | `epic/numbers--full-disk` | `47546964` |
 | 4. Sync: 2, 18, 19, then 20 | builder running; 18 may come with piece 2 | `epic/numbers--sync-landing` | |
 | 5. Who starts a numbering: the judge's tools | harness and model being prepared from the contract at `b6fd2223` | `epic/numbers--trust-search`, `epic/numbers--trust-model` | |
-| 6. The rest of the audits, and group A of the questions | design running | `epic/numbers--audits` | |
+| 6. The rest of the audits, and group A of the questions | contract written (AC-draft-63bdd2-1 to -4), with its reviewer | `epic/numbers--audits` | `39464f0c` |
 | 7. The guide and the refusals say the same as the code | after 1 to 6 | | |
 | 8. Search further | after 5 | | |
 
@@ -28,14 +28,26 @@ Nothing yet.
 
 - The session's own instructions name the branch `claude/epic-the-numbers-brpi0m`; the owner's brief names `epic/numbers`. The brief decides, and nothing is pushed on the other one.
 - Heavy runs take a machine-wide lock, one at a time (4 cores). Workers commit in their own worktree; only the lead pushes.
+- 2026-12-23 18:02 UTC: a reviewer deleted another worker's scratch clone. Nothing was lost (a clean clone of main; trials run again, same results). Each worker now has a private scratch directory.
+- The reviewers' and judges' full reports stay in the container, `/opt/numbers/reports/`; what matters is copied here.
 
 ## Changes outside the files owned
 
 `EPIC.md` alone.
 
+## Defects known and not repaired yet
+
+- **DATA LOSS.** When the default branch was renamed on the remote and the old one kept, `ledger purge` and the clear delete the live Ledger that the new branch declares. Reproduced by the designer of piece 6, on main and with the nine repairs. Contract: AC-draft-63bdd2-1.
+- After a full disk or a kill, `tessr sync` can stay refused for good, or exit 0 and leave links to deleted drafts (piece 3).
+
 ## Questions for the owner
 
-None yet.
+1. A registry's key taken by a registry of the other kind (a directory's by the Global registry, or the reverse) once every entry is retired: **we refuse it** (ADR-1.2 makes a key permanent). Please confirm.
+
+## Notes for the other epics
+
+- `epic/check`: finding 27 (debt count, `citations/check.py`; AC-391 decides, two red tests in `test_adoption_debt.py`); group A question 8 (`migrations/migrate.py`, AC-126).
+- The ledger contract (`contract/ledger-trust-2`): finding 42. It should say that a tree is read "at the storage that tree's configuration declares", and `test_a_folder_moved_before…` should then expect the new question.
 
 ## Next step
 
