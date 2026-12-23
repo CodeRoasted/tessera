@@ -251,11 +251,13 @@ if "tessr.engine.engine" in _sys.orig_argv:
 """The head of a `sitecustomize`: an engine's monotonic clock, ahead of the machine's by the seconds a file holds, before
 any module of the engine takes a reference to it. No other process's clock moves."""
 LONG_WAITS = f"""
+import tessr.citations.scopes as _scopes
 import tessr.engine.service as _service
+_scopes.ANSWER_SECONDS = _scopes.LAZY_SECONDS = 3600.0
 _service.LAZY_FETCH_PAUSE_SECONDS = 3600.0
 _service.SESSION_FETCH_SECONDS = {float(WAIT_SECONDS)!r}
 """
-"""A pause and a session's fetch that no loaded machine outlasts: what is tested is whose they are, never how long."""
+"""A pause, a session's fetch and a Scope's that no loaded machine outlasts: what is tested is whose they are, never how long."""
 QUEUED = """
 import sys as _sys
 from tessr.engine.service import Service as _Service
