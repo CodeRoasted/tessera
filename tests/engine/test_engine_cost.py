@@ -4,9 +4,15 @@ two times*); the engine's state then says that nothing proved the answer (AC-dra
 The engine runs in this process, so a test can delay it at a chosen point and count what it reads. It keeps no state
 (`KEEPS_NOTHING`): every question builds afresh and waits for no refresh, whatever a later build can keep.
 
+The engine's time holds all the work it does for a request, its admission included, from the moment it has the
+request's head to the first byte of the answer, and none of its waits for the client: neither for the body, nor for the
+next request on a connection kept open.
+
 No test bounds how long anything takes. A cost told is held between two times that the test measures on the same
-machine: a delay the engine went through, which it cannot be under, and what the client waited, which it cannot pass.
-Both hold at any load."""
+machine: a delay the engine went through, which it cannot be under, and what the client waited, the time it kept the
+engine waiting left out, which it cannot pass. Both hold at any load, but where the client holds a body back: the
+engine may still be at work when the hold begins, so half the hold is allowed for that work, and a cost that counts the
+wait counts all of it."""
 
 from __future__ import annotations
 
@@ -26,18 +32,23 @@ from typing import Any
 import pytest
 
 import tessr
+from support import kbimport
 from support.brief import brief_repo
 from support.cost import KEEPS_NOTHING, cost, one_line
+from support.kb import Exporter, public
 from support.mcp import CLIENT, declare_mcp
-from support.serving import credential, serve_in_thread, stop_served
+from support.serving import credential, run_engine, serve_in_thread, stop_engine, stop_served
 from support.world import WAIT_SECONDS, joined
 from tessr import API_VERSION, product_version
-from tessr.engine.engine import Progress
+from tessr.engine.engine import Engine, Progress
+from tessr.engine.kbservice import KnowledgeService
 from tessr.foundation.gitio import SCRATCH_PREFIX
 from tessr.foundation.wire import (BUILD_HEADER, CLIENT_HEADER, DOOR_HEADER, HINT_DOOR, MCP_DOOR, build_digest,
                                    canonical_json)
 
 DELAY_SECONDS = 0.3
+HOLD_SECONDS = 2 * DELAY_SECONDS
+"""How long a client that keeps the engine waiting does so."""
 TOLD_TO_MS = 0.1
 """How far a cost may be from the true one by its rounding alone."""
 FIND = ("/v1/find", {"words": ["engine"], "tree": "worktree"})
@@ -116,8 +127,9 @@ def counting() -> Iterator[Counter[tuple[str, str]]]:
 
 
 class Answer:
-    """One answer: its status, its bytes, its `Server-Timing`, and the milliseconds from just before the last byte of
-    its request was sent until its head was read, which hold the engine's own whole."""
+    """One answer: its status, its bytes, its `Server-Timing`, and the milliseconds from just before its request was
+    sent until its head was read, those the client held the body back left out but for the half that `HOLD_SECONDS`
+    allows the engine's work: they hold the engine's own whole."""
 
     def __init__(self, status: int, raw: bytes, timing: str | None, waited: float):
         self.status, self.raw, self.timing, self.waited = status, raw, timing, waited
@@ -130,22 +142,42 @@ class Connection:
         self.engine = engine
         self.http = http.client.HTTPConnection("127.0.0.1", engine.port, timeout=WAIT_SECONDS)
 
-    def ask(self, method: str, path: str, body: dict[str, Any], door: str | None = None, hold: float = 0.0) -> Answer:
-        """`method` `path` asked with `body`, whose bytes are sent `hold` seconds after the request's head."""
+    def ask(self, method: str, path: str, body: dict[str, Any], door: str | None = None, hold: float = 0.0,
+            two_steps: bool = False, until: threading.Event | None = None) -> Answer:
+        """`method` `path` asked with `body`, whose bytes are sent `hold` seconds after the request's head, or, in
+        `two_steps`, after the go-ahead that the client of every door waits for (ADR-3.4); given `until`, once it is
+        set."""
         sent = json.dumps(body).encode("utf-8")
         headers = {**credential(self.engine.key, self.engine.clone, method, path), "X-Tessera-API": str(API_VERSION),
                    BUILD_HEADER: build_digest(), "Content-Type": "application/json", "Content-Length": str(len(sent)),
-                   **({DOOR_HEADER: door} if door else {}), **({CLIENT_HEADER: CLIENT} if door == MCP_DOOR else {})}
+                   **({DOOR_HEADER: door} if door else {}), **({CLIENT_HEADER: CLIENT} if door == MCP_DOOR else {}),
+                   **({"Expect": "100-continue"} if two_steps else {})}
         self.http.putrequest(method, path)
         for name, value in headers.items():
             self.http.putheader(name, value)
-        self.http.endheaders()
-        time.sleep(hold)
         start = time.perf_counter()
+        self.http.endheaders()
+        if two_steps:
+            self._go_ahead()
+        assert until is None or until.wait(WAIT_SECONDS), "the engine never reached the point the body waits for"
+        held = 0.0
+        if hold:
+            holding = time.perf_counter()
+            time.sleep(hold)
+            held = time.perf_counter() - holding
         self.http.send(sent)
         response = self.http.getresponse()
-        waited = (time.perf_counter() - start) * 1000
+        waited = (time.perf_counter() - start - held / 2) * 1000
         return Answer(response.status, response.read(), response.getheader("Server-Timing"), waited)
+
+    def _go_ahead(self) -> None:
+        """The engine's `100 Continue` read whole, and nothing after it."""
+        head = b""
+        while not head.endswith(b"\r\n\r\n"):
+            byte = self.http.sock.recv(1)
+            assert byte, f"the engine closed the connection instead of its go-ahead: {head!r}"
+            head += byte
+        assert head.split(b" ", 2)[1] == b"100", head
 
     def close(self) -> None:
         self.http.close()
@@ -243,15 +275,53 @@ def test_the_time_told_holds_the_writing_of_the_answer_as_bytes(served, monkeypa
     assert DELAY_SECONDS * 1000 - TOLD_TO_MS <= told <= answer.waited + TOLD_TO_MS, (answer.timing, answer.waited)
 
 
-def test_the_time_told_starts_at_the_last_byte_of_its_own_request(served):
+@pytest.fixture
+def slow_admission(served, monkeypatch) -> tuple[list[float], threading.Event]:
+    """The engine held `DELAY_SECONDS` in each request's admission, where it looks at its package's files (ADR-3.3.15);
+    the milliseconds of each hold, and an event set as the first begins."""
+    held: list[float] = []
+    entered = threading.Event()
+    current = served.engine.on_disk.current
+
+    def slow() -> str:
+        start = time.perf_counter()
+        entered.set()
+        time.sleep(DELAY_SECONDS)
+        found = current()
+        held.append((time.perf_counter() - start) * 1000)
+        return found
+
+    monkeypatch.setattr(served.engine.on_disk, "current", slow)
+    return held, entered
+
+
+@pytest.mark.parametrize("two_steps", [True, False], ids=["body after the go-ahead", "body during the admission"])
+def test_the_time_told_holds_the_admission_and_no_wait_for_the_client(served, slow_admission, two_steps):
+    """Work done before the body is asked for is the engine's: the time told holds it. A client that then holds its
+    body back for longer than the admission took is not told its own wait, and one whose body comes while the engine
+    is at work made it wait for nothing."""
+    held, entered = slow_admission
+    connection = Connection(served.engine)
+    try:
+        path, body, _ = QUESTIONS["find"]
+        answer = connection.ask("POST", path, body, hold=HOLD_SECONDS if two_steps else 0.0, two_steps=two_steps,
+                                until=None if two_steps else entered)
+    finally:
+        connection.close()
+    assert answer.status == 200 and len(held) == 1, (answer.status, answer.raw, held)
+    told = cost(answer.timing).engine
+    assert held[0] - TOLD_TO_MS <= told <= answer.waited + TOLD_TO_MS, (answer.timing, held, answer.waited)
+
+
+def test_the_time_told_holds_no_wait_for_its_own_request(served):
     """A client that keeps its connection open, idles, then holds the body of its next request back is told neither
     wait: both are its own."""
     connection = Connection(served.engine)
     try:
         path, body, _ = QUESTIONS["find"]
         cost(connection.ask("POST", path, body).timing)
-        time.sleep(DELAY_SECONDS)
-        answer = connection.ask("POST", path, body, hold=DELAY_SECONDS)
+        time.sleep(HOLD_SECONDS)
+        answer = connection.ask("POST", path, body, hold=HOLD_SECONDS)
     finally:
         connection.close()
     assert cost(answer.timing).engine <= answer.waited + TOLD_TO_MS, (answer.timing, answer.waited)
@@ -331,3 +401,40 @@ def test_the_state_names_the_proof_of_the_last_question_and_none_before_the_firs
     kept = served.state()["kept"]
     assert set(kept) == {"proof", "why"} and kept["proof"] == "none", kept
     one_line(kept["why"])
+
+
+# -- a knowledge folder ---------------------------------------------------------------------------------------------
+
+FOLDER_READS = {"find": ("/v1/find", {"words": ["engine"]}), "brief": ("/v1/brief", {"term": "ADR-1"}),
+                "hint": ("/v1/hint", {"text": "what does ADR-1 say?"})}
+
+
+@pytest.fixture
+def folder_served(tmp_path, monkeypatch, capsys) -> Iterator[Served]:
+    """The engine of a knowledge folder that holds one trusted file, served in this process, no question asked yet."""
+    (tmp_path / "out").mkdir()
+    run = Exporter(tmp_path / "out", monkeypatch, capsys).run(public("remove"), "public")
+    assert run.code == 0, run.err
+    folder = kbimport.folder(tmp_path / "kb", [run.file], kbimport.trust(trusted=(run.file.name,)))
+    service = KnowledgeService(folder, {"XDG_CACHE_HOME": str(tmp_path / "cache"), "HOME": str(tmp_path)})
+    service.load()
+    engine = Engine(service, "6b" * 32, (service.runtime.clone_id(), service.runtime.git_dir), idle_seconds=60.0)
+    serving = run_engine(engine)
+    yield Served(folder, engine)
+    stop_engine(engine, serving)
+
+
+@pytest.mark.parametrize("name", FOLDER_READS)
+def test_the_three_reads_of_a_knowledge_folder_are_questions(folder_served, name):
+    """A folder's engine that answered a `find`, a `brief` or a hint does not say that nothing was asked: its state
+    names the proof and its reason, and the answer tells its refreshes, none, as a clone's does."""
+    other = folder_served.ask("GET", "/v1/status", {})
+    assert other.status == 200, other.raw
+    assert folder_served.state()["kept"] == {"proof": None, "why": None}
+    answer = folder_served.ask("POST", *FOLDER_READS[name])
+    assert answer.status == 200, answer.raw
+    kept = folder_served.state()["kept"]
+    assert kept["proof"] == "none", kept
+    one_line(kept["why"])
+    told = cost(answer.timing)
+    assert (told.refresh, told.refreshes) == (0, 0), answer.timing
