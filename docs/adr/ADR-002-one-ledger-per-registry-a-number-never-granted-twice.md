@@ -692,8 +692,10 @@ discover it at merge.
       next: if a ledger ever gave numbers of adr: tessr explain E-ALLOC-ABSENT; if none did, the owner of these numbers starts one at a terminal: tessr setup converge
     ```
 
-    Several are named as in the question, the refusal located at the first. `tessr draft stop` names `tessr draft stop
-    --plan` as the command, since a tree that drafts refuses `tessr setup converge` (ADR-34.2.9).
+    Several are named as in the question, the refusal located at the first. In a tree that drafts, which refuses `tessr
+    setup converge` (ADR-34.2.9), the command named is `tessr draft stop --plan`, by `tessr sync` too. An act with
+    `--now` never meets this refusal there: it is refused first, `E-DRAFT-SHARED`, its `next:` the same command without
+    `--now`.
   - **The word, typed.** `tessr setup converge --new-ledger <key>`, repeatable, is how an agent, a script or CI passes on
     what the owner said. It speaks for the Registry it names alone, and a run that lacks the word for another starts
     none. For a Registry that has its Ledger, it is refused `E-CLI-USAGE` before anything is written: a script that keeps
@@ -722,7 +724,7 @@ discover it at merge.
   `60ae25dea762`, the remote `origin` a bare clone of the upstream), a mint refused:
 
   ```
-  tessr: error[E-ALLOC-ABSENT]: refs/tessera/alloc/adr: origin holds no ledger of registry adr, though the default branch added ADR-2 at 60ae25dea762 after declaring the registry at 3290ddd7cbf5: a ledger granted it on another remote, as a fork's upstream holds its ledgers, and a new ledger would grant again every number granted there and never landed; expected the ledger that granted ADR-2, found no ref of registry adr on origin.
+  tessr: error[E-ALLOC-ABSENT]: refs/tessera/alloc/adr: origin holds no ledger of registry adr, though the default branch added ADR-2 at 60ae25dea762 after declaring the registry at 3290ddd7cbf5: a ledger granted it on another remote, as a fork's upstream holds its ledgers, and a new ledger would grant again every number granted there and never landed; if origin is no fork, tessr explain E-ALLOC-ABSENT gives the other ways out; expected the ledger that granted ADR-2, found no ref of registry adr on origin.
     next: git remote rename origin fork && git remote add origin <the URL of the repository you forked> && git fetch origin && git remote set-head origin --auto && tessr system fetch
   ```
 
@@ -737,14 +739,16 @@ discover it at merge.
     printed, here for the remote `upstream` that `gh repo fork --clone` adds: `next: git remote rename origin fork &&
     git remote rename upstream origin && tessr system fetch`. A remote that does not answer is passed over.
   - **In Local mode**, for a landed number, the error reads `this clone holds no ledger of registry adr` and `found no ref
-    of registry adr in this clone`, and its `next:` is `work in the clone that holds this repository's ledgers`.
+    of registry adr in this clone`, its `next:` is `work in the clone that holds this repository's ledgers`, and
+    its message ends `; if no clone holds them, tessr explain E-ALLOC-ABSENT gives the other ways out`.
   - **`tessr check` passes there, and says what it could not read.** A landed number means a lost Ledger, a fork, or a
     hand that wrote it while the Registry waits, and the last must stop no commit. So the initialisation judges the
     tree, whatever other Ledger the clone holds, and once per such Registry, where rule 1's notice goes: `tessr:
     notice[ledger]: adr: origin holds no ledger of adr, though ADR-2 landed after its declaration: this answer reads the
     files alone, where a retired entry reads as bound`, then `  next: tessr explain E-ALLOC-ABSENT`. `--json` holds
     `"missing"`, a list of `{"registry", "landed", "commit"}`. Where the initialisation does not decide the tree,
-    `E-CHECK-LEDGER`, exit 2, takes `E-ALLOC-ABSENT`'s `next:`, since no fetch can cure it.
+    `E-CHECK-LEDGER`, exit 2, takes `E-ALLOC-ABSENT`'s `next:`, since no fetch can cure it. The GitHub Action prints
+    each `missing` entry as a warning (ADR-14.2).
   - **`--new-ledger` over a landed number** serves a hard fork that starts its own numbering, a first install whose
     numbers were written by hand after its configuration landed, and a Ledger lost with no clone left that holds it. Its
     plan and its run print, after the `created ledger` line, `tessr: notice[ledger]: adr: a new ledger, though ADR-2 was

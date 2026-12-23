@@ -703,9 +703,9 @@ class Allocator:
         heads = self.fetch()
         return heads, refused(heads)
 
-    def _given_below(self, built: dict[str, tuple[ledger.LedgerHead, Granted]], heads: dict[str, str]
+    def _given_below(self, built: dict[str, tuple[ledger.LedgerHead, str, Granted]], heads: dict[str, str]
                      ) -> dict[str, LandedAbove]:
-        """The refusal of each grant of `built`, by key with the head it was built on, that a mint pushed before it
+        """The refusal of each grant of `built`, by key with the head it was built on and its commit, that a mint pushed before it
         fetched and that `heads`, its read-back, shows given below a number that landed (ADR-2.2): one the default branch
         states already, which no grant made just now can have landed; or one above the counter read back. The second may
         be another clone's grant, landed between two refs of that fetch, so the remote is asked whether the Ledger moved
@@ -715,12 +715,14 @@ class Allocator:
 
         def below(heads: dict[str, str]) -> dict[str, bool]:
             found = {}
-            for key, (_, granted) in built.items():
+            for key, (_, commit, granted) in built.items():
                 landed = self.landings.of(key)
                 if landed is None:
                     continue
-                stated = not landed.stated.isdisjoint(minted.number for minted in granted.minted)
-                if stated or landed.above(self.head(key, heads).counter) is not None:
+                numbers = [minted.number for minted in granted.minted]
+                stated = not landed.stated.isdisjoint(numbers)
+                counter = max(numbers) if heads[key] == commit else self.head(key, heads).counter
+                if stated or landed.above(counter) is not None:
                     found[key] = stated
             return found
 
@@ -745,7 +747,8 @@ class Allocator:
         """Refuse any ledger of `listed`, the view as a fetch left it (`fetched_refs`), that is not the last-seen head or
         a descendant of it (`verify`), then record the new heads. A last-seen head that a floor records as purged, or an
         ancestor of one, is dropped instead: the floor holds every number it granted; so is one the clear's witness
-        lists as deleted (ADR-13): a reinstall reads the numbers again from history."""
+        lists as deleted (ADR-13): a reinstall reads the numbers again from history.
+        The High-water file is there from then on, whatever the remote holds (`Runtime.record_fetch`)."""
         self.verify(listed)
         marks, heads = self.runtime.high_water(), self._ledgers_of(listed)
         awaiting = self._awaiting_publication(marks, heads)
@@ -759,6 +762,8 @@ class Allocator:
             found = ledger.read_head(self.git, head)
             if found is not None:
                 self.runtime.set_high_water(registry, head, found.counter)
+        if not self.state.local_mode:
+            self.runtime.record_fetch()
 
     def verify(self, listed: dict[str, str]) -> None:
         """Refuse the first ledger `accept` refuses, recording nothing: a plan that read the remote's heads without
@@ -1175,7 +1180,8 @@ class Allocator:
             pace = self.pace.setdefault(key, Pace())
             pace.cycle, pace.ended = now - started, now
         won = {key: built[key][1] for key in order if settled.verdicts[key] == WON}
-        below = self._given_below({key: (parents[key], granted) for key, granted in won.items()}, settled.heads)
+        below = self._given_below({key: (parents[key], built[key][0].commit, granted) for key, granted in won.items()},
+                                  settled.heads)
         won = {key: granted for key, granted in won.items() if key not in below}
         for key in won:
             landing.landed[key] = [minted.entry_id for minted in won[key].minted]

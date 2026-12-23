@@ -2213,41 +2213,29 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
                 if created is not None:
                     projected[key] = created
                 heads[key] = created.head() if created is not None else None
-    overlay = drafted_acts(git, index, state, tree, heads)
     moves = moving.read(tree, state.as_declared)
-    heads, shielded = shield_drafts(state, overlay.heads, moves)
     absent = [key for key in state.registries if key not in view.refs]
-    grantless = {key: first for key in redeclares if key in state.registries and heads.get(key) is not None
-                 and never_granted(git, state, state.registries[key], heads[key])
-                 for first in [grantless_projection(git, index, state, state.registries[key], tree,
-                                                    view.floors.get(state.registries[key].prefix),
-                                                    adoption_base(git, state.coordinate, tree.commit),
-                                                    cleared_counter(git, state, state.registries[key].prefix))]
-                 if first is not None}
-    for key, first in grantless.items():
-        heads[key] = replace(first.head(), decided=True)
-    if not absent or not (drafting or observed or fetched(state, view.refs)):
-        return Projection(heads, projected, undecided, drafted=overlay, shielded=shielded)
-    guarded = prefix_guards(git, state, view.refs)
-    base = adoption_base(git, state.coordinate, tree.commit)
+    projecting = bool(absent) and (drafting or observed or fetched(state, view.refs))
+    base = adoption_base(git, state.coordinate, tree.commit) if projecting else None
     shallow: Diagnostic | None = None
-    drafts_acts = state.draft_all or moves.drafting or tree.kind in ("worktree", "index") \
-        and moving.head_line(git) is not None
-    drafted_members = {member for _, _, member in moves.named_drafts}
     evidences: dict[str, Evidence] = {}
-    for key in absent:
+    drafts_acts = projecting and (state.draft_all or moves.drafting or tree.kind in ("worktree", "index")
+                                  and moving.head_line(git) is not None)
+    guarded = prefix_guards(git, state, view.refs) if projecting else {}
+    for key in absent if projecting else ():
         registry = state.registries[key]
         refusal = prefix_error(key, registry.prefix, guarded)
         if refusal is not None:
             undecided[key] = _refusal(refusal)
             continue
+        cleared = cleared_counter(git, state, registry.prefix)
         evidence = None if drafting or state.coordinate is None else absent_evidence(
-            git, index, state, registry, view.floors.get(registry.prefix), cleared_counter(git, state, registry.prefix))
+            git, index, state, registry, view.floors.get(registry.prefix), cleared)
         if evidence is not None:
             evidences[key] = evidence
         try:
             first = initial(git, index, registry, tree, view.floors.get(registry.prefix), base, state.horizon,
-                            cleared=cleared_counter(git, state, registry.prefix))
+                            cleared=cleared)
         except TesseraError as exc:
             if exc.diagnostics[0].code == "E-RESOLVE-SHALLOW" and shallow is None:
                 shallow = exc.diagnostics[0]
@@ -2255,6 +2243,20 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
             continue
         projected[key] = first
         heads[key] = first.head()
+    overlay = drafted_acts(git, index, state, tree, heads)
+    heads, shielded = shield_drafts(state, overlay.heads, moves)
+    grantless = {key: first for key in redeclares if key in state.registries and heads.get(key) is not None
+                 and key not in absent and never_granted(git, state, state.registries[key], heads[key])
+                 for first in [grantless_projection(git, index, state, state.registries[key], tree,
+                                                    view.floors.get(state.registries[key].prefix),
+                                                    adoption_base(git, state.coordinate, tree.commit),
+                                                    cleared_counter(git, state, state.registries[key].prefix))]
+                 if first is not None}
+    for key, first in grantless.items():
+        heads[key] = replace(first.head(), decided=True)
+    if not projecting:
+        return Projection(heads, projected, undecided, drafted=overlay, shielded=shielded)
+    drafted_members = {member for _, _, member in moves.named_drafts}
     tree.prepare(state.registries.values())
     judgements = {key: judge(git, registry, heads[key], tree, index) for key, registry in state.registries.items()}
     table = citation_table(git, tree, state, index, judgements,
@@ -2493,8 +2495,8 @@ class Reach:
         `drafting`, `tessr init`'s draft, every Registry of which is projected as its initialisation (`project`);
         `first`, `check`'s reading, which judges the first configuration by its own (`configuration`); `observed`, a
         judgement after the run's own fetch of the ledgers, which shows they were fetched where no Ledger of the
-        view can (ADR-8.2): a Ledger still absent is absent on the remote, and is projected (`project`). `--fetched`
-        states a fetch and observes none, so it never sets it. `read`, a read verb's reading, which judges the tree by its
+        view can (ADR-8.2): a Ledger still absent is absent on the remote, and is projected (`project`); so does
+        `--fetched` where Tessera ever fetched in this clone. `read`, a read verb's reading, which judges the tree by its
         own configuration where the default branch cannot be located (`configuration`)."""
         self.git, self.index, self.tree_label, self.cache, self.view = git, index, tree_label, cache, view
         self.overlay, self.proposed, self.gate, self.opened = overlay, proposed, gate, opened
@@ -4765,7 +4767,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         overlay: dict[str, bytes] | None = None, proposed: str | None = None, fetched: bool = False,
         plan_shapes: bool = False, gate: bool = True, snapshot: Snapshot | None = None,
         reach: "Reach | None" = None, only: frozenset[str] | None = None, first: bool = False,
-        refreshed: bool = False, validating: bool = False, history: bool = True) -> Outcome:
+        refreshed: bool = False, validating: bool = False, history: bool = True, looked: bool = False) -> Outcome:
     """`check` over one judged tree; without `history`, the merge hook's judgement (ADR-26.2.18), no verdict that reads
     the commit that wrote a line: neither the identity of cited sections (`citation_verdicts`) nor the landing step
     (`landing_lines`); `validating`, the validation's own judgement of the working tree
@@ -4775,7 +4777,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     default branch holds none (`configuration`, ADR-8.2); `refreshed`, this run follows the request's own fetch, so a
     Ledger still absent is absent on the remote: it is projected (`Reach.observed`, ADR-8.2), and where the projection
     does not decide the tree, its `E-CHECK-LEDGER` names the `next:` of the item it does not decide, never a fetch that
-    cannot bring it. With `proposed` (`check --propose`), the working tree with that path's
+    cannot bring it; `looked`, a fetch of the ledgers ever ran in this clone, without which `fetched` shows no absent
+    Ledger absent on the remote and is not stated where nothing else shows the fetch (ADR-8.2). With `proposed` (`check --propose`), the working tree with that path's
     bytes in `overlay` is judged as the staged tree would be once they were written and staged: no allowance of an unfinished finding
     (C3, C6 and `E-CITE-FROM` refused, a provisional id too), scoped as `--changed`, and, under
     `policy.adopt_on_commit` outside a schema bump, no unregistered candidate refused, since the commit would adopt
@@ -4799,7 +4802,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     debt entry and no growth of its own."""
     if reach is None:
         reach = Reach(git, index, tree_label, cache, view, overlay, proposed, gate,
-                      snapshot.tree if snapshot is not None else None, first=first, observed=refreshed)
+                      snapshot.tree if snapshot is not None else None, first=first, observed=refreshed or fetched and looked)
     if reach.stop == STOP_SHALLOW:
         return shallow_refusal(git, tree_label, overlay)
     tree, state, configured, _, bump = reach.configured
@@ -4827,7 +4830,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     if reach.stop == STOP_UNFETCHED:
         return Outcome(coordinate, ledgers, _sorted(errors + ledger_errors(git, index, state, reach.ledgers,
                                                                           reach.ledgers.undo, refreshed)), arms,
-                       judged, fetched=said, snapshot=taken, unobserved=True)
+                       judged, snapshot=taken, unobserved=True)
     projection = reach.projection
     if reach.stop == STOP_UNDECIDED:
         declares = bump.declares if isinstance(bump, Declaration) else ()

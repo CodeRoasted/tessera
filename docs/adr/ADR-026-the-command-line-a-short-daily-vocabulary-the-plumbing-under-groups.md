@@ -544,17 +544,18 @@ may filter on and what each filter leaves, with no text.
   lazy fetch that succeeds opens none, so online a run still fetches at most once. Without the pause an offline
   clone pays up to the 5 s deadline on every run that meets a number above the view; with it, at most once a
   minute.
-- **The stamp.** The stamp's one line (section 2.20) ends with `ledgers <12 hex>`, the digest below, then ` (fetched
-  by this run)` after a lazy fetch and ` (stated fetched)` under `--fetched`; `check` computes it from the heads its
-  answer was judged at. Under `--verbose`, `check`'s `ledgers:` line becomes `ledgers: fetched by this run` after a
-  lazy fetch, `ledgers: stated fetched (--fetched)` under `--fetched`, and stays `ledgers:` otherwise, the heads below
-  it those the answer was judged at; `brief` and `resolve` end their block with one line, `ledgers: <12 hex>`, and
-  after a lazy fetch `ledgers: <12 hex> (fetched by this run)`. The 12 hex digits are the first of the SHA-256 of one line
-  `<key>\t<head>\n` per Ledger the configuration declares, in key order by bytes, `<head>` the full head the answer
-  read, empty when the view holds none: two clones holding the same heads print the same digest.
-- **`--json`.** `check` answers `"fetched"`: `"run"` after a lazy fetch, `"stated"` under `--fetched`, else `null`.
-  `brief` and `resolve` answer `"ledger_digest"`, the 12 hex digits, and `"fetched"`, `"run"` or `null`. Every door
-  answers these fields; the MCP door, which never fetches, answers `"fetched": null`.
+- **The stamp.** The stamp's one line (section 2.20) ends with `ledgers <12 hex>`, the digest below, then ` (fetched by
+  this run)` after a lazy fetch and ` (stated fetched)` under `--fetched`, where ADR-8.2 takes that statement; `check`
+  computes it from the heads its answer was judged at. Under `--verbose`, `check`'s `ledgers:` line becomes `ledgers:
+  fetched by this run` after a lazy fetch, `ledgers: stated fetched (--fetched)` under `--fetched`, and stays `ledgers:`
+  otherwise, the heads below it those the answer was judged at; `brief` and `resolve` end their block with one line,
+  `ledgers: <12 hex>`, and after a lazy fetch `ledgers: <12 hex> (fetched by this run)`. The 12 hex digits are the first
+  of the SHA-256 of one line `<key>\t<head>\n` per Ledger the configuration declares, in key order by bytes, `<head>`
+  the full head the answer read, empty when the view holds none: two clones holding the same heads print the same
+  digest.
+- **`--json`.** `check` answers `"fetched"`: `"run"` after a lazy fetch, `"stated"` where the stamp says so, else
+  `null`. `brief` and `resolve` answer `"ledger_digest"`, the 12 hex digits, and `"fetched"`, `"run"` or `null`. Every
+  door answers these fields; the MCP door, which never fetches, answers `"fetched": null`.
 - **The argument.** Tessera's determinism is a property of the stamp, never of the command line: every answer is a
   function of the inputs its stamp names, so equal stamps mean equal answers. The command line never fixed the
   answer, since a mint or a fetch moves the Ledger view between two runs. The lazy fetch keeps the property because:

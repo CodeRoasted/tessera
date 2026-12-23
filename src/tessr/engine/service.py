@@ -1617,11 +1617,11 @@ class _Landings:
 
     def __init__(self, git: Git, index: DerivedIndex, state: DesiredState):
         self.git, self.index, self.state = git, index, state
-        self._found: dict[str, LandedNumbers] = {}
+        self._found: dict[tuple[str, str], LandedNumbers] = {}
         self._tip: str | None = None
 
     def moved(self) -> None:
-        self._found, self._tip = {}, None
+        self._tip = None
 
     def of(self, key: str) -> LandedNumbers | None:
         registry = self.state.registries.get(key)
@@ -1631,9 +1631,10 @@ class _Landings:
             self._tip = self.git.resolve(source_ref(self.state.default_branch, self.state.remote))
         if self._tip is None:
             return None
-        if key not in self._found:
-            self._found[key] = converge.landed(self.git, self.index, self.state, registry, self._tip)
-        return self._found[key]
+        found = self._found.get((self._tip, key))
+        if found is None:
+            found = self._found[self._tip, key] = converge.landed(self.git, self.index, self.state, registry, self._tip)
+        return found
 
     def refusal(self, key: str, counter: int) -> TesseraError:
         """Its `next:` puts the condition first, since nothing in the clone tells a number written by hand from a grant
@@ -2679,7 +2680,8 @@ class Service:
                 and (index_file is None or tree_label == STAGED))
         run = LazyFetch(refresh if lazy else None)
         judged = run.reading(lambda: checking.run(git, self.index, tree_label, changed, self._cache, self._ledgers_read,
-                                                  buffers, proposed, fetched, first=first, history=history))
+                                                  buffers, proposed, fetched, first=first, history=history,
+                                                  looked=fetched and self.runtime.has_fetched()))
         asked = judged.errors
         wants = (checking.only_asks_fetch(judged.errors) if tree_label == STAGED else
                  checking.asks_fetch(judged.errors) or judged.foreign is not None and judged.foreign.wants_fetch
@@ -5855,8 +5857,14 @@ class Service:
 
     def _act_heads(self, state: DesiredState, refs: dict[str, str]) -> dict[str, ledger.LedgerHead | None]:
         """Each declared Registry's Ledger head among `refs`, and the Global registry's (`checking.names_head`): the
-        heads a drafted act is applied over (ADR-34.2.9)."""
+        heads a drafted act is applied over (ADR-34.2.9). A missing Ledger's is its initialisation's, as `check` reads it
+        (ADR-8.2), None where convergence would refuse to write it."""
         heads = self._heads(state, refs)
+        for key in [key for key, head in heads.items() if head is None]:
+            try:
+                heads[key] = self._simulated_initial(state, state.registries[key])
+            except TesseraError:
+                continue
         if state.names is not None:
             heads[state.names.key] = checking.names_head(self.git, state, refs)
         return heads
@@ -5930,8 +5938,9 @@ class Service:
         recorded: list[dict[str, Any]] = []
         findings: list[dict[str, Any]] = []
         if drafted.lines_of(moves):
-            overlay = drafted.apply(self._act_heads(state, allocator.local_view()), moves, reading)
-            refused = overlay.refused(reading.key_of)
+            view = allocator.local_view()
+            overlay = drafted.apply(self._act_heads(state, view), moves, reading)
+            refused = overlay.refused(reading.key_of) | {key for key in state.ledger_keys() if key not in view}
             findings = [error.to_json() for error in overlay.errors()]
             order = [key for key in dict.fromkeys(registry for _, registry, _, _ in overlay.applied) if key not in refused]
 
@@ -6663,7 +6672,7 @@ class Service:
         moves = movesfile.read(default, state.as_declared)
         heads = self._act_heads(state, fetched)
         overlay = drafted.apply(heads, moves, reading)
-        refused = overlay.refused(reading.key_of)
+        refused = overlay.refused(reading.key_of) | {key for key in state.ledger_keys() if key not in fetched}
         acts = [{"registry": key, "line": line.text} for line, key, _, _ in overlay.applied if key not in refused]
         after = {**heads, **{key: head for key, head in overlay.heads.items() if key not in refused}}
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
@@ -7488,8 +7497,11 @@ class Service:
 
     def _planned_start(self, state: DesiredState, keys: list[str]) -> None:
         """Refuse a plan that writes in the ledgers `keys` where its command is refused for want of a word
-        (`converge.require_word`), one of them missing from this clone's view. In Remote mode the view may be older than the Ledger, so the remote
+        (`converge.require_word`), one of them missing from this clone's view; a tree that drafts writes in none, so its
+        plan is a draft's, as beside a Ledger (ADR-34.2.9). In Remote mode the view may be older than the Ledger, so the remote
         is asked (`Allocator.held_remotely`)."""
+        if self._drafting() is not None:
+            return
         allocator = self.allocator(state)
         held = {**allocator.local_view(), **allocator.local_ledgers()}
         missing = [key for key in keys if key not in held]

@@ -853,6 +853,9 @@ def additions(git: Git, index: DerivedIndex, registry: Registry, since: str | No
     return added
 
 
+ABSENT_EXPLAINED = "tessr explain E-ALLOC-ABSENT gives the other ways out"
+
+
 def absent_refusal(git: Git, state: DesiredState, registry: Registry, evidence: Evidence) -> TesseraError:
     """`E-ALLOC-ABSENT` (ADR-2.2): no Ledger of `registry` on the remote, or in Local mode in the clone, though the
     history shows one granted `evidence`'s number. Its `next:` brings the ledgers first (`forks.holder_next`), else the rename
@@ -864,13 +867,15 @@ def absent_refusal(git: Git, state: DesiredState, registry: Registry, evidence: 
                f"{evidence.declared[:12]}")
     if state.local_mode:
         return fail("E-ALLOC-ABSENT", ref, f"this clone holds no ledger of registry {registry.key}, though {history}: "
-                    "a new ledger would grant again every number granted there and never landed",
+                    "a new ledger would grant again every number granted there and never landed; if no clone holds them, "
+                    f"{ABSENT_EXPLAINED}",
                     f"the ledger that granted {entry_id}", f"no ref of registry {registry.key} in this clone",
                     "work in the clone that holds this repository's ledgers")
     remote = state.remote
     return fail("E-ALLOC-ABSENT", ref, f"{remote} holds no ledger of registry {registry.key}, though {history}: a "
                 "ledger granted it on another remote, as a fork's upstream holds its ledgers, and a new ledger would "
-                "grant again every number granted there and never landed", f"the ledger that granted {entry_id}",
+                f"grant again every number granted there and never landed; if {remote} is no fork, {ABSENT_EXPLAINED}",
+                f"the ledger that granted {entry_id}",
                 f"no ref of registry {registry.key} on {remote}", holder_next(git, state, ref) or forked_next(remote))
 
 

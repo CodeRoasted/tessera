@@ -26,8 +26,8 @@ Ledger: a Registry's first, or a new one once no clone holds the one that was lo
 
 A copy made by `git clone --mirror` has the ledgers too, and Tessera cannot tell it from the original. Never mint on
 one: the original gives the same numbers to other documents. Where the remote holds no Ledger, `tessr check` judges from
-the files alone, and lets a Citation of a retired Entry pass. It prints `notice[ledger]` when a number that landed shows
-that a Ledger may be missing.
+the files alone, and lets a Citation of a retired Entry pass. When a number that landed shows that a Ledger may be
+missing, it prints `notice[ledger]`, and a CI job stays green and shows a warning.
 
 `tessr status` prints the view beside your configuration, and never touches the network:
 

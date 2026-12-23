@@ -9,19 +9,21 @@ then rule id.
 
 ## AC-2 — No warnings
 
-No command's output, on any fixture, contains a diagnostic that is
-not an error, notices aside. `tessr status`'s notices, `notice[age]` (AC-166), `notice[links]` (AC-173),
-`notice[shape]: <key>: …` (AC-180) and `notice[view]` (AC-216), appear in the output of no other command. The notices
-of another command are `notice[draft]` (AC-277), `notice[move]` (AC-28) and `notice[shape]: this change edits …`
-(AC-160, a shape edit held for the default branch), printed by `tessr check --tree staged` and the commit hook on a
-branch other than the default branch, and by no other command or tree; and `notice[sync]` (AC-288), printed by the
-same two on any branch, and by no other command or tree; and `notice[unfinished]` (AC-350), printed by `tessr check` on
-the working tree, and by no other tree; and `notice[debt]` (AC-389), printed by `tessr check` and the commit hook on
-a tree that has a base, on standard error with the findings, as `notice[unfinished]` is. The two `notice[shape]` forms are told apart by the text after the tag, and
-neither command prints the other's. `notice[ledger]: <key>: this clone's view of the ledger …`
-(AC-draft-ac9003-2) is printed by `tessr check` in every tree, by the commit hook and by `tessr status`, and by no other
-command. No notice changes an exit code, and every notice but `notice[unfinished]` carries no
-error code: `notice[unfinished]` names, by its code, the finding a commit of the same bytes refuses.
+No command's output, on any fixture, contains a diagnostic that is not an error, notices aside. `tessr status`'s
+notices, `notice[age]` (AC-166), `notice[links]` (AC-173), `notice[shape]: <key>: …` (AC-180) and `notice[view]`
+(AC-216), appear in the output of no other command. The notices of another command are `notice[draft]` (AC-277),
+`notice[move]` (AC-28) and `notice[shape]: this change edits …` (AC-160, a shape edit held for the default branch),
+printed by `tessr check --tree staged` and the commit hook on a branch other than the default branch, and by no other
+command or tree; and `notice[sync]` (AC-288), printed by the same two on any branch, and by no other command or tree;
+and `notice[unfinished]` (AC-350), printed by `tessr check` on the working tree, and by no other tree; and
+`notice[debt]` (AC-389), printed by `tessr check` and the commit hook on a tree that has a base, on standard error with
+the findings, as `notice[unfinished]` is. The two `notice[shape]` forms are told apart by the text after the tag, and
+neither command prints the other's. `notice[ledger]: <key>: this clone's view of the ledger …` (AC-draft-ac9003-2) and
+`notice[ledger]: <key>: <remote> holds no ledger of <key>, though …` (AC-460) are printed by `tessr check` in every
+tree, by the commit hook and by `tessr status`, and by no other command; `notice[ledger]` with the refusal of a missing
+Ledger by `tessr init` alone (AC-draft-ac9003-1), and `notice[ledger]: <key>: a new ledger, though …` by `tessr setup
+converge` alone (AC-460). No notice changes an exit code, and every notice but `notice[unfinished]` carries no error
+code: `notice[unfinished]` names, by its code, the finding a commit of the same bytes refuses.
 
 ## AC-3 — One configuration file
 
@@ -2335,8 +2337,10 @@ not hold, in a clone whose last fetch brought the ledgers and the floors:
   ERC-721`; with `ERCS/notes.md` added to `main`, the same command exits 2 with one `E-CHECK-LEDGER` whose `found`
   names `ERCS/notes.md` and whose `next:` is `tessr setup converge && tessr adopt ERCS/notes.md --plan`; in neither run
   is the `next:` `tessr system fetch`; the commit hook, on a staged change of `ERCS/erc-20.md`, answers as the first
-  run; `tessr check --tree default --fetched` with no Ledger in the clone still exits 2 with `E-CHECK-LEDGER` and `next:
-  tessr system fetch`.
+  run; in a fresh clone, `tessr check --tree default --fetched` exits 2 with
+  `E-CHECK-LEDGER` and `next: tessr system fetch`, its stamp without `(stated fetched)` and its `"fetched"` null, and so
+  after a `tessr system fetch` that failed; run after that `next:`, it exits 0 with the first run's Ledger line, its
+  stamp ending `(stated fetched)`, and so does the Action's sequence `remote`, `ledgers`, `judge`.
 - (amended on 2026-12-08, to sign) On that fixture, before any convergence, `resolve` and `brief` judge the absent
   Ledger as `check` does, after their own fetch. Run from the command line in a fresh clone, `tessr resolve ERC-20`
   fetches once and exits 0, naming `ERCS/erc-20.md` in the state `bound`, and `tessr brief ERC-20` exits 0 with that
@@ -6797,9 +6801,9 @@ On a fixture with a directory Registry `adr`:
 - one unknown id in `docs/a.md`: exit 1, first line `1 finding in 1 file`; three findings in two files: `3 findings
   in 2 files`; the line is written before any finding reaches standard error, so under a pseudo-terminal that merges
   both streams it is the first line;
-- a finding located in no file counts no file: `E-CHECK-LEDGER` at `refs/tessera/alloc/adr` under `--fetched`, exit
-  2, first line `cannot judge: 1 finding`; `E-CHECK-SHALLOW` in a shallow clone, exit 2, first line `cannot judge: 1
-  finding`; a finding that states no path is counted by its location: `E-CONVERGE-PREFIX` at
+- a finding located in no file counts no file: `E-CHECK-LEDGER` at `refs/tessera/alloc/adr` under `--fetched` in a clone
+  that never fetched, exit 2, first line `cannot judge: 1 finding`; `E-CHECK-SHALLOW` in a shallow clone, exit 2, first
+  line `cannot judge: 1 finding`; a finding that states no path is counted by its location: `E-CONVERGE-PREFIX` at
   `registries.decisions.prefix`, exit 1, first line `1 finding in 1 file`;
 - every finding ignored by the ignore list: exit 0, first line `✓ 0 findings`, then the `ignored[…]` lines;
 - `--json` is byte-identical to the build before this criterion; `tessr fix --plan` prints no verdict line;
@@ -10911,7 +10915,8 @@ and never committed, and a fork made by `git clone --bare` of the upstream, whic
 in a clone F of the fork:
 
 - `tessr mint adr "Three"` prints exactly the two lines of `E-ALLOC-ABSENT`, naming `ADR-2`, the commit that added it
-  and D, each as 12 hexadecimal digits, with `next: git remote rename origin fork && git remote add origin <the URL of
+  and D, each as 12 hexadecimal digits, and `if origin is no fork, tessr explain E-ALLOC-ABSENT gives the other ways
+  out`, with `next: git remote rename origin fork && git remote add origin <the URL of
   the repository you forked> && git fetch origin && git remote set-head origin --auto && tessr system fetch`, and exits
   1; no ref of either remote moves, and F's working tree, index and refs are byte-unchanged;
 - `tessr setup converge`, `tessr sync` and `tessr adopt` of a new file each refuse with the same lines, and write
@@ -10922,6 +10927,11 @@ in a clone F of the fork:
   `[{"registry": "adr", "landed": "ADR-2", "commit": <its commit, at 40 digits>}]`. They do so beside another Registry
   whose Ledger the remote holds, and `tessr resolve ADR-2` answers `bound`. With a Citation of `ADR-3` in the tree,
   `tessr check` refuses `E-CHECK-LEDGER`, exit 2, its `next:` the mint's;
+- the Action's steps `remote`, `ledgers` and `judge`, run in a fresh clone of the fork, and of the upstream once its
+  Ledger is deleted, exit 0 under either `on-findings`, and print once `::warning title=missing ledger::adr: this job
+  found no ledger of adr, though ADR-2 landed at <12 hex> after its declaration: it judged the files alone, where a
+  retired entry reads as bound; see tessr explain E-ALLOC-ABSENT`, one per entry of `missing`, escaped as an `::error`
+  is, and none where `--json` holds no `missing`;
 - the mint's `next:`, its placeholder replaced by the upstream's path, runs as printed: `tessr status` then prints `adr`
   at counter 3, `tessr check` passes, and the branches of F track `fork`;
 - with a remote `upstream` added to F that holds the Ledger, and a remote `zzz` that does not answer, the `next:` is
@@ -10937,8 +10947,9 @@ in a clone F of the fork:
 - after `refs/tessera/alloc/adr` is deleted by hand on the upstream, with `ADR-4` landed since D, a mint in a fresh
   clone of the upstream refuses `E-ALLOC-ABSENT` naming `ADR-4`, and A, whose high-water mark names the deleted head,
   refuses `E-ALLOC-REGRESSION`, its `next:` ending on the plain push that puts the head back;
-- in Local mode, a second clone of the repository refuses `E-ALLOC-ABSENT` with `this clone holds no ledger of
-  registry adr` and `next: work in the clone that holds this repository's ledgers`.
+- in Local mode, a second clone of the repository refuses `E-ALLOC-ABSENT` with `this clone holds no ledger of registry
+  adr`, `if no clone holds them, tessr explain E-ALLOC-ABSENT gives the other ways out` and `next: work in the clone
+  that holds this repository's ledgers`.
 
 No evidence where no Ledger granted a number since the declaration: a first install whose configuration lands before any
 document, a first install whose documents were committed before the configuration, a configuration that lands with its
@@ -15400,11 +15411,13 @@ No ref of the remote moves, and no file is written.
 - **The word, at a validation.** On `U` with the Ledger of `adr` deleted, on a branch that drafts and holds a draft of
   `adr`, `tessr draft stop --plan` prints `would ask: ` and the question for `adr`. `tessr draft stop --digest <the
   digest it prints>` asks it at a terminal, and on `y` creates the Ledger and grants the draft. With no terminal it
-  gives the refusal, whose `next:` ends `at a terminal: tessr draft stop --plan`. With no draft of `adr`, neither asks.
-  An unnumbered file of `docs/adr` is drafted there as beside a Ledger: `tessr adopt <file> --plan` prints `drafted: …`,
-  and once it is drafted `tessr check` finds nothing in it and that plan grants it; before, the `next:` of `tessr check`
-  names `tessr adopt <file> --plan` and no `tessr setup converge`. So it is under `policy.draft = "all"`, and in a
-  repository of one Registry, where nothing but the validation's own fetch shows that the Ledger is absent.
+  gives the refusal, whose `next:` ends `at a terminal: tessr draft stop --plan`, as `tessr sync --plan` does there.
+  `tessr retire ADR-1 --now --reason "x"` is refused `E-DRAFT-SHARED` there, its `next:` the command without `--now`,
+  which drafts the retirement. With no draft of `adr`, neither asks. An unnumbered file of `docs/adr` is drafted there
+  as beside a Ledger: `tessr adopt <file> --plan` prints `drafted: …`, and once it is drafted `tessr check` finds
+  nothing in it and that plan grants it; before, the `next:` of `tessr check` names `tessr adopt <file> --plan` and no
+  `tessr setup converge`. So it is under `policy.draft = "all"`, and in a repository of one Registry, where nothing but
+  the validation's own fetch shows that the Ledger is absent.
 - **The word, typed.** `tessr setup converge --new-ledger adr --new-ledger notes` creates both ledgers, exit 0. With
   `--new-ledger adr` alone, it gives the refusal for `notes` and creates neither; at a terminal, it asks for `notes`
   alone. Run again once `adr` has its Ledger, it is refused `E-CLI-USAGE` at `--new-ledger`, `adr` named and its

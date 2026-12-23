@@ -432,6 +432,16 @@ class Runtime:
         marks[registry] = {"ledger": ledger, "counter": counter}
         self._write_json(HIGH_WATER_FILE, marks)
 
+    def record_fetch(self) -> None:
+        """Leave the High-water file after a fetch of the ledgers, holding no mark where the remote holds no Ledger: that
+        it is there shows that the remote was read (`has_fetched`, ADR-8.2)."""
+        if not self.high_water_path.exists():
+            self._write_json(HIGH_WATER_FILE, {})
+
+    def has_fetched(self) -> bool:
+        """Whether a fetch of the ledgers ever succeeded in this clone (ADR-8.2)."""
+        return self.high_water_path.exists()
+
     def drop_high_water(self, registry: str) -> None:
         marks = self.high_water()
         if marks.pop(registry, None) is not None:
