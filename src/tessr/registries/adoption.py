@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import posixpath
 from dataclasses import dataclass
-from typing import Any, Iterable
+from functools import partial
+from typing import Any, Callable, Iterable
 
 from ..config.config import NEVER_ENTRIES, ROOT, DesiredState, Registry, states_foreign
 from ..config.declare import declaring_next, undeclarable
@@ -17,8 +18,8 @@ from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, O
 from ..documents.rows import LOCATOR_MARK
 from ..foundation.errors import Diagnostic, TesseraError, fail, operand
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
-from .granting import following
-from .ledger import ACTIVE, RELEASED, RETIRED, VACATED, LedgerHead, Row, undo_first
+from .granting import Places, Taken, following
+from .ledger import ACTIVE, RELEASED, REMOVED, RETIRED, LedgerHead, Row, undo_first
 from .trees import Tree, WorktreeTree, symlink
 
 
@@ -49,20 +50,21 @@ class AdoptionPlan:
         """The numbers its candidates state."""
         return frozenset(candidate.number for candidate in self.candidates if candidate.number is not None)
 
-    def assign(self, head: LedgerHead | None, counter: int, floor: int | None = None) -> list[Row]:
+    def assign(self, head: LedgerHead | None, counter: int, floor: int | None = None,
+               taken: Callable[[Taken], TesseraError] | None = None) -> list[Row]:
         """The rows this adoption records against `head`: numbered files under their number, ascending,
         then unnumbered files above `counter`, the greatest on record (`Allocator.counter`), in ascending locator order (UTF-8 bytes); a file registry's
-        unnumbered rows in file order. A number at or below the prefix's `floor` is refused."""
+        unnumbered rows in file order. A number at or below the prefix's `floor` is refused, and so is a candidate whose
+        place another Entry holds (`Places`), by `taken`, an adoption's own refusal (`refused_place`) when None."""
         rows_by_number = head.by_number() if head is not None else {}
-        known = {row.locator for row in rows_by_number.values() if row.state not in VACATED}
+        places = Places(rows_by_number.values())
+        taken = taken or partial(self.refused_place, head)
         errors = []
         for candidate in self.candidates:
-            if candidate.locator in known:
-                row = next(row for row in rows_by_number.values() if row.locator == candidate.locator)
-                errors.append(_error("E-ADOPT-KNOWN", candidate.path, "a ledger row already records this file",
-                                     "an unregistered file", f"the locator {candidate.locator} in the ledger",
-                                     known_next(self.registry, candidate.path, row.number, row.state == RETIRED, candidate.tracked,
-                                                head.successor(row.number), " at its recorded path")))
+            holder = places.holder(candidate.locator)
+            if holder is not None:
+                errors += taken(Taken(Row(candidate.number or 0, ACTIVE, candidate.locator, candidate.blob), holder,
+                                      False)).diagnostics
             elif candidate.number is not None and candidate.number in rows_by_number:
                 row = rows_by_number[candidate.number]
                 errors.append(_error("E-ADOPT-NUMBER-TAKEN", candidate.path,
@@ -82,7 +84,32 @@ class AdoptionPlan:
         rows = [Row(c.number, ACTIVE, c.locator, c.blob) for c in numbered]
         numbers = following(max([counter, *(c.number for c in numbered)]), self.registry.reused_numbers)
         rows += [Row(number, ACTIVE, candidate.locator, candidate.blob) for candidate, number in zip(unnumbered, numbers)]
+        found = Places(()).taken(rows)
+        if found is not None:
+            raise taken(found)
         return rows
+
+    def refused_place(self, head: LedgerHead | None, found: Taken) -> TesseraError:
+        """`E-ADOPT-KNOWN` of a candidate whose place another Entry holds (ADR-2.2, *A place holds one Entry*): the very
+        file or row the Ledger records, or another one, equal to it under case folding, removed, or adopted with it."""
+        registry, holder = self.registry, found.holder
+        path = registry.repo_path(found.row.locator)
+        entry_id = registry.entry_id(holder.number)
+        tracked = all(candidate.tracked for candidate in self.candidates if candidate.locator == found.row.locator)
+        if holder.locator == found.row.locator and holder.state != REMOVED and not found.beside:
+            return fail("E-ADOPT-KNOWN", path, "a ledger row already records this file", "an unregistered file",
+                        f"the locator {holder.locator} in the ledger",
+                        known_next(registry, path, holder.number, holder.state == RETIRED, tracked,
+                                   head.successor(holder.number), " at its recorded path"))
+        where = registry.repo_path(holder.locator)
+        return fail("E-ADOPT-KNOWN", path,
+                    "a candidate of this adoption holds this place, under case folding and NFC" if found.beside
+                    else f"{entry_id} holds this place in the ledger", f"a place no entry of {registry.key} holds",
+                    where if found.beside else f"{entry_id} at {where}, {holder.state}",
+                    f"give the row another title, then adopt it under its new key: tessr adopt {operand(registry.path)}#<its "
+                    "new key> --plan" if registry.is_file else
+                    f"rename it and adopt it there: {'git mv' if tracked else 'mv'} {operand(path)} <new name> && tessr adopt "
+                    "<new name> --plan")
 
 
 def _error(code: str, location: str, message: str, expected: str, found: str, next_action: str,

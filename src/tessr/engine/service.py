@@ -68,12 +68,12 @@ from ..citations import naming
 from . import bounds as bounding
 from ..foundation.wire import coordinate_text, ledger_digest, marked
 from ..registries.converge import NO_WORD
-from ..registries.granting import Given, LandedAbove, LandedNumbers, following
+from ..registries.granting import Given, LandedAbove, LandedNumbers, Taken, following
 from ..registries import (adoption, converge, drafted, drafts, fetchlines, ledger, moves as movesfile,
                           names as naming_rows)
 from ..registries.granted import committer_day, committer_instant
 from ..registries.allocator import (Allocator, ConvergenceRefusal, Fetched, First, Granted, LedgerLost, Minted, Pace,
-                                    Trusted, Wanting, nobody_told)
+                                    Trusted, Wanting, mint_taken, nobody_told)
 from ..registries.allocator import advance as allocator_advance, advances as allocator_advances
 from ..registries.entries import (BOUND, FOLLOWED, OTHER_KIND, RELINKED, SHALLOW, UNBOUND, EntryState, Judgement,
                                   final_removals, judge, judge_all, keys_seen, relink_path, removing_commit, shallow_error,
@@ -1015,6 +1015,17 @@ def _unportable_error(reg: Registry, path: str) -> TesseraError | None:
                 "pass another title")
 
 
+def _misread_error(reg: Registry, path: str, number: int, next_action: str = "pass another title") -> TesseraError | None:
+    """`E-MINT-TITLE` when the name of the rendered entry path reads back as no number, or as another one, than the
+    `number` it is rendered from (ADR-4.2)."""
+    read = reg.template.parse(reg.locator(path))
+    if read.kind == NUMBERED and read.number == number:
+        return None
+    found = "a date" if read.dated else "no number" if read.kind != NUMBERED else reg.entry_id(read.number)
+    return fail("E-MINT-TITLE", "title", f"the rendered file name does not read back as {reg.entry_id(number)}",
+                f"an entry path whose name reads as {reg.entry_id(number)}", f"{path}, which reads as {found}", next_action)
+
+
 def provisional_text(entry_id: str, title: str, reg: Registry) -> bytes:
     """A provisional entry file: its heading and its shape's skeleton, a `granted` field left empty, since no number
     is granted yet."""
@@ -1397,6 +1408,40 @@ def _day_edits(registry: Registry, draft: drafts.Draft, piece: bytes, day: str
         start = text.index(f"**{name}:**") + len(f"**{name}:**")
         out.append((found.line + shift, start, len(text), f" {day}", name))
     return out
+
+
+def _recorded_days(items: list[_Grant], numbered: list[tuple[str, int, bool]], days: dict[str, str]) -> dict[int, str]:
+    """The grant days `days`, by a grant's name, by its number."""
+    return {number: days[grant.name] for grant, (_, number, _) in zip(items, numbered) if grant.name in days}
+
+
+def _granted_locator(layout: _Layout, grant: _Grant, final: str, number: int) -> str:
+    """The place the Ledger row of a grant records: a candidate's own, a draft row's `#<final id>`, or a draft file's final
+    path."""
+    if grant.kind == movesfile.ADOPT:
+        return grant.candidate.locator
+    return rowform.LOCATOR_MARK + final if grant.registry.is_file \
+        else grant.registry.locator(layout.final_path(grant, number))
+
+
+def _draft_taken(layout: _Layout, items: list[_Grant], numbered: list[tuple[str, int, bool]]
+                 ) -> Callable[[Taken], TesseraError]:
+    """The validation's refusal of a grant of `items` whose place another Entry holds, `E-DRAFT-CONFLICT` (ADR-2.2, *A
+    place holds one Entry*)."""
+
+    def refused(found: Taken) -> TesseraError:
+        placed = [grant for grant, (final, number, _) in zip(items, numbered)
+                  if _granted_locator(layout, grant, final, number) == found.row.locator]
+        grant = placed[-1]
+        registry, owner_id = grant.registry, grant.registry.entry_id(found.holder.number)
+        if grant.kind == movesfile.ADOPT:
+            return TesseraError(movesfile.taken_draft(registry, grant.name, owner_id, grant.provisional or grant.name,
+                                                      min(grant.lines), grant.name))
+        path = registry.repo_path(found.row.locator)
+        return fail("E-DRAFT-CONFLICT", grant.draft.path, f"{owner_id} holds {path}, the final path of {grant.name}, in the "
+                    f"ledger; nothing of {registry.key} is granted", f"a place no entry of {registry.key} holds", owner_id,
+                    "to give this draft a number of its own, change the title in its first line, then grant it: tessr sync")
+    return refused
 
 
 def _claimed(grants: list[_Grant]) -> frozenset[int]:
@@ -5213,6 +5258,12 @@ class Service:
                 if refused:
                     raise refused[min(refused)]
             planned = []
+            rows = [ledger.Row(number, ledger.ACTIVE, render(number, unit.title, day)[0] if reg.is_file
+                               else reg.locator(reg.entry_path(number, unit.title)), "")
+                    for number, unit in zip(allocator.numbers(reg, head), units)]
+            occupied = allocator.taken_refusal(head, rows, partial(mint_taken, reg))
+            if occupied is not None:
+                raise occupied
             for number, unit in zip(allocator.numbers(reg, head), units):
                 if reg.is_file:
                     path, data = reg.path, render(number, unit.title, day)[1]
@@ -5657,16 +5708,16 @@ class Service:
 
     def _locator_refusal(self, reg: Registry):
         """What refuses a directory registry's title against the number it would be granted, before the ledger moves: a
-        rendered locator that is not portable, `E-MINT-TITLE`; an entry path equal to a tracked path of the
+        rendered locator that is not portable, or that does not read back as that number, `E-MINT-TITLE`; an entry path equal to a tracked path of the
         storage under full case folding and NFC, `E-MINT-EXISTS`."""
         tracked = Folded(record.decode("utf-8", "surrogateescape")
                          for record in self.git.check("ls-files", "-z", "--", reg.path).stdout.split(b"\0") if record)
 
         def refuse(number: int, title: str) -> TesseraError | None:
             path = reg.entry_path(number, title)
-            unportable_error = _unportable_error(reg, path)
-            if unportable_error is not None:
-                return unportable_error
+            unnamed = _unportable_error(reg, path) or _misread_error(reg, path, number)
+            if unnamed is not None:
+                return unnamed
             others = tracked.matching(path)
             if others:
                 return fail("E-MINT-EXISTS", path, "a tracked file holds the entry path under case folding and NFC",
@@ -6551,16 +6602,17 @@ class Service:
                     grant.source, grant.title = tree.read(grant.registry.path)[row.start:row.end], grant.draft.title or ""
         allocator = self.allocator(state)
         floors = allocator.floors(allocator.listed())
+        finals = {key: _numbered(allocator, state.registries[key], items, heads[key])
+                  for key, items in grants.items()}
+        layout = _Layout(grants, consumed, finals)
         for key, items in grants.items():
             registry = state.registries[key]
             candidates = [grant.candidate for grant in items if grant.kind == movesfile.ADOPT]
             if candidates:
                 adoption.AdoptionPlan(registry, candidates).assign(
                     heads[key], allocator.counter(registry, heads[key]),
-                    floors[registry.prefix].counter if registry.prefix in floors else None)
-        finals = {key: _numbered(allocator, state.registries[key], items, heads[key])
-                  for key, items in grants.items()}
-        layout = _Layout(grants, consumed, finals)
+                    floors[registry.prefix].counter if registry.prefix in floors else None,
+                    _draft_taken(layout, items, finals[key]))
         today = allocator.today()
         days = {grant.name: day for key, items in grants.items()
                 for grant, (_, number, fresh) in zip(items, finals[key])
@@ -6649,6 +6701,7 @@ class Service:
                   for key, head in self._act_heads(state, fetched).items()}
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         layout, allocator = self._sync_layout(state, tree, judged), self.allocator(state)
+        self._refuse_places(allocator, tree, layout, judged)
         grants = []
         for key, items in layout.grants.items():
             for grant, (final, number, _) in zip(items, layout.finals[key]):
@@ -6763,10 +6816,13 @@ class Service:
             candidates = [grant.candidate for grant, (_, _, fresh) in zip(items, numbered)
                           if grant.kind == movesfile.ADOPT and fresh]
             if candidates:
-                adoption.AdoptionPlan(registry, candidates).assign(head, allocator.counter(registry, head), floor)
+                adoption.AdoptionPlan(registry, candidates).assign(head, allocator.counter(registry, head), floor,
+                                                                   _draft_taken(layout, items, numbered))
             for grant, (final, number, _) in zip(items, numbered):
                 if grant.kind == movesfile.DRAFT and not registry.is_file:
-                    self._final_path_refusal(grant, layout.final_path(grant, number), final)
+                    self._final_path_refusal(tree, grant, layout.final_path(grant, number), final, number,
+                                             lambda grant=grant: self._written_before(state, tree, layout, items, numbered,
+                                                                                      dict(head.granted), grant))
             fresh = [(grant, final, number) for grant, (final, number, granted) in zip(items, numbered) if granted]
             recorded = dict(head.granted)
             days = {grant.name: day if granted else recorded.get(number)
@@ -6786,7 +6842,7 @@ class Service:
                 drafts=(*head.drafts, *((grant.name if grant.kind == movesfile.DRAFT else grant.provisional, final)
                                         for grant, final, _ in fresh
                                         if grant.kind == movesfile.DRAFT or grant.provisional is not None)),
-                claimed=_claimed(items))
+                claimed=_claimed(items), taken=_draft_taken(layout, items, numbered))
             return built, (numbered, days)
 
         def landed(key: str, result: tuple[list[tuple[str, int, bool]], dict[str, str | None]], _: int) -> None:
@@ -6817,29 +6873,73 @@ class Service:
         id line rewritten; a draft row's `#<final id>` and its bytes with its id rewritten; each with its empty
         `granted` field lines given `day`; a candidate's own, as `adopt` records it. The blob is a witness,
         never the binding."""
-        registry = grant.registry
+        registry, locator = grant.registry, _granted_locator(layout, grant, final, number)
         if grant.kind == movesfile.ADOPT:
-            return grant.candidate.locator, grant.candidate.blob
+            return locator, grant.candidate.blob
         days = [(line - grant.draft.row.line + 1 if grant.draft.row is not None else line, start, end, written)
                 for line, start, end, written, _ in _day_edits(registry, grant.draft, grant.source, day)]
         source = rewrite(grant.source, days) if days else grant.source
         if not registry.is_file:
             lead = f"# {grant.draft.written}".encode("utf-8")
             data = f"# {final}".encode("utf-8") + source[len(lead):]
-            return registry.locator(layout.final_path(grant, number)), self.git.object_oid("blob", data)
+            return locator, self.git.object_oid("blob", data)
         text = re.sub(rf"(?<![A-Za-z0-9_-]){re.escape(grant.draft.written)}(?![A-Za-z0-9_-])", final,
                       source.decode("utf-8"), count=1)
-        return rowform.LOCATOR_MARK + final, self.git.object_oid("blob", text.encode("utf-8"))
+        return locator, self.git.object_oid("blob", text.encode("utf-8"))
 
-    def _final_path_refusal(self, grant: _Grant, path: str, final: str) -> None:
+    def _refuse_places(self, allocator: Allocator, tree: WorktreeTree, layout: _Layout,
+                       heads: dict[str, ledger.LedgerHead | None]) -> None:
+        """Refuse for a plan of `layout` what its grants would be refused for: a final path that is taken or that does
+        not read back (`_final_path_refusal`), and a place another Entry holds (`Allocator.taken_refusal`)."""
+        for key, items in layout.grants.items():
+            registry, numbered, head = items[0].registry, layout.finals[key], heads[key]
+            for grant, (final, number, fresh) in zip(items, numbered):
+                if grant.kind == movesfile.DRAFT and not registry.is_file and fresh:
+                    self._final_path_refusal(tree, grant, layout.final_path(grant, number), final, number, lambda: False)
+            occupied = allocator.taken_refusal(head, [
+                ledger.Row(number, ledger.ACTIVE, _granted_locator(layout, grant, final, number), "")
+                for grant, (final, number, fresh) in zip(items, numbered) if fresh], _draft_taken(layout, items, numbered))
+            if occupied is not None:
+                raise occupied
+
+    def _written_before(self, state: DesiredState, tree: WorktreeTree, layout: _Layout, items: list[_Grant],
+                        numbered: list[tuple[str, int, bool]], granted: dict[int, str], grant: _Grant) -> bool:
+        """Whether the final path of `grant`, whose number the `map` records, holds byte for byte what this validation
+        would write there: the work of a run killed before it deleted the draft file (ADR-2.2)."""
+        found = [(item, final, number) for item, (final, number, _) in zip(items, numbered) if item.kind == movesfile.DRAFT]
+        path = next(layout.final_path(item, number) for item, _, number in found if item is grant)
+        full = self.worktree / path
+        if not full.is_file() or full.is_symlink():
+            return False
+        edits = self._grant_edits(state, tree, [(item, final, layout.final_path(item, number)) for item, final, number in found],
+                                  {item.name: granted[number] for item, _, number in found if number in granted})
+        own = edits.edits.get(grant.draft.path, [])
+        stale = [(citation.line, citation.start, citation.end, new) for citation, new in layout.stale
+                 if citation.path == grant.draft.path]
+        source = (self.worktree / grant.draft.path).read_bytes()
+        return full.read_bytes() in (rewrite(source, own), rewrite(source, [*own, *stale]))
+
+    def _final_path_refusal(self, tree: WorktreeTree, grant: _Grant, path: str, final: str, number: int,
+                            written_before: Callable[[], bool]) -> None:
         """A draft file's final path, the template's rendering of `final`, refused before its registry's commit is
-        pushed: a component over 255 bytes (`E-MINT-TITLE`), or another file at it (`E-SYNC-CONFLICT`); nothing is
-        granted in that registry."""
+        pushed: a component over 255 bytes, or a name that does not read back as `number` (`E-MINT-TITLE`), or another
+        file at it, or equal to it under case folding (`E-SYNC-CONFLICT`); nothing is granted in that registry. A file
+        `written_before` is this validation's own."""
         oversized = _oversized_error(path, f"; nothing of {grant.registry.key} is granted")
         if oversized is not None:
             raise oversized
+        misread = _misread_error(grant.registry, path, number,
+                                 f"change the title in the first line of {grant.draft.path}, then sync again: tessr sync")
+        if misread is not None:
+            raise misread
+        others = [other for other in tree.folded(grant.registry.path).collisions(path) if other != grant.draft.path]
+        if others:
+            raise fail("E-SYNC-CONFLICT", path, f"a file equal to the final path of {grant.name}, {final}, under case "
+                       f"folding and NFC holds it; nothing of {grant.registry.key} is granted",
+                       "no file equal to the final path under full case folding and NFC (UGD-16.1)", ", ".join(others),
+                       f"move {others[0]} away, then sync again: tessr sync")
         full = self.worktree / path
-        if path != grant.draft.path and (full.exists() or full.is_symlink()):
+        if path != grant.draft.path and (full.exists() or full.is_symlink()) and not written_before():
             raise fail("E-SYNC-CONFLICT", path, f"another file holds the final path of {grant.name}, {final}; nothing "
                        f"of {grant.registry.key} is granted", "no file at the final path", "an existing file",
                        f"move {path} away, then sync again: tessr sync")
@@ -6856,10 +6956,14 @@ class Service:
         drafted = [(grant, final, layout.final_path(grant, number)) for grant, (final, number, _) in zip(items, numbered)
                    if grant.kind == movesfile.DRAFT]
         edits = self._grant_edits(state, tree, drafted, days)
+        kept = {grant.draft.path for grant, (_, _, fresh) in zip(items, numbered)
+                if grant.kind == movesfile.DRAFT and not registry.is_file and not fresh
+                and self._written_before(state, tree, layout, items, numbered, _recorded_days(items, numbered, days), grant)}
         for source, target in edits.targets.items():
             full = self.worktree / source
             try:
-                created = _write_new(self.worktree / target, rewrite(full.read_bytes(), edits.edits.get(source, [])))
+                created = _write_new(self.worktree / target, rewrite(full.read_bytes(), edits.edits.get(source, []))) \
+                    or source in kept
                 if created:
                     full.unlink()
             except OSError as exc:
@@ -7548,7 +7652,7 @@ class Service:
         built = allocator.child(head, max([head.counter, *numbers]), ledger.with_rows(head, rows),
                                 ledger.adopt_op(numbers), f"Adopt {len(rows)} in {registry.key}\n",
                                 dates={number: day for number in numbers}, drafts=(*head.drafts, *granted) if granted else None,
-                                claimed=plan.claimed)
+                                claimed=plan.claimed, taken=partial(plan.refused_place, head))
         return built, (rows, head.commit, allocator.counter(registry, head))
 
     def _planned_start(self, state: DesiredState, keys: list[str]) -> None:

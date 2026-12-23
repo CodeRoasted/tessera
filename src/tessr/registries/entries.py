@@ -673,13 +673,15 @@ def _judge_file(git: Git, registry: Registry, head: LedgerHead | None, tree: Tre
                 if former.is_file:
                     seen |= _row_keys_seen(git, former, tree, index)
         gone = REMOVED if registry.is_temporary else UNBOUND
+        drafted = _drafted_only(git, registry, tree, head, {key: registry.entry_id(row.number) for row, key in absent
+                                                            if key in seen and row.state == ACTIVE}) if seen else set()
         for row, key in absent:
             entry_id = registry.entry_id(row.number)
             if reason is not None:
                 judgement.shallow_reason = reason
                 judgement.entries[row.number] = EntryState(row, entry_id, SHALLOW, None, key)
             else:
-                was = key in seen or key in reformed or any(alias in seen for alias in _id_forms(registry, key))
+                was = key in seen and key not in drafted or key in reformed or any(alias in seen for alias in _id_forms(registry, key))
                 judgement.entries[row.number] = EntryState(row, entry_id, gone if was else PENDING, None, key)
     resolved = {entry.member for entry in judgement.entries.values() if entry.member is not None}
     judgement.unregistered = [member for member in judgement.candidates if member not in resolved]
@@ -726,6 +728,60 @@ def version_keys(git: Git, registry: Registry) -> VersionKeys:
                                registry.former)
                 for blob in blobs if found.get(blob)}
     return read
+
+
+def _drafted_only(git: Git, registry: Registry, tree: Tree, head: LedgerHead | None, owners: dict[str, str]) -> set[str]:
+    """The keys of `owners`, each with the id of the Entry the Ledger records there, that the first-parent history of
+    `tree` held only as the row of another document: at each commit whose file holds the key, a `draft` line of the Moves
+    file names that row under a Provisional id the `map` does not give that Entry (ADR-2.2, *The way on is named*). The
+    Entry stays pending once the row takes another title. Read only where a tree's drafts could have held a key."""
+    if not owners or tree.commit is None or not (
+            head.drafts or moving.read(tree, registry.declared_form).named_drafts):
+        return set()
+    owned = {(registry.declared_form(draft), registry.declared_form(final)) for draft, final in head.drafts}
+    paths = (moving.MOVES_FILE, registry.path)
+    versions: list[tuple[str | None, str | None]] = []
+    held: dict[str, str | None] = dict.fromkeys(paths)
+    log = git.check("--no-replace-objects", "log", "--first-parent", "--diff-merges=first-parent", "--root", "--reverse",
+                    "--raw", "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", tree.commit, "--", *paths).stdout
+    for changed in path_changes(log):
+        held.update(changed)
+        versions.append((held[paths[0]], held[registry.path]))
+    if not any(moves is not None for moves, _ in versions):
+        return set()
+    found = git.read_objects(list({blob for version in versions for blob in version if blob is not None}))
+    read = [tuple(found[blob][1] if blob is not None else None for blob in version) for version in versions]
+    if isinstance(tree, WorktreeTree):
+        staged = index_beneath(git, tree)
+        read.append(tuple(staged.read(path) if path in staged.files(path) else None for path in paths))
+    own: set[str] = set()
+    drafted: set[str] = set()
+    for moves, table in dict.fromkeys(read):
+        if table is None:
+            continue
+        named = {member: registry.declared_form(draft) for _, draft, member in moving.parse(moves).named_drafts}
+        keys = {key for key, _ in row_keys(table, registry.rows, registry.prefix, list(registry.peers), registry.slugs,
+                                           registry.former)}
+        for key in owners.keys() & keys:
+            draft = named.get(f"{registry.path}{LOCATOR_MARK}{key}")
+            (own if draft is None or (draft, owners[key]) in owned else drafted).add(key)
+    return drafted - own
+
+
+def path_changes(out: bytes) -> list[dict[str, str | None]]:
+    """The changes of a `git log --format=%x01%H --raw -z`, a commit each, in its order: each path with the blob of the
+    regular file the commit left there, None where it left none."""
+    commits: list[dict[str, str | None]] = []
+    tokens = iter(out.split(b"\0"))
+    for token in tokens:
+        token = token.lstrip(b"\n")
+        if token.startswith(b"\x01"):
+            commits.append({})
+        elif token.startswith(b":"):
+            _, mode, _, blob, status = token[1:].decode("ascii").split()[:5]
+            commits[-1][next(tokens).decode("utf-8", "surrogateescape")] = \
+                blob if status in ("A", "M", "T") and mode.startswith("100") else None
+    return commits
 
 
 def _rekeyed(git: Git, registry: Registry, tree: Tree, judgement: Judgement, index: DerivedIndex,

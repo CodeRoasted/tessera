@@ -26,7 +26,7 @@ from ..foundation.settings import DEFAULT_RETRY_SECONDS, RETRY_ENV
 from ..foundation.wire import FETCH_NEXT, level_next
 from . import fetchlines, ledger, moves
 from .forks import holder_next
-from .granting import Given, LandedAbove, Landings, following
+from .granting import Given, LandedAbove, Landings, Places, Taken, following
 from .ledger import FETCHED_FLOOR_PREFIX, FETCHED_RESET_PREFIX, FLOOR_PREFIX, RESET_PREFIX
 
 T = TypeVar("T")
@@ -157,6 +157,18 @@ def advance(runtime: Runtime, moves: list[Advance]) -> list[str]:
             runtime.set_high_water(move.registry, move.head, move.counter)
             moved.append(move.registry)
     return moved
+
+
+def mint_taken(registry: Registry, found: Taken) -> TesseraError:
+    """`E-MINT-EXISTS` of a title whose place another Entry holds (ADR-2.2, *A place holds one Entry*)."""
+    holder = registry.entry_id(found.holder.number)
+    if found.beside:
+        return fail("E-MINT-EXISTS", registry.repo_path(found.row.locator),
+                    "another title of this mint takes this place", f"a place no entry of {registry.key} holds",
+                    f"the place of {holder}, minted with it", "take another title")
+    return fail("E-MINT-EXISTS", registry.repo_path(found.row.locator),
+                f"{holder} holds this place in the ledger, on this branch or another",
+                f"a place no entry of {registry.key} holds", holder, "take another title")
 
 
 class TitleRefused(Exception):
@@ -721,6 +733,20 @@ class Allocator:
         stopped = found.stops(given, counter)
         return None if stopped is None else LandedAbove(self.landings.refusal(key, counter, stopped))
 
+    def taken_refusal(self, head: ledger.LedgerHead, new: Iterable[ledger.Row],
+                      taken: Callable[[Taken], Exception] | None) -> Exception | None:
+        """What `taken` refuses of the rows `new` added to `head`, where another Entry holds the place of one (ADR-2.2,
+        AC-draft-65e3d9-2); None where every place is free. A row recorded removed takes no place, and the Global
+        registry's rows are held by their names."""
+        if head.registry not in self.state.registries:
+            return None
+        found = Places(head.rows).taken(row for row in new if row.state != ledger.REMOVED)
+        if found is None:
+            return None
+        if taken is None:
+            raise ValueError(f"an act that adds rows to {head.registry} names the refusal of a place that is taken")
+        return taken(found)
+
     def next_landed(self, key: str, head: ledger.LedgerHead) -> LandedAbove | None:
         """`landed_refusal` of the next number of `head`, given to a document that states none."""
         registry = self.state.registries.get(key)
@@ -1258,7 +1284,9 @@ class Allocator:
             first, last = registry.entry_id(numbers[0]), registry.entry_id(numbers[-1])
             message = f"Mint {first}\n" if len(titles) == 1 else f"Mint {first} to {last}\n"
             built = self.child(head, numbers[-1], ledger.with_rows(head, rows), op, message,
-                               dates={number: day for number in numbers})
+                               dates={number: day for number in numbers},
+                               taken=lambda found: TitleRefused(positions[numbers.index(found.row.number)],
+                                                                mint_taken(registry, found)))
             return built, [Minted(number, registry.entry_id(number), built.commit, 1, day) for number in numbers]
 
         def compute(head: ledger.LedgerHead) -> tuple[ledger.BuiltCommit | None, Granted]:
@@ -1286,11 +1314,13 @@ class Allocator:
               superseded: ledger.Superseded | None = None, names: tuple[ledger.NameBinding, ...] | None = None,
               author: bytes = ledger.IDENTITY, drafts: tuple[ledger.DraftPair, ...] | None = None,
               start: str | None = None, acts: tuple[ledger.Recorded, ...] | None = None,
-              claimed: frozenset[int] = frozenset()) -> ledger.BuiltCommit:
+              claimed: frozenset[int] = frozenset(),
+              taken: Callable[[Taken], Exception] | None = None) -> ledger.BuiltCommit:
         """The next commit of the Ledger `head`, the one way a number is granted on a Ledger that stands: refused where
         a row it adds gives one that a number that landed stops (`landed_refusal`), and judged again once it is read back
         (`_overtaken`); `claimed`, the numbers the documents an adoption records state, none for a number the counter
-        gives."""
+        gives. Refused then where another Entry holds the place of a row it adds (`taken_refusal`), `taken` giving the
+        act's own refusal: an act that adds rows to a declared registry names one."""
         held = head.by_number()
         new = [row for row in rows if row.number not in held]
         given = Given({row.number: row.locator for row in new}, claimed,
@@ -1299,6 +1329,9 @@ class Allocator:
             refused = self.landed_refusal(head.registry, head, given)
             if refused is not None:
                 raise refused
+            occupied = self.taken_refusal(head, new, taken)
+            if occupied is not None:
+                raise occupied
         built = ledger.build_child(self.git, head, counter, rows, op, self.runtime.clone_id(), secrets.token_hex(8),
                                    message, prefixes, dates, superseded, names, author, drafts, start, acts)
         if new:

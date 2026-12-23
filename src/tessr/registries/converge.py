@@ -5,6 +5,7 @@ refused convergence leaves the working tree and every ref unchanged."""
 
 from __future__ import annotations
 
+from functools import partial
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Iterable
@@ -16,7 +17,7 @@ from ..documents.rows import read_rows
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
 from ..foundation.gitio import Git, stripped
 from . import ledger
-from .adoption import floor_error, portability_error, refused_name_error
+from .adoption import AdoptionPlan, floor_error, portability_error, refused_name_error
 from .allocator import Allocator, ConvergenceRefusal, converging
 from .entries import history_digest, judge, shallow_error, stated_numbers, stated_places
 from .forks import forked_next, holder_next
@@ -1238,7 +1239,8 @@ def _adopt_projection(allocator: Allocator, key: str, first: Initial, heads: dic
         built = allocator.child(head, first.counter, list(first.rows), ledger.adopt_op(numbers),
                                 f"Adopt {', '.join(first.adopted)} into {key}\n",
                                 dates={row.number: first.day for row in first.rows if first.day is not None},
-                                claimed=frozenset(row.number for row in first.rows))
+                                claimed=frozenset(row.number for row in first.rows),
+                                taken=partial(AdoptionPlan(first.registry, []).refused_place, head))
         return built, built.commit
 
     commit, _ = allocator.write({key: compute}, heads)[key]

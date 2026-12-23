@@ -72,7 +72,7 @@ from ..config import detect, wildmatch
 from ..config.template import DEFAULT_TEMPLATE, NUMBERED, REFUSED, Folded
 from ..documents import address as grammar
 from ..documents.forms import MIGRATED_PAIRS, MISSING_LABEL, outline, supported_pair
-from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE, FileRow
+from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE, TEXT_KEY, FileRow
 from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding, Shape, Sizes, judge_caps, judge_entry,
                                 judge_row_bytes, shape_of, tightens)
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
@@ -85,6 +85,7 @@ from . import horizon
 from ..registries.adoption import (name_notice, numbered_off_template, off_template, off_template_error, portability_error, renamed,
                                   renaming_next, foreign_next, states_foreign, storage_changes)
 from ..registries.allocator import LedgerLost
+from ..registries.granting import Places
 from ..registries.converge import (Evidence, Initial, adoption_base, count_word, form_name_error, initial, listed, prefix_error,
                                    prefix_guards, prefix_refusals, removal_next, cleared_counter, absent_evidence,
                                    absent_refusal, grantless_projection, landed_instead, never_granted)
@@ -2334,17 +2335,11 @@ def removal_reading(git: Git, index: DerivedIndex, state: DesiredState, tree: Tr
     return removed
 
 
-def shielded_at(error: Diagnostic, shielded: dict[str, tuple[int, str, str]]) -> bool:
-    """Whether `error` stands at a file or row a drafted grant in conflict names: its `E-DRAFT-CONFLICT` is the one
-    finding there."""
-    return error.location in shielded
-
-
 def shield_drafts(state: DesiredState, heads: dict[str, ledger.LedgerHead | None], moves: moving.Moves
                   ) -> tuple[dict[str, ledger.LedgerHead | None], dict[str, tuple[int, str, str]]]:
     """The heads `heads` with no drafted grant of the tree read as another Entry's (ADR-34.2.9): for each `draft` line
-    whose Provisional id no `map` grants, while a Ledger row records the locator of the file or row it names, that
-    Entry is shielded in its head (`LedgerHead.shielded`), which every judgement reads as pending in this tree, a
+    whose Provisional id no `map` grants, while an Entry holds the place of the file or row it names (`Places`), the line
+    is in conflict, and an Entry recorded at that very place is shielded in its head (`LedgerHead.shielded`), which every judgement reads as pending in this tree, a
     global entry's names left unbound, so the drafter's document is no Entry's. The heads, and each conflict, by what
     its line names: its line, its Provisional id and that Entry's id."""
     if not moves.named_drafts:
@@ -2358,13 +2353,21 @@ def shield_drafts(state: DesiredState, heads: dict[str, ledger.LedgerHead | None
         if head is None or provisional in dict(head.drafts):
             continue
         locator = member if named else registry.locator(member)
-        row = next((row for row in head.rows if row.locator == locator), None)
+        row = next((row for row in head.rows if row.locator == locator), None) if named \
+            else Places(head.rows).holder(locator)
         if row is None:
             continue
-        out[registry.key] = replace(head, shielded=head.shielded | {row.number}, names=tuple(
-            bound for bound in head.names if not named or bound.number != row.number))
+        if row.locator == locator and row.state != ledger.REMOVED:
+            out[registry.key] = replace(head, shielded=head.shielded | {row.number}, names=tuple(
+                bound for bound in head.names if not named or bound.number != row.number))
         conflicts[member] = (line.number, provisional, registry.entry_id(row.number))
     return out, conflicts
+
+
+def candidate_location(registry: Registry, judgement: Judgement, member: str) -> str:
+    """Where a finding on the candidate `member` stands: its file, or its row's key, `<file>:<line>:<column>`."""
+    row = judgement.rows.find(registry.locator(member)[len(LOCATOR_MARK):]) if registry.is_file else None
+    return member.partition("#")[0] if row is None else f"{registry.path}:{row.key_line}:{row.key_column}"
 
 
 def adopted_drafts(state: DesiredState, judgements: dict[str, Judgement], moves: moving.Moves,
@@ -2387,14 +2390,8 @@ def adopted_drafts(state: DesiredState, judgements: dict[str, Judgement], moves:
         if judgement.head is not None and provisional in dict(judgement.head.drafts):
             continue
         if member in shielded:
-            owner_id = shielded[member][2]
-            path = member.partition("#")[0]
-            errors.append(Diagnostic(
-                "E-DRAFT-CONFLICT", path, f"{owner_id} was recorded at this path meanwhile, so this drafted "
-                f"adoption is not its file", f"a file no Ledger row records, as {provisional} drafts it",
-                f"{owner_id} at {member}", f"to give this file a number of its own, move it, edit line "
-                f"{line.number} of {moving.MOVES_FILE} to its new path, then grant it: tessr sync; if "
-                f"{owner_id} is this very file, delete that line", path=path))
+            errors.append(moving.taken_draft(registry, member, shielded[member][2], provisional, line.number,
+                                             candidate_location(registry, judgement, member)))
             continue
         if member in judgement.unregistered:
             members.add(member)
@@ -2924,6 +2921,13 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
         return (f"if it is one of the unbound entries {listed}: tessr relink <its id> {path}; if it is a new document: "
                 f"{adopt}")
 
+    places = Places(entry.row for entry in judgement.entries.values() if entry.state == REMOVED)
+
+    def removed_there(member: str) -> EntryState | None:
+        """The removed Entry that keeps the place of a row keyed by its text (ADR-2.2)."""
+        holder = places.holder(registry.locator(member)) if registry.is_file else None
+        return judgement.entries[holder.number] if holder is not None else None
+
     def offered(member: str, stated: int | None) -> str:
         """`remedy`, save for a candidate whose `next:` would be the adoption's plan alone and whose name states an id
         of another numbering (`states_foreign`, ADR-5.2), or which `citations.debt` lists, the owner having kept it as
@@ -2939,7 +2943,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
 
     def finding(location: str, message: str, expected: str, found: str, member: str,
                 stated: int | None) -> Diagnostic:
-        removed = judgement.entries.get(stated) if stated is not None else None
+        removed = judgement.entries.get(stated) if stated is not None else removed_there(member)
         if removed is not None and removed.state == REMOVED:
             return _revived(location, registry.path if registry.is_file else member, message, expected, registry,
                             removed, removal(removed))
@@ -3196,11 +3200,13 @@ def _revived(location: str, path: str, message: str, expected: str, registry: Re
              commit: str | None) -> Diagnostic:
     """`E-ENTRY-UNREGISTERED` for a row or file a tree holds, or brings back, whose number a removal took,
     located at `location` in the file `path`: its `found` names the entry and the removing commit, and its `next:` is
-    to delete it or reopen it under a new number (ADR-16.2)."""
+    to delete it or reopen it under a new number (ADR-16.2), under another title in a table keyed by its text, whose
+    removed row keeps its key (ADR-2.2)."""
     held = "row" if registry.is_file else "file"
     by = f"removed by commit {commit[:12]}" if commit is not None else "removed"
+    under = "another title" if table_rows(registry) and registry.rows.key == TEXT_KEY else "a new number"
     return Diagnostic("E-ENTRY-UNREGISTERED", location, message, expected, f"the {held} of {entry.entry_id}, {by}",
-                      f"if its work is done: delete this {held}; if it goes on, reopen it under a new number, move its "
+                      f"if its work is done: delete this {held}; if it goes on, reopen it under {under}, move its "
                       f'text there and delete this {held}: tessr mint {registry.key} "<title>"', path=path)
 
 
@@ -4991,7 +4997,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
             adopts += len(judgements[key].unregistered)
         if not adopted:
             members: dict[str, str] = {}
-            held = projection.held.get(key, frozenset())
+            held = projection.held.get(key, frozenset()) | projection.shielded.keys()
             left = replace(judgements[key], unregistered=[member for member in judgements[key].unregistered
                                                           if member not in held]) if held else judgements[key]
             errors += [error for error in unregistered_errors(
@@ -5003,8 +5009,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                 lambda number, key=key: tree.kind in ("worktree", "index")
                 and uncommitted(git, index, state, key, number, claims_read),
                 partial(stated_holder_next, git, index, state, registry, left))
-                       if (error.next != "tessr sync" or judging_branch() is None)
-                       and not (error.code == "E-ENTRY-UNREGISTERED" and shielded_at(error, projection.shielded))]
+                       if error.next != "tessr sync" or judging_branch() is None]
             flown.update((location, (registry, member)) for location, member in members.items())
     errors += [error for entry_id in sorted(drafted().stated, key=lambda entry_id: entry_id.encode("utf-8"))
                for error in drafted().document(entry_id).errors]

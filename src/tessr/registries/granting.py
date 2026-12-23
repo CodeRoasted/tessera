@@ -90,6 +90,15 @@ def following(counter: int, passed: Collection[int] = ()) -> Iterator[int]:
     return (number for number in count(counter + 1) if number not in passed)
 
 
+@dataclass(frozen=True)
+class Taken:
+    """A new row whose place `holder` holds: an Entry of the Ledger, or, `beside`, a row of the same commit."""
+
+    row: Row
+    holder: Row
+    beside: bool
+
+
 class Places:
     """The places one Registry's Entries hold (ADR-2.2, *A place holds one Entry*): each row's locator under full case
     folding and NFC, a released row's left out."""
@@ -101,14 +110,14 @@ class Places:
         """The row that holds the place `locator`, None when it is free."""
         return self._held.get(fold_key(locator))
 
-    def taken(self, rows: Iterable[Row]) -> tuple[Row, Row] | None:
+    def taken(self, rows: Iterable[Row]) -> "Taken | None":
         """The first of `rows`, new rows of one commit, whose place an Entry holds, a row before it in the same commit
-        included, with that Entry's row; None when each place is free."""
+        included; None when each place is free."""
         added: dict[str, Row] = {}
         for row in rows:
             key = fold_key(row.locator)
             holder = self._held.get(key) or added.get(key)
             if holder is not None:
-                return row, holder
+                return Taken(row, holder, key not in self._held)
             added[key] = row
         return None
