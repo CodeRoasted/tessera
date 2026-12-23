@@ -15369,7 +15369,7 @@ that was never allocated.
   `check --tree staged` judges the index that git named.
 - **The engine's own environment reaches no program.** An engine is started with 200 random names, and each name of the
   form `GIT_…` that the real `git` holds. A `git` on `PATH` writes the names it gets, never a value, then runs the real
-  one: they are the command's and those that the engine sets for git. Once the engine serves, a git started with no
+  one: they are the command's, `GIT_AUTHOR_DATE` aside, and those that the engine sets for git. Once the engine serves, a git started with no
   environment named is refused before any process starts. A test refuses each read of the process's own variables, home
   folder or temporary folder in the engine's code, save those it lists, each with its reason.
 - **What is remembered is one environment's.** A test lists what outlives a request in the engine's process: each
@@ -15388,7 +15388,8 @@ that was never allocated.
   still answers, and no more than the bound of ADR-15.2.6 is held.
 - **A mint is the command's own.** Where only `GIT_SSH_COMMAND` reaches the remote, a mint without it is refused and
   pushes nothing, and one with it succeeds, each under a foreign engine, and when both wait in the queue at once. Two
-  that wait there in one environment share one push, with one of another environment between them. With mints of six
+  that wait there in one environment share one push, with one of another environment between them. The binding of a name
+  records the `GIT_AUTHOR_DATE` of its own command, two in one environment with two dates included. With mints of six
   environments waiting and each push held for 20 s, on an engine whose answer bound is 90 s, there are six pushes in
   the order of arrival, each client is told of progress, and none fails. The author of a name's binding is the one of the command's
   environment. `TESSR_MINT_RETRY_SECONDS=0` ends a mint, an adoption and a `tessr sync` at the eighth lost attempt when the

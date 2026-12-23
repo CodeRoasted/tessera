@@ -437,10 +437,12 @@ wrong.
 
 **What travels.** The body of a request holds `environment`, the client's variables, and `worktree`, its working tree.
 
-- The client leaves out `PWD`, `OLDPWD`, `SHLVL` and `_`, which a shell changes at each step; `GIT_AUTHOR_DATE` and
-  `GIT_COMMITTER_DATE`, since git gives each commit's hook a new date and nothing that Tessera writes holds one; and
-  `GIT_INDEX_FILE`, which `index_file` stands for. It writes `GIT_DIR` and `GIT_WORK_TREE`, where set, as the absolute
-  folders that git found.
+- The client leaves out `PWD`, `OLDPWD`, `SHLVL` and `_`, which a shell changes at each step; `GIT_COMMITTER_DATE`, since
+  Tessera's commits have a date of their own; and `GIT_INDEX_FILE`, which `index_file` stands for. It writes `GIT_DIR`
+  and `GIT_WORK_TREE`, where set, as the absolute folders that git found.
+- **The engine sets `GIT_AUTHOR_DATE` aside.** Git gives each commit's hook a new one, and each commit would be a new
+  environment. So it is no part of the environment, and one git alone gets it: the one that names the signer of a Ledger
+  act, whose date the act records (UGD-17.9.1).
 - A request that needs them and lacks one is refused. `shutdown`, the engine's status, reading or setting the MCP
   door's switch, and a knowledge folder's engine run no git, and need neither. The door's admission needs both: it reads
   the configuration, and starts the session's fetch.
@@ -504,7 +506,7 @@ name: it sends `PATH`, `HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`, and on Wi
   its files, and what is declared stays true of its id. So a command can be answered from an object that git, alone,
   would say is missing.
 - Time. A command can wait behind another's work, and a fetch whose 5 s pass in the queue then fails.
-- A clean filter that reads one of the variables that the client leaves out.
+- A clean filter that reads the author's date, or one of the variables that the client leaves out.
 
 **What it costs.** Measured on 2026-12-23, on an AMD Ryzen 7 7800X3D under WSL2 at load 37 to 39, save where a line says
 inferred.
