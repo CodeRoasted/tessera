@@ -2096,7 +2096,7 @@ class Undecided:
     one the judged tree declares (`branch`), whose declaration has not landed yet; None for an item only a landed
     declaration leaves undecided, a citation of a number its initialisation does not adopt: a declaration decides
     those (ADR-8.2). `bump`, what decides it while a schema bump waits, since `tessr setup converge` waits for the
-    landing (ADR-8.2); None for a refusal, whose own `next:` stands."""
+    landing (ADR-8.2); None for any other refusal, whose own `next:` stands."""
 
     found: str
     landed: str
@@ -2109,16 +2109,26 @@ class Undecided:
     bump: str | None = None
 
 
-def _refusal(exc: TesseraError) -> Undecided:
+def _reused_next(key: str, history: dict[str, Any]) -> str:
+    """The keys that declare reused each number of a history read's report (`converge.HistoryReport.to_json`), which it
+    gave to two documents, with the commit that deleted the first."""
+    told = [f'registries.{key}.reused.{int(item["id"].rpartition("-")[2])} = "{item["commits"][0]}"'
+            for item in history["numbers"]]
+    return f"set {' and '.join(told)} in the commit of the schema bump"
+
+
+def _refusal(exc: TesseraError, key: str) -> Undecided:
     """A refusal convergence would make, decided the same way wherever the registry is declared: a file stating a
     number at or below the prefix's floor by a name stating none, adopted once the ledger exists (AC-134); any other
     by its own `next:`. A history read's refusal is found whole, every finding and the `history:` line (ADR-5.2).
-    The findings found are also carried as data (`wrapped`), so that the debt record names the stop's cause."""
+    The findings found are also carried as data (`wrapped`), so that the debt record names the stop's cause. While a
+    schema bump waits, a number given to two documents is declared reused in the bump's commit: the horizon waits too."""
     first = exc.diagnostics[0]
     if first.code in ("E-HISTORY-NUMBER", "E-HISTORY-REUSED"):
         wrapped = tuple(exc.diagnostics)
         return Undecided("; ".join(wrapped_finding(diag) for diag in wrapped), first.next, first.next,
-                         exc.diagnostics[-1].after, wrapped)
+                         exc.diagnostics[-1].after, wrapped,
+                         _reused_next(key, exc.extra["history"]) if first.code == "E-HISTORY-NUMBER" else None)
     found = wrapped_finding(first)
     if first.code == "E-ADOPT-FLOOR" and LOCATOR_MARK not in first.location:
         remedy = (f"rename {operand(first.location)} to a name stating no number and land it, then converge and adopt the "
@@ -2247,7 +2257,7 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
                 created = naming.creation(git, index, state, tree, view.floors.get(state.names.prefix),
                                           state.coordinate) if creation is None else creation()
             except TesseraError as exc:
-                undecided[key] = _refusal(exc)
+                undecided[key] = _refusal(exc, key)
                 heads[key] = None
             else:
                 if created is not None:
@@ -2275,12 +2285,12 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
         registry = state.registries[key]
         refusal = prefix_error(key, registry.prefix, guarded)
         if refusal is not None:
-            undecided[key] = _refusal(refusal)
+            undecided[key] = _refusal(refusal, key)
             continue
         evidence = None if shown else absent_evidence(git, index, state, registry, view.floors.get(registry.prefix),
                                                       cleared_counter(git, state, registry.prefix))
         if evidence is not None:
-            undecided[key] = _refusal(absent_refusal(git, state, registry, evidence))
+            undecided[key] = _refusal(absent_refusal(git, state, registry, evidence), key)
             continue
         try:
             first = initial(git, index, registry, tree, view.floors.get(registry.prefix), base, state.horizon,
@@ -2288,7 +2298,7 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
         except TesseraError as exc:
             if exc.diagnostics[0].code == "E-RESOLVE-SHALLOW" and shallow is None:
                 shallow = exc.diagnostics[0]
-            undecided[key] = _refusal(exc)
+            undecided[key] = _refusal(exc, key)
             continue
         projected[key] = first
         heads[key] = first.head()
