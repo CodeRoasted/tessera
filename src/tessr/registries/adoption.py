@@ -309,8 +309,8 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
 @dataclass(frozen=True)
 class Withheld:
     """A candidate the hook's adoption leaves to a person (ADR-5.2, AC-30): every candidate of a registry holding an
-    unbound entry (`unbound`, those entries' ids), a candidate git proves to be an exact move of a retired entry's file
-    (`retired`, moved from `moved_from`), and, where the clone lacks the history that proof reads, every candidate of
+    unbound entry (`unbound`, those entries' ids), a candidate git proves to be an exact move of the file of a retired
+    entry (`retired`) or of another registry's entry (`moved`), either moved from `moved_from`, and, where the clone lacks the history that proof reads, every candidate of
     the registry (`unproven`, why: `shallow` or `grafts`), a candidate at a path the ledger once recorded for an
     entry pending in the tree (`pending`, that entry's id): its earlier file, which a relink binds again; a candidate
     whose name or first line states a pending entry's id (`states`, that id, listed as `"pending": [<id>]`,
@@ -325,6 +325,7 @@ class Withheld:
     path: str
     unbound: tuple[str, ...] = ()
     retired: str | None = None
+    moved: str | None = None
     moved_from: str | None = None
     unproven: str | None = None
     pending: str | None = None
@@ -346,6 +347,8 @@ class Withheld:
             out["unbound"] = list(self.unbound)
         elif self.retired is not None:
             out.update({"retired": self.retired, "from": self.moved_from})
+        elif self.moved is not None:
+            out.update({"moved": self.moved, "from": self.moved_from})
         else:
             out["unproven"] = self.unproven
         return out
@@ -370,8 +373,8 @@ def plan_unregistered(state: DesiredState, tree: Tree, judgements: dict[str, Jud
                       in_flight: dict[str, list[str]] | None = None) -> tuple[dict[str, AdoptionPlan], list[Withheld]]:
     """Every candidate `check`'s C3 refuses in `tree` (`unregistered_candidates`): what the commit hook's adoption
     adopts, less every candidate an existing entry may own, withheld (ADR-5.2): the whole registry while it
-    holds an unbound entry, or while the clone lacks the history that judges it, and each exact move of a retired
-    entry's file; less every candidate whose name states an id of another numbering (`states_foreign`), withheld; and less every candidate of a registry of `in_flight`, whose `storage` table the committed
+    holds an unbound entry, or while the clone lacks the history that judges it, and each exact move of
+    the file of an entry that does not follow it (`Judgement.moved_files`); less every candidate whose name states an id of another numbering (`states_foreign`), withheld; and less every candidate of a registry of `in_flight`, whose `storage` table the committed
     configuration changes, withheld with the candidates that configuration gives it, its value (ADR-8.2), each once
     per registry. The withheld candidates come back in path order."""
     in_flight = in_flight or {}
@@ -387,7 +390,7 @@ def plan_unregistered(state: DesiredState, tree: Tree, judgements: dict[str, Jud
                         if entry.state == UNBOUND)
         unproven = judgement.shallow_reason or judgement.unproven
         for member in members:
-            moved = judgement.retired_moves.get(member)
+            moved = judgement.moved_files.get(member)
             earlier = judgement.earlier_files.get(member)
             stating = judgement.stated_pending.get(member)
             foreign = states_foreign(registry, member)
@@ -402,8 +405,9 @@ def plan_unregistered(state: DesiredState, tree: Tree, judgements: dict[str, Jud
             elif unproven is not None:
                 withheld.append(Withheld(key, member, unproven=unproven))
             elif moved is not None:
-                withheld.append(Withheld(key, member, retired=moved.entry_id,
-                                         moved_from=registry.repo_path(moved.row.locator)))
+                withheld.append(Withheld(key, member, retired=moved.entry.entry_id if moved.retired else None,
+                                         moved=None if moved.retired else moved.entry.entry_id,
+                                         moved_from=moved.recorded))
             else:
                 chosen.setdefault(key, {})[member] = None
     withheld.sort(key=lambda item: item.path.encode("utf-8", "surrogateescape"))

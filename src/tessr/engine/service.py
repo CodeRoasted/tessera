@@ -76,7 +76,7 @@ from ..registries.allocator import (Allocator, ConvergenceRefusal, Fetched, Firs
                                     Trusted, Wanting, nobody_told)
 from ..registries.allocator import advance as allocator_advance, advances as allocator_advances
 from ..registries.entries import (BOUND, FOLLOWED, OTHER_KIND, RELINKED, SHALLOW, UNBOUND, EntryState, Judgement,
-                                  final_removals, judge, keys_seen, relink_path, removing_commit, shallow_error,
+                                  final_removals, judge, judge_all, keys_seen, relink_path, removing_commit, shallow_error,
                                   stated_numbers)
 from ..registries.history import first_parent_of
 from ..registries.index import IN_FLIGHT, DerivedIndex, nodes_key
@@ -7310,7 +7310,7 @@ class Service:
         git = self.git.with_index(index_file)
         tree = IndexTree(git, STAGED, head_commit(git))
         tree.prepare(state.registries.values())
-        judgements = {key: judge(git, registry, heads[key], tree, self.index) for key, registry in state.registries.items()}
+        judgements = judge_all(git, state.registries, heads, tree, self.index)
         plans, withheld = adoption.plan_unregistered(state, tree, judgements,
                                                      self._storage_in_flight(state, git, tree, heads))
         missing = frozenset(key for key in plans if key not in fetched)

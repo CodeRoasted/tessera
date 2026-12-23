@@ -79,7 +79,7 @@ from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHER
                                  TesseraError, operand, quoted)
 from ..foundation.gitio import Git, failed, kept_property
 from ..foundation.runtime import held_clone_id
-from ..foundation.wire import FETCH_NEXT, build_digest, above_view as above_view_words, retired_move, wrapped_finding
+from ..foundation.wire import FETCH_NEXT, build_digest, above_view as above_view_words, moved_file, wrapped_finding
 from ..registries import history, ledger
 from . import horizon
 from ..registries.adoption import (name_notice, numbered_off_template, off_template, off_template_error, portability_error, renamed,
@@ -92,7 +92,7 @@ from ..registries import drafted, moves as moving
 from ..registries.drafted import lines_of as drafted_lines
 from ..registries.adoption import owning_registry
 from ..registries.drafts import Draft, granted_all as granted_drafts, stated as stated_drafts
-from ..registries.entries import (BOUND, FOLLOWED, PENDING, recorded_at, RELEASED, RELINKED, REMOVED, RETIRED, SHALLOW, UNBOUND, EntryState, Judgement, judge,
+from ..registries.entries import (BOUND, FOLLOWED, PENDING, recorded_at, RELEASED, RELINKED, REMOVED, RETIRED, SHALLOW, UNBOUND, EntryState, Judgement, judge, judge_all,
                                   final_removals, landed_removals, released_error, admitted, removal_admitted, citers, landed_clause, landed_pending, pending_next, places, removed_error, removing_commit, shallow_error,
                                   sole_candidate, unbound_error)
 from ..registries.index import DerivedIndex
@@ -2256,7 +2256,7 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
         return Projection(heads, projected, undecided, drafted=overlay, shielded=shielded)
     drafted_members = {member for _, _, member in moves.named_drafts}
     tree.prepare(state.registries.values())
-    judgements = {key: judge(git, registry, heads[key], tree, index) for key, registry in state.registries.items()}
+    judgements = judge_all(git, state.registries, heads, tree, index)
     table = citation_table(git, tree, state, index, judgements,
                            list(state.former_prefixes()))
     held: dict[str, frozenset[str]] = {}
@@ -2864,7 +2864,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
                         ) -> list[Diagnostic]:
     """C3 for one registry (the caller decides by tree kind); a file whose name the template refuses, or whose name is
     not portable, is that defect's one error (`E-FORM-NAME`, `E-FORM-PORTABLE`), since it cannot be adopted as named.
-    A file git proves to be an exact move of a retired entry's file is named as that file, its `next:` the move back
+    A file git proves to be an exact move of the file of an entry that does not follow it is named as that file, its `next:` the move back
     alone, `git mv <path> <its recorded path>` (AC-29, ADR-26.2.24.7): the adoption under a new number is no route the
     line offers. A candidate stating the number of an Entry the Ledger holds gets what `holder` gives
     (`stated_holder_next`). A candidate stating a number above the counter of this clone's ledger view, in a clone of a remote, may
@@ -2982,12 +2982,11 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
         if outcome.kind == REFUSED or portability_error(registry, member, files) is not None:
             continue
         message = f"the file is a candidate of registry {registry.key} and no ledger row resolves to it"
-        retired = judgement.retired_moves.get(member)
-        if retired is not None:
-            recorded = registry.repo_path(retired.row.locator)
+        moved = judgement.moved_files.get(member)
+        if moved is not None:
             add(member, Diagnostic("E-ENTRY-UNREGISTERED", member, message, "every candidate an entry",
-                                   retired_move(retired.entry_id, recorded),
-                                   f"git mv {operand(member)} {operand(recorded)}", path=member))
+                                   moved_file(moved.entry.entry_id, moved.recorded, moved.retired),
+                                   f"git mv {operand(member)} {operand(moved.recorded)}", path=member))
             continue
         foreign = states_foreign(registry, member)
         add(member, finding(member, message + (FOREIGN_SAID.format(id=foreign) if foreign is not None else ""),
@@ -4898,11 +4897,13 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
             memo[slot] = judge(git, registry, heads[registry.key], judged, index)
         return memo[slot]
 
-    if projection.judgements is not None and projection.table is not None:
-        memo.update({(key, id(tree)): judgement for key, judgement in projection.judgements.items()})
-        table = projection.table
     tree.prepare(state.registries.values())
-    judgements = {key: judge_tree(registry, tree) for key, registry in state.registries.items()}
+    judgements = projection.judgements
+    if judgements is None:
+        judgements = judge_all(git, state.registries, heads, tree, index)
+    elif projection.table is not None:
+        table = projection.table
+    memo.update({(key, id(tree)): judgement for key, judgement in judgements.items()})
     if projection.table is None:
         table = citation_table(git, tree, state, index, judgements,
                                list(state.former_prefixes()))

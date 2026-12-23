@@ -90,6 +90,18 @@ class EntryState:
         return self.path if self.key is None else f"{self.path}{LOCATOR_MARK}{self.key}"
 
 
+@dataclass(frozen=True)
+class MovedFile:
+    """The Entry whose file git proves a candidate to be an exact move of, and the path the Ledger records it at."""
+
+    entry: EntryState
+    recorded: str
+
+    @property
+    def retired(self) -> bool:
+        return self.entry.state == RETIRED
+
+
 @dataclass
 class Judgement:
     """A registry judged in one tree: every row's state, its candidates (files, or a file registry's row
@@ -107,15 +119,15 @@ class Judgement:
     shallow_reason: str | None = None
     rows: RowTable | None = None
     data: bytes | None = None
-    retired_moves: dict[str, EntryState] = field(default_factory=dict)
+    moved_files: dict[str, MovedFile] = field(default_factory=dict)
+    """Each unregistered candidate git proves to be an exact move of the file of an Entry that does not follow it
+    (ADR-5.2): a retired Entry of this registry, or an unbound or retired Entry of another one (`judge_all`)."""
     earlier_files: dict[str, EntryState] = field(default_factory=dict)
     stated_pending: dict[str, EntryState] = field(default_factory=dict)
     """Each unregistered candidate that states a pending entry's id, by the number its name gives or the id of its
     first line, `# <id> — <title>` as `tessr mint` writes it: that entry's file, which a relink binds (ADR-26.2.24.7)."""
     """Each unregistered candidate at a path the ledger once recorded for an entry pending in the judged tree: that
     entry's earlier file, which an earlier build's relink moved its row away from (ADR-5.2)."""
-    """Each unregistered candidate git proves to be an exact move of a retired entry's file, with that entry
-    (ADR-5.2); read only where the registry holds an unregistered candidate."""
     staged_moves: dict[int, str] = field(default_factory=dict)
     """Each entry unbound in the working tree whose file the index alone moves exactly, by number, with the path the
     move lands on: the commit of the index alone binds it (ADR-8.2), which its `E-ENTRY-UNBOUND` names."""
@@ -492,8 +504,34 @@ def _retired_moves(git: Git, registry: Registry, rows: tuple[Row, ...], retired:
     unregistered = set(judgement.unregistered)
     for row in retired:
         current = tracks[registry.repo_path(row.locator)].current
-        if current is not None and current in unregistered and current not in judgement.retired_moves:
-            judgement.retired_moves[current] = judgement.entries[row.number]
+        if current is not None and current in unregistered and current not in judgement.moved_files:
+            judgement.moved_files[current] = MovedFile(judgement.entries[row.number], registry.repo_path(row.locator))
+
+
+def judge_all(git: Git, registries: dict[str, Registry], heads: dict[str, LedgerHead | None], tree: Tree,
+              index: DerivedIndex) -> dict[str, Judgement]:
+    """Every registry judged in `tree` (`judge`), then each unregistered candidate of one named as the file of another's
+    Entry where git proves the exact move (ADR-5.2). History is read for that only where one registry of documents holds
+    an Entry whose file is gone and another holds a candidate."""
+    judgements = {key: judge(git, registry, heads[key], tree, index) for key, registry in registries.items()}
+    for key, registry in registries.items():
+        judgement = judgements[key]
+        others = {member: other for other in judgements.values()
+                  if other.registry.key != key and not other.registry.is_file
+                  for member in other.unregistered if member not in other.moved_files}
+        lost = [entry.row for entry in judgement.entries.values() if entry.path is None and entry.row.locator
+                and entry.state in (UNBOUND, RETIRED) and not entry.row.locator.startswith(LOCATOR_MARK)]
+        if registry.is_file or not others or not lost or history_gap(git, tree.commit, registry.horizon) is not None:
+            continue
+        rows = tuple(row for row in judgement.head.rows if row.state not in VACATED)
+        _, tracks = _tracks(git, registry, rows, lost, tree, index, tuple(sorted(
+            {other.registry.path for other in others.values()})), frozenset(others))
+        for row in lost:
+            recorded = registry.repo_path(row.locator)
+            current = tracks[recorded].current
+            if current in others:
+                others[current].moved_files.setdefault(current, MovedFile(judgement.entries[row.number], recorded))
+    return judgements
 
 
 def proven_path(git: Git, registry: Registry, rows: tuple[Row, ...], row: Row, tree: Tree, index: DerivedIndex,
@@ -512,18 +550,20 @@ def proven_path(git: Git, registry: Registry, rows: tuple[Row, ...], row: Row, t
 
 
 def _tracks(git: Git, registry: Registry, rows: tuple[Row, ...], wanted: list[Row], tree: Tree,
-            index: DerivedIndex) -> tuple[list[Registry], dict[str, history.Track]]:
+            index: DerivedIndex, beside: tuple[str, ...] = (), reached: frozenset[str] = frozenset()
+            ) -> tuple[list[Registry], dict[str, history.Track]]:
     """The declarations whose storage the rows' locators are read below (the registry, then each former directory
     declaration, newest first) and every plain locator's track in the judged tree, by repository path; the untracked
-    candidates of a working tree are hashed only when a track of `wanted` reaches the index."""
+    candidates of a working tree are hashed only when a track of `wanted` reaches the index. A track may also land on a
+    path of `reached`, in the storages `beside`: other registries' candidates."""
     formers = [former for former in former_declarations(git, registry, tree) if not former.is_file]
     declarations = [registry, *formers]
-    storage_paths = tuple(dict.fromkeys(declaration.path for declaration in declarations))
+    storage_paths = tuple(dict.fromkeys([*(declaration.path for declaration in declarations), *beside]))
     plain = [row for row in rows if not row.locator.startswith(LOCATOR_MARK)]
     locators = sorted({declaration.repo_path(row.locator) for declaration in declarations for row in plain})
 
     def is_candidate(path: str) -> bool:
-        return any(declaration.follows(path) for declaration in declarations)
+        return path in reached or any(declaration.follows(path) for declaration in declarations)
 
     tracks = {locator: history.Track() for locator in locators}
     forms = history.BlobForms(git)
@@ -1220,11 +1260,11 @@ def sole_candidate(registry: Registry, judgement: Judgement, entry: EntryState) 
     """The one unregistered candidate of the judged tree that could be the unbound `entry`, by the rule
     `E-ENTRY-UNREGISTERED`'s `next:` names an entry with (AC-30): its name or row states the entry's number, or states
     none while the entry is its registry's only unbound one; None when no candidate or several could be. A candidate
-    the tree names as another entry's file (a retired entry's move, a pending entry's earlier file) is none."""
+    the tree names as another entry's file (`moved_files`, a pending entry's earlier file) is none."""
     alone = sum(1 for other in judgement.entries.values() if other.state == UNBOUND) == 1
     found = []
     for member in judgement.unregistered:
-        if member in judgement.retired_moves or member in judgement.earlier_files:
+        if member in judgement.moved_files or member in judgement.earlier_files:
             continue
         if registry.is_file:
             row = judgement.rows.find(registry.locator(member)[len(LOCATOR_MARK):])

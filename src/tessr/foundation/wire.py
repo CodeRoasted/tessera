@@ -498,16 +498,16 @@ def above_view(counter: int) -> str:
     return f"above this clone's ledger view at counter {counter}; it may have been granted"
 
 
-def retired_move(entry_id: str, recorded: str) -> str:
-    """The words for a candidate git proves to be an exact move of a retired entry's file (ADR-5.2): the `found` of
+def moved_file(entry_id: str, recorded: str, retired: bool) -> str:
+    """The words for a candidate git proves to be an exact move of the file of an entry that does not follow it (ADR-5.2): the `found` of
     `check`'s finding (AC-29) and the reason the hook withholds it (AC-30) say it in these words."""
-    return f"the file of {entry_id}, retired, moved from {recorded}"
+    return f"the file of {entry_id}, {'retired, ' if retired else ''}moved from {recorded}"
 
 
 def withheld_reason(item: dict[str, Any]) -> str:
     """Why an adoption withheld a candidate (AC-30, ADR-5.2), from its `withheld` item: the pending entry its name or
     first line states (`"pending": [<id>]`), the pending entry whose earlier file it is, the unbound entries its
-    registry holds, the retired entry whose file it is, the `storage` table the commit changes, or the history the
+    registry holds, the entry whose file it is, moved, the `storage` table the commit changes, or the history the
     clone lacks to tell; or the id of another numbering its name states (`"states"`, ADR-5.2), with the way to adopt it.
     Every reason is written in the one form, `withheld<TAB><path><TAB>(<reason>)` (ADR-26.2.24.11)."""
     if "states" in item:
@@ -521,8 +521,8 @@ def withheld_reason(item: dict[str, Any]) -> str:
         return f"the earlier file of {item['pending']}, pending"
     if "unbound" in item:
         return f"{item['registry']} holds unbound {', '.join(item['unbound'])}"
-    if "retired" in item:
-        return retired_move(item["retired"], item["from"])
+    if "retired" in item or "moved" in item:
+        return moved_file(item.get("retired") or item["moved"], item["from"], "retired" in item)
     why = "this clone is shallow" if item["unproven"] == "shallow" else "this repository holds info/grafts"
     return f"git cannot prove which entry it is: {why}"
 
