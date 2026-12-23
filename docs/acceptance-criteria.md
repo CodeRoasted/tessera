@@ -15377,15 +15377,28 @@ an older commit. The wanted ones come from a clone that holds every object.
   and so does the one that refused.
 - **A ref that git cannot read.** The file of `HEAD`'s branch, of the Default branch, of a Ledger and of a Scope's tip
   is left empty, then holds a word. `check` of each tree that reads it, and `status`, are `E-GIT`. So is the commit hook
-  where the staged tree and the working tree hold no configuration file and the commit of `HEAD`, or its `.tessera`
-  tree, was taken away. A repository with no commit yet, a detached `HEAD` and a remote's `HEAD` that names a pruned
-  branch answer as before.
+  where the staged tree and the working tree hold no configuration file and the commit of `HEAD`, its tree, or its
+  `.tessera` tree, was taken away or left as an empty file. A repository with no commit yet, a detached `HEAD` and a
+  remote's `HEAD` that names a pruned branch answer as before.
 - **Each `next:` repairs its case**, run as printed, and the wanted answers follow: for a blob, a tree and a commit in a
   partial clone and in a whole one, `origin` being a path and a URL; in a `--shared` clone and in one with no remote,
-  with a repository that holds the object in the place that the line says; for an empty file of an object; for the only
-  pack of a clone, damaged in its middle, then in its index; for a damaged multi-pack-index; for a lost tree whose
-  failure names only its commit; in a Scope's store; and for each ref above. The clone's configuration is the same bytes
-  as before.
+  with a repository that holds the object in the place that the line says; for an empty file of an object; for a lost
+  tree whose failure names only its commit; in a Scope's store; for each ref above; and for the commit hook, which then
+  says what it said before the loss. The clone's configuration is the same bytes as before.
+- **A damaged pack is repaired in one turn.** It is the only one of a clone that has a commit of its own, which no
+  remote holds. It is damaged near its start, in its middle and near its end, each time outside the objects of that
+  commit, then cut to two thirds, then changed in its last bytes. Its index is left empty, then damaged near its end.
+  The wanted answers follow one `next:`, from `origin`, and from a repository in the place that the line says. With no
+  repository, every object that git could still read after the damage is in the store, those of the commit that no
+  remote holds included. Where the pack was cut, every object before the cut is.
+- **A damaged multi-pack-index**, whose second half, then every byte, is zero, is `E-GIT` or changes no answer. Its
+  `next:` repairs the clone, whether git names it or not. So it does, in two turns at most, where an object was also
+  taken away or left empty, and, with a git that writes them, for a chain of multi-pack-indexes.
+- **`next:` takes nothing away for good.** After each of these lines, every file that it took out of its place is in the
+  git directory with the same bytes, save a multi-pack-index, the index of a whole pack and a Scope's store.
+- **A broken `HEAD`.** `next:` names the file of the branch that the file of `HEAD` names, through another symbolic ref
+  too, and never `HEAD`'s own. Where `HEAD` holds `ref: refs/../config` or `ref: refs/heads/../../config`, it names no
+  file and gives `git symbolic-ref HEAD`. With no reflog of the branch, the id is the last of `HEAD`'s.
 - **What the clone prints is dropped.** A `git` first on `PATH` changes the bytes, never the length, of what each object
   command prints when it runs in the clone. The partial clones still give the wanted answers.
 - **An absent path is an answer.** A path that no tree holds, one below a file, a submodule's, one below a submodule's,
