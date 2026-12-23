@@ -29,7 +29,7 @@ run takes ten minutes at most.
 
 | File | What it is |
 |---|---|
-| `pass-*` | Every rule is kept, and each promise named on its `INVARIANTS` line holds |
+| `pass-*` | Every rule is kept, and each promise named on its `INVARIANTS` line must hold |
 | `broken-*` | One rule is taken away, and the promise named breaks. The script also runs it with the rule kept, and that run passes |
 | `spare-*` | One rule is taken away, and the promises hold all the same: another rule covers them |
 | `trace-*` | Every rule is kept, and the promise breaks: a limit of the design. A `trace-reach*` is no fault: it shows that a passing run is not empty |
