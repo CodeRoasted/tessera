@@ -44,7 +44,8 @@ Status: running
 ## Failures of the suite in this container
 
 11 of the last 4,120 tests failed in the coverage run. None shows a defect of `tessr`:
-- 3 by time, on a machine loaded four times over (AC-244, AC-245, AC-287's 5 s bound, which took 10.4 s): being run again with less load.
+- 2 by time, on a machine loaded three to four times over. AC-287's 5 s bound took 10.4 s, and passed when run again. AC-245's 2 s bound was missed by 0.1 to 0.5 s when run again at a load of 12; it waits for a quiet machine.
+- 1 because AC-244 contradicts itself: question 8.
 - 4 of `test_doorlog.py` (AC-271): the container runs as root, for whom no directory is unwritable. The test should not depend on it: with the suite's audit.
 - 4 of `test_install.py`: `uv` refuses the certificate of this container's proxy, and `npm ci` crashes here. Not a verdict on the install steps: only GitHub's runners say.
 
@@ -104,6 +105,7 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 ### Open
 
 7. A killed engine's `git push` goes on, and can land after the client read the state (run; the late number is not granted again). No record states it. **Recommendation:** ADR-3.3.3 states it as a limit: no client can call back a push that the remote may already hold.
+8. AC-244 contradicts itself, and its test fails on a slow machine for that reason (3 of 3 runs here, the log read in 2). It allows "at most three lines in any 60 s", and it asks for one line for each admitted request whose body is cut short. During the flood the engine writes its two count lines, and two `tessr status` that were cut short write one each: four. The engine did what both clauses say. **Recommendation:** "the log gains at most three lines about the shortage and the closed connections in any 60 s", and the test counts those alone.
 
 ## Changes outside the files owned
 
