@@ -33,7 +33,7 @@ from .. import API_VERSION, product_version, quantity
 from ..citations import identity, scanpool, scopes
 from ..config.config import REGISTRIES_FILE, McpPolicy
 from ..foundation import environment as environments
-from ..foundation import gitio
+from ..foundation import denied, gitio
 from ..foundation.environment import Caller, Environment, caller, serve_callers
 from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, TesseraError, fail, sent
 from ..foundation.wire import DEBT_ANSWERS as DECLARE_ANSWERS
@@ -1260,6 +1260,9 @@ def _failed_payload(exc: Exception, progress: Progress, engine: Engine) -> tuple
     refused = limits.refusal(exc)
     if refused is not None:
         return 503, _exhausted_payload(refused, progress)
+    another = denied.under(engine.service.runtime.dir, exc) if engine.environments is not None and isinstance(exc, OSError) else None
+    if another is not None:
+        return 503, {"error": another.to_json(), "exit": another.exit_code}
     if no_room(exc):
         return 503, _full_payload(exc, progress, engine.service.worktree)
     return 500, _internal_payload(progress)
@@ -1596,6 +1599,9 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
                              clone: str | None) -> tuple[int, dict[str, Any]]:
             """The answer of a request whose environment is entered (`Engine.asked_by`)."""
             _fields(method, self.path, body)
+            if engine.environments is not None and (self.path == "/v1/check" or _served(method, self.path).cls != READ_ROW) and (
+                    method, self.path) not in OF_NO_ENVIRONMENT:
+                denied.readable(engine.service.git)
             self.told_beside = engine.told_beside(method, self.path, body)
             if door == MCP_DOOR:
                 engine._admitted(str(self.headers.get(CLIENT_HEADER, "")))
@@ -1862,6 +1868,7 @@ def _serve(service: Service | KnowledgeService, settings: Settings, serves: str,
         return 1
     server: _Server | None = None
     try:
+        denied.forget_engine(runtime.endpoint_path)
         prepared()
         engine = Engine(service, secrets.token_hex(KEY_BYTES),
                         (runtime.clone_id(), runtime.git_dir), settings.idle_seconds,

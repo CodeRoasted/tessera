@@ -172,9 +172,15 @@ def temporary_folder() -> str:
     return system_temporary_folder()
 
 
+def may(path: str | os.PathLike[str], way: int) -> bool:
+    """Whether the system lets this process use `path` in that way. `os.access` alone asks it of the real account, which is not
+    the one that a setuid program runs as."""
+    return os.access(path, way, effective_ids=os.access in os.supports_effective_ids)
+
+
 def _writable(folder: str) -> bool:
     """Whether the account this process acts as, its effective one, may make a file in `folder`."""
-    return os.path.isdir(folder) and os.access(folder, os.W_OK | os.X_OK, effective_ids=os.access in os.supports_effective_ids)
+    return os.path.isdir(folder) and may(folder, os.W_OK | os.X_OK)
 
 
 def system_temporary_folder() -> str:

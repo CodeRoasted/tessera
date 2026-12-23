@@ -60,7 +60,7 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnosti
 from ..foundation import gitio, wire
 from ..foundation import objectview
 from ..foundation.gitio import Git, Memo, failed
-from ..foundation import trust
+from ..foundation import denied, trust
 from ..foundation.opened import is_root, make_folder, reach, refuse_linked
 from ..foundation.runtime import Runtime, Unwritten, leads_to_file, remove, remove_folder, said, write_atomic
 from ..foundation.runtime import rewrite as rewrite_file
@@ -2042,6 +2042,8 @@ class Service:
         names, whose Ledger is created despite ADR-2.2's evidence, with its notice. No apply reaches here from a
         drafting tree (ADR-34.2.9): each command that would apply one is refused `E-DRAFT-SHARED` first, and the
         Ledger's writers refuse it again (`movesfile.guard_shared`)."""
+        if apply:
+            denied.before_ledger(self.git, state.local_mode)
         allocator = self.allocator(state)
         try:
             heads = allocator.local_view() if fetched else allocator.fetch()
@@ -2516,6 +2518,8 @@ class Service:
         again, as `--fetched` judges it, under the first's stamp, and that second judgement alone is answered,
         `"fetched": "run"`; else the first is. The staged tree's answer carries `sync`, the count of
         `notice[sync]` (ADR-26.2.7), when the default branch states a number above a ledger in the view."""
+        if hook:
+            denied.writable(self.git)
         if not hook:
             return self._check(tree_label, changed, index_file, overlay, units, propose, fetched, refresh, files, first,
                                history)
@@ -4353,6 +4357,7 @@ class Service:
         if plan_only:
             return {"mode": "remote", "command": ledger.fetch_command(located.remote, located.default_branch),
                     **self._repaired_lines(located, plan=True), "configuration": self._fetched_configuration()[1]}
+        denied.before_ledger(self.git, False)
         moved = self._fetch_all(located, "tessr system fetch", repair=True)
         state, configuration, _ = self._fetched_configuration()
         return {**rebuilt, **moved.answer(state.ledger_keys()), "configuration": configuration}
@@ -4622,7 +4627,7 @@ class Service:
                         self._check_title(reg, requests[index].title)
                         self._check_count(reg, groups.get(request.registry, []) + members[:count])
                         if reg.is_file:
-                            refuse_linked([self.worktree / reg.path])
+                            self._may_write([reg.path])
                             renders[reg.key] = self._check_row(reg, requests[index].title,
                                                                planned.setdefault(reg.key, set()))
                 except TesseraError:
@@ -5063,7 +5068,7 @@ class Service:
                                     dates={number: day}, names=bound, author=author)
             return built, (number, built.commit)
 
-        refuse_linked([self.worktree / target])
+        self._may_write([target])
         (number, commit), _ = allocator.write({registry.key: compute}, heads)[registry.key]
         entry_id = registry.entry_id(number)
         try:
@@ -5414,6 +5419,13 @@ class Service:
                        'user.email "<email>"')
         return found.stdout.strip()
 
+    def _may_write(self, paths: list[str]) -> None:
+        """Refuse a command that will write the files `paths` before it takes a number, where a link stands in root's way, or a
+        folder of another account's in any other's (ADR-3.2.2)."""
+        places = [self.worktree / path for path in paths]
+        refuse_linked(places)
+        denied.folders(self.git, places)
+
     def _locator_refusal(self, reg: Registry):
         """What refuses a directory registry's title against the number it would be granted, before the ledger moves: a
         rendered locator that is not portable, `E-MINT-TITLE`; an entry path equal to a tracked path of the
@@ -5427,7 +5439,7 @@ class Service:
             if unportable_error is not None:
                 return unportable_error
             try:
-                refuse_linked([self.worktree / path])
+                self._may_write([path])
             except TesseraError as linked:
                 return linked
             others = tracked.matching(path)
@@ -5874,6 +5886,7 @@ class Service:
             else:
                 with gitio.overlaid(self._read_remote(located, STOP)[1]):
                     judge()
+        denied.before_ledger(self.git, located.local_mode)
         found = None if located.local_mode else self._fetch_all(located, "tessr sync", repair=True)
         state = self.desired()
         floors = self._refuse_sync_floors(state)
@@ -6323,7 +6336,7 @@ class Service:
         paths.update(layout.final_path(grant, number) for key, items in grants.items()
                      for grant, (_, number, _) in zip(items, finals[key])
                      if grant.kind == movesfile.DRAFT and not grant.registry.is_file)
-        refuse_linked(self.worktree / path for path in sorted(paths))
+        self._may_write(sorted(paths))
         layout.edits, layout.stale = edits, stale
         return layout
 

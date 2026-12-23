@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any, Callable, NoReturn
 
 from .. import product_version, quantity
-from ..foundation import trust
+from ..foundation import denied, trust
 from ..foundation.errors import TesseraError
 from ..foundation.gitio import Git
 from ..foundation.lock import exclusive, open_lock
@@ -111,6 +111,8 @@ class DoorLog:
         clone, git_dir = found
         path = git_dir / "tessera" / f"{door}.log"
         try:
+            if denied.looks() and not path.parent.is_dir() and denied.killed(git_dir, [path.parent.name]) is not None:
+                return cls(door, None, "a line that moves .git/tessera was stopped", None, terminal), clone
             make_folder(path.parent, parents=False)
             lock_fd = open_lock(path.with_name(f"{path.name}.lock"))
         except (OSError, TesseraError) as exc:

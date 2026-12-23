@@ -74,6 +74,7 @@ from ..documents.forms import MIGRATED_PAIRS, MISSING_LABEL, outline, supported_
 from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE, FileRow
 from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding, Shape, Sizes, judge_caps, judge_entry,
                                 judge_row_bytes, shape_of, tightens)
+from ..foundation import environment as environments
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
                                  TesseraError, operand, quoted)
 from ..foundation.gitio import Git, failed, kept_property
@@ -5599,7 +5600,7 @@ def _differing_files(git: Git, commit: str, paths: set[str]) -> set[str]:
         if path not in hashed:
             differ.add(path)
             continue
-        mode = "100755" if os.access(git.worktree / path, os.X_OK) else "100644"
+        mode = "100755" if environments.may(git.worktree / path, os.X_OK) else "100644"
         if hashed[path] != committed[path][1] or (modes and mode != committed[path][0]):
             differ.add(path)
     return differ

@@ -104,7 +104,7 @@ def on_path(name: str, path: str | None) -> str | None:
         if not absolute_directory(entry, windows):
             continue
         candidate = os.path.join(entry, f"{name}.exe" if windows else name)
-        if os.path.isfile(candidate) and (windows or os.access(candidate, os.X_OK)):
+        if os.path.isfile(candidate) and (windows or environments.may(candidate, os.X_OK)):
             return candidate
     return None
 
@@ -1404,11 +1404,20 @@ class Git:
     def _unread(self, location: str, said: str, lacked: list[str]) -> ReaderFailed:
         """The request's failure for the object `lacked` (one id, or none where git names none that the store lacks), git
         having `said` why."""
+        refused = self._denied(lacked)
+        if refused is not None:
+            return _refused(refused.diagnostics[0])
         words = f"git said: {' | '.join(line.strip() for line in said.splitlines() if line.strip())}" if said else ""
         named = f"no object {lacked[0]} that git can read" if lacked else ""
         return _refused(Diagnostic("E-GIT", location, "the answer needs an object that this repository cannot read",
                                    f"object {lacked[0]}" if lacked else "every object that the answer needs",
-                                   "; ".join(filter(None, (named, words))) or NO_OUTPUT, self.repair(said, lacked)))
+                                   "; ".join(filter(None, (named, words))) or NO_OUTPUT, opened.repair(self.repair(said, lacked))))
+
+    def _denied(self, lacked: list[str]) -> TesseraError | None:
+        """The refusal where the system denies the store's files that git could not read (ADR-3.2.2): no damage."""
+        from . import denied  # a failure's alone
+
+        return None if self._of_scope else denied.objects(self, self.objects_dir(), lacked)
 
     def repair(self, said: str, lacked: list[str]) -> str:
         """The `next:` that repairs this store (ADR-29.2.5), from what git `said` of its failure and the id in `lacked`, if
@@ -2080,7 +2089,11 @@ class _Reader:
         said = self._said()
         self._close_pipes()
         try:
-            next_action = self._git.repair(said, self._git._lacking(_named_objects(said))[:1])
+            lacked = self._git._lacking(_named_objects(said))[:1]
+            refused = self._git._denied(lacked)
+            next_action = opened.repair(self._git.repair(said, lacked)) if refused is None else refused.diagnostics[0].next
+            if refused is not None:
+                reason = refused.diagnostics[0].found
         except (TesseraError, SpawnRefused):
             next_action = READER_NEXT
         failure = ReaderFailed(f"{reason}; {said}", next_action)

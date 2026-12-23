@@ -13,6 +13,8 @@ import stat
 import subprocess
 import sys
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, BinaryIO, Callable
@@ -23,7 +25,7 @@ from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.lock import held
 from ..foundation.opened import is_root, open_private, read
-from ..foundation import trust
+from ..foundation import denied, trust
 from ..foundation.runtime import (Runtime, Unwritten, leads_to_file, lock_holder_step, log_holder_step, no_room,
                                   no_room_refusal)
 from ..foundation.settings import answer_seconds, engine_settings, mint_retry_seconds
@@ -470,6 +472,9 @@ def _toplevel(cwd: Path) -> tuple[Path, Path] | None:
 
 def _no_repository(cwd: Path) -> TesseraError:
     refused = trust.unfound(cwd)
+    if refused is None and denied.looks():
+        near = trust.nearest(trust.asked_from(cwd, os.environ))
+        refused = denied.nowhere(near.git_dir) if near is not None else None
     if refused is not None:
         return refused
     return fail("E-GIT", str(cwd), "not inside a git working tree", "a git repository", "no repository",
@@ -578,16 +583,50 @@ class Client:
         else:
             if is_root():
                 git_dir = _entered(worktree)
-            self.runtime = Runtime(git_dir if git_dir is not None else Git(worktree).git_dir())
+            git_dir = git_dir if git_dir is not None else Git(worktree).git_dir()
+            with self._told(git_dir / "tessera"):
+                self.runtime = Runtime(git_dir)
         # The engines this client started (`_start`), and the pid of the engine whose answer it last returned
         # (`request`): what a door's log reads to say which engine serves it (UGD-5, the log's `engine` line).
         self.engines_started = 0
         self.answered_by: int | None = None
         # The last overlay encoded (`_encoded`): its items, and their JSON as UTF-8 bytes.
         self._overlay: tuple[tuple[tuple[str, str], ...], bytes] | None = None
+        # The account whose file `engine.json` was when it was last read, or refused (`_own_endpoint`).
+        self._whose: int | None = None
         # This clone's id and its `$GIT_DIR` as `X-Tessera-Git-Dir` names it, which every proof carries (`_send`,
         # ADR-3.2): read at the first request, which draws a copied clone's id.
         self._clone: tuple[str, str] | None = None
+
+    @contextmanager
+    def _told(self, runtime: Path | None = None) -> Iterator[None]:
+        """What another account left in the `tessera/` of the clone refused with its way out (ADR-3.2.2), before the folder is
+        made where a killed line has left its copy."""
+        folder = self.runtime.dir if runtime is None else runtime
+        if self.kb is None and denied.looks() and not folder.is_dir():
+            stopped = denied.killed(folder.parent, [folder.name])
+            if stopped is not None:
+                raise stopped
+        try:
+            yield
+        except PermissionError as refused:
+            another = denied.under(folder, refused) if self.kb is None else None
+            if another is None:
+                raise
+            raise another from None
+
+    def _own_endpoint(self, running: bool) -> tuple[dict[str, Any] | None, bytes | None]:
+        """`_endpoint_read`, `running` telling whether the lock is held. An engine of another account's is sent nothing, and
+        never stopped: refused at once. One that starts in the place of such an engine, ended, deletes its file as soon
+        as it holds the lock (`denied.forget_engine`): so the file is looked at again for `TAKING_SECONDS`."""
+        found = self._endpoint_read()
+        until = time.monotonic() + TAKING_SECONDS
+        while running and self._whose is not None and hasattr(os, "geteuid") and self._whose != os.geteuid():
+            if time.monotonic() > until:
+                raise denied.engine(self.runtime.dir, self._whose)
+            time.sleep(POLL_SECONDS)
+            running, found = self.engine_running(), self._endpoint_read()
+        return found
 
     def _encoded(self, body: dict[str, Any]) -> bytes:
         """A request body's JSON, the bytes `json.dumps` writes. Its `overlay`, the open buffers a door resends with
@@ -624,8 +663,17 @@ class Client:
         """The bytes of `engine.json` now; None when there is none, or it cannot be read, a directory or a link to one
         included."""
         try:
-            return read(self.runtime.endpoint_path, anew=True)[0]
-        except (FileNotFoundError, PermissionError, IsADirectoryError):
+            data, found = read(self.runtime.endpoint_path, anew=True)
+            self._whose = found.st_uid
+            return data
+        except PermissionError:
+            try:
+                self._whose = os.lstat(self.runtime.endpoint_path).st_uid
+            except OSError:
+                self._whose = None
+            return None
+        except (FileNotFoundError, IsADirectoryError):
+            self._whose = None
             return None
 
     def _send(self, endpoint: dict[str, Any], method: str, path: str, body: dict[str, Any] | None,
@@ -665,7 +713,8 @@ class Client:
         key, port = endpoint["key"], endpoint["port"]
         if self._clone is None:
             try:
-                clone_id = self.runtime.clone_id()
+                with self._told():
+                    clone_id = self.runtime.clone_id()
             except Unwritten as refused:
                 if not no_room(refused):
                     raise
@@ -765,6 +814,8 @@ class Client:
         `session`: the engine is started with `--session`, the session start's request, and queues the session's fetch
         of a clone that never fetched its ledgers once it serves, by the rule the session's request follows (ADR-22.2.5)."""
         self._current()
+        if self.kb is None:
+            denied.before_start(self.runtime.dir)
         engine_settings(os.environ)
         env = {key: value for key, value in os.environ.items() if key not in (INDEX_FILE_ENV, environments.AUTHOR_DATE)}
         if self.kb is None:
@@ -819,7 +870,8 @@ class Client:
 
     def engine_running(self) -> bool:
         """The engine lock is the liveness truth: held means an engine serves this clone."""
-        return held(self.runtime.lock_path)
+        with self._told():
+            return held(self.runtime.lock_path)
 
     def refuse_directory(self, running: bool | None = None) -> None:
         """`E-ENGINE-UNREACHABLE` at `engine.json` when a directory stands there, which no engine start and no later look
@@ -933,7 +985,7 @@ class Client:
         if not self.engine_running():
             self._start()
             return None
-        endpoint = self.endpoint()
+        endpoint, _ = self._own_endpoint(True)
         remaining = deadline - time.monotonic()
         if endpoint is None or not keyed(endpoint) or remaining <= 0:
             return None
@@ -985,7 +1037,7 @@ class Client:
                             return UNREACHABLE
                     waker.pause()
                     continue
-                endpoint = self.endpoint()
+                endpoint, _ = self._own_endpoint(True)
                 if endpoint is None:
                     waker.pause()
                     continue
@@ -1091,6 +1143,9 @@ class Client:
 
     def _request(self, method: str, path: str, body: dict[str, Any] | None, start: bool,
                  waker: _Waker) -> tuple[int, dict[str, Any]] | None:
+        if self.kb is None and (method, path) not in OF_NO_ENVIRONMENT and (
+                not is_read(method, path, body) or path == "/v1/check" and (body or {}).get("hook") is True):
+            denied.halfway(Path(self.runtime.git_dir))
         deadline = time.monotonic() + START_TIMEOUT_SECONDS
         first_start: float | None = None
         last_start: float | None = None
@@ -1102,7 +1157,7 @@ class Client:
             running = self.engine_running()
             if running:
                 self.refuse_directory(running)
-            endpoint, before = self._endpoint_read()
+            endpoint, before = self._own_endpoint(running)
             live = endpoint is not None and running
             proven = live and keyed(endpoint)
             stopping = False
@@ -1192,6 +1247,10 @@ ENGINE_FLAGS = ("-P", "-X", "utf8")
 """The interpreter's options of every engine start: `-P` leaves the current directory, the clone's root, off
 `sys.path`, where `-m` would put it first, so a `tessr` package a clone holds is never imported in the installed
 one's place. `-I` would also drop the user's site directory, where `pip install --user` puts Tessera."""
+
+
+TAKING_SECONDS = 0.25
+"""How long the `engine.json` of another account is looked at again before its engine is refused."""
 
 
 def _appending(path: Path) -> BinaryIO:
