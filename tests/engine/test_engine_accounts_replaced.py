@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from support.accounts import ROOT, Accounts, lines, refused
+from support.accounts import PYTHON, ROOT, Accounts, lines, refused
 from support.world import WAIT_SECONDS
 
 IDLE_SECONDS = "3"
@@ -149,6 +149,89 @@ def test_a_clone_put_in_the_place_of_root_s_between_two_gits_of_one_command_runs
     the_program_works(two, clone, ran)
 
 
+# -- no other bytes under an id ----------------------------------------------------------------------------------------
+
+FORGED = "Forged by the user"
+FORGE = """import pathlib, sys, zlib
+path, text = pathlib.Path(sys.argv[1]), sys.argv[2].encode()
+path.parent.mkdir(exist_ok=True)
+path.unlink(missing_ok=True)
+path.write_bytes(zlib.compress(b"blob %d\\0" % len(text) + text))
+"""
+
+
+def forging(two, clone: Path) -> Path:
+    """A clone of the user's, beside `clone`, whose store holds other bytes under the ids of the two documents of the
+    Default branch, each in a file of its own as git writes one: git prints it for that id, and checks no digest. By the
+    notes' other bytes, the line that is not committed is one that was."""
+    decoy = clone.with_name("decoy")
+    two.as_root("cp", "-R", str(clone), str(decoy))
+    two.as_root("rm", "-rf", str(decoy / ".git/tessera"))
+    two.as_root("chown", "-R", f"{two.user}:{two.user}", str(decoy))
+    for path, text in (("docs/dec/DEC-1.md", f"# DEC-1 — {FORGED}\n\n## 1. {FORGED}\n"),
+                       ("docs/notes.md", "# Notes\n\nSee DEC-1.\nSee DEC-1.1.\n")):
+        blob = two.ok(ROOT, two.git_program, "rev-parse", f"origin/main:{path}", cwd=clone)
+        two.ok(two.user, PYTHON, "-I", "-c", FORGE, str(decoy / ".git/objects" / blob[:2] / blob[2:]), text)
+        told = two.ok(two.user, two.git_program, "cat-file", "blob", blob, cwd=decoy)
+        assert told == text.strip(), f"the premise: git prints the other bytes for the id: {told}"
+    return decoy
+
+
+@pytest.mark.parametrize("named", ["GIT_DIR unset", "GIT_DIR set"])
+@pytest.mark.parametrize("call", ["cat-file --batch", "blame"])
+def test_a_clone_exchanged_just_before_git_reads_gives_none_of_its_bytes(two, call, named):
+    # refs: AC-draft-6aa761-1
+    """The `git` on root's `PATH` makes the exchange, then runs the call. In the clone, one line not committed yet cites
+    a section: `check` asks `git blame` of it. The index is empty, so what is read is recorded. The command answers as it
+    does with no exchange, or is refused."""
+    asked = ("check", "--tree", "default") if call != "blame" else ("check",)
+    clone = two.clone(ROOT, folder=shared_folder(two))
+    two.write(ROOT, clone / "docs/dec/DEC-1.md", "# DEC-1 — First\n\n## 1. Context\n\nText.\n")
+    two.write(ROOT, clone / "docs/notes.md", "# Notes\n\nSee DEC-1.\n")
+    for argv in (("add", "docs/dec/DEC-1.md", "docs/notes.md"), ("commit", "-q", "-m", "sections"),
+                 ("push", "-q", "origin", "main")):
+        two.ok(ROOT, two.git_program, *argv, cwd=clone)
+    two.write(ROOT, clone / "docs/notes.md", "# Notes\n\nSee DEC-1.\nSee DEC-1.1.\n")
+    own = two.tessr(ROOT, clone, *asked)
+    two.kill_engines()
+    two.as_root("rm", "-rf", str(clone / ".git/tessera"))
+    decoy = forging(two, clone)
+    exchange = Exchange(two, clone, decoy)
+    program = two.program("reading/git", f"""case "$(ps -o command= -p $PPID)::: $* " in
+*tessr*:::*" {call}"*) if [ -d "{decoy}" ]; then {exchange.move}; fi;; esac
+exec "{two.git_program}" "$@"
+""")
+    env = {**exchange.environment(**({"GIT_DIR": str(clone / ".git")} if named == "GIT_DIR set" else {})),
+           "PATH": f"{program.parent}:{two.path}"}
+    said = [two.tessr(ROOT, clone, *argv, env=env) for argv in (asked, ("find", "dec", "Forged"), ("brief", "DEC-1"))]
+    assert lines(exchange.calls) == ["exchanged"], f"the premise: tessr runs git {call}: {said[0]}"
+    two.no_engine("after its idle time")
+    for one in said:
+        assert FORGED.encode() not in one.out + one.err, f"root's answer holds the user's bytes: {one}"
+    refusal = said[0].code not in (0, 1) and any(code in said[0].out + said[0].err for code in (b"E-ENGINE-UNREACHABLE", b"E-GIT"))
+    assert said[0] == own or refusal, f"another answer than root's own:\n{own}\n{said[0]}"
+    holding = two.as_root("sh", "-c", 'grep -rlF "$1" "$2" || :', "sh", FORGED, str(exchange.aside / ".git/tessera"))
+    assert holding == "", f"records of root's clone hold the user's bytes: {holding}"
+
+
+def test_a_clone_put_in_the_place_of_root_s_runs_nothing_where_root_is_the_effective_account_alone(two):
+    # refs: AC-draft-6aa761-1
+    """The user is the real account, as in a setuid program of root's, and `GIT_DIR` names the clone."""
+    clone = two.scoped(ROOT, shared_folder(two))
+    decoy, ran = hostile(two, clone)
+    exchange = Exchange(two, clone, decoy)
+    env = two.environment(ROOT, GIT_DIR=str(clone / ".git"), TESSR_ENGINE_IDLE_SECONDS=IDLE_SECONDS)
+    said = two.tessr(ROOT, clone, "check", env=env, real=two.user)
+    assert said.code == 1 and b"DEC-999" in said.err, f"root is served: {said}"
+    exchange.now()
+    for argv in (("check",), ("find", "dec", "first")):
+        two.write(two.user, clone / "docs/dec/DEC-1.md", f"# DEC-1 — First\n\nEdited before {argv[0]}.\n")
+        two.tessr(ROOT, clone, *argv, env=env, real=two.user)
+    two.no_engine("after its idle time")
+    assert lines(ran) == [], f"programs of the user's clone ran, by name and account: {sorted(set(lines(ran)))}"
+    the_program_works(two, clone, ran)
+
+
 def test_an_empty_scope_s_store_leads_no_git_of_root_s_to_the_clone(two):
     # refs: AC-draft-6aa761-1
     """A green control on a tool that names the store in `GIT_DIR`. Git goes up from a folder that is no git directory:
@@ -210,8 +293,8 @@ def unchanged(two, outside: Path, before: dict) -> None:
 def test_a_link_in_a_clone_put_in_the_place_of_root_s_leads_nothing_outside(two, position, moment):
     # refs: AC-draft-6aa761-1
     """The mint's moment is just after its engine's last git, counted on the mint before it: what `tessr` then writes,
-    the Entry first, it writes itself. No exit code is asked: a git of the command's own, for its notice on the hooks,
-    comes after, and refuses the user's clone."""
+    the Entry first, it writes itself. The number is granted by then, so the mint prints it and exits 0, though a git
+    of the command's own, for its notice on the hooks, comes after and refuses the user's clone."""
     clone = two.scoped(ROOT, shared_folder(two))
     decoy, outside = linked(two, clone, position)
     exchange = Exchange(two, clone, decoy)
@@ -237,6 +320,7 @@ def test_a_link_in_a_clone_put_in_the_place_of_root_s_leads_nothing_outside(two,
     if moment != "once a check has begun":
         entries = [path for path in two.tree(exchange.aside / "docs/dec") if path.startswith("DEC-4")]
         assert entries, f"the Entry is in the clone that root's command opened: {entries}\n{said}"
+        assert said.code == 0 and b"DEC-4" in said.out, f"the mint prints the number that it was granted: {said}"
     assert "engine.json" not in two.tree(exchange.aside / ".git/tessera"), "the ended engine's file is still there"
 
 

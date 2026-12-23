@@ -5,16 +5,12 @@ the clone is changed, which root's rights would allow."""
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
 import pytest
 
-from support.accounts import ROOT, Accounts, refused, refused_at_once
+from support.accounts import ASIDE, ROOT, Accounts, refused, refused_at_once
 from support.world import write_sitecustomize
-
-ASIDE = re.compile(r"once no tessr engine runs in this clone, by default 10 minutes after its last request: move (.*) "
-                   r"out of the way, then run the command again")
 
 
 @pytest.fixture
@@ -44,7 +40,8 @@ def test_a_link_in_the_place_of_a_folder_of_root_s_clone_is_refused(two):
     runtime = clone / ".git/tessera"
     assert two.tessr(ROOT, clone, "check").code == 1
     two.stop(ROOT, clone)
-    below = [path for path, (mode, *_) in two.tree(runtime).items() if mode & 0o170000 == 0o040000 and "/" not in path]
+    views = {path.split("/")[0] for path in two.stores(clone) if path.startswith("view/")}
+    below = [path for path, (mode, *_) in two.tree(runtime).items() if mode & 0o170000 == 0o040000 and "/" not in path and path not in views]
     assert {"index", "scopes"} <= set(below), f"the premise: the folders of the clone's state: {below}"
     wrong = []
     for place, argv in ((runtime, ("check",)), *((runtime / name, ("check",)) for name in below),
@@ -53,7 +50,8 @@ def test_a_link_in_the_place_of_a_folder_of_root_s_clone_is_refused(two):
         two.as_root("sh", "-c", f'mv "{place}" "{place}.kept" && ln -s "{outside}" "{place}"')
         said = two.tessr(ROOT, clone, *argv)
         try:
-            refused(said, found=place.name)
+            refused(said, found=place.name, following=f"make {place} a folder of the clone, not a link, then run the "
+                                                       "command again")
         except AssertionError as error:
             wrong.append(f"--- {place.name}: {error}")
         two.kill_engines()
@@ -63,6 +61,27 @@ def test_a_link_in_the_place_of_a_folder_of_root_s_clone_is_refused(two):
             wrong.append(f"--- {place.name}: a refused command moved the Ledger")
         two.as_root("sh", "-c", f'rm "{place}" && mv "{place}.kept" "{place}"')
     assert not wrong, "\n".join(wrong)
+
+
+@pytest.mark.parametrize("whose", ["the clone's", "a Scope's"])
+def test_a_link_in_the_place_of_a_folder_of_views_is_deleted(two, whose):
+    # refs: AC-draft-6aa761-1
+    """An engine that starts deletes what stands there, the link and not the file below what it names."""
+    clone = two.scoped(ROOT)
+    assert two.tessr(ROOT, clone, "check").code == 1
+    two.stop(ROOT, clone)
+    folders = {path[: path.index("view/") + 4] for path in two.tree(clone / ".git/tessera") if "view/" in path}
+    folder = next((path for path in sorted(folders) if (path == "view") == (whose == "the clone's")), None)
+    assert folder is not None, f"the premise: a folder of {whose} views: {sorted(folders)}"
+    place, outside = clone / ".git/tessera" / folder, outside_of(two)
+    two.as_root("sh", "-c", f'mkdir "{outside}/kept" && echo outside > "{outside}/kept/file" && rm -rf "{place}" && '
+                            f'ln -s "{outside}" "{place}"')
+    before = two.tree(outside)
+    said = two.tessr(ROOT, clone, "check")
+    assert said.code == 1 and b"DEC-999" in said.err, f"the command is answered: {said}"
+    assert two.tree(outside) == before, "what the link names is changed"
+    left = two.tree(clone / ".git/tessera").get(folder)
+    assert left is None or left[4] is None, "the link is still there"
 
 
 def test_a_link_in_the_place_of_a_file_of_root_s_clone_is_replaced(two):

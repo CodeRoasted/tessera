@@ -23,7 +23,7 @@ from support.environment import (ACCENTED, ACCENTS, DOCUMENT, EDITOR, READS, ask
 from support.lsp import Session
 from support.scopes import CITING, scopes_fixture, spelled
 from support.view import ok
-from support.world import index_root, path_first, run_bounded, write_lf
+from support.world import SRC, index_root, path_first, run_bounded, write_lf
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="the row's programs are POSIX shell scripts")
 IGNORED = ("check", "find", "brief", "resolve", "hint", EDITOR)
@@ -447,3 +447,25 @@ def test_two_folders_of_one_working_tree_are_answered_alike(world):
     owned = owned_by(world, clone, without, without, READS, ())
     told(disagreements(world, clone, {**without, "PWD": str(clone / "docs")}, without, owned,
                        ("in a folder below", "at the root")))
+
+
+INSTALLED = "import sys\nfrom tessr.doors.cli import main\nsys.exit(main())\n"
+
+
+@pytest.mark.parametrize("name", ["the caller's locale", "Latin-1", "ASCII"])
+def test_a_module_in_the_folder_of_a_command_is_never_imported(world, name):
+    # refs: AC-draft-6aa761-1
+    """A green control on a tool that never starts itself again. `tessr` runs as pip installs it, a script by its path,
+    whose first import folder is its own. A `json.py` in the working tree tells when Python runs it."""
+    clone = environment_repo(world)
+    told = world.root / "imported"
+    (clone / "json.py").write_text(f"open({str(told)!r}, 'a').write('imported')\nraise ImportError('the checkout\\'s')\n", "utf-8")
+    entry = made(world.root / "installed") / "tessr"
+    entry.write_text(INSTALLED, "utf-8")
+    env = {**base(world), "PYTHONPATH": str(SRC)}  # without the suite's `sitecustomize`, which imports `json` first
+    env |= {} if name == "the caller's locale" else locale_of(world, name)
+    for argv in (("check",), ("find", "dec", "zebra"), ("status",)):
+        done = run_bounded([sys.executable, str(entry), *argv], cwd=clone, env=env, capture_output=True)
+        assert done.returncode in (0, 1) and not told.exists(), f"{argv}: {done.returncode} {done.stdout} {done.stderr}"
+    planted = run_bounded([sys.executable, "-c", "import json"], cwd=clone, env=env, capture_output=True)
+    assert planted.returncode and told.exists(), "the premise: a Python that looks there first imports it"

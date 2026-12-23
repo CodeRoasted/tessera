@@ -45,6 +45,8 @@ if os.geteuid() != spec["uid"] or os.getgid() != spec["uid"]:
     os.setgroups([])
     os.setgid(spec["uid"])
     os.setuid(spec["uid"])
+if spec["real"] is not None:
+    os.setresuid(spec["real"], spec["uid"], spec["uid"])
 os.chdir(spec["cwd"])
 os.execvpe(spec["argv"][0], spec["argv"], spec["env"])
 """
@@ -144,19 +146,20 @@ class Accounts:
         return {name: value for name, value in out.items() if value is not None}
 
     def launched(self, uid: int, argv: tuple[str, ...], cwd: Path | None, env: dict[str, str] | None,
-                 umask: int) -> list[str]:
+                 umask: int, real: int | None = None) -> list[str]:
         self.runs += 1
         folder = Path(self.world.root) / "launches"
         folder.mkdir(exist_ok=True)
         spec = folder / f"{self.runs}.json"
-        write_lf(spec, json.dumps({"uid": uid, "umask": umask, "cwd": str(cwd or self.root), "argv": list(argv),
+        write_lf(spec, json.dumps({"uid": uid, "umask": umask, "real": real, "cwd": str(cwd or self.root), "argv": list(argv),
                                    "env": self.environment(uid) if env is None else env}))
         become = [] if os.geteuid() == ROOT else ["sudo", "-n"]
         return [*become, PYTHON, "-I", "-c", LAUNCH, str(spec)]
 
     def run(self, uid: int, *argv: str, cwd: Path | None = None, env: dict[str, str] | None = None,
-            umask: int = 0o022, stdin: bytes = b"", seconds: float = 2 * WAIT_SECONDS) -> Said:
-        proc = subprocess.Popen(self.launched(uid, argv, cwd, env, umask), stdin=subprocess.PIPE,
+            umask: int = 0o022, stdin: bytes = b"", seconds: float = 2 * WAIT_SECONDS, real: int | None = None) -> Said:
+        """`argv` run by `uid`, its effective account; `real` is its real one, where another account started it."""
+        proc = subprocess.Popen(self.launched(uid, argv, cwd, env, umask, real), stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         try:
             out, err = proc.communicate(stdin, timeout=seconds)
@@ -208,9 +211,12 @@ class Accounts:
 
     # -- clones ------------------------------------------------------------------------------------------------------
 
-    def clone(self, uid: int, name: str = "clone", folder: Path | None = None, umask: int = 0o022) -> Path:
-        """A clone of `uid`'s in `folder`, its own by default, of a bare remote of `uid`'s: `DEC-1` minted, landed, and an untracked
-        document that `check` refuses for a citation of `DEC-999`. No engine runs in it, and `DEC-2` is the next number."""
+    def clone(self, uid: int, name: str = "clone", folder: Path | None = None, umask: int = 0o022,
+              registries: str = REGISTRIES) -> Path:
+        """A clone of `uid`'s in `folder`, its own by default, of a bare remote of `uid`'s: `DEC-1` minted, landed, and
+        an untracked document that `check` refuses for a citation of `DEC-999`. No engine runs in it, and `DEC-2` is the
+        next number. Its remote is a `file://` one: by a plain path, git links the clone's objects to the remote's, and
+        a change of owner in one would be one in the other."""
         folder = folder or self.root / f"clones-{uid}"
         home = self.root / f"clones-{uid}"
         remote, seed, clone = home / f"{name}.git", home / f"{name}-seed", folder / name
@@ -220,11 +226,11 @@ class Accounts:
 
         git(home, "init", "-q", "--bare", str(remote))
         git(home, "init", "-q", str(seed))
-        self.write(uid, seed / ".tessera/registries.toml", configured(REGISTRIES, "origin"))
+        self.write(uid, seed / ".tessera/registries.toml", configured(registries, "origin"))
         git(seed, "add", "-A")
         git(seed, "commit", "-q", "-m", "configuration")
         git(seed, "push", "-q", str(remote), "main")
-        git(home, "clone", "-q", str(remote), str(clone))
+        git(home, "clone", "-q", f"file://{remote}", str(clone))
         said = self.tessr(uid, clone, "mint", "dec", "First", umask=umask)
         assert said.code == 0, f"the clone's first mint: {said}"
         git(clone, "add", "-A")
@@ -306,6 +312,8 @@ class Accounts:
     def program(self, name: str, text: str) -> Path:
         """A shell script that every account may run."""
         made = script(Path(self.world.root) / "programs" / name, text)
+        text = made.read_text("utf-8").replace("#!/bin/sh\n", "#!/bin/sh -p\n", 1)  # it stays its caller's effective account
+        write_lf(made, text)
         target = self.root / "programs" / name.replace("/", "-") / Path(name).name
         self.as_root("mkdir", "-p", str(target.parent))
         self.as_root("cp", str(made), str(target))
@@ -351,7 +359,7 @@ def lines(path: Path) -> list[str]:
     return path.read_text("utf-8", "replace").splitlines()
 
 
-def refused_at_once(ask, found: str = "", following: str = "", tries: int = 3) -> str:
+def refused_at_once(ask, found: str | tuple[str, ...] = "", following: str = "", tries: int = 3) -> str:
     """What `ask` gives is the refusal (`refused`), and comes within the criterion's second: the fastest of `tries`, since
     a loaded machine makes one late, and a command that waits for an engine makes all of them late. Its `next`."""
     took = []
@@ -365,15 +373,37 @@ def refused_at_once(ask, found: str = "", following: str = "", tries: int = 3) -
     raise AssertionError(f"refused, but not within {AT_ONCE_SECONDS:g} s: {[round(one, 2) for one in took]} s\n{said}")
 
 
-def refused(said: Said, found: str = "", following: str = "") -> str:
-    """`said` is the refusal `E-ENGINE-UNREACHABLE`, its `found` holding `found` and its `next` being `following`, where
-    they are given. Its `next`."""
+def refused(said: Said, found: str | tuple[str, ...] = "", following: str = "", code: str = UNREACHABLE) -> str:
+    """`said` is the refusal `code`, its `found` holding each of `found` and its `next` being `following`, where they
+    are given. Its `next`."""
     text = (said.out + said.err).decode("utf-8", "replace")
-    assert said.code != 0 and UNREACHABLE in text, f"not refused {UNREACHABLE}: {said}"
+    assert said.code != 0 and code in text, f"not refused {code}: {said}"
     said_found = re.search(r", found (.*)$", text, re.M)
     said_next = re.search(r"^\s*next: (.*)$", text, re.M)
-    if found:
-        assert said_found is not None and found in said_found[1], f"`found` does not name {found}: {said}"
+    for name in (found,) if isinstance(found, str) else found:
+        assert said_found is not None and name in said_found[1], f"`found` does not name {name}: {said}"
     if following:
         assert said_next is not None and said_next[1] == following, f"`next` is not {following!r}: {said}"
     return said_next[1] if said_next is not None else ""
+
+
+SET_ASIDE = re.compile(r"once no tessr engine of (\S+) runs, by default 10 minutes after its last request: "
+                       r"(mv .* && cp -RP .*), then run the command again, whatever cp could not read")
+"""The user's way out of what root left under `$GIT_DIR/tessera/`."""
+IN_PLACE = re.compile(r'while no other git runs in this clone: (\( cd .+ && for p in .+; do \[ ! -e "\$p\.(\d+)\.new" \] && '
+                      r'cp -RP "\$p" "\$p\.\2\.new" && mv "\$p" "\$p\.\2" && mv "\$p\.\2\.new" "\$p" \|\| exit 1; done \)), '
+                      r"then run the command again")
+"""The user's way out of what root's git left elsewhere in the git directory."""
+ASIDE = re.compile(r"once no tessr engine runs in this clone, by default 10 minutes after its last request: move (.*) "
+                   r"out of the way, then run the command again")
+"""What to do with a log or a lock that is no regular file."""
+
+
+def set_aside(two: Accounts, clone: Path, *argv: str) -> None:
+    """The user's command names what is in its way within a second, and what its `next` says is run as printed."""
+    following = refused_at_once(lambda: two.tessr(two.user, clone, *(argv or ("check",)), seconds=30), found="root")
+    told = SET_ASIDE.fullmatch(following)
+    assert told is not None and told[1] == "root", f"`next` is the user's own way out: {following!r}"
+    moved = two.run(two.user, "sh", "-c", told[2], cwd=clone)
+    kept = two.as_root("sh", "-c", '[ -d "$1" ] && echo kept || echo gone', "sh", str(clone / ".git/tessera"))
+    assert kept == "kept", f"`cp` names what it may not read, and copies the rest: {moved}"
