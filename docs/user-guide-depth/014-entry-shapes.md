@@ -233,14 +233,19 @@ over records that do not fit it. It never edits a document.
 
 An Entry's document in the baseline is the first of these that Tessera finds:
 
-1. the one whose file name, or whose row, states the Entry's number;
+1. the one whose file name, or whose row, states the Entry's number, when it is the only one to state it;
 2. the one that the Ledger's records of the Entry give, the oldest record first, its grant: for each record, a document
    with the recorded text, else the one at the recorded place.
 
 A record never takes room away: once a move is recorded, an edit that was refused may pass, and none that passed is
-refused.
+refused. There are three exceptions:
 
-So these entries are new, although their text comes from an old one. Each passes once its text is put back:
+- a reset of the Ledger that joins two histories;
+- a draft whose file another clone adopts first, with another text;
+- a draft whose granted number a file name of the baseline states.
+
+So these entries are new, although their text comes from an old one. Each passes once its text is put back, but a row
+whose number changed: its text holds the number, so make it fit the shape or move the baseline.
 
 | Case | How to keep it old |
 |---|---|
@@ -253,9 +258,15 @@ So these entries are new, although their text comes from an old one. Each passes
 To make one old after the fact, land its old text and have the Ledger record it: `tessr adopt`, or a move of its file
 without an edit, then `tessr sync`. Or move the baseline (section 5.1).
 
-What takes an old document's place keeps its limits: a new text written over its file, a document adopted at its
-name, or a new Entry moved to its name, once `tessr sync` has recorded the move. An Entry moved and edited before the
-baseline has the limits of the document that stood at its oldest recorded place.
+These pass within the limits of another document of the baseline:
+
+- a new text written over an old file, a document adopted at an old name, or a new Entry moved to an old name, once
+  `tessr sync` has recorded the move;
+- a text adopted from a copy of an old one, then edited;
+- an Entry whose number a file name of the baseline states for another document;
+- an Entry edited before the baseline, when another document stood there at a place recorded for it, or held a text
+  recorded for it. Its limit may then be smaller than its own size in the baseline;
+- an Entry that the baseline does not hold, relinked to an old document, once the Ledger has recorded it.
 
 ### 5.1. The baseline
 
@@ -291,7 +302,7 @@ when no Registry declares `"new"`. `tessr status --json` names the baseline in i
 
 | Case | Notice |
 |---|---|
-| some grandfathered entries or citations would be refused | `notice[shape]: <key>: <n> grandfathered entries and <m> citations would be refused`, a count of 0 left out, a count of 1 in the singular; `next: list them: tessr status --json; fix each, then set enforce = "all" in [registries.<key>.shape]` |
+| some grandfathered entries or citations would be refused, an Entry that passes only because its text is unchanged included | `notice[shape]: <key>: <n> grandfathered entries and <m> citations would be refused`, a count of 0 left out, a count of 1 in the singular; `next: list them: tessr status --json; fix each, then set enforce = "all" in [registries.<key>.shape]` |
 | none would be | `notice[shape]: <key>: no grandfathered entry or citation would be refused`; `next: set enforce = "all" in [registries.<key>.shape]: every entry fits` |
 
 ### 5.3. The caps of a grandfathered Entry
