@@ -721,9 +721,12 @@ def test_a_validation_starts_the_global_ledger_with_the_rows_then_the_drafted_na
     from support.question import at_a_console
     repo = project(world, tmp_path, files={LEXICON: ROWED + "| Registry | | A folder of numbered documents. |\n"})
     assert declare(world, repo, tmp_path, LEXICON, "--global").code == 0
+    world.commit_all(repo, "the global registry")
+    world.git(repo, "push", "-q", "origin", "main")
+    world.git(repo, "fetch", "-q", "origin")
     config = repo / CONFIG
     write_lf(config, config.read_text("utf-8") + '\n[policy]\ndraft = "all"\n')
-    world.commit_all(repo, "the global registry, and every act drafted")
+    world.commit_all(repo, "every act drafted")
     world.git(repo, "push", "-q", "origin", "main")
     world.git(repo, "fetch", "-q", "origin")
     world.git(repo, "switch", "-qc", "topic")

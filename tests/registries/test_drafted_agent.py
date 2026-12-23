@@ -777,7 +777,6 @@ def test_ac479_a_landed_number_with_no_ledger_starts_by_the_written_route(world)
     land(world, a, "draft every act")
     world.git(a, "fetch", "-q", "origin")
     assert ok(world.tessr(a, "mint", "notes", "Drafted", "--json"), "mint").json()["provisional"] is True
-    world.commit_all(a, "a draft")
     ok(world.tessr(a, "draft", "stop"), "the validation")
     assert ok(world.tessr(a, "resolve", "NOTE-5"), "NOTE-5").code == 0
 
