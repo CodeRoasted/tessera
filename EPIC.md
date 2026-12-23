@@ -13,7 +13,7 @@ Status: running
 |---|---|---|---|
 | 1. Schema upgrade, judge | interim: to be sent back. Its three `next:` lines are repaired upstream (f14a5a71); open: two readers of history that know this build's schema alone (a repair refused after the upgrade; `setup clear` that leaves out the deletion of the Ledger in silence), and the points of the list below. Red tests being written, then a builder of this epic | `heph/schema-upgrade`, `epic/check--upgrade-tests` | 4ae50a67 |
 | 2. Renamed files, judge | the judge is ending the verdict on the commit marked ready; it holds the same files as 5dad3b1e, which was judged so far. Exchanged names are judged apart | `heph/dated-places` | 43a9f115 |
-| 3. What falsifies a citation | contract accepted with corrections (six block the tests), being corrected; the builder of findings 4, 31, 38 reworks one commit that the whole suite refuses; then tests, then 1, 3 and 6 | `epic/check--falsified`, `epic/check--falsified-build-a` | 81279967, e17c70eb |
+| 3. What falsifies a citation | contract corrected after its review, being reread; two testers (`--falsified-tests`: prefixes, waiting lines; `--scope-tests`: the scope's URL); the builder of findings 4, 31, 38 reworks one commit | `epic/check--falsified`, `epic/check--falsified-build-a` | 9ec58f51, e17c70eb |
 | 3b. Exchanged names | written and narrowed upstream (`contract/dated-places-2`, past 84c2e292); this epic's review is in `REVIEW-names-change-hands.md`; judged apart, after piece 2 | | |
 | 4. The hook's one verdict | red tests being written from `contract/hook-one-verdict` | `epic/check--hook-tests` | c6888580 |
 | 5. The rest of the audits | contract accepted by its reviewer and corrected; a tester on ten findings; a tester on the key classes (r2675g 14, 15); then the build | `epic/check--audits`, `epic/check--audits-tests`, `epic/check--keys-tests` | 5076b707 |
@@ -82,6 +82,15 @@ The owner's side answers in `origin/owner/answers:ANSWERS.md`, read at each step
 3. A document that nobody edited, refused once after a shift or an exchange of names, with the line that clears it: accepted.
 
 The whole suite runs on GitHub: `gh api -X POST repos/CodeRoasted/tessera/actions/workflows/tests.yml/dispatches -f ref=<branch>` works from this session (`gh workflow run` is refused, being no REST call). Look first for a run already on the same commit.
+
+## For `epic/numbers`
+
+From piece 3's contract (`epic/check--falsified`, 9ec58f51: ADR-6.2, ADR-2.2, ADR-5.2, AC-276, the drafts AC-draft-afeeb4-1 to -6). A line that holds a refused citation *waits*: `fix` and `sync` write nothing on it.
+
+1. `--sync-landing` (findings 2 and 19): `_grant_edits` and `layout.stale` leave out every edit on a waiting line, links included, before the grant is pushed. `_branch_landing` then judges the line as committed: a `confirm` line there would restate a proof that nobody gave. `_stale_planned` is the one place to filter stale rewrites.
+2. In `_layout`, only the `stale =` line changes: it reads the working tree's configuration.
+3. A draft can be granted while a citation of it stays provisional, `E-CITE-STALE` through the `map`: `--full-disk` and `draft stop` must not read that as an unfinished sync.
+4. ADR-5.2 is yours, and the contract adds to it: `relink` and `retire` without `--now` judge the working tree's configuration in place of the default branch's, or the `next:` printed after an uncommitted prefix change is refused. Please accept it or say what to write instead, in your EPIC.md.
 
 ## Changes outside the files owned
 
