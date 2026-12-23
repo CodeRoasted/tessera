@@ -15446,7 +15446,21 @@ Ledger of `adr` is then rewound to the head `S`, at counter 4. Each clause runs 
   mint, an unnumbered adoption and a validation where the head put back is at counter 1, pushed by hand from a clone
   that saw no more. It is so after a clear whose witness records 2, by that push by hand, or by `tessr setup converge`
   with its question answered `y`. Once the Ledger is back, nothing is refused. Where the Horizon stands past the purge,
-  the next mint gives `DEC-2`. No run makes more git processes than it makes with neither floor nor witness.
+  the next mint gives `DEC-2`. No run of this clause makes more git processes than it makes with neither floor nor
+  witness.
+- **A floor that the run had not fetched.** Clone `a` was given `DEC-1` and `DEC-2`, and pushes first. Clone `b` was
+  given `DEC-3` and purges `dec`, and the head at counter 2 is then pushed back. The mint of `a` prints `DEC-4` alone,
+  exit 0, with one push more. So do a mint, an adoption of a file that states no number and a validation that each
+  fetched before the purge and push after its undo, and so it is after a clear. `tessr resolve DEC-3` is then refused
+  `E-RESOLVE-RELEASED`. The file adopted, and the draft, hold `DEC-4` alone, in every clone that fetched.
+- **A floor or a witness made in Local mode.** In a repository in Local mode, `DEC-1` and `DEC-2` were given and never
+  landed, `dec` was purged, then declared again, and an empty remote declared. `tessr setup converge`, answered `y`,
+  prints `published floor DEC at 2` and creates the Ledger, and the next mint gives `DEC-3`, there and in a second
+  clone. So it is after a clear, with `published the clear's witness`. With the Ledger of `notes` waiting, one push
+  carries both. Where the remote holds a floor of `DEC` at 1, or one at 5, the floor is then at 2, or at 5, a child of
+  the remote's with the `purged` lines of both. A witness holds the greater counter of each prefix in the same way.
+  The clone then holds no `refs/tessera/floor/DEC` and no `refs/tessera/cleared` of its own, and the next `tessr setup
+  converge` publishes nothing.
 - **In a shallow clone**, `git clone --depth 1`, `ADR-7` is refused the same way, the commit named the oldest the clone
   holds that states it. A number removed at or before that boundary refuses nothing.
 - **In Local mode**, the local default branch is read, `main` for `origin/main` in the message.
@@ -15613,6 +15627,12 @@ No ref of the remote moves, and no file is written.
   later number was given, answer no and start above it, which takes its number from each entry whose document states
   none: tessr ledger reset adr --floor <a number above it> --plan.`; `y`, any other answer and no terminal do as above.
   The question reads so for the Global registry.
+- **Published once, it waits no more.** Clone A, in Local mode, was given `DEC-1` and published it. Clone B was given
+  `DEC-2`, and the remote's Ledger is then deleted. In A, whether or not it fetched `DEC-2`, `tessr mint dec "x"`
+  exits 1 with `E-ALLOC-REGRESSION` at its first run and at its second, no ref of the remote moves, and `tessr setup
+  converge` asks the question above. So it is where A still holds the `refs/tessera/alloc/dec` that an older `tessr`
+  left there. With the `.git/tessera` of A deleted first, the mint gives the refusal of the first clause. Once
+  published, A holds no `refs/tessera/alloc/dec`.
 - **What each clone saw is read first.** With the Ledger of `adr` deleted, `tessr setup converge --plan`, with no
   terminal, exits 0, names `ADR-7` in A and `ADR-5` in B, and leaves the working tree, the index, every ref of the clone
   but its view, the High-water marks and the remote byte-unchanged. So it does in a tree that drafts. In B, once git's

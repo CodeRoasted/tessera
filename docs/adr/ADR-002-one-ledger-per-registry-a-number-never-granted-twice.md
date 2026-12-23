@@ -668,10 +668,10 @@ discover it at merge.
     prints the notice and passes when nothing else is refused. On the default branch, with `HEAD` detached, and
     in a check of a commit, as CI runs on a pull request, each draft stays refused, so a draft lands only through
     `tessr sync`.
-- **Local mode** (RUL-11): a repository with no remote keeps its ledgers locally, this clone being
-  the authority, the engine's serial queue making each update atomic. When a remote is declared,
-  `setup converge` publishes each local Ledger unchanged (same commits, same numbers); a remote holding
-  another history of the same Registry is refused (`E-ALLOC-PUBLISH`), never merged.
+- **Local mode** (RUL-11): a repository with no remote keeps its ledgers locally, this clone being the authority, the
+  engine's serial queue making each update atomic. When a remote is declared, `setup converge` publishes each local
+  Ledger unchanged (same commits, same numbers), with the floors and the clear's witness that Local mode wrote
+  (ADR-13.2); a remote holding another history of the same Registry is refused (`E-ALLOC-PUBLISH`), never merged.
 - **Every row records its grant date** (RUL-113): a `granted` file in every Ledger
   commit, one UTC calendar day per row, the input of `tessr status`'s age notice (ADR-1, ADR-16). A mint
   records the minting clone's day, read once per group commit: the one wall-clock read of a Ledger write,
@@ -699,10 +699,19 @@ discover it at merge.
   remote or in Local mode, whatever the evidence. A missing Ledger was never started, or stayed on the remote a fork or a
   copy came from, or was deleted, and nothing in a clone tells the three apart. In the last two, a new one gives again,
   in silence, each number that no file holds. Whoever owns the numbers knows, so that person is asked, once per Ledger.
-  - **Missing** means that, after the run's own fetch, the remote holds no ref `refs/tessera/alloc/<key>`, and the clone
-    none that waits to be published; in Local mode, that the clone holds none. A Ledger that waits is published with no
-    question: it got its word when it started. Where this clone holds a High-water mark of the Registry, the Ledger
-    existed: the refusal is `E-ALLOC-REGRESSION`, as above, and the word asked is the one that puts it back (below).
+  - **Missing** means that, after the run's own fetch, the remote holds no ref `refs/tessera/alloc/<key>`, and the
+    clone none that waits to be published; in Local mode, that the clone holds none. A Ledger that waits is published
+    with no question: it got its word when it started. It waits until its first publication only. Where this clone
+    holds a High-water mark of the Registry and no Ledger that waits, the Ledger existed: the refusal is
+    `E-ALLOC-REGRESSION`, as above, and the word asked is the one that puts it back (below).
+    - **A Ledger that was published waits no more**, whatever became of it on the remote since. So the clone's own
+      ref, `refs/tessera/alloc/<key>`, is deleted once a read-back or a fetch shows the remote's Ledger at or after
+      it. Where a clone still holds that ref, a run asks first whether its view of the remote, before its own fetch
+      prunes it, holds the Ledger at or after it: if so, it was published. The mark alone does not tell, since Local
+      mode moves it too.
+    - **What breaks if this is wrong.** A clone published `DEC-1` from Local mode, another was given `DEC-2`, and the
+      remote's Ledger was deleted. The first one's ref still looked like a Ledger that waits: a plain mint put it back
+      with no question, and gave `DEC-2` again.
   - **Three commands ask, at a terminal**: `tessr init` and `tessr setup converge` for each declared Registry whose
     Ledger is missing, `tessr draft stop` for those it would write in. One question names them all, in key order, the
     Global registry last. `y`, in either case, starts them all; any other answer, `yes` included, starts none:
@@ -940,7 +949,14 @@ discover it at merge.
   below either. A mint, an adoption of a file that states no number and a validation then take the number after the
   greatest. The numbers between are passed over: nothing is refused, and nobody has a Ledger to repair. The counter also
   passes over each number that `registries.<key>.reused` names (ADR-5.2), since a document had it already.
-  - **What it costs.** One comparison: every fetch already brings the floors and the witness.
+  - **The remote's record counts, not the clone's view of it.** A mint that pushes first has fetched none, and a purge
+    can be made and undone after any act's fetch. So every act that grants compares again on its read-back, which
+    brings the floors and the witness, before it prints anything. A number that it gave at or below one of them is
+    told to nobody. The act goes on from the head read back: its next commit releases that number, which leaves the
+    file or the draft free, and gives the next one above. A file that states the number is then refused
+    `E-ADOPT-FLOOR`, as it is where the fetch brings the floor.
+  - **What it costs.** One comparison, and one more on the read-back: each fetch already brings the floors and the
+    witness.
   - **What breaks if this is wrong.** On a throwaway repository, each line followed being one `tessr` printed, a purge
     undone left the Ledger at counter 1 beside a floor at 2, and the next mint gave `DEC-2` a second time.
 - **A place holds one Entry** (AC-draft-65e3d9-2). A place is a file's path, or a row's key in its file. Each new row's
