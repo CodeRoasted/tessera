@@ -153,6 +153,9 @@ class FormatContext:
     git: Git
     remotes: tuple[str, ...]
     branch_names: dict[str, bool] = field(default_factory=dict, compare=False, hash=False)
+    released: bool = False
+    """Whether what is validated is a commit of the history or a foreign tip, where a configuration of a released schema
+    is read too (`RELEASED_SCHEMAS`, ADR-6.2): never for the tree a build judges, nor the Desired state."""
 
     def valid_branch_name(self, name: str) -> bool:
         if name not in self.branch_names:
@@ -1059,12 +1062,12 @@ def current_spelling(document: dict[str, Any]) -> dict[str, Any]:
     return RELEASED_SCHEMAS[schema](document) if type(schema) is int and schema in RELEASED_SCHEMAS else document
 
 
-def validate_documents(contents: dict[str, bytes | None], ctx: FormatContext, released: bool = False
+def validate_documents(contents: dict[str, bytes | None], ctx: FormatContext
                        ) -> tuple[dict[str, dict[str, Any]], list[Diagnostic]]:
     """Validate the configuration file, `contents[REGISTRIES_FILE]`; returns the parsed document and every defect, sorted
     (file, key path, rule). A file whose `schema` is another value than this tool's gets that one defect, at its
-    `schema` key (ADR-1): no other key is read against a shape the file does not declare. `released`, for a commit of
-    the history and a foreign tip alone: a file of a released schema is read as this build spells it
+    `schema` key (ADR-1): no other key is read against a shape the file does not declare. In a context of the history
+    or of a foreign tip (`FormatContext.released`), a file of a released schema is read as this build spells it
     (`current_spelling`), then validated as any other (ADR-6.2)."""
     schema = load_schema()
     documents: dict[str, dict[str, Any]] = {}
@@ -1073,7 +1076,7 @@ def validate_documents(contents: dict[str, bytes | None], ctx: FormatContext, re
     document, syntax = parse_toml(REGISTRIES_FILE, contents[REGISTRIES_FILE])
     diagnostics.extend(syntax)
     if document is not None:
-        document = current_spelling(document) if released else document
+        document = current_spelling(document) if ctx.released else document
         documents[REGISTRIES_FILE] = document
         validator = SchemaValidator(schema, REGISTRIES_FILE, ctx)
         if "schema" in document and not (type(document["schema"]) is int and document["schema"] == SCHEMA_VERSION):
@@ -2482,15 +2485,15 @@ DECLARED_CACHE_ENTRIES = 64
 _declared_at: dict[tuple[str, str], dict[str, Registry] | None] = {}
 
 
-def declared_registries(git: Git, contents: dict[str, bytes | None], ctx: FormatContext | None = None,
-                        released: bool = False) -> dict[str, Registry] | None:
+def declared_registries(git: Git, contents: dict[str, bytes | None],
+                        ctx: FormatContext | None = None) -> dict[str, Registry] | None:
     """The registries a configuration declares (`contents` by path, `REGISTRIES_FILE` among them), read as this tool
     reads them (validated in `ctx`, else in a fresh `format_context`); None when the configuration file is absent or the
-    configuration holds a defect (one of another schema included, but a released one under `released`, which
-    `validate_documents` takes for a commit of the history)."""
+    configuration holds a defect (one of another schema included, but a released one where `ctx` reads it,
+    `FormatContext.released`)."""
     if contents.get(REGISTRIES_FILE) is None:
         return None
-    documents, diagnostics = validate_documents(contents, ctx if ctx is not None else format_context(git), released)
+    documents, diagnostics = validate_documents(contents, ctx if ctx is not None else format_context(git))
     return None if diagnostics else state_from(documents, None, contents[REGISTRIES_FILE]).registries
 
 
@@ -2510,12 +2513,12 @@ def registries_at_many(git: Git, commits: list[str]) -> dict[str, dict[str, Regi
     unread = [commit for commit in dict.fromkeys(commits) if commit not in out]
     if unread:
         found = git.read_paths([f"{commit}:{REGISTRIES_FILE}" for commit in unread])
-        ctx = format_context(git)
+        ctx = replace(format_context(git), released=True)
         validated: dict[bytes | None, dict[str, Registry] | None] = {}
         for commit in unread:
             data = found[f"{commit}:{REGISTRIES_FILE}"]
             if data not in validated:
-                validated[data] = declared_registries(git, {REGISTRIES_FILE: data}, ctx, released=True)
+                validated[data] = declared_registries(git, {REGISTRIES_FILE: data}, ctx)
             out[commit] = validated[data]
             if failed():
                 continue
@@ -2558,14 +2561,14 @@ def readable_at(git: Git, commits: list[str]) -> dict[str, bool | None]:
     (`unreadable`), one of a released schema through its reader (`RELEASED_SCHEMAS`); False when it is not, a
     configuration this build does not read. One `git cat-file --batch` for every commit's configuration file."""
     found = git.read_paths([f"{commit}:{REGISTRIES_FILE}" for commit in commits])
-    ctx = format_context(git)
+    ctx = replace(format_context(git), released=True)
     out: dict[str, bool | None] = {}
     for commit in commits:
         contents = {REGISTRIES_FILE: found[f"{commit}:{REGISTRIES_FILE}"]}
         if contents[REGISTRIES_FILE] is None:
             out[commit] = None
             continue
-        _, diagnostics = validate_documents(contents, ctx, released=True)
+        _, diagnostics = validate_documents(contents, ctx)
         out[commit] = not unreadable(diagnostics)
     return out
 

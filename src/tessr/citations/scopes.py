@@ -754,8 +754,8 @@ def opened(git: Git, index: DerivedIndex, scope: str) -> Foreign | None:
         found.problem = f"{scope}'s {REGISTRIES_FILE} does not parse at its tip"
         return found
     remote = plain.get("allocator", {}).get("remote", "") if isinstance(plain.get("allocator"), dict) else ""
-    context = FormatContext(held, (remote,) if isinstance(remote, str) and remote else ())
-    documents, diagnostics = validate_documents({REGISTRIES_FILE: data}, context, released=True)
+    context = FormatContext(held, (remote,) if isinstance(remote, str) and remote else (), released=True)
+    documents, diagnostics = validate_documents({REGISTRIES_FILE: data}, context)
     if unreadable(diagnostics):
         found.problem = (f"{scope}'s configuration at its tip is one this build does not read "
                          f"({diagnostics[0].code}: {diagnostics[0].message})")
