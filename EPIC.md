@@ -11,14 +11,14 @@ Status: running
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 0. Which test reaches which line, whole suite | 8,835 of 9,651 tests recorded at 20:10 UTC, the rest running | none, in the container (`/opt/proof/cov`) | |
+| 0. Which test reaches which line, whole suite | 9,530 of 9,651 tests recorded at 20:35 UTC, the rest running | none, in the container (`/opt/proof/cov`) | |
 | 1a. Map of the promises, AC-1 to AC-102 | running | `epic/proof--map-ac-1` | |
 | 1b. AC-103 to AC-221 | running | `epic/proof--map-ac-2` | |
 | 1c. AC-222 to AC-321 | running | `epic/proof--map-ac-3` | |
 | 1d. README, user guide, cases: 250 promises, 11 new tests, 12 false sentences | done by its author, being judged | `epic/proof--map-guide` | `7c6b8bce` |
 | 1e. AC-322 to AC-418 | running | `epic/proof--map-ac-4` | |
 | 1f. AC-419 to AC-609, guide in depth, knowledge base guide | to start when a worker ends | | |
-| 2. Mutation of every file: the campaign | first pass over 36,220 mutants of `1c8aa0b`; 1,298 lines of results at 20:10 UTC; its runner is being made faster, results in the container (`/opt/proof/mutation`) | `epic/proof--mutation-tool` | |
+| 2. Mutation of every file: the campaign | first pass over 36,220 mutants of `1c8aa0b`; 1,813 lines of results at 20:35 UTC; its runner is being made faster, results in the container (`/opt/proof/mutation`) | `epic/proof--mutation-tool` | |
 | 2b. Judging the survivors, by domain | waits for 2 | | |
 | 3a. Generated search over clones, git and faults | 45 minutes of finished search by 19:22 UTC, 31 cases; no new defect; purge, clear and slow remotes have never really happened in it, and its assertion on `next:` lines is not proved able to fail | `epic/proof--search-team` | `30581e8a` |
 | 3b. Generated search with the editor and agent doors open | to start | | |
