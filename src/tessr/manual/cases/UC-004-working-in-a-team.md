@@ -124,7 +124,7 @@ See: [listing one Registry's entries](../examples/EX-010-tessr-status.md#3-list-
 
 That is safe. Each worktree takes its numbers on the remote like a clone of its own, and its drafts never collide with another's. The hooks are shared.
 
-See: [one Tessera engine per clone](../../../../docs/user-guide/019-engine-and-command-line.md#1-the-engine), [what your clone keeps to itself](../../../../docs/user-guide-depth/015-configuration-keys.md).
+See: [one Tessera engine per clone, and one per linked working tree](../../../../docs/user-guide/019-engine-and-command-line.md#1-the-engine), [what your clone keeps to itself](../../../../docs/user-guide-depth/015-configuration-keys.md).
 
 ## 19. We also number documents with another tool, such as `adr new` of `adr-tools`
 

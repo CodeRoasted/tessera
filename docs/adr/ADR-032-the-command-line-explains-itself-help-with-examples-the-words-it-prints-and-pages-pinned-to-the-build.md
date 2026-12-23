@@ -12,7 +12,7 @@ and `see:` in lowercase (RUL-169.5), and the Global registry is declared with `t
 four outcomes are decided apart; this record names where it meets them. Section 2.5, the User cases, with its part
 of section 2.7 (RUL-181), is built on 2026-11-28: the cases ship in the package, and `tessr explain` prints them.
 Section 2.6's release train is built on 2026-12-16: the local version every other commit states, the gate on the
-default branch, and the release check of a tagged commit; the release workflow that publishes is not.
+default branch, and the release check of a tagged commit; the release workflow publishes the package.
 
 ## 1. Context
 

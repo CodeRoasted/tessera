@@ -63,8 +63,8 @@ DEC-draft-2b3cca-1	docs/decisions/DEC-draft-2b3cca-1.md	(provisional)
   counts this clone's provisional mints across all its registries. Two clones never write the same one, and none can
   be mistaken for a final id.
 - Its file is named after it, whatever the template. A File registry's row carries it where the id is written.
-- A draft takes no number, and only `tessr sync` finalises it. `tessr mint` grants only its own number, whatever
-  drafts are waiting.
+- A draft takes no number until `tessr sync` or `tessr draft stop` grants it one. `tessr mint` grants only its own
+  number, whatever drafts are waiting.
 - A draft mint writes nothing on the remote. It reads the ledgers, so a Ledger that moved backwards still refuses it.
   It creates no Ledger: drafting leaves the remote as it was until you sync.
 
