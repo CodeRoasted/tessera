@@ -866,8 +866,9 @@ def _code_blocks(block: Block) -> list[tuple[int, int]]:
 
 
 def _unresolved(markers: list[tuple[int, str]], root: Block) -> list[tuple[int, int, int]]:
-    """The conflicts of a document's lines that can be a marker, `markers`, but those that are text (ADR-26.2.18): a
-    conflict one code or HTML block of `root` holds whole, from its first marker to its last."""
+    """The conflicts of a document's lines that can be a marker, `markers`, but those that are text (ADR-26.2.18): the
+    conflicts one fenced code block or one raw HTML block of `root`, the document read as written, holds whole, set
+    aside first. An indented code block holds none: a marker stands at column 1."""
     numbers = [number for number, _ in markers]
     shown: set[int] = set()
     for first, last in _code_blocks(root):
@@ -881,9 +882,8 @@ def parse(data: bytes, tables: bool = False) -> Document:
     """The document `data` holds; its front matter is read as blank lines, and so are the marker lines of each
     unresolved merge conflict (`_unresolved`), so a marker never ends a paragraph, a row or a section, and `=======`
     after a line of text is never a setext underline (ADR-8.2): each side's lines are read as written. A document
-    holding a conflict is parsed twice, the first parse telling its code. The second adds the conflicts that only
-    blank marker lines bring out of code, an HTML block ending at a blank line; it takes back none, though the sides
-    of a conflict may then join into one code block."""
+    holding a conflict is parsed twice, the first parse telling its code and so its conflicts: once their marker lines
+    are blank, the sides of one may join into one code block."""
     lines = split_lines(data)
     front = front_matter_end(lines)
     read = [_blank(line) if line.number <= front else line for line in lines]
@@ -897,8 +897,7 @@ def parse(data: bytes, tables: bool = False) -> Document:
         return document
     blank = {number for conflict in found for number in conflict}
     document = _parsed(lines, [_blank(line) if line.number in blank else line for line in read], tables)
-    document.conflicts = sorted(found + [conflict for conflict in _unresolved(markers, document.root)
-                                         if blank.isdisjoint(conflict)])
+    document.conflicts = found
     return document
 
 
