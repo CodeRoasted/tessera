@@ -852,7 +852,7 @@ Built on 2026-11-14.
     neither counted nor listed, as `check --propose` already reads it. `check` prints one line for them all, `tessr:
     notice[adopt]: the commit hook adopts <k> candidates of this tree (policy.adopt_on_commit)`, `1 candidate` for one,
     which changes no exit.
-    - **Only a candidate the hook would adopt is taken as adopted** (AC-298; decided, not built). One whose adoption the
+    - **Only a candidate the hook would adopt is taken as adopted** (AC-298). One whose adoption the
       hook refuses or withholds (ADR-5.2), as this clone's view of the ledgers decides it, and every one where the tree
       drafts, since the hook then adopts nothing (ADR-34.2.9), is judged as without the policy: an Unfinished finding,
       exit 1, out of the notice's count. A number another clone granted since the last fetch shows at the commit alone.
