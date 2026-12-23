@@ -251,7 +251,7 @@ def test_ac295_every_record_lies_under_the_build_digest_and_no_key_names_a_versi
 def test_ac295_a_form_s_and_a_row_form_s_key_text_writes_no_version(text):
     """AC-295's value clause for the two key texts a record's key holds: a node table's form (`form_key`) and a row
     table's Row form (`RowForm.key_text`), each the inputs alone, which no fixture of this file writes both of."""
-    assert not VERSION_VALUE.search(text()), text()
+    assert not re.search(r"(?:^|[A-Za-z]-?)[0-9]|version", text()), text()
 
 
 # -- the other builds, renamed at once and deleted in the background ------------------------------------------------
