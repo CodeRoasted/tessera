@@ -37,8 +37,9 @@ from pathlib import Path
 
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 SCOPES = (*FUNCTIONS, ast.Lambda, ast.ClassDef)
-WAITS = {"joined", "within", "finished", "run_bounded"}
-"""Harness calls that fail only when time runs out: waiting for a thing is no assertion about it."""
+HARNESS = "tests/support/world.py"
+"""The module whose helpers build a test's world and wait for it: what they assert is that the setup worked, or that
+a command's output has its form, never what a test says."""
 KEEPS_SIZE = {"sorted", "list", "tuple", "set", "frozenset", "reversed", "enumerate", "dict", "iter"}
 LAZY = {"map", "filter", "zip", "iter"}
 WEAK = {"one-maybe-empty", "same-shape"}
@@ -133,8 +134,6 @@ class Suite:
         """The functions of the tests that a call may run: one by its name, several for a method."""
         if isinstance(call.func, ast.Name):
             name = call.func.id
-            if name in WAITS:
-                return []
             if name in local:
                 return [(module, local[name])]
             if name in module.functions:
@@ -143,7 +142,7 @@ class Suite:
             found = self.known.get(source)
             if found and found.name.startswith("tests/") and original in found.functions:
                 return [(found, found.functions[original])]
-        elif isinstance(call.func, ast.Attribute) and call.func.attr not in WAITS:
+        elif isinstance(call.func, ast.Attribute):
             method = call.func.attr
             base = module.imports.get(name_of(call.func.value), ("", ""))
             found = self.known.get(f"{base[0]}.{base[1]}")
@@ -224,7 +223,8 @@ class Reader:
             if dotted(node.func) in ("pytest.skip", "pytest.exit"):
                 return True
             found = self.suite.called(self.module, node, self.local)
-            if found and all(self.suite.helper_asserts(module, helper) for module, helper in found):
+            if found and all(module.name != HARNESS and self.suite.helper_asserts(module, helper)
+                             for module, helper in found):
                 return True
         return False
 
