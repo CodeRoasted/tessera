@@ -624,7 +624,8 @@ with, including on the commits that change the configuration itself.
   write-time gate, ADR-21) asks the one gate, never a rule set of its own.
 - **`--changed`** gives the full check's verdict on what a change causes, and no other. The editor, the agent hook and
   the commit hook run it.
-  - **The rule.** `--changed` refuses every finding the full check of the Judged tree gives, less the old ones. A
+  - **The rule.** `--changed` refuses every finding the full check of the Judged tree gives, less the old ones, and less
+    two that only change how an old one is refused (**Every other change is judged from what it touches**, below). A
     finding is **old** when the change does not hold the path it is located at, the check of the base gives it too, and
     the run could judge everything. The base is the commit the change is measured against (**The base**, below).
     - **The base gives it too** when it gives the same code, at the same location, with the same message. The expected
@@ -694,7 +695,14 @@ with, including on the commits that change the configuration itself.
     - a file that an ignore item or a debt entry names is judged whole, in both trees, when the change holds it, or
       holds something it cites or links to in either tree. `E-IGNORE-STALE` and `E-DEBT-STALE` then follow the rule
       above as every finding does. In either tree, since a name the change stops declaring leaves no Citation in the
-      Judged tree.
+      Judged tree;
+    - so two findings that are new by the rule above are left out, each at a place the base already refuses, where the
+      full check stays red:
+      - a Citation that the base already refuses may change its refusal by an edit of another node, as from
+        `E-CITE-STALE` to `E-CITE-IDENTITY` when the section it moved to is rewritten: the full check says it, and the
+        hook does not, since no node the Citation names has changed;
+      - an old dead link whose message a changed `.gitignore` alone rewords passes the hook, since neither its file nor
+        its target has changed.
   - **What it costs.** The base is judged only when the full check would refuse a finding outside the changed files, and
     at the files of those findings alone, with the file each stale item or entry names. A commit on a tree with no such
     finding never pays for it; a tree that holds an old unbound Entry pays for it at each commit. Measured on 2026-12-23
