@@ -9,7 +9,8 @@ engine log's own lines, the build against `engine.json` and against the package'
 Nothing here reads a clock to decide a pass. The duration is proved on the integers and fractions AC-269 gives, the live
 `up` only for its format. The engine that a mint holds in its push is held by a pre-receive hook that waits for the
 test's release file, so "it answers while the mint is held" is an order the test fixes, never a race
-against a sleep. The default idle period is read by an engine started with `TESSR_ENGINE_IDLE_SECONDS` removed from its
+against a sleep. The lines `kept` and `native` (AC-draft-feeced-2, AC-draft-feeced-5) are read by their form, and their
+reasons against the engine's `--json` answer: a reason changes with the build and the machine. The default idle period is read by an engine started with `TESSR_ENGINE_IDLE_SECONDS` removed from its
 environment, the world's 60 s being a test setting. The rule of the endpoint table that keeps every door off
 `GET /v1/engine` is proved where the table is judged, `tests/engine/test_engine_endpoint_table.py`."""
 
@@ -29,7 +30,9 @@ from typing import Callable
 import pytest
 
 from support.builds import build_environments, build_of, engine_left_serving
-from support.world import COMMAND_SECONDS, REPO, SRC, WAIT_SECONDS, World, run_bounded, write_lf
+from support.cost import KEEPS_NOTHING, PARTS, UNASKED, native_text, one_line
+from support.hint import unhurried_hint
+from support.world import COMMAND_SECONDS, REPO, SRC, WAIT_SECONDS, World, package_copy, path_first, run_bounded, write_lf
 from tessr import API_VERSION, product_version
 from tessr.doors.cli import duration
 from tessr.foundation.lock import held
@@ -117,14 +120,15 @@ def engine_json(world: World, path: Path) -> dict:
 NOT_SHOWN = "  pid       not shown: the engine runs in another pid space"
 
 
-def running(world: World, path: Path, out: str, idle: str, pid_shown: bool = True) -> int | None:
-    """The six lines of a running engine of this build, each exact or of its declared shape; its pid, read against the
-    engine log's own lines, or, `pid_shown` false, the line that says it is not shown in place of it."""
+def running(world: World, path: Path, out: str, idle: str, pid_shown: bool = True, kept: str = UNASKED) -> int | None:
+    """The eight lines of a running engine of this build, each exact or of its declared shape; its pid, read against the
+    engine log's own lines, or, `pid_shown` false, the line that says it is not shown in place of it. `kept`: what its
+    line `kept` reads, by default that no `find`, `brief` or hint was asked."""
     log = git_dir(world, path) / "tessera/engine.log"
     build = engine_json(world, path)["build"]
     assert out.endswith("\n"), out
     lines = out[:-1].split("\n")
-    assert len(lines) == 6, out
+    assert len(lines) == 8, f"a running engine's status has eight lines, `kept` and `native` last: {out}"
     assert lines[0] == f"engine running for {worktree(path)}", lines[0]
     pid = re.fullmatch(r"  pid       (\d+)", lines[1])
     assert pid if pid_shown else lines[1] == NOT_SHOWN, lines[1]
@@ -133,6 +137,8 @@ def running(world: World, path: Path, out: str, idle: str, pid_shown: bool = Tru
     assert started, lines[3]
     assert lines[4] == f"  stops     after {idle} with no request; the next command starts it again", lines[4]
     assert lines[5] == f"  log       {log.resolve().as_posix()}", lines[5]
+    assert lines[6] == f"  kept      {kept}", lines[6]
+    assert lines[7].startswith("  native    ") and all(part in lines[7] for part in PARTS), lines[7]
     stamps = LOG_LINE.findall(log.read_text("utf-8"))
     if not pid_shown:
         return None
@@ -238,7 +244,8 @@ def test_ac269_json_prints_the_engines_answer(world, clone):
     assert (answer.code, answer.err) == (0, ""), (answer.code, answer.err)
     body = answer.json()
     assert answer.out == compact(body), f"one line of compact JSON, keys sorted: {answer.out!r}"
-    fields = {"engine", "worktree", "log", "pid", "pid_space", "api", "build", "started", "up_seconds", "idle_seconds"}
+    fields = {"engine", "worktree", "log", "pid", "pid_space", "api", "build", "started", "up_seconds", "idle_seconds",
+              "kept", "in_python"}
     assert fields <= set(body), sorted(fields - set(body))
     log = (git_dir(world, clone) / "tessera/engine.log").resolve().as_posix()
     assert {key: body[key] for key in ("engine", "worktree", "log", "pid", "api", "idle_seconds")} == {
@@ -247,6 +254,8 @@ def test_ac269_json_prints_the_engines_answer(world, clone):
     assert re.fullmatch(r"[0-9a-f]{64}", body["build"]) and body["build"] == engine_json(world, clone)["build"] \
         == build_of(world, {}), body["build"]
     assert re.fullmatch(STAMP, body["started"]), body["started"]
+    assert body["kept"] == {"proof": None, "why": None}, body["kept"]
+    assert text.out.endswith(f"\n  native    {native_text(body['in_python'])}\n"), (text.out, body["in_python"])
     assert isinstance(body["up_seconds"], int) and body["up_seconds"] >= 0, body["up_seconds"]
     if sys.platform == "linux":
         assert body["pid_space"] == os.readlink(f"/proc/{pid}/ns/pid") == os.readlink("/proc/self/ns/pid"), body
@@ -279,6 +288,48 @@ def test_ac269_in_another_pid_space_the_pid_is_not_shown(world, clone):
                          capture_output=True, encoding="utf-8")
     assert (inside.returncode, inside.stderr) == (0, ""), (inside.returncode, inside.stderr)
     running(world, clone, inside.stdout, "1 min", pid_shown=False)
+
+
+# -- what proved the last answer, and the native parts ----------------------------------------------------------------
+
+ASKED = {
+    "find": (("find", "dec", "engine"), None),
+    "brief": (("brief", "DEC-1"), None),
+    "hint": (("system", "hint", "what does DEC-1 say?"), None),
+    "hook": (("system", "hint", "--hook", "claude-code"),
+             {"hook_event_name": "UserPromptSubmit", "prompt": "what does DEC-1 say?"})}
+"""The three reads as a user or a hook asks them."""
+
+
+@pytest.mark.parametrize("read", ASKED)
+def test_the_status_says_that_nothing_is_kept_and_why_once_a_question_was_asked(world, clone, read):
+    """An engine that keeps nothing: its line `kept` reads `nothing asked yet` until one of the three reads is asked,
+    then `not kept: <why>`, the reason its `--json` answer gives."""
+    minted = world.tessr(clone, "mint", "dec", "Engine")
+    assert minted.code == 0, minted.err
+    assert world.tessr(clone, "system", "engine", "stop").code == 0
+    assert world.tessr(clone, "status", env=KEEPS_NOTHING).code == 0
+    running(world, clone, world.tessr(clone, "system", "engine", "status").out, "1 min")
+    argv, hook = ASKED[read]
+    asked = world.tessr(clone, *argv, env=unhurried_hint(world), stdin=json.dumps(hook).encode("utf-8") if hook else None)
+    assert asked.code == 0 and "DEC-1" in asked.out, (asked.code, asked.out, asked.err)
+    kept = world.tessr(clone, "system", "engine", "status", "--json").json().get("kept")
+    assert kept is not None and kept["proof"] == "none", kept
+    running(world, clone, world.tessr(clone, "system", "engine", "status").out, "1 min",
+            kept=f"not kept: {one_line(kept['why'])}")
+
+
+def test_an_install_with_no_native_part_names_each_and_is_no_fault(world, clone):
+    """A copy of the package with nothing beside it, as an install from source leaves it: each part runs in Python for
+    want of a build, and `tessr status` has no notice of it, since nothing is there to repair."""
+    copy = {"PYTHONPATH": path_first(package_copy(world.root / "bare"), str(SRC))}
+    assert world.tessr(clone, "system", "engine", "stop").code == 0
+    status = world.tessr(clone, "status", env=copy)
+    assert status.code == 0 and "notice[native]" not in status.out + status.err, (status.out, status.err)
+    absent = {part: "no native build for this platform" for part in PARTS}
+    assert world.tessr(clone, "system", "engine", "status", "--json", env=copy).json().get("in_python") == absent
+    text = world.tessr(clone, "system", "engine", "status", env=copy)
+    assert text.out.endswith(f"\n  native    {native_text(absent)}\n"), text.out
 
 
 # -- an engine of another build ---------------------------------------------------------------------------------
