@@ -14,7 +14,7 @@ import sys
 import pytest
 
 from support.firstquestion import (ADMITTED, BESIDE, CHECK_NETWORK, DOC, FORKED, GOING_ON, LOG, LOGS, NOTES, READS,
-                                   RUNNING, VIEW, Door, cloned, failed, fetched, first_asked, git_that_fails, in_shell,
+                                   RUNNING, VIEW, Door, as_found, cloned, failed, fetched, first_asked, git_that_fails, in_shell,
                                    ledger_refs, mirrored, moved_away, other_history, refusal, seeded, stopped,
                                    told_by_fetch, unseen)
 from support.mcp import Mcp
@@ -183,36 +183,51 @@ def test_an_offline_user_waits_20_seconds_in_all_however_many_questions_are_aske
     assert said == sorted(said) and set(said) == {20, 40}, said
 
 
-def test_a_remote_back_after_a_long_outage_answers_within_90_seconds(world, fresh):
-    """The remote sends nothing until a fourth fetch has started, then serves each new connection and never that one,
-    which may stay silent 80 s. A question that ended an old silent fetch to start another would be answered too soon to
-    prove anything, and would never let a slow remote answer: no connection may end before its time."""
+def test_an_offline_user_who_asks_later_waits_for_the_end_of_that_fetch_alone(world, fresh):
+    """The first question is sent 5 s after git started: the fetch's silence ends first, and gives the words."""
+    clone, remote, steered = fresh
+    remote.hold()
+    steered.shut(FETCH)
+    door = Door(world, clone, steered)
+    steered.held(FETCH)
+    steered.at(0.5)
+    steered.open(FETCH)
+    remote.reached(1)
+    steered.settle()
+    steered.at(5.5)
+    asked = door.ask()
+    steered.at(20.3)
+    door.waits(asked)
+    steered.at(21.5)
+    assert door.refused(asked) == refusal("a fetch that failed: origin sent nothing for 20 s", CHECK_NETWORK)
+    steered.settle()
+    assert remote.asked() == 1, "the question whose fetch ended under it started another"
+
+
+def test_a_remote_back_after_a_long_outage_is_read_by_the_fetch_that_follows_the_held_one(world, fresh):
+    """The remote sends nothing until questions have started a fourth fetch, then serves each new connection and never
+    that one, which keeps its 80 s: ended by a question, it would never let a slow remote answer."""
     clone, remote, steered = fresh
     remote.hold()
     door, first = first_asked(world, clone, remote, steered)
     steered.at(20.2)
     door.refused(first)
-    steered.at(20.6)
-    while remote.asked() < 4:
-        assert steered.now < 200, f"{remote.asked()} fetches in 200 s"
+    for connection, limit in enumerate((20, 40, 80), start=1):
+        steered.at(steered.now + limit + 1)
+        assert steered.ended(connection)[-1] == f"origin sent nothing for {limit} s"
         door.refused()
-        steered.moved(steered.now + 8)
-    back = steered.now
+        remote.reached(connection + 1)
+        steered.settle()
+    began = steered.now
     remote.hold(4)
     remote.serve()
-    while True:
-        asked = door.ask()
-        if not door.answer(asked)[0]:  # the clock stands still until it is answered
-            break
-        assert steered.now - back < 90, "no answer 90 s after the remote was back"
-        if len(steered.outcomes()) < 4:
-            assert steered.now - back < 81, "the fourth fetch, silent, outlived its 80 s"
-        steered.at(steered.now + 2 if steered.now - back > 70 else steered.now + 10)
-        if len(steered.outcomes()) >= 4 and remote.asked() >= 5:
-            steered.ended(5)
-    door.served(asked)
-    assert steered.now - back < 90
-    assert [text.rsplit(" ", 2)[1] for text in steered.outcomes()[:4]] == ["20", "40", "80", "80"], steered.outcomes()
+    steered.at(began + 79.8)
+    assert len(steered.outcomes()) == 3 and not remote.gone(4), "the fourth fetch was ended before its 80 s"
+    steered.at(began + 81)
+    assert steered.ended(4)[-1] == "origin sent nothing for 80 s"
+    door.refused_at_once()
+    assert remote.asked() == 5
+    door.served()
 
 
 def test_a_remote_with_no_ledger_names_both_cases_and_its_command_works(world, fresh):
@@ -394,8 +409,7 @@ def test_a_hint_over_a_replaced_ledger_gives_its_code(world, fresh):
     told, _ = saw(world, world.root / "remote.git", clone, steered, replaced)
     found = hint(Door(world, clone, steered))
     assert found["partial_reason"] == "unfetched" and found["items"] == [], found
-    assert found["found"].startswith("E-ALLOC-REGRESSION: "), found
-    assert "the ledger regressed: it is not the last-seen head or a descendant of it" in found["found"], found
+    assert found["found"] == as_found(told), found
     assert found["next"] == told.split("\n  next: ")[1], found
 
 

@@ -247,6 +247,12 @@ def told_by_fetch(world: World, clone: Path) -> str:
     return result.err.rstrip("\n")
 
 
+def as_found(told: str) -> str:
+    """What a hint's `found` and the engine's log hold of the refusal `told`: its code, `: `, the rest of its first line."""
+    code, rest = told.splitlines()[0].removeprefix("tessr: error[").split("]: ", 1)
+    return f"{code}: {rest}"
+
+
 def other_history(world: World, remote: Path, ref: str = DOC) -> str:
     """A commit that holds the Ledger of `ref` as it is, its history begun again."""
     message = world.git(remote, "log", "-1", "--format=%B", ref)

@@ -4,7 +4,6 @@ ledgers fetches them once, or is refused; it never answers that nothing matches.
 from __future__ import annotations
 
 import json
-import shlex
 
 import pytest
 
@@ -36,12 +35,11 @@ def test_a_query_fetches_the_ledgers_once_then_gives_its_hit(world):
 
 @pytest.mark.parametrize("query", [QUERY, (*QUERY, "--json"), ("find", "--every-registry", "Notes"),
                                    ("find", "doc", "--plan")], ids=["text", "json", "every-registry", "plan"])
-def test_a_query_that_cannot_fetch_is_refused_and_its_next_line_works_once_the_remote_answers(world, query):
+def test_a_query_that_cannot_fetch_is_refused_and_answered_once_its_next_line_is_run(world, query):
     """Never an empty answer, nor a count of nought; a second query within 60 s asks the remote nothing."""
     clone, remote = clone_of_it(world)
     url = world.git(clone, "remote", "get-url", "origin")
     moved_away(world, clone)
-    typed = f"tessr system fetch && tessr {shlex.join(query)}"
     said = []
     for _ in range(2):
         refused = world.tessr(clone, *query)
@@ -52,18 +50,17 @@ def test_a_query_that_cannot_fetch_is_refused_and_its_next_line_works_once_the_r
     if "--json" in query:
         error = world.tessr(clone, *query).error()
         error = error[0] if isinstance(error, list) else error
-        assert (error["code"], error["location"], error["next"]) == ("E-CHECK-LEDGER", ALLOC, typed), error
+        assert (error["code"], error["location"], error["next"]) == ("E-CHECK-LEDGER", ALLOC, "tessr system fetch"), error
         assert "hits" not in refused.json() and "total" not in refused.json(), refused.out
     else:
         lines = refused.err.splitlines()
         assert lines[0].startswith(f"tessr: error[E-CHECK-LEDGER]: {ALLOC}: "), refused.err
-        assert lines[1:] == [f"  next: {typed}"], refused.err
+        assert lines[1:] == ["  next: tessr system fetch"], refused.err
         assert refused.out == "", refused.out
     world.git(clone, "remote", "set-url", "origin", url)
-    ran = in_shell(world, clone, typed)
-    assert ran.returncode == 0 and "doc" in ran.stdout, (ran.stdout, ran.stderr)
-    if query[-1] != "--plan":
-        assert "DOC-1" in ran.stdout, ran.stdout
+    assert in_shell(world, clone, "tessr system fetch").returncode == 0
+    found = world.tessr(clone, *query)
+    assert found.code == 0 and ("doc" if query[-1] == "--plan" else "DOC-1") in found.out, found
 
 
 @pytest.mark.parametrize("decided", [True, False], ids=["decided", "undecided"])

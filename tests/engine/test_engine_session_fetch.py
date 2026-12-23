@@ -1,7 +1,7 @@
 """AC-draft-41622a-2 (ADR-22.2.5.1): the session's fetch lives until it has the ledgers, git fails, or the remote is
 silent for too long, and no command waits for it.
 
-The engine's clock is the test's, and so is the remote (`support.steered`): a fetch the contract gives up 20 to 22 s
+The engine's clock is the test's, and so is the remote (`support.steered`): a fetch the contract gives up 20 to 21 s
 after a byte is there at 19.8 s and gone at 21 s. An engine is killed, and a fetch's refs are moved, where a gate holds
 them."""
 
@@ -14,10 +14,10 @@ import time
 
 import pytest
 
-from support.firstquestion import (REPLY_SECONDS, VIEW, Door, cloned, fetched, ledger_refs, moved_away,
-                                   other_history, seeded, session_start, stopped, unseen)
+from support.firstquestion import (REPLY_SECONDS, VIEW, Door, as_found, cloned, fetched, ledger_refs,
+                                   other_history, seeded, session_start, stopped, told_by_fetch, unseen)
 from support.firstquestion import DOC as LEDGER
-from support.steered import FETCH, MOVE, STARTED, Steered, release, until
+from support.steered import ENDED, FETCH, MOVE, STARTED, Steered, release, until
 from support.world import alive, finished
 from tessr.foundation import notes
 
@@ -263,10 +263,29 @@ def test_a_replaced_ledger_is_the_logs_outcome_and_moves_no_mark(world, fresh):
     marks = (steered.runtime / "high-water.json").read_bytes()
     world.git(bare, "update-ref", LEDGER, other_history(world, bare))
     unseen(world, clone)
+    told = told_by_fetch(world, clone)
+    assert "error[E-ALLOC-REGRESSION]" in told, told
     assert session_start(world, clone) == notes.fetching_output("origin")
-    assert steered.ended(1)[0].startswith("E-ALLOC-REGRESSION: ")
+    assert steered.ended(1) == [as_found(told)]
     assert ledger_refs(world, clone)[VIEW + "doc"] == world.remote_refs(bare)[LEDGER]
     assert (steered.runtime / "high-water.json").read_bytes() == marks
+
+
+def test_a_remote_with_no_ledger_is_asked_again_by_the_next_session(world, fresh):
+    """On the same engine; a Ledger pushed in between is then in the clone."""
+    clone, remote, steered = fresh
+    bare = world.root / "remote.git"
+    refs = world.remote_refs(bare)
+    for ref in refs:
+        world.git(bare, "update-ref", "-d", ref)
+    begun(world, clone, remote, steered)
+    assert steered.ended(1) == ["no ledger there"]
+    pid = steered.pid()
+    for ref, oid in refs.items():
+        world.git(bare, "update-ref", ref, oid)
+    begun(world, clone, remote, steered, 2)
+    assert steered.ended(2)[-1] == FETCHED
+    assert ledger_refs(world, clone)[VIEW + "doc"] == refs[LEDGER] and steered.pid() == pid
 
 
 def test_a_failed_fetch_pauses_the_command_line_and_never_the_next_session(world, fresh):
@@ -285,15 +304,17 @@ def test_a_failed_fetch_pauses_the_command_line_and_never_the_next_session(world
 def test_the_log_says_when_git_started_when_the_fetch_ended_and_how(world, fresh):
     clone, remote, steered = fresh
     bare = world.root / "remote.git"
-    line = moved_away(world, clone)
+    remote.hold(1)
     steered.shut(FETCH)
     assert session_start(world, clone) == notes.fetching_output("origin")
     steered.held(FETCH)
     steered.at(0.5)
     steered.open(FETCH)
-    assert steered.ended(1) == [line]
-    assert [found["seconds"] for found in STARTED.finditer(steered.log())] == ["0.5"]
-    world.git(clone, "remote", "set-url", "origin", str(bare))
+    remote.reached(1)
+    steered.settle()
+    steered.at(2.5)
+    remote.fail(1)
+    assert steered.ended(1) == ["fatal: the remote refused"]
     refs = world.remote_refs(bare)
     for ref in refs:
         world.git(bare, "update-ref", "-d", ref)
@@ -308,8 +329,8 @@ def test_the_log_says_when_git_started_when_the_fetch_ended_and_how(world, fresh
     remote.serve(3)
     assert steered.ended(3)[-1] == FETCHED
     text = steered.log()
-    assert "the session's fetch from origin: ended after 7.0 s: the ledgers are fetched" in text, text
-    assert len(STARTED.findall(text)) == 3, text
+    assert [found["seconds"] for found in STARTED.finditer(text)] == ["0.5", "0.0", "0.0"], text
+    assert [found["seconds"] for found in ENDED.finditer(text)] == ["2.5", "0.0", "7.0"], text
 
 
 def test_a_fetch_git_never_started_has_one_line_in_the_log(world, fresh):
