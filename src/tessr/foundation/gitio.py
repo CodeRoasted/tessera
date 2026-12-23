@@ -630,6 +630,8 @@ def push_refusal(result: Completed, remote: str | None, ref: str | None = None) 
     return PushRefusal("E-ALLOC-REMOTE", words, f"check that the remote {remote} accepts refs/tessera/*")
 
 
+_NAMED_DATA = re.compile(r"\bpack-(?:[0-9a-f]{64}|[0-9a-f]{40})\.pack\b")
+"""A pack itself, not its index, in git's words: git found an object in it and cannot read it."""
 _NAMED_ID = re.compile(r"(?<![\w/\\-])(?:[0-9a-f]{64}|[0-9a-f]{40})(?![\w/\\-]|\.\w)")
 """A full object id in git's words, never one that is part of a path, as in a pack's name."""
 _COMMITTER_DATE = re.compile(rb"^committer [^\n]*>[^\S\n]*(\d+)", re.MULTILINE)
@@ -769,7 +771,7 @@ class Git:
         neither names a ref nor says that there is none (ADR-29.2.5)."""
         done = self._run(args, input_bytes)
         if self._in_view(args):
-            return self._fetched(args, input_bytes) if _unanswered(args, done) else done
+            return self._fetched(args, input_bytes, done) if _unanswered(args, done) else done
         subcommand = _subcommand(args)
         if subcommand == "for-each-ref" and (broken := broken_ref(done)) is not None:
             raise self._broken(broken, _words(done))
@@ -777,12 +779,14 @@ class Git:
             raise self._broken(args[-1], _words(done))
         return done
 
-    def _fetched(self, args: tuple[str, ...], input_bytes: bytes | None) -> Completed:
-        """The view's answer to `args`, which it left unanswered: the same command run in the clone, which fetches what
+    def _fetched(self, args: tuple[str, ...], input_bytes: bytes | None, done: Completed) -> Completed:
+        """The view's answer to `args`, which it left unanswered (`done`): the same command run in the clone, which fetches what
         it reads where it has a promisor remote, its output dropped, then the view asked again. What the clone's settings
         kept it from reading is then fetched by id, one turn after another, as long as a turn names an id that no turn
         named (ADR-29.2.5). An id that the store holds by now, fetched by another command, is a new one too: the view is
         asked again. What is still lacking then fails the request."""
+        if _NAMED_DATA.search(_words(done)):
+            raise self._unread(f"git {_subcommand(args)}", _words(done), self._lacking(_named_objects(_words(done)))[:1])
         self._derived(beside_view=True)._run(args, input_bytes)
         named: set[str] = set()
         while True:
@@ -799,9 +803,16 @@ class Git:
 
     def _bring(self, oids: list[str]) -> str:
         """`oids` asked of the clone, which fetches those that it lacks where it has a promisor remote; what git prints
-        of them is dropped, and what it says of a failure answered."""
-        clone = self._derived(beside_view=True)
-        return _words(clone._run(("cat-file", "--batch"), "".join(f"{oid}\n" for oid in oids).encode("ascii")))
+        of them is dropped, and what it says of a failure answered. None is asked where git finds one in a damaged pack:
+        git names a pack that it fetched for one object by what it holds, so it would fetch the same pack, refuse to put
+        it in the place of the damaged one, and begin again without end."""
+        asked = "".join(f"{oid}\n" for oid in oids).encode("ascii")
+        scope = _SCOPE.get()
+        if scope is not None and _NAMED_DATA.search(scope.reader(self).complaints()):
+            words = _words(self._run(("cat-file", "--batch"), asked))
+            if _NAMED_DATA.search(words):
+                raise self._unread("git cat-file", words, oids[:1])
+        return _words(self._derived(beside_view=True)._run(("cat-file", "--batch"), asked))
 
     def _lacking(self, oids: list[str]) -> list[str]:
         """Those of `oids`, ids that git names in a failure, that this store lacks or cannot read (ADR-29.2.5): git also
@@ -2056,6 +2067,13 @@ class _Reader:
                 _LATE_READERS[0](f"git cat-file --batch{served} had not exited {READER_EXIT_SECONDS:g} s after its input "
                              f"was closed, having answered every question: ended with its processes, and the "
                              f"answer served; {said}")
+
+    def complaints(self) -> str:
+        """What git has printed on its standard error so far."""
+        if self._stderr is None:
+            return ""
+        with open(self._stderr, "rb") as err:
+            return err.read().decode("utf-8", "replace")
 
     def _said(self) -> str:
         """git's standard error, quoted once and its file deleted: `git said: ` and its lines joined by ` | `. The

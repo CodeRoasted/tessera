@@ -52,7 +52,7 @@ class Places:
     def line(self, *commands: str) -> str:
         """`commands` as one line, each run once the one before it succeeded; a multi-pack-index is moved first."""
         first = [f"cd {operand(str(self.top))}"] if self.within else []
-        moves = [f"mv {self.path(f'objects/pack/{name}')} {self.path(f'{name}.aside')}" for name in LISTINGS
+        moves = [f"mv {self.path(f'objects/pack/{name}')} {self.path(free(self.git_dir, name))}" for name in LISTINGS
                  if os.path.lexists(self.git_dir / "objects/pack" / name)]
         return " && ".join([*first, *moves, *commands])
 
@@ -82,9 +82,19 @@ def shared_dir(git: Git) -> Path:
 
 
 def aside(git: Git, path: Path, name: str) -> str:
-    """The command that moves `path` out of git's way, to `<name>.aside` in the shared git directory, where what it holds
-    is kept."""
-    return f"mv {operand(str(path))} {operand(str(shared_dir(git) / f'{name}.aside'))}"
+    """The command that moves `path` out of git's way, into the shared git directory, where what it holds is kept."""
+    kept = shared_dir(git)
+    return f"mv {operand(str(path))} {operand(str(kept / free(kept, name)))}"
+
+
+def free(folder: Path, name: str) -> str:
+    """`<name>.aside`, with a number after it where that name is taken in `folder`: no move takes the place of a file
+    that an earlier one kept, and two names can be written alike."""
+    kept, number = f"{name}.aside", 1
+    while os.path.lexists(folder / kept):
+        number += 1
+        kept = f"{name}.aside-{number}"
+    return kept
 
 
 def store_line(git: Git, said: str, lacked: list[str]) -> str:
