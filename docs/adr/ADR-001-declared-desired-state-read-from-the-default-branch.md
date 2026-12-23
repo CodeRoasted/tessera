@@ -311,8 +311,8 @@ about which registries exist, and so about which numbers they own.
     and the hover card show `postponed` beside that criterion (AC-draft-6f2646-1, ADR-10.2). A guide says nothing of it
     (ADR-24.2.2).
   - **What still shows nothing** is a file read without Tessera, as on the host's pages, and a part that describes an
-    unbuilt behaviour and cites no criterion. No check refuses the second. On 2026-12-23, 140 of the 231 parts of the
-    Decision sections cite no criterion, so a rule that each part cites one, or says that it needs none, would add 140
+    unbuilt behaviour and cites no criterion. No check refuses the second. On 2026-12-23, 141 of the 231 parts of the
+    Decision sections cite no criterion, so a rule that each part cites one, or says that it needs none, would add 141
     lines and still not find a part that cites the wrong one. The shape of the decision records requires the list of
     criteria of each record (ADR-21.2). A reviewer asks which criterion states a new part.
   - **What no test judges** is whether the tests that cite a criterion prove all of it, or run at all on a given
