@@ -15398,6 +15398,17 @@ that was never allocated.
   clone is replaced between two git of one command. The test fails where the engine starts no git after the exchange.
   After the same commands under `sudo`, no engine runs. With a Scope's store emptied, no git of root's fetches into the
   clone.
+- **Root's `tessr` writes in the clone that it opened.** Root's clone is replaced as above. In the user's clone,
+  `.git/tessera`, then each folder and each file that the engine writes below it, then the folder of a Registry, is a
+  link to one outside, and `engine.log` a second name of a file outside. From the exchange until root's engine has
+  ended, `tessr` creates, changes and deletes no file outside the clone that it opened, scratch files aside, and
+  `engine.json` is gone from that one. So it is where the exchange comes between two writes of a `tessr mint`, whose
+  Entry is in the clone that it opened. With each of these links in root's own clone, root's command is refused
+  `E-ENGINE-UNREACHABLE`, and what lies outside is unchanged.
+- **A container's ordinary clones are served to root.** Root makes a clone under `umask 0000`, in a folder that every
+  account can write, and no `safe.directory` is set: `tessr check`, `find` and `mint` are served. So they are in a
+  user's checkout that `safe.directory` names, where the user's engine has run and left its views: root's engine deletes
+  those and makes its own.
 - **Another account's engine is left alone**, where the test may use two accounts. With the user's engine running, the
   `tessr check` of root, served as above, fails `E-ENGINE-UNREACHABLE` within 1 s, `found` naming the account of
   `engine.json`. It sends no variable, and the engine goes on. So does a user's command where root's engine runs. With

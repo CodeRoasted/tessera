@@ -516,6 +516,18 @@ whose request waits first, with every mint that then waits in it.
     being `unset GIT_DIR and GIT_WORK_TREE, and run it in the clone's working tree`.
   - **What it costs.** Root's `safe.directory` must also name each Scope's store that another account made. Where the
     file system gives root's files to another account, git refuses the views, and `tessr` does not serve root.
+- **Root's `tessr` writes in the clone that it opened, and in no other place.** The engine, a client and a door each
+  open the git directory once, and a command its working tree too. Each file that they create, replace or delete is
+  named from that open folder, never by a path from the root of the disk. So where another clone is put at the path,
+  they write nothing there, and still delete their own files in the first.
+  - **What they open is root's, or git serves it** because `safe.directory` names it.
+  - **No link is followed below it.** Root's command that meets one on the way to a file that it writes fails
+    `E-ENGINE-UNREACHABLE`, `found` naming the link, `next` being `make <path> a folder of the clone, not a link, then
+    run the command again`.
+  - **A file is replaced, never written in place**, save a log and a lock: root's `tessr` writes in one only where it is
+    a regular file with one name, since another name can lie outside the clone.
+  - **What it leaves.** Scratch files go in the temporary folder that root's environment names. Git goes by path, under
+    its own check of the owner: a link put there to another clone of root's leads git to that clone.
 - **An engine of another account is left alone.** While the lock is held and `engine.json` belongs to another account, a
   command fails `E-ENGINE-UNREACHABLE` at once. It sends that engine nothing, and does not stop it. With the lock free,
   the command starts its own engine, which replaces the file. What the account may not open or write under
@@ -595,6 +607,9 @@ inferred.
   run every command. Under `sudo`, the clone's configuration would still name programs that run as root.
 - `sudo` served in a clone of root's. Git would have to start without `SUDO_UID`, so not in the command's environment.
   Refused everywhere, `sudo` needs neither that nor the owner of the clone, which only a git can find.
+- Root refused where another account can write a folder on the path of the clone. A GitLab job in a container runs
+  `umask 0000` by default. So root's clone there, which git serves with no setting, lies in folders that every account
+  can write, and each such job would be refused.
 - A `next` that repairs with `sudo`, by a stop of root's engine and a `chown -R`. It runs as root a program that the
   account can write. On a system that lets an account link to a file of root's, it can also give that file away.
 
