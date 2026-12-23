@@ -177,9 +177,8 @@ def records(git: Git, state: DesiredState, registry: Registry) -> tuple[int, lis
     cleared = ledger.read_cleared(git, listed[witness]) if witness in listed else None
     floor = floors[registry.prefix].in_force(lies_behind) if registry.prefix in floors else None
     recorded = cleared.in_force(registry.prefix, lies_behind) if cleared is not None else None
-    heads = [head for one in floors.values() for key, head, _, _ in one.purged if key == registry.key]
-    heads += [head for name, head in (cleared.deleted if cleared is not None else ()) if name == ledger.ledger_ref(registry.key)]
-    return max(floor.counter if floor is not None else 0, recorded or 0), heads
+    return (max(floor.counter if floor is not None else 0, recorded or 0),
+            ledger.deleted_heads(registry.key, floors.values(), cleared))
 
 
 def initial(git: Git, index: DerivedIndex, registry: Registry, tree: Tree, floor: int | None,

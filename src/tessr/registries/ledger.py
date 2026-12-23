@@ -325,6 +325,9 @@ class DraftState:
     final: str | None
     taken: tuple[int, ...] = ()
     """The numbers that lines of that id gave this draft though a floor or the clear's witness held them."""
+    lacking: tuple[str, ...] = ()
+    """The deleted Ledger heads that this clone lacks and that alone tell whether `final` was given before the purge or the
+    clear that recorded it: no act gives or releases a number for this draft until one is here."""
 
 
 @dataclass(frozen=True)
@@ -1232,6 +1235,15 @@ class Floor:
     counter: int
     purged: tuple[Purged, ...]
 
+    def holds(self, other: "Floor") -> bool:
+        """Whether this floor records every purge that `other`, of the same prefix, does."""
+        return set(other.purged) <= set(self.purged)
+
+    def joined(self, git: Git, other: "Floor") -> BuiltCommit:
+        """The floor after this one that records the purges of both, at the greater counter (ADR-13.2)."""
+        return build_floor(git, self.prefix, max(self.counter, other.counter), tuple(dict.fromkeys(self.purged + other.purged)),
+                           self.commit)
+
     def records(self, registry: str, head: str) -> bool:
         return any(key == registry and deleted == head for key, deleted, _, _ in self.purged)
 
@@ -1359,6 +1371,15 @@ def floor_notices(floors: Floors, written: Iterable[str] = ()) -> dict[str, list
     return {"floor_notices": notices} if notices else {}
 
 
+def unread_record(ref: str, commit: str) -> TesseraError:
+    """The refusal of a floor or a clear's witness of Local mode that the remote's `ref`, at `commit`, does not let publish: it
+    holds neither."""
+    if ref != CLEARED_REF:
+        return unread_floor_refusal(ref[len(FLOOR_PREFIX):], commit)
+    return fail("E-ALLOC-REGRESSION", ref, "the ref does not hold the witness of a clear", "a witness commit", commit,
+                f"restore {ref} to the last witness commit, by a push")
+
+
 def unread_floor_refusal(prefix: str, commit: str) -> TesseraError:
     """`E-ALLOC-REGRESSION` at `refs/tessera/floor/<prefix>`, which holds `commit`, no floor commit of `prefix`
     (ADR-13.2): the refusal of every command that writes under `prefix`."""
@@ -1379,6 +1400,24 @@ class Cleared:
     deleted: tuple[tuple[str, str], ...]
     start: str | None
     counters: tuple[tuple[str, int, str], ...] = ()
+
+    def holds(self, other: "Cleared") -> bool:
+        """Whether this witness records every deleted head that `other` does."""
+        return set(other.deleted) <= set(self.deleted)
+
+    def joined(self, git: Git, other: "Cleared") -> BuiltCommit:
+        """The witness after this one that records the deleted heads of both, the newer start, and for each prefix the greater
+        counter with the newer commit (ADR-13.2). A commit this clone lacks is on no default branch it fetched, so no horizon
+        passes it: it stands, with this one's."""
+        def newer(mine: str, its: str) -> str:
+            return its if git.has_commit(mine) and git.has_commit(its) and descends(git, its, mine) else mine
+
+        lines = {line[0]: line for line in other.counters}
+        for prefix, counter, read in self.counters:
+            _, reached, its = lines.get(prefix, (prefix, counter, read))
+            lines[prefix] = prefix, max(counter, reached), newer(read, its)
+        start = newer(self.start, other.start) if self.start and other.start else self.start or other.start
+        return build_cleared(git, (*self.deleted, *other.deleted), start, self.commit, tuple(lines.values()))
 
     def records(self, ref: str, head: str) -> bool:
         return (ref, head) in self.deleted
@@ -1420,17 +1459,6 @@ def merged_counters(earlier: Cleared | None, recorded: dict[str, int], read: str
     return tuple((prefix, counter, commit) for prefix, (counter, commit) in lines.items())
 
 
-def joined_cleared(git: Git, held: Cleared, made: Cleared) -> BuiltCommit:
-    """The witness after `held`, the remote's, that carries `made`, one made in Local mode, too: every ref either lists
-    deleted, each prefix's greater counter with the newer commit, and the newer horizon (ADR-13.2)."""
-    lines = {line[0]: line for line in held.counters}
-    for prefix, counter, read in made.counters:
-        _, reached, before = lines.get(prefix, (prefix, counter, read))
-        lines[prefix] = (prefix, max(reached, counter), read if git.is_ancestor(before, read) else before)
-    start = made.start if held.start is None or made.start is not None and git.is_ancestor(held.start, made.start) else held.start
-    return build_cleared(git, (*held.deleted, *made.deleted), start, held.commit, tuple(lines.values()))
-
-
 def read_cleared(git: Git, commit: str) -> Cleared | None:
     """The witness at `commit`, or None when `commit` is not a witness commit: a malformed line of its `cleared`,
     `start` or `counters` file makes it none."""
@@ -1462,6 +1490,12 @@ def cleared_at(git: Git, remote: str) -> Cleared | None:
     """The witness as this clone last saw it (`cleared_ref`), None when it holds none or the ref holds no witness."""
     commit = git.resolve(cleared_ref(remote))
     return read_cleared(git, commit) if commit is not None else None
+
+
+def deleted_heads(key: str, floors: Iterable[Floor], cleared: Cleared | None) -> list[str]:
+    """Every head of the Ledger `key` that a purge recorded by one of `floors`, or the clear's witness, lists as deleted."""
+    return [*(head for floor in floors for registry, head, _, _ in floor.purged if registry == key),
+            *(head for name, head in (cleared.deleted if cleared is not None else ()) if name == ledger_ref(key))]
 
 
 def fetched_counters(git: Git, listed: dict[str, str], prefix: str, behind: Callable[[str], bool]) -> list[int]:
