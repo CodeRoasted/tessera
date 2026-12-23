@@ -1812,6 +1812,37 @@ marked decided, not built.
       wrong:** the adoption at the end of the line numbers an untracked document, `NOTE-1`, and publishes that
       number, while the commit before it holds the configuration alone: every other clone holds `NOTE-1` with no
       file, and nothing names the commit that would bring it.
+      - **Once a configuration has landed, the line leaves out what the declaration does not number**
+        (AC-draft-9c0c28-2; decided, not built). The gate refuses a declaration beside a document that waits for its
+        number (AC-135), so the line commits that document after its adoption.
+        - **What is left out**: a candidate whose name states no number of the Registry, and the whole file of a File
+          registry that holds an unnumbered row, since no commit holds a file less one row. What the default branch
+          already holds is not: the declaration holds it unregistered, and its adoption needs no commit. A file whose
+          name states a number the template cannot own keeps its `rename:` line.
+        - **What is printed**: before the `next:`, one line for each, in path order, `left out: <path> (adopt it once
+          the declaration has landed)`. `--json` holds the paths under `left_out`. With none, the output is as above.
+        - **How each is left out.** `git add` names a declared folder only where it holds an untracked document the
+          declaration numbers, and after the folders one `":(exclude,literal)<path>"` for each document left out of
+          them. A document the user staged is unstaged first: the line starts `git restore --staged -- <path>… && `.
+        - **One that a commit already holds** and the default branch does not cannot be left out of that commit, so the
+          commit lands first, without the declaration, and the default branch then holds the document. On the default
+          branch the line starts `git push <remote> <branch> && `. On another branch it is `land this branch on <branch>
+          without the declaration (merge or pull request), since it holds <path>…; then fetch it, and declare again:
+          git fetch <remote> && ` and the command as typed, which answers `E-DECLARE-KNOWN` with the line for the rest;
+          in Local mode `(merge or cherry-pick), since it holds <path>…; then declare again: ` and that command.
+        - **After the adoption**, a last clause commits what was left out: `; then, once adopted: git add <path>… && git
+          commit -m "Add the documents Tessera numbered"`, then `&& git push <remote> <branch>` on the default branch
+          with a remote, nothing more there in Local mode, and `; land that commit on <branch>` with the words of
+          section 2.19's table on another branch. `.tessera/moves` stands before the paths in a tree that drafts. A
+          `tessr init` the line would end on follows it, joined by ` && `, or as a clause `; then, once landed: tessr
+          init`.
+        - **The rest is section 2.19's**: the adoption names every declared storage path, after `tessr setup converge`,
+          which asks for the word that starts the Ledger (ADR-2.2).
+        - **`check_links` is judged on the tree the commit makes**, without what is left out: a numbered document that
+          links to one left out has a dead link there.
+        - **What breaks if this is wrong.** The line commits the folder whole, and the commit hook refuses it
+          `E-CHECK-LEDGER`: the user's first declaration fails as printed. Left out in silence, or with no last clause,
+          the document gets a number that only this clone can open.
     - *Amended* (built on 2026-11-24; AC-421, AC-299): **the route from `E-INIT-EMPTY` ends with the set-up
       complete.** `setup declare` writes the hooks when it creates the configuration file (section 2.19), so
       the clone has its hook before that route's first commit, and the tail can no longer hang on the hook alone.
@@ -4309,6 +4340,7 @@ which change only where their output is quoted.
 - AC-315 — In the working tree every reader of the Citation table reads the untracked candidates, and the staged tree reads none
 - AC-316 — tessr setup converge writes merge=union in .gitattributes for each file of a table-row registry and of the Global registry, and none for heading rows
 - AC-317 — check refuses an unresolved git conflict in a markdown file of the Citation scope, in every tree
+- AC-draft-9c0c28-2 — The line setup declare prints leaves out of its commit each document the declaration does not number, names it, and commits it once it is adopted
 - AC-318 — tessr setup declare declares a registry over a folder of existing documents, and its next line commits, lands and adopts them
 - AC-319 — check, brief, resolve and status of one registry print their stamp as one line, and the full block under --verbose
 - AC-320 — tessr setup hooks installs the pre-commit, pre-merge-commit and post-merge hooks, and a merge git completes on its own is refused when its tree holds a finding

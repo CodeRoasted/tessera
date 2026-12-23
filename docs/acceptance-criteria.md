@@ -6874,7 +6874,8 @@ No tick, and no exit 0, over a finding a commit refuses. On the same fixture:
   `E-INIT-EMPTY`, `tessr setup declare notes --prefix NOTE` prints a `next:` whose `git add` names
   `.tessera/registries.toml` then `notes`; run as printed, it exits 0, the Ledger of `notes` binds `NOTE-1` to
   `notes/a.md`, and `git ls-files` lists `notes/a.md`. With history, a declared folder holding an untracked document
-  is named the same way.
+  that the declaration numbers is named the same way, and one it does not number is left out (AC-draft-9c0c28-2;
+  decided, not built).
 
 ## AC-300 — On a terminal, check's verdict, next lines, status and help are coloured, and stripping the colour gives the plain bytes
 
@@ -15710,3 +15711,56 @@ A remote holds the Ledger of `wip`, a table Registry keyed by its text in `docs/
   "10-year plan"` and the validation of a draft of that title exit 1 with `E-MINT-TITLE`, naming `2026-10-year-plan.md`,
   and give nothing. `tessr mint log "Rust 2"` gives `LOG-2026`.
 - **The cost.** A mint runs the git processes it ran before.
+
+## AC-draft-9c0c28-2 — The line setup declare prints leaves out of its commit each document the declaration does not number, names it, and commits it once it is adopted
+
+Decided, not built: the documents a declaration's line leaves out.
+
+In a clone of a remote whose `main` is checked out, declares `adr` and is converged, with the commit hook installed. A
+line run as printed is one shell command, run at the root of the clone. The owner answers `y` where `tessr setup
+converge` asks, and applies each adoption plan.
+
+- **Numbered and unnumbered, untracked.** `docs/notes` holds `NOTE-1.md` and `a b.md`, both untracked. `tessr setup
+  declare docs/notes --prefix NOTE` prints `left out: docs/notes/a b.md (adopt it once the declaration has landed)`,
+  then `next: git add .tessera/registries.toml docs/notes ":(exclude,literal)docs/notes/a b.md" && git commit -m
+  "Declare Tessera registries" && git push origin main && tessr setup converge && tessr adopt docs/notes --plan; then,
+  once adopted: git add "docs/notes/a b.md" && git commit -m "Add the documents Tessera numbered" && git push origin
+  main`. Run as printed, its first part exits 0: `origin/main` then holds `NOTE-1.md` and not `a b.md`, which is in the
+  working tree with its bytes unchanged, and the plan lists `would adopt NOTE-2` for `a b.md` alone. Its last clause
+  passes the hook, and `tessr check --tree default` exits 0. It fails if either commit is refused, or if `a b.md` is
+  named nowhere.
+- **Unnumbered alone.** With `a.md` alone in the folder, untracked, `git add` names no folder and no exclusion, and the
+  rest is the same.
+- **Already on the default branch.** With `a.md` committed and pushed before the declaration, edited since or not, no
+  `left out:` line and no last clause are printed.
+- **Staged by the user.** With `a.md` staged, the line starts `git restore --staged -- docs/notes/a.md && git add`. With
+  `NOTE-1.md` staged too, `NOTE-1.md` stays staged and lands with the declaration.
+- **Committed, not pushed.** With `a.md` held by a commit of `main` that `origin/main` lacks, the line starts `git push
+  origin main && git add .tessera/registries.toml && git commit`, has no `left out:` line and no last clause, and runs.
+  On another branch that holds `a.md`, the `next:` is `land this branch on main without the declaration (merge or pull
+  request), since it holds docs/notes/a.md; then fetch it, and declare again: git fetch origin && tessr setup declare
+  docs/notes --prefix NOTE`. Once the branch has landed, that command is refused `E-DECLARE-KNOWN`, its `next:` the
+  line, which runs.
+- **A File registry's rows.** A table `[registries.chores]` written by hand in the same configuration, of a File
+  registry at `docs/chores.md` whose rows state no number:
+  - with the file untracked, it is left out whole, `left out: docs/chores.md (adopt it once the declaration has
+    landed)`, and stands in the adoption and in the last clause;
+  - with the file on `main` and an unnumbered row added since, staged or not, it is left out the same way, and the
+    commit holds no change of it;
+  - with every unnumbered row on `main` already, nothing is left out.
+- **Several registries.** With `docs/notes` declared, then `docs/specs`, which holds `SPEC-1.md` and `b.md`, both
+  untracked, one line lands both: the two folders, then the two exclusions, then `tessr adopt docs/notes docs/specs
+  --plan`, and one last clause with both paths, each list in path order.
+- **Local mode.** The line has no push, in either part. On another branch, the first landing and the last read `land
+  that commit on main (merge or cherry-pick)`, and with a remote `(merge or pull request)`.
+- **A name git would read as a pattern**, `[x].md` beside `x.md`: the first is left out, and the second, numbered by no
+  template either, by its own exclusion. With `[x].md` alone staged, unstaging it, as `":(literal)docs/notes/[x].md"`,
+  leaves every other staged file staged.
+- **A link to what is left out.** With `NOTE-1.md` linking `a.md`, the declaration writes `check_links = false`, and the
+  line runs.
+- **In a tree that drafts**, the line names no `tessr setup converge`, and the last clause adds `.tessera/moves` before
+  the paths.
+- **`--json`** holds `left_out`, the paths in path order, `[]` with none, and `next`, the line's text. `--plan` prints
+  the `left out:` lines and no `next:`.
+- **Before the first configuration has landed**, no document is left out, as AC-299 and AC-421 state.
+- **It fails on the build before it.** On that build, the first clause's commit is refused `E-CHECK-LEDGER`.
