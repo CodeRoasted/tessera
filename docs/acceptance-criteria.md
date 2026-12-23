@@ -3316,15 +3316,18 @@ holding both; on a fixture of French titles and documents, a run "de la" names n
 names its Entry when a second word of it is not common; the `--json` item lists each anchor token with its two counts,
 and the note does not name the anchor.
 
-Common words (decided, not built: each clause of this paragraph). A token is common when more than half of the
-documents of the resolving entries hold it. On a fixture of at least 9 entries where `a`, `the`, `what`, `it`, `is` and
-`not` are common and no other word of a title is:
+Common words (decided, not built: each clause of this paragraph). A token is common when more than half of the documents
+of the resolving entries hold it. Two words that are not common are two different words: one that a title repeats counts
+once. On a fixture of at least 9 entries where `a`, `the`, `what`, `it`, `is` and `not` are common and no other word of
+a title is:
 - `the gate is open` does not name the Entry titled `check is the gate`, whose anchor is `gate`: the run is partial,
   with one word that is not common. It names the Entry titled `The gate`, held whole. `run the brief measurement` names
   the Entry titled `Run the brief measurement twice`;
 - a section titled `What it is not` is not named by a prompt that holds it whole, nor by `what is it, and why not?`;
 - a section titled `What the stamp is`, with one word that is not common, is named by `say what the stamp is here` and
   not by `what is the stamp`;
+- a section titled `Is the gate the gate` is not named by `the gate is open`: its one word that is not common, written
+  twice, counts once;
 - `Can the team export a bundle without a key?` names the section titled `Export without a key`, its `entry` the Entry
   that holds it, and no Entry titled `Export a view`: the section's 4 tokens stand within 8 consecutive tokens of the
   prompt. With 3 more words between `export` and `without` they stand within 9, and the section is not named;
@@ -7711,10 +7714,10 @@ Address the graph's nodes do not name, which the import answers as AC-332 does, 
 `E-RESOLVE-UNKNOWN` or names its counter (amended on 2026-12-14; decided, not built); and in `hint`, for an
 address-shaped span naming such an Address, the clone's near items, which the import never gives, and a foreign Address
 no served part holds and no shown root's Citation verifies, which the import gives no item, and a bare id that the clone
-looks for in its declared scopes (ADR-22.2.7), which the import answers as a clone that fetched no Scope does (decided,
-not built), every other span's items compared (amended on 2026-12-14); and, in an item of `cites` for a foreign
-Citation, the cited node's `path`, `line`, `title`, `state` and `registry`, which the import answers `null` (amended on
-2026-12-18):
+looks for in its declared scopes, which the import answers as a clone that fetched no Scope does (decided, not built),
+and the `title` of a foreign Address's item, which the import answers `null` (decided, not built), every other span's
+items compared (amended on 2026-12-14); and, in an item of `cites` for a foreign Citation, the cited node's `path`,
+`line`, `title`, `state` and `registry`, which the import answers `null` (amended on 2026-12-18):
 
 - for every Address the graph's nodes name, every section included, `resolve`, `brief`, `brief` with `short`, `cites`
   and `citers` give equal answers, the citers that stand outside every Entry's document listed in both; with
@@ -7763,16 +7766,17 @@ tool called as AC-332 calls them:
   to `ITEM`, `hint` of `JOB-1` answers `ITEM-1` of class `near`, `did you mean, for "JOB-1"`, as the clone does, and
   of `JOB-9` one `unresolved` item whose `why` is `E-KB-ABSENT`'s reason; no answer says that no Registry has the
   prefix `JOB`; `ADR-001`, under each cite policy, answers as the clone answers it;
-- *amended* on 2026-12-14: `hint` of `adr-1` and of `ADX-3` answers the near items the clone
-  gives, each a node the file shows; over a view that withholds `ADR-2`, `hint` of `adr-2` answers one `unresolved`
-  item whose `why` is `E-KB-ABSENT`'s reason, and no near item;
+- *amended* on 2026-12-14: `hint` of `adr-1` and of `ADX-3` answers the near items the clone gives, each a node the file
+  shows; over a view that withholds `ADR-2`, `hint` of `adr-2` answers no item (decided, not built: the build answers
+  one `unresolved` item);
 - on the scoped fixture, `lib` fetched and the view exported with `open = ["lib"]`, so that `ADR-1`'s Citation of
   `lib::DEC-1` is kept `verified`, `hint` of `see lib::DEC-1` answers `lib::DEC-1` of class `address`, as the clone
-  does, and of `see lib::DEC-9` no item; under `allow` with `ADR-2` withheld, `hint` of two words of `ADR-2`'s title,
-  its anchor among them, answers `ADR-2` of class `title`, and no item of class `name` names it;
-  there, `brief` of `ADR-2` holds `node.text` `null` and `node.text_absent` `its text is not in this knowledge base`,
-  `resolve` of `ADR-2` holds `path` `null` and the same `text_absent`, `citers` of `ADR-2` lists `ADR-1`'s citations
-  of it, and no answer in the clone holds `text_absent` (amended on 2026-12-14);
+  does, its `title` `null` where the clone gives the one in the store of `lib` (decided, not built: the clone's title),
+  and of `see lib::DEC-9` no item; under `allow` with `ADR-2` withheld, `hint` of two words of `ADR-2`'s title, its
+  anchor among them, answers `ADR-2` of class `title`, and no item of class `name` names it; there, `brief` of `ADR-2`
+  holds `node.text` `null` and `node.text_absent` `its text is not in this knowledge base`, `resolve` of `ADR-2` holds
+  `path` `null` and the same `text_absent`, `citers` of `ADR-2` lists `ADR-1`'s citations of it, and no answer in the
+  clone holds `text_absent` (amended on 2026-12-14);
 - outside a clone, with `TESSR_KB_DIR` naming the folder and its engine made unreachable, `tessr system hint --hook`
   prints the note `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder cannot be
   reached.`, and no line it prints names a clone (amended on 2026-12-14).
@@ -14981,6 +14985,8 @@ hint for every `<span>` of the form `<letters>-<digits>[.<sections>]`, whatever 
   span whose number is zeros alone, as `DEC-0` and `DEC-00.alpha`, cites nothing and may have no item;
 - a span of a declared prefix that the tool cannot read is `unresolved`, never an error: `DEC-` and `DEC-0` followed by
   4 300, 4 301 and 20 000 digits, and `LEX-` followed by 4 300;
+- a prefix is declared in its own case: `dec-2` is offered `DEC-2`, and `dec-0777`, or `dec-` followed by 20 000 digits,
+  has no item (decided, not built: the build names it `unresolved`);
 - the rest of the message is answered the same through `tessr system hint --json`, the hook, the MCP door's `hint` tool
   and an imported Knowledge base.
 
@@ -15182,9 +15188,9 @@ the command and by the engine at its start, holds the parts that may run native,
 makes every part run in Python. **Equal** is as in AC-601.
 
 - **The search and the hint.** 2 000 `find` queries drawn from this repository's own words, phrases, prefixes, filters
-  and misspellings, and 500 prompts of 10 to 400 000 bytes (decided, not built: past 32 768 bytes, which the build does
-  not read), some with emoji, combining marks, NUL and invalid UTF-8, the seed printed: the native answer is equal to
-  the Python one. The same runs under the address and undefined-behaviour sanitizers report nothing.
+  and misspellings, and 500 prompts of 10 to 400 000 bytes, some with emoji, combining marks, NUL and invalid UTF-8, the
+  seed printed: the native answer is equal to the Python one. The same runs under the address and undefined-behaviour
+  sanitizers report nothing.
 - **The command.** For each case below, the native `tessr` is equal to `python -m tessr`, on a terminal and on a pipe:
   the three reads with every option they have, `--json` and `--color` included; `--help` and an unknown option; a
   refused Address; an Address that makes `brief` fetch; no engine running; an engine of another build; a peer that does
@@ -15227,9 +15233,9 @@ own, taken from outside.
 - `tessr find` with the words `engine`; `engine index record commit tree read request keeps build never`; and `how long
   does the engine stay alive with no request before it stops and what starts it again`;
 - `tessr brief` of `AC-31`, of `ADR-15.6` and of `ADR-26.2.24`, the long brief of a long section;
-- `tessr system hint --hook claude-code` with a prompt of 56, 2 000, 10 000 and 32 000 characters: the sentence `what
-  does ADR-15 say of the Ledger, and when is it read?`, then for the longer three a line feed and the start of
-  `docs/acceptance-criteria.md`, cut at that length.
+- `tessr system hint --hook claude-code` with a prompt as a person types it, of 56, 2 000, 10 000 and 32 000 characters:
+  the sentence `what does ADR-15 say of the Ledger, and when is it read?`, then for the longer three a line feed and the
+  start of `docs/acceptance-criteria.md`, cut at that length.
 
 **Warm.** With nothing changed since the row's last run, each row's median engine time is at most 1 ms, and its 95th
 percentile command time at most 10 ms, in the clone and in a linked worktree of it.
@@ -15243,6 +15249,10 @@ for each edit, with no bound.
 taking turns with all three on. The part passes when, for at least one row, the time without it misses the bound above
 and the time with it is at most half the time without it: the median engine time for `search` and `hint`, the 95th
 percentile command time for `command`. A part that does not pass is removed from the package.
+
+**Agents' messages.** The hint's four warm rows are run again with `<agent-message from="x">` and a line feed before the
+prompt, and the transcript of a recorded session. Their command times are published with the transcript's size, with no
+bound.
 
 **Elsewhere.** The warm rows are published, with no bound, for: the same machine with `TESSR_NATIVE=0`, with
 `TESSR_WATCH=0`, and with both; one macOS and one Windows machine; and rust-lang/rust.
@@ -15286,8 +15296,6 @@ engine serves it, carries no such header.
 
 ## AC-draft-dfc1fc-3 — The Prompt hint gives only new pointers on an agent's message, and nothing on a task's change of state
 
-Decided, not built: every clause of this criterion.
-
 On a fixture that grants `DEC-1` and `DEC-2` and no `DEC-90`, the hook `tessr system hint --hook claude-code` reads each
 message as the `prompt` of its JSON on standard input:
 
@@ -15313,8 +15321,6 @@ and another session's message with `<cross-session-message `. A typed message be
 
 ## AC-draft-dfc1fc-4 — On an agent's message, the Prompt hint leaves out each pointer a note gave since the last compaction
 
-Decided, not built: every clause of this criterion.
-
 The fixture grants `DEC-1` to `DEC-9`, binds the name `Ledger` and declares two scopes, `alt` and `pub`, whose fetched
 stores both grant `RUL-3`. The hook's JSON names a transcript, `transcript_path`, written by the test in the rows a
 recorded session of the validated Claude Code version holds. The rows of the conversation hold `uuid`, `parentUuid` and
@@ -15338,16 +15344,15 @@ between them and end each transcript, but where a clause says otherwise. The mes
   empty or made of rows of an unknown form withholds no pointer: the hook prints every one, exits 0 and leaves standard
   error empty;
 - a typed message prints `DEC-1` again;
-- the request to the engine holds the item lines of the notes and no other text of the transcript, a marker planted in
-  its other rows being absent from it. After the hook no file under the git directory or beside the transcript has
+- the request to the engine holds, in `given`, a list of the item lines of the notes, each as its note holds it, `- `
+  included, and once. With no such line it holds no `given`. It holds no other text of the transcript, a marker planted
+  in its other rows being absent from it. After the hook no file under the git directory or beside the transcript has
   changed, the Derived index aside.
 
 At the validated Claude Code version, a real session is recorded: two messages of a subagent naming `DEC-1`, a
 compaction, then a third. The hook names `DEC-1` on the first and the third, and nothing on the second.
 
 ## AC-draft-dfc1fc-5 — The Prompt hint reads an id here first, then in the declared scopes, and names no other tool's id
-
-Decided, not built: every clause of this criterion.
 
 On a clone that declares the Registry `dec`, prefix `DEC`, and `prul`, prefix `PRUL`, granting `DEC-1` to `DEC-5`, of
 which `DEC-4` is removed and `DEC-5` released, and `PRUL-3`, each message being typed:
@@ -15365,22 +15370,23 @@ With a declared Scope `pub` whose fetched store grants `RUL-3`, titled `Third`, 
 - `see DEC-9` prints `pub::DEC-9` with its title there, no near item and no `never granted`;
 - `see DEC-1` names the clone's own `DEC-1`, and no item or line names `pub::DEC-1`. `see DEC-4` says `DEC-4` was
   removed here and `see DEC-5` that `DEC-5` is released, and neither names the one of `pub`;
-- `see RUL-90` prints the line `- not resolved here: RUL-90 (not in the scope pub)` and no near item, and
-  `see pub::RUL-90` prints `- not resolved here: pub::RUL-90 (not in the scope pub)`;
+- `see RUL-90` prints the line `- not resolved here: RUL-90 (not in the scope pub)` and no near item, and `see
+  pub::RUL-90` prints `- not resolved here: pub::RUL-90 (not in the scope pub)`. The notices are `tessr: not resolved:
+  RUL-90` and `tessr: not resolved: pub::RUL-90`;
+- `see RUL-003` and `see pub::RUL-003` print what `see RUL-3` prints, whether `pub` declares `cite_policy` `relaxed` or
+  `strict` for `RUL`. `see rul-3` prints nothing;
 - `see DEC-90` prints what it prints with no Scope declared;
 - with a second Scope `alt` whose store declares `RUL` and does not grant `RUL-3`, `see RUL-3` still prints
   `pub::RUL-3`, and `see RUL-90` says `(not in the scopes alt, pub)`. Once `alt` grants `RUL-3`, `see RUL-3` answers one
   item of class `ambiguous` whose `candidates` are `alt::RUL-3` and `pub::RUL-3`;
-- with the store of `pub` never fetched and no `alt`, `see RUL-3` offers `PRUL-3` as `did you mean`, and no process
-  reaches the network.
+- with the store of `pub` never fetched and no `alt`, `see RUL-3` offers `PRUL-3` as `did you mean`, `see pub::RUL-90`
+  prints nothing, and no process reaches the network.
 
 ## AC-draft-dfc1fc-6 — In the trial, a subagent gets the hint of its brief when its id draws it
 
-Decided, not built: every clause of this criterion.
-
-On a fixture that grants `DEC-1` to `DEC-64` and no `DEC-90`, the hook `tessr system hint --hook claude-code --subagent`
-reads a `SubagentStart` JSON whose `agent_id` is one of 64 recorded ids. The parent's transcript holds, for the k-th id,
-a row whose `toolUseResult.agentId` is that id and whose `prompt` names `DEC-<k>` and `DEC-90`:
+On a fixture that grants `DEC-1` to `DEC-64` and nothing near `DEC-900`, the hook `tessr system hint --hook claude-code
+--subagent` reads a `SubagentStart` JSON whose `agent_id` is one of 64 recorded ids. The parent's transcript holds, for
+the k-th id, a row whose `toolUseResult.agentId` is that id and whose `prompt` names `DEC-<k>` and `DEC-900`:
 
 - an id whose SHA-256 has an even first byte gets a JSON object whose `hookSpecificOutput` holds `hookEventName`
   `SubagentStart` and a note whose one item is its own `DEC-<k>`. An odd one gets nothing. The same id gives the same

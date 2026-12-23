@@ -392,8 +392,9 @@ working tree), and each read must answer the same question the same way whicheve
 
 Decided, not built (RUL-119): this whole section, the line `native` of the engine's status aside. `tessr find`, `tessr
 brief` and the Prompt hint are held to **1 ms in the engine and 10 ms for the whole command**, warm, on the machine and
-by the method of AC-606. Just after an edit, what is left of the refresh comes on top (ADR-15.2.6). Each part
-is one measured routine:
+by the method of AC-606. Just after an edit, what is left of the refresh comes on top (ADR-15.2.6). For the hint, the
+10 ms cover the messages that a person types. On an agent's message it reads the session's transcript first (ADR-22.2.6):
+that time is published, and gets a target once the built hint has been measured. Each part is one measured routine:
 
 | Part | What it does | What stays in Python |
 |---|---|---|

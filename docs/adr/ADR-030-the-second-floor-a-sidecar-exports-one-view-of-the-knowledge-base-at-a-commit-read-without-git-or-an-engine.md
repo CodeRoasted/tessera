@@ -842,22 +842,24 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   - **An Address the file holds no node for gets no near item.** "No suggestion reaches the answer" (below) holds in
     the hint as in a refusal: the span's one item is the `unresolved` one, and the clone's near items for that span
     are the stated difference. The items of every other span stay inside the equality.
-    *Amended* (decided on 2026-12-14; built on 2026-12-14, tests `test_adr30_2_6_*`): **which spans that is.** It is a span whose reading, case folded, padding and
-    former prefix rewritten, names an Address of a Registry the file shows, and that Address has no node in the file.
-    Any other address-shaped span keeps the clone's near items, computed from the nodes the file shows, and gets
-    `E-KB-ABSENT`'s reason only when no candidate remains and the file knows its prefix: `dec-1` reads as `DEC-1`, and
-    `DEX-3`, a prefix no shown
-    Registry has, is offered `DEC-3`. A candidate list drawn from shown nodes says nothing of what is withheld, and
-    for a prefix the file does not know it is the same whether that prefix is withheld or was never declared. The
-    exception covers the one case where it would not be: a list for an absent number would make two "not here"
-    answers differ by their argument.
+    *Amended* (decided on 2026-12-14; built on 2026-12-14, tests `test_adr30_2_6_*`): **which spans that is.** It is a
+    span whose reading, case folded, padding and former prefix rewritten, names an Address of a Registry the file shows,
+    and that Address has no node in the file. Such a span in another case than the prefix's own, `adr-2`, has no item at
+    all (ADR-22.2; decided, not built). Any other address-shaped span keeps the clone's near items, computed from the
+    nodes the file shows, and gets `E-KB-ABSENT`'s reason only when no candidate remains and the file knows its prefix,
+    written in its own case: `dec-1` reads as `DEC-1`, and `DEX-3`, a prefix no shown Registry has, is offered `DEC-3`.
+    A candidate list drawn from shown nodes says nothing of what is withheld, and for a prefix the file does not know it
+    is the same whether that prefix is withheld or was never declared. The exception covers the one case where it would
+    not be: a list for an absent number would make two "not here" answers differ by their argument.
   - **A foreign Address**, `<scope>::<Address>`, is an item of class `address` when a served part of that scope holds
     its node (a merge, ADR-38), or when a shown root's Citation of it carries `verdict` `verified`, which says that it
     resolved at the scope's tip the export read, the tip a clone's hint reads. Any other foreign Address is no item, as
-    in a clone that never fetched the scope. The `cited` digest gives no item: it is a hash, and holds no title. A clone
-    that fetched the scope can name a foreign Address no shown root cites; the file does not hold it, and that is a
-    second stated difference. A bare id that such a clone looks for in a Scope (ADR-22.2.7) is part of it: over an
-    import it gets what a clone that fetched no Scope gives.
+    in a clone that never fetched the scope. The `cited` digest gives no item: it is a hash, and holds no title. An item
+    that a `verdict` gives has a `null` title, since the file holds no title of another repository, where a clone gives
+    the one in the Scope's store (ADR-22.2.7; decided, not built). A clone that fetched the scope can name a foreign
+    Address no shown root cites; the file does not hold it, and the two are the second stated difference. A bare id that
+    such a clone looks for in a Scope (ADR-22.2.7) is part of it: over an import it gets what a clone that fetched no
+    Scope gives.
   *Amended* (decided on 2026-12-18; built on 2026-12-18, AC-333 and AC-574): **what a scoped argument reads, and the
   third stated difference.**
   - **A foreign Citation's cited node is not in the file.** In a clone, an item of `cites` for a foreign Citation
