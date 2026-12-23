@@ -306,7 +306,7 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
      outruns*, below), and never offers to push S back:
 
      ```
-     tessr: error[E-ALLOC-REGRESSION]: refs/tessera/alloc/plan: the ledger regressed: it is not the last-seen head or a descendant of it; the floor refs/tessera/floor/PLN records its purge at counter 7, below this clone's mark at 9; expected <S> or a descendant, found no ref.
+     tessr: error[E-ALLOC-REGRESSION]: refs/tessera/alloc/plan: the ledger regressed: it is not the last-seen head or a descendant of it; if you may not push, ask the repository's owner to repair it, and take a fresh clone if they leave it as it is; the floor refs/tessera/floor/PLN records its purge at counter 7, below this clone's mark at 9; expected <S> or a descendant, found no ref.
        next: raise the floor to this clone's mark: tessr ledger purge plan --plan
      ```
 
@@ -317,7 +317,7 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
      clone, and never the push of S. Before a reinstall declares R, the reset refuses with its own `next:`; after
      it, the plan joins S's history into the reinstalled Ledger.
   5. **Neither records R's Ledger as deleted**: refused, its `next:` the push of S, which restores a Ledger deleted
-     or rewound by hand.
+     or rewound by hand, after the condition of a fork where the remote holds no Ledger (ADR-2.2).
 
   No `next:` of an `E-ALLOC-REGRESSION` refusal offers a push or a `git update-ref` that writes a Ledger ref a
   floor's `purged` line or the witness's `cleared` list names. The way back from a purge made by mistake stays the

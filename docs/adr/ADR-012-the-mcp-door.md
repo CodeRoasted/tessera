@@ -94,9 +94,9 @@ must never change shared state, and must be closable at once without stopping th
   cache writes once decided here were retired with the knowledge cache.
   - **In a clone that cannot read its ledgers, a question waits for the session's fetch**, 20 s at most, then is
     answered or says what happened to the fetch (AC-560, ADR-22.2.5.1; the 20 s, those words and the instructions below
-    are decided, not built). The door's one write is the clone's view of its own remote's ledgers under
-    `refs/tessera/`, as a read row's may be; every side-effecting row stays refused. The instructions say: `The door is
-    read-only: it never writes; in a clone that cannot read its ledgers, a question waits, 20 s at most, while the
+    are decided, not built). The door writes the clone's view of its own remote's ledgers under `refs/tessera/`, with
+    their High-water marks, as a read row may; every side-effecting row stays refused. The instructions say: `The door
+    is read-only: it never writes; in a clone that cannot read its ledgers, a question waits, 20 s at most, while the
     engine fetches them from the clone's own remote.`
 - **stdio only** (RUL-61); a network transport, its authentication and the public door's limits are
   designed with the public door.

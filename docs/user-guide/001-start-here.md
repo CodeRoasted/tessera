@@ -88,16 +88,19 @@ Here it holds a folder `docs/decisions` with only a `README.md` in it, where you
    your branches.
 
 3. Run the `next:` line. It commits the configuration, pushes it, and runs `tessr init` again, which creates each
-   Registry's folder and its Ledger, the record of every number the Registry grants:
+   Registry's folder and its Ledger, the record of every number the Registry grants. It first asks whether to
+   start their numbers on `origin`:
 
    <!-- replay
    git add .tessera && git commit -q -m "Declare Tessera registries" && git push -q origin main
    -->
+   <!-- replay: at a terminal -->
 
    ```
    $ tessr init
    unchanged .tessera/registries.toml
    valid (default)
+   origin (../acme.git) holds no ledger of decisions. Start their numbers there? Answer no in a fork or a copy, or while a clone may hold a lost ledger: a new one gives its numbers again. Only the owner of these numbers answers: an agent stops and asks its user. [y/N] y
    created ledger decisions refs/tessera/alloc/decisions
    unchanged .git/hooks/pre-commit
    unchanged .git/hooks/pre-merge-commit
@@ -106,6 +109,11 @@ Here it holds a folder `docs/decisions` with only a `README.md` in it, where you
    for coding agents: instructions, skills and the Claude Code plugin
    next: tessr setup agents
    ```
+
+   Answer `y` when the repository's numbers are yours to start. In a fork or a copy, answer no: its numbers are given
+   elsewhere, and a new Ledger would give them a second time (UG-17.1). After a Ledger was lost, answer `y` only once no
+   clone holds it any more. You are asked once for each Registry, so again when you declare another one. Until you
+   answer, `tessr init` still sets up everything else, in a teammate's clone or in CI, and says which Registry waits.
 
    When `main` is protected, the push is refused: land the file through a pull request, then run `git fetch` and
    `tessr init`.

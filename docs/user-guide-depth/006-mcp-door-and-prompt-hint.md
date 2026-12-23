@@ -190,9 +190,9 @@ which refuses unknown properties. Each carries the annotations `readOnlyHint: tr
 - A `cites` item stays one cited Entry, deduplicated by Address, as `brief`'s cites are, with no `kind`.
 - `brief` with `short: true` answers exactly as `brief --short --json`: it counts the neighbours per Registry, where
   `brief` without `short` lists them, and lists a row's cites with the lines to read (UGD-4.7.1).
-- `hint` answers exactly as `tessr system hint --json` (section 8): at most 5 items, which bound it, with no
-  `bounds` object. An `unfetched` answer has two fields more, `found` and `next` (section 3.3). It has no deadline and prints no notice. A partial answer carries `"partial": true`, its
-  `partial_reason` and the classes `missing` (section 8.4).
+- `hint` answers exactly as `tessr system hint --json` (section 8): at most 5 items, which bound it, with no `bounds`
+  object. An `unfetched` answer has two fields more, `found` and `next` (section 3.3). It has no deadline and prints no
+  notice. A partial answer carries `"partial": true`, its `partial_reason` and the classes `missing` (section 8.4).
 - `find` takes what `tessr find` takes and answers the bytes `tessr find --json` prints (UGD-4.8). With `words` or
   `regex` and no `registry`, it searches every Registry, as `tessr find --every-registry` does. With `plan: true` and
   no `registry`, it answers what every Registry declares.
@@ -255,6 +255,10 @@ is answered as soon as the ledgers are there. What you see depends on the remote
 | The remote or your machine is slow | answered once the fetch ends; past 20 s, refused: the fetch goes on | wait for the same fetch, then answered |
 | The remote fails at once | refused at once, with git's own line | refused at once; each starts a new fetch when none is running, and the first one after a fetch that succeeds is answered |
 | You are offline and nothing answers | refused after 20 s at most | wait for the end of that fetch at most, then refused at once |
+| A ledger was deleted or replaced on the remote | refused once the fetch ends, with the repair | refused at once, whatever they ask; the first one after a fetch that brings the repaired ledger is answered |
+
+The door answers once it can read every ledger your configuration declares. One it cannot read stops the questions about
+the other registries too, since an answer also gives the states of the entries around the one you asked for.
 
 The refusal is one `E-CHECK-LEDGER`, the same for `brief`, `resolve`, `cites`, `citers`, `check`, `list` and `find`:
 
@@ -273,23 +277,31 @@ for:
 | `a fetch running for <n> s, still receiving` | `ask again: the fetch goes on` |
 | `a fetch that failed: <reason>` | `to see what fails: git ls-remote <remote>; once it answers, ask again` |
 | `a fetch that failed: <remote> sent nothing for <n> s` | `check the network, then ask again; if <remote> is only slow: tessr system fetch, which waits longer` |
+| `a working tree that fetches from <another remote>` | `check out a tree that names <remote>, then ask again` |
 | `a fetch that found no ledger on <remote>` | `if nobody has numbered this repository yet, its owner starts the first ledger at a terminal; if its numbers are taken on another remote: git remote rename <remote> fork && git remote add <remote> <the URL of the repository you forked> && git fetch <remote> && git remote set-head <remote> --auto; then ask again` |
 
 - Offline, the first question reads `with no answer from <remote> yet` or `sent nothing for 20 s`. The door starts its
   fetch before you ask, so the fetch may end before your question has waited 20 s.
+- `sent nothing` also covers git's own work after the last byte: a disk or a git hook that holds git for 20 s reads the
+  same, with a network that works.
 - `<reason>` is git's first line of error with its credentials removed.
 - `found` ends with `; another is running` when your question started a new fetch after one that failed. Ask again once
   the remote answers: the question after that fetch is answered.
 - A refusal of tessr's own keeps its code and its `next:`. One is `E-ALLOC-REGRESSION`, for a ledger your clone saw and
   the remote deleted or replaced: its `next:` repairs that ledger, and your remote stays as it is (UG-17.5). Each
-  question then starts a fetch, so once the ledger is repaired, the question after that fetch is answered.
-- A host's fork, or a copy made by `git clone --bare`, holds no ledger. Ask the repository's owner which remote gives the
-  numbers. The command makes it your `origin` and keeps the fork as the remote `fork`, where you push your branches.
+  question then starts a fetch, so once the ledger is repaired, the question after that fetch is answered. If that
+  fetch fails, `found` and `next:` are the failure's until a fetch reaches the remote again.
+- Where a new Registry's files do not decide its numbers, every question is refused at once with the `E-CHECK-LEDGER`
+  that `tessr check` gives (UGD-7.2), and starts no fetch. `check` through the door lists it.
+- A host's fork, or a copy made by `git clone --bare`, holds no ledger. Ask the repository's owner which remote gives
+  the numbers. The command makes it your `origin` and keeps the fork as the remote `fork`, where you push your branches.
   An agent never starts a first ledger on its own: on a copy, it would give the same numbers a second time.
-- From a folder above the clone, the command is `git -C <clone> ls-remote <remote>`.
+- From a folder above the clone, each command begins with `cd <clone> && `.
 
-`hint` waits too. Without the ledgers it answers `"partial_reason": "unfetched"`, with the same `found` and `next` as two
-fields. For a refusal of tessr's own, `found` is its code, then the rest of its first line. `kinds` never waits: it lists the declared registries, each with its `counts` `null` until the ledgers are there.
+`hint` waits too. Without the ledgers it answers `"partial_reason": "unfetched"`, with the same `found` and `next` as
+two fields. For a refusal of tessr's own, `found` is its code, then the rest of its first line. `kinds` never waits: it
+lists the declared registries. A Registry whose ledger the door cannot read has its `counter` and its `counts` `null`,
+and no Registry has a `highest` while questions are refused.
 
 `check`, `brief` and `resolve` read the ledgers as last fetched (UGD-7.2), where the same command would fetch them once
 (UGD-7.1). So the two can answer differently for a number above your clone's Ledger view. The command line fetches,
@@ -755,7 +767,8 @@ claude-code --session`, fetches the ledgers of such a clone once, in the backgro
   whether or not the hook still waits.
   The engine starts the fetch only in remote mode, when no declared Registry's Ledger is in the clone, and when the
   configuration's `[allocator] remote` names a remote of the clone's own git configuration. In Local mode, and in a
-  clone whose ledgers were fetched, it starts nothing. One runs at a time.
+  clone whose ledgers were fetched, it starts nothing. A question through the MCP door also starts it when a ledger your
+  clone saw was deleted or replaced (UGD-6.3.3). One runs at a time.
 - **What it fetches.** The ledgers, the reset refs and the floors of that remote, in one atomic fetch into the clone's
   view, as a command's lazy fetch does: never a branch, a tag or a foreign Scope. It writes refs under
   `refs/tessera/`, and under `refs/worktree/tessera/` while it runs.
@@ -767,8 +780,9 @@ claude-code --session`, fetches the ledgers of such a clone once, in the backgro
   stop as idle meanwhile. A fetch that fails starts the lazy fetch's pause (UGD-7.1): for 60 s no command runs a lazy
   fetch. The session's fetch itself has no pause: the next session start, or the next question through the MCP door,
   starts another.
-- **What the log says.** The engine's log gains one line when git starts and one when the fetch ends, each with
-  the seconds since the fetch was asked for, and the second with its outcome. `tessr system engine status` prints the log's path.
+- **What the log says.** The engine's log gains one line when git starts and one when the fetch ends, each with the
+  seconds since the fetch was asked for, and the second with its outcome. `tessr system engine status` prints the log's
+  path.
 - **Nothing interactive.** The fetch never asks for a credential: git's terminal prompt and askpass are off, and Git
   Credential Manager runs with `GCM_INTERACTIVE=never`. A credential a helper gives silently is used; one that needs
   you fails the fetch, and the hint's `unfetched` line still names `tessr system fetch`.

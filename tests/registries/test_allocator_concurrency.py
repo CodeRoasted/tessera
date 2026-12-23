@@ -13,7 +13,6 @@ two clones' mints over a fixed real time, which the load of other tests would sk
 from __future__ import annotations
 
 import collections
-import json
 import os
 import re
 import statistics
@@ -274,7 +273,8 @@ def test_ac9_one_engine_many_clients(world):
 def two_clones_minting(world, remote, branches, held: bool = False, **limit):
     """Two clones, each on its branch, minting at once. `held`: each clone first grants two numbers alone, one clone
     after the other, so that each holds a Ledger head whose last two commits it wrote, and its first mint of the
-    series pushes before it fetches (ADR-2.2, *When a mint pushes first*)."""
+    series pushes before it fetches (ADR-2.2, *When a mint pushes first*). Each clone's results are its numbers, its
+    latencies, its failed mints and, once its series ended, what `engine.json` then holds (`Client.endpoint`)."""
     clones = [world.clone(remote, name) for name in ("left", "right")]
     for clone, branch in zip(clones, branches):
         world.git(clone, "checkout", "-q", "-b", branch)
@@ -282,26 +282,31 @@ def two_clones_minting(world, remote, branches, held: bool = False, **limit):
     for clone in clones if held else ():
         for title in ("held one", "held two"):
             assert world.tessr(clone, "mint", "dec", f"{clone.name} {title}").code == 0
-    results = {clone: ([], [], []) for clone in clones}
+    results = {clone: ([], [], [], []) for clone in clones}
     barrier = threading.Barrier(2)
 
     def run(clone):
         barrier.wait(timeout=WAIT_SECONDS)
-        mint_many(clone, clone.name, *results[clone], **limit)
+        *series, endpoints = results[clone]
+        mint_many(clone, clone.name, *series, **limit)
+        endpoints.append(Client(clone).endpoint())
 
     started = time.perf_counter()
     threads = [threading.Thread(target=run, args=(clone,)) for clone in clones]
     for thread in threads:
         thread.start()
-    joined_while_minting(threads, "the two clones", lambda: sum(len(latencies) for _, latencies, _ in results.values()))
+    joined_while_minting(threads, "the two clones", lambda: sum(len(latencies) for _, latencies, *_ in results.values()))
     elapsed = time.perf_counter() - started
     for clone in clones:
-        numbers, latencies, _ = results[clone]
+        numbers, latencies, *_ = results[clone]
         print(f"\n{clone.name}: {len(numbers)} mints, latency {distribution(latencies)}")
     return clones, results, elapsed
 
 
 def test_ac8_two_clones_two_branches(world):
+    """AC-8. Each engine's answer bound is the one its `engine.json` names as its own clone's series ends, never once both
+    have: the clone that ends first may wait for the other longer than the harness's idle period of 60 s, and its engine
+    then stops and removes the file, as it must (hosted Windows run 51114333147: the first ended a minute earlier)."""
     remote = world.seeded_remote()
     clones, results, elapsed = two_clones_minting(world, remote, ("feature-left", "feature-right"), count=AC8_PER_CLONE)
     report("AC-8", results[clones[0]][1] + results[clones[1]][1], elapsed)
@@ -311,7 +316,8 @@ def test_ac8_two_clones_two_branches(world):
     assert len(numbers) == 2 * AC8_PER_CLONE, f"{len(numbers)} numbers for {2 * AC8_PER_CLONE} mints"
     assert len(set(numbers)) == len(numbers), f"numbers granted twice: {twice(numbers)[:10]}"
     for clone in clones:
-        endpoint = json.loads((clone / ".git/tessera/engine.json").read_bytes())
+        [endpoint] = results[clone][3]
+        assert endpoint is not None, f"{clone.name}: no engine.json as its series ended"
         assert endpoint.get("answer_seconds") == AC8_ANSWER_SECONDS, (
             f"{clone.name}: engine.json names answer_seconds {endpoint.get('answer_seconds')!r}; the series ran at the "
             f"default retry budget, whose answer bound is {AC8_ANSWER_SECONDS} s (RUL-201, AC-8 is not eased)")

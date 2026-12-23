@@ -85,15 +85,19 @@ started then."""
 MARKED_JSON = ((re.compile(rf'("pid": ?){PID}([,}}])'), rf"\g<1>{PID_MARK}\g<2>"),
                (re.compile(rf'("started": ?"){STAMP}(")'), rf"\g<1>{STARTED_MARK}\g<2>"))
 """The same values in its `--json` answer, read only on a line holding `"engine":"running"`."""
-ENGINE_TEXT = ((re.compile(rf"^  started {{3}}{re.escape(STARTED_MARK)}, up ({DURATION})$"), (DURATION,)),)
-"""The line of `tessr system engine status` for a running engine that holds its uptime, the clock's: its value a
-group, with the form a page's value there takes."""
+NATIVE = "(?:none|(?:command|search|hint)(?:, (?:command|search|hint))*)(?:; in Python: .+)?"
+"""The native parts as the line `native` lists them, then those that run in Python, each with its reason."""
+ENGINE_TEXT = ((re.compile(rf"^  started {{3}}{re.escape(STARTED_MARK)}, up ({DURATION})$"), (DURATION,)),
+               (re.compile(rf"^  native {{4}}({NATIVE})$"), (NATIVE,)))
+"""The lines of `tessr system engine status` for a running engine that hold its uptime, the clock's, and its native
+parts, the machine's: each value a group, with the form a page's value there takes."""
 PID_SPACE = r'"pid:\[[0-9]+\]"|null'
 """A pid space as the engine's `--json` answer writes it: the target of `/proc/self/ns/pid` on Linux, `null`
 elsewhere, so a page written on one OS replays on the other."""
 ENGINE_JSON = ((re.compile(rf'"pid_space": ?({PID_SPACE})'), (PID_SPACE,)),
-               (re.compile(r'"up_seconds": ?([0-9]+)[,}]'), ("[0-9]+",)))
-"""Its uptime in its `--json` answer, and its pid space, read only on a line holding `"engine":"running"`."""
+               (re.compile(r'"up_seconds": ?([0-9]+)[,}]'), ("[0-9]+",)),
+               (re.compile(r'"in_python": ?(\{[^{}]*\})'), (r"\{[^{}]*\}",)))
+"""Its uptime in its `--json` answer, its pid space and the parts that run in Python, read only on a line holding `"engine":"running"`."""
 RUNNING = re.compile(r'"engine": ?"running"')
 TYPED_DIGEST = re.compile(r"--digest[ =]([0-9a-f]{16})(?![0-9A-Za-z])")
 """A plan's digest typed in a command: the confirmation of a reset, a purge or a clear."""
@@ -280,7 +284,7 @@ def slots(line: str, commits: frozenset[str]) -> list[tuple[int, int, str]]:
     matches, in line order: a Ledger heads digest, a plan's digest, a differing tree's digest, a hex run that starts
     the id of a commit the run holds (`commits`), or a commit id on a line naming a ref under `refs/tessera/`, such as the commit a plan would write
     there, each any hex of its length; a Provisional id's clone segment, any 6 hex digits; a running engine's pid
-    space and uptime, each any value of its form. A span inside one already found is not read
+    space, uptime and native parts, each any value of its form. A span inside one already found is not read
     twice."""
     found = {(hit.start(1), hit.end(1), f"[0-9a-f]{{{len(hit.group(1))}}}")
              for pattern in (LEDGER_DIGEST, PLAN_DIGEST, TREE_DIGEST, PROVISIONAL) for hit in pattern.finditer(line)}

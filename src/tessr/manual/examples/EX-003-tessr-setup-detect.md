@@ -42,7 +42,7 @@ decisions: file_name {PREFIX}-{n}.md (unchanged)
   2 numbered, DEC-1 to DEC-2
   document form: the default (no document table)
   shape: 2 entries, the longest 7 lines
-  shape: the largest entry 83 bytes, the largest direct child section 40 bytes, the most direct child sections 1
+  shape: the largest entry 83 bytes, the largest own text of a heading 45 bytes, the most direct child sections 1
   shape: section Decision, the longest 3 lines
 configuration: working tree (detect proposes against it); declared set from default branch at fb2b8e0a7b19
 ```
@@ -56,7 +56,7 @@ decisions: file_name {PREFIX}-{n}.md (unchanged)
   2 numbered, DEC-1 to DEC-2
   document form: the default (no document table)
   shape: 2 entries, the longest 7 lines
-  shape: the largest entry 83 bytes, the largest direct child section 40 bytes, the most direct child sections 1
+  shape: the largest entry 83 bytes, the largest own text of a heading 45 bytes, the most direct child sections 1
   shape rule fields.Status: refuses no entry
   shape rule sections.Decision: refuses no entry
   shape rule headings: refuses no entry

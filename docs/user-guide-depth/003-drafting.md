@@ -43,11 +43,10 @@ works there the same way.
 
 ### 1.1. Drafting a new repository
 
-`tessr check`, and so the commit hook, needs each declared Registry's Ledger. Without it, a commit is refused
-`E-CHECK-LEDGER`. Land your configuration on the Default branch and run `tessr setup converge` before you draft.
-Convergence creates each Ledger empty. It grants no number, but it records the Registry's prefix for good, so declare
-only the registries you keep. Then draft on a branch, choose the order in the Moves file, and sync: the first number
-of each Registry is its `counter_start`.
+Land your configuration on the Default branch, then draft on a branch: drafts, `tessr check` and the commit hook need no
+Ledger. To sync, start the ledgers with `tessr init` and a `y` (UG-1.2). That grants no number, but records each
+Registry's prefix for good, so declare only the registries you keep. Choose the order in the Moves file, and sync: the
+first number of each Registry is its `counter_start`.
 
 ## 2. A Provisional id
 
@@ -404,7 +403,8 @@ working tree and the index included (UG-3.2 shows the refusal):
 - an act with `--now`;
 - `tessr sync --digest`;
 - an applied `tessr ledger reset`, `tessr ledger purge` or `tessr setup clear`;
-- an applied `tessr setup converge` or `tessr init` that would create a Ledger or bind a name.
+- an applied `tessr setup converge`, or a `tessr init` that would write in a Ledger already started. A missing Ledger
+  never stops `tessr init`: the validation starts it (UGD-17.7).
 
 Each plan prints as in any tree. `tessr sync` and `tessr sync --plan` print the validation's plan, which is
 `tessr draft stop --plan`'s, and write nothing. A repair that cannot wait runs from a tree that does not draft:
@@ -457,10 +457,10 @@ its `notice[draft]`. It refuses an Unregistered file no line names, `E-ENTRY-UNR
 Under `policy.draft = "all"` every tree of every clone drafts, with or without a line: each branch, your Default
 branch's checkout and a detached `HEAD`. Everything above holds there, `E-DRAFT-SHARED` naming `policy.draft = "all"
 in the configuration of main`, and `tessr draft stop` is the one writer, on your Default branch too, where it records
-the endings that landed and creates the Ledger of a Registry declared since. `tessr mint` and `tessr adopt` take no
-`--now`. The policy is read from your Default branch, never from your working tree, so it is turned off as it was
-turned on: by a commit that sets it back to `"endings"`, or removes it, landed on your Default branch. A repair that
-needs `--now` or a red button waits for that landing.
+the endings that landed. At a terminal, it asks before it starts the numbers of a Registry it writes in that has no
+Ledger (UGD-17.7). `tessr mint` and `tessr adopt` take no `--now`. The policy is read from your Default branch, never
+from your working tree, so it is turned off as it was turned on: by a commit that sets it back to `"endings"`, or
+removes it, landed on your Default branch. A repair that needs `--now` or a red button waits for that landing.
 
 ### 9.4. A drafted adoption, a drafted name, a drafted rename
 

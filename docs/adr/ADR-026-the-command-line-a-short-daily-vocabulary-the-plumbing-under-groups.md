@@ -213,7 +213,9 @@ may filter on and what each filter leaves, with no text.
        newcomer out of the commonest hosted start. **Accepted:** while no ref of the remote is in the clone, each
        command, the commit hook included, makes one network read, and offline it refuses; the state lasts until the
        first push or fetch.
-  3. **Converge** (`tessr setup converge`), its `next:` held back to the end of the chain.
+  3. **Converge** (`tessr setup converge`), its `next:` held back to the end of the chain. Where a Ledger is
+     missing, it asks at a terminal. On any answer but `y`, or with no terminal, the Registry waits: the step converges
+     the others, prints ADR-2.2's refusal as `notice[ledger]`, and the chain goes on and exits 0 (AC-draft-ac9003-1).
   4. **Hooks** (`tessr setup hooks`): the `pre-commit` and the `pre-merge-commit` hook (section 2.18).
 
   A step already satisfied does nothing and says so, so `tessr init` run twice is harmless. After the last step,
@@ -290,8 +292,8 @@ may filter on and what each filter leaves, with no text.
   - **`init` grants no number to a file that states none.** The first convergence adopts the files whose names state
     a number (ADR-5.2): it grants what the documents already say. A file that states none takes a new number, for
     good, so its adoption is named by its plan (section 2.21).
-  - **Once a configuration has landed**, a further declaration's line is section 2.21's, unchanged: it ends on the
-    plan of its adoption, and on `tessr init` after it in a clone with no hook.
+  - **Once a configuration has landed**, a further declaration's line is section 2.21's: it starts the Ledger with
+    `tessr setup converge`, ends on the plan of its adoption, and on `tessr init` after it in a clone with no hook.
   - **What breaks if this is wrong.** On a fixture of 2026-12-06, a folder of two numbered documents and one that
     states no number, with a remote and no configuration landed, `tessr setup declare` prints `… && git push origin
     main && tessr adopt docs/specs --plan; then, once adopted: tessr init`, and the commit that line names prints
@@ -340,45 +342,25 @@ may filter on and what each filter leaves, with no text.
 - **`tessr status <registry>`** prints the Registry's line that `kinds` printed (lifetime, storage, counter, the
   counts by state, the address forms), then every number of the Registry as `list` printed it, with `--tree` and
   `--offset` as `list` takes them. `--tree` and `--offset` without a registry are refused `E-CLI-USAGE`.
-  - *Amended* (built on 2026-11-24; AC-286): **a clone whose ledgers were never fetched says so.** With a remote,
-    when no declared Registry's Ledger ref is in the clone, the test `check` reads as "the ledgers were not
-    fetched" (UG-7.1), `tessr status` and `tessr status <registry>` print each such Registry's counter as
-    `counter unknown (ledgers not fetched)` and no count of its numbers, list no number, and end with `next: tessr
-    system fetch`, the refresh every `next:` names; `--json` gives `counter` null and `fetched` false. A Ledger
-    absent while others are present is the absent Ledger ADR-8.2 judges as its initialisation, and keeps `counter
-    none (no ledger)`. **What breaks if this is wrong:** a second clone of a registry holding two entries read
-    `counter none (no ledger) · 0 active` with no `next:`: an empty registry, stated as a fact, where the clone had
-    only not fetched.
-    - *Amended* on 2026-12-08 (to sign; not built): **before the first convergence, `status` reads the
-      projection.** From the build of the adoption audit's fixes: in a repository of one Registry declared before
-      any Ledger existed, `tessr status` printed `COUNTER unknown` and `next: tessr system fetch`; the fetch found no
-      Ledger, and the next `status` printed the same line, a `next:` that leads back to itself, as `check`'s did
-      before ADR-8.2's amendment of 2026-12-07.
-      - **The fetch.** Run from the command line, `status` and `status <registry>` fetch the ledgers at most once, as
-        section 2.8 says of `check`, `brief` and `resolve`, on the trigger of `check`'s: a declared Registry's Ledger is
-        absent from the view and nothing shows the ledgers were fetched, no other declared Registry's Ledger being
-        present and the allocator not running in Local mode. That fetch then shows they were (ADR-8.2). An absent Ledger
-        the projection does not decide, beside a present one, starts no fetch: every run would otherwise fetch until the
-        item it names is fixed. A fresh clone's `status` therefore prints the counters it fetched, and `counter unknown
-        (ledgers not fetched)` remains for a fetch that failed, with the `next:` below.
-      - **The counter.** A Registry, the Global registry aside, whose Ledger is absent where the clone shows the ledgers
-        were fetched (another Ledger present, Local mode, or that fetch) is read as its projection (ADR-8.2): its
-        `COUNTER` is the projection's counter, and a line after the registries' rows, `  <key> absent, judged as its
-        initialisation`, one per such Registry in key order, says that no Ledger holds it yet; `status <registry>`
-        prints `counter <n> (absent, judged as its initialisation)` and lists the projection's numbers as `list` lists
-        bound ones; `--json` gives that Registry the projection's `counter` and `"projected": true`. Where the
-        projection does not decide everything, the counter reads `-`, `status <registry>` prints `counter none (no
-        ledger; its initialisation does not decide everything)` and lists no number, and the run ends with the `next:`
-        that `check` gives that Ledger's `E-CHECK-LEDGER`, the first such Registry's in key order. `counter none (no
-        ledger)` is no longer printed for an absent Ledger of a Registry; the Global registry's absent Ledger reads `-`
-        as before, outside this amendment.
-      - **The `next:` where no fetch was observed.** When the fetch fails and nothing else shows the ledgers were
-        fetched, `unknown` stays, and the `next:` is `tessr system fetch && tessr status` (`tessr status <registry>` for
-        a Registry asked), whose second command makes its own fetch, so the line never leads back to itself. The exit
-        code stays 0.
-      - **What breaks if this is wrong:** `tessr status` is what an agent runs first (the instructions `tessr setup
-        agents` writes tell it to); a `next:` that loops leaves it, and its owner, without the counter of a
-        Registry whose numbers every other verb already reads.
+  - *Amended* (built on 2026-11-24; AC-286): **a clone whose ledgers were never fetched says so.** With a remote, when
+    no declared Registry's Ledger ref is in the clone, the test `check` reads as "the ledgers were not fetched"
+    (UG-7.1), `tessr status` and `tessr status <registry>` print each such Registry's counter as `counter unknown
+    (ledgers not fetched)` and no count of its numbers, list no number, and end with the `next:` below; `--json` gives
+    `counter` null and `fetched` false. **What breaks if this is wrong:** a second clone reads an empty registry, stated
+    as a fact, where it had only not fetched.
+    - **Before the first convergence, `status` reads the projection**, as `check` does (ADR-8.2), and UGD-17.2 gives
+      each line. In a repository of one Registry, a `next:` that named the fetch alone would lead back to itself.
+      - **The fetch.** Run from the command line, `status` and `status <registry>` fetch the ledgers at most once, on
+        `check`'s trigger (section 2.8): a declared Registry's Ledger is absent from the view and nothing shows the
+        ledgers were fetched. An absent Ledger the projection does not decide, beside a present one, starts no fetch:
+        every run would otherwise fetch until the item it names is fixed. When the fetch fails, the counter stays
+        `unknown`, and the `next:` is `tessr system fetch && tessr status`, whose second command makes its own fetch.
+      - **The counter.** A Registry whose Ledger is absent and of which this clone saw a head reads `-` (ADR-2.2, rule
+        1), in Local mode too. Any other, the Global registry aside, whose Ledger is absent where the ledgers were
+        fetched reads its projection's counter, and a line under the table says that no Ledger holds it yet (the Global
+        registry's reads `-`); `--json` marks it `"projected": true`. Where the projection does not decide everything,
+        the counter reads `-`, no number is listed, and the run ends with the `next:` of `check`'s `E-CHECK-LEDGER`. The
+        exit code stays 0.
 - **One answer, one coordinate.** `status <registry>` is served by one engine request, `POST /v1/registry`, a read,
   and carries one stamp: two requests could read two trees, and the header and the list would then describe
   different coordinates under one stamp. The MCP door does not call it: its `kinds` and `list` tools answer what it
@@ -503,18 +485,22 @@ may filter on and what each filter leaves, with no text.
     `next:` or message depends on whether the ledgers were just fetched rewritten to the after-fetch form, the form
     `--fetched` gives, and the stamp ending ` (fetched by this run)`. Only a fetch that moves a ref judges again.
     The answer is the one the second judgement would give, so equal stamps still mean equal answers.
-- **Only a finding that refuses starts it.** A finding the ignore list ignores (ADR-11.2) or `citations.debt`
+  - **A Ledger that rule 1 of ADR-2.2 refuses to read starts it too**, before any judgement
+    (AC-draft-ac9003-2). The commit hook fetches there as for a Registry with no Ledger. So a Ledger repaired on the
+    remote is read again by the next `check`, `resolve`, `brief` or commit, with nothing to run first. Every other
+    read needs a fetch before it, by `tessr system fetch` or by git.
+- **No other finding starts it.** A finding the ignore list ignores (ADR-11.2) or `citations.debt`
   holds (section 2.25) starts no fetch, above the view or not: it stops no commit, and it would otherwise fetch
   at every run for as long as it is listed. Its message is its own at the stamp, as any finding's: `<id> is above
   this clone's view of the <key> ledger, last fetched at head <12 hex>` in a run that fetched nothing, and `<id>
   was never allocated, though the ledgers were just fetched` under `--fetched`, or when a refused finding of the
   same run started the fetch. An `ignored[…]` line takes no words of its own: one finding has one message at one
   stamp, ignored or refused, and the first says what this run knows, that it did not fetch.
-- **Never.** In Local mode; with `--propose`; with `--fetched`; from the MCP door (read-only, ADR-12: in a
-  clone whose ledgers it cannot read, its question waits for the session's fetch instead, ADR-22.2.5.1); from the
-  LSP door (a keystroke never reaches the network). The CLI client asks for the lazy fetch in its request, and the engine
-  honours it from the CLI door alone. The staged tree (`--tree staged`, the commit's gate, whoever runs it, the
-  pre-commit framework's entry included, and `tessr system pre-commit`) fetches as the proposal below says.
+- **Never.** In Local mode; with `--propose`; with `--fetched`; from the MCP door (read-only, ADR-12: in a clone whose
+  ledgers it cannot read, its question waits for the session's fetch instead, ADR-22.2.5.1); from the LSP door (a
+  keystroke never reaches the network). The CLI client asks for the lazy fetch in its request, and the engine honours it
+  from the CLI door alone. The staged tree (`--tree staged`, the commit's gate, whoever runs it, the pre-commit
+  framework's entry included, and `tessr system pre-commit`) fetches as the proposal below says.
   - Proposed on 2026-12-01; decided on 2026-12-02 (RUL-187), and built on 2026-12-02: **the commit
     hook fetches as the command line does, only before it refuses a commit for numbers above the view.** It withdraws
     a guarantee this section gave, that no `git commit` reaches the network; a commit that passes still never does
@@ -544,12 +530,14 @@ may filter on and what each filter leaves, with no text.
   branch, so the configuration and `--tree default` stay those the first judgement read. The fetch is atomic on the
   view (`git fetch --atomic`), checks each head against the high-water mark, and runs on the engine's serial queue,
   as every fetch does.
-- **Offline, with no wait.** The fetch runs under a fixed deadline of 5 s, counted from the moment the run asks for
-  it: the time it waits in the engine's queue, behind a side effect, counts. A fetch the queue has not started when
-  the deadline passes is not run, and git runs for what remains of the 5 s. When the fetch fails or the deadline
-  passes, the run answers the first judgement, with today's `next:` text and an unchanged stamp. A regressed Ledger
-  ends the run with `E-ALLOC-REGRESSION`, exit 1, the exit that code has wherever it is raised (UG-20.1): no verdict
-  is given against a Ledger that lost grants.
+- **Offline, with no wait.** The fetch runs under a fixed deadline of 5 s, counted from the moment the run asks for it:
+  the time it waits in the engine's queue, behind a side effect, counts. A fetch the queue has not started when the
+  deadline passes is not run, and git runs for what remains of the 5 s. When the fetch fails or the deadline passes, the
+  run answers the first judgement, with today's `next:` text and an unchanged stamp. After a fetch that a mark refuses,
+  the run reads again by rule 1 of ADR-2.2. It ends on that fetch's `E-ALLOC-REGRESSION`, exit 1 (UG-20.1), where the
+  rule reads nothing, or where a finding asks for a number above the refused Ledger. Else it answers, a rewound Ledger
+  read at its mark (AC-draft-ac9003-2). The view keeps what the remote served, so a later run answers the same. Such a
+  fetch did not fail, and opens no pause.
 - **A pause after a failure.** After a lazy fetch that fails or passes its deadline, the engine attempts no lazy
   fetch for 60 s. A run in those 60 s answers exactly as a run whose fetch failed: the same output, the same stamp.
   The pause is held in the engine's memory, with no setting, so a stopped engine forgets it. `tessr sync` and `tessr
@@ -557,17 +545,18 @@ may filter on and what each filter leaves, with no text.
   lazy fetch that succeeds opens none, so online a run still fetches at most once. Without the pause an offline
   clone pays up to the 5 s deadline on every run that meets a number above the view; with it, at most once a
   minute.
-- **The stamp.** The stamp's one line (section 2.20) ends with `ledgers <12 hex>`, the digest below, then ` (fetched
-  by this run)` after a lazy fetch and ` (stated fetched)` under `--fetched`; `check` computes it from the heads its
-  answer was judged at. Under `--verbose`, `check`'s `ledgers:` line becomes `ledgers: fetched by this run` after a
-  lazy fetch, `ledgers: stated fetched (--fetched)` under `--fetched`, and stays `ledgers:` otherwise, the heads below
-  it those the answer was judged at; `brief` and `resolve` end their block with one line, `ledgers: <12 hex>`, and
-  after a lazy fetch `ledgers: <12 hex> (fetched by this run)`. The 12 hex digits are the first of the SHA-256 of one line
-  `<key>\t<head>\n` per Ledger the configuration declares, in key order by bytes, `<head>` the full head the answer
-  read, empty when the view holds none: two clones holding the same heads print the same digest.
-- **`--json`.** `check` answers `"fetched"`: `"run"` after a lazy fetch, `"stated"` under `--fetched`, else `null`.
-  `brief` and `resolve` answer `"ledger_digest"`, the 12 hex digits, and `"fetched"`, `"run"` or `null`. Every door
-  answers these fields; the MCP door, which runs no lazy fetch, answers `"fetched": null`.
+- **The stamp.** The stamp's one line (section 2.20) ends with `ledgers <12 hex>`, the digest below, then ` (fetched by
+  this run)` after a lazy fetch and ` (stated fetched)` under `--fetched`, where ADR-8.2 takes that statement; `check`
+  computes it from the heads its answer was judged at. Under `--verbose`, `check`'s `ledgers:` line becomes `ledgers:
+  fetched by this run` after a lazy fetch, `ledgers: stated fetched (--fetched)` under `--fetched`, and stays `ledgers:`
+  otherwise, the heads below it those the answer was judged at; `brief` and `resolve` end their block with one line,
+  `ledgers: <12 hex>`, and after a lazy fetch `ledgers: <12 hex> (fetched by this run)`. The 12 hex digits are the first
+  of the SHA-256 of one line `<key>\t<head>\n` per Ledger the configuration declares, in key order by bytes, `<head>`
+  the full head the answer read, empty when the view holds none: two clones holding the same heads print the same
+  digest.
+- **`--json`.** `check` answers `"fetched"`: `"run"` after a lazy fetch, `"stated"` where the stamp says so, else
+  `null`. `brief` and `resolve` answer `"ledger_digest"`, the 12 hex digits, and `"fetched"`, `"run"` or `null`. Every
+  door answers these fields; the MCP door, which runs no lazy fetch, answers `"fetched": null`.
 - **The argument.** Tessera's determinism is a property of the stamp, never of the command line: every answer is a
   function of the inputs its stamp names, so equal stamps mean equal answers. The command line never fixed the
   answer, since a mint or a fetch moves the Ledger view between two runs. The lazy fetch keeps the property because:
@@ -1530,7 +1519,7 @@ a file.
     shape: 2 entries, the longest 1 line
     shape: no field and no section is held by two entries, so none is proposed
   configuration: working tree (detect proposes against it); declared set from default branch at 20dd8e32c610
-  next: git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr adopt docs/specs
+  next: git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr setup converge && tessr adopt docs/specs --plan
   ```
 
   `--plan` prints `would declare` in place of `declared`, then the diff, the coverage and the `configuration:` line,
@@ -1541,15 +1530,16 @@ a file.
 
   | Where | `next:` |
   |---|---|
-  | on the default branch, with a remote | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push <remote> <branch> && tessr adopt <path>…` |
-  | on the default branch, in Local mode | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && tessr adopt <path>…` |
-  | on another branch or a detached `HEAD`, with a remote | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries", then land that commit on <branch> (merge or pull request), then tessr adopt <path>…` |
-  | on another branch or a detached `HEAD`, in Local mode | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries", then land that commit on <branch> (merge or cherry-pick), then tessr adopt <path>…` |
+  | on the default branch, with a remote | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push <remote> <branch> && tessr setup converge && tessr adopt <path>… --plan` |
+  | on the default branch, in Local mode | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && tessr setup converge && tessr adopt <path>… --plan` |
+  | on another branch or a detached `HEAD`, with a remote | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries", then land that commit on <branch> (merge or pull request), and adopt its documents: tessr setup converge && tessr adopt <path>… --plan` |
+  | on another branch or a detached `HEAD`, in Local mode | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries", then land that commit on <branch> (merge or cherry-pick), and adopt its documents: tessr setup converge && tessr adopt <path>… --plan` |
 
   `<path>…` is the storage path of each Registry the working tree declares and the default branch, as last fetched,
   does not, in key order. Committed but not landed, the line is the landing, then the adoption. When the proposal
-  prints a `rename:` line, the `next:` starts `run each rename: line above, then `. `tessr adopt` creates the
-  Ledger at its first run, adopting the numbered files under the numbers they state, then numbers the others (UG-2.1).
+  prints a `rename:` line, the `next:` starts `run each rename: line above, then `. `tessr setup converge` asks for the
+  word that starts the Ledger (ADR-2.2) and adopts the numbered files under the numbers they state, then `tessr adopt`
+  plans the others (UG-2.1).
   Both shapes on the default branch were run pasted whole after the write this section describes, made by hand and
   by `tessr setup detect specs`: each ended with `adopted SPEC-1` and `adopted SPEC-2`, and `tessr check` then
   printed `✓ 0 findings`.
@@ -2102,9 +2092,9 @@ mechanics anyone may run.
   terminal, `init` checks what would refuse before it asks, `--plan` prints an unrecognised folder as a commented
   table rather than refuse `E-INIT-EMPTY`, and a session whose answers declare nothing ends `nothing declared`
   (section 2.24.2).
-- **When it asks.** `tessr init` with no `.tessera/registries.toml` in the working tree asks when its standard input
-  and standard output are both terminals and `--json` is not given. Once a draft exists, `init` never asks: it runs the
-  mechanics, as it does today. `--plan` never asks either.
+- **When it asks.** `tessr init` with no `.tessera/registries.toml` in the working tree asks when its standard input and
+  standard output are both terminals and `--json` is not given. Once a draft exists, `init` asks none of the questions
+  below: it runs the mechanics, whose one question is a missing Ledger's (ADR-2.2). `--plan` never asks.
 - **Where nobody can answer, it refuses** (RUL-165.1). With no terminal and no draft,
   `init` writes nothing and refuses **`E-INIT-ASK`**, exit 1: `tessr: error[E-INIT-ASK]: .tessera/registries.toml: the
   draft holds decisions its owner makes, and no terminal is here to ask them; expected a terminal, or the answers
@@ -2383,6 +2373,7 @@ skip it.
   - The plan ends with the configuration line `tessr setup converge --plan` prints, which says that the working
     tree's configuration differs and takes effect once it lands.
   - With no configuration file, the plan is the draft, as today: the run stops there too.
+  - Where the run would ask a question, the plan prints it, as ADR-2.2 says (AC-draft-ac9003-1).
   - **The test that proves it.** In three states of one fixture (the Global registry declared in the working
     tree; committed and not pushed; landed), `tessr init --plan` then `tessr init`: every line of the run that starts
     `did ` or `wrote ` is in the plan with `would` in its place, in the same order; the plan holds no `would` line
@@ -2702,6 +2693,9 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   | `E-RETIRE-STATE`, for an Entry the Moves file relinks | the retirement now, the move kept and landed first | section 2.24.2 (RUL-167.2): the refusal stands between two commands the user gave |
   | `E-INIT-ASK` and `E-AGENTS-ASK` | the answer at a terminal, the answer in writing | section 2.24.2 and section 2.24.4: who answers is the owner's choice |
   | `E-ENTRY-UNREGISTERED`, in a Registry holding an unbound Entry whose number the file's name does not state | `tessr relink <id> <path>`, `tessr adopt <path>` | whether the file is that Entry moved or a new document is the writer's knowledge, and each wrong answer is recorded: an Entry bound to another document, whose citations then verify, or one document under two numbers. The commit hook's adoption withholds such a file for the same reason (AC-30) |
+  | `E-ALLOC-ABSENT`, where nothing shows that the numbers are taken (AC-draft-ac9003-1) | `tessr explain E-ALLOC-ABSENT`, the owner starting the Ledger at a terminal | whether a Ledger ever gave these numbers is the owner's knowledge; a wrong default starts a second numbering (ADR-2.2) |
+  | `E-ALLOC-LANDED` (AC-draft-32b49e-1) | `tessr explain E-ALLOC-LANDED`, the claim of the landed number | whether it was written by hand, is a mistake or was lost by the Ledger is known to who landed it; a claim is for good, and over a lost grant it leaves the others lost (ADR-2.2) |
+  | `E-ALLOC-REGRESSION`, where the remote holds no Ledger (AC-draft-ac9003-2) | the route from a fork, the push that puts the Ledger back | whether the remote is a fork is the user's knowledge; the push on a fork gives every later number twice (ADR-2.2) |
   | `E-ENTRY-UNREGISTERED`, a candidate listed in `citations.debt` | `tessr adopt <path> --plan`, the exclusion in `registries.<key>.storage.exclude` | the owner declared the file older material, kept as it is, and whether it is a record is his knowledge; each wrong answer is recorded: a page numbered for good, one retired row; or a record excluded, one line of the configuration's diff (the amendment below) |
 
 - *Amended* (decided and built on 2026-12-01): **`E-ENTRY-UNREGISTERED` of a file listed in
@@ -3117,7 +3111,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     | | Code, and where its text is written | Before | Ruled |
     |---|---|---|---|
     | 1 | `notice[view]` of `status`, `claim_next` in engine/service.py, its command from `claim` in citations/resolution.py | `fetch the ledgers: tessr system fetch; if this notice stays, claim the number: git merge --ff-only origin/main && tessr adopt docs/decisions` | `fetch the ledgers: tessr system fetch; if this notice stays, claim the number: git merge --ff-only origin/main && tessr adopt docs/decisions --plan`; with no merge, the same, from `tessr adopt` |
-    | 2 | a declaration's `next`, `_declared_next` and the global declaration in engine/service.py, through `_landing_then` and `INIT_TAIL` | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr adopt docs/adr && tessr init` | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr adopt docs/adr --plan; then, once adopted: tessr init`; with no `INIT_TAIL`, the line ends on the plan; after detection's renames, `run each rename: line above; then: ` before it, as built; on another branch, `…; then land that commit on main (merge or pull request), and adopt its documents: tessr adopt docs/adr --plan`, and the same last clause |
+    | 2 | a declaration's `next`, `_declared_next` and the global declaration in engine/service.py, through `_landing_then` and `INIT_TAIL` | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr adopt docs/adr && tessr init` | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr setup converge && tessr adopt docs/adr --plan; then, once adopted: tessr init`; with no `INIT_TAIL`, the line ends on the plan; after detection's renames, `run each rename: line above; then: ` before it, as built; on another branch, `…; then land that commit on main (merge or pull request), and adopt its documents: tessr setup converge && tessr adopt docs/adr --plan`, and the same last clause |
     | 3 | `E-MINT-EXISTS`, engine/service.py's mint | `move the file away, or adopt it: tessr adopt docs/notes/plan.md` | `move the file away, or adopt it: tessr adopt docs/notes/plan.md --plan`; it stays in the list of texts not reduced |
     | 4 | `E-ADOPT-KNOWN`, a retired Entry's file, registries/adoption.py | `the file is SPEC-2, retired: to give the document a new number, rename it and adopt it under its new name: git mv <file> <new name> && tessr adopt <new name>; then land the move, and name its successor: tessr retire SPEC-2 --by <its new id>` | the same, `tessr adopt <new name> --plan`; with a successor recorded, `rename it, adopt it under its new name and land the move: git mv <file> <new name> && tessr adopt <new name> --plan` |
     | 5 | `E-ADOPT-KNOWN`, the file at its Entry's recorded path, registries/adoption.py | `nothing to adopt: the file is SPEC-1 at its recorded path; if it is another document, git mv it to a name of its own and adopt it there` | `nothing to adopt: the file is SPEC-1 at its recorded path; if it is another document, rename it and adopt it there: git mv <file> <new name> && tessr adopt <new name> --plan`, `mv` for a file the git index does not hold |
@@ -4243,7 +4237,7 @@ which change only where their output is quoted.
   (sections 2.7 and 2.8), `init` (section 2.3); then one mechanical pass over the 97 test files.
 - **The documentation pass.** 25 chapters, 15 decision records, the criteria file and the README, rewritten in
   batches under ADR-24.2.6, the 18 retitles first, each in its own commit.
-- **The gate.** The edit-time budget (AC-77) is measured again with `notice[sync]`'s test in the staged run: it
+- **The gate.** The edit-time budget (ADR-3.2) is measured again with `notice[sync]`'s test in the staged run: it
   reads the default branch's numbered candidates, which the Derived index holds per tree.
 
 ## 5. Alternatives rejected

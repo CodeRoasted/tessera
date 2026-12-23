@@ -32,8 +32,7 @@ prototype of the read below. What they support is in section 2.1, and it is less
 ## 2. Decision
 
 Decided (RUL-198). Built in a clone: the read of sections 2.2 to 2.8, at the command line and through the MCP door.
-Not built: `find` over an imported Knowledge base (section 2.10), `--follow`, and the shape keys `inherit` and
-`default`.
+Not built: `find` over an imported Knowledge base (section 2.10) and `--follow`.
 
 ### 2.1. What `find` is, and what it claims
 
@@ -97,11 +96,12 @@ Not built: `find` over an imported Knowledge base (section 2.10), `--follow`, an
 - **No implicit filter.** A stage the caller did not write filters nothing. A retired Entry is a hit unless the query
   says `--where 'state = active'`, and every hit prints its state and its successor. Under a hidden default, a query
   about why something was dropped finds nothing, and nothing says a filter ran.
-- **It is an engine read**: one read row of the endpoint table (ADR-3), `POST /v1/find`, opened to the command line
-  and to the MCP door, over a clone and over an imported Knowledge base alike (section 2.10). It carries a Coordinate stamp, and
-  writes no file and no Ledger. It fetches only in a clone that never fetched its ledgers, where it would find nothing:
-  the session's fetch through the MCP door, the lazy fetch from the command line (ADR-22.2.5.1; decided, not built for
-  the command line).
+- **It is an engine read**: one read row of the endpoint table (ADR-3), `POST /v1/find`, opened to the command line and
+  to the MCP door, over a clone and over an imported Knowledge base alike (section 2.10). It carries a Coordinate stamp,
+  and writes no file and no Ledger. It fetches only in a clone that never fetched its ledgers, where it would find
+  nothing: the session's fetch through the MCP door, the lazy fetch from the command line. Where one declared Ledger is
+  left undecided (ADR-8.2), it is refused with `check`'s finding, whichever Registry it searches, and never says that
+  nothing matches (ADR-22.2.5.1; decided, not built, for the command line and for an undecided Ledger).
 - **What it claims** (RUL-198):
   - read under the same reporting rules, `find` is as accurate as grep, and no more accurate;
   - it works on any repository Tessera reads, and on a Knowledge base file with no repository behind it;
@@ -194,8 +194,7 @@ name      = a field the Registry's shape declares, spelled as declared | state |
 - **A field's value is the one `check` judges**: the value ADR-21.2 reads, by the engine's one reader of a field.
   `find` has no second parser of a field line.
 - **A part's value is its Entry's.** A field stands in the Entry's lead (ADR-21.2), so every part of the Entry
-  carries the Entry's value. A field declared `inherit` (ADR-21.2) is read at the part's nearest enclosing node that
-  writes it. Where no node writes it and the field declares a `default`, the part holds the default.
+  carries the Entry's value.
 - **A field not written satisfies `!=`, `!~` and the not-written form, and nothing else.** Asked to leave out
   `superseded`, the answer keeps an Entry that states nothing. Under the other rule, an Entry grandfathered under
   `enforce = "new"` leaves a query meant to exclude one value, and nothing shows that it left. The predicate's row
@@ -315,8 +314,8 @@ One definition serves `--title`, `--heading`, `--regex` and the operators `~` an
   - `n` is its place in the list, counted from 1 across pages;
   - `address`, `entry`, `kind` and `depth` are the part's, and `state` and `superseded_by` its Entry's;
   - `fields` holds the declared fields of kind `enum`, `date`, `granted` and `addresses`, and any field a predicate
-    named. `from` is the Address of the node that writes the value where that node is not the Entry, `default` is
-    true where the value is the declared default, and `off_shape` is true where the value does not fit its kind.
+    named. `from` is always `null` and `default` always `false`, since a value is the Entry's own, and
+    `off_shape` is true where the value does not fit its kind.
     A `text` field is content: it is read in the passage;
   - `section` is the chain of titles from the Entry down to the part, and `path` and `lines` are the passage's file
     and lines;
@@ -502,7 +501,7 @@ the Knowledge graph holds that edge.
 - **Not a replacement for `brief`.** A hit is a passage of at most 1 500 bytes with its Address. Reading the node is
   still a brief of that Address.
 - **Not now: a field read from front matter.** Many documentation sets write their status in YAML front matter,
-  which no shape reads. It is decided when a repository that writes its fields there is adopted (RUL-198).
+  which no shape reads. It is decided when a repository that writes its fields there is adopted.
   Until then such a Registry has stages 1, 2 and 4, and the Ledger's two names.
 
 ## 3. Why
@@ -534,8 +533,8 @@ the Knowledge graph holds that edge.
 - **The engine carries a matcher of its own.** It cannot use Python's regular-expression library, which
   backtracks. One implementation serves a clone and an imported Knowledge base (ADR-30.2.6).
 - **The passage score has two users** (ADR-35.2.3). A change to it changes the packet's order and `find`'s.
-- **A Registry that declares no field gets little from stage 3.** On this repository on 2026-12-06, the decision
-  records and the criteria declare none. The field `Build` is their first (ADR-1.2).
+- **A Registry that declares no field gets little from stage 3.** In this repository the decision records declare none,
+  and AC-509 gives the criteria their first, `Status` (ADR-1.2).
 - **`find` is measured again when it is built.** The briefing measurements of December 2026 ran a prototype whose
   parts reached by `follow` stood among the hits, and whose patterns ran on a backtracking library. The built read
   is measured on the same tasks before the kit tells an agent to use it first.

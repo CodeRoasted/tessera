@@ -21,7 +21,7 @@ the configuration your Default branch holds (UG-15.1). Section 1.10 says which o
 | C3 unregistered | every candidate no row resolves to, and every declared name no Ledger row binds (UGD-12); refused in `staged` and in a commit, allowed in `worktree` (unfinished, printed as a notice: UGD-7.2) | `E-ENTRY-UNREGISTERED`, `E-NAME-UNREGISTERED` |
 | C4 citations | every Citation of the scope (UGD-8.2), exactly one verdict each (sections 1.5 and 1.7) | `E-CITE-UNKNOWN`, `E-CITE-PADDED`, `E-CITE-WIDTH`, `E-CITE-SECTION`, `E-CITE-PENDING`, `E-CITE-PROVISIONAL`, `E-CITE-STALE`, `E-CITE-IDENTITY`, `E-CITE-HISTORY`, `E-CITE-DROPPED`, `E-RESOLVE-SHALLOW`; `E-CITE-RELEASED`, `E-CITE-REMOVED`, `E-CITE-FROM`; `E-CITE-NAME-RETIRED`; and every unresolved git conflict of a markdown file of the scope, `E-CHECK-CONFLICT` |
 | C5 links | every relative markdown link, image and reference definition in a markdown file of the scope, outside code, not in a history file: its target path, and its `#anchor` | `E-LINK-TARGET`, `E-LINK-ANCHOR` |
-| C6 shapes | every Entry of a Registry declaring an Entry shape (UGD-14): its sections and fields, its caps in lines, bytes and sections, and the Registry's Entry count; refused in `staged` and in a commit, allowed in `worktree` (unfinished, printed as a notice: UGD-7.2), read with the configuration C2 to C4 use; under `enforce = "new"`, a grandfathered Entry is judged by its caps alone (UGD-14.5.3) | `E-SHAPE-SECTION`, `E-SHAPE-FIELD`, `E-SHAPE-LINES`, `E-SHAPE-BYTES`, `E-SHAPE-SECTIONS`, `E-SHAPE-COUNT` |
+| C6 shapes | every Entry of a Registry declaring an Entry shape (UGD-14): its sections and fields, its caps in lines, bytes and sections, the cap on each heading's own text, and the Registry's Entry count; refused in `staged` and in a commit, allowed in `worktree` (unfinished, printed as a notice: UGD-7.2), read with the configuration C2 to C4 use; under `enforce = "new"`, a grandfathered Entry is judged by its caps alone (UGD-14.5.3, UGD-14.5.4) | `E-SHAPE-SECTION`, `E-SHAPE-FIELD`, `E-SHAPE-LINES`, `E-SHAPE-BYTES`, `E-SHAPE-SECTIONS`, `E-SHAPE-COUNT` |
 
 ### 1.2. C4: unresolved merge conflicts
 
@@ -437,7 +437,8 @@ It then judges again, and answers the second judgement alone.
 The run fetches the ledgers, the reset refs and the floor refs, as a mint fetches them (`tessr help system fetch`).
 It never fetches the Default branch, so the configuration and `--tree default` stay those the first judgement read.
 Each Ledger head is checked against the clone's High-water mark, and a Ledger that moved backwards ends the run with
-`E-ALLOC-REGRESSION`, exit 1 (UG-17.5).
+`E-ALLOC-REGRESSION`, exit 1 (UG-17.5). A run that starts on a view already in that state, its Ledger gone or replaced
+by another history, fetches first: it judges if the Ledger was repaired, and is refused with that code if not.
 
 After the fetch, the stamp's line ends `ledgers <12 hex> (fetched by this run)` (UGD-7.2). A number granted elsewhere
 then resolves, and its finding goes. A number still unknown is a wrong id, and its `next:` says so, as `--fetched`
@@ -452,7 +453,8 @@ The run does not fetch:
 - in Local mode;
 - with `--fetched`;
 - with `--propose`;
-- from the MCP door (UGD-6) or from your editor (UGD-5);
+- from the MCP door, whose questions wait for the session's fetch where it cannot read the ledgers (UGD-6.3.3), or from
+  your editor (UGD-5);
 - for a finding that refuses nothing. A finding your ignore list ignores (UGD-7.3), or one held as debt, starts no
   fetch, so its message stays that of a view not fetched (section 1.8.2).
 
@@ -502,9 +504,10 @@ fetched`, and the `next:` is `correct the id`. `E-ENTRY-UNREGISTERED` for a cand
 its claim (section 1.9) instead of the fetch: `<id> was never allocated, though the ledgers were just fetched: claim it:
 <claim>`.
 
-The flag changes no code, no location and no exit code, only those messages and `next:` lines. It is an input like
-any other: the same tree, ledgers, configuration and flag give the same output. `check` never verifies the statement,
-so `--fetched` after no fetch only gives the shorter advice.
+Where the clone holds a Ledger, the flag changes no code, no location and no exit code, only those messages and `next:`
+lines, and `check` does not verify the statement. Where it holds none, `check` takes the statement only once a fetch of
+Tessera's, such as `tessr system fetch`, has run in the clone, and then judges each Registry as section 1.19 says. Where
+none ran, it refuses `E-CHECK-LEDGER`, exit 2, its `next:` the fetch, and its stamp does not say `stated fetched`.
 
 After the lazy fetch, the `next:` reads as under `--fetched`. `resolve` and `brief` answer `E-RESOLVE-UNKNOWN` by the
 same rule, and fetch the same way (`tessr help resolve`, UGD-4).
@@ -1151,8 +1154,11 @@ so they judge as `check` does in every case (`tessr help fix renumber`, `tessr h
 
 An absent Ledger is judged against its projection when the ledgers were fetched: at least one declared Registry's
 Ledger is present, the allocator runs in Local mode, or the run's own fetch of the ledgers found that Ledger absent on
-the remote. `--fetched` states a fetch and shows none, so it never meets this condition alone. An empty storage with no
+the remote. So it is under `--fetched` once Tessera has fetched in the clone (section 1.8.3). An empty storage with no
 Citation of the prefix is the same case with nothing adopted.
+
+A number that landed after the declaration shows that a Ledger may be missing (UGD-17.7). `check`, the commit hook and
+`tessr status` then print `notice[ledger]`, and `--json` lists the Registry under `missing`.
 
 #### 1.19.1. What the projection is
 
@@ -1176,11 +1182,12 @@ First, convergence would write it without refusal: no number stated twice (`E-CO
 the counter of the prefix's floor ref (`E-ADOPT-FLOOR`), no prefix another Ledger records (`E-CONVERGE-PREFIX`), no
 name the template refuses (`E-FORM-NAME`).
 
-Second, every candidate in the Registry's storage is one of its rows. An unnumbered file, or a draft, is not. There
-is one exception: for a Registry the Judged tree declares and the Default branch does not, a candidate the Default
-branch's tree already holds is left unregistered, and no finding names it. The declaration does not bring it in, and
-once the declaration lands it is adopted as for a Registry the Default branch declares (section 1.19.4). So a commit
-that declares a Registry over documents your Default branch already holds passes the commit hook (UGD-2).
+Second, every candidate in the Registry's storage is one of its rows. An unnumbered file is not, unless a `draft` line
+of the Moves file names it. There is one exception: for a Registry the Judged tree declares and the Default branch does
+not, a candidate the Default branch's tree already holds is left unregistered, and no finding names it. The declaration
+does not bring it in, and once the declaration lands it is adopted as for a Registry the Default branch declares
+(section 1.19.4). So a commit that declares a Registry over documents your Default branch already holds passes the
+commit hook (UGD-2).
 
 Third, every Citation of the Registry's prefix, provisional ones aside, names one of its numbers, adopted or removed.
 A Citation of a removed number is then refused `E-CITE-REMOVED`, as it would be once the Ledger exists. A Citation in
@@ -1241,9 +1248,11 @@ make. Its `next:` decides that item.
 
 For a Registry the Default branch declares:
 
-- an unnumbered file (the Registry's file, for unnumbered rows): `tessr setup converge && tessr adopt <file>`;
+- an unnumbered file (the Registry's file, for unnumbered rows): `tessr setup converge && tessr adopt <file>`, or `tessr
+  adopt <file> --plan` in a tree that drafts;
 - a Citation: `<id> is no number the initialisation adopts: converge, then check again: tessr setup converge && tessr
-  check`.
+  check`, or, in a tree that drafts, to cite a number it adopts;
+- either, where a landed number shows a missing Ledger: the `next:` of `E-ALLOC-ABSENT`.
 
 For a Registry the Judged tree declares:
 
@@ -1261,8 +1270,6 @@ gets its own `next:`.
 Every verdict the projection gives is positive. A clone whose fetch is stale can at worst read green for one run, and
 the next run after a fetch judges the real Ledger.
 
-`resolve`, `brief` and the language server read the same projection.
-
 #### 1.19.6. `resolve`, `brief` and `status` before the first convergence
 
 `resolve` and `brief` read an Address of a Registry whose Ledger is absent as `check` judges that Ledger. From the
@@ -1272,10 +1279,10 @@ projection adopts, and `tessr resolve ERC-30`, a number the projection skipped, 
 `expected an id the ercs ledger holds`, its counter the projection's.
 
 Where the projection does not decide everything, the read gives the finding `check` gives that Ledger,
-`E-CHECK-LEDGER`, exit 2, with the same `found` and the same `next:`. Where the fetch failed, the read gives
-`E-CHECK-LEDGER` with `next: tessr system fetch && tessr resolve <the Address as typed>` (`brief` for `brief`): the
-second command makes its own fetch, so the line never leads back to itself. Through the MCP door, the refusal says what
-happened to the session's fetch (UGD-6.3.3). No answer before the first convergence reads `(counter 0)`.
+`E-CHECK-LEDGER`, exit 2, with the same `found` and the same `next:`. Where nothing shows the ledgers were fetched, as
+after a fetch that failed, the read gives `E-CHECK-LEDGER` with `next: tessr system fetch && tessr resolve <the Address
+as typed>` (`brief` for `brief`). Through the MCP door, the refusal says what happened to the session's fetch
+(UGD-6.3.3).
 
 `tessr status` reads the same projection for each counter (UGD-17).
 
@@ -1673,7 +1680,7 @@ UGD-4 gives the computation, under `ledger_digest`. Two clones holding the same 
 The part is followed by:
 
 - ` (fetched by this run)` after a lazy fetch;
-- ` (stated fetched)` under `check --fetched`.
+- ` (stated fetched)` under `check --fetched`, where that statement is taken (UGD-7.1.8.3).
 
 `check`'s lazy fetch is described in UGD-7.1. `brief` fetches when the Address you asked for stood above this clone's
 view. It never fetches in Local mode, where the ledgers live in your repository with no remote
@@ -1865,7 +1872,7 @@ The text is for people. A script reads `--json`, which prints this object canoni
 
 | Key | Value, or when it is present |
 |---|---|
-| `fetched` | how fresh the ledgers were: `"run"` when this run fetched them, `"stated"` under `--fetched`, else `null` |
+| `fetched` | how fresh the ledgers were: `"run"` when this run fetched them, `"stated"` where the stamp says `stated fetched`, else `null` |
 | `ledgers` | the heads the stamp line's digest is computed from |
 | `configuration` | holds `baseline`, `{"declared", "read_at"}` or `null` (UGD-7.1) |
 | `sync` | `{"count"}`, present when `--tree staged` prints the sync notice |
@@ -1902,20 +1909,19 @@ that is not shallow but holds a non-empty `info/grafts` (UGD-8.3).
 
 #### 2.11.2. The Ledger is required
 
-`check` reads every declared Registry's Ledger as last fetched. It never judges without the Ledger, because without it
-every Citation would read as unknown.
-
-Take a clone where a declared Registry's Ledger ref is absent, such as a fresh CI clone that did not fetch
-`refs/tessera/alloc/*`:
+`check` reads every declared Registry's Ledger as last fetched. Where a declared Registry's Ledger ref is absent, as in
+a fresh CI clone that did not fetch `refs/tessera/alloc/*`:
 
 - Where the lazy fetch runs (UGD-7.1), `check` first fetches the ledgers. A Ledger still absent after the fetch is judged
   as section 2.11.3 says.
-- Where no fetch runs, or the fetch fails, `check` from the command line exits 2, `E-CHECK-LEDGER`. Its `next:` is `tessr system fetch`, which
-  fetches the ledgers (`tessr help system fetch`). Through the MCP door, UGD-6.3.3 gives the refusal.
+- Where no fetch runs, or the fetch fails, `check` from the command line exits 2, `E-CHECK-LEDGER`. Its `next:` is
+  `tessr system fetch`, which fetches the ledgers (`tessr help system fetch`). Through the MCP door, UGD-6.3.3 gives the
+  refusal.
 
 The stamp's Ledger lines, under `--verbose`, then say `<key> absent` for every absent Ledger.
 
-A fresh CI clone that skips the fetch of the ledgers and states it with `--fetched` is refused, exit 2:
+A fresh CI clone that skips the fetch of the ledgers and states it with `--fetched` is not believed, and is refused,
+exit 2:
 
 <!-- replay
 cd ..
@@ -1929,18 +1935,14 @@ cannot judge: 1 finding
 tessr: error[E-CHECK-LEDGER]: refs/tessera/alloc/decisions: the ledger of registry decisions is not in this clone; expected a fetched ledger, found no ref.
   next: tessr system fetch
 not run: C2 entries, C3 unregistered, C4 citations, C5 links, C6 shapes (the configuration cannot be read, or a ledger is absent)
-stamp: commit 7f01898f6fa4 · default branch 7f01898f6fa4 · ledgers df6bd596521b (stated fetched)
+stamp: commit 7f01898f6fa4 · default branch 7f01898f6fa4 · ledgers df6bd596521b
 ```
 
 #### 2.11.3. An absent Ledger judged as its initialisation
 
-When the ledgers were fetched and one declared Registry's Ledger is still absent, `check` judges that Registry as
-`tessr setup converge` would first write it. The stamp's block says so under `--verbose`:
-`<key> absent, judged as its initialisation: counter <c>, adopted <ids>`, with `, removed <ids>` after it when the
-folder's history removed numbers.
-
-When that projection cannot decide everything, nothing is judged: exit 2, `E-CHECK-LEDGER`. UGD-7.1 gives the conditions.
-`--verbose` shows the projection, and the stamp line's digest counts that Ledger with an empty head.
+When the ledgers were fetched and a declared Registry's Ledger is still absent, `check` judges that Registry as `tessr
+setup converge` would first write it, or, where that does not decide everything, exits 2, `E-CHECK-LEDGER` (section
+1.19). The stamp line's digest counts that Ledger with an empty head.
 
 ### 2.12. What the output depends on
 

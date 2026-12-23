@@ -26,7 +26,8 @@ from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, UNL
                                node_table, outline, structure_nodes)
 from ..documents.shapes import (ADDRESS_SEPARATOR, ADDRESSES, DATE, ENFORCE_NEW, HEADINGS_CLOSED, HEADINGS_OPEN, TEXT,
                                 EntryFacts, FieldRule, Finding, SectionRule, Shape, cited_registry, field_names,
-                                fields_of, is_date, judge_entry, matches_section, measure, section_name)
+                                fields_of, is_date, judge_entry, matches_section, measure, own_texts,
+                                section_name)
 from ..foundation.errors import TesseraError, fail
 from . import wildmatch
 from .config import NEVER_ENTRIES, REGISTRIES_FILE, Registry, make_registry, rewrite_prefix, states_foreign
@@ -1337,12 +1338,12 @@ class ShapeProposal:
     would refuse (ADR-26.2.21)."""
     most: tuple[int, int, int] = (0, 0, 0)
     """The observed maxima the byte and section caps would bound, never proposed (ADR-21.2): the most bytes of an
-    entry, the most bytes of a direct child section, and the most direct child sections."""
+    entry, the largest own text of a heading in bytes, and the most direct child sections."""
 
     def to_json(self) -> dict[str, Any]:
         return {"proposed": shape_toml(self.shape) if self.shape is not None else None, "not_proposed": self.withheld,
                 "entries": self.entries,
-                "longest": self.longest, "most": dict(zip(("bytes", "section_bytes", "sections"), self.most)), "sections": [{"section": name, "longest": lines} for name, lines in self.sections],
+                "longest": self.longest, "most": dict(zip(("bytes", "own_text_bytes", "sections"), self.most)), "sections": [{"section": name, "longest": lines} for name, lines in self.sections],
                 "unordered": [{"section": name, "entries": list(ids)} for name, ids in self.unordered],
                 "refused": [{"entry": entry, "code": finding.code, "line": finding.line, "column": finding.column,
                              "message": finding.message} for entry, finding in self.refused],
@@ -1531,10 +1532,10 @@ def propose_shape(registry: Registry, entries: list[ShapeEntry], owners: dict[st
 
 
 def _most(entries: list[ShapeEntry]) -> tuple[int, int, int]:
-    """The most bytes of an entry, the most bytes of a direct child section and the most direct child sections, each
-    counted as the caps count them (`shapes.measure`)."""
+    """The most bytes of an entry, the largest own text of a heading in bytes and the most direct child sections, each
+    counted as the caps count them (`shapes.measure`, `shapes.own_texts`)."""
     sizes = [measure(entry.outline) for entry in entries]
-    return (max(size.bytes for size in sizes), max((held for size in sizes for _, held in size.by_section.values()),
+    return (max(size.bytes for size in sizes), max((text.size for entry in entries for text in own_texts(entry.outline)),
                                                    default=0), max(size.sections for size in sizes))
 
 

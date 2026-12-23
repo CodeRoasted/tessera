@@ -11,14 +11,14 @@ about which registries exist, and so about which numbers they own.
 
 - **The configuration is declared, by hand, in TOML, and it is the Desired state** (RUL-148, RUL-2).
   Tessera converges to it and never deletes anything to get there: it creates a missing storage
-  directory and initialises a missing Ledger, adopting the numbered files of the default branch's
-  commit (ADR-5), so that Ledger is a function of the Desired state too, and
+  directory and, on a person's word (ADR-2.2), initialises a missing Ledger, adopting the numbered files of the default
+  branch's commit (ADR-5), so that Ledger is a function of the Desired state too, and
   refuses (`E-CONVERGE-REMOVED`) to drop a
   Registry that still owns an active number. Every convergence reads a committed Desired state:
   `tessr init` writes the configuration file and converges nothing (ADR-5).
 - **Every side effect converges every Registry**, not only the ones its arguments name, so that no side
   effect runs on a Desired state that does not converge; a refusal about a Registry it does not name
-  stops it, and says so.
+  stops it, and says so. A Ledger that waits for a person's word (ADR-2.2) is none: it stops only what writes in it.
 - **Withdrawing a Registry** (RUL-103). A Registry whose Ledger holds
   no active row (every row retired, released or removed) may leave the declaration: convergence accepts
   the undeclared Ledger, `status` lists it as withdrawn, and its ref stays on the remote, so every number
@@ -103,19 +103,16 @@ about which registries exist, and so about which numbers they own.
   - *Read from the default branch until they land:* the keys that loosen judging, `check_links`, a Cite-from
     policy, a shape's `enforce`, `citations.exclude` and `citations.history`, `policy.*` and the ignore list.
     Such a change lands alone, as today, so a branch never grants itself leniency.
-  - *A Registry the tree declares and the default branch does not* has no Ledger until a grant needs one. It
-    is judged as its initialisation, as ADR-8.2 judges a declaration today, never `E-CHECK-LEDGER`, whatever
-    else the tree changes. `sync` creates its Ledger, adopting the numbered files of the working tree as convergence adopts those
-    of the default branch, then grants its drafts and `adopt` lines. When the default branch holds no
-    configuration at all, every declared Registry is such a Registry: `status`, `check`, `mint
-    --provisional` and `sync` read the working tree's configuration instead of refusing `E-CONFIG-SOURCE`,
-    and every other side effect, a final mint, `adopt` or `setup converge`, still refuses until it lands. A user
-    can therefore get the registries right before any Ledger exists, and the first Ledgers hold only what
+  - *A Registry the tree declares and the default branch does not* has no Ledger until its declaration lands (ADR-2.2).
+    It is judged as its initialisation, as ADR-8.2 judges a declaration today, never `E-CHECK-LEDGER`, whatever else the
+    tree changes. `tessr sync` and `tessr draft stop` grant nothing in it: with a draft of it in the tree, they are
+    refused, their `next:` the landing of the declaration. When the default branch holds no configuration at all, every
+    declared Registry is such a Registry: `status`, `check` and `mint --provisional` read the working tree's
+    configuration instead of refusing `E-CONFIG-SOURCE`, and every side effect, `sync` included, still refuses until it
+    lands. A user can therefore get the registries right before any Ledger exists, and the first Ledgers hold only what
     the landed configuration declares.
   - *Before a change lands, the Ledger gains only grants.* No prefix is stamped, no withdrawal accepted
     and no move recorded from a branch: convergence writes those once the change is on the default branch.
-    A Ledger that `sync` created for a branch that never lands stays, its numbers granted, as any abandoned
-    branch's numbers do; `tessr ledger purge` removes it.
   - *A prefix change* is read as it is today when it is the only change: the old prefix is a former prefix
     of the Registry (above), every token in it is `E-CITE-STALE` with its one rewrite, every binding survives
     and every file keeps its name, and a Registry's key is permanent. In a draft it may sit beside the other
@@ -252,14 +249,16 @@ about which registries exist, and so about which numbers they own.
   11 with `[horizon] start` (ADR-6.2), **schema 13** is schema 12 with `project.scope` and `[scopes]`, and **schema
   14** is schema 13 with `citations.record` renamed `citations.history` and `citations.debt` added (ADR-7.2).
   Schema 14 also absorbs `registries.<key>.storage.candidates` (ADR-5.2), and `registries.<key>.cite_policy`
-  with `global.cite_policy` (ADR-7.2), each optional with its default, since no release has carried schema 14
-  (RUL-182), and the Entry shape's `max_bytes`, `section_max_bytes` and `max_sections`, with a field's `default` and
-  `inherit` (ADR-21.2). **Schema 15** is schema 14 with the ratchet: under `enforce = "new"`, a cap judges an old
-  Entry against the larger of the cap and its size in the baseline's tree, where schema 14 does not judge it
-  (ADR-21.2). It changes no key. It is a bump although no release has carried schema 14, so that a build of 14,
-  which judges such an Entry as grandfathered whole, refuses a configuration of 15 at its `schema` key and never
-  misreads it. `"new"` keeps its spelling, so the guide's text on it changes once, after the bump lands, as a bump
-  carries no document.
+  with `global.cite_policy` (ADR-7.2), each optional with its default, since no release had carried schema 14 then
+  (RUL-182). Schema 14 took the Entry shape's `max_bytes`, `section_max_bytes` and `max_sections`
+  (ADR-21.2), after 0.1.0.dev6, which reads schema 14 and refuses each as an unknown key.
+  **Schema 15** is schema 14 with the ratchet: under `enforce = "new"`, each cap but `section_max_bytes`
+  judges an old Entry against the larger of the cap and its size in the baseline's tree, where schema 14 does not
+  judge it (ADR-21.2). It changes no key. It is a
+  bump so that a build of 14, 0.1.0.dev6 included, which judges such an Entry as grandfathered whole, refuses a
+  configuration of 15 at its `schema` key and never misreads it. `"new"` keeps its spelling, so the guide's text on it
+  changes once, after the bump lands, as a bump carries no document. Schema 15 also absorbs a new meaning of
+  `section_max_bytes`: what it counts, and how it judges an old text (ADR-21.2, RUL-215).
   - **A new meaning of a value already accepted bumps a schema a release has carried** (RUL-204, as
     RUL-205 amends it). A released build of the same number would read the file without a refusal and
     judge its documents another way, so no unknown key protects it, and only a new number makes it refuse the file
@@ -283,36 +282,48 @@ about which registries exist, and so about which numbers they own.
   `storage.<key>` entry becomes `registries.<key>.storage`, with the same keys and values; `[allocator]` and the
   `files` of `storage.toml`'s `[global]` move into `registries.toml` as written; `storage.toml` is deleted. It is
   made by hand, and judged by its own configuration (ADR-8.2).
-- **An item is built unless it is marked decided, not built** (RUL-166.5). Every decision record states a decided
-  item, section or record that the code does not carry yet as `decided, not built` beside it; an item with no such
-  mark describes what the code does, and the build that carries a marked item replaces the mark by `built on
-  <date>`.
-  - *Amended* on 2026-12-06 (RUL-198; decided, not built): **build state is a declared field, `Build`**, and
-    the prose mark leaves with the migration that writes the field (RUL-166.5, as rewritten). Until that migration
-    lands, the rule above is the one in force.
-    - **The field.** The shapes of the decision records and of the criteria declare `Build`, an `enum` of `decided`
-      and `built`, not required, with `default = "built"` and `inherit = true` (ADR-21.2). It is written as every
-      field is, `**Build:** decided`, at the start of a line of a lead. The default is this rule as a declaration:
-      a node that writes no line is built.
-    - **Two values.** A section that says `decided` over a subsection that says `built` is partly built. A reader
-      derives that, and nothing writes it, so it cannot go stale.
-    - **On an Entry or a heading alone.** A field line in a list item is no field (UGD-14.2). A list item that is
-      decided and not built gets a heading of its own, and with it an Address, so the criterion that will prove it
-      can cite it. A mark with no Address is listed by no read and cited by nothing.
-    - **No date.** The day a build landed is history, and git holds it.
-    - **The guides and the rulings declare no such field.** A guide page states what the build does (ADR-24.2.2),
-      and a ruling is history (ADR-24.2.4).
-    - **What `check` refuses**, by `E-SHAPE-FIELD`: a value outside the two, and the line written twice in one
-      node. It never judges whether a mark is true, since the engine cannot know what is built.
-    - **What holds a mark true** is two tests of this repository's own suite, each against a second producer. The
-      first fails on a criterion marked `decided` that a test names, and on one marked `built` that no test names.
-      The second fails on a decision part marked `decided` whose every citing criterion is `built`. Both read the
-      field through `tessr find` (ADR-36), and no test compares a phrase. They are tests of this
-      repository and no rule of the product: a `check` rule that ties one Registry's field to another's along
-      citations would be a feature with one user.
-    - **On a pull request**, those two tests are what reminds a build that it owes the records an edit. An advisory
-      tier of the consistency review (ADR-35) comes after them and is not designed. The product prints no notice
-      for it.
+- **A state that the graph can compute is never written in prose** (RUL-198). Whether a criterion is built is computed
+  from the tests that cite it. One word is written, `postponed`, because it states an intention that the graph cannot
+  know. A test of this repository's own suite judges every criterion:
+
+  | Written | In the graph | Verdict |
+  |---|---|---|
+  | nothing | a test cites it | built |
+  | `postponed` | no test cites it | postponed, on purpose |
+  | nothing | no test cites it | forgotten: refused |
+  | `postponed` | a test cites it | a false mark: refused |
+
+  - **What cites it** is the line `# refs:` under the header of a test, or of its class. The line holds the criterion's
+    id, or the Address of one of its clauses, which counts for the whole criterion. An id elsewhere in a test file is a
+    Citation that `tessr check` judges, and it makes no criterion built.
+  - **How it is written:** `**Status:** postponed`, a paragraph of its own under the criterion's title. It is a field
+    that the shape of the criteria declares (ADR-21.2), an `enum` of that one value, so `tessr check` refuses any other,
+    and `tessr find acceptance --where 'Status = postponed' --kind entry` lists the criteria that wait. A field is no
+    list item, so no clause's Address changes when it is written or removed.
+  - **The criterion is the unit.** A clause holds no mark. A clause, or the half of one, whose build has not come moves
+    to a postponed criterion, a new one or one that already waits for the same build. The other choice was a mark on a
+    clause. A clause whose mark is removed too early would then pass as built, since other tests cite its criterion.
+    To refuse it, a test would have to cite each of about 3,000 clauses.
+  - **A decision record, a ruling and a guide hold no mark.** What a decision record's part decides is as built as the
+    criteria it cites. A part whose build has not come cites the postponed criterion that states it, and `tessr brief`
+    and the hover card show `postponed` beside that criterion (AC-609, ADR-10.2). A guide says nothing of it
+    (ADR-24.2.2).
+  - **What still shows nothing** is a file read without Tessera, as on the host's pages, and a part that describes an
+    unbuilt behaviour and cites no criterion. No check refuses the second. On 2026-12-23, 141 of the 231 parts of the
+    Decision sections cite no criterion, so a rule that each part cites one, or says that it needs none, would add 141
+    lines and still not find a part that cites the wrong one. The shape of the decision records requires the list of
+    criteria of each record (ADR-21.2). A reviewer asks which criterion states a new part.
+  - **What no test judges** is whether the tests that cite a criterion prove all of it, or run at all on a given
+    platform. A reviewer does. **What breaks if this is wrong:** a criterion with one clause that no test proves reads
+    as built.
+  - **It is no rule of the product.** A `check` rule that reads tests would be a feature with one user.
+  - **The migration ends when AC-509 and AC-510 are built, and until then the mark `Decided, not built` that opens a
+    criterion's first paragraph means `postponed`, and a test named `test_ac<n>_…` cites that criterion.** The suite
+    reads both. A mark inside a clause marks that clause alone and stays until the clause moves to a criterion of its
+    own, so its criterion still needs its test. A writer writes the mark until the configuration declares the field, and
+    the field from then on. The migration also rewords each sentence that says `not built` or `not yet built` of what a
+    running engine does, since AC-510 refuses the words wherever they stand. The marks of decision records, rulings and
+    guides leave only once AC-609 is built, so that a reader never loses the state.
 - **Nothing is kept for compatibility before the first release** (decided on 2026-11-12). No
   release has shipped, so no history, file, Ledger or engine written by a pre-release build exists outside this
   repository: no compatibility code, no legacy reader and no transition path is kept for one. This repository's own
@@ -622,6 +633,6 @@ about which registries exist, and so about which numbers they own.
 - AC-282 — A former prefix reads as its Registry's and is refused as written, and a Registry's key is permanent
 - AC-292 — A configuration declares names through the Global registry alone, and brief resolves an argument as an address or a name
 - AC-304 — In remote mode the configuration names no default branch and every verb reads the remote's HEAD, and in Local mode it names one
-- AC-509 — The decision records and criteria of Tessera state their build state in the field Build; no document of either holds the prose mark outside a code span, and no test reads it
-- AC-510 — A decision part marked decided whose every citing criterion is built fails the suite of Tessera
+- AC-509 — Every criterion of Tessera is cited by a test or holds the word postponed, never both
+- AC-510 — No document of Tessera holds `not built`, `not yet built` or `built in part` outside code, the field Status stands on a whole criterion alone, and a decision record lists every postponed criterion
 - AC-590 — A read in a clone that holds no ref of the default branch is served from the checked-out tree, judged by its own configuration and stamped so, while check and every side effect still refuse

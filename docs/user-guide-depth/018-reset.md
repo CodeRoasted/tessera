@@ -194,7 +194,7 @@ ends `nothing to reset: applying this plan is refused`, and the apply refuses `E
 
 | Case | `next:` |
 |---|---|
-| the remote holds no Ledger, and the parent is this clone's last-seen head | the command that puts that head back: `restore it with: git push <remote> <head>:refs/tessera/alloc/<registry>`, or in Local mode `restore it with: git update-ref refs/tessera/alloc/<registry> <head>` |
+| the remote holds no Ledger, and the parent is this clone's last-seen head | the two commands of `E-ALLOC-REGRESSION` (UG-17.5), the second `git push <remote> <head>:refs/tessera/alloc/<registry>`, or in Local mode `restore it with: git update-ref refs/tessera/alloc/<registry> <head>` |
 | no Ledger exists anywhere, or the remote's head is the one parent | `nothing to do` |
 
 The refusal's first line says that a reset that changes nothing is not written:
@@ -558,6 +558,6 @@ Read this section when a plan surprises you.
 | a number released in one history, active at the same file in another | released, listed `released by an earlier reset` |
 | a number recorded at two different files, and released in one history | released, listed `granted twice before this reset`, the stronger reason |
 | `--unknown released` | covers every number from 1 to the floor, not from `counter_start`, since a numbered adoption may claim a number below `counter_start` (UGD-17) |
-| no Ledger anywhere | an empty plan; the apply refuses `E-RESET-CONFIRM` with `nothing to reset`, and writes no Ledger. `tessr setup converge` creates the first one |
+| no Ledger anywhere | an empty plan; the apply refuses `E-RESET-CONFIRM` with `nothing to reset`, and writes no Ledger. `tessr init` creates the first one, once you answer `y` (UG-1.2) |
 | two witnesses of equal value | the plan names the newest commit, then the first ref in sorted order, so two clones name the same witness |
 | a reset made in another clone | every clone sees it at its next fetch, which maps `refs/tessera/reset/*` to `refs/tessera/fetched-reset/<remote>/*`. An apply that lands writes those views and the High-water mark itself |

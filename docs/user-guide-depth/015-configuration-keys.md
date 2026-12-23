@@ -223,9 +223,9 @@ MCP door (UG-6.4) and the commit hook's policy.
 |---|---|
 | `registries.<key>.names` | Optional array of distinct display strings (section 7): the names of the Registry's Entry in the Global registry, the first its primary name (UGD-12). Without it, the Registry is no Entry there. |
 | `registries.<key>.description` | Optional non-empty string: the meaning of the Registry's Entry in the Global registry, which `brief` prints as the node's text (UGD-12). |
-| `registries.<key>.shape` | Optional table, the Entry shape (UG-14): `enforce` (`"all"` or `"new"`, default `"all"`, UGD-14), `headings` (`"open"` or `"closed"`, default `"open"`), `max_lines` (1 to 10,000), `max_entries` (1 to 1,000), `cited_from`, `sections`, `fields`. |
+| `registries.<key>.shape` | Optional table, the Entry shape (UG-14): `enforce` (`"all"` or `"new"`, default `"all"`, UGD-14), `headings` (`"open"` or `"closed"`, default `"open"`), `max_lines` (1 to 10,000), `max_bytes` and `section_max_bytes` (1 to 16,777,216), `max_sections` (1 to 1,000), `max_entries` (1 to 1,000) (UG-14.4 says what each caps), `cited_from`, `sections`, `fields`. |
 | `registries.<key>.shape.cited_from` | Optional list of unique values, each a declared Registry key or `"unregistered"`: where this Registry's entries may be cited from (UG-14.4). Without it, a Durable registry's entries may be cited from anywhere, and a temporary one's from the entries of every Temporary registry. `check` refuses a Citation from anywhere else, `E-CITE-FROM` (UGD-7.1). |
-| `registries.<key>.shape.sections[]` | 0 to 32 tables: `title` (a display string, section 7) and `label` (1 to 32 characters of `[0-9A-Za-z.-]`), at least one of them; `required` (boolean, default `true`); `max_lines` (1 to 10,000) (UGD-14). |
+| `registries.<key>.shape.sections[]` | 0 to 32 tables: `title` (a display string, section 7) and `label` (1 to 32 characters of `[0-9A-Za-z.-]`), at least one of them; `required` (boolean, default `true`); `max_lines` (1 to 10,000); `max_bytes` (1 to 16,777,216) (UGD-14). |
 | `registries.<key>.shape.fields[]` | 0 to 16 tables: `name` (`^[A-Z][A-Za-z0-9 '-]{0,31}$`, required); `value` (`"text"`, `"date"`, `"granted"`, `"enum"` or `"addresses"`, default `"text"`); `values` (1 to 64 unique strings of 1 to 64 characters with no comma or line break); `cites` (1 to 32 unique Registry keys); `required` (boolean, default `true`) (UGD-14). |
 | `global` | Optional table: the project's one Global registry (UG-12). Without it, the project has none, and `tessr init` writes none. |
 | `global.key` | Optional, default `"global"`; `^[a-z][a-z0-9-]{0,31}$`: the key of its Ledger, `refs/tessera/alloc/<key>`, which no Registry may hold (S14). |
@@ -304,7 +304,8 @@ These rules are checked after the schema. Each break is refused with `E-CONFIG-S
 - S10. Every key a `shape.cited_from` or a field's `cites` names is declared (`cited_from` also takes
   `"unregistered"`).
 - S11. `max_age` and `shape.max_entries` are allowed only on a Temporary registry.
-- S12. On a Registry of table rows, `shape` holds only `cited_from`, `max_entries` and `enforce`.
+- S12. On a Registry of table rows, `shape` holds only `cited_from`, `max_entries`, `max_bytes` and `enforce`. There,
+  `max_sections` and `section_max_bytes` are refused `E-CONFIG-SCHEMA`.
 - S13. In one shape, section titles (compared after NFC), section labels and field names are each unique. `values` is
   present exactly when `value = "enum"`. `cites` comes only with `value` `"text"` or `"addresses"`. A section has a
   `label` only when the Registry's Document form declares a heading label rule whose shape admits it.
@@ -372,9 +373,10 @@ tessr setup converge [--plan] [--new-ledger <key>]… [--json]
 - `--plan` prints, in order, each action the run would take, as `would` and the verb's base form (`would create ledger
   <key> <target>`), then the `configuration:` line. It writes no file, no index, no Ledger and no branch. It still
   fetches the ledgers into your clone's view (UG-17.1).
-- `--new-ledger <key>` creates that Registry's Ledger even when its history shows that another Ledger granted its
-  numbers. Without the option, convergence refuses that case `E-ALLOC-ABSENT` (UG-18.2). Repeat the option for each
-  key.
+- At a terminal, it asks before it creates a missing Ledger, one question for them all. Elsewhere it refuses
+  `E-ALLOC-ABSENT` (UGD-17.7).
+- `--new-ledger <key>` is that answer, typed, for one Registry, and repeats for each. It is refused `E-CLI-USAGE` for a
+  Registry that has its Ledger.
 
 Convergence visits each declared Registry in key order, then the Global registry (UG-12) when one is declared. It
 takes these actions where they are needed:
@@ -382,7 +384,7 @@ takes these actions where they are needed:
 | Action | When | What it does | Its line |
 |---|---|---|---|
 | `create-directory` | a directory Registry's storage folder is missing | creates the folder in your working tree. Git does not track an empty folder, so nothing is staged, and a fresh clone lacks the folder until one of its commands converges, `tessr mint` included. | `created directory` |
-| `init-ledger` | the Registry has no Ledger | creates its Ledger, adopting the numbered files already there (UGD-2) | `created ledger` |
+| `init-ledger` | the Registry has no Ledger, and you answered `y` | creates its Ledger, adopting the numbered files already there (UGD-2) | `created ledger` |
 | `publish-ledger` | a Ledger made in Local mode, with no remote (UG-17.4), and a remote now declared | pushes the Ledger to the remote unchanged | `published ledger` |
 | `record-prefix` | the Ledger's head does not record the declared prefix, as after you change a Registry's prefix | records the prefix, in one Ledger commit | `recorded prefix` |
 | `adopt-ledger` | the Registry's Ledger has granted no number, and your Default branch holds numbered files it does not record | adopts those files under their numbers, in one Ledger commit (UGD-2) | `adopted into ledger` |
@@ -475,13 +477,13 @@ lands it.
 
 It runs before every write to a Ledger. After the first time, you rarely run `tessr setup converge` yourself. `tessr
 mint`, `adopt`, `sync`, `relink`, `retire` and `fix confirm` each converge every declared Registry first, and so does
-the commit hook when it adopts (UG-7.5). A Registry you declare later gets its folder and its Ledger from the next of
-these commands, whichever Registry it names. `tessr mint --provisional` is the exception: it reads the ledgers and
-creates none (UGD-3).
+the commit hook when it adopts (UG-7.5). A Registry you declare later gets its folder from the next of these commands,
+whichever Registry it names, and its Ledger once you answer `y` (UGD-17.7). `tessr mint --provisional` is the exception:
+it reads the ledgers and creates none (UGD-3).
 
-A command converges every Registry, including the ones it does not name, and stops when one of them is refused. Its
-error then starts `while converging registry <key> (not among your arguments)`. `tessr setup converge` and `tessr
-sync` name no Registry, so their errors carry no such words.
+A command converges every Registry, including the ones it does not name, and stops when one of them is refused, save for
+a missing Ledger, which holds up that one. The error then starts `while converging registry <key> (not among
+your arguments)`. `tessr setup converge` and `tessr sync` name no Registry, so their errors carry no such words.
 
 Before it creates or publishes a Ledger, or records a start in it, convergence asks your remote which branch its HEAD
 names. In two cases it refuses with `E-CONFIG-SOURCE`, located at `refs/remotes/<remote>/HEAD`, and writes nothing.

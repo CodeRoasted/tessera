@@ -16,7 +16,8 @@ What the engine does today, on 2026-11-18:
   `logcraft::ADR-10` is read today as a Citation of this repository's `ADR-10`.
 - **The Ledgers** are fetched from the remote into `refs/tessera/fetched/<remote>/*` by `tessr sync` and `tessr system
   fetch`, and lazily once by a command-line `check`, `brief` or `resolve` whose first judgement names the refresh
-  (UG-1.2); the commit hook and the doors never fetch.
+  (UG-1.2); in a clone that cannot read them, the MCP door waits for the session's fetch of them (ADR-22.2.5.1). The
+  commit hook and the editor never fetch.
 - **The clone's shallow file keys the history records.** Every attribution record of the Derived index is keyed by
   the SHA-256 of `$GIT_DIR/shallow` (`identity.Shallow`, UG-19.2): a depth-limited fetch into the clone's own object
   store rewrites that file, and every history record is computed again.

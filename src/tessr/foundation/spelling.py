@@ -25,3 +25,20 @@ def distance(left: str, right: str) -> int:
                                       table[row][column] + (i - row - 1) + 1 + (j - column - 1))
         last_row[left[i - 1]] = i
     return table[len(left) + 1][len(right) + 1]
+
+
+def one_apart(left: str, right: str) -> bool:
+    """Whether `distance(left, right)` is 1, read from the first code point where they differ: one inserted, deleted or
+    replaced there, or two adjacent ones swapped, and the rest equal."""
+    if left == right or abs(len(left) - len(right)) > 1:
+        return False
+    at = 0
+    for one, other in zip(left, right):
+        if one != other:
+            break
+        at += 1
+    if len(left) != len(right):
+        shorter, longer = sorted((left, right), key=len)
+        return shorter[at:] == longer[at + 1:]
+    return left[at + 1:] == right[at + 1:] or (
+        left[at:at + 2] == right[at:at + 2][::-1] and left[at + 2:] == right[at + 2:])

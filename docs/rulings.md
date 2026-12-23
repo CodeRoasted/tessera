@@ -67,7 +67,7 @@ whatever part of it stays true, and its row leaves this file (RUL-139).
 
 **Date:** 2026-10-25.
 
-**Decision:** All three are built: Local mode (a repository with no remote works from the first command, its counter history published unchanged when a remote appears); `tessr init` (both configuration files drafted from a preset, a Registry declared for every folder it recognises, the next command printed, nothing converged and nothing committed: narrowed by RUL-111, so the first convergence after the declaring commit creates the ledgers from that commit); and `tessr init --agents` (instructions for agent hosts, so agents mint through Tessera from their first session).
+**Decision:** All three are built: Local mode (a repository with no remote works from the first command once its owner has answered `y` to the one question that starts its numbers, its counter history published unchanged when a remote appears); `tessr init` (both configuration files drafted from a preset, a Registry declared for every folder it recognises, the next command printed, nothing converged and nothing committed: narrowed by RUL-111, so the first convergence after the declaring commit creates the ledgers from that commit); and `tessr init --agents` (instructions for agent hosts, so agents mint through Tessera from their first session).
 
 **Informs:** ADR-2 (one Ledger per Registry; never twice; Local mode; group commit).
 
@@ -461,7 +461,7 @@ whatever part of it stays true, and its row leaves this file (RUL-139).
 
 **Decision:** AC-31's watching clause (no Ledger ref moves while the engine watches) moves to the surface that could first need a warm index; the criterion tests the index writer that exists, a query after each edit.
 
-**Informs:** AC-31; ADR-15 (the watcher, withdrawn by RUL-119, so no surface needs a warm index today).
+**Informs:** AC-31; ADR-15 (the kept state, whose watch fills no index).
 
 ## RUL-67 — adopt across registries is all-or-none per Registry
 
@@ -862,20 +862,33 @@ and distribution, Windows among their platforms.
 **Informs:** ADR-21 (shape detection over a File registry's declared rows); the Tasks registry's shape,
 declared when this repository declares its entry shapes; RUL-47's scope.
 
-## RUL-119 — The watcher is withdrawn, Python stays the language, and the performance fixes come next
+## RUL-119 — Three reads answer from memory, with small native programs where speed needs them; Python stays the language
 
 **Date:** 2026-10-28.
 
 **Decision:**
 
-1. **The watcher is withdrawn.** Its trigger was the cold rebuild (`check --tree worktree --changed` with the
-   Derived index deleted, 2 237 ms at the 95th percentile against 2 s), and the performance audit attributes that cost
-   to the `fsync` of every index record, not to the work a watcher would move earlier. Nothing of it is built, and
-   its criterion is retired. It comes back only as a new decision, on a row re-measured after the fixes
-   that still needs a warm index (the audit's evidence thresholds).
-2. **Python stays the language**: no Rust port and no native extension. The measured gaps are counts (git
-   processes per Entry, history logs per Entry, `fsync`s per record), which no language changes. The
-   question reopens only on the performance audit's evidence thresholds, recorded in ADR-3.
+1. **The engine may watch files for `tessr find`, `tessr brief` and the prompt hint only**, asked from the command
+   line, the hook or the MCP door. Agents wait on these three all day. When the watch proves that nothing changed
+   since the engine last read the files, the engine answers from memory.
+   - **Never a stale answer.** A write that finished before the question is in the answer. When the watch proves
+     nothing, the engine reads the files again: the same answer, slower. One limit is the watch's own: a program that
+     writes through a shared memory mapping is seen once it has unmapped and closed the file.
+   - **The target**, when nothing changed since the last question: 1 ms in the engine, 10 ms for the whole command.
+     Just after a write, the time to read what changed is added.
+   - **No gate relies on it.** `tessr check` and every command that writes read the files afresh.
+     A check may come to rely on the watch only when a measurement shows that it needs that speed and that no
+     alternative gives better results.
+   - **Linux first**, WSL's own disk included. macOS and Windows give the same answers without a watch, until one is
+     measured there.
+   - A watcher that fills the Derived index stays withdrawn (ADR-15.5).
+2. **Python stays the language, with small native programs for these three reads**, wherever a measurement shows that
+   Python misses the target.
+   - The engine, the doors and the rules stay in Python. A native program does one measured routine and nothing else.
+   - Where no native build exists, Python gives the same answer, slower.
+   - The program that starts `tessr` may be native. It hands every other command to Python unchanged.
+   - Beyond that start, every other command runs in Python alone. The question reopens on the evidence thresholds of
+     ADR-3.
 3. **The four fixes come next**: index records written without `fsync`, Entry reads in one batch, one history
    pass for every timeline, and a record cache in the engine. They are the next work after the two
    correctness defects the Windows survey found on Linux (the start deadline, AC-183, and the bytes git would
@@ -884,7 +897,7 @@ declared when this repository declares its entry shapes; RUL-47's scope.
 4. **Fewer, bigger pushes.** A contributor commits locally as often as needed and pushes once, at the end of the
    work, because every push to the remote runs this repository's workflows and bills their minutes.
 
-**Informs:** ADR-15 (withdrawn); ADR-3 (the language).
+**Informs:** ADR-15 (the watch); ADR-3 (the language); ADR-22 (the prompt hint); ADR-25.2.10 (the kept state).
 
 ## RUL-125 — tessr move rewrites exact markdown links to the files it moves; prose mentions stay listed
 
@@ -1477,7 +1490,8 @@ section "Two towers".
 4. **`AC-142` is retired**: it records a measurement, not a requirement.
 5. **The nineteen mechanical inconsistencies an audit of the registries found are corrected** as that audit proposed.
 
-   One of them gave the decision records a single convention for build state (ADR-1.2), which RUL-198 restates as the declared field `Build`.
+   One of them gave the decision records a single convention for build state (ADR-1.2), which RUL-198
+   replaces: build state is computed, and a decision record holds none.
 
 **Informs:** RUL-139; RUL-147; RUL-155; RUL-159; RUL-164.
 
@@ -1947,7 +1961,7 @@ The review is advice. It blocks nothing and writes nothing into a Registry, and 
 
 **Informs:** RUL-155; RUL-161; RUL-171; ADR-30; ADR-33.2.8; ADR-33.2.9.
 
-## RUL-198 — tessr find is opened: a read of one Registry a query, filtered by what its configuration declares, in a repository and over a Knowledge base file; build state becomes a declared field
+## RUL-198 — tessr find is opened: a read of one Registry a query, filtered by what its configuration declares, in a repository and over a Knowledge base file; build state is computed from the tests, and the one word written is postponed
 
 **Date:** 2026-12-06.
 
@@ -1968,25 +1982,34 @@ The review is advice. It blocks nothing and writes nothing into a Registry, and 
    states nothing, and the filter's row counts the entries that do not write the field.
 5. **Words are ranked, and everything else is answered in Address order.** A filter removes hits and never reorders
    them.
-6. **The Entry shape gains two keys, `inherit` and `default`.** A field read from front matter is decided when the
-   first repository that writes its fields there is adopted.
-7. **Build state becomes a declared field, `Build`**, on the decision records and the criteria, in place of the
-   prose mark. It is written on an Entry or a heading alone: a list item that is decided and not built gets a
-   heading, and with it an Address. RUL-166's point 5 is rewritten to say so. The mark stays until the migration
-   that replaces it.
-8. **What reminds a pull request to update the records** is two tests of this repository's own suite, then an
-   advisory tier of the consistency review. The product gains no notice for it now.
-9. **`find` follows one hop along citations, on request.** It walks local citations of an Address and links,
+6. **A state that the graph can compute is never written in prose.** Whether a criterion is built is computed from the
+   tests that cite it. One word is written, `postponed`, on a criterion, because it states an intention that the graph
+   cannot know. A test of this repository's own suite judges the rest:
+   - nothing written and a test cites it: built;
+   - `postponed` and no test cites it: postponed, on purpose;
+   - nothing written and no test cites it: forgotten, and refused;
+   - `postponed` and a test cites it: a false mark, and refused.
+
+   Whether a test proves what it cites stays a reviewer's judgement. A decision record, a ruling and a guide hold no
+   mark: what they say is as built as the criteria they cite. A clause whose build has not come becomes a criterion of
+   its own. What only a published document can meet, and no test can, is no criterion.
+
+   The marks in prose leave last: those of decision records, rulings and guides only once `tessr brief` shows
+   `postponed` beside a cited criterion. ADR-1.2 says what holds until the migration ends.
+7. **What reminds a pull request to update the records** is the test of point 6, then an advisory tier of the
+   consistency review. The product gains no notice for it now.
+8. **`find` follows one hop along citations, on request.** It walks local citations of an Address and links,
    between two entries, never a declared name and never a foreign Citation. The parts it reaches stand in a list
    of their own after the hits, each with how it was reached, under caps of their own.
-10. **What `find` claims.** Read under the same reporting rules, it is as accurate as grep, and no more accurate. It
-    works on any repository and on any Knowledge base file. It filters by what the configuration declares. The
-    measurements behind these three sentences stay private (RUL-170, point 4).
+9. **What `find` claims.** Read under the same reporting rules, it is as accurate as grep, and no more accurate. It
+   works on any repository and on any Knowledge base file. It filters by what the configuration declares. The
+   measurements behind these three sentences stay private (RUL-170, point 4).
 
 The decisions rest on the briefing measurements of December 2026, made with four prototypes on this repository's own
-records and on a public corpus of numbered documents. Nothing here is built.
+records and on a public corpus of numbered documents.
 
-**Informs:** RUL-157; RUL-166; RUL-170; ADR-36; ADR-1.2; ADR-12.2; ADR-21.2; ADR-26.2.1; ADR-30; ADR-35.2.3.
+**Informs:** RUL-157; RUL-166; RUL-170; ADR-36; ADR-1.2; ADR-10.2; ADR-12.2; ADR-17.2; ADR-21.2; ADR-24.2.1;
+ADR-26.2.1; ADR-30; ADR-35.2.3.
 
 ## RUL-199 — Adopting public repositories: a reused number is declared so, a nested Registry is declared by commands, number 0 and one numbering across folders stay limits, and a Registry may declare its id width
 
@@ -2645,15 +2668,15 @@ of its own schema under its own gates.
      bump of its own, since a released schema absorbs nothing: two bumps for one move, and a user who skips the
      first migrates once.
    - **A value's meaning never changes under the same spelling** in Tessera's own schema: a new meaning is a new
-     value, added, then the old value removed, the same two steps. `enforce = "new"` gaining the ratchet at schema 15
-     is the one exception (RUL-214).
-   - The decision records and criteria lead the build as always, marked decided, not built; the removal of
-     the marks decided, not built lands after the bump, as an ordinary change judged by its configuration.
-   - **While a criterion is marked decided, not built, no test's name states its number.** The suite refuses such a
-     name, and it refuses a criterion without the mark that no test names. So the bump runs its tests under names
-     without the number, and the change that removes the mark adds the number to them. **Not chosen:** an exception in
-     the suite for a bump, read from a list or from the history, which would let a stale mark pass; and tests that
-     land after the bump, which would land its build unproven.
+     value, added, then the old value removed, the same two steps. A key or a value that no configuration holds and no
+     release has carried may change its meaning as it stands (ADR-1.2). Among the other values, `enforce =
+     "new"` gaining the ratchet at schema 15 is the one exception (RUL-214).
+   - The decision records and criteria lead the build as always, their criteria postponed (ADR-1.2). The word leaves
+     after the bump, in an ordinary change judged by its configuration.
+   - **While a criterion is postponed, no test cites it.** The suite refuses such a test, and it refuses a criterion
+     that neither holds the word nor has a test. So the bump's tests cite no criterion, and the change that removes the
+     word makes them cite it. **Not chosen:** an exception in the suite for a bump, read from a list or from the
+     history, which would let a stale word pass; and tests that land after the bump, which would land its build unproven.
 4. **The dogfood test needs nothing new** (point (b) of RUL-208.9). `clone_under_test` makes the commit under
    test the clone's Default branch, so its `check --tree default` reads the bump's own configuration, with no bump
    in flight in that clone, and with point 2 the advance crosses the bump and reads the identity baseline at it.
@@ -2761,7 +2784,7 @@ file renamed, 159 test files rewritten to the new number):
 
 **Informs:** RUL-208; RUL-205; ADR-1.2; ADR-6.2; ADR-8.2; AC-119; AC-422; AC-440; AC-585; AC-586.
 
-## RUL-214 — Under schema 15, enforce = "new" keeps its spelling and gains the ratchet: the one value whose meaning changes under the same spelling
+## RUL-214 — Under schema 15, enforce = "new" keeps its spelling and gains the ratchet: the one value in use whose meaning changes under the same spelling
 
 **Date:** 2026-12-22.
 
@@ -2769,8 +2792,8 @@ file renamed, 159 test files rewritten to the new number):
 spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 
 1. **`"new"` keeps its spelling at schema 15 and gains the ratchet.** A cap judges an old Entry against the larger of
-   the cap and its size at the baseline (ADR-21.2). `enforce` accepts `"all"` and `"new"`, as at schema 14: no value
-   is added and none is removed.
+   the cap and its size at the baseline (ADR-21.2), except `section_max_bytes` (RUL-215). `enforce` accepts
+   `"all"` and `"new"`, as at schema 14: no value is added and none is removed.
 2. **Why: the value means what it meant.** `"new"` still judges by the whole shape what its baseline does not hold,
    and still grandfathers the debt of what it holds: an old Entry is never edited and never has to change to pass.
    The ratchet only stops that debt from growing. A value that let it grow with no bound would go unused.
@@ -2785,8 +2808,8 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
      replayed, so no gate sees it.
 5. **What breaks if this is wrong.** A reader who holds the meaning of schema 14 expects an old Entry to grow under
    `"new"`. The commit that grows it past its cap is refused, `E-SHAPE-BYTES`, `E-SHAPE-LINES` or `E-SHAPE-SECTIONS`,
-   naming the cap and the size at the baseline, and the bump over such an Entry is refused at the bump (AC-593). The
-   misreading costs a refusal, never a document judged another way in silence. A repository that needs old entries
+   naming the cap and, except under `section_max_bytes`, the size at the baseline, and the bump over such an
+   Entry is refused at the bump (AC-593). The misreading costs a refusal, never a document judged another way in silence. A repository that needs old entries
    to grow past their caps gets a value of its own, added as point 3 says.
 6. **Not chosen:**
    - **A new value, with `"new"` removed in the bump.** Every configuration under `"new"` would rewrite the value
@@ -2794,3 +2817,22 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
    - **A third value, `"frozen"`, beside `"new"` and `"all"`.** It would go unused.
 
 **Informs:** RUL-213; ADR-1.2; ADR-21.2; AC-586; AC-592; AC-593.
+
+## RUL-215 — section_max_bytes counts each heading's own text, and an old text over it passes only while it is unchanged
+
+**Date:** 2026-12-22.
+
+**Decision:** settles what `section_max_bytes` counts, and how it judges an old Entry under `enforce = "new"`
+(ADR-21.2).
+
+1. **It counts each heading's own text**, up to the next heading of any level. No other cap changes. A declared
+   section's `max_bytes` applies beside it, no longer in its place.
+2. **An old text over the cap passes only while it is unchanged.** Once changed, it must meet the cap as new text does:
+   for this key alone, shrinking is not enough (RUL-214.1).
+3. **The schema stays 15** (ADR-1.2). No release has carried schema 15 or the key, and no branch of Tessera's public
+   and private repositories has ever declared a cap in lines, bytes or sections, so no tree changes verdict. **The
+   condition:** neither repository declares `section_max_bytes` until its pins and its installed builds read this
+   meaning, since an earlier build of schema 15 counts the subsections and does not refuse the file.
+4. **What it costs:** ADR-21.4. **What stays open:** a way for a command's own rewrite to pass, this key included.
+
+**Informs:** RUL-213; RUL-214; ADR-1.2; ADR-8.2; ADR-21.2; ADR-21.5; AC-592; AC-597; AC-598.

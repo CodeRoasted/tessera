@@ -47,6 +47,7 @@ there the client looks for the engine every 50 ms.
 | `X-Tessera-Client` | the MCP door | The client name the door is admitted on (UG-6.4). |
 | `X-Tessera-Clone` | a door started above its clone | The clone's path from the door's folder, `/` between its parts, its UTF-8 percent-encoded, when that folder is no Tessera clone and the clone lies below it (UG-19.5). The engine writes every path of its answer from that folder and adds the field `clone`. A door started in the clone sends none. |
 | `X-Tessera-Proof` | the engine | The engine's proof, on every answer to a request the client's proof admitted. |
+| `Server-Timing` | the engine | What a read's answer cost (section 12). |
 
 ## 3. The proofs
 
@@ -203,9 +204,9 @@ plan`.
 
 ### 6.2. The lazy fetch and a foreign Scope's fetch
 
-A `check`, `brief`, `resolve` or `find` asks for the lazy fetch with `"lazy_fetch": true`. The engine fetches the ledgers on the
-serial queue as a job of its own, and the read waits for it no longer than 5 s from its ask. After a lazy fetch that
-failed or ran out of time, none runs for 60 s (UGD-7.1). The request stays a read.
+A `check`, `brief`, `resolve` or `find` asks for the lazy fetch with `"lazy_fetch": true`. The engine fetches the
+ledgers on the serial queue as a job of its own, and the read waits for it no longer than 5 s from its ask. After a lazy
+fetch that failed or ran out of time, none runs for 60 s (UGD-7.1). The request stays a read.
 
 A foreign Scope's fetch writes its store alone. So it runs beside the serial queue, on the request's thread, under a
 lock that lets one fetch of a Scope run at a time. This covers the lazy fetch's scopes, within 60 s of their own, and
@@ -322,6 +323,12 @@ Desired state is the configuration as the Default branch commits it (UG-15.1).
 - `check`, `brief`, `cites`, `hint`, `fix`, `list`, `find`, `registry` and, through the MCP door, `citers` carry the
   Coordinate stamp of the tree they read instead, an object that names the tree (UGD-7.2).
 
+The answer to a read, a refusal included, carries the header `Server-Timing: engine;dur=<ms>`: the milliseconds from
+the request's head read to the first byte of the answer written. They hold the request's admission, and leave out the
+time the engine waited for the client to send the body. The answer to a question (section 13.19) adds
+`, refresh;dur=<ms>;desc="<n>"`: the time it waited for refreshes, and how many. A request refused before the engine
+serves it carries no such header.
+
 An error is `{"error": {"code", "location", "message", "expected", "found", "next"}}` (UG-20.1).
 
 Sections 13 to 15 give each endpoint's request and answer.
@@ -413,10 +420,10 @@ The request is `{"bounds"?}` or has no body. The answer is `{"registries": [...]
 
 `registries` holds every declared Registry in key order: `{"registry", "prefix", "title", "lifetime", "storage",
 "path", "counter", "counts": {"active", "retired", "released", "removed"}, "highest", "forms", "declared"}`. The
-counter and the counts are read from its Ledger as last fetched, and `counter` is `null` without one. In a clone that
-never fetched its ledgers, `counts` is `null` too. `highest` is the Address of the highest-numbered Entry `/v1/list`
-gives of the Registry in the default tree, `null` when it gives none: the Address a reader cites as the Registry's
-last, where the counter only counts.
+counter and the counts are read from its Ledger as last fetched. Both are `null` where the clone holds no such Ledger,
+or one it cannot read (UGD-17). `highest` is the Address of the highest-numbered Entry `/v1/list` gives of the Registry
+in the default tree, `null` when it gives none, or when the MCP door refuses its questions (UGD-6.3.3): the Address a
+reader cites as the Registry's last, where the counter only counts.
 
 `declared` holds what the Registry declares: `{"file_name", "rows", "headings", "sections", "fields", "cite_policy",
 "former"}`. `file_name` is its file-name template, `null` for a Registry whose entries are rows; `rows` is then its Row
@@ -604,7 +611,7 @@ hint's hook (`tessr system hint --hook`) sends `tree`, `worktree` in a clone and
 `entry` is the Address of the Entry of the node an item names, `null` for an `unresolved` item, which names none.
 Every `unresolved` item adds `highest`, the Address `/v1/kinds` gives as `highest` for the Registry of its prefix,
 `null` when no Registry has that prefix or `/v1/list` gives none of it. Asked by the MCP door, an `unfetched` answer
-adds `found` and `next`, two strings (UGD-6.3.3).
+adds `found` and `next`, two strings (UGD-6.3.3). The door gives that answer wherever it refuses its questions.
 
 `POST /v1/session`, the session's start asking for the fetch of a clone that never fetched its ledgers (UGD-6.8.5), has
 the request `{}`. The answer, given before the fetch runs, is `{"coordinate", "fetch": "queued", "remote"}` while the
@@ -669,7 +676,8 @@ name, `"new_name", "renames", "edits", "rewrites", "diff"`.
 ### 13.19. `GET /v1/engine`
 
 The request has no body, and no door may call it. The answer comes from the engine's memory: `{"engine": "running",
-"worktree", "log", "pid", "pid_space", "api", "build", "started", "up_seconds", "idle_seconds"}`.
+"worktree", "log", "pid", "pid_space", "api", "build", "started", "up_seconds", "idle_seconds",
+"kept", "in_python"}`.
 
 - `worktree` and `log` are absolute and written with `/`.
 - `pid_space` is the target of `/proc/self/ns/pid` on Linux and `null` elsewhere.
@@ -677,13 +685,19 @@ The request has no body, and no door may call it. The answer comes from the engi
 - `started` is in the time format of the log's lines (UG-21.3).
 - `up_seconds` is in whole seconds.
 - `idle_seconds` is the idle period the engine read at start.
+- `kept` is `{"proof", "why"}`: what proved the answer to the last question, and the reason or `null`. Both are `null`
+  before the first question. This build keeps no state, so `proof` is then `none`. A question is a `find`, a
+  `brief` or a `hint` with no `overlay`, over the working tree or over a knowledge folder.
+- `in_python` holds one key for each native part that runs in Python (`command`, `search`, `hint`), its value the
+  reason.
 
 ### 13.20. `POST /v1/find`
 
 The request is `{"registry"?, "n"?, "title"?, "section"?, "heading"?, "depth"?, "kind"?, "where"?, "words"?, "regex"?,
-"any"?, "plan"?, "list"?, "order"?, "tree"?, "offset"?, "max_results"?, "max_bytes"?, "bounds"?, "lazy_fetch"?}`: what `tessr find`
-takes, each option under its name (UGD-4.8), and `lazy_fetch`, read only in a clone that never fetched its ledgers. `section`, `kind` and `where` are arrays of strings, and `words` an array
-of strings or one string, split as a shell splits words.
+"any"?, "plan"?, "list"?, "order"?, "tree"?, "offset"?, "max_results"?, "max_bytes"?, "bounds"?, "lazy_fetch"?}`: what
+`tessr find` takes, each option under its name (UGD-4.8), and `lazy_fetch`, read only in a clone that never fetched its
+ledgers. `section`, `kind` and `where` are arrays of strings, and `words` an array of strings or one string, split as a
+shell splits words.
 
 The answer is UGD-4.8.7's. `bounds`, a door's, hold over the query's own: no more hits than its `max_results`, and the
 last hits left out until the answer fits its `max_bytes`. An answer that still passes them is `E-MCP-BOUND`.

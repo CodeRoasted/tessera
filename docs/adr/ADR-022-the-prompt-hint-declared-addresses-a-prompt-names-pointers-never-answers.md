@@ -228,9 +228,10 @@ are indicative only, taken under load; the budget below is judged by its own mea
   index built, the same prompts' 95th percentile is under the deadline, 1 000 ms: that is the first prompt of a
   session after the engine's idle exit, and past the deadline it prints the `starting` line and no item, so a
   slower start turns the hint off where it is read most, with no refusal to show it. A fresh clone's first prompt,
-  with no Derived index, is held to the hook's `timeout` alone (AC-205). A miss is met by removing work, never by a
-  faster language (RUL-119): the engine keeps the hint's token tables per Judged tree, as it keeps decoded records
-  (AC-197).
+  with no Derived index, is held to the hook's `timeout` alone: every run exits within it and prints an
+  answer, a partial one, or one of the absent lines with its reason. The engine keeps the
+  hint's token tables per Judged tree, as it keeps decoded records (AC-197). Decided, not built: it keeps them in the
+  kept state of ADR-15, a native part matches the prompt, and the hint is held to the times of ADR-3.2.1.
 
 ### 2.1. A title run holds the title's least-used word
 
@@ -351,6 +352,10 @@ The complete answer is the function ADR-22.2 names (*Deterministic*). Whether a 
 its prefix depends on the index and the clock, as whether it gets any answer depends on the deadline. Deleting
 the index changes answers into their prefix for a time, and never into a different answer.
 
+Decided, not built: the complete table is part of the kept state of ADR-15, and a refresh brings it up to date after an
+edit. The counts are whole-number sums over documents, so replacing one document's tokens gives the full table's
+counts. A prompt that finds no complete table still gets the prefix, and waits for no build of it.
+
 **The first-ever start of a large repository** tokenises its whole corpus once, in the background, from its first
 prompt. Measured on 2026-11-04, on AC-225's reference machine, that window took 3 307 ms on this
 repository. During that window a prompt gets addresses and names, and a prompt that names only titles gets nothing.
@@ -368,8 +373,7 @@ whole hook process against a running engine, on an idle desk, on this tree and o
 
 A background build in the engine's own process competes with the prompt for the interpreter lock, so the
 prompts during a build are measured as their own group. A miss stops the build before the rule ships, and the
-design comes back to its owner. It is met by removing work (RUL-119), never by a faster language, and never by
-building the table on a prompt's path.
+design comes back to its owner. It is never met by building the table on a prompt's path.
 
 **Coordinate.** The rule depends on the Judged tree's resolving entries, the slug policy and the engine version.
 `title_key` already hashes each resolving Entry's blob, so the key keeps its inputs. The rule reads no
@@ -575,7 +579,7 @@ for good: that is a choice about the lexicon, not about the hint.
   written in the repository, is offered.
 - **A plural that is another word**: `rags` for RAG, `landes` (French) for Land. One item, labelled with the word.
 - **Latency.** Each prompt word is compared only with the names that share its first code point and whose length is
-  within 1 of its own; the hint's budget (AC-205) is measured again before the rules ship.
+  within 1 of its own; the hint's budget (section 2) is measured again before the rules ship.
 
 **Alternatives rejected.**
 
@@ -957,11 +961,16 @@ deadline of 5 s bounded both that question's wait and the life of the fetch, the
 
 **The rule.** The wait and the fetch are two things, each with its own end.
 
-- **A question waits 20 s at most.** In a clone whose ledgers it cannot read, every tool of the door but `kinds` first
-  starts the session's fetch when none is running, then waits for it. **It cannot read them** when none was ever
-  fetched, or when one that it reads stands refused in the view, `E-ALLOC-REGRESSION` (ADR-2.2). The wait ends with that
-  fetch, or with a command's fetch on the same engine, and the question is served if it can then read the ledgers. Its own work
-  comes on top of the 20 s, under the answer bound of ADR-3.4.
+- **A question needs every Ledger.** The door cannot read the ledgers when none that the tree declares was ever fetched,
+  or when one this clone saw is refused, `E-ALLOC-REGRESSION` (ADR-2.2). It then answers no question, whichever Address
+  or Registry is asked about: an answer also gives the states of neighbours, so one that read the other ledgers alone
+  would state what the refused one may deny. **What a user loses:** one damaged Ledger stops the questions about every
+  Registry until it is repaired, as it stops `tessr check`. A Ledger read at its mark (ADR-2.2) is read.
+- **A question waits 20 s at most, for one fetch.** In such a clone, every tool of the door but `kinds` takes the
+  session's fetch that is running, or starts it, and waits for it. When that fetch ends, or when a command's fetch does
+  on the same engine, the question reads the clone again, and is served if it can. When its own fetch has ended, it is
+  served or refused: it starts no second one, and waits for none. Its own work comes on top of the 20 s, under the
+  answer bound of ADR-3.4.
 - **The fetch outlives the wait.** It ends when the ledgers are there, when git fails, or when the remote has sent
   nothing for 20 s, counted from git's start or from the last byte. A question refused at 20 s has lost nothing: the
   next one waits for the same fetch.
@@ -970,21 +979,33 @@ deadline of 5 s bounded both that question's wait and the life of the fetch, the
   the network is back after an outage of any length, a dead fetch ends within 80 s, and the next question starts the one
   that brings the ledgers. A remote silent for more than 80 s is never fetched through the door. `tessr system fetch`
   puts no limit on silence: its client stops waiting after 90 s (ADR-3.4), and the fetch goes on.
-- **Nobody waits twice for a silent remote.** Once a fetch has ended on this engine without ledgers to read, a question
-  waits only for a fetch whose remote has begun to answer. Otherwise it is refused at once with the last outcome, and
-  starts the next fetch when none is running.
+- **Nobody waits twice for a silent remote.** Once a fetch has failed on this engine, found no Ledger or brought a
+  refused one, a question waits only for a fetch whose remote has begun to answer. Otherwise it is refused at once with
+  the last outcome, and starts the next fetch when none is running. A fetch that brings the ledgers ends this, and what
+  failed before it is forgotten.
 - **No pause.** The 60 s pause of the lazy fetch (ADR-26.2.8) no longer holds the session's fetch back. A failed
-  session's fetch still starts that pause for the command line, whose reads would wait for the same remote.
+  session's fetch still starts that pause for the command line, whose reads would wait for the same remote. One that
+  finds no Ledger does not: the remote answered.
 - **No answer without the ledgers.** `brief`, `resolve`, `cites`, `citers`, `check`, `list` and `find` are refused
-  `E-CHECK-LEDGER`, before they read anything, or `E-ALLOC-REGRESSION` for a Ledger this clone saw. On a copy,
-  `tessr check` may still answer from the files alone, since a first installation commits before it has a Ledger
-  (ADR-8.2); the door is asked about numbers, and gives no answer there. `hint` answers `unfetched` (section 2.4), with the refusal's `found` and
-  `next` as two more fields. `kinds` waits for nothing, since it lists what the configuration declares; it gives its
-  counts as `null`.
+  `E-CHECK-LEDGER`, before they read anything, or `E-ALLOC-REGRESSION` for a Ledger this clone saw. On a copy, `tessr
+  check` may still answer from the files alone, since a first installation commits before it has a Ledger (ADR-8.2); the
+  door is asked about numbers, and gives no answer there. `hint` answers `unfetched` (section 2.4), with the refusal's
+  `found` and `next` as two more fields.
+- **A Ledger the tree leaves undecided is refused with no wait.** Beside a Ledger that was fetched, one this clone never
+  saw and does not hold is judged as its initialisation (ADR-8.2). Where that does not decide the tree, `tessr check`
+  exits 2 and the commit hook refuses, so the door answers no question about that tree either: each is refused at once
+  with the finding `tessr resolve` gives of an Address of that Registry, `hint` holds it in `found` and `next`, and
+  `check` lists it in its verdict. No fetch is started: the way out is that finding's `next:`, an edit or a command of
+  the user's, and a Ledger its owner started since is read after the clone's next fetch, as a new number is. Answered,
+  `brief` would list a neighbour of that Registry as never allocated.
+- **`kinds` waits for nothing and is never refused for a Ledger**, since it lists what the configuration declares. It
+  reads each Ledger alone: `counter` and `counts` are `null` for a Registry whose Ledger the clone does not hold or
+  cannot read. While the door refuses its questions, `highest` is `null` for all: it is the last Address `list` gives.
 - **The command line keeps its own fetch, and `tessr find` joins it.** In a clone that shows no fetch, `tessr find`
   asks for the lazy fetch as `tessr status <registry>` does (ADR-26.2.8), then answers, or is refused with
   `next: tessr system fetch`, as `tessr check` is (ADR-8.2). The line does not repeat the query, which the engine never
-  receives as typed. Before, it printed no match. In any other clone it fetches nothing.
+  receives as typed. Before, it printed no match. In any other clone it fetches nothing. A Ledger left undecided refuses
+  it as it refuses the door, whichever Registry it searches, so both give one answer.
 
 **What a user lives.**
 
@@ -994,6 +1015,7 @@ deadline of 5 s bounded both that question's wait and the life of the fetch, the
 | Slow remote or slow machine | answered when the fetch ends; past 20 s, refused: the fetch is still running | wait for the same fetch, then answered |
 | Remote that fails at once | refused at once, with git's own line | refused at once, each with the last failure; answered once a fetch they started has succeeded |
 | Offline, no answer at all | refused after 20 s at most: no answer from the remote yet, or nothing sent for 20 s | wait for the end of that fetch at most, then refused at once |
+| One Ledger deleted or replaced on the remote | refused when the fetch ends, with the repair | refused at once, whatever the Registry; answered once a fetch they started has brought the repaired Ledger |
 
 Offline, all the waiting on one engine is thus at most 20 s and the time git took to start, however many questions are
 asked. An engine that starts after an idle stop waits once more. A machine that reports at once that it has no network
@@ -1009,30 +1031,35 @@ is in the third case.
 | bytes received | `a fetch running for <n> s, still receiving` | `ask again: the fetch goes on` |
 | ended by git | `a fetch that failed: <reason>` | `to see what fails: git ls-remote <remote>; once it answers, ask again` |
 | ended in silence | `a fetch that failed: <remote> sent nothing for <n> s` | `check the network, then ask again; if <remote> is only slow: tessr system fetch, which waits longer` |
-| ended with no Ledger there, and this clone saw none | `a fetch that found no ledger on <remote>` | `if nobody has numbered this repository yet, its owner starts the first ledger at a terminal; if its numbers are taken on another remote: git remote rename <remote> fork && git remote add <remote> <the URL of the repository you forked> && git fetch <remote> && git remote set-head <remote> --auto; then ask again` |
+| not started: the question's tree names another remote than the working tree | `a working tree that fetches from <the working tree's remote>` | `check out a tree that names <remote>, then ask again` |
+| ended with no Ledger of the tree there, and this clone saw none | `a fetch that found no ledger on <remote>` | `if nobody has numbered this repository yet, its owner starts the first ledger at a terminal; if its numbers are taken on another remote: git remote rename <remote> fork && git remote add <remote> <the URL of the repository you forked> && git fetch <remote> && git remote set-head <remote> --auto; then ask again` |
 
 - **The words are those of the fetch when the question is answered.** The door's fetch starts before the first question.
   Offline, whichever ends first decides: the question's 20 s, and it reads `a fetch running for 20 s`; or the fetch's 20
   s of silence, and a question sent a little later reads `sent nothing for 20 s`. Both are true, and only the second
-  gives the advice for a silent remote, since only then is the fetch over. A question whose fetch ends under it starts
-  no other.
-- `<reason>` is git's first line of error with its credentials removed, as a scope's notice gives it (ADR-33.2.3).
+  gives the advice for a silent remote, since only then is the fetch over.
+- `<reason>` is git's first line of error with its credentials removed, as a scope's notice gives it (ADR-33.2.3). Where
+  git is not what failed, it is `the engine failed` or `out of <resource> (<its name>)`.
 - When the last fetch ended without the ledgers and the next one has no answer yet, the words are the last one's, and
   `<found>` ends with `; another is running`.
-- **What this clone saw is judged before what a fetch found.** Where the clone holds the High-water mark of a Ledger the
-  question reads, the code is `E-ALLOC-REGRESSION`. A fetch that finds that Ledger deleted or replaced, alone on the
-  remote or beside another one, gives the refusal of `tessr system fetch`, whose `next:` is the push that restores it or
-  the plan of a reset (ADR-2.2). The mark shows that the Ledger was there, so the advice for a copy is never given. While
-  no fetch has reached the remote, the table's `<found>` and `next:` stand in `refs/tessera/alloc/<key>: this clone's
-  view of the ledger lost grants this clone saw; expected <12 hex of the High-water mark> or a descendant, found
-  <found>`.
+- **What this clone saw is judged before what a fetch found.** Where the view lost a Ledger this clone saw, the code is
+  `E-ALLOC-REGRESSION`. A fetch that finds that Ledger deleted or replaced, alone on the remote or beside another one,
+  gives the refusal of `tessr system fetch`, with its `next:` (ADR-2.2). The mark shows that the Ledger was there, so
+  the table's advice for a copy is never given. While no fetch has reached the remote, the refusal is a reader's
+  (ADR-2.2), with the table's `<found>` and `next:` in place of its own.
+- **The last fetch that ended gives the words.** After a fetch that found a Ledger lost, one that fails offline changes
+  them: the code stays `E-ALLOC-REGRESSION`, and `<found>` and `next:` are the failure's. The repair needs the network
+  too, and the first fetch that reaches the remote names it again.
+- **The fetch reaches the remote the working tree names**, as `tessr system fetch` does. So a question about a tree that
+  names another one, whose ledgers the clone cannot read, is refused at once and starts nothing.
 - **A refusal of tessr's own is given as it is**, with its own code and `next:`: that one, or the refusal of a
   configuration the engine cannot read. The next question is refused at once in the same words and starts a fetch, so a
   Ledger repaired since is read with no command run. In a hint's `found`, and in the engine's log, it is its code, `: `,
   and the rest of its first line, which names the Ledger or the file it is about. A clone that lacks the configured
   remote is refused earlier, when the door starts (`E-CONFIG-SOURCE`).
 - **A command is printed whole.** `<remote>` is never cut here, and is quoted in the command where a shell needs it.
-  From a folder above the clone, the command is `git -C <clone> ls-remote <remote>`.
+  From a folder above the clone, each command of the table begins with `cd <clone> && `, as a command refused there does
+  (ADR-37.2.3): one prefix serves one command or four. A refusal of tessr's own keeps its line.
 - **No line names a command that starts a Ledger.** The remote may be a copy, where a new Ledger grants the numbers a
   second time, or a repository nobody has numbered yet. Only its owner knows which, so the line says both. It is the
   question the command line gives for a copy (ADR-2.2), without its last command, since a door started by `uvx` may
@@ -1042,33 +1069,49 @@ These words come from the engine's memory of its fetch. They stand only in a ref
 answer that is given reads the clone alone, so equal stamps still mean equal answers.
 
 **Where the fetch runs.** The transfer runs beside the serial queue, as a scope's does (ADR-33.2.3), into refs under
-`refs/worktree/tessera/<fetch>/`. Git keeps `refs/worktree/` apart for each worktree, and `<fetch>` is a name drawn
-for each fetch. One job of the queue then moves them all into the clone's view, in one transaction, and checks
-each head against its high-water mark. A Ledger that lost grants is refused, and the view keeps what the remote serves,
-as after every fetch (ADR-2.2). So a command never waits for a slow remote behind the session's fetch, and a queue
-that is busy ends no fetch.
+`refs/worktree/tessera/<fetch>/`. Git keeps `refs/worktree/` apart for each worktree, and `<fetch>` is a name drawn for
+each fetch. One job of the queue then makes the clone's view hold those refs and no other, in one transaction, and
+checks each head against its High-water mark. A Ledger that lost grants is refused, and the view keeps what the remote
+serves, as after every fetch (ADR-2.2). So a command never waits for a slow remote behind the session's fetch, and a
+queue that is busy ends no fetch.
 
 - **No two fetches share these refs**, of two engines or of one engine and the git that a killed one left running. No
-  read lists them.
-- **The view decides the outcome.** Whatever git answered to the transfer or to the transaction, a clone that can read
-  its ledgers at the end was fetched: another engine or a command came first.
+  read lists them, and a fetch deletes its own when it ends, whatever its outcome.
+- **The first fetch to move the view wins.** The job compares the view with what it was when the fetch was asked for. If
+  it is the same, the job moves it. Otherwise another fetch came first: the view stays, and the outcome is `already
+  fetched by another command`, whatever git answered to this one, a failure included. The view is then judged as after a
+  move: where it lost a Ledger this clone saw, the outcome is that refusal. No configuration takes part, since two trees
+  may declare different registries: a move that asked the working tree would refuse what another tree waits for.
 - **A killed engine leaves nothing to repair.** The view moved whole or not at all. The next session's fetch of that
   worktree first deletes the refs of earlier fetches. What a git that outlived its engine writes later stays until
-  another such fetch: refs that no read lists, which hold only objects of the Ledgers.
+  another such fetch: refs that no read lists, which hold only objects of the Ledgers. The traces of git that a fetch
+  reads, one of which is a second copy of the pack, are in `.git/tessera/session-fetch/`: they go when the fetch ends,
+  else when the next engine of that worktree starts.
 - **A running fetch keeps the engine up.** The engine is not idle until it ends; every other stop ends it.
-- **No question reads the view while this engine moves it**, since git moves the refs of a transaction one after
-  another. **The limit:** the view is shared by all the worktrees, and another engine may read it in that moment, as
-  it may during any `git fetch` of the ledgers. The moment lasted less than 1 ms for 20 refs (2026-12-23, git 2.56.1,
-  Linux). The read then judges a Registry whose Ledger has not moved yet as absent, from its initialisation (ADR-8.2):
-  a retired number may read as active, or a granted one as never allocated. Its stamp's digest is not the whole
-  view's, and the same question asked again is right.
+- **An answer lists the view once**, as it reads one kept state (ADR-15.2.1), and nobody waits for it. Whatever moves
+  the view later, the answer keeps its listing: a long `check` holds up no other question, no command and no fetch.
+- **No question lists the view while this engine moves it**, since git moves the refs of a transaction one after
+  another. A question that arrives in that moment waits as for the fetch, within its 20 s, and `kinds` gives its counts
+  as `null`. **The limit:** the view is shared by all the worktrees, and git's own fetch, a command's, or another engine
+  may move it while a question lists it. The moment lasted less than 1 ms for 20 refs (2026-12-23, git 2.56.1, Linux).
+  The question then judges a Registry whose Ledger has not moved yet as absent, from its initialisation (ADR-8.2): a
+  retired number may read as active, or a granted one as never allocated. Its stamp's digest is not the whole view's,
+  and the same question asked again is right.
+- **Git's own work counts as silence.** The limit sees the bytes that arrive, not what git does with them. After the
+  last one, git needed 49 to 66 ms here (2026-12-23, this repository's ledgers, three fetches, git 2.56.1). A disk or a
+  `reference-transaction` hook that holds git for 20 s ends the fetch: `<remote> sent nothing for 20 s` is true, though
+  the network is not the cause. The next fetch has 40 s, then 80 s, and `tessr system fetch` has no such limit.
+  Accepted: a limit of its own for that work would rest on the format of git's trace, and add words for a case nobody
+  met. A git ended so may leave a `.lock` file under its own `refs/worktree/tessera/<fetch>/`, which blocks nothing.
 
 **The log.** The engine writes one line when git starts and one when the fetch ends, each with the seconds since the
-fetch was asked for, and the second with its outcome. A fetch with no first line never started.
+fetch was asked for, and the second with its outcome. The outcome is the fetch's alone, whatever tree a question is
+about: `the ledgers are fetched` where the remote served one, `no ledger there` where it served none, else a refusal, a
+failure or `the engine stopped`. A fetch with no first line never started.
 
-**What the door writes** is the clone's view of its own remote's ledgers, and nothing else that lasts. Every
-side-effecting row, and `POST /v1/session` itself, is still refused `E-MCP-READONLY`. Its reads run no lazy fetch:
-`"fetched"` stays `null`.
+**What the door writes** is the clone's view of its own remote's ledgers and, as after every fetch of Tessera's, their
+High-water marks. Nothing else lasts. Every side-effecting row, and `POST /v1/session` itself, is still refused
+`E-MCP-READONLY`. Its reads run no lazy fetch: `"fetched"` stays `null`.
 
 **Why 20 s.** It is ten times what the fetch takes here (1.7 to 2.1 s, 2026-12-23). It leaves 40 s for the answer itself
 under the shortest limit found among MCP clients, the 60 s of the protocol's TypeScript SDK (2026-12-23). A refusal
@@ -1081,8 +1124,8 @@ first silent fetch, so the second offline question has only git's start left to 
   But a fetch of 31 s is still killed at each attempt and never succeeds, a slow machine still spends the fetch's time,
   and an offline agent waits 30 s again after every pause.
 - **The same 20 s of silence at every attempt.** A remote whose first byte takes 21 s is then never fetched.
-- **Doubling with no cap.** After an hour offline, one fetch may stay silent for 2 560 s, and the restored network serves
-  no question until it ends.
+- **Doubling with no cap.** After an hour offline, one fetch may stay silent for 2 560 s, and the restored network
+  serves no question until it ends.
 - **A question that ends an old silent fetch and starts another.** An agent that asks every few seconds would then end
   each fetch at 20 s, and a remote whose first byte takes 21 s is again never fetched.
 - **The 5 s wait with a fetch that goes on.** It refuses the first question on every machine that is a little slow, for
@@ -1091,6 +1134,13 @@ first silent fetch, so the second offline question has only git's start left to 
 - **Answering from the tree without its ledgers.** A Citation of a retired or unknown number would pass.
 - **The session's fetch for the command line too.** One wait and one text would serve both doors, but `check`, `brief`,
   `resolve` and `status` would change for a case their own fetch already answers or refuses.
+- **Answering for the registries that can be read**, and refusing the others. Every field that names an Entry, in seven
+  answers, would need a state for `not known`, which each client would have to read. One field forgotten gives a retired
+  Entry as `bound`: `brief` and `cites` did.
+- **A lock between the answers and the move of the view.** One long `check` then holds the serial queue, and with it
+  every question and every command.
+- **A question that fetches until it can read.** Two trees that declare different registries made one question fetch 18
+  times in 6 s.
 - **Fetching in the plugin's launch line, or in the door's own process.** The first delays the door's start, hides the
   failure and serves one plugin. The second runs a Ledger fetch without the engine's high-water check.
 
@@ -1098,6 +1148,8 @@ first silent fetch, so the second offline question has only git's start left to 
 
 - A remote that sends one byte every 19 s keeps a fetch, and its engine, alive until `tessr system engine stop`. It
   holds one git process and no queue, and each question is refused after 20 s with `still receiving`.
+- A lost Ledger that nobody repairs keeps the door shut in each clone that saw it, for every Registry. The refusal names
+  the repair, and a fresh clone is the way out of whoever may not push (ADR-2.2).
 - An agent that asks in a loop against a remote that refuses its key starts one fetch per question, one at a time. A
   host that bans after repeated refusals may ban it. The refusal shows git's line, so that the agent stops.
 - A client that allows less than 20 s reports its own timeout. The fetch goes on, and the next question finds it.
@@ -1190,7 +1242,6 @@ first silent fetch, so the second offline question has only git's start left to 
 - AC-202 — The Prompt hint's note and bounds
 - AC-203 — The Prompt hint never blocks a prompt
 - AC-204 — The Prompt hint is a deterministic read
-- AC-205 — The Prompt hint's latency is measured
 - AC-380 — The Prompt hint names each address-shaped span it cannot resolve, with what it is, and never drops one
 - AC-549 — The Prompt hint never names the project's own Global entry unless the prompt writes its Address
 - AC-550 — The Prompt hint's name class matches a declared name written in its plural
@@ -1198,6 +1249,8 @@ first silent fetch, so the second offline question has only git's start left to 
 - AC-558 — The Prompt hint offers a declared name for a quoted or code span only when the span misspells it
 - AC-559 — A Prompt hint that is not the whole answer says so, and why
 - AC-560 — The session start fetches a clone's ledgers from its own remote, once, when it never fetched them, and says so
-- AC-draft-41622a-1 — Through the MCP door, a question in a clone that never fetched its ledgers is answered within 20 s of waiting, or says what happened to the fetch and what to do from there
+- AC-599 — No address-shaped span makes the Prompt hint fail or changes its other items
+- AC-600 — What a longer message adds to the Prompt hint's work does not depend on how many titles, sections or quoted spans it holds
+- AC-draft-41622a-1 — Through the MCP door, a question in a clone that cannot read its ledgers is answered within 20 s of waiting, or says what happened to the fetch and what to do from there
 - AC-draft-41622a-2 — The session's fetch lives until it has the ledgers, git fails, or the remote is silent for too long, and no command waits for it
 - AC-draft-48d3fb-1 — From the command line, tessr find in a clone that never fetched its ledgers fetches them once, or is refused

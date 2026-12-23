@@ -15,22 +15,28 @@ caps, `cited_from` and `enforce`.
   bytes (`range_bytes`: the UTF-8 bytes of each line without its line ending, plus one for each line break between
   two of its lines), and the Entry's direct child sections in number; an old Entry under `enforce = "new"` is held to
   the larger of each cap and its size at the baseline (`Sizes`), each section followed by its label, else its title.
+- **The own texts** (`own_texts`): what `section_max_bytes` caps, each heading's lines up to the next heading of any
+  level; an old one over the cap passes only while it is unchanged (`_changed`).
 - **The skeleton** (`skeleton`): what `mint` writes after the entry's heading.
 
 Pure: bytes, a declaration and a form in, findings out."""
 
 from __future__ import annotations
 
+import hashlib
 import re
 import unicodedata
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 from types import MappingProxyType
 from typing import Any, Callable, Mapping
 
 from .. import quantity
+from ..foundation.errors import one_line
 from .address import parse as parse_address, provisional_prefix
 from .forms import SHAPES, DocumentForm, Outline, OutlineHeading, render_label
+from .markdown import canonical_body
 
 ENFORCE_ALL = "all"
 ENFORCE_NEW = "new"
@@ -634,32 +640,126 @@ TITLE = "title"
 @dataclass(frozen=True)
 class Sizes:
     """What an Entry measures for its caps (`measure`): its lines, its bytes and its direct child sections in number,
-    and each direct child section's (lines, bytes) by its key (`section_key`). An old Entry's sizes in its baseline's
-    tree bound it under the ratchet (ADR-21.2)."""
+    each direct child section's (lines, bytes) by its key (`section_key`), and the `OwnText.identity` of each of its
+    own texts. An old Entry's sizes in its baseline's tree bound it under the ratchet, and its own texts there excuse
+    the same ones (ADR-21.2)."""
 
     lines: int
     bytes: int
     sections: int
     by_section: Mapping[tuple[str, str, int], tuple[int, int]]
+    own_texts: tuple[tuple[str, str], ...]
 
     def to_json(self) -> list[Any]:
         return [self.lines, self.bytes, self.sections,
-                [[*key, *sized] for key, sized in sorted(self.by_section.items())]]
+                [[*key, *sized] for key, sized in sorted(self.by_section.items())],
+                [list(identity) for identity in self.own_texts]]
 
     @staticmethod
     def from_json(value: Any) -> "Sizes":
-        lines, size, sections, by_section = value
+        lines, size, sections, by_section, own = value
         return Sizes(lines, size, sections, MappingProxyType({(kind, name, rank): (held, count)
-                                                              for kind, name, rank, held, count in by_section}))
+                                                              for kind, name, rank, held, count in by_section}),
+                     tuple((heading, under) for heading, under in own))
 
 
 def range_bytes(outline: Outline, first: int, last: int) -> int:
     """The bytes of the lines `first` to `last` (1-based, inclusive) of the outline's document: the UTF-8 bytes of each
     line without its line ending, plus one byte for each line break between two of them, so `\\r\\n` and `\\n` count
     alike; 0 for an empty range. Postcondition: the count of a range of n lines is at least n - 1."""
+    return len(_range(outline, first, last))
+
+
+def _range(outline: Outline, first: int, last: int) -> bytes:
+    """The lines `first` to `last` of the outline's document, each line break between two of them one LF; empty for an
+    empty range."""
     if last < first:
-        return 0
-    return sum(line.end - line.start for line in outline.document.source[first - 1:last]) + (last - first)
+        return b""
+    source = outline.document.source
+    return canonical_body(outline.data[source[first - 1].start:source[last - 1].end])
+
+
+@dataclass(frozen=True)
+class OwnText:
+    """A heading's own text (ADR-21.2): its place, the heading's text (None at the Entry's title and for an opening
+    text), the bytes of the heading's lines (empty for an opening text) and of the lines under it, and their count."""
+
+    line: int
+    column: int
+    text: str | None
+    heading: bytes
+    under: bytes
+    size: int
+
+    @property
+    def identity(self) -> tuple[str, str]:
+        """The digests of its heading's lines and of the lines under it: what an unchanged text keeps."""
+        return hashlib.sha256(self.heading).hexdigest(), hashlib.sha256(self.under).hexdigest()
+
+
+def own_texts(outline: Outline) -> list[OwnText]:
+    """Every own text of the Entry in document order, each from its heading to the last non-blank line before the next
+    heading of any level: the title's, or, with no title heading, the opening text's when it holds a non-blank line,
+    then each other heading's."""
+    source = outline.document.source
+    starts = [(outline.root_line or 1, outline.root_column or 1, outline.root_end_line, None),
+              *((heading.line, heading.column, heading.end_line, heading.text) for heading in outline.headings)]
+    out = []
+    for (line, column, end_line, text), after in zip(starts, [*(start[0] for start in starts[1:]), len(source) + 1]):
+        last = after - 1
+        while last >= line and source[last - 1].blank:
+            last -= 1
+        if last >= line:
+            out.append(OwnText(line, column, text, _range(outline, line, end_line), _range(outline, end_line + 1, last),
+                               range_bytes(outline, line, last)))
+    return out
+
+
+FREE_HEADING_BYTES = 300
+"""The most bytes the lines of a changed heading may hold over an unchanged text (ADR-21.2)."""
+
+
+def _changed(over: list[OwnText], old: tuple[tuple[str, str], ...]) -> list[OwnText]:
+    """The own texts of `over` that no text of `old`, the Entry's at the baseline, excuses (ADR-21.2): each excuses one
+    with the same lines under its heading, first one under the same heading, then one whose heading holds at most
+    `FREE_HEADING_BYTES`, each in document order."""
+    whole = Counter(old)
+    moved = []
+    for text in over:
+        if whole[text.identity]:
+            whole[text.identity] -= 1
+        else:
+            moved.append(text)
+    left = Counter(under for _, under in whole.elements())
+    out = []
+    for text in moved:
+        under = text.identity[1]
+        if left[under] and len(text.heading) <= FREE_HEADING_BYTES:
+            left[under] -= 1
+        else:
+            out.append(text)
+    return out
+
+
+def _judge_own_texts(cap: int, outline: Outline, entry_id: str, shift: int, baseline: Sizes | None) -> list[Finding]:
+    """The `E-SHAPE-BYTES` of each own text over `section_max_bytes`, `cap`, less the old ones left unchanged."""
+    over = [text for text in own_texts(outline) if text.size > cap]
+    if baseline is not None:
+        over = _changed(over, baseline.own_texts)
+    out = []
+    for text in over:
+        if text.heading:
+            named = f'"{one_line(text.text)}"' if text.text is not None else f"the title of {entry_id}"
+            what = f"the own text of {named}" + (f" in {entry_id}" if text.text is not None else "")
+            shorten = f"{named} and the text under it"
+        else:
+            what = shorten = f"the opening text of {entry_id}"
+        out.append(Finding("E-SHAPE-BYTES", text.line + shift, text.column,
+                           f"{what} holds {quantity(text.size, *BYTES)}, over its shape's section_max_bytes",
+                           f"at most {quantity(cap, *BYTES)} up to the next heading of any level",
+                           quantity(text.size, *BYTES), f"shorten {shorten} to at most {quantity(cap, *BYTES)}",
+                           "section_max_bytes"))
+    return out
 
 
 def section_key(heading: OutlineHeading, rank: int) -> tuple[str, str, int]:
@@ -692,18 +792,19 @@ def _entry_range(outline: Outline) -> tuple[int, int]:
 
 def measure(outline: Outline) -> Sizes:
     """The Entry's sizes as its caps count them: the range `max_lines` reads, in lines and in bytes (`range_bytes`),
-    its direct child headings in number, and each one's range, its subsections included."""
+    its direct child headings in number, each one's range, its subsections included, and its own texts."""
     first, last = _entry_range(outline)
     direct = _direct(outline)
     return Sizes(last - first + 1 if last else 0, range_bytes(outline, first, last) if last else 0, len(direct),
                  MappingProxyType({key: (heading.last_line - heading.line + 1,
                                          range_bytes(outline, heading.line, heading.last_line))
-                                   for heading, key in direct}))
+                                   for heading, key in direct}),
+                 tuple(text.identity for text in own_texts(outline)))
 
 
 def row_sizes(line: bytes) -> Sizes:
     """A table row's sizes: one line, the bytes of the row's line without its line ending, no section."""
-    return Sizes(1, len(line.rstrip(b"\r\n")), 0, MappingProxyType({}))
+    return Sizes(1, len(line.rstrip(b"\r\n")), 0, MappingProxyType({}), ())
 
 
 def _bound(cap: int, base: int | None) -> int:
@@ -737,10 +838,10 @@ def _over(what: str, found: int, cap: int, base: int | None, unit: tuple[str, st
 def judge_caps(shape: Shape, outline: Outline, facts: EntryFacts, shift: int = 0,
                baseline: Sizes | None = None) -> list[Finding]:
     """The entry's `E-SHAPE-LINES`, `E-SHAPE-BYTES` and `E-SHAPE-SECTIONS` findings (ADR-21.2), in the order the
-    Entry's then its sections' are read: the Entry against `max_lines`, `max_bytes` and `max_sections`, each direct
-    child section against its declared section's `max_lines`, and its declared `max_bytes` or else the shape's
-    `section_max_bytes`. `baseline`, an old Entry's sizes at its baseline under `enforce = "new"`, raises each cap to
-    that size, a section's to the size of the section of the same key there (`section_key`); a section the baseline
+    Entry's then its sections' are read: the Entry against `max_lines`, `max_bytes` and `max_sections`, each own text
+    against `section_max_bytes` (`_judge_own_texts`), each declared section against its `max_lines` and `max_bytes`.
+    `baseline`, an old Entry's sizes at its baseline under `enforce = "new"`, raises each cap but `section_max_bytes`
+    to that size, a section's to the size of the section of the same key there (`section_key`); a section the baseline
     does not hold, and every range of a new Entry (`baseline` None), takes the plain cap. Nothing is counted when the
     shape declares no cap."""
     if not shape.caps or not outline.last_line:
@@ -763,29 +864,28 @@ def judge_caps(shape: Shape, outline: Outline, facts: EntryFacts, shift: int = 0
                      f"its shape's {key}", f"{key} in {table}", entry_id, "" if unit is SECTIONS else SPAN)
         if said is not None:
             out.append(Finding(code, root_line, root_column, *said, key))
+    if shape.section_max_bytes is not None:
+        out += _judge_own_texts(shape.section_max_bytes, outline, entry_id, shift, baseline)
     for heading, section in direct:
         index = matches_section(shape.sections, heading)
-        rule = shape.sections[index] if index is not None else None
-        name = section_name(rule) if rule is not None else f'"{heading.text}"'
+        if index is None:
+            continue
+        rule = shape.sections[index]
+        name = section_name(rule)
         what = f"the section {name} of {entry_id}"
         held = baseline.by_section.get(section) if baseline is not None else None
-        lines_cap = rule.max_lines if rule is not None else None
-        if lines_cap is not None:
-            said = _over(what, heading.last_line - heading.line + 1, lines_cap, held[0] if held else None, LINES,
+        if rule.max_lines is not None:
+            said = _over(what, heading.last_line - heading.line + 1, rule.max_lines, held[0] if held else None, LINES,
                          "its max_lines", f"its max_lines in {table}", name)
             if said is not None:
                 out.append(Finding("E-SHAPE-LINES", heading.line + shift, heading.column, *said,
                                    f"sections.{name}.max_lines"))
-        own = rule is not None and rule.max_bytes is not None
-        bytes_cap = rule.max_bytes if own else shape.section_max_bytes
-        if bytes_cap is not None:
-            key = "max_bytes" if own else "section_max_bytes"
-            said = _over(what, range_bytes(outline, heading.line, heading.last_line), bytes_cap,
-                         held[1] if held else None, BYTES, f"its {key}" if own else f"its shape's {key}",
-                         f"its {key} in {table}" if own else f"{key} in {table}", name)
+        if rule.max_bytes is not None:
+            said = _over(what, range_bytes(outline, heading.line, heading.last_line), rule.max_bytes,
+                         held[1] if held else None, BYTES, "its max_bytes", f"its max_bytes in {table}", name)
             if said is not None:
                 out.append(Finding("E-SHAPE-BYTES", heading.line + shift, heading.column, *said,
-                                   f"sections.{name}.max_bytes" if own else key))
+                                   f"sections.{name}.max_bytes"))
     return out
 
 

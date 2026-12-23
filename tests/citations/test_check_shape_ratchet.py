@@ -1,7 +1,7 @@
 """AC-592: under `enforce = "new"`, a cap judges an old Entry against the larger of the cap and its size at the
 baseline, P (AC-180). Each clause runs on the criterion's history: P, where NOTE-1 holds 600 bytes in 30 lines with
-`## Context` of 300 bytes and `## Notes` of 250, and NOTE-2 four direct child sections; then B, the shape with its five
-caps and a required field `Owner` that neither Entry holds. Every size is `support.capped.count`, the contract's."""
+`## Context` of 300 bytes and `## Notes` of 250, and NOTE-2 four direct child sections; then B, the shape with its caps,
+`max_bytes = 200` on each of those two declared sections among them, and a required field `Owner` that neither Entry holds. Every size is `support.capped.count`, the contract's."""
 
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ def test_ac592_one_byte_added_to_notes_is_refused_at_the_title_and_at_notes_each
     assert (refused.code, located(refused)) == (1, [("E-SHAPE-BYTES", AT_NOTES), ("E-SHAPE-BYTES", AT_TITLE)]), \
         refused.out
     assert names(at(refused, "E-SHAPE-BYTES", AT_TITLE), "max_bytes", 400, 600, 601), refused.out
-    assert names(at(refused, "E-SHAPE-BYTES", AT_NOTES), "section_max_bytes", 200, 250, 251), refused.out
+    assert names(at(refused, "E-SHAPE-BYTES", AT_NOTES), "max_bytes", 200, 250, 251), refused.out
 
 
 def test_ac592_one_byte_moved_from_context_into_notes_is_refused_at_notes_alone(world):
@@ -145,28 +145,19 @@ def test_ac592_an_old_entry_below_the_cap_at_the_baseline_grown_past_it_takes_th
 
 # -- A new section takes the plain cap --------------------------------------------------------------------------------
 
-def test_ac592_a_section_note_1_did_not_hold_at_the_baseline_takes_the_plain_cap(world):
-    """`## Appendix` of 201 bytes, room made for it in `## Context`, so NOTE-1 keeps its 600 bytes and its 30 lines."""
+def test_ac592_a_second_notes_section_note_1_did_not_hold_at_the_baseline_takes_the_plain_cap(world):
+    """A second `## Notes` of 201 bytes, room made for it in `## Context`, so NOTE-1 keeps its 600 bytes and its 30
+    lines. The baseline holds one `## Notes`, so the second is new, and its cap of 200 alone bounds it."""
     repo, _, _ = ratchet(world)
     preamble = ONE.split("\n")[PREAMBLE_LINE - 1]
-    text = "\n\n".join([TITLE, preamble, block("## Context", 97, lines=8), NOTES, block("## Appendix", 201)]) + "\n"
+    text = "\n\n".join([TITLE, preamble, block("## Context", 97, lines=8), NOTES, block("## Notes", 201)]) + "\n"
     assert (count(text), len(lines_of(text)) <= 30) == (600, True)
-    line = text.split("\n").index("## Appendix") + 1
+    line = [n for n, written in enumerate(text.split("\n"), 1) if written == "## Notes"][1]
     refused = staged(world, repo, NOTE_1, text)
     assert (refused.code, located(refused)) == (1, [("E-SHAPE-BYTES", f"{NOTE_1}:{line}:{HEADING_COLUMN}")]), \
         refused.out
     error = errors_of(refused)[0]
-    assert names(error, 200, 201) and names_no_baseline(error, 250, 300), error
-
-
-def test_ac592_notes_retitled_ideas_is_a_new_section_naming_200_and_250(world):
-    repo, _, _ = ratchet(world)
-    retitled = ONE.replace("## Notes", "## Ideas")
-    assert count(retitled) == 600
-    refused = staged(world, repo, NOTE_1, retitled)
-    assert (refused.code, located(refused)) == (1, [("E-SHAPE-BYTES", AT_NOTES)]), refused.out
-    error = errors_of(refused)[0]
-    assert names(error, 200, 250) and names_no_baseline(error), error
+    assert names(error, "max_bytes", 200, 201) and names_no_baseline(error, 250, 300), error
 
 
 # -- A new Entry takes the plain caps ---------------------------------------------------------------------------------

@@ -972,14 +972,12 @@ order:
   - **A declaration that never lands** leaves its Entry pending on the default branch, as an abandoned mint does,
     and its names bound (section 2.4). A later Registry or row holding one of them joins that Entry, and `adopt`
     binds nothing new.
-  - **A global ledger this clone has not created yet**: `adopt` converges first, as every side effect does (UG-15.1),
-    so the creation below binds the Desired state's registries before this act binds the new one. `--plan` lists
-    the creation's bindings first, each marked `(at ledger creation)`, as a plan lists a creation's adoptions
-    (UG-2.1). Until a clone writes that creation, a declaring tree is judged against its projection on that tree
-    (UG-7.1), which binds the new Registry too; a creation written from the default branch before the declaration
-    lands does not, and the next check after a fetch reports `E-NAME-UNREGISTERED`, its `next:` this act. That is
-    the window UG-7.1 already accepts for an absent Ledger, whose projection can read green once where the Ledger,
-    once written, disagrees.
+  - **A Global registry whose Ledger is not started**: `adopt` is refused until it is (ADR-2.2), so the creation below
+    binds the Desired state's registries before this act binds the new one. Until a clone writes that creation, a
+    declaring tree is judged against its projection on that tree (UG-7.1), which binds the new Registry too; a creation
+    written from the default branch before the declaration lands does not, and the next check after a fetch reports
+    `E-NAME-UNREGISTERED`, its `next:` this act. That is the window UG-7.1 already accepts for an absent Ledger, whose
+    projection can read green once where the Ledger, once written, disagrees.
 - **Where the declaring commit declares the Global registry itself: its Ledger's creation binds every Registry.**
   The Desired state has no Global registry, so no Ledger exists to bind on before the commit lands, and none may be
   created before its declaration lands (UG-2.1, ADR-8.3).
@@ -1218,7 +1216,7 @@ order:
   - **The expected cost** is inferred, not measured end to end. Take the prototype's hook series (2026-11-06): its fixed part is about 13.4 ms, and the engine's cost per byte is 1.23 times the in-process scan's.
     Apply both to the matcher above: about 13.4 ms plus 0.08 ms per 1 000 changed bytes. That is about 14 ms for a 7
     215-byte file and about 35 ms for a 269 220-byte one, before the changed file's scope record is written. The scan as
-    built measured 14.5 ms and 38.3 ms on 2026-11-06, each within AC-262's budget.
+    built measured 14.5 ms and 38.3 ms on 2026-11-06, each within the budget of section 4.3.
 - **A declaration change** misses every names record and scans every in-scope markdown file once. It reads their
   bytes in one batch and their scopes from the scope records, and parses nothing. Inferred from the rough cost above
   and the prototype's read time of 0.017 s, this repository's rescan runs at about 15 MB/s. That figure leaves out the
@@ -1400,7 +1398,8 @@ cites, after a clear or on a fresh repository, another name, and passes. Writing
   - **the rescan**: a declaration change on this repository and on the largest public repository the adoption work
     pins. The rescan of every in-scope markdown file runs at 2 MB of markdown per second or faster.
 
-  A miss redesigns the scan before it lands, by removing work, never by a faster language (RUL-119).
+  A miss redesigns the scan before it lands, by removing work. The scan is `check`'s, so native code is open to it
+  only on the evidence thresholds of ADR-3.2 (RUL-119).
 - **The descriptive evaluation on a second corpus** (section 2.9), after the build: a report, not a gate.
 - **The tests of the converged contract**: the criteria below.
 
@@ -1535,7 +1534,6 @@ cites, after a clear or on a fresh repository, another name, and passes. Writing
 - AC-258 — fix name rewrites exactly the refused name spans, and nothing else
 - AC-259 — A Registry is an Entry of the Global registry under the names its configuration lists, and its title is no name
 - AC-261 — brief, the language server, the MCP door and the Prompt hint serve name citations
-- AC-262 — The name scan's cost is measured against a budget fixed before it lands
 - AC-432 — A name's number written outside markdown code is refused, and its next line names the name
 - AC-433 — What a person reads names a declared name by the name, never by its number
 - AC-438 — The Global registry's first Ledger binds every declaring row the declaring commit holds, after its registries, and a row the tree refuses keeps its own finding
