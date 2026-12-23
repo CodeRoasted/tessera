@@ -1,10 +1,9 @@
 """A mint that pushes first counts from the greatest counter on record, as every other grant does (ADR-2.2, *A grant counts
 from the greatest counter on record*): the clone never fetched the floor of a purge, nor the witness of a clear, that a
-person has undone since by the lines `tessr` printed, and the remote's Ledger is again the head this clone wrote."""
+person has undone since by a push of the head this clone wrote: by hand, or by the line an older `tessr` printed."""
 from __future__ import annotations
 
 import re
-import shlex
 
 import pytest
 
@@ -18,8 +17,8 @@ RECORD = {"a purge": "refs/tessera/floor/DOC", "a clear": "refs/tessera/cleared"
 
 def undone(world, end: str):
     """The remote and clone `idle`, which was given DOC-1 and DOC-2 and has run nothing since. `other` was given DOC-3, which
-    never landed; the remote's Ledger went back to counter 2; `other` ended it by `end`, whose record holds 3, and undid
-    that by the lines printed."""
+    never landed; the remote's Ledger went back to counter 2; `other` ended it by `end`, whose record holds 3, and
+    pushed the head at counter 2 back."""
     remote = world.seeded_remote(REGISTRIES)
     idle = world.clone(remote, "idle")
     ok(world.tessr(idle, "setup", "converge"), "converge")
@@ -33,23 +32,18 @@ def undone(world, end: str):
     if end == "a clear":
         for _ in range(2):
             plan = ok(world.tessr(other, "setup", "clear", "--plan", "--json"), "clear plan").json()
-            ran = ok(world.tessr(other, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]), "clear")
+            ok(world.tessr(other, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]), "clear")
             if world.git(other, "status", "--porcelain"):
                 land(world, other, "Clear Tessera")
         assert world.git(remote, "cat-file", "-p", "refs/tessera/cleared:counters").startswith("DOC\t3\t"), "the premise"
-        push = re.findall(r"^if this clear was a mistake: (git push origin .*?) && ", ran.out, re.M)
     else:
         table = REGISTRIES[REGISTRIES.index("[registries.adr]"):REGISTRIES.index("[registries.notes]")]
         land(world, other, "adr is removed", configured(other, table, ""))
         plan = ok(world.tessr(other, "ledger", "purge", "adr", "--plan", "--json"), "purge plan").json()
-        ran = ok(world.tessr(other, "ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"]), "purge")
+        ok(world.tessr(other, "ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"]), "purge")
         assert world.git(remote, "cat-file", "-p", "refs/tessera/floor/DOC:counter") == "3", "the premise"
         land(world, other, "adr again", {CONFIG: declared})
-        undo = re.findall(r"^if this purge was a mistake: .*then tessr (ledger reset .*)$", ran.out, re.M)
-        planned = ok(world.tessr(other, *shlex.split(undo[0])), "the reset's plan")
-        push = re.findall(r"^next: restore it with: (git push origin .*)$", planned.out, re.M)
-    assert len(push) == 1, ran.out
-    world.git(other, *shlex.split(push[0])[1:])
+    world.git(other, "push", "-q", "origin", f"{kept}:{ADR}")
     if end == "a clear":
         land(world, other, "Tessera again", {CONFIG: declared})
     assert world.git(remote, "rev-parse", ADR) == kept, "the premise: the Ledger is back at the head `idle` wrote"
