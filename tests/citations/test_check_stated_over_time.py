@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from support.rowrepo import CONFIG, FILE, coins, findings, has, key_cell, ran, refused, registry, rowrepo, told
+from support.rowrepo import CONFIG, FILE, at, coins, findings, has, key_cell, ran, refused, registry, rowrepo, told
 from support.stated import (CONFIG_TEXT, ETHER, FREE, GAMMA, HEADER, SOUND, TAKEN, TESTNET, UNBOUND, file, passes,
                             put, row_notices, stated)
 from support.world import configured, write_lf
@@ -70,21 +70,51 @@ def test_a_row_that_goes_leaves_its_entry_unbound(world, how):
 
 def test_a_retired_number_is_taken_by_no_later_branch(world):
     # refs: AC-draft-4b6ca5-6
-    """Before the retirement is recorded and after it; Ether as it was is refused too, since its Entry is retired."""
+    """Before the retirement is recorded and after it. Ether as it was passes, and stays retired; with another Symbol it
+    is another row."""
+    edited = ("60", "ETX", "Ether")
     fixture = stated(world)
     fixture.branch("old", NOTE)
     fixture.branch("old-edit", file(*ether(symbol="ETX")))
     retired(fixture)
     fixture.branch("zeta", file(*WITHOUT, ZETA))
+    fixture.branch("edited", file(*WITHOUT, edited))
     fixture.branch("ether", file(*WITHOUT, ETHER))
     for recorded in (False, True):
         assert (fixture.rows()[60][0] == "retired") is recorded, fixture.rows()
         refused(fixture.check_branch("zeta"), (TAKEN, key_cell((*WITHOUT, ZETA), ZETA)))
-        refused(fixture.check_branch("ether"), (TAKEN, key_cell((*WITHOUT, ETHER), ETHER)))
+        refused(fixture.check_branch("edited"), (TAKEN, key_cell((*WITHOUT, edited), edited)))
+        passes(fixture.check_branch("ether"))
         passes(fixture.check_branch("old"))  # made before the deletion, it adds nothing
         passes(fixture.check_branch("old-edit"))
         if not recorded:
             fixture.record()
+    assert fixture.rows()[60][0] == "retired"
+
+
+def test_a_retired_row_put_back_lands_as_its_tombstone_and_the_restore_follows(world):
+    # refs: AC-draft-4b6ca5-6
+    fixture = stated(world)
+    retired(fixture)
+    fixture.record()
+    fixture.branch("ether", file(*WITHOUT, ETHER))
+    fixture.merge("ether")
+    passes(fixture.check_main())
+    fixture.record()
+    assert fixture.rows()[60] == ("retired", "#COIN-60")
+    clone = fixture.on_main(fixture.a)
+    world.git(clone, "switch", "-q", "-C", "restore")
+    ran(fixture.tessr(clone, "ledger", "restore", "COIN-60"), "ledger restore COIN-60")
+    fixture.commit(clone, {}, "Ether returns")
+    passes(fixture.check(clone))
+    world.git(clone, "push", "-q", "origin", "restore")
+    fixture.merge("restore")
+    fixture.record()
+    assert fixture.rows()[60] == ("active", "#COIN-60")
+    passes(fixture.check_main())
+    resolved = ran(fixture.tessr(fixture.b, "resolve", "COIN-60"), "resolve COIN-60").out
+    line = at((*WITHOUT, ETHER), ETHER)
+    assert f"\t{FILE}:{line}-{line}\t" in resolved and resolved.splitlines()[0].endswith("\tbound"), resolved
 
 
 def test_a_row_lost_past_a_red_check_is_put_back_by_itself_alone(world):
@@ -153,7 +183,7 @@ def test_a_change_from_text_to_number_moves_no_id(world, agree):
     else:
         found = findings(answer.err)
         assert answer.code == 1 and [item.code for item in found] == [UNBOUND, UNBOUND], told(answer)
-        assert all("keep" in item.next.split(";")[0] for item in found), found
+        assert all(item.next.startswith("keep ") and "text" in item.next for item in found), found
         assert "Beta" not in fixture.tessr(clone, "brief", "COIN-1").out
 
 
@@ -163,3 +193,23 @@ def test_a_free_place_was_never_an_entry(world):
     fixture = stated(world)
     answer = fixture.check_branch(fixture.branch("tidy", file(*put(SOUND, FREE))))
     passes(answer, given=0, row=0)
+
+
+COLUMNS = ("Old", "New", "Coin name")
+
+
+@pytest.mark.parametrize("agree", [False, True], ids=["ids-exchanged", "ids-that-agree"])
+def test_a_change_of_the_column_under_number_moves_no_id(world, agree):
+    # refs: AC-draft-4b6ca5-7
+    new = ("1", "2") if agree else ("2", "1")
+    text = CONFIG_TEXT.replace('column = "Coin type"', 'column = "Old"')
+    rows = (("1", new[0], "Alpha"), ("2", new[1], "Beta"))
+    fixture = rowrepo(world, text, {FILE: coins(rows, COLUMNS)})
+    changed = configured(text.replace('column = "Old"', 'column = "New"'), "origin")
+    answer = fixture.check_branch(fixture.branch("form", {CONFIG: changed}))
+    if agree:
+        passes(answer, row=0)
+    else:
+        found = findings(answer.err)
+        assert answer.code == 1 and [item.code for item in found] == [UNBOUND, UNBOUND], told(answer)
+        assert {number for number in (1, 2) for item in found if f"COIN-{number} is " in item.message} == {1, 2}, found

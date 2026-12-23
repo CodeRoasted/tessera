@@ -40,10 +40,10 @@ def test_init_grants_each_row_the_number_it_states(world, order):
         line = at(rows, row)
         resolved = ran(fixture.tessr(clone, "resolve", f"COIN-{number}"), "resolve")
         assert f"\t{FILE}:{line}-{line}\t" in resolved.out, told(resolved)
-    zero = [line for line in of_the_document(answer) if "at least 1" in line]
+    zero = [line for line in of_the_document(answer) if "an id's number is at least 1" in line]
     assert len(zero) == 1 and zero[0] in naming(answer, at(rows, ZERO)), f"row 0 is named once: {told(answer)}"
     pair = naming(answer, 1019, at(rows, GEEQ), at(rows, ZENOTTA))
-    assert len(pair) == 1, f"the pair 1019 is named once, with both lines: {told(answer)}"
+    assert len(pair) == 1 and pair[0].startswith("withheld"), f"the pair 1019 is named once, with both lines: {told(answer)}"
 
 
 @pytest.mark.parametrize("cell", NOT_NUMBERS)

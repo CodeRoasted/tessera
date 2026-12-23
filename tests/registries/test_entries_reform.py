@@ -3,6 +3,8 @@ the change is refused. Adopted in file order, Alpha is `COIN-1` and Beta `COIN-2
 
 from __future__ import annotations
 
+import pytest
+
 from support.rowrepo import CONFIG, FILE, Repo, coins, findings, ran, registry, rowrepo, told
 from support.world import World, configured, write_lf
 
@@ -36,7 +38,7 @@ def test_ids_that_the_cells_exchange_are_refused_by_the_hook(world):
     for number, states in ((1, 2), (2, 1)):
         [item] = [item for item in found if f"COIN-{number} is " in item.message]
         assert f"COIN-{states}" in item.message, item
-        assert "keep" in item.next.split(";")[0], f"the first way out keeps the declared form: {item}"
+        assert item.next.startswith("keep ") and "text" in item.next, f"the first way out keeps the declared form: {item}"
 
 
 def test_no_tree_reads_the_other_row_even_past_the_hook(world):
@@ -76,15 +78,43 @@ def test_numbers_that_agree_pass_in_one_commit_and_sync_records_them(world):
     ran(fixture.check_main(), "the check of main once recorded")
 
 
-def test_a_change_of_the_column_alone_gives_no_id_the_other_row_in_silence(world):
+OLD = registry('on = "table"\ncolumn = "Old"\nkey = "id"\ntitle_column = "Name"')
+NEW = configured(OLD.replace('column = "Old"', 'column = "New"'), "origin")
+
+
+def columned(*new: str) -> tuple[tuple[str, str, str], ...]:
+    """`COIN-1` Alpha and `COIN-2` Beta under `Old`, and `new` under `New`."""
+    return (("COIN-1", new[0], "Alpha"), ("COIN-2", new[1], "Beta"))
+
+
+def recolumned(world: World, rows, files: dict[str, str]):
+    """The answer of the hook to a commit of `files`, on `rows` declared by the column `Old` and granted; the fixture and
+    the clone it ran in."""
+    fixture = rowrepo(world, OLD, {FILE: coins(rows, ("Old", "New", "Name"))})
+    clone = fixture.on_main(fixture.a)
+    world.git(clone, "switch", "-q", "-c", "form")
+    for path, text in files.items():
+        write_lf(clone / path, text)
+    return fixture, clone, fixture.through_the_hook(clone)
+
+
+def test_a_change_of_the_column_alone_gives_no_id_the_other_row(world):
     # refs: AC-draft-4b6ca5-7
-    """The criterion's title, for `rows.column` under `key = "id"`: the two columns hold the same two ids, exchanged. No
-    line of the criterion says how the change is refused, so this one asks only that no green check reads Beta."""
-    rows = (("COIN-1", "COIN-2", "Alpha"), ("COIN-2", "COIN-1", "Beta"))
-    text = registry('on = "table"\ncolumn = "Old"\nkey = "id"\ntitle_column = "Name"')
-    fixture = rowrepo(world, text, {FILE: coins(rows, ("Old", "New", "Name"))})
-    name = fixture.branch("form", {CONFIG: configured(text.replace('column = "Old"', 'column = "New"'), "origin")})
-    clone = fixture.of_branch(name)
-    answer = fixture.check(clone)
-    brief = fixture.tessr(clone, "brief", "COIN-1")
-    assert answer.code == 1 or '"Beta"' not in brief.out, f"{told(answer)}\n{told(brief)}"
+    _, _, answer = recolumned(world, columned("COIN-2", "COIN-1"), {CONFIG: NEW})
+    found = findings(answer.out + answer.err)
+    assert answer.code != 0 and [item.code for item in found] == [UNBOUND, UNBOUND], told(answer)
+    assert {number for number in (1, 2) for item in found if f"COIN-{number} is " in item.message} == {1, 2}, found
+
+
+@pytest.mark.parametrize("how", ["columns-that-agree", "header-renamed"])
+def test_a_change_of_the_column_that_moves_no_id_passes(world, how):
+    # refs: AC-draft-4b6ca5-7
+    """It passes before the change as after it. A renamed header leaves the former form no row to compare."""
+    if how == "columns-that-agree":
+        rows, files = columned("COIN-1", "COIN-2"), {CONFIG: NEW}
+    else:
+        rows = columned("a", "b")
+        files = {CONFIG: NEW, FILE: coins(rows, ("New", "Note", "Name"))}
+    fixture, clone, answer = recolumned(world, rows, files)
+    assert answer.code == 0, told(answer)
+    assert '"Alpha"' in ran(fixture.tessr(clone, "brief", "COIN-1"), "brief COIN-1").out
