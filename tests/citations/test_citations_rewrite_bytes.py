@@ -25,6 +25,21 @@ def test_sync_grants_a_draft_and_rewrites_its_citation(world):
     assert ((repo / "notes.txt").read_bytes(), (repo / "z.md").read_bytes()) == (RAW + b"DEC-3\n", b"See DEC-3.\n")
 
 
+def test_the_validation_of_a_draft_rewrites_its_citation(world):
+    # refs: ADR-7.2, AC-276
+    repo = landed(world)
+    world.git(repo, "switch", "-q", "-c", "topic")
+    assert world.tessr(repo, "draft", "start").code == 0
+    draft = world.tessr(repo, "mint", "dec", "Third", "--json").json()["id"]
+    write(repo, {"notes.txt": RAW + draft.encode() + b"\n"})
+    unhooked(world, repo, "A draft and its citation")
+    plan = world.tessr(repo, "draft", "stop", "--plan").out
+    digest = next(line.split()[1] for line in plan.splitlines() if line.startswith("digest "))
+    done = world.tessr(repo, "draft", "stop", "--digest", digest, "--json")
+    assert done.code == 0, done.out
+    assert (repo / "notes.txt").read_bytes() == RAW + b"DEC-3\n"
+
+
 def test_registry_move_rewrites_a_link(world):
     # refs: ADR-8.2, AC-212
     repo = landed(world, {"notes.md": RAW + b"[a](docs/dec/DEC-001-first.md)\n"})
