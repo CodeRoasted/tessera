@@ -4,10 +4,9 @@ Branch `claude/hint-contract-test-adapt-s84a2h`, from the red tests at `4cba59df
 `fd9ecde1` merged without a conflict. It changes tests and this file only: no product code, no document, no registry.
 
 **Every clause of the four draft criteria and of AC-201, AC-333 and AC-334 that needs no recorded session has a test,
-bound by a `# refs:` line.** On the branch 119 of these tests fail because the behaviour is not built, and 279 pass.
-Against a throwaway prototype all pass but one: `find --follow`, which the prototype does not build. I planted
-142 faults in that prototype, one at a time. All are caught; four got
-through at first, and the tests now catch them.
+bound by a `# refs:` line.** On the branch 122 of these tests fail because the behaviour is not built, and 279 pass.
+Against a throwaway prototype all pass but one: `find --follow`, which the prototype does not build. I planted 143
+faults in that prototype, one at a time. All are caught; four got through at first, and the tests now catch them.
 
 ## The contract against your lines
 
@@ -16,33 +15,30 @@ No contradiction. Each line of your request that names an expected answer is wha
 Two facts differ from what the request supposes:
 
 - **AC-333's clause on the smallest bounds is already met.** It is marked "decided, not built", yet its new test passes
-  on
-  the branch with no product code. The mark can go.
+  on the branch with no product code. The mark can go.
 - **AC-333's clause on the queries of AC-511 cannot pass with the hint alone.** It needs `find --follow`, which is
-  another
-  build. Its test is red and will stay red after the hint is built, so the builder must not wait for it.
+  another build. Its test is red and will stay red after the hint is built, so the builder must not wait for it.
 
-## Needs a decision
+## For the owner alone
 
-1. **The native test is not on a branch of its own yet.** You asked for one, and also that I push my session's branch
-   alone. I kept to the second. `test_hints_native.py` is out of this branch and stands, with the contract merged, at
-   the
-   commit `9c6d95b`, which is in this branch's history. This publishes it:
-   `git push origin 9c6d95b:refs/heads/claude/hint-native-red-test`.
-2. **How does the engine know that a message is an agent's?** ADR-22.2.6 says that unresolved spans leave before the
-   note
-   is fitted. The request the contract describes holds `given` and nothing that names the source, and `given` is left
-   out
-   when nothing was given. So the engine cannot tell, and it keeps room in the note for a line the hook then drops. No
-   test
-   demands an answer: it shows only when long titles fill the note's bytes. Does the request say it, or is the room
-   lost?
+**May the native test be pushed to a branch of its own?** You asked for that branch, and also that this session push its
+own branch alone. Only you can lift that limit, so I did not push it. I recommend that you publish it: `git push origin
+9c6d95b:refs/heads/claude/hint-native-red-test`. That commit is in this branch's history and holds
+`test_hints_native.py` with the contract merged. Nothing else waits for it.
+
+## Decided here
+
+**Unresolved ids take no room from an agent's pointers.** ADR-22.2.6 promises that they leave before the note is fitted,
+but the request it describes names no source, and `given` is left out when nothing was given. I decided to test the
+promise and not the means: an agent's message prints the same bytes with twenty unresolved ids as without them. How the
+engine learns the source is the builder's choice. A field beside `given` is enough, and no test refuses one. On the
+prototype, a build that keeps the room prints no note at all, with five pointers lost.
 
 ## What changed
 
 | File | Change |
 |---|---|
-| `test_hints_native.py` | out of this branch (decision 1) |
+| `test_hints_native.py` | out of this branch (see the question above) |
 | `hint_reference.py`, `test_hints_sections.py`, `test_hints_long_prompt.py` | a repeated title word counts once; a prefix is declared in its own case only |
 | `test_hints_any_prompt.py` | `dec-` with 40 digits or more gives no item, through the command, the MCP door, the hook and an import |
 | `test_kbservice_hint.py` | `dec-4`, `dec-5` and `dec-1.1` give no item |
@@ -60,6 +56,7 @@ Added, from your list:
 
 Added, because a clause had no test or its test let a fault through:
 
+- drafts 3 and 4: unresolved ids take no room from an agent's pointers;
 - AC-333: the smallest bounds, each `next_offset` read on to its end; the queries of AC-511;
 - AC-334: a view that withholds `ADR-1` answers as a tree where `ADR-1` was never minted;
 - draft 5: `RUL-4`, which `pub` lacks while `PRUL-4` is one letter away, offers no near item. A fault survived without
@@ -67,8 +64,7 @@ Added, because a clause had no test or its test let a fault through:
 - AC-201: an address in quotes is read as one. Two spelling tests of AC-551 are bound to AC-201 too.
 
 43 existing tests that carried AC-201, AC-333 or AC-334 in their names, or proved one of their clauses with no binding,
-now
-have a `# refs:` line instead. Their assertions did not change.
+now have a `# refs:` line instead. Their assertions did not change.
 
 ## Verified
 
@@ -79,7 +75,11 @@ $ pytest -n 3 <the 20 test files this branch adds or changes, but test_mcp.py>  
 $ pytest -n 3 test_hints_scopes.py test_hint_given.py test_hint_subagent.py          on the branch, after their last edit
 45 failed, 11 passed in 93.29s
 
-$ pytest -n 4 <the same 20 files>                                                    on the prototype, at the end
+$ pytest -n 3 tests/doors/test_hint_messages.py                                      after its last test was added
+23 failed, 7 passed in 21.99s           on the branch
+30 passed in 19.28s                     on the prototype
+
+$ pytest -n 4 <the same 20 files>                                                    on the prototype, before that last test
 1 failed, 397 passed in 335.01s
 FAILED test_kbservice_find.py::test_every_query_that_follows_a_citation_answers_over_the_import_as_in_the_clone
 
@@ -101,42 +101,36 @@ The gate that was red for the earlier tester, on criteria marked not built that 
 dropped those marks.
 
 Failures by file on the branch, the same three counts in both runs for the files run twice: `test_hint_given` 25,
-`test_hint_messages` 20, `test_hints_scopes` 13, `test_hints_common_words` 12, `test_hints_long_prompt` 12,
+`test_hint_messages` 23, `test_hints_scopes` 13, `test_hints_common_words` 12, `test_hints_long_prompt` 12,
 `test_hint_subagent` 7, `test_hints_any_prompt` 7, `test_hints` 5, `test_hints_unresolved` 4, `test_kbservice_hint` 4,
 `test_kbservice_import` 4, `test_hints_anchor` 2, `test_kbservice_equality` 2, `test_hints_sections` 1 and
 `test_kbservice_find` 1.
 
 **One test failed for a reason I did not find.** The `slow` case of
 `test_an_agents_message_no_answer_reached_prints_nothing_where_a_typed_one_says_why` failed three times while four
-suites
-ran at once, under two faults that do not touch it. It passed alone with one of those faults, in 5 quiet repeats, in 4
-repeats beside ten busy processes, and in the final run. Treat a lone failure of it as doubtful.
+suites ran at once, under two faults that do not touch it. It passed alone with one of those faults, in 5 quiet repeats,
+in 4 repeats beside ten busy processes, and in the final run. Treat a lone failure of it as doubtful.
 
 ### The prototype
 
 It exists only in this session's scratch space and was never on the branch. It changes about 300 lines in seven files of
 `src/tessr`: the hint's matcher, the note, the hook door, the engine's route and service, and the two parts that serve
-an
-import. It covers the common-word rule, the stretch, the lookup in fetched scopes, the source of a message, `given`, the
-trial's `--subagent` and the lifted input bound. It does not build `find --follow` or the native part. It is not a model
-to
-copy: I wrote it to test the tests.
+an import. It covers the common-word rule, the stretch, the lookup in fetched scopes, the source of a message, `given`,
+the trial's `--subagent` and the lifted input bound. It does not build `find --follow` or the native part. It is not a
+model to copy: I wrote it to test the tests.
 
 ### One fault per clause
 
 Each row is one fault, planted alone, with the first bound test that failed. The run stopped at the first failure, so
-other
-tests may catch it too. The test files are `test_hints*.py`, `test_hint*.py` and `test_kbservice_*.py`.
+other tests may catch it too. The test files are `test_hints*.py`, `test_hint*.py` and `test_kbservice_*.py`.
 
 Four faults got through at first, and I strengthened the tests until they failed:
 
 - a near item of this clone offered for an id the scope lacks: `RUL-4` was added;
 - a file the hook writes beside the transcript, and one under the git directory: the test's warm-up wrote them before
-  the
-  comparison began, so it now compares from before the first hook;
+  the comparison began, so it now compares from before the first hook;
 - a trial hook that reads the transcript once and gives up: the test now writes the row 300 ms after the hook first
-  opens
-  the transcript, not after its process starts.
+  opens the transcript, not after its process starts.
 
 Seven more faults changed nothing the prototype does, so they proved nothing. I replaced each with one that does. The
 table holds the replacements.
@@ -154,6 +148,7 @@ table holds the replacements.
 | a tag on the second line counts | `test_a_typed_message_keeps_the_whole_answer` |
 | the no-answer line is printed | `test_an_agents_message_no_answer_reached_prints_nothing_where_a_typed_one_says_why` |
 | an unknown tag is an agent | `test_a_typed_message_keeps_the_whole_answer` |
+| unresolved ids take the room of pointers | `test_unresolved_ids_take_no_room_from_the_pointers_of_an_agents_message` |
 | no notice | `test_an_agents_message_prints_its_new_pointer_alone_with_its_notice` |
 | the partial line is printed alone | `test_an_agents_message_prints_no_partial_line_while_the_engine_reads_the_tree` |
 | the partial line follows an item | `test_an_agents_message_prints_no_partial_line_while_the_engine_reads_the_tree` |
@@ -326,18 +321,15 @@ hook settings; I ran none of them.
 **Before each recording**
 
 1. Install the version that `tests/fixtures/validated-claude-code-version.json` names, 2.1.327 today, or validate a
-   newer
-   one first. Check it with `claude --version`.
+   newer one first. Check it with `claude --version`.
 2. Make a throwaway repository with a local bare remote. Declare the Registry `dec`, prefix `DEC`, mint `DEC-1`, `DEC-2`
    and `DEC-3`, commit, and push to that remote. Leave `DEC-90` unminted.
 3. Install the build under test and run `tessr setup agents` there.
 4. Write `record.sh` beside the repository. It copies standard input to `rec/<event>-<nanoseconds>.json`, passes the
-   same
-   bytes to the `tessr` command given as its arguments, copies what that prints to the matching `.out` file, and prints
-   it.
+   same bytes to the `tessr` command given as its arguments, copies what that prints to the matching `.out` file, and
+   prints it.
 5. In `.claude/settings.local.json`, declare `record.sh tessr system hint --hook claude-code` on `UserPromptSubmit`.
-   Remove
-   the plugin's own hook on that event, so that no hint is given twice.
+   Remove the plugin's own hook on that event, so that no hint is given twice.
 6. After the session, copy the file that `transcript_path` names. It holds the rows as Claude Code wrote them.
 
 **Draft 3: the `prompt` of five messages**
@@ -347,12 +339,11 @@ hook settings; I ran none of them.
 3. Type `start a background subagent whose whole task is to answer "DEC-1 is read"`. Its end is the notice with a
    report.
 4. Type `start a background subagent that sends you the message "see DEC-2" with SendMessage, waits 20 seconds, then
-   ends`.
-   The message it sends while it runs is the agent's message.
+   ends`. The message it sends while it runs is the agent's message.
 5. Start a second `claude` in the same repository, and ask it to send `see DEC-2` to the first session with SendMessage.
 6. Read `prompt` in the five recorded files. In order: it begins with no tag; with `<task-notification>` and no line
-   that
-   begins with `<result>`; with the same tag and such a line; with `<agent-message `; with `<cross-session-message `.
+   that begins with `<result>`; with the same tag and such a line; with `<agent-message `; with `<cross-session-message
+   `.
 7. If a tag never appears, record that as the result. Never write the message by hand.
 
 **Draft 4: a compaction makes a pointer new**
@@ -365,26 +356,21 @@ hook settings; I ran none of them.
 4. Tell the subagent to send the third.
 5. The `.out` file of the first and of the third message holds `- DEC-1`, and that of the second is empty.
 6. In the transcript, check the compaction's two signs: a row with `isCompactSummary` true, and a row whose `parentUuid`
-   is
-   null.
+   is null.
 
 **Draft 6: a subagent quotes the note of its own brief**
 
 1. In `.claude/settings.local.json`, also declare `record.sh tessr system hint --hook claude-code --subagent` on
    `SubagentStart`.
 2. Start a fresh session. Type: `in one message, start three background subagents. The briefs are the lines of
-   briefs.md,
-   one each.` The file holds `Quote word for word any note you got about DEC-1, or say "no note".`, then the same line
-   for
-   `DEC-2` and for `DEC-3`.
-3. For each recorded `SubagentStart` file, compute the draw:
-   `printf %s <agent_id> | sha256sum | cut -c1-2`. An even value draws the hint.
+   briefs.md, one each.` The file holds `Quote word for word any note you got about DEC-1, or say "no note".`, then the
+   same line for `DEC-2` and for `DEC-3`.
+3. For each recorded `SubagentStart` file, compute the draw: `printf %s <agent_id> | sha256sum | cut -c1-2`. An even
+   value draws the hint.
 4. Each subagent that drew it quotes the note that names its own id. Each other one answers `no note`, and its `.out`
-   file
-   is empty.
+   file is empty.
 5. Repeat from step 2 until at least one subagent drew the hint and one did not. With three subagents a try fails one
-   time
-   in four.
+   time in four.
 6. In the transcript, check that each brief stands in a row's `toolUseResult.prompt`, beside its `agentId`.
 
 **Two fixtures should come from the same recordings.** The criteria say "recorded" and the tests do not hold recorded
@@ -393,9 +379,8 @@ data:
 - draft 6's 64 agent ids are made by the test in Claude Code's form. Replace them with 64 `agentId` values from real
   transcripts;
 - draft 4's rows for a compaction, a rewind and the types `last-prompt`, `queue-operation` and `cost-state` hold the
-  fields
-  the contract names. Compare them with the recorded transcript, and record a rewind too: press Escape twice, choose an
-  earlier message, and send another.
+  fields the contract names. Compare them with the recorded transcript, and record a rewind too: press Escape twice,
+  choose an earlier message, and send another.
 
 ## Inferred
 
@@ -404,8 +389,7 @@ data:
 - A test that catches a fault in the prototype should catch the same fault in the real build. The build may be shaped
   otherwise, and some faults will have no counterpart there.
 - `find --follow`: its test asks with a field named `follow`, as ADR-36's list of the tool's fields says. Nothing has
-  yet
-  shown that the test can pass.
+  yet shown that the test can pass.
 
 ## Not covered
 

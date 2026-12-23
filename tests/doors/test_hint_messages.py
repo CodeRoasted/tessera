@@ -92,6 +92,21 @@ def test_a_notice_that_carries_a_report_gives_its_new_pointer(world):
     assert given(world, two_repo(world), REPORT.format(text="read DEC-1")) == ['- DEC-1 "One"']
 
 
+@every_agent
+def test_unresolved_ids_take_no_room_from_the_pointers_of_an_agents_message(world, form):
+    # refs: AC-draft-dfc1fc-3, AC-draft-dfc1fc-4
+    """They leave before the note is fitted (ADR-22.2.6): five long titles stand whole beside twenty ids no Registry
+    granted, whose line, on a typed message, takes the room of some."""
+    repo = local_repo_with(world, entries("dec", "DEC", {n: f"Number {n} " + "long " * 16 + "title" for n in range(1, 6)}),
+                           registries=configuration("messages", ("dec", "DEC")), adopt=("docs/dec",))
+    pointers = "read " + ", ".join(f"DEC-{n}" for n in range(1, 6))
+    crowded = pointers + ", then " + ", ".join(f"DEC-{90_000 + n}" for n in range(20))
+    alone = printed(world, repo, form.format(text=pointers))
+    assert len(lines_of(alone)) == 5, alone
+    assert sum(line.startswith("- DEC-") for line in given(world, repo, crowded)) < 5, "the ids take no room at all"
+    assert printed(world, repo, form.format(text=crowded)) == alone
+
+
 # -- an answer that is missing or partial --------------------------------------------------------------------------
 
 SLOW_DOOR = """import sys, time
