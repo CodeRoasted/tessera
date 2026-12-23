@@ -1,0 +1,169 @@
+--- a/src/tessr/citations/rollout.py
++++ b/src/tessr/citations/rollout.py
+@@ -35,7 +35,7 @@
+ from ..documents.forms import form_key, outline
+ from ..documents.rows import TABLE
+ from ..documents.shapes import ENFORCE_NEW, Sizes, measure, row_sizes
+-from ..foundation.gitio import Git, failed
++from ..foundation.gitio import Git, Memo, remembered
+ from ..registries.entries import Judgement, judge
+ from ..registries.index import DerivedIndex
+ from ..registries.ledger import LedgerHead
+@@ -44,8 +44,9 @@
+ from .baseline import contents_at, plain
+ from .citations import Citation, CitationTable
+ 
+-BASELINES_KEPT = 64
+-_baselines: dict[tuple[str, str, str], str] = {}
++COORDINATES_KEPT = 4
++"""The desired state's commits whose baselines are kept, the least recently asked dropped first."""
++_baselines: Memo[tuple[str, str], _Baselines] = Memo()
+ 
+ JUDGED = "tree"
+ """B when the judged tree stands for the registry's adoption commit (ADR-21.2): it declares the registry under
+@@ -56,29 +57,34 @@
+     return registry.shape is not None and registry.shape.enforce == ENFORCE_NEW
+ 
+ 
+-def _declares_new(data: bytes | None, key: str) -> bool:
+-    if data is None:
+-        return False
+-    try:
+-        document = tomllib.loads(data.decode("utf-8"))
+-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+-        return False
+-    registries = document.get("registries")
+-    declaration = registries.get(key) if isinstance(registries, dict) else None
+-    shape = declaration.get("shape") if isinstance(declaration, dict) else None
+-    return isinstance(shape, dict) and shape.get("enforce") == ENFORCE_NEW
++@dataclass(frozen=True)
++class _Version:
++    """What one version of the configuration says of every registry, read once as plain TOML: the keys it declares, None
++    when it does not parse, which is not read as declaring nothing (A_K, ADR-6.2), and those it declares under
++    `enforce = "new"`."""
++
++    declared: frozenset[str] | None
++    new: frozenset[str]
+ 
++    def declares(self, key: str) -> bool:
++        return self.declared is None or key in self.declared
+ 
+-def _declares(data: bytes | None, key: str) -> bool:
+-    """Whether one version of the configuration declares registry `key`, as A_K reads it (ADR-6.2): a version that
+-    does not parse as TOML is not read as declaring nothing, so it never starts a run of declarations."""
++
++ABSENT = _Version(frozenset(), frozenset())
++
++
++def _version(data: bytes | None) -> _Version:
+     if data is None:
+-        return False
++        return ABSENT
+     try:
+         registries = tomllib.loads(data.decode("utf-8")).get("registries")
+     except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+-        return True
+-    return isinstance(registries, dict) and key in registries
++        return _Version(None, frozenset())
++    if not isinstance(registries, dict):
++        return ABSENT
++    shapes = {key: declaration.get("shape") for key, declaration in registries.items() if isinstance(declaration, dict)}
++    return _Version(frozenset(registries), frozenset(
++        key for key, shape in shapes.items() if isinstance(shape, dict) and shape.get("enforce") == ENFORCE_NEW))
+ 
+ 
+ def baseline(git: Git, coordinate: str | None, key: str, start: str | None = None) -> str:
+@@ -97,10 +103,34 @@
+ 
+ 
+ def _baseline(git: Git, coordinate: str, key: str) -> str:
+-    """`baseline` read from the configuration's first-parent history alone, kept per clone, commit and key."""
+-    slot = (str(git.worktree), coordinate, key)
+-    if slot in _baselines:
+-        return _baselines[slot]
++    """`baseline` read from the configuration's first-parent history alone, walked once per clone and commit for every
++    registry (`_walked`)."""
++    slot = (str(git.worktree), coordinate)
++    walked = _baselines.pop(slot, None)
++    if walked is None:
++        walked = _walked(git, coordinate)
++    _baselines[slot] = walked
++    while len(_baselines) > COORDINATES_KEPT:
++        _baselines.pop(next(iter(_baselines)), None)
++    return walked.of(key)
++
++
++@dataclass(frozen=True)
++class _Baselines:
++    """The baselines of every registry at one commit: `new` for each key its configuration declares under
++    `enforce = "new"`; the commit itself for another key it declares; `JUDGED` for one it does not."""
++
++    coordinate: str
++    tip: _Version
++    new: dict[str, str]
++
++    def of(self, key: str) -> str:
++        return self.new.get(key) or (self.coordinate if self.tip.declares(key) else JUDGED)
++
++
++def _walked(git: Git, coordinate: str) -> _Baselines:
++    """Every registry's baseline from one walk of the configuration's first-parent history, newest first, which parses
++    each version once and stops at the first version that declares none of the keys still sought under `"new"`."""
+     out = git.check("--no-replace-objects", "log", "--first-parent", "--diff-merges=first-parent", "--root", "--raw",
+                     "--no-renames", "--no-abbrev", "-z", "--format=%x01%H %P", coordinate, "--", REGISTRIES_FILE).stdout
+     steps: list[tuple[str, str | None]] = []
+@@ -123,25 +153,22 @@
+                 steps[-1] = (steps[-1][0], new_blob)
+     blobs = git.read_objects(sorted({blob for _, blob in steps if blob is not None})) if steps else {}
+ 
+-    def version(position: int) -> bytes | None:
++    def version(position: int) -> _Version:
+         blob = steps[position][1] if position < len(steps) else None
+         data = blobs.get(blob) if blob is not None else None
+-        return data[1] if data else None
++        return _version(data[1] if data else None)
+ 
+-    run = 0
+-    while run < len(steps) and _declares_new(version(run), key):
+-        run += 1
+-    if run == 0:
+-        found = coordinate if steps and _declares(version(0), key) else JUDGED
+-    elif _declares(version(run), key):
+-        found = parents[steps[run - 1][0]]
+-    else:
+-        found = steps[run - 1][0]
+-    if not failed():
+-        if len(_baselines) >= BASELINES_KEPT:
+-            _baselines.pop(next(iter(_baselines)))
+-        _baselines[slot] = found
+-    return found
++    tip = version(0)
++    sought, found = set(tip.new), {}
++    position = 0
++    while sought:
++        position += 1
++        older = version(position)
++        for key in sought - older.new:
++            oldest = steps[position - 1][0]
++            found[key] = parents[oldest] if older.declares(key) else oldest
++        sought &= older.new
++    return _Baselines(coordinate, tip, found)
+ 
+ 
+ @dataclass(frozen=True)
+@@ -170,10 +197,13 @@
+ def grandfathered_entries(git: Git, index: DerivedIndex, registry: Registry, head: LedgerHead | None,
+                           base: str, judgement: Judgement) -> Grandfathered:
+     """The registry's entries bound or followed in B's tree, judged where B places it (`placed_at`); where B is the
+-    judged tree (`JUDGED`), every entry `judgement`, that tree's, resolves."""
++    judged tree (`JUDGED`), every entry `judgement`, that tree's, resolves. B's configuration is parsed once per request,
++    whatever the number of registries B serves."""
+     if base == JUDGED:
+         return Grandfathered(frozenset(number for number, entry in judgement.entries.items() if entry.resolves), None)
+-    at_base = placed_at(git, registry, plain(contents_at(git, base)[REGISTRIES_FILE]))
++    document = remembered((git.reader_key, "rollout-configuration", base),
++                          lambda: plain(contents_at(git, base)[REGISTRIES_FILE]))
++    at_base = placed_at(git, registry, document)
+     judged = judge(git, at_base, head, CommitTree(git, "baseline", base), index)
+     return Grandfathered(frozenset(number for number, entry in judged.entries.items() if entry.resolves), judged)
+ 
