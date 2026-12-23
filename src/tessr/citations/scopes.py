@@ -23,12 +23,13 @@ from ..foundation.gitio import Git, scope_repository
 from ..foundation.runtime import remove_tree
 from ..foundation.slug import casefold
 from ..foundation.wire import SCOPE_TOO_LONG, ledger_digest
-from ..registries import drafted, ledger, moves as moving
-from ..registries.entries import (BOUND, PENDING, RELEASED, REMOVED, RETIRED, SHALLOW, UNBOUND, Judgement, judge)
+from ..registries import drafted, drafts, ledger, moves as moving
+from ..registries.entries import (BOUND, PENDING, RELEASED, REMOVED, RETIRED, SHALLOW, UNBOUND, EntryState,
+                                  Judgement, judge)
 from ..registries.index import DerivedIndex
 from ..registries.names import NamesJudgement, default_declared, judge_names
 from ..registries.trees import CommitTree
-from . import naming
+from . import identity, naming
 from .resolution import SKIPPED, skipped, unknown_expected
 from .directives import NAME
 from ..foundation.scope import SCOPE
@@ -551,6 +552,7 @@ class Foreign:
     _names: list[NamesJudgement] = field(default_factory=list, repr=False)
     _moves: list[moving.Moves] = field(default_factory=list, repr=False)
     _heads: list[dict[str, ledger.LedgerHead | None]] = field(default_factory=list, repr=False)
+    _trail: list[Trail] = field(default_factory=list, repr=False)
 
     @property
     def tree(self) -> CommitTree:
@@ -615,17 +617,27 @@ class Foreign:
 
     def moves(self) -> moving.Moves:
         """The scope's moves file at its tip: its drafted acts read into its heads (`head`), its section moves only to
-        propose a rewrite (ADR-33.2.4, ADR-33.2.6)."""
+        propose a rewrite (`trail`, ADR-33.2.4, ADR-33.2.6)."""
         if not self._moves:
             self._moves.append(moving.read(self.tree, self.state.as_declared))
         return self._moves[0]
 
+    def trail(self) -> Trail:
+        """The section moves of the scope's moves file, its ids and titles read through the Ledgers' `map` as the
+        scope's own judgement reads them (ADR-6.2)."""
+        if not self._trail:
+            def finals() -> dict[str, str]:
+                return drafts.granted_all(self.state, {key: self.head(key) for key in self.state.registries})
+
+            self._trail.append(Trail(self, self.moves().through(finals), identity.Granted(finals, self.state.as_declared)))
+        return self._trail[0]
+
     def registry_of(self, prefix: str) -> Registry | None:
         return next((registry for registry in self.state.registries.values() if registry.prefix == prefix), None)
 
-    def nodes(self, registry: Registry, entry_id: str, path: str, key: str | None) -> list[str] | None:
-        """The addresses of the Entry `entry_id`'s nodes at the tip, its own included; None when its document holds
-        a form error, which no Address into it resolves past."""
+    def nodes(self, registry: Registry, entry_id: str, path: str, key: str | None) -> dict[str, str] | None:
+        """The titles of the Entry `entry_id`'s nodes at the tip by Address, its own included; None when its document
+        holds a form error, which no Address into it resolves past."""
         judgement = self.judgement(registry)
         data = judgement.data if registry.is_file else self.tree.read(path)
         if data is None:
@@ -633,7 +645,164 @@ class Foreign:
         table = self.index.entry_addresses(registry, data, entry_id, key)
         if table["errors"]:
             return None
-        return [entry_id, *(node[0] for node in table["nodes"])]
+        return {entry_id: table["root"][6], **{node[0]: node[6] for node in table["nodes"]}}
+
+    def entry(self, address: str) -> tuple[Registry, EntryState] | None:
+        """The Entry of `address` where a section of it can resolve at the tip: one whose document the tip holds."""
+        parsed = grammar.parse(address)
+        registry = self.registry_of(parsed.prefix) if parsed is not None else None
+        entry = self.judgement(registry).entries.get(parsed.number) if registry is not None else None
+        return (registry, entry) if entry is not None and entry.declares else None
+
+    def body(self, address: str) -> str | None:
+        """The body hash of the node `address` at the tip, as a `section` line records one (`identity.body_identity`);
+        None for no node of a document."""
+        held = self.entry(address)
+        if held is None:
+            return None
+        registry, entry = held
+        data = self.judgement(registry).data if registry.is_file else self.tree.read(entry.path)
+        if data is not None and entry.key is not None:
+            row = self.index.rows(data, registry).find(entry.key)
+            data = data[row.start:row.end]
+        facts = identity.node_facts(self.git, data, entry.entry_id, registry) if data is not None else None
+        return next((node.body for node in facts or () if node.address == address), None)
+
+
+@dataclass(frozen=True)
+class End:
+    """Where the recorded moves of a section lead: an `address`, or None where they are lost, and `why`."""
+
+    address: str | None
+    why: str
+
+
+@dataclass(frozen=True)
+class Step:
+    """One `section` or `confirm` line: the node at `source` titled `source_title`, with the body `body` (None: not
+    recorded), is the node at `target` titled `target_title` after it; `target` is None for a dropped section.
+    `clashing`: another line of the file gives the same section another target."""
+
+    source: str
+    source_title: str
+    body: str | None
+    target: str | None
+    target_title: str
+    clashing: bool
+
+    @property
+    def leaves(self) -> bool:
+        """Whether the section leaves its Entry."""
+        return self.target is None or self.target.split(".", 1)[0] != self.source.split(".", 1)[0]
+
+
+class Trail:
+    """What the moves file of the scope `view` says of its sections, followed from line to line (ADR-33.2.6). A section
+    is its Address and its title, as R1 to R3 follow it (ADR-6.2): the line after one that gives it `(address, title)`
+    is a later line that starts there. A section renamed or moved with no line breaks the trail, and a trail that breaks
+    or forks proves no Address."""
+
+    def __init__(self, view: Foreign, moves: moving.Moves, granted: identity.Granted) -> None:
+        self.view = view
+        self.granted = granted
+        clashing = {line.number for line, _, _ in moves.conflicts()}
+        self.steps = [self._step(move, line.number in clashing) for line, move in moves.keyed_lines()]
+        self._starting: dict[tuple[str, str], list[int]] = {}
+        for index, step in enumerate(self.steps):
+            self._starting.setdefault((step.source, step.source_title), []).append(index)
+
+    def _step(self, move: moving.SectionMove | moving.Confirmation, clashing: bool) -> Step:
+        if isinstance(move, moving.Confirmation):
+            source, target = move.address, move.address
+        else:
+            source, target = move.source, None if move.target == moving.DROPPED else move.target
+        return Step(source, self.granted(move.source_title), move.source_body, target, self.granted(move.target_title),
+                    clashing)
+
+    def ends(self, address: str, standing: str | None) -> frozenset[End]:
+        """Every End a section cited at `address` can have reached, `standing` its title at the tip, None when none
+        stands there. A Citation does not say which section it meant, so for one that is gone each line that starts or
+        ends at the Address counts; one that stands has moved only where its Entry is retired and a line gives it to
+        another (AC-431). None when no line says so."""
+        if standing is None:
+            starts = [index for index, step in enumerate(self.steps) if address in (step.source, step.target)]
+        else:
+            starts = self._given_away(address, standing, 0)
+        return self._reached(starts)
+
+    def dropped(self, address: str) -> bool:
+        """Whether every line that starts at `address` drops its section."""
+        return all(step.target is None for step in self.steps if step.source == address)
+
+    def rests(self, address: str) -> bool:
+        """Whether a Citation of `address` is verified and no line moves it on, so a rewrite to it is the last."""
+        held = self.view.entry(address)
+        titles = self.view.nodes(held[0], held[1].entry_id, held[1].path, held[1].key) if held is not None else None
+        return titles is not None and address in titles and not self._given_away(address, titles[address], 0)
+
+    def _given_away(self, address: str, title: str, after: int) -> list[int]:
+        """The lines from `after` on that give another Entry the section `title` of the retired Entry of `address`."""
+        held = self.view.entry(address)
+        if held is None or held[1].state != RETIRED:
+            return []
+        return [index for index in self._starting.get((address, self.granted(title)), ())
+                if index >= after and self.steps[index].leaves]
+
+    def _onward(self, index: int) -> list[int]:
+        step = self.steps[index]
+        return [] if step.target is None else [later for later in self._starting.get((step.target, step.target_title), ())
+                                               if later > index]
+
+    def _reached(self, starts: list[int]) -> frozenset[End]:
+        """The Ends of the lines `starts`: each line's is read after those of every line it leads to, all of them later
+        in the file, so a cycle of moves ends."""
+        reachable: set[int] = set()
+        pending = list(starts)
+        while pending:
+            index = pending.pop()
+            if index not in reachable:
+                reachable.add(index)
+                pending += self._onward(index)
+        ends: dict[int, frozenset[End]] = {}
+        for index in sorted(reachable, reverse=True):
+            ends[index] = self._end(index, frozenset().union(*(ends[later] for later in self._onward(index))))
+        return frozenset().union(*(ends[index] for index in starts))
+
+    def _end(self, index: int, onward: frozenset[End]) -> frozenset[End]:
+        """The Ends past the line `index`, `onward` those of the lines that move its section again. The section is where
+        the line puts it when the tip holds its title there, unless a later line took a section of that title away: the
+        one that stands there may be another, and only its body tells, or, where the line records none, that every
+        section taken away stands too."""
+        step = self.steps[index]
+        if step.clashing:
+            return frozenset({End(None, f"two lines give {step.source} \"{step.source_title}\" different targets")})
+        if step.target is None:
+            return frozenset({End(None, f"{step.source} \"{step.source_title}\" was dropped")})
+        found = self._found(step)
+        if found is not None:
+            return onward or frozenset({End(None, f"{step.source} \"{step.source_title}\" moved to {step.target} "
+                                                  f"\"{step.target_title}\", and the tip holds {found} there")})
+        if self._given_away(step.target, step.target_title, index + 1):
+            return onward
+        here = frozenset({End(step.target, f"{step.source} \"{step.source_title}\" moved to {step.target}")})
+        told = (self.view.body(step.target) == step.body if step.body is not None
+                else all(end.address is not None for end in onward))
+        return here if not onward or told else here | onward
+
+    def _found(self, step: Step) -> str | None:
+        """What the tip holds at the target of `step` in place of the section the line put there; None when it holds
+        that section, or the Entry the line names alone."""
+        held = self.view.entry(step.target)
+        if held is None:
+            return "no document"
+        registry, entry = held
+        titles = self.view.nodes(registry, entry.entry_id, entry.path, entry.key)
+        if titles is None:
+            return "a document with a form error"
+        if step.target not in titles:
+            return "no section"
+        title = self.granted(titles[step.target])
+        return None if step.target == entry.entry_id or title == step.target_title else f'"{title}"'
 
 
 CLONE_SETTING = "tessera.scope.{scope}.clone"
@@ -884,7 +1053,7 @@ def verdict(citation: ForeignCitation, view: Foreign, fetched: bool) -> Diagnost
     `E-CITE-NAME-NUMBER` in place of every other verdict; an Address the scope never allocated `E-CITE-UNKNOWN`; an
     allocated Entry the tip does not hold `E-CITE-PENDING`, a released or removed one as locally; a section the tip
     does not hold `E-CITE-SECTION`, or `E-CITE-STALE` with the rewrite, the scope written, where the scope's moves file
-    records where it went. `fetched`: this run fetched the scope, so an Address it does not hold is not one a fetch
+    records where it went (`section_move`). `fetched`: this run fetched the scope, so an Address it does not hold is not one a fetch
     could bring."""
     state = view.state
     parsed = grammar.parse(citation.address)
@@ -911,7 +1080,7 @@ def verdict(citation: ForeignCitation, view: Foreign, fetched: bool) -> Diagnost
                         + (SKIPPED if skipped(registry, counter, parsed.number) else ""),
                         unknown_expected(registry, counter, parsed.number), citation.written,
                         _newer(citation, view, fetched, f"correct it to an address {citation.scope} allocated"))
-    moved = section_move(citation, view, parsed)
+    moved = section_move(citation, view, parsed, registry, entry, fetched)
     if moved is not None:
         return moved
     if entry.state in (RELEASED, REMOVED):
@@ -1022,23 +1191,40 @@ def names_former(names: NamesJudgement) -> tuple[str, ...]:
     return ledger.former_of(names.registry.prefix, head.prefixes)
 
 
-def section_move(citation: ForeignCitation, view: Foreign, parsed: grammar.Address) -> Diagnostic | None:
-    """`E-CITE-STALE` for a section the scope's moves file records as moved (ADR-33.2.6): its rewrite to the new
-    Address, the scope written, which `tessr fix` writes in this repository's text alone; None when no line records
-    the Address, or the section still stands where it is cited."""
+def section_move(citation: ForeignCitation, view: Foreign, parsed: grammar.Address, registry: Registry,
+                 entry: EntryState, fetched: bool) -> Diagnostic | None:
+    """The finding of a section the scope's moves file records as moved (ADR-33.2.6): `E-CITE-STALE` with its rewrite,
+    the scope written, which `tessr fix` writes in this repository's text alone, where every line that can speak of it
+    leads to one Address that is verified; else `E-CITE-SECTION`, with where the lines are lost and no rewrite. None
+    for a section that stands at the tip (ADR-33.2.4), but for the one of a retired Entry given to another (AC-431);
+    where the tip's document holds a form error, so that no section of it can be told gone; and where no line speaks
+    of the Address, or each says it was dropped."""
     if not parsed.segments:
         return None
-    target = None
-    for move in view.moves().sections:
-        if move.source == str(parsed):
-            target = move.target
-    if target is None or target == "-":
+    address = str(parsed)
+    standing = None
+    if entry.path is not None:
+        titles = view.nodes(registry, parsed.entry_id, entry.path, entry.key)
+        if titles is None:
+            return None
+        standing = titles.get(address)
+    trail = view.trail()
+    ends = trail.ends(address, standing)
+    reached = {end.address for end in ends}
+    target = next(iter(reached)) if len(reached) == 1 else None
+    if target is not None and trail.rests(target):
+        new = f"{citation.scope}::{target}"
+        return _refusal("E-CITE-STALE", citation, view, f"{address} moved to {target}, as {citation.scope}'s "
+                        f"{moving.MOVES_FILE} records", new, citation.written, f"rewrite it to {new}: tessr fix",
+                        rewrites=(Rewrite(citation.path, citation.line, citation.start, citation.end,
+                                          citation.written, new),))
+    if standing is not None or not ends or trail.dropped(address):
         return None
-    new = f"{citation.scope}::{target}"
-    return _refusal("E-CITE-STALE", citation, view, f"{parsed} moved to {target}, as {citation.scope}'s "
-                    f"{moving.MOVES_FILE} records", new, citation.written, f"rewrite it to {new}: tessr fix",
-                    rewrites=(Rewrite(citation.path, citation.line, citation.start, citation.end, citation.written,
-                                      new),))
+    return _refusal("E-CITE-SECTION", citation, view, f"{citation.scope}'s {moving.MOVES_FILE} does not prove where "
+                    f"{address} went ({'; '.join(sorted(end.why for end in ends))})",
+                    f"an address of {citation.scope} that holds what you cited", citation.written,
+                    _newer(citation, view, fetched, f"write the address you mean, reading the entry first: tessr brief "
+                           f"{citation.scope}::{parsed.entry_id}"))
 
 
 def name_number(citation: ForeignCitation, view: Foreign, names: NamesJudgement,
