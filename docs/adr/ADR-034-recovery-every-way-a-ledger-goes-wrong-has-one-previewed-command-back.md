@@ -362,7 +362,8 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     breaks otherwise**: a name's release is a line on the Default branch, not recorded yet, and its prose keeps
     the words as plain words; another clone restores the name at once; the line no longer applies, the name reads
     retired on the Default branch, and each of those lines is refused there, by a Ledger act alone.
-  - **`tessr relink --now` is refused `E-RELINK-BOUND` while the Default branch's tree binds the Entry** at its
+  - **Except where ADR-2.2 gives the number to the landed document, `tessr relink --now` is refused
+    `E-RELINK-BOUND` while the Default branch's tree binds the Entry** at its
     recorded locator, its `next:` the same command without `--now`. Recorded before the move lands, the new
     locator leaves the Default branch with a pending Entry and its file an Unregistered file. `--now` serves the
     Entry the Default branch holds pending, a number minted on a branch that never landed.
