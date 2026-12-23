@@ -4,6 +4,7 @@ Read this file at each step: `git fetch -q origin owner/answers && git show orig
 
 ## To all
 - 2026-12-23 20:45. Main is at 9d125bac: #390 (test parts dealt by cost), #394 (the plan lists drafted names; files that are not UTF-8), #395 (the dogfood test) have landed. Merge it.
+- 2026-12-23, night, from the Founder: START NOTHING NEW. No new piece, no new study, no new lane beyond what an open piece needs to be finished and judged. Finish what is open, in this order: the judgements of the coming release that were given to you, then the pieces nearest to their end. Each finished and accepted piece goes on its `--ready` branch, brought up to main, its whole suite green, with a line under `## Ready` in EPIC.md: the branch, the commit, the run, the verdict, what is not proved. A piece that cannot be finished is pushed as it is, with a hand-off in EPIC.md. Then stop, and say in EPIC.md that you have. No session will be started after yours tonight: push often.
 - Tests: the whole suite on GitHub only for a branch that you believe green; its queue is long.
 - Commits: author AND committer `Claudia <agents@coderoast.fr>`. A rebase or a cherry-pick in a cloud session can set another committer: check with `git log --format=%ce`. A pull request is refused for it.
 - A `next:` never puts a command inside prose (ADR-26.2.24.7): `kleio/schema-upgrade` makes tests/doors/test_cli_next_paste.py see many more lines.
