@@ -27,10 +27,31 @@
 ### 2.2. The Ledger alone holds a number
 
 - **A number has a holder once a Ledger row grants it**, and the holder keeps it for good, as in any Registry (ADR-2).
-- **A document that landed and has no row is unrecorded.** The tip of the Default branch holds it as the one candidate
-  that states its number, and it holds nothing yet. No rule reads the history: a verdict is a function of the Judged
-  tree, the ledgers and the Default branch's commit, as before.
-- **A number is free** when no row grants it and the tip holds no candidate that states it.
+- **A number that landed and has no row is unrecorded**, and so is its document. It has no holder yet, and it is not free.
+- **The landings are read since the last recording**, not at the tip alone. Each recording, the Ledger's creation
+  included, writes in its commit's `op` the Default branch's commit it read, R; where the key is newer than the Ledger, R
+  is the commit that declared it. From R to the tip, on first parents, each commit is compared with its first parent, both
+  read under that commit's own configuration (the last one before it that this build can read). A number that a commit
+  brings under a candidate name is unrecorded from there, whatever later deletes the file, excludes it, or changes the
+  folder, the template, the key or the Registry.
+  - **Its document is followed** by the moves git proves, under a name that states the same number. Moved unchanged to a
+    name with another number, before any row, it takes that number, and the first is free again.
+  - **Contested**: two documents state it, in one of those commits or one after the other. The recording grants it to
+    neither, and R stays before the first of them. It is settled when all but one have moved to another number, or by
+    `tessr adopt <path>`, a person's choice, of a document that the tip holds.
+  - **A Registry that drops the key keeps what is due.** `tessr mint` there is refused `E-ENTRY-UNRECORDED` until each
+    unrecorded number has its row.
+  - **The history never chooses a holder.** It says that a number is due; the Ledger alone grants it.
+- **What it costs.** One `git log --first-parent` of additions and deletions from R, limited to the storage path, for each
+  stretch between two changes of the configuration, kept in the Derived index under the tip. With a recording after
+  each landing the stretch is a few commits. Only a Ledger whose commits name an R is read so, never a Registry that
+  counts. The verdict stays a function of the Judged tree, the ledgers and the Default branch's commit.
+- **What it does not see**, all before the recording:
+  - a landing that a forced push dropped;
+  - a landing whose file was deleted, then hidden by a `git pull` and `git push` that made another line of commits the
+    first-parent one;
+  - a number that its document left by an unchanged move to another number.
+- **A number is free** when no row grants it and it is not unrecorded.
 
 ### 2.3. What `check` and the commit hook say
 
@@ -38,16 +59,20 @@
 |---|---|
 | its number is free, and no other candidate of the tree states it | passes in every tree, with `notice[given]`; its citations in that tree resolve |
 | it is unrecorded | on the Default branch's own commit, `E-ENTRY-UNRECORDED`, its `next:` `tessr sync`; in any other tree, `notice[given]` |
+| `n` is unrecorded and its document has left the Default branch, or is no candidate there any more | on the Default branch's own commit, `E-ENTRY-UNRECORDED` at its last path, naming the commit that brought it and the one that took it away; in another tree, nothing, unless it states `n` |
 | `n` is unrecorded, this branch's history holds its document, and the tree has it no more at that path, or no more as a candidate | `E-ENTRY-UNRECORDED` in every tree: record it first |
-| a row grants `n` to another document, or another document is unrecorded with it | `E-ENTRY-TAKEN` at the file, naming that document |
-| `n` is free, or unrecorded twice at the tip, and two candidates of the tree state it | `E-ENTRY-TAKEN` at each |
+| a row grants `n` to another document, or another document is unrecorded with it, gone or not | `E-ENTRY-TAKEN` at the file, naming that document |
+| `n` is free or contested, and two candidates of the tree state it | `E-ENTRY-TAKEN` at each |
 | `n` landed after this branch was made, and the tree has no candidate for it | nothing; a Citation of it is refused `E-CITE-PENDING`, as for a row that has not reached the branch |
 | it states 0, as `0000-my-feature.md` | in the working tree, and staged on a branch other than the Default branch: `notice[given]`, it waits for its number. Staged on the Default branch, and in every commit tree: `E-FORM-NAME`, its `next:` the rename to the number it was given |
 
-- **The third row is what keeps a number from getting lost before its row.** A pull request that deletes, renames or
+- **The fourth row keeps a number from getting lost before its row.** A pull request that deletes, renames or
   replaces an unrecorded document is refused, and so is one that changes the path, the template, the exclusions or the
   key of its Registry so that it is no candidate. "This branch's history" is read as it is to tell a pending Entry from
-  an unbound one.
+  an unbound one. A branch made before the landing is green, and so is a push that skips the check: the third row sees
+  them once they are on the Default branch.
+- **On a branch, the `next:` of `E-ENTRY-UNRECORDED` begins with what its author can do**: `wait until <the Default branch>
+  records it, then merge that branch and run this check again; whoever may push there records it now: tessr sync`.
 - **Where the tip binds a recorded Entry comes first.** For such a Registry, a tree that holds the document at the path
   where the Default branch's tip binds it, a move followed, binds it there, and never reads a new file at the old path as
   that Entry.
@@ -64,22 +89,32 @@
 - **A document that landed under a wrong number** is corrected in one pull request once it is recorded: `tessr retire
   <id> --force --reason "<text>"`, and the rename to a free number. The file is then the new number's document, not a
   moved Tombstone. The wrong number stays taken.
+- **A recorded document that is reverted, then lands again.** The revert retires it (`tessr retire <id> --force`). A tree that
+  brings a file back at a retired number of the Registry gets `notice[given]`: `<id> is retired; if this is its document,
+  once it has landed: tessr ledger restore <id>; if it is another, rename it to the number it was given`. The restore is
+  refused before that landing (ADR-34.2.3).
 
 ### 2.4. Who records, and when
 
 - **`tessr adopt --landed [--at <commit>] [--plan]`** fetches, then grants each unrecorded document of such registries its
-  number, in one push. It reads the commit named, which the Default branch must contain, else that branch's tip. The row
-  is an adoption's, with the path and the blob of the commit read. It also records the moves git proves there for those
-  registries. It records no drafted act, no ending and nothing of another Registry (RUL-209), and writes no file. A number
-  that two documents of that commit state is granted to neither, and the command exits 1.
+  number, in one push. It reads up to the commit named, which the Default branch must contain, else up to that branch's
+  tip, each commit under its own configuration. The row is an adoption's, with the path and the blob of the last commit
+  that held the document: one that is gone gets its row too, and is then unbound, for a person to put back or retire. It
+  also records the moves git proves there for those
+  registries. It records no drafted act, no ending and nothing of another Registry (RUL-209), and writes no file. A contested
+  number is granted to neither, and the command exits 1.
 - **`tessr sync` does the same at the tip**, beside what it does today. No other command records a landing: a mint in
   another Registry reads and writes what it did.
-- **A job on each push to the Default branch** runs `tessr adopt --landed --at <the pushed commit>`, then the check. Its
-  token may write the repository's contents. It runs no code of a pull request. Because each push records its own
-  commit, the first of two quick landings gets the number, in whatever order the jobs run.
+- **A job on each push to the Default branch** runs `tessr adopt --landed --at <the pushed commit>`, then the check,
+  whatever the recording answered. Its token may write the repository's contents. It runs no code of a pull request. Because each push records its own
+  commit, the first of two quick landings gets the number, in whatever order the jobs run. A push made with a run's own
+  token may start no job, and a run may fail: what is left waits for the next job that succeeds, so the workflow can also
+  be started by hand and by a schedule. **The job is the owner's option**, for the reason section 3 gives.
 - **Without that job**, the Default branch's check is red after a landing until somebody who may push runs `tessr sync`.
   Pull requests are not red for it.
 - **The check of a pull request stays read-only** and runs unchanged from a fork (ADR-14).
+- **In a tree that drafts, neither command records**: `tessr sync` prints the validation there. It runs from a tree that
+  does not draft.
 - **In Local mode**, `tessr sync` records from the clone's own Default branch.
 - **A repository where every branch drafts** (`policy.draft = "all"`) records in its validations alone: `--landed` is
   refused `E-DRAFT-SHARED` there (RUL-186).
@@ -112,19 +147,22 @@
   open pull request would let anyone who opens one spend a number.
 - **Red on the Default branch, a notice elsewhere.** Silent, a landing with no job would stay unrecorded for months. Red
   everywhere, one landing would stop every other author, for something none of them can repair.
-- **A job of its own, beside the gate.** RUL-209 refused a writer that records endings at once, since their delay changes
-  no verdict. Here the delay is the one time when a number is not protected.
-- **What breaks if this is wrong**: a landed number that leaves the Default branch past the check before its row is
-  written is free, and the next document takes it, with no finding.
+- **The job is a path RUL-209 did not choose, and the owner decides on it.** RUL-209.5 rejects a workflow on the push to the
+  Default branch as "a new privileged path that writes the Ledger with no review at that moment". That is true of this
+  job. What can be said for it: the row states what the merge already decided, a number and a path, and
+  chooses nothing, since a contested number is left to a person; and it narrows the one time when a number can be lost,
+  where an ending's delay changes no verdict. **Without the job the design stands**: every rule of section 2 holds, a
+  person runs `tessr sync` after a landing, and the three cases section 2.2 does not see last until he does.
+- **What breaks if this is wrong**: a landing that none of the commits since the last recording shows leaves its number
+  free, and the next document takes it, with no finding.
 
 ## 4. Consequences
 
 - **Every way a number can still name two documents:**
-  1. **Before the recording only.** A landed document leaves the Default branch by a forced push, or by a change merged or
-     pushed past its red check, and another document lands with its number. With the job, only a forced push that
-     comes before the job, or a job that failed.
-  2. **Before the recording only, and without the job.** Two documents land with one number, and the owner keeps the
-     second. What cited the first in the meantime now cites the second.
+  1. **Before the recording only**, one of the three cases section 2.2 does not see, and another document lands with the
+     number. With the job, it must come before the job that would have recorded the landing.
+  2. **Before the recording only.** Two documents land with one number, and a person gives it to the second. What cited
+     the first in the meantime now cites the second.
   3. A document is replaced in place, under the same path. It is read as the same Entry, as in any Registry. Where a name
      is the number alone, git's own conflict is the guard between two branches.
   4. A person answers `tessr relink` for another document. The line is in the diff.
@@ -144,8 +182,9 @@
 ## 5. Alternatives rejected
 
 - **The landing holds the number, read from the Default branch's history.** An ordinary pull and push reverses the order
-  of two landings; a changed folder or template hides one; another repository, which holds the tip alone, cannot read
-  it.
+  of two landings, and would change the holder; another repository, which holds the tip alone, cannot read it.
+- **An unrecorded number read at the tip alone.** A push that deletes the document, or a change of configuration merged on
+  an old green, leaves a green tip and a free number.
 - **The Ledger first, by a maintainer's `tessr adopt` on each pull request.** The strongest promise. It asks of a person,
   for each document, what a job does a minute later, and holds the contributor's pull request red until then.
 - **A robot that reserves the number when the pull request opens.** It needs a credential that writes, in a job started by
@@ -176,3 +215,5 @@
 - AC-draft-a47165-14 — A repository that declares no numbers_from sees no change and pays nothing
 - AC-draft-a47165-15 — tessr adopt --landed records the given numbers of the commit it is told, and nothing else
 - AC-draft-a47165-16 — A branch older than a landing is not refused for it, and a number that a rebase merge shows only between its commits is not taken
+- AC-draft-a47165-17 — A given number that landed and left the Default branch before its recording is seen from the commits since the last one, each under its own configuration
+- AC-draft-a47165-18 — A recorded document reverted, then landed again, is led back to its own number
