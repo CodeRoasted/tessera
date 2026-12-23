@@ -82,8 +82,11 @@ alone on both.
 
 The 84 new tests alone, on the code as delivered: `9 failed, 75 passed in 650.54s`.
 
-Reached at 15:47 UTC: 1951 passed, 9 failed, 2 skipped, of 9 735 (20 %). **The rest did not run,**
+Reached at 15:47 UTC: 1957 passed, 9 failed, 2 skipped, of 9 735 (20 %). **The rest did not run,**
 so other tests that `main` holds may fail too. Every failure met is in the table.
+
+I then ended that run, and ran the 60 existing test files that call the git door or name its commands (1 201 tests):
+371 passed and 2 failed when I stopped it.
 
 ## 2. The contract, clause by clause
 
