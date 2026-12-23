@@ -32,6 +32,14 @@ def provisional_of(prefixes: tuple[str, ...], text: str) -> str | None:
     return text if match is not None and match.group("prefix") in prefixes else None
 
 
+def settled(data: bytes, finals: dict[str, str], declared: Callable[[str], str]) -> bytes:
+    """`data` with every Provisional id `finals` gives a final id replaced by it, wherever it stands, one written in a
+    former prefix read by `declared`: what a draft file and the final file a stopped sync wrote of it are compared as."""
+    return re.sub(rb"(?<![A-Za-z0-9_-])" + _PROVISIONAL.pattern.encode("ascii") + rb"(?![A-Za-z0-9_-])",
+                  lambda found: finals.get(declared(found[0].decode("ascii")), found[0].decode("ascii")).encode("ascii"),
+                  data)
+
+
 def granted(registry: Registry, head: LedgerHead | None) -> dict[str, str]:
     """The grants the `map` file of `registry`'s ledger head records, Provisional id -> final id, each side read with a
     former prefix of the registry as its declared one (ADR-1.2, ADR-2.2), so a prefix change orphans no recorded
