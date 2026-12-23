@@ -25,7 +25,7 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 | Piece | Design | Review | Tests | Prototype | Judge |
 |---|---|---|---|---|---|
 | `binding` (ninth, added) | the promise: descent, then evidence; stops 5 of 11,199 real edits, 4 rightly; evidence, not a contract | settled on paper | none, by the owner | none | closed: `contract/number-names-document` takes its evidence |
-| `nested` (tenth, asked by the owner) | `defects-2.md` 7: `owning_registry` takes the innermost registry; from `main`, alone | | starting | | then `epic/adoption--ready-nested` |
+| `nested` (tenth, asked by the owner) | `defects-2.md` 7: `owning_registry` takes the innermost registry; from `main`, alone | | 31, 13 red | building | then `epic/adoption--ready-nested` |
 | `first-minute` | yes, choose or no, three bars, each printed | settled | 143, 129 red | building | will use the holdout |
 | `given-number` | the Ledger alone holds; a maintainer runs `tessr sync` after the merge (owner, answer 3) | settled, two rounds | 127, being brought to answer 3 | building | |
 | `address-citation` | declared URL templates, a link edge | settled | 105, 103 red | building | |
@@ -81,6 +81,10 @@ The owner's side answers in `git show origin/owner/answers:ANSWERS.md` (fetch `o
 2. The drafts of `site-links`, whose mint the session refused. **Answered: leave the text, minted nowhere.**
 3. A job that records a landed number. **Answered: not now.** `given-number` is designed around a maintainer's `tessr sync`
    after the merge; the job is written as an alternative, with its risk.
+
+4. **Nested registries: the innermost, with one exception?** A file that only the outer registry includes (`include`,
+   `ADR-26.2.26.3`) lies in the inner folder and belongs to the outer today. "Innermost" alone would refuse it.
+   Recommendation, and what is being built: innermost, unless only an outer registry includes the path.
 
 ## Next step
 
