@@ -13,3 +13,4 @@ retire	AC-89	0		A published document meets it, and no test can: a measurement is
 retire	AC-205	0		A published document meets it, and no test can: a measurement is no criterion
 retire	AC-262	0		A published document meets it, and no test can: a measurement is no criterion
 retire	AC-508	0		The keys inherit and default are not wanted: no field needs them
+confirm	ADR-29.2.1	One object reader per request and replace view	One object reader per request	30d57fafec67bf2e075aecbf9b535a1d49197701

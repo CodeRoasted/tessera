@@ -475,7 +475,7 @@ def _declares(worktree: Path) -> bool:
 
 def _committed(worktree: Path) -> bool:
     """Whether `worktree`'s `HEAD` commit holds the configuration file."""
-    return Git(worktree).run("cat-file", "-e", f"HEAD:{REGISTRIES_FILE}").returncode == 0
+    return Git(worktree).run("rev-parse", "--verify", "--quiet", f"HEAD:{REGISTRIES_FILE}").returncode == 0
 
 
 def clones_below(folder: Path) -> list[str] | None:

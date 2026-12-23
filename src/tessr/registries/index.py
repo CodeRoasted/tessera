@@ -2,7 +2,8 @@
 never pushed, never the source of truth. `<build>` is the build digest (`build_digest`), so a record is read
 only by the build that wrote it (ADR-6.2), and within the build every record is keyed by everything else its value
 depends on (judged commit, locators, form and declaration), so a changed input reads as a miss and is recomputed,
-never patched; deleting the directory changes no answer, only latency.
+never patched; deleting the directory changes no answer, only latency. The digest of each object view that a
+record was read through is in every key but those of the kinds made from texts alone (`FROM_TEXTS`).
 
 Record kinds:
 - `walks`: per registry storage path, locator set and judged-tree slot, the move-following tracks at
@@ -62,6 +63,7 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import copy
 import hashlib
 import json
 import os
@@ -77,13 +79,17 @@ from typing import Any, Callable, Iterator
 
 from ..documents.forms import DocumentForm, FormError, form_key, node_table
 from ..documents.rows import FileRow, RowTable, read_rows
-from ..foundation.gitio import failed, remembered
+from ..foundation.gitio import Git, failed, remembered
 from ..foundation.runtime import read_bytes, rename, replace
 from ..foundation.wire import build_digest, canonical_json
 from .history import Track
 
 INDEX_DIR = "index"
 TEMPORARY_SUFFIX = ".tmp"
+FROM_TEXTS = frozenset({"nodes", "rows", "node-facts", "row-facts", "lineage", "citations", "scope", "names",
+                        "declarations", "sizes", "anchors", "heading-anchors", "words", "prose", "evidence"})
+"""The kinds of record made from texts alone, each with its id or its digest in the key. Every other kind's key also
+holds the digest of each object view it was read through (ADR-29.2.5), so a kind missing here is computed again, and never wrong."""
 PRUNE_PREFIX = ".prune-"
 PRUNED_FILE = "PRUNED"
 PRUNE_AGE_SECONDS = 30 * 86400
@@ -161,6 +167,8 @@ class RecordCache:
         self._requested: Counter[int] = Counter()
         """The bytes each request holds, by request, for the requests that still hold one."""
         self._lock = threading.Lock()
+        self.directory: tuple[int, int] | None = None
+        """The identity of the index directory these records came from (`DerivedIndex.begin_request`)."""
         self._begun: int | None = None
         """The request begun last on this cache."""
 
@@ -252,16 +260,19 @@ class DerivedIndex:
     `persist` false: a view that reads the records and writes none, its reads included, for a computation that must
     leave the clone's runtime state unchanged (`tessr ledger reset --plan` R2); it caches nothing.
     `cache_bytes` is the record cache's budget (the engine's index: `RECORD_CACHE_BYTES` unless
-    `TESSR_RECORD_CACHE_BYTES` says)."""
+    `TESSR_RECORD_CACHE_BYTES` says). `through`, the repositories whose object views its records are read through
+    (`_keyed`); none, an index opened for no repository."""
 
-    def __init__(self, runtime_dir: Path, persist: bool = True, cache_bytes: int = 0, build: str | None = None):
+    def __init__(self, runtime_dir: Path, persist: bool = True, cache_bytes: int = 0, build: str | None = None,
+                 through: tuple[Git, ...] = ()):
         self.runtime_dir = runtime_dir
+        self.through = through
         self.build = build_digest() if build is None else build
         self.folder = runtime_dir / INDEX_DIR
         self.root = self.folder / self.build
         self.persist = persist
         self.cache = RecordCache(cache_bytes if persist else 0)
-        self._directory = self._identity()
+        self.cache.directory = self._identity()
         # The background half of the last `prune`, which `clear` waits for: it writes under the build's directory.
         self._pruning: threading.Thread | None = None
 
@@ -277,14 +288,28 @@ class DerivedIndex:
         or replaced since the cache last saw it; whether it did."""
         self.cache.begin()
         identity = self._identity()
-        if identity == self._directory:
+        if identity == self.cache.directory:
             return False
         self.cache.clear()
-        self._directory = identity
+        self.cache.directory = identity
         return True
 
     def reading(self) -> "DerivedIndex":
-        return DerivedIndex(self.runtime_dir, persist=False, build=self.build)
+        return DerivedIndex(self.runtime_dir, persist=False, build=self.build, through=self.through)
+
+    def _keyed(self, kind: str, key: dict[str, Any]) -> dict[str, Any]:
+        """`key` with the digest of each object view this index's records are read through, unless `kind` is made from
+        texts alone (`FROM_TEXTS`)."""
+        if kind in FROM_TEXTS or not self.through:
+            return key
+        return {**key, "views": sorted({git.view().digest for git in self.through})}
+
+    def read_through(self, *repositories: Git) -> "DerivedIndex":
+        """This index, its directory and its cache, for records read through the object views of `repositories`, a
+        Scope's store for one, in place of its own."""
+        index = copy.copy(self)
+        index.through = repositories
+        return index
 
     def _file(self, kind: str, encoded: bytes) -> Path:
         return self.root / kind / f"{hashlib.sha256(encoded).hexdigest()}.json"
@@ -292,6 +317,7 @@ class DerivedIndex:
     def get(self, kind: str, key: dict[str, Any], decode: Callable[[Any], Any] = freeze) -> Any:
         """The record's value, immutable: from the cache, or read and `decode`d (by default frozen) and cached. A
         record read from disk has its modification time set to now, unless this is a view that writes nothing."""
+        key = self._keyed(kind, key)
         slot = (kind, canonical_json(key))
         cached = self.cache.get(slot)
         if cached is not None:
@@ -316,6 +342,7 @@ class DerivedIndex:
         the index did not hold is then told to what `deriving` set (ADR-3.4)."""
         if not self.persist or failed():
             return
+        key = self._keyed(kind, key)
         encoded = canonical_json(key)
         path = self._file(kind, encoded)
         data = canonical_json({"key": key, "value": value}) + b"\n"
@@ -334,7 +361,7 @@ class DerivedIndex:
         since this index opened (the engine running). The cache adopts the directory it creates, so the next request
         that finds it gone again empties the cache."""
         directory.mkdir(parents=True, exist_ok=True)
-        self._directory = self._identity()
+        self.cache.directory = self._identity()
 
     def sweep_temporaries(self) -> None:
         """Delete the temporary files a killed writer left under the build's directory; only the engine writes
@@ -438,7 +465,7 @@ class DerivedIndex:
         if self.root.exists():
             self.root.unlink()
         self.cache.clear()
-        self._directory = self._identity()
+        self.cache.directory = self._identity()
 
     # -- walks ---------------------------------------------------------------------------------------
 
@@ -530,7 +557,7 @@ class DerivedIndex:
 
     def row_history(self, commit: str, path: str, registry, cut: str) -> list[str] | None:
         """Every row key the file at `path` held on the first-parent history of `commit`, `commit` itself included,
-        as this clone reads that history (`cut`, the digest of its shallow and grafts files): a fold over the chain,
+        as this clone reads that history (`cut`, the digest of its object view): a fold over the chain,
         so the record of a commit is a function of the commit, and of the cut."""
         return self.get("row-history", self.row_history_key(commit, path, registry, cut))
 

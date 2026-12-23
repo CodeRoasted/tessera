@@ -45,7 +45,7 @@ from .baseline import contents_at, plain
 from .citations import Citation, CitationTable
 
 BASELINES_KEPT = 64
-_baselines: dict[tuple[str, str, str], str] = {}
+_baselines: dict[tuple[str, str, str, str], str] = {}
 
 JUDGED = "tree"
 """B when the judged tree stands for the registry's adoption commit (ADR-21.2): it declares the registry under
@@ -97,11 +97,11 @@ def baseline(git: Git, coordinate: str | None, key: str, start: str | None = Non
 
 
 def _baseline(git: Git, coordinate: str, key: str) -> str:
-    """`baseline` read from the configuration's first-parent history alone, kept per clone, commit and key."""
-    slot = (str(git.worktree), coordinate, key)
+    """`baseline` read from the configuration's first-parent history alone, kept per clone, object view, commit and key."""
+    slot = (str(git.worktree), git.view().digest, coordinate, key)
     if slot in _baselines:
         return _baselines[slot]
-    out = git.check("--no-replace-objects", "log", "--first-parent", "--diff-merges=first-parent", "--root", "--raw",
+    out = git.check("log", "--first-parent", "--diff-merges=first-parent", "--root", "--raw",
                     "--no-renames", "--no-abbrev", "-z", "--format=%x01%H %P", coordinate, "--", REGISTRIES_FILE).stdout
     steps: list[tuple[str, str | None]] = []
     parents: dict[str, str] = {}
@@ -244,17 +244,12 @@ def grandfathered_citations(git: Git, index: DerivedIndex, state: DesiredState, 
     if not blamed:
         return out
     keep = set(blamed)
-    paths = {citation.path for citation in blamed}
     judge_ = identity.CitationJudge(git, index, state, heads, judge_tree)
     head_table = None
-    contents: dict[str, bytes] = {}
     if tree.kind in ("index", "worktree") and tree.commit is not None:
         head_table = judge_.table(CommitTree(git, "HEAD", tree.commit))
-    if tree.kind == "index":
-        found = git.read_objects(sorted({table.blobs[path] for path in paths}))
-        contents = {path: found[table.blobs[path]][1] for path in paths if found.get(table.blobs[path])}
     attributor = identity.Attributor(git, index, state.prefixes(), judge_.shallow)
-    attributions = attributor.at_tree(tree, table.restricted(lambda citation: citation in keep), head_table, contents,
+    attributions = attributor.at_tree(tree, table.restricted(lambda citation: citation in keep), head_table,
                                       keep=lambda citation: True)
     carried = attributor.carried(tree, table, head_table, attributions, judge_.moved(tree))
     ancestry: dict[tuple[str, str], bool] = {}

@@ -356,9 +356,8 @@ def judge_names(git: Git, state: DesiredState, head: LedgerHead | None, tree: Tr
     gone = {name for name in held_absent if bindings[name].state == ACTIVE and name in judgement.seen}
     landing = gone & default_declared(git, state, registry) if gone else set()
     if landing:
-        base = git.run("merge-base", tree.commit, state.coordinate) if tree.commit is not None else None
-        judgement.default_names = frozenset(landing - declared_at(
-            git, base.text.strip() if base is not None and base.returncode == 0 else None, registry))
+        base = git.merge_base(tree.commit, state.coordinate) if tree.commit is not None else None
+        judgement.default_names = frozenset(landing - declared_at(git, base, registry))
     by_number: dict[int, list[str]] = {}
     for bound in bindings.values():
         by_number.setdefault(bound.number, []).append(bound.name)
@@ -433,7 +432,7 @@ def names_seen(git: Git, registry: GlobalRegistry, tree: Tree, index: DerivedInd
             key = {"tips": list(tips), "path": path, "column": registry.column, "aliases": registry.aliases}
             cached = index.get("name-history", key)
             if cached is None:
-                out = git.check("--no-replace-objects", "log", "--full-history", "--diff-merges=first-parent", "--root",
+                out = git.check("log", "--full-history", "--diff-merges=first-parent", "--root",
                                 "--raw", "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", *tips, "--",
                                 path).stdout
                 blobs = sorted({record.new_blob for record in parse_raw(out)
@@ -465,7 +464,7 @@ def registries_seen(git: Git, tree: Tree, index: DerivedIndex, head: LedgerHead 
         key = {"tips": list(tips), "path": REGISTRIES_FILE, "registries": True}
         cached = index.get("name-history", key)
         if cached is None:
-            out = git.check("--no-replace-objects", "log", "--full-history", "--diff-merges=first-parent", "--root",
+            out = git.check("log", "--full-history", "--diff-merges=first-parent", "--root",
                             "--raw", "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", *tips, "--",
                             REGISTRIES_FILE).stdout
             blobs = sorted({record.new_blob for record in parse_raw(out)

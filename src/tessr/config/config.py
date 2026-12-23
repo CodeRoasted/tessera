@@ -1711,7 +1711,7 @@ def worktree_files(git: Git, data: bytes | None) -> dict[str, bytes]:
     """The working tree's configuration file, by path, from the bytes read at its path, None when no file is there:
     refused `E-CONFIG-SOURCE` then, its `next:` read from what `git`'s `HEAD` commit holds (ADR-37.2.1)."""
     if data is None:
-        held = git.run("cat-file", "-e", f"HEAD:{REGISTRIES_FILE}").returncode == 0
+        held = git.run("rev-parse", "--verify", "--quiet", f"HEAD:{REGISTRIES_FILE}").returncode == 0
         raise fail("E-CONFIG-SOURCE", REGISTRIES_FILE, "the configuration file is absent from the working tree",
                    "a file", "nothing", RESTORE_NEXT if held else UNDECLARED_NEXT, path=REGISTRIES_FILE)
     return {REGISTRIES_FILE: data}
@@ -2146,7 +2146,7 @@ def merge_first(git: Git, remote: str, branch: str) -> str:
     head = git.resolve("HEAD")
     if head is not None and git.is_ancestor(tip, head):
         return ""
-    unrelated = head is not None and git.run("merge-base", tip, head).returncode != 0
+    unrelated = head is not None and git.merge_base(tip, head) is None
     return (f"git merge --no-edit {'--allow-unrelated-histories ' if unrelated else ''}"
             f"{operand(f'{remote}/{branch}')} && ")
 
@@ -2181,10 +2181,10 @@ def cleared_on(git: Git, remote: str, branch: str) -> str | None:
     """The newest first-parent commit of the default branch `branch` that deleted the configuration file, read while
     its tip holds none: the clear that commit landed (ADR-26.2.22), which a tree still declaring a configuration has
     not taken. None when the default branch has no commit or never held the file."""
-    ref = source_ref(branch, remote)
-    if git.resolve(ref) is None:
+    tip = git.resolve(source_ref(branch, remote))
+    if tip is None:
         return None
-    found = git.run("log", "--first-parent", "-1", "--format=%H", "--diff-filter=D", ref, "--", REGISTRIES_FILE)
+    found = git.run("log", "--first-parent", "-1", "--format=%H", "--diff-filter=D", tip, "--", REGISTRIES_FILE)
     return found.text.strip() or None
 
 

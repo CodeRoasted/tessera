@@ -1713,6 +1713,7 @@ def serve(worktree: Path, ready: int | None = None, serving: Callable[[], None] 
     def prepared() -> None:
         service.index.sweep_temporaries()
         service.index.prune(started)
+        service.renew_views()
 
     return _serve(service, settings, "clone", prepared, ready, serving, session=session)
 
