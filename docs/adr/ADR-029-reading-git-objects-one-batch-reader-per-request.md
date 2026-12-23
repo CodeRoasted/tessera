@@ -346,10 +346,12 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   `show`. The table of git commands (section 2.3) says of each command whether it runs in the view or in the clone. One
   function starts git and reads that table, and it refuses a command that the table does not name. `HEAD` or a branch
   does not resolve in the view, so the engine turns a name into its id first.
-- **Text not yet committed is blamed there too, as a commit.** The engine writes the commit in a folder of its own,
-  which git reads beside the store, and then deletes the folder. The commit's tree is the index's, with the judged text
-  of each file. Its parents are the commit of `HEAD` and those that `MERGE_HEAD` names. A line that git credits to it is
-  the Judged tree's.
+- **Text not yet committed is blamed there too, as a commit.** The engine writes the commit, its trees and its blobs in
+  a folder of their own, which git reads beside the store, and then deletes the folder. The commit's tree is the
+  index's, with the judged text of each file. A file that a merge leaves unresolved, and that is not judged, stays in it
+  with the first version that the index holds: were it absent, git would take a new file of the same text for that file
+  renamed. The commit's parents are the commit of `HEAD` and those that `MERGE_HEAD` names. A line that git credits to
+  it is the Judged tree's. In a repository with no commit yet, every line is, and git is not asked.
 - **Every other command runs in the clone, with `--no-replace-objects`**, since it needs the index, the working tree, a
   ref or a remote. `diff-index` also takes `--ignore-submodules=none`: no other setting changes what it says of the
   index.
@@ -360,20 +362,22 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   finds. It writes each view at its first use, in a folder beside, then renames it into place: `tessera/view/<digest>/`
   in the worktree's git directory, the digest of its files. A view never changes: other bytes in `shallow` or
   `info/grafts` make another one. Its files name no path of the machine, so two clones have the same digest.
-- **Each key holds the view's digest unless its kind is listed**, in the Derived index and in memory. The list names the
-  kinds made from texts alone, each with its id or digest in the key. The view does not make an answer true for ever:
-  one given while `shallow` cut the history is wrong once `git fetch --unshallow` has run. So a kind that its author
-  forgets to list costs time, and is never wrong.
-- **`merge-base` is asked for every base** (`--all`), and the engine takes the newest, then the smallest id. Of several,
-  git alone names one or another as a commit-graph comes or goes.
+- **Each key holds the digest of each view that the record was read through, unless its kind is listed**, in the Derived
+  index and in memory. The list names the kinds made from texts alone, each with its id or digest in the key. The view
+  does not make an answer true for ever: one given while `shallow` cut the history is wrong once `git fetch --unshallow`
+  has run. So a kind that its author forgets to list costs time, and is never wrong.
+- **Where the engine asks for a base, it asks `merge-base` for all of them** (`--all`), and takes the one with the
+  latest committer date, then the smallest id. Of several, git alone names one or another as a commit-graph comes or
+  goes.
 - **A partial clone.** The view names no remote, so git cannot fetch there: a command that lacks an object fails, or
   says `missing`. Where the clone has a promisor remote, the engine then runs the same command in the clone, which
   fetches, drops its output, and asks the view again. There a request can start a second reader, in the clone.
 
 **What the view does not cover**: the program `git` itself, replaced or found by another `PATH`; what the object stores
-hold, a commit-graph and the stores that `objects/info/alternates` names included; and a view rewritten while the engine
-runs. Each takes the rights of the account that runs `tessr`. A pull request brings none of them, unless the pipeline's
-`PATH` names a folder of the checkout, where it can replace any program.
+hold, with their commit-graph, and what the stores that `objects/info/alternates` or `GIT_ALTERNATE_OBJECT_DIRECTORIES`
+names hold; and a view rewritten while the engine runs. Each takes the rights of the account that runs `tessr`. A pull
+request brings none of them, unless the pipeline's `PATH` names a folder of the checkout, where it can replace any
+program.
 
 **After an upgrade, no record of an earlier build is read.** An earlier build may have written one under a replace ref
 or a setting. The index holds the records of one build under its digest (AC-295), so a new build starts with none. It
@@ -410,7 +414,8 @@ no part of the index and stays.
   setting changed and put back while git reads. In a clone that holds every object, no command needs one more process.
 - **A commit for the text not yet committed, not `blame --contents`.** That option needs `HEAD`, `MERGE_HEAD`, the index
   and a working tree, and converts the text again by the attributes it finds. The commit needs objects alone. It gave
-  the same commit for each line in 6 672 blames of random edits, renames and merges (git 2.56.1).
+  the same commit for each line in 7 664 blames of random edits, renames and merges, some with unresolved files (git
+  2.56.1).
 - **The digest by default, not in every key.** In every key, each fetch that moves a Scope's tip would have all its
   documents parsed again, since its `shallow` names that tip.
 
@@ -508,7 +513,7 @@ Inferred from the census of section 1, each `git cat-file` counted as one reader
 
 ## 6. Acceptance criteria
 
-- AC-306 — A request reads each object store through at most one git cat-file --batch, started at its first read and ended with it
+- AC-306 — A request reads each object store of a clone that holds every object through at most one git cat-file --batch, started at its first read and ended with it
 - AC-307 — A batch read that fails, stops early or answers out of protocol makes the request answer E-GIT, never an answer
 - AC-308 — A question that one line of git cat-file --batch cannot carry is read outside the batch, and the batch's later answers stay aligned
 - AC-draft-81b0f7-1 — No setting and no replace ref changes what tessr remembers of a git object
