@@ -7,6 +7,10 @@ file of the clone and of the remote."""
 
 from __future__ import annotations
 
+import os
+
+import pytest
+
 from support.drafted import (DECISIONS_REF, LEXICON_REF, drafted_fixture, every_ref, findings, moves_lines, second)
 from support.paste import paste_defects
 from support.restore import land, names, refused
@@ -189,3 +193,35 @@ def test_a_sync_rewrites_every_citation_of_its_grant_in_a_file_that_is_not_utf_8
     assert read == {"a.md": b"See DEC-6.\n", "latin.md": b"caf\xe9: see DEC-6.\n", "z.md": b"See DEC-6.\n"}, (
         f"exit {synced.code}: {synced.err[-200:]}")
     assert synced.code == 0, synced.err
+
+
+@pytest.mark.parametrize("odd", [b"caf\xe9", b"\xed\xa0\x80", b"\xe2\x82", b"\xf0\x9f\x98", b"\xc0\xaf", b"\x80\x80",
+                                 "\U0001f600".encode() + b"\xff", "\ufffd".encode()],
+                         ids=["latin-1", "surrogate", "cut at 3", "cut at 4", "overlong", "continuations", "emoji", "U+FFFD"])
+def test_a_sync_keeps_every_byte_around_a_citation_and_in_a_link_s_fragment(world, odd):
+    # refs: ADR-26.2.7
+    remote, a = drafted_fixture(world)
+    drafted = ok(world.tessr(a, "mint", "decisions", "Six", "--provisional", "--json"), "a draft").json()["id"]
+    text = (odd + b" DRAFT " + odd + b" DRAFT\n[" + odd + b"](docs/decisions/DRAFT.md#a" + odd + b"z) DRAFT " + odd + b"\n")
+    (a / "odd.md").write_bytes(text.replace(b"DRAFT", drafted.encode("ascii")))
+    world.git(a, "add", "odd.md")
+    ok(world.tessr(a, "sync"), "sync")
+    assert (a / "odd.md").read_bytes() == text.replace(b"DRAFT", b"DEC-6")
+
+
+@pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="a mode that forbids reading, which root ignores")
+def test_a_file_to_rewrite_that_cannot_be_read_stops_the_sync_before_any_grant(world):
+    # refs: ADR-26.2.7
+    remote, a = drafted_fixture(world)
+    drafted = ok(world.tessr(a, "mint", "decisions", "Six", "--provisional", "--json"), "a draft").json()["id"]
+    files = [a / name for name in ("a.md", "b.md")]
+    for file in files:
+        file.write_bytes(b"\xe9 " + drafted.encode("ascii") + b"\n")
+    world.git(a, "add", "a.md", "b.md")
+    before = world.remote_refs(remote)
+    files[1].chmod(0)
+    stopped = world.tessr(a, "sync")
+    files[1].chmod(0o644)
+    assert stopped.code != 0 and world.remote_refs(remote) == before, stopped.err
+    ok(world.tessr(a, "sync"), "sync again")
+    assert [file.read_bytes() for file in files] == [b"\xe9 DEC-6\n"] * 2

@@ -472,3 +472,63 @@ def test_where_every_act_is_drafted_the_validation_binds_a_branch_that_drafted_n
     world.git(a, "commit", "-q", "--allow-empty", "-m", "Validate the draft")
     judged = world.tessr(a, "check", "--tree", "HEAD")
     assert judged.code == 0, f"{stopped.out}\n{judged.err}"
+
+
+def refused_untouched(world, remote, repo, *argv: str) -> str:
+    before = world.remote_refs(remote)
+    answer = world.tessr(repo, *argv)
+    assert answer.code == 1, answer.out
+    assert world.remote_refs(remote) == before, f"refused after a push:\n{answer.err}"
+    return answer.err
+
+
+def test_the_plan_of_numbers_names_and_a_successor_says_each_id_the_validation_then_gives(world):
+    # refs: ADR-34.2.9
+    remote, a = cache(world)
+    ok(world.tessr(a, "mint", "decisions", "One"), "a number")
+    ok(world.tessr(a, "mint", "lexicon", "Portal", "--alias", "Porch"), "a name and its alias")
+    ok(world.tessr(a, "mint", "lexicon", "Attic"), "a second name")
+    ok(world.tessr(a, "retire", "--name", "Door", "--by", "Hatch"), "a drafted rename")
+    rows(a, "Gate | Hatch", "Fence | Wall", "Portal | Porch", "Attic | ")
+    write_lf(a / "docs/prose.md", "# Prose\n\nThe Gate opens.\n")
+    planned = ok(world.tessr(a, "draft", "stop", "--plan"), "the plan")
+    listed = ok(world.tessr(a, "draft", "stop", "--plan", "--json"), "the plan's JSON").json()["sync"]
+    assert [(row["id"], [name["name"] for name in row["names"]]) for row in listed["bound"]] == [
+        ("LEX-1", ["Hatch"]), ("LEX-3", ["Portal", "Porch"]), ("LEX-4", ["Attic"])]
+    assert listed["digest"] == digest_of(planned.out)
+    stopped = ok(world.tessr(a, "draft", "stop", "--digest", listed["digest"]), "draft stop")
+    lines = ['bind "Hatch" to LEX-1', 'bind "Portal", "Porch" to LEX-3', 'bind "Attic" to LEX-4']
+    assert [line.removeprefix("would ") for line in planned.out.splitlines() if line.startswith("would bind")] == lines
+    assert [line.replace("bound", "bind", 1) for line in stopped.out.splitlines() if line.startswith("bound")] == lines
+
+
+def test_a_drafted_name_that_collides_is_refused_before_a_drafted_number_is_granted(world):
+    # refs: ADR-34.2.9
+    remote, a = drafted_fixture(world)
+    ok(world.tessr(a, "mint", "decisions", "Six", "--provisional"), "a number")
+    ok(world.tessr(a, "mint", "lexicon", "Portal", "--provisional"), "a name")
+    lexicon = a / "docs/lexicon.md"
+    write_lf(lexicon, lexicon.read_text("utf-8") + "| portal |  |\n")
+    assert "error[E-NAME-DUPLICATE]" in refused_untouched(world, remote, a, "sync")
+
+
+def test_an_alias_added_to_a_drafted_name_after_the_review_changes_the_digest(world):
+    # refs: ADR-34.2.9
+    remote, a = cache(world)
+    ok(world.tessr(a, "mint", "lexicon", "Portal"), "a name")
+    reviewed = digest_of(ok(world.tessr(a, "draft", "stop", "--plan"), "the reviewed plan").out)
+    rows(a, "Gate | Door", "Fence | Wall", "Portal | Porch")
+    assert "error[E-SYNC-MOVED]" in refused_untouched(world, remote, a, "draft", "stop", "--digest", reviewed)
+
+
+def test_a_drafted_name_no_git_identity_can_sign_is_refused_before_a_drafted_number_is_granted(world):
+    # refs: ADR-34.2.9
+    remote, a = drafted_fixture(world)
+    ok(world.tessr(a, "mint", "decisions", "Six", "--provisional"), "a number, which Tessera's own identity signs")
+    ok(world.tessr(a, "mint", "lexicon", "Portal", "--provisional"), "a name, which its author signs")
+    world.git(a, "config", "user.name", "")
+    ok(world.tessr(a, "system", "engine", "stop"), "the engine started before the identity went")
+    before = world.remote_refs(remote)
+    refused = world.tessr(a, "sync")
+    assert world.remote_refs(remote) == before, f"refused after a push:\n{refused.err}"
+    assert refused.code != 0 and "GIT_AUTHOR_IDENT" in refused.err, refused.out + refused.err
