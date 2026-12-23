@@ -17,7 +17,7 @@ Status: running
 | 3. A granted draft survives a full disk | contract final (`3f126f6e`), three cases asked by the owner being added. Criteria 1 and 4 are built on `heph/whole-writes`, with its judge, and land first; ours are 2 (a stopped sync or validation is finished by the next), 3 (`E-MINT-WRITE`) and 5 (the High-water mark): a builder on them, over that helper | `epic/numbers--full-disk-build` | |
 | 4. Sync: 2, 19, 20 | built, main merged: 312 passed, 3 skipped on the 16 files that the merge touches; 830 passed, 2 failed on 44 files before it (the 2 need `pip`, not run on main); with a judge | `epic/numbers--sync-landing` | `3e7e6fca` |
 | 5. Who starts a numbering: the judge's tools | **the search and the model are ready**, and the judge's brief is written. On main the search breaks all six rules; with every rule of the contract kept, the model still finds six ways it does not state. The verdict waits for `ready for a judge` on `heph/ledger-trust` | `epic/numbers--trust-search`, `epic/numbers--trust-model` | `23308bdd`, `afc002ce` |
-| 6. The rest of the audits, and group A of the questions | built; `tests/recovery` and two files beside: 293 passed, 2 failed (one wrong test, corrected since); a judge at work, item by item, the renamed default branch first (`c3b1df26`). Built on piece 1a, lands after it | `epic/numbers--audits-build` | `6af0e69e` |
+| 6. The rest of the audits, and group A of the questions | built (`953ba2a4`): 43 files, 1556 passed, 1 failed (a red test of findings 6 and 26, which 1a removes), 2 skipped, 2 xfailed; its whole suite runs on GitHub; first item accepted, a judge on the others. Lands after 1a | `epic/numbers--audits-build` | `953ba2a4` |
 | 6b. A reset judges by the remote's branch, and by where each document stands today | **handed off, no code.** Its one rule is accepted, three findings are left on its text; 35 tests, 26 red. All is in `HANDOFF.md` on its branch. Severe: take it first. Piece 6 lands without it: its contract ends at `4c8cb549`, its tests at `8484931c` | `epic/numbers--reset`, `epic/numbers--reset-tests` | |
 | 7. The guide and the refusals say the same as the code | after 1 to 6 | | |
 | 8. Search further | after 5 | | |
@@ -92,8 +92,15 @@ Nothing yet.
 
 - **Piece 6, item 1 (the renamed default branch, `c3b1df26`)**, 2026-12-23: **accepted, may land** after 1a. Tried with a HEAD that is changed, detached or names no branch, protocols 0, 1 and 2, plain HTTP, single-branch and shallow clones, odd branch names; no false refusal. The other items are still being judged.
 
+## Merging piece 6 with `heph/ledger-trust`
+
+Trial merge at `6af0e69e` with `44e941ef`; seven files conflict. In `recovery/reset.py`, keep their `mark = self._mark(...)`, then our check of a foreign mark. In `citations/check.py`, an import and the signature of `removal_errors`. In the criteria, keep both sides; UGD-20, `E-ALLOC-REGRESSION`: keep their row, and after "or it holds another Registry's Ledger" insert ", its `next:` `tessr ledger reset <key> --plan`".
+**What git will not show** (read, not run): their new `ledger.granted_under` walks every parent, and must pass through our `own_commits`, or it reads another registry's grants after the reset of a wrong ref.
+
 ## Follow-ups
 
+- `tessr retire --name` as a draft, without `--plan`, still judges by the clone's last fetch. Recommendation: read the remote, as `retire <id>` does; it needs a line of contract first.
+- `rev-list` in `registries/converge.py` (near lines 870 and 910) lacks `--no-replace-objects`: a replace ref could hide the evidence of a grant. Read, not run.
 - A far number (`202612231507`): `ledger reset --unknown released` and a purge floor in `citations/horizon.py` still walk every number, and should hang (read in the code, not run). Needs a design decision.
 
 - Findings 6 and 26 of the first report (withdrawn names, `tests/registries/test_names_withdrawn.py` 3 tests, `tests/citations/test_naming_successor.py` 1): their red tests leave piece 1 and get a piece of their own.
