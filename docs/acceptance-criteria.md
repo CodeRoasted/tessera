@@ -1121,8 +1121,9 @@ and after deleting `$GIT_DIR/tessera/index/`.
 Over a scripted sequence of 30 edits on the AC-71 fixture, after each edit the errors of `check --changed` equal, byte
 for byte, the full check's errors less each one that is located in no changed file and that the check of the base, the
 commit the change is measured against, also gives with the same code, location and message. The base is judged on the
-same branch and against the same ledgers. `E-IGNORE-STALE` and `E-DEBT-STALE` are compared by the criteria that state
-them.
+same branch and against the same ledgers. Where the change edits a Registry's `storage` table, the
+`E-ENTRY-UNREGISTERED` of each of its candidates in no changed file is left out too. `E-IGNORE-STALE` and `E-DEBT-STALE`
+are compared by the criteria that state them.
 
 From a `HEAD` the full check passes, with each of these changes staged alone, `check --tree staged --changed` gives the
 full check's errors, byte for byte, and `tessr system pre-commit` exits 1:

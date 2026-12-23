@@ -2140,6 +2140,9 @@ decides how much is judged:
 | is the first to add another file to a branch whose one change was an ignore item or an outcome list (section 3.7.3) | the whole tree |
 | changes any other file | every Entry's file, name and number; the Citations and links of the changed files; each Citation of an Entry, a section, a Draft or a name the commit changes; each link to a file it changes |
 
+One finding waits. A commit that changes where a Registry's files are can make a file you did not touch a candidate with
+no number. The hook lets that commit through, since `tessr adopt` gives the file its number once the change has landed.
+
 A commit of the first two kinds takes the time of a full `check`. One that edits or adds documents does not.
 
 What it prints:

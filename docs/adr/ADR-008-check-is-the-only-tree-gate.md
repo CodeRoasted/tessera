@@ -560,6 +560,9 @@ with, including on the commits that change the configuration itself.
       against the same Default branch and Ledger view, with the configuration that judges the base's own tree. A base
       that no check can judge, its configuration refused or its history cut, refuses nothing: the full check decides.
     - **A changed file is judged whole**, so a finding it already held refuses the commit that edits it.
+    - **A file a storage change brings in waits for its landing.** When the change edits a Registry's `storage` table,
+      the `E-ENTRY-UNREGISTERED` of a candidate in no changed path stays out: `tessr adopt` refuses it until the
+      storage has landed, so the change lands with it as it stands, and it is in no route a `next:` names.
     - **Two findings keep the scope their own record gives them**: `E-IGNORE-STALE`, judged by the full check alone
       (ADR-11.2), and `E-DEBT-STALE` (**Debt in the gate**, below).
     - **The editor's diagnostics** stay the findings located in the open buffers and the changed paths
