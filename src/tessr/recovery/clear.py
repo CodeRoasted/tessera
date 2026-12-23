@@ -568,11 +568,17 @@ class Clear:
 
     def apply(self, confirm: str | None, digest: str | None) -> dict[str, Any]:
         """The confirmed clear (ADR-13.2). A plan that finds nothing to clear is answered so, with nothing to confirm
-        and nothing written. The first run stages the tree part and removes the hooks, its way back the restore of the
+        and nothing written, unless a digest is given and the default branch declares a Registry: the ledgers a plan
+        listed for deletion are live again, so another plan's digest is refused `E-CLEAR-MOVED`, before the name, which
+        the two runs may read apart. The first run stages the tree part and removes the hooks, its way back the restore of the
         tree and the hooks, its `next:` the landing then the second plan; the second deletes the ledgers, leased, then
         the clone's part, its way back the push that puts every ref back before the configuration lands again, then
         the move of the horizon that frees the numbers it recorded (ADR-34.2.6)."""
         plan = self.plan()
+        moved = fail("E-CLEAR-MOVED", "digest", "the plan changed since it was confirmed", f"digest {digest}",
+                     plan.digest, "plan it again, read it, and confirm the new digest: tessr setup clear --plan")
+        if self.phase == TREE and digest is not None and confirm is not None and digest != plan.digest:
+            raise moved
         if plan.json["nothing"]:
             return {"plan": False, "nothing": True, "until": plan.json["until"], "runtime": None, "next": None,
                     "digest": plan.digest}
@@ -586,8 +592,7 @@ class Clear:
             raise fail("E-CLEAR-CONFIRM", "digest", "a clear is applied only with the digest of the plan it confirms",
                        "the digest tessr setup clear --plan printed", "no digest", again)
         if digest != plan.digest:
-            raise fail("E-CLEAR-MOVED", "digest", "the plan changed since it was confirmed", f"digest {digest}",
-                       plan.digest, "plan it again, read it, and confirm the new digest: tessr setup clear --plan")
+            raise moved
         body = plan.json
         fetchlines.remove(self.git, list(plan.fetch))
         if plan.remote_refs or plan.witness is not None:
