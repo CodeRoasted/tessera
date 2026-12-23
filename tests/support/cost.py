@@ -1,5 +1,5 @@
 """What an answer tells of its cost, and an engine of its proof and its native parts, read by their form: the
-`Server-Timing` header (AC-draft-e40477-1), the line `kept` of `tessr system engine status` (AC-602) and its
+`Server-Timing` header (AC-608), the line `kept` of `tessr system engine status` (AC-602) and its
 line `native` (AC-605). A reason changes with the build and the machine, so none is written here."""
 
 from __future__ import annotations

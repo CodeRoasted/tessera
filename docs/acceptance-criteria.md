@@ -14946,8 +14946,6 @@ lies between the two medians of the build before. The measurement publishes ever
 
 ## AC-597 — section_max_bytes caps each heading's own text, up to the next heading of any level
 
-Decided, not built: the count of `section_max_bytes`, proved by the tests of the own-text cap.
-
 A heading's own text runs from its first line to the last non-blank line before the next heading of any level or the
 Entry's end, its bytes counted as AC-591 counts a range. On a fixture whose directory registry `notes` declares
 `[registries.notes.shape]` with `section_max_bytes = 120` and nothing else, in a staged tree:
@@ -14990,8 +14988,6 @@ Entry's end, its bytes counted as AC-591 counts a range. On a fixture whose dire
 
 ## AC-598 — Under enforce new, an old text over section_max_bytes passes only while it is unchanged
 
-Decided, not built: the ratchet of `section_max_bytes`, proved by the tests of the own-text cap.
-
 Commit P of a default branch holds `NOTE-1`, its headings in order `# NOTE-1 — One`, `## Alpha`, `### Why`, `## Beta`
 and `### Why`, with own texts of 47, 309, 158, 48 and 258 bytes. Alpha's text is two lines of 159 and 140 bytes, and no
 two texts are alike. P also holds `NOTE-2`, one line of 150 bytes and no heading. Commit B, after it, declares
@@ -15022,8 +15018,6 @@ and names every finding it gives, each a new Entry's (AC-597), with no size at t
 
 ## AC-599 — No address-shaped span makes the Prompt hint fail or changes its other items
 
-Decided, not built: every clause of this criterion.
-
 On a fixture that declares `DEC-1` with sections `alpha` and `beta`, `DEC-2` to `DEC-12` and two names of the Global
 registry, `LEX-1` and `LEX-2`, under the cite policy `relaxed`, the message `what does <span> say about DEC-2?` gets a
 hint for every `<span>` of the form `<letters>-<digits>[.<sections>]`, whatever its length. In each answer:
@@ -15032,7 +15026,8 @@ hint for every `<span>` of the form `<letters>-<digits>[.<sections>]`, whatever 
   its place, as far as the note's bounds reach;
 - a span of a declared prefix that names no node gives the items "did you mean" offers `tessr brief <span>`, of class
   `near`, and with none offered it is one item of class `unresolved`. `DEC-001.nowhere` gives `DEC-1.alpha` and
-  `DEC-1.beta`, `DEC-022` gives `DEC-12`, and `DEC-0777` and `LEX-01.x` are each `unresolved`;
+  `DEC-1.beta`, `DEC-022` gives `DEC-12`, and `DEC-0777` and `LEX-01.x` are each `unresolved`. A
+  span whose number is zeros alone, as `DEC-0` and `DEC-00.alpha`, cites nothing and may have no item;
 - a span the tool cannot read is `unresolved`, never an error: `DEC-` and `DEC-0` followed by 4 300, 4 301 and 20 000
   digits, and `LEX-` followed by 4 300;
 - the rest of the message is answered the same through `tessr system hint --json`, the hook, the MCP door's `hint` tool
@@ -15045,8 +15040,6 @@ prefix no Registry declares may have no item of its own.
 
 ## AC-600 — What a longer message adds to the Prompt hint's work does not depend on how many titles, sections or quoted spans it holds
 
-Decided, not built: every clause of this criterion.
-
 Work is counted, never timed: the steps the interpreter runs, the characters read by patterns, and the runs of a
 pattern. On a fixture whose title table is already built:
 
@@ -15057,7 +15050,8 @@ pattern. On a fixture whose title table is already built:
   most items a note shows.
 - **Spans.** For a message of n, 2n and 4n quoted spans, and one of as many addresses, absent addresses, names or
   misspellings, alone or mixed, the step from 2n to 4n costs at most 2.2 times the step from n to 2n.
-- **Numbers.** 300 more digits in one address-shaped span cost at most twice what 300 more letters in one word cost.
+- **Numbers.** 300 more digits in one address-shaped span cost at most twice what 300 more letters in one word cost,
+  in steps, in runs of a pattern and (decided, not built) in characters read by patterns.
 - No pattern is run over the message once for each title.
 
 ## AC-601 — find, brief and the Prompt hint answer from the kept state what a fresh engine answers, a write that returned before the question included
@@ -15120,7 +15114,7 @@ compares the answer with the fresh one.
   `tessr find` on a word the ten titles share. Each title an answer shows holds a number that was there between the
   question's sending and its answer, by the recorded instants.
 - **Two refreshes at most.** In that run, and in one where the writer never pauses, the test also asks the engine over
-  HTTP. No answer's `Server-Timing` header states more than two refreshes (AC-draft-e40477-1), and every question ends.
+  HTTP. No answer's `Server-Timing` header states more than two refreshes (AC-608), and every question ends.
 - **After an error.** With every refresh made to raise, each question waits for one, then gets the fresh answer. With
   `git` made to fail, it gets the fresh refusal. The errors ended, the next answer is equal and the state is kept again.
   The same holds after a queue of events overflows (20 000 files written while a signal stops the engine), and after an
@@ -15323,7 +15317,7 @@ ext4, this repository at the commit measured, the parts native and the state `pr
 with a one-minute load average below 2, which the measurement publishes with the commit and the build.
 
 **The two times.** The *command* time runs from just before the process is created to its exit, its output read from a
-pipe. The *engine* time and the *refresh* time are those the answer states (AC-draft-e40477-1), the proof of the kept
+pipe. The *engine* time and the *refresh* time are those the answer states (AC-608), the proof of the kept
 state counted in the first. The engine's bound is judged on the engine time, which the measurement checks against its
 own, taken from outside.
 
@@ -15374,7 +15368,9 @@ violates.
 - **It reads only.** The job has `contents: read`, and no secret.
 - **It fails on a broken model**: on a branch where `Proven` in `KeptAnswer.tla` is replaced by `kept.ok`.
 
-## AC-draft-e40477-1 — A read's answer states what it cost the engine, in its Server-Timing header
+## AC-608 — A read's answer states what it cost the engine, in its Server-Timing header
+
+Decided, not built: the cost told in the header, proved by the tests of the told cost.
 
 The answer to a read, a refusal included, carries the header `Server-Timing: engine;dur=<ms>`. The answer to a question
 (AC-601) adds `, refresh;dur=<ms>;desc="<n>"`: the time the question waited for refreshes, and how many it

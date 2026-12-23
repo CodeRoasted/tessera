@@ -1,5 +1,5 @@
 """`tessr setup detect --shape` prints the largest own text of a heading, and no longer the largest direct child section
-(ADR-21.2)."""
+(AC-597, ADR-21.2)."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ ONE = f"# NOTE-1 — One\n\nLead.\n\n{SECTION}\n"
 """The largest own text stands two levels below the title, in a section of more bytes than it."""
 
 
-def test_detect_prints_the_largest_own_text_of_a_heading_and_no_direct_child_section(world):
+def test_ac597_detect_prints_the_largest_own_text_of_a_heading_and_no_direct_child_section(world):
     assert max(text.size for text in own_texts(ONE)) == LARGEST < count(SECTION)
     repo = local_repo_with(world, {note(1): ONE, note(2): "# NOTE-2 — Two\n\nShort.\n"}, registries=REGISTRIES,
                            name="detected")
