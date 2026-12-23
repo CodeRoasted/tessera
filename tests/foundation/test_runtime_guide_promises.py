@@ -31,9 +31,12 @@ def test_two_worktrees_of_one_clone_never_draft_one_provisional_id_twice(world):
 
 
 def test_closing_the_mcp_door_in_one_worktree_leaves_the_door_of_another_as_it_was(world):
+    """Read by an engine started since, too: an engine holds the switch it read when it started."""
     clone, linked = clone_and_worktree(world)
 
     def doors() -> tuple[str, str]:
+        for tree in (clone, linked):
+            assert world.tessr(tree, "system", "engine", "stop").code == 0
         return tuple(world.tessr(tree, "system", "mcp", "status").out.strip() for tree in (clone, linked))
 
     assert doors() == ("open", "open")
