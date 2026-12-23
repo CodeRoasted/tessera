@@ -15114,7 +15114,7 @@ compares the answer with the fresh one.
   `tessr find` on a word the ten titles share. Each title an answer shows holds a number that was there between the
   question's sending and its answer, by the recorded instants.
 - **Two refreshes at most.** In that run, and in one where the writer never pauses, the test also asks the engine over
-  HTTP. No answer's `Server-Timing` header states more than two refreshes (AC-draft-e40477-1), and every question ends.
+  HTTP. No answer's `Server-Timing` header states more than two refreshes (AC-608), and every question ends.
 - **After an error.** With every refresh made to raise, each question waits for one, then gets the fresh answer. With
   `git` made to fail, it gets the fresh refusal. The errors ended, the next answer is equal and the state is kept again.
   The same holds after a queue of events overflows (20 000 files written while a signal stops the engine), and after an
@@ -15267,7 +15267,7 @@ ext4, this repository at the commit measured, the parts native and the state `pr
 with a one-minute load average below 2, which the measurement publishes with the commit and the build.
 
 **The two times.** The *command* time runs from just before the process is created to its exit, its output read from a
-pipe. The *engine* time and the *refresh* time are those the answer states (AC-draft-e40477-1), the proof of the kept
+pipe. The *engine* time and the *refresh* time are those the answer states (AC-608), the proof of the kept
 state counted in the first. The engine's bound is judged on the engine time, which the measurement checks against its
 own, taken from outside.
 
@@ -15318,7 +15318,7 @@ violates.
 - **It reads only.** The job has `contents: read`, and no secret.
 - **It fails on a broken model**: on a branch where `Proven` in `KeptAnswer.tla` is replaced by `kept.ok`.
 
-## AC-draft-e40477-1 — A read's answer states what it cost the engine, in its Server-Timing header
+## AC-608 — A read's answer states what it cost the engine, in its Server-Timing header
 
 Decided, not built: the cost told in the header, proved by the tests of the told cost.
 

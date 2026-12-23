@@ -1,4 +1,4 @@
-"""An answer tells what it cost, the cost told is the true one, and telling it costs nothing (AC-draft-e40477-1); the
+"""An answer tells what it cost, the cost told is the true one, and telling it costs nothing (AC-608); the
 engine's state then says that nothing proved the answer (AC-602).
 
 The engine runs in this process, so a test can delay it at a chosen point and count what it reads. It keeps no state
