@@ -1218,7 +1218,7 @@ order:
   - **The expected cost** is inferred, not measured end to end. Take the prototype's hook series (2026-11-06): its fixed part is about 13.4 ms, and the engine's cost per byte is 1.23 times the in-process scan's.
     Apply both to the matcher above: about 13.4 ms plus 0.08 ms per 1 000 changed bytes. That is about 14 ms for a 7
     215-byte file and about 35 ms for a 269 220-byte one, before the changed file's scope record is written. The scan as
-    built measured 14.5 ms and 38.3 ms on 2026-11-06, each within AC-262's budget.
+    built measured 14.5 ms and 38.3 ms on 2026-11-06, each within the budget of section 4.3.
 - **A declaration change** misses every names record and scans every in-scope markdown file once. It reads their
   bytes in one batch and their scopes from the scope records, and parses nothing. Inferred from the rough cost above
   and the prototype's read time of 0.017 s, this repository's rescan runs at about 15 MB/s. That figure leaves out the
@@ -1536,7 +1536,6 @@ cites, after a clear or on a fresh repository, another name, and passes. Writing
 - AC-258 — fix name rewrites exactly the refused name spans, and nothing else
 - AC-259 — A Registry is an Entry of the Global registry under the names its configuration lists, and its title is no name
 - AC-261 — brief, the language server, the MCP door and the Prompt hint serve name citations
-- AC-262 — The name scan's cost is measured against a budget fixed before it lands
 - AC-432 — A name's number written outside markdown code is refused, and its next line names the name
 - AC-433 — What a person reads names a declared name by the name, never by its number
 - AC-438 — The Global registry's first Ledger binds every declaring row the declaring commit holds, after its registries, and a row the tree refuses keeps its own finding
