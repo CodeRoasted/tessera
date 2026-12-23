@@ -101,15 +101,32 @@ def rewritten(world, scopes, cited: str) -> str:
     ("section\t@-1.2\tSecond\t@-1.3\tSecond\nsection\t@-1.3\tSecond\t@-1.5\tSecond\n",
      ((3, "Filler"), (5, "Second")), "@-1.5"),
     ("section\t@-1.2\tSecond\t@-1.3\tSecond\nsection\t@-1.3\tThird\t@-1.4\tThird\n",
-     ((3, "Filler"), (4, "Third")), "@-1.3"),
+     ((3, "Second"), (4, "Third")), "@-1.3"),
+    ("section\t@-1.2\tSecond\t@-1.3\tSecond\n" * 2, ((3, "Second"),), "@-1.3"),
     ("section\t@-1.2\tExample\t@-1.3\tExample\nsection\t@-1.3\tExample\t@-1.4\tExample\n",
      ((3, "Example"), (4, "Example")), "@-1.3"),
-], ids=["moved twice", "another title left the target", "two sections of one title moved at once"])
+], ids=["moved twice", "another title left the target", "a move recorded twice", "two sections of one title moved at once"])
 def test_a_foreign_section_that_moved_again_is_followed_as_far_as_the_same_section_went(world, moves, held, expected):
     # refs: ADR-33.2.6
     scopes = scopes_fixture(world)
     landed(world, scopes.pub, {"docs/adr/@-1.md": sections(*held), ".tessera/moves": moves}, "pub: sections move")
     assert rewritten(world, scopes, "@-1.2") == spelled(expected)
+
+
+@pytest.mark.parametrize("moves, held", [
+    ("section\t@-1.2\tSecond\t@-1.3\tSecond\nsection\t@-1.3\tThird\t@-1.4\tThird\n", ((3, "Filler"), (4, "Third"))),
+    ("section\t@-1.2\tSecond\t@-1.3\tSecond\nsection\t@-1.3\tDeux\t@-1.5\tDeux\n", ((3, "Filler"), (5, "Deux"))),
+    ("section\t@-1.2\tSecond\t@-1.3\tSecond\nsection\t@-1.3\tSecond\t-\t\n", ((3, "Second"),)),
+], ids=["another title stands at the target", "renamed with no line, then moved", "dropped, then its title written again"])
+def test_a_foreign_section_whose_lines_do_not_prove_where_it_stands_is_refused_and_never_rewritten(world, moves, held):
+    # refs: ADR-33.2.6
+    """A section renamed with its body kept is followed with no line (rule R3), so the lines can stop before the section does:
+    the one now at their last Address may be another, and a rewrite to it would pass."""
+    scopes = scopes_fixture(world)
+    landed(world, scopes.pub, {"docs/adr/@-1.md": sections(*held), ".tessera/moves": moves}, "pub: sections move")
+    left = rewritten(world, scopes, "@-1.2")
+    found = [error["code"] for error in world.tessr(scopes.priv, "check", "--json").json()["errors"]]
+    assert (left, len(found)) == (spelled("@-1.2"), 1), found
 
 
 def test_a_foreign_section_moved_then_renamed_then_moved_again_is_never_rewritten_to_the_section_in_its_old_place(world):
