@@ -85,8 +85,9 @@ def fetched_reset_prefix(remote: str, registry: str) -> str:
 
 
 def digest_of(plan: dict[str, Any]) -> str:
-    """The first 16 hex digits of the SHA-256 of the plan's canonical JSON without the digest."""
-    body = {key: value for key, value in plan.items() if key != "digest"}
+    """The first 16 hex digits of the SHA-256 of the plan's canonical JSON without the digest, nor `undo`, the way back
+    that a purge's plan names and does not do (ADR-34.2.6)."""
+    body = {key: value for key, value in plan.items() if key not in ("digest", "undo")}
     return hashlib.sha256(canonical_json(body)).hexdigest()[:DIGEST_HEX]
 
 

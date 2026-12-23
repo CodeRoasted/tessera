@@ -41,8 +41,8 @@ delete refs/tessera/alloc/notes at 2b8d3a3eac244978b112a562339589146c0198d4 (cou
 floor NOTE at 1: refs/tessera/floor/NOTE, created
 forgets 1 row:
   NOTE-1	active	NOTE-1.md
-digest d2136f836ad4a6f7
 if this purge was a mistake: declare notes again and land it; then, in a clone that holds this Ledger: git pull origin main && tessr ledger reset notes --plan --include 2b8d3a3eac244978b112a562339589146c0198d4 --floor 1
+digest d2136f836ad4a6f7
 configuration: default branch at 3c75d7b3321f
 ```
 

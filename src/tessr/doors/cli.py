@@ -2053,9 +2053,9 @@ def _purge_text(payload: dict[str, Any], paint: _Paint) -> str:
     lines.append(f"forgets {quantity(len(payload['forgotten']), 'row', 'rows')}"
                  + (":" if payload["forgotten"] else ""))
     lines += [f"  {item['id']}\t{item['state']}\t{item['locator']}" for item in payload["forgotten"]]
-    lines.append(f"digest {payload['digest']}")
     if payload.get("undo") is not None:
         lines.append(_purge_mistaken(payload))
+    lines.append(f"digest {payload['digest']}")
     return "\n".join(lines)
 
 
@@ -2214,10 +2214,10 @@ def _clear_text(payload: dict[str, Any], paint: _Paint) -> str:
     for item in payload["kept"]:
         lines.append(f"keep {item['path']}:{item['line']}: {item['text']}" if "line" in item
                      else f"keep {item['path']}: {item['why']}")
+    lines += _declared_again(payload)
     lines.append(f"digest {payload['digest']}")
     after = f"after {payload['branch']} declares no registry: delete"
     lines += [f"{after} {item['ref']} at {item['head']}{on}" for item in payload.get("waiting", ())]
-    lines += _declared_again(payload)
     return "\n".join(lines)
 
 
