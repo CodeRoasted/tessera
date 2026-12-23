@@ -3730,7 +3730,7 @@ def _with_apply(payload: dict[str, Any], args: argparse.Namespace) -> dict[str, 
     and its operands as typed, which only this door holds, relative to where it was run: the `next:` the plan ends on.
     A plan that adopts nothing, one of names under a configuration not landed yet, whose command is refused until it
     is, a refusal, and any other answer are as they came."""
-    named = payload.get("names") and payload["configuration"]["source"] == "default"
+    named = payload.get("names") and payload.get("configuration", {}).get("source") == "default"
     if not payload.get("plan") or not (named or any(report["adopted"] for report in payload.get("registries", ()))):
         return payload
     return {**payload, "apply": " ".join(["tessr adopt", *map(operand, args.paths)])}

@@ -1974,8 +1974,9 @@ def removal_errors(git: Git, state: DesiredState, removes: tuple[str, ...], head
 def prefix_errors(git: Git, state: DesiredState, refs: dict[str, str]) -> list[Diagnostic]:
     """C2's `E-CONVERGE-PREFIX` for each declared ledger the clone holds, as last fetched, that convergence would refuse
     once the judged configuration lands: the same refusals from the same facts (`converge.prefix_refusals`, ADR-1.2,
-    ADR-8.2). A ledger the clone lacks is decided by the projection."""
-    present = frozenset(key for key in state.ledger_keys() if key in refs)
+    ADR-8.2). A Registry's ledger the clone lacks is decided by the projection; the global registry's, whose creation
+    reads no prefix record, here."""
+    present = frozenset(key for key in state.ledger_keys() if key in refs or key not in state.registries)
     return [diagnostic for _, refusal in prefix_refusals(git, state, refs, present)
             for diagnostic in refusal.diagnostics]
 
