@@ -876,6 +876,8 @@ declared when this repository declares its entry shapes; RUL-47's scope.
      writes through a shared memory mapping is seen once it has unmapped and closed the file.
    - **The target**, when nothing changed since the last question: 1 ms in the engine, 10 ms for the whole command.
      Just after a write, the time to read what changed is added.
+     For the hint, the 10 ms cover the messages that a person types. On an agent's message the hint reads the
+     session's transcript first: its time is published, and a target is set once the built hint has been measured.
    - **No gate relies on it.** `tessr check` and every command that writes read the files afresh.
      A check may come to rely on the watch only when a measurement shows that it needs that speed and that no
      alternative gives better results.
