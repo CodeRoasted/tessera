@@ -15393,3 +15393,41 @@ checkout is a branch other than the Default branch. Each clause holds in both mo
   M, the `next:` of `tessr check` is `set schema = <M>`.
 - **It fails on the build before it.** On that build, the first clause's `next:` is `set schema = <M>`, and a tree that
   lowered the number over a Default branch whose identity baseline reaches it passes `tessr check --tree staged`.
+
+## AC-draft-6e5bb0-1 — A newer build judges a foreign tip of a released schema as the release does, and the notice of a tip it cannot read names what brings it
+
+Decided, not built: the reader of a released schema at a foreign tip, and the `next:` of a tip kept out.
+
+On the scopes fixture AC-423 describes, with `pub` and `priv` both at a released schema N (AC-draft-3b2d9d-1). The tool
+reads a schema T, later than N. The test holds the finding that a release of schema N gives in `priv`, taken from the
+release: `E-CITE-UNKNOWN` at `pub::ADR-9`.
+
+- **The citing repository upgrades first.** `priv` lands its bump to T, and `pub` stays at N. The tool's `tessr check`
+  gives that finding alone, with the same code and location, in the clone whose store the release fetched and in a fresh
+  clone. The three other Citations of `pub` are `verified` in `--json`, and no `notice[scope]` is printed. It fails if
+  `check` exits 0, or if one Citation is `unverified`.
+- **The reads answer.** In both clones, `tessr resolve pub::ADR-1.2` and `tessr brief pub::ADR-1` answer at `pub`'s tip,
+  `tessr resolve pub::ADR-9` is refused `E-RESOLVE-UNKNOWN` naming scope `pub`, and `tessr system fetch` prints `scope
+  pub: fetched`.
+- **The Scope upgrades first, in a fresh clone.** `pub`'s tip is at a schema K that the tool does not read, newer than
+  T, and `priv` is at T. In a fresh clone of `priv`, `tessr check` exits 0 with the four Citations unverified. Each of
+  these ends on the `next:` `upgrade tessr to a build that reads schema <K>, then tessr system fetch`:
+  - `check`'s notice, `notice[scope]: pub: its configuration at <tip, 12 hex> is schema <K>, which this build does not
+    read; 4 citations unverified`;
+  - the line of `tessr system fetch`, `scope pub: its configuration at <tip, 12 hex> is schema <K>, which this build
+    does not read`;
+  - `tessr resolve pub::ADR-1` and `tessr brief pub::ADR-1`, refused `E-SCOPE-UNFETCHED`.
+- **The Scope upgrades first, with a readable tip held.** With `pub`'s tip fetched at N, then moved to K, `check` gives
+  the finding at `pub::ADR-9`. Its notice ends `; judged at its last readable fetch, <held tip, 12 hex>`, and the line
+  of the fetch begins `scope pub: kept at <held tip, 12 hex>:`. Both end on the `next:` above.
+- **The upgrade is enough.** The release of schema N fetched `pub` at T and kept that tip out, in a clone whose store
+  holds `pub` at N and in one whose store holds nothing. `priv` then lands its bump to T. In each clone, the tool's
+  first `tessr check` fetches `pub` itself and gives the finding at `pub::ADR-9`, with no `notice[scope]`, and its stamp
+  names `pub`'s tip at T. It fails if the notice says that the build does not read schema T.
+- **An older schema no release has carried stays unverified.** With `pub`'s tip at such a schema U, older than T, `tessr
+  check` exits 0 with the four Citations unverified, in a fresh clone and in one whose store another build fetched at
+  that tip. The notice and the line of the fetch are those of the third clause, with U for K. Their `next:` is `move
+  pub's configuration to schema <T> in its own repository, then tessr system fetch`. It fails if the line of the fetch
+  names one commit twice.
+- **It fails on the build before it.** On that build, the first clause's `check` exits 0 with the four Citations
+  unverified, and the `next:` of each notice is `tessr system fetch`.

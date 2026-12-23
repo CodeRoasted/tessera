@@ -240,16 +240,18 @@ about which registries exist, and so about which numbers they own.
   only work that has not landed (RUL-153): `check --tree staged` counts it in the draft notice, and the same
   draft is refused wherever it would land.
 - **One schema number names one shape.** `schema` states it, and a tool judges with exactly one schema, refusing every
-  other with no compatibility path; in history alone, it also reads a released one (ADR-6.2). A schema no release has
-  carried absorbs a key added to it: every reader refuses an unknown key, so an older tool of that schema refuses the
-  new key and never misreads it. A key moved or removed, or a configuration file added or removed, bumps the schema
-  whether or not a release has carried it: the tool that reads the new shape cannot read the old one, and only a new
-  number lets it tell a bump in flight from a broken configuration and judge the commit that makes it (ADR-8.2).
-  **Schema 9** is the merge of `storage.toml` into `registries.toml`; no release carried schema 8. **Schema 10** is
-  schema 9 less `project.lexicon`, and less `project.default_branch` in remote mode (item 8 below). **Schema 11** is
-  schema 10 with the label syntax's identity fields and the Document form's `unlabelled` key (ADR-4.2). **Schema 12** is
-  schema 11 with `[horizon] start` (ADR-6.2), **schema 13** is schema 12 with `project.scope` and `[scopes]`, and
-  **schema 14** is schema 13 with `citations.record` renamed `citations.history` and `citations.debt` added (ADR-7.2).
+  other with no compatibility path. In history and at a foreign tip alone, it also reads a released one (ADR-6.2,
+  ADR-33.2.3). A schema no release has carried absorbs a key added to it: every reader refuses an unknown key, so an
+  older tool of that schema refuses the new key and never misreads it. A key moved or removed, or a configuration file
+  added or removed, bumps the schema whether or not a release has carried it: the tool that reads the new shape cannot
+  read the old one, and only a new number lets it tell a bump in flight from a broken configuration and judge the commit
+  that makes it (ADR-8.2). **Schema 9** is the merge of `storage.toml` into `registries.toml`; no release carried
+  schema 8. **Schema 10** is schema 9 less `project.lexicon`, and less `project.default_branch` in remote mode (item 8
+  below).
+  **Schema 11** is schema 10 with the label syntax's identity fields and the Document form's `unlabelled` key (ADR-4.2).
+  **Schema 12** is schema 11 with `[horizon] start` (ADR-6.2), **schema 13** is schema 12 with `project.scope` and
+  `[scopes]`, and **schema 14** is schema 13 with `citations.record` renamed `citations.history` and `citations.debt`
+  added (ADR-7.2).
   Schema 14 also absorbs `registries.<key>.storage.candidates` (ADR-5.2), and `registries.<key>.cite_policy`
   with `global.cite_policy` (ADR-7.2), each optional with its default, since no release had carried schema 14 then
   (RUL-182). Schema 14 took the Entry shape's `max_bytes`, `section_max_bytes` and `max_sections`
@@ -333,7 +335,7 @@ about which registries exist, and so about which numbers they own.
   0.1.0.dev6, carries schema 14. A history, file, Ledger or engine that only an earlier build wrote exists nowhere
   outside this repository: no compatibility code, no legacy reader and no transition path is kept for one. This
   repository's own history is settled by a one-time pass when such code leaves. What a release has carried is kept as
-  the decision on each part says, its schema by a reader of history (ADR-6.2).
+  the decision on each part says, its schema by a reader (ADR-6.2).
   The code already built for pre-release states leaves, each item with its pass:
   1. **The fallback for an unproven form step**, `citations/identity.py` (`_read_before`, `_first_form_step`, and
      the `unproven` loop of `_verdict`). A form step the follower cannot prove breaks there like any step:

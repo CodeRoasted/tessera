@@ -2660,7 +2660,8 @@ of its own schema under its own gates.
    a judged path beside its configuration stops the advance: once it lands, the effective identity baseline stays
    on a commit of the schema before it. When no release carried that schema, this build reads that commit at no
    configuration, and ADR-6.2's refusal of such a bump is load-bearing (point 8 says why). When a release carried
-   it, the build reads the commit, and only this ruling keeps documents out of Tessera's own bump. Tessera's repository therefore never needs a document in its bump:
+   it, the build reads the commit, and only this ruling keeps documents out of Tessera's own bump. Tessera's
+   repository therefore never needs a document in its bump:
    - **The guide states no schema number** (AC-586). It writes the schema the build reads as
      `<schema>`, which the replay reads as the build's number. A bump then changes no chapter, and its replayed
      examples pass with the new build unchanged.
