@@ -2183,8 +2183,8 @@ then gives a number to each Unregistered file or row the commit stages that no e
 file.
 
 Under the policy, outside a schema bump, `tessr check` of your working tree neither counts nor lists the candidates the
-hook would adopt as unfinished. It prints one line for them all, which changes no exit: `tessr: notice[adopt]: the commit hook adopts 1
-candidate of this tree (policy.adopt_on_commit)`.
+hook would adopt as unfinished. It prints one line for them all, which changes no exit: `tessr: notice[adopt]: the
+commit hook adopts 1 candidate of this tree (policy.adopt_on_commit)`.
 
 A candidate the hook would not adopt stays an unfinished finding, exit 1: one it withholds (section 3.3.1) or whose
 number is taken or stated by two files, every one of a tree that drafts, and every one while the Default branch's
