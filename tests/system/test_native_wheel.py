@@ -418,6 +418,7 @@ def test_a_program_whose_python_is_gone_says_how_to_install_it_again(world, tmp_
 @pytest.fixture(scope="module")
 def index(tmp_path_factory, native, pure) -> Path:
     """A local folder that holds both wheels, as PyPI does after a release."""
+    assert native.path.name != pure.path.name, f"there is no native wheel to pick: {native.path.name} is the pure one"
     folder = tmp_path_factory.mktemp("index")
     for wheel in (native, pure):
         shutil.copy(wheel.path, folder)

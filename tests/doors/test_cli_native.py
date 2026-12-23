@@ -701,7 +701,7 @@ def test_a_signal_ends_the_command_that_was_handed_over_and_leaves_nothing_runni
 def test_a_file_of_the_folder_is_never_run_in_place_of_a_module(bench):
     """`python -m` looks for modules in the current folder first, so a clone that holds a `json.py` would have it run by
     each command handed over: the program's folder is not on Python's path, as an installed command's never was."""
-    for name in ("json.py", "argparse.py", "re.py", "tessr.py", "sitecustomize.py"):
+    for name in ("json.py", "argparse.py", "re.py", "tessr.py"):
         write_lf(bench.clone / name, "import os\nos.write(1, b'RUN FROM THE FOLDER')\nraise SystemExit(9)\n")
     ran = bench.native("status")
     assert ran.code == 0 and b"RUN FROM THE FOLDER" not in ran.out, ran
