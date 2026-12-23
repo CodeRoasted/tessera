@@ -12,9 +12,9 @@ Status: running
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 1. Nine repairs of what deletes or loses | merged with main (one row of UGD-20), with a judge | `epic/numbers--repairs-nine` | `7dbd987b` |
-| 2. Three repairs of what falsifies | outside this epic again: the judge corrected his tests (`kleio/three-defects`, `9dda806e`), `heph/foreign-moves` (`aefd9999`) repairs the red one, and `kleio/foreign-moves-judged` judges it. Our own smaller repair, `a677909a`, is not judged and is kept only as a second reading | watch | |
-| 3. A granted draft survives a full disk | contract accepted after two reviews (AC-draft-fd2ea1-1 to -5); a tester writes the red tests; then a builder | `epic/numbers--full-disk` (contract), `epic/numbers--full-disk-tests` | `a5d72a5a` |
-| 4. Sync: 2, 19, 20 (18 comes with piece 2) | builder running; 20 is also repaired on `heph/ledger-trust` (`71a16b5b`): same code asked for | `epic/numbers--sync-landing` | |
+| 2. Three repairs of what falsifies | the plan's names and the files that are not UTF-8 have landed (#394). The foreign sections are repaired by `heph/foreign-moves` and judged outside this epic: nothing more to do here | | |
+| 3. A granted draft survives a full disk | contract accepted (`a5d72a5a`); red tests of the five criteria committed; the builder starts next, on top of the helper of `heph/whole-writes` (not pushed yet) | `epic/numbers--full-disk-tests` | `966066b0` |
+| 4. Sync: 2, 19, 20 | built; merging main (#394 touches the same lines), then its wide run, then a judge | `epic/numbers--sync-landing` | |
 | 5. Who starts a numbering: the judge's tools | harness and model being prepared from the contract at `b6fd2223` | `epic/numbers--trust-search`, `epic/numbers--trust-model` | |
 | 6. The rest of the audits, and group A of the questions | contract accepted at the third pass (`86c02654`); red tests committed group by group; a builder starts on the renamed default branch | `epic/numbers--audits-tests`, `epic/numbers--audits-build` | |
 | 7. The guide and the refusals say the same as the code | after 1 to 6 | | |
@@ -43,13 +43,17 @@ Nothing yet.
 
 ## Questions for the owner
 
-1. A registry's key taken by a registry of the other kind (a directory's by the Global registry, or the reverse) once every entry is retired: **we refuse it** (ADR-1.2 makes a key permanent). Please confirm.
+None open. Answered 2026-12-23 (`owner/answers`): a registry's key is never taken by a registry of the other kind (ADR-1.2).
 
 ## Notes for the other epics
+
+- Not ours (owner's answers): the ways for a number to change document found by `epic/adoption`; foreign sections.
 
 - `epic/check`: finding 27 (debt count, `citations/check.py`; AC-391 decides, two red tests in `test_adoption_debt.py`); group A question 8 (`migrations/migrate.py`, AC-126).
 - The ledger contract (`contract/ledger-trust-2`): finding 42. It should say that a tree is read "at the storage that tree's configuration declares", and `test_a_folder_moved_before…` should then expect the new question.
 
 ## Next step
+
+At each step, read `git show origin/owner/answers:ANSWERS.md` and the `## Ready` of `epic/check`.
 
 Read each worker's reply; give each result to a judge who wrote none of it.
