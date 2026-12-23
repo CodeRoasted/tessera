@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from support.accounts import ROOT, Accounts, lines, refused, refused_at_once
+from support.accounts import ROOT, UNREACHABLE, Accounts, lines, refused, refused_at_once
 
 SUDO_NEXT = "run it without sudo"
 
@@ -76,3 +76,18 @@ def test_a_program_of_the_user_s_clone_does_not_run_as_root_under_sudo(two):
         two.tessr(ROOT, clone, *argv, env=env)
     assert lines(ran) == [], f"the user's program ran as {sorted(set(lines(ran)))}"
     assert two.engines() == [], "an engine of root's runs in the user's clone"
+
+
+def test_an_engine_of_root_s_refuses_a_request_made_under_sudo(two):
+    # refs: AC-draft-6aa761-1
+    """The engine was started without `SUDO_UID`, and the request reaches it past a client that would refuse first."""
+    clone = two.clone(ROOT)
+    path, calls = telling_git(two)
+    env = two.environment(ROOT, PATH=path)
+    assert two.tessr(ROOT, clone, "status", env=env).code == 0
+    served = two.posted(ROOT, clone, "GET", "/v1/status", env)
+    assert '"registries"' in served, f"the premise: the engine serves such a request without SUDO_UID: {served}"
+    before = lines(calls)
+    said = two.posted(ROOT, clone, "GET", "/v1/status", {**env, "SUDO_UID": str(two.user)})
+    assert UNREACHABLE in said and SUDO_NEXT in said, said
+    assert lines(calls) == before, "a git of root's started for it"

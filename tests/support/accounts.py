@@ -165,6 +165,14 @@ class Accounts:
         """`tessr <argv>`, its interpreter given an option that names this folder, by which `end` finds it."""
         return PYTHON, "-X", f"accounts={self.root}", "-m", "tessr", *argv
 
+    def posted(self, uid: int, clone: Path, method: str, path: str, environment: dict[str, str]) -> str:
+        """The text of the engine's answer to one request of `uid`'s, which proves the key, of a command of
+        `environment`: sent past the client, which can refuse first."""
+        said = self.run(uid, PYTHON, "-c", POSTED, method, path, json.dumps({"environment": environment,
+                                                                            "worktree": str(clone)}), cwd=clone)
+        assert said.code == 0, said
+        return said.out.decode("utf-8", "replace")
+
     def script_as_root(self, source: str, *argv: str) -> str:
         return self.as_root(PYTHON, "-I", "-c", source, *argv)
 
@@ -295,6 +303,23 @@ for folder, folders, files in os.walk(sys.argv[1]):
         out[os.path.relpath(path, sys.argv[1])] = (stat.st_mode, stat.st_uid, stat.st_size if file else 0,
             stat.st_mtime_ns if file else 0, os.readlink(path) if os.path.islink(path) else None)
 print(json.dumps(out))
+"""
+
+
+POSTED = """import http.client, json, secrets, sys
+from pathlib import Path
+from tessr import API_VERSION
+from tessr.foundation import wire
+method, path, body = sys.argv[1:]
+runtime = Path(".git/tessera")
+endpoint = json.loads((runtime / "engine.json").read_text())
+clone = (runtime / "clone-id").read_text().splitlines()[0]
+named, nonce = wire.git_dir_header(Path(".git").resolve().as_posix()), secrets.token_hex(wire.NONCE_BYTES)
+proof = wire.client_proof(endpoint["key"], nonce, clone, named, method, path)
+conn = http.client.HTTPConnection("127.0.0.1", endpoint["port"], timeout=60)
+conn.request(method, path, body.encode(), {"Authorization": f"{wire.PROOF_SCHEME} {proof}", wire.NONCE_HEADER: nonce,
+             wire.GIT_DIR_HEADER: named, wire.BUILD_HEADER: endpoint["build"], "X-Tessera-API": str(API_VERSION)})
+print(conn.getresponse().read().decode())
 """
 
 
