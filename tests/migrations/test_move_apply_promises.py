@@ -25,9 +25,9 @@ def test_a_move_over_an_uncommitted_edit_is_refused_and_leaves_every_byte(world)
     write_lf(forms, forms.read_text("utf-8") + "\nA paragraph no commit holds.\n")
     before = held(world, repo)
     refused = world.tessr(repo, *MOVE, "--json")
+    assert held(world, repo) == before, "a refused move wrote to the working tree"
     assert (refused.code, refused.error()["code"], refused.error()["location"]) == (
         1, "E-REWRITE-DIRTY", "docs/guide/002-forms.md"), refused.out
-    assert held(world, repo) == before, "a refused move wrote to the working tree"
 
 
 def test_a_second_move_applied_before_the_first_is_committed_is_refused_and_leaves_every_byte(world):
@@ -37,8 +37,8 @@ def test_a_second_move_applied_before_the_first_is_committed_is_refused_and_leav
     assert first.code == 0, first.err
     before = held(world, repo)
     refused = world.tessr(repo, "registry", "move", "guide", "--template", "again-{n:03}-{title}.md", "--json")
-    assert (refused.code, refused.error()["code"]) == (1, "E-REWRITE-DIRTY"), refused.out
     assert held(world, repo) == before, "a refused move wrote to the working tree"
+    assert (refused.code, refused.error()["code"]) == (1, "E-REWRITE-DIRTY"), refused.out
 
 
 SHARED_NAME = """\
