@@ -6248,7 +6248,8 @@ class Service:
         `_stale_rewrites`): the grants of each registry in grant order (`_grants`), every refusal found before any grant
         raised (a draft file whose first line lost its id, `E-SYNC-CONFLICT`; a candidate an `adopt` line names that
         `adopt` would refuse; a file to rewrite whose git conversion changes more than its line endings,
-        `E-REWRITE-FILTER`), and the ids, paths and rewrites they would get at those heads."""
+        `E-REWRITE-FILTER`), and the ids, paths and rewrites they would get at those heads. The stale Citations are those
+        the working tree's own configuration gives, a prefix it changes included, as sync rewrites them."""
         judgements = self._judge(state, heads, tree)
         grants, consumed = self._grants(state, tree, judgements)
         members = [grant.name for items in grants.values() for grant in items if grant.kind == movesfile.ADOPT]
@@ -6282,7 +6283,11 @@ class Service:
                 if (day := today if fresh else dict(heads[key].granted).get(number)) is not None}
         edits = self._grant_edits(state, tree, layout.drafted(), days)
         granting = {(path, line, start) for path, changes in edits.edits.items() for line, start, _, _ in changes}
-        stale = [(citation, new) for citation, new in self._stale_rewrites(state, heads, tree)[0]
+        judging = state
+        if tree.read(REGISTRIES_FILE) not in (None, state.source):  # the rewrites are judged as `_stale_apply` judges
+            _, judging, _ = self.judged(WORKTREE, git=self.history_git, opened=tree)
+        stale = [(citation, new) for citation, new
+                 in self._stale_rewrites(judging, heads if judging is state else self._judged_view(judging, tree), tree)[0]
                  if (citation.path, citation.line, citation.start) not in granting]
         paths = {*edits.edits, *edits.targets, *(citation.path for citation, _ in stale),
                  *(grant.registry.path for items in grants.values() for grant in items
@@ -7568,6 +7573,21 @@ class Service:
         if now:
             self._shared("--now", f"tessr retire --name {quoted(name)}" + (f" --by {quoted(by)}" if by is not None else "")
                          + (" --release" if release else ""))
+        if plan_only and not state.local_mode:
+            _, read = self._read_remote(state, f"tessr retire --name {quoted(name)}"
+                                        + (f" --by {quoted(by)}" if by is not None else "")
+                                        + (" --release" if release else "") + " --plan")
+            with gitio.overlaid(read):
+                return self._retire_name(self.desired(), name, by, plan_only, release, now)
+        return self._retire_name(state, name, by, plan_only, release, now)
+
+    def _retire_name(self, state: DesiredState, name: str, by: str | None, plan_only: bool, release: bool,
+                     now: bool) -> dict[str, Any]:
+        """`retire_name`'s act, draft or plan on `state`; a plan's in remote mode is read from the remote, as `retire`'s
+        is, so that it is refused as its command would be (ADR-26.2.24.3)."""
+        registry = state.names
+        if registry is None:
+            raise _global_only(state, "--name")
         allocator = self.allocator(state)
         if plan_only:
             heads = None
@@ -7964,7 +7984,8 @@ class Service:
         any declared registry, the global registry's included (judged in that tree against its head in `heads`),
         neither the entry nor an address inside it; otherwise E-RETIRE-BY. Since a retired entry is never bound, no
         chain of successors can close on itself: the retirements that tree's own Moves file drafts count, landed and
-        not recorded in a Ledger yet (`checking.drafted_acts`, ADR-34.2.9)."""
+        not recorded in a Ledger yet, and those the working tree's drafts (`checking.drafted_acts`, ADR-34.2.9): the
+        `next:` for one is the successor's own successor, or its line deleted (AC-210)."""
         entry_id = registry.entry_id(number)
         expected = f"an address bound in the default branch's tree, other than {entry_id} and its sections"
 
@@ -7975,8 +7996,17 @@ class Service:
         if parsed is not None and parsed.prefix == registry.prefix and parsed.number == number:
             raise refused(f"{by}, the entry itself" if not parsed.segments else f"{by}, an address inside {entry_id}",
                           "name another entry as the successor")
+        def retired(held: dict[str, ledger.LedgerHead | None], address: str) -> str | None:
+            """The id of the entry of `address` where `held` reads it retired."""
+            named = parse_address(address)
+            owner = next((reg for reg in (*state.registries.values(), *([state.names] if state.names else []))
+                          if named is not None and reg.prefix == named.prefix), None)
+            head = held.get(owner.key) if owner is not None else None
+            row = head.row(named.number) if head is not None else None
+            return named.entry_id if row is not None and row.state == ledger.RETIRED else None
+
         tree = CommitTree(self.git, DEFAULT, state.coordinate)
-        heads = checking.drafted_acts(self.git, self.index, state, tree, heads).heads
+        recorded, heads = heads, checking.drafted_acts(self.git, self.index, state, tree, heads).heads
         try:
             found = resolve_address(
                 state, tree, by, self.index,
@@ -7989,6 +8019,13 @@ class Service:
         except TesseraError as refusal:
             raise refused(f"{by} refused {refusal.diagnostics[0].code} in the default branch's tree",
                           "land the successor on the default branch first, or correct its address") from None
+        ended = None if retired(recorded, found["address"]) else retired(heads, found["address"]) or retired(
+            checking.drafted_acts(self.git, self.index, state, WorktreeTree(self.git, "worktree", head_commit(self.git)),
+                                  recorded).heads, found["address"])
+        if ended is not None:
+            raise refused(f"{found['address']}, which a retire line of {movesfile.MOVES_FILE} ends",
+                          f"if {ended} was replaced: name the entry that replaced it; if {ended} stays: delete its "
+                          f"retire line from {movesfile.MOVES_FILE}")
         if found["state"] == ledger.RETIRED:
             raise refused(f"{found['address']}, retired", "name the entry that replaced it")
         return found["address"]
@@ -10439,8 +10476,8 @@ class Service:
         commit `revision` names, written as `[horizon] start = "<sha>"` in the working tree's configuration, with what
         the move frees (`horizon.freed`) and the `next` that commits and lands it alone. Refused before any write, as
         the gate would refuse it: `E-CHECK-START` for a commit that is no first-parent commit of the default branch or
-        does not descend from the current start, `E-HORIZON-MIXED` for a working tree whose configuration holds another
-        change. While the default branch holds no configuration, as after a clear (ADR-13.2), the working tree's
+        does not descend from the current start, or that `horizon.start_refusal` refuses, `E-HORIZON-MIXED` for a
+        working tree whose configuration holds another change. While the default branch holds no configuration, as after a clear (ADR-13.2), the working tree's
         draft is the first configuration: the move is written into it and lands with it, so no other change of it is
         refused. `plan_only` prints the same and writes nothing."""
         try:
@@ -10479,6 +10516,12 @@ class Service:
             raise TesseraError(horizons.unlisted_error(commit, state))
         if start is not None and commit != start and not self.git.is_ancestor(start, commit):
             raise TesseraError(horizons.back_error(commit, start, None, state))
+        refused = horizons.start_refusal(
+            self.history_git, self.index, state, heads, judged, commit,
+            lambda at: checking.lineage_at(self.history_git, self.index, at, self._cache, self._ledgers_read)) \
+            if not first and commit != start else None
+        if refused is not None:
+            raise TesseraError(refused)
         floors = horizons.floors_in_view(self.git, state, view)
         frees = [item.to_json(commit) for item in horizons.freed(self.git, self.index, state, heads, floors.held, start,
                                                                  commit)]
@@ -10507,7 +10550,8 @@ class Service:
     def reset(self, body: dict[str, Any], plan_only: bool) -> dict[str, Any]:
         """`tessr ledger reset <registry> [--plan]`: the plan, which writes nothing, or the confirmed apply; the
         Global registry's key joins its histories by their names (ADR-34.2.4). The git floor is checked before any
-        other git call (UGD-18)."""
+        other git call (UGD-18), then, in Remote mode, that the remote's default branch is the one the clone records
+        (`_default_tip`)."""
         from ..recovery import reset as resetting
 
         identity.check_git_version(self.git, resetting.GIT_NEEDS)
@@ -10518,9 +10562,12 @@ class Service:
             self._registry(state, request.registry,
                            f"tessr ledger reset {operand(request.registry)}{' --plan' if plan_only else ''}")
         resetter = self.resetter(state)
+        if not plan_only:
+            self._shared("tessr ledger reset")
+        if not state.local_mode:
+            self._default_tip(state.remote, state.default_branch, f"tessr ledger reset {operand(request.registry)} --plan")
         if plan_only:
             return {**resetter.plan(request, registry).json, "configuration": self._configuration(state)}
-        self._shared("tessr ledger reset")
         confirm, digest = body.get("confirm"), body.get("digest")
         return resetter.apply(request, registry, None if confirm is None else str(confirm),
                               None if digest is None else str(digest))
@@ -10561,20 +10608,12 @@ class Service:
         is deleted on its word: a remote that does not answer is refused `E-ALLOC-REMOTE`, its `next:` naming `again`,
         and a branch it no longer holds `E-CONFIG-SOURCE`. Nothing in Local mode, whose default branch is the clone's
         own."""
-        self.runtime.high_water()  # refused before the remote is read (AC-451), as `_read_remote` refuses it
+        self.runtime.high_water()  # refused in Local mode too, as `_default_tip` refuses it
         if remote == "":
             return {}
         name = f"refs/heads/{branch}"
         what = "reading the default branch failed"
-        listed = self.git.run("ls-remote", remote, name)
-        if listed.returncode != 0:
-            raise _unreached(remote, what, listed, again)
-        tip = next((oid for oid, _, found in (line.partition("\t") for line in listed.text.splitlines())
-                    if found == name), None)
-        if tip is None:
-            raise fail("E-CONFIG-SOURCE", head_ref(remote), f"the clone's record of the remote's HEAD names {branch}, a "
-                       "branch the remote no longer holds", f"{name} on {operand(remote)}", "no ref",
-                       fetch_and_record_next(self.git, remote))
+        tip = self._default_tip(remote, branch, again)
         if not self.git.has_commit(tip):
             brought = self.git.run("fetch", "--no-auto-maintenance", "--no-write-fetch-head", "--refmap=", remote, name)
             if brought.returncode != 0:
@@ -10583,6 +10622,28 @@ class Service:
                 raise fail("E-ALLOC-REMOTE", name, "the default branch moved while the plan read it", tip,
                            "another commit after the fetch", f"plan it again: {again}")
         return {_tracking(remote, branch): tip}
+
+    def _default_tip(self, remote: str, branch: str, again: str) -> str:
+        """The commit `branch` stands at on `remote`, whose HEAD must name it, both asked in one `git ls-remote`, before
+        a purge, a clear or a reset reads anything else (ADR-13.2): where the HEAD names another branch than the clone
+        records, or none that the remote holds, the answer of `branch` says nothing of the registries that are declared,
+        and the button is refused `E-CONFIG-SOURCE` (`Allocator.refuse_other_default`); a remote that does not answer,
+        `E-ALLOC-REMOTE`, its `next:` naming `again`. A High-water file that does not read is refused before the remote
+        is asked (AC-451), as `_read_remote` refuses it. The apply asks again, but no lease of its push can hold a HEAD: one
+        that is changed between that answer and the push is not seen."""
+        self.runtime.high_water()
+        name = f"refs/heads/{branch}"
+        listed = self.git.run("ls-remote", "--symref", remote, "HEAD", name)
+        if listed.returncode != 0:
+            raise _unreached(remote, "reading the default branch failed", listed, again)
+        repoint = fetch_and_record_next(self.git, remote)
+        Allocator.refuse_other_default(listed.text, remote, branch, repoint)
+        tip = next((oid for oid, _, found in (line.partition("\t") for line in listed.text.splitlines())
+                    if found == name), None)
+        if tip is None:
+            raise fail("E-CONFIG-SOURCE", head_ref(remote), f"the clone's record of the remote's HEAD names {branch}, a "
+                       "branch the remote no longer holds", f"{name} on {operand(remote)}", "no ref", repoint)
+        return tip
 
     def clear(self, body: dict[str, Any], plan_only: bool) -> dict[str, Any]:
         """`tessr setup clear [--plan]` (ADR-13, ADR-26.2.22): the plan, which writes nothing, or the confirmed apply,

@@ -34,6 +34,7 @@ from ..config.config import DesiredState, GlobalRegistry, Registry
 from ..documents.address import parse as parse_address
 from ..foundation.errors import Diagnostic
 from ..foundation.gitio import Git
+from ..foundation.wire import FETCH_NEXT, above_view
 from . import ledger
 from . import moves as movesfile
 from .ledger import ACTIVE, RELEASED, REMOVED, RETIRED, LedgerHead, NameBinding, Recorded
@@ -93,7 +94,8 @@ class Overlay:
     """A tree's drafted acts applied over the shared heads (`apply`): the heads as the tree reads them; each line
     applied, in the order applied, with its Registry's key and the `op` lines the Ledger would record for it; each
     line inert; each line contradicted, with why and its `next:`; each line of an `E-MOVES-CONFLICT` with the lines it conflicts with;
-    and each line naming no Entry or name the Ledger holds."""
+    each line naming no Entry or name the Ledger holds; and, by contradicted line, the id that it or its successor
+    names above the counter of its Registry's head, with that Registry's key and counter (`above`)."""
 
     heads: dict[str, LedgerHead | None]
     applied: list[tuple[Drafted, str, str, tuple[Recorded, ...]]] = field(default_factory=list)
@@ -101,6 +103,7 @@ class Overlay:
     contradicted: list[tuple[Drafted, str, str]] = field(default_factory=list)
     conflicts: list[tuple[Drafted, list[Drafted]]] = field(default_factory=list)
     unknown: list[Drafted] = field(default_factory=list)
+    above: dict[Drafted, tuple[str, str, int]] = field(default_factory=dict)
 
     def recorded(self, key: str) -> tuple[str, tuple[Recorded, ...]]:
         """The `op` and the acts of the one Ledger commit that records, in `key`'s Registry, every line applied to it,
@@ -114,11 +117,21 @@ class Overlay:
         lines = [*(line for line, _, _ in self.contradicted), *(line for line, _ in self.conflicts), *self.unknown]
         return {key for line in lines if (key := key_of(line)) is not None}
 
-    def errors(self) -> list[Diagnostic]:
-        """`E-DRAFT-CONFLICT` at each line contradicted, `E-MOVES-CONFLICT` at each line of a conflict, and
+    def errors(self, fetched: bool = True) -> list[Diagnostic]:
+        """`E-DRAFT-CONFLICT` at each line contradicted (before a fetch of the ledgers, one whose number is above their
+        view is said to be so, never to be never allocated, its `next:` the fetch, then the check again), `E-MOVES-CONFLICT` at each line of a conflict, and
         `E-MOVES-LINE` at each line naming nothing the Ledger holds, in file order."""
         out: list[tuple[int, Diagnostic]] = []
         for line, why, remedy in self.contradicted:
+            if not fetched and line in self.above:
+                entry_id, key, counter = self.above[line]
+                out.append((line.line.number, Diagnostic(
+                    "E-DRAFT-CONFLICT", movesfile.located(line.line.number),
+                    f"this drafted act of {_named(line)} is not read: {entry_id} is above this clone's view of the {key} "
+                    f"ledger, at counter {counter}, so it may have been granted since the last fetch",
+                    f"an id of the {key} ledger as last fetched", f"{entry_id} {above_view(counter)}",
+                    f"{FETCH_NEXT} && tessr check --fetched", path=movesfile.MOVES_FILE)))
+                continue
             out.append((line.line.number, Diagnostic(
                 "E-DRAFT-CONFLICT", movesfile.located(line.line.number),
                 f"the Ledger contradicts this drafted act of {_named(line)}, so it is not read: {why}",
@@ -151,10 +164,16 @@ REMOVED_NEXT = (f"delete the line in {movesfile.MOVES_FILE}: deleting its row or
 class Refusal:
     """Why a line's act cannot be made where it is read, with the `next:` its `E-DRAFT-CONFLICT` prints when that
     differs from `DRAFT_NEXT`: a retirement of an Entry its Temporary registry removed, which no edit of the line
-    makes."""
+    makes; and, for an id that its Registry's head holds no row of, that id (`unheld`)."""
 
     why: str
     remedy: str
+    unheld: str = ""
+
+
+def _never(entry_id: str, whose: str = "") -> Refusal:
+    """Why no act is made on `entry_id`, or with it as a successor, when its Registry's head holds no row of it."""
+    return Refusal(f"{whose}{entry_id} was never allocated", DRAFT_NEXT, entry_id)
 
 
 def _named(line: Drafted) -> str:
@@ -261,11 +280,20 @@ def apply(heads: dict[str, LedgerHead | None], moves: movesfile.Moves, reading: 
             continue
         now = generation(overlay.heads.get(key), line.scope, subject)
         remedy = DRAFT_NEXT
+        head = overlay.heads.get(key)
+        unheld = line.scope == "entry" and head is not None and head.row(number) is None
+        if unheld:
+            reasons[line] = _never(line.key)
         if line.generation < len(acts):
             why = _recorded_text(acts[line.generation], line.generation)
-        elif line.generation == now and line in reasons:
+        elif unheld or line.generation == now and line in reasons:
             why = reasons[line]
             if isinstance(why, Refusal):
+                if why.unheld:
+                    owner, above = reading.owner(why.unheld)
+                    read = overlay.heads[owner.key]
+                    if not read.projected and above > read.counter:
+                        overlay.above[line] = (why.unheld, owner.key, read.counter)
                 why, remedy = why.why, why.remedy
         else:
             why = f"{_named(line)} is at generation {now}, and the line was written against {line.generation}"
@@ -358,7 +386,7 @@ def _retire(line: Drafted, number: int, head: LedgerHead, heads: dict[str, Ledge
     successor, or where the successor is retired or removed."""
     row = head.row(number)
     if row is None:
-        return f"{line.key} was never granted"
+        return _never(line.key)
     registry = reading.owner(line.key)[0]
     if row.state == REMOVED or (row.state == ACTIVE and isinstance(registry, Registry) and registry.is_temporary
                                 and reading.removed(registry, head, number)):
@@ -403,7 +431,7 @@ def retired_with(head: LedgerHead, number: int, landed: frozenset[str]
     return changed, op, [Recorded(ledger.RETIRE_NAME_ACT, bound.name) for bound in active]
 
 
-def _ended_successor(address: str, heads: dict[str, LedgerHead | None], reading: Reading) -> str | None:
+def _ended_successor(address: str, heads: dict[str, LedgerHead | None], reading: Reading) -> str | Refusal | None:
     """Why the successor `address` cannot succeed, read in the heads as the lines leave them: its Entry retired,
     removed, or never granted; None when it can."""
     parsed = parse_address(address)
@@ -412,8 +440,10 @@ def _ended_successor(address: str, heads: dict[str, LedgerHead | None], reading:
         return None
     head = heads.get(owned[0].key)
     row = head.row(owned[1]) if head is not None else None
+    if head is not None and row is None:
+        return _never(parsed.entry_id, "its successor ")
     if row is None:
-        return f"its successor {address} was never granted"
+        return f"its successor {address} is of a Registry with no Ledger"
     if row.state != ACTIVE:
         return f"its successor {parsed.entry_id} is {row.state}"
     if isinstance(owned[0], Registry) and owned[0].is_temporary and reading.removed(owned[0], head, owned[1]):
@@ -493,13 +523,13 @@ def _retire_name(line: Drafted, bound: NameBinding, head: LedgerHead, reading: R
 
 
 def _restore_entry(line: Drafted, number: int, head: LedgerHead, reading: Reading
-                   ) -> tuple[LedgerHead, str, tuple[Recorded, ...]] | str:
+                   ) -> tuple[LedgerHead, str, tuple[Recorded, ...]] | str | Refusal:
     """A restore of the retired Entry `number` (ADR-34.2.3): active again, its successor removed; a global entry with
     each name its last retirement retired that is retired still. Refused where the Entry is not retired, or is a
     global entry whose retirement retired no name."""
     row = head.row(number)
     if row is None:
-        return f"{line.key} was never granted"
+        return _never(line.key)
     if row.state != RETIRED:
         return f"{line.key} is {row.state}: nothing to restore"
     names = None
