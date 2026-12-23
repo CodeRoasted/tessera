@@ -18,10 +18,11 @@ import pytest
 
 import support.world as support_world
 from support.brief import brief_repo
+from support.builds import build_of
 from support.lsp import Session
 from support.serving import local_clone, serve_in_thread
-from support.world import (SRC, WAIT_SECONDS, World, engines_left, knowledge_engines_left, starts_in_flight, within,
-                           windows_environment, write_lf)
+from support.world import (SRC, WAIT_SECONDS, World, engines_left, knowledge_engines_left, package_copy,
+                           starts_in_flight, within, windows_environment, write_lf)
 from tessr.doors.client import SHUTDOWN_PATH, Client
 from tessr.foundation.lock import held, open_lock, try_lock
 
@@ -268,6 +269,21 @@ def test_an_engine_spawned_whose_interpreter_has_not_run_yet_is_waited_for_and_s
             waited_for(lambda: not starts_in_flight(world.starts), "settled engine start")
             world.stop_all()
         spawn.wait(timeout=WAIT_SECONDS)
+
+
+def test_an_engine_a_command_of_another_build_starts_records_its_start_in_the_world(world):
+    """Hosted run 51131218732's leak: a build before schema 15, named alone on the command's `PYTHONPATH`, started two
+    engines of one clone, and the second, whose start was recorded nowhere, served past the session. A command given a
+    `PYTHONPATH` of its own records its engine's start where `stop_all` reads it, and still runs that path's package."""
+    clone = world.clone(world.seeded_remote(), "clone")
+    other = {"PYTHONPATH": str(package_copy(world.root / "other"))}
+    (Path(other["PYTHONPATH"]) / "tessr/another_build.py").touch()
+    assert world.tessr(clone, "status", env=other).code == 0
+    endpoint = Client(clone).endpoint()
+    assert endpoint["build"] == build_of(world, other) != build_of(world, {}), "the engine is not of the build named"
+    records = sorted(int(record.stem) for record in world.starts.glob("*.lock"))
+    assert endpoint["pid"] in records, (f"the engine {endpoint['pid']} is not among the start "
+                                       f"records {records} under {world.starts}")
 
 
 def test_an_engine_an_in_process_client_starts_records_its_start_in_the_world(world):

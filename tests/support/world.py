@@ -1076,14 +1076,28 @@ class World:
         return proc.stdout.strip()
 
     def tessr(self, cwd: Path, *argv: str, env: dict[str, str] | None = None, stdin: bytes | None = None) -> Result:
-        """`tessr <argv>` in `cwd`, `stdin` its standard input when given (none read otherwise)."""
-        proc = run_bounded([sys.executable, "-m", "tessr", *argv], cwd=cwd, env={**self.env, **(env or {})},
+        """`tessr <argv>` in `cwd`, `stdin` its standard input when given (none read otherwise). `env` goes over
+        this world's; a `PYTHONPATH` it names keeps its order, behind the world's shim when nothing on it records engine
+        starts (`_recording`)."""
+        proc = run_bounded([sys.executable, "-m", "tessr", *argv], cwd=cwd,
+                           env=self._recording({**self.env, **(env or {})}),
                            capture_output=True, input=stdin if stdin is not None else b"")
         result = Result(proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8"))
         check_only_errors(result, argv)
         if cwd not in self.clones:
             self.clones.append(cwd)
         return result
+
+    def _recording(self, env: dict[str, str]) -> dict[str, str]:
+        """`env` with a `sitecustomize` on its `PYTHONPATH`: its own, which `write_sitecustomize` wrote, or this world's.
+        A test that runs another build names that build's package there and nothing else, and its commands' engine starts
+        were then recorded nowhere: a command starts an engine again when the first has not answered within the start
+        interval, the second waits for the first's lock, takes it once the first is stopped, and served past the test,
+        since `stop_all` saw no start in flight (hosted run 51131218732, a build before schema 15)."""
+        path = env["PYTHONPATH"]
+        if any((Path(entry) / "sitecustomize.py").is_file() for entry in path.split(os.pathsep) if entry):
+            return env
+        return {**env, "PYTHONPATH": path_first(self.root / "engine-starts-shim", path)}
 
     def bare(self, name: str = "remote.git") -> Path:
         path = self.root / name
