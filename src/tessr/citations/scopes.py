@@ -899,7 +899,7 @@ def name_verdict(named: ForeignName, view: Foreign, statuses: dict[str, NameStat
         return Diagnostic("E-CITE-PENDING", named.location,
                           f"{named.written} is declared at {scope}'s tip and its Ledger binds it to no Entry yet, in "
                           f"scope {scope} at {view.tip[:TIP_HEX]}", "a name bound to an Entry", "no Entry",
-                          f"cite it once {scope} binds it, then {FETCH_NEXT}", path=named.path)
+                          f"cite it once {scope} binds it to an Entry, then fetch it: {FETCH_NEXT}", path=named.path)
     if status.successor is not None:
         new = f"{scope}::{status.successor}"
         one_line = "\n" not in named.span
@@ -944,8 +944,8 @@ def _newer(citation: ForeignCitation, view: Foreign, fetched: bool, otherwise: s
     since the Address may be newer than the fetch; after, `otherwise` alone."""
     if fetched:
         return otherwise
-    return (f"if {citation.written} was written in {citation.scope} after its fetch at {view.tip[:TIP_HEX]}, "
-            f"{FETCH_NEXT}; else {otherwise}")
+    return (f"if {citation.written} was written in {citation.scope} after this clone's fetch at "
+            f"{view.tip[:TIP_HEX]}: {FETCH_NEXT}; if it was not: {otherwise}")
 
 
 def verdict(citation: ForeignCitation, view: Foreign, fetched: bool) -> Diagnostic | None:
@@ -1012,7 +1012,7 @@ def verdict(citation: ForeignCitation, view: Foreign, fetched: bool) -> Diagnost
         return _refusal("E-CITE-SECTION", citation, view, f"{parsed.entry_id} resolves, its section does not",
                         f"an address of {parsed.entry_id} ({held})",
                         f"{parsed} is in {view.clone}'s working tree, not at the fetched tip",
-                        f"land it in {citation.scope}, then {FETCH_NEXT}")
+                        f"land it in {citation.scope}, then fetch it: {FETCH_NEXT}")
     return _refusal("E-CITE-SECTION", citation, view, f"{parsed.entry_id} resolves, its section does not",
                     f"an address of {parsed.entry_id} ({held})", citation.written,
                     _newer(citation, view, fetched, f"correct the address, reading the entry first: tessr brief "
@@ -1266,8 +1266,8 @@ def read_view(git: Git, index: DerivedIndex, state: DesiredState, scope: str) ->
     if scope not in state.scopes:
         raise fail("E-CITE-SCOPE", f"{scope}::", f"scope {scope} is one the configuration declares no table for",
                    f"a scope a [scopes] table declares ({', '.join(sorted(state.scopes)) or 'none'})", scope,
-                   f"to read {scope}, declare it in {REGISTRIES_FILE}: [scopes.{scope}] with its url, then "
-                   f"{UNFETCHED_NEXT}")
+                   f"to read {scope}, declare [scopes.{scope}] with its url in {REGISTRIES_FILE} on the default "
+                   f"branch, then fetch it: {UNFETCHED_NEXT}")
     view = opened(git, index, scope)
     unread = last_unread(git, scope) if view is None else None
     if unread is not None:
@@ -1323,7 +1323,8 @@ def addressed(view: Foreign, written: str) -> str:
     if bound is None:
         raise fail("E-RESOLVE-UNKNOWN", f"{view.scope}::{written}", f'no name of scope {view.scope} is "{written}", at '
                    f"{view.tip[:TIP_HEX]}", f"a name or an address of {view.scope}", f'"{written}"',
-                   f"brief one of {view.scope}'s names or addresses, or {UNFETCHED_NEXT} if it is newer than the fetch")
+                   f'if "{written}" was declared in {view.scope} after this clone\'s fetch at {view.tip[:TIP_HEX]}: '
+                   f"{UNFETCHED_NEXT}; if it was not: ask for a name or an address of {view.scope}")
     return names.registry.entry_id(bound.number)
 
 

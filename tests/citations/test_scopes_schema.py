@@ -22,8 +22,8 @@ from support.view import ok
 from support.world import write_lf
 
 FETCH = "tessr system fetch"
-UPGRADE = f"{UPGRADE_TO}, then run tessr check: it names this project's own schema bump, if one is due"
-MOVE = f"move pub's configuration to schema {T} in its own repository, then {FETCH}"
+UPGRADE = f"{UPGRADE_TO}; then see whether this project needs a schema bump too: tessr check"
+MOVE = f"move pub's configuration to schema {T} in its own repository, then fetch it: {FETCH}"
 BOTH_CLONES = pytest.mark.parametrize("store", [HELD, None], ids=["the-release-s-store", "fresh"])
 """The clone whose store the release fetched, and a fresh one."""
 KEPT_OUT = pytest.mark.parametrize("store", [HELD_KEPT_OUT, EMPTY_KEPT_OUT])
@@ -141,8 +141,8 @@ def test_the_next_of_the_wrong_id_is_run_and_ends_on_a_clean_check(world, scopes
     clone, tip = cloned(world, scopes, "clone"), tip_of(world, scopes.pub)
     correction = "correct it to an address pub allocated"
     for argv, following in (((), correction),
-                            (("--fetched",), spelled(f"if pub::@-9 was written in pub after its fetch at {tip[:12]}, "
-                                                     f"{FETCH}; else {correction}"))):
+                            (("--fetched",), spelled("if pub::@-9 was written in pub after this clone's fetch at "
+                                                     f"{tip[:12]}: {FETCH}; if it was not: {correction}"))):
         found = world.tessr(clone, "check", *argv, "--json").json()["errors"]
         assert [error["next"] for error in found] == [following], (argv, found)
     assert "scope pub: fetched" in fetched(world, clone).splitlines()
