@@ -298,9 +298,20 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
   `E-CONVERGE-REMOVED`, since its rows are not that Registry's, and no line names a retirement. A Registry that granted
   numbers may have lost its Ledger there, and with it the guard of its prefix (ADR-1.2), so nothing goes on in silence.
   The `next:` follows the Default branch's history. Where it once declared the key, `declare notes again and land it;
-  then, in a clone that saw its ledger: tessr ledger reset notes --plan`. Where it never did, the ref is a stray copy:
-  `delete that copy: git push --force-with-lease=<ref>:<head> <remote> :<ref>`, in Local mode `git update-ref -d <ref>
-  <head>`. A fetch takes no mark from such a head, and `tessr ledger purge notes` is refused with the same lines.
+  then, in a clone that saw its ledger: tessr ledger reset notes --plan`. Where it never did, the ref is a stray copy,
+  and it may be the only holder of some of `adr`'s grants. So the ref of `adr` is read in the same run:
+  - the head is that of `adr`, or an ancestor of it: a pure copy, `delete that copy: git push
+    --force-with-lease=<ref>:<head> <remote> :<ref>`, in Local mode `git update-ref -d <ref> <head>`;
+  - the head descends from that of `adr`, which was rewound or never moved on: `put back what adr lacks: git push
+    <remote> <head>:refs/tessera/alloc/adr`, a push without force. A reset would release each number of `adr` whose
+    document states none;
+  - otherwise, `adr` holds another history, or no ref: `join what it holds: tessr ledger reset adr --plan --include
+    <head>`.
+  After either of the last two, the head is an ancestor of that of `adr`, and the next run prints the deletion. A clone
+  too shallow to tell one of these cases, or whether the key was ever declared, prints the first line, `declare notes
+  again …`, and never the deletion.
+
+  A fetch takes no mark from such a head, and `tessr ledger purge notes` is refused with the same lines.
 - **Why it keeps never twice.** Every command refuses such a head, so no grant of Tessera descends from it
   without a Ledger commit above it, and a head that is a Ledger commit holds every row that its Registry's commits wrote
   (ADR-13.3). The commit stays reachable from the epoch, for whoever asks what it was.

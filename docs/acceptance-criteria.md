@@ -15377,11 +15377,21 @@ Global registry `lexicon`. The ref of `notes` is deleted, then the head of `adr`
   `E-CONVERGE-REMOVED` or `tessr retire`. The `next:` is `declare notes again and land it; then, in a clone that saw its
   ledger: tessr ledger reset notes --plan`. Followed, it leaves `NOTE-1` bound, and the next mint of `adr` gives
   `ADR-6`.
-- **A key that `main` never declared**, `ghost`, its ref holding a copy of `adr`'s Ledger: the same code at
+- **A key that `main` never declared**, `ghost`, its ref holding the head of `adr`'s Ledger or an ancestor of it: the
+  same code at
   `refs/tessera/alloc/ghost`, its `next:` `delete that copy: git push
   --force-with-lease=refs/tessera/alloc/ghost:<head> origin :refs/tessera/alloc/ghost`. Run as printed, it exits 0. The
   next mint of `adr` gives `ADR-6`, there and in a clone that had fetched the copy. Before it, `tessr status` prints
   `undeclared ref refs/tessera/alloc/ghost: it holds the ledger of adr`.
+- **The only holder of a grant is never deleted.** With the ref of `adr` rewound to `ADR-4` and `ghost` at the head that
+  granted `ADR-5`, no output holds a deletion, and the `next:` is `put back what adr lacks: git push origin
+  <head>:refs/tessera/alloc/adr`. With `adr` holding another history, which gave a number to another document, or no
+  ref, it is `join what it holds: tessr ledger reset adr --plan --include <head>`. Each line run as printed, the reset
+  then applied or its push run, every number that either history granted is in the Ledger of `adr`; the next run prints
+  the deletion, and after it, the next mint of `adr` gives a number that neither history granted. A number of `adr`
+  whose document states none is kept by the push.
+- **In a clone of depth 1**, where the history cannot say whether `ghost` was ever declared, the `next:` begins `declare
+  ghost again and land it`, and no output holds a deletion.
 
 ## AC-draft-63bdd2-3 — A key whose Ledger holds a number is never given to the other kind of Registry
 
