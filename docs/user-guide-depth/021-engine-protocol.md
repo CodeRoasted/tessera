@@ -165,12 +165,13 @@ two fields more. Without one of them it is refused `E-CLI-USAGE`.
 | `environment` | An object: each variable's name, and its value as a string. A byte that is not UTF-8 is one escape, `\udc80` to `\udcff`, as Python's `surrogateescape` writes it. |
 | `worktree` | The absolute path of the client's working tree, in which git runs. `GIT_DIR` can tie one git directory to several: one engine serves them all. |
 
-- `environment` leaves out `PWD`, `OLDPWD`, `SHLVL`, `_`, `GIT_AUTHOR_DATE`, `GIT_COMMITTER_DATE` and `GIT_INDEX_FILE`:
-  `index_file` names the index (UGD-7.3).
+- `environment` leaves out `PWD`, `OLDPWD`, `SHLVL`, `_`, `GIT_COMMITTER_DATE` and `GIT_INDEX_FILE`: `index_file` names
+  the index (UGD-7.3).
+- `GIT_AUTHOR_DATE` dates a signed Ledger act (UGD-17.9.1), and reaches no other git.
 - `GIT_DIR` and `GIT_WORK_TREE`, where they are set, hold the absolute folders that git found.
 - `shutdown`, `GET /v1/engine`, `/v1/door` and a knowledge folder's engine run no git. `/v1/door/admit` does.
 
-Two requests are of one environment when both fields are the same. What the engine remembers from a request serves its
+Two requests are of one environment when both fields are the same, `GIT_AUTHOR_DATE` aside. What the engine remembers from a request serves its
 environment alone, save what depends on content alone, such as the Derived index. It remembers the 16 environments that
 asked last.
 
