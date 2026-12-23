@@ -1490,7 +1490,8 @@ section "Two towers".
 4. **`AC-142` is retired**: it records a measurement, not a requirement.
 5. **The nineteen mechanical inconsistencies an audit of the registries found are corrected** as that audit proposed.
 
-   One of them gave the decision records a single convention for build state (ADR-1.2), which RUL-198 restates as the declared field `Build`.
+   One of them gave the decision records a single convention for build state (ADR-1.2), which RUL-198
+   replaces: build state is computed, and a decision record holds none.
 
 **Informs:** RUL-139; RUL-147; RUL-155; RUL-159; RUL-164.
 
@@ -1960,7 +1961,7 @@ The review is advice. It blocks nothing and writes nothing into a Registry, and 
 
 **Informs:** RUL-155; RUL-161; RUL-171; ADR-30; ADR-33.2.8; ADR-33.2.9.
 
-## RUL-198 — tessr find is opened: a read of one Registry a query, filtered by what its configuration declares, in a repository and over a Knowledge base file; build state becomes a declared field
+## RUL-198 — tessr find is opened: a read of one Registry a query, filtered by what its configuration declares, in a repository and over a Knowledge base file; build state is computed from the tests, and the one word written is postponed
 
 **Date:** 2026-12-06.
 
@@ -1981,25 +1982,34 @@ The review is advice. It blocks nothing and writes nothing into a Registry, and 
    states nothing, and the filter's row counts the entries that do not write the field.
 5. **Words are ranked, and everything else is answered in Address order.** A filter removes hits and never reorders
    them.
-6. **The Entry shape gains two keys, `inherit` and `default`.** A field read from front matter is decided when the
-   first repository that writes its fields there is adopted.
-7. **Build state becomes a declared field, `Build`**, on the decision records and the criteria, in place of the
-   prose mark. It is written on an Entry or a heading alone: a list item that is decided and not built gets a
-   heading, and with it an Address. RUL-166's point 5 is rewritten to say so. The mark stays until the migration
-   that replaces it.
-8. **What reminds a pull request to update the records** is two tests of this repository's own suite, then an
-   advisory tier of the consistency review. The product gains no notice for it now.
-9. **`find` follows one hop along citations, on request.** It walks local citations of an Address and links,
+6. **A state that the graph can compute is never written in prose.** Whether a criterion is built is computed from the
+   tests that cite it. One word is written, `postponed`, on a criterion, because it states an intention that the graph
+   cannot know. A test of this repository's own suite judges the rest:
+   - nothing written and a test cites it: built;
+   - `postponed` and no test cites it: postponed, on purpose;
+   - nothing written and no test cites it: forgotten, and refused;
+   - `postponed` and a test cites it: a false mark, and refused.
+
+   Whether a test proves what it cites stays a reviewer's judgement. A decision record, a ruling and a guide hold no
+   mark: what they say is as built as the criteria they cite. A clause whose build has not come becomes a criterion of
+   its own. What only a published document can meet, and no test can, is no criterion.
+
+   The marks in prose leave last: those of decision records, rulings and guides only once `tessr brief` shows
+   `postponed` beside a cited criterion. ADR-1.2 says what holds until the migration ends.
+7. **What reminds a pull request to update the records** is the test of point 6, then an advisory tier of the
+   consistency review. The product gains no notice for it now.
+8. **`find` follows one hop along citations, on request.** It walks local citations of an Address and links,
    between two entries, never a declared name and never a foreign Citation. The parts it reaches stand in a list
    of their own after the hits, each with how it was reached, under caps of their own.
-10. **What `find` claims.** Read under the same reporting rules, it is as accurate as grep, and no more accurate. It
-    works on any repository and on any Knowledge base file. It filters by what the configuration declares. The
-    measurements behind these three sentences stay private (RUL-170, point 4).
+9. **What `find` claims.** Read under the same reporting rules, it is as accurate as grep, and no more accurate. It
+   works on any repository and on any Knowledge base file. It filters by what the configuration declares. The
+   measurements behind these three sentences stay private (RUL-170, point 4).
 
 The decisions rest on the briefing measurements of December 2026, made with four prototypes on this repository's own
-records and on a public corpus of numbered documents. Nothing here is built.
+records and on a public corpus of numbered documents.
 
-**Informs:** RUL-157; RUL-166; RUL-170; ADR-36; ADR-1.2; ADR-12.2; ADR-21.2; ADR-26.2.1; ADR-30; ADR-35.2.3.
+**Informs:** RUL-157; RUL-166; RUL-170; ADR-36; ADR-1.2; ADR-10.2; ADR-12.2; ADR-17.2; ADR-21.2; ADR-24.2.1;
+ADR-26.2.1; ADR-30; ADR-35.2.3.
 
 ## RUL-199 — Adopting public repositories: a reused number is declared so, a nested Registry is declared by commands, number 0 and one numbering across folders stay limits, and a Registry may declare its id width
 
@@ -2661,13 +2671,12 @@ of its own schema under its own gates.
      value, added, then the old value removed, the same two steps. A key or a value that no configuration holds and no
      release has carried may change its meaning as it stands (ADR-1.2). Among the other values, `enforce =
      "new"` at schema 15 is the one exception (RUL-214): it gains the ratchet, and changes which entries are old.
-   - The decision records and criteria lead the build as always, marked decided, not built; the removal of
-     the marks decided, not built lands after the bump, as an ordinary change judged by its configuration.
-   - **While a criterion is marked decided, not built, no test states it**, by its name or by a refs line.
-     The suite refuses such a test, and it refuses a criterion without the mark that no test states. So
-     the bump's tests state no criterion, and the change that removes the mark makes them state it. **Not
-     chosen:** an exception in the suite for a bump, read from a list or from the history, which would let a stale mark
-     pass; and tests that land after the bump, which would land its build unproven.
+   - The decision records and criteria lead the build as always, their criteria postponed (ADR-1.2). The word leaves
+     after the bump, in an ordinary change judged by its configuration.
+   - **While a criterion is postponed, no test cites it.** The suite refuses such a test, and it refuses a criterion
+     that neither holds the word nor has a test. So the bump's tests cite no criterion, and the change that removes the
+     word makes them cite it. **Not chosen:** an exception in the suite for a bump, read from a list or from the
+     history, which would let a stale word pass; and tests that land after the bump, which would land its build unproven.
 4. **The dogfood test needs nothing new** (point (b) of RUL-208.9). `clone_under_test` makes the commit under
    test the clone's Default branch, so its `check --tree default` reads the bump's own configuration, with no bump
    in flight in that clone, and with point 2 the advance crosses the bump and reads the identity baseline at it.
@@ -2840,8 +2849,8 @@ The words used here:
 
 - A Registry's **shape** says what its documents must contain, and its **caps** how large they may be. `enforce = "new"`
   asks the whole shape of new documents only.
-- The **baseline** is the Default branch just before the commit that set `enforce = "new"`, or that commit itself when it
-  also declares the Registry.
+- The **baseline** is the Default branch just before the commit that set `enforce = "new"`, or that commit itself when
+  it also declares the Registry.
 - An **Entry** is a document that has a number, or a numbered row of a file that lists them.
 - A **record** is a line the Ledger keeps about an Entry: its text, and its place, which is its file or its row. The
   Ledger writes one when it grants the number, and one each time it learns that the Entry moved.
