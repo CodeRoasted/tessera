@@ -781,11 +781,11 @@ A Scope that cannot be fetched is never an error.
   `tessr system fetch` says `scope logcraft: kept at <tip>: its configuration at <new tip> is schema <n>, which this
   build does not read`, without `kept at <tip>:` when your clone holds no readable tip.
 - The `next:` below each says what brings a verdict:
-  - For a newer schema, it is `upgrade tessr to a build that reads schema <n>, then run tessr check: it names this
-    project's own schema bump, if one is due`. Your new `tessr` asks for the bump of your configuration first (UG-15.5).
+  - For a newer schema, it is `upgrade tessr to a build that reads schema <n>; then see whether this project
+    needs a schema bump too: tessr check`. Your new `tessr` asks for the bump of your configuration first (UG-15.5).
     Its next `tessr check` fetches the Scope by itself.
-  - For an older one, it is `move logcraft's configuration to schema <schema> in its own repository, then tessr system
-    fetch`.
+  - For an older one, it is `move logcraft's configuration to schema <schema> in its own repository, then fetch it:
+    tessr system fetch`.
 - `check --json` gives a tip kept out as the Scope's `unread`, `{"tip", "schema", "next"}`, and `null` when there is
   none.
 - `brief` and `resolve` answer at the last readable tip when the fetch they make fails after an upgrade of `tessr`, and
