@@ -13,17 +13,19 @@ import sys
 import pytest
 
 from support.view import ok
-from support.world import World
+from support.world import World, write_lf
 
 HARMLESS = "x;y"
 NAMES = {"U+0085": "a\u0085b", "U+2028": "a\u2028b", "U+2029": "a\u2029b", "byte 0xFF": "a\udcffb"}
+WRITTEN = {"U+0085": r"a\x85b", "U+2028": r"a\u2028b", "U+2029": r"a\u2029b", "byte 0xFF": r"a\udcffb"}
 """`\\udcff` is how Python writes the byte 0xFF in an argument."""
 LEDGERS, FLOORS = "refs/tessera/alloc/", "refs/tessera/floor/"
 PUSHED = {"a commit under alloc": (LEDGERS, "refs/heads/main"), "a commit under floor": (FLOORS, "refs/heads/main"),
+          "a commit under reset": ("refs/tessera/reset/dec/", "refs/heads/main"),
           "a Ledger's copy under alloc": (LEDGERS, LEDGERS + "rulings")}
 COMMANDS = {"fetch": ("system", "fetch"), "status": ("status",), "status --json": ("status", "--json"),
             "check": ("check",), "mint": ("mint", "dec", "Two"), "clear": ("setup", "clear", "--plan"),
-            "converge": ("setup", "converge")}
+            "sync": ("sync",), "reset": ("ledger", "reset", "dec", "--plan"), "converge": ("setup", "converge")}
 
 
 def pushed(world: World, where: str, name: str) -> tuple[dict[str, tuple[int, list[str]]], str]:
@@ -70,8 +72,34 @@ def test_a_stranger_s_ref_stops_no_command(world, harmless, where, name):
     if name == "byte 0xFF" and sys.platform != "linux":
         pytest.skip("this system's files have no name that is not UTF-8")
     meant, listed = harmless(where)
-    assert {code for code, _ in meant.values()} == {0}, meant
+    assert {title: answer for title, answer in meant.items() if answer != (0, [])} == {}
     found, shown = pushed(world, where, NAMES[name])
     assert found == meant
     assert all(char.isprintable() or char == "\n" for char in shown), repr(shown)
+    assert shown.count(WRITTEN[name]) == listed.count(HARMLESS), shown
     assert shown.count("refs/tessera/") == listed.count("refs/tessera/"), shown
+
+
+@pytest.mark.parametrize("name", NAMES)
+@pytest.mark.parametrize("namespace", [LEDGERS, FLOORS])
+def test_a_stranger_s_ref_stops_no_purge(world, namespace, name):
+    # refs: ADR-29.2.4
+    if name == "byte 0xFF" and sys.platform != "linux":
+        pytest.skip("this system's files have no name that is not UTF-8")
+    remote = world.seeded_remote()
+    clone = world.clone(remote, "clone")
+    ok(world.tessr(clone, "setup", "converge"), "converge")
+    ok(world.tessr(clone, "mint", "dec", "One"), "mint")
+    config = clone / ".tessera/registries.toml"
+    dec = r"(?ms)^\[registries\.dec[].].*?(?=^\[(?!registries\.dec[].])|\Z)"
+    write_lf(config, re.sub(dec, "", config.read_text("utf-8")))
+    world.git(clone, "rm", "-rq", "--cached", "--ignore-unmatch", "docs/dec")
+    world.git(clone, "add", ".tessera")
+    world.git(clone, "commit", "-qm", "dec is no longer declared")
+    world.git(clone, "push", "-q", "origin", "HEAD:main")
+    commit = world.git(remote, "rev-parse", "refs/heads/main")
+    world.git(remote, "update-ref", namespace + NAMES[name], commit)
+    ok(world.tessr(clone, "system", "fetch"), "fetch")
+    planned = ok(world.tessr(clone, "ledger", "purge", "dec", "--plan", "--json"), "plan").json()
+    ok(world.tessr(clone, "ledger", "purge", "dec", "--confirm", "dec", "--digest", planned["digest"]), "purge")
+    assert world.git(remote, "rev-parse", "--verify", namespace + NAMES[name]) == commit
