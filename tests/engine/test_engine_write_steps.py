@@ -220,7 +220,8 @@ def clone(world, shim) -> Callable[..., Clone]:
             world.commit_all(path, "documents")
             return Clone(world, path, shim)
         path = local_repo_with(world, {"docs/dec/DEC-001.md": "# DEC-1 — First\n\nText.\n", "docs/log.md": LOG,
-                                       "docs/words.md": NAMES, "notes.md": f"# Notes\n\n{WORDS}"}, REGISTRIES, name, adopt=("docs/dec",))
+                                       "docs/words.md": NAMES, "notes.md": f"# Notes\n\n{WORDS}"},
+                               REGISTRIES, name, adopt=("docs/dec",))
         (path / "notes.md").write_bytes(f"# Notes\n\nSee DEC-001, an edit no commit holds.\n\n{WORDS}".encode("utf-8"))
         world.tessr(path, "system", "engine", "stop")
         return Clone(world, path, shim)
@@ -360,6 +361,25 @@ def test_the_clones_own_state_is_whole_after_a_step_that_failed(clone, file, ste
         json.loads((state / file).read_bytes())
     ids += [one.ready("mint", "dec", title, "--provisional")["id"] for title in ("Third", "Fourth")]
     assert len(set(ids)) == len(ids), ids
+
+
+def test_a_door_that_cannot_write_the_clones_id_says_that_nothing_was_sent(clone):
+    """The engine serves already and the id is gone, so the door draws it, before any request."""
+    one = clone()
+    one.ready("status")
+    path = one.path / ".git/tessera/clone-id"
+    drawn = path.read_bytes()
+    path.unlink()
+    one.arm("tessera/clone-id", Step("half", "ENOSPC"))
+    done = one.tessr("mint", "dec", "Second")
+    assert one.disarm() == 1
+    error = done.json()["error"]
+    assert (done.code, error["code"]) == (2, "E-ENGINE-EXHAUSTED"), error
+    assert re.search(r"/clone-id: .*\(ENOSPC\), before the request was sent, which changed nothing$", error["found"]), error
+    assert error["next"].endswith("clone-id, then send the request again"), error
+    assert not path.exists()
+    path.write_bytes(drawn)
+    assert one.ready("mint", "dec", "Second")["id"] == "DEC-2"
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows opens the endpoint's file by CreateFileW, which no os step sees")
