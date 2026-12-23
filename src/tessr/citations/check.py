@@ -1577,7 +1577,7 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
         documents, errors = validate_documents(contents, format_context(git))
     if unreadable(errors):
         stated = documents.get(REGISTRIES_FILE, {}).get("schema")
-        return tree, None, _beside_desired(git, cache, half_move(git, errors, contents), stated), False, None
+        return tree, None, _beside_desired(git, cache, half_move(git, errors, contents), stated, read), False, None
     try:
         state = load_desired(git, cache)
     except TesseraError as exc:
@@ -1790,17 +1790,18 @@ def _mode_change(git: Git, cache: dict, tree: Tree, documents: dict[str, dict[st
     return old
 
 
-def _beside_desired(git: Git, cache: dict, errors: list[Diagnostic], stated: Any) -> list[Diagnostic]:
+def _beside_desired(git: Git, cache: dict, errors: list[Diagnostic], stated: Any, read: bool) -> list[Diagnostic]:
     """`errors`, which leave a judged tree's own configuration unreadable, with the default branch's refusal beside them
     (ADR-8.2), less what they state already (`_not_stated`); alone when the Desired state reads, or is refused otherwise
     than by validation. `stated` is the tree's `schema`: where it is a number this tool does not judge with, and either
     file is newer than this tool, the higher number alone is answered, since the upgrade it asks for comes first, and no
-    `next:` beside it sets a lower one."""
+    `next:` beside it sets a lower one. Of two equal numbers, `check` answers the tree's, the file it judges, and a read
+    verb (`read`) the default branch's, as every other command that reads it does."""
     try:
         load_desired(git, cache)
     except DesiredRefused as refused:
         if type(stated) is int and stated != SCHEMA_VERSION:
-            if isinstance(refused, DesiredNewer) and refused.schema > stated:
+            if isinstance(refused, DesiredNewer) and (refused.schema > stated or read and refused.schema == stated):
                 return refused.diagnostics
             if stated > SCHEMA_VERSION:
                 return errors

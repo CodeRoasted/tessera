@@ -15288,8 +15288,6 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
 
 ## AC-draft-3b2d9d-1 — A repository at a released schema moves to the next with the new build alone, in one bump judged through the history the released schema wrote
 
-Decided, not built: the reader of a released schema, and the bump judged through it.
-
 A released schema is one that a version of `tessr` on the package index has carried: schema 14, in 0.1.0.dev1 to
 0.1.0.dev6. In the fixture, the Default branch's configuration is of a released schema N and declares no identity
 baseline. Its directory Registry `spec` labels a heading `{label}. ` and holds `docs/spec/SPEC-1.md`, granted, with
@@ -15364,8 +15362,6 @@ released schema N, in Remote mode and in Local mode.
 
 ## AC-draft-3b2d9d-2 — A build older than the configuration's schema names its own upgrade, and never asks for nor accepts a lower number
 
-Decided, not built: the `next:` for a newer schema, and the refusal of a lower one.
-
 The tool reads schema M, and K is a newer schema. The refusal R exits 1 with one finding, `E-CONFIG-SCHEMA`, expecting M
 and finding K, its `next:` `upgrade tessr to a build that reads schema <K>, and leave schema = <K> as it is`. R is
 located at the tree, `.tessera/registries.toml#schema`, or at the Default branch,
@@ -15402,8 +15398,6 @@ checkout is a branch other than the Default branch. Each clause holds in both mo
   lowered the number over a Default branch whose identity baseline reaches it passes `tessr check --tree staged`.
 
 ## AC-draft-6e5bb0-1 — A newer build judges a foreign tip of a released schema as the release does, and the notice of a tip it cannot read names what brings it
-
-Decided, not built: the reader of a released schema at a foreign tip, and the `next:` of a tip kept out.
 
 On the scopes fixture AC-423 describes, with `pub` and `priv` both at a released schema N (AC-draft-3b2d9d-1). The tool
 reads a schema T, later than N. The test holds the finding that a release of schema N gives in `priv`, taken from the
