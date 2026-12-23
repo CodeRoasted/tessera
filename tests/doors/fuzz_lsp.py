@@ -28,9 +28,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from support import lsp  # noqa: E402
-from support.lsp import Session, uri_path  # noqa: E402
-from support.world import World, configured, write_sitecustomize  # noqa: E402
+from support import lsp
+from support.lsp import Session, uri_path
+from support.world import World, configured, write_sitecustomize
 
 LIMIT = 10.0
 """The longest wait the session may show, in seconds."""
@@ -452,6 +452,10 @@ class Run:
         rows = lines_of(editor.buffers[path][-1])
         red = {(row, start) for uri, items in editor.published.items() if uri == editor.uri(path)
                for item in items for row, start in [(item["range"]["start"]["line"], item["range"]["start"]["character"])]}
+        if self.ask(editor, "textDocument/semanticTokens/full", {"textDocument": {"uri": editor.uri(path)}}) is None:
+            if self.world.git(self.repo, "ls-files", "--", path):
+                raise Failure("silent-file", f"{path} is tracked, saved and open, and the server answers null for it")
+            return
         tokens = {(row, start): bits for row, start, _, bits in lsp.semantic_tokens(editor.session, path)}
         for spot, bits in tokens.items():
             if bits & lsp.REFUSED_MODIFIER and spot not in red:
