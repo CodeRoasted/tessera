@@ -159,7 +159,6 @@ def released_row(world, slug: bool, table: bool = False) -> tuple[Path, Path, di
     if not table:
         write_lf(tasks_a, tasks_a.read_text("utf-8") + "\n### Notes\n\nSoon.\n")
     world.commit_all(a, "TSK-2")
-    world.git(a, "push", "-q", "origin", "main")
     ahead = world.remote_refs(remote)[TASKS_REF]
     text = tasks_a.read_text("utf-8")
     first = "| Ship it |" if slug and table else "| TSK-2 |" if table else "## Ship it" if slug else "## TSK-2 — Ship"
@@ -168,13 +167,13 @@ def released_row(world, slug: bool, table: bool = False) -> tuple[Path, Path, di
         row = row[:row.index("\n") + 1]
     world.git(remote, "update-ref", TASKS_REF, rewound)
     world.git(b, "pull", "-q", "origin", "main")
-    world.git(b, "reset", "-q", "--hard", "HEAD~1")
     if slug:
         ok(world.tessr(b, "mint", "tasks", "Other"), "mint in B")
     else:
         write_lf(tasks_b, tasks_b.read_text("utf-8") + ("| Other | |\n" if table else "\n## Other\n\nOther.\n"))
         ok(world.tessr(b, "adopt", "docs/tasks.md"), "adopt in B")
     world.git(b, "checkout", "-q", "docs/tasks.md")
+    world.git(a, "push", "-q", "origin", "main")  # landed after B's grant: a landed TSK-2 is given to nobody
     world.git(b, "pull", "-q", "origin", "main")
     world.git(remote, "update-ref", TASKS_REF, ahead)
     plan = ok(world.tessr(b, "ledger", "reset", "tasks", "--plan", "--json"), "reset --plan").json()
