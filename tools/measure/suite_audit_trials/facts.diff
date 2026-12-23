@@ -1,8 +1,8 @@
 diff --git a/tests/registries/test_index_history.py b/tests/registries/test_index_history.py
-index 8b0cc5d8..1874cd50 100644
+index 8b0cc5d8..376fbcbb 100644
 --- a/tests/registries/test_index_history.py
 +++ b/tests/registries/test_index_history.py
-@@ -152,22 +152,23 @@ def test_every_versions_row_facts_read_through_their_record_equal_their_direct_r
+@@ -152,24 +152,29 @@ def test_every_versions_row_facts_read_through_their_record_equal_their_direct_r
          for registry in file_registries(git):
              blobs = versions(git, registry.path)
              read = git.read_objects(blobs)
@@ -29,4 +29,10 @@ index 8b0cc5d8..1874cd50 100644
 -                    seen.add((piece, row.key))
                      checked += 1
                      held += again
++            for row in table_of(data, registry).rows:  # the newest version's rows, each read directly once more
++                piece = data[row.start:row.end]
++                assert facts_value(direct_facts(git, piece, row.key, registry)) == seen[piece, row.key], (
++                    f"{registry.path} at blob {blob}, row {row.key}: a second direct reading differs from the first")
          return checked, held
+ 
+     checked, held = gitio.serve(compare)

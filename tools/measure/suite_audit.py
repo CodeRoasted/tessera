@@ -23,6 +23,10 @@ With --weak, two more: `one-maybe-empty` (one assertion of several is over a col
 `same-shape` (two tests whose bodies are the same but for names and literal values).
 
 The reading is static: a finding is a candidate, to be proved by a planted fault (tools/mutation/plant.py).
+
+It misses three shapes, so a test that is not listed is not thereby sound: a mock whose answer is set by
+`Mock(return_value=...)`; assertions that stand only inside a `while` that never runs; an early `return` before the
+only assertion.
 """
 
 from __future__ import annotations

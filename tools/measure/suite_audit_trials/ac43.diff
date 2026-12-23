@@ -1,5 +1,5 @@
 diff --git a/tests/config/test_template.py b/tests/config/test_template.py
-index acf2ec01..50544646 100644
+index acf2ec01..14c3c0fb 100644
 --- a/tests/config/test_template.py
 +++ b/tests/config/test_template.py
 @@ -78,8 +78,12 @@ def test_ac43_round_trip_over_fixture_titles(source, policy):
@@ -9,9 +9,9 @@ index acf2ec01..50544646 100644
 +    seen: set[tuple[str, str]] = set()
      for title in fixture_heading_texts():
          render = bound.renderer(title, policy)
-+        if (render(1), render(2)) in seen:
++        if (render(1), render(100_000)) in seen:
 +            continue  # another title gave the same text around the number, so the same 100 000 locators
-+        seen.add((render(1), render(2)))
++        seen.add((render(1), render(100_000)))
          for number in range(1, 100_001):
              locator = render(number)
              outcome = bound.parse(locator)

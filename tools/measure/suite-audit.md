@@ -20,8 +20,8 @@ Each fault was planted with `tools/mutation/plant.py`. "Before" is the test as i
 
 | Test | What it missed | Before | Now |
 |---|---|---|---|
-| `test_index_builds.py::test_ac295_a_form_s_and_a_row_form_s_key_text_writes_no_version` | it searched for three old version names; a new stamp such as `forms-2` passed | survived, 3 faults | repaired, red on the 3 |
-| `test_entries.py::test_ac37_read_verbs_and_plans_never_write` | its `registry migrate --plan` was refused `E-MIGRATE-STATE`, unread; a plan that writes the documents passed | survived | repaired, red |
+| `test_index_builds.py::test_ac295_a_form_s_and_a_row_form_s_key_text_writes_no_version` | it searched for three old version names; a new stamp such as `forms-2` passed | survived, 3 faults | repaired twice. The first repair, a wider pattern, was said to catch any version stamp: it did not, and `format=2`, `forms_2`, `forms/2`, `default;2` and a row key's `schema=3` passed. Each of the five key texts is now compared whole; red on nine stamps, those five included |
+| `test_entries.py::test_ac37_read_verbs_and_plans_never_write` | its `registry migrate --plan` was refused `E-MIGRATE-STATE`, unread; a plan that writes the documents passed | survived | repaired, red; the refused plan stays in the test too, with its code asserted, and is red when it writes a ref |
 | `test_find.py::test_ac496_a_run_changes_no_file_no_ref_and_starts_no_fetch` | it read no exit code; a search that is refused passed | survived | repaired, red |
 | `test_index_builds.py::test_ac295_every_record_lies_under_the_build_digest_and_no_key_names_a_version` | the same three old names, over the record keys | survived | open: the repaired test above holds the default, declared and row key texts |
 | `test_kbservice_merged.py::test_ac574_every_item_that_names_a_node_names_its_entry_scoped_over_the_merged_folder` | one clause, `all(...)` over `outside_policy`, a list that is empty in its fixture; a list always empty passed | survived | open: the fixture needs a citer outside the policy of `ADR-1` |
@@ -44,9 +44,12 @@ The commands that the pass met as refused and unread are otherwise of tests abou
 
 ## Candidates that are sound
 
-The reader's 17 strong candidates were read one by one, and 8 of the 18 tests that only compare two answers. Seven
-were also given a fault and went red: AC-503's budget, AC-583's trusted file, the `S >= L` signature, AC-569's counts,
-AC-330's equal titles, AC-478 with no commit, and the clone with an uncommitted configuration. A fault for
+The reader's 17 strong candidates were read one by one, and 8 of the 18 tests that only compare two answers. Not all
+17 are sound. `test_trust.py:170`, in AC-583's test of a trusted file, expected any refusal and read nothing of it: a
+refusal with another code and another place passed. It now asserts `E-KB-SIGNATURE` at `other.kb.zip`, and is red on that
+fault. The fault this audit had given AC-583's test went red, but did not change the code or the place. Six others were also given a fault and went
+red: AC-503's budget, the `S >= L` signature, AC-569's counts, AC-330's equal titles, AC-478 with no commit, and the clone
+with an uncommitted configuration. A fault for
 `test_ac423_init_with_no_remote_drafts_no_scope` went red because `init` failed, not for the test's reason: it proves
 nothing. The others were judged by reading alone.
 
@@ -56,7 +59,7 @@ nothing. The others were judged by reading alone.
 | always true, swallowed, mock's own answer, empty parametrization | 0 | the reader finds each of them in a seeded tree |
 | every assertion over a collection that may be empty | 7 | another test, or the data, shows that the collection is full |
 | every assertion says that something is absent | 5 | one repaired above; four can fail |
-| `raises` of any error | 3 | each is followed by an assertion on the effect |
+| `raises` of any error | 3 | two are followed by an assertion on the effect; the third, `test_trust.py:170`, was not sound and is repaired |
 | one assertion of several over a collection that may be empty | 217 | the probe ran their tests: 56 places held nothing, most of them right to be empty |
 | same body but for names | 0 | 8 pairs are the same but for names and literals, and each literal is the point |
 | fixed waits of 0.2 s or more | 37 | most wait to show that nothing happens, or run a load for a time; one is replaced below |
@@ -119,9 +122,9 @@ the other, on the loaded machine. CPU is that of the test process and the comman
 
 | Rank | Diff | Wall before → after | CPU before → after | Red on its fault | Risk |
 |---|---|---|---|---|---|
-| 1 | `facts.diff`: a row's direct reading is computed once for the same bytes and key | 278 → 76 s | 144 → 34 | yes | low: the reading is a function of those two, and the record is still read for every row |
+| 1 | `facts.diff`: a row's direct reading is computed once for the same bytes and key, and once more at the end for the newest version's rows | 312 → 65 s | 140 → 32 (user) | yes, on a reading that goes wrong the third time | low: the reading is a function of those two, and the record is still read for every row; a reading that goes wrong only when an old row is read again passes |
 | 2 | `scene.diff`: a scene built once per worker and copied | 3 tests each: graph 95 → 58 s; restore 58 → 31; purge 57 → 29; clear 35 → 23; above 39 → 27 | 17 → 10; 7.9 → 3.8; 9.5 → 4.6; 5.3 → 3.6; 5.2 → 3.4 | yes, on AC-354's mark | medium: it touches the harness; only the 15 tests named and AC-354's mark test ran under it, not the whole files |
-| 3 | `ac43.diff`: titles that give the same locators are tried once | 229 → 139 s | 120 → 76 (user) | yes, on 2 faults | low: the same set of locators is parsed |
+| 3 | `ac43.diff`: titles whose locators for 1 and for 100,000 are the same are tried once | 202 → 146 s | 98 → 64 (user) | yes, on a fault in one title's five-digit numbers, which the first key, 1 and 2, let through; the 2 faults tried under that key were not run again | low: a fault in one title's numbers that touches neither 1 nor 100,000 passes, when another title gives the same two |
 | 4 | `ac74.diff`: the expected answer is asked in-process, as AC-31 does | 70 → 48; 82 → 55 s | 23 → 11; 24 → 11 | yes | low: `check` itself still runs from the command line |
 | 5 | `census.diff`: one census, both assertions | 21 → 12 s | 5.3 → 2.9 | yes, on both | low: two test names become one |
 | 6 | `poll.diff`: wait until no engine runs, for 2 s at most | 22.6 → 20.1; 21.7 → 18.5 s | same | yes | low |
@@ -136,13 +139,13 @@ scene for `ids_world` (29 → 28 s). A copied `seeded_remote` was written and no
 
 | What | Seconds of the record | How it is known |
 |---|---|---|
-| `facts.diff` | -870 of 1,199 | the trial's share, 73%, applied to the record |
-| `ac43.diff` | -120 of 315 | the trial's share, 39% |
+| `facts.diff` | -950 of 1,199 | the trial's share, 79%, applied to the record |
+| `ac43.diff` | -90 of 315 | the trial's share, 28% |
 | `ac74.diff`, `census.diff`, `poll.diff` | -26, -9, -3 | the trials' shares, 33%, 42% and 13% |
 | `scene.diff` | -700 | computed from the trials of 3 tests a builder; not run whole |
 | The repairs of this audit | about +1 to 2 | AC-37's test plans one migration more; the others start no command more |
 
-That is about 1,030 s, 1.5%, measured by share, and 700 s, 1.1%, computed. Nothing of it is applied. The seconds of the
+That is about 1,080 s, 1.6%, measured by share, and 700 s, 1.1%, computed. Nothing of it is applied. The seconds of the
 epic's other new tests are not in the record, which was taken on main, so they are not counted here.
 
 ## For the owner
