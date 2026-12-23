@@ -9,12 +9,11 @@ from pathlib import Path
 
 import pytest
 
-from citations.test_check_object_view import partial_clone
-from support.hiding import NAME_GONE, NO_SECTION, RETITLED_SINCE, UNKNOWN, hiding_fixture, whole_clone
+from support.hiding import NAME_GONE, NO_SECTION, RETITLED_SINCE, UNKNOWN, hiding_fixture, lacks_objects, partial_clone, whole_clone
 from support.lacking import ASKS, CHECKS, ask, egit, emptied, ended, forgotten, git_first, loose, repaired, wrong
 from support.scopes import CITING, landed, scopes_fixture
 from support.view import ok
-from support.world import World, run_bounded, write_lf
+from support.world import World, removed, run_bounded, write_lf
 
 SHARDS = 8
 DEFAULT = ("check", "--tree", "default")
@@ -109,6 +108,7 @@ def test_a_partial_clone_answers_as_a_whole_one(world, filtered, misled):
     source = hiding_fixture(world)
     wanted = wanted_of(world, source)
     repo = partial_clone(world, source, "partial", filtered)
+    assert lacks_objects(world, repo), "the clone holds every object: the case proves nothing"
     if misled:
         def held(revision: str) -> str:
             return world.git(source, "rev-parse", revision)
@@ -347,31 +347,13 @@ def test_the_next_line_repairs_a_clone_with_another_repository(world, case):
         wanted = ask(world, repo, CHECKS)
         forgotten(world, repo)
     path = objects[world.git(repo, "rev-parse", "HEAD:docs/bad.md")]
+    lost = world.git(repo, "rev-parse", "HEAD:docs/bad.md")
     emptied(path) if "empty" in case else path.unlink()
     if "alternate" in case:
         stale_alternate(world, repo, str(world.root / "nowhere/objects"))
     repairs(world, repo, wanted, CHECKS, lent=lent)
-
-
-def damaged_pack(world: World, repo: Path) -> None:
-    (pack,) = (repo / ".git/objects/pack").glob("*.pack")
-    data = pack.read_bytes()
-    middle = len(data) // 2
-    pack.unlink()
-    pack.write_bytes(data[:middle] + bytes(byte ^ 0xFF for byte in data[middle:middle + 40]) + data[middle + 40:])
-
-
-def damaged_index(world: World, repo: Path) -> None:
-    (index,) = (repo / ".git/objects/pack").glob("*.idx")
-    emptied(index)
-
-
-def damaged_multi_pack_index(world: World, repo: Path) -> None:
-    world.git(repo, "multi-pack-index", "write")
-    midx = repo / ".git/objects/pack/multi-pack-index"
-    data = midx.read_bytes()
-    midx.unlink()
-    midx.write_bytes(data[:len(data) // 2] + bytes(len(data) - len(data) // 2))
+    aside = repo / f".git/{lost}.aside"
+    assert aside.exists() is ("empty" in case), "the file that git cannot read is not where the contract puts it"
 
 
 def lost_tree(world: World, repo: Path) -> None:
@@ -380,25 +362,89 @@ def lost_tree(world: World, repo: Path) -> None:
     loose(world, repo / ".git")[tree].unlink()
 
 
-PACKED = {"the only pack": damaged_pack, "the only pack's index": damaged_index,
-          "a multi-pack-index": damaged_multi_pack_index, "a tree lost, its commit named": lost_tree}
-
-
-@pytest.mark.parametrize("what", list(PACKED))
-def test_the_next_line_repairs_a_damaged_pack_or_a_tree_that_git_does_not_name(world, what):
+def test_the_next_line_brings_a_tree_that_git_does_not_name(world):
     # refs: AC-draft-5017b5-1
-    """Each `next:` names the next step; a damaged pack can lack many objects, and a line names one, so the lines
-    are followed until none is refused."""
-    source = hiding_fixture(world)
-    repo = whole_clone(world, source, "lossy")
+    repo = whole_clone(world, hiding_fixture(world), "lossy")
     world.git(repo, "repack", "-q", "-a", "-d")
     wanted = ask(world, repo, CHECKS)
     forgotten(world, repo)
-    PACKED[what](world, repo)
-    if what == "a multi-pack-index" and not any(egit(answer) for answer in ask(world, repo, CHECKS).values()):
-        assert ask(world, repo, CHECKS) == wanted, "git does without the damaged multi-pack-index"
+    lost_tree(world, repo)
+    repairs(world, repo, wanted, CHECKS)
+
+
+def with_a_multi_pack_index(world: World, repo: Path, also: str, chain: bool) -> list[Path]:
+    """The store of `repo` with a multi-pack-index, or a chain of them, over its packs, and a cited document's file
+    taken away or left empty; the files of the index."""
+    packs = repo / ".git/objects/pack"
+    if also == "nothing":
+        world.git(repo, "repack", "-q", "-a", "-d")
+    else:  # every object a file, and one of them in a pack too
+        path = loose(world, repo / ".git")[world.git(repo, "rev-parse", "HEAD:docs/bad.md")]
+        tip = world.git(repo, "rev-parse", "HEAD") + "\n"
+        run_bounded(["git", "pack-objects", "-q", str(packs / "pack")], cwd=repo, env=world.env, input=tip.encode(),
+                    capture_output=True, check=True)
+        path.unlink() if also == "an object taken away" else emptied(path)
+    written = run_bounded(["git", "multi-pack-index", "write", *(["--incremental"] if chain else [])], cwd=repo,
+                          env=world.env, capture_output=True)
+    if chain and not (packs / "multi-pack-index.d").is_dir():
+        pytest.skip(f"this git writes no chain: {written.stderr!r}")
+    return [path for path in packs.rglob("multi-pack-index*") if path.is_file() and "chain" not in path.name]
+
+
+@pytest.mark.parametrize("also", ["nothing", "an object taken away", "an object left empty"])
+@pytest.mark.parametrize("how", ["its second half", "every byte", "a chain"])
+def test_the_next_line_moves_a_damaged_multi_pack_index_aside(world, how, also):
+    # refs: AC-draft-5017b5-1
+    """A damaged one can stop the fetch itself, and git does not always name it: each line first moves it into the git
+    directory, where its bytes are kept."""
+    source = hiding_fixture(world)
+    repo = whole_clone(world, source, "lossy")
+    wanted = ask(world, repo, CHECKS)
+    forgotten(world, repo)
+    listed = with_a_multi_pack_index(world, repo, also, how == "a chain")
+    assert listed, "no multi-pack-index was written"
+    damaged = []
+    for path in listed:
+        data = path.read_bytes()
+        whole = len(data) // 2 if how == "its second half" else 0
+        path.unlink()
+        path.write_bytes(data[:whole] + bytes(len(data) - whole))
+        damaged.append(path.read_bytes())
+    found = ask(world, repo, CHECKS)
+    if not any(egit(answer) for answer in found.values()):
+        assert also == "nothing" and found == wanted, "git does without the damaged multi-pack-index"
         return
-    repairs(world, repo, wanted, CHECKS, turns=80 if what == "the only pack" else 8)
+    ran = repairs(world, repo, wanted, CHECKS, turns=2)
+    aside = repo / ".git" / ("multi-pack-index.d.aside" if how == "a chain" else "multi-pack-index.aside")
+    held = [path.read_bytes() for path in ([aside] if aside.is_file() else sorted(aside.rglob("*.midx")))]
+    assert sorted(held) == sorted(damaged), ran
+
+
+SHELLS = ("bash", "zsh", "fish")
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_a_next_line_runs_as_printed_in_each_shell_from_a_linked_worktree(world, shell):
+    # refs: AC-draft-5017b5-1
+    """The clone's path and the worktree's hold a space. One line moves a multi-pack-index and the empty file of an
+    object, then fetches; what it moves lies in the git directory that the worktrees share."""
+    if shutil.which(shell) is None:
+        pytest.skip(f"{shell} is not installed")
+    source = hiding_fixture(world)
+    repo = whole_clone(world, source, "a lossy clone")
+    tree = world.root / "a linked worktree"
+    world.git(repo, "worktree", "add", "-q", "-b", "topic", str(tree))
+    world.clones.append(tree)
+    wanted = ask(world, tree, CHECKS)
+    ended(world, tree)
+    removed(repo / ".git/worktrees" / tree.name.replace(" ", "-") / "tessera/index")
+    lost = world.git(repo, "rev-parse", "HEAD:docs/bad.md")
+    with_a_multi_pack_index(world, repo, "an object left empty", False)
+    error = next((error for answer in ask(world, tree, CHECKS).values() if (error := egit(answer))), None)
+    assert error is not None, "nothing was refused"
+    ran = repaired(world, repo, error["next"], shell=shell, where=tree)
+    assert ask(world, tree, CHECKS) == wanted, ran
+    assert {f"{lost}.aside", "multi-pack-index.aside"} <= {path.name for path in (repo / ".git").iterdir()}, ran
 
 
 def test_the_next_line_repairs_a_scope_s_store(world):

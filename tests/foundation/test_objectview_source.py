@@ -38,8 +38,9 @@ HOLDS = {"citations/uncommitted.py": "the commit of uncommitted text: the trees 
          "registries/ledger.py": "the reads of the clear's witness",
          "citations/horizon.py": "the read of a Horizon, for a commit that a shallow clone may not have",
          "registries/trees.py": "the read of a Horizon, for a commit that a shallow clone may not have",
-         "registries/history.py": "the Derived index, for the tip of an earlier record"}
-"""Each module that may ask whether a store holds an id, and what for: the six kinds of caller of ADR-29.2.5."""
+         "registries/history.py": "the Derived index, for the tip of an earlier record",
+         "citations/released.py": "a released Entry's last text, which may never have been committed"}
+"""Each module that may ask whether a store holds an id, and what for: the seven kinds of caller of ADR-29.2.5."""
 
 
 def functions() -> Iterator[tuple[str, str, ast.Call]]:

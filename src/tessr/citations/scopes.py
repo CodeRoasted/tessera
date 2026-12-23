@@ -72,6 +72,8 @@ fetch with no total bound, `tessr system fetch` and `tessr sync`, receiving byte
 retries (ADR-2.2), or a judgement that writes Derived-index records the index did not hold."""
 LOCK_LOOK_SECONDS = 1.0
 """How often a fetch waiting for its scope's lock (`Slot`) looks whether the fetch holding it received bytes."""
+NAMED_SECONDS = 0.05
+"""How long a lazy fetch looks for the environment of the fetch that has just taken its scope's lock (`Slot.another_s`)."""
 NO_ANSWER = f"the remote did not answer within {ANSWER_SECONDS:g} s"
 STALLED = f"the remote sent nothing for {IDLE_SECONDS:g} s"
 TOO_LONG = SCOPE_TOO_LONG
@@ -236,7 +238,15 @@ class Slot:
         self.lock = threading.Lock()
         self.received = float("-inf")
         self.holder: bytes | None = None
-        """The environment whose fetch holds `lock`."""
+        """The environment whose fetch holds `lock`; None while no fetch does, and until the one that took it is named."""
+
+    def another_s(self, mine: bytes) -> bool:
+        """Whether a fetch of another environment than `mine` holds the lock, found held: one that has just taken it is
+        given `NAMED_SECONDS` to be named. A store being deleted is held by no fetch (`undeclared_stores`)."""
+        until = time.monotonic() + NAMED_SECONDS
+        while (holder := self.holder) is None and self.lock.locked() and time.monotonic() < until:
+            time.sleep(NAMED_SECONDS / 10)
+        return holder not in (None, mine)
 
 
 _SLOTS: dict[Path, Slot] = {}
@@ -330,7 +340,7 @@ def fetch(git: Git, scope: str, url: str, until: float | None = None, lazy: bool
     `RETRY_SECONDS` is not attempted, and answered with that failure.
 
     One fetch of a scope runs at a time, under its store's lock (`Slot`), beside the engine's serial queue: a lazy
-    fetch that finds it held by its own environment is not attempted and answers None, the scope then judged at its
+    fetch that finds it held, and by no other environment's fetch, is not attempted and answers None, the scope then judged at its
     store as it stands; held by another's, it waits until `until`, then fetches; any other waits for it, each byte the fetch holding it receives told to `pulse` as if its own (`_acquired`)."""
     if lazy:
         pause = environments.PAUSES.held(_pause_of(git, scope), time.monotonic())
@@ -339,7 +349,7 @@ def fetch(git: Git, scope: str, url: str, until: float | None = None, lazy: bool
     held_slot = slot(store(git, scope))
     mine = environments.current().identity
     if not held_slot.lock.acquire(blocking=False):
-        if lazy and held_slot.holder == mine:
+        if lazy and not held_slot.another_s(mine):
             return None
         if not _acquired(held_slot, pulse, until):
             return _failed(git, scope, TOO_LONG)

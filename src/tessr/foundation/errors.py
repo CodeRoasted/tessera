@@ -1482,10 +1482,16 @@ WITHHELD = "what the answer alone says"
 
 def recorded(errors: dict[str, Any] | list[dict[str, Any]]) -> str:
     """The wire's errors as a log keeps them (ADR-3.2.2, *Secrets*): what a refusal found can quote git, an exception
-    or a setting, so of any code but `ENGINE_S_OWN` neither it nor a suggestion is written."""
+    or a setting, so of any code but `ENGINE_S_OWN` neither it nor a suggestion is written; nor is the `next` of `E-GIT`,
+    which names what git's configuration names."""
     shown = [Diagnostic.from_json(error) for error in (errors if isinstance(errors, list) else [errors])]
-    return "\n".join((found if found.code in ENGINE_S_OWN else replace(found, found=WITHHELD, suggestions=(), after="")
-                      ).render() for found in shown)
+    return "\n".join(_untold(found).render() for found in shown)
+
+
+def _untold(found: Diagnostic) -> Diagnostic:
+    if found.code in ENGINE_S_OWN:
+        return found
+    return replace(found, found=WITHHELD, suggestions=(), after="", next=WITHHELD if found.code == "E-GIT" else found.next)
 
 
 RETIRED_SUGGESTION = "; retired"

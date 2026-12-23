@@ -314,10 +314,15 @@ def make_folder(path: str | os.PathLike[str], parents: bool = True) -> None:
 def read(path: str | os.PathLike[str], anew: bool = False) -> tuple[bytes, os.stat_result]:
     """The bytes of the file `path`, and its owner and mode, both from the descriptor that read them. For root, a link
     is refused; or, where `tessr` makes the file anew, is no file."""
+    with stream(path, anew) as file:
+        return file.read(), os.fstat(file.fileno())
+
+
+def stream(path: str | os.PathLike[str], anew: bool = False) -> BinaryIO:
+    """The file `path` open to be read, as `read` finds it."""
     with spot(path) as at:
         if at.folder is None:
-            with open(path, "rb") as file:
-                return file.read(), os.fstat(file.fileno())
+            return open(path, "rb")
         try:
             fd = os.open(at.name, os.O_RDONLY | _FILE, dir_fd=at.folder)
         except OSError as refusal:
@@ -326,11 +331,11 @@ def read(path: str | os.PathLike[str], anew: bool = False) -> tuple[bytes, os.st
                     raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), at.path) from None
                 raise _linked(at.path, "file") from None
             raise type(refusal)(refusal.errno, refusal.strerror, at.path) from None
-        with open(fd, "rb") as file:
-            found = os.fstat(fd)
-            if not stat.S_ISREG(found.st_mode):
-                raise OSError(errno.EINVAL, f"{_KINDS.get(stat.S_IFMT(found.st_mode), 'no file')} stands there", at.path)
-            return file.read(), found
+        found = os.fstat(fd)
+        if not stat.S_ISREG(found.st_mode):
+            os.close(fd)
+            raise OSError(errno.EINVAL, f"{_KINDS.get(stat.S_IFMT(found.st_mode), 'no file')} stands there", at.path)
+        return open(fd, "rb")
 
 
 def replaced(at: Spot, before: bytes | None) -> os.stat_result | None:

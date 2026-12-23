@@ -8,12 +8,13 @@ from pathlib import Path
 
 import pytest
 
+from support.cuts import CAP, CONFIGURATION, CUTS, ENTRIES, REGISTRIES, cold, judged, varied
 from support.hiding import BAD, UNKNOWN, NO_SECTION, hiding_fixture
-from support.identity import PLAN, RETITLED, SPEC_DOC, write
-from support.names import GLOBAL_REGISTRIES, NAMES_HEADER
+from support.identity import write
+from support.names import GLOBAL_REGISTRIES
 from support.scopes import CITING, landed, scopes_fixture, spelled
 from support.view import ok
-from support.world import FORMS_REGISTRIES, WAIT_SECONDS, World, index_root, local_repo_with, removed
+from support.world import WAIT_SECONDS, World, index_root, local_repo_with, removed, write_lf
 
 from tessr.foundation import gitio
 from tessr.foundation.gitio import Git
@@ -24,60 +25,6 @@ FROM_TEXTS = frozenset({"nodes", "rows", "declarations", "evidence", "sizes", "c
                         "prose", "words", "row-facts", "node-facts", "scope", "lineage", "names"})
 """The kinds a text gives alone, whatever its history: the ones the index lists as such, and no other. A kind that is
 not here and is read under two histories fails the test: is it made from texts alone, its digest or id in its key?"""
-REGISTRIES = FORMS_REGISTRIES + GLOBAL_REGISTRIES + """
-[registries.note]
-prefix = "NOTE"
-title = "Notes"
-names = ["Notes"]
-counter_start = 1
-
-[registries.note.storage]
-kind = "directory"
-path = "docs/note"
-
-[registries.item]
-prefix = "ITEM"
-title = "Items"
-counter_start = 1
-
-[registries.item.storage]
-kind = "file"
-path = "docs/items.md"
-
-[registries.item.rows]
-on = "heading"
-level = 2
-"""
-CAP = '\n[registries.note.shape]\nenforce = "new"\nmax_bytes = 40\n'
-ITEMS = "# Items\n\n## ITEM-1 — One\n\nBody.\n\n### 1. First\n\nText.\n\n## ITEM-2 — Two\n\nBody.\n"
-LINKS = "# Links\n\nSee [one](spec/SPEC-1.md#4-decision), [two](items.md#1-first), SPEC-1.4.1 and ITEM-1.1-first.\n"
-LONG = "# NOTE-2\n\n" + "".join(f"w{number} said\n" for number in range(40000))
-"""An Entry longer than the hint tokenises on a prompt's path, so its background build records every document's words."""
-ENTRIES = 5
-CONFIGURATION = ".tessera/registries.toml"
-CUTS = ("shallow", "info/grafts")
-
-
-def varied(world: World) -> tuple[Path, str]:
-    """A repository whose reading fills every kind made from texts, its Horizon declared; and the Horizon's commit, whose
-    parents a cut can take away with every read of Tessera still whole. A name was declared behind it and its row
-    deleted."""
-    repo = local_repo_with(world, {
-        "docs/spec/SPEC-1.md": SPEC_DOC, "docs/names.md": NAMES_HEADER, "docs/items.md": ITEMS, "docs/links.md": LINKS,
-        "docs/note/NOTE-1.md": "# NOTE-1\n\n" + "word " * 30 + "\n", "docs/note/NOTE-2.md": LONG,
-        "docs/loose/RFC-1-one.md": "# RFC-1 One\n\nBody.\n", "docs/loose/RFC-2-two.md": "# RFC-2 Two\n\nSee RFC-1.\n"},
-        REGISTRIES, name="varied")
-    ok(world.tessr(repo, "mint", "global", "Ledger"), "mint")
-    world.commit_all(repo, "a name")
-    write(repo, {"docs/names.md": NAMES_HEADER, "docs/plan.md": PLAN,
-                 CONFIGURATION: (repo / CONFIGURATION).read_text("utf-8") + CAP})
-    start = world.commit_all(repo, "the name gone, a cap")
-    write(repo, {"docs/items.md": ITEMS + "\nMore, by SPEC-1.4.2.\n", "docs/bad.md": BAD, "docs/spec/SPEC-1.md": RETITLED,
-                 CONFIGURATION: (repo / CONFIGURATION).read_text("utf-8") + f'\n[horizon]\nstart = "{start}"\n'})
-    world.commit_all(repo, "the horizon")
-    return repo, start
-
-
 def records(repo: Path) -> dict[str, bytes]:
     root = index_root(repo)
     return {path.relative_to(root).as_posix(): path.read_bytes() for path in root.glob("*/*.json")}
@@ -112,7 +59,7 @@ def test_a_record_is_read_under_a_cut_and_without_it_only_when_texts_alone_made_
     # refs: AC-draft-81b0f7-1
     repo, start = varied(world)
     whole = filled(world, repo)
-    (repo / ".git" / cut).write_text(f"{start}\n", "utf-8")
+    write_lf(repo / ".git" / cut, f"{start}\n")
     short = filled(world, repo)
     assert not FROM_TEXTS - kinds(whole), f"the fixture fills no record of {sorted(FROM_TEXTS - kinds(whole))}"
     if cut == "shallow":  # with info/grafts the meaning of a cited section is refused before it is read
@@ -154,7 +101,7 @@ def test_a_kind_nobody_listed_is_not_read_again_once_a_history_changed(world, mo
         before = path.read_bytes() if path.exists() else None
         path.parent.mkdir(exist_ok=True)
         others = [commit for commit in world.git(held[where], "rev-list", "--all").split() if commit != tips[where]]
-        path.write_text(f"{tips[where]}\n" if before is None else before.decode() + f"{others[0]}\n", "utf-8")
+        write_lf(path, f"{tips[where]}\n" if before is None else before.decode() + f"{others[0]}\n")
         return before
 
     def put_back(where: str, before: bytes | None) -> None:
@@ -191,29 +138,6 @@ def test_an_index_opened_for_no_store_keeps_the_listed_kinds_alone(tmp_path):
     assert kinds(path.relative_to(index.root).as_posix() for path in index.root.glob("*/*.json")) == {"nodes"}
 
 
-def judged(world: World, repo: Path) -> dict[tuple[str, ...], tuple[int, str]]:
-    found = {}
-    for command in (("check", "--tree", "default", "--json"), ("check", "--tree", "worktree", "--json"),
-                    ("find", "spec", "body", "--json"), ("brief", "SPEC-1", "--json"), ("status", "global", "--json")):
-        result = world.tessr(repo, *command)
-        found[command] = (result.code, result.out)
-    return found
-
-
-def cold(world: World, repo: Path) -> dict[tuple[str, ...], tuple[int, str]]:
-    """What an engine with an empty index answers, the index that was there put back."""
-    world.tessr(repo, "system", "engine", "stop")
-    index, aside = repo / ".git/tessera/index", world.root / "index-aside"
-    if index.exists():
-        index.rename(aside)
-    found = judged(world, repo)
-    world.tessr(repo, "system", "engine", "stop")
-    removed(index)
-    if aside.exists():
-        aside.rename(index)
-    return found
-
-
 @pytest.mark.parametrize("cut", CUTS)
 @pytest.mark.parametrize("first", ["the line", "the horizon"])
 def test_a_history_cut_behind_the_horizon_and_made_whole_answers_as_an_empty_index(world, cut, first):
@@ -222,7 +146,7 @@ def test_a_history_cut_behind_the_horizon_and_made_whole_answers_as_an_empty_ind
     empty one."""
     repo, start = varied(world)
     line = repo / ".git" / cut
-    line.write_text(f"{start}\n", "utf-8")
+    write_lf(line, f"{start}\n")
     assert judged(world, repo) == cold(world, repo), "with the horizon and the cut"
 
     def no_line() -> None:
@@ -248,7 +172,7 @@ def test_a_tip_that_advances_from_an_older_index_answers_as_an_empty_one(world, 
     tip, older = world.git(repo, "rev-parse", "HEAD"), world.git(repo, "rev-parse", "HEAD~2")
     world.git(repo, "reset", "-q", "--hard", older)
     if cut is not None:
-        (repo / ".git" / cut).write_text(f"{older}\n", "utf-8")
+        write_lf(repo / ".git" / cut, f"{older}\n")
     judged(world, repo)
     world.tessr(repo, "system", "engine", "stop")
     if cut is not None:
@@ -308,7 +232,7 @@ def test_an_entry_is_not_excused_because_the_history_was_once_cut(world, cut, co
     world.tessr(repo, "system", "engine", "stop")
     removed(repo / ".git/tessera/index")
     line = repo / ".git" / cut
-    line.write_text(f"{tip}\n", "utf-8")
+    write_lf(line, f"{tip}\n")
     world.tessr(repo, *command)
     line.unlink()
     if engine == "ended":
