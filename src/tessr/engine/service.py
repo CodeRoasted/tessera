@@ -409,16 +409,22 @@ def _spread(found: dict[int, TesseraError], owners: list[int], pending: list[int
 
 def _folded(requests: list[MintRequest], owners: list[int],
             outcomes: list[dict[str, Any] | TesseraError | None]) -> list[dict[str, Any] | TesseraError]:
-    """One outcome per request from its units' outcomes (`_batches`): the first refusal among them, or every one
-    where files of numbers already granted could not be written (`Undelivered`); else, without
-    `--also`, its one Entry; else the Entry of its own title with `also`, the Entries of its `--also` titles in
-    order."""
+    """One outcome per request from its units' outcomes (`_batches`): the first refusal among them, which every unit of a
+    batch refused before its grant shares; every one after it, since each names its own number, the last one's `found`
+    naming each Entry of the batch that was written (ADR-2.2); else, without `--also`, its one Entry; else the Entry of
+    its own title with `also`, the Entries of its `--also` titles in order."""
     folded: list[dict[str, Any] | TesseraError] = []
     for index, request in enumerate(requests):
         mine = [outcome for outcome, owner in zip(outcomes, owners) if owner == index]
         refused = next((outcome for outcome in mine if isinstance(outcome, TesseraError)), None)
-        if isinstance(refused, Undelivered):
-            folded.append(_every_undelivered(mine))
+        written = [outcome for outcome in mine if isinstance(outcome, dict)]
+        if refused is not None and any(outcome is not refused for outcome in mine) \
+                and not any(outcome["provisional"] for outcome in written):
+            told = [error for outcome in mine if isinstance(outcome, TesseraError) for error in outcome.diagnostics]
+            if written:
+                listed = ", ".join(f"{outcome['id']} in {outcome['path']}" for outcome in written)
+                told[-1] = replace(told[-1], found=f"{told[-1].found}; granted and written: {listed}")
+            folded.append(_single(told))
         elif refused is not None:
             folded.append(refused)
         elif request.also:
@@ -1113,28 +1119,16 @@ def _unwritten(granted: str, location: str, what: str, expected: str, found: OSE
                 STOP_AGAIN if movesfile.VALIDATING.get() else SYNC_AGAIN)
 
 
-class Undelivered(TesseraError):
-    """The refusal of a file whose number was granted just before (`_undelivered`)."""
-
-
-def _undelivered(entry_id: str, path: str, data: bytes, refused: Unwritten, row: bool) -> Undelivered:
-    """A mint whose number was granted and whose Entry `data`, its file or its `row`, could not be written: no second
-    mint writes it, so the refusal holds what to write by hand."""
-    first = data.decode("utf-8").splitlines()[0]
-    return Undelivered(Diagnostic(
-        "E-ENGINE-EXHAUSTED", path, f"{entry_id} is granted, and {path} could not be written",
+def _undelivered(entry_id: str, path: str, data: bytes, refused: OSError, row: bool) -> TesseraError:
+    """`E-MINT-WRITE` (ADR-2.2): a mint whose number was granted and whose Entry `data`, its file or its `row`, could not
+    be written: no second mint writes it, so the refusal holds what to write by hand, its first line, in `expected`
+    alone: a title may hold the text of a command, which no `next:` repeats."""
+    first = data.split(b"\n", 1)[0].decode("utf-8").rstrip("\r")
+    return fail(
+        "E-MINT-WRITE", path, f"{entry_id} is granted, and {path} could not be written",
         f'in {path}, the row "{first}"' if row else f'a file at {path} whose first line is "{first}"', said(refused),
         f"fix the cause, then write the row expected above in {path} by hand" if row
-        else f"fix the cause, then write {path} by hand with the first line expected above"))
-
-
-def _every_undelivered(units: list[dict[str, Any] | TesseraError]) -> TesseraError:
-    """One batch's refusal: each number granted whose Entry was not written, then, on the last, the Entries written."""
-    told = [diag for unit in units if isinstance(unit, Undelivered) for diag in unit.diagnostics]
-    written = ", ".join(f"{unit['id']} in {unit['path']}" for unit in units if isinstance(unit, dict))
-    if written:
-        told[-1] = replace(told[-1], found=f"{told[-1].found}; granted and written: {written}")
-    return _single(told)
+        else f"fix the cause, then write {path} by hand with the first line expected above")
 
 
 def _moves_conflict(line: int, source: str, target: str, verb: str = "renumber") -> TesseraError:
@@ -5430,8 +5424,8 @@ class Service:
         data = reg.entry_bytes(minted.number, title, minted.day)
         try:
             created = _write_new(self.worktree / path, data)
-        except Unwritten as refused:
-            return _undelivered(minted.entry_id, path, data, refused, row=False)
+        except OSError as failed:
+            return _undelivered(minted.entry_id, path, data, failed, row=False)
         if not created:
             return fail("E-MINT-EXISTS", path, f"{minted.entry_id} is granted, and the file already at its path is now "
                         f"its document", "no file at the entry path", "an existing file",
@@ -5514,7 +5508,8 @@ class Service:
     def _write_file_row(self, reg: Registry, data: bytes | None, entry_id: str, title: str, owned: str,
                         granted: str | None = None) -> str:
         """Write one row carrying `entry_id` (final or provisional) and return its key; a heading row carries its
-        shape's skeleton, a `granted` field filled with `granted` (None for a provisional row)."""
+        shape's skeleton, a `granted` field filled with `granted` (None for a provisional row). A write that fails is
+        `E-MINT-WRITE` where the number is granted (`owned` says so), else raised."""
         form = reg.rows
         full = self.worktree / reg.path
         keys = set(self.index.rows(data, reg).keys())
@@ -5535,14 +5530,14 @@ class Service:
         if key in keys:
             raise fail("E-MINT-EXISTS", f"{reg.path}#{key}", f"a row with this key already exists{owned}",
                        "a key no row of the file has", f"the row {key}", "remove or rename the existing row")
-        full.parent.mkdir(parents=True, exist_ok=True)
-        mode = stat.S_IMODE(full.stat().st_mode) if full.exists() else 0o644
         try:
+            full.parent.mkdir(parents=True, exist_ok=True)
+            mode = stat.S_IMODE(full.stat().st_mode) if full.exists() else 0o644
             write_atomic(full, after, mode=mode)
-        except Unwritten as refused:
+        except OSError as failed:
             if not owned:
                 raise
-            raise _undelivered(entry_id, reg.path, row, refused, row=True) from refused
+            raise _undelivered(entry_id, reg.path, row, failed, row=True) from failed
         return key
 
     def _provisional_outcome(self, reg: Registry, title: str) -> dict[str, Any] | TesseraError:

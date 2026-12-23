@@ -254,6 +254,13 @@ CATALOG: dict[str, Code] = {
          "Found before the grant, nothing is granted; found after, the number is granted and that file is "
          "its document."),
         "docs/user-guide-depth/020-errors-by-code.md#2-the-general-codes"),
+    "E-MINT-WRITE": Code(
+        EXIT_ENVIRONMENT,
+        (
+         "The number is granted, and its file, or its row, cannot be written: a full disk, or a folder that cannot be "
+         "written. Fix the cause, then write by hand the first line, or the row, that the message expects. Do not mint "
+         "again: a second mint takes another number, or is refused."),
+        "docs/user-guide-depth/016-changing-a-registry-in-depth.md#1-file-names-templates-slugs-and-portable-names"),
     "E-NAME-SHAPE": Code(
         EXIT_REFUSED,
         (
