@@ -694,7 +694,7 @@ class _Readings:
 
     def apart(self, prefixes: list[str]) -> list[declaring.Written]:
         """The tokens of `prefixes`, those a draft has chosen, written without a separator or with a space
-        (`citations.apart`): read once more, in the files alone that hold one."""
+        (`citations.apart`): read once more, in the files alone that hold one, and recorded as `_reading` records."""
         holds, out = apart_bytes(prefixes), []
         self.corpus()
         for path in self.tracked:
@@ -702,9 +702,16 @@ class _Readings:
             if path.split("/", 1)[0] in RESERVED_FOLDERS or full.is_symlink() or not full.is_file():
                 continue
             data = full.read_bytes()
-            if holds.search(data) is not None:
+            if holds.search(data) is None:
+                continue
+            key = {"path": path, "object": "sha256:" + hashlib.sha256(data).hexdigest(), "apart": sorted(prefixes)}
+            found = self.service.index.get(EVIDENCE_RECORD, key, decode=lambda value: value)
+            if found is None:
                 held = self.parsed.get(path)
-                out += apart(path, data, prefixes, held.reading if held is not None else None)
+                read = apart(path, data, prefixes, held.reading if held is not None else None)
+                found = [[item.line, item.prefix, item.number, item.text] for item in read]
+                self.service.index.put(EVIDENCE_RECORD, key, found, found)
+            out += [declaring.Written(path, *item) for item in found]
         return out
 
 
@@ -8660,6 +8667,11 @@ class Service:
             report = keys[registry.key]
             report["evidence"] = [*report.get("evidence", ()), *(item.to_json() for item in found.evidence)]
             report["held"] = [*report.get("held", ()), *(item.to_json() for item in found.held)]
+        spelled = self._worktree_state(text)
+        if spelled.forms() and readings.parsed:
+            # The scan of the tree the draft is judged by, read in the drafted forms from the parses it already holds.
+            citation_table(self.git, WorktreeTree(self.git, WORKTREE, head_commit(self.git)), spelled, self.index, {},
+                           parsed=readings.parsed)
         return text
 
     def _draft_numbering(self, text: str) -> list[dict[str, Any]]:
