@@ -13,7 +13,7 @@ Status: running
 |---|---|---|---|
 | 0. Which test reaches which line, whole suite | done 20:49 UTC: all 9,651 parallel tests of `1c8aa0b`; the slow ones are being added | none, in the container (`/opt/proof/cov`) | |
 | 1a. Map of the promises, AC-1 to AC-102: 412 promises, 411 held by a test seen red (AC-16, `uv`, cannot be judged behind this proxy); 6 new tests | done by its author, being judged | `epic/proof--map-ac-1` | `cc93f2a3` |
-| 1b. AC-103 to AC-221: 517 promises, 513 held by a test seen red, 4 of Windows alone not; 22 new tests | done by its author, being judged | `epic/proof--map-ac-2` | `60343de4` |
+| 1b. AC-103 to AC-221: 517 promises, 22 new tests | judged: accepted but for 5 tests that repeat older ones, 4 lines, and clauses missing in 7 of 8 criteria read; with a fresh repairer | `epic/proof--map-ac-2` | `60343de4` |
 | 1c. AC-222 to AC-321: 498 promises, 475 held by a test seen red, 23 weak (output and time alone); 14 new tests | done by its author, being judged | `epic/proof--map-ac-3` | `ea7ec64e` |
 | 1d. README, user guide, cases: 260 promises, 9 weak and 17 with nothing behind them (false sentences among them), 13 new test functions | **closed**: accepted by its judge, merged | `epic/proof--map-guide` | `9cac933e` |
 | 1e. AC-322 to AC-418: 429 promises, 10 new tests | judged: accepted but for a list (4 of 25 sampled lines wrong; nothing holds the lease of a clear's push), with a fresh repairer | `epic/proof--map-ac-4` | `02a8bee0` |
