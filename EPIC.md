@@ -16,8 +16,8 @@ Status: running
 | 3a. A conflict across a fence; git settings that change a verdict (findings 4, 38) | refused at b8e8ab3c (`epic/check--judges`, `judges/falsified-a/`): a real conflict still lands, a nested one shown whole is refused, `git -c log.showSignature=true commit` breaks the engine. Finding 31, the section moved in a file that moved, is taken out and handed off. Tests of the three being written, then a fresh builder | `epic/check--conflicts` | 3ff90efa |
 | 3. What else falsifies a citation (1, 3, 6, the waiting line, a prefix changed twice) | contract final after two reviews; two testers (`--falsified-tests`, `--scope-tests`) | `epic/check--falsified` | 062a2115 |
 | 3b. Exchanged names | written upstream; second review at e5998882: 8 of 16 points closed, **four block** (`REVIEW-names-change-hands.md`). For its author; judged apart, after piece 2 | `contract/dated-places-2` | e5998882 |
-| 4. The hook's one verdict | contract final (a9e39aba); red tests complete, the twelve planned faults all caught on a prototype; being built on top of piece 1's repairs, lands after them. `tessr check` on the tests' last commit gave no verdict within its time limit on the loaded machine: run it before landing | `epic/check--hook-build` | 8eea066e |
-| 5a. The rest of the audits, ten findings | red tests written (114 cases, 79 red today, all green on a throwaway prototype, 35 controls of which one had no fault of its own); being built on main | `epic/check--audits-build` | 8a54bb42 |
+| 4. The hook's one verdict | built on top of piece 1's candidate; its tests are green in the lanes (257); with a judge; two older tests of AC-438 being read by their tester. Lands after piece 1 | `epic/check--hook-build` | 3bf29fd2 |
+| 5a. The rest of the audits, ten findings | built; the text of 5c taken out; main merged; with a judge; whole suite running (51459939909) | `epic/check--ready-audits` | c10877d9 |
 | 5c. The class of each configuration key, in a repair and a bump (r2675g 14, 15) | contract and red tests written, no build: hand-off (`HANDOFF.md`) | `epic/check--audits`, `epic/check--keys-tests` | 5076b707, 9f40ead7 |
 | 5b. The line of `setup declare` | contract written, not reviewed; not for dev7: hand-off | `epic/check--declaration` | 8ffb30a7 |
 | 6. Many registries | red tests written: 28 of 44 fail today, all 44 pass with the older patch d and the shallow boundary in its key; not built: hand-off | `epic/check--many-tests` | 7cdf61c4 |
@@ -58,6 +58,8 @@ Status: running
 - Piece 2, two points its tests leave open: an archived file whose name states a number, excluded at the baseline, then moved **and edited**: ADR-21.2 does not say whether an excluded file states its number, and it is judged as new, as before. The count of git processes in `test_check_cite_from_unedited.py` is a fixed number: a piece that adds a process to `check` turns it red, and is then to change the number, not the rule.
 
 - Older than piece 1, left as it is: in a registry never converged whose number was given twice and written again after the declaration, the horizon's move leaves the default branch green, and `tessr setup converge` is then refused `E-ALLOC-ABSENT` (found by the tester of piece 1, on 87c3cab1 too).
+
+- Piece 4: where HEAD already refuses a citation, a commit that edits another node may change that refusal (`E-CITE-STALE` to `E-CITE-IDENTITY`): the full check says it, the hook does not. The cost clause of AC-74 wins over its equality: no clean tree meets the case, and the full check stays red at the same place.
 
 ## Whole suite on GitHub
 
