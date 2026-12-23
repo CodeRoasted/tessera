@@ -977,12 +977,14 @@ discover it at merge.
     name and first line state none.
     - **Until that release lands, a `map` line of such a number is not obeyed**, and the number is released on proof
       alone. The proof is that no head which the floor or the witness lists as deleted holds the commit that gave it.
-      The validation then gives the draft a new number, and releases the old one in the same commit. It brings by its
-      id a deleted head that the clone lacks. Where the remote no longer gives it, nothing is released and nothing
-      granted: `E-RESOLVE-SHALLOW`, `DOC-draft-3f9a1c-1 was given DOC-5, a number that a purge or a clear recorded,
-      and only the ledger it deleted tells whether another document had DOC-5; nothing is granted`, its `next:`
-      `validate this branch in a clone that holds <12 hex of that head>: tessr draft stop --plan`. A number that the
-      Default branch states in that draft's document is kept.
+      One case has no proof: a purge may take its counter from a clone's mark, above every head that the floor or the
+      witness lists. Nothing then tells whose a number between the two was, and it is read as taken: an honest number
+      may be taken back, and none is given twice. The validation then gives the draft a new number, and releases the
+      old one in the same commit. It brings by its id a deleted head that the clone lacks. Where the remote no longer
+      gives it, nothing is released and nothing granted: `E-RESOLVE-SHALLOW`, `DOC-draft-3f9a1c-1 was given DOC-5, a
+      number that a purge or a clear recorded, and only the ledger it deleted tells whether another document had
+      DOC-5; nothing is granted`, its `next:` `validate this branch in a clone that holds <12 hex of that head>: tessr
+      draft stop --plan`. A number that the Default branch states in that draft's document is kept.
     - **Of a commit that gave several numbers, only those that a record holds are released.** The others stand, so the
       titles of one `tessr mint --also` may hold numbers that are neither consecutive nor in the order typed: with a
       floor at 6, three titles given 5, 6 and 7 end at 8, 9 and 7. To release 7 too would burn a number that nobody
@@ -1151,6 +1153,12 @@ discover it at merge.
     --provisional` gives it another id, then delete the first draft and change each Citation of its id. A drafted
     adoption takes another path too, or its row another title, since the Ledger holds the first place. The old number
     stays a gap.
+  - **An honest number taken back** (no number is given twice). A Ledger was rewound, then purged from a clone whose
+    mark stood higher, and its head put back. A draft given a number above the deleted head, and not landed, gets a
+    new one when its branch is validated again, though no other document had the old one. A `purged` line that names a
+    commit that is no Ledger, which only a hand writes, is read in the same way. The validation prints the new number,
+    and the old one is `released`. Cite the new number: the Citations in the validated branch follow, and those
+    elsewhere are `E-CITE-RELEASED` until you change them.
   - **A clone put back from a backup** forgot each grant it saw since, and so does one whose marks were rebuilt,
     `tessr system fetch --rebuild-marks`, after git's own fetch brought the damaged Ledger to its view. It refuses no
     Ledger that lost one, and its mint gives the number again. Before you mint in it, run `tessr system fetch` in a
