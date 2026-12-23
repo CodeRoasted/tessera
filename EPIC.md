@@ -16,7 +16,7 @@ Status: running
 | 3. A granted draft survives a full disk | contract written; its review refused it with 9 findings; the designer answers them | `epic/numbers--full-disk` | `47546964` |
 | 4. Sync: 2, 19, 20 (18 comes with piece 2) | builder running; 20 is also repaired on `heph/ledger-trust` (`71a16b5b`): same code asked for | `epic/numbers--sync-landing` | |
 | 5. Who starts a numbering: the judge's tools | harness and model being prepared from the contract at `b6fd2223` | `epic/numbers--trust-search`, `epic/numbers--trust-model` | |
-| 6. The rest of the audits, and group A of the questions | contract refused by its reviewer (7 blocking findings, 8 others); the designer answers them | `epic/numbers--audits` | `39464f0c` |
+| 6. The rest of the audits, and group A of the questions | contract accepted by its reviewer at the third pass; a tester writes the red tests on top of piece 1, the renamed default branch first; then a builder | `epic/numbers--audits` (contract), `epic/numbers--audits-tests` | `86c02654` |
 | 7. The guide and the refusals say the same as the code | after 1 to 6 | | |
 | 8. Search further | after 5 | | |
 
@@ -33,7 +33,8 @@ Nothing yet.
 
 ## Changes outside the files owned
 
-`EPIC.md` alone.
+- Piece 6, contract: a few lines of ADR-6.2, ADR-26.2 and UGD-7 (a replace ref cuts nothing; the lazy fetch also for a drafted act's id and successor). Changed promises: AC-210 refuses `A by B` then `B by A`; ADR-1.2 no longer lets a retired registry's key go to the other kind.
+- **To check with `epic/check`:** whether the age of a debt and the start of a cite policy still read a replace ref as a cut.
 
 ## Defects known and not repaired yet
 
