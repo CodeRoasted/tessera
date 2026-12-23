@@ -803,7 +803,7 @@ def _refuse_dash_led(root: _Parser, words: tuple[str, ...]) -> None:
         if parser.dash_led(value) and parser.option(value) is None:
             raise fail("E-CLI-USAGE", command, f"the value of {word} starts with - and reads as an option",
                        f"a value of {word} joined to it by = when it starts with -", f"{word} {value}",
-                       f"join the value to its option: {typed_word(f'{word}={value}')}")
+                       f"join the value to its option: {word}={typed_word(value)}")
         at += 1
 
 

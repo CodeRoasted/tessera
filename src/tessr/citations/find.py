@@ -875,7 +875,7 @@ class _Run:
                 if matched and (query.any or len(matched) == len(query.words)):
                     found.append(_Found(entry, at, passage, matched))
         self.found = found
-        return self.content_row(" ".join(operand(word.written) for word in query.words)
+        return self.content_row(" ".join(typed_word(word.written) for word in query.words)
                                 + (" --any" if query.any else ""), found, any_word=holding, per_word=per_word)
 
     def patterned(self, kept: Kept) -> Kept:
@@ -1135,7 +1135,7 @@ def head(query: Query, done: _Run) -> dict[str, Any]:
 def unmatched(query: Query, done: _Run) -> str | None:
     """The `next` of a query of several words that no passage holds all of: the same query under `--any`."""
     if len(query.words) > 1 and not query.any and not done.found:
-        counts = ", ".join(f"{operand(word)} {count}" for word, count in done.rows[-1]["per_word"].items())
+        counts = ", ".join(f"{typed_word(word)} {count}" for word, count in done.rows[-1]["per_word"].items())
         return (f"no passage holds every word ({counts}); to keep a passage that holds one of them: "
                 f"{query.command(any=True)}")
     return None
