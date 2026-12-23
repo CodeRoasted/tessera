@@ -15331,96 +15331,6 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
 - A declared field of another kind, such as a `date`, stands in none of these answers.
 - Over an import of the fixture, each answer is the same. Where the view withholds the field's line, no value is.
 
-## AC-draft-9c0c28-1 — Every key of the configuration has one class, which a repair and a schema bump both read
-
-The classes are structure, loosens judging, verified by itself, locates the Desired state, and gives no verdict. A key
-is a path of the schema file the build reads, down to its leaf, any Registry key and any scope read as one. A table may
-be classed as one key, `shape` for instance: it is then compared and read whole.
-
-- **No key is forgotten.** Every key of the schema file but `schema` stands in exactly one class of one list, which the
-  judgement of a repair and that of a bump both read. The test walks the file, `$ref` followed. It fails, naming the
-  key, when the file holds a key the list lacks, when the list names a key the file lacks, and when a key that loosens
-  judging has no row in the test's table of the next clause and is none of the three that clause leaves out,
-  `counter_start`, `reused` and `policy.draft`. A copy of the schema file with one more key fails it.
-- **A repair takes no leniency from itself.** In a clone with a remote, the tip of `main` sets a Registry's title to 7,
-  and its first parent validated. A staged repair beside each defect below gives the finding, and gives the same finding
-  when the repair also makes the change:
-
-  | Key | The change | The finding that stays |
-  |---|---|---|
-  | `citations.exclude`, `.history`, `.debt` | the citing file is added | `E-CITE-SECTION` at a section that never was |
-  | `links.untracked` | `build/**` is added | `E-LINK-TARGET` at a link into `build/` |
-  | `check_links` | set to `false` | `E-LINK-TARGET` in an Entry |
-  | `shape` | `enforce` set to `"new"` | `E-SHAPE-LINES` at an old Entry |
-  | `cite_policy`, of a Registry and of `global` | `"strict"` removed | `E-CITE-PADDED` at an id padded to the template's three digits |
-  | `cite_policy` | `"strict"` set | `E-CITE-UNKNOWN` at `DEC-099-x.md` in prose |
-  | `lifetime` | `"temporary"` set | `E-ENTRY-UNBOUND` at an Entry whose file is deleted |
-  | `lifetime` | `"temporary"` removed | `E-CITE-FROM` at a lasting document |
-  | `storage.exclude` | an unregistered file is added | `E-ENTRY-UNREGISTERED` at it |
-  | `storage.include` | an unregistered file is removed, under `candidates = "named"` | `E-ENTRY-UNREGISTERED` at it |
-  | `storage.candidates` | `"named"` set | `E-ENTRY-UNREGISTERED` at a file the template does not name |
-  | `scopes` | the table of the scope is added | `E-CITE-SCOPE` at a Citation of it |
-  | `project.scope` | set where none was | `E-CITE-SCOPE` at an id written after that scope |
-  | `project.slugs` | set to `"unicode"` | `E-CITE-SECTION` at the default Address of a heading in Cyrillic |
-  | `policy.adopt_on_commit` | set to `true` | the unfinished `E-ENTRY-UNREGISTERED`, in the working tree |
-
-- **`policy.draft` gives a repair no change of verdict** either: set to `"all"` in the repair, `tessr check --tree
-  staged --json` answers the `errors` it answers without it.
-- **A tightening is still the tree's.** With `citations.history` holding the citing file in the last valid
-  configuration, a repair that removes it gives the finding.
-- **What has no last valid value is the tree's.** Where the refused commit also declared a Registry `log`, with a
-  pattern in its `storage.exclude` and `check_links = false`, the repair of the title alone passes the hook. So does the
-  repair of a first configuration that landed refused, its patterns read as written, and the repair of one that landed
-  refused after a clear, whatever a configuration before the clear held. Where the last valid configuration is of an
-  older released schema, the commit that raised the number being the refused one, the table above holds with its values.
-- **A repair moves no start.** A repair that also sets, changes or removes `[identity] baseline` is refused with one
-  finding, `E-CHECK-BASELINE` at `.tessera/registries.toml#identity.baseline`, and one that sets `[horizon] start` or
-  moves it forward with `E-CHECK-START` at `.tessera/registries.toml#horizon.start`, each against the last valid
-  configuration. The `next:` lands the repair alone first, then the change, in the words of a split change where the
-  user stands (AC-343). Followed with a baseline that verifies, or with a start that moves forward and verifies, each
-  commit passes the hook. A start removed or moved back gives the refusal of AC-352, its `next:` `tessr fix`, which
-  writes the start back and leaves the rest of the repair. A repair that changes the baseline and moves the start gives
-  `E-CHECK-BASELINE` alone, its `next:` the repair, then the baseline, then the start. It fails if an `E-CITE-IDENTITY`
-  of the tree is silenced by either key.
-- **A file a repair may not adopt has a way out.** The `E-ENTRY-UNREGISTERED` of the `storage.exclude` row has the
-  `next:` `take docs/dec/notes.md out of the tree and land the repair; then put it back, and exclude it
-  (registries.dec.storage.exclude) or adopt it: tessr adopt docs/dec/notes.md --plan`. Followed, the repair passes the
-  hook. Once it lands, the pattern landed alone and then the file, or the file adopted, passes too. For the unnumbered
-  row `Feed the cat` of a File registry at `docs/chores.md`, the `next:` is `take the row feed-the-cat out of
-  docs/chores.md and land the repair; then write it back and adopt it: tessr adopt docs/chores.md#feed-the-cat --plan`,
-  and it runs the same way. It fails if the
-  `next:` names a pattern to land first, or an adoption before the repair lands.
-- **A repair ends no Registry in silence.** A repair that also removes a Registry whose Ledger holds an active row is
-  refused `E-CONVERGE-REMOVED` at `.tessera/registries.toml`, as a declaration that removes it is, and one that renames
-  that Registry's key `E-CONVERGE-PREFIX`.
-- **A bump changes no key that loosens.** A bump that also makes a change of the table, `storage.candidates` aside, or
-  changes `counter_start`, `reused`, `names` or `policy.draft`, is refused with one finding, `E-CHECK-BUMP` at
-  `.tessera/registries.toml`, its message naming the key or the table that holds it, before C2. Its `next:` lands the
-  bump first (AC-343). It is so in both directions, but for the tightenings: a pattern removed from a list of
-  `citations` or from `links.untracked`, `check_links = false` removed, and a shape that only tightens each ride the
-  bump. A key written out at its default is no change, but in `[allocator]`, `[project]` and `[scopes]`, compared as
-  written after the bump's own renames. A bump that moves `[horizon] start` forward is refused `E-CHECK-START`, and one
-  that changes a storage path or `candidates` `E-CHECK-RELOCATE`, each naming the bump first; a start removed or moved
-  back gives the refusal of AC-352. It holds from a released schema and from one no release has carried.
-- **One bump, one finding.** A bump that changes a storage path, `cite_policy`, `[identity] baseline` and `[horizon]
-  start` gives `E-CHECK-RELOCATE` alone; without the storage path, `E-CHECK-BUMP` at `.tessera/registries.toml`; with
-  the last two alone, `E-CHECK-BUMP` at `.tessera/registries.toml#identity.baseline`. Each `next:` names every part, the
-  bump first and the start last. A bump that changes `cite_policy` and removes the start gives `E-CHECK-BUMP`, its
-  `next:` `write the start back: tessr fix; ` before the bump alone and the change to `cite_policy`, and no step that
-  lands a start. Followed, each commit passes the hook.
-- **A bump may repair what it raises.** At a released schema, the tip of `main` sets a Registry's title to 7 and its
-  `lifetime` to `"temp"`, and its first parent validated with no `lifetime`. The bump that also puts the title back and
-  removes `lifetime` passes the hook. The bump that puts the title back and sets `lifetime = "temporary"` is refused
-  `E-CHECK-BUMP`, naming `lifetime` and the first parent, its `next:` landing the bump of that configuration first;
-  followed, it passes. Where the refused commit also declared a Registry `log` and moved the folder of `dec`, the bump
-  that repairs the two keys alone is refused, its `next:` opening `take the declaration of log and the relocation of dec
-  out of the tree, its files moved back to docs/dec; `; followed, each commit passes. The bump that changes `schema`
-  alone gives `E-CONFIG-SCHEMA` at the two keys of the tree, and no finding at `origin/main:.tessera/registries.toml`.
-- **What gives no verdict rides a bump**: a `title`, a `description`, a `max_age` and a key of `mcp`; so does a Row
-  form.
-- **It fails on the build before it.** On that build, the repair that adds the pattern to `storage.exclude` and the bump
-  that removes `cite_policy = "strict"` each pass.
-
 ## AC-draft-3b2d9d-1 — A repository at a released schema moves to the next with the new build alone, in one bump judged through the history the released schema wrote
 
 A released schema is one that a version of `tessr` on the package index has carried: schema 14, in 0.1.0.dev1 to
@@ -15582,3 +15492,93 @@ release: `E-CITE-UNKNOWN` at `pub::ADR-9`.
   the fetch names one commit twice.
 - **It fails on the build before it.** On that build, the first clause's `check` exits 0 with the four Citations
   unverified, and the `next:` of each notice is `tessr system fetch`.
+
+## AC-draft-9c0c28-1 — Every key of the configuration has one class, which a repair and a schema bump both read
+
+The classes are structure, loosens judging, verified by itself, locates the Desired state, and gives no verdict. A key
+is a path of the schema file the build reads, down to its leaf, any Registry key and any scope read as one. A table may
+be classed as one key, `shape` for instance: it is then compared and read whole.
+
+- **No key is forgotten.** Every key of the schema file but `schema` stands in exactly one class of one list, which the
+  judgement of a repair and that of a bump both read. The test walks the file, `$ref` followed. It fails, naming the
+  key, when the file holds a key the list lacks, when the list names a key the file lacks, and when a key that loosens
+  judging has no row in the test's table of the next clause and is none of the three that clause leaves out,
+  `counter_start`, `reused` and `policy.draft`. A copy of the schema file with one more key fails it.
+- **A repair takes no leniency from itself.** In a clone with a remote, the tip of `main` sets a Registry's title to 7,
+  and its first parent validated. A staged repair beside each defect below gives the finding, and gives the same finding
+  when the repair also makes the change:
+
+  | Key | The change | The finding that stays |
+  |---|---|---|
+  | `citations.exclude`, `.history`, `.debt` | the citing file is added | `E-CITE-SECTION` at a section that never was |
+  | `links.untracked` | `build/**` is added | `E-LINK-TARGET` at a link into `build/` |
+  | `check_links` | set to `false` | `E-LINK-TARGET` in an Entry |
+  | `shape` | `enforce` set to `"new"` | `E-SHAPE-LINES` at an old Entry |
+  | `cite_policy`, of a Registry and of `global` | `"strict"` removed | `E-CITE-PADDED` at an id padded to the template's three digits |
+  | `cite_policy` | `"strict"` set | `E-CITE-UNKNOWN` at `DEC-099-x.md` in prose |
+  | `lifetime` | `"temporary"` set | `E-ENTRY-UNBOUND` at an Entry whose file is deleted |
+  | `lifetime` | `"temporary"` removed | `E-CITE-FROM` at a lasting document |
+  | `storage.exclude` | an unregistered file is added | `E-ENTRY-UNREGISTERED` at it |
+  | `storage.include` | an unregistered file is removed, under `candidates = "named"` | `E-ENTRY-UNREGISTERED` at it |
+  | `storage.candidates` | `"named"` set | `E-ENTRY-UNREGISTERED` at a file the template does not name |
+  | `scopes` | the table of the scope is added | `E-CITE-SCOPE` at a Citation of it |
+  | `project.scope` | set where none was | `E-CITE-SCOPE` at an id written after that scope |
+  | `project.slugs` | set to `"unicode"` | `E-CITE-SECTION` at the default Address of a heading in Cyrillic |
+  | `policy.adopt_on_commit` | set to `true` | the unfinished `E-ENTRY-UNREGISTERED`, in the working tree |
+
+- **`policy.draft` gives a repair no change of verdict** either: set to `"all"` in the repair, `tessr check --tree
+  staged --json` answers the `errors` it answers without it.
+- **A tightening is still the tree's.** With `citations.history` holding the citing file in the last valid
+  configuration, a repair that removes it gives the finding.
+- **What has no last valid value is the tree's.** Where the refused commit also declared a Registry `log`, with a
+  pattern in its `storage.exclude` and `check_links = false`, the repair of the title alone passes the hook. So does the
+  repair of a first configuration that landed refused, its patterns read as written, and the repair of one that landed
+  refused after a clear, whatever a configuration before the clear held. Where the last valid configuration is of an
+  older released schema, the commit that raised the number being the refused one, the table above holds with its values.
+- **A repair moves no start.** A repair that also sets, changes or removes `[identity] baseline` is refused with one
+  finding, `E-CHECK-BASELINE` at `.tessera/registries.toml#identity.baseline`, and one that sets `[horizon] start` or
+  moves it forward with `E-CHECK-START` at `.tessera/registries.toml#horizon.start`, each against the last valid
+  configuration. The `next:` lands the repair alone first, then the change, in the words of a split change where the
+  user stands (AC-343). Followed with a baseline that verifies, or with a start that moves forward and verifies, each
+  commit passes the hook. A start removed or moved back gives the refusal of AC-352, its `next:` `tessr fix`, which
+  writes the start back and leaves the rest of the repair. A repair that changes the baseline and moves the start gives
+  `E-CHECK-BASELINE` alone, its `next:` the repair, then the baseline, then the start. It fails if an `E-CITE-IDENTITY`
+  of the tree is silenced by either key.
+- **A file a repair may not adopt has a way out.** The `E-ENTRY-UNREGISTERED` of the `storage.exclude` row has the
+  `next:` `take docs/dec/notes.md out of the tree and land the repair; then put it back, and exclude it
+  (registries.dec.storage.exclude) or adopt it: tessr adopt docs/dec/notes.md --plan`. Followed, the repair passes the
+  hook. Once it lands, the pattern landed alone and then the file, or the file adopted, passes too. For the unnumbered
+  row `Feed the cat` of a File registry at `docs/chores.md`, the `next:` is `take the row feed-the-cat out of
+  docs/chores.md and land the repair; then write it back and adopt it: tessr adopt docs/chores.md#feed-the-cat --plan`,
+  and it runs the same way. It fails if the
+  `next:` names a pattern to land first, or an adoption before the repair lands.
+- **A repair ends no Registry in silence.** A repair that also removes a Registry whose Ledger holds an active row is
+  refused `E-CONVERGE-REMOVED` at `.tessera/registries.toml`, as a declaration that removes it is, and one that renames
+  that Registry's key `E-CONVERGE-PREFIX`.
+- **A bump changes no key that loosens.** A bump that also makes a change of the table, `storage.candidates` aside, or
+  changes `counter_start`, `reused`, `names` or `policy.draft`, is refused with one finding, `E-CHECK-BUMP` at
+  `.tessera/registries.toml`, its message naming the key or the table that holds it, before C2. Its `next:` lands the
+  bump first (AC-343). It is so in both directions, but for the tightenings: a pattern removed from a list of
+  `citations` or from `links.untracked`, `check_links = false` removed, and a shape that only tightens each ride the
+  bump. A key written out at its default is no change, but in `[allocator]`, `[project]` and `[scopes]`, compared as
+  written after the bump's own renames. A bump that moves `[horizon] start` forward is refused `E-CHECK-START`, and one
+  that changes a storage path or `candidates` `E-CHECK-RELOCATE`, each naming the bump first; a start removed or moved
+  back gives the refusal of AC-352. It holds from a released schema and from one no release has carried.
+- **One bump, one finding.** A bump that changes a storage path, `cite_policy`, `[identity] baseline` and `[horizon]
+  start` gives `E-CHECK-RELOCATE` alone; without the storage path, `E-CHECK-BUMP` at `.tessera/registries.toml`; with
+  the last two alone, `E-CHECK-BUMP` at `.tessera/registries.toml#identity.baseline`. Each `next:` names every part, the
+  bump first and the start last. A bump that changes `cite_policy` and removes the start gives `E-CHECK-BUMP`, its
+  `next:` `write the start back: tessr fix; ` before the bump alone and the change to `cite_policy`, and no step that
+  lands a start. Followed, each commit passes the hook.
+- **A bump may repair what it raises.** At a released schema, the tip of `main` sets a Registry's title to 7 and its
+  `lifetime` to `"temp"`, and its first parent validated with no `lifetime`. The bump that also puts the title back and
+  removes `lifetime` passes the hook. The bump that puts the title back and sets `lifetime = "temporary"` is refused
+  `E-CHECK-BUMP`, naming `lifetime` and the first parent, its `next:` landing the bump of that configuration first;
+  followed, it passes. Where the refused commit also declared a Registry `log` and moved the folder of `dec`, the bump
+  that repairs the two keys alone is refused, its `next:` opening `take the declaration of log and the relocation of dec
+  out of the tree, its files moved back to docs/dec; `; followed, each commit passes. The bump that changes `schema`
+  alone gives `E-CONFIG-SCHEMA` at the two keys of the tree, and no finding at `origin/main:.tessera/registries.toml`.
+- **What gives no verdict rides a bump**: a `title`, a `description`, a `max_age` and a key of `mcp`; so does a Row
+  form.
+- **It fails on the build before it.** On that build, the repair that adds the pattern to `storage.exclude` and the bump
+  that removes `cite_policy = "strict"` each pass.
