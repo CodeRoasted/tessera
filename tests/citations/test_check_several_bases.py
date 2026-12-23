@@ -89,9 +89,9 @@ def advice(world: World, repo: Path) -> str:
 @pytest.mark.parametrize("shape", [pytest.param(ONE_DATE, id="one date"),
                                    pytest.param(OLDER_THAN_ITS_PARENT, id="a base older than its parent")])
 def test_a_commit_graph_does_not_move_the_base_a_verdict_reads(world, shape, declaring, smaller):
+    # refs: AC-draft-81b0f7-1
     """The base read is the newest, then the one of the smallest id, before `git commit-graph write` and after, where
     the one git names alone moves."""
-    # refs: AC-draft-81b0f7-1
     read = smaller if shape is ONE_DATE else "A"
     wanted = RESTORE if declaring == read else MERGE_FIRST
     picks, told = [], []

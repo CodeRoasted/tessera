@@ -101,8 +101,8 @@ def test_the_settings_of_a_scopes_store_change_no_verdict(world):
 
 
 def test_a_scope_that_moves_on_is_judged_at_its_new_tip(world):
-    """Each fetch cuts the store at another commit: what was read at the old tip is not said of the new one."""
     # refs: AC-draft-81b0f7-1
+    """Each fetch cuts the store at another commit: what was read at the old tip is not said of the new one."""
     scopes = scopes_fixture(world)
     landed(world, scopes.priv, {CITING: "# Notes\n\nSee pub::@-1.2 and pub::@-1.7.\n"}, "notes")
     ok(world.tessr(scopes.priv, "system", "fetch"), "fetch")

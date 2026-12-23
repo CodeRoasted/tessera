@@ -173,8 +173,8 @@ def test_a_new_file_beside_an_unresolved_one_of_the_same_text_is_new(world, what
 
 
 def test_a_file_renamed_in_a_merge_keeps_the_commit_of_its_lines(world):
-    """The pair of the test above: once the unresolved files are gone, the new ones are those files, renamed."""
     # refs: AC-draft-81b0f7-1
+    """The pair of the test above: once the unresolved files are gone, the new ones are those files, renamed."""
     repo = hiding_fixture(world)
     stopped_merge(world, repo)
     world.git(repo, "rm", "-q", "-f", *UNRESOLVED.values())
@@ -184,9 +184,9 @@ def test_a_file_renamed_in_a_merge_keeps_the_commit_of_its_lines(world):
 
 @pytest.mark.parametrize("one_name", [True, False], ids=["both unresolved", "as git merge leaves them"])
 def test_an_unresolved_file_and_folder_of_one_name_stop_no_verdict(world, one_name):
+    # refs: AC-draft-81b0f7-1
     """One side changed a file, the other made a folder of its name. `git merge` renames the file; its strategy `resolve`
     can leave both unresolved under the one name, an index whose first versions no tree can hold."""
-    # refs: AC-draft-81b0f7-1
     repo = hiding_fixture(world)
     commit(world, repo, {"docs/both": "a file\n"}, "a file")
     world.git(repo, "checkout", "-q", "-b", "late")
