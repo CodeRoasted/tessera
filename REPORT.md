@@ -170,9 +170,9 @@ capped entry that grew, and a citation of an id never granted.
 - **After c and d were corrected** (AC-312, above), d was compared again with its earlier version: `IDENTICAL`, 15 of 15,
   on all six repositories and both clones; c on 1, 10, 60, 65 and 100.
 - **Every baseline, in process**, for every registry at the 35 commits around each configuration change
-  (`baselines_equal.py`): `IDENTICAL` at 60 registries for a, b, c and d (2 135 answers each), at 65 for all four
-  (2 310) and at 100 for d (3 535). They hold all the kinds of answer: the judged tree, the commit itself, an older one.
-  At 200 only the outputs above were compared.
+  (`baselines_equal.py`): `IDENTICAL` to base for a, b, c and d at 1, 10, 60 and 65 registries (70, 385, 2 135 and 2 310
+  answers) and for d at 100 (3 535). They hold all the kinds of answer: the judged tree, the commit itself, an older
+  one. At 200 (7 035), b, c and d were compared with each other only: base would have taken too long.
 
 ### Verified: the tests
 
