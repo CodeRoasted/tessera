@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Callable, ContextManager
+from typing import Any, Callable, ContextManager, TypeVar
 
 from .. import API_VERSION, product_version, quantity
 from ..citations import identity, scanpool, scopes
@@ -39,6 +39,7 @@ from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, Tesser
 from ..foundation.wire import DEBT_ANSWERS as DECLARE_ANSWERS
 from ..foundation.lock import open_lock, try_lock, unlock
 from ..foundation.logstamp import stamp
+from ..foundation.opened import read
 from ..foundation.runtime import no_room, no_room_refusal, pid_space, remove, write_private
 from ..foundation.settings import Settings, answer_seconds, engine_settings
 from ..registries.allocator import Fetched
@@ -1778,6 +1779,9 @@ def _place(directory: str | bytes) -> tuple[int, int] | None:
     return stat.st_dev, stat.st_ino
 
 
+_Served = TypeVar("_Served", Service, KnowledgeService)
+
+
 def serve(worktree: Path, ready: int | None = None, serving: Callable[[], None] | None = None,
           session: bool = False) -> int:
     """The engine of the clone at `worktree`: its settings checked before it takes its lock (ADR-3.2), a
@@ -1792,11 +1796,16 @@ def serve(worktree: Path, ready: int | None = None, serving: Callable[[], None] 
     if settings is None:
         return 1
     started = time.time_ns()
-    service = Service(worktree, settings.retry_seconds, settings.cache_bytes)
+    service = _opened(lambda: Service(worktree, settings.retry_seconds, settings.cache_bytes))
+    if service is None:
+        return 1
 
     def prepared() -> None:
-        service.index.sweep_temporaries()
-        service.index.prune(started)
+        try:
+            service.index.sweep_temporaries()
+            service.index.prune(started)
+        except TesseraError as refusal:  # a link in root's way: the command that writes there is refused, and says it
+            print(f"tessr engine {os.getpid()}: index not pruned: {refusal.diagnostics[0].found}", file=sys.stderr, flush=True)
         service.renew_views()
 
     return _serve(service, settings, "clone", prepared, ready, serving, session=session)
@@ -1811,8 +1820,20 @@ def serve_knowledge(folder: Path, ready: int | None = None, serving: Callable[[]
     settings = _settings()
     if settings is None:
         return 1
-    service = KnowledgeService(folder)
+    service = _opened(lambda: KnowledgeService(folder))
+    if service is None:
+        return 1
     return _serve(service, settings, "knowledge folder", lambda: None, ready, serving, service.start)
+
+
+def _opened(make: Callable[[], _Served]) -> _Served | None:
+    """What `make` gives; None once its refusal, root's in a clone that it is not served in, is written to the engine's log
+    as one line."""
+    try:
+        return make()
+    except TesseraError as exc:
+        print(" ".join(line.strip() for line in exc.diagnostics[0].render().splitlines()), file=sys.stderr, flush=True)
+        return None
 
 
 def _settings() -> Settings | None:
@@ -1886,8 +1907,8 @@ def _reads(path: Path, written: bytes) -> bool:
     alone at its exit and leaves whatever else stands in its place, a directory or a file it cannot read included
     (ADR-3.2, ADR-3.3)."""
     try:
-        return path.read_bytes() == written
-    except OSError:
+        return read(path, anew=True)[0] == written
+    except (OSError, TesseraError):
         return False
 
 
