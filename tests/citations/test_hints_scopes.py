@@ -193,4 +193,4 @@ def test_a_bare_id_over_an_import_is_answered_as_in_a_clone_that_fetched_no_scop
         world.tessr(folder.parent, "system", "engine", "stop", env=away)
     assert unfetched == imported == [("DEC-2", "address")], (unfetched, imported)
     fetch_scopes(world, repo)
-    assert answer(repo, {}) == [("DEC-2", "address"), ("pub::RUL-3", "address"), ("RUL-90", "unresolved")]
+    assert answer(repo, {}) == [("pub::RUL-3", "address"), ("DEC-2", "address"), ("RUL-90", "unresolved")]

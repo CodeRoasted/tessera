@@ -30,7 +30,9 @@ path = "docs/dec"
 ENGLISH_BODY = "This is the text of a decision, and the reader keeps it."
 # Each entry: its title, then the words its body adds. The use each anchor gets, as (documents, titles):
 # DEC-1 minting (2, 2) under ledger (3, 1): documents order first; DEC-2 check (1, 1); DEC-3 brief (1, 1);
-# DEC-4 quota and cursor tie at (1, 1); DEC-5 crane (2, 1) under harbor (2, 2): titles break a tie on documents.
+# DEC-4 quota and cursor tie at (1, 1); DEC-5 crane (2, 1) under harbor (2, 2): titles break a tie on documents;
+# DEC-9 barge (2, 2) under ferry and locks (3, 1): documents order first. No word of these is in more than half of the
+# documents, so none is common.
 ENGLISH = {
     1: ("Minting and the ledger", ""),
     2: ("Check is the gate", ""),
@@ -40,13 +42,18 @@ ENGLISH = {
     6: ("Harbor dues", "The ledger, the mirror and the signal."),
     7: ("Assorted remarks", "A ledger, a mirror, a signal, a crane, a gate and a commit."),
     8: ("Minting window", "A signal."),
+    9: ("Barge ferry and locks", ""),
+    10: ("Barge rates", "A ferry and locks."),
+    11: ("Further remarks", "A ferry and locks."),
 }
-# Every French document holds "de la"; FR-1's anchor is "revue" (1, 1), under "file" (2, 1).
+# Every French document holds "de la"; FR-1's anchor is "revue" (1, 1), under "file" (2, 1); FR-4's is "relecture"
+# (1, 1), under "liste" (2, 2) and "hebdomadaire" (2, 1).
 FRENCH_BODY = "Ceci est le texte de la décision, et le lecteur la garde."
 FRENCH = {
     1: ("Revue de la file", ""),
-    2: ("Notes diverses", "Une file d'attente."),
+    2: ("Notes diverses", "Une file d'attente hebdomadaire."),
     3: ("Liste des tâches", ""),
+    4: ("Relecture de la liste hebdomadaire", ""),
 }
 
 
@@ -73,11 +80,13 @@ def anchor(item: dict) -> list[tuple[str, int, int]]:
     return [(token["token"], token["documents"], token["titles"]) for token in item["anchor"]]
 
 
-def test_a_run_of_function_words_names_nothing_and_a_run_holding_the_anchor_names_its_entry(world):
+def test_a_run_holding_the_anchor_names_its_entry_with_a_second_word_that_is_not_common(world):
+    # refs: AC-201
     repo = anchor_repo(world, ENGLISH, ENGLISH_BODY, "DEC")
     assert named(world, repo, "keep it and the rest") == [], '"and the" named DEC-1 "Minting and the ledger"'
-    assert named(world, repo, "when minting and then") == [("DEC-1", 'title words "minting and"')], \
-        "a run holding the anchor did not name DEC-1, or its documents count did not order first"
+    assert named(world, repo, "when minting and then") == [], "a run of the anchor and a common word named DEC-1"
+    assert named(world, repo, "when barge ferry and then") == [("DEC-9", 'title words "barge ferry and"')], \
+        "a run holding the anchor did not name DEC-9, or its documents count did not order first"
 
 
 def test_two_anchor_tokens_that_tie_name_the_entry_only_on_a_run_holding_both(world):
@@ -110,16 +119,18 @@ def test_the_recorded_false_match_on_of_a_names_nothing(world):
     assert named(world, repo, "show me the brief of a commit") == [("DEC-3", 'title words "brief of a commit"')]
 
 
-def test_a_french_run_of_function_words_names_nothing(world):
+def test_a_french_run_names_its_entry_with_two_words_that_are_not_common(world):
+    # refs: AC-201
     repo = anchor_repo(world, FRENCH, FRENCH_BODY, "FR")
     assert named(world, repo, "la suite de la semaine") == [], '"de la" named FR-1 "Revue de la file"'
-    assert named(world, repo, "la revue de la semaine") == [("FR-1", 'title words "revue de la"')]
+    assert named(world, repo, "la revue de la semaine") == [], "the anchor and two common words named FR-1"
+    assert named(world, repo, "la relecture de la liste") == [("FR-4", 'title words "relecture de la liste"')]
 
 
 def test_the_json_item_lists_each_anchor_token_with_its_two_counts(world):
     repo = anchor_repo(world, ENGLISH, ENGLISH_BODY, "DEC")
-    [minting] = items(world, repo, "when minting and then")
-    assert anchor(minting) == [("minting", 2, 2)], minting
+    [barge] = items(world, repo, "when barge ferry and then")
+    assert anchor(barge) == [("barge", 2, 2)], barge
     [quota] = items(world, repo, "the quota mirror cursor")
     assert anchor(quota) == [("quota", 1, 1), ("cursor", 1, 1)], quota
     [crane] = items(world, repo, "a signal crane")

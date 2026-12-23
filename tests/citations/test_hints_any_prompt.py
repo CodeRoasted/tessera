@@ -65,6 +65,10 @@ def items(answer: dict) -> list[tuple[str, str, str | None]]:
     return [(item["address"], item["class"], item["why"]) for item in answer["items"]]
 
 
+def unresolved(prefix: str, span: str) -> list[tuple[str, str]]:
+    return [] if prefix == "UTF-" else [(span, "unresolved")]
+
+
 def suggested(world, repo, argument: str) -> list[str]:
     """What "did you mean" offers for `tessr brief <argument>`, which refuses it (AC-201)."""
     refused = world.tessr(repo, "brief", argument, "--json")
@@ -114,10 +118,10 @@ def test_ac201_ac599_a_padded_span_of_a_number_never_granted(world, span, offere
     ("dec-", 20_000)])
 def test_ac599_a_span_whose_number_is_too_long_to_read(world, prefix, digits):
     """Python reads no number of more than 4 300 digits, and "did you mean" tries one digit more; 40 digits
-    are the control."""
+    are the control. No Registry declares `UTF`, so that span is another tool's and is not named (ADR-22.2)."""
     span = prefix + "9" * digits
     named = items(Service(spans_repo(world)).hint(prompt(span), "worktree"))
-    assert [(address, kind) for address, kind, _ in named] == [("DEC-2", "address"), (span, "unresolved")], [
+    assert [(address, kind) for address, kind, _ in named] == [("DEC-2", "address"), *unresolved(prefix, span)], [
         (address[:20], kind) for address, kind, _ in named]
 
 
@@ -144,7 +148,7 @@ def test_ac600_a_longer_number_costs_no_more_than_a_longer_word(world):
 def test_ac599_a_span_whose_number_is_too_long_to_read_over_an_import(prefix):
     span = prefix + "9" * 5_000
     named = items(answered(source([Entry("One"), Entry("Two")], [("Ledger",)]), prompt(span)))
-    assert [(address, kind) for address, kind, _ in named] == [("DEC-2", "address"), (span, "unresolved")]
+    assert [(address, kind) for address, kind, _ in named] == [("DEC-2", "address"), *unresolved(prefix, span)]
 
 
 LONG = [prefix + "9" * digits for digits in (4_300, 4_301, 20_000) for prefix in ("DEC-", "DEC-0")] + [
