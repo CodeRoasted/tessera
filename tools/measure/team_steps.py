@@ -1120,7 +1120,9 @@ class Team:
         self.fault = fault
         before = dict(self.oracle.given)
         self.oracle.given.clear()
+        tables, self.tables = self.tables, set()  # no mint can pass here, a fault or not: nothing is declared
         second = self.button(c, "setup", "clear", key=c)  # with no configuration left, the folder's name
+        self.tables = tables
         self.done["clears"] += second.rc == 0
         self.fault = None
         self.save(c, ".tessera/registries.toml", text)
