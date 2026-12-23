@@ -533,8 +533,9 @@ discover it at merge.
     pushes first*). None of them reads a configuration line or trusts a head git wrote. The lines change what a command
     reads, never what a grant is built on; rule 2 adds heads to those a clone refuses to see rewound, and removes none.
   - **Offline, forks, CI, a user's own edits, and a clear.**
-    - The commit hook still reads no network (ADR-26.2.8). With the lines it judges, offline, whatever the last pull
-      brought; until now it refused that until a fetch of Tessera's.
+    - The commit hook reads the network only before it refuses a commit for numbers above the view (ADR-26.2.8). With
+      the lines it judges, offline, whatever the last pull brought; until now it refused that until a fetch of
+      Tessera's.
     - In a fork whose remote holds no Ledger the lines match no ref and bring nothing, and the fork's route (below) is
       unchanged. In a clone of several remotes, `<R>` alone carries lines.
     - CI clones afresh, holds no line, and keeps `tessr system fetch` then `check --fetched` (ADR-26.2.10). `--fetched`

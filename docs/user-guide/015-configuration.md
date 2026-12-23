@@ -69,7 +69,7 @@ file_name = "{PREFIX}-{n:03}-{title}.md"
 
 | Key | What it holds |
 |---|---|
-| `schema` | the configuration's schema, `<schema>` |
+| `schema` | the configuration's schema, the number that `tessr init --plan` prints in a repository with no configuration |
 | `project.name` | the project's name, lowercase |
 | `project.scope` | the name another repository cites yours under (UG-8) |
 | `project.default_branch` | in Local mode only, the branch whose configuration judges, since no remote names one (UG-17) |

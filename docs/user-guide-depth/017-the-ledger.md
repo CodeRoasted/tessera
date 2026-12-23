@@ -12,8 +12,8 @@ Every `tessr` command that mints, converges or syncs fetches the ledgers into yo
 
 `tessr check`, `tessr brief` and `tessr resolve` read that view. They fetch the ledgers once when they meet a number
 above it (UGD-7.1). `tessr check --tree staged`, which the commit hook runs, does so only for a commit refused for nothing
-else, so a commit that passes never reaches the network. `tessr status` uses the view as last fetched and never
-touches the network.
+else, so a commit that passes never reaches the network. `tessr status` uses the view as last fetched, and fetches only
+when nothing shows that the ledgers were fetched (section 2).
 
 ## 2. The lines of `tessr status`, in order
 
@@ -211,11 +211,12 @@ a push ruleset of the host refused it (`tessr explain E-ALLOC-REMOTE-RULESET`).
 ### 6.1. Without push rights, draft
 
 `tessr mint --provisional` writes your document under a Provisional id and writes nothing on the remote. `tessr draft
-start` drafts every act of your tree (UG-3, UGD-3). A draft needs no right to push and no access to the remote, so it
-works offline too.
+start` drafts every act of your tree (UG-3, UGD-3). A draft needs no right to push, and
+`tessr mint` drafts offline too. `tessr retire` reads the remote.
 
 Push your branch wherever you may, and open a pull request. Its check refuses each Provisional id,
-`E-CITE-PROVISIONAL`, until someone who may push checks the branch out and runs `tessr sync`. The sync grants each
+`E-CITE-PROVISIONAL`, until someone who may push checks the branch out and runs `tessr sync`, or `tessr draft stop`
+on a branch drafted with `tessr draft start` (UG-3). Either grants each
 number and rewrites each Provisional id. That person then commits what it rewrote and pushes it to the branch, because
 `tessr sync` stages nothing.
 

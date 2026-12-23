@@ -29,7 +29,8 @@ one: the original gives the same numbers to other documents. Where the remote ho
 the files alone, and lets a Citation of a retired Entry pass. When a number that landed shows that a Ledger may be
 missing, it prints `notice[ledger]`, and a CI job stays green and shows a warning.
 
-`tessr status` prints the view beside your configuration, and never touches the network:
+`tessr status` prints the view beside your configuration. It fetches only when nothing shows that the ledgers were
+fetched, as in a fresh clone:
 
 <!-- replay
 cat > build-acme.sh <<'SCRIPT'
@@ -81,7 +82,8 @@ again.
 ## 2. Which number a document gets
 
 A mint always gives the next number. A number once given is never given again, even when its document is gone, and no
-command closes a gap or numbers a Registry from 1 again. You choose two things: where a new Registry starts counting
+command closes a gap. Only a move of the Horizon, a decision of the whole team, numbers a Registry from 1 again
+(UG-18.5). You choose two things: where a new Registry starts counting
 (`counter_start`), and a file you name yourself with a number nobody holds, which `tessr adopt` then claims.
 
 Two clones that mint at the same moment get two different numbers: the one that loses the race retries at once. A
@@ -91,8 +93,10 @@ engine's clients it is still working, so none of them gives up meanwhile.
 
 ## 3. What leaves your machine
 
-Only git traffic to your own remote: the Ledger refs, which carry the Registry key, each number and title, the clone
-id and a nonce. There is no telemetry, no licence call and no vendor service.
+Only git traffic. Your own remote receives the Ledger refs, which carry the Registry key, each number and title, the
+clone id and a nonce, and the reason you give a retirement. A commit that binds or changes a name carries your git
+author name and email too. A Scope you declare (UG-8.5) is fetched from its own repository, to which nothing is pushed.
+There is no telemetry, no licence call and no vendor service.
 
 Titles are permanent remote data. A Ledger commit stays fetchable on the remote even after its ref is rewound, so a
 title must never carry a secret.
@@ -134,6 +138,9 @@ published ledger decisions refs/tessera/alloc/decisions
 
 Each Ledger is pushed unchanged. When the remote already holds another history of the same Registry, the publish is
 refused `E-ALLOC-PUBLISH`, and its `next:` is the plan of a reset that joins both (UG-18).
+
+Then run `tessr setup hooks` in your clone, so that `git fetch` and `git pull` bring the ledgers: `tessr init` could not
+set that up while there was no remote.
 
 ## 5. When the Ledger on the remote moves backwards
 

@@ -36,7 +36,7 @@ See: [in each other clone](../../../../docs/user-guide/018-recovery-and-leaving.
 
 ## 5. I only want the commit hooks gone
 
-Delete the two hook files from your clone: the guide gives the line. No `tessr` command removes them alone: a clear removes them with the rest. `tessr init` or `tessr setup hooks` writes them back. Your commits are then unchecked in this clone, and CI still judges your pull requests.
+Delete the three hook files from your clone: the guide gives the line. No `tessr` command removes them alone: a clear removes them with the rest. `tessr init` or `tessr setup hooks` writes them back. Your commits are then unchecked in this clone, and CI still judges your pull requests.
 
 See: [the first hour, to back out](../../../../docs/user-guide/001-start-here.md), [removing your own Tessera hooks](../../../../docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera), [the commit hook](../../../../docs/user-guide/007-a-commit-refused.md#5-the-hooks).
 
