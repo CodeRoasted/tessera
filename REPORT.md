@@ -10,9 +10,9 @@ Five questions for the contract stand below. The first one matters most: one `ne
 
 | File | What it holds |
 |---|---|
-| `tests/citations/test_scopes_schema.py` | the 35 tests (23 functions), each bound by `# refs: AC-draft-6e5bb0-1` |
+| `tests/citations/test_scopes_schema.py` | the 35 tests (22 functions), each bound by `# refs: AC-draft-6e5bb0-1` |
 | `tests/support/scopesrecorded.py` | unpacks the fixture, moves a repository to a schema, copies a build that reads another one |
-| `tests/fixtures/scope_schema14/recorded.tar.gz` | 13 KB: `pub` and `priv`, and three stores of `pub` that the release fetched |
+| `tests/fixtures/scope_schema14/recorded.tar.gz.b64` | 17 KB, an archive as text: `pub` and `priv`, and three stores of `pub` that the release fetched |
 | `tests/fixtures/scope_schema14/recorded.json` | what the release answered over each store |
 | `tests/fixtures/scope_schema14/record.py` | the recorder, run by hand with the release's `tessr`, never by the suite |
 
@@ -122,15 +122,20 @@ Each part removed or loosened in turn, to see that a test holds it:
 | an unreadable tip in the store counting as none | 2: another build's store, at 13 and at 99 |
 | ignoring a stale record when the fetch fails | 2: the failed fetch, both stores |
 
-These five ran before the last edits of the test file, which changed how it spells its tokens and added one step to the
-test of the newer Scope's `next:`.
+Each of the five leaves every other test green.
 
 ### The gates
 
 - `python3 -m ruff check src tests tools ci` (0.17.3): `All checks passed!`
-- `tests/system/test_layout.py`: `35 passed`.
-- `tessr check --tree HEAD`, in a throwaway clone of a local bare remote: 42 `E-CITE-PROVISIONAL` and no other code. 18
-  are the contract's own, 24 are in the tests; they end when the owner validates the draft.
+- The tests that read the repository, `pytest -m "reads_repository and not slow"`: `11 failed, 915 passed, 40 skipped, 20
+  errors`. On the contract's own commit `d443a898`, 29 of these 31 fail in the same container. The causes printed there
+  are a missing `ssh-keygen`, a shallow clone and network limits, and `the validation of the draft: exit 1` (8 errors),
+  which I did not look into. Two came from this branch: an archive with a CR byte, now text and green in
+  `test_wire.py`, and the mark below.
+- `test_layout.py`, `test_wire.py` and `test_world_waits.py`, with the new file, at the end: `25 failed, 72 passed`,
+  the 25 being the red tests.
+- `tessr check --tree HEAD`, in a throwaway clone of a local bare remote: 43 `E-CITE-PROVISIONAL` and no other code. 18
+  are the contract's own, 24 are in the tests and 1 is in this file; they end when the owner validates the draft.
 - **One more test of the suite is red because of these tests**, `test_no_criterion_marked_not_built_has_a_test`:
   `1 criteria are marked 'Decided, not built' and a test states each`. The mark is true until the code exists, so I left
   the contract as it is. The builder removes the line `Decided, not built: …` of the criterion with the build.
@@ -177,4 +182,4 @@ I chose nothing here. Each test accepts every answer, unless said otherwise.
 - `priv`'s bump lands with the hook off. Whether the hook passes it is the other draft's subject.
 - Moves, retirements drafted but not recorded, and shapes in `pub` at 14: the release's verdicts were recorded for the
   four citations of the scopes fixture only.
-- The full suite was not run on this branch. Windows and macOS were not run.
+- The full suite was not run on this branch: the new file, the tests that read the repository, and `tests/harness`. Windows and macOS were not run.
