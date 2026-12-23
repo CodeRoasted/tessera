@@ -15,7 +15,7 @@ Status: running
 | 1b. The race of a clear or a purge with a landing | contract accepted but for two edits; no tests, no code. **Lands only after the ledger contract:** putting a Ledger back beside its floor gives a number twice on today's code | `epic/numbers--race` | |
 | 2. Three repairs of what falsifies | the plan's names and the files that are not UTF-8 have landed (#394). The foreign sections are repaired by `heph/foreign-moves` and judged outside this epic: nothing more to do here | | |
 | 3. A granted draft survives a full disk | contract accepted; red tests of the five criteria; a builder on criteria 2 to 5. Criterion 1 is the helper of `heph/whole-writes` (not pushed yet), which lands first | `epic/numbers--full-disk-build` | |
-| 4. Sync: 2, 19, 20 | built, main merged; its wide run is under way; then a judge | `epic/numbers--sync-landing` | `3e7e6fca` |
+| 4. Sync: 2, 19, 20 | built, main merged: 312 passed, 3 skipped on the 16 files that the merge touches; 830 passed, 2 failed on 44 files before it (the 2 need `pip`, not run on main); with a judge | `epic/numbers--sync-landing` | `3e7e6fca` |
 | 5. Who starts a numbering: the judge's tools | **the search is ready** (`python trials/uniqueness/run.py --src <worktree>/src`; faults to plant in `FAULTS.md`); on main it breaks all six rules. The model is still running its configurations. The verdict waits for `ready for a judge` on `heph/ledger-trust` | `epic/numbers--trust-search`, `epic/numbers--trust-model` | `23308bdd` |
 | 6. The rest of the audits, and group A of the questions | built; `tests/recovery` and two files beside: 293 passed, 2 failed (one wrong test, corrected since); a judge at work, item by item, the renamed default branch first (`c3b1df26`). Built on piece 1a, lands after it | `epic/numbers--audits-build` | `6af0e69e` |
 | 7. The guide and the refusals say the same as the code | after 1 to 6 | | |
@@ -55,6 +55,8 @@ Nothing yet.
 - **Piece 1**, 2026-12-23. Recovery, registries and 23 related files, `-m "not slow"`: 2241 passed, 4 failed, 7 skipped, 2 xfailed; the 4 fail on main too (findings 6 and 26, not repaired here). `tessr check`: 0 findings. One more network call for a clear or a purge; `mint` and `check` unchanged. Without the repair, a test goes red for each, but for two halves that no test holds yet: a commit read by its own configuration (A4), and the drafts of one group of requests (A21).
 
 ## Follow-ups
+
+- A far number (`202612231507`): `ledger reset --unknown released` and a purge floor in `citations/horizon.py` still walk every number, and should hang (read in the code, not run). Needs a design decision.
 
 - Findings 6 and 26 of the first report (withdrawn names, `tests/registries/test_names_withdrawn.py` 3 tests, `tests/citations/test_naming_successor.py` 1): their red tests leave piece 1 and get a piece of their own.
 - Any landing, even an unrelated one, voids the plan of a clear or a purge. Kept: safe, and planning again is quick.
