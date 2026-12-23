@@ -1,5 +1,6 @@
-"""A mint retry budget larger than any wait (ADR-3.2): the client admits it, a number of seconds, or refuses it before
-an engine starts. Either way the clone serves its next command once the variable is unset."""
+"""A mint retry budget larger than any wait (ADR-3.2): a value the engine cannot wait is no
+number of seconds it can keep, so it is refused before an engine starts, never cut to a smaller one in silence. The
+clone serves its next command once the variable is unset."""
 
 from __future__ import annotations
 
@@ -22,4 +23,4 @@ def test_a_huge_mint_retry_budget_never_breaks_the_commands_after_it(world):
         given = status(TESSR_MINT_RETRY_SECONDS="9999999999")
         after = status()
     assert after.returncode == 0, f"the variable unset, tessr status exits {after.returncode}:\n{after.stderr.decode()}"
-    assert given.returncode == 0 or b"error[E-CONFIG-ENV]" in given.stderr, given.stderr.decode()
+    assert given.returncode == 1 and b"error[E-CONFIG-ENV]" in given.stderr, given.stderr.decode()
