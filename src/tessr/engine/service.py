@@ -6823,9 +6823,12 @@ class Service:
     def _policy(self) -> str | None:
         """The Default branch when its configuration, as this clone last read it, sets `policy.draft = "all"`
         (ADR-34.2.11.4): read from the Default branch's commit, never from the working tree; None otherwise, and where
-        no configuration is readable, whose readers refuse before any write."""
+        no configuration is readable, whose readers refuse before any write. A configuration this build refuses is
+        raised (`DesiredRefused`): it may hold the policy, so nobody can say that the tree drafts nothing (ADR-8.2)."""
         try:
             state = self.desired()
+        except DesiredRefused:
+            raise
         except TesseraError:
             return None
         return state.default_branch if state.draft_all else None
