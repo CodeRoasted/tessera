@@ -8402,17 +8402,17 @@ block:
   `found` naming that ancestor and S1, the start read from the default branch's history;
 - the second clone, whose high-water marks name the deleted heads, drops them on its next fetch, reading
   `refs/tessera/cleared`, and mints with no `E-ALLOC-REGRESSION`;
-- the reinstall in the second clone, whose view holds the witness after its fetch, reads the witness's start, starts
-  no `git log` and opens no connection to the remote, its remote unreachable included; in the clearing clone, whose
-  refs the clear removed, as with the witness deleted by hand, the newest-start read starts one `git log` and one
-  batch reader and finds S1 too; with the configuration's history rewritten so that its newest start is an ancestor of
-  S1 while the witness holds S1, the draft writes that ancestor, and `tessr setup converge`, which fetches, refuses
-  `E-CONVERGE-START`, `next: tessr fix`; a second `tessr init --json` after the draft reads the key and starts no `git
-  log`; in the clearing clone, the commit of each draft above passes the commit hook the draft
-  installed, the rewritten history's included, and after the clear no ref under `refs/tessera/` is in that clone
-  until a convergence or `tessr system fetch` fetches; in a third clone that fetched the
-  Ledgers before the clear and then pulled the clear with `git pull` alone, holding Ledger heads and no view of the
-  witness, the merge of a branch carrying `.tessera/` with `start` at an ancestor of S1 is refused through the
+- the reinstall in the second clone, whose view holds the witness after its fetch, reads the witness's start, starts no
+  `git log` and opens no connection to the remote, its remote unreachable included; in the clearing clone, whose refs
+  the clear removed, as with the witness deleted by hand, the newest-start read starts one `git log` and one batch
+  reader, the `git rev-parse` that says where an object store lies aside (ADR-29.2.5), and finds S1 too; with the
+  configuration's history rewritten so that its newest start is an ancestor of S1 while the witness holds S1, the draft
+  writes that ancestor, and `tessr setup converge`, which fetches, refuses `E-CONVERGE-START`, `next: tessr fix`; a
+  second `tessr init --json` after the draft reads the key and starts no `git log`; in the clearing clone, the commit of
+  each draft above passes the commit hook the draft installed, the rewritten history's included, and after the clear no
+  ref under `refs/tessera/` is in that clone until a convergence or `tessr system fetch` fetches; in a third clone that
+  fetched the Ledgers before the clear and then pulled the clear with `git pull` alone, holding Ledger heads and no view
+  of the witness, the merge of a branch carrying `.tessera/` with `start` at an ancestor of S1 is refused through the
   commit hook, `E-CHECK-START`, `found` naming that ancestor and S1;
 - the plan's last line is `to also free the numbers behind this commit: tessr setup horizon <C>`, C the
   default-branch commit it read, in full, and that command, run as printed before the apply, writes the move and
@@ -15330,9 +15330,9 @@ run in the clone itself, print other bytes under each of `log.follow=true`, `log
   after the write.
 - **The source.** The test reads the package's source and the engine's table of git commands. One function starts git,
   and beside it only the question `git --exec-path`. The test holds the eight names itself: the table runs each of them
-  in the object view, and every other command in the clone. One that runs in the clone takes `--no-replace-objects`. A
-  git command that the table does not name starts no process. Of the commands recorded in a clone that holds every
-  object, no object command ran in the clone.
+  in the object view, and every other command in the clone, save the fetch and the client's one question that ADR-29.2.5
+  names. One that runs in the clone takes `--no-replace-objects`. A git command that the table does not name starts no
+  process. Of the commands recorded in a clone that holds every object, no object command ran in the clone.
 - **A name.** `HEAD`, a branch and a tag each fail in the object view.
 - **A view that another wrote.** With no engine running, the test changes the `config` of the clone's view and of the
   Scope's, removes their `shallow` and adds a `packed-refs` that holds a replace ref over a cited blob. The next `tessr
@@ -15366,21 +15366,38 @@ an older commit. The wanted ones come from a clone that holds every object.
 - **A partial clone**, made with `--filter=blob:none`, `tree:0`, `tree:1` or `tree:2`, gives the wanted answers. So it
   does with `log.follow=true`, `log.showRoot=false` and a replace ref over a commit, a tree and a blob that it lacks. So
   does one that borrows with `--reference` from a partial mirror, and holds no pack from its promisor remote.
-- **An object that no remote gives.** Each of these clones refuses `check` with `E-GIT`, exit 2: a partial clone whose
-  remote is gone; a `git clone --shared` of a partial clone, which has no promisor remote; and a whole clone from which
-  one object was deleted, in turn a blob, a folder's tree and a commit that the check reads. `found` names the object's
-  id, or quotes what git says of its fetch. `next:` is `git cat-file -t <id>`, which gives the object's type once a
-  remote gives it. Where a blob is deleted from a Scope's store, `next:` is `git -C <store> cat-file -t <id>`.
-- **Nothing is remembered of it.** Once the object is there, the same engine gives the wanted answers, and so does a new
-  engine that keeps the index.
+- **Each object in turn.** Each object of the clone's store is taken away, then left as an empty file, and the Derived
+  index emptied. `check` of the working tree, of the staged tree and of the Default branch, `brief`, `find` and `status`
+  each answer as with the object, or `E-GIT`, exit 2, whose `found` names the id or quotes git. The fixture is on a
+  branch, with a commit of its own and an edit. So it is, for `check`, with each object of the store of a Scope that it
+  cites. Once the object is there, the same engine gives the wanted answers.
+- **An object that no remote gives** is `E-GIT` too, in a partial clone whose remote is gone and in a `git clone
+  --shared` of a partial clone.
+- **Nothing is remembered of it.** Once the object is there, a new engine that keeps the index gives the wanted answers,
+  and so does the one that refused.
+- **A ref that git cannot read.** The file of `HEAD`'s branch, of the Default branch, of a Ledger and of a Scope's tip
+  is left empty, then holds a word. `check` of each tree that reads it, and `status`, are `E-GIT`. So is the commit hook
+  where the staged tree and the working tree hold no configuration file and the commit of `HEAD`, or its `.tessera`
+  tree, was taken away. A repository with no commit yet, a detached `HEAD` and a remote's `HEAD` that names a pruned
+  branch answer as before.
+- **Each `next:` repairs its case**, run as printed, and the wanted answers follow: for a blob, a tree and a commit in a
+  partial clone and in a whole one, `origin` being a path and a URL; in a `--shared` clone and in one with no remote,
+  with a repository that holds the object in the place that the line says; for an empty file of an object; in a Scope's
+  store; and for each ref above. The clone's configuration is the same bytes as before.
 - **What the clone prints is dropped.** A `git` first on `PATH` changes the bytes, never the length, of what each object
   command prints when it runs in the clone. The partial clones still give the wanted answers.
 - **An absent path is an answer.** A path that no tree holds, one below a file, a submodule's, one below a submodule's,
   and one that holds a line feed are absent in a whole clone and in a partial one, and no command runs in the clone for
   them.
-- **Whether a clone holds a commit.** Asked `<id>^{commit}`, `<id>^` or `<id>~<n>` of a commit that it lacks, a clone
-  answers that it does not hold it, and fetches nothing.
+- **A parent.** Asked `<id>^` or `<id>~1` of the first commit, and of one that `shallow` lists, the clone answers that
+  there is none, and no command runs in the clone. Where the parent that a commit names was taken away, the request is
+  `E-GIT`.
+- **Whether a store holds an id** is asked by the callers that ADR-29.2.5 lists, and by no other: the test holds them,
+  and reads the package's source. Nothing is fetched for it.
 - **The working tree's text.** With `core.autocrlf=true`, an untracked file, an edited one and an editor's buffer have
   ids that no store holds. `check` answers, and in a clone that holds every object no object command runs in the clone.
-- **A base that cannot be read.** Where `git merge-base` exits 1 and prints a line that starts with `error:` or
-  `fatal:`, the request is `E-GIT`, never "no common ancestor".
+- **A failure that a command only prints.** `git blame` exits 0 where it cannot read a commit, and `git merge-base` of
+  2.34.1 exits 1. With a commit taken away behind a citing line, and one on the way to the base, the request is `E-GIT`.
+  So it is where a `git` first on `PATH` adds a line that starts with `error:` or `fatal:` to what an object command
+  other than `cat-file --batch` prints on its standard error in the view.
+- All of it holds with git 2.34.1 and with the newest git.

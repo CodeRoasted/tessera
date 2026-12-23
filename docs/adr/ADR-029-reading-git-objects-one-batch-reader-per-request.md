@@ -38,7 +38,7 @@ A full `check`'s ancestry questions are asked for the commits after the identity
   appends `^{commit}` to a name its caller may already have suffixed (`<id>^`), which a single operator would refuse. `Git` refuses any other question as `E-ENGINE-INTERNAL` before writing
   it. Its answer depends only on the objects the repository holds and on the object view, never on when the request
   asks it.
-  - A ref is resolved by `git rev-parse`, as before, and its object is then asked of the reader.
+  - A ref is resolved by `git rev-parse` to its id alone, and its object is then asked of the reader (section 2.5).
   - The staged tree is read by the blob ids of the index listing the Judged tree already reads, so one request reads
     the index of a tree once.
 - **A question one line cannot carry.** `--batch` reads one question per line and drops a trailing carriage return.
@@ -343,9 +343,10 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   `GIT_ALTERNATE_OBJECT_DIRECTORIES`, which says only where objects are, and those that start with `GIT_TRACE`, which
   change no answer.
 - **Eight commands always run in it**: `blame`, `cat-file`, `diff-tree`, `log`, `ls-tree`, `merge-base`, `rev-list` and
-  `show`. The table of git commands (section 2.3) says of each command whether it runs in the view or in the clone. One
-  function starts git and reads that table, and it refuses a command that the table does not name. `HEAD` or a branch
-  does not resolve in the view, so the engine turns a name into its id first.
+  `show`. Two uses alone run in the clone: the fetch of an object that the store lacks, and the client's one question
+  (both below). The table of git commands (section 2.3) says of each command whether it runs in the view or in the
+  clone. One function starts git and reads that table, and it refuses a command that the table does not name. `HEAD` or
+  a branch does not resolve in the view, so the engine turns a name into its id first.
 - **Text not yet committed is blamed there too, as a commit.** The engine writes the commit, its trees and its blobs in
   a folder of their own, which git reads beside the store, and then deletes the folder. The commit's tree is the
   index's, with the judged text of each file. A file that a merge leaves unresolved, and that is not judged, stays in it
@@ -356,10 +357,10 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
 - **Every other command runs in the clone, with `--no-replace-objects`**, since it needs the index, the working tree, a
   ref or a remote. `diff-index` also takes `--ignore-submodules=none`: no other setting changes what it says of the
   index.
-- **Of what git says of objects, only an answer given in the view is used again without asking git.** The one object
-  command that runs in the clone fetches an object that the store lacks (below), and what it prints is dropped. An
-  answer of another command, given in the clone, serves a later request only once the engine has proved that the clone's
-  own files are the same (ADR-25.2.10). AC-draft-81b0f7-1 holds each new command to these rules.
+- **Of what git says of objects, only an answer given in the view is used again without asking git.** What an object
+  command prints when it runs in the clone to fetch is dropped, and the client keeps nothing of its question. An answer
+  of another command, given in the clone, serves a later request only once the engine has proved that the clone's own
+  files are the same (ADR-25.2.10). AC-draft-81b0f7-1 holds each new command to these rules.
 - **The engine trusts no view that it did not write.** It writes and deletes none before it holds its lock. Then it
   deletes those it finds, whatever stands in the place of their folder, and writes the clone's. It writes each other
   view at its first use, in a folder beside, then renames it into place, so a view is there whole or not at all.
@@ -367,8 +368,8 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   and the store itself for a Scope's. The digest is that of its files, names and bytes. A view never changes: other
   bytes in `shallow` or `info/grafts` make another one. Its files name no path of the machine, so two clones have the
   same digest. A view is no state of Tessera, so `tessr setup clear` has nothing to clear where views alone are left.
-  One `git rev-parse` in the clone says where a store lies and its object format, once for each store that an engine
-  uses.
+  One `git rev-parse` in the clone says where a store lies and its object format, once for each store in each
+  environment that an engine answers in.
 - **A request keeps the view it chose first**, until it runs `fetch` or `gc`, which can rewrite `shallow`. So a `git
   fetch` that the user runs meanwhile changes nothing under it.
 - **Each record says which stores it was read through.** The Derived index is opened for one object store or more: the
@@ -387,15 +388,44 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   - **A path.** `missing` says both that no tree holds the path and that an object is not there. So the engine reads the
     trees of the path, from the commit down, by the same reader. The path is absent where a tree that the store holds
     has no such entry, or where the path goes on below a file or a submodule. A submodule's commit is no object of the
-    store, so it is absent too. In every other case the store lacks an object, whose id the last tree gives. A path
-    that `git cat-file -t` reads (section 2.1) is proved the same way.
-  - **An id alone, or `<id>^{tree}`,** names an object that must be there, since a tree, the index or a ref named it.
-    The text of the working tree can have an id that no store holds, so the engine takes that text from its file, and
-    never asks for it by its id.
-  - **A question that ends in `^{commit}`, `^<n>` or `~<n>`** asks whether the clone holds that commit. `missing` is its
-    answer, and nothing is fetched.
-  - **A command** has failed when it exits with another status than 0. `merge-base` alone can also exit 1, which says
-    that there is no such ancestor, unless git prints a line that starts with `error:` or `fatal:`.
+    store, so it is absent too. In every other case the store lacks an object, whose id the last tree gives. A path that
+    `git cat-file -t` reads (section 2.1) is proved the same way.
+  - **A parent**, `^<n>` or `~<n>`, is absent only where the commit has no such parent as the view gives them: none for
+    a commit that `shallow` lists, those of its line in `info/grafts`, or else its own `parent` lines. So a commit whose
+    parent was lost is never read as the first of the history.
+  - **An id alone, or with `^{<type>}`,** names an object that must be there, since a tree, the index or a ref named it.
+    It is absent only where the object is there and is of another type. The text of the working tree can have an id that
+    no store holds, so the engine takes that text from its file, and never reads it by its id.
+  - **A command** other than the reader has failed when it exits with another status than 0, or prints a line that
+    starts with `error:` or `fatal:`, whatever its status. `merge-base` alone can also exit 1 without such a line, which
+    says that there is no such ancestor.
+- **A ref is read in the clone for its id alone, and its object must be there.** The engine gives `git rev-parse` the
+  name of the ref or `HEAD`, with no `^{commit}` and no path after it, then asks the view for the object. Where
+  `rev-parse` gives no id, the engine proves that the ref does not exist:
+  - **`HEAD`.** `git symbolic-ref --quiet HEAD` exits 0 and names a branch. Only then has the repository no commit yet.
+  - **Another ref.** `git for-each-ref` lists nothing at its name, and does not print `ignoring broken ref`.
+  - **A revision that the user writes**, `main~2` for one, is refused where `rev-parse` gives no id. So its silence is
+    read as no answer.
+  - **The client, which has no engine yet,** asks one question of the clone: whether the commit of `HEAD` holds the
+    configuration file, where the working tree holds none. It runs `git ls-tree --name-only HEAD --
+    .tessera/registries.toml` there. Status 0 is the answer. For any other, `HEAD` is proved to have no commit yet, or
+    the command is `E-GIT`, the commit hook's included.
+  - **A file of the git directory**, `MERGE_HEAD` or `shallow` for one, is absent only where the system says that there
+    is no such file. Another failure to read it is `E-GIT`, and each id in `MERGE_HEAD` names an object that must be
+    there.
+  - **A broken ref**, as a crash leaves it with an empty file, is `E-GIT`, and so is any listing in which git calls a
+    ref broken. `symbolic-ref` that exits with another status than 0 or 1 is `E-GIT` too. `next:` says to delete the
+    ref's file, whose path `git rev-parse --git-path` gives, then gives the command that writes the ref again: `git
+    fetch <remote>` under `refs/remotes/`, `tessr system fetch` for a fetched ref of Tessera's and for a Scope's, and
+    `git update-ref <ref> <id>` for any other, with the last id of its reflog, or of the High-water mark for a Ledger.
+- **Whether a store holds an id is a question of its own.** It fetches nothing, its `missing` is an answer, and that
+  answer serves the request alone. No read of an object is made this way. Five callers ask it, and each treats a no as a
+  reason to write, to compute again, or to refuse:
+  - the commit of uncommitted text and the converted blobs, for the trees and blobs that they need not write;
+  - a plan or a sync, after its fetch, for each commit that the remote listed;
+  - the reads of the High-water mark, of the clear's witness and of a purge, for a head that the clone may have pruned;
+  - the reads of a Horizon and of a floor, for a commit that a shallow clone may not have;
+  - the Derived index, for the tip of an earlier record, and the reading of an id that the user gave.
 - **To fetch, the engine asks the same in the clone**, where git finds the promisor remote, if there is one. For a
   question, it asks a second reader for the id that the store lacks. For a command, it runs the same one. It drops what
   git prints there, and asks the view again. A setting of the clone can have kept the command from reading an object. So
@@ -403,9 +433,19 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   one.
 - **What the store still lacks makes the request `E-GIT`**, as a reader that fails does (section 2.2): that answer
   replaces the request's, and nothing that outlives the request is written. So no record is made from an object that was
-  not there. `found` names the id, or quotes what git says of its fetch, and `next:` is `git cat-file -t <id>`, by which
-  git tries the fetch again; for a Scope's store it is `git -C <store> cat-file -t <id>`. AC-draft-5017b5-1 holds these
-  three rules.
+  not there. `found` names the id, or quotes what git says where git names none. `next:` repairs the store when it is
+  run as printed, with git 2.34.1 or later:
+  - **In the clone**, `git -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head <remote> <id>`. It
+    brings the object in a partial clone and in a whole one, there with all that lies below it, and changes no ref and
+    no setting. `<remote>` is the promisor remote, else the one that the configuration names, else `origin`. The line
+    ends by saying that the path or URL of another repository that holds the object can stand there, since a remote can
+    lack it too. With no remote, `<repository>` stands there.
+  - **Where the object's own file is there and git cannot read it**, the line first says to delete that file: git
+    refuses to write beside it.
+  - **In a Scope's store**, the line says to delete the folder of the store, then `tessr system fetch`, which makes it
+    again (ADR-33.2.3).
+  - **Where git names no id**, `git fsck --connectivity-only`, which lists each object that is missing.
+- AC-draft-5017b5-1 holds the rules above, from the object that a store lacks on.
 
 **What the view does not cover**: the program `git` itself, replaced or found by another `PATH`; what the object stores
 hold, with their commit-graph, and what the stores that `objects/info/alternates` or `GIT_ALTERNATE_OBJECT_DIRECTORIES`
@@ -452,6 +492,17 @@ no part of the index and stays.
   damaged clone is none of them. Read as absent, a cited document's blob makes a document with no Citation in it, and a
   Ledger's blob makes `check` propose `tessr ledger reset`. The proof costs no process: a `check` of this repository
   proves 113 absences by one tree each, in 25 to 34 ms (2026-12-23, 8 cores under load).
+- **The status of a command is not enough.** Each object of a small history was taken away in turn, then left as an
+  empty file, under 35 forms of the eight commands, with git 2.34.1 and 2.56.1 (2026-12-23). `git blame` alone gave a
+  wrong answer with status 0, when it could not read a commit, and `merge-base` of 2.34.1 a wrong 1. Each printed
+  `error: Could not read <id>`. No form gave a wrong answer without such a line.
+- **The proof covers the refs.** `git rev-parse --verify --quiet <name>^{commit}` exits 1 in silence for a branch with
+  no commit yet, for one whose commit is lost and for one whose file is empty. Read as the first, each of the others
+  makes `check` judge a change as if there were no history. Without `^{commit}`, it gives the id of the lost commit.
+- **One line that repairs, on every supported git.** `git cat-file -t <id>` fetches in a partial clone alone, a plain
+  `git fetch` brings nothing that the clone's refs say it has, and `git fetch --refetch` needs git 2.36. Making the
+  remote a promisor for one command brings the object, and leaves the clone partial. The line needs git's protocol 2,
+  its default since 2.26.
 - **A commit for the text not yet committed, not `blame --contents`.** That option needs `HEAD`, `MERGE_HEAD`, the index
   and a working tree, and converts the text again by the attributes it finds. The commit needs objects alone. It gave
   the same commit for each line in 7 664 blames of random edits, renames and merges, some with unresolved files (git
