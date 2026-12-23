@@ -35,8 +35,8 @@ such as the one a commit hook may run, reads it written whole in this file as a 
 BESIDE = {"README.md": f"# Arachne\n\nThe configuration is decided in {PADDED}.\n",
           "CONTRIBUTING.md": f"# Contributing\n\nRead {PADDED} first.\n", "docs/guide.md": "# Guide\n"}
 DRAFTED = ("drafted: adr at the repository root: 17 numbered documents named by adr-{n:03}-{title}.md; the root's other "
-           "markdown files are not candidates, links not judged")
-TABLE = {"prefix": "ADR", "title": "Architecture decision records", "counter_start": 1, "check_links": False,
+           "markdown files are not candidates")
+TABLE = {"prefix": "ADR", "title": "Architecture decision records", "counter_start": 1,
          "storage": {"kind": "directory", "path": ".", "candidates": "named", "file_name": "adr-{n:03}-{title}.md"}}
 """The Registry table `init` drafts at the root, and `setup declare .` writes."""
 

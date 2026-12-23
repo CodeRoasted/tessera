@@ -231,6 +231,20 @@ def test_without_a_site_a_heading_states_no_id(world):
     assert codes(judged(world, repo, link)) == {link: ANCHOR}
 
 
+@pytest.mark.parametrize("first", ["inside", "outside"])
+def test_a_stated_id_is_no_anchor_for_a_link_from_outside_the_site(world, first):
+    """site-links C3: from the root `README.md` the page has its headings' anchors alone. Both readings are asked of one
+    engine, in either order, since they share the anchors kept for the page's bytes."""
+    repo = site(world)
+    texts = {"inside": {HOME: home("guide/Start.md#caps"), "README.md": "# Readme\n"},
+             "outside": {HOME: home(), "README.md": f"[a]({START}#caps)\n[b]({START}#first-run)\n"}}
+    expected = {"inside": [], "outside": [(ANCHOR, "README.md:1:1")]}
+    for side in (first, *(side for side in texts if side != first)):
+        write(repo, texts[side])
+        world.git(repo, "add", "-A")
+        assert found(check(world, repo)) == expected[side], side
+
+
 @pytest.mark.parametrize("body", ["Text {#caps}\n", "```\n## Limits {#caps}\n```\n", "## Limits {#caps} and more\n",
                                   "## Limits {.caps}\n", "## Limits `{#caps}` ends\n"],
                          ids=["paragraph", "code-block", "not-at-the-end", "a-class", "in-code"])

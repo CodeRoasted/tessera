@@ -1,5 +1,5 @@
-"""Under `--changed`, and so in the commit hook, a site address is judged when any file it could name is added, moved or
-deleted (site-links C10, `studies/adoption/designs/site-links-contract.md`, not minted): the page that a link names is no path
+"""Under `--changed`, and so in the commit hook, a site address is judged when any file it could name is added, moved,
+edited or deleted (site-links C10, `studies/adoption/designs/site-links-contract.md`, not minted): the page that a link names is no path
 the link holds, so a rule that compares paths alone skips it."""
 
 from __future__ import annotations
@@ -8,12 +8,13 @@ from pathlib import Path
 
 import pytest
 
-from support.sites import HOME, SITE, check, commit, found, line_of, refused, site, write
+from support.sites import HOME, PAGES, SITE, check, commit, found, line_of, refused, site, write
 from support.world import World
 
 TARGET, ANCHOR = "E-LINK-TARGET", "E-LINK-ANCHOR"
 FAQ, GUIDE = f"{SITE}/faq.md", f"{SITE}/guide"
 LINKS = ("/faq", "/guide/start/", "/guide/#overview")
+CAPS = "/guide/start/#caps"
 
 
 def removed(*paths: str):
@@ -29,6 +30,11 @@ def added(path: str, text: str):
         write(repo, {path: text})
         world.git(repo, "add", path)
     return act
+
+
+def edited(path: str, old: str, new: str):
+    assert PAGES[path].count(old) == 1, f"{old!r} is not once in {path}"
+    return added(path, PAGES[path].replace(old, new))
 
 
 def both(*acts):
@@ -47,11 +53,16 @@ def both(*acts):
     (removed(f"{GUIDE}/_index.md"), TARGET, 2, "guide"),
     (both(removed(FAQ), added(f"{SITE}/faq/README.md", "# Questions\n")), None, 0, ""),
     (added(f"{SITE}/other.md", "# Other\n"), None, 0, ""),
+    (edited(f"{GUIDE}/_index.md", "Overview", "Summary"), ANCHOR, 2, f"{GUIDE}/_index.md"),
+    (edited(f"{GUIDE}/_index.md", "Text.", "Another text."), None, 0, ""),
+    (edited(f"{GUIDE}/Start.md", " {#caps}", ""), ANCHOR, 3, f"{GUIDE}/Start.md"),
 ], ids=["page-deleted", "page-renamed", "page-added-before-the-index", "index-added-before-the-index",
-        "lower-case-name-added-after-the-index", "index-deleted", "page-replaced-by-a-folder", "another-page-added"])
+        "lower-case-name-added-after-the-index", "index-deleted", "page-replaced-by-a-folder", "another-page-added",
+        "heading-edited-out", "paragraph-edited", "stated-id-edited-out"])
 def test_the_hook_and_changed_give_the_findings_of_the_full_check(world, act, code, link, named):
-    """site-links C10: `home.md` is never edited, and each act is staged alone."""
-    repo = site(world, *LINKS)
+    """site-links C10: `home.md` is never edited, and each act is staged alone. The link to a stated id is in the one case that
+    needs it."""
+    repo = site(world, *LINKS, *([CAPS] if link == 3 else []))
     act(world, repo)
     assert HOME not in world.git(repo, "diff", "--cached", "--name-only").splitlines()
     full, changed = check(world, repo).json()["errors"], check(world, repo, "staged", "--changed").json()["errors"]

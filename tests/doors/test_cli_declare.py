@@ -534,27 +534,27 @@ def test_a_declaration_over_a_folder_holding_no_markdown_file_writes_no_check_li
 
 
 def test_ac318_a_document_linking_to_a_missing_file_makes_the_declaration_write_check_links_false(world, tmp_path):
-    """AC-318: with `docs/specs/wire-format.md` linking to a missing file, the same declaration writes `check_links =
-    false` after `counter_start = 1`."""
+    """AC-318, amended by site-links C7: with `docs/specs/wire-format.md` linking to a missing file, the same declaration
+    asks about its folder, and answered `debt` lists the file and writes no `check_links`."""
     repo = project(world, tmp_path, files={**SPECS, "docs/specs/wire-format.md": "# Wire format\n" + DEAD_LINK})
     before = (repo / CONFIG).read_text("utf-8")
-    result = declare(world, repo, tmp_path, "docs/specs", "--prefix", "SPEC", "--title", "Specifications")
+    result = declare(world, repo, tmp_path, "docs/specs", "--prefix", "SPEC", "--title", "Specifications",
+                     "--debt", "docs/specs")
     assert result.code == 0, shown(result)
-    assert (repo / CONFIG).read_text("utf-8") == before + SPECS_TABLE.replace(
-        "counter_start = 1\n", "counter_start = 1\ncheck_links = false\n"), (repo / CONFIG).read_text("utf-8")
-    assert "+check_links = false" in result.out.splitlines(), shown(result)
+    assert (repo / CONFIG).read_text("utf-8") == before + SPECS_TABLE + (
+        '\n[citations]\ndebt = [\n  "docs/specs/wire-format.md",\n]\n'), (repo / CONFIG).read_text("utf-8")
+    assert "+check_links" not in result.out, shown(result)
 
 
-@pytest.mark.parametrize(("document", "expected"), [("# First\n" + DEAD_LINK, False), ("# First\n", None)],
-                         ids=["dead-link", "no-link"])
-def test_a_declaration_over_a_folder_holding_an_untracked_markdown_file_judges_its_links(world, tmp_path, document,
-                                                                                      expected):
+@pytest.mark.parametrize("document", ["# First\n" + DEAD_LINK, "# First\n"], ids=["dead-link", "no-link"])
+def test_a_declaration_over_a_folder_holding_an_untracked_markdown_file_judges_its_links(world, tmp_path, document):
+    """Amended by site-links C7: the dead link of a new document writes no key, and is refused at its commit."""
     repo = project(world, tmp_path)
     (repo / "docs/drafts").mkdir(parents=True)
     write_lf(repo / "docs/drafts/first.md", document)
     result = declare(world, repo, tmp_path, "docs/drafts", "--prefix", "DRF")
     assert result.code == 0, shown(result)
-    assert declared_table(repo, "drafts").get("check_links") is expected, (repo / CONFIG).read_text("utf-8")
+    assert "check_links" not in declared_table(repo, "drafts"), (repo / CONFIG).read_text("utf-8")
 
 
 def test_an_ignored_markdown_file_is_no_markdown_file_for_the_rule(world, tmp_path):
@@ -568,16 +568,18 @@ def test_an_ignored_markdown_file_is_no_markdown_file_for_the_rule(world, tmp_pa
 
 
 def test_a_declaration_with_no_configuration_writes_check_links_by_the_same_rule(world, tmp_path):
-    for name, files, expected in (("bare", {}, None), ("held", {"docs/specs/a.md": "# A\n" + DEAD_LINK}, False),
-                                  ("linked", {"docs/specs/a.md": "# A\n\n[b](b.md)\n", "docs/specs/b.md": "# B\n"},
-                                   None)):
+    """Amended by site-links C7: the rule is one still, no key written, the folder of a dead link answered `debt`."""
+    for name, files, debt in (("bare", {}, []), ("held", {"docs/specs/a.md": "# A\n" + DEAD_LINK}, ["docs/specs/a.md"]),
+                              ("linked", {"docs/specs/a.md": "# A\n\n[b](b.md)\n", "docs/specs/b.md": "# B\n"}, [])):
         repo = world.repo(name)
         (repo / "docs/specs").mkdir(parents=True)
         for rel, text in files.items():
             write_lf(repo / rel, text)
-        result = declare(world, repo, tmp_path, "docs/specs", "--prefix", "SPEC")
+        result = declare(world, repo, tmp_path, "docs/specs", "--prefix", "SPEC",
+                         *(("--debt", "docs/specs") if debt else ()))
         assert result.code == 0, shown(result)
-        assert declared_table(repo, "specs").get("check_links") is expected, (repo / CONFIG).read_text("utf-8")
+        assert "check_links" not in declared_table(repo, "specs"), (repo / CONFIG).read_text("utf-8")
+        assert tomllib.loads((repo / CONFIG).read_text("utf-8")).get("citations", {}).get("debt", []) == debt, name
 
 
 # -- AC-372 (ADR-26.2.24.2): a second declaration before the first landing adds to the draft ---------------------------

@@ -75,7 +75,7 @@ def test_ac20_init_with_a_remote_writes_files_only(world):
 
 
 DEAD_LINK = "\nSee [the plan](plan.md).\n"
-"""A link to a file no tree holds, which C5 would refuse: the folder holding it is drafted `check_links = false`."""
+"""A link to a file no tree holds, which C5 would refuse: the folder holding it is drafted with its links judged (site-links C7)."""
 DRAFT_CASES = {
     "added": {"docs/decisions/0001-use-postgres.md": "# Use Postgres\n" + DEAD_LINK,
               "docs/adr/0001-record.md": "# Record\n"},
@@ -86,9 +86,9 @@ EMPTY_DESIGN_NOTES = "drafted design-notes at docs/design-notes: 0 files, {PREFI
 """The line of the preset's `design-notes`, at a folder that holds no file (AC-299)."""
 DRAFT_HEADLINES = {
     "added": ["drafted adr at docs/adr: 1 file, {n:04}-{title}.md",
-              "drafted decisions at docs/decisions (added): 1 file, {n:04}-{title}.md, links not judged",
+              "drafted decisions at docs/decisions (added): 1 file, {n:04}-{title}.md",
               EMPTY_DESIGN_NOTES],
-    "moved": ["drafted adr at doc/adr (moved from docs/adr): 1 file, {n:04}-{title}.md, links not judged",
+    "moved": ["drafted adr at doc/adr (moved from docs/adr): 1 file, {n:04}-{title}.md",
               EMPTY_DESIGN_NOTES],
     "taken": ["not declared: adr at adr (adr already declared at docs/adr)",
               "drafted adr at docs/adr: 1 file, {n:04}-{title}.md", EMPTY_DESIGN_NOTES],
@@ -136,15 +136,14 @@ def test_ac20_init_drafts_a_registry_for_every_recognised_folder(world):
         assert headlines == DRAFT_HEADLINES[case], f"{case}: one line per recognised folder:\n{text.out}"
 
     proposals, registries, storage = outcomes["added"]
-    assert registries["decisions"] == {"prefix": "DEC", "title": "Decisions", "counter_start": 1,
-                                       "check_links": False}, registries
+    assert registries["decisions"] == {"prefix": "DEC", "title": "Decisions", "counter_start": 1}, registries
     assert storage["decisions"] == {"kind": "directory", "path": "docs/decisions",
                                     "file_name": "{n:04}-{title}.md"}, storage
     assert (proposals["docs/decisions"]["declared"], proposals["docs/decisions"]["drafted"]) == (True, "added")
     assert storage["adr"]["path"] == "docs/adr" and "drafted" not in proposals["docs/adr"], proposals["docs/adr"]
     assert "check_links" not in registries["adr"] and proposals["docs/adr"]["check_links"] is True, \
         "docs/adr holds no link C5 would refuse, so it is drafted with no check_links line (ADR-26.2.21)"
-    assert proposals["docs/decisions"]["check_links"] is False, proposals["docs/decisions"]
+    assert proposals["docs/decisions"]["check_links"] is True, proposals["docs/decisions"]
 
     proposals, registries, storage = outcomes["moved"]
     assert storage["adr"]["path"] == "doc/adr", storage

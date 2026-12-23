@@ -43,33 +43,47 @@ On the unchanged code (`src/` equal to main's at `0e2b4969`), every file above, 
 **Not proved.** What follows a test's first failure has never run against code that has the key. For C7 I put the state the
 contract asks by hand, and the rest of each test then held: the landing, the refused rename, the notice, the move.
 
-## 3. What the contract leaves open
+## 3. The contract's answers, and the tests that follow them
 
-I chose nothing: no test decides these.
+The designer settled the ten gaps (`site-links-answers.md`). Added or changed: an edited page under `--changed` (three cases);
+the stated id asked from outside the site, in both orders; `remove links.sites[<i>]`; the `"site"` object of `--json`, its
+`null`, and `--debt` refused over a landed configuration that lists the file; the question where it is not listed; an untracked
+folder, whose debt is not computed.
 
-1. **A page edited, under `--changed`** (2.2). A link is judged "when a changed path, added or deleted, is one of the names".
-   A page that stays and loses the heading a site address names is neither: the full check refuses the link and the hook
-   lets it through. Today a path link is judged when its target is edited. C10 is silent. Blocking, in my view.
-2. **Which links read a stated id** (2.2, C3): a link in the site only, or any link to a page under a root, such as
-   `site/content/guide/Start.md#caps` in the root `README.md`? The text says "on that page", C3 tests the first alone.
-3. **C8, over a landed configuration.** `--debt site/content` cannot be passed: a landed configuration already judges those
-   links, the declaration brings no finding there, and `tessr` refuses the answer (`E-CLI-USAGE`). The test declares without
-   it, the home page being debt already, so `<m>` counts links already in debt. The text does not say so.
-4. **C8, the repository root.** With the pages at the root, `/guide/` is the tracked folder `guide`, so a path: the line reads
-   `1 of 2`, not `2 of 3`.
-5. **C8, `--json`** names no field. The test asks for one object with the folder and both counts.
-6. **C8, "after the `debt:` line".** `init --defaults` and `setup declare --debt` print no `debt:` line today. The test asks
-   for the order only where there is one.
-7. **C11, "before its `next:`".** `registry move` prints no `next:`. The test asks for the order only where there is one.
-8. **C7, the root.** `init` declares no Registry over `0001-a.md` at the root, so only `setup declare .` is tested there.
-9. **C4, "leaves `/faq` refused in that commit"** is true of `check --tree staged`, not of the hook: it judges what a commit
-   changes, so it lets through a dead link that the Default branch already holds (run with `links.untracked`). The same for C7's
-   unlisted file after the move. The tests ask the check, never the hook, there.
-10. **C4** gives no `next:` for the refusals. The test asks that there is one.
+## 4. The older tests that C7 makes false
 
-## 4. Older tests that contradict C7
+Each is amended only as its sentence asks, its name kept so that it can be compared with main's. No other older test changed.
 
-They expect the drafted key, and the builder may not change a test, so the lead must have them rewritten:
-`test_detect_links.py`, `test_detect_statements.py`, `test_cli_declare.py`, `test_cli_declare_debt.py`, `test_cli_init.py`,
-`test_adoption.py`, `test_adoption_root_registry.py`, `test_move_declarations.py`, `test_move_redeclare.py`. Read by `grep`, not
-run against a build that has the change.
+| Test | Why |
+|---|---|
+| `test_ac172_init_drafts_check_links_false_over_existing_documents_only` | no key, no `links not judged`; the file is debt |
+| `test_ac172_detect_proposes_check_links_for_a_declaration_in_flight` | `detect` writes neither key |
+| `test_ac248_an_inline_registry_in_flight_is_refused_its_check_links` | nothing to write, so no layout to refuse |
+| `test_ac248_a_dotted_registry_in_flight_gets_check_links_as_a_dotted_key` | nothing to write, so every byte stays |
+| `test_a_flag_on_a_registry_declared_in_dotted_keys_is_a_dotted_key_after_its_last_one` | the same |
+| `test_ac20_init_drafts_a_registry_for_every_recognised_folder` | no key, the headline, `"check_links"` always `true` |
+| `test_ac465_init_drafts_the_records_at_the_root_where_they_stand` | the root gets no key; the headline |
+| `test_ac465_setup_declare_dot_writes_the_root_s_table` | the root gets no key |
+| `test_ac299_numbered_records_at_the_root_are_drafted_where_they_stand` | the headline |
+| `test_ac318_a_document_linking_to_a_missing_file_makes_the_declaration_write_check_links_false` | the folder is asked about: `--debt`, and the file listed |
+| `test_a_declaration_with_no_configuration_writes_check_links_by_the_same_rule` | the same |
+| `test_a_declaration_over_a_folder_holding_an_untracked_markdown_file_judges_its_links` | the debt is not computed, so nothing is written |
+| `test_ac395_a_declaration_drops_each_debt_entry_it_pays_in_either_order` | a declaration hides no link: the second pays by `--history` |
+| `test_ac395_a_declaration_judges_its_debt_with_the_reused_table_it_writes` | the entry stays, since its link is still judged |
+| `test_ac342_the_plan_prints_the_configuration_diff_then_no_file_to_move` | `registry move` writes the path alone |
+| `test_ac342_the_move_prints_the_same_diff_then_what_it_staged` | the same |
+| `test_check_links_is_written_only_for_an_empty_registry_moved_onto_markdown` | the same |
+| `test_the_move_onto_a_folder_holding_only_untracked_markdown_files_judges_their_links` | the same |
+| `test_ac345_an_empty_registry_moves_onto_its_documents_and_lands_in_one_commit` | the dead link stays judged, so the Default branch lists it |
+| `test_ac345_once_landed_adopt_numbers_the_documents_and_check_judges_no_link` | the same |
+
+**The `--history` of the 13th.** The answers file asks for a second answer `--history` or `--exclude`. Alone it is refused,
+`E-CLI-USAGE`: a file already listed is asked about no more, and an answer that no question needs is an error. So the fixture
+gains one citation of the second prefix, which makes the declaration ask about that folder.
+
+**Run**, `-n 1`, the tests added, changed or amended, and the others of their site files:
+
+- On the unchanged code: 93 failed, 8 passed. The 20 of the table are red; the 8 are guards and no-link cases.
+- Over a scratch copy whose one writer of `check_links` writes nothing, C7's tests and the older ones it concerns: 54 passed,
+  3 failed, the three of `setup detect`, for want of its `debt:` line. So C7's other tests can be met. Nothing of the site's
+  key has been run against code that has it.

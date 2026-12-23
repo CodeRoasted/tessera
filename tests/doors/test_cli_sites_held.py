@@ -1,14 +1,10 @@
 """A declaration names the folder from which the refused links that start with `/` land, one line, and declares no site
 (site-links C8, section 2.5; `studies/adoption/designs/site-links-contract.md`, not minted). The doors here are `tessr init`
-over numbered records and `tessr setup declare`; those of links alone are `tests/doors/test_cli_links_alone_sites.py`'s.
-
-The contract names no field of `--json`, so its test looks for one object that holds the folder and the two counts."""
+over numbered records and `tessr setup declare`; those of links alone are `tests/doors/test_cli_links_alone_sites.py`'s."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -39,15 +35,6 @@ def held_lines(result: Result) -> list[str]:
     return [lines[at] for at in found]
 
 
-def objects(value: Any) -> Iterator[dict[str, Any]]:
-    if isinstance(value, dict):
-        yield value
-        value = list(value.values())
-    if isinstance(value, list):
-        for item in value:
-            yield from objects(item)
-
-
 def undeclared(repo: Path) -> None:
     assert "sites" not in (repo / CONFIG).read_text("utf-8").replace("site/", ""), (repo / CONFIG).read_text("utf-8")
 
@@ -62,8 +49,7 @@ def test_a_declaration_names_the_folder_its_count_and_the_two_steps(world):
     planned = ok(world.tessr(repo, *DECLARE, "--plan"))
     assert held_lines(planned) == [held(SITE, 2, 3)], shown(planned)
     answer = ok(world.tessr(repo, *DECLARE, "--plan", "--json")).json()
-    assert any(SITE in item.values() and {2, 3} <= {value for value in item.values() if type(value) is int}
-               for item in objects(answer)), f"no object holds {SITE}, 2 and 3: {answer}"
+    assert answer["site"] == {"folder": SITE, "land": 2, "refused": 3}, answer
     assert not (repo / ".tessera").exists(), "a plan writes nothing"
     declared = ok(world.tessr(repo, *DECLARE))
     assert held_lines(declared) == [held(SITE, 2, 3)], shown(declared)
@@ -84,11 +70,15 @@ def test_init_that_declares_a_registry_names_it_too(world, argv):
 
 def test_over_a_landed_configuration_the_line_says_when_to_write_it(world):
     """site-links C8, `once this declaration has landed, write`. The home page is debt already: a landed configuration
-    judges its links, so the declaration asks nothing of its folder and `--debt` would answer nothing."""
+    judges its links, so the declaration asks nothing of its folder, and `--debt` answers nothing."""
     repo = project(world, configuration(debt=[HOME]), {**THIRTY, f"docs/adr/{RECORD}": RECORD_TEXT})
+    needless = world.tessr(repo, *DECLARE, "--json")
+    assert (needless.code, needless.error()["code"]) == (1, "E-CLI-USAGE"), shown(needless)
     declared = ok(world.tessr(repo, "setup", "declare", SITE, "--prefix", "DOC"))
     assert held_lines(declared) == [held(SITE, 2, 3, "once this declaration has landed, ")], shown(declared)
     landed = project(world, configuration([SITE], debt=[HOME]), {**THIRTY, f"docs/adr/{RECORD}": RECORD_TEXT}, "landed")
+    answer = ok(world.tessr(landed, "setup", "declare", SITE, "--prefix", "DOC", "--plan", "--json")).json()
+    assert answer["site"] is None, answer
     declared = ok(world.tessr(landed, "setup", "declare", SITE, "--prefix", "DOC"))
     assert held_lines(declared) == [], shown(declared)
 

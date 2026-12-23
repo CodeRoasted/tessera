@@ -131,7 +131,7 @@ INLINE_CASES = {
     "shape": (SECTIONED, ', file_name = "DEC-{n}.md"'),
 }
 """Per key the proposal changes, an inline `adr` and the files that make detect propose that key alone (with the shape
-for `document`); `check_links` is proposed for a declaration in flight, below."""
+for `document`); a dead link proposes no key, below."""
 LAYOUT = ("E-CONFIG-LAYOUT", ".tessera/registries.toml#registries.adr", "a [registries.<key>] table or dotted keys")
 
 
@@ -154,18 +154,22 @@ def test_ac248_a_registry_declared_as_an_inline_table_is_refused_whichever_key_c
 
 
 DEAD_LINKED = "# DEC-1 — One\n\nSee [the draft](draft.md).\n"
-"""A document whose link C5 would refuse, so `detect` writes `check_links = false` for its registry (ADR-26.2.21)."""
+"""A document whose link C5 would refuse: `detect` writes nothing for it (site-links C7)."""
 
 
 def test_ac248_an_inline_registry_in_flight_is_refused_its_check_links(world):
+    """Amended by site-links C7: `detect` has no key to write for a dead link, so there is no layout to refuse."""
     repo = local_repo_with(world, {"docs/rul/.keep": ""}, registries=HEAD + RUL, name="inline-check-links")
     world.write_config(repo, HEAD + INLINE % ', file_name = "DEC-{n}.md"' + RUL, remote="")
     (repo / "docs/adr").mkdir()
     write_lf(repo / "docs/adr/DEC-1.md", DEAD_LINKED)
-    refused_inline(world, repo)
+    before = registries_toml(repo)
+    run = world.tessr(repo, "setup", "detect", "adr", "--shape", "--json")
+    assert (run.code, registries_toml(repo)) == (0, before), run.out
 
 
 def test_ac248_a_dotted_registry_in_flight_gets_check_links_as_a_dotted_key(world):
+    """Amended by site-links C7: it gets no key for a dead link, and every byte stays."""
     dotted = (HEAD + '\n[registries]\nadr.prefix = "DEC"\nadr.title = "Decisions"\nadr.counter_start = 1\n'
               'adr.storage.kind = "directory"\nadr.storage.path = "docs/adr"\n' + RUL)
     repo = local_repo_with(world, {"docs/rul/.keep": ""}, registries=HEAD + RUL, name="dotted-check-links")
@@ -174,9 +178,7 @@ def test_ac248_a_dotted_registry_in_flight_gets_check_links_as_a_dotted_key(worl
     write_lf(repo / "docs/adr/DEC-1.md", DEAD_LINKED)
     run = world.tessr(repo, "setup", "detect", "adr", "--shape", "--json")
     assert run.code == 0, run.out
-    expected = dotted.replace('adr.storage.path = "docs/adr"\n', 'adr.storage.path = "docs/adr"\nadr.check_links = false\n')
-    assert registries_toml(repo) == local_project(expected) + LOCAL, \
-        f"check_links is not written as a dotted key after adr's last one:\n{registries_toml(repo)}"
+    assert registries_toml(repo) == local_project(dotted) + LOCAL, registries_toml(repo)
     validates(world, repo)
 
 

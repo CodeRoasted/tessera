@@ -134,9 +134,8 @@ def test_a_layout_the_editor_does_not_write_is_refused_with_nothing_written(worl
 
 
 def test_a_flag_on_a_registry_declared_in_dotted_keys_is_a_dotted_key_after_its_last_one(world):
-    """`detect --apply` proposes `check_links = false` for a registry the default branch does not declare, a document of
-    which holds a link C5 would refuse (UGD-2, ADR-26.2.21); a registry declared in dotted keys gets it as a dotted key
-    after its last one (AC-248), its inline storage kept."""
+    """Amended by site-links C7: `detect --apply` writes no flag for a registry the default branch does not declare, a
+    document of which holds a link C5 would refuse; a registry declared in dotted keys keeps every byte."""
     dotted = REGISTRIES.format(citations="").replace(
         '[registries.dec]\nprefix = "DEC"\ntitle = "Decisions"\ncounter_start = 1\n',
         '[registries]\ndec.prefix = "DEC"\ndec.title = "Decisions"\ndec.counter_start = 1\n'
@@ -148,6 +147,4 @@ def test_a_flag_on_a_registry_declared_in_dotted_keys_is_a_dotted_key_after_its_
     before = configuration_of(repo)
     applied = world.tessr(repo, "setup", "detect", "--json")
     assert applied.code == 0, applied.out
-    storage = 'dec.storage = { kind = "directory", path = "docs/dec" }\n'
-    expected = before.replace(storage, storage + "dec.check_links = false\n")
-    assert configuration_of(repo) == expected, f"expected:\n{expected}\nwritten:\n{configuration_of(repo)}"
+    assert configuration_of(repo) == before, f"expected:\n{before}\nwritten:\n{configuration_of(repo)}"

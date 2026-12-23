@@ -44,6 +44,8 @@ def test_a_malformed_value_is_refused_at_its_item(world, value, code, at):
     refused = validated(world, value)
     assert refused.code == 1 and refused.err.startswith(f"tessr: error[{code}]: {CONFIG}#{at}: "), shown(refused)
     assert len(nexts(refused.err)) == 1, shown(refused)
+    if code == SEMANTIC:
+        assert nexts(refused.err) == [f"remove {at}"], shown(refused)
 
 
 @pytest.mark.parametrize("value", ['["."]', '["nowhere"]', "[]", '["site", "site-two"]', '["site/a", "site/b"]'],

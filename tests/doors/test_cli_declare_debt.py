@@ -337,6 +337,7 @@ NESTED = {"README.md": "# Proposals\n\nSee [the old page](old.md).\n", "docs/000
 """swiftlang/swift-evolution's `proposals` and `proposals/testing`, small: a remote holding no configuration, a Registry
 folder `docs` holding a nested one, `docs/inner`, each with a record holding a dead link, and `README.md` holding one
 outside both."""
+DOC, IN = "DOC", "IN"
 OUTER = ("setup", "declare", "docs", "--key", "docs", "--prefix", "DOC")
 INNER = ("setup", "declare", "docs/inner", "--key", "inner", "--prefix", "IN")
 
@@ -355,23 +356,20 @@ def nested_clone(world, name: str) -> Path:
     return world.clone(remote, name)
 
 
-def citations_table(clone: Path) -> str:
-    """The `[citations]` table of the clone's configuration as written, up to the next table."""
-    text = (clone / CONFIG).read_text("utf-8")
-    start = text.index("[citations]\n")
-    end = text.find("\n[", start + 1)
-    return text[start:] if end < 0 else text[start:end + 1]
-
-
 def declared_in_order(world, tmp_path: Path, name: str, first: tuple[str, ...], answers: tuple[str, ...],
-                      second: tuple[str, ...], paid: str) -> Path:
-    """The two declarations of `NESTED` in one order: the first answered `answers`, which lists `paid` as debt, the
-    second paying `paid` with its `check_links = false`; the second's plan, its `--json` and its write each drop the
-    entry, and the commit its `next:` names passes the gate and the commit hook."""
+                      second: tuple[str, ...], paid: str, kept: str, cited: tuple[str, str]) -> Path:
+    """The two declarations of `NESTED` in one order: the first answered `answers`, which lists `paid` and `kept` as
+    debt, the second paying `paid` with its `--history` answer, which the citation `cited`, unknown once it declares its
+    prefix, makes it ask for (site-links C7: a file already listed is asked about no more); the second's plan, its
+    `--json` and its write each drop the entry, and the commit its `next:` names passes the gate and the commit hook."""
     clone = nested_clone(world, name)
+    path, line = cited
+    write_lf(clone / path, NESTED[path] + line)
+    world.commit_all(clone, "a citation of the second declaration's prefix")
+    world.git(clone, "push", "-q", "origin", "main")
     declared = world.tessr(clone, *first, *answers)
     assert declared.code == 0, declared.out + declared.err
-    assert citations(clone)["debt"] == ["README.md", paid], citations(clone)
+    assert citations(clone)["debt"] == ["README.md", *sorted((paid, kept))], citations(clone)
     before = (clone / CONFIG).read_bytes()
     line = f"debt: {paid} (no finding left)"
     planned = world.tessr(clone, *second, "--plan")
@@ -386,7 +384,7 @@ def declared_in_order(world, tmp_path: Path, name: str, first: tuple[str, ...], 
     assert written.code == 0 and f"dropped {line}" in written.out.splitlines(), (
         f"the declaration that pays {paid} must drop its entry in its write, exit {written.code}\n"
         f"{written.out}{written.err}")
-    assert citations(clone)["debt"] == ["README.md"], citations(clone)
+    assert citations(clone)["debt"] == ["README.md", kept], citations(clone)
     world.git(clone, "add", CONFIG)
     staged = world.tessr(clone, "check", "--tree", "staged")
     assert staged.code == 0, (f"the commit the declaration's next: names must pass the gate, exit {staged.code}\n"
@@ -398,16 +396,18 @@ def declared_in_order(world, tmp_path: Path, name: str, first: tuple[str, ...], 
 
 
 def test_ac395_a_declaration_drops_each_debt_entry_it_pays_in_either_order(world, tmp_path):
-    """ADR-8.2, *a declaration drops the entries it pays*: a Registry nested in another's folder, declared second, writes
-    `check_links = false` over its folder, so the first declaration's debt entry of a file there holds no finding the
-    gate judges; the second declaration drops it in the same diff, and both orders write the same `[citations]`."""
-    outer_first = declared_in_order(world, tmp_path, "outer-first", OUTER,
-                                     ("--debt", "README.md", "--debt", "docs/inner"), INNER, "docs/inner/0001-x.md")
-    inner_first = declared_in_order(world, tmp_path, "inner-first", INNER, ("--debt", "README.md", "--debt", "docs"),
-                                    OUTER, "docs/0001-one.md")
-    assert citations_table(outer_first) == citations_table(inner_first) == '[citations]\ndebt = [\n  "README.md",\n]\n\n', (
-        f"both orders must leave the same [citations] table, byte for byte, its one debt entry README.md\n"
-        f"{citations_table(outer_first)!r}\n{citations_table(inner_first)!r}")
+    """ADR-8.2, *a declaration drops the entries it pays*, amended by site-links C7: a declaration hides no link, so the
+    second pays an entry of the first by its answer `--history` alone, and drops it in the same diff, in either order."""
+    outer, inner = "docs/0001-one.md", "docs/inner/0001-x.md"
+    answers = ("--debt", "README.md", "--debt", "docs", "--debt", "docs/inner")
+    outer_first = declared_in_order(world, tmp_path, "outer-first", OUTER, answers,
+                                    (*INNER, "--history", "docs/inner/**"), inner, outer,
+                                    ("docs/inner/0002-y.md", f"\nSee {IN}-9.\n"))
+    inner_first = declared_in_order(world, tmp_path, "inner-first", INNER, answers,
+                                    (*OUTER, "--history", "docs/*.md"), outer, inner,
+                                    ("docs/0002-two.md", f"\nSee {DOC}-9.\n"))
+    assert citations(outer_first)["history"] == ["docs/inner/**"], citations(outer_first)
+    assert citations(inner_first)["history"] == ["docs/*.md"], citations(inner_first)
 
 
 def test_ac395_a_history_answer_drops_the_landed_debt_entry_it_covers(world, tmp_path):
@@ -534,7 +534,8 @@ REUSED_DECLARE = ("setup", "declare", "docs/rfcs", "--key", "rfcs", "--prefix", 
 def test_ac395_a_declaration_judges_its_debt_with_the_reused_table_it_writes(world, tmp_path):
     """AC-395's bullet amended on 2026-12-08: the `reused` table `--reused` writes is in the configuration the
     declaration judges, so the history read that would refuse `RFC-5` without it does not stop the debt: the debt is
-    computed, the entry `check_links = false` pays is dropped, and the landing commit passes with no `tessr fix`."""
+    computed and the landing commit passes with no `tessr fix`. Amended by site-links C7: the entry already listed stays,
+    since its link is still judged."""
     _, remote, _ = history_seed(world, "reused", REUSED_REGISTRIES, REUSED_FILES, "docs/rfcs", (5,))
     clone = declaring_clone(world, tmp_path, "reused", remote)
     assert set(world.remote_refs(remote)) == {"refs/tessera/alloc/adr"}, world.remote_refs(remote)
@@ -544,17 +545,16 @@ def test_ac395_a_declaration_judges_its_debt_with_the_reused_table_it_writes(wor
     payload = as_json.json()
     assert payload["debt"] == {"computed": True, "reason": None, "units": []}, (
         f"the debt must be computed with the reused table the declaration writes\n{payload['debt']}")
-    assert payload["debt_dropped"] == ["docs/rfcs/0001-one.md"], payload["debt_dropped"]
+    assert payload["debt_dropped"] == [], payload["debt_dropped"]
     planned = world.tessr(clone, *REUSED_DECLARE, "--plan")
     assert planned.code == 0 and "debt: not computed" not in planned.out, planned.out + planned.err
-    assert "would drop debt: docs/rfcs/0001-one.md (no finding left)" in planned.out.splitlines(), planned.out
+    assert "would drop debt: " not in planned.out, planned.out
     assert (clone / CONFIG).read_bytes() == before, "a plan wrote the configuration"
     written = world.tessr(clone, *REUSED_DECLARE)
     assert written.code == 0, written.out + written.err
-    for line in ("+check_links = false", "+[registries.rfcs.reused]", '-debt = ["docs/rfcs/0001-one.md", "notes.md"]'):
-        assert line in written.out.splitlines(), f"the one diff must hold {line!r}\n{written.out}"
+    assert "+[registries.rfcs.reused]" in written.out.splitlines() and "+check_links" not in written.out, written.out
     text = (clone / CONFIG).read_text("utf-8")
-    assert tomllib.loads(text)["citations"]["debt"] == ["notes.md"], text
+    assert tomllib.loads(text)["citations"]["debt"] == ["docs/rfcs/0001-one.md", "notes.md"], text
     assert text.rstrip("\n").splitlines()[-2] == "[registries.rfcs.reused]", f"the reused table is written last\n{text}"
     world.git(clone, "add", CONFIG)
     committed = run_bounded(["git", "commit", "-q", "-m", "Declare rfcs"], cwd=clone,

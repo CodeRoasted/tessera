@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from support.sites import (ADR, CONFIG, check, clone_of, commit, configuration, debt_of, nexts, ok, project, refused, shown,
+from support.sites import (ADR, CONFIG, check, clone_of, commit, configuration, debt_of, lands_elsewhere, nexts, ok, project, refused, shown,
                            table, write)
 from support.terminal import POSIX_ONLY, Asked
 from support.world import World, write_lf
@@ -80,6 +80,35 @@ def test_declare_lists_the_same_file_in_place_of_init(world):
     unwritten(repo)
     assert debt_of(repo) == [f"{FOLDER}/{C}"] and "check_links" not in declared.out, shown(declared)
     landed(world, repo, declared.out)
+
+
+def beside_a_landed_registry(world: World) -> Path:
+    """A landed configuration that declares `notes` alone."""
+    text = configuration(storage="docs/notes").replace("registries.adr", "registries.notes").replace(f'"{ADR}"', '"NOTE"')
+    return project(world, text, {"docs/notes/NOTE-1.md": "# One\n"})
+
+
+def test_declare_asks_over_a_landed_configuration_that_does_not_list_the_file(world):
+    """site-links C7: `E-DECLARE-ASK` with no terminal, then `--debt docs/adr` lists the file."""
+    repo = beside_a_landed_registry(world)
+    lands_elsewhere(world, repo, under(FOLDER))
+    before = (repo / CONFIG).read_bytes()
+    asked = world.tessr(repo, "setup", "declare", FOLDER, "--json")
+    assert (asked.code, asked.error()["code"]) == (1, "E-DECLARE-ASK"), shown(asked)
+    assert (repo / CONFIG).read_bytes() == before
+    ok(world.tessr(repo, "setup", "declare", FOLDER, "--debt", FOLDER))
+    unwritten(repo)
+    assert debt_of(repo) == [f"{FOLDER}/{C}"], table(repo)
+
+
+def test_untracked_documents_beside_a_landed_configuration_are_listed_nowhere(world):
+    """site-links 2.4, "Where the debt is not computed": the line says so, and neither key is written."""
+    repo = beside_a_landed_registry(world)
+    write(repo, {"docs/drafts/first.md": "# First\n\nSee [gone](gone.md).\n"})
+    declared = ok(world.tessr(repo, "setup", "declare", "docs/drafts", "--prefix", "DRF"))
+    assert any(line.startswith("debt: not computed") for line in declared.out.splitlines()), shown(declared)
+    unwritten(repo)
+    assert debt_of(repo) == [], table(repo)
 
 
 def test_records_at_the_repository_root_are_listed_the_same_way(world):

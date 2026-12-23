@@ -603,7 +603,7 @@ def test_ac299_once_the_configuration_landed_a_declaration_ends_with_the_adoptio
 ROOT_FILES = ("adr-001-use-adrs.md", "adr-002-cache.md", "README.md", "guide.txt")
 """Decision records at the repository root, named as adr-tools' lowercase form names them, beside a README."""
 ROOT_DRAFTED = ("drafted: adr at the repository root: 2 numbered documents named by adr-{n:03}-{title}.md; the root's "
-                "other markdown files are not candidates, links not judged")
+                "other markdown files are not candidates")
 ROOT_MOVES = ("mkdir -p docs/adr && git mv adr-001-use-adrs.md adr-002-cache.md docs/adr/ && tessr setup declare "
               "docs/adr", "mkdir -p docs/rfc && git mv rfc-001-c.md rfc-002-d.md docs/rfc/ && tessr setup declare "
               "docs/rfc --key rfc --prefix RFC")

@@ -33,11 +33,7 @@ path = "docs/adr"
 DIFF = [
     "--- a/.tessera/registries.toml",
     "+++ b/.tessera/registries.toml",
-    "@@ -8,10 +8,11 @@",
-    ' prefix = "ADR"',
-    ' title = "Architecture decision records"',
-    " counter_start = 1",
-    "+check_links = false",
+    "@@ -11,7 +11,7 @@",
     " ",
     " [registries.adr.storage]",
     ' kind = "directory"',
@@ -45,13 +41,11 @@ DIFF = [
     '+path = "technical_docs/adr"',
 ]
 """The configuration diff the move of the empty `adr` onto `technical_docs/adr` stages, in Local mode, whose
-`default_branch` line opens `[project]`, when `006-a.md` holds a link C5 would refuse: the hunk ends on the
+`default_branch` line opens `[project]`, whatever link `006-a.md` holds (site-links C7): the hunk ends on the
 `[allocator]` table's first lines, `UNCHANGED_TAIL`."""
-UNLINKED_DIFF = [*DIFF[:2], "@@ -11,7 +11,7 @@", *DIFF[DIFF.index(" "):]]
-"""The same diff when `006-a.md` holds no link C5 would refuse: no `check_links` line (ADR-26.2.21, AC-342)."""
 DEAD_LINKED = "# A\n\nSee [the draft](draft.md).\n"
 """A document whose link C5 would refuse."""
-DOCUMENTS = [pytest.param(DEAD_LINKED, DIFF, id="dead-link"), pytest.param("# A\n\nText.\n", UNLINKED_DIFF, id="no-link")]
+DOCUMENTS = [pytest.param(DEAD_LINKED, DIFF, id="dead-link"), pytest.param("# A\n\nText.\n", DIFF, id="no-link")]
 
 UNCHANGED_TAIL = [" ", " [allocator]", ' remote = ""']
 
@@ -70,13 +64,13 @@ def empty_registry(world, name: str, document: str = "# A\n\nText.\n") -> Path:
 
 @pytest.mark.parametrize(("document", "diff"), DOCUMENTS)
 def test_ac342_the_plan_prints_the_configuration_diff_then_no_file_to_move(world, document, diff):
-    """AC-342: the diff holds `+check_links = false` only when `006-a.md` holds a link C5 would refuse."""
+    """AC-342, amended by site-links C7: the diff holds the path alone, a dead link in `006-a.md` or none."""
     repo = empty_registry(world, "plan", document)
     before = state(world, repo)
     planned = world.tessr(repo, "registry", "move", "adr", "--path", "technical_docs/adr", "--plan")
     assert (planned.code, planned.err) == (0, ""), planned.err
     lines = planned.out.splitlines()
-    assert lines[:len(diff)] == diff, f"the diff first, the path and check_links by the one rule:\n{planned.out}"
+    assert lines[:len(diff)] == diff, f"the diff first, the path alone:\n{planned.out}"
     rest = lines[len(diff):]
     assert rest[:len(UNCHANGED_TAIL)] == UNCHANGED_TAIL, planned.out
     assert rest[len(UNCHANGED_TAIL)] == "no file to move", planned.out
@@ -163,13 +157,17 @@ def redeclared(world, clone: Path) -> None:
     assert detected.code == 0, detected.out + detected.err
 
 
+INDEBTED = ADR_REGISTRIES + '\n[citations]\ndebt = ["technical_docs/adr/001-a.md"]\n'
+"""The default branch lists the document that holds the dead link: a move hides no link (site-links C7)."""
+
+
 def test_ac345_an_empty_registry_moves_onto_its_documents_and_lands_in_one_commit(world, tmp_path):
-    remote, clone = remote_fixture(world)
+    remote, clone = remote_fixture(world, registries=INDEBTED)
     ledgers = world.remote_refs(remote)
     moved = world.tessr(clone, "registry", "move", "adr", "--path", "technical_docs/adr")
     assert moved.code == 0, moved.out + moved.err
     staged = tomllib.loads(world.git(clone, "show", ":.tessera/registries.toml"))["registries"]["adr"]
-    assert (staged["storage"]["path"], staged["check_links"]) == ("technical_docs/adr", False), staged
+    assert staged["storage"]["path"] == "technical_docs/adr" and "check_links" not in staged, staged
     assert not (clone / "docs/adr").exists(), "the old storage folder, holding no file, is removed"
     detected = world.tessr(clone, "setup", "detect", "adr")
     assert detected.code == 0, detected.out + detected.err
@@ -385,7 +383,8 @@ def test_ac345_a_redeclaration_with_an_exclusion_is_named_a_redeclaration(world)
 
 
 def test_ac345_once_landed_adopt_numbers_the_documents_and_check_judges_no_link(world):
-    remote, clone = remote_fixture(world)
+    """Amended by site-links C7: `check` judges the dead link as the debt the default branch lists, and refuses none."""
+    remote, clone = remote_fixture(world, registries=INDEBTED)
     redeclared(world, clone)
     world.git(clone, "add", ".tessera/registries.toml")
     world.git(clone, "commit", "-q", "-m", "Move adr onto its documents")
@@ -400,6 +399,8 @@ def test_ac345_once_landed_adopt_numbers_the_documents_and_check_judges_no_link(
     findings = [(error["code"], error["location"]) for error in checked.json()["errors"]]
     assert not [item for item in findings if item[0] == "E-LINK-TARGET" and item[1].startswith("technical_docs/adr")], \
         findings
+    assert [(item["code"], item["location"]) for item in checked.json()["debt"]] == [
+        ("E-LINK-TARGET", "technical_docs/adr/001-a.md:3:5")], checked.out
 
 
 def test_ac345_the_same_commit_on_a_registry_holding_a_row_is_a_relocation_refused(world):
@@ -534,6 +535,7 @@ def moved_registry(world, name: str, files: dict[str, str], registries: str = AD
 
 
 def test_check_links_is_written_only_for_an_empty_registry_moved_onto_markdown(world):
+    """Amended by site-links C7: it is written for that Registry neither."""
     _, onto_nothing = moved_registry(world, "no-markdown", {"technical_docs/adr/notes.txt": "plain\n"})
     assert "check_links" not in onto_nothing["diff"], "a folder holding no markdown file"
     already = ADR_REGISTRIES.replace("counter_start = 1\n", "counter_start = 1\ncheck_links = false\n")
@@ -542,7 +544,7 @@ def test_check_links_is_written_only_for_an_empty_registry_moved_onto_markdown(w
     _, unlinked = moved_registry(world, "unlinked", {"technical_docs/adr/001-a.md": "# A\n"})
     assert "check_links" not in unlinked["diff"], "no link C5 would refuse (ADR-26.2.21)"
     _, written = moved_registry(world, "written", {"technical_docs/adr/001-a.md": DEAD_LINKED})
-    assert "+check_links = false" in written["diff"].splitlines(), written["diff"]
+    assert "check_links" not in written["diff"], written["diff"]
     repo = local_repo_with(world, {f"docs/adr/ADR-{KEPT}.md": "# A decision\n", "technical_docs/adr/notes.md": "# N\n"},
                            ADR_REGISTRIES, "holding")
     held = world.tessr(repo, "registry", "move", "adr", "--path", "technical_docs/adr", "--json")
@@ -646,18 +648,17 @@ def moved_table(repo: Path) -> dict:
     return tomllib.loads((repo / ".tessera/registries.toml").read_text("utf-8"))["registries"]["adr"]
 
 
-@pytest.mark.parametrize(("document", "expected"), [(DEAD_LINKED, False), ("# A\n\n[b](007-b.md)\n", None)],
+@pytest.mark.parametrize("document", [DEAD_LINKED, "# A\n\n[b](007-b.md)\n"],
                          ids=["dead-link", "link-to-an-untracked-file"])
-def test_the_move_onto_a_folder_holding_only_untracked_markdown_files_judges_their_links(world, document, expected):
-    """The rule reads the working tree: an untracked file's dead link writes the line; its link to another untracked
-    document of the folder lands, as C5 lands it on the working tree (ADR-26.2.17), and writes none."""
+def test_the_move_onto_a_folder_holding_only_untracked_markdown_files_judges_their_links(world, document):
+    """Amended by site-links C7: neither an untracked file's dead link nor one that lands writes the line."""
     repo = local_repo_with(world, {"README.md": "# Repo\n"}, ADR_REGISTRIES, "untracked")
     (repo / "technical_docs/adr").mkdir(parents=True)
     write_lf(repo / "technical_docs/adr/006-a.md", document)
     write_lf(repo / "technical_docs/adr/007-b.md", "# B\n")
     moved = world.tessr(repo, "registry", "move", "adr", "--path", "technical_docs/adr")
     assert moved.code == 0, moved.out + moved.err
-    assert moved_table(repo).get("check_links") is expected, (repo / ".tessera/registries.toml").read_text("utf-8")
+    assert "check_links" not in moved_table(repo), (repo / ".tessera/registries.toml").read_text("utf-8")
 
 
 def test_a_dead_link_in_a_record_writes_no_check_links_line(world):
