@@ -390,8 +390,8 @@ discover it at merge.
   Registry's Ledger, refuses only that Registry's side effects.
 - **`tessr system fetch` fetches the ledgers and the default branch in one run** (from a review of UG-20.1
   and UG-19.2). It runs, in
-  one `git fetch --prune <remote>`, the refspecs `tessr mint` fetches (each Ledger, the reset witnesses, the
-  floors) and the default branch (`+refs/heads/<default branch>:refs/remotes/<remote>/<default branch>`), the remote
+  one `git fetch --prune <remote>`, the refspecs `tessr mint` fetches: each Ledger, the reset witnesses, the
+  floors and the default branch (`+refs/heads/<default branch>:refs/remotes/<remote>/<default branch>`), the remote
   and the branch being the working tree's `allocator.remote` and `project.default_branch`, as every verb reads them.
   It then does what a mint does after its fetch and nothing more: each fetched Ledger head is checked against the
   clone's high-water mark (`E-ALLOC-REGRESSION`, which refuses and moves no mark), and each mark moves to its head.
@@ -591,9 +591,9 @@ discover it at merge.
     then by `k`. A candidate whose file name states a number keeps it, as `tessr adopt` gives it, and the others
     take consecutive numbers around it. Each Registry is granted whole or not at all, in one Ledger commit: every refusal sync can
     find, a final path taken included, is found before that commit is pushed, so a refusal never leaves a
-    later draft numbered ahead of an earlier one. A Registry with no Ledger yet gets it from the sync's convergence, so in a Registry where
-    nothing was adopted the first line takes `counter_start`. Sync deletes each `draft` and `adopt` line it
-    consumes, and no other byte of the moves file.
+    later draft numbered ahead of an earlier one. A Registry with no Ledger yet needs the word below first, so in a
+    Registry where nothing was adopted the first line takes `counter_start`. Sync deletes each `draft` and `adopt` line
+    it consumes, and no other byte of the moves file.
   - **`sync --plan` is the review.** It writes nothing, and lists every grant in grant order with the final id
     it would get at the Ledger heads it read, and every Citation and link it would rewrite. `sync` applies
     whatever the plan is then, and prints each grant it makes (ADR-26.2.7).
@@ -665,7 +665,7 @@ discover it at merge.
     `E-ALLOC-REGRESSION`, as above, and no word lifts it.
   - **Three commands ask, at a terminal**: `tessr init` and `tessr setup converge` for each declared Registry whose
     Ledger is missing, `tessr draft stop` for those it would write in. One question names them all, in key order, the
-    Global registry last. `y` starts them all; any other answer starts none, and is the refusal below:
+    Global registry last. `y` starts them all; any other answer starts none:
 
     ```
     origin (https://github.com/acme/acme.git) holds no ledger of adr, notes. Start their numbers there? Answer no in a fork or a copy, or if a ledger was lost: a new one gives its numbers again. Only the owner of these numbers answers: an agent stops and asks its user. [y/N]
@@ -676,8 +676,13 @@ discover it at merge.
     their numbers here?`. It says who answers because an agent may hold a pseudo-terminal, and the block that `tessr
     setup agents` writes says the same (ADR-34.2.11.8). The `--plan` of each prints `would ask: ` and the question, then
     the lines of a run answered `y`. A Ledger that another clone starts while the question waits is used as it stands.
-  - **Everywhere else, a refusal**, and nothing is written: for these three with no terminal, with `--json` or with
-    `--defaults`, and for every other command that would write in the Registry, its `--plan` included:
+  - **`tessr init` never stops for it.** With no terminal, with `--json` or `--defaults`, or on another answer than `y`,
+    it does the rest, the hooks included, exits 0, and prints the refusal below as `notice[ledger]`: which registries
+    wait, and who starts them. So it does where the numbers are taken (below). A teammate or CI sets up a clone whatever
+    waits.
+  - **Everywhere else, a refusal**: for the two others with no terminal, or on another answer than `y`, and for every
+    other command that would write in the Registry, its `--plan` included. `tessr setup converge` converges the other
+    registries first, then exits 1, since what it was asked is not done:
 
     ```
     tessr: error[E-ALLOC-ABSENT]: refs/tessera/alloc/adr: origin holds no ledger of adr, and nothing here shows that these numbers are new: ask the repository's owner; expected a ledger of adr on origin, found no ref of adr on origin.
@@ -749,6 +754,50 @@ discover it at merge.
     first install whose configuration landed before other work would need the option in place of the question. So would a
     reinstall, if the counter of the clear's witness explained no number, as soon as a colleague lands one that the
     cleared Ledger granted (AC-461).
+- **No number is given below one that landed above the counter** (AC-draft-32b49e-1). A Ledger rewound or replaced on
+  the remote is whole in itself for a clone that never saw what it lost, and its next grant would give a lost number
+  again. What such a clone does hold is the Default branch, so a number that stands there above the counter stops the
+  grant.
+  - **What stands there.** C is the Default branch's commit, as the run's own fetch brings it, or the local branch in
+    Local mode. The numbers are those that C's tree states in the Registry's storage and, for a directory Registry,
+    those that the history read of ADR-5.2 finds removed, down to the start in force, a number declared `reused` being
+    read from its commit on. The branch checked out is not read, so one that is behind changes nothing.
+  - **One fetch brings both.** Each fetch of a run that gives a number brings the Default branch beside the ledgers, by
+    the refspecs of `tessr system fetch`, in the connection it already makes: a clone idle since before the loss would
+    compare with a C that shows nothing. The run keeps the configuration it began with. A number is given before it
+    lands, so each one Tessera gave and C holds is at or below the counter of a Ledger read with C. Before it refuses,
+    the run fetches once more, so that no ref read a moment before another makes a refusal.
+  - **A mint that pushes first** compares on its read-back, before it prints anything. It is refused where C states the
+    number it was just given, or one above the counter read back. Its grant stays in the Ledger, held by no file: a gap.
+  - **What is refused.** Every act that would give a number of the Registry at or below the greatest of them and above
+    the counter: a final mint, an adoption, the commit hook's included, a validation, and the `--plan` of each. It is
+    `E-ALLOC-LANDED`, exit 1, nothing given, and acts in other registries go on. An act that itself adopts the greatest
+    passes: it adopts that one first, whatever the order of the Moves file, and the numbers it gives by the counter
+    follow. A draft gives no number, so it is not refused.
+
+    ```
+    tessr: error[E-ALLOC-LANDED]: refs/tessera/alloc/adr: ADR-7 landed on origin/main at 60ae25dea762, above the ledger's counter 4: it was written by hand, or the ledger lost its grant and ADR-5 may be given already; expected no number of adr on origin/main above 4, found ADR-7.
+      next: if tessr gave ADR-7, or if you do not know: tessr explain E-ALLOC-LANDED; if it was written by hand, claim it: git merge --ff-only origin/main && tessr adopt docs/adr --plan
+    ```
+
+  - **Two causes, one act each.** Nothing in the clone tells a number written by hand from a lost grant, so the `next:`
+    puts the condition first. The claim is ADR-26.2.21's. Where the greatest number's file is gone, there is nothing to
+    adopt, and the second clause reads `if it was written by hand, land it as reused: [registries.adr.reused] 7 =
+    "<the commit that removed it>" in .tessera/registries.toml`. `tessr explain E-ALLOC-LANDED` says how to know: whoever
+    landed the number runs `tessr system fetch` in the clone that did it. Refused `E-ALLOC-REGRESSION` there, the Ledger
+    lost grants, and that refusal's `next:` repairs it. It also says that a draft waits for neither.
+  - **Who is refused though nothing was lost.** Everyone who asks for a number after a hand-written one landed above the
+    counter, past the gate that refuses it (`E-ENTRY-UNREGISTERED`), until one person claims it, or declares it reused
+    once its file is gone. A number adopted by hand moved the counter. A gap, and a number that a floor or a clear's
+    witness covers, are below it. So nobody meets this for one of those.
+  - **What it costs.** No round trip: one more ref in a fetch the run makes, and the Default branch's new commits, which
+    the clone's next `git fetch` would bring. `tessr status` already reads the numbers of C's tree for its view notice.
+    The history read is one path-limited `git log`, kept in the derived index by C, so a mint pays it once per commit
+    that lands.
+  - **What breaks if this is wrong.** On a throwaway repository with `file_name = "{n:03}-{title}.md"`, its Ledger
+    rewound past `ADR-3`, landed in `003-two.md`, a mint in a fresh clone gave `ADR-3` to `003-another.md` with exit 0,
+    and so did one in a clone idle since before `ADR-3`. With `003-two.md` removed before the rewind, `tessr check`
+    found nothing either.
 - **The first grant of a prefix whose tree shows another numbering of it is refused** (decided and built on 2026-11-29,
   AC-464; from the second quickstart run, where a repository holding 17 decision records `adr-001-…md` at its root, cited
   as `ADR-005`, got `ADR-1 "Use PostgreSQL"` beside its own `ADR-001 "Use ADRs"`, for good). The grant is the act no
@@ -844,10 +893,11 @@ discover it at merge.
   ref moves, until the host's own cleanup runs. A title must never carry a secret.
 - **Where a number can still be granted twice.** No Ledger starts in silence (section 2). In the cases left, no Ledger
   starts, or the word is given, and nothing within a clone's reach shows the fault:
-  - **A Ledger rewound or replaced on the remote, in a clone that never saw what was lost.** Its next mint grants the lost
-    numbers again. The remote is the one record of what it granted, and the history it serves is whole in itself. A clone
-    that saw a lost grant refuses. The one trace is a lost number that landed above the counter: `tessr check` refuses it
-    and `tessr status` names it, while a mint does not look for it.
+  - **A Ledger rewound or replaced on the remote, whose lost numbers left nothing on the Default branch**, in a clone
+    that never saw them: never landed, landed as a name of the Global registry, or as a row since removed. The remote is
+    the one record of what it granted, and a file that states no number, or is gone with no history read (ADR-5.2),
+    shows none. Nor does a shallow clone show a file removed before its boundary. A clone that saw a lost grant refuses,
+    and a number that landed stops the grant (section 2).
   - **A copy that holds `refs/tessera/` too**, as `git clone --mirror` makes it. Both hold the same bytes, so to every
     reader each is the repository itself, and each grants the next number.
   - **A wrong word**, whoever gives it. It is worth what its speaker knows, and an agent that holds a pseudo-terminal can
@@ -872,9 +922,10 @@ discover it at merge.
 - **Recovering a bad Ledger** (an adoption gone wrong, a lost or divergent history) is the reset
   red button's decision, which keeps this ADR's invariant: never twice.
 - **Two clones whose clone parts match** (6 hexadecimal digits, 24 bits) and whose drafts share `k` in one
-  Registry write one Provisional id for two drafts, and `sync` grants both one number. The odds for a given
-  pair of clones are 1 in 16 777 216 before `k` is counted; a stated limit. A draft is numbered offline, so a longer
-  part would make the match rarer and never impossible.
+  Registry write one Provisional id for two drafts, and that is a number given twice: the second validation reads the
+  first one's grant as its own, and prints `granted` with the same number for the other document. The second to land is
+  stopped, by git where both files have one name, else by `tessr check`. The odds for a given pair of clones are 1 in
+  16 777 216 before `k` is counted; a stated limit.
 - **Non-goal:** reusing or renumbering a number, ever.
 - **Not measured yet:** GitLab, Bitbucket and Gitea's handling of custom refs; a remote reached over SSH, and
   `http.proactiveAuth`; a mint that pushes first, against any host; three clones minting at once against a hosted
@@ -934,6 +985,9 @@ discover it at merge.
   files that `citations` sets aside included. A Ledger deleted beside another, its numbers cited nowhere, started again in
   silence, and each list of files needed its own rule, refusal and `next:`. A person asked in every case decides without
   them.
+- **A grant that passes over a landed number instead of refusing.** It would refuse nobody. After a rewind, though, it
+  would go on above the greatest number that landed, over grants that never did, and nobody would learn that the Ledger
+  is damaged. After a hand-written 9000, it would number from 9001 for good.
 - **A mark in the configuration that says the ledgers were started.** Every repository would land one more commit, and a
   copy made before it would still show nothing.
 - **No question in the clone that declared the registries.** An adoption proposed from a fork is declared in a clone
@@ -961,6 +1015,7 @@ discover it at merge.
 - AC-246 — A publish is judged by its read-back, and a publish that lands in part says what landed and what to do
 - AC-460 — A clone that finds no Ledger for a Registry whose history shows it granted numbers refuses before it grants, and names the draft
 - AC-draft-ac9003-1 — No Ledger starts without a person's word, the first or a later one, and no message gives that word for them
+- AC-draft-32b49e-1 — No number is given below one that landed above the Ledger's counter
 - AC-draft-ac9003-2 — While this clone's view of a Ledger is neither at nor after the newest head this clone saw, no answer rests on it, and a fetch that brings one ends the refusal
 - AC-464 — The first grant of a prefix whose tree shows another numbering of it is refused, its next: the move into the Registry, and classifying the evidence lifts it
 - AC-470 — No two refs Tessera writes differ only in case

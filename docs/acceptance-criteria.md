@@ -664,9 +664,10 @@ Decided, not built: a `next:` is one action. Over every `next:` text the collect
 test reads from the package's source, none holds `, or `, `; or `, `; else`, `, else `, `; if `, `; to `, `either` or
 `; otherwise`, except a text of a named choice, `E-CITE-IDENTITY`, `E-RETIRE-STATE` for an Entry the Moves file
 relinks, `E-INIT-ASK`, `E-AGENTS-ASK`, `E-ENTRY-UNREGISTERED` of a candidate listed in `citations.debt`, and
-`E-ALLOC-ABSENT` where nothing shows that the numbers are taken (AC-draft-ac9003-1), which holds exactly
-two actions, each after its condition; the judge is proven first on one planted text per pattern, each refused, and on a
-planted one-action text, passed. A `next:` whose action is a command that runs as printed is that command line alone.
+`E-ALLOC-ABSENT` where nothing shows that the numbers are taken (AC-draft-ac9003-1) and
+`E-ALLOC-LANDED`, which each hold exactly two actions, each after its condition; the judge is proven first on one
+planted text per pattern, each refused, and on a planted one-action text, passed. A `next:` whose action is a command
+that runs as printed is that command line alone.
 
 Every suggestion of a refusal is printed on its own line, `  did you mean:
 <item>`. On a fixture where `tessr brief` and `tessr resolve` are each refused with three address suggestions, each
@@ -10913,8 +10914,8 @@ in a clone F of the fork:
   of the repository you forked> && git fetch origin && git remote set-head origin --auto && tessr system fetch`, and
   exits 1; no ref of either remote moves, and F's working
   tree, index and refs are byte-unchanged;
-- `tessr setup converge`, `tessr sync`, `tessr adopt` of a new file and `tessr init` each refuse with the same lines,
-  and write nothing;
+- `tessr setup converge`, `tessr sync` and `tessr adopt` of a new file each refuse with the same lines, and write
+  nothing; `tessr init` prints them as `notice[ledger]`, writes the hooks and exits 0;
 - `tessr check` refuses `E-CHECK-LEDGER`, exit 2, with that `next:`;
 - that `next:`, its placeholder replaced by the upstream's path, runs as printed: `tessr status` then prints `adr` at
   counter 3, `tessr check` passes, and the branches of F track `fork`;
@@ -15365,7 +15366,12 @@ No ref of the remote moves, and no file is written.
 
 - **Every command that would write there is refused.** `tessr mint adr "x"`, `tessr adopt` of a new file of `docs/adr`,
   `tessr sync` on a branch that holds a draft of `adr`, and the `--plan` of each, give the refusal for `adr`. `tessr
-  setup converge` and `tessr init`, plain and with `--json`, and `tessr init --defaults`, give it for `adr, notes`.
+  setup converge`, plain and with `--json`, gives it for `adr, notes`, once it has converged every other Registry.
+- **`tessr init` goes on.** Plain, with `--json` and with `--defaults`, and on `n` at a terminal, `tessr init` exits 0,
+  creates no Ledger, and writes the hooks and git's fetch lines as it does where nothing waits. It prints the refusal's
+  message and `next:` as `tessr: notice[ledger]`, once, before the chain's last `next:`, or as the last one where the
+  chain has none. `--json` lists the keys under `waiting`, and its `next` is the last line's. On `U` with the Ledger of
+  `notes` deleted, a second clone's `tessr init` does so for `notes`, and its next `tessr mint adr "x"` is granted.
 - **Whatever the evidence.** They give it too where the Horizon was moved past `ADR-1`, where `tessr system identity`
   ran, where `M` holds a floor or a reset ref, after a clear (AC-461), and where `main` cites `ADR-3`, in a file that
   `citations.debt`, `citations.history` or `citations.exclude` covers or in one that none does. On `U` with the Ledger of
@@ -15380,10 +15386,10 @@ No ref of the remote moves, and no file is written.
   `tessr init` and `tessr setup converge` each print one question on standard error, `origin (<URL>) holds no ledger of
   adr, notes. Start their numbers there? Answer no in a fork or a copy, or if a ledger was lost: a new one gives its
   numbers again. Only the owner of these numbers answers: an agent stops and asks its user. [y/N]`. On `y` the run creates
-  both ledgers and exits 0. On `n`, on an empty line and at the end of the input, it gives the refusal. The `--plan` of
-  each prints `would ask: ` and that question, then `would create ledger` for each Registry, writes nothing and exits 0.
-  In Local mode, the question reads `this clone holds` and `Start their numbers here?`. `tessr mint`, `tessr adopt` and
-  `tessr sync` ask nothing at a terminal, and refuse.
+  both ledgers and exits 0. On `n`, on an empty line and at the end of the input, `tessr setup converge` gives the
+  refusal. The `--plan` of each prints `would ask: ` and that question, then `would create ledger` for each Registry,
+  writes nothing and exits 0. In Local mode, the question reads `this clone holds` and `Start their numbers here?`.
+  `tessr mint`, `tessr adopt` and `tessr sync` ask nothing at a terminal, and refuse.
 - **The word, at a validation.** On `U` with the Ledger of `adr` deleted, on a branch that drafts and holds a draft of
   `adr`, `tessr draft stop --plan` prints `would ask: ` and the question for `adr`. `tessr draft stop --digest <the
   digest it prints>` asks it at a terminal, and on `y` creates the Ledger and grants the draft. With no terminal it gives
@@ -15401,8 +15407,8 @@ No ref of the remote moves, and no file is written.
   `adr`, and after a `[project] scope`. A repository in Local mode, its ledgers started, then given an empty remote and
   set to use it, publishes them with `tessr setup converge` and is asked nothing.
 - **Known to be taken.** With `U` added to the clone of `M` as `upstream`, the refusal's `next:` is `git remote rename
-  origin fork && git remote rename upstream origin && tessr system fetch` alone, and `tessr init` at a terminal gives it
-  and asks nothing. So it is, with AC-460's `next:`, for a landed number.
+  origin fork && git remote rename upstream origin && tessr system fetch` alone, and `tessr init` at a terminal prints it
+  as its notice and asks nothing. So it is, with AC-460's `next:`, for a landed number.
 - **The way out runs as printed.** `tessr explain E-ALLOC-ABSENT` holds the line `git remote rename origin fork && git
   remote add origin <the URL of the repository you forked> && git fetch origin && git remote set-head origin --auto &&
   tessr system fetch`. Run with the path of `U` for the placeholder, it exits 0. The next mint grants `ADR-4`, the
@@ -15469,3 +15475,42 @@ where the Ledger is deleted. Each clause holds for both.
   refs/tessera/alloc/adr <S>`; that command run, they answer as they did at `S`.
 - **Nothing is written.** No command of these clauses moves the mark of `adr` off `S`, nor any ref of the remote, but the
   repairs.
+
+## AC-draft-32b49e-1 — No number is given below one that landed above the Ledger's counter
+
+A remote holds the Ledger of `adr` (directory `docs/adr`, `file_name = "{n:03}-{title}.md"`), its counter at 7, and the
+Ledger of `notes`. `ADR-1` to `ADR-4`, and `ADR-7`, are landed. `ADR-5` and `ADR-6` were minted and never landed. The
+Ledger of `adr` is then rewound to the head `S`, at counter 4. Each clause runs in a fresh clone of the remote.
+
+- **The refusal.** `tessr mint adr "x"`, with `--plan` and without, is refused `E-ALLOC-LANDED`, exit 1, at
+  `refs/tessera/alloc/adr`. Its message names `ADR-7`, the commit that added it at 12 digits, the counter 4 and `ADR-5`.
+  Its `next:` is `if tessr gave ADR-7, or if you do not know: tessr explain E-ALLOC-LANDED; if it was written by hand,
+  claim it: tessr adopt docs/adr --plan`, with ADR-26's merge before the adoption where the checkout is behind. No ref of
+  the remote moves, and no file is written.
+- **Every act that gives a number there.** So are `tessr adopt` of a new file that states no number, and of one that
+  states 6; a commit of a new file under `policy.adopt_on_commit`; and, on a branch that holds a draft of `adr`, `tessr
+  sync` and `tessr draft stop`, each with `--plan` too. `tessr mint notes "x"` and `tessr mint adr --provisional "x"`
+  exit 0.
+- **A number that landed and was removed.** With the file of `ADR-7` deleted on the default branch before the rewind, the
+  mint is refused the same way. The second clause of its `next:` is `if it was written by hand, land it as reused:
+  [registries.adr.reused] 7 = "<sha40>" in .tessera/registries.toml`, with the commit that removed the file. Those two
+  lines landed, the next mint gives `ADR-5`.
+- **The claim runs as printed.** On a Ledger that lost nothing, at counter 4, with `007-by-hand.md` landed past the hook
+  and `loose.md`, which states no number, beside it: the claim, followed by the apply its plan names, adopts `ADR-7`,
+  then `loose.md` as `ADR-8`. The next mint gives `ADR-9`. On a branch that drafts, a drafted adoption of
+  `007-by-hand.md` and a draft of `adr` are both granted by one validation, the draft above 7.
+- **The repair ends it.** After `S`'s lost descendant is pushed back, the mint gives `ADR-8`.
+- **An idle clone is refused too.** In a clone that last fetched when the counter was 4, whose `origin/main` holds none
+  of the later files, the mint is refused the same way, and its `origin/main` is then the remote's.
+- **Nobody else is refused.** A mint gives the counter's next number: after an adoption of `ADR-20` by hand above the
+  counter, in the clone that made it and in another; with the gap it leaves; where a floor, a clear's witness or a
+  Horizon covers the numbers the default branch's history states; in a clone whose checked-out branch, or whose
+  `origin/main`, is behind the remote's default branch; and where another clone mints and lands `ADR-8` at any moment of
+  the run, between two refs of one fetch included.
+- **A mint that pushes first.** Clone `a` wrote the grants of `ADR-3` and `ADR-4`, so `S` is its own head. Its mint makes
+  one push and one fetch, prints no number, writes no file, and is refused `E-ALLOC-LANDED`. The Ledger then holds a
+  grant of `ADR-5` that no file states. It is refused too where `ADR-5` is the greatest number that landed. Where nothing
+  was lost and other clones minted and landed after its push, it exits 0.
+- **In Local mode**, the local default branch is read, `main` for `origin/main` in the message.
+- `tessr explain E-ALLOC-LANDED` names `tessr system fetch` in the clone of whoever landed the number,
+  `E-ALLOC-REGRESSION` as the sign of a lost grant, the claim, and `tessr draft start`.

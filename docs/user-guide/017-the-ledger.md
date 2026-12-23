@@ -14,9 +14,10 @@ that ref.
 
 A `git clone` does not bring the ledgers. Once `tessr init` or `tessr setup hooks` has run in a clone, `git fetch`
 and `git pull` bring them with your branches. Every command that mints, converges or syncs fetches them into your
-clone's view. `tessr check`, `tessr brief` and `tessr resolve` read that view, and fetch once when they meet a number
-above it. The commit hook fetches once, only before it refuses a commit for numbers above the view. Your editor and
-the MCP door never fetch. `tessr system fetch` fetches them on demand.
+clone's view; one that gives a number fetches your Default branch too. `tessr check`, `tessr brief` and `tessr resolve`
+read that view, and fetch once when they meet a number above it. The commit hook fetches once, only before it refuses a
+commit for numbers above the view. Your editor and the MCP door never fetch. `tessr system fetch` fetches them on
+demand.
 
 A host's fork, or a copy made by `git clone --bare`, has the branches and none of the ledgers. In a clone of one, a mint
 is refused `E-ALLOC-ABSENT`: ask the repository's owner which remote gives the numbers, and make it your `origin` as
@@ -166,6 +167,12 @@ If you may not push, ask the repository's owner to repair the Ledger. They may k
 saw. Your clone then stays refused, and a fresh clone is the way out. `tessr ledger reset <registry> --plan` lists those
 numbers first, and writes nothing. Push your branches, or copy them, before you leave the old clone. In a CI job that
 keeps a clone between runs, clear that cache.
+
+A clone that never saw the lost part cannot tell that the Ledger moved backwards. When a number on your Default branch
+stands above the Ledger's counter, `tessr mint`, `tessr adopt` and `tessr sync` give no number in that Registry, and
+refuse `E-ALLOC-LANDED`. Either the Ledger lost it, or someone wrote it by hand and landed it. Ask whoever landed it to
+run `tessr system fetch` in their clone: `E-ALLOC-REGRESSION` there means that the Ledger lost it, and its `next:`
+repairs it. If it was written by hand, run the adoption that the refusal prints. Drafts go on meanwhile.
 
 Never push a ref under `refs/tessera/` with force, and never delete one. That is how a number gets given twice. The
 only push to make by hand is one a refusal prints.
