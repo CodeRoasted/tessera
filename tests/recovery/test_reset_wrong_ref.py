@@ -46,10 +46,16 @@ def mistaken(world: World, key: str, *, retired: bool = False, pushed: str = "ad
     head = world.git(author, "rev-parse", "HEAD") if pushed == "main" else world.remote_refs(remote)[f"{ALLOC}adr"]
     world.git(author, "fetch", "-q", "origin", head)
     if pushed != "nothing":
-        world.git(author, "push", "-q", "origin", f":{ALLOC}{key}")
-        world.git(author, "push", "-q", "origin", f"{head}:{ALLOC}{key}")
+        wrongly_pushed(world, author, key, head)
     world.git(remote, "config", "receive.denyNonFastForwards", "true")
     return author, remote, head
+
+
+def wrongly_pushed(world: World, author: Path, key: str, head: str) -> None:
+    """The remote's ref of `key` deleted, then `head` pushed to it, from the clone `author`, whose own view of that ref
+    these pushes move too."""
+    world.git(author, "push", "-q", "origin", f":{ALLOC}{key}")
+    world.git(author, "push", "-q", "origin", f"{head}:{ALLOC}{key}")
 
 
 def mint(world: World, repo: Path, key: str, title: str):
@@ -72,8 +78,9 @@ def reset(world: World, repo: Path, key: str) -> None:
 @both
 def test_the_clone_that_minted_is_refused_and_the_plan_named_keeps_what_the_registry_granted(world, key):
     # refs: AC-draft-63bdd2-2, ADR-34.2.5
-    author, _, head = mistaken(world, key)
-    own = world.git(author, "rev-parse", f"refs/tessera/fetched/origin/{key}")
+    author, remote, head = mistaken(world, key, pushed="nothing")
+    own = world.remote_refs(remote)[f"{ALLOC}{key}"]
+    wrongly_pushed(world, author, key, head)
     stopped(mint(world, author, key, "Later"), key)
     stopped(mint(world, author, "adr", "Later"), key)
     text = ok(world, author, "ledger", "reset", key, "--plan").out
