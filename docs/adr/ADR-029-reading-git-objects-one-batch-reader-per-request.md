@@ -481,10 +481,11 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
     no setting. `<remote>` is the promisor remote, else the one that the configuration file of the working tree names,
     else `origin`, else the first that git lists. The line ends by saying that the path or URL of another repository
     that holds the object can stand there, since a remote can lack it too. With no remote, `<repository>` stands there.
-    Where a ref names a commit that the store lacks, as in a copy that left a pack out (ADR-3.2.2), git exits 1 there
-    though the object has come. The line is then `git init -q --bare <git dir>/no-refs && GIT_OBJECT_DIRECTORY=<git
-    dir>/objects git --git-dir=<git dir>/no-refs -c include.path=<git dir>/config fetch -q --no-tags <remote> <id>`. It
-    fetches from a folder that has no ref, and exits 0. In a SHA-256 clone, `git init` takes `--object-format=sha256`.
+    Where a ref, or the detached `HEAD` of a worktree, names a commit that the store lacks, as in a copy that left a
+    pack out (ADR-3.2.2), git exits 1 there though the object has come. The line is then `git init -q --bare <git
+    dir>/no-refs && GIT_OBJECT_DIRECTORY=<git dir>/objects git --git-dir=<git dir>/no-refs -c include.path=<git
+    dir>/config fetch -q --no-tags <remote> <id>`. It fetches from a folder that has no ref, and exits 0. In a SHA-256
+    clone, `git init` takes `--object-format=sha256`.
   - **Where the clone's store has a multi-pack-index**, each line here but a Scope's first moves it to `<git
     dir>/multi-pack-index.aside`, whatever git names. A damaged one can stop every git command, the fetch and `git fsck`
     included, and git does not say which file it is. Nothing is in it alone: git can write it again from the indexes of
