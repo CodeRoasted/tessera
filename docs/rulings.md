@@ -1981,7 +1981,10 @@ The review is advice. It blocks nothing and writes nothing into a Registry, and 
 4. **A field not written satisfies an exclusion.** Asked to leave out one value, the answer keeps an Entry that
    states nothing, and the filter's row counts the entries that do not write the field.
 5. **Words are ranked, and everything else is answered in Address order.** A filter removes hits and never reorders
-   them.
+   them. `tessr find` returns the passages that hold any of the words asked, those that hold every word first, then
+   by the rarity of the words held and the passage's length. `--all` keeps only those that hold every word. A word
+   is found where a word of the text begins, and only double quotes inside the text asked make a phrase. Each hit
+   names the words it lacks.
 6. **A state that the graph can compute is never written in prose.** Whether a criterion is built is computed from the
    tests that cite it. One word is written, `postponed`, on a criterion, because it states an intention that the graph
    cannot know. A test of this repository's own suite judges the rest:
@@ -2001,9 +2004,10 @@ The review is advice. It blocks nothing and writes nothing into a Registry, and 
 8. **`find` follows one hop along citations, on request.** It walks local citations of an Address and links,
    between two entries, never a declared name and never a foreign Citation. The parts it reaches stand in a list
    of their own after the hits, each with how it was reached, under caps of their own.
-9. **What `find` claims.** Read under the same reporting rules, it is as accurate as grep, and no more accurate. It
-   works on any repository and on any Knowledge base file. It filters by what the configuration declares. The
-   measurements behind these three sentences stay private (RUL-170, point 4).
+9. **What `find` claims.** Read under the same reporting rules, a search that wanted every word was as accurate as
+   grep, and no more accurate; the ranked search claims nothing until it is measured. It works on any repository and
+   on any Knowledge base file. It filters by what the configuration declares. The measurements behind these three
+   sentences stay private (RUL-170, point 4).
 
 The decisions rest on the briefing measurements of December 2026, made with four prototypes on this repository's own
 records and on a public corpus of numbered documents.
