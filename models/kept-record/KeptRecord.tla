@@ -36,6 +36,8 @@
 (*   keeps it while something in git leads to it. Git's objects are such    *)
 (*   things, so the record leaves them out. ADR-15 accepts the old answer   *)
 (*   that one removed by hand would give.                                   *)
+(* - No setting changes what git says of an object. The engine asks git     *)
+(*   in a folder of its own, where git finds none. Tests try them all.      *)
 (* - Git itself stays the same while the engine runs. ADR-15 accepts the    *)
 (*   answers that a git replaced meanwhile gave.                            *)
 (* - A step that stays possible is taken in the end. Answered needs it.     *)
@@ -58,8 +60,9 @@
 (*        engine reads "x" only when "n" holds 1.                           *)
 (*   "x"  the file that "n" names                                           *)
 (*   "a"  a document, used twice: to judge it, and to show its text         *)
-(*   "s"  the settings that change what git says of its objects. The engine *)
-(*        reads them once, and git works from the engine's copy.            *)
+(*   "s"  the files that hide a part of the history from git, "shallow" and *)
+(*        "info/grafts". The engine reads them once, and git works from the *)
+(*        engine's copy.                                                    *)
 (*   "t"  a text that is read only when a question has to show it           *)
 (*                                                                          *)
 (* HOW TO RUN IT. Take Java, and tla2tools.jar from the release v1.7.4 of   *)
@@ -180,7 +183,7 @@ NameS ==
 GitReads ==
   /\ run.on /\ "git" \in run.todo
   /\ run' = [run EXCEPT !.st.val["s"] =
-                          IF Broken = "git reads the settings itself" THEN disk["s"] ELSE run.st.names["s"],
+                          IF Broken = "git reads the files itself" THEN disk["s"] ELSE run.st.names["s"],
                         !.st.has = @ \cup {"s"}, !.todo = @ \ {"git"}]
   /\ UNCHANGED <<disk, kept, ask, writes>>
 
