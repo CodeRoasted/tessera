@@ -189,6 +189,7 @@ class World:
                  src: Path = SRC):
         self.root, self.fault, self.remote = root, root / "fault", root / "r.git"
         self.names, self.log, self.mounted, self.clock = [], [], [], 1_760_000_000
+        self.spent = 0.0
         self.close_mounts(root)
         shutil.rmtree(root, ignore_errors=True)
         for name in ("home", "bin", "site", "fault"):
@@ -230,6 +231,7 @@ class World:
         root.mkdir(parents=True)
         world.root, world.fault, world.remote = root, root / "fault", root / "r.git"
         world.names, world.log, world.mounted, world.clock = list(made.names), list(made.log), [], made.clock
+        world.spent = 0.0
         world.base = {name: held.replace(str(made.root), str(root)) for name, held in made.base.items()}
         for path in made.root.iterdir():
             if path.name in made.names and disk and cls.mount(root / path.name):
@@ -301,6 +303,7 @@ class World:
             os.killpg(process.pid, signal.SIGKILL)
             out, err = process.communicate()
         ran = Ran(argv, process.returncode, out, err, time.monotonic() - began)
+        self.spent += ran.seconds
         self.log.append(f"[{clone}] $ {' '.join(argv)}   ({ran.seconds:.1f} s)\n[{ran.rc}] {ran.text[:3000]}")
         return ran
 

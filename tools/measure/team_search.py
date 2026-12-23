@@ -202,7 +202,8 @@ def main() -> int:
                                 (counts, team.oracle.counts), (limits, team.oracle.limits)):
                 total.update(part)
         said = {"case": case["seed"], "steps": len(case["steps"]), "done": team.at if team else 0,
-                "commands": team.oracle.counts["commands"] if team else 0, "seconds": round(time.monotonic() - t, 1)}
+                "commands": team.oracle.counts["commands"] if team else 0, "seconds": round(time.monotonic() - t, 1),
+                "in tessr": round(team.world.spent, 1) if team else 0}
         if failed:
             own += 1
             said["search failed"] = failed.strip().splitlines()[-3:]

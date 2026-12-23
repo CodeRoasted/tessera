@@ -30,7 +30,7 @@ WEIGHTS = {
     # tessr
     "mint": 13, "mint_many": 3, "mint_draft": 5, "draft_start": 5, "validate": 8, "sync": 9, "sync_plan": 3,
     "retire": 4, "retire_now": 2, "supersede": 3, "restore": 3, "restore_now": 1, "relink": 4, "adopt": 4,
-    "adopt_draft": 2, "fix": 6, "shift_fix": 14, "renumber": 5, "confirm": 3, "check": 8, "status": 4, "fetch": 3, "hooks": 1,
+    "adopt_draft": 2, "fix": 6, "shift_fix": 14, "renumber": 3, "confirm": 1, "check": 8, "status": 4, "fetch": 3, "hooks": 1,
     "engine_stop": 1, "index_rebuild": 1, "move_registry": 1, "reset": 2, "purge": 2, "clear": 1, "configure": 1.5,
     "follow_check": 6, "race": 5, "compare": 1, "clash": 7,
 }
@@ -218,7 +218,7 @@ class Team:
             ran.argv = words[words.index("tessr"):] if "tessr" in words else words
         if fault:
             self.disarmed(c, fault, extra)
-        after = Snapshot(self.world, c)
+        after = Snapshot(self.world, c, before)
         slack = 30.0 if fault and fault["kind"] == "git" else 0.0  # a mint retries 30 s and 8 times (UG-17.2)
         full = bool(fault) and (fault["kind"] == "disk" or fault.get("mode") in ("full", "fullonce"))
         self.oracle.sound(ran, slack, full)
@@ -1112,7 +1112,7 @@ class Team:
         self.fault = fault
         before = dict(self.oracle.given)
         self.oracle.given.clear()
-        second = self.button(c, "setup", "clear", key="team")
+        second = self.button(c, "setup", "clear", key=c)  # with no configuration left, the folder's name
         self.done["clears"] += second.rc == 0
         self.fault = None
         self.save(c, ".tessera/registries.toml", text)

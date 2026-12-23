@@ -136,16 +136,35 @@ def committed(world: World, where: str, commit: str) -> dict[str, bytes]:
     return found
 
 
+def refs(git_dir: Path, *under: str) -> dict[str, str]:
+    """The refs under the prefixes given, read from the files git keeps them in."""
+    found = {}
+    packed = git_dir / "packed-refs"
+    if packed.exists():
+        for line in packed.read_text().splitlines():
+            if line[:1] not in "#^" and line.split(" ", 1)[1].startswith(under):
+                found[line.split(" ", 1)[1]] = line.split(" ", 1)[0]
+    for prefix in under:
+        top = git_dir / prefix
+        for path in [top] if top.is_file() else sorted(top.rglob("*")):
+            if path.is_file() and not path.name.endswith(".lock"):
+                found[str(path.relative_to(git_dir))] = path.read_text().strip()
+    return found
+
+
 class Snapshot:
     """What a command must leave as it found it, in one clone and on the remote's branches."""
 
-    def __init__(self, world: World, clone: str):
+    def __init__(self, world: World, clone: str, since: Snapshot | None = None):
+        git_dir = world.root / clone / ".git"
         self.files = worktree(world, clone)
-        self.index = world.git(clone, "ls-files", "-s", quiet=True)
-        self.refs = world.git(clone, "for-each-ref", "refs/heads", "refs/stash", "refs/tags", quiet=True)
-        self.head = (world.root / clone / ".git/HEAD").read_text()
-        self.stash = world.git(clone, "stash", "list", "--format=%H", quiet=True)
-        self.shared = world.git("r.git", "for-each-ref", "refs/heads", "refs/tags", quiet=True)
+        index, stash = git_dir / "index", git_dir / "logs/refs/stash"
+        self.raw = index.read_bytes() if index.exists() else b""
+        self.index = since.index if since and since.raw == self.raw else world.git(clone, "ls-files", "-s", quiet=True)
+        self.refs = refs(git_dir, "refs/heads", "refs/stash", "refs/tags")
+        self.head = (git_dir / "HEAD").read_text()
+        self.stash = stash.read_text() if stash.exists() else ""
+        self.shared = refs(world.remote, "refs/heads", "refs/tags")
 
 
 def plain(line: str) -> str:
