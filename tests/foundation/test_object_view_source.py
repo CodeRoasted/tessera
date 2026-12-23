@@ -4,6 +4,7 @@ object commands run in the object view and every other in the clone, and few cal
 from __future__ import annotations
 
 import ast
+import contextlib
 import os
 from collections.abc import Iterator
 from pathlib import Path
@@ -14,6 +15,7 @@ from support.catfile import commit_of, log_this_process
 from support.world import SRC, write_lf
 
 from tessr.foundation import gitio
+from tessr.foundation.errors import TesseraError
 from tessr.foundation.gitio import Git
 
 PACKAGE = SRC / "tessr"
@@ -100,7 +102,8 @@ def test_each_command_of_the_table_runs_where_it_must(world, monkeypatch):
     for name in sorted(names):
         git.run("rev-parse", "HEAD")
         log.clear()
-        git.run(name, "-h", *((gitio.Repository("origin"),) if name in gitio.REPOSITORY_SUBCOMMANDS else ()))
+        with contextlib.suppress(TesseraError):  # `-h` exits 129 with an older git, a failure in the view
+            git.run(name, "-h", *((gitio.Repository("origin"),) if name in gitio.REPOSITORY_SUBCOMMANDS else ()))
         calls = [call for call in log.calls(os.getpid()) if name in call["argv"]]
         assert calls, f"git {name} was not started"
         # an object command that fails is asked again in the clone, to fetch: the first start is where it runs
@@ -134,8 +137,6 @@ def test_no_object_command_ran_in_a_clone_that_holds_every_object(world, monkeyp
 @pytest.mark.parametrize("name", ["shortlog", "archive", "rev-list-x"])
 def test_a_command_that_the_table_does_not_name_is_refused(world, name):
     # refs: AC-draft-81b0f7-1
-    from tessr.foundation.errors import TesseraError
-
     repo, commit = commit_of(world, {b"a": b"one\n"})
     with pytest.raises(TesseraError) as refused:
         Git(repo).run(name, commit)

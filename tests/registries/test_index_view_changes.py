@@ -10,16 +10,17 @@ from pathlib import Path
 import pytest
 
 from registries.test_index_views import CUTS, cold, judged, varied
-from support.hiding import BAD, NO_SECTION, UNKNOWN, hiding_fixture, whole_clone
+from support.hiding import hiding_fixture, whole_clone
 from support.hint import unhurried_hint
-from support.identity import write
+from support.identity import PLAN, RETITLED, write
 from support.lacking import asked_of_the_door, forgotten
-from support.scopes import CITING, landed, scopes_fixture
+from support.scopes import CITING, PREFIX, landed, scopes_fixture
 from support.view import ok
 from support.world import WAIT_SECONDS, World, removed, run_bounded, write_lf
 
 from tessr.foundation import gitio, objectview
 from tessr.foundation.gitio import Git
+from tessr.registries import ledger
 
 HINT = b'{"hook_event_name": "UserPromptSubmit", "prompt": "what does SPEC-1.4.1 say of Notes, and what is a Ledger?"}'
 
@@ -77,6 +78,30 @@ def test_one_id_then_another_then_none_answers_as_an_empty_index(world, cut, who
         assert differ == [], f"at step {at}, {cut} holding {state!r}"
         if engine == "ended":
             world.tessr(repo, "system", "engine", "stop")
+
+
+@pytest.mark.parametrize("cut", CUTS)
+def test_the_prefixes_a_ledger_owns_are_read_again_once_its_history_is_whole(world, monkeypatch, cut):
+    # refs: AC-draft-81b0f7-1
+    """Two requests of one process, as an engine left running serves them. The Ledger's newest act retires an Entry,
+    which owns no prefix: cut there, the Ledger owns none. Two Ledgers that record one prefix are judged by this."""
+    pub = scopes_fixture(world).pub
+    ok(world.tessr(pub, "system", "fetch"), "fetch")
+    head = world.git(pub, "for-each-ref", "--format=%(objectname)", "refs/tessera/fetched/origin/adr")
+    assert head, "the clone holds no Ledger"
+    world.sandbox_this_process(monkeypatch)
+    git, line = Git(pub), pub / ".git" / cut
+    line.parent.mkdir(exist_ok=True)
+
+    def owned() -> frozenset[str]:
+        return gitio.serve(lambda: ledger.owned_prefixes(git, head))
+
+    write_lf(line, f"{head}\n")
+    assert owned() == frozenset()
+    line.unlink()
+    assert owned() == {PREFIX}
+    write_lf(line, f"{head}\n")
+    assert owned() == frozenset()
 
 
 def test_a_request_that_makes_the_clone_whole_reads_it_whole(world, monkeypatch):
@@ -207,23 +232,27 @@ def test_a_view_is_there_whole_or_not_at_all(world, monkeypatch):
 
 def test_a_folder_beside_a_file_of_its_name_is_read_where_git_puts_it(world):
     # refs: AC-draft-81b0f7-1
-    """In a tree of git `a.md` comes before the folder `a`, as `a/`. The bad citations of each, staged and not
-    committed, are refused where they are, and an untouched file beside them too."""
+    """In a tree of git `a.md` comes before the folder `a`, as `a/`. A section is retitled after each of three files
+    cited it; each file is then edited below its citation, which git still credits to the older commit. So each citation
+    is refused, staged as well as once committed. A tree out of git's order would credit the judged commit with it."""
     repo = hiding_fixture(world)
-    write(repo, {"docs/a/one.md": BAD, "docs/a.md": BAD, "docs/a-b.md": BAD})
+    world.git(repo, "reset", "-q", "--hard", "HEAD~2")
+    paths = ("docs/a/one.md", "docs/a.md", "docs/a-b.md")
+    write(repo, dict.fromkeys(paths, PLAN))
+    world.commit_all(repo, "a beside a.md")
+    write(repo, {"docs/spec/SPEC-1.md": RETITLED})
+    world.commit_all(repo, "a section retitled")
+    write(repo, dict.fromkeys(paths, PLAN + "One line more.\n"))
     world.git(repo, "add", "-A")
-    world.git(repo, "commit", "-q", "--no-verify", "-m", "a beside a.md")
-    write(repo, {"docs/a/one.md": "New.\n" + BAD, "docs/a.md": "New.\n" + BAD})
-    world.git(repo, "add", "-A")
-    before = world.tessr(repo, "check", "--tree", "staged", "--json").json()["errors"]
+
+    def refused(tree: str) -> set[str]:
+        errors = world.tessr(repo, "check", "--tree", tree, "--json").json()["errors"]
+        return {error["location"] for error in errors if error["code"] == "E-CITE-IDENTITY"}
+
+    staged = refused("staged")
+    assert {f"{path}:3:5" for path in paths} <= staged, staged
     world.git(repo, "commit", "-q", "--no-verify", "-m", "landed")
-    after = world.tessr(repo, "check", "--tree", "HEAD", "--json").json()["errors"]
-
-    def placed(errors: list[dict]) -> set[tuple[str, str]]:
-        return {(error["code"], error["location"]) for error in errors}
-
-    assert placed(before) == placed(after)
-    assert {(UNKNOWN[0], "docs/a/one.md:4:5"), (NO_SECTION[0], "docs/a.md:4:17"), (UNKNOWN[0], "docs/a-b.md:3:5")} <= placed(before)
+    assert refused("HEAD") == staged
 
 
 def test_a_name_resolves_to_nothing_in_the_view(world):
