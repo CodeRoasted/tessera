@@ -18,7 +18,6 @@ code span or a code block, is a residue the export refuses."""
 
 from __future__ import annotations
 
-import bisect
 import html
 import re
 from collections import Counter
@@ -28,11 +27,10 @@ from urllib.parse import unquote, urlsplit
 
 from ..foundation.wire import ledger_digest
 from .container import KEYS
+from .edits import MARKER, Edit, Offsets, applied, link_edits
 from .policy import STATES_CARDED, Selection
+from .title import place, regions, titled
 
-MARKER = b"[withheld]"
-"""The one marker (ADR-30.2.4): the same bytes at every place it stands, never numbered, never derived from what it
-replaces, holding no line ending."""
 REFUSED = "refused"
 """The verdict `check` gives a foreign Citation it refuses (ADR-33.2.4)."""
 NO_TARGET = "targets that are no Entry"
@@ -40,15 +38,6 @@ NO_TARGET = "targets that are no Entry"
 Entry's document, or an Address `check` refuses."""
 COUNTED = ("released", "removed", "retired")
 """The states `kinds` counts by name; every other state of a number counts as `active`."""
-
-
-@dataclass(frozen=True)
-class Edit:
-    """Bytes `[start, end)` of a root's text replaced by `new`."""
-
-    start: int
-    end: int
-    new: bytes
 
 
 @dataclass(frozen=True)
@@ -106,68 +95,6 @@ class Cut:
     shown: dict[str, Counter] = field(default_factory=dict)
     ledger_digest: str = ""
     residue: list[Residue] = field(default_factory=list)
-
-
-def line_end(text: bytes, at: int) -> int:
-    """The offset just past the line ending at or after `at`, or the text's end."""
-    found = text.find(b"\n", at)
-    return len(text) if found < 0 else found + 1
-
-
-def link_edits(text: bytes, within: list[int], destination: list[int]) -> list[Edit]:
-    """What leaves of a markdown link when its destination goes: a reference definition is cut, its line ending
-    included, from its line's first byte; an inline link or an image keeps its link text, or its alternative text, and
-    loses the brackets around it and its destination."""
-    start, end = within
-    head = text[start:destination[0]]
-    if head.rstrip().endswith(b"]:"):
-        return [Edit(text.rfind(b"\n", 0, start) + 1, line_end(text, end), b"")]
-    opening = 2 if head.startswith(b"![") else 1
-    closing = head.rfind(b"](")
-    return [Edit(start, start + opening, b""), Edit(start + closing, end, b"")]
-
-
-def applied(text: bytes, edits: list[Edit]) -> tuple[bytes, list[Edit]]:
-    """The text with `edits` applied, from its last byte to its first, and the edits kept, sorted: an edit inside
-    another goes with it (a Citation inside a cut reference definition). The graph's spans nest or stand apart, so
-    two edits that overlap otherwise are a defect of the graph, never an input to serve."""
-    kept: list[Edit] = []
-    for edit in sorted(edits, key=lambda edit: (edit.start, -edit.end)):
-        if kept and kept[-1].start <= edit.start and edit.end <= kept[-1].end:
-            continue
-        if kept and edit.start < kept[-1].end:
-            raise RuntimeError(f"two cuts of one root overlap, [{kept[-1].start}, {kept[-1].end}) and "
-                               f"[{edit.start}, {edit.end}): the graph's spans neither nest nor stand apart")
-        kept.append(edit)
-    served = bytearray(text)
-    for edit in reversed(kept):
-        served[edit.start:edit.end] = edit.new
-    return bytes(served), kept
-
-
-class Offsets:
-    """Positions in a root's text moved into its served text by the edits kept on it, sorted and apart: a position
-    moves by every edit that ends at or before it. So a range's end standing at a cut's end, a section whose last
-    subsection is cut, takes the cut in; a range starting where a cut ends starts after it. `served`, the text they
-    serve."""
-
-    def __init__(self, edits: list[Edit], served: bytes):
-        self.edits = edits
-        self.served = served
-        self.ends = [edit.end for edit in edits]
-        self.shifts = [0]
-        for edit in edits:
-            self.shifts.append(self.shifts[-1] + len(edit.new) - (edit.end - edit.start))
-
-    def touched(self, start: int, end: int) -> bool:
-        """Whether `[start, end)` meets the bytes of an edit."""
-        return any(edit.start < end and start < edit.end for edit in self.edits)
-
-    def at(self, position: int) -> int:
-        return position + self.shifts[bisect.bisect_right(self.ends, position)]
-
-    def range(self, within: list[int]) -> list[int]:
-        return [self.at(within[0]), self.at(within[1])]
 
 
 CARD_KEYS = ("address", "registry", "kind", "parent", "title", "state")
@@ -247,45 +174,78 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
                                       citation["range"]["line"] if citation else holder["line"], span, group, foreign,
                                       target))
 
+    def kept(citation: dict[str, Any]) -> bool:
+        """Whether a Citation in shown text stays: its target is shown, or its scope is open to it."""
+        if citation["scope"] == own:
+            return citation["to"] is not None and citation["to"] in shown
+        return citation["scope"] in view.open and (citation["verdict"] in ("verified", "unverified") or
+                                                   view.foreign_broken == "mark" and citation["verdict"] == REFUSED)
+
+    sources: dict[str, bytes] = {}
+
+    def source(root: str) -> bytes:
+        if root not in sources:
+            sources[root] = by_address[root]["text"].encode("utf-8")
+        return sources[root]
+
+    def cuts(citation: dict[str, Any]) -> list[Edit]:
+        """What `dangling` makes in the text of a Citation that leaves the view."""
+        if view.dangling == "allow":
+            return []
+        if citation["kind"] == "link":
+            return link_edits(source(citation["root"]), citation["within"], citation["destination"])
+        return [Edit(*citation["within"], MARKER)] if view.dangling == "redact" else []
+
+    def names_entry(citation: dict[str, Any]) -> bool:
+        return citation["scope"] == own and citation["to"] in by_address
+
+    sections: dict[str, list[list[int]]] = {}
+    for node in nodes:
+        if node["parent"] is not None and node["parent"] == roots_of[node["address"]]:
+            sections.setdefault(node["parent"], []).append(node["within"])
+    heads: dict[str, list[tuple[int, int]]] = {}
+
+    def in_title(citation: dict[str, Any]) -> bool:
+        """Whether a Citation of a root the file shows no text of stands in its title; in what may be its heading, when
+        its title is not found there."""
+        root = citation["root"]
+        if root not in heads:
+            node, inner = by_address[root], sections.get(root, [])
+            stands = place(node, source(root), inner)
+            heads[root] = [] if node["title"] is None else [stands] if stands is not None else \
+                [*regions(node, source(root), inner)]
+        start, end = citation["within"]
+        return any(start < stop and first < end for first, stop in heads[root])
+
     kept_citations: dict[int, dict[str, Any]] = {}
     edits: dict[str, list[Edit]] = {}
     cards: set[str] = set()
     for index, citation in enumerate(graph["citations"]):
-        if citation["node"] not in shown or citation["root"] in carded:
+        root = citation["root"]
+        if citation["node"] not in shown and root not in carded or root in carded and not in_title(citation):
             continue
-        holder = by_address[citation["node"]]
-        target = citation["to"]
-        if citation["scope"] != own:
-            if citation["scope"] in view.open and citation["verdict"] in ("verified", "unverified"):
-                result.open[citation["scope"]] += 1
+        if kept(citation):
+            if root not in carded:
                 kept_citations[index] = citation
-                continue
-            if citation["scope"] in view.open and view.foreign_broken == "mark" and citation["verdict"] == REFUSED:
-                kept_citations[index] = citation
-                continue
-        elif target is not None and target in shown:
-            kept_citations[index] = citation
+                if citation["scope"] != own and citation["verdict"] != REFUSED:
+                    result.open[citation["scope"]] += 1
             continue
-        leaving(citation["kind"], citation, holder, target, citation["span"])
+        leaving(citation["kind"], citation, by_address[root if root in carded else citation["node"]], citation["to"],
+                citation["span"])
+        edits.setdefault(root, []).extend(cuts(citation))
         if view.dangling == "allow":
-            kept_citations[index] = citation
-            if citation["scope"] == own and target in by_address:
-                cards.add(roots_of[target])
-        elif citation["kind"] == "link":
-            root_text = by_address[citation["root"]]["text"].encode("utf-8")
-            edits.setdefault(citation["root"], []).extend(link_edits(root_text, citation["within"],
-                                                                     citation["destination"]))
-        elif view.dangling == "redact":
-            edits.setdefault(citation["root"], []).append(Edit(*citation["within"], MARKER))
+            if root not in carded:
+                kept_citations[index] = citation
+            if names_entry(citation):
+                cards.add(roots_of[citation["to"]])
 
     def hops(field_value: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
         """A successor list cut before its first withheld hop; whole under `allow`, each withheld hop a card."""
-        if not field_value or view.dangling == "allow":
+        if not field_value:
             return field_value
-        for at, hop in enumerate(field_value):
-            if hop["address"] not in shown:
-                return field_value[:at]
-        return field_value
+        ends = len(field_value) if view.dangling == "allow" else \
+            next((at for at, hop in enumerate(field_value) if hop["address"] not in shown), len(field_value))
+        return copied(field_value[:ends])
 
     for node in nodes:
         if node["address"] not in shown:
@@ -307,12 +267,10 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
     offsets: dict[str, Offsets] = {}
     for node in nodes:
         if node["address"] in shown and node["parent"] is None and node["address"] not in carded and "text" in node:
-            texts[node["address"]], kept = applied(node["text"].encode("utf-8"), edits.get(node["address"], []))
-            offsets[node["address"]] = Offsets(kept, texts[node["address"]])
+            texts[node["address"]], kept_edits = applied(source(node["address"]), edits.get(node["address"], []))
+            offsets[node["address"]] = Offsets(kept_edits, texts[node["address"]])
 
-    for index, citation in enumerate(graph["citations"]):
-        if index not in kept_citations:
-            continue
+    for index, citation in kept_citations.items():
         moved = offsets.get(citation["root"])
         if moved is None or moved.touched(*citation["within"]):
             continue
@@ -324,19 +282,35 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
             line["range"] = None
         result.citations.append(line)
 
+    titles: dict[str, str | None] = {}
+    for node in nodes:
+        address, root = node["address"], roots_of[node["address"]]
+        if address not in shown and address not in cards:
+            continue
+        made = offsets[root].edits if root in offsets else applied(source(root), edits[root])[1] if root in edits else []
+        titles[address], served = titled(node, source(root), sections.get(root, []), made) if made else \
+            (node["title"], True)
+        if not served:
+            result.residue.append(Residue(root, by_address[root]["path"], node["line"], node["title"]))
+
+    def copied(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Items that copy the title of a node of the file, each with the title the file gives that node."""
+        return [{**item, "title": titles[item["address"]]} if item["address"] in titles else item for item in items]
+
     result.withholds = (len(shown) != len(nodes) or bool(carded)
                         or any(offset.edits for offset in offsets.values())
                         or len(result.citations) != len(graph["citations"]))
     for node in nodes:
         address = node["address"]
         if address in cards:
-            result.nodes.append({**known(node, CARD_KEYS), **CARD})
+            result.nodes.append({**known(node, CARD_KEYS), "title": titles[address], **CARD})
             continue
         if address not in shown:
             continue
         root = roots_of[address]
         root_cut = bool(offsets[root].edits) if root in offsets else False
         line = known(node, NODE_KEYS)
+        line["title"] = titles[address]
         if address in carded:
             line.pop("text_from", None)
         if node["parent"] is None:
@@ -349,7 +323,7 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
             line["whole"] = not moved.touched(*node["within"])
         line["resolve"] = resolved(line.get("resolve"), root_cut, result.withholds, view.history)
         if "equal_titles" in line:
-            line["equal_titles"] = [item for item in line["equal_titles"] if item["address"] in shown]
+            line["equal_titles"] = copied([item for item in line["equal_titles"] if item["address"] in shown])
         if "superseded_by" in line:
             line["superseded_by"] = hops(line["superseded_by"])
         if isinstance(line["resolve"], dict) and "superseded_by" in line["resolve"]:
@@ -366,20 +340,11 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
             if "declaration" in named_entries[address]:
                 line["declaration"] = named_entries[address]["declaration"]
         result.nodes.append(line)
-    result.residue = residue(graph, shown, roots_of, carded)
+    result.residue += residue(graph, shown, roots_of, carded)
     if view.dangling == "redact":
         result.tokens = withheld_tokens(graph, shown)
         for root, moved in offsets.items():
             result.residue += served_residue(by_address[root], moved, result.tokens)
-    for line in result.nodes:
-        root = roots_of[line["address"]]
-        if root in offsets:
-            title, located = served_title(by_address[line["address"]], line, offsets[root], by_address[root])
-            if located:
-                line["title"] = title
-            else:
-                node = by_address[line["address"]]
-                result.residue.append(Residue(root, by_address[root]["path"], node["line"], title))
     result.text = joined(result.nodes, texts)
 
     roots = [node for node in nodes if node["parent"] is None and node["address"] in shown]
@@ -403,41 +368,6 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
                                           if kind["registry"] in shown_keys}) if result.withholds else \
         graph["ledger_digest"]
     return result
-
-
-def heading(text: bytes, start: int) -> tuple[int, int] | None:
-    """The `[start, end)` of the markdown heading line at or after `start` in a root's text, its line ending left out:
-    a section's first line, a root's first line written with `#`; None when the node has no such line."""
-    at = start
-    while at < len(text):
-        end = line_end(text, at)
-        if text[at:end].lstrip(b" ").startswith(b"#"):
-            return at, len(text[at:end].rstrip(b"\r\n")) + at
-        if start != 0:
-            return None
-        at = end
-    return None
-
-
-def served_title(node: dict[str, Any], line: dict[str, Any], moved: Offsets,
-                 root: dict[str, Any]) -> tuple[str | None, bool]:
-    """A shown node's title as its served heading gives it (ADR-30.2.5), and whether it was located: the graph's,
-    unless a cut stands in the heading line; then the served bytes of the title's own span in that line, so a link
-    destination cut from a heading is cut from its title too, whatever stands before the title (its `#` marks, an
-    Entry's id, a section's label) or after it (an anchor). A title whose words the heading line does not hold
-    cannot be cut, and is answered unlocated, a residue the export refuses rather than serve the title stale."""
-    source = root["text"].encode("utf-8")
-    found = heading(source, node["within"][0] if node["parent"] is not None else 0)
-    title = line.get("title")
-    if found is None or not moved.touched(*found) or title is None:
-        return title, True
-    written = source[found[0]:found[1]]
-    at = written.rfind(title.encode("utf-8"))
-    if at < 0:
-        return title, False
-    start = found[0] + at
-    served = moved.served[moved.at(start):moved.at(start + len(title.encode("utf-8")))]
-    return served.decode("utf-8").strip(), True
 
 
 def joined(nodes: list[dict[str, Any]], texts: dict[str, bytes]) -> bytes:
