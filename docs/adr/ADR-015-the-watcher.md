@@ -167,7 +167,7 @@ both, and the next engines of that build use the digest in that clone. It costs 
 ### 2.8. One state for each environment
 
 A kept state belongs to the environment that it was made in (ADR-3.2.2), with its proof, its refresh and the questions
-that wait for it.
+that wait for it (AC-draft-7f91a5-1).
 
 - **A refresh serves the questions of its environment alone**, and one runs at a time in each. So a question waits for
   two refreshes of its own environment at most, and never for another's.
@@ -232,4 +232,5 @@ that wait for it.
 - AC-602 — Where no watch proves the kept state, find, brief and the Prompt hint give the same bytes more slowly, and the engine's status names the proof
 - AC-603 — A narrow refresh of the kept state equals a full one, and is taken only where its conditions hold
 - AC-604 — The kept state is bounded in memory, processor time, watches and files
+- AC-draft-7f91a5-1 — A kept state serves the commands of its own environment alone
 - AC-607 — The model of the kept state is checked by CI when it or its record changes, and one broken variant must fail

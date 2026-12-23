@@ -125,8 +125,8 @@ The engine sends a request an interim answer, `102 Processing`, while it makes p
   waiting behind it on the engine's queue;
 - while a judgement writes records the Derived index did not hold, to the request it serves and, when it serves a
   side effect, every request waiting behind it on the engine's queue;
-- while a request waits on the engine's queue, after each operation ahead of it that has ended. The queue serves the
-  mints of one environment in one push, and those of another in the next.
+- while a request waits on the engine's queue, after each operation ahead of it that has ended. The queue serves in one
+  push the entries minted in one environment, and those of another in the next. Each name has a push of its own.
 
 Each way the engine sends one at most every 10 s, only when progress was made since the last one, and the first no
 sooner than 10 s after the go-ahead. A fetch that receives nothing sends none, and neither does a push that hangs, a
@@ -163,13 +163,13 @@ two fields more. Without one of them it is refused `E-CLI-USAGE`.
 | Field | Value |
 |---|---|
 | `environment` | An object: each variable's name, and its value as a string. A byte that is not UTF-8 is one escape, `\udc80` to `\udcff`, as Python's `surrogateescape` writes it. |
-| `worktree` | The absolute path of the client's working tree, in which git runs. `GIT_DIR` can tie one git directory to several: one engine serves them all. |
+| `worktree` | The absolute path of the client's working tree, in which git runs, its bytes written as those of a value. `GIT_DIR` can tie one git directory to several: one engine serves them all. |
 
 - `environment` leaves out `PWD`, `OLDPWD`, `SHLVL`, `_`, `GIT_COMMITTER_DATE` and `GIT_INDEX_FILE`: `index_file` names
   the index (UGD-7.3).
 - `GIT_AUTHOR_DATE` dates a signed Ledger act (UGD-17.9.1), and reaches no other git.
-- `GIT_DIR` and `GIT_WORK_TREE`, where they are set, hold the absolute folders that git found. A `GIT_DIR` that is not
-  the directory `X-Tessera-Git-Dir` names is refused `E-CLI-USAGE`.
+- `GIT_DIR` and `GIT_WORK_TREE` hold the absolute folders that git found. Where the caller sets one of them, both are
+  sent. A `GIT_DIR` that is not the directory `X-Tessera-Git-Dir` names is refused `E-CLI-USAGE`.
 - An engine of root's refuses a `SUDO_UID` other than `0`, `E-ENGINE-UNREACHABLE` (UG-19.1).
 - `shutdown`, `GET /v1/engine`, `/v1/door` and a knowledge folder's engine run no git. `/v1/door/admit` does.
 

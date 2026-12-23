@@ -439,14 +439,16 @@ wrong.
 **What travels.** The body of a request holds `environment`, the client's variables, and `worktree`, its working tree.
 
 - The client leaves out `PWD`, `OLDPWD`, `SHLVL` and `_`, which a shell changes at each step; `GIT_COMMITTER_DATE`,
-  since Tessera's commits have a date of their own; and `GIT_INDEX_FILE`, which `index_file` stands for. It writes
-  `GIT_DIR` and `GIT_WORK_TREE`, where set, as the absolute folders that git found.
+  since Tessera's commits have a date of their own; and `GIT_INDEX_FILE`, which `index_file` stands for. Where `GIT_DIR`
+  or `GIT_WORK_TREE` is set, it writes both, as the absolute folders that git found: with the second alone, a git that
+  starts in that folder finds no git directory.
 - **A `GIT_DIR` that is not the engine's own is refused.** No client sends one, since it asks the engine of the git
   directory that git found. A `worktree` is not compared with anything: `GIT_WORK_TREE` ties any folder to a clone, and
   git keeps no list of them.
 - **The engine sets `GIT_AUTHOR_DATE` aside.** Git gives each commit's hook a new one, and each commit would be a new
   environment. So it is no part of the environment, and one git alone gets it: the one that names the signer of a Ledger
-  act, whose date the act records (UGD-17.9.1).
+  act, whose date the act records (UGD-17.9.1). The client starts an engine without it. The gits that a client runs
+  itself are its caller's, and are not concerned.
 - A request that needs them and lacks one is refused. `shutdown`, the engine's status, reading or setting the MCP
   door's switch, and a knowledge folder's engine run no git, and need neither. The door's admission needs both: it reads
   the configuration, and starts the session's fetch.
@@ -465,15 +467,17 @@ wrong.
   the ledgers. No file holds them.
 - **Files have one writer at a time.** The serial queue orders the writers of the clone, and one lock those of a Scope's
   store (ADR-33.2.3), whatever their environments: with a lock for each, two `git fetch` would write one store at once.
-  A command can wait there for its turn. Then it does its own work.
+  A command can wait there for its turn, one that must fetch behind another's fetch for example. Then it does its own
+  work. One that has nothing to write or to fetch does not wait there.
 - **Work that no command waits for** has the environment of what it serves: an early refresh and the audit that of their
-  state (ADR-15), the cold build and the session's fetch that of the request that asked for them, a start that carries
-  the session's request included (ADR-22.2.5).
+  state (AC-draft-7f91a5-1), the cold build and the session's fetch that of the request that asked for them, a start
+  that carries the session's request included (ADR-22.2.5).
 - **The files are the clone's.** Refs, the index and what lies under `$GIT_DIR/tessera/` are read as they stand,
   whichever command wrote them, as git reads them.
 - **The memory is bounded.** The engine keeps the memories of 16 environments. To make room for another, it drops the
   one that asked least recently among those that sent one request only, or none for 10 minutes. Where there is none, it
-  drops the one that asked least recently of all. The kept states make room in the same order (ADR-15.2.8).
+  drops the one that asked least recently of all. The kept states make room in the same order (ADR-15.2.8,
+  AC-draft-7f91a5-1).
   - **Two things are not dropped.** The memory of an environment whose work is under way, such as an answer, a fetch or
     a mint in the queue, stays until that work ends, even as a seventeenth. A pause stays until it ends, its
     environment's memory dropped or not: it is a digest, a time and, for a Scope, one line of git's.
@@ -488,11 +492,24 @@ where it is left out: for the kept state, a refresh, a pause, a push, or a thing
 **The engine's own environment reaches no answer.** One function starts git. Once the engine serves, it refuses to start
 one for which no environment is named. The engine reads in its own only where its clone is, and settings that change a
 time or a size. `TESSR_MINT_RETRY_SECONDS` decides whether a write is refused, so it is read in the request. A `~` in a
-setting is the request's `HOME`. Python runs with `-X utf8`, so no locale changes how it reads a file's name. Scratch
-files go in the request's temporary folder, and what outlives a request in the system's.
+setting is the request's `HOME`. Scratch files go in the request's temporary folder: the first of `TMPDIR`, `TEMP` and
+`TMP` that names a folder where the engine can write, and the system's where none does. So a `TMPDIR` that does not
+exist is no refusal, and changes no answer. What outlives a request goes in the system's.
 
-**A write is its own environment's.** One push serves the mints of one environment. The queue serves the environment
-whose request waits first, with every mint that then waits in it.
+**No locale changes an answer.** Every Python of Tessera's runs in UTF-8 mode, so it reads the name of a file, an
+argument and a variable alike everywhere.
+
+- The client starts the engine with `-X utf8`. Without it, an engine under a Latin-1 locale reads another name than
+  git's for a document whose name has an accent, does not find it, and `tessr check` passes what it must refuse.
+- A command, a hook or a door cannot choose how its own Python starts. So where that Python reads names in another
+  encoding, it first starts itself again with `-X utf8`, in the same process, before it reads an argument or its input.
+  Without it, a client under a Latin-1 locale asks the engine for `Ã©tÃ©` where its caller typed `été`, and reaches no
+  engine in a clone whose path has an accent.
+- The option is on the command line, not in a variable, so what the client sends stays its caller's.
+
+**A write is its own environment's.** The queue serves the environment whose request waits first, with every mint that
+then waits in it. One push serves the entries among them. Each name makes its own, since the commit that binds it is
+signed by one author, at one date.
 
 **Another account**, on Linux and macOS.
 
@@ -516,21 +533,40 @@ whose request waits first, with every mint that then waits in it.
     being `unset GIT_DIR and GIT_WORK_TREE, and run it in the clone's working tree`.
   - **What it costs.** Root's `safe.directory` must also name each Scope's store that another account made. Where the
     file system gives root's files to another account, git refuses the views, and `tessr` does not serve root.
-- **Root's `tessr` writes in the clone that it opened, and in no other place.** The engine, a client and a door each
-  open the git directory once, and a command its working tree too. Each file that they create, replace or delete is
-  named from that open folder, never by a path from the root of the disk. So where another clone is put at the path,
-  they write nothing there, and still delete their own files in the first.
-  - **What they open is root's, or git serves it** because `safe.directory` names it.
-  - **No link is followed below it.** Root's command that meets one on the way to a file that it writes fails
-    `E-ENGINE-UNREACHABLE`, `found` naming the link, `next` being `make <path> a folder of the clone, not a link, then
-    run the command again`.
-  - **A file is replaced, never written in place**, save a log and a lock: root's `tessr` writes in one only where it is
-    a regular file with one name, since another name can lie outside the clone.
-  - **What it leaves.** Scratch files go in the temporary folder that root's environment names. Git goes by path, under
-    its own check of the owner: a link put there to another clone of root's leads git to that clone.
+- **Root's `tessr` writes in the clone that it opened.** The engine, a client and a door each open the git directory
+  once, with the one that a linked worktree shares, and the engine opens the working tree of each command. Each file of
+  the clone that they create, replace or delete is named from that open folder, never by a path from the root of the
+  disk. So where another clone is put at the path, they write nothing there, and still delete their own files in the
+  first.
+  - **What they open is root's, or `safe.directory` names it.** They read the owner from the folder once it is open.
+    That git served the path is no proof, since another clone can have been put there after. Otherwise root's command
+    fails `E-ENGINE-UNREACHABLE`, `found` naming the owner, `next` being `run the command again`.
+  - **No link is followed below it.** Root's command that meets one in the place of a folder, on the way to a file that
+    it writes, fails `E-ENGINE-UNREACHABLE`, `found` naming the link, `next` being `make <path> a folder of the clone,
+    not a link, then run the command again`. A mint opens the folder of its Entry before it takes a number.
+  - **A file is replaced, never written in place**, save a log and a lock. The new file is made under a name that no
+    file has, then renamed over the old one. A link in the place of the old one is replaced too.
+  - **A log or a lock is written only where it is a regular file with one name**, since another name can lie outside the
+    clone. Root's command that meets anything else in the place of the engine's log or of a lock fails
+    `E-ENGINE-UNREACHABLE` without waiting on it, as a named pipe would have it do. `found` says what stands there, and
+    `next` is `once no tessr engine runs in this clone, by default 10 minutes after its last request: move <path> out of
+    the way, then run the command again`. The wait is there because an engine holds its lock by the file, not by the
+    name. A door that meets it in the place of its own log goes on with no log, as where it may not write one.
+  - **Git goes by path**, and checks the owner of a clone that it finds. It does not where `git init` makes one, nor
+    where it writes a trace. So root's `tessr` runs no `git init`: it writes an empty Scope's store itself, as it writes
+    an object view. A trace that it asks of git is a scratch file.
+  - **What it needs of Python**: `os.supports_dir_fd` holding `open`, `mkdir`, `rename`, `rmdir`, `stat` and `unlink`,
+    and `os.O_NOFOLLOW`. Linux has them, and so has macOS since 10.10. Where one is missing, root's command fails
+    `E-ENGINE-UNREACHABLE`, `found` naming it, `next` being `run it as an account that is not root`.
+  - **What it leaves.** Scratch files go in the temporary folder that root's environment names, and a file outside the
+    clone that root itself names, such as the call log of the MCP door, stands where root says. A link to another clone
+    of root's, put in the place of a folder just before a git starts there, leads that git to the other clone. In the
+    place of a Scope's store, its fetch then moves the refs under `refs/tessera/` there and prunes objects that no ref
+    reaches.
 - **An engine of another account is left alone.** While the lock is held and `engine.json` belongs to another account, a
-  command fails `E-ENGINE-UNREACHABLE` at once. It sends that engine nothing, and does not stop it. With the lock free,
-  the command starts its own engine, which replaces the file. What the account may not open or write under
+  command fails `E-ENGINE-UNREACHABLE` at once. The account is the owner of the file that the command read, and not of
+  what stands at its path before or after. The command sends that engine nothing, and does not stop it. With the lock
+  free, the command starts its own engine, which replaces the file. What the account may not open or write under
   `$GIT_DIR/tessera/` is refused the same way, as soon as a command meets it. What git left elsewhere for another
   account, such as an object, git refuses itself (`E-GIT`). `found` names the other account, by its number where it has
   no name.
@@ -552,9 +588,9 @@ environment whose git wrote it, in `E-GIT` or in the notice of a Scope. It drops
 save those that a kept state was made with, which an early refresh needs: they go with that state. The boundary stays
 the account.
 
-**The other clients.** The native command sends every variable too. The Claude Code mod can only ask its host for one by
-name: it sends `PATH`, `HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`, and on Windows `USERPROFILE`, `HOMEDRIVE`,
-`HOMEPATH`, `PROGRAMDATA`, `SYSTEMROOT` and `TEMP`. It draws links, and decides no gate.
+**The other clients.** The native command sends every variable too (AC-draft-7f91a5-2). The Claude Code mod can only ask
+its host for one by name: it sends `PATH`, `HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`, and on Windows `USERPROFILE`,
+`HOMEDRIVE`, `HOMEPATH`, `PROGRAMDATA`, `SYSTEMROOT` and `TEMP`. It draws links, and decides no gate.
 
 **Left out.** None of these gives an account more than it has.
 
@@ -1243,6 +1279,7 @@ client's build, its own and the package's. `shutdown` is served as before.
 - AC-241 — A client sends no body to and takes no answer from a peer that does not prove its engine's key
 - AC-242 — No refusal names a pid; an engine that keeps its lock is reported by the step that finds the lock's holder
 - AC-draft-6aa761-1 — A command's answer is that of its own environment, whichever command started the engine
+- AC-draft-7f91a5-2 — The native command sends the environment that Python sends, and refuses sudo as Python does
 - AC-244 — An engine out of descriptors, threads or processes pauses its accepts, refuses with the limit, and logs a vanished peer in one line
 - AC-605 — The native parts give the Python path's bytes, and a part that runs in Python is named
 - AC-606 — find, brief and the Prompt hint take 1 ms in the engine and 10 ms for the whole command, warm
