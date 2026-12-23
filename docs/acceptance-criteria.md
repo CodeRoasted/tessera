@@ -15301,7 +15301,8 @@ On a remote whose `main` holds `peps/pep-0001.rst`, `peps/pep-0008.rst`, `peps/n
 - once both land with `candidates = "named"`, `tessr init` adopts `PEP-1`, `PEP-8`, `JEP-1` and `JEP-200`, changes no
   byte of a document, and `tessr check` finds nothing;
 - `peps/pep-0009.rst` then added is refused `E-ENTRY-UNREGISTERED`, `tessr adopt peps/pep-0009.rst` gives it `PEP-9`,
-  and a second clone that adopts another file at 9 is refused `E-ADOPT-NUMBER-TAKEN`;
+  and a second clone that adopts another document at that path is refused `E-ADOPT-KNOWN`, as in Markdown. Under
+  `pep-{n:04}-{title}.rst`, where two names can state 9, the second is refused `E-ADOPT-NUMBER-TAKEN`;
 - the rename that a refusal or a plan offers for a file of `peps` ends in `.rst`; `peps/eip-1.rst` is withheld from
   the adoption of the folder;
 - `git mv` of an unchanged document inside its folder is a proven move; `git rm` of `peps/pep-0008.rst` is refused
@@ -15318,8 +15319,8 @@ On a remote whose `main` holds `peps/pep-0001.rst`, `peps/pep-0008.rst`, `peps/n
 
 **The draft of `init`**: a folder with numbered files of one read format is offered with a template of that format, a
 folder of a recognised name included; `docs/adr/0001-t.rst` and `0002-u.rst` draft `file_name = "{n:04}-{title}.rst"`.
-Of two read formats the one with more numbered files is drafted, `.md` where they are equal, and a line names the
-count and the ending of the others.
+Of two read formats the one with more numbered files is drafted, `.md` where they are equal, and one line names the
+others: `docs/adr: also 2 numbered files ending in .md, left out`, or `also 1 numbered file ending in .md, left out`.
 
 ## AC-draft-198223-3 — A document in reStructuredText or AsciiDoc has the title its header or its first title line states, and its own id there cites nothing
 
@@ -15343,8 +15344,8 @@ The token `JEP-200` on the title line of the document of `JEP-200` declares it a
 JEP-200` lists no citer. The same token on another line of that document is a Citation, and `JEP-1` on the title line
 is one.
 
-After `tessr registry migrate` to a longer prefix, a title over a line of `=` that is now too short for it is still
-read.
+After a change to a longer prefix, whose ids `tessr fix` rewrites, a title over a line of `=` that is now too short
+for it is still read.
 
 ## AC-draft-198223-4 — A mint into a Registry of another format writes that format's title line and nothing else
 
@@ -15352,7 +15353,8 @@ Decided, not built: a mint in reStructuredText and AsciiDoc.
 
 - With the counter of `peps` at 8 and `file_name = "pep-{n:04}.rst"`, `tessr mint peps "Use queues"` writes
   `peps/pep-0009.rst`, byte-identical to `PEP-9 — Use queues`, a line of `=`, and one newline after each. The line of
-  `=` holds one character for each character of the title line, and two for each character from U+1100 up.
+  `=` holds one character for each character of the title line, and two for each character from U+1100 up, the dash of
+  the title line, U+2014, included: the line is one mark longer than the title here.
 - With the counter of `jep` at 200 and `file_name = "{n}/README.adoc"`, `tessr mint jep "Use queues"` writes
   `jep/201/README.adoc`, byte-identical to `= JEP-201 — Use queues` and one newline.
 - A mint that drafts names its file with the template's suffix. `tessr draft stop` writes the final id over the
@@ -15388,8 +15390,8 @@ listing block between two lines `----` that holds `JEP-200`, a declared name, `l
   prints `links written in .adoc or .rst files are not rewritten`.
 - A document that moves with an edit of one of its links is no proven move.
 - `tessr kb export` under a view that shows a document of either format and withholds any Entry is refused
-  `E-KB-RESIDUE`, its location the Registry of that format, its `next:` `show every Entry, or leave that Registry out
-  of the view`. Under a view that withholds nothing it exports the document.
+  `E-KB-RESIDUE`, its location `registries.<key>` of the Registry of that format, its `next:` `show every Entry, or
+  leave that Registry out of the view`. Under a view that withholds nothing it exports the document.
 - The block that `tessr setup agents` writes holds, where a Registry has such a template and nowhere else, `In a .rst
   or .adoc file, an id in backticks is a Citation.`
 
@@ -15407,13 +15409,12 @@ On a Registry `peps` holding `PEP-1`, `PEP-8` and `PEP-484`, with `cite_roles = 
   nothing, and no finding names them;
 - the same text in `a.md`, `a.py` and `a.adoc` cites nothing;
 - a role of a retired Entry gives the finding that its dashed token gives;
-- `` :pep:`PEP-1 <8>` `` is one Citation, of `PEP-8`, and nothing in its text is read; the same holds for `PEP 1` in
-  its text where the Registry reads a space;
+- `` :pep:`PEP-1 <8>` `` is one Citation, of `PEP-8`, and nothing in its text is read;
 - the language server gives a role one range, the whole role, and its hover, definition and references are those of
   `PEP-8`.
 
-`tessr fix`, `tessr registry migrate` to another prefix and `tessr registry move` leave each of these lines byte for
-byte, and each role cites the same Entry after them.
+`tessr registry move`, and `tessr fix` after a change of the prefix, leave each of these lines byte for byte, where
+`tessr fix` rewrites a dashed token beside them. Each role cites the same Entry after them.
 
 ## AC-draft-198223-7 — A role is declared by hand or drafted on counted evidence, and belongs to one Registry
 
@@ -15425,11 +15426,12 @@ Decided, not built: the declaration of a role.
 - On a tree whose `.rst` files write `` :pep:`1` ``, `` :pep:`8` `` and `` :pep:`484` ``, each an Entry of the draft,
   `tessr setup declare peps --prefix PEP` writes `cite_roles = ["pep"]` and prints `ids: also cited by the role :pep:,
   3 times for 3 numbers, each an Entry`.
-- With `` :pep:`9999` `` beside them, or with two numbers alone, it writes no key and prints the count, the numbers,
-  and how many name no Entry. `` :pep:`0` `` counts nowhere.
+- With `` :pep:`9999` `` beside them, or with two numbers alone, it writes no key and prints one line: `ids: the role
+  :pep: is not drafted: 4 times for 4 numbers, 1 of them no Entry`, or `ids: the role :pep: is not drafted: 3 times
+  for 2 numbers, each an Entry; 3 numbers are needed`. `` :pep:`0` `` counts nowhere.
 - `` :rfc:`2119` `` is never counted for the prefix `PEP`: the role's name must be the prefix, ASCII case ignored.
-- A branch that adds a role is judged with it. A branch that removes one is judged with it until the removal lands,
-  and the removal lands alone.
+- A branch that adds a role is judged with it. A branch that removes one is judged with it until the removal lands: a
+  branch that holds the removal alone passes, and a dead role beside it is refused.
 
 ## AC-draft-198223-8 — No grant gives a number that a file of another format in the storage states
 
@@ -15441,8 +15443,8 @@ Registry's own. In each case the files lie in the storage and the counter is tha
 - `peps` of `.rst` files, its counter at 9, and `peps/pep-0010.md`: `tessr mint peps "New"` grants `PEP-11`, and
   prints `passed over PEP-10: peps/pep-0010.md states it`; `--plan` prints the same and `would mint PEP-11`. The
   Ledger's counter is then 11 and holds no row for 10;
-- a Markdown Registry of the default template, `0001-a.md` adopted at 1, beside `0002-b.txt` and `0003-c.txt`: the
-  mint grants 4;
+- a Markdown Registry of the template `{n:04}-{title}.md`, `0001-a.md` adopted at 1, beside `0002-b.txt` and
+  `0003-c.txt`: the mint grants 4;
 - a Markdown Registry with no row, declared by hand over `0001-a.rst` and `0002-b.rst` alone: the first mint grants 3;
 - the counter at 9 beside files that state 10 and 12: `--also` with two titles gives 11 and 13;
 - the same numbers are passed over where a draft is given its final id, where an unnumbered file is adopted, and where

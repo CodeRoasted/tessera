@@ -58,28 +58,31 @@ Registry of any format.
 
 ### 2.3. A mint writes the title line of the format
 
-`<id> — <title>` over a line of `=` in `.rst`, and `= <id> — <title>` in `.adoc`. Nothing else is written. A draft
-keeps that first line until it is validated, as in Markdown: an author who needs a header above it adds it afterwards,
-or writes the document by hand and adopts it.
+`<id> — <title>` over a line of `=` in `.rst`, and `= <id> — <title>` in `.adoc`. The line of `=` counts two marks for
+each character from U+1100 up, the dash included. It is never too short for docutils, which takes a longer one, and no
+table of widths is carried. Nothing else is written. A draft keeps that first line until it is validated, as in
+Markdown: an author who needs a header above it adds it afterwards, or writes the document by hand and adopts it.
 
 ### 2.4. A declared role is a Citation
 
 - **`registries.<key>.cite_roles`** lists role names. In a `.rst` file, `` :<role>:`<n>` `` and `` :<role>:`<text>
   <<n>>` `` cite the Entry of number n. The number may be followed by `#` and a fragment, which is not judged.
-- **A role is one Citation.** Its text is not read, so an id written there is no second one. A Provisional id is no
-  number: while it drafts, a document is cited by its id.
+- **A role is one Citation.** Its text is not read, so an id written there is no second one, in any spelling its
+  Registry reads. A Provisional id is no number: while it drafts, a document is cited by its id.
 - **The key is apart from the format**, as it reads the files that cite and not those cited. No rule ties the two.
 - **The number is read as `relaxed` reads one**, under either cite policy, since a role holds no padded token to
   mistake. A number of zeros alone cites nothing.
 - **The boundaries**: one line, and no letter, digit, `_`, `:` or backslash before the first `:`. The name is compared
   with ASCII case ignored, as docutils does.
-- **No rewriter changes a role.** It holds no prefix, so a new prefix leaves it right.
+- **No rewriter changes a role.** It holds no prefix, so a new prefix, whose ids `tessr fix` rewrites, leaves it
+  right.
 - **One role belongs to one Registry**, and the Global registry takes none: a rule across keys, numbered when it is
   built. `:rfc:` is another body's numbering, and is read by nobody who does not declare it.
 - **The drafts propose it on evidence**: the role's name is the prefix, its uses name at least three numbers, and each
   number is an Entry. Otherwise the count is printed and no key is written.
 - **An added role is read from the Judged tree, and a removed one from the Desired state**, as ADR-4.2 rules
-  `cite_separator`. A removal lands alone.
+  `cite_separator`. No refusal asks that a removal land alone: a branch that also breaks a role is refused for that
+  role until the removal has landed.
 
 ### 2.5. No grant gives a number that a file of another format states
 

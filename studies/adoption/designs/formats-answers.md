@@ -25,7 +25,7 @@ proved by a prototype.
 | R7 | Yes | Record 4 names the VS Code extension and the agent plugin; C6 says what the server answers on a role |
 | R8 | Yes | One sentence in the block, where such a Registry stands alone: record 4, C5, design 7 |
 | R9 | Yes | One Citation, the role's. Its text is not read: record 2.4, C6 |
-| R10 | Yes | Record 2.1 for the schema, 2.4 for the rule and for a removal that lands alone. The rule has no number: other drafts add rules too |
+| R10 | Yes | Record 2.1 for the schema, 2.4 for the rule and for a removal (settled again below). The rule has no number: other drafts add rules too |
 | R11 | Yes | `E-KB-RESIDUE`, with two ways out: record 2.2, C5 |
 | R12 | Yes | The last part of C2, and record 2.5: the format with more numbered files, Markdown where they are equal |
 | R13 | Yes | The record of `first-minute` rules `E-DECLARE-FORMAT`, and its list. Ours names it and states no text. The id of that record is not written in ours, since this branch does not hold it: the merge adds it |
@@ -39,3 +39,17 @@ proved by a prototype.
 - **More than the need asks.** `cite_roles` on a Markdown Registry: not followed. The key reads the files that cite, so refusing it takes a rule
   more, and design D needs it if the owner refuses `.rst` storage. The case is out of C6. The five unread suffixes: not followed. The list is
   `first-minute`'s, and two lists would differ for no gain.
+
+# Answers to the tests
+
+The points of `formats-tests.md`, "What cannot be tested as written". No test was touched, and each sentence now says what the tests accept.
+
+| Point | Settled | What would change in a test |
+|---|---|---|
+| 1, C2 | One path: `E-ADOPT-KNOWN`. Two names that state 9: `E-ADOPT-NUMBER-TAKEN`, under a template with a title | Nothing must. Under the fixture's template the code can now be asked, where the test asks for a refusal alone |
+| 2, C3 and C6 | `tessr fix` rewrites the ids of a new prefix; `registry migrate` is out of both, and of record 2.4 | Nothing must. The call of `registry migrate` before `tessr fix` can go, with the docstrings that explain it |
+| 3, C4 | Two marks for the dash, as written. docutils takes a longer line, and no width table is needed: record 2.3 | Nothing |
+| 4, C6 | The clause on `PEP 1` is out: no key reads a space. Record 2.4 keeps the rule for any spelling, and the build of the space owes the test | Nothing |
+| 5, C5 | The location is `registries.<key>` | Can be asked whole, where the test asks for the key |
+| 6, C2 and C7 | The lines are given word for word. A removal beside a dead role is refused for the role: no refusal of its own | The two lines can be asked whole, where the tests ask for counts and ending |
+| 7, C8 | The template is `{n:04}-{title}.md` | Nothing |
