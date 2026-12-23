@@ -44,10 +44,15 @@ build and starts one of the new.
 Each command is answered with its own environment, whichever commands the engine served before: its git, its settings,
 its access to the remote.
 
-Run `tessr` as the account that owns the clone. While your engine runs, `sudo tessr` is refused. After a `sudo tessr`
-that ran first, your own commands can be refused `E-ENGINE-UNREACHABLE`. Run the `next:` line, then your command again.
-It stops root's engine and gives you back the files that it left: `sudo <tessr> system engine stop && sudo chown -R
-"$(id -u):$(id -g)" <git dir>/tessera`, with the two paths filled in.
+Run `tessr` as the account that owns the clone. In your clone, `sudo tessr` is refused `E-ENGINE-UNREACHABLE`, and so is
+`sudo git commit` by the commit hook: run the command without `sudo`.
+
+A container or a CI job can run as root on a checkout of yours. `tessr` serves it there once root's git configuration
+names the checkout in `safe.directory`. While its engine runs, and where it leaves a file in `.git/tessera/` that you
+may not open or write, your own commands are refused `E-ENGINE-UNREACHABLE`. The `next:` line needs none of root's
+rights. It says to wait until that engine has ended. Where a file is in the way, it then sets `.git/tessera/` aside and
+copies back what you may read. If `cp` names `high-water.json` or `doors.json`, your clone has lost that file
+(UGD-15.13).
 
 When a code starts with `E-ENGINE-`, your files are not at fault. Do what its `next:` line says. If the code comes
 back, run `tessr system engine status`, then `tessr system engine stop`: the next command starts a new one. After an

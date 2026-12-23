@@ -168,12 +168,17 @@ two fields more. Without one of them it is refused `E-CLI-USAGE`.
 - `environment` leaves out `PWD`, `OLDPWD`, `SHLVL`, `_`, `GIT_COMMITTER_DATE` and `GIT_INDEX_FILE`: `index_file` names
   the index (UGD-7.3).
 - `GIT_AUTHOR_DATE` dates a signed Ledger act (UGD-17.9.1), and reaches no other git.
-- `GIT_DIR` and `GIT_WORK_TREE`, where they are set, hold the absolute folders that git found.
+- `GIT_DIR` and `GIT_WORK_TREE`, where they are set, hold the absolute folders that git found. A `GIT_DIR` that is not
+  the directory `X-Tessera-Git-Dir` names is refused `E-CLI-USAGE`.
 - `shutdown`, `GET /v1/engine`, `/v1/door` and a knowledge folder's engine run no git. `/v1/door/admit` does.
 
 Two requests are of one environment when both fields are the same, `GIT_AUTHOR_DATE` aside. What the engine remembers
 from a request serves its environment alone, save what depends on content alone, such as the Derived index. It remembers
-the 16 environments that asked last.
+16 environments, and may forget first one that sent a single request or none for 10 minutes. A forgotten one gets the
+same answers, more slowly.
+
+A process that can read `engine.json` and connect to `127.0.0.1` can make the engine run any program with your account's
+rights. A sandbox that must confine a process of your account denies it one of the two.
 
 ## 5. One build per engine
 
@@ -234,8 +239,9 @@ lock that lets one fetch of a Scope run at a time. This covers the lazy fetch's 
 those of `tessr system fetch` and `tessr sync`, once their queued part is done. A side effect queued behind a `check`
 never waits for its scopes.
 
-A lazy fetch that finds a Scope's lock held fetches nothing for it and judges at the store as it stands, which its stamp
-names. `tessr system fetch` and `tessr sync` wait for the lock.
+A lazy fetch that finds a Scope's lock held by its own environment fetches nothing for it and judges at the store as it
+stands, which its stamp names. Held by another environment, it waits for the lock within its 60 s, then fetches. `tessr
+system fetch` and `tessr sync` wait for the lock.
 
 ### 6.3. What a door may call
 
