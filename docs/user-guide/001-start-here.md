@@ -112,7 +112,8 @@ Here it holds a folder `docs/decisions` with only a `README.md` in it, where you
 
    Answer `y` when the repository's numbers are yours to start. In a fork or a copy, answer no: its numbers are given
    elsewhere, and a new Ledger would give them a second time (UG-17.1). You are asked once for each Registry, so again
-   when you declare another one.
+   when you declare another one. Until you answer, `tessr init` still sets up everything else, in a teammate's clone or
+   in CI, and says which Registry waits.
 
    When `main` is protected, the push is refused: land the file through a pull request, then run `git fetch` and
    `tessr init`.
