@@ -774,9 +774,15 @@ A Scope that cannot be fetched is never an error.
   `tessr: notice[scope]: logcraft: the fetch takes longer than a check waits: run tessr system fetch`.
 - After a failure, that fetch skips the Scope for ten minutes, and its notice adds `not fetched again until <time>`.
   `tessr system fetch` and `tessr sync` always try.
-- A tip whose configuration states another schema than your build's is kept out. Its citations are judged at the
-  last readable tip, or stay unverified without one, and the notice names that schema. `tessr system fetch` says
-  `scope logcraft: kept at <tip>: its configuration at <new tip> is schema <n>, which this build does not read`.
+- A tip of an older schema is read and judged as any other when a version of `tessr` on the package index has carried
+  that schema. So you may upgrade `tessr` before the Scope's own repository does.
+- A tip your build cannot read is kept out: its schema is newer than your build's, or older and never released. Its
+  citations are judged at the last readable tip, or stay unverified without one, and the notice names that schema.
+  `tessr system fetch` says `scope logcraft: kept at <tip>: its configuration at <new tip> is schema <n>, which this
+  build does not read`, without `kept at <tip>:` when your clone holds no readable tip.
+- The `next:` of both says what brings a verdict. For a newer schema, it is `upgrade tessr to a build that reads schema
+  <n>, then tessr system fetch`. For an older one, it is `move logcraft's configuration to schema <schema> in its own
+  repository, then tessr system fetch`.
 
 While a Scope is being fetched, a `mint` or a `sync` never waits for it, and a `check` judges at the store as it
 stands, which its stamp names. `tessr system fetch` deletes the store of a Scope your configuration no longer
@@ -813,6 +819,7 @@ tip, with `"scope"` and the stamp's line for that Scope, `scope_stamp`.
   (2.4.1): `verified`, `refused` or `unverified`, and `null` for a Scope your configuration does not declare and for a
   citation in a record file (UGD-8.2), which `check` does not judge.
 - `brief` and `resolve` take a name the same way: `tessr brief "logcraft::desired state"`.
+- A Scope whose tips your build cannot read is refused `E-SCOPE-UNFETCHED`, its `next:` the one of section 2.4.2.
 - A Scope never fetched is refused `E-SCOPE-UNFETCHED`, `next: tessr system fetch`, which a command-line read runs
   once by itself.
 

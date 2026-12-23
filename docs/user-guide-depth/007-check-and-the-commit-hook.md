@@ -874,9 +874,9 @@ The comparison reads the Desired state's `registries.toml` as plain TOML, since 
 
 #### 1.14.2. The history a bump is judged through
 
-This build judges with its own schema alone. In history it also reads every released schema, one that a version of
-`tessr` on the package index has carried. So a bump from a released schema needs no identity baseline: each Citation
-is judged through the history written before the bump, as in any other commit.
+This build judges your tree with its own schema alone. In history, and at the tip of a Scope (UGD-8.2), it also reads
+every released schema, one that a version of `tessr` on the package index has carried. So a bump from a released schema
+needs no identity baseline: each Citation is judged through the history written before the bump, as in any other commit.
 
 - An identity baseline you declared before the bump stays valid, wherever it stands.
 - A document may change beside the bump, and is judged as in any commit. Use it to repair an Entry the new schema
