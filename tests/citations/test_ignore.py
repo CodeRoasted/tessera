@@ -1,7 +1,7 @@
 """The ignore list (ADR-11): AC-122. A finding the project judges a false positive is ignored by name in
 `.tessera/ignore.toml`: the entries that apply are the default branch's list intersected with the judged tree's, or the
 judged tree's own when only the list differs from the default branch; an entry of the judged tree's list beyond its
-findings is stale on a full check; nothing else silences `check`."""
+findings is stale, under `--changed` too where the change makes it so; nothing else silences `check`."""
 
 from __future__ import annotations
 
@@ -128,7 +128,14 @@ def test_ac122_a_branch_that_fixes_the_finding_drops_its_entry(world):
     stale = world.tessr(repo, "check", "--tree", kept)
     assert (stale.code, located(stale)) == (1, [("E-IGNORE-STALE", f"{LIST_FILE}:{ENTRY_LINE}:1")]), stale.err
     changed = world.tessr(repo, "check", "--tree", kept, "--changed")
-    assert (changed.code, changed.err) == (0, ""), ("--changed judges no staleness", changed.err)
+    assert (changed.code, located(changed)) == (1, located(stale)), \
+        ("the commit that clears the finding keeps its entry", changed.err)
+    world.git(repo, "checkout", "-q", "-B", "feature", "main")
+    write_lf(repo / HISTORY, FIXED)
+    world.git(repo, "add", "-A")
+    assert world.git(repo, "diff", "--cached", "--name-only") == HISTORY, "the fix is staged alone"
+    hook = world.tessr(repo, "system", "pre-commit")
+    assert hook.code == 1 and f"error[E-IGNORE-STALE]: {LIST_FILE}:{ENTRY_LINE}:1: " in hook.out, hook.out + hook.err
 
 
 def test_ac122_a_branch_that_drops_the_entry_keeps_the_finding_red(world):
@@ -214,7 +221,7 @@ def test_ac122_a_zero_padded_lookalike_is_ignored_by_its_token_as_written(world,
         [(code, f"{HISTORY}:3:{padded.splitlines()[2].index('DEC-0041') + 1}")], payload
 
 
-def test_ac122_an_entry_matching_nothing_is_stale_on_a_full_check_only(world):
+def test_ac122_an_entry_matching_nothing_is_stale_and_under_changed_in_the_commit_that_made_it_so(world):
     repo = history_repo(world)
     write_lf(repo / HISTORY, "# History\n\nThe former project's numbering is gone.\n")
     world.commit_all(repo, "the quotation removed")
@@ -222,9 +229,11 @@ def test_ac122_an_entry_matching_nothing_is_stale_on_a_full_check_only(world):
     assert (full.code, located(full)) == (1, [("E-IGNORE-STALE", f"{LIST_FILE}:{ENTRY_LINE}:1")]), full.err
     assert "remove the item or lower its count" in full.err, full.err
     assert f"the item ignoring E-CITE-UNKNOWN in {HISTORY}" in full.err, full.err
-    for argv in (("--tree", "HEAD", "--changed"), ("--changed",), ("--tree", "staged", "--changed")):
+    changed = world.tessr(repo, "check", "--tree", "HEAD", "--changed")
+    assert (changed.code, located(changed)) == (1, located(full)), ("this commit made the entry stale", changed.err)
+    for argv in (("--changed",), ("--tree", "staged", "--changed")):
         changed = world.tessr(repo, "check", *argv)
-        assert (changed.code, changed.err) == (0, ""), (argv, "--changed judges no staleness", changed.err)
+        assert (changed.code, changed.err) == (0, ""), (argv, "HEAD holds the stale entry already", changed.err)
 
 
 def test_ac122_an_entry_beyond_its_count_is_stale(world):

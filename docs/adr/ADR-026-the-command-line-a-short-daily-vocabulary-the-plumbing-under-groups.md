@@ -2489,9 +2489,9 @@ section 2.25.8 settles each place below, for a repository adopted through debt's
   `llms.txt`; when that file holds an older finding, the commit hook refuses the commit of what Tessera itself wrote.
 - Section 2.24.5: a teammate who follows `next: tessr setup hooks` meets the hook, and every older finding in a file
   they touch.
-- ADR-8.2's way out for a refused configuration, and its judging of a move to a remote: a configuration change can
-  affect every finding, so `--changed` judges it as the full check does, and every older finding of the tree stops the
-  repair while older findings stop a commit. If they are made not to, the repair is the first commit to need it.
+- ADR-8.2's way out for a refused configuration: no check can judge a base whose configuration is refused, so nothing
+  is old there, and every older finding of the tree stops the repair, in the hook as in CI. Its judging of a move to a
+  remote is stopped by no older finding of a file the commit does not touch.
 - ADR-8.2's no-hidden-finding rule and ADR-22.2's unresolved items show findings, and spans, that were silent: more
   older findings on an adopted repository, never fewer.
 
@@ -3857,8 +3857,8 @@ Every answer has a written form (RUL-164.4).
 
 - **`tessr fix` rewrites inside debt files** as anywhere, each finding with exactly one rewrite, and never inside
   history: the owner pays debt down with it. A rewrite it withholds onto a removed or retired Entry stays withheld in
-  a debt file too. It never writes the configuration, so a file it pays off is `E-DEBT-STALE` at the next full check,
-  whose `next:` removes the entry.
+  a debt file too. It never writes the configuration, so a file it pays off is `E-DEBT-STALE` at the next check,
+  the commit hook's included, whose `next:` removes the entry.
   - *Amended* (built on 2026-12-07; AC-392): **before the first landing, `fix` judges the tree by its
     own first configuration**, as `check --tree worktree` does (ADR-8.2), so a `next: tessr fix` printed before the
     landing does what it says. Its judgement stopped at C1, `E-CONFIG-SOURCE`, and a tree `check` passed got `fix:

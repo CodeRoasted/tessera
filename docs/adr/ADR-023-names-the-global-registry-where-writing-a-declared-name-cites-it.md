@@ -1179,9 +1179,9 @@ order:
     word-run lookup cannot reach; and 8 shorter matches that a longer match across a line ending replaces (N7).
 - **Judging.** One dictionary lookup per name Citation, and **no blame** (section 2.4). Blame dominates the commit
   hook's cold cost (UG-19.2); names add none.
-- **Per commit (the hook, `--changed`).** `--changed` keeps exactly the full check's errors located in the changed
-  files or citing a node whose bytes changed (UG-7.5). A Global entry's node is its declaring row, so the rule
-  reads:
+- **Per commit (the hook, `--changed`).** `--changed` gives exactly the full check's errors the change causes
+  (ADR-8.2), so it judges each Citation of a node the change edits. A Global entry's node is its declaring row, so for
+  names the rule reads:
   - **No declaring row changed.** A name Citation's verdict depends on its name's state in the Ledger, on whether
     the Judged tree declares the name, and on where the Citation stands. A commit that changes no declaring row
     changes none of these outside the files it changes, so the hook matches names in the changed markdown files
