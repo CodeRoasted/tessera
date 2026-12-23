@@ -196,15 +196,13 @@ def skipped_runs(base: int, held: Iterable[int]) -> list[tuple[int, int]]:
     """The numbers an act moves a counter standing at `base` past with no row holding them (ADR-5.2): each number above
     `base` and below the greatest of `held` that `held` does not hold, `tessr mint` never granting it, as runs of
     consecutive numbers, `(first, last)`, ascending."""
-    numbers = set(held)
     runs: list[tuple[int, int]] = []
-    for number in range(base + 1, max(numbers, default=base)):
-        if number in numbers:
-            continue
-        if runs and runs[-1][1] == number - 1:
-            runs[-1] = (runs[-1][0], number)
-        else:
-            runs.append((number, number))
+    free = base + 1
+    # note: the held numbers are walked, never the range: a number may be a timestamp (`202612231507`).
+    for number in sorted({number for number in held if number > base}):
+        if number > free:
+            runs.append((free, number - 1))
+        free = number + 1
     return runs
 
 

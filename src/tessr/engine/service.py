@@ -1218,17 +1218,9 @@ class _Layout:
         the grants were numbered in declares, registries in key order, each one's runs ascending."""
         out: list[dict[str, Any]] = []
         for key, finals in self.finals.items():
-            granted = {number for _, number, fresh in finals if fresh}
-            top = max(granted, default=heads[key].counter)
-            run: list[int] = []
-            for number in range(heads[key].counter + 1, top + 1):
-                if number not in granted:
-                    run.append(number)
-                    continue
-                if run:
-                    out.append({"registry": key, "prefix": self.grants[key][0].registry.prefix, "from": run[0],
-                                "to": run[-1]})
-                    run = []
+            granted = (number for _, number, fresh in finals if fresh)
+            out += [{"registry": key, "prefix": self.grants[key][0].registry.prefix, "from": first, "to": last}
+                    for first, last in converge.skipped_runs(heads[key].counter, granted)]
         return out
 
     def drafted(self) -> list[tuple[_Grant, str, str]]:
