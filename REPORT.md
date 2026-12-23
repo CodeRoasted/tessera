@@ -13,7 +13,7 @@ pass a bad citation there, and it costs no measurable time. It is refused for th
 1. **A bad citation passes in one kind of partial clone, and the wrong record stays** (F1). `main` refuses it.
 2. **A second kind of partial clone is refused with `E-GIT`** where `main` answers (F2).
 3. **The code and its own tests disagree**: 5 of the 84 new tests fail for that reason (F3, F4, F5).
-4. **Six tests that `main` holds fail with this code** and were not updated (F6, F7, F8).
+4. **Eight tests that `main` holds fail with this code** and were not updated (F6, F7, F8).
 5. **A clause of the criterion has no test**, "The source" (F9), and planted faults in other clauses survive (F10).
 
 F1 and F2 are defects of the product. F3 to F8 may each be settled on the side of the code, the test or the contract.
@@ -31,7 +31,7 @@ F1 and F2 are defects of the product. F3 to F8 may each be settled on the side o
 | F5 | new | low | The code lists the kind `scope` as made from texts alone; the test does not. The code looks right: the key is the blob's id. | `pytest tests/registries/test_index_views.py -k read_under_a_cut` (2 fail) |
 | F6 | new | low | The recorded census of git processes is out of date. The change is a gain: `check` starts 4 fewer (staged 19 to 15), `status` 3 fewer. | `pytest tests/measure/test_request_census.py -k with_no_cap_declared` |
 | F7 | new | low | Four tests ask the git door for `HEAD`, which no longer resolves there. | `pytest tests/engine/test_engine_workers.py -k ac249_a_blame_on`; `pytest tests/registries/test_index_history.py -k "every_version or folded_over"` |
-| F8 | new | low | A test of `clear` counts one more `rev-parse` than it allows, `--show-object-format`. | `pytest tests/recovery/test_clear.py -k ac354_the_newest` |
+| F8 | new | low | Two tests count one more git process than they allow, `rev-parse --show-object-format`; a third reads `Service.history_git`, which is gone. | `pytest tests/recovery/test_clear.py -k ac354_the_newest`; `pytest tests/registries/test_converge_removed.py -k "ac338_the_history_read_starts or ac338_the_floor_is_the_newest"` |
 | F9 | new | medium | No test does what the clause "The source" asks: refuse a call that runs an object command in the clone, unless listed with its reason, and one whose answer is used again without asking git. The tests look only at commands that one recorded run happened to start. | read `tests/engine/test_object_view.py` |
 | F10 | new | medium | Fourteen planted faults are caught by none of the tests I ran on them (part 3). | plant one of part 3 |
 | F11 | old | medium | A replace ref still changes an answer: `trees.history_cut` reads `refs/replace/` of the clone. In a clone cut at its Horizon, a harmless one turns `0 findings` into `E-CHECK-LEDGER`, "this repository holds info/grafts", which it does not. It refuses, and never passes. | declare a Horizon, then a Registry whose Ledger is not made; write the Horizon's id in `.git/shallow`; `git replace` a later commit by one of the same tree and parent; `tessr check --tree HEAD` |
@@ -74,6 +74,7 @@ alone on both.
 | `test_engine_workers.py`, `AC-249`, a blame on a request's thread | fails | passes | new, F7 |
 | `test_index_history.py`, 3 tests | fail | pass | new, F7 |
 | `test_clear.py`, `AC-354`, the newest Horizon | fails | passes | new, F8 |
+| `test_converge_removed.py`, `AC-338`, 2 tests | fail | pass | new, F8 |
 | `test_object_view.py`, the strace test | fails | not there | new, F3 |
 | `test_index_views.py`, 4 tests | fail | not there | new, F4 and F5 |
 | `test_check_several_bases.py`, 4 tests, "a base older than its parent" | fail | not there | this machine: git 2.43 names one base before and after, so the fixture says it "proves nothing". With that line off, the 4 pass |
