@@ -154,7 +154,7 @@ tokens would cite proposals 1 to 8, with no finding.** In peps the 1,507 are fil
 - **What it gives**: 3,618 citations, all in two projects of one organisation, 270 of them in generated files. Neither
   project becomes usable by it: mastg needs several folders too, and wstg renumbers, which the promise refuses.
 - **What it costs**: the places of section 6, nine of which this design had missed; a second file in the witness, with
-  a reading of its history; a refusal released one version earlier; a schema bump; and nine criteria's worth of tests.
+  a reading of its history; a refusal released one version earlier; a schema bump; and the tests of seven criteria.
 - **What it risks**: the case at the top of this page. A schema bump does not close it, since after a clear there is no
   configuration left to refuse. No form of the witness that I found closes it, since the older build is the writer.
 - **What saying no costs**: mastg and wstg stay poor. No other piece depends on it.
