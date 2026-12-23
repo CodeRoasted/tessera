@@ -18,6 +18,7 @@ Status: running
 | 4. Sync: 2, 19, 20 | built, main merged: 312 passed, 3 skipped on the 16 files that the merge touches; 830 passed, 2 failed on 44 files before it (the 2 need `pip`, not run on main); with a judge | `epic/numbers--sync-landing` | `3e7e6fca` |
 | 5. Who starts a numbering: the judge's tools | **the search is ready** (`python trials/uniqueness/run.py --src <worktree>/src`; faults to plant in `FAULTS.md`); on main it breaks all six rules. The model is still running its configurations. The verdict waits for `ready for a judge` on `heph/ledger-trust` | `epic/numbers--trust-search`, `epic/numbers--trust-model` | `23308bdd` |
 | 6. The rest of the audits, and group A of the questions | built; `tests/recovery` and two files beside: 293 passed, 2 failed (one wrong test, corrected since); a judge at work, item by item, the renamed default branch first (`c3b1df26`). Built on piece 1a, lands after it | `epic/numbers--audits-build` | `6af0e69e` |
+| 6b. A reset judges by the remote's branch, and by where each document stands today | contract being corrected after its third review; tests being written; no code. Severe, on main today by reading, run on the build of piece 6 and on its contract's code. Contract from `0ea116fe` on, **not** `epic/numbers--audits` past `4c8cb549` | `epic/numbers--reset`, `epic/numbers--reset-tests` | |
 | 7. The guide and the refusals say the same as the code | after 1 to 6 | | |
 | 8. Search further | after 5 | | |
 
@@ -73,7 +74,7 @@ Nothing yet.
 
 ## Defects known and not repaired yet
 
-- **NUMBERS IN USE RELEASED, severe, easy to reach.** `tessr ledger reset` judges by the clone's last fetch: after the team changed a prefix and moved its files, a clone that did not fetch plans both live numbers as `unnumbered`, and its apply releases them for good, exit 0. Run by the judge of piece 6 at `6af0e69e`. The same loss meets an up-to-date clone between a landing that moves files and the next `tessr sync`. Rule: a reset reads the remote's branch, and keeps a number at the place where `check` finds its document. Tests and repair under way in piece 6.
+- **NUMBERS IN USE RELEASED, severe, easy to reach.** `tessr ledger reset` judges by the clone's last fetch: after the team changed a prefix and moved its files, a clone that did not fetch plans both live numbers as `unnumbered`, and its apply releases them for good, exit 0. Run by the judge of piece 6 at `6af0e69e`. The same loss meets an up-to-date clone between a landing that moves files and the next `tessr sync`. Rule: a reset reads the remote's branch, and keeps a number at the place where `check` finds its document. And after a change of file names, it releases the number of a document that has not landed yet. Piece 6b.
 - `remote.origin.pushurl` naming another server than `url`: a purge deletes the ledger on the one and says "nothing landed", reading the other. Rare; older than this work.
 
 - **A number given twice.** (Run on piece 1a, `27581f23`; not tried on main.) The line that a purge prints, `if this purge was a mistake: …`, has no `--floor`: on a remote whose Ledger had been rewound, following it puts back an older head, and the next mint gives a number again. To be repaired in piece 1a.
