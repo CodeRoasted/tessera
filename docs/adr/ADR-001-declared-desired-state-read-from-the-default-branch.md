@@ -95,21 +95,32 @@ about which registries exist, and so about which numbers they own.
 - **A prefix changed again before a Ledger records it leaves no plain text in silence.** A **middle prefix** is one that
   no Registry declares, no Ledger records and no floor holds, and that a Registry the tree still declares, the Global
   registry aside, was given meanwhile. A token in it is read as one in a former prefix of that Registry is (ADR-8.2),
-  except that no rewrite of it is ever offered: no Ledger proves it. It is `E-CITE-STALE`, a Provisional id's and an
-  Entry's own id included, its message naming what gave the Registry that prefix, its `next:` `if it means RULE-1, write
-  RULE-1; if it is no id of dec, write it as code`, with the clause ADR-7.2 gives a text read whole in place of the last
-  one there. In history it is listed.
-  - *Shown by a commit.* A commit of the Judged tree's history, its merged branches included, down to the horizon,
-    declares the prefix under the Registry's key: every token in it counts. The configuration is read for that one key
-    whatever its schema, and a version that does not parse shows nothing.
+  except that no rewrite of it is ever offered: no Ledger proves it. `fix renumber` and `fix confirm` take it as one in
+  a former prefix: the first rewrites it, since a person names the Address. It is `E-CITE-STALE`, a Provisional id's and
+  an Entry's own id included, its message naming what gave the Registry that prefix, its `next:` `if it means RULE-1,
+  write RULE-1; if it is no id of dec, write it as code`, with the clause ADR-7.2 gives a text read whole in place of
+  the last one there. In history it is listed.
+  - *Shown by a commit that has not landed.* A commit that the Judged tree holds and the Default branch's does not, on a
+    merged branch included, declares the prefix under the Registry's key: every token in it counts. So it does where the
+    Default branch's own configuration declares the prefix, no Ledger having recorded it yet, and the Judged tree no
+    longer does. In Local mode a commit on the Default branch has landed, so there the second case alone shows. The
+    configuration is read for that one key whatever its schema, and a version that does not parse shows nothing.
+    - **Why only those.** A repository that tried `ADR` years ago, then chose `DEC`, writes `ADR-12` for another
+      project's record, and `check` passes it. Read down to the horizon, an upgrade would refuse it.
   - *Shown by the uncommitted change.* An uncommitted line that differs from a line of `HEAD`'s version of its file only
-    in the prefix of its citations of one Registry, their numbers and segments kept, shows those tokens, and no other.
-    `tessr fix` leaves such lines when the configuration alone is put back.
-  - **What it cannot see**: such lines committed past the hook; a line reworded as well; a commit that a squash or a
-    rebase removed; a prefix that another Registry has declared since. A line of the Moves file written in a middle
+    in its citations, each one that differs keeping its number, whatever its segments, shows those of its tokens that
+    changed prefix, and no other.
+    `tessr fix` leaves such lines when the configuration
+    alone is put back.
+  - **What it cannot see**: such lines committed past the hook; a line reworded as well, or on which `sync`
+    also wrote a granted id; a commit that a squash or a
+    rebase removed; a prefix that another Registry has declared since; and
+    anything once it has landed. The pull request is refused, its merge commit in CI included, but a Default branch it
+    reached all the same passes, as does every branch made from there. A line of the Moves file written in a middle
     prefix covers nothing, so the break it covered is refused again.
-  - **What it costs.** One listing of the commits that change one file, kept by commit, and each version's prefixes read
-    once. Where it shows none, which is every repository whose prefixes never changed twice, no document is read for it.
+  - **What it costs.** One listing of the commits that change one file, from the Default branch's commit to the Judged
+    tree's, kept by that pair, and each version's prefixes read once. On the Default branch as fetched the listing is
+    empty. Where it shows no middle prefix, no document is read for it.
   - **What breaks if this is wrong.** `DEC` changed to `LAW`, `tessr fix` run, then `LAW` changed to `RULE` or back to
     `DEC`: `LAW-1` cites nothing, and `check` prints `✓ 0 findings`.
 - **One file** (RUL-148). `.tessera/registries.toml` declares the project, its registries, the remote that holds
