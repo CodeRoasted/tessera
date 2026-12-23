@@ -49,6 +49,13 @@ The contract says: "A grant counts from the greatest counter on record: the Ledg
 
 The texts are on `epic/numbers--ledger-docs`; the builder's questions 1, 3 and 4 are answered there.
 
+23:10 UTC, second round, on the repaired build `2f9096d7`. **Refused again, for two defects of the repair itself**, both new: it releases numbers in use.
+
+- A clone that never held the head that a purge deleted takes that for proof, and releases an honest number (DEC-2) of a draft validated but not landed. No race is needed.
+- One validation gives a number that a floor records and an honest one in the same commit; its next commit releases both, though another clone was told the honest one and landed it.
+
+Rule given to the builder: a number is released only on proof that the record holds it for another. Held so far: a run killed at four points between a wrong grant and its release, with a third clone in between; the way back of piece 1a as printed; the bounds on git processes.
+
 ## Order of the Founder, 2026-12-23, night: start nothing new
 
 Finish what is open, push often, then stop. So:
