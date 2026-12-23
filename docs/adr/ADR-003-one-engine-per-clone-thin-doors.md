@@ -802,9 +802,8 @@ client whose own environment names a larger budget waits by that one.
   however many wait. It ends: the queue takes first the environment whose request waits first, so a request that
   comes later adds nothing ahead of it but a mint to a push that was due. An operation that hangs ends nothing and
   sends nothing.
-- **What it does not bound.** A side effect whose own operation holds several
-  Ledger writes that each wait out the budget (a group of mints to several registries, a `sync` of several drafts)
-  can outlast the bound; its client then fails `E-ENGINE-LOST` while the engine serves it, a false alarm the stop and
+- **What it does not bound.** A side effect whose own operation holds several Ledger writes that each wait out the
+  budget (a group of mints to several registries, a `sync` of several drafts) can outlast the bound; its client then fails `E-ENGINE-LOST` while the engine serves it, a false alarm the stop and
   the state read clear. Once a write that retries sends its interim answers, it does not outlast the bound by
   losing races: what stays unbounded is an operation that is long without losing an attempt.
 - **What breaks if this is wrong.** Unbounded, a client waits for ever on an engine that hangs; bounded below the
