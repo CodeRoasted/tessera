@@ -1914,9 +1914,9 @@ def fetch_dependent(build: Callable[[bool], Diagnostic], fetched: bool) -> Diagn
 
 
 REFRESHED = frozenset({"E-CITE-UNKNOWN", "E-ENTRY-UNREGISTERED", "E-RESOLVE-UNKNOWN", "E-CHECK-LEDGER",
-                       "E-SCOPE-UNFETCHED"})
+                       "E-SCOPE-UNFETCHED", "E-DRAFT-CONFLICT"})
 """The findings a lazy fetch answers (ADR-26.2.8, ADR-33.2.3): a number above its Registry's Ledger view, cited, stated
-by a candidate or asked for, a declared Registry with no Ledger in the view, and a read of a scope never fetched."""
+by a candidate, named by a drafted act or asked for, a declared Registry with no Ledger in the view, and a read of a scope never fetched."""
 
 
 def asks_fetch(diagnostics: Iterable[Diagnostic]) -> bool:
@@ -5004,7 +5004,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     if moves.present:
         errors += moves_errors(state, moves, drafted(), judgements)
     if projection.drafted is not None:
-        errors += projection.drafted.errors()
+        said = {told: projection.drafted.errors(told or state.local_mode) for told in (False, True)}
+        errors += [fetch_dependent(lambda told, at=at: said[told][at], fetched) for at in range(len(said[True]))]
     if projection.shielded:
         owners = {owner for _, _, owner in projection.shielded.values()}
         errors = [error for error in errors
