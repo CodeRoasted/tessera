@@ -254,3 +254,13 @@ tessr system fetch --rebuild-marks
 ```
 
 See: [when this clone's High-water file does not read](../../../../docs/user-guide/017-the-ledger.md#6-when-your-clone-seems-confused), [when the Ledger on the remote moves backwards](../../../../docs/user-guide/017-the-ledger.md#5-when-the-ledger-on-the-remote-moves-backwards).
+
+## 31. A purge or a clear deleted the Ledger of a Registry we still declare
+
+The configuration landed while git pushed the deletion. In a clone that holds the old Ledger, the one that ran the command first, pull your Default branch, then plan the reset below. The purge or the clear printed the old head and the counter it recorded. Run the push the plan ends on, or apply the plan. Never push the old head by hand: a Ledger put back below that counter can give a number twice.
+
+```sh
+tessr ledger reset <registry> --plan --include <old head> --floor <recorded counter>
+```
+
+See: [what a purge or a clear asks first](../../../../docs/user-guide/018-recovery-and-leaving.md#1-what-every-red-button-asks), [seeing what a reset would do](../examples/EX-026-tessr-ledger-reset.md#2-see-what-a-reset-would-do-and-its-digest-writing-nothing), [when the Ledger on the remote moves backwards](../../../../docs/user-guide/017-the-ledger.md#5-when-the-ledger-on-the-remote-moves-backwards).
