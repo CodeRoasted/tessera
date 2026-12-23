@@ -808,6 +808,7 @@ KINDS = [("create-directory", {"path": "docs/adr"}, "created directory adr docs/
        ("init-ledger", {"ref": "refs/tessera/alloc/adr"}, "created ledger adr refs/tessera/alloc/adr"),
        ("adopt-ledger", {"ref": "refs/tessera/alloc/adr"}, "adopted into ledger adr refs/tessera/alloc/adr"),
        ("publish-ledger", {"ref": "refs/tessera/alloc/adr"}, "published ledger adr refs/tessera/alloc/adr"),
+       ("put-back-ledger", {"ledger": "0123456789ab" + "c" * 28}, "put back ledger adr at 0123456789ab"),
        ("record-prefix", {"ref": "refs/tessera/alloc/adr"}, "recorded prefix adr refs/tessera/alloc/adr"),
        ("record-start", {"ref": "refs/tessera/alloc/adr"}, "recorded start adr refs/tessera/alloc/adr"),
        ("merge-union", {"path": "docs/risks.md"}, "wrote union merge adr docs/risks.md")]
@@ -815,8 +816,8 @@ KINDS = [("create-directory", {"path": "docs/adr"}, "created directory adr docs/
 
 
 def test_a_convergence_says_each_action_with_a_verb_in_the_past_and_its_plan_with_would() -> None:
-    """ADR-26.2.24.9: an answer holding the seven kinds of action prints the seven lines of the section's table, a verb
-    in the past tense, the thing, the key, then the path or the ref, and no line starting `did `; its plan prints
+    """ADR-26.2.24.9: an answer holding every kind of action prints the seven lines of the section's table and ADR-2.2's
+    for a Ledger put back, a verb in the past tense, the thing, the key, then the path, the ref or the head, and no line starting `did `; its plan prints
     each with `would` and the verb's base form; the two are equal once each `would <verb>` is read for its past
     tense; and the table names every kind the engine makes, so none is printed as its kind."""
     actions = [{"action": kind, "registry": "adr", **where} for kind, where, _ in KINDS]
@@ -827,16 +828,17 @@ def test_a_convergence_says_each_action_with_a_verb_in_the_past_and_its_plan_wit
     assert planned == ["would create directory adr docs/adr", "would create ledger adr refs/tessera/alloc/adr",
                        "would adopt into ledger adr refs/tessera/alloc/adr",
                        "would publish ledger adr refs/tessera/alloc/adr",
+                       "would put back ledger adr at 0123456789ab",
                        "would record prefix adr refs/tessera/alloc/adr",
                        "would record start adr refs/tessera/alloc/adr",
                        "would write union merge adr docs/risks.md"], planned
     past = {"would create ": "created ", "would publish ": "published ", "would record ": "recorded ",
-            "would write ": "wrote ", "would adopt ": "adopted "}
+            "would write ": "wrote ", "would adopt ": "adopted ", "would put back ": "put back "}
     assert [next(done + line[len(would):] for would, done in past.items() if line.startswith(would))
             for line in planned] == ran
     source = Path(converge.__file__).read_text("utf-8") + Path(service.__file__).read_text("utf-8")
     made = set(re.findall(r'Action\("([a-z-]+)"', source)) | set(re.findall(r'\{"action": "([a-z-]+)"', source))
-    assert made == set(CONVERGED) == {kind for kind, _, _ in KINDS}, (sorted(made), sorted(CONVERGED))
+    assert made == {*CONVERGED, "put-back-ledger"} == {kind for kind, _, _ in KINDS}, (sorted(made), sorted(CONVERGED))
 
 
 def test_a_new_ledger_that_numbers_existing_files_says_how_many() -> None:
