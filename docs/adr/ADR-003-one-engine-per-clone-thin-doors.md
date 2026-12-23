@@ -496,14 +496,26 @@ whose request waits first, with every mint that then waits in it.
 
 **Another account**, on Linux and macOS.
 
-- **`sudo` is refused in a clone that is not root's.** Root's command fails `E-ENGINE-UNREACHABLE` where `SUDO_UID`,
-  which `sudo` sets, names another account than root, and where the git directory is not root's. Its `next` is `run it
-  as <account>, without sudo`. It fails once git has named the git directory, before `tessr` runs another git, writes a
-  file or starts an engine. So does the hook of a `sudo git commit`. Under `sudo`, git trusts the clone of the account
-  that `SUDO_UID` names, and runs as root each program that its configuration names, such as `core.fsmonitor`. Any
-  process of that account can write that configuration.
+- **`sudo` is refused in every clone.** Root's command fails `E-ENGINE-UNREACHABLE` where `SUDO_UID`, which `sudo` sets,
+  holds anything but `0`. Its `next` is `run it without sudo`. It fails before `tessr` starts a git, writes a file or
+  starts an engine, and so does the hook of a `sudo git commit`. An engine of root's refuses such a request too, so it
+  never remembers such an environment.
+  - **Why.** With that variable, a git of root's trusts a clone of the account that it names, and runs as root each
+    program that the clone's configuration names, such as `core.fsmonitor`. Any process of that account can write that
+    configuration. Where the clone is root's but its folder is the account's, it can also put a clone of its own at the
+    same path, while the command runs or later.
+  - **What it costs.** A clone that root owns, such as one of `/etc`, is served to a login of root's, not to `sudo`.
 - **Root without `sudo` is served as any account**, as in a container or a CI job that runs as root on a checkout of
   another account. Git itself refuses that clone, unless root's `safe.directory` names it.
+- **For root, git finds the git directory itself.** Git checks the owner of one that it finds, not of one that `GIT_DIR`
+  names. So an engine of root's gives `GIT_DIR` to no git, that of the command included. It starts git in the working
+  tree, in a Scope's store or in an object view (ADR-29.2.5), with `GIT_CEILING_DIRECTORIES` naming the folder above, or
+  git would go up from an empty store to the clone. So git checks the owner at each call, those of the audit and of an
+  early refresh included, whatever stands at the path by then.
+  - Root's command whose `GIT_DIR` is not what git finds from its working tree fails `E-ENGINE-UNREACHABLE`, `next`
+    being `unset GIT_DIR and GIT_WORK_TREE, and run it in the clone's working tree`.
+  - **What it costs.** Root's `safe.directory` must also name each Scope's store that another account made. Where the
+    file system gives root's files to another account, git refuses the views, and `tessr` does not serve root.
 - **An engine of another account is left alone.** While the lock is held and `engine.json` belongs to another account, a
   command fails `E-ENGINE-UNREACHABLE` at once. It sends that engine nothing, and does not stop it. With the lock free,
   the command starts its own engine, which replaces the file. What the account may not open or write under
@@ -581,6 +593,8 @@ inferred.
   and a volume that belongs to root and that a group may write. Git already asks for a `safe.directory` there.
 - Root served with no engine and no file left behind. A mint needs the clone's one writer, so this is a second way to
   run every command. Under `sudo`, the clone's configuration would still name programs that run as root.
+- `sudo` served in a clone of root's. Git would have to start without `SUDO_UID`, so not in the command's environment.
+  Refused everywhere, `sudo` needs neither that nor the owner of the clone, which only a git can find.
 - A `next` that repairs with `sudo`, by a stop of root's engine and a `chown -R`. It runs as root a program that the
   account can write. On a system that lets an account link to a file of root's, it can also give that file away.
 

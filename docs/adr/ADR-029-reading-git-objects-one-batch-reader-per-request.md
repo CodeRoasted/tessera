@@ -338,11 +338,11 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   `info/grafts`, and a `config` of fixed lines: the object format, `core.bare`, `core.longPaths`, and
   `core.attributesFile`, which is `/dev/null`. So git finds there no setting, replace ref, mailmap, `.gitmodules` or
   attribute of the clone.
-- **Git starts in it with an environment of its own.** `GIT_DIR` names the view, and `GIT_OBJECT_DIRECTORY` the store's
-  objects. `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL` and `GIT_ATTR_NOSYSTEM` leave out the files of the system and the
-  user. The engine drops every other variable of the command's (ADR-3.2.2) whose name starts with `GIT_`, save
-  `GIT_ALTERNATE_OBJECT_DIRECTORIES`, which says only where objects are, and those that start with `GIT_TRACE`, which
-  change no answer.
+- **Git starts in it with an environment of its own.** `GIT_DIR` names the view, save for root, whose git starts in the
+  view's folder and finds it there (ADR-3.2.2). `GIT_OBJECT_DIRECTORY` names the store's objects. `GIT_CONFIG_NOSYSTEM`,
+  `GIT_CONFIG_GLOBAL` and `GIT_ATTR_NOSYSTEM` leave out the files of the system and the user. The engine drops every
+  other variable of the command's (ADR-3.2.2) whose name starts with `GIT_`, save `GIT_ALTERNATE_OBJECT_DIRECTORIES`,
+  which says only where objects are, and those that start with `GIT_TRACE`, which change no answer.
 - **Eight commands always run in it**: `blame`, `cat-file`, `diff-tree`, `log`, `ls-tree`, `merge-base`, `rev-list` and
   `show`. The table of git commands (section 2.3) says of each command whether it runs in the view or in the clone. One
   function starts git and reads that table, and it refuses a command that the table does not name. `HEAD` or a branch

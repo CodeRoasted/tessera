@@ -15429,15 +15429,26 @@ that was never allocated.
   that run no git aside. So is one whose `GIT_DIR` names another clone's git directory, and no git starts for it.
 - **A knowledge folder.** With one `XDG_CACHE_HOME`, `find` and `brief` give their own answer there under a foreign
   engine when `LC_ALL`, `TMPDIR` or `HOME` changes. With another, a second engine serves, and gives the same bytes.
-- **`sudo` is refused**, on Linux and macOS, where the test may be root. In a clone of the user's, with no engine
-  running, root's `tessr check`, `tessr mint` and `tessr system engine stop`, with the user's number in `SUDO_UID`, each
-  fail `E-ENGINE-UNREACHABLE` within 1 s, `next` being `run it as <account>, without sudo`. So does the hook of root's
-  `git commit`. No file under the git directory is new or changed by `tessr`, no engine starts, and a program that the
-  clone names in `core.fsmonitor` records no call by `tessr`. A `tessr find` that the native command serves fails so
-  too, with the user's engine running or not. In a clone that root owns, each is served.
+- **`sudo` is refused**, on Linux and macOS, where the test may be root. In a clone of the user's, then in one of
+  root's, with no engine running, root's `tessr check`, `tessr mint` and `tessr system engine stop`, with the user's
+  number in `SUDO_UID`, each fail `E-ENGINE-UNREACHABLE` within 1 s, `next` being `run it without sudo`. So they do with
+  that number plus 4 294 967 296, which git reads as the same account. So does the hook of root's `git commit`. No file
+  under the git directory is new or changed by `tessr`, it starts no engine, and a `git` on `PATH` records no call by
+  it. A `tessr find` that the native command serves fails so too, with the user's engine running or not. An engine of
+  root's, started without `SUDO_UID`, refuses a request that holds it.
 - **Root without `sudo` is served.** With `SUDO_UID` unset, then `0`, and root's `safe.directory` naming the user's
   clone, root's `tessr check` gives its own answer. Without `safe.directory`, it is refused, and leaves no file and no
-  engine.
+  engine. With a `GIT_DIR` that names another git directory than the one of its working tree, it is refused
+  `E-ENGINE-UNREACHABLE`.
+- **A clone put in the place of root's runs nothing.** Root's clone, which cites a fetched Scope, lies in a folder of
+  the user's. Root's `tessr check` and `tessr find` are served there, with `SUDO_UID` unset, once with `GIT_DIR` unset
+  and once with it naming the clone. The user then puts a clone of their own at the same path. In its configuration, and
+  in that of each Scope's store and of each view under its `tessera/`, `core.fsmonitor`, `gpg.program` with
+  `log.showSignature`, a clean filter and `core.sshCommand` name a program that records its calls. It records none while
+  a file of that clone changes and until the engine has stopped for idleness, its audit included. So it is where the
+  clone is replaced between two git of one command. The test fails where the engine starts no git after the exchange.
+  After the same commands under `sudo`, no engine runs. With a Scope's store emptied, no git of root's fetches into the
+  clone.
 - **Another account's engine is left alone**, where the test may use two accounts. With the user's engine running, the
   `tessr check` of root, served as above, fails `E-ENGINE-UNREACHABLE` within 1 s, `found` naming the account of
   `engine.json`. It sends no variable, and the engine goes on. So does a user's command where root's engine runs. With
