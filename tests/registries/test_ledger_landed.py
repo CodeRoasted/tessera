@@ -19,7 +19,7 @@ from support.appending import APPEND
 from support.question import at_a_console
 from support.racing import Raced, raced
 from support.view import ok
-from support.world import Result, run_bounded
+from support.world import Result, command_shim, path_first, run_bounded
 from support.world import write_lf as _write_lf
 
 ALLOC = "refs/tessera/alloc/"
