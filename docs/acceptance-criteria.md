@@ -15335,8 +15335,8 @@ an older commit. The wanted ones come from a clone that holds every object.
   - **Stopped at any moment, it loses nothing.** The line is stopped after each of its commands, and killed while it
     fetches, repacks and moves. The next request's `next:` then repairs the clone. With `origin` out of reach, the line
     fails, and each file under `objects` holds the same bytes.
-  - **It can be read**: with a clone at `/home/ana/shop`, no command of these is longer than 400 characters, and each
-    is a command of git, `cd`, `mkdir` or `mv`.
+  - **It can be read**: in a SHA-1 clone at `/home/ana/shop` that has no multi-pack-index, no line of these holds more
+    than 400 characters of commands, and each command is git, `cd`, `mkdir` or `mv`.
 - **A damaged multi-pack-index**, whose second half, then every byte, is zero, is `E-GIT` or changes no answer. Its
   `next:` repairs the clone, whether git names it or not. So it does, in two turns at most, where an object was also
   taken away or left empty, and, with a git that writes them, for a chain of multi-pack-indexes.
