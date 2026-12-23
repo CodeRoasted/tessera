@@ -203,6 +203,7 @@ class World:
             "HOME": str(root / "home"), "GIT_CONFIG_GLOBAL": str(root / "home/.gitconfig"), "GIT_CONFIG_NOSYSTEM": "1",
             "PATH": f"{root}/bin:/usr/bin:/bin", "PYTHONPATH": f"{root}/site:{src}", "LANG": "C.UTF-8",
             "PYTHONUTF8": "1", "XDG_CACHE_HOME": str(root / "home/.cache"), "TESSR_ENGINE_IDLE_SECONDS": "90",
+            "TESSR_MINT_RETRY_SECONDS": "3",
             "TEAM_FAULT": str(self.fault), "TEAM_REMOTE": str(self.remote), "TEAM_STALE": str(root / "stale.git"),
             "PYTHONDONTWRITEBYTECODE": "1"}
         self.git(root, "init", "-q", "--bare", "r.git")
@@ -219,6 +220,27 @@ class World:
                 self.mounted.append(name)
             self.git(root, "clone", "-q", str(self.remote), name)
             self.names.append(name)
+
+    @classmethod
+    def copy(cls, made: World, root: Path, plant: str, disk: bool) -> World:
+        """`made`, its engines stopped, copied to `root`: each clone draws a clone id of its own there."""
+        world = cls.__new__(cls)
+        cls.close_mounts(root)
+        shutil.rmtree(root, ignore_errors=True)
+        root.mkdir(parents=True)
+        world.root, world.fault, world.remote = root, root / "fault", root / "r.git"
+        world.names, world.log, world.mounted, world.clock = list(made.names), list(made.log), [], made.clock
+        world.base = {name: held.replace(str(made.root), str(root)) for name, held in made.base.items()}
+        for path in made.root.iterdir():
+            if path.name in made.names and disk and cls.mount(root / path.name):
+                world.mounted.append(path.name)
+            shutil.copytree(path, root / path.name, symlinks=True, dirs_exist_ok=True)
+        (root / "site/sitecustomize.py").write_text(SITE + plant)
+        for name in world.names:
+            world.git(name, "remote", "set-url", "origin", str(world.remote), quiet=True)
+            for left in ("engine.json", "engine.lock"):
+                (root / name / ".git/tessera" / left).unlink(missing_ok=True)
+        return world
 
     def _program(self, name: str, text: str) -> None:
         path = self.root / "bin" / name

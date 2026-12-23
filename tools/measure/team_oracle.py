@@ -181,6 +181,11 @@ class Oracle:
         self.limits: Counter = Counter()
         self.purged = False
 
+    KEPT = ("given", "ids", "retired", "ending", "freed")
+
+    def state(self) -> dict:
+        return {name: getattr(self, name) for name in self.KEPT}
+
     # -- assertion 1 ------------------------------------------------------------------------------------------------
     def grant(self, ident: str, token: str, how: str) -> None:
         held = self.given.setdefault(ident, token)
@@ -234,7 +239,7 @@ class Oracle:
         for name in ("refs", "head", "stash", "shared"):
             if getattr(before, name) != getattr(after, name):
                 raise Broken(2, f"moved-{name}", f"{name} {getattr(before, name)!r} -> {getattr(after, name)!r} {said}")
-        staging = ran.argv[1:3] in (["registry", "move"], ["setup", "clear"])  # `git mv`, and ADR-13.2
+        staging = ran.argv[1:3] in (["registry", "move"], ["setup", "clear"])  # AC-131, ADR-13.2
         if before.index != after.index and not staging:
             raise Broken(2, "index", f"the staged tree changed {said}")
         if lost := lost_lines(before.files, after.files):
@@ -317,6 +322,9 @@ class Oracle:
             if (path, str(number)) in located:
                 self.counts["wrong citations refused"] += 1
                 continue
+            if "-draft-" in ident and rest:
+                self.limits["a draft's section keeps no identity (ADR-34.2.11.1)"] += 1
+                continue
             if ident in self.retired | self.ending or ident in unbound:
                 self.counts["wrong citations of an ended document"] += 1
                 continue
@@ -363,6 +371,9 @@ class Oracle:
                      f"which is {marker or 'nothing'}, by {' '.join(ran.argv)}")
             if state == "held" and self.meant(old, *was[label][1:]) == ("held", wanted):
                 raise Broken(3, "rewritten-wrong", broke)
+            if "-draft-" in was[label][1]:
+                self.limits["a draft's section keeps no identity (ADR-34.2.11.1)"] += 1
+                continue
             head = Tree(committed(self.world, clone, "HEAD"))
             line = next((at for where, at, name, _, one, more in head.cites()
                          if where == path and name == label and (one, more) == was[label][1:]), None)
@@ -373,7 +384,8 @@ class Oracle:
 
     # -- assertion 6 ------------------------------------------------------------------------------------------------
     def sound(self, ran, slack: float = 0.0, full: bool = False) -> None:
-        if full and ("[Errno 28]" in ran.text or "No space left" in ran.text):
+        if full and any(
+                said in ran.text for said in ("[Errno 28]", "No space left", "No usable temporary directory")):
             self.limits["known: a full disk answers E-ENGINE-INTERNAL"] += 1
             return
         if "Traceback (most recent call last)" in ran.text:

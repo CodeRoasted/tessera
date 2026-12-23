@@ -31,8 +31,8 @@ WEIGHTS = {
     "mint": 13, "mint_many": 3, "mint_draft": 5, "draft_start": 5, "validate": 8, "sync": 9, "sync_plan": 3,
     "retire": 4, "retire_now": 2, "supersede": 3, "restore": 3, "restore_now": 1, "relink": 4, "adopt": 4,
     "adopt_draft": 2, "fix": 6, "shift_fix": 14, "renumber": 5, "confirm": 3, "check": 8, "status": 4, "fetch": 3, "hooks": 1,
-    "engine_stop": 1, "index_rebuild": 1, "move_registry": 1, "reset": 1, "purge": 1, "clear": 0.5, "configure": 1,
-    "follow_check": 6, "race": 5, "compare": 2,
+    "engine_stop": 1, "index_rebuild": 1, "move_registry": 1, "reset": 2, "purge": 2, "clear": 1, "configure": 1.5,
+    "follow_check": 6, "race": 5, "compare": 1, "clash": 7,
 }
 FAULTABLE = {"mint", "mint_many", "mint_draft", "draft_start", "validate", "sync", "retire", "retire_now", "supersede",
              "restore", "restore_now", "relink", "adopt", "adopt_draft", "fix", "shift_fix", "renumber", "confirm", "check",
@@ -42,7 +42,7 @@ SHARING = {"mint", "mint_many", "validate", "sync", "retire_now", "restore_now",
 
 
 def draw_fault(r: random.Random, op: str, disk: bool) -> dict:
-    kinds = ["step"] * 5 + (["git"] * (6 if op in SHARING else 1)) + (["disk"] * 2 if disk else [])
+    kinds = ["step"] * 5 + ["git"] * (6 if op in SHARING else 0) + (["disk"] * 2 if disk else [])
     kind = r.choice(kinds)
     if kind == "disk":
         return {"kind": "disk", "kb": r.choice([0, 0, 4, 8, 12, 16, 24, 40, 80])}
@@ -50,21 +50,34 @@ def draw_fault(r: random.Random, op: str, disk: bool) -> dict:
         mode = r.choices(["kill", "killall", "client", "full", "fullonce", "edit"], [6, 3, 1, 3, 2, 3])[0]
         return {"kind": "step", "mode": mode, "k": r.randint(1, r.choice([6, 15, 30, 60]))}
     mode = r.choices(["fail", "lost", "liar", "stale", "mute", "moved", "slow", "hang", "stop", "stopafter"],
-                     [2, 4, 3, 3, 1, 5, 1, 1, 3, 3])[0]
+                     [2, 4, 3, 3, 2, 5, 2, 2, 3, 3])[0]
     word = {"liar": "push", "moved": r.choice(["push", "push", "fetch"]), "stale": "fetch", "mute": "fetch",
             "hang": r.choice(["fetch", "push"])}.get(mode) or r.choice(["push", "push", "fetch"])
-    nth = r.choice([0, 1]) if mode in ("stale", "liar", "mute") else r.choice([1, 1, 1, 2, 3])
+    nth = r.choice([0, 1]) if mode in ("stale", "liar", "mute") else r.choice([1, 1, 1, 1, 1, 2])
     return {"kind": "git", "mode": mode, "word": word, "nth": nth}
 
 
-def draw_case(seed: str, length: tuple[int, int], faults: float, weights: dict[str, float]) -> dict:
+SETTINGS = 8
+"""How many ready teams there are: the case's `setting` names the one it starts from, `(setting % 2) + 2` clones."""
+
+
+def setting_case(number: int) -> dict:
+    """The steps that make one ready team: documents of every registry, sections, items, citations, all landed; every
+    other pair also holds the registry `tmp`, which a purge ends."""
+    r = random.Random(f"setting {number}")
+    ops = ["mint_dec", "mint_spc", "mint_spc", "mint_log", *(["declare", "mint_tmp"] if number % 4 > 1 else []),
+           *["section_add"] * 7, "item_add", "item_add", *["cite"] * 4, "commit", "land"]
+    return {"seed": f"setting:{number}", "clones": number % 2 + 2, "disk": False,
+            "steps": [{"op": op, "c": 0, "r": r.getrandbits(30)} for op in ops]}
+
+
+def draw_case(seed: str, length: tuple[int, int], faults: float, weights: dict[str, float], long: float = 0.15) -> dict:
     r = random.Random(seed)
-    clones, disk = r.choice([2, 2, 3]), r.random() < 0.35
-    steps = [{"op": op, "c": 0, "r": r.getrandbits(30)} for op in
-             ("mint", "mint", "write", "section_add", "section_add", "item_add", "cite", "cite", "commit", "land")]
-    names, weigh = list(weights), list(weights.values())
+    setting = r.randrange(SETTINGS)
+    clones, disk = setting % 2 + 2, r.random() < 0.3
+    steps, names, weigh = [], list(weights), list(weights.values())
     holder = 0
-    for _ in range(r.randint(*length)):
+    for _ in range(r.randint(*length) * (3 if r.random() < long else 1)):
         if r.random() < 0.45:
             holder = r.randrange(clones)
         op = r.choices(names, weigh)[0]
@@ -72,8 +85,8 @@ def draw_case(seed: str, length: tuple[int, int], faults: float, weights: dict[s
         if op in FAULTABLE and r.random() < faults:
             step["fault"] = draw_fault(r, op, disk)
         steps.append(step)
-    return {"seed": seed, "clones": clones, "disk": disk, "hooks": [r.random() < 0.35 for _ in range(clones)],
-            "steps": steps}
+    return {"seed": seed, "setting": setting, "clones": clones, "disk": disk, "compare": r.random() < 0.35,
+            "hooks": [r.random() < 0.35 for _ in range(clones)], "steps": steps}
 
 
 class Doc:
@@ -120,19 +133,22 @@ class Doc:
 class Team:
     """One case as it runs: the world, its oracle, and one method for each step, `do_<op>`."""
 
-    def __init__(self, case: dict, root, plant: str = "", src=None):
+    def __init__(self, case: dict, root, plant: str = "", src=None, ready: Team | None = None):
+        """`ready`, the team of the case's setting, is copied when given; without it the clones start empty."""
         self.case = case
-        self.world = World(root, case["clones"], plant, case["disk"], CONFIG, **({"src": src} if src else {}))
+        self.world = (World.copy(ready.world, root, plant, case["disk"]) if ready
+                      else World(root, case["clones"], plant, case["disk"], CONFIG, **({"src": src} if src else {})))
         self.oracle = Oracle(self.world)
         self.done, self.hits, self.notes = Counter(), Counter(), Counter()
         self.planned = Counter()
         self.serial = Counter()
         self.unowned: set[str] = set()
-        self.unhooked = set()
         self.tables = {"dec", "spc", "log"}
-        self.fault = None
-        self.mark = ""
-        self.unfaulted = True
+        self.fault, self.at = None, 0
+        if ready:
+            for name, held in ready.oracle.state().items():
+                setattr(self.oracle, name, type(held)(held))
+            self.serial, self.tables = Counter(ready.serial), set(ready.tables)
 
     # -- plumbing ---------------------------------------------------------------------------------------------------
     def fresh(self, letter: str) -> str:
@@ -203,7 +219,7 @@ class Team:
         if fault:
             self.disarmed(c, fault, extra)
         after = Snapshot(self.world, c)
-        slack = 30.0 if fault and fault["kind"] == "git" and fault["mode"] in ("hang", "slow") else 0.0
+        slack = 30.0 if fault and fault["kind"] == "git" else 0.0  # a mint retries 30 s and 8 times (UG-17.2)
         full = bool(fault) and (fault["kind"] == "disk" or fault.get("mode") in ("full", "fullonce"))
         self.oracle.sound(ran, slack, full)
         self.reported(c, ran, after)
@@ -362,15 +378,22 @@ class Team:
         self.oracle.counts["recoveries judged"] += 1
 
     def goes_on(self, c: str, when: str) -> None:
+        """A mint passes, or passes again after the `next:` lines of its refusals, 5 of them at most in all."""
         if self.conflicted(c) or "dec" not in self.tables:
             return
-        token = self.fresh("t")
-        ran = self.run(c, "mint", "dec", f"Goes on {token}")
-        said = "/".join(sorted(set(ran.codes)))
-        _, steps, why = self.follow(c, ran)
-        if why:
-            raise Broken(4, f"stuck-{said}", f"{when}: a mint is refused {said}, and its next: lines end in "
-                                             f"{why!r} after {steps} steps: {ran.text[-900:]}")
+        taken, said = 0, []
+        while True:
+            ran = self.run(c, "mint", "dec", f"Goes on {self.fresh('t')}")
+            if not ran.rc:
+                break
+            said.append("/".join(sorted(set(ran.codes))))
+            _, steps, why = self.follow(c, ran, 5 - taken)
+            taken += steps
+            if why or taken >= 5 or not steps:
+                raise Broken(4, f"stuck-{said[-1]}", f"{when}: a mint is refused {said}; after {taken} steps: "
+                                                     f"{why or 'refused again'}: {ran.text[-900:]}")
+        self.oracle.counts["mints that passed after a fault"] += 1
+        self.oracle.counts["mints that needed next: lines"] += bool(taken)
 
     # -- steps: documents -------------------------------------------------------------------------------------------
     def pick(self, c: str, r: random.Random, with_sections: int = 0) -> Doc | None:
@@ -599,16 +622,16 @@ class Team:
             else:
                 self.git(c, "add", "--", path)
 
-    def joined(self, c: str, r: random.Random, code: int, kind: str) -> None:
+    def joined(self, c: str, r: random.Random, code: int, kind: str, settle: bool = False) -> None:
         """After a merge, a rebase, a pick or a revert: a conflict is settled, given up, or left standing a while."""
         if not code and not self.merging(c):
             self.done[f"{kind} done"] += 1
             return
         if not self.merging(c):
             return
-        way = r.random()
+        way = 0.0 if settle else r.random()
         self.done[f"{kind} in conflict"] += 1
-        if way < 0.45:
+        if way < 0.65:
             for _ in range(6):
                 self.settle(c, r)
                 if kind == "merge":
@@ -735,6 +758,21 @@ class Team:
 
     def title(self, r: random.Random) -> str:
         return f"{r.choice(['Use', 'Keep', 'Drop the', 'Why we'])} {self.fresh('t')}"
+
+    def do_mint_dec(self, c, r):
+        self.run(c, "mint", "dec", self.title(r))
+
+    def do_mint_spc(self, c, r):
+        self.run(c, "mint", "spc", self.title(r))
+
+    def do_mint_log(self, c, r):
+        self.run(c, "mint", "log", self.title(r))
+
+    def do_mint_tmp(self, c, r):
+        self.run(c, "mint", "tmp", self.title(r))
+
+    def do_declare(self, c, r):
+        self.do_configure(c, random.Random(0), True)
 
     def do_mint(self, c, r):
         return self.run(c, "mint", self.key(r), self.title(r))
@@ -953,11 +991,44 @@ class Team:
             self.notes[f"check, its next: lines followed, {'/'.join(sorted(set(ran.codes)))}: {why}"] += 1
 
     def alone(self, c: str) -> bool:
-        """`c` on a clean main that is the remote's, for a change of configuration that lands at once."""
-        if self.merging(c) or self.ask(c, "status", "--porcelain"):
+        """`c` on a clean main that is the remote's, its work committed aside first, for a change that lands at once."""
+        if self.merging(c):
             return False
+        if self.ask(c, "status", "--porcelain"):
+            if self.current(c) in ("main", ""):
+                self.git(c, "switch", "-q", "-c", f"{c}-{self.fresh('b')}")
+            self.git(c, "add", "-A")
+            self.git(c, "commit", "-qm", "Work put aside", "--no-verify")
         self.git(c, "fetch", "-q", "origin")
         return not (self.git(c, "switch", "-q", "main") or self.git(c, "reset", "-q", "--hard", "origin/main"))
+
+    def do_clash(self, c, r):
+        """Two clones change one document at one place; one lands, the other takes it in and settles the conflict."""
+        other = r.choice([name for name in self.world.names if name != c])
+        if not self.alone(c) or not self.alone(other):
+            return
+        self.git(c, "switch", "-q", "-c", f"{c}-{self.fresh('b')}")
+        ways = [self.do_section_insert, self.do_section_insert, self.do_section_rename, self.do_section_add,
+                self.do_section_body, self.do_item_shift, self.do_section_remove, self.do_section_swap]
+        seed, ours = r.getrandbits(30), r.choice(ways)
+        theirs = ours if r.random() < 0.7 else r.choice(ways)
+        for name, way in ((c, ours), (other, theirs)):
+            way(name, random.Random(seed))
+            if r.random() < 0.6:
+                self.do_cite(name, random.Random(seed))
+            if r.random() < 0.7:
+                self.run(name, "fix")
+            self.git(name, "add", "-A")
+            self.git(name, "commit", "-qm", f"One side of a clash, in {name}", "--no-verify")
+        if self.git(other, "push", "-q", "origin", "HEAD:main"):
+            return
+        self.git(c, "fetch", "-q", "origin")
+        kind = r.choice(["merge", "merge", "rebase", "cherry-pick"])
+        code = self.git(c, *{"merge": ("merge", "-q", "--no-edit"), "rebase": ("rebase", "-q"),
+                             "cherry-pick": ("cherry-pick",)}[kind], "origin/main")
+        self.joined(c, r, code, kind, True)
+        self.check(c)
+        self.check(c, "HEAD")
 
     def configure(self, c: str, change) -> bool:
         if not self.alone(c):
@@ -968,9 +1039,9 @@ class Team:
         self.git(c, "commit", "-qm", "Change the configuration", "--no-verify")
         return not self.git(c, "push", "-q", "origin", "HEAD:main")
 
-    def do_configure(self, c, r):
+    def do_configure(self, c, r, declare: bool = False):
         """A registry `tmp` arrives; or a policy changes."""
-        if "tmp" not in self.tables and r.random() < 0.7:
+        if "tmp" not in self.tables and (declare or r.random() < 0.7):
             if self.configure(c, lambda text: text.rstrip("\n") + "\n" + TEMPORARY):
                 self.tables.add("tmp")
                 self.done["a registry declared"] += 1
@@ -1108,7 +1179,7 @@ class Team:
             for name in judged:
                 self.git(name, "fetch", "-q", "origin")
             tips = self.ask(fresh, "for-each-ref", "--format=%(objectname)", "refs/remotes/origin").split()
-            for tip in sorted(set(tips))[:3]:
+            for tip in random.Random(self.case["seed"]).sample(sorted(set(tips)), min(2, len(set(tips)))):
                 said = {name: self.verdict(name, tip) for name in judged}
                 self.oracle.counts["trees judged by every clone"] += 1
                 if len(set(said.values())) > 1:
@@ -1131,11 +1202,17 @@ class Team:
                 shutil.rmtree(world.root / name, ignore_errors=True)
 
     # -- the whole case ---------------------------------------------------------------------------------------------
-    def play(self) -> None:
-        for name, hooked in zip(self.world.names, self.case["hooks"]):
-            if hooked:
-                self.run(name, "setup", "hooks")
+    def prepare(self) -> None:
+        """The steps of a setting, in clones that hold nothing yet; the engines are stopped at the end."""
         self.run("a", "setup", "converge")
+        self.steps()
+        for name in self.world.names:
+            self.git(name, "fetch", "-q", "origin")
+            self.git(name, "merge", "-q", "--ff-only", "origin/main")
+            self.run(name, "status")
+            self.world.t(name, "system", "engine", "stop")
+
+    def steps(self) -> None:
         for at, step in enumerate(self.case["steps"]):
             self.at = at
             self.world.clock += 61
@@ -1148,12 +1225,18 @@ class Team:
             getattr(self, f"do_{step['op']}")(clone, random.Random(step["r"]))
             self.fault = None
             self.done[step["op"]] += 1
+
+    def play(self) -> None:
+        for name, hooked in zip(self.world.names, self.case["hooks"]):
+            if hooked:
+                self.run(name, "setup", "hooks")
+        self.steps()
         self.at = len(self.case["steps"])
         for name in self.world.names:
             self.check(name, "worktree")
-            self.check(name, "HEAD")
             self.oracle.learn(self.tree(name), f"the working tree of {name}", self.unowned)
-        self.do_compare(self.world.names[self.case["steps"][-1]["r"] % len(self.world.names)], random.Random(0))
+        if self.case["compare"]:
+            self.do_compare(self.world.names[0], random.Random(0))
         self.oracle.recorded()
 
 
