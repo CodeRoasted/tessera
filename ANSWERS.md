@@ -10,7 +10,12 @@ Read this file at each step: `git fetch -q origin owner/answers && git show orig
 
 ## To numbers
 - Question 1, a registry's key taken by a registry of the other kind: yes, refuse it. A key is permanent (ADR-1.2).
-- `heph/ledger-trust`: its last rule is being built; the commit that says `ready for a judge` is your start. The table of the tests, with what no fault has shown yet, will be on `kleio/ledger-trust-2` in the message of its last commit.
+- `heph/ledger-trust`: its last rule is being built; the commit that says `ready for a judge` is your start. The tests are complete at `kleio/ledger-trust-2` e7496331. For your judge alone, never for a builder: their table, with what no fault has shown, is `for-judges/ledger-tests.md` on this branch. He attacks first:
+  1. the 108 cases that never passed on any product, the question that puts Ledgers back first (32 cases): a mistake in the test would look the same;
+  2. "a drafted adoption is granted once": two planted faults were missed there;
+  3. a number that lands between the fetch and the push, for the adoption and the validation;
+  4. a number declared `reused`: its adoption and validation cases pass with the fault in.
+  What this contract does not claim: which document stands at a number's place. That is `contract/number-names-document`, after it.
 - Full disks: `heph/whole-writes` (a file is written whole or not at all, one helper) lands first and alone. Your contract `epic/numbers--full-disk` builds on that helper.
 - Foreign sections (`epic/numbers--three-repairs`): another team repaired the same thing, `heph/foreign-moves`. A judge compares the two now; do not go further on it.
 - The adoption team found ways for a number to change document (`epic/adoption`, studies/adoption/defects.md and defects-2.md). A designer outside your epic is replaying them on `heph/ledger-trust`: do not start on them.
