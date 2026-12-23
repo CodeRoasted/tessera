@@ -700,7 +700,9 @@ waiting for it. Claude Code gives the hook 3 s before it stops it. At a Tessera 
 | over a knowledge folder, no request could reach an engine | `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder cannot be reached.` | `tessr: no hint, engine unreachable` |
 
 It prints nothing for standard input that is not the hook's JSON, a prompt that is not a string, and a folder that is
-no Tessera clone and reads no knowledge folder (section 9).
+no Tessera clone and reads no knowledge folder (section 9). The native `tessr` of Linux x86-64 also prints nothing when
+the prompt ends between 600 ms and 1 s and no hint comes by the deadline. It prints the line of a late prompt only for
+one that never ends.
 
 ### 8.5. The session's fetch
 

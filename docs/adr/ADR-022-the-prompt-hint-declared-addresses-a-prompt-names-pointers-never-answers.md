@@ -764,7 +764,7 @@ clones per case, the first prompt meets three such answers:
   | over a knowledge folder, no engine served before the deadline | `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder is starting.` | `tessr: no hint, engine starting` |
   | over a knowledge folder, no request could reach an engine | `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder cannot be reached.` | `tessr: no hint, engine unreachable` |
   | the door itself reached its first line past the deadline, and had not waited for the engine | `tessr system hint: no hint for this prompt: tessr took more than 1 000 ms to start on this machine.` | `tessr: no hint, slow start` |
-  | the door still waited for the end of its standard input 600 ms or more after its process's creation, and no hint came by the deadline; it takes the place of any other line here (ADR-3.2.1.1; decided, not built) | `tessr system hint: no hint for this prompt: the whole prompt did not reach tessr in time.` | `tessr: no hint, prompt came late` |
+  | the door still waited for the end of its standard input 600 ms or more after its process's creation, and no hint came by the deadline; it takes the place of any other line here, and the native command prints it only when that input never ends (ADR-3.2.1.1; decided, not built) | `tessr system hint: no hint for this prompt: the whole prompt did not reach tessr in time.` | `tessr: no hint, prompt came late` |
 
   The door still exits 0, writes nothing to standard error and never prints a `decision`. It still prints nothing
   for standard input that is not the hook's JSON, a prompt that is not a string, and a folder that is no Tessera

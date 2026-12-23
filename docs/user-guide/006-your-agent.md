@@ -151,7 +151,7 @@ What to know about it:
   fetched its ledgers it names no Address, and its line names `tessr system fetch`. While tessr is still reading the
   tree's documents, after a fresh clone or a large edit, matches by name or title may be missing. When no hint comes,
   one line says why: the engine is starting, it did not answer within one second, it cannot be reached, it refused the
-  prompt, or the prompt itself came late (UGD-6.8.4).
+  prompt, or the prompt itself came late. In one rare case no line comes (UGD-6.8.4).
 - In a clone that never fetched its ledgers, the session's start fetches them once from the clone's own remote, in the
   background and with no credential prompt, and says so; until it ends, the hint answers `unfetched` (UGD-6.8.5).
 - The note holds at most 5 items and 1,024 bytes.
