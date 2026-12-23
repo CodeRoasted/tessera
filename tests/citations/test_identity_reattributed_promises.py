@@ -12,6 +12,7 @@ REWRITTEN = PLAN.replace("for naming.", "for how names are chosen.")
 
 def refused(world, repo: Path) -> list[tuple[str, str]]:
     checked = world.tessr(repo, "check", "--tree", "HEAD", "--json")
+    assert checked.code in (0, 1), f"no verdict, exit {checked.code}: {checked.out}"
     return [(error["code"], error["location"]) for error in checked.json()["errors"]]
 
 
