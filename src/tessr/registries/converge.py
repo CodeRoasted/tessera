@@ -241,8 +241,8 @@ def removed_rows(git: Git, index: DerivedIndex, registry: Registry, base: str, h
     that stated it, its blob that path's in the first parent of the removing commit, the commit recorded
     (`Row.removed_by`). A number `base` itself still states is removed by the adopted tree, a removal no commit holds
     yet: its locator and blob are `base`'s. A file registry records none: its history's rows would need every past
-    version of its file parsed. In a clone whose history down to the horizon is shallow, or cut by info/grafts or a
-    replace ref, refuses `E-RESOLVE-SHALLOW`. A number above `floor` that history gave two documents across a gap
+    version of its file parsed. In a clone whose history down to the horizon is shallow, or cut by info/grafts,
+    refuses `E-RESOLVE-SHALLOW`. A number above `floor` that history gave two documents across a gap
     refuses `E-HISTORY-NUMBER`, whatever the adopted tree holds (RUL-159.4); one at or below it the floor already
     refuses."""
     if registry.is_file:
