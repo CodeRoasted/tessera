@@ -1,6 +1,6 @@
 # Red tests for the audit's findings 13 to 30 and a to g
 
-Judged: `origin/main` at `eac7a81`, Linux, Python 3.13. The findings are those of `REPORT.md` on
+Judged: `origin/main` at `eac7a81` (the tests again at `1c8aa0b`), Linux, Python 3.13. The findings are those of `REPORT.md` on
 `origin/claude/adr-25-38-audit-qqdw5p`, table 1 (13 to 30) and section 2 (a to g). No product code is changed.
 
 **Result: 54 new test cases and one amended, all red.** 24 of the 25 findings have a test. Finding f has none: only the
@@ -85,12 +85,24 @@ Each decision takes the simplest rule that keeps a promise the records already m
 
 ## 5. Verified
 
-- **Every new test is red**, run in three groups, then the changed file alone:
-  `python3 -m pytest -q -p no:cacheprovider --tb=no <files>` → `12 failed`, `12 failed`, `23 failed`;
-  `tests/registries/test_adoption_debt.py` → `2 failed, 8 passed`, the 8 being the tests it already held.
-- **Layout and references:** `tests/system/test_layout.py tests/system/test_criteria_coverage.py` → `82 passed`.
+- **Every new test is red**, run with `python3 -m pytest -q -p no:cacheprovider --tb=no <files>` in a throwaway merge of
+  this branch into `main` at `1c8aa0b`, which moved while this was written (guides and records, no code):
+
+  | Files | Result |
+  |---|---|
+  | `test_reset_other_registry.py`, `test_names_plan_remote.py`, `test_adoption_debt.py` | `9 failed, 8 passed`, the 8 being the tests the last file already held |
+  | `test_cli_next_from_folder.py` | `11 failed` |
+  | `test_service_bytes.py` | `9 failed` |
+  | `test_find_counts.py`, `test_declare_scope.py`, `test_detect_in_flight.py`, `test_clear_own_hook.py` | `9 failed` |
+  | `test_kbservice_scopes.py` | `6 failed` |
+  | `test_lsp_served.py` | `6 failed` |
+  | `test_scopes_next.py` | `4 failed` |
+  | `test_find_order.py` | one failure, the amended test; its other tests pass |
+
+- **Layout and references**, in the same merge: `tests/system/test_layout.py tests/system/test_criteria_coverage.py` →
+  `82 passed`.
 - **Lint:** `ruff check src tests tools ci`, at the pinned 0.17.3 → `All checks passed!`
-- **`tessr check`**, in a throwaway clone of the branch behind a local bare copy, this report included →
+- **`tessr check`**, in the same merge, this report included →
   `✓ 0 findings`.
 - **Controls:** a and c are green when the link or the late folder is taken away; 14 is green when `tessr system fetch`
   is run before the second export; 25's refusal is given when the headings are not nested.
