@@ -11,7 +11,7 @@ Status: running
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 1a. Nine repairs of what deletes or loses | judged, every repair kept; six last repairs with a fresh builder (Local mode in one transaction, the way back after a purge or a clear, the clear's plan), their contract and tests nearly complete; then the judge again | `epic/numbers--repairs-nine`, `epic/numbers--repairs-nine-build` | |
+| 1a. Nine repairs of what deletes or loses | built (`37110201`); whole suite at `17445897` (run 51441004875): 4 failed; one repaired in the code, one test file bounded, two tests with their tester; the judge at work again; then main merged and the suite once more | `epic/numbers--repairs-nine`, `epic/numbers--repairs-nine-build` | |
 | 1b. The race of a clear or a purge with a landing | contract accepted but for two edits; no tests, no code. **Lands only after the ledger contract:** putting a Ledger back beside its floor gives a number twice on today's code | `epic/numbers--race` | |
 | 2. Three repairs of what falsifies | **closed, outside this epic**: two landed (#394); for the foreign sections the owner's judge chose `claudia/foreign-moves`, now a pull request. Ours (`epic/numbers--three-repairs`) is dropped, nothing of it lands | | |
 | 3. A granted draft survives a full disk | contract final (`3f126f6e`), three cases asked by the owner being added. Criteria 1 and 4 are built on `heph/whole-writes`, with its judge, and land first; ours are 2 (a stopped sync or validation is finished by the next), 3 (`E-MINT-WRITE`) and 5 (the High-water mark): a builder on them, over that helper | `epic/numbers--full-disk-build` | |
@@ -116,7 +116,10 @@ Trial merge at `6af0e69e` with `44e941ef`; seven files conflict. In `recovery/re
 ## Defects known and not repaired yet
 
 - **NUMBERS IN USE RELEASED, severe, easy to reach.** `tessr ledger reset` judges by the clone's last fetch: after the team changed a prefix and moved its files, a clone that did not fetch plans both live numbers as `unnumbered`, and its apply releases them for good, exit 0. Run by the judge of piece 6 at `6af0e69e`. The same loss meets an up-to-date clone between a landing that moves files and the next `tessr sync`. Rule: a reset reads the remote's branch, and keeps a number at the place where `check` finds its document. And after a change of file names, it releases the number of a document that has not landed yet. Piece 6b.
-- `remote.origin.pushurl` naming another server than `url`: a purge deletes the ledger on the one and says "nothing landed", reading the other. Rare; older than this work.
+- **A remote with two addresses, handed off** (not begun: the Founder's order came with it). `remote.origin.pushurl` names the primary and `url` a mirror that is behind.
+  - The mint, run by the lead on `3e7e6fca`: `DEC-2` is granted on the primary, the read-back asks the mirror, and the command says `E-ALLOC-REMOTE … was refused`, exit 2. No number was given twice, but `DEC-2` is spent and never told, no file is written, and the next mint of that clone is refused too, until the mirror catches up.
+  - The purge, run by the judge of piece 6: it deletes the ledger on the primary and says "nothing landed".
+  - Rule accepted by the owner: read the branch, the refs and the answer at the push address; refuse several push addresses; the mint first. It touches the same lines of `allocator.py` as `heph/ledger-trust`: build it after that lands. Trial: a bare primary, `git clone --mirror` of it, a clone of the mirror with `git config remote.origin.pushurl <primary>`, then `tessr mint`.
 
 - **A number given twice.** (Run on piece 1a, `27581f23`; not tried on main.) The line that a purge prints, `if this purge was a mistake: …`, has no `--floor`: on a remote whose Ledger had been rewound, following it puts back an older head, and the next mint gives a number again. To be repaired in piece 1a.
 - **A number in use released.** (Run on piece 1a, `27581f23`; not tried on main.) `tessr ledger reset --include <head> --floor <n>` after a purge releases the number of a document whose file name states none, against ADR-13.2 and ADR-34.2.6. The plan lists it. To be repaired in piece 1a.
@@ -125,10 +128,9 @@ Trial merge at `6af0e69e` with `44e941ef`; seven files conflict. In `recovery/re
 
 ## Questions for the owner
 
-1. Any landing on main voids the plan of a clear or a purge, a README edit included; with a slow hook and a busy branch, a purge may need several tries. **Recommendation: keep it**; the alternative compares the configuration alone, and the commit recorded may then be older than the tip.
-2. A remote whose push address differs from its fetch address (a mirror): a purge deletes on the one and reads the answer on the other. **Recommendation:** a purge, a clear and a reset read the remote's branch, refs and answer at the address they push to, and a remote with several push addresses is refused. Do not refuse two different addresses as such: fetching over HTTPS and pushing over SSH is common. A mint may have the same fault: not checked.
+None open.
 
-Answered 2026-12-23 (`owner/answers`): a registry's key is never taken by a registry of the other kind (ADR-1.2).
+Answered (`owner/answers`): any landing voids the plan of a clear or a purge, kept. A remote with two addresses: read at the address pushed to, as recommended, the mint first. Answered 2026-12-23 (`owner/answers`): a registry's key is never taken by a registry of the other kind (ADR-1.2).
 
 ## Notes for the other epics
 
@@ -139,8 +141,6 @@ Answered 2026-12-23 (`owner/answers`): a registry's key is never taken by a regi
 - The ledger contract (`contract/ledger-trust-2`): finding 42. It should say that a tree is read "at the storage that tree's configuration declares", and `test_a_folder_moved_before…` should then expect the new question.
 
 ## Next step
-
-Running on GitHub: the whole suite of `epic/numbers--repairs-nine-build` at `17445897` (run 51441004875).
 
 At each step, read `git show origin/owner/answers:ANSWERS.md` and the `## Ready` of `epic/check`.
 
