@@ -61,11 +61,12 @@ On Linux x86-64, a `tessr` installed from its wheel runs `tessr find`, `tessr br
 program, so a warm answer does not wait for Python to start. Every other command runs in Python, and so does every
 command on another platform or installed from source.
 
-A native answer is the Python one, with two exceptions:
+A native answer is the Python one, with three exceptions:
 
 - With no `git` on your `PATH`, the native program still answers while an engine runs. Python refuses `E-GIT`.
 - If you install a second `tessr` that takes the first one's place in the same Python, the native program may answer as
-  the first one until your next other `tessr` command, `tessr status` for example.
+  the first one until the next other `tessr` command that you start, `tessr status` for example.
+- If your prompt reaches the hook late and no hint comes, the native program may print no line (UGD-6.8.4).
 
 One engine serves the native program of one install. If two installs of `tessr` work in one clone, the second one's
 commands run in Python, and `tessr system engine status` says `another install's engine serves this clone`. Run
