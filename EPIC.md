@@ -100,6 +100,10 @@ Nothing yet.
 
 - **Piece 1**, 2026-12-23. Recovery, registries and 23 related files, `-m "not slow"`: 2241 passed, 4 failed, 7 skipped, 2 xfailed; the 4 fail on main too (findings 6 and 26, not repaired here). `tessr check`: 0 findings. One more network call for a clear or a purge; `mint` and `check` unchanged. Without the repair, a test goes red for each, but for two halves that no test holds yet: a commit read by its own configuration (A4), and the drafts of one group of requests (A21).
 
+- **Piece 6**, 2026-12-23, 22:10 UTC, at `953ba2a4`. Items 1 (the renamed default branch), 3 (acts above the clone's view), 5 (horizon, plans, circles) and 6 (group A): **accepted**. **Refused:**
+  - item 2, a ref that holds another registry's Ledger: a clone that never saw the lost Ledger is told to reset, the plan warns of nothing, and the next mint gives WORD-1 again. Run. And with an undeclared ref, a sound registry is refused with a `next:` that retires live decisions;
+  - item 4, a key keeps its kind: after a reset with `--unknown released` on a Global registry that binds no name, every mint of the repository is refused. A one-line repair was tried and passes.
+  Evidence: `epic/numbers--audits-judge`. Contract, then a fresh builder, then the judge.
 - **Piece 6, item 1 (the renamed default branch, `c3b1df26`)**, 2026-12-23: **accepted, may land** after 1a. Tried with a HEAD that is changed, detached or names no branch, protocols 0, 1 and 2, plain HTTP, single-branch and shallow clones, odd branch names; no false refusal. The other items are still being judged.
 
 ## Merging piece 6 with `heph/ledger-trust`
