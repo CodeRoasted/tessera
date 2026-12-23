@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -64,6 +63,11 @@ class Gone:
         return self.world.remote_refs(self.remote).get(ADR)
 
 
+def granted_day(world, remote: Path, head: str, number: int) -> str:
+    """The grant day of the row of `number`, as the Ledger at `head` records it (`granted`)."""
+    return dict(line.split("\t") for line in world.ledger_file(remote, head, "granted").splitlines())[str(number)]
+
+
 def gone(world) -> Gone:
     remote = world.seeded_remote(REGISTRIES, {"README.md": "Nothing.\n"})
     a = world.clone(remote, "a")
@@ -78,9 +82,10 @@ def gone(world) -> Gone:
     world.commit_all(a, "seven documents")
     world.git(a, "push", "-q", "origin", "HEAD:refs/heads/seven")
     seen = world.git(remote, "rev-parse", ADR)
-    day = datetime.fromtimestamp(int(world.git(remote, "show", "-s", "--format=%ct", seen)), timezone.utc)
+    days = {granted_day(world, remote, seen, number) for number in (5, 7)}
+    assert len(days) == 1, f"midnight passed while the numbers were given: {days}"
     world.git(remote, "update-ref", "-d", ADR)
-    return Gone(world, remote, a, b, seen, behind, day.strftime("%Y-%m-%d"))
+    return Gone(world, remote, a, b, seen, behind, days.pop())
 
 
 def pushes_nothing(result: Result) -> bool:

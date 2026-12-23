@@ -817,14 +817,16 @@ def test_an_adoption_of_the_very_file_that_lands_meanwhile_exits_0(world):
                          ids=["adopted-on-a-branch", "adopted-file-landed", "adopted-file-landed-and-listed-in-debt"])
 def test_the_number_goes_back_to_the_file_that_landed(world, landed_before, debt):
     # refs: AC-draft-32b49e-1
-    """`loose.md` is adopted as DOC-5 while `005-by-hand.md` lands; every command here is the one that is printed."""
+    """`loose.md` is adopted as DOC-5 while `005-by-hand.md` lands; every command here is the one that is printed. Listed
+    in `citations.debt`, it holds a broken link too, or its entry would be `E-DEBT-STALE` once the file is adopted (AC-392)."""
+    text_of = "# Loose\n" + ("\nSee [a page](missing.md).\n" if debt else "")
     listed = f'\n[citations]\ndebt = ["{LOOSE}"]\n' if debt else ""
     remote, a = intact(world, REGISTRIES + listed)
     if landed_before:
-        land(world, a, "loose", {LOOSE: "# Loose\n"})
+        land(world, a, "loose", {LOOSE: text_of})
     fresh = world.clone(remote, "fresh")
     if not landed_before:
-        write_lf(fresh / LOOSE, "# Loose\n")
+        write_lf(fresh / LOOSE, text_of)
     late = by_hand(world, a)
     ran = raced(world, fresh, remote, "adopt", LOOSE, at="push", steps=[["update-ref", "refs/heads/main", late]])
     said = ran.result.out + ran.result.err
