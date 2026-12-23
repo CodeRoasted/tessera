@@ -225,10 +225,23 @@ over records that do not fit it. It never edits a document.
 
 | | Judged |
 |---|---|
-| an Entry bound or followed in the baseline, the commit before the one that set `enforce = "new"`, or that commit when it declares the Registry | by the shape's caps alone (sections 5.3 and 5.4): grandfathered, by its number, so an edit, a move or a relocation keeps it so |
+| a document or a row whose text the Registry held in the baseline, the commit before the one that set `enforce = "new"`, or that commit when it declares the Registry | no, while the text is unchanged: whatever its number or place, a draft or a second copy included. Line endings and blank lines at its end do not count |
+| an Entry whose number the Registry held in the baseline, or whose text when it was adopted | by the shape's caps alone (sections 5.3 and 5.4): grandfathered, so an edit within them, a move or a relocation keeps it so |
 | a Citation of the Registry whose line was written in the baseline or before, when the Registry declares `cited_from` | no: grandfathered |
 | every other Entry and Citation | yes, against the shape your Default branch declares |
 | the Registry's Entry count, `E-SHAPE-COUNT` | always: it counts a tree, not an Entry |
+
+An Entry's number is looked for in the baseline in the names of its files, or in its rows. A name that states no number
+is found by the place the Ledger recorded for the Entry at the baseline (UGD-17.9.2). So these are new entries, although
+their text comes from an old one:
+
+| Case | What to do |
+|---|---|
+| an old Entry given another number, then edited | fit it to the shape, or give the numbers before you set `enforce = "new"` |
+| an old document edited before `tessr adopt` | put its text back, or fit it to the shape. Adopt before you edit |
+| an old Entry whose file name states no number, edited, when the Ledger had not recorded its last move by the baseline and Tessera cannot prove that move (UGD-9) | put its text back, or fit it to the shape |
+
+A new text written over an old Entry's file stays under the old Entry's limits.
 
 ### 5.1. The baseline
 
@@ -245,7 +258,7 @@ entries.
 - A tree that declares `enforce = "new"` while your Default branch does not has its baseline at your Default branch's
   commit, as the Default branch has once the tree lands. So the shape and the entries it would refuse land in one
   commit: those entries are grandfathered, and the ones the commit adds are judged.
-- A shape tightened later keeps the baseline. The entries bound in the baseline stay grandfathered, and those added
+- A shape tightened later keeps the baseline. What the baseline held stays grandfathered, and the entries added
   since it meet the tighter shape at the next full `check`.
 - A Temporary registry's default policy, rooting, is never grandfathered. A line not yet committed is never
   grandfathered either.
@@ -292,9 +305,9 @@ the cap.
 In a grandfathered Entry, an own text over `section_max_bytes` passes only while it is unchanged. Once changed, it
 must meet the cap, and the refusal names no size in the baseline.
 
-A text is unchanged when the lines under its heading equal the lines under one heading of the same Entry in the baseline,
-byte for byte apart from line endings. The heading itself may change, up to 300 bytes. A longer heading must be
-unchanged too. An opening text is compared from its first line.
+A text is unchanged when the lines under its heading equal the lines under one heading of the Entry's document in the
+baseline, byte for byte apart from line endings. The heading itself may change, up to 300 bytes. A longer heading must
+be unchanged too. An opening text is compared from its first line.
 
 For example, under `section_max_bytes = 8000`, an old text of 9,000 bytes under `## Context`:
 
