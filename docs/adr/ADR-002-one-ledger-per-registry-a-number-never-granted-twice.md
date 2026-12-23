@@ -586,36 +586,6 @@ discover it at merge.
   the authority, the engine's serial queue making each update atomic. When a remote is declared,
   `setup converge` publishes each local Ledger unchanged (same commits, same numbers); a remote holding
   another history of the same Registry is refused (`E-ALLOC-PUBLISH`), never merged.
-- **Every Ledger commit names the commit it read** (RUL-draft-26e73e-4). Decided, not built: the `read` file, proved by
-  the tests of AC-draft-26e73e-1. A `read` file holds one line, the 40-hex id of the Default branch's commit that its
-  writer read as the Desired state. It dates every locator the commit records. Each command that writes a Ledger commit
-  writes it, and a commit never carries its parent's. It is absent from a Ledger that holds no row, which has no
-  locator to date and stays the same object whichever commit it was created at, and where the Default branch has no
-  commit.
-  - **The Ledger as it stood at B**, a commit of the Default branch, is read on the head's first-parent chain: the
-    newest commit older than the first one whose `read` names a commit after B. Where the oldest commit is itself after
-    B, the Ledger recorded no place at B.
-    - **After B** means reachable from the Desired state's commit and not from B. A clone that `check` judges holds that
-      whole range (ADR-6.2), so a shallow clone and a full one read one answer, and it is asked of no object that only
-      some clones hold.
-    - **A commit with no `read`, or one that names a commit not after B, is passed over**: it never ends the walk.
-      Where no commit is dated, the answer is the head.
-  - **What becomes of the commit it names.** Merging a topic branch by a squash or a rebase changes no date, since a
-    `read` never names a topic branch's commit. A Default branch that is rewritten leaves ids that are on it no more:
-    they are passed over, as an undated commit is. A clone whose Default branch is behind names an older commit than the
-    Ledger commit before its own, so the dates along a chain can go back, and the first one after B still ends the walk.
-    The loser of a race rebuilds its commit, and names the commit it read itself. Where a clone's Ledger view is ahead
-    of its Default branch, an id it does not hold yet is passed over until its next fetch.
-  - **An older build** reads such a commit and takes no notice of the file, and the commit it writes has none. A build
-    of schema 14 refuses a configuration of 15, so it writes only in a clone whose Default branch is still at 14. The
-    dates written before its commit stay in the chain.
-  - **Why a file of its own, one line a commit.** A released build refuses a Ledger whose `entries` lines hold one more
-    column, and it drops a file it does not know, so one file dating each row at the head would lose every date to one
-    write of an older build. The rows a commit records were all placed by one reading of one commit.
-  - **What breaks if this is wrong.** `check` alone reads the date, to say who is old under `enforce = "new"`
-    (ADR-21.2). A date that is missing or wrong places an Entry whose file states no number at another file in B's tree,
-    or at none: the Entry is judged as new, or by another document's size, once it is edited. No number, no binding and
-    no Citation depends on it, and no unchanged document is refused by it.
 - **Every row records its grant date** (RUL-113): a `granted` file in every Ledger
   commit, one UTC calendar day per row, the input of `tessr status`'s age notice (ADR-1, ADR-16). A mint
   records the minting clone's day, read once per group commit: the one wall-clock read of a Ledger write,
@@ -804,7 +774,6 @@ discover it at merge.
   has landed since the Registry's declaration; after one, it refuses section 2's `E-ALLOC-ABSENT`.
 - **Two clones that both ran Local mode and then add one remote** hold two histories; publishing
   refuses, and a human decides which history is kept.
-- **Two Local ledgers created with rows at two commits are two histories**, as two created on two days already are.
 - **Gaps are allowed** in every Registry's numbering: an abandoned branch's numbers stay owned.
 - **A write that loses every race lasts as long as eight attempts take**, where that is more than the retry budget:
   the time before `E-ALLOC-CONTENTION` follows the machine, and has no bound in seconds.
@@ -825,11 +794,6 @@ discover it at merge.
   number and learn it at merge.
 - **A central allocation service.** It adds a server, an account and a vendor between a team and
   its own repository.
-- **A day, or a count of commits, as the date of a place.** A day does not order a Ledger commit against a commit of the
-  same day. A count along the first parents changes its meaning with no sign when the branch is rewritten, and a shallow
-  clone cannot count. An id is on the branch, before or after B, or it is not.
-- **The Ledger's head written in the configuration when a shape sets `"new"`.** Nothing reminds the author to write it,
-  and it must be written again each time B moves.
 - **A fixed count of retries, with the wait on the loser.** Measured to starve one clone; replaced
   by a time budget with the winner's wait.
 - **A time budget alone.** It grants a slow machine fewer tries than a fast one, 3 at 12.8 s an attempt, and
@@ -879,7 +843,6 @@ discover it at merge.
 - AC-13 — Mint output
 - AC-19 — Local mode
 - AC-165 — Every Ledger row records its grant date
-- AC-draft-26e73e-1 — Each Ledger commit names, in its file read, the Default branch's commit its writer read
 - AC-273 — A Ledger that moved backwards stops every side effect of a clone that saw it, and a reset still runs
 - AC-274 — A mint never finalises a draft, and a draft never blocks a mint
 - AC-275 — sync grants each Provisional id its number once, from the working tree, and records it in the Ledger's map

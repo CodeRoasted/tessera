@@ -111,20 +111,8 @@ tessr: error[E-SHAPE-SECTION]: docs/decisions/DEC-3.md:1:3: DEC-3 lacks the requ
 
 ## 3. Requiring more than old documents hold
 
-`enforce = "new"` in the shape asks new documents for more than your old ones hold:
-
-- **A text your Registry held when you set `"new"` is never refused while it is unchanged**, whatever its number or
-  place today.
-- **An Entry is old when the Registry held its number then, or the text it was adopted with.** You can edit an old Entry
-  within the shape's caps (section 4), or within its size then where that is larger. No other rule judges it.
-- **Everything else is new**, and meets the whole shape.
-
-What was held is read on your Default branch, just before the commit that set `"new"`. No document is edited for you.
-
-Adopt an old document before you edit it: edited first, it is new. So is an old document that you renumber, then edit.
-If such an edit is refused, put the text back, or make it fit the shape.
-
-A cap you add later judges old entries too:
+`enforce = "new"` in the shape judges new documents by all its rules. A document your Default branch already held when
+you set it is judged by the shape's caps alone (section 4), even by a cap you add later. No document is edited for you.
 
 - **Under `section_max_bytes`**, the cap applies to each heading's own text, up to the next heading. An old text over
   the cap passes only while it is unchanged. Once you change it, it must meet the cap. With `section_max_bytes = 8000`,
