@@ -125,7 +125,8 @@ class Copy:
 class Worker:
     """One copy and its collected pytest, which runs the jobs; it holds one of the machine's slots."""
 
-    def __init__(self, tree: Path, scratch: Path):
+    def __init__(self, tree: Path, scratch: Path, suite: list[str]):
+        self.suite = suite
         self.lock = open(f"{tree.resolve()}.lock", "w")
         fcntl.flock(self.lock, fcntl.LOCK_EX)  # an earlier run's pytest ends its last job first
         self.copy, self.scratch = Copy(tree), scratch / tree.name
@@ -162,7 +163,7 @@ class Worker:
         self.log = open(self.scratch / "pytest.log", "ab")
         self.process = subprocess.Popen(
             ["nice", "-n", "10", sys.executable, "-m", "pytest", "-q", "-m", "not slow", "-p", "no:cacheprovider",
-             "-p", "whole_worker", f"--basetemp={self.scratch}/server"], cwd=self.copy.tree, env=env,
+             "-p", "whole_worker", f"--basetemp={self.scratch}/server", *self.suite], cwd=self.copy.tree, env=env,
             stdin=subprocess.DEVNULL, stdout=self.log, stderr=self.log, start_new_session=True,
             pass_fds=(jobs, answers, self.lock.fileno()))
         os.close(jobs)
@@ -571,7 +572,7 @@ class Campaign:
 
     def run(self) -> int:
         Path(f"{self.args.out}.stop").unlink(missing_ok=True)
-        workers = [Worker(copy, self.args.scratch) for copy in self.args.copies]
+        workers = [Worker(copy, self.args.scratch, self.args.suite.split()) for copy in self.args.copies]
         by: dict[tuple, list] = {}
         for mutant in self.mutants:
             if mutant["id"] not in self.verdict:
@@ -616,6 +617,7 @@ def main() -> int:
     parser.add_argument("--until", type=float, default=23, help="hours after which the second pass ends")
     parser.add_argument("--budget", type=float, help="seconds of tests a survivor may cost, in place of the reckoning")
     parser.add_argument("--only", help="files or ids, with commas")
+    parser.add_argument("--suite", default="", help="the test files the map holds, with spaces, when not the whole suite")
     parser.add_argument("--fresh", action="store_true", help="a new pytest for every mutant (to compare)")
     parser.add_argument("--no-second", action="store_true")
     return Campaign(parser.parse_args()).run()

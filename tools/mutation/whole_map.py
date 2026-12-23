@@ -340,8 +340,7 @@ def charged(modules: list[Module], lines: dict[tuple[str, int], int]) -> dict[tu
     for module, node in outside:
         for row in head(node):
             if tests_of[node]:
-                narrowed = tests_of[node] & lines.get((module.name, row), 0) or tests_of[node]
-                lines[module.name, row], how[module.name, row] = narrowed, "named"
+                lines[module.name, row], how[module.name, row] = tests_of[node], "named"
             elif lines.get((module.name, row)):
                 how[module.name, row] = "import"
     return how
