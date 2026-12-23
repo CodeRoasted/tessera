@@ -50,7 +50,8 @@ Tessera must work on their documents as they are, without guessing.
   (U+0000 to U+001F), ends with `.` or a space, or has a stem (its text before the first `.`, trailing
   spaces removed) equal, ASCII case ignored, to a Windows device name: `CON`, `PRN`, `AUX`, `NUL`,
   `COM0` to `COM9`, `LPT0` to `LPT9`, `COM¹`, `COM²`, `COM³`, `LPT¹`, `LPT²`, `LPT³`, `CONIN$`,
-  `CONOUT$`. And no two paths tessr compares are equal under full case folding and NFC (Unicode
+  `CONOUT$`. A name that is not UTF-8 is not portable either, and a read that would name one, Entry or not, is
+  refused (ADR-8.2). And no two paths tessr compares are equal under full case folding and NFC (Unicode
   15.0.0, as adoption already compares candidates): two storage paths, or a minted locator and a
   tracked path. A storage path breaking it is refused as its other path rules are; a template, by T5,
   when its rendering for each number 1 to 9 with the title `x` is not portable; a mint whose rendered

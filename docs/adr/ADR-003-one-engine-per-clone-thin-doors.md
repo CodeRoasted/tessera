@@ -245,11 +245,17 @@ working tree), and each read must answer the same question the same way whicheve
   non-idempotent mint blind.
   - **The engine log holds where it failed, and no exception's text** (AC-draft-bd6c7f-1). The `next:` asks the user to
     report the failure with that log, and `found` cuts its trace at the eight outermost calls, above the line that
-    failed. So each `E-ENGINE-INTERNAL` adds one record: the request's method, the path of its endpoint, the phase,
-    every frame of the traceback, and the type of each exception, the chained ones included. The record never holds the
-    text of an exception, which can quote a value that no file may keep: a prompt, or a token held by a variable of the
-    environment. The caller gets the text in `found`. **The cost:** a report that holds the log without the answer
-    lacks the exception's words.
+    failed. So each `E-ENGINE-INTERNAL` adds one record, which is one line of the log, so no line of another request
+    stands inside it. After the time and the engine's pid (UGD-21.22.2), it reads `E-ENGINE-INTERNAL on <method> <path>:
+    <phase>: <trace>`.
+    - `<path>` is the endpoint's, or `another path` where the request names none.
+    - `<phase>` is the words by which `found` names the phase, before its own trace, so the log and the answer never
+      name it in two ways.
+    - `<trace>` holds every frame, by its file, its line and its function, and the type of each exception, the chained
+      ones included.
+    - The record never holds the text of an exception, its notes included (`add_note`). A text can quote a value that no
+      file may keep: a prompt, or a token held by a variable of the environment. The caller gets it in `found`. **The
+      cost:** a report that holds the log without the answer lacks the exception's words.
   - An answer the engine cannot encode is such a failure, answered and logged. Dropped, it reads as a lost answer, and
     the client sends the read again until its deadline.
 - **Platforms** (RUL-116): Linux, macOS and Windows as a Python package, Windows by its own

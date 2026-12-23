@@ -20,7 +20,8 @@ be missing from the brief.
     digits, is a Citation, and every reader gives it the verdict of any number above the counter: `check` refuses it
     `E-CITE-UNKNOWN`, since no Ledger holds it, and judges everything beside it, and `brief` and `resolve` refuse it
     `E-RESOLVE-UNKNOWN`. **Not chosen:** no Citation and no finding, which passes over a wrong id in silence; a code or
-    a message of its own, since the writer's one action is the same, `correct the id`.
+    a message of its own, since the writer's one action is the same, `correct the id`. A refusal writes the number
+    whole, whatever its length, since a number cut short is another id.
 - **A Registry's cite policy decides what leading zeros mean** (RUL-182.2). A Registry declares
   `cite_policy`, `"relaxed"` by default, or `"strict"`. The Global registry takes the key too, in `[global]`, for its
   own prefix: a name holds no number, so the names it declares are read as before, and only a `TERM-<n>` token reads

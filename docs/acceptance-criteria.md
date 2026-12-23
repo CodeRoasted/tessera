@@ -15296,8 +15296,10 @@ On a fixture with a remote, its ledgers fetched, every file tracked, `tessr chec
   exits 1 and plans nothing, and `tessr system graph --json` exits 0. `tessr brief` and `tessr resolve` of `DEC-` then
   4 301 nines each exit 1 with `E-RESOLVE-UNKNOWN`, the answer that 4 300 nines get, its digits aside. When `notes.md`
   holds `See LEX-<n>.` instead, `<n>` being 4 301 nines, `tessr check` exits 1 with one finding, `E-CITE-NAME-NUMBER` at
-  `notes.md:1:5`, as it does for `See LEX-9.`. It fails if a finding is missing, if one has another code or another
-  `next:`, if `brief` or `resolve` says that the id does not parse or is no name, or if a run ends `E-ENGINE-INTERNAL`.
+  `notes.md:1:5`, as it does for `See LEX-9.`. Each of these refusals writes the number whole: in its `message` and in
+  its `found`, every run of nines is as long as the one given. It fails if a finding is missing, if one has another code
+  or another `next:`, if a number is cut, if `brief` or `resolve` says that the id does not parse or is no name, or if a
+  run ends `E-ENGINE-INTERNAL`.
 - **A word that is not UTF-8.** On Linux and macOS, `<w>` is `caf` then the byte `E9`, in a UTF-8 locale. `tessr brief
   <w>`, `find <w> x`, `find dec <w>`, `resolve <w>`, `mint dec <w>`, `adopt <w>`, `explain <w>`, `kb verify <w>` and
   `frob <w>` each exit 1 and print `tessr: error[E-CLI-USAGE]: tessr: a word of the command line is not UTF-8; expected
@@ -15311,22 +15313,34 @@ On a fixture with a remote, its ledgers fetched, every file tracked, `tessr chec
   Permission denied.`, its `next:` `let this account read docs/dec/DEC-2.md, then run the command again`. With
   `notes.md` closed in its place, `check`, `brief DEC-1` and `find dec x` do the same at `notes.md`. In both cases
   `resolve DEC-1` and `check --tree staged` answer as before. With `.tessera/registries.toml` closed in its place, then
-  a tracked `.tessera/moves`, `check`, `brief DEC-1` and `resolve DEC-1` each exit 1 with one error, `E-CONFIG-SOURCE`
-  located at that file, with the same `found` and a `next:` that names it. Once the file is opened, every answer has its
-  first bytes again. It fails if one of the refused commands prints a brief, a result or a verdict, if the error names
-  no file, if a closed file of `.tessera/` gives `E-GIT`, or if an error is `E-ENGINE-INTERNAL`.
+  a tracked `.tessera/moves`, `check`, `brief DEC-1`, `resolve DEC-1`, `find dec x` and `fix --plan` each exit 1 with
+  one error, `E-CONFIG-SOURCE` located at that file, its other words those of the `E-GIT` above: its `next:` is `let
+  this account read <file>, then run the command again`, `<file>` being its path. `check --tree staged` is refused the
+  same way while `registries.toml` is closed. While `moves` is closed, it judges the staged one: it answers as before,
+  and exits 1 with `E-MOVES-LINE` alone when the staged `moves` holds the line `no such kind`. Each refusal prints
+  nothing on standard output, or one JSON object with `--json`. Once the file is opened, every answer has its first
+  bytes again. It fails if one of the refused commands prints a brief, a result, a plan or a verdict, if the error names
+  no file, if a closed file of `.tessera/` gives `E-GIT` or a `next:` that restores the file, if the staged `moves` is
+  not judged, or if an error is `E-ENGINE-INTERNAL`.
 - **A file name that is not UTF-8.** On Linux, a tracked file is named `caf`, the byte `E9`, then `.md`. When it holds
   `See DEC-7.`, `tessr check` exits 1 with one error, `E-FORM-PORTABLE` located at `caf\udce9.md`, its `found` `a name
   that is not UTF-8` and its `next:` ending `git mv <file> <portable name>`; with `--json`, it is one JSON object. When
   the file holds `See DEC-1.`, `brief DEC-1`, whose answer would name it as a Citer, is refused with the same error, and
-  `check` and `brief DEC-2` exit 0. The client sends each request once. It fails if a request is sent again, if the
-  error is `E-ENGINE-INTERNAL`, or if an answer that names no such file is refused.
+  `check` and `brief DEC-2` exit 0. When a file of that name, which states no number, is an unadopted document of
+  `docs/dec`, `tessr adopt docs/dec` and the same with `--plan` are refused with the same error, located at
+  `docs/dec/caf\udce9.md`, and grant no number. The client sends each request once. It fails if a request is sent
+  again, if the error is `E-ENGINE-INTERNAL` or `E-ENGINE-LOST`, if the Ledger of `dec` changes, or if an answer that
+  names no such file is refused.
 - **An internal failure.** A fault is injected in a function 20 calls below the request's handler, in a read, while a
-  side effect runs and after it completed (AC-14.b). It raises an exception caused by another of another type, and the
-  text of each holds a random marker of its own. Each request adds one record to `engine.log`: its method, the path of
-  its endpoint, the phase, every frame of the traceback, that function's among them, and both types. The answer's
-  `found` holds the marker of the exception raised. On `POST /v1/hint`, whose `text` and `tree` each hold a random
-  marker of its own, the texts of the two exceptions quote the whole body, and the record holds the same facts. A read
-  whose answer is made to hold a lone surrogate, which UTF-8 cannot encode, is answered `E-ENGINE-INTERNAL` and adds its
-  record too, and the client sends it once. It fails if the log does not name the function or lacks a type, if
-  `engine.log` holds any of the markers, or if the client sends the request again.
+  side effect runs and after it completed (AC-14.b). It raises an exception caused by another of another type. The text
+  of each, and a note added to each, holds a random marker of its own. Each request adds one record to `engine.log`,
+  one line that holds, after the time and the engine's pid, `E-ENGINE-INTERNAL on <method> <path>: <phase>: `, `<path>`
+  being the endpoint's and `<phase>` the words of the answer's `found` before its trace: `a failure in a read, which
+  changed nothing`, `a failure while mint ran (its effect may be partial)` or `a failure after mint completed (its
+  effect happened; the response could not be built)`. The same line names the function of every frame, that function's
+  among them, and both types. The answer's `found` holds the marker of the text of the exception raised. On `POST
+  /v1/hint`, whose `text` and `tree` each hold a random marker of its own, the texts and the notes quote the whole body,
+  and the record holds the same facts. A read whose answer is made to hold a lone surrogate, which UTF-8 cannot encode,
+  is answered `E-ENGINE-INTERNAL` and adds its record too, and the client sends it once. It fails if the log holds no
+  such line for a request, or two, if that line lacks a function or a type, if `engine.log` holds any of the markers, or
+  if the client sends the request again.

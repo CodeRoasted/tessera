@@ -99,9 +99,13 @@ with, including on the commits that change the configuration itself.
       tree for a script that skips the notice, and its stamp could not name what it read, since the digest is taken
       over the bytes of each path that differs. **The cost:** one closed file stops every `brief` and `find` until it is
       opened, which the `next:` says how to do.
-    - **A file of `.tessera/` that cannot be read is an unreadable configuration instead**, refused by C1 as an absent
-      one is, `E-CONFIG-SOURCE`, exit 1, located at the file. Each reader then does what the bullet "One configuration
-      selection", below, says of an unreadable `.tessera/`.
+    - **A file of `.tessera/` that cannot be read is an unreadable configuration instead**: the same refusal of the
+      whole answer, but by C1's code, `E-CONFIG-SOURCE`, exit 1. `check` then prints no stamp and no list of the arms it
+      did not run, since the stamp's digest needs the file's bytes. The language server does what the bullet "One
+      configuration selection", below, says of an unreadable `.tessera/`.
+    - **A run on the index or on a commit reads the documents and `.tessera/moves` there**, so `check --tree staged`
+      judges the `moves` that the commit would hold, whether or not the one on the disk can be read. It still needs the
+      working tree's `registries.toml`, which locates the default branch, and is refused while that file is closed.
   - **A read whose answer would name a file whose name is not UTF-8 is refused `E-FORM-PORTABLE`**, exit 1, located at
     the first such name in path order, each such byte escaped as a word's is (ADR-3.3.11; AC-draft-bd6c7f-1). An answer
     is UTF-8, so it cannot hold the name, and Windows cannot create the file. **Not chosen:** refusing every file so
