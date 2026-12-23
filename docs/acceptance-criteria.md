@@ -6855,7 +6855,7 @@ Under a pseudo-terminal for both streams, `NO_COLOR` unset, `TERM=xterm-256color
   prints the fixed help text, byte for byte;
 - no escape byte is printed under `NO_COLOR=1`, `TERM=dumb`, `--color=never`, `--json`, either stream a pipe or a
   file for that stream, by `tessr system hint --hook`, `tessr system lsp` or `tessr system mcp`; `--color=always`
-  colours as the pseudo-terminal run does;
+  colours as the pseudo-terminal run does; an escape byte that a document holds is no exception (AC-draft-dce5e6-2);
 - `tessr system pre-commit`, its refusals included, prints its output coloured as `check` colours the same lines when
   both its streams are pseudo-terminals, and with either stream a pipe or a file prints no escape byte, the bytes it
   printed before it coloured anything;
@@ -15341,6 +15341,29 @@ the withheld things alone, each form below written at each place below gives equ
   `next:` ask for, runs its command in a shell as printed, finds the place gone from the plan, and commits. It ends on
   an export that exits 0. So it does with the policy file named by `--policy`, its name holding a space.
 - **A view that withholds nothing** refuses nothing, and every source coordinate stands in its file.
+
+## AC-draft-dce5e6-2 — What tessr prints holds no character of a document that acts on a terminal, and a parsed value and a file keep every byte
+
+On a fixture where the title of an Entry, of a section, a declared name, a file's name, a Registry's title, a
+retirement's reason and an Entry's text each hold U+001B, U+0007, U+0008, U+000D alone, U+007F, U+009B, U+0085, U+061C,
+U+200E, U+200F, U+2028, U+202E and U+2066, and a file's name a byte that is no UTF-8, or as many of them as `check`
+lets that value hold:
+
+- the standard output and standard error of `status`, `status <registry>`, `brief`, `brief --short`, `find`, `resolve`,
+  `cites`, `citers`, `check`, `mint --plan`, `fix --plan`, `retire --plan`, `sync --plan`, `kb export --plan`,
+  `kb text`, `system hint`, the commit hook and every refusal hold none of them, each written as one space, under
+  `--color=never`;
+- so do `kb verify`, `kb merge`, `kb import`, and `brief`, `find` and `status` with `--kb`, over a file whose
+  repository, team and documents hold them;
+- the output of `system hint --hook claude-code`, parsed, holds none of them in any of its strings;
+- under `--color=always`, removing the colour spans gives those bytes;
+- the output is the same bytes on a pseudo-terminal, in a pipe and redirected to a file, colour aside;
+- a text of several lines keeps its line feeds, its tabs, and a carriage return just before a line feed; a file name
+  that holds a line feed prints on one line, so no output line starts with `next:` that `tessr` did not write;
+- the bytes `--json` prints hold none of them, each written `\u` and four hexadecimal digits, and the parsed answer
+  equals the engine's; a file that `tessr mint`, `tessr fix` or `tessr kb export` writes holds the document's bytes,
+  and its digest is the one it had;
+- a completion's description writes one space for each, as the other outputs do.
 
 ## AC-draft-dce5e6-3 — A value in a suggested command is one word to bash, zsh and fish, or the command is not written
 
