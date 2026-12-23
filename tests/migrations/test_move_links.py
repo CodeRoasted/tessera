@@ -85,6 +85,16 @@ def test_move_rewrites_every_exact_link_in_its_own_form(world):
     assert world.git(repo, "diff", "--name-only") == "", "every rewrite is staged with the moves"
 
 
+def test_move_leaves_a_link_to_the_storage_directory_when_the_directory_stays(world):
+    # refs: AC-131
+    """`--template` alone moves only the Entry files, so `[d](../docs/notes/)` still reaches its directory."""
+    repo = linked_repo(world, "directory-link")
+    plan = world.tessr(repo, "registry", "move", "notes", "--template", "{n}-{title}.md", "--plan", "--json")
+    assert plan.code == 0, plan.out + plan.err
+    rewritten = {item["from"] for item in plan.json()["links"]}
+    assert "../docs/notes/001-one.md#body" in rewritten and "../docs/notes/" not in rewritten, rewritten
+
+
 def test_move_refuses_a_link_rewrite_its_git_conversion_would_misplace(world):
     repo = linked_repo(world, "filtered")
     world.git(repo, "config", "filter.strip.clean", "sed -e 's/[[:space:]]*$//'")

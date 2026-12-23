@@ -11,8 +11,9 @@ With it:
 - from any Address you hop one step, to what it cites and to what cites it. Your editor follows a Citation on F12, and
   your agent asks `tessr brief` where it would otherwise grep.
 
-Tessera needs no server and no account. It uses your own git remote and sends nothing anywhere else. Your documents
-stay plain markdown files, and stay so if you uninstall it.
+Tessera needs no server and no account. It uses your own git remote, fetches from another repository only when you
+declare that repository's Scope (UG-8.5), and sends nothing anywhere else. Your documents stay plain markdown files, and
+stay so if you uninstall it.
 
 ## 1. Install
 
@@ -35,11 +36,13 @@ Without `uv`, install it into a virtual environment: `python3 -m venv ~/.venvs/t
 ## 2. The first minutes
 
 Your repository has a remote `origin` whose Default branch is `main` below, with at least one commit pushed to it.
-Here it holds a folder `docs/decisions` with only a `README.md` in it, where your decision records will go.
+A repository with no remote works too (UG-17.4). Here it holds a folder `docs/decisions` with only a `README.md` in it,
+where your decision records will go.
 
 1. Tell git which branch is the remote's default. A clone made with `git clone` already knows. In a repository made
-   with `git init` and `git remote add`, run this once. Until you do, every command asks `origin` again after each
-   fetch, and refuses with `E-CONFIG-SOURCE` while `origin` does not answer:
+   with `git init` and `git remote add`, run this once. Until you do, Tessera asks `origin` again after each
+   fetch, and while `origin` does not answer, `tessr check`, `tessr status` and every command that writes refuse with
+   `E-CONFIG-SOURCE`:
 
    <!-- replay
    git init -q --bare -b main acme.git
@@ -79,9 +82,11 @@ Here it holds a folder `docs/decisions` with only a `README.md` in it, where you
    ```
 
    A Registry is a numbered collection of documents, such as your decision records. `init` proposes one for each
-   folder of documents it finds; a `README.md` is never a document. In a repository with no such folder, it offers
-   `docs/adr` instead. When your folders hold only prose it neither recognises nor finds numbered, it asks the same,
-   with no as its default. When your folders already hold documents, UG-2 covers that case.
+   folder of documents it recognises, and says nothing of a folder of unnumbered files beside it; a `README.md` is never
+   a document. In a repository with no such folder, it offers `docs/adr` instead. When your folders hold only prose it
+   neither recognises nor finds numbered, it asks the same, with no as its default. When a folder holds files numbered
+   with a prefix, such as `RFC-1.md`, it may ask whether to declare it, exclude it or judge it as it stands: answer
+   `declare`, since Enter declares nothing. When your folders already hold documents, UG-2 covers that case.
 
    `init` drafts the configuration and writes the commit and merge hooks, which run `tessr check` on every commit and
    merge from now on. It also sets your clone's git so that `git fetch` and `git pull` bring the numbers along with
@@ -250,13 +255,18 @@ The manual ships with `tessr`, so it always matches the version you run:
 
 ## 6. Upgrading and uninstalling
 
-`tessr` has no command that upgrades it. Install the new commit the way you installed the first, with `@<commit>`
-added to the URL. Then run `tessr setup agents` once per repository and commit what it changes, run `tessr setup
-hooks` in each clone, and move your CI's pin to the same commit. Keep one version across a team: two versions rewrite
-each other's files.
+`tessr` has no command that upgrades it. Install the new commit over the one you have:
+
+- with `uv`, `uv tool install git+https://github.com/CodeRoasted/tessera@<commit>`;
+- with `pip`, in the virtual environment of section 1, `~/.venvs/tessr/bin/python -m pip install --force-reinstall
+  git+https://github.com/CodeRoasted/tessera@<commit>`. Without `--force-reinstall`, `pip` keeps the build you have when
+  both commits state the same version.
+
+Then run `tessr setup agents` once per repository and commit what it changes, run `tessr setup hooks` in each clone, and
+move your CI's pin to the same commit. Keep one version across a team: two versions rewrite each other's files.
 
 To uninstall, remove the hooks from each clone first, because a hook that no longer finds `tessr` refuses every
 commit: `cd "$(git rev-parse --git-path hooks)" && rm pre-commit pre-merge-commit post-merge`. Remove the lines `init` added to
 your clone's git, so that `git fetch` stops asking for the Ledger: `git config --unset-all remote.origin.fetch
-'^\+refs/tessera/'`. Then `uv tool uninstall tessr`.
+'^\+refs/tessera/'`. Then `uv tool uninstall tessr`, or delete the virtual environment.
 To remove Tessera from the repository itself, see UG-18.

@@ -8,7 +8,8 @@ In depth: UGD-8 (the Default form and declared forms, the grammar of a Citation,
 ## 1. Where an id is a Citation
 
 An id is `<PREFIX>-<n>`, the number without leading zeros: `DEC-12`. A file name may pad the number
-(`DEC-012-cache.md`); an id never does.
+(`DEC-012-cache.md`); write an id without padding. By default, `DEC-012` in prose is read as `DEC-12` (UGD-8.2.2).
+An id whose prefix no Registry declares, such as `DCE-12` typed for `DEC-12`, is ordinary text, and nothing checks it.
 
 Tessera reads every text file your repository tracks:
 
