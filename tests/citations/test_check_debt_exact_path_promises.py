@@ -37,6 +37,8 @@ def test_debt_covers_the_paths_it_lists_and_no_match_of_a_pattern_no_file_of_a_f
     assert judged.code == 1, judged.out + judged.err
     errors = [(error["code"], error["location"].split(":")[0], error["found"]) for error in judged.json()["errors"]]
     assert errors == [("E-DEBT-STALE", ".tessera/registries.toml", "no such file"),
+                      ("E-DEBT-STALE", ".tessera/registries.toml", "a folder"),
                       ("E-LINK-TARGET", "docs/new.md", "docs/missing.md"),
-                      ("E-LINK-TARGET", "docs/x.md", "docs/missing.md")], judged.out
+                      ("E-LINK-TARGET", "docs/x.md", "docs/missing.md"),
+                      ("E-LINK-TARGET", "guides/a.md", "guides/missing.md")], judged.out
     assert [error["location"] for error in judged.json()["debt"]] == ["docs/old.md:1:5"], judged.out
