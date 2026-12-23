@@ -79,6 +79,18 @@ about which registries exist, and so about which numbers they own.
   prefix reads as the declared one, so every binding survives the change. Where a person or an agent wrote an
   Address (a Citation, an Entry's own id, an argument of `resolve` or `brief`), a former prefix is refused with its
   one rewrite, the declared prefix in its place (ADR-7.2).
+  - *No rewrite writes a refused prefix.* While the Judged tree gives a Registry a prefix that convergence would
+    refuse it, `E-CONVERGE-PREFIX`, `tessr fix` and `tessr sync` write no token in that prefix, an Entry's own id and a
+    Provisional id included. Each token they would so rewrite stays `E-CITE-STALE`, with no rewrite and with a `next:`
+    that settles the prefix first. Every other rewrite is made.
+  - *A token in a prefix another Ledger owns is that Ledger's*, whoever wrote it and whenever, before the refused
+    change, during it or after it: ownership is history, and no number was ever granted to the refused Registry under
+    that prefix.
+  - *A prefix a floor holds is refused by `check` too*, at the key and with the message convergence gives, since both
+    read the same facts (above).
+  - **What breaks if this is wrong.** `DEC-1` rewritten to `NOTE-1`, while `NOTE` is recorded by another Ledger, cites
+    the other Registry's Entry as soon as the refusal is followed and another prefix is chosen. Where the prefix is a
+    withdrawn or a purged Registry's, `NOTE-1` is then plain text, and `check` passes a tree that lost the Citation.
 - **One file** (RUL-148). `.tessera/registries.toml` declares the project, its registries, the remote that holds
   the ledgers (`[allocator]`) and the Global registry (ADR-23). A Registry's table states **what** it is (key,
   prefix, title, first number, forms, lifetime), and its `storage` table **where** its entries live: `kind`
@@ -634,6 +646,7 @@ about which registries exist, and so about which numbers they own.
 - AC-216 — The view notice of tessr status
 - AC-272 — In remote mode the default branch is the remote's HEAD: init takes it from there, every verb reads it, and convergence asks the remote before it writes a Ledger ref
 - AC-282 — A former prefix reads as its Registry's and is refused as written, and a Registry's key is permanent
+- AC-draft-afeeb4-1 — No rewrite writes a Citation in a prefix its Registry is refused
 - AC-292 — A configuration declares names through the Global registry alone, and brief resolves an argument as an address or a name
 - AC-304 — In remote mode the configuration names no default branch and every verb reads the remote's HEAD, and in Local mode it names one
 - AC-509 — Every criterion of Tessera is cited by a test or holds the word postponed, never both

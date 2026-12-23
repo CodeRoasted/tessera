@@ -20,7 +20,8 @@ stopped for editing a section nobody cites.
   *Amended* on 2026-11-30, built: a line not yet committed that is one committed line with
   Citations rewritten from a `section` line's source to its target, every other character equal, as `tessr fix
   renumber`, `tessr fix` and `tessr sync` rewrite it, keeps that line's commit for each Citation left as written; a
-  line two committed lines answer keeps none (UG-19.2).
+  line two committed lines answer keeps none (UG-19.2). A committed Citation in a former prefix is compared as the
+  same Address in the declared one.
 - **A tree judged during a merge is judged as the merge commit it becomes** (AC-243). While a merge is in progress,
   `MERGE_HEAD` names the commits that committing the staged tree will make its further parents, after `HEAD`; the
   staged and working trees are judged as that commit, with those parents, as git's own blame of them already does.
@@ -67,6 +68,13 @@ stopped for editing a section nobody cites.
     two exact copies), unless a confirmation or a section move covers the step: `E-CITE-IDENTITY`,
     with a named choice between `tessr fix renumber <from>=<to>` ("it moved") and `tessr fix confirm
     <address>` ("same section, renamed").
+- **A prefix change is no change of meaning.** A Citation written in a former prefix (ADR-1.2) means the title that
+  its Address, read in the declared prefix, held at the commit that introduced its line. Its section is followed, or
+  its lineage broken, exactly as for the same Citation written in the declared prefix, before a prefix is rewritten.
+  ADR-8.2 says which finding is then given. `fix renumber` and `fix confirm` take the Address in the declared prefix,
+  and act on its citations in either spelling.
+  - **Why before the rewrite.** The rewrite introduces the line again, and the Citation then means whatever its Address
+    holds in the Judged tree: a refusal not given by then is never given.
 - **A node keeps the slot it holds in each commit.** A node unchanged at its Address continues as that commit's
   node, its slot included (its slug and ordinal, its label or its anchor), so a step that changes only the kind of
   slot, such as an anchor added, hands a later rename in place the slot the node then holds. Kept from an earlier
@@ -285,9 +293,10 @@ stopped for editing a section nobody cites.
   - The meaning of a Citation is read at its introducing commit, in the configuration that commit declares, whether
     or not the chain reaches that commit. When that commit's tree holds a node at the Address and the chain does not
     reach it, the lineage breaks at the chain's oldest step: the Citation resolves if the node at its Address now
-    has the title it had then, and is `E-CITE-IDENTITY` with the named choice otherwise. Only a Citation written
-    before its Address held any node, in a tree read in its own configuration, keeps the rule for an Address that
-    never held: it resolves where the Judged tree holds the Address, `E-CITE-SECTION` where it does not.
+    has the title it had then, and is `E-CITE-IDENTITY` with the named choice otherwise, unless a line of the moves
+    file covers that step, a `section` line as well as a `confirm` line, as at any breaking step (above). Only a
+    Citation written before its Address held any node, in a tree read in its own configuration, keeps the rule for an
+    Address that never held: it resolves where the Judged tree holds the Address, `E-CITE-SECTION` where it does not.
   - **History this build cannot read is never judged as if it were absent** (amended on the implementation's
     findings). Until the first public release, a build reads the configuration of its own
     schema alone, and keeps no reader of an earlier one (ADR-1.2: nothing is kept for compatibility before the first
@@ -931,6 +940,7 @@ stopped for editing a section nobody cites.
 - AC-53 — Meaning by plain blame
 - AC-53.a — Incremental equals full
 - AC-243 — A tree judged during a merge gets the verdict of the merge commit it becomes
+- AC-draft-afeeb4-2 — A prefix change never changes which section a Citation means
 - AC-54 — Renamed in place, Address kept
 - AC-55 — Followed to a new Address
 - AC-56 — Unprovable change, named choice

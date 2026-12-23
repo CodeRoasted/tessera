@@ -872,6 +872,29 @@ with, including on the commits that change the configuration itself.
     either side is reported, and the conflict is reported once, `E-CHECK-CONFLICT`. **What breaks if this is wrong:**
     in a File registry of heading rows, a conflict gave `E-FORM-ROWS` beside `E-CHECK-CONFLICT`, a level-1 heading
     read from git's own marker, and its `next:` told the user to make git's text a row heading.
+  - *A Citation of a section, written in a former prefix* (ADR-1.2). The identity judge reads it in the declared
+    prefix (ADR-6.2), and one finding states both facts:
+    - **The section stands at its Address**: `E-CITE-STALE`, its one rewrite the declared prefix alone.
+    - **The judge follows it to another Address**, by an exact proof or a `section` line: `E-CITE-STALE`, its one
+      rewrite that Address in the declared prefix, never the old segments under the new prefix.
+    - **The judge refuses it**, `E-CITE-IDENTITY`, `E-CITE-DROPPED` or `E-CITE-HISTORY`: that refusal wins, and no
+      rewrite is offered. Where an ignore entry accepts it, `E-CITE-STALE` follows, as after `E-CITE-FROM` (above).
+    - In the last two cases the message is the judge's, ending `; <old> is a former prefix of registry <key>, whose
+      prefix is <new>`, and `next:` names Addresses in the declared prefix, which its commands take (ADR-6.2).
+    - **Any other refusal survives the rewrite**, since it is read from the Address and not from the line's history. So
+      `E-CITE-STALE` stays the finding, of a section or of an Entry alone, and its rewrite is made. Its message ends
+      `, and <rewrite> is then refused <code>`, for a number never allocated for one. A rewrite that ADR-26.2.24.1
+      withholds, onto a removed or retired Entry, keeps the message that section gives.
+    - **A line waits for its refused Citation.** While a line holds a token in a former prefix and a Citation that the
+      judge refuses, one token or two, `tessr fix` and `tessr sync` apply the rewrite of no finding on that line. Each
+      such finding has no rewrite meanwhile, and its `next:` settles the refused one first. A refusal that an ignore
+      entry accepts holds no line.
+    - Not read by the judge: an id that an Entry, a row or a heading states as its own, a Provisional id, and a token
+      of a prefix two ledgers own, whose choice a person makes on reading both entries (ADR-1.2).
+
+    **What breaks if this is wrong:** the prefix rewrite introduces the line again, so a Citation of a replaced
+    section, and every other one on its line, silently means the section that took the Address. Of a section that moved,
+    `tessr fix` writes an Address that holds another section, or none, and prints that nothing is left.
 - **A commit that repairs a refused Desired state is judged by its own configuration** (built on 2026-11-18;
   RUL-167.2, RUL-167.10). When the configuration of the default branch, as last fetched, is refused by validation, or
   its bytes are not TOML (decided, not built: RUL-174.3), and no schema bump is in flight (a bump keeps its rule,

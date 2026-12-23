@@ -144,6 +144,24 @@ public repository exists.
 
   The store is shallow by itself; the clone's `$GIT_DIR/shallow` never changes, so no history record of the clone is
   computed again. Deleting the store loses nothing a fetch does not bring back.
+- **A store counts only for the URL it was fetched from.** Each fetch that writes a store records the URL it read, as
+  the scope's table writes it, and the two are compared byte for byte. While they differ, or where a store records no
+  URL, every reader takes the scope as never fetched: `check`, `fix`, `brief`, `resolve`, the doors, a foreign name, and
+  the export of a Knowledge base, offline as online. Its citations are unverified, never judged at the other
+  repository's tip, and the first command that may fetch fetches it.
+  - **For section 2.4, a scope is fetched since its table was added** when its store was fetched from the URL of that
+    table, and only then: a table removed and added again with the same URL keeps its store.
+  - **The records beside a store follow the same rule.** A failed fetch from another URL delays no fetch, and a tip
+    kept out from another URL is told by no command.
+  - **Another URL's tip stands in for nothing.** When the first fetch from the new URL fails, or brings a tip this build
+    cannot read, the scope has no readable tip, whatever the store still holds. The store is replaced by the first
+    fetch that succeeds. Its previous URL written back before that makes it count again.
+  - **Accepted.** One repository written under two URLs, https then ssh, is fetched again once, and so is every store a
+    build that recorded no URL fetched. Until that fetch, a `check` that never fetches passes their citations
+    unverified, with its notice.
+  - **What breaks if this is wrong.** A verdict is against the repository the configuration names. Judged at the old
+    store, a Citation that the new repository refuses passes in the clones that fetched the old one, and is refused in a
+    fresh clone and in CI.
 - **When it fetches: when the Ledgers are fetched.** `tessr sync` and `tessr system fetch` fetch every declared
   scope after the remote's Ledgers; a command-line `check`, `brief` or `resolve` fetches once lazily when its first
   judgement holds a foreign Citation unverified because its scope was never fetched, or refused at a fetched
@@ -596,6 +614,7 @@ Decided (RUL-173), built with the verdicts of section 2.4 (slice 3).
 - AC-424 — A foreign Citation is one token, and an id written after :: is never a local Citation
 - AC-425 — A foreign scope the configuration does not declare is refused, so a repository cites only the scopes it declares
 - AC-426 — A foreign scope is fetched into a store of its own when the Ledgers are, and the clone's shallow file never changes
+- AC-draft-afeeb4-4 — A Scope's store counts only for the URL it was fetched from
 - AC-538 — A foreign Citation reads the endings its Scope's tip drafts
 - AC-427 — Each foreign Citation is verified, refused or unverified at its scope's fetched coordinate, which the stamp names
 - AC-428 — A foreign scope that cannot be fetched leaves its citations unverified, with one notice, and never an error

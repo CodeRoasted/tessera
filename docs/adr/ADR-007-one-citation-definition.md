@@ -416,9 +416,10 @@ be missing from the brief.
 - **A token in a former prefix is refused with its rewrite** (ADR-1.2). A token that would be a Citation were
   a Registry's former prefix declared, an Entry's own id included, is a Citation of that Registry refused
   `E-CITE-STALE`, its one rewrite the token with the declared prefix in place of the former one, its number and
-  segments kept, which `tessr fix` applies. Its scope is the Citation scope: code and link
-  destinations stay out, and in history it is listed, never a finding. A zero-padded lookalike in a former prefix is
-  not read: under that prefix it was already a finding.
+  segments kept, which `tessr fix` applies. A cited section that moved, or whose identity broke, gives another
+  rewrite or none (ADR-8.2), and so does a declared prefix that is itself refused (ADR-1.2). Its scope is the Citation
+  scope: code and link destinations stay out, and in history it is listed, never a finding. A zero-padded lookalike in a
+  former prefix is not read: under that prefix it was already a finding.
 - **History is read, never judged** (RUL-113, RUL-169.7). `citations.history` lists git
   wildmatch patterns of files that are history (a changelog, a done log, a journal): their citations are
   in the one table, resolved and listed (`check` prints their count and how many do not resolve,
