@@ -2194,7 +2194,8 @@ def _clear_text(payload: dict[str, Any], paint: _Paint) -> str:
             start += (f" and the counter{'s' if len(counted) > 1 else ''} "
                       + ", ".join(f"{item['prefix']} {item['counter']}" for item in counted))
         lines.append(f"{made}{on} to {witness['commit']}, {start}")
-    lines += [f"{item['id']} {item['state']}, {item['after']}" for item in payload["not_rebuilt"]]
+    lines += [(f"the name \"{item['name']}\" of " if "name" in item else "") + f"{item['id']} {item['state']}, "
+              f"{item['after']}" for item in payload["not_rebuilt"]]
     for item in payload["kept"]:
         lines.append(f"keep {item['path']}:{item['line']}: {item['text']}" if "line" in item
                      else f"keep {item['path']}: {item['why']}")
