@@ -92,13 +92,13 @@ def emptied(path: Path) -> None:
 
 def commands(line: str) -> list[str]:
     """The command lines that a `next:` prints, as they stand: each clause, or what follows its last `: `, that starts
-    with a program. Nothing between quotes ends a clause."""
+    with a program. Nothing between quotes ends a clause, and the apostrophe of a word opens no quote."""
     ends, quote, at = [0], "", 0
     while at < len(line):
         char = line[at]
         if quote:
             quote = "" if char == quote else quote
-        elif char in "'\"":
+        elif char in "'\"" and not line[at - 1:at].isalnum():
             quote = char
         elif line.startswith(("; ", ": "), at):
             ends += [at, at + 2]
