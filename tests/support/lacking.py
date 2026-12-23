@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import re
@@ -10,7 +11,12 @@ import shutil
 import sys
 from pathlib import Path
 
-from support.world import SRC, World, removed, run_bounded
+from support.appending import APPEND
+from support.serving import credential
+from support.world import SRC, WAIT_SECONDS, World, clone_of, removed, run_bounded
+
+from tessr import API_VERSION, product_version
+from tessr.foundation.wire import build_digest
 
 CHECKS = (("check", "--tree", "worktree"), ("check", "--tree", "staged"), ("check", "--tree", "default"))
 ASKS = (*CHECKS, ("brief", "SPEC-1"), ("find", "spec", "body"), ("status",))
@@ -141,7 +147,7 @@ def repaired(world: World, repo: Path, line: str, lent: str | None = None) -> li
     return ran
 
 
-GIT_FIRST = '''import os, subprocess, sys
+GIT_FIRST = APPEND + '''import os, subprocess, sys
 OBJECT = {"blame", "cat-file", "diff-tree", "log", "ls-tree", "merge-base", "rev-list", "show"}
 REAL = os.environ["KLEIO_REAL_GIT"]
 argv = sys.argv[1:]
@@ -152,16 +158,14 @@ command = argv[at] if at < len(argv) else ""
 in_view = "/tessera/view/" in os.environ.get("GIT_DIR", "").replace(os.sep, "/")
 line, only = os.environ.get("KLEIO_LINE"), os.environ.get("KLEIO_ONLY")
 if line and in_view and command in OBJECT and command == only:
-    with open(os.environ["KLEIO_MARK"], "a") as out:
-        out.write(command + "\\n")
+    _append(os.environ["KLEIO_MARK"], command + "\\n")
     code = subprocess.run([REAL, *argv]).returncode
     sys.stderr.write(line + "\\n")
     sys.exit(code)
 if os.environ.get("KLEIO_SPOIL") and not in_view and command in OBJECT:
     done = subprocess.Popen([REAL, *argv], stdout=subprocess.PIPE)
     spoilt = done.stdout
-    with open(os.environ["KLEIO_MARK"], "a") as out:
-        out.write(command + "\\n")
+    _append(os.environ["KLEIO_MARK"], command + "\\n")
     batch = "--batch" in argv or "--batch-check" in argv
     while True:
         header = spoilt.readline()
@@ -220,3 +224,24 @@ def asked_of_the_door(world: World, repo: Path, questions: list[str], env: dict[
                        env={**world.env, "PYTHONPATH": str(SRC), **(env or {})}, capture_output=True)
     assert done.returncode == 0, done.stderr.decode("utf-8", "replace")
     return json.loads(done.stdout)
+
+
+def of_the_engine(world: World, repo: Path, path: str, body: dict, env: dict[str, str] | None = None) -> tuple[int, dict]:
+    """The status and the answer of one request with editor buffers, to the clone's engine, started in `env`."""
+    assert world.tessr(repo, "status", env=env).code == 0
+    info = json.loads((repo / ".git/tessera/engine.json").read_text("utf-8"))
+    conn = http.client.HTTPConnection("127.0.0.1", info["port"], timeout=WAIT_SECONDS)
+    try:
+        conn.request("POST", path, body=json.dumps(body).encode("utf-8"), headers={
+            **credential(info["key"], clone_of(repo), "POST", path), "X-Tessera-API": str(API_VERSION),
+            "X-Tessera-Engine": product_version(), "X-Tessera-Build": build_digest(), "Content-Type": "application/json"})
+        response = conn.getresponse()
+        return response.status, json.loads(response.read())
+    finally:
+        conn.close()
+
+
+def stored(repo: Path) -> set[str]:
+    """The files of the clone's object store."""
+    objects = repo / ".git/objects"
+    return {path.relative_to(objects).as_posix() for path in objects.rglob("*") if path.is_file()}

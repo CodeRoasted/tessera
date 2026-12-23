@@ -9,8 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from citations.test_check_object_view import partial_clone
-from support.hiding import NAME_GONE, NO_SECTION, RETITLED_SINCE, UNKNOWN, hiding_fixture, whole_clone
+from support.hiding import NAME_GONE, NO_SECTION, RETITLED_SINCE, UNKNOWN, hiding_fixture, lacks_objects, partial_clone, whole_clone
 from support.lacking import ASKS, CHECKS, ask, egit, emptied, ended, forgotten, git_first, loose, repaired, wrong
 from support.scopes import CITING, landed, scopes_fixture
 from support.view import ok
@@ -109,6 +108,7 @@ def test_a_partial_clone_answers_as_a_whole_one(world, filtered, misled):
     source = hiding_fixture(world)
     wanted = wanted_of(world, source)
     repo = partial_clone(world, source, "partial", filtered)
+    assert lacks_objects(world, repo), "the clone holds every object: the case proves nothing"
     if misled:
         def held(revision: str) -> str:
             return world.git(source, "rev-parse", revision)

@@ -3,13 +3,14 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
 
-from support.hiding import hiding_fixture, whole_clone
+from support.hiding import hiding_fixture, partial_clone, whole_clone
 from support.identity import SPEC_DOC
-from support.lacking import CHECKS, ask, asked_of_the_door, egit, forgotten, git_first, loose, repaired, wrong
+from support.lacking import CHECKS, ask, asked_of_the_door, egit, forgotten, git_first, loose, of_the_engine, repaired, stored, wrong
 from support.scopes import scopes_fixture
 from support.view import ok
 from support.world import FORMS_REGISTRIES, World, removed, write_lf
@@ -164,8 +165,6 @@ def test_a_parent_that_is_cut_is_absent_and_one_that_was_lost_is_refused(world, 
 @pytest.mark.parametrize("clone", ["whole", "partial"])
 def test_an_absent_path_is_an_answer(world, clone):
     # refs: AC-draft-5017b5-1
-    from citations.test_check_object_view import partial_clone
-
     source = hiding_fixture(world)
     world.git(source, "update-index", "--add", "--cacheinfo", f"160000,{'1' * 40},docs/part")
     world.git(source, "commit", "-q", "--no-verify", "-m", "a submodule")
@@ -190,6 +189,24 @@ def test_the_working_tree_s_text_is_never_read_by_its_id(world):
     assert in_the_clone(env) == []
 
 
+@pytest.mark.parametrize("path", ["docs/plan.md", "docs/bad.md"])
+def test_an_editor_s_buffer_is_never_read_by_its_id(world, path):
+    # refs: AC-draft-5017b5-1
+    """With `core.autocrlf=true`, a buffer that ends its lines as Windows does is converted, to an id that no store
+    holds. The file on the disk is as committed, so no answer but the buffer's names the line added."""
+    repo = hiding_fixture(world)
+    world.git(repo, "config", "core.autocrlf", "true")
+    text = (repo / path).read_text("utf-8").replace("\n", "\r\n") + "SPEC-1.96.\r\n"
+    before = stored(repo)
+    env = git_first(world, KLEIO_SPOIL="1")
+    status, answer = of_the_engine(world, repo, "/v1/check", {"tree": "worktree", "overlay": {path: text}}, env)
+    assert status == 200, answer
+    line = text.count("\r\n")
+    assert ("E-CITE-SECTION", f"{path}:{line}:1") in {(item["code"], item["location"]) for item in answer["errors"]}, answer
+    assert in_the_clone(env) == []
+    assert stored(repo) == before, "the buffer's text was written in the clone's store"
+
+
 def test_a_merge_head_that_names_a_lost_commit_is_refused(world):
     # refs: AC-draft-5017b5-1
     repo = local(world)
@@ -199,3 +216,32 @@ def test_a_merge_head_that_names_a_lost_commit_is_refused(world):
     (repo / ".git/MERGE_HEAD").unlink()
     removed(repo / ".git/tessera/index")
     assert not egit(ask(world, repo, (WORKTREE,))[WORKTREE])
+
+
+@pytest.mark.parametrize("how", ["a folder in its place", "no right to read it"])
+@pytest.mark.parametrize("name, asks", [("shallow", (*CHECKS, STATUS)), ("MERGE_HEAD", (WORKTREE, STAGED))])
+def test_a_file_of_the_git_directory_that_cannot_be_read_is_not_absent(world, name, asks, how):
+    # refs: AC-draft-5017b5-1
+    """It is there and it is not read, so the clone may be cut, or a merge in progress: `E-GIT`, from the engine that
+    answered before as from a new one. Once it is gone, that engine answers as before."""
+    if how == "no right to read it" and (os.name == "nt" or os.geteuid() == 0):
+        pytest.skip("this account reads a file whatever its mode")
+    repo = local(world)
+    write_lf(repo / "docs/plan.md", (repo / "docs/plan.md").read_text("utf-8") + "Not staged, SPEC-1.98.\n")
+    wanted = ask(world, repo, asks)
+    assert not any(egit(answer) for answer in wanted.values()), wanted
+    path = repo / ".git" / name
+    if how == "a folder in its place":
+        path.mkdir()
+    else:
+        write_lf(path, world.git(repo, "rev-parse", "main") + "\n")
+        path.chmod(0)
+    try:
+        running = ask(world, repo, asks)
+        forgotten(world, repo)
+        started = ask(world, repo, asks)
+    finally:
+        path.rmdir() if path.is_dir() else path.unlink()
+    for whose, found in (("the engine that ran", running), ("a new engine", started)):
+        assert [" ".join(argv) for argv in asks if not egit(found[argv])] == [], f"{whose}: {found}"
+    assert ask(world, repo, asks) == wanted

@@ -3,13 +3,15 @@ answers as an engine with an empty Derived index. And a view is there whole or n
 
 from __future__ import annotations
 
+import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
 
 import pytest
 
-from registries.test_index_views import CUTS, cold, judged, varied
+from support.cuts import CUTS, cold, judged, varied
 from support.hiding import hiding_fixture, whole_clone
 from support.hint import unhurried_hint
 from support.identity import PLAN, RETITLED, write
@@ -191,6 +193,35 @@ def test_whatever_stands_in_the_place_of_the_views_the_engine_answers(world, wha
     assert judged(world, repo) == wanted
     assert folder.is_dir() and not folder.is_symlink()
     assert [path.name for path in kept.iterdir()] == ["mine.md"], "the folder that the link names was touched"
+
+
+def test_an_engine_that_does_not_get_the_lock_leaves_the_views_as_they_are(world):
+    # refs: AC-draft-81b0f7-1
+    """While one engine serves the clone, a second is started, and `shallow` holds bytes that no view has yet. The second
+    ends without the lock: it wrote no view and deleted none. Started once the first has ended, the same command deletes
+    what it finds and writes that view."""
+    repo = hiding_fixture(world)
+    judged(world, repo)
+    folder = repo / ".git/tessera/view"
+    write_lf(folder / "planted", "of the test\n")
+    write_lf(repo / ".git/shallow", world.git(repo, "rev-list", "--max-parents=0", "HEAD") + "\n")
+
+    def files() -> dict[str, bytes]:
+        return {path.relative_to(folder).as_posix(): path.read_bytes() for path in folder.rglob("*") if path.is_file()}
+
+    before = files()
+    assert len(before) > 1, "the first engine wrote no view"
+    with open(world.root / "second.log", "wb") as log:
+        second = subprocess.Popen([sys.executable, "-m", "tessr.engine.engine", "--repo", str(repo)], cwd=repo,
+                                  env=world.env, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+        assert second.wait(WAIT_SECONDS) == 1, "the second engine served the clone"
+    assert b"another engine already serves" in (world.root / "second.log").read_bytes()
+    assert files() == before
+    world.tessr(repo, "system", "engine", "stop")
+    assert (folder / "planted").exists(), "an engine that ends deletes the views: the next start proves nothing"
+    judged(world, repo)
+    after = files()
+    assert "planted" not in after and any(name.endswith("/shallow") for name in after), sorted(after)
 
 
 def test_a_view_is_there_whole_or_not_at_all(world, monkeypatch):
