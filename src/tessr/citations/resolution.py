@@ -17,8 +17,9 @@ from ..foundation import wire
 from ..foundation.gitio import Git, failed
 from ..foundation.errors import Diagnostic, TesseraError, fail, operand
 from ..registries import drafts, ledger
+from ..registries.changed_names import changed_names
 from ..registries.entries import (DRAFT, EntryState, FOLLOWED, OTHER_KIND, PENDING, RELEASED, REMOVED, RETIRED, SHALLOW,
-                                  UNBOUND, Judgement, landed_clause, landed_pending, pending_next, released_error, relink_path, removed_error, shallow_error, sole_candidate, stated_numbers,
+                                  UNBOUND, Judgement, landed_clause, landed_pending, pending_next, released_error, relink_path, removed_error, restorable, shallow_error, sole_candidate, stated_numbers,
                                   unbound_error)
 from ..documents.markdown import split_lines
 from ..registries.index import DerivedIndex
@@ -633,8 +634,11 @@ def resolve(state: DesiredState, tree: Tree, address_text: str, index: DerivedIn
                              pending_next(registry, parsed.entry_id, state.default_ref, landed, state.local_mode),
                              f"no {held}")
     if entry.state == UNBOUND:
-        landed = landed_pending(tree.git, index, registry, entry.row, state.coordinate)
-        raise unbound_error(registry, entry, tree.label, sole_candidate(registry, judgement, entry),
+        changed = changed_names(tree.git, index, judgement, state.coordinate, state.default_ref)
+        if parsed.number in changed.misplaced:
+            raise TesseraError(changed.error(parsed.number))
+        landed = restorable(tree.git, index, judgement, entry, state.coordinate)
+        raise unbound_error(registry, entry, tree.label, sole_candidate(registry, judgement, entry, changed.offers),
                             state.default_ref if landed else None)
     result = _addressed(index, tree, registry, base, entry.state, entry.path, entry.key, bool(parsed.segments))
     if entry.state == FOLLOWED:

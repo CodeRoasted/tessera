@@ -110,22 +110,21 @@ def _utf8(data: bytes) -> bool:
     return True
 
 
-def follow_targets(moving: dict[str, tuple[str, str]], candidates: dict[str, str], forms: BlobForms
-                   ) -> dict[str, str | None]:
-    """The move rule for every entry one step deletes, `moving` naming each by a key, with its (path, blob) before
-    the step: the one candidate (path to added blob, no row's locator) that is the same entry, under the canonical
-    form, or, when that form finds no copy and the entry's path ends in `.md`, under the masked form; None when no
-    form finds exactly one. A raw blob id equal is equal under both forms, so blobs are read only when a candidate's
-    raw id differs from a deleted entry's, all of the step's in one batch, and the masked ids are computed from the
-    bytes that batch read."""
+def same_entries(moving: dict[str, tuple[str, str]], candidates: dict[str, str], forms: BlobForms
+                 ) -> dict[str, list[str]]:
+    """For each document of `moving`, by its key its (path, blob), the candidates (path to blob) that are the same
+    entry: under the canonical form, or, when that form finds no copy and the document's path ends in `.md`, under the
+    masked form. A raw blob id equal is equal under both forms, so blobs are read only when a candidate's raw id
+    differs from a document's, all of them in one batch, and the masked ids are computed from the bytes that batch
+    read."""
     if not moving or not candidates:
-        return {key: None for key in moving}
+        return {key: [] for key in moving}
     ids: dict[str, str] = {}
     if any(added != blob for _, blob in moving.values() for added in candidates.values()):
         every = sorted({*(blob for _, blob in moving.values()), *candidates.values()})
         markdown = any(path.endswith(".md") for path, _ in moving.values())
         ids = forms.ids(every, frozenset(every) if markdown else frozenset())
-    out: dict[str, str | None] = {}
+    out: dict[str, list[str]] = {}
     for key, (path, blob) in moving.items():
         wanted = ids.get(blob, blob)
         targets = [name for name, added in candidates.items() if ids.get(added, added) == wanted]
@@ -133,8 +132,17 @@ def follow_targets(moving: dict[str, tuple[str, str]], candidates: dict[str, str
             masked = forms.masked_ids([blob, *candidates.values()])
             if masked[blob] is not None:
                 targets = [name for name, added in candidates.items() if masked[added] == masked[blob]]
-        out[key] = targets[0] if len(targets) == 1 else None
+        out[key] = targets
     return out
+
+
+def follow_targets(moving: dict[str, tuple[str, str]], candidates: dict[str, str], forms: BlobForms
+                   ) -> dict[str, str | None]:
+    """The move rule for every entry one step deletes, `moving` naming each by a key, with its (path, blob) before
+    the step: the one candidate (path to added blob, no row's locator) that is the same entry (`same_entries`); None
+    when there is none or several."""
+    return {key: targets[0] if len(targets) == 1 else None
+            for key, targets in same_entries(moving, candidates, forms).items()}
 
 
 def apply_step(tracks: dict[str, Track], step: Step, is_candidate: Callable[[str], bool], forms: BlobForms) -> None:

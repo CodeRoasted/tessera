@@ -119,6 +119,8 @@ class Judgement:
     staged_moves: dict[int, str] = field(default_factory=dict)
     """Each entry unbound in the working tree whose file the index alone moves exactly, by number, with the path the
     move lands on: the commit of the index alone binds it (ADR-8.2), which its `E-ENTRY-UNBOUND` names."""
+    lines: dict[int, str] = field(default_factory=dict)
+    """The path each `relink` line of the tree names, by its entry's number (`relinks`), whether it holds or not."""
     unproven: str | None = None
     """Why those moves cannot be proven (`shallow` or `grafts`), when the registry holds an unregistered candidate and
     a retired entry whose recorded file the judged tree lacks."""
@@ -156,7 +158,7 @@ def _worktree_step(git: Git, tree: WorktreeTree, prefixes: tuple[str, ...], need
     (ADR-8.2): the index's step `staged` with the disk's changes folded in. A path `HEAD` holds is deleted when the
     index or the disk deletes it; a path the index adds is added with the blob of its bytes on the disk, so a move
     the index holds and an edit it does not are one step, never two; each untracked candidate is added."""
-    records = parse_raw(git.check("diff-files", "--raw", "--no-renames", "--no-abbrev", "-z", "--", *prefixes).stdout)
+    records = tree.changes_under(prefixes)
     gone = {record.path: record.old_blob for record in records
             if record.status == "D" and record.old_mode.startswith("100")}
     edited = sorted(record.path for record in records if record.status == "M" and record.path in staged.added)
@@ -215,15 +217,11 @@ def judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, ind
             judgement.entries[row.number] = EntryState(row, entry_id, BOUND, path)
         else:
             absent.append(row)
-    relinked = relinks(registry, tree, head)
-    if relinked and absent:
-        taken = {entry.path for entry in judgement.entries.values() if entry.path is not None}
-        for row in list(absent):
-            path = relinked.get(row.number)
-            if path is not None and path in judgement.candidates and path not in taken:
-                judgement.entries[row.number] = EntryState(row, registry.entry_id(row.number), RELINKED, path)
-                taken.add(path)
-                absent.remove(row)
+    judgement.lines = relinks(registry, tree, head)
+    if judgement.lines:
+        for number, path in holding(judgement, judgement.lines).items():
+            judgement.entries[number] = EntryState(head.row(number), registry.entry_id(number), RELINKED, path)
+        absent = [row for row in absent if row.number not in judgement.entries]
     if absent:
         reason = history_gap(git, tree.commit, registry.horizon)
         if reason is not None:
@@ -289,15 +287,49 @@ def relinks(registry: Registry, tree: Tree, head: LedgerHead | None) -> dict[int
     """The `relink` lines of `tree`'s moves file that name an entry of `registry` (ADR-5.2), each id read with a
     former prefix of the registry as its declared one: number -> path (`<file>#<key>` for a row). An id two lines
     relink to different paths is left out, and so is a line naming the entry's recorded locator in `head`, which
-    `sync` has recorded and which is inert (`moves.Moves.relinks`). A line binds its entry only while the entry's
-    recorded locator is absent and the path a candidate no other entry holds, read after the recorded locator and
-    before the moves git proves."""
+    `sync` has recorded and which is inert (`moves.Moves.relinks`). Which of them bind their entry, the lines read
+    together say (`holding`), before the moves git proves."""
     out: dict[int, str] = {}
     for entry_id, path in moving.read(tree, registry.declared_form).relinks(recorded_at(registry, head)).items():
         number = registry.id_number(entry_id) if entry_id.startswith(f"{registry.prefix}-") else None
         if number is not None:
             out[number] = path
     return out
+
+
+def holding(judgement: Judgement, lines: dict[int, str]) -> dict[int, str]:
+    """The lines of `lines`, a `relink` path by entry number, that hold in the judged tree of a directory registry, read
+    together (ADR-5.2): each names a candidate that the ledger records for no entry, or for one a line that holds takes
+    elsewhere; and its own entry's recorded file is gone, or is given to another entry by a line that holds. Of two
+    lines that name one file, the lower number's holds."""
+    registry, head = judgement.registry, judgement.head
+    files = judgement.tree.files(registry.path)
+    recorded: dict[str, int] = {}
+    for number, entry in judgement.entries.items():
+        if entry.state in (OTHER_KIND, RETIRED) and entry.path is not None:
+            recorded[entry.path] = number
+    at: dict[int, str] = {}
+    for row in head.rows if head is not None else ():
+        if row.state == ACTIVE and not row.locator.startswith(LOCATOR_MARK) and row.number not in head.shielded:
+            at[row.number] = registry.repo_path(row.locator)
+            if at[row.number] in files:
+                recorded[at[row.number]] = row.number
+
+    def settled(held: dict[int, str]) -> dict[int, str]:
+        while True:
+            given = set(held.values())
+            kept = {number: path for number, path in held.items()
+                    if recorded.get(path, number) in held and (at[number] not in files or at[number] in given)}
+            if kept == held:
+                return held
+            held = kept
+
+    candidates = set(judgement.candidates)
+    held = settled({number: lines[number] for number in sorted(lines) if number in at and lines[number] in candidates})
+    first: dict[str, int] = {}
+    for number, path in held.items():
+        first.setdefault(path, number)
+    return settled({number: path for path, number in first.items()})
 
 
 def recorded_at(registry: Registry, head: LedgerHead | None) -> Callable[[str], str | None]:
@@ -1122,6 +1154,21 @@ def landed_pending(git: Git, index: DerivedIndex, registry: Registry, row: Row, 
     return registry.repo_path(row.locator) in tree.files(registry.path)
 
 
+def restorable(git: Git, index: DerivedIndex, judgement: Judgement, entry: EntryState, coordinate: str | None) -> bool:
+    """Whether the default branch's tree at `coordinate` gives the unbound `entry` its file back: it binds the entry
+    (`landed_pending`), and what it holds there is no other entry's document, a file of the judged tree bound to another
+    entry at a path that branch lacks, as a rename over this entry's file that landed with no check leaves it
+    (ADR-5.2)."""
+    registry, tree = judgement.registry, judgement.tree
+    if not landed_pending(git, index, registry, entry.row, coordinate):
+        return False
+    if registry.is_file:
+        return True
+    files = CommitTree(git, DEFAULT, coordinate).files(registry.path)
+    moved = [other.path for other in judgement.entries.values() if other.path is not None and other.path not in files]
+    return files[registry.repo_path(entry.row.locator)] not in tree.blobs(moved).values()
+
+
 def pending_next(registry: Registry, entry_id: str, default_ref: str, landed: bool, local: bool) -> str:
     """The `next:` of a pending entry's refusal, `E-RESOLVE-PENDING` and `E-CITE-PENDING` alike.
     `landed` (`landed_pending`): the default branch `default_ref` binds it, and the merge of that branch is the whole
@@ -1196,15 +1243,18 @@ def removed_error(code: str, location: str, registry: Registry, entry: EntryStat
                       path=path)
 
 
-def sole_candidate(registry: Registry, judgement: Judgement, entry: EntryState) -> str | None:
+def sole_candidate(registry: Registry, judgement: Judgement, entry: EntryState,
+                   offers: Callable[[int, str], bool] = lambda number, path: True) -> str | None:
     """The one unregistered candidate of the judged tree that could be the unbound `entry`, by the rule
     `E-ENTRY-UNREGISTERED`'s `next:` names an entry with (AC-30): its name or row states the entry's number, or states
     none while the entry is its registry's only unbound one; None when no candidate or several could be. A candidate
-    the tree names as another entry's file (a retired entry's move, a pending entry's earlier file) is none."""
+    the tree names as another entry's file (a retired entry's move, a pending entry's earlier file) is none, and so is
+    one `offers` refuses the entry (`changed_names.ChangedNames.offers`)."""
     alone = sum(1 for other in judgement.entries.values() if other.state == UNBOUND) == 1
     found = []
     for member in judgement.unregistered:
-        if member in judgement.retired_moves or member in judgement.earlier_files:
+        if member in judgement.retired_moves or member in judgement.earlier_files \
+                or not offers(entry.row.number, member):
             continue
         if registry.is_file:
             row = judgement.rows.find(registry.locator(member)[len(LOCATOR_MARK):])

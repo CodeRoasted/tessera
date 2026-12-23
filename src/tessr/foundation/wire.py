@@ -497,6 +497,12 @@ def retired_move(entry_id: str, recorded: str) -> str:
     return f"the file of {entry_id}, retired, moved from {recorded}"
 
 
+def moved_document(entry_id: str, home: str) -> str:
+    """The words for a file that holds an active entry's document, moved where names changed hands (ADR-5.2): the
+    message of `check`'s finding (AC-28) and the reason an adoption withholds it say it in these words."""
+    return f"the document of {entry_id}, moved from {home}"
+
+
 def withheld_reason(item: dict[str, Any]) -> str:
     """Why an adoption withheld a candidate (AC-30, ADR-5.2), from its `withheld` item: the pending entry its name or
     first line states (`"pending": [<id>]`), the pending entry whose earlier file it is, the unbound entries its
@@ -512,6 +518,8 @@ def withheld_reason(item: dict[str, Any]) -> str:
         return f"the file states {', '.join(item['pending'])}, pending"
     if "pending" in item:
         return f"the earlier file of {item['pending']}, pending"
+    if "moved" in item:
+        return moved_document(item["moved"], item["from"])
     if "unbound" in item:
         return f"{item['registry']} holds unbound {', '.join(item['unbound'])}"
     if "retired" in item:
