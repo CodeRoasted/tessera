@@ -332,16 +332,36 @@ def test_ac352_a_clone_fetched_to_the_horizon_judges_as_a_full_one(world):
     world.git(shallow, "fetch", "-q", "origin", *FETCH)
     judged = world.tessr(shallow, "check", "--tree", "default", "--json")
     assert judged.code == expected.code == 0, judged.out + judged.err
-    world.git(shallow, "replace", "--graft", world.git(shallow, "rev-parse", "origin/main"))
-    assert world.git(shallow, "rev-list", "--count", "origin/main") == "1", "the replace ref cuts what git log reads"
-    replaced = world.tessr(shallow, "check", "--tree", "default", "--json")
-    assert (replaced.code, replaced.out) == (judged.code, judged.out), "a replace ref cuts nothing that check reads"
     tip = world.root / "tip"
     world.git(world.root, "clone", "-q", "--depth", "1", f"file://{fx.remote}", str(tip))
     world.git(tip, "fetch", "-q", "origin", *FETCH)
     cut = world.tessr(tip, "check", "--tree", "default", "--json")
     assert cut.code == 2, cut.out
     assert [error["code"] for error in cut.json()["errors"]] == ["E-CHECK-SHALLOW"], cut.out
+
+
+def test_ac352_a_replace_ref_cuts_nothing_in_a_clone_fetched_to_the_horizon(world):
+    """NOTE-1 is moved after the horizon, so `check` and `resolve` read the history between the two: with a replace ref
+    over commit 6, which hides its parents from a plain `git log`, they answer as without it."""
+    fx = fixture(world)
+    mover = landed_move(world, fx)
+    (mover / "docs/notes/kept").mkdir()
+    world.git(mover, "mv", "docs/notes/NOTE-1.md", "docs/notes/kept/NOTE-1.md")
+    world.commit_all(mover, "commit 7: a note moved")
+    world.git(mover, "push", "-q", "origin", "main")
+    stamp = world.git(fx.remote, "show", "-s", "--format=%ct", fx.commits[5])
+    shallow = world.root / "shallow"
+    world.git(world.root, "clone", "-q", f"--shallow-since={stamp}", f"file://{fx.remote}", str(shallow))
+    world.git(shallow, "fetch", "-q", "origin", *FETCH)
+    reads = (("resolve", "NOTE-1", "--tree", "default", "--json"), ("check", "--tree", "default", "--json"))
+    without = [world.tessr(shallow, *argv) for argv in reads]
+    assert [answer.code for answer in without] == [0, 0], [answer.out for answer in without]
+    assert without[0].json()["path"] == "docs/notes/kept/NOTE-1.md", without[0].out
+    world.git(shallow, "replace", "--graft", fx.commits[6])
+    assert world.git(shallow, "rev-list", "--count", "origin/main") == "2", "the replace ref hides commit 5"
+    for argv, before in zip(reads, without):
+        after = world.tessr(shallow, *argv)
+        assert (after.code, after.out) == (before.code, before.out), f"tessr {' '.join(argv)}: {after.out}{after.err}"
 
 
 def test_ac352_two_clones_at_one_stamp_print_the_same_bytes(world):
