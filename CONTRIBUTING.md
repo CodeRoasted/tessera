@@ -42,7 +42,7 @@ Merge.
    anything of the pull request, which may therefore change the gate too (`.github/`, `ci/`, `action.yml`). It commits
    the result as the App, `Validate the draft`, signed by GitHub, attests it with the App's check `validation`, then
    moves the branch to it, without force. A refusal is that check, failed, on the head, with its reason. A head that
-   drafts nothing has nothing to validate: `validation` says so on it, and nothing is written.
+   drafts nothing has nothing to validate, and nothing is written.
 3. **The checks run again, and `verdict` decides.** The validation commit starts `tessera`, `tests` and `identity`
    like any push. `.github/workflows/verdict.yml` posts the check `verdict`, which the ruleset of `main` requires from
    the App. It passes when every other check the rules of `main` require, read from GitHub at each run, is a job that

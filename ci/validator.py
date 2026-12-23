@@ -63,6 +63,7 @@ import re
 import subprocess
 import sys
 import time
+import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -560,10 +561,6 @@ def drafts_check(api: Api, head: str) -> dict | None:
     return max(mine, key=lambda run: run["id"]) if mine else None
 
 
-def drafting_head(api: Api, head: str) -> bool:
-    return (drafts_check(api, head) or {}).get("conclusion") == "neutral"
-
-
 def drafted_count(check: dict | None) -> int:
     """How many acts of its own the App's `drafts` check run says its head drafts: none when it drafts none, its plan is
     refused, or no such check run exists."""
@@ -735,6 +732,7 @@ class Layer:
         self.below: Layer | None = None
         self.graph: Graph | None = None
         self.since = ""
+        self.changed: list[str] = []
         self.owned: dict[str, tuple[str, ...]] = {}
         self.reviews: list[dict] = []
         self.approvals: dict[str, tuple[str, int]] = {}
@@ -856,7 +854,8 @@ def read_layer(api: Api, git_dir: str, layer: Layer) -> None:
     layer.graph = Graph(git_dir, MAIN, lambda commit: attested_parent(api, commit), below)
     layer.since = reset_at(api, git_dir, layer)
     rules = read_owners(git_dir, MAIN)
-    layer.owned = owned_paths(changed_paths(git_dir, layer.head, below or MAIN), rules)
+    layer.changed = changed_paths(git_dir, layer.head, below or MAIN)
+    layer.owned = owned_paths(layer.changed, rules)
     layer.reviews = api.pages(api.repo(f"pulls/{layer.number}/reviews"))
     layer.approvals = standing_approvals(layer.reviews, layer.since)
     layer.missing = uncovered(layer.owned, layer.approvals, layer.head, layer.graph)
@@ -1209,14 +1208,22 @@ def authorise(api: Api, trusted: str, number: int, alone: bool) -> list[Layer]:
     return line
 
 
+def may_bind_names(layer: Layer) -> bool:
+    """Whether the change touches what a validation binds names from: `.tessera/`, or a file the Default branch declares
+    under `[global]`. A plan cannot say it: a build before 0.1.0.dev7 leaves out the names it would bind."""
+    text = git(layer.graph.git_dir, "show", f"{MAIN}:.tessera/registries.toml").stdout
+    files = tomllib.loads(text).get("global", {}).get("files", [])
+    return any(path.startswith(".tessera/") or path in files for path in layer.changed)
+
+
 def validated_already(api: Api, layer: Layer) -> bool:
-    """Whether a validation would write nothing on `layer`, which holds the layer below: its head is the App's
-    validation, or one that ran on it had nothing to write (`write`) and the head is not said to draft. A plan that
-    lists nothing is not enough: a build before 0.1.0.dev7 leaves out the names it would bind."""
+    """Whether a validation would write nothing on `layer`: it holds the layer below, and its head is the App's
+    validation, or drafts nothing by the App's `drafts` and binds no name. So a bell that rings on such a stack holds
+    the one queue for seconds."""
     if layer.below and not holds(layer.graph.git_dir, layer.head, layer.below.head):
         return False
     return bool(layer.graph.validates(layer.head)) or (
-        attested_parent(api, layer.head) == layer.head and not drafting_head(api, layer.head))
+        (drafts_check(api, layer.head) or {}).get("conclusion") == "success" and not may_bind_names(layer))
 
 
 def fetch_build(trusted: str) -> None:
@@ -1322,18 +1329,16 @@ STOPPED = ("the validation is refused; its numbers may be granted already, and r
 
 def write(app: Api, chosen: dict, work: str, below: str) -> str:
     """The head of the layer once validated: its own when the validation changes nothing, it holds `below`, the head of
-    the layer below, and it is not said to draft, which the App's `validation` on it then says, `external_id` the head
-    itself; else the App's commit on it, whose second parent is `below` when the head does not hold it. The successor of
-    a drafted rename is bound with no change to the tree, and only a new head starts the tests: its commit is empty.
+    the layer below, and the App's `drafts` does not say that it drafts; else the App's commit on it, whose second parent
+    is `below` when the head does not hold it. The successor of a drafted rename is bound with no change to the tree, and
+    only a new head starts the tests: its commit is empty.
     GitHub signs the commit because the request names no author. Its tree is compared before the commit exists, and it is
     attested before the branch moves, without force, so no head is ever a validation nothing attests."""
     approved, before = chosen["approved"], git(work, "rev-parse", "HEAD^{tree}").stdout.strip()
     brought = [below] if below and not holds(work, approved, below) else []
-    if chosen["tree"] == before and not brought and not drafting_head(app, approved):
+    held = (drafts_check(app, approved) or {}).get("conclusion") == "neutral"
+    if chosen["tree"] == before and not brought and not held:
         say("validator", f"#{chosen['number']}: nothing to validate at {approved}")
-        if not attested_parent(app, approved):
-            post_check(app, ATTESTATION, approved, "completed", "success", "nothing to validate",
-                       "The validation ran on this head and had nothing to write.", external_id=approved)
         return approved
     listed = git(work, "diff", "--cached", "--raw", "--no-abbrev", "--no-renames", "-z", approved).stdout.split("\0")
     entries = []
