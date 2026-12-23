@@ -97,7 +97,8 @@ public repository exists.
   Citation. That is the only change to UG-8.1's grammar, and it is what makes `logcraft::ADR-10` never also a
   Citation of the local `ADR-10`.
 - **This repository's own scope, written**, is a local Citation: `tessr::ADR-10` in Tessera's repository cites
-  `ADR-10` and is judged as a local Citation, so a text copied between repositories keeps its meaning.
+  `ADR-10` and is judged as a local Citation, so a text copied between repositories keeps its meaning. So is a padded
+  id or a Provisional id after it: it gets the finding the bare id gets, located at the id.
 - **One span.** A foreign token is one unit for every reader of text: the name matcher (ADR-23.2.3) matches no
   declared name inside it, the scope word included (a scope may be spelled as a declared lowercase name), and no
   local Citation starts inside it. A foreign scope's declared names are never matched bare (RUL-173.1): a foreign

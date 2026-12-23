@@ -2222,6 +2222,10 @@ file, whose README also links an Entry's path), an image in the storage director
   `docs/registries/user-guide-002-forms.md#storage` rewritten to
   `docs/user-guide/registries/002-forms.md#storage` (its file, line and column in `links`), and the README line
   naming the old path in prose (listed, never rewritten, in `mentions`), and writes nothing;
+- (decided, not built) an old path the move rewrites is no mention. With `docs/registries/user-guide-002-forms.md`
+  listed in `citations.debt`, in `citations.history` or in `citations.exclude`, the plan and the move rewrite it and
+  `mentions` does not list its line. With the same path also in a comment at the end of that line, or in a comment of
+  its own, which the move leaves as it was, `mentions` lists that line;
 - without `--plan`, it does exactly that in the working tree and the git index, the README staged with the moves, commits
   nothing and touches no Ledger ref; the prose line is unchanged;
 - The link is rewritten, and the links arm C5 judges the commit: the commit
@@ -2349,19 +2353,20 @@ On a fixture whose default branch declares `dec` (prefix `DEC`) only, a commit t
   it exit 1 with `E-CITE-UNKNOWN` at that Citation, never `E-CHECK-LEDGER`: `notes` is declared by this commit, so no
   Ledger of it exists anywhere and the number is decided unknown, a finding `citations.debt` may classify like any
   other;
-- the same commit adding `docs/notes/draft.md`, a name the template does not number, exits 2 `E-CHECK-LEDGER`, whose
-  `next:` is `land the declaration without docs/notes/draft.md, or with a name stating its number; then converge and
-  adopt it: tessr setup converge && tessr adopt docs/notes/draft.md --plan`. A commit declaring a File registry `chores`
-  (heading rows) together with `docs/chores.md` holding the unnumbered rows `Water the plants` and `Feed the cat`, with
-  the commit hook installed, is refused the same way, its `next:` `land the declaration without the unnumbered rows of
-  docs/chores.md, or with each row stating its number; then converge and adopt it: tessr setup converge && tessr adopt
-  docs/chores.md --plan`;
+- (decided, not built) the same commit adding `docs/notes/draft.md`, a name the template does not number, exits 0, its
+  Ledger line for `notes` unchanged and no finding naming the file, which is unregistered until `tessr adopt`. It is so
+  when an earlier commit of the branch added the file, and for `docs/notes/eip-1.md`, whose name states an id of another
+  numbering. A commit declaring a File registry `chores` (heading rows) together with `docs/chores.md` holding the
+  unnumbered rows `Water the plants` and `Feed the cat` passes the commit hook the same way, its Ledger line `chores
+  absent, judged as its initialisation: counter 0, adopted none`;
+- (decided, not built) in a clone with the hook installed and an untracked `docs/notes/a.md`, the line `tessr setup
+  declare docs/notes --prefix NOTE` prints exits 0, run as printed, and `origin/main` holds `docs/notes/a.md`;
 - on a default branch that already holds `docs/notes/NOTE-1.md`, the unnumbered `docs/notes/auth.md`, and
   `docs/chores.md` with two unnumbered rows, a commit that declares `notes` and `chores` and adds no file exits 0
   under `check --tree staged` and passes the commit hook with no finding, its Ledger lines `notes absent, judged as
   its initialisation: counter 1, adopted NOTE-1` and `chores absent, judged as its initialisation: counter 0,
-  adopted none`; the same commit adding the unnumbered `docs/notes/draft.md` exits 2 with one `E-CHECK-LEDGER`,
-  whose `found` names `docs/notes/draft.md` and whose `next:` is the one above for it. Once the declaration lands,
+  adopted none`; the same commit adding the unnumbered `docs/notes/draft.md` exits 0 with no finding too (decided, not
+  built), and once it lands that file is named as the two are here. Once the declaration lands,
   `check --tree default` exits 2 with AC-134's `next:` for each, `tessr setup converge && tessr adopt
   docs/chores.md --plan` and `tessr setup converge && tessr adopt docs/notes/auth.md --plan`; after `tessr adopt
   docs/notes/auth.md docs/chores.md`, it exits 0;
@@ -2607,13 +2612,14 @@ than the Ledger's grant date; `**Due:** 2026-02-30`; `**Size:** XL`; `**After:**
 `**After:** NOTE-1`; `**Done when:** NOTE-1 passes`; a `**Done when:** AC-1 passes with` line followed by a
 `NOTE-1 too` line (a Citation on the wrapped line is in the value); a `**Due:** 2026-10-28` line followed by an
 `or later` line (found `"2026-10-28 or later"`); a `**Size:** S` line followed by a `M` line. These pass: `**Due:** 2026-10-28.`, `**After:** JOB-1,
-JOB-2.`, `**Done when:** AC-1 passes`, `**Done when:** it ships`, a `Done when` value whose only Address `NOTE-1` stands in
-a code span (an example, not a Citation), a `**Words:**` line with an empty rest followed by a paragraph, a `**After:** JOB-1,` line followed by a
-`JOB-2.` line (the value `JOB-1, JOB-2`), a `**Done when:** it ships` line followed by a blank line and a
-paragraph naming `NOTE-1`, and a `**Done when:** it ships` line directly followed by a `**Size:** S` line or
-by an undeclared `**Note:** NOTE-1` line (a field-shaped line ends the value above it), and a `**Done when:**`
-line with an empty rest followed by an `AC-1 passes` line and an undeclared `**Note:** NOTE-1` line (it ends a
-block value too). A field line
+JOB-2.`, `**After:** JOB-01`, `**After:** JOB-001, JOB-2` (padded, under the default cite policy; decided, not built;
+refused under `cite_policy = "strict"` on `tasks`), `**Done when:** AC-1 passes`, `**Done when:** it ships`, a
+`Done when` value whose only Address `NOTE-1` stands in a code span (an example, not a Citation), a `**Words:**` line
+with an empty rest followed by a paragraph, a `**After:** JOB-1,` line followed by a `JOB-2.` line (the value
+`JOB-1, JOB-2`), a `**Done when:** it ships` line followed by a blank line and a paragraph naming `NOTE-1`, and a
+`**Done when:** it ships` line directly followed by a `**Size:** S` line or by an undeclared `**Note:** NOTE-1` line (a
+field-shaped line ends the value above it), and a `**Done when:**` line with an empty rest followed by an `AC-1 passes`
+line and an undeclared `**Note:** NOTE-1` line (it ends a block value too). A field line
 inside a child heading of the Entry, in a code block or in a block quote does not count. A `**Size:**` line with
 nothing after its label is refused with `found no value`, its `next:` `write one of S, M after the field's name:
 **Size:** S`; followed by an `S` line, its `found` adds `; the lines below are read only for a text field`; an
@@ -2918,6 +2924,10 @@ grandfathered,
 prints the notice with `"baseline"` that commit. A `README.md` line of P citing `NOTE-1` and a section `DEC-1.decision`
 of another Registry, `decisions`, whose heading and text a change then rewrites, stays grandfathered once `tessr fix
 renumber DEC-1.decision=DEC-1.outcome` has rewritten that line: `check --tree staged` then exits 0.
+(Decided, not built.) With the horizon moved to a commit S after P, S is the baseline of the citations as of the
+entries: where `cited_from` is tightened after S, a line of `README.md` that S holds and that cites `NOTE-1` is
+grandfathered, `check --tree default --json` names S under `"baselines"`, `tessr status` counts that Citation in its
+notice, and the same line written after S is refused `E-CITE-FROM`.
 
 ## AC-181 — detect proposes an Entry shape
 
@@ -6485,7 +6495,13 @@ In a working tree holding one `E-CITE-STALE` with its proven Address, one `E-CIT
   below that number, the finding says the number stands above the view and may have been granted, its `next:` names
   `tessr system fetch` before `tessr fix`, and under `--fetched` it reads as never granted;
 - `tessr fix renumber <from>=<to>` writes what `tessr fix renumber --plan <from>=<to>` prints, and records the move
-  the plan names.
+  the plan names;
+- (decided, not built) `git apply` applies the diff that `tessr fix --plan`, `tessr fix renumber --plan` and `tessr fix
+  name --plan` each print, and leaves every file, byte for byte, as the command without `--plan` leaves it: where the
+  rewritten line is the file's last and has no line ending, each side of it followed by `\ No newline at end of file`;
+  where a line of the file holds a form feed, U+2028 or U+0085, none of which ends a line; and where its lines end in
+  CR LF. In a file that holds bytes that are not UTF-8, the command writes the same rewrites and keeps those bytes, and
+  the diff, which shows each as U+FFFD, is to be read, not applied.
 
 ## AC-290 — A command writes by default and --plan writes nothing; only ledger reset, ledger purge and setup clear ask for a typed key
 
@@ -6748,6 +6764,10 @@ No tick, and no exit 0, over a finding a commit refuses. On the same fixture:
   first line `✓ 0 findings (1 untracked file checked)`; it prints `tessr: notice[adopt]: the commit hook adopts 1
   candidate of this tree (policy.adopt_on_commit)` and no Unfinished notice, and the commit then passes and prints its
   `adopted` line;
+- (decided, not built) with that policy, a candidate the hook would not adopt is an Unfinished finding: two untracked
+  files that state one number, a file that states a number an Entry holds, a file whose name states an id of another
+  numbering, and any candidate of a tree that drafts. `tessr check` exits 1 with no tick, whether the files are staged
+  or not, `notice[adopt]` does not count them, and the commit is refused;
 - `tessr check --tree staged`, `--tree default` and `--tree <commit>` print neither line on any fixture, and their exits
   are unchanged.
 
@@ -7916,7 +7936,8 @@ On a directory registry `adr` (`file_name = "{n:03}-{title}.md"`) holding `006-a
   labelled `DEC-6.D1`;
 - an earlier schema's configuration holding `{id}` or `unlabelled` is refused as that schema's, and the bump that
   admits them lands alone;
-- refused `E-CONFIG-SCHEMA` too: `"{PREFIX}.{label}.{n}"`, a `{label}` between two identity fields;
+- refused `E-CONFIG-SCHEMA` too, on a heading rule and on an item rule: `"{PREFIX}.{label}.{n}"` and
+  `"{n}.{label}.{PREFIX}"`, a `{label}` between two identity fields;
 - with an Entry shape requiring the section `D1` and the rule `syntax = "{PREFIX}-{n:03}.{label} — "`, `tessr mint adr
   --provisional "C"` writes a skeleton whose heading is `## ADR-draft-<clone6>-<k>.D1 — `, and `check` reports no
   `E-FORM-LABEL` on it; `tessr sync` granting the draft `ADR-8` rewrites that heading to `## ADR-008.D1 — ` (decided,
@@ -8977,7 +8998,11 @@ On a fixture registry `adr` whose Document form labels headings by number with `
   `docs/adr/ADR-1.md:7:4`, and `tessr resolve ADR-1` answers the Entry;
 - once the heading is labelled `9`, `ADR-1.9` resolves; once it is labelled `3`, `ADR-1.9` is `E-CITE-SECTION`
   without the clause;
-- the finding count with the form refused is the count without it plus one per Citation this criterion names.
+- the finding count with the form refused is the count without it plus one per Citation this criterion names;
+- (decided, not built) with the heading of section `1` written `## 1. Context [x](http://a.example)`, every clause above
+  gives the same findings, whether a label is missing or held twice, and none is `E-ENGINE-INTERNAL`. Once that refused
+  form has landed, the commit that repairs it and retitles the cited section, its body unchanged, passes: the history
+  read across the refused form keeps the nodes the form still reads.
 
 ## AC-379 — The marker lines of a merge conflict are read as blank lines, so a conflict gives E-CHECK-CONFLICT and no finding made of git's markers
 
@@ -9034,7 +9059,13 @@ then a commit pushed without the hook that sets `registries.adr.title = 7`:
   ignore list read from the newest first-parent commit whose configuration validated; a commit whose own bytes are no
   TOML either is refused `E-CONFIG-SYNTAX` at its own file, line and column, the default branch's refusal located
   `origin/main:.tessera/registries.toml:4:9`; and `tessr mint adr "X"` is refused until the repair lands, its `next:`
-  naming the repair.
+  naming the repair;
+- (decided, not built) with the repair staged, and `docs/plan.md` citing `ADR-88`, a number above the clone's Ledger
+  view that the Ledger never granted, `tessr check --tree staged` and the commit hook each give one finding,
+  `E-CITE-UNKNOWN` at that Citation, beside the notice, whether the lazy fetch succeeds, fails or was made before
+  (`--fetched`). With `ADR-2` granted by another clone since the last fetch and cited in its place, both pass;
+- (decided, not built) `tessr system fetch` exits 0 on that repair, in this clone and in a fresh one, where `tessr
+  check` then judges the tree with the ledgers it brought.
 
 ## AC-382 — Moving from Local mode to a remote, and back, is one commit that passes the commit hook in the order the guide gives
 
@@ -9053,7 +9084,12 @@ installed by `tessr init`:
   `next:` naming `git remote set-head origin --auto`;
 - the reverse change, from the remote back to Local mode, made in one commit with `project.default_branch` naming the
   remote's HEAD branch, passes the hook;
-- no `next:` of this criterion starts with `git checkout refs/remotes/origin/main -- .tessera`.
+- no `next:` of this criterion starts with `git checkout refs/remotes/origin/main -- .tessera`;
+- (decided, not built) with the reverse change staged, and a file citing `ADR-88`, which the remote's Ledger never
+  granted, `tessr check --tree staged` gives one finding, `E-CITE-UNKNOWN` at that Citation, with `--fetched` or
+  without; with `ADR-2` granted by another clone since the last fetch and cited in its place, it exits 0;
+- (decided, not built) on the reverse change, `tessr system fetch` exits 0 and brings the ledgers of the remote it
+  leaves, in this clone and in a fresh one; on the change from Local mode to the remote, it exits 0 and moves no ref.
 
 ## AC-383 — The working tree judges an entry moved in the index and edited in the working tree as git commit -a records it, and names the order that passes
 
@@ -9995,6 +10031,11 @@ In `priv` of the scopes fixture AC-423 describes, whose own `ADR-1` exists:
 - `pub::ADR-1.` ends at `ADR-1`; `pub::ADR-1x` is no Citation; `x::ADR-1` names scope `x`;
   `UNKNOWN::ADR-1` is no Citation, foreign or local;
 - `priv::ADR-1`, the repository's own scope written, is a local Citation of `ADR-1`;
+- (decided, not built) an id after it gets the finding the bare id gets, located at the id, after `::`. With
+  `cite_policy = "strict"` and a template that pads to three digits, `priv::ADR-001` is `E-CITE-PADDED` and
+  `priv::ADR-0001.2` `E-CITE-WIDTH`; under the default policy both cite `ADR-1`. `priv::ADR-draft-3f9a1c-1` is
+  `E-CITE-PROVISIONAL` in a staged tree. `tessr fix` of the first and `tessr sync` of the last rewrite the id and keep
+  `priv::`;
 - in markdown code, `pub::ADR-1` cites nothing; in a link destination it is a foreign Citation;
 - with a declared name `adrs`, `adrs::ADR-1` cites no name, and in prose `adrs` still cites its name;
 - the language server's semantic tokens give `pub::ADR-1.2` one range covering the scope, `::` and the Address;
@@ -11059,6 +11100,9 @@ with a section `2` and a label `decision`, and `ADR-12`, and whose `docs/notes.m
 - `ADR-007` is `E-CITE-UNKNOWN`, its message naming `ADR-007` as written and `ADR-7`; `ADR-000` cites nothing;
   `ADR-5.02` is `E-CITE-SECTION`; `ADR-012.md` in prose is `E-CITE-SECTION`, as `ADR-12.md` is; `ADR-012-use-x.md` in
   prose cites `ADR-12`;
+- (decided, not built) every finding on a padded token names the token as written and the Address it reads: after the
+  prefix changes, the `E-CITE-STALE` of `ADR-005.2` names `ADR-005.2` and `ADR-5.2`, and so it does where two ledgers
+  own the former prefix;
 - `tessr fix --plan` plans no rewrite; after the prefix changes from `ADR` to `DR`, `ADR-005` is `E-CITE-STALE` and
   `tessr fix` rewrites it to `DR-005`; `tessr fix renumber` of section `2` to `3` rewrites `ADR-005.2` to `ADR-005.3`;
 - with `cite_policy = "strict"` on `adr`, every verdict above is today's: `ADR-005` is `E-CITE-PADDED` with `next:
@@ -15283,3 +15327,62 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
   declared field.
 - A declared field of another kind, such as a `date`, stands in none of these answers.
 - Over an import of the fixture, each answer is the same. Where the view withholds the field's line, no value is.
+
+## AC-draft-9c0c28-1 — Every key of the configuration has one class, which a repair and a schema bump both read
+
+Decided, not built: the one list of classes, and the repair and the bump that read it.
+
+The classes are structure, loosens judging, verified by itself, locates the Desired state, and gives no verdict. A key
+is a path of the schema file the build reads, down to its leaf, any Registry key and any scope read as one.
+
+- **No key is forgotten.** Every key of the schema file but `schema` stands in exactly one class of one list, which the
+  judgement of a repair and that of a bump both read. The test walks the file, `$ref` followed. It fails, naming the
+  key, when the file holds a key the list lacks, when the list names a key the file lacks, and when a key that loosens
+  judging has no row of its own in the test's table of the next clause or in its short list of the keys that clause
+  leaves out, `counter_start` and `reused`. A copy of the schema file with one more key fails it.
+- **A repair takes no leniency from itself.** In a clone with a remote, the tip of `main` sets a Registry's title to 7,
+  and its first parent validated. A staged repair beside each defect below gives the finding, and gives the same finding
+  when the repair also makes the change:
+
+  | Key | The change | The finding that stays |
+  |---|---|---|
+  | `citations.exclude`, `.history`, `.debt` | the citing file is added | `E-CITE-SECTION` at a section that never was |
+  | `links.untracked` | `build/**` is added | `E-LINK-TARGET` at a link into `build/` |
+  | `check_links` | set to `false` | `E-LINK-TARGET` in an Entry |
+  | `shape` | `enforce` set to `"new"` | `E-SHAPE-LINES` at an old Entry |
+  | `cite_policy`, of a Registry and of `global` | `"strict"` removed | `E-CITE-PADDED` at a padded id |
+  | `cite_policy` | `"strict"` set | `E-CITE-UNKNOWN` at `DEC-099-x.md` in prose |
+  | `lifetime` | `"temporary"` set | `E-ENTRY-UNBOUND` at an Entry whose file is deleted |
+  | `lifetime` | `"temporary"` removed | `E-CITE-FROM` at a lasting document |
+  | `storage.exclude` | an unregistered file is added | `E-ENTRY-UNREGISTERED` at it |
+  | `storage.include` | an unregistered file is removed, under `candidates = "named"` | `E-ENTRY-UNREGISTERED` at it |
+  | `scopes` | the table of the scope is added | `E-CITE-SCOPE` at a Citation of it |
+  | `project.scope` | set where none was | `E-CITE-SCOPE` at an id written after that scope |
+  | `project.slugs` | set to `"unicode"` | `E-CITE-SECTION` at the default Address of a heading in Cyrillic |
+  | `policy.adopt_on_commit` | set to `true` | the unfinished `E-ENTRY-UNREGISTERED`, in the working tree |
+
+- **`policy.draft` gives a repair no change of verdict** either: set to `"all"` in the repair, `tessr check --tree
+  staged --json` answers the `errors` it answers without it.
+- **A tightening is still the tree's.** With `citations.history` holding the citing file in the last valid
+  configuration, a repair that removes it gives the finding.
+- **What has no last valid value is the tree's.** Where the refused commit also declared a Registry `log`, with a
+  pattern in its `storage.exclude` and `check_links = false`, the repair of the title alone passes the hook. So does the
+  repair of a first configuration that landed refused, its patterns read as written. Where the last valid configuration
+  is of an older released schema, the commit that raised the number being the refused one, the table above holds with
+  its values.
+- **A repair moves no start.** A repair that also sets, changes or removes `[identity] baseline` is refused with one
+  finding, `E-CHECK-BASELINE` at `.tessera/registries.toml#identity.baseline`, and one that does so to `[horizon] start`
+  with `E-CHECK-START` at `.tessera/registries.toml#horizon.start`, each against the last valid configuration. The
+  `next:` lands the repair alone first, then the change, in the words of a split change where the user stands (AC-343).
+  Followed, each commit passes the hook. It fails if a `E-CITE-IDENTITY` of the tree is silenced by either key.
+- **A bump changes no key that loosens.** A bump that also makes a change of the table, or changes `counter_start`,
+  `reused`, `names` or `policy.draft`, is refused with one finding, `E-CHECK-BUMP` at `.tessera/registries.toml`, its
+  message naming the key or the table that holds it, before C2. Its `next:` lands the bump first (AC-343). It is so in
+  both directions, but for the tightenings: a pattern removed from a list of `citations` or from `links.untracked`,
+  `check_links = false` removed, and a shape that only tightens each ride the bump. A key written out at its default is
+  no change. A bump that moves `[horizon] start` is refused `E-CHECK-START`, and one that changes a storage path
+  `E-CHECK-RELOCATE`, each naming the bump first. It holds from a released schema and from one no release has carried.
+- **What gives no verdict rides a bump**: a `title`, a `description`, a `max_age` and a key of `mcp`; so does a Row
+  form.
+- **It fails on the build before it.** On that build, the repair that adds the pattern to `storage.exclude` and the bump
+  that removes `cite_policy = "strict"` each pass.

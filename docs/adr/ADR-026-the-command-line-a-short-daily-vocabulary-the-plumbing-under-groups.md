@@ -852,6 +852,12 @@ Built on 2026-11-14.
     neither counted nor listed, as `check --propose` already reads it. `check` prints one line for them all, `tessr:
     notice[adopt]: the commit hook adopts <k> candidates of this tree (policy.adopt_on_commit)`, `1 candidate` for one,
     which changes no exit.
+    - **Only a candidate the hook would adopt is taken as adopted** (AC-298; decided, not built). One whose adoption the
+      hook refuses or withholds (ADR-5.2), as this clone's view of the ledgers decides it, and every one where the tree
+      drafts, since the hook then adopts nothing (ADR-34.2.9), is judged as without the policy: an Unfinished finding,
+      exit 1, out of the notice's count. A number another clone granted since the last fetch shows at the commit alone.
+      The promise runs one way: a commit of a green tree passes, and `check` may refuse a document that cites the id it
+      is about to receive, a guess until the grant.
   - **What changes, and for whom.** The staged tree, a commit, the commit hook, the GitHub Action and `--tree default`
     hold no Unfinished finding: nothing moves there, nor in the dogfood criterion, which judges `--tree default`. A
     script that runs `tessr check` on a working tree and reads its exit now stops where the commit would be refused. One
