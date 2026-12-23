@@ -1740,7 +1740,8 @@ its tip, reached from it by configuration-only commits (AC-125), so no Citation 
   Ledger ref, and its request, `POST /v1/adopt` with `staged_if_policy` sent alone, answers `{"plan": false,
   "policy": false, "registries": []}`; the same commit with one unregistered Entry file also staged is refused
   by the hook with `E-CHECK-BUMP` before C2, the file being a change to a judged path that the bump's identity
-  baseline does not cross, so a bump lands alone, and no Ledger ref moves; with the default branch's
+  baseline does not cross, where no release has carried schema N (AC-draft-3b2d9d-1 states a released one), and no
+  Ledger ref moves; with the default branch's
   `.tessera/registries.toml` replaced by bytes that are not TOML, the commit holding the bump is judged as a repair
   is (AC-381), by its own configuration, with `notice[config]` naming `E-CONFIG-SYNTAX` at the default branch's line
   and column, and passes, the hook's adoption reading `policy.adopt_on_commit` from the newest first-parent commit
@@ -1953,7 +1954,9 @@ elsewhere:
   bump passes the same way, `effective` that commit; with one changing `docs/specs/SPEC-1.md` instead, the bump exits
   1 with `E-CHECK-BUMP`, its `next:` `declare [identity] baseline = <the default branch's tip> and land it alone, then
   stage the bump on it`; so does a bump that also changes the identity baseline, and a bump staged on a default
-  branch that declares no identity baseline, before C2, with no `E-CITE-HISTORY` reported.
+  branch that declares no identity baseline, before C2, with no `E-CITE-HISTORY` reported. No release has
+  carried schema 8. AC-draft-3b2d9d-1 states the bump of a released schema, and for this one the `next:` of each of
+  these refusals in its new words (decided, not built).
 
 During the relocation, before it
 lands, `resolve --tree staged` of a moved Entry answers bound at its new path, and `brief` and the LSP
@@ -14585,13 +14588,14 @@ constant changed) and the commit hook installed:
   --json`'s `configuration.baseline.effective` is L. A later commit that retitles `## 1. Errors` and rewrites its body
   makes the Citation in `README.md` `E-CITE-IDENTITY`, naming that commit.
 - **A judged path beside it is still refused.** The same commit changing `docs/spec/SPEC-1.md` too, or
-  `.tessera/moves`, is refused `E-CHECK-BUMP` at `.tessera/registries.toml#identity.baseline`, exit 1, before C2.
+  `.tessera/moves`, is refused `E-CHECK-BUMP` at `.tessera/registries.toml#identity.baseline`, exit 1, before C2, where
+  no release has carried schema N. AC-draft-3b2d9d-1 states a released one.
 - **Outside a bump, the same step is crossed.** On a Default branch of this tool's schema, a commit changing
   `citations.history` and `src/x.py` moves `effective` past it.
-- **A read point of another schema covers nothing.** With that refused commit landed on the Default branch by a merge
-  that no check judged, `check --tree default` reports the Citation in `README.md` `E-CITE-HISTORY`, and so does a
-  check of a later commit retitling `## 1. Errors` and rewriting its body: it is never resolved, and never passes
-  with no finding.
+- **A read point of a schema no release has carried covers nothing.** With that refused commit landed on the Default
+  branch by a merge that no check judged, `check --tree default` reports the Citation in `README.md` `E-CITE-HISTORY`,
+  and so does a check of a later commit retitling `## 1. Errors` and rewriting its body: it is never resolved, and
+  never passes with no finding.
 - **It fails on the code before it.** On the build before it, the first clause is refused `E-CHECK-BUMP`,
   "a commit since it changes a judged path", whose `next:` names the identity baseline the Desired state already
   advances to; and the fifth clause reports neither code on the Citation.
@@ -15281,3 +15285,168 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
   declared field.
 - A declared field of another kind, such as a `date`, stands in none of these answers.
 - Over an import of the fixture, each answer is the same. Where the view withholds the field's line, no value is.
+
+## AC-draft-3b2d9d-1 — A repository at a released schema moves to the next with the new build alone, in one bump judged through the history the released schema wrote
+
+Decided, not built: the reader of a released schema, and the bump judged through it.
+
+A released schema is one that a version of `tessr` on the package index has carried: schema 14, in 0.1.0.dev1 to
+0.1.0.dev6. In the fixture, the Default branch's configuration is of a released schema N and declares no identity
+baseline. Its directory Registry `spec` labels a heading `{label}. ` and holds `docs/spec/SPEC-1.md`, granted, with
+`## 1. Errors` and `## 2. Limits`. `README.md` cites `SPEC-1.1` since the commit W, older than the tip. The commit
+hook is installed. The tool reads a schema T, later than N, and no other build runs. Each clause holds for every
+released schema N, in Remote mode and in Local mode.
+
+- **The sequence ends.** `tessr check` exits 1 with one finding, `E-CONFIG-SCHEMA` at
+  `.tessera/registries.toml#schema`, its `next:` `set schema = <T>`. With that line changed and nothing else, the
+  hook passes the commit, `tessr check --tree HEAD` exits 0 before it lands, and `tessr check --tree default` exits 0
+  after. It fails if a step names an identity baseline, needs `--no-verify`, or needs a build of schema N.
+- **A protected Default branch.** The bump is committed on a branch. The Default branch then gains a commit that edits
+  the body of `## 2. Limits`. The merge commit of the two passes `tessr check --tree HEAD` before it lands and `tessr
+  check --tree default` after. It fails if the bump must be made again because the Default branch moved.
+- **A baseline already declared.** `[identity] baseline` is declared at W, and a later commit of schema N edits the
+  body of `## 2. Limits`. The one-line bump passes the hook. It fails if the bump is refused `E-CHECK-BUMP` because the
+  identity baseline does not reach it.
+- **No meaning changes in silence.** A commit retitles `## 1. Errors` and rewrites its body. It stands in one of three
+  places: a commit of schema N before the bump, made with `--no-verify`; the bump itself; or a commit after the bump.
+  `tessr check --tree default`, once all has landed, gives one finding, `E-CITE-IDENTITY` at the Citation in
+  `README.md`, naming that commit. It does so with no identity baseline, and with one declared at W by the commit after
+  W. It fails if one of the six passes, or gives `E-CITE-HISTORY`.
+- **A bump that carried a document hides nothing after it.** With `[identity] baseline` declared at W, the bump also
+  edits the body of `## 2. Limits`, and `tessr check --tree default` exits 0 once it lands. A later commit that retitles
+  `## 1. Errors` and rewrites its body then gives `E-CITE-IDENTITY` at the Citation in `README.md`, naming that later
+  commit. It fails if the Citation is `E-CITE-HISTORY` at either step, or passes at the second.
+- **The verdicts are those of the release.** One history of schema N holds Citations of seven targets, then a move of
+  the Registry's folder, then a change of its label from `{label}. ` to `{label}) `, then an edit. The edit leaves one
+  target retitled and rewritten, one with its body alone edited, two exchanged, one removed, one Address that never held
+  a section, and one Entry that never existed. The findings of `tessr check --tree default --json` once the bump has
+  landed are, by code and location, the list that a release of schema N gives at the commit before the bump. The test
+  holds that list, taken from the release. It fails if the reader of N drops or changes a storage path or a label rule.
+- **A document the new schema refuses is repaired beside the bump.** From schema 14 to 15: `[registries.spec.shape]`
+  declares `enforce = "new"` and `max_lines`, and `SPEC-1`, over that cap at the shape's baseline, grew after it. `tessr
+  check --tree HEAD` of the one-line bump, committed with `--no-verify`, gives `E-SHAPE-LINES`. With `SPEC-1` back to
+  its size at the baseline in the bump's own commit, the hook passes the commit and `tessr check --tree HEAD` exits 0.
+  So it is with `SPEC-1` shortened in the commit after that one-line bump. It fails if the shortening is refused
+  `E-CHECK-BUMP`.
+- **Any other file is judged as in any commit.** The Default branch declares `policy.adopt_on_commit = true`. A bump
+  that also stages `docs/spec/new.md`, which has no number, is refused by the hook with one finding,
+  `E-ENTRY-UNREGISTERED` at that file, and every ref under `refs/tessera/` is unchanged. A bump that rewrites
+  `## 1. Errors` and holds the line `tessr fix confirm SPEC-1.1` writes in `.tessera/moves` passes. It fails if either
+  is refused `E-CHECK-BUMP`, or if the hook adopts the file.
+- **The identity baseline still lands apart.** A bump that also adds, changes or removes `[identity] baseline` is
+  refused with one finding, `E-CHECK-BUMP` at `.tessera/registries.toml#identity.baseline`. Its `next:` is, where the
+  user stands (AC-343):
+  - on the Default branch, in Remote mode: `commit the schema bump alone and push it to origin main, then commit the
+    change to identity.baseline and push it`;
+  - there, with the bump committed and not pushed, and the change to the baseline staged on it: `land the schema bump,
+    already committed: git push origin main; commit the change to identity.baseline and push it`;
+  - on the Default branch, in Local mode: `commit the schema bump alone, then the change to identity.baseline`;
+  - on another branch: `land the schema bump alone on main (merge or pull request), then the change to
+    identity.baseline`, with `(merge or cherry-pick)` in Local mode.
+
+  Followed with a baseline at the landed bump, each commit passes the hook. A baseline at a commit of schema N, declared
+  after the bump, is `E-CHECK-BASELINE`. It fails if the `next:` asks for a commit at schema N, or if one mode prints
+  the line of the other.
+- **A schema no release has carried keeps its baseline.** The Default branch is at such a schema U, older than T. A bump
+  is refused `E-CHECK-BUMP` at `.tessera/registries.toml#identity.baseline`, before C2, in two cases:
+  - No identity baseline of the Default branch reaches the bump, whether or not the bump also changes the baseline. The
+    `next:` is `with a tessr that reads schema <U>, set baseline = "<the default branch's tip>" under [identity] and
+    land it alone, then stage the bump on it`. The assignment, pasted there as printed, parses.
+  - One reaches it, and the bump also changes the baseline. The `next:` is the one of the clause above.
+
+  It fails if the value is printed bare, if the build that must commit it is not named, or if the bump made as the
+  `next:` says is refused `E-CHECK-BUMP` again.
+- **No released schema is forgotten.** For each release tag `v*` of Tessera's source repository, the schema that its
+  build reads is the tool's own or one whose reader the tool holds. It fails when a build raises its schema and holds no
+  reader of one that a release carried. It also fails when it finds no release tag, as in a clone fetched without tags.
+- **It fails on the build before it.** On that build, the first clause's commit is refused `E-CHECK-BUMP`, and the
+  commit that its `next:` asks for is refused `E-CONFIG-SCHEMA`.
+
+## AC-draft-3b2d9d-2 — A build older than the configuration's schema names its own upgrade, and never asks for nor accepts a lower number
+
+Decided, not built: the `next:` for a newer schema, and the refusal of a lower one.
+
+The tool reads schema M, and K is a newer schema. The refusal R exits 1 with one finding, `E-CONFIG-SCHEMA`, expecting M
+and finding K, its `next:` `upgrade tessr to a build that reads schema <K>, and leave schema = <K> as it is`. R is
+located at the tree, `.tessera/registries.toml#schema`, or at the Default branch,
+`<ref>:.tessera/registries.toml#schema`, where `<ref>` is `origin/main` in Remote mode and `main` in Local mode. The
+checkout is a branch other than the Default branch. Each clause holds in both modes.
+
+- **A newer file.** With the working tree and the index at K, and the Default branch at M or at K, `tessr check`, `tessr
+  check --tree staged` and `tessr setup validate --worktree` each give R at the tree, and no second finding for the
+  Default branch. It fails if the `next:` holds `set schema`.
+- **A newer Default branch refuses every command that reads it.** With the Default branch at K and the working tree at
+  M:
+  - `tessr check`, `tessr status`, `tessr brief`, `tessr resolve`, `tessr find`, `tessr mint`, `tessr adopt`, `tessr
+    sync`, `tessr setup converge` and `tessr system fetch` each give R at the Default branch;
+  - `tessr check --tree default` and `tessr setup validate`, which judge the Default branch's own file, give R at
+    `.tessera/registries.toml#schema`;
+  - no Ledger and no tracked file changes.
+
+  It fails if `tessr system fetch` exits 0 on the working tree's configuration, or if a `next:` speaks of landing a
+  schema bump or of a tool of schema K until it lands.
+- **A fetch that brings the newer schema says so.** In Remote mode, the clone's `origin/main` is at M and the remote's
+  `main` at K. `tessr system fetch` moves `origin/main` to the remote's commit, then gives R at the Default branch.
+- **The number is never lowered.** With the Default branch at K, a tree at M gives R at the Default branch under `tessr
+  check --tree staged`, `tessr check` and, committed with `--no-verify`, `tessr check --tree HEAD`; the commit hook
+  refuses the commit. It is so whether the tree lowered the number or its branch was forked before the bump, and whether
+  or not the Default branch declares an identity baseline. It fails if one of the four trees is judged as a schema bump,
+  or as a repair of the Default branch's configuration.
+- **An older file is still raised.** With the working tree at a schema below M, and the Default branch there too or at
+  M, the `next:` of `tessr check` is `set schema = <M>`.
+- **An older file under a newer Default branch gets one instruction.** With the working tree and the index at a schema
+  below M, and the Default branch at K, `tessr check`, `tessr check --tree staged` and the commit hook each give R at
+  the Default branch, and no second finding. It fails if a `next:` holds `set schema`. `tessr setup validate
+  --worktree`, which reads the tree's file alone, keeps `set schema = <M>`.
+- **It fails on the build before it.** On that build, the first clause's `next:` is `set schema = <M>`, and a tree that
+  lowered the number over a Default branch whose identity baseline reaches it passes `tessr check --tree staged`.
+
+## AC-draft-6e5bb0-1 — A newer build judges a foreign tip of a released schema as the release does, and the notice of a tip it cannot read names what brings it
+
+Decided, not built: the reader of a released schema at a foreign tip, and the `next:` of a tip kept out.
+
+On the scopes fixture AC-423 describes, with `pub` and `priv` both at a released schema N (AC-draft-3b2d9d-1). The tool
+reads a schema T, later than N. The test holds the finding that a release of schema N gives in `priv`, taken from the
+release: `E-CITE-UNKNOWN` at `pub::ADR-9`.
+
+- **The citing repository upgrades first.** `priv` lands its bump to T, and `pub` stays at N. The tool's `tessr check`
+  gives that finding alone, with the same code and location, in the clone whose store the release fetched and in a fresh
+  clone. The three other Citations of `pub` are `verified` in `--json`, and no `notice[scope]` is printed. It fails if
+  `check` exits 0, or if one Citation is `unverified`.
+- **The reads answer.** In both clones, `tessr resolve pub::ADR-1.2` and `tessr brief pub::ADR-1` answer at `pub`'s tip,
+  `tessr resolve pub::ADR-9` is refused `E-RESOLVE-UNKNOWN` naming scope `pub`, and `tessr system fetch` prints `scope
+  pub: fetched`.
+- **The Scope upgrades first, in a fresh clone.** `pub`'s tip is at a schema K that the tool does not read, newer than
+  T, and `priv` is at T. In a fresh clone of `priv`, `tessr check` exits 0 with the four Citations unverified. Each of
+  these is followed by the line `next: upgrade tessr to a build that reads schema <K>, then run tessr check: it names
+  this project's own schema bump, if one is due`:
+  - `check`'s notice, `notice[scope]: pub: its configuration at <tip, 12 hex> is schema <K>, which this build does not
+    read; 4 citations unverified`;
+  - the line of `tessr system fetch`, and the same line of `tessr sync`, `scope pub: its configuration at <tip, 12 hex>
+    is schema <K>, which this build does not read`;
+  - `tessr resolve pub::ADR-1` and `tessr brief pub::ADR-1`, refused `E-SCOPE-UNFETCHED`.
+
+  In `check --json` and `system fetch --json`, the scope's `unread` is `{"tip", "schema", "next"}`, its `next` that
+  text.
+- **That `next:` ends on a verdict.** It is followed with a build that reads K and holds the reader of T. `tessr check`
+  gives `set schema = <K>`. With that line changed, a second `tessr check` fetches `pub` itself and gives the finding at
+  `pub::ADR-9`. It fails if a step asks for a fetch, or names the build that the user left.
+- **The Scope upgrades first, with a readable tip held.** With `pub`'s tip fetched at N, then moved to K, `check` gives
+  the finding at `pub::ADR-9`. Its notice ends `; judged at its last readable fetch, <held tip, 12 hex>`, and the line
+  of the fetch begins `scope pub: kept at <held tip, 12 hex>:`. Both are followed by the `next:` above.
+- **The upgrade is enough.** The release of schema N fetched `pub` at T and kept that tip out, in a clone whose store
+  holds `pub` at N and in one whose store holds nothing. `priv` then lands its bump to T. In each clone, the tool's
+  first `tessr check` fetches `pub` itself and gives the finding at `pub::ADR-9`, with no `notice[scope]`, and its stamp
+  names `pub`'s tip at T. It fails if the notice says that the build does not read schema T.
+- **An upgrade whose fetch fails.** In the same two clones, with `pub`'s URL unreachable, no command says that the build
+  does not read schema T, and `unread` is `null`. Over the store at N, `check` gives the finding at `pub::ADR-9`,
+  `resolve pub::ADR-1.2` and `brief pub::ADR-1` answer at that tip, and each prints `notice[scope]: pub: fetching failed
+  (…); judged at its last fetch, <held tip, 12 hex>`. Over the empty store, `check` exits 0 with the four Citations
+  unverified, and `resolve` and `brief` are refused `E-SCOPE-UNFETCHED`, `next: tessr system fetch`.
+- **An older schema no release has carried stays unverified.** With `pub`'s tip at such a schema U, older than T, `tessr
+  check` exits 0 with the four Citations unverified, in a fresh clone and in one whose store another build fetched at
+  that tip. The notice and the line of the fetch are those of the third clause, with U for K. Their `next:` is `move
+  pub's configuration to schema <T> in its own repository, then tessr system fetch`. It fails if the line of the fetch
+  names one commit twice.
+- **It fails on the build before it.** On that build, the first clause's `check` exits 0 with the four Citations
+  unverified, and the `next:` of each notice is `tessr system fetch`.
