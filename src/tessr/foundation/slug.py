@@ -216,6 +216,17 @@ def slug(text: str, policy: str = DEFAULT_POLICY) -> str:
     return DIGIT_PREFIX + result if all_digits(result, policy) else result
 
 
+ANCHOR_KEPT = frozenset("LnceNd")
+ANCHOR_KEPT_CHARACTERS = frozenset(" -_")
+
+
+def heading_anchor(text: str) -> str:
+    """GitHub's anchor of a heading whose plain text is `text`, before the suffix a repeated anchor takes."""
+    kept = [char for char in lowercase(text)
+            if char in ANCHOR_KEPT_CHARACTERS or category_class(ord(char)) in ANCHOR_KEPT]
+    return "".join(kept).replace(" ", "-")
+
+
 def all_digits(text: str, policy: str = DEFAULT_POLICY) -> bool:
     """Whether every character of `text` is a digit under `policy`, so that a slug of it starts with `DIGIT_PREFIX`:
     an ASCII digit under `ascii`, a decimal digit of any script under `unicode`."""

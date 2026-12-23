@@ -15,8 +15,7 @@ from functools import cached_property
 from typing import Any
 from urllib.parse import unquote
 
-from ..documents.anchors import heading_anchor
-from ..foundation.slug import casefold, slug
+from ..foundation.slug import casefold, heading_anchor, slug
 
 REFERENCE = re.compile(r"&(?:#[0-9]+;?|#[xX][0-9a-fA-F]+;?|[^\t\n\f <&#;]{1,32};?)")
 PERCENT = re.compile(r"(?:%[0-9a-fA-F]{2})+")
