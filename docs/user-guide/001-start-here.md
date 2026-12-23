@@ -11,8 +11,9 @@ With it:
 - from any Address you hop one step, to what it cites and to what cites it. Your editor follows a Citation on F12, and
   your agent asks `tessr brief` where it would otherwise grep.
 
-Tessera needs no server and no account. It uses your own git remote and sends nothing anywhere else. Your documents
-stay plain markdown files, and stay so if you uninstall it.
+Tessera needs no server and no account. It uses your own git remote, fetches from another repository only when you
+declare that repository's Scope (UG-8.5), and sends nothing anywhere else. Your documents stay plain markdown files, and
+stay so if you uninstall it.
 
 ## 1. Install
 
@@ -254,13 +255,18 @@ The manual ships with `tessr`, so it always matches the version you run:
 
 ## 6. Upgrading and uninstalling
 
-`tessr` has no command that upgrades it. Install the new commit with
-`uv tool install git+https://github.com/CodeRoasted/tessera@<commit>`. Then run `tessr setup agents` once per repository
-and commit what it changes, run `tessr setup hooks` in each clone, and move your CI's pin to the same commit. Keep one
-version across a team: two versions rewrite each other's files.
+`tessr` has no command that upgrades it. Install the new commit over the one you have:
+
+- with `uv`, `uv tool install git+https://github.com/CodeRoasted/tessera@<commit>`;
+- with `pip`, in the virtual environment of section 1, `~/.venvs/tessr/bin/python -m pip install --force-reinstall
+  git+https://github.com/CodeRoasted/tessera@<commit>`. Without `--force-reinstall`, `pip` keeps the build you have when
+  both commits state the same version.
+
+Then run `tessr setup agents` once per repository and commit what it changes, run `tessr setup hooks` in each clone, and
+move your CI's pin to the same commit. Keep one version across a team: two versions rewrite each other's files.
 
 To uninstall, remove the hooks from each clone first, because a hook that no longer finds `tessr` refuses every
 commit: `cd "$(git rev-parse --git-path hooks)" && rm pre-commit pre-merge-commit post-merge`. Remove the lines `init` added to
 your clone's git, so that `git fetch` stops asking for the Ledger: `git config --unset-all remote.origin.fetch
-'^\+refs/tessera/'`. Then `uv tool uninstall tessr`.
+'^\+refs/tessera/'`. Then `uv tool uninstall tessr`, or delete the virtual environment.
 To remove Tessera from the repository itself, see UG-18.

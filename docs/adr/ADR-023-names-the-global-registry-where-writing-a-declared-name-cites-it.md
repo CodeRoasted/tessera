@@ -1010,8 +1010,9 @@ order:
     fetches the ledgers first and judges the branch against the written creation before it lands; and a command-line
     `check` whose verdict reads a row as bound only through the projection, a row the default branch's commit does not
     hold, fetches the ledgers once, as for a finding that names the refresh (UG-1.2), and judges again. The commit
-    hook never fetches and adds no notice: it cannot know whether the creation exists, and a notice on every commit
-    that adds a row in that window would be noise once it closes.
+    hook does not fetch for it, since a commit that passes never fetches (ADR-26.2.8), and adds no notice: it cannot
+    know whether the creation exists, and a notice on every commit that adds a row in that window would be noise once it
+    closes.
   - **The declaring commit signs these bindings** (ruled, RUL-146; for the rows, RUL-178.1). The creation's
     author is Tessera's fixed identity. The person who signs is the author of the commit that declared the registries,
     reviewed and judged by its own configuration (ADR-8.2), and the creation binds exactly what that commit declares,

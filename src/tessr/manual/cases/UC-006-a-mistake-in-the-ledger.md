@@ -241,7 +241,7 @@ A restore returns a retirement or a release to the same holder. These five have 
 - a reset, once applied;
 - a purge or a clear, once no clone holds what it deleted;
 - a Horizon, once it has landed;
-- a number or a name, once given: it is never given to another holder.
+- a name, once given: it is never given to another holder, and a number neither, unless you move the Horizon past it.
 
 See: [returning a retired Entry or name](../../../../docs/user-guide/009-moving-replacing-ending.md#6-undoing), [declared names](../../../../docs/user-guide/012-names-and-glossaries.md#1-declaring-a-glossary), [what every red button asks of you](../../../../docs/user-guide/018-recovery-and-leaving.md#1-what-every-red-button-asks), [moving the Horizon](../../../../docs/user-guide/018-recovery-and-leaving.md#5-the-horizon).
 

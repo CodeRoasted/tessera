@@ -65,9 +65,8 @@ $ tessr explain UC-3.2
 UC-3.2 The finding says an id "is above this clone's view"
 Your clone may be behind: someone may have taken that number since you last
 fetched. Run the whole `next:` line before you mint anything: it fetches, then
-checks again stating the fetch. A fetch alone, then the same check or commit,
-says it again when nobody took that number: the commit hook's check never
-fetches, and only `--fetched` tells it the fetch was made.
+checks again stating the fetch. A fetch alone is not enough: only `--fetched`
+tells the check that it was made.
   tessr system fetch && tessr check --tree staged --fetched
 see: docs/user-guide/001-start-here.md in Tessera's source repository
 see: docs/user-guide/001-start-here.md#2-the-first-minutes in Tessera's source repository

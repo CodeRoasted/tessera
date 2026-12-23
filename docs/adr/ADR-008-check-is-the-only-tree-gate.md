@@ -42,7 +42,7 @@ with, including on the commits that change the configuration itself.
   into a document holding form errors, no Citation verdict; segments that resolved where the line
   was introduced, the identity judge's verdict; otherwise `E-CITE-SECTION`.
   - **A rewrite survives the verdict it is not** (built on 2026-11-17). A Citation whose shown verdict is
-    `E-CITE-FROM`, refused or a drafting notice, may also have the identity judge's one certain rewrite
+    `E-CITE-FROM`, refused or an unfinished notice, may also have the identity judge's one certain rewrite
     (`E-CITE-STALE`): `tessr fix` applies that rewrite, while `E-CITE-FROM` stays the Citation's one verdict. The
     rewrite changes only the Address, never where the Citation stands, so it cannot settle or worsen the policy
     finding; withheld, a citation outside its policy would rot unseen until the policy question was settled. The
@@ -600,7 +600,7 @@ with, including on the commits that change the configuration itself.
 - **Debt in the gate** (RUL-168, RUL-169). ADR-7.2 defines the four outcomes, exclude, history, debt and
   normal, and the debt finding. The gate reads them so:
   - **A debt finding is never an error.** It changes no exit code, in every tree and under `--changed`, and it is no
-    drafting notice, since no commit refuses it: a drafting finding in a debt file whose code debt takes is debt in
+    unfinished notice, since no commit refuses it: an unfinished finding in a debt file whose code debt takes is debt in
     every tree. The ignore list applies first: a finding an applying entry accepts is ignored, not debt.
   - **The lists loosen as `citations.exclude` does.** `citations.history` and `citations.debt` take the place of
     `citations.record` wherever this section names a key that loosens, a list a tightening compares (an entry removed
@@ -741,8 +741,8 @@ with, including on the commits that change the configuration itself.
     difference is the text's alone. The findings a file adds are the multiset difference of their identities
     (ADR-7.2), the Judged tree's less the base's, each counted as often as it occurs; a path the base does not hold
     counts none there, a file moved whole the old path's. Where a file adds at least one, `check` prints on standard
-    error, after the findings and the drafting notices, one line per file in path order. Standard error, because the
-    notice speaks of findings and goes where they go, as `notice[drafting]` does; every notice about no finding goes
+    error, after the findings and the unfinished notices, one line per file in path order. Standard error, because the
+    notice speaks of findings and goes where they go, as `notice[unfinished]` does; every notice about no finding goes
     to standard output (UG-19.4):
 
     ```

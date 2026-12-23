@@ -1955,7 +1955,7 @@ same bytes, in text and in `--json`, which is canonical JSON (UGD-19).
 
 ## 3. The commit hook and ignored findings
 
-This part holds the two hook scripts and what `tessr system pre-commit` does in each case, the staged adoption, the
+This part holds the three hook scripts and what `tessr system pre-commit` does in each case, the staged adoption, the
 notices a passing commit prints, the pre-commit framework's hook, and every rule of the ignore list.
 
 ### 3.1. What `tessr setup hooks` writes
@@ -2224,7 +2224,7 @@ nothing is adopted or withheld.
 
 In Remote mode the staged adoption needs the remote. When the remote is unreachable it fails the commit with
 `E-ALLOC-REMOTE`, with no provisional fallback. A commit aborted after the hook adopted leaves pending gaps, which are
-never reused.
+never reused, unless the Horizon moves past them (UG-17.2).
 
 #### 3.3.2. During a schema bump the consent is absent
 

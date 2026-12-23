@@ -414,7 +414,8 @@ may filter on and what each filter leaves, with no text.
   - **The plan prints the plan, not the findings** (built on 2026-11-18; from the third dry run on a private documentation repository, where the
     plan reprinted 1 839 findings, 900 KB, around a diff of a few lines). `fix --plan` and `fix` print no finding: the
     diff or the files written, then the `fix:` or `fixed:` line, whose count of what is left and its `tessr check lists
-    them` already name the rest. `--json` keeps `fix_plan` and drops `errors`, `ignored` and `drafting`.
+    them` already name the rest. `--json` keeps `fix_plan` and drops `errors`, `ignored`, `unfinished` and
+    `debt`.
     - **Its `not run:` line** names the arms that did not run, `not run: <arms> (tessr check says why)`: the reason was
       read from the dropped findings' codes (a shallow clone, a bump, a relocation, a declaration, a form change),
       and `tessr check` prints it.
@@ -1323,7 +1324,7 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
 
       `printf '%s\n'` prints each line as written, where an `echo` may read a backslash. The `next:` is one action
       (section 2.24.7), the install command UG-1.2 gives, from one string of the build that the guide's block is
-      checked against, so the two never differ. The other way out, removing both hooks of a clone that is not to be
+      checked against, so the two never differ. The other way out, removing the hooks of a clone that is not to be
       checked, is in the message's `expected`, and in `tessr explain E-HOOK-TESSR`; UG-20.1 lists the code, exit 1.
     - **Every form a build wrote is still recognised.** `setup hooks` recognises Tessera's hook by its marker
       (above), so a hook of the three-line form is replaced and prints `wrote <path>`. `setup clear` removes a hook
@@ -2566,7 +2567,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     the age of a Ledger view, since equal stamps mean equal answers. The second command, `check --fetched`, states the
     fetch, so its answer is the second row's, and the route ends. When the fetch fails, `&&` stops the line at the
     fetch's own refusal.
-    - *Amended* on 2026-12-07 (to sign; not built): **a debt finding's route lists debt.** From the adoption of a
+    - *Amended* on 2026-12-07 (to sign): **a debt finding's route lists debt.** From the adoption of a
       public proposals repository on 2026-12-07, where `tessr check --debt` listed an id above the view in a debt
       file, a closed pull request's number in a vendored script, with `next: tessr system fetch && tessr check
       --fetched`: that second command lists no debt finding, so the route ended on a verdict that did not name the
@@ -3775,7 +3776,7 @@ Every answer has a written form (RUL-164.4).
 
   With none left, `debt: 0 findings`, and each entry is `E-DEBT-STALE`. Under `--changed` the line is not printed: the
   count is a fact of the whole tree.
-- **`tessr check --debt`** lists every debt finding of the run on standard error, after the findings and the drafting
+- **`tessr check --debt`** lists every debt finding of the run on standard error, after the findings and the unfinished
   notices and before the `notice[debt]` lines, each in the shape of a finding with `debt[<CODE>]` for `error[<CODE>]`,
   its `next:` below it, so the owner pays it down from the list; its `debt:` line then ends `not counted in the
   verdict`. With `--changed`, it lists those the run judges. The help line reads `--debt  list each finding counted as
@@ -3823,7 +3824,7 @@ Every answer has a written form (RUL-164.4).
 - **`--json`** adds `"debt"`: `{"findings", "files", "since_adoption", "commit", "by_file"}`, `since_adoption` null
   when unknown, `commit` C's 40 hex digits, `by_file` one `{"path", "findings", "adopted", "at_adoption"}` per
   listed file in path order, `adopted` D_f or null.
-- *Amended* on 2026-12-08 (to sign; not built): **a commit no check can judge counts nothing, and says so.** From the
+- *Amended* on 2026-12-08 (to sign): **a commit no check can judge counts nothing, and says so.** From the
   build of `status`'s debt on `check`'s one source, re-observed on ethereum/ERCs: every debt file became debt at one
   commit that `check --tree <it>` refuses, exit 2 (a candidate its Ledger's initialisation does not decide, fixed two
   commits later), and `status` read `debt: 82 findings in 37 files (+82 since adoption)`. The count at D_f had been

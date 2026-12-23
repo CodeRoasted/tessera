@@ -39,6 +39,10 @@ mkdir -p "$kb"
 download "$kb"
 cp "$KB_TRUST" "$kb/trust.toml"
 
+# An earlier agent still running may have started an engine while this folder was being filled, and an engine reads its
+# folder once: stop it, and the next command starts one that reads the files and the trust placed above.
+"$tools/bin/tessr" system engine stop --kb "$kb" >&2
+
 # The parts served and the files left out, with their codes, for the deployment's log.
 TESSR_KB_DIR="$kb" "$tools/bin/tessr" status >&2
 

@@ -1,8 +1,8 @@
 # UG-19 — The engine, the command line and determinism
 
-Every `tessr` command, the commit hook, your editor and the MCP door are served by one background process per
-working tree, the Tessera engine. You never start it. This chapter says what you see of it, and what a script can rely
-on.
+Every `tessr` command, the commit hook, your editor and the MCP door are served by one background process per clone,
+the Tessera engine. A linked working tree (`git worktree`) has an engine of its own. You never start one. This chapter
+says what you see of it, and what a script can rely on.
 
 In depth: UGD-19 (the Derived index, the record cache, what is byte-identical).
 

@@ -483,8 +483,8 @@ about which registries exist, and so about which numbers they own.
   person, and a script reads `--json`.
 - **Deterministic.** The same declaration and the same files give byte-identical results on any
   machine and at any absolute path.
-- **Local.** Nothing leaves the machine but git traffic to the team's own remote: no telemetry, no
-  licence call, no vendor service.
+- **Local.** Nothing leaves the machine but git traffic, to the team's own remote and, to fetch alone, to the
+  repository of each declared Scope (ADR-33): no telemetry, no licence call, no vendor service.
 
 ## 3. Why
 

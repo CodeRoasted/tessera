@@ -82,9 +82,10 @@ engine's clients it is still working, so none of them gives up meanwhile.
 
 ## 3. What leaves your machine
 
-Only git traffic to your own remote: the Ledger refs, which carry the Registry key, each number and title, the clone
-id and a nonce, and the reason you give a retirement. A commit that binds or changes a name carries your git author name
-and email too. There is no telemetry, no licence call and no vendor service.
+Only git traffic. Your own remote receives the Ledger refs, which carry the Registry key, each number and title, the
+clone id and a nonce, and the reason you give a retirement. A commit that binds or changes a name carries your git
+author name and email too. A Scope you declare (UG-8.5) is fetched from its own repository, to which nothing is pushed.
+There is no telemetry, no licence call and no vendor service.
 
 Titles are permanent remote data. A Ledger commit stays fetchable on the remote even after its ref is rewound, so a
 title must never carry a secret.

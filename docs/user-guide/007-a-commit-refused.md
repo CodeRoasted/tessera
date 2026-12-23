@@ -92,8 +92,8 @@ From the narrowest way to the widest:
 
 1. In markdown, write the id as code, between backticks. An id in code is an example. In any other file, take its
    line out with a directive, `tessr:ignore <reason>`, in a comment on that line (UG-8.7).
-2. Name that one finding in the ignore list, `.tessera/ignore.toml`, with a reason. The item applies once your Default
-   branch holds it:
+2. Name that one finding in the ignore list, `.tessera/ignore.toml`, with a reason, when your Default branch already
+   holds the finding. The item applies once that branch holds it too:
 
    <!-- replay
    git rm -q --cached docs/decisions/expiry.md && rm docs/decisions/expiry.md

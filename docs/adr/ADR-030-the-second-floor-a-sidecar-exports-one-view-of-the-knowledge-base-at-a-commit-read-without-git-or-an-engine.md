@@ -537,7 +537,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
 - **A withheld section is cut from every shown ancestor's text**, its heading included, and replaced by one line,
   `[withheld]`, so a reader sees that something was withheld, and not what.
 - **`history`**, `false` by default (RUL-157): a retired or removed node the view selects shows its card (Address,
-  title, state, `reason`, `superseded_by`) and no text. With `true`, it shows the text its last state held, as a
+  title, state, `superseded_by`) and no text. With `true`, it shows the text its last state held, as a
   brief does. An Entry removed because it was sensitive keeps its last text in history; the default keeps it there.
 - **`open`**, none by default (RUL-197; decided; built on 2026-12-13, AC-328 and AC-329): the foreign scopes a Citation of the view may
   stay open into, each a scope the configuration declares (ADR-33.2.7). An exported file holds one scope, so a

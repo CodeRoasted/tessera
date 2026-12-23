@@ -507,8 +507,8 @@ guessing which file a vanished one became.
     commit.
 - **The only transitions are explicit**: `adopt`; `relink <id> <path>` ("this file is that id",
   which keeps every Citation through a refactor); `retire <id>` (the number is never given to
-  another, the file is not touched, and only `tessr ledger restore` returns the Entry, to the same number: RUL-180,
-  ADR-34.2.3); and the exact move, which git proves. Nothing else is
+  another unless the Horizon moves past it, ADR-6.2, the file is not touched, and only `tessr ledger restore` returns
+  the Entry, to the same number: RUL-180, ADR-34.2.3); and the exact move, which git proves. Nothing else is
   inferred: no similarity matching, no automatic retire. Proven moves on the default branch are
   recorded by `sync` (RUL-29); a feature branch's moves stay derived.
 - **A relink travels with its branch** (decided on 2026-11-11, from the review of UG-2.1). `relink <id> <path>` writes the
@@ -668,10 +668,10 @@ guessing which file a vanished one became.
 - Following only what git proves keeps every id honest: a deletion can be an accident or a
   half-done refactor, and only a human or an agent can say "same document". Auto-retiring would
   break citations of a document that merely moved and was edited.
-- In Tessera the human id is already stable: allocated atomically, never reused, never written into
-  the document by adoption, and mapped to its file by the Ledger. Everything a machine identity
-  gives (renaming, retitling, moving, refactoring through `relink`) is already free; what it would
-  add is freedom to renumber, which Tessera forbids.
+- In Tessera the human id is already stable: allocated atomically, reused only where the
+  Horizon has moved past it (ADR-6.2), never written into the document by adoption, and mapped to its file by the
+  Ledger. Everything a machine identity gives (renaming, retitling, moving, refactoring through `relink`) is already
+  free; what it would add is freedom to renumber, which Tessera forbids.
 - A first Ledger read from a working tree depends on which clone converged first and on what that
   clone held untracked: a scratch file named like an Entry would take a number for good. The files a
   first convergence adopts must be the files every clone sees.
