@@ -14,8 +14,7 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 from ..foundation.errors import CATALOG, COMMAND_SUGGESTION, TesseraError, fail
-from ..foundation.pages import page
-from ..foundation.words import MANUAL, WORDS_FILE, Word, holds, plain, tokens
+from ..foundation.words import MANUAL, WORDS_FILE, Word, holds, page, plain, tokens
 
 EXAMPLES_DIRECTORY = "examples"
 CASES_DIRECTORY = "cases"

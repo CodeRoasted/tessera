@@ -11,9 +11,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
 from .errors import operand
-from .pages import page
 from .runtime import read_bytes
 from .wire import REGISTRIES_FILE
+from .words import page
 
 if TYPE_CHECKING:
     from .gitio import Git
