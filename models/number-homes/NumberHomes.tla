@@ -35,15 +35,16 @@ CONSTANTS Clones,
           MaxAsks,      \* mints of one clone
           MaxMoves,     \* times a clone is set to another home, a publication included
           MaxPurges,    \* purges
-          MaxDeletes,   \* times somebody deletes a clone's own Ledger, in Local mode
+          MaxDeletes,   \* times somebody deletes a Ledger by hand, a clone's own or the origin's
           Limits,       \* what may happen, though it breaks a promise, see below
           Mend,         \* rules that no record holds, tried here
           Broken        \* "none", or the one rule taken away
 
 (* The first three are limits that ADR-2.4 states. No record states the     *)
-(* last: see ../README.md.                                                  *)
+(* last two: see ../README.md.                                              *)
 ASSUME Limits \subseteq {"several clones are in Local mode", "a copy holds the ledgers too",
-                         "a wrong word puts a Ledger in a fork", "the floor stays in the clone"}
+                         "a wrong word puts a Ledger in a fork", "the floor stays in the clone",
+                         "a published Ledger still waits in its clone"}
 ASSUME Mend \subseteq {"a publication takes the floor"}
 
 Origin == <<"origin">>
@@ -135,11 +136,20 @@ Publish(c) ==
   /\ Move /\ Own(c)
   /\ at' = [at EXCEPT ![c].home = Origin]
   /\ led' = IF mine.on /\ (~theirs.on \/ Before(theirs, mine) \/ Broken = "a publication replaces what the remote holds")
-            THEN [led EXCEPT ![Origin] = mine, ![<<c>>] = Empty] ELSE led
+            THEN [led EXCEPT ![Origin] = mine,
+                             ![<<c>>] = IF "a published Ledger still waits in its clone" \in Limits THEN @ ELSE Empty] ELSE led
   /\ whole' = (whole /\ (theirs.on => Before(theirs, led'[Origin])))
   /\ floor' = IF "a publication takes the floor" \in Mend
               THEN [floor EXCEPT ![Origin] = Max({floor[Origin], floor[<<c>>]})] ELSE floor
   /\ UNCHANGED <<told, purges, deletes>>
+
+(* The clone still holds the Ledger it published. Where the remote's was    *)
+(* deleted since, it is taken for one that waits, and nobody is asked.      *)
+PublishAgain(c) ==
+  /\ at[c].home = Origin /\ led[<<c>>].on /\ ~led[Origin].on
+  /\ "a published Ledger still waits in its clone" \in Limits
+  /\ led' = [led EXCEPT ![Origin] = led[<<c>>]] /\ Marked(c, led[<<c>>])
+  /\ UNCHANGED <<floor, told, moves, purges, deletes, whole>>
 
 (* A fork holds no Ledger. A copy made with git clone --mirror holds all.   *)
 SetTo(c, h) ==
@@ -156,12 +166,12 @@ Purge(c) ==
   /\ floor' = [floor EXCEPT ![h] = Max({@, Count(led[h]), Count(Mark(c))})] /\ led' = [led EXCEPT ![h] = Empty]
   /\ UNCHANGED <<at, told, moves, deletes, whole>>
 Delete(c) ==
-  /\ deletes < MaxDeletes /\ deletes' = deletes + 1 /\ Own(c) /\ led[<<c>>].on
-  /\ led' = [led EXCEPT ![<<c>>] = Empty]
+  /\ deletes < MaxDeletes /\ deletes' = deletes + 1 /\ at[c].home # Copy /\ led[at[c].home].on
+  /\ led' = [led EXCEPT ![at[c].home] = Empty]
   /\ UNCHANGED <<floor, at, told, moves, purges, whole>>
 
 Next == Mirror \/ \E c \in Clones :
-          \/ Mint(c) \/ Start(c) \/ PutBack(c) \/ TakeOver(c) \/ GoLocal(c) \/ Publish(c) \/ Purge(c) \/ Delete(c)
+          \/ Mint(c) \/ Start(c) \/ PutBack(c) \/ TakeOver(c) \/ GoLocal(c) \/ Publish(c) \/ PublishAgain(c) \/ Purge(c) \/ Delete(c)
           \/ \E h \in Remotes : SetTo(c, h)
 Spec == Init /\ [][Next]_vars
 

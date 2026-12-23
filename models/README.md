@@ -59,6 +59,7 @@ run takes ten minutes at most.
 | `number-homes/trace-local-clones`, `trace-switched` | several clones are in Local mode | ADR-2.4 |
 | `number-homes/trace-mirror`, `trace-fork-word` | a copy or a fork grants numbers | ADR-2.4 |
 | `number-homes/trace-floor-stays` | a floor is not published with the ledgers | **no record** |
+| `number-homes/trace-published-again` | a clone publishes a second time, unasked, after the remote's Ledger was deleted | **no record** |
 
 `number-grants/pass-floor-read`, `number-grants/pass-joined-reset` and `number-homes/pass-floor-published` each try a rule
 that closes one of these traces. No record holds those rules.
