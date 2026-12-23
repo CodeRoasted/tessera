@@ -37,12 +37,11 @@ from typing import TYPE_CHECKING, Any, Callable, Collection, Mapping
 
 from ..config import declare as declaring
 from ..documents.address import parse as parse_address, provisional_prefix
-from ..documents.destinations import resolve as resolve_destination
+from ..documents.destinations import bare_urls, is_url, matching, resolve as resolve_destination
 from ..documents.forms import form_key, node_table
 from ..documents.markdown import (Block, Document, LinkText, SourceLine, WrittenLink, conflicts, front_matter_end,
                                   inline, parse, split_lines, split_row, written_links)
 from ..documents.rows import ID_KEY, LOCATOR_MARK, TABLE as ROW_TABLE
-from ..documents.urls import bare_urls, is_url, matching
 from ..foundation.errors import Rewrite, fail
 from ..foundation.gitio import Git
 from ..foundation.scope import SCOPE
@@ -54,7 +53,7 @@ from .directives import CITATION, LINK, Directive, Unread
 
 if TYPE_CHECKING:
     from ..config.config import DesiredState
-    from ..documents.urls import UrlTemplates
+    from ..documents.destinations import UrlTemplates
 
 BINARY_PROBE = 8000
 TESSERA_DIR = ".tessera/"
@@ -577,7 +576,7 @@ def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[st
          reading: ParseReading | None = None, urls: re.Pattern[str] | None = None) -> Scan:
     """The scan of one file: given `padded` (`padded_pattern`) and the slug policy, its lookalikes too; a markdown
     file is parsed once, for its code, its links and its scope record, or read from `reading`, the parse of these
-    bytes a caller already holds. Given `urls`, the pattern of the declared templates (`urls.matching`), its bare URLs
+    bytes a caller already holds. Given `urls`, the pattern of the declared templates (`destinations.matching`), its bare URLs
     and the ids in its links' texts too."""
     if b"\0" in data[:BINARY_PROBE]:
         return Scan([], [], [], [], None)

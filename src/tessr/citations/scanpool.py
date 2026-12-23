@@ -107,7 +107,7 @@ def _ended_with(parent: multiprocessing.process.BaseProcess) -> None:
 
 def _scan_chunk(inputs: Inputs, chunk: list[Job]) -> list[Result]:
     """In a worker: each file's scan, in the order of `chunk`."""
-    from ..documents.urls import matching
+    from ..documents.destinations import matching
     from .citations import _scan_record
 
     source, flags, padded_source, padded_flags, slugs, templates = inputs

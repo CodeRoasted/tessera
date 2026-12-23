@@ -33,8 +33,7 @@ from typing import Any, Callable
 from .. import quantity
 from ..config.config import DesiredState, Registry
 from ..documents.anchors import line_count, line_fragment, markdown_anchors
-from ..documents.destinations import Resolved, resolve
-from ..documents.urls import PathUrl, UrlTemplates, is_url
+from ..documents.destinations import PathUrl, Resolved, UrlTemplates, is_url, resolve
 from ..foundation.errors import Diagnostic, operand
 from ..foundation.gitio import Git, ignored_paths
 from ..registries.index import DerivedIndex

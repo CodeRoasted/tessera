@@ -16,13 +16,12 @@ import posixpath
 from dataclasses import dataclass
 from typing import Any
 
-from ..documents.destinations import resolve
+from ..documents.destinations import README, PathUrl, UrlTemplates, resolve, written_path
 from ..config import wildmatch
 from ..config.config import PATTERN_LISTS, REGISTRIES_FILE, ROOT, Registry
 from ..config.template import BoundTemplate, Field
 from ..citations.citations import markdown_links, rewrite
 from ..documents.markdown import masked_form, split_lines
-from ..documents.urls import README, PathUrl, UrlTemplates, written_path
 from ..foundation.errors import Diagnostic, TesseraError, fail
 
 

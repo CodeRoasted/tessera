@@ -42,10 +42,10 @@ from .. import quantity
 from ..config.config import DesiredState, GlobalRegistry, Registry
 from ..documents import address as grammar
 from ..documents import destinations
+from ..documents.destinations import README, NumberUrl, UrlTemplates
 from ..documents.anchors import heading_anchors
 from ..documents.markdown import Block, line_bytes, parse, split_lines, split_row
 from ..documents.rows import LOCATOR_MARK, TABLE
-from ..documents.urls import README, NumberUrl, UrlTemplates
 from ..foundation.errors import COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, fail, operand
 from ..foundation.gitio import Git, Memo, failed, kept_property
 from ..foundation.slug import slug, word_character
