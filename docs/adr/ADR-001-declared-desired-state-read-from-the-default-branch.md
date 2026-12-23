@@ -256,7 +256,7 @@ about which registries exist, and so about which numbers they own.
   (ADR-21.2), after 0.1.0.dev6, which reads schema 14 and refuses each as an unknown key.
   **Schema 15** is schema 14 with the ratchet: under `enforce = "new"`, each cap but `section_max_bytes`
   judges an old Entry against the larger of the cap and its size in the baseline's tree, where schema 14 does not
-  judge it (ADR-21.2). It changes no key. It is a
+  judge it (ADR-21.2). It also changes which entries are old. It changes no key. It is a
   bump so that a build of 14, 0.1.0.dev6 included, which judges such an Entry as grandfathered whole, refuses a
   configuration of 15 at its `schema` key and never misreads it. `"new"` keeps its spelling, so the guide's text on it
   changes once, after the bump lands, as a bump carries no document. Schema 15 also absorbs a new meaning of
