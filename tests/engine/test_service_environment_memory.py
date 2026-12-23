@@ -294,6 +294,7 @@ def test_a_check_that_must_fetch_waits_for_its_turn_and_makes_its_own_fetch(worl
     alone = gate.behind(world, world.clone(world.root / "remote.git", "alone"))
     for each in (clone, alone):
         write_lf(each / "docs/notes.md", "# Notes\n\nSee DEC-999.\n")
+        world.git(each, "add", "docs/notes.md")
     first, reaching = gate.caller(here, "first"), gate.caller(here, "reaching")
     owned = asked(world, alone, reaching, "check")
     before = gate.fetches("reaching")
