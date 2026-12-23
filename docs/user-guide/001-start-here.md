@@ -255,10 +255,6 @@ added to the URL. Then run `tessr setup agents` once per repository and commit w
 hooks` in each clone, and move your CI's pin to the same commit. Keep one version across a team: two versions rewrite
 each other's files.
 
-When `tessr check` then refuses the configuration with `next: set schema = <n>`, follow UG-15.5: it is one line, in one
-commit. When it asks you to upgrade `tessr`, a colleague has already moved the configuration: upgrade yours, and never
-lower the number.
-
 To uninstall, remove the hooks from each clone first, because a hook that no longer finds `tessr` refuses every
 commit: `cd "$(git rev-parse --git-path hooks)" && rm pre-commit pre-merge-commit post-merge`. Remove the lines `init` added to
 your clone's git, so that `git fetch` stops asking for the Ledger: `git config --unset-all remote.origin.fetch
