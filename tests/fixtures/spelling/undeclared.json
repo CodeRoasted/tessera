@@ -1,0 +1,97 @@
+{
+ "brief NOTE-012": [
+  0,
+  "stamp: worktree * · default branch * · ledgers *\nresolved: address NOTE-12\nnode: NOTE-12 \"NOTE 12: Twelve\" · notes (Notes) · notes/0012-twelve.md:1-5 · bound\n\n== text ==\n# NOTE 12: Twelve\n\n## [intro] Intro\n\nText.\n\n== cites (0) ==\n\n== cited by (4) ==\nNOTE-12\n  docs/notes.md:1 · not in a numbered document\n  docs/notes.md:3 · not in a numbered document\n  NOTE-7 \"Seven\" · notes/0007-seven.md:3\nNOTE-12.intro\n  docs/notes.md:11 · not in a numbered document\n\n== coverage ==\nbeyond one hop: 0 addresses cited by neighbours, 0 citers of neighbours\nequal titles: none\nexcluded from citation scope: 0 files\n",
+  ""
+ ],
+ "brief NOTE-012 --json": [
+  0,
+  "{\"cited_by\":[{\"address\":\"NOTE-12\",\"citers\":[{\"address\":null,\"entry\":null,\"history\":false,\"kind\":\"address\",\"line\":1,\"outside_policy\":false,\"path\":\"docs/notes.md\",\"registry\":null,\"title\":null},{\"address\":null,\"entry\":null,\"history\":false,\"kind\":\"address\",\"line\":3,\"outside_policy\":false,\"path\":\"docs/notes.md\",\"registry\":null,\"title\":null},{\"address\":\"NOTE-7\",\"entry\":\"NOTE-7\",\"history\":false,\"kind\":\"address\",\"line\":3,\"outside_policy\":false,\"path\":\"notes/0007-seven.md\",\"registry\":\"notes\",\"title\":\"Seven\"}],\"entry\":\"NOTE-12\"},{\"address\":\"NOTE-12.intro\",\"citers\":[{\"address\":null,\"entry\":null,\"history\":false,\"kind\":\"address\",\"line\":11,\"outside_policy\":false,\"path\":\"docs/notes.md\",\"registry\":null,\"title\":null}],\"entry\":\"NOTE-12\"}],\"cites\":[],\"configuration\":{\"branch\":\"main\",\"commit\":\"*\",\"source\":\"default\",\"worktree_differs\":[]},\"coordinate\":{\"differ\":0,\"digest\":null,\"head\":\"*\",\"tree\":\"worktree\"},\"coverage\":{\"beyond\":{\"addresses\":0,\"citers\":0},\"case_variants\":null,\"equal_titles\":[],\"excluded\":{\"files\":0,\"mentioning\":null}},\"engine_version\":\"*\",\"fetched\":null,\"ledger_digest\":\"*\",\"node\":{\"address\":\"NOTE-12\",\"entry\":\"NOTE-12\",\"lines\":[1,5],\"path\":\"notes/0012-twelve.md\",\"registry\":\"notes\",\"registry_title\":\"Notes\",\"state\":\"bound\",\"table_header\":null,\"text\":\"# NOTE 12: Twelve\\n\\n## [intro] Intro\\n\\nText.\\n\",\"title\":\"NOTE 12: Twelve\"},\"resolved\":{\"address\":\"NOTE-12\",\"argument\":\"NOTE-12\",\"by\":\"address\",\"row\":null}}\n",
+  ""
+ ],
+ "brief NOTE-12": [
+  0,
+  "stamp: worktree * · default branch * · ledgers *\nresolved: address NOTE-12\nnode: NOTE-12 \"NOTE 12: Twelve\" · notes (Notes) · notes/0012-twelve.md:1-5 · bound\n\n== text ==\n# NOTE 12: Twelve\n\n## [intro] Intro\n\nText.\n\n== cites (0) ==\n\n== cited by (4) ==\nNOTE-12\n  docs/notes.md:1 · not in a numbered document\n  docs/notes.md:3 · not in a numbered document\n  NOTE-7 \"Seven\" · notes/0007-seven.md:3\nNOTE-12.intro\n  docs/notes.md:11 · not in a numbered document\n\n== coverage ==\nbeyond one hop: 0 addresses cited by neighbours, 0 citers of neighbours\nequal titles: none\nexcluded from citation scope: 0 files\n",
+  ""
+ ],
+ "brief NOTE-12 --json": [
+  0,
+  "{\"cited_by\":[{\"address\":\"NOTE-12\",\"citers\":[{\"address\":null,\"entry\":null,\"history\":false,\"kind\":\"address\",\"line\":1,\"outside_policy\":false,\"path\":\"docs/notes.md\",\"registry\":null,\"title\":null},{\"address\":null,\"entry\":null,\"history\":false,\"kind\":\"address\",\"line\":3,\"outside_policy\":false,\"path\":\"docs/notes.md\",\"registry\":null,\"title\":null},{\"address\":\"NOTE-7\",\"entry\":\"NOTE-7\",\"history\":false,\"kind\":\"address\",\"line\":3,\"outside_policy\":false,\"path\":\"notes/0007-seven.md\",\"registry\":\"notes\",\"title\":\"Seven\"}],\"entry\":\"NOTE-12\"},{\"address\":\"NOTE-12.intro\",\"citers\":[{\"address\":null,\"entry\":null,\"history\":false,\"kind\":\"address\",\"line\":11,\"outside_policy\":false,\"path\":\"docs/notes.md\",\"registry\":null,\"title\":null}],\"entry\":\"NOTE-12\"}],\"cites\":[],\"configuration\":{\"branch\":\"main\",\"commit\":\"*\",\"source\":\"default\",\"worktree_differs\":[]},\"coordinate\":{\"differ\":0,\"digest\":null,\"head\":\"*\",\"tree\":\"worktree\"},\"coverage\":{\"beyond\":{\"addresses\":0,\"citers\":0},\"case_variants\":null,\"equal_titles\":[],\"excluded\":{\"files\":0,\"mentioning\":null}},\"engine_version\":\"*\",\"fetched\":null,\"ledger_digest\":\"*\",\"node\":{\"address\":\"NOTE-12\",\"entry\":\"NOTE-12\",\"lines\":[1,5],\"path\":\"notes/0012-twelve.md\",\"registry\":\"notes\",\"registry_title\":\"Notes\",\"state\":\"bound\",\"table_header\":null,\"text\":\"# NOTE 12: Twelve\\n\\n## [intro] Intro\\n\\nText.\\n\",\"title\":\"NOTE 12: Twelve\"},\"resolved\":{\"address\":\"NOTE-12\",\"argument\":\"NOTE-12\",\"by\":\"address\",\"row\":null}}\n",
+  ""
+ ],
+ "check": [
+  1,
+  "1 finding in 1 file\nstamp: worktree * · default branch * · ledgers *\n",
+  "tessr: error[E-CITE-UNKNOWN]: docs/notes.md:13:1: NOTE-99 was never allocated in registry notes; expected an id up to NOTE-12, found NOTE-99.\n  next: correct the id\n"
+ ],
+ "check --json": [
+  1,
+  "{\"arms_run\":[\"C1\",\"C2\",\"C3\",\"C4\",\"C5\",\"C6\"],\"baseline_candidate\":null,\"configuration\":{\"baseline\":null,\"branch\":\"main\",\"commit\":\"*\",\"source\":\"default\",\"worktree_differs\":[]},\"coordinate\":{\"differ\":0,\"digest\":null,\"head\":\"*\",\"tree\":\"worktree\"},\"directives\":[],\"engine_version\":\"*\",\"errors\":[{\"code\":\"E-CITE-UNKNOWN\",\"expected\":\"an id up to NOTE-12\",\"found\":\"NOTE-99\",\"location\":\"docs/notes.md:13:1\",\"message\":\"NOTE-99 was never allocated in registry notes\",\"next\":\"correct the id\"}],\"exit\":1,\"fetched\":null,\"ledgers\":{\"global\":\"*\",\"notes\":\"*\"}}\n",
+  ""
+ ],
+ "fix --plan": [
+  1,
+  "fix: 0 planned, 1 not planned (each offers a choice or no rewrite: tessr check lists them)\ncoordinate: worktree at *, 0 paths differ\nconfiguration: default branch at *\nledgers:\n  global *\n  notes *\n",
+  ""
+ ],
+ "fix --plan --json": [
+  1,
+  "{\"arms_run\":[\"C1\",\"C2\",\"C3\",\"C4\",\"C5\",\"C6\"],\"baseline_candidate\":null,\"configuration\":{\"baseline\":null,\"branch\":\"main\",\"commit\":\"*\",\"source\":\"default\",\"worktree_differs\":[]},\"coordinate\":{\"differ\":0,\"digest\":null,\"head\":\"*\",\"tree\":\"worktree\"},\"directives\":[],\"engine_version\":\"*\",\"exit\":1,\"fetched\":null,\"fix_plan\":{\"debt_left\":0,\"diff\":\"\",\"not_planned\":1,\"outside_left\":0,\"paths\":[],\"planned\":0,\"rewrites\":[],\"shapes\":[]},\"ledgers\":{\"global\":\"*\",\"notes\":\"*\"},\"next\":null,\"plan\":true,\"written\":[]}\n",
+  ""
+ ],
+ "mcp citers": [
+  0,
+  "{\"address\": \"NOTE-12\", \"bounds\": {\"max_bytes\": 48000, \"max_results\": 100, \"truncated\": []}, \"citers\": [{\"address\": \"NOTE-12\", \"entry\": \"NOTE-12\", \"kind\": \"address\", \"path\": \"docs/notes.md\", \"range\": {\"end\": 7, \"line\": 1, \"start\": 0}}, {\"address\": \"NOTE-12\", \"entry\": \"NOTE-12\", \"kind\": \"address\", \"path\": \"docs/notes.md\", \"range\": {\"end\": 8, \"line\": 3, \"start\": 0}}, {\"address\": \"NOTE-12.intro\", \"entry\": \"NOTE-12\", \"kind\": \"address\", \"path\": \"docs/notes.md\", \"range\": {\"end\": 13, \"line\": 11, \"start\": 0}}, {\"address\": \"NOTE-12\", \"entry\": \"NOTE-12\", \"kind\": \"address\", \"path\": \"notes/0007-seven.md\", \"range\": {\"end\": 18, \"line\": 3, \"start\": 11}}], \"coordinate\": {\"differ\": 0, \"digest\": null, \"head\": \"*\", \"tree\": \"worktree\"}, \"declaration\": null, \"engine_version\": \"*\"}",
+  ""
+ ],
+ "mcp hint": [
+  0,
+  "{\"coordinate\": {\"differ\": 0, \"digest\": null, \"head\": \"*\", \"tree\": \"worktree\"}, \"engine_version\": \"*\", \"items\": [{\"address\": \"NOTE-12\", \"anchor\": [], \"class\": \"address\", \"cut\": false, \"entry\": \"NOTE-12\", \"span\": \"NOTE-12\", \"superseded_by\": [], \"title\": \"NOTE 12: Twelve\", \"why\": null}], \"missing\": [], \"not_shown\": 0, \"partial\": false, \"partial_reason\": null}",
+  ""
+ ],
+ "mcp kinds": [
+  0,
+  "{\"bounds\": {\"max_bytes\": 48000, \"max_results\": 100, \"truncated\": []}, \"configuration\": {\"branch\": \"main\", \"commit\": \"*\", \"source\": \"default\", \"worktree_differs\": []}, \"coordinate\": \"*\", \"engine_version\": \"*\", \"registries\": [{\"counter\": 13, \"counts\": {\"active\": 3, \"released\": 0, \"removed\": 0, \"retired\": 0}, \"declared\": {\"cite_policy\": \"relaxed\", \"fields\": [], \"file_name\": \"{n:04}-{title}.md\", \"former\": [], \"headings\": \"open\", \"rows\": null, \"sections\": []}, \"forms\": [{\"form\": \"id\"}, {\"at\": \"start\", \"form\": \"label\", \"on\": \"heading\", \"required\": false, \"scope\": \"entry\", \"shape\": \"token\", \"syntax\": \"[{label}] \"}], \"highest\": \"NOTE-13\", \"lifetime\": \"durable\", \"path\": \"notes\", \"prefix\": \"NOTE\", \"registry\": \"notes\", \"storage\": \"directory\", \"title\": \"Notes\"}, {\"counter\": 1, \"counts\": {\"active\": 1, \"released\": 0, \"removed\": 0, \"retired\": 0}, \"declared\": {\"cite_policy\": \"relaxed\", \"fields\": [], \"file_name\": null, \"former\": [], \"headings\": \"open\", \"rows\": {\"aliases\": null, \"column\": \"Name\", \"on\": \"table\"}, \"sections\": []}, \"forms\": [{\"form\": \"id\"}], \"global\": true, \"highest\": \"WORD-1\", \"lifetime\": \"durable\", \"path\": \"docs/names.md\", \"prefix\": \"WORD\", \"registry\": \"global\", \"storage\": \"global\", \"title\": \"Names\"}]}",
+  ""
+ ],
+ "mcp list": [
+  0,
+  "{\"bounds\": {\"max_bytes\": 48000, \"max_results\": 100, \"truncated\": []}, \"configuration\": {\"branch\": \"main\", \"commit\": \"*\", \"source\": \"default\", \"worktree_differs\": []}, \"coordinate\": {\"differ\": 0, \"digest\": null, \"head\": \"*\", \"tree\": \"worktree\"}, \"engine_version\": \"*\", \"entries\": [{\"address\": \"NOTE-7\", \"line\": 1, \"path\": \"notes/0007-seven.md\", \"state\": \"bound\", \"title\": \"Seven\"}, {\"address\": \"NOTE-12\", \"line\": 1, \"path\": \"notes/0012-twelve.md\", \"state\": \"bound\", \"title\": \"NOTE 12: Twelve\"}, {\"address\": \"NOTE-13\", \"line\": 1, \"path\": \"notes/0013-next.md\", \"state\": \"bound\", \"title\": \"Next\"}], \"registry\": \"notes\"}",
+  ""
+ ],
+ "mint notes Next": [
+  0,
+  "NOTE-13\tnotes/0013-next.md\n",
+  "tessr: notice[hook]: this clone has no pre-commit hook: its commits are not checked\n  next: tessr setup hooks\n"
+ ],
+ "resolve NOTE-12.intro": [
+  0,
+  "NOTE-12.intro\tnotes/0012-twelve.md:3-5\tbytes 19-43\tbound\nstamp: default branch * · ledgers *\n",
+  ""
+ ],
+ "resolve NOTE-12.intro --json": [
+  0,
+  "{\"address\":\"NOTE-12.intro\",\"bytes\":[19,43],\"configuration\":{\"branch\":\"main\",\"commit\":\"*\",\"source\":\"default\",\"worktree_differs\":[]},\"coordinate\":\"*\",\"engine_version\":\"*\",\"fetched\":null,\"id\":\"NOTE-12\",\"kind\":\"heading\",\"ledger_digest\":\"*\",\"lines\":[3,5],\"path\":\"notes/0012-twelve.md\",\"registry\":\"notes\",\"state\":\"bound\",\"tree\":\"worktree\"}\n",
+  ""
+ ],
+ "status": [
+  0,
+  "mode: local\nconfiguration: default branch at *\ndrafting: off\nregistries:\n  KEY     PREFIX  COUNTER  PATH           TITLE\n  notes   NOTE         12  notes          Notes\nglobal registry:\n  global  WORD          1  docs/names.md  Names\n",
+  ""
+ ],
+ "status --json": [
+  0,
+  "{\"configuration\":{\"branch\":\"main\",\"commit\":\"*\",\"source\":\"default\",\"worktree_differs\":[]},\"coordinate\":\"*\",\"drafting\":{\"branch\":\"main\",\"by\":null,\"committed\":false,\"on\":false,\"working_tree\":false},\"engine_version\":\"*\",\"mode\":\"local\",\"notices\":[],\"registries\":[{\"counter\":12,\"epoch\":0,\"fetched\":true,\"ledger\":\"*\",\"path\":\"notes\",\"prefix\":\"NOTE\",\"provisional_pending\":0,\"registry\":\"notes\",\"resets\":[],\"title\":\"Notes\"},{\"counter\":1,\"epoch\":0,\"global\":true,\"ledger\":\"*\",\"path\":\"docs/names.md\",\"prefix\":\"WORD\",\"provisional_pending\":0,\"registry\":\"global\",\"resets\":[],\"title\":\"Names\"}],\"remote\":\"\",\"undeclared\":[]}\n",
+  ""
+ ],
+ "status notes": [
+  0,
+  "notes NOTE \"Notes\" · durable · directory notes · counter 12 · 2 active, 0 retired, 0 released, 0 removed · forms: id, heading token \"[{label}] \"\nNOTE-7 \"Seven\" · bound · notes/0007-seven.md:1\nNOTE-12 \"NOTE 12: Twelve\" · bound · notes/0012-twelve.md:1\nstamp: worktree * · default branch * · ledgers *\n",
+  ""
+ ],
+ "status notes --json": [
+  0,
+  "{\"configuration\":{\"branch\":\"main\",\"commit\":\"*\",\"source\":\"default\",\"worktree_differs\":[]},\"coordinate\":{\"differ\":0,\"digest\":null,\"head\":\"*\",\"tree\":\"worktree\"},\"engine_version\":\"*\",\"entries\":[{\"address\":\"NOTE-7\",\"line\":1,\"path\":\"notes/0007-seven.md\",\"state\":\"bound\",\"title\":\"Seven\"},{\"address\":\"NOTE-12\",\"line\":1,\"path\":\"notes/0012-twelve.md\",\"state\":\"bound\",\"title\":\"NOTE 12: Twelve\"}],\"kind\":{\"counter\":12,\"counts\":{\"active\":2,\"released\":0,\"removed\":0,\"retired\":0},\"declared\":{\"cite_policy\":\"relaxed\",\"fields\":[],\"file_name\":\"{n:04}-{title}.md\",\"former\":[],\"headings\":\"open\",\"rows\":null,\"sections\":[]},\"forms\":[{\"form\":\"id\"},{\"at\":\"start\",\"form\":\"label\",\"on\":\"heading\",\"required\":false,\"scope\":\"entry\",\"shape\":\"token\",\"syntax\":\"[{label}] \"}],\"highest\":\"NOTE-12\",\"lifetime\":\"durable\",\"path\":\"notes\",\"prefix\":\"NOTE\",\"registry\":\"notes\",\"storage\":\"directory\",\"title\":\"Notes\"},\"ledger_digest\":\"*\",\"registry\":\"notes\"}\n",
+  ""
+ ]
+}

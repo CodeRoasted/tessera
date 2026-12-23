@@ -5,7 +5,7 @@ from its parts, so no line of this file cites anything."""
 from __future__ import annotations
 
 from tessr.config.declare import (Folder, Linked, Written, labelled_nodes, link_tokens, read_prefixes,
-                                  refused_prefix, reserved_evidence, single_reading, spaced_held)
+                                  refused_prefix, reserved_evidence, single_reading)
 
 P = "ADR"
 DECISIONS = "docs/decisions"
@@ -171,17 +171,6 @@ def test_ac540_a_link_text_reads_a_dash_a_space_or_nothing_and_exactly_one_token
     assert link_tokens("ADR 1 and ADR 2") == {"ADR": [1, 2]}
     reading = read([folder()], [], [Linked("docs/notes.md", 1, "ADR 1 and ADR 2", f"{DECISIONS}/0001-r1.md")])
     assert reading.prefix is None, reading
-
-
-def test_ac540_the_spaced_tokens_of_the_prefix_are_held_as_citing_nothing():
-    spaced = [Written("docs/n.md", n, P, n, f"{P} {n}") for n in (1, 2, 2)]
-    held = spaced_held(P, spaced)
-    assert held is not None and held.line == (f"held: 3 tokens write {P} <n> with a space; Tessera reads an id written "
-                                              "with a dash, so they cite nothing"), held
-    assert dict(held.counts) == {"tokens": 3, "numbers": 2}
-    one = spaced_held(P, spaced[:1])
-    assert one is not None and "1 token writes" in one.line and "so it cites nothing" in one.line
-    assert spaced_held("RFC", spaced) is None and spaced_held(P, []) is None
 
 
 class _Node:

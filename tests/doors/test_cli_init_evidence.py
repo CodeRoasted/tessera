@@ -102,14 +102,16 @@ def ac540_files(link_wrong: bool = False) -> dict[str, str]:
     return {**records(40), "docs/notes.md": f"# Notes\n\n{dashed}\n\n{spaced}\n\n{links}{wrong}\n"}
 
 
-def test_ac540_links_bind_the_prefix_the_spaced_tokens_are_held_and_the_dashed_tokens_resolve_once_adopted(world):
+def test_ac540_links_bind_the_prefix_and_the_space_and_the_dashed_tokens_resolve_once_adopted(world):
     repo = clone_of(world, ac540_files())
     planned = plan(world, repo)
     lines = planned.out.splitlines()
     assert (f"    prefix [{P}]: 34 links name a file of docs/decisions as {P} <n>, each its own number; 24 tokens "
             f"{P}-<n> name 18 numbers the folder holds (the folder's name gives DEC)") in lines, shown(planned)
-    assert (f"held: 28 tokens write {P} <n> with a space; Tessera reads an id written with a dash, so they cite "
-            "nothing") in lines, shown(planned)
+    assert 'cite_separator = "space"' in lines and "id_width = 4" in lines, shown(planned)
+    spaced, = [line.strip() for line in lines if line.strip().startswith(f"ids: also cited with a space, as {P} ")]
+    assert "62 tokens" in spaced and "34 numbers" in spaced, spaced
+    assert not [line for line in lines if line.startswith("held:") and "with a space" in line], shown(planned)
     written = world.tessr(repo, "init", "--defaults")
     assert written.code == 0, shown(written)
     world.git(repo, "add", ".tessera")
