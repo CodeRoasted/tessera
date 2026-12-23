@@ -11,8 +11,8 @@ about which registries exist, and so about which numbers they own.
 
 - **The configuration is declared, by hand, in TOML, and it is the Desired state** (RUL-148, RUL-2).
   Tessera converges to it and never deletes anything to get there: it creates a missing storage
-  directory and initialises a missing Ledger, adopting the numbered files of the default branch's
-  commit (ADR-5), so that Ledger is a function of the Desired state too, and
+  directory and, on a person's word (ADR-2.2), initialises a missing Ledger, adopting the numbered files of the default
+  branch's commit (ADR-5), so that Ledger is a function of the Desired state too, and
   refuses (`E-CONVERGE-REMOVED`) to drop a
   Registry that still owns an active number. Every convergence reads a committed Desired state:
   `tessr init` writes the configuration file and converges nothing (ADR-5).
@@ -103,19 +103,16 @@ about which registries exist, and so about which numbers they own.
   - *Read from the default branch until they land:* the keys that loosen judging, `check_links`, a Cite-from
     policy, a shape's `enforce`, `citations.exclude` and `citations.history`, `policy.*` and the ignore list.
     Such a change lands alone, as today, so a branch never grants itself leniency.
-  - *A Registry the tree declares and the default branch does not* has no Ledger until a grant needs one. It
-    is judged as its initialisation, as ADR-8.2 judges a declaration today, never `E-CHECK-LEDGER`, whatever
-    else the tree changes. `tessr draft stop` creates its Ledger, on the word of ADR-2.2,
-    adopting the numbered files of the working tree as convergence adopts those of the default branch, then grants
-    its drafts and `adopt` lines. When the default branch holds no configuration at all, every declared Registry is such
-    a Registry: `status`, `check`, `mint --provisional` and `sync` read the working tree's configuration instead of
-    refusing `E-CONFIG-SOURCE`, and every other side effect, a final mint, `adopt` or `setup converge`, still refuses
-    until it lands. A user can therefore get the registries right before any Ledger exists, and the first Ledgers hold
-    only what the landed configuration declares.
+  - *A Registry the tree declares and the default branch does not* has no Ledger until its declaration lands (ADR-2.2).
+    It is judged as its initialisation, as ADR-8.2 judges a declaration today, never `E-CHECK-LEDGER`, whatever else the
+    tree changes. `tessr sync` and `tessr draft stop` grant nothing in it: with a draft of it in the tree, they are
+    refused, their `next:` the landing of the declaration. When the default branch holds no configuration at all, every
+    declared Registry is such a Registry: `status`, `check` and `mint --provisional` read the working tree's
+    configuration instead of refusing `E-CONFIG-SOURCE`, and every side effect, `sync` included, still refuses until it
+    lands. A user can therefore get the registries right before any Ledger exists, and the first Ledgers hold only what
+    the landed configuration declares.
   - *Before a change lands, the Ledger gains only grants.* No prefix is stamped, no withdrawal accepted
     and no move recorded from a branch: convergence writes those once the change is on the default branch.
-    A Ledger that `tessr draft stop` created for a branch that never lands stays, its numbers granted, as any abandoned
-    branch's numbers do; `tessr ledger purge` removes it.
   - *A prefix change* is read as it is today when it is the only change: the old prefix is a former prefix
     of the Registry (above), every token in it is `E-CITE-STALE` with its one rewrite, every binding survives
     and every file keeps its name, and a Registry's key is permanent. In a draft it may sit beside the other
