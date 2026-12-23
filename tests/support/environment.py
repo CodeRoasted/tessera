@@ -11,12 +11,14 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from support.hint import unhurried_hint
+from support.hint import HINT_DEADLINE_SHIM, unhurried_hint
 from support.view import ok
-from support.world import INTERPRETER, index_root, run_bounded, write_lf
+from support.world import (INTERPRETER, SRC, WAIT_SECONDS, index_root, path_first, run_bounded, write_lf,
+                           write_sitecustomize)
 
 REGISTRIES = """\
 schema = 15
@@ -213,7 +215,111 @@ def ignoring_config(world, directory: Path, name: str) -> Path:
     return path
 
 
-def popen(clone: Path, environment: dict[str, str], *argv: str) -> subprocess.Popen:
-    """`tessr <argv>` in `clone`, started and left running."""
-    return subprocess.Popen([INTERPRETER, "-m", "tessr", *argv], cwd=clone, env=environment,
-                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+def left_running(world, clone: Path, environment: dict[str, str], *argv: str) -> subprocess.Popen:
+    """`tessr <argv>` in `clone`, started and left running, one of the world's processes, which ends it at teardown."""
+    proc = subprocess.Popen([INTERPRETER, "-m", "tessr", *argv], cwd=clone, env=environment, stdin=subprocess.PIPE,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    world.doors.append(proc)
+    return proc
+
+
+def ended(proc: subprocess.Popen, seconds: float = WAIT_SECONDS) -> Said | None:
+    """What a process `left_running` gave, None where it has not ended within `seconds`."""
+    try:
+        out, err = proc.communicate(timeout=seconds)
+    except subprocess.TimeoutExpired:
+        return None
+    return Said(proc.returncode, out, err)
+
+
+CALLER = "ENVIRONMENT_CALLER"
+"""The variable that alone tells two environments of a memory's test apart. A program that git starts for a command
+reads in it which command that was."""
+MOVED_CLOCK = """import os as _os, sys as _sys, time as _time
+if "tessr.engine.engine" in _sys.orig_argv:
+    _monotonic = _time.monotonic
+
+    def _moved():
+        try:
+            with open({path!r}, "rb", buffering=0) as _file:
+                return _monotonic() + float(_file.read() or 0)
+        except FileNotFoundError:
+            return _monotonic()
+
+    _time.monotonic = _moved
+"""
+"""The head of a `sitecustomize`: an engine's monotonic clock, ahead of the machine's by the seconds a file holds, before
+any module of the engine takes a reference to it. No other process's clock moves."""
+LONG_WAITS = f"""
+import tessr.engine.service as _service
+_service.LAZY_FETCH_PAUSE_SECONDS = 3600.0
+_service.SESSION_FETCH_SECONDS = {float(WAIT_SECONDS)!r}
+"""
+"""A pause and a session's fetch that no loaded machine outlasts: what is tested is whose they are, never how long."""
+
+
+def patient(world, moved: Path | None = None) -> dict[str, str]:
+    """`base`, its engines and its hook given `LONG_WAITS`, and the clock that `moved` moves where given."""
+    folder = world.root / "patient"
+    write_sitecustomize(folder, HINT_DEADLINE_SHIM.format(seconds=float(WAIT_SECONDS)) + LONG_WAITS)
+    if moved is not None:
+        path = folder / "sitecustomize.py"
+        write_lf(path, MOVED_CLOCK.format(path=str(moved)) + path.read_text("utf-8"))
+    return {**base(world), "PYTHONPATH": path_first(folder, str(SRC))}
+
+
+class Gate:
+    """The way to every remote of a test, an `ssh` that runs git's command here. It writes one line when a caller's git
+    starts it and one when it ends, `begin <caller>` and `end <caller>`, the caller read in the environment that git
+    gave it; it waits while the test holds that caller, and refuses the one the test refuses."""
+
+    def __init__(self, world):
+        self.root = made(world.root / "gate")
+        self.log = self.root / "calls"
+        here = self.root.as_posix()
+        self.program = script(self.root / "ssh", f"""who="${{{CALLER}:-nobody}}"
+echo "begin $who" >> "{here}/calls"
+while [ -f "{here}/held-$who" ]; do sleep 0.02; done
+for last; do :; done
+if [ -f "{here}/refused-$who" ]; then echo "no key" >&2; code=255; else sh -c "$last"; code=$?; fi
+echo "end $who" >> "{here}/calls"
+exit $code
+""")
+
+    def caller(self, environment: dict[str, str], name: str) -> dict[str, str]:
+        """`environment` as the caller `name` has it: the gate its way to a remote, and its name in `CALLER`."""
+        return {**environment, "GIT_SSH_COMMAND": self.program.as_posix(), "GIT_SSH_VARIANT": "simple", CALLER: name}
+
+    def behind(self, world, clone: Path) -> Path:
+        """`clone`, its remote reached through the gate alone."""
+        remote = Path(world.git(clone, "remote", "get-url", "origin"))
+        world.git(clone, "remote", "set-url", "origin", self.url(remote))
+        return clone
+
+    @staticmethod
+    def url(remote: Path) -> str:
+        return f"ssh://remote.invalid{remote.as_posix()}"
+
+    def hold(self, name: str) -> None:
+        (self.root / f"held-{name}").touch()
+
+    def let_go(self, name: str) -> None:
+        (self.root / f"held-{name}").unlink(missing_ok=True)
+
+    def refuse(self, name: str) -> None:
+        (self.root / f"refused-{name}").touch()
+
+    def calls(self) -> list[str]:
+        """Every line so far, in order."""
+        return self.log.read_text("utf-8").splitlines() if self.log.exists() else []
+
+    def fetches(self, name: str) -> int:
+        """How many times a git of the caller `name` reached for a remote."""
+        return self.calls().count(f"begin {name}")
+
+    def reaches(self, line: str, times: int = 1) -> None:
+        """Until the log holds `line` that many times."""
+        until = time.monotonic() + WAIT_SECONDS
+        while self.calls().count(line) < times:
+            assert time.monotonic() < until, f"no {line!r} within {WAIT_SECONDS:g} s: {self.calls()}"
+            time.sleep(0.01)

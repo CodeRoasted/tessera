@@ -252,7 +252,8 @@ def another_lands(world, clone: Path) -> str:
 def test_a_remote_that_one_caller_reaches_answers_that_caller(world, first):
     # refs: AC-draft-6aa761-1
     """A staged Citation of a number that another clone minted: known once fetched, which one environment can do.
-    The Ledger a caller fetched is the clone's, so each answer is asked with the view put back as it stood."""
+    The Ledger a caller fetched is the clone's, so each answer is asked with the view and its High-water marks put back
+    as they stood."""
     clone = environment_repo(world)
     (clone / DOCUMENT).unlink()
     number = another_lands(world, clone)
@@ -261,8 +262,12 @@ def test_a_remote_that_one_caller_reaches_answers_that_caller(world, first):
     world.git(clone, "add", "docs")
     stopped(world, clone)
     refs = world.git(clone, "for-each-ref", "--format=update %(refname) %(objectname)", "refs/tessera/")
+    marks = clone / ".git/tessera/high-water.json"
+    marked = marks.read_bytes()
 
     def put_back() -> None:
+        stopped(world, clone)
+        marks.write_bytes(marked)
         done = run_bounded(["git", "update-ref", "--stdin"], cwd=clone, env=world.env, capture_output=True,
                            input=(refs + "\n").encode())
         assert done.returncode == 0, done.stderr

@@ -1,0 +1,413 @@
+"""What an engine remembers of a command is its environment's (ADR-3.2.2): the kept answer, the pause after a fetch that
+failed, the session's fetch, the work under way, and which sixteen environments are remembered.
+
+Two callers differ here in one variable, `support.environment.CALLER`, that no answer reads. Each reaches the remote
+through a gate, an `ssh` that writes which caller's git started it, holds that git or refuses it. So what an engine
+remembers shows in the fetches it makes and leaves out, never in a name of its code.
+
+Which memories an engine holds is read the same way. The remote holds no Ledger, so a session start fetches once in each
+environment, and again only where that environment's memory was dropped (ADR-22.2.5)."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+import pytest
+
+from support.environment import (COMMANDS, PROMPT, REGISTRIES, Gate, Said, asked, base, ended, engine_pid,
+                                 environment_repo, ignoring, left_running, own, patient, run, script, started, stopped)
+from support.mcp import Mcp
+from support.scopes import scopes_fixture
+from support.world import WAIT_SECONDS, write_lf
+
+pytestmark = pytest.mark.skipif(os.name == "nt", reason="the gate is a POSIX shell script")
+SESSION = ("system", "hint", "--hook", "claude-code", "--session")
+HELD_SECONDS = 10.0
+"""How long a fetch is held against a command that must wait for it, the criterion's own figure: a command that answers
+sooner is caught, and one that waits is waited for."""
+
+
+# -- the kept answer ---------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("command", ["check", "find", "brief", "resolve", "hint"])
+def test_an_answer_asked_twice_is_not_kept_for_another_caller(world, command):
+    # refs: AC-draft-6aa761-1
+    """Each caller asks twice, so what the engine keeps of the first answer is there when the other asks."""
+    clone, first = environment_repo(world), base(world)
+    second = {**first, "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.excludesFile",
+              "GIT_CONFIG_VALUE_0": str(ignoring(world))}
+    owned = {"first": own(world, clone, first, command), "second": own(world, clone, second, command)}
+    assert owned["first"] != owned["second"], f"the premise: two own answers\n{owned['first']}"
+    pid = started(world, clone, first)
+    for name in ("first", "first", "second", "second", "first"):
+        said = asked(world, clone, {"first": first, "second": second}[name], command)
+        assert said == owned[name], f"the {name} caller: {said}\n... where its own answer is:\n{owned[name]}"
+    assert engine_pid(clone) == pid
+
+
+# -- the pause after a fetch that failed -------------------------------------------------------------------------------
+
+def test_a_pause_is_its_own_caller_s(world):
+    # refs: AC-draft-6aa761-1
+    """A `check` of a number above the view fetches. One caller's fetch fails; another's `check` fetches all the same,
+    and the first's still does not, after two commands in each of twenty other environments."""
+    gate, here = Gate(world), patient(world)
+    clone = gate.behind(world, environment_repo(world))
+    refused, reaching = gate.caller(here, "refused"), gate.caller(here, "reaching")
+    gate.refuse("refused")
+    owned = own(world, clone, reaching, "check")
+    started(world, clone, refused)
+    asked(world, clone, refused, "check")
+    before = gate.fetches("refused")
+    assert before >= 1, f"the premise: a check that fetches: {gate.calls()}"
+    reached = gate.fetches("reaching")
+    said = asked(world, clone, reaching, "check")
+    assert gate.fetches("reaching") == reached + 1, f"another caller's pause held this one's fetch: {gate.calls()}\n{said}"
+    assert said == owned, f"{said}\n... where its own answer is:\n{owned}"
+    for at in range(20):
+        for _ in range(2):
+            run(world, clone, gate.caller(here, f"other-{at}"), "resolve", "DEC-1")
+    asked(world, clone, refused, "check")
+    assert gate.fetches("refused") == before, f"the pause ended with the memory it was dropped from: {gate.calls()}"
+
+
+def test_a_pause_holds_in_its_own_environment(world):
+    # refs: AC-draft-6aa761-1
+    """A green control: a second `check` of the caller whose fetch failed fetches nothing."""
+    gate, here = Gate(world), patient(world)
+    clone = gate.behind(world, environment_repo(world))
+    refused = gate.caller(here, "refused")
+    gate.refuse("refused")
+    started(world, clone, refused)
+    asked(world, clone, refused, "check")
+    asked(world, clone, refused, "check")
+    assert gate.fetches("refused") == 1, gate.calls()
+
+
+def test_two_commits_of_one_shell_are_one_environment(world):
+    # refs: AC-draft-6aa761-1
+    """A green control: git gives the hook of each commit another `GIT_AUTHOR_DATE`, and the second hook, within the
+    pause that the first one's failed fetch began, fetches nothing."""
+    gate, here = Gate(world), patient(world)
+    clone = gate.behind(world, environment_repo(world))
+    shell = gate.caller(here, "shell")
+    gate.refuse("shell")
+    assert world.tessr(clone, "setup", "hooks").code == 0
+    write_lf(clone / "docs/notes.md", "# Notes\n\nSee DEC-3.\n")
+    world.git(clone, "add", "docs/notes.md")
+    started(world, clone, shell)
+    for date in ("2026-01-02T03:04:05+00:00", "2026-01-02T03:05:06+00:00"):
+        done = subprocess.run(["git", "commit", "-q", "-m", "notes"], cwd=clone, env={**shell, "GIT_AUTHOR_DATE": date},
+                              capture_output=True)
+        assert done.returncode != 0, "the premise: the hook refuses the commit"
+    assert gate.fetches("shell") == 1, gate.calls()
+
+
+# -- a Scope's fetch ---------------------------------------------------------------------------------------------------
+
+def scoped(world, gate: Gate) -> tuple[Path, dict[str, str]]:
+    """A clone that cites a Scope whose store it does not hold yet, and an environment whose git reaches the Scope's
+    repository through the gate."""
+    scopes = scopes_fixture(world)
+    here = patient(world)
+    here |= {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": f"url.{gate.url(scopes.pub_remote)}.insteadOf",
+             "GIT_CONFIG_VALUE_0": scopes.pub_remote.as_posix()}
+    stopped(world, scopes.priv)
+    return scopes.priv, here
+
+
+def forgotten(world, clone: Path) -> None:
+    """The engine stopped, and the Scopes' stores and their records deleted."""
+    stopped(world, clone)
+    shutil.rmtree(clone / ".git/tessera/scopes", ignore_errors=True)
+
+
+def test_a_scope_s_failed_fetch_is_its_own_caller_s(world):
+    # refs: AC-draft-6aa761-1
+    """Within the ten minutes after one caller's fetch of a Scope failed, another caller's `check` fetches it, verifies
+    its Citations, and says nothing of the failure."""
+    gate = Gate(world)
+    clone, here = scoped(world, gate)
+    refused, reaching = gate.caller(here, "refused"), gate.caller(here, "reaching")
+    gate.refuse("refused")
+    forgotten(world, clone)
+    owned = asked(world, clone, reaching, "check")
+    whole = gate.calls()
+    assert whole and b"notice[scope]" not in owned.out, f"the premise: a fetch, and nothing unverified: {whole}\n{owned}"
+    forgotten(world, clone)
+    failed = asked(world, clone, refused, "check")
+    assert gate.fetches("refused") == 1 and b"notice[scope]" in failed.out, f"the premise: {gate.calls()}\n{failed}"
+    said = asked(world, clone, reaching, "check")
+    assert gate.calls() == [*whole, "begin refused", "end refused", *whole], f"another caller's failure held this one's fetch: {gate.calls()}\n{said}"
+    assert said == owned, f"{said}\n... where its own answer is:\n{owned}"
+
+
+def test_a_scope_s_lock_orders_two_callers_and_shares_nothing(world):
+    # refs: AC-draft-6aa761-1
+    """While the fetch of a Scope is held in an environment that cannot reach it, a `check` of one that can waits,
+    then fetches the Scope itself; a second check of the first environment neither waits nor fetches."""
+    gate = Gate(world)
+    clone, here = scoped(world, gate)
+    refused, reaching = gate.caller(here, "refused"), gate.caller(here, "reaching")
+    gate.refuse("refused")
+    forgotten(world, clone)
+    owned = asked(world, clone, reaching, "check")
+    whole = gate.calls()
+    forgotten(world, clone)
+    started(world, clone, refused)
+    before = len(gate.calls())
+    gate.hold("refused")
+    held = left_running(world, clone, refused, "check")
+    try:
+        gate.reaches("begin refused")
+        again = ended(left_running(world, clone, refused, "check"))
+        assert again is not None and len(gate.calls()) == before + 1, f"a second check of one environment: {gate.calls()}"
+        waiting = left_running(world, clone, reaching, "check")
+        early = ended(waiting, HELD_SECONDS)
+        assert early is None, f"answered while the other's fetch was held: {early}\n... its own answer:\n{owned}"
+    finally:
+        gate.let_go("refused")
+    said = ended(waiting)
+    assert ended(held) is not None
+    assert gate.calls()[before:] == ["begin refused", "end refused", *whole], gate.calls()
+    assert said == owned, f"{said}\n... where its own answer is:\n{owned}"
+
+
+# -- the session's fetch -----------------------------------------------------------------------------------------------
+
+def never_fetched(world, gate: Gate, ledgers: bool = True) -> Path:
+    """A clone that never fetched its ledgers, its remote behind the gate; `ledgers`, whether the remote holds one."""
+    if ledgers:
+        environment_repo(world)
+        clone = world.clone(world.root / "remote.git", "fresh")
+    else:
+        clone = world.clone(world.seeded_remote(REGISTRIES), "fresh")
+    return gate.behind(world, clone)
+
+
+def briefed(world, clone: Path, environment: dict[str, str]) -> dict:
+    """The first `brief` of `DEC-1` of an MCP door started in `environment`, the call's whole result."""
+    door = Mcp(world, clone, env=environment)
+    try:
+        return door.tool("brief", {"address": "DEC-1"})
+    finally:
+        door.close()
+
+
+def test_a_session_s_failed_fetch_leaves_another_caller_s_its_own(world):
+    # refs: AC-draft-6aa761-1
+    gate, here = Gate(world), patient(world)
+    clone = never_fetched(world, gate)
+    refused, reaching = gate.caller(here, "refused"), gate.caller(here, "reaching")
+    gate.refuse("refused")
+    run(world, clone, refused, *SESSION)
+    gate.reaches("end refused")
+    result = briefed(world, clone, reaching)
+    assert gate.fetches("reaching") == 1, f"no fetch of the door's own environment: {gate.calls()}\n{result}"
+    assert result.get("isError") is not True, result
+
+
+def test_a_session_s_fetch_that_succeeded_serves_every_caller_by_the_clone_s_files(world):
+    # refs: AC-draft-6aa761-1
+    """A green control: the clone holds the ledgers, so a door in another environment fetches nothing."""
+    gate, here = Gate(world), patient(world)
+    clone = never_fetched(world, gate)
+    first = briefed(world, clone, gate.caller(here, "reaching"))
+    gate.refuse("refused")
+    second = briefed(world, clone, gate.caller(here, "refused"))
+    assert first.get("isError") is not True and second == first, (first, second)
+    assert gate.calls() == ["begin reaching", "end reaching"], gate.calls()
+
+
+def test_a_remote_with_no_ledger_is_asked_once_by_each_environment(world):
+    # refs: AC-draft-6aa761-1
+    gate, here = Gate(world), patient(world)
+    clone = never_fetched(world, gate, ledgers=False)
+    door = Mcp(world, clone, env=gate.caller(here, "one"))
+    for _ in range(2):
+        door.tool("brief", {"address": "DEC-1"})
+    door.close()
+    assert gate.fetches("one") == 1, f"two reads of one environment: {gate.calls()}"
+    briefed(world, clone, gate.caller(here, "two"))
+    assert gate.fetches("two") == 1, f"a read of another environment: {gate.calls()}"
+
+
+# -- work under way ----------------------------------------------------------------------------------------------------
+
+def test_a_door_never_receives_the_failure_of_another_caller_s_fetch(world):
+    # refs: AC-draft-6aa761-1
+    """A door's first read is sent while another environment's session fetch is held, which then fails: the read is
+    answered by a fetch of its own."""
+    gate, here = Gate(world), patient(world)
+    clone = never_fetched(world, gate)
+    refused, reaching = gate.caller(here, "refused"), gate.caller(here, "reaching")
+    gate.refuse("refused")
+    gate.hold("refused")
+    try:
+        run(world, clone, refused, *SESSION)
+        gate.reaches("begin refused")
+        door = Mcp(world, clone, env=reaching)
+        door.post(10, "tools/call", {"name": "brief", "arguments": {"address": "DEC-1"}})
+    finally:
+        gate.let_go("refused")
+    result = door.reply(10)["result"]
+    door.close()
+    assert result.get("isError") is not True, f"{result}\n{gate.calls()}"
+    assert gate.fetches("reaching") == 1, gate.calls()
+
+
+@pytest.mark.parametrize("command", ["check", "find", "brief", "hint"])
+def test_a_scan_held_in_one_environment_holds_no_other(world, command):
+    # refs: AC-draft-6aa761-1
+    """A clean filter holds every git of one caller while a file exists. Another caller's command answers before the
+    first is let go. `resolve` is left out: it reads no converted text, so it answers on an engine so held already."""
+    clone, here = environment_repo(world), patient(world)
+    held = world.root / "held"
+    log = world.root / "scans"
+    program = script(world.root / "filter", f'if [ "$HELD_CALLER" = yes ]; then echo held >> "{log}"\n'
+                                            f'while [ -f "{held}" ]; do sleep 0.02; done; fi\nexec cat\n')
+    write_lf(clone / ".git/info/attributes", "*.md filter=held\n")
+    world.git(clone, "config", "filter.held.clean", str(program))
+    holding = {**here, "HELD_CALLER": "yes"}
+    owned = own(world, clone, here, command)
+    stopped(world, clone)
+    held.touch()
+    first = left_running(world, clone, holding, "check")
+    try:
+        until = time.monotonic() + WAIT_SECONDS
+        while not log.exists():
+            assert time.monotonic() < until and first.poll() is None, "the premise: a scan held"
+            time.sleep(0.01)
+        said = asked_within(world, clone, here, command)
+    finally:
+        held.unlink()
+    assert ended(first) is not None
+    assert said == owned, f"while another caller's scan was held: {said}\n... where its own answer is:\n{owned}"
+
+
+def asked_within(world, clone: Path, environment: dict[str, str], command: str) -> Said | None:
+    """`command`'s answer, None where it has not come within the harness's bound on a defect, the held work never let
+    go meanwhile."""
+    proc = left_running(world, clone, environment, *COMMANDS[command])
+    if command == "hint":
+        proc.stdin.write(PROMPT)
+    return ended(proc)
+
+
+# -- sixteen environments ----------------------------------------------------------------------------------------------
+
+class Remembered:
+    """An engine of a clone whose remote holds no Ledger, and callers that ask it by session starts."""
+
+    def __init__(self, world):
+        self.world, self.gate = world, Gate(world)
+        self.moved = world.root / "moved"
+        self.here = patient(world, self.moved)
+        self.clone = never_fetched(world, self.gate, ledgers=False)
+        started(world, self.clone, self.gate.caller(self.here, "starter"))
+
+    def asks(self, name: str) -> bytes:
+        """One request of the caller `name`; what its session start printed, nothing where no fetch was queued."""
+        said = run(self.world, self.clone, self.gate.caller(self.here, name), *SESSION)
+        assert (said.code, said.err) == (0, b""), said
+        return said.out
+
+    def first(self, name: str) -> None:
+        """The one request of a caller the engine does not know, and the whole fetch that it makes."""
+        before = len(self.gate.calls())
+        assert self.asks(name), f"the first session start of the environment {name!r} queued no fetch, as if another " \
+                                f"environment's were its own: {self.gate.calls()}"
+        until = time.monotonic() + WAIT_SECONDS
+        while len(made := self.gate.calls()[before:]) < 2:
+            assert time.monotonic() < until, f"no fetch of {name!r} ended within {WAIT_SECONDS:g} s: {made}"
+            time.sleep(0.01)
+        assert made == [f"begin {name}", f"end {name}"], f"the fetch of {name!r} ran in another environment: {made}"
+
+    def twice(self, name: str) -> None:
+        """Two requests in a row of a caller the engine does not know."""
+        self.first(name)
+        self.asks(name)
+
+    def held(self, name: str) -> bool:
+        """Whether the engine still held the memory of `name`: its session start fetches nothing. Asked again until
+        none is queued, since the fetch may have ended a moment before the engine marks it ended."""
+        before = self.gate.fetches(name)
+        while self.asks(name):
+            pass
+        return self.gate.fetches(name) == before
+
+    def assert_held(self, kept: list[str], dropped: list[str]) -> None:
+        """`kept` are asked first: asking a caller that is held drops no other."""
+        lost = [name for name in kept if not self.held(name)]
+        assert not lost, f"dropped, and should be held: {lost}"
+        still = [name for name in dropped[:1] if self.held(name)]
+        assert not still, f"held, and should be dropped: {still}"
+
+
+def test_the_seventeenth_environment_drops_the_one_that_asked_least_recently(world):
+    # refs: AC-draft-6aa761-1
+    engine = Remembered(world)
+    names = [f"caller-{at}" for at in range(17)]
+    for name in names:
+        engine.twice(name)
+    engine.assert_held(names[1:], names[:1])
+
+
+def test_an_environment_that_asked_twice_outlives_a_hundred_that_asked_once(world):
+    # refs: AC-draft-6aa761-1
+    engine = Remembered(world)
+    engine.twice("agent")
+    for at in range(100):
+        engine.first(f"shell-{at}")
+    engine.assert_held(["agent", *(f"shell-{at}" for at in range(85, 100))], ["shell-84"])
+
+
+def test_an_environment_silent_for_ten_minutes_is_dropped_before_those_that_asked_once(world):
+    # refs: AC-draft-6aa761-1
+    engine = Remembered(world)
+    engine.twice("silent")
+    write_lf(engine.moved, "601")
+    others = [f"other-{at}" for at in range(16)]
+    for name in others:
+        engine.first(name)
+    engine.assert_held(others, ["silent"])
+
+
+def test_two_hundred_environments_leave_sixteen_memories(world):
+    # refs: AC-draft-6aa761-1
+    engine = Remembered(world)
+    names = [f"caller-{at}" for at in range(200)]
+    for name in names:
+        engine.first(name)
+    engine.assert_held(names[-16:], [names[-17]])
+
+
+def test_an_environment_whose_work_is_under_way_is_not_dropped(world):
+    # refs: AC-draft-6aa761-1
+    """While the session's fetch of one environment is held, twenty others send two requests each: a second question of
+    the first then joins that same fetch."""
+    engine = Remembered(world)
+    engine.gate.hold("busy")
+    try:
+        before = len(engine.gate.calls())
+        assert engine.asks("busy"), engine.gate.calls()
+        until = time.monotonic() + WAIT_SECONDS
+        while len(engine.gate.calls()) == before:
+            assert time.monotonic() < until, f"no fetch began within {WAIT_SECONDS:g} s"
+            time.sleep(0.01)
+        begun = engine.gate.calls()[before]
+        assert begun == "begin busy", f"the fetch of 'busy' ran in another environment: {begun!r}"
+        for at in range(20):
+            for _ in range(2):
+                engine.asks(f"other-{at}")
+        assert engine.asks("busy"), "the held fetch is still the one that the first environment waits for"
+    finally:
+        engine.gate.let_go("busy")
+    engine.gate.reaches("end other-19")
+    assert engine.gate.fetches("busy") == 1, engine.gate.calls()
+
+
