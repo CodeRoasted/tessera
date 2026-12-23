@@ -41,7 +41,7 @@ from ..config.config import (CANDIDATES_ALL, CANDIDATES_NAMED, DURABLE, NEVER_EN
                              checked_out, checked_remote, fetch_and_record_next, head_pointers, head_ref, landing_next, recorded_head, source_ref, tessera_to_commit,
                              hook_reading, merge_first, remote_empty, unfetched_refusal, untracked_folders,
                              worktree_pointers,
-                             load_desired, locate_coordinate, declared_registries, format_context, make_registry, state_from,
+                             load_desired, locate_coordinate, declared_registries, format_context, make_registry, parse_toml, state_from,
                              read_worktree_files, validate_documents, validate_worktree)
 from ..config.template import (COMPONENT_MAX_BYTES, NOT_NUMBERED, NUMBERED, REFUSED, Folded, after_lead, fold_key, name_title,
                                oversized_component, unportable)
@@ -2385,13 +2385,16 @@ class Service:
         """`tessr setup validate [--worktree]` (Q1): the configuration alone, each defect of the default
         branch's at its own key and with its own `next`, the validation asked for; every tree judgement is
         `check`'s. The default branch's validation carries its `configuration`, the line's default form, which names a
-        working tree's configuration that differs and takes effect once it lands (ADR-32.2.11)."""
+        working tree's configuration that differs and takes effect once it lands (ADR-32.2.11). A schema bump that the
+        working tree holds is refused as a side effect is, its `next` the landing (ADR-8.2)."""
         if source == "worktree":
             validate_worktree(self.git)
         elif source == "default":
             try:
                 state = self.desired()
             except DesiredRefused as refused:
+                if bump_in_flight(self.git) is not None and self._worktree_bumped():
+                    raise
                 raise TesseraError(refused.refused) from None
             if state.coordinate is not None:
                 return {"valid": True, "source": source,
@@ -2400,6 +2403,11 @@ class Service:
             raise fail("E-CLI-USAGE", "source", "unknown validation source", '"default" or "worktree"',
                        f'"{source}"', "pass source default or worktree")
         return {"valid": True, "source": source}
+
+    def _worktree_bumped(self) -> bool:
+        """Whether the working tree's configuration states this build's schema."""
+        document, _ = parse_toml(REGISTRIES_FILE, read_worktree_files(self.git)[REGISTRIES_FILE])
+        return isinstance(document, dict) and document.get("schema") == SCHEMA_VERSION
 
     def _citation_judge(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None]) -> identity.CitationJudge:
         """The identity judge of `state` at `heads`, each Registry judged once per tree it reads, as `check` judges it
