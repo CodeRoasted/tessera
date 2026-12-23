@@ -24,7 +24,8 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 
 | Piece | Design | Review | Tests | Prototype | Judge |
 |---|---|---|---|---|---|
-| `binding` (ninth, added) | the promise: descent, then evidence; stops 5 of 11,199 real edits, 4 rightly; evidence, not a contract; second version done | settled on paper | | | |
+| `binding` (ninth, added) | the promise: descent, then evidence; stops 5 of 11,199 real edits, 4 rightly; evidence, not a contract | settled on paper | none, by the owner | none | closed: `contract/number-names-document` takes its evidence |
+| `nested` (tenth, asked by the owner) | `defects-2.md` 7: `owning_registry` takes the innermost registry; from `main`, alone | | starting | | then `epic/adoption--ready-nested` |
 | `first-minute` | yes, choose or no, three bars, each printed | settled | 143, 129 red | building | will use the holdout |
 | `given-number` | the Ledger alone holds; a maintainer runs `tessr sync` after the merge (owner, answer 3) | settled, two rounds | 127, being brought to answer 3 | building | |
 | `address-citation` | declared URL templates, a link edge | settled | 105, 103 red | building | |
@@ -74,6 +75,9 @@ The owner's side answers in `git show origin/owner/answers:ANSWERS.md` (fetch `o
    `designs/binding-review.md` on `epic/adoption--binding`. It guards the grant and leaves what a tree reads at a recorded
    place. On paper still open: `defects.md` 1 and 2, `defects-2.md` 1, 2, 3, 4, 5, 7, 8. Closed: `defects.md` 8,
    `defects-2.md` 6 and 9, and 7 of `defects.md` in part. Also, a rebase or a squash merge hides a second document from any rule of descent.
+   **Second answer (21:35):** `contract/number-names-document` is written for dev7 outside this epic, from our evidence; no
+   second contract and no build of it here. Ours: `defects-2.md` 7 alone, on `epic/adoption--ready-nested` once judged; and
+   `defects.md` 3 and 10, in `first-minute`.
 2. The drafts of `site-links`, whose mint the session refused. **Answered: leave the text, minted nowhere.**
 3. A job that records a landed number. **Answered: not now.** `given-number` is designed around a maintainer's `tessr sync`
    after the merge; the job is written as an alternative, with its risk.
