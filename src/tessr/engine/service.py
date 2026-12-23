@@ -1260,6 +1260,8 @@ class _Layout:
     granting nothing; each grant's final id, number and whether it is granted now, at the heads the layout read; and
     its rewrites and stale rewrites there."""
 
+    allocator: Allocator
+    """What the layout read the view of the ledgers with, for the caller to read it once."""
     grants: dict[str, list[_Grant]]
     known: dict[str, list[_Known]]
     consumed: dict[str, set[int]]
@@ -6705,8 +6707,8 @@ class Service:
             return locator
         return registry.repo_path(locator)
 
-    def _sync_layout(self, state: DesiredState, allocator: Allocator, tree: WorktreeTree,
-                     heads: dict[str, ledger.LedgerHead | None]) -> _Layout:
+    def _sync_layout(self, state: DesiredState, tree: WorktreeTree, heads: dict[str, ledger.LedgerHead | None]
+                     ) -> _Layout:
         """What a sync of `tree` grants, against `heads` (each declared registry's, a projected initial head where it
         has no ledger, and the Global registry's, which judges the targets of the stale Citations it rewrites,
         `_stale_rewrites`): the grants of each registry in grant order (`_grants`), every refusal found before any grant
@@ -6723,10 +6725,11 @@ class Service:
                 elif grant.kind == movesfile.DRAFT:
                     row = grant.draft.row
                     grant.source, grant.title = tree.read(grant.registry.path)[row.start:row.end], grant.draft.title or ""
+        allocator = self.allocator(state)
         floors = allocator.floors(allocator.listed())
         finals = {key: _numbered(allocator, state.registries[key], items, heads[key])
                   for key, items in grants.items()}
-        layout = _Layout(grants, known, consumed, finals)
+        layout = _Layout(allocator, grants, known, consumed, finals)
         for key, items in grants.items():
             registry = state.registries[key]
             candidates = [grant.candidate for grant in items if grant.kind == movesfile.ADOPT]
@@ -6831,8 +6834,8 @@ class Service:
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         judged = self._as_drafted(state, {key: head if head is not None else self._simulated_initial(
             state, state.registries[key]) for key, head in self._act_heads(state, fetched).items()}, tree)
-        allocator = self.allocator(state)
-        layout = self._sync_layout(state, allocator, tree, judged)
+        layout = self._sync_layout(state, tree, judged)
+        allocator = layout.allocator
         self._refuse_places(allocator, tree, layout, judged)
         keys = sorted({*layout.grants, *layout.known}, key=lambda key: key.encode("utf-8"))
         grants = []
@@ -6932,8 +6935,8 @@ class Service:
         recorded number. The mappings, in key order, and every path it wrote, removed or created."""
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         heads = self._as_drafted(state, {**self._act_heads(state, fetched), **self._projected(state, fetched)}, tree)
-        allocator = self.allocator(state)
-        layout = self._sync_layout(state, allocator, tree, heads)
+        layout = self._sync_layout(state, tree, heads)
+        allocator = layout.allocator
         floors = allocator.floors(allocator.listed())
         moves_bytes = (self.worktree / movesfile.MOVES_FILE).read_bytes() if (
             self.worktree / movesfile.MOVES_FILE).is_file() else None
