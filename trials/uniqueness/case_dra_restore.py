@@ -14,7 +14,7 @@ def case(w):
     shutil.copytree(saved, git, symlinks=True, dirs_exist_ok=True)    # the same directory, so the same inode
     w.log.append("[a] .git restored in place from the backup")
     w.git("a", "reset", "-q", "--hard"); w.git("a", "clean", "-qfd")
-    w.draft("a", "g"); w.validate("a")
+    w.draft("a", "g"); w.validate("a"); w.t("a", "check")
 
 
 run(case, clones=("a",))

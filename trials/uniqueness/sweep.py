@@ -65,7 +65,7 @@ def trial(root, src, name, inject):
         return dict(rc=first.rc, steps=steps, broken=broken, notes=notes, seen=seen, log="\n".join(w.log))
     finally: w.close()
 if __name__ == "__main__":
-    src, scratch, me, of = Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]); names = sys.argv[5:] or list(S)
+    src, scratch, me, of = Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]); names = sys.argv[5:] or ["mint", "validate", "adopt", "reset", "retire", "converge", "sync", "mint-first", "draft-mint"]
     scratch.mkdir(parents=True, exist_ok=True); i = 0
     for name in names:
         dry = trial(scratch / f"w{me}", src, name, lambda w: w.kill_at("a", 0)); total = len(dry["seen"])
@@ -74,7 +74,10 @@ if __name__ == "__main__":
         # A kill just before a read leaves what a kill just before the next write leaves: only writes are kill points.
         reads = {"for-each-ref", "rev-parse", "merge-base", "cat-file", "ls-files", "status", "diff-index", "config", "show", "log", "rev-list", "ls-tree", "version", "--version", "diff-tree", "check-ignore", "check-attr", "remote", "symbolic-ref", "diff", "check-ref-format"}
         def writes(s): return "Popen" not in s or not any(x in reads for x in s.split(" ")[3:7])
-        points = [n for n, s in enumerate(dry["seen"], 1) if writes(s)]; total = len(points)
+        points = [n for n, s in enumerate(dry["seen"], 1) if writes(s)]; 
+        # A loose object nothing names yet is inert: the first and the last object written stand for the others.
+        objs = [n for n in points if "/.git/objects/" in dry["seen"][n - 1] or "tessr-objects" in dry["seen"][n - 1]]
+        points = [n for n in points if n not in objs or n in (*objs[:3], *objs[-3:])]; total = len(points)
         plans = [("kill", n) for n in points] + [(m, x, k) for x in ("push", "fetch", "update-ref") for k in range(1, count.get(x, 0) + 1) for m in ("fail", "lost", "stop", "stopafter")]
         if me == 0: print(json.dumps({"scenario": name, "steps": len(dry["seen"]), "kill points": total, "git faults": len(plans) - total, "dry": [dry["rc"], dry["broken"], dry["notes"]]}), flush=True)
         for plan in plans:

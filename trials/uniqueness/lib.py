@@ -48,6 +48,7 @@ case $mode in
   fail) echo "fatal: planned failure" >&2; exit 128;;              # git did nothing
   lost) __GIT__ "$@" >/dev/null 2>&1; echo "fatal: connection lost" >&2; exit 128;;  # git did it, its answer lost
   delay) sleep 0.4; exec __GIT__ "$@";;                             # late
+  hold) i=0; while [ ! -f "$TRIAL_FAULT/go" ] && [ $i -lt 400 ]; do sleep 0.05; i=$((i+1)); done; exec __GIT__ "$@";;  # until told
   late) __GIT__ "$@"; s=$?; sleep 0.4; exit $s;;                    # done, its answer late
   stop) kill -9 $PPID; exit 137;;                                   # the engine dies before git acts
   stopafter) __GIT__ "$@" >/dev/null 2>&1; kill -9 $PPID; exit 137;; # the engine dies after git acted
