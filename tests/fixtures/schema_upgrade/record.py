@@ -2,13 +2,20 @@
 it printed. The suite reads what it wrote and never runs it. To record again:
 
     uv venv /tmp/release && VIRTUAL_ENV=/tmp/release uv pip install --prerelease allow tessr==0.1.0.dev6
-    python3 tests/fixtures/schema_upgrade/record.py /tmp/release/bin/tessr
+    python3 tests/fixtures/schema_upgrade/record.py /tmp/release/bin/tessr [user] [verdicts] [cleared] [scopes]
+
+Every part is recorded, or those named. Every file recorded is text with no CR byte (`written`), which a checkout of
+this repository holds for each of its files (AC-186): what is binary is recorded in base64.
 
 - `user-<mode>.fi`: a repository as a user of the release leaves it: set up by `tessr init`, one Entry minted, written
   and cited, every commit passed by the release's own commit hook.
 - `verdicts-<mode>.fi`: the history AC-draft-3b2d9d-1's verdicts clause describes, and `verdicts.json`, the code and
   location of each finding `tessr check --tree default --json` of the release gives at its tip, in each mode.
-- `scopes.tar.gz`: the scopes fixture of `tests/support/scopes.py`, `pub` and `priv`, `priv` naming `pub` at `URL`, which
+- `cleared-<mode>.fi`: a repository whose `tessr setup clear` ran its first run with the release and landed: `SPEC-1` and
+  `SPEC-2` granted, `SPEC-2` retired, `[horizon] start` declared, then the commit that removes `.tessera/`, the Ledger
+  still standing. `cleared.json`: what the release's second run plans, `tessr setup clear --plan --json`, in each mode,
+  in a repository made from that stream, its Ledgers fetched.
+- `scopes.tar.gz.b64`: in base64, the scopes fixture of `tests/support/scopes.py`, `pub` and `priv`, `priv` naming `pub` at `URL`, which
   git rewrites to the bare repository. `remotes/pub.git` and `remotes/priv.git` are bare: `main` of each is at the
   release's schema N, and `refs/recorded/next` is its commit that states the next one, T, and changes nothing else.
   `stores/held.git` is the store of `pub` in `priv`'s clone, fetched at N; `stores/held-kept-out.git` and its `.unread`,
@@ -19,6 +26,8 @@ it printed. The suite reads what it wrote and never runs it. To record again:
 - `pre-commit`: the commit hook the release installed.
 - `release.txt`: the version of the release that recorded them."""
 
+import base64
+import io
 import json
 import os
 import re
@@ -31,6 +40,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CONFIG = ".tessera/registries.toml"
+MODES = ("remote", "local")
 SCHEMA, NEXT = 14, 15
 """N, the release's schema, and T, the next one."""
 REGISTRIES = """\
@@ -75,6 +85,12 @@ Removed: SPEC-1.5.
 Never held a section: SPEC-1.9.
 Never existed: SPEC-7.
 """
+
+
+def written(name: str, data: bytes) -> None:
+    """`data` recorded as this directory's file `name`; refused when it holds a CR byte."""
+    assert b"\r" not in data, f"{name} holds a CR byte: record it in base64"
+    (HERE / name).write_bytes(data)
 
 
 class Sandbox:
@@ -146,7 +162,7 @@ class Recorder(Sandbox):
     def export(self, name: str) -> None:
         source = self.bare if self.mode == "remote" else self.repo
         self.tessr("system", "engine", "stop")
-        (HERE / f"{name}-{self.mode}.fi").write_bytes(self.run("git", "fast-export", "--all", cwd=source).encode())
+        written(f"{name}-{self.mode}.fi", self.run("git", "fast-export", "--all", cwd=source).encode())
 
 
 def user(recorder: Recorder) -> None:
@@ -157,7 +173,7 @@ def user(recorder: Recorder) -> None:
     recorder.write("docs/spec/SPEC-1.md", recorder.title() + USER_SPEC.replace("it keeps.", "it keeps, each one."))
     recorder.commit("SPEC-1.2 says more")
     recorder.tessr("check", "--tree", "default")
-    (HERE / "pre-commit").write_bytes((recorder.repo / ".git/hooks/pre-commit").read_bytes())
+    written("pre-commit", (recorder.repo / ".git/hooks/pre-commit").read_bytes())
     recorder.export("user")
 
 
@@ -189,6 +205,42 @@ def verdicts(recorder: Recorder) -> list[list[str]]:
         print(recorder.mode, error["code"], error["location"], error["message"])
     recorder.export("verdicts")
     return sorted([error["code"], error["location"]] for error in payload["errors"])
+
+
+CLEAR_KEYS = ("phase", "mode", "remote", "branch", "read", "nothing", "refs", "remote_refs", "witness", "not_rebuilt")
+"""What of the second run's plan is the history's and the Ledgers', and not the clone's own files."""
+
+
+def cleared(recorder: Recorder) -> dict:
+    """The first run of the clear, landed as its `next:` says, and the plan of the second one."""
+    config = recorder.set_up()
+    recorder.tessr("mint", "spec", "Old limits")
+    recorder.commit("SPEC-1 and SPEC-2", "--no-verify")
+    recorder.tessr("retire", "--now", "SPEC-2", "--by", "SPEC-1")
+    start = recorder.run("git", "rev-parse", "HEAD").strip()
+    recorder.write(CONFIG, config + f'\n[horizon]\nstart = "{start}"\n')
+    recorder.commit("the horizon", "--no-verify")
+    plan = json.loads(recorder.tessr("setup", "clear", "--plan", "--json"))
+    recorder.tessr("setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"])
+    recorder.commit("Clear Tessera", "--no-verify")
+    recorder.export("cleared")
+    stream = HERE / f"cleared-{recorder.mode}.fi"
+    held, clone = recorder.root / "held", recorder.root / "again"
+    recorder.run("git", "init", "-q", *(("--bare",) if recorder.mode == "remote" else ()), str(held), cwd=recorder.root)
+    recorder.run("sh", "-c", 'git fast-import --quiet < "$0"', str(stream), cwd=held)
+    if recorder.mode == "remote":
+        recorder.run("git", "clone", "-q", str(held), str(clone), cwd=recorder.root)
+        recorder.run("git", "fetch", "-q", "--no-tags", "origin", LEDGERS, cwd=clone)
+    else:
+        clone = held
+        recorder.run("git", "reset", "-q", "--hard", "main", cwd=clone)
+    second = json.loads(recorder.run(recorder.tessr_path, "setup", "clear", "--plan", "--json", cwd=clone))
+    recorder.run(recorder.tessr_path, "system", "engine", "stop", cwd=clone)
+    return {key: second[key] for key in CLEAR_KEYS}
+
+
+LEDGERS = "+refs/tessera/alloc/*:refs/tessera/fetched/origin/*"
+"""What the release's fetch of the Ledgers writes in a clone of a remote."""
 
 
 URL = "https://pub.invalid/pub.git"
@@ -287,22 +339,32 @@ def scopes(box: Sandbox) -> None:
         item.uname = item.gname = ""
         return item
 
-    with tarfile.open(HERE / "scopes.tar.gz", "w:gz", compresslevel=9) as archive:
+    packed = io.BytesIO()
+    with tarfile.open(fileobj=packed, mode="w:gz", compresslevel=9) as archive:
         for part in (remotes, stores):
             archive.add(part, part.name, filter=plain)
-    (HERE / "scopes.json").write_bytes((json.dumps(out, indent=1, ensure_ascii=False) + "\n").encode())
+    written("scopes.tar.gz.b64", base64.encodebytes(packed.getvalue()))
+    written("scopes.json", (json.dumps(out, indent=1, ensure_ascii=False) + "\n").encode())
+
+
+PARTS = ("user", "verdicts", "cleared", "scopes")
 
 
 def main() -> None:
-    tessr = str(Path(sys.argv[1]).absolute())
+    tessr, parts = str(Path(sys.argv[1]).absolute()), sys.argv[2:] or PARTS
+    assert set(parts) <= set(PARTS), f"the parts are {', '.join(PARTS)}"
     with tempfile.TemporaryDirectory() as scratch:
-        found = {}
-        for mode in ("remote", "local"):
-            user(Recorder(tessr, Path(scratch), "user", mode))
-            found[mode] = verdicts(Recorder(tessr, Path(scratch), "verdicts", mode))
-        scopes(Sandbox(tessr, Path(scratch) / "scopes"))
-        (HERE / "verdicts.json").write_bytes((json.dumps(found, indent=1) + "\n").encode())
-        (HERE / "release.txt").write_bytes(subprocess.run([tessr, "--version"], capture_output=True, timeout=120).stdout)
+        root = Path(scratch)
+        if "user" in parts:
+            for mode in MODES:
+                user(Recorder(tessr, root, "user", mode))
+        for name, record in (("verdicts", verdicts), ("cleared", cleared)):
+            if name in parts:
+                found = {mode: record(Recorder(tessr, root, name, mode)) for mode in MODES}
+                written(f"{name}.json", (json.dumps(found, indent=1) + "\n").encode())
+        if "scopes" in parts:
+            scopes(Sandbox(tessr, root / "scopes"))
+        written("release.txt", subprocess.run([tessr, "--version"], capture_output=True, timeout=120).stdout)
 
 
 if __name__ == "__main__":

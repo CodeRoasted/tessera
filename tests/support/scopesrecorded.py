@@ -1,4 +1,4 @@
-"""The scopes fixture as a published release built it (AC-draft-6e5bb0-1): `scopes.tar.gz` and `scopes.json` of
+"""The scopes fixture as a published release built it (AC-draft-6e5bb0-1): `scopes.tar.gz.b64` and `scopes.json` of
 `tests/fixtures/schema_upgrade`, recorded from `tessr` 0.1.0.dev6 of the package index by its `record.py`, so no test
 runs the release or needs the network. `pub` and `priv` are at the release's schema N; the stores of `pub` are the ones
 that release fetched, with the record it wrote beside a store of a tip it kept out. `priv` names `pub` at a URL that git
@@ -6,6 +6,8 @@ rewrites, in the world's configuration, to the bare repository the test unpacked
 
 from __future__ import annotations
 
+import base64
+import io
 import json
 import shutil
 import tarfile
@@ -45,7 +47,8 @@ class Recorded:
 
 def recorded_scopes(world) -> Recorded:
     root = world.root / "recorded"
-    with tarfile.open(RECORDED / "scopes.tar.gz") as archive:
+    packed = base64.b64decode((RECORDED / "scopes.tar.gz.b64").read_bytes())
+    with tarfile.open(fileobj=io.BytesIO(packed)) as archive:
         archive.extractall(root, filter="data")
     pub = root / "remotes/pub.git"
     world.git(world.root, "config", "--global", f"url.{pub.as_posix()}.insteadOf", URL)
