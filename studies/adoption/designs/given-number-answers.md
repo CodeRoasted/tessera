@@ -64,3 +64,30 @@ The numbers are those of the last section of `given-number-tests.md`.
 | 8 | C17 counts the difference, as the test does | nothing |
 | 9 | A finding on a commit tree alone; the working tree and the staged tree get the notice, on `main` too | nothing; one can be added |
 | 10 | Read for a Ledger that names an R, so also for a Registry that dropped the key | nothing |
+
+## The owner's answer: no job for now
+
+"Design the way with a maintainer's `tessr sync` after the merge, and write the job as an alternative with its risk"
+(2026-12-23). `tessr adopt --landed` and `--at` leave the contract. What the tables above say of them, in B2, B3, B4, R1, R2, R3, N1, N2
+and R5, now holds for `tessr sync` at the tip alone. Two documents that land with one number between two recordings are
+always contested: a person chooses, and no order of runs decides.
+
+*A* is `tests/registries/test_adoption_given.py`, *B* `test_adoption_given_races.py`, *C* `test_converge_given.py`. Names are given without
+`test_ac_draft_a47165_`.
+
+| Test | What becomes of it |
+|---|---|
+| A, `15_the_first_of_two_landings_gets_the_number_in_any_order_of_the_jobs` | dropped |
+| A, `15_a_commit_main_does_not_contain_is_refused` | dropped, with `--at` |
+| B, `15_the_first_landings_late_job_still_finds_it_under_a_pull` | dropped; B, `7_two_landings…[pulled-under]` keeps the case |
+| A, `15_sync_records_the_rest_before_it_refuses_a_contested_number` | its plan is `tessr sync --plan` |
+| A, `15_a_landing_is_read_under_its_own_configuration` | `tessr sync`, after the merge of `cfg`: one case, no `C1` |
+| A, `15_a_document_deleted_a_minute_later_has_spent_its_number` | `tessr sync` |
+| A, `15_it_records_no_ending_no_other_registry_and_writes_no_file` | `tessr sync`; the retirement is recorded, as today, and only the counting Registry's part and "no document changed" stay |
+| A, `15_it_records_the_moves_git_proves`, `15_it_pushes_the_ledger_alone_and_quotes_a_refusal` | `tessr sync` |
+| A, `15_a_tree_that_drafts_records_nothing`, `15_a_repository_whose_every_branch_drafts_has_no_such_job` | `tessr sync` alone: it prints the validation and moves no ref; no `E-DRAFT-SHARED` |
+| A, `16_a_number_left_between_two_commits_of_one_push` | the case `job` is dropped |
+| B, `5_two_recordings_that_meet_at_the_push_grant_the_number_once` | the pairs with `job` are dropped |
+| C, `13_the_first_recording_creates_the_ledger` | the case `landed` is dropped |
+| new, C15's first bullet | a day with no recording: three landings, what each branch gets, one `tessr sync` |
+| new, C15's sixth bullet | `tessr sync` from another branch with edited files |

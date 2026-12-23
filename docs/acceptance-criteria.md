@@ -15449,8 +15449,8 @@ Decided by no ruling yet, not built. On a copy of the fixture of AC-draft-a47165
 `text/4033-x.md` landed after the configuration:
 - `tessr check --tree HEAD` of the merge of a branch that adds `text/4034-y.md` exits 0, and no output of any command holds
   `E-ALLOC-ABSENT`.
-- `tessr check --tree default` exits 1 with one `E-ENTRY-UNRECORDED`, at the location `rfcs`. `tessr init`, `tessr sync` and `tessr adopt
-  --landed`, each on its own copy, create the Ledger with 1, 2, 4030 and 4033, and the check then exits 0.
+- `tessr check --tree default` exits 1 with one `E-ENTRY-UNRECORDED`, at the location `rfcs`. `tessr init` and `tessr sync`,
+  each on its own copy, create the Ledger with 1, 2, 4030 and 4033, and the check then exits 0.
 - In a clone `F` of a fork made by `git clone --bare`, which holds no ref under `refs/tessera/`, `tessr check` gives the
   same answers, and `tessr mint rfcs "Fork doc"` is refused `E-MINT-GIVEN`.
 - `F` records `text/4033-fork.md` in the fork's own Ledger, while the upstream records `text/4033-x.md`. The upstream's
@@ -15468,22 +15468,27 @@ Decided by no ruling yet, not built. On the fixture of AC-draft-a47165-2 with `c
   the same still.
 - With `numbers_from`, the git commands of `tessr check` hold no `git log` that they do not hold without it.
 
-## AC-draft-a47165-15 — tessr adopt --landed records the given numbers of the commit it is told, and nothing else
+## AC-draft-a47165-15 — tessr sync records every landing since the last recording, however many days it waited, and pushes the Ledger alone
 
-Decided by no ruling yet, not built. On the fixture of AC-draft-a47165-2, with a drafted retirement of `RFC-2` on `main`, unrecorded:
-- `text/4033-x.md` lands at the commit C1, and a second push, C2, adds `text/4033-other.md` beside it. `tessr adopt
-  --landed --at C2`, run first, records nothing and exits 1, naming both files. `tessr adopt --landed --at C1`, run after
-  it, records the first document and exits 0. In the other order, the first command records it and the second exits 1.
-- `text/4036-v.md` lands at C1, and C2 is the merge of a branch made before C1 that adds `exclude = ["40*.md"]`. `tessr
-  adopt --landed --at C1` and `--at C2`, each first on its own copy, record it.
-- `text/4035-z.md` lands at C1 and is deleted at C2. `tessr adopt --landed --at C1`, run when `main` is at C2, records it,
-  and the check of `main` then says `E-ENTRY-UNBOUND`.
-- No run records the retirement of `RFC-2`, changes the Ledger of another Registry, or writes a file of the tree.
-- `--at` with a commit that `main` does not contain is refused, and nothing is written. `--plan` writes nothing.
-- An Entry moved unchanged on `main` has its new path in the row after the next run.
+Decided by no ruling yet, not built. On copies of the fixture of AC-draft-a47165-2:
+- **A day with no recording.** Three merges land `text/4033-x.md`, `text/4035-z.md` and `text/4037-q.md`. `tessr check --tree
+  default` exits 1 with three `E-ENTRY-UNRECORDED`, one at each file. The merge of a branch that adds `text/4050-w.md` and
+  cites `RFC-4033` exits 0; of one that adds `text/4035-other.md`, `E-ENTRY-TAKEN`; of one that deletes `text/4037-q.md`,
+  `E-ENTRY-UNRECORDED`. One `tessr sync` then prints three `recorded` lines, the check of `main` exits 0 at the same
+  commit, and the second branch is still refused.
+- `text/4035-z.md` lands and a later push deletes it. `tessr sync` records it, and the check of `main` says
+  `E-ENTRY-UNBOUND`.
+- `text/4036-v.md` lands, then a branch made before it that adds `exclude = ["40*.md"]` is merged. `tessr sync` records it.
+- `text/4033-x.md` lands, then `text/4033-other.md`, then `text/4050-w.md`. `tessr sync --plan` names the two files of 4033,
+  writes nothing and exits 0. `tessr sync` records 4050 alone, names the two files and exits 1.
+- With a second, counting Registry that holds a file nobody adopted, `tessr sync` grants that file nothing.
+- `tessr sync` run in a clone that stands on another branch, its files edited and not committed, records the landing and
+  changes no document.
+- An Entry moved unchanged on `main` has its new path in the row after the next `tessr sync`.
 - With a remote whose hook refuses each push to `refs/heads/`, the command succeeds. With one that refuses `refs/tessera/`,
   it exits 1 and quotes the refusal.
-- In a tree that drafts, it is refused `E-DRAFT-SHARED`.
+- In a tree that drafts, and in a repository whose Default branch sets `policy.draft = "all"`, `tessr sync` prints the
+  validation and moves no ref.
 
 ## AC-draft-a47165-16 — A branch older than a landing is not refused for it, and a number that a rebase merge shows only between its commits is not taken
 
@@ -15492,8 +15497,7 @@ Decided by no ruling yet, not built. On copies of the fixture of AC-draft-a47165
   file. A line of `old` that cites `RFC-4033` is refused `E-CITE-PENDING` in both.
 - `old` merged with `main` holds the file, and the check of the merge exits 0.
 - A pull request of two commits adds `text/4040-w.md`, then renames it to `text/4041-w.md`, and is landed by rebase, each
-  commit on `main`, in one push. `tessr adopt --landed --at <the pushed commit>` and `tessr sync`, each on its own copy,
-  record `RFC-4041` alone, and a branch that adds another `text/4040-v.md` passes. Where the second commit also edits the
+  commit on `main`, in one push. `tessr sync` records `RFC-4041` alone, and a branch that adds another `text/4040-v.md` passes. Where the second commit also edits the
   file, both numbers are recorded, and `RFC-4040` is unbound.
 
 ## AC-draft-a47165-17 — A given number that landed and left the Default branch before its recording is seen from the commits since the last one, each under its own configuration

@@ -1,15 +1,15 @@
 # `given-number`: numbers that come from elsewhere, and authors who cannot push
 
-**The chosen design, 4, weakens the promise in one window.** A document states the number it was given, its pull request
-passes, and the Ledger grants the number once the document has landed. A landing not recorded yet is seen from the commits
-since the last recording, even deleted or hidden by a new configuration. **Three things are not seen before the
-recording**: a forced push that drops the landing; a deletion that a `git pull` and `git push` then hides; a move, unchanged,
-to another number. After one of them, a second document can take the number.
+**The chosen design, 4, weakens the promise in one window.** A document states the number it was given and its pull request
+passes. After the merge a maintainer runs `tessr sync`, and the Ledger grants the number. A landing not recorded yet is
+seen from the commits since the last recording, even deleted or hidden by a new configuration. **Three things are not seen
+before the recording**: a forced push that drops the landing; a deletion that a `git pull` and `git push` then hides; a move,
+unchanged, to another number. After one of them, a second document can take the number. The window lasts until somebody
+runs `tessr sync`, and the Default branch's check is red all that time. Design 1 has no window, at the price of an act
+before each merge.
 
-**The owner decides on the job that records.** `RUL-209.5` did not choose such a workflow, "a new privileged path that writes
-the Ledger with no review at that moment", and that is true of this one. It copies what the merge decided and chooses
-nothing. **Without it the whole design stands but the speed**: somebody runs `tessr sync` after each landing, `main` is red
-until then, and the window lasts as long. Design 1 has no window, at the price of a maintainer's act before each merge.
+**The owner answered on the job that would record by itself: not now** (2026-12-23). It is an alternative here, with its risk.
+Nothing in the contract builds it or needs it.
 
 Contract: `docs/adr/ADR-draft-a47165-1.md` and 17 criteria, AC-draft-a47165-2 to AC-draft-a47165-18, named below by
 their last number. `given-number-answers.md` answers both reviews. **V**: a command showed it. **I**: inferred. What a
@@ -62,19 +62,19 @@ candidates = "named"
    `gh pr checkout 4033 && tessr adopt text/4033-x.md` and starts its job again.
 2. **A robot reserves at the opening** (ember-rfcs). A `pull_request_target` job runs a new `tessr reserve`.
 3. **The landing holds the number, read from history** (rust-rfcs). The first form of this piece.
-4. **The Ledger just after the merge** (rust-rfcs). The pull request passes with a notice. A job on the Default branch's
-   push records the number, or the next `tessr sync`. Until then the document is *unrecorded*: it holds nothing.
+4. **The Ledger just after the merge** (rust-rfcs). The pull request passes with a notice. A maintainer's
+   `tessr sync` records the number. Until then the document is *unrecorded*: it holds nothing.
 
 | | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|
 | Who holds a number | the Ledger | the Ledger | the history, then the Ledger | **the Ledger** |
-| Act for each document | one, before the merge, by a person | none | none | none; without the job, one `tessr sync` after it |
+| Act for each document | one, before the merge, by a person | none | none | one `tessr sync` after the merge, for all that landed since the last |
 | Contributor's pull request | red until that act | green after a minute | green | green |
-| Credential | a person's | writes, in a job strangers start | none | writes, in a job that only a landing starts |
+| Credential | a person's | writes, in a job strangers start | none | a person's |
 | When a number is unprotected | never once merged | never once opened | until a recording nobody has to make | from the landing to its recording, in three cases |
 | A changed order, folder or template | harmless | harmless | **changes the holder** | harmless once recorded; seen before |
 | Who can spend a number | who may push | anyone who opens a pull request | who may merge | who may merge |
-| Rulings | none | against ADR-14 | `RUL-3`, `RUL-13` | `RUL-13`, a sentence in `RUL-199`; the job, a choice of `RUL-209.5` |
+| Rulings | none | against ADR-14 | `RUL-3`, `RUL-13` | `RUL-13`, a sentence in `RUL-199` |
 
 ### What each blocking point becomes
 | | Design 1 | Design 3 | Design 4 |
@@ -89,43 +89,45 @@ candidates = "named"
 | B8 a document lands before the Ledger exists | exit 2 | exit 2 | **gone**: no evidence of a lost Ledger is read from such a Registry |
 
 ## The choice
-**Design 4.** Its holder is always the Ledger's, and what it has not recorded yet is
-seen, but for the three cases of the first lines. It asks nothing of the contributor and one job of the project. Design 1 is stronger by that
-window alone, and would put a person's act before each of rust-rfcs' merges, most of them from forks (247 of 290).
-Design 1 is what remains if the owner keeps `RUL-13` as it is.
+**Design 4.** Its holder is always the Ledger's, and what it has not recorded yet is seen, but for the three cases of the first
+lines. It asks nothing of the contributor. Of the maintainer it asks one command, after the merge, for as many documents
+as have landed. Design 1 is stronger by that window alone. It asks for a checkout of each contributor's branch and an act
+before each merge, and most of rust-rfcs' merges come from forks (247 of 290). Design 1 is what remains if the owner keeps
+`RUL-13` as it is. The read since the last recording costs `check` 0.1 s for 100 commits, on rust-rfcs and k8s-keps (V).
 
-### The job, and what it needs
-```yaml
-on:
-  push:
-    branches: [main]
-permissions:
-  contents: write
-jobs:
-  record:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@<pinned sha>
-        with: {fetch-depth: 0}
-      # install tessr, pinned as the team installs it
-      - run: tessr adopt --landed --at "$GITHUB_SHA"
-```
-The push's own check runs after it, whatever it answered (`needs: record` and `if: ${{ !cancelled() }}`): a contested number
-must be shown. A push made with a run's own token may start no job (I), so add `workflow_dispatch` and a schedule.
-
-| | This repository's validator | This job |
+### The way, from the merge to the green Default branch
+| Who, where | Does | Sees |
 |---|---|---|
-| Started by | an owner's approval of a pull request | a push to the Default branch |
-| Credential | an App's key, in an environment only the Default branch enters: contents, checks and pull requests, to write | the run's own token, contents to write, no secret |
-| Writes | the ledgers, a commit on the branch, a check, the merge | one push under `refs/tessera/` |
-| If it is abused | it can land a change | the token could also push to a branch that no rule protects |
+| maintainer, on the host | merges pull request 4033 | the pull request was green, with a notice |
+| the host | runs the check on `main` | red: `E-ENTRY-UNRECORDED: text/4033-x.md …`, `next: tessr sync` |
+| maintainer, in any clone that does not draft | `tessr sync` | `recorded RFC-4033	text/4033-x.md` |
+| maintainer, on the host | starts the failed check again, or leaves it to the next landing | `✓ 0 findings`, at the same commit |
 
-- **It is not proved on a host** that a run's token may push `refs/tessera/alloc/<key>` (I). If it may not, a deploy key or
-  an App's is needed, and the design costs one secret. This is the first thing to try.
-- `--at` records the commit pushed, whatever landed since. The first of two quick landings gets the number, in any order
-  of the jobs, and a document deleted a minute later has spent it.
-- It records no ending, whose delay changes no verdict (`RUL-209`).
-- **The read since the last recording**: 100 commits that touch the folder took 0.1 s on rust-rfcs and on k8s-keps (V).
+The recording is a push to the Ledger's ref and no commit, so nothing starts the check by itself.
+
+### When the maintainer forgets for a day
+Three documents landed. Every one is still known, and one `tessr sync` records all three.
+
+| Who | What he sees that day |
+|---|---|
+| the maintainer | `main` is red since the first landing, one finding for each document, each with `next: tessr sync`. A real defect that lands that day is one more finding in a check already red: **he can miss it** |
+| the next contributor, at a free number | green, with a notice for his document and one for each that waits |
+| a contributor who states a number that landed that day | refused, `E-ENTRY-TAKEN`, as on any day |
+| a contributor who deletes, renames or replaces one of the three | refused: `wait until main records it …`. He can do nothing but wait |
+| a contributor who cites one of the three | green |
+| another repository that cites one of the three | refused until the recording |
+| a fork that updated its `main` | the same red there, if it runs the check. `tessr sync` on the fork writes the fork's own Ledger and changes nothing upstream |
+| nobody | the three cases of the first lines. Each needs a push that no check judged, or a stacked pull request merged on an old green. A `main` that takes only checked pull requests and no forced push leaves the last alone (I) |
+
+### Not now: a job that records at each landing
+A workflow on the push to `main`, with `contents: write`, would run a command that records the pushed commit. The window would
+last a minute, and the first of two quick landings would get the number with nobody to ask. **Its risk:**
+- `RUL-209.5` rejects "a new privileged path that writes the Ledger with no review at that moment". This is one.
+- Its token could also push to any branch that no rule protects. Our own validator holds more, an App's key, but only
+  behind an owner's approval.
+- **Unproved**: that a host lets a run's own token push `refs/tessera/alloc/<key>` (I). If not, it costs a secret.
+- A push made with such a token starts no job (I), and a run can fail: somebody still has to look.
+- It needs a command that records no ending, which `tessr sync` does.
 
 ### What `check` says between the landing and the recording
 | Tree | Answer |
@@ -141,7 +143,7 @@ must be shown. A push made with a run's own token may start no job (I), so add `
 **1. Rust, from a fork.** The author opens the pull request with `text/0000-x.md`: CI answers `E-FORM-NAME … next: rename it
 to the number it was given: git mv text/0000-x.md text/<number>-x.md`. GitHub gives 4033, the author renames. CI: exit 0,
 `notice[given]: text/4033-x.md states RFC-4033, which no document holds at main 4cfa7908392d; it is granted once it
-lands`. The maintainer merges on GitHub. The job prints `recorded RFC-4033	text/4033-x.md`. `main` is green. rust-rfcs once
+lands`. The maintainer merges on GitHub. He runs `tessr sync`, as told above. rust-rfcs once
 merged `0000-` files and renamed them after; the check now refuses that merge.
 
 **2. Two pull requests, one number.** Both green while open: **nobody sees it**, and nobody holds it. The first lands and
@@ -185,8 +187,8 @@ key are criterion 8's; 2 becomes a question that a person can still answer wrong
 mint and what it records is judged again upstream. A Registry that counts still needs its own repairs.
 
 ## What is wrong if the choice is wrong
-- If projects declare the key and never add the job, `main` is red after each landing, and they switch the check off.
-- If a host refuses the job's push, design 4 costs a secret, and design 1 may be the better trade.
+- If maintainers tire of a red `main` after each landing, they switch the check off, and lose the refusals with it.
+- If a project merges many documents a day, the command is one more chore, and the job's question comes back.
 
 ## Rulings and sentences to change
 | Where | Old | New |
@@ -194,21 +196,18 @@ mint and what it records is judged again upstream. A Registry that counts still 
 | `RUL-13` | "A file added without an id may exist while drafting and is refused at commit." | the same, then: "A Registry that takes its numbers from elsewhere admits a file whose name states a number that no Ledger row and no other document has; the Ledger grants it that number once it has landed." |
 | `RUL-199.5` | "The drafts keep the template that numbers the folder's other files and exclude that file, and its refusal names an action that works." | the same, then: "In a Registry that takes its numbers from elsewhere, such a file may wait on a branch for its number, and no commit tree admits it." |
 
-- **`RUL-3` stands**: every number is still allocated by a push to a ref outside every branch. So do `RUL-12`, `RUL-14` (the
-  job runs an explicit command), `RUL-159`, `RUL-186`, `RUL-189`, and `RUL-209` for endings. Its point 5 is the
-  owner's to weigh for the job.
+- **`RUL-3` stands**: every number is still allocated by a push to a ref outside every branch. So do `RUL-12`, `RUL-14`,
+  `RUL-159`, `RUL-186`, `RUL-189` and `RUL-209`.
 - **Records**: `ADR-1.2` (the schema absorbs the key), `ADR-2.2` (no evidence of a lost Ledger from such a Registry), `ADR-5.2`
   (unregistered files; a pending Entry's relink; the file of a retired Entry, moved to a free number; where a followed
-  Entry is bound), `ADR-14.5` (the gate stays read-only; a job beside it writes), `ADR-26` (`adopt --landed`, `--at`),
-  `ADR-34.2.9` (what this one writer does not record). `ADR-9.2` and `ADR-33.2.4` do not change.
+  Entry is bound), `ADR-26` and `ADR-34.2.9` (what `tessr sync` records). `ADR-9.2`, `ADR-14` and `ADR-33.2.4` do not change.
 - **Criteria**: `AC-2` (one more notice). `AC-460` and `AC-515` stand, for registries that count.
-- **Guides**: `UG-2.1`, `UG-10.2`, `UG-11` (the job, the merge queue), `UG-15.3` and `UGD-15` (the key; `counter_start` no longer
+- **Guides**: `UG-2.1`, `UG-10.2`, `UG-11` (the red after a landing, the merge queue), `UG-15.3` and `UGD-15` (the key; `counter_start` no longer
   always required), `UG-17.2`, `UGD-11`, and `UGD-20` (`E-MINT-GIVEN`, `E-ENTRY-TAKEN`, `E-ENTRY-UNRECORDED`).
 
 ## What the prototype must prove
-1. On a hosted throwaway repository: a run's own token pushes the Ledger ref after a merge from a fork. No harness of ours
-   shows it, and no criterion can.
-2. Criteria 4 to 7 and 15 to 18 on the toy fixture. If 15 fails on the order of two jobs, the window is wider than said.
+1. Criteria 4 to 7 and 15 to 18 on the toy fixture. If 17 fails, the window is wider than said.
+2. The way above, once, on a hosted throwaway repository: red after the merge, green when started again.
 3. The replays of rust-rfcs, ember-rfcs, go-proposals, stylecop and slips with the key, recording after each landing: the 12
    refusals fall to 0, and no other finding changes. k8s-keps (`sig-node`) and ms-terminal by hand.
 4. The second files of the table above, played on ember-rfcs: each is refused, and the first keeps its number.
@@ -217,4 +216,4 @@ mint and what it records is judged again upstream. A Registry that counts still 
 ## Left out
 Table rows. Asking GitHub whether 4033 is this pull request. Blocks. Hexadecimal. `mint --number`. A Registry that does
 both. Reserved numbers with no document, which stay debt. Need 10 in a Registry that counts, where a contributor drafts.
-A repository whose every branch drafts by policy has no job: its validations record.
+Where every branch drafts by policy, the validations record.
