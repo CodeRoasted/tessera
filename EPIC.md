@@ -16,7 +16,7 @@ Status: running
 | 1b. AC-103 to AC-221: 517 promises, 513 held by a test seen red, 4 of Windows alone not; 22 new tests | done by its author, being judged | `epic/proof--map-ac-2` | `60343de4` |
 | 1c. AC-222 to AC-321 | running | `epic/proof--map-ac-3` | |
 | 1d. README, user guide, cases: 250 promises, 11 new tests | judged: accepted but for a list; 6 tests could pass with their promise broken, 5 of 25 sampled lines name a criterion that says less. With a fresh repairer | `epic/proof--map-guide` | `7c6b8bce` |
-| 1e. AC-322 to AC-418 | running | `epic/proof--map-ac-4` | |
+| 1e. AC-322 to AC-418: 429 promises; the 207 of data and citation all held by a test seen red; 106 of output and time judged by reading; 10 new tests | done by its author, being judged | `epic/proof--map-ac-4` | `02a8bee0` |
 | 1f. AC-419 to AC-514 | running | `epic/proof--map-ac-5` | |
 | 1g. AC-515 to AC-609, guide in depth, knowledge base guide | not started, by the Founder's order | | |
 | 2. Mutation: the tools | done; soundness: 152 of 152 the same verdict forked and fresh, 60 known mutants replayed (4 killed ones survived a partial set of tests, not confirmed why) | `epic/proof--mutation-tool` | `4200ded4` |
@@ -26,7 +26,7 @@ Status: running
 | 3b. Generated search with the editor and agent doors open | to start | | |
 | 4a. Model: numbers with reset, purge, clear: 34 configurations, both releases of TLC agree; 11 red tests from 5 causes | done by its author, being judged | `epic/proof--model-numbers` | `52f8ebcd` |
 | 4b. Model: a draft validated by two people | running | `epic/proof--model-validation` | |
-| 4c. Models: the kept answer against today's engine; the engine that ends or is replaced, 26 configurations, both releases of TLC agree | done by its author, being judged | `epic/proof--model-kept` | `65899f65` |
+| 4c. Model: the engine that ends or is replaced, 26 configurations | judged: the model and its defect hold; four planted faults pass unseen, and the inputs tool proves less than it says. With a fresh repairer | `epic/proof--model-kept` | `65899f65` |
 | 5. The suite itself: 4 tests repaired, 5 cheaper forms proposed and not applied, no deletion proposed | done by its author, being judged | `epic/proof--suite-audit` | `b4e5797b` |
 | 6. Judges for each piece | the guide's map is being judged | | |
 | 6b. Red tests of answers 5 and 6 | running | `epic/proof--answers-red` | |
@@ -67,7 +67,7 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
    - The clone's own state files, cut by a shim in 4 trials and not by a real disk: no number was given twice. `provisional.json` cut: every later `mint --provisional` ends `E-ENGINE-INTERNAL` and no repair is printed. `high-water.json` cut: refused `E-ALLOC-MARK` with its repair, as designed. `clone-id` cut: 4 mints refused, then the clone works again. `engine.json`: not read yet.
    - Test: `tests/foundation/test_runtime_short_write.py`, 3 strict expected failures, seen red by the lead without the mark, and green on a private copy where the two functions write in a loop until every byte is written. **Recommendation: repair this first, it is a few lines.**
 
-2. **After a lost mint, the command that `next:` names does not show the number that was granted.** (found by `model-kept`, not judged yet)
+2. **After a lost mint, the command that `next:` names does not show the number that was granted.** (found by `model-kept`; replayed by hand by its judge, and the accepted repair turns the test green)
    - Steps: the push of a `mint` lands, and the engine is killed before it reads the push back. The client ends `E-ENGINE-LOST` and says "before minting again, read every number granted ...: tessr status rulings && git status".
    - Expected: counter 3. Found (run, by the worker): counter 2, since `status` reads the Ledger as last fetched. The user mints again and spends a second number. None is granted twice.
    - Cause (read, by the worker and the lead): `src/tessr/doors/client.py`, `_lost`. With `tessr system fetch && ` before the status, in a private copy, the test is green (worker).
@@ -104,6 +104,7 @@ Each has a strict expected failure on its branch. A fresh judge replays each bef
   - **C.** A purge's line drops a later mark of the same Registry (`allocator.py:578`, `587`). 3 tests. Still red on Trust. Needs a rewind by hand.
   - **D.** Publishing Local mode leaves the floors in the clone (`allocator.py:776`). 1 test. Still red on Trust.
   - **E.** The clone's part of a clear drops a mark that no witness covers. 1 test. Still red on Trust. Very rare.
+- `epic/proof--map-ac-4`, one test: `tessr status --json` dates a debt from a commit older than the horizon (AC-391). Harm: a wrong statement, nothing lost.
 - `epic/proof--model-validation`, three tests: `draft stop --digest` writes although the remote moved after its digest was judged; a validation refused between two files does not resume with the same command; a validated branch that merges a late draft passes the commit hook.
 
 ### Sentences of the documents that are false of today's tool (judged)
