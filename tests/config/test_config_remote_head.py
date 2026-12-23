@@ -631,6 +631,7 @@ def test_ac272_a_remote_that_holds_no_branch_is_given_the_checked_out_one_by_the
     command run."""
     remote = world.root / "empty.git"
     world.git(world.root, "init", "--bare", "-q", "--initial-branch=main", str(remote))
+    world.start(remote)
     repo = world.clone(remote, "first")
     world.write_config(repo, config())
     world.commit_all(repo, "Declare Tessera registries")

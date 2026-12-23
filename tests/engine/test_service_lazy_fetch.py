@@ -249,7 +249,7 @@ def test_ac287_local_mode_attempts_none(world):
     world.git(repo, "remote", "add", "origin", remote.path.as_posix())
     world.git(repo, "push", "-q", "origin", "main")
     remote.counting(repo)
-    ok(world.tessr(repo, "setup", "converge"), "converge")
+    world.first_ledgers(repo, "dec")
     citing(world, repo, "See DEC-4.")
     with remote.count() as served:
         result = world.tessr(repo, "check", "--verbose")

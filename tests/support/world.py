@@ -1187,14 +1187,15 @@ class World:
         created = self.tessr(repo, "setup", "converge", *(word for key in keys for word in ("--new-ledger", key)))
         assert created.code == 0, created.out + created.err
 
-    def unseen(self, repo: Path, key: str, remote: str = "origin") -> None:
-        """`repo` as a clone whose fetches never found the Ledger of registry `key`: no ref in its view, and no mark in
-        its High-water file. With the mark left, the Ledger is a lost one, refused `E-ALLOC-REGRESSION`
+    def unseen(self, repo: Path, *keys: str, remote: str = "origin") -> None:
+        """`repo` as a clone whose fetches never found the ledgers of `keys`: no ref in its view, and no mark in its
+        High-water file. With the mark left, a Ledger is a lost one, refused `E-ALLOC-REGRESSION`
         (AC-draft-ac9003-2)."""
-        self.git(repo, "update-ref", "-d", f"refs/tessera/fetched/{remote}/{key}")
         marks = repo / ".git/tessera/high-water.json"
         held = json.loads(marks.read_text(encoding="utf-8"))
-        assert held.pop(key, None) is not None, f"{key} has no mark in {marks}"
+        for key in keys:
+            self.git(repo, "update-ref", "-d", f"refs/tessera/fetched/{remote}/{key}")
+            assert held.pop(key, None) is not None, f"{key} has no mark in {marks}"
         write_lf(marks, json.dumps(held))
 
     def ledger_file(self, repo: Path, ref: str, name: str) -> str | None:

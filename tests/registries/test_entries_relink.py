@@ -63,7 +63,7 @@ def landed(world, name: str = "a") -> tuple[Path, Path]:
     and `RISK-2` (Fire)."""
     remote = world.seeded_remote(REGISTRIES, FILES)
     a = world.clone(remote, name)
-    assert world.tessr(a, "setup", "converge").code == 0
+    world.first_ledgers(a, "adr")
     adopted = world.tessr(a, "adopt", OLD, "docs/risks.md", "--json")
     assert adopted.code == 0, adopted.out
     world.git(a, "fetch", "-q", "origin", *VIEW)
@@ -699,7 +699,7 @@ def test_ac28_a_former_prefix_refusal_keeps_its_lead_and_a_global_entrys_relink_
     a `relink` line naming an entry of the global registry binds nothing and refuses nothing."""
     remote = world.seeded_remote(REGISTRIES + GLOBAL, {**FILES, "docs/names.md": NAMES})
     a = world.clone(remote, "a")
-    assert world.tessr(a, "setup", "converge").code == 0
+    world.first_ledgers(a, "adr")
     assert world.tessr(a, "adopt", OLD, "docs/risks.md").code == 0
     minted = world.tessr(a, "mint", "global", "Tessera", "--json")
     assert minted.code == 0, minted.out
@@ -762,7 +762,7 @@ def recorded_world(world) -> tuple[Path, Path, Path]:
                                  {**FILES, TWO: "# Two\n\nThe second decision, long enough to be a document.\n",
                                   "docs/tasks.md": TASKS})
     a = world.clone(remote, "a")
-    assert world.tessr(a, "setup", "converge").code == 0
+    world.first_ledgers(a, "adr")
     adopted = world.tessr(a, "adopt", OLD, TWO, "docs/risks.md", "docs/tasks.md", "--json")
     assert adopted.code == 0, adopted.out
     b = world.clone(remote, "b")

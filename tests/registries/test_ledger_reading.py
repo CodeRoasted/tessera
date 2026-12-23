@@ -318,17 +318,25 @@ def test_what_repairs_or_drafts_is_not_refused(world, how):
 def test_a_mark_a_purge_covers_refuses_nothing(world):
     case = lost(world, cites=False)
     other = world.clone(case.remote, "other")
-    (other / ".tessera/registries.toml").write_bytes((case.a / ".tessera/registries.toml").read_bytes().replace(
+    declared = (case.a / ".tessera/registries.toml").read_bytes()
+    (other / ".tessera/registries.toml").write_bytes(declared.replace(
         TWO[TWO.index("[registries.adr]"):TWO.index("[registries.notes]")].encode(), b""))
     for path in (other / "docs/adr").glob("*.md"):
         path.unlink()
     land(world, other, "no adr")
     plan = ok(world.tessr(other, "ledger", "purge", "adr", "--plan", "--json"), "purge plan").json()
     ok(world.tessr(other, "ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"]), "purge")
+    (other / ".tessera/registries.toml").write_bytes(declared)
+    land(world, other, "adr declared again, its Ledger not created yet")
     world.git(case.a, "fetch", "-q", "--prune", "origin")
-    for argv in (("check",), ("check", "--tree", "staged"), ("status",), ("resolve", "DOC-2")):
-        said = world.tessr(case.a, *argv)
-        assert "E-ALLOC-REGRESSION" not in said.out + said.err and "notice[ledger]" not in said.out + said.err, said.err
+    assert case.mark() == case.seen, "the premise: the mark is still in A's file, and `main` declares adr"
+    url = world.git(case.a, "remote", "get-url", "origin")
+    for reached in (str(world.root / "gone.git"), url):  # unreachable first: a fetch of Tessera's drops the mark itself
+        world.git(case.a, "remote", "set-url", "origin", reached)
+        for argv in (("check",), ("check", "--tree", "staged"), ("status",), ("resolve", "DOC-2")):
+            said = world.tessr(case.a, *argv)
+            assert "E-ALLOC-REGRESSION" not in said.out + said.err and "notice[ledger]" not in said.out + said.err, \
+                (reached, argv, said.out + said.err)
 
 
 @pytest.mark.parametrize("how", ["deleted", "replaced", "rewound"])

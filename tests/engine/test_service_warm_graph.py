@@ -286,6 +286,7 @@ class Clone:
         remote = world.seeded_remote(registries, files)
         self.remote = remote
         writer = world.clone(remote, "writer")
+        world.first_ledgers(writer, "dec")
         assert world.tessr(writer, "adopt", "docs/dec", "docs/rulings.md").code == 0
         assert world.tessr(writer, "retire", "--now", "DEC-2", "--force", "--reason", "superseded").code == 0
         self.path = world.clone(remote, "reader")

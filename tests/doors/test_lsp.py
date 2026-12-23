@@ -2605,6 +2605,7 @@ def unpulled_repo(world) -> Path:
     remote = world.seeded_remote(FORMS_REGISTRIES, {"docs/spec/SPEC-1.md": PULLED_SPEC, PULLED_PLAN: PULLED_PLAN_TEXT,
                                                     ".tessera/ignore.toml": PULLED_IGNORE})
     colleague = world.clone(remote, "colleague")
+    world.first_ledgers(colleague, "spec")
     adopted = world.tessr(colleague, "adopt", "docs/spec", "--json")
     assert adopted.code == 0, adopted.out
     reader = world.clone(remote, "reader")

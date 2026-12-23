@@ -215,6 +215,7 @@ def test_ac395_run_again_with_an_answer_it_names_the_hand_edit_of_the_list(world
     route = run_bounded(["sh", "-c", declared.out.splitlines()[-1].removeprefix("next: ")], cwd=clone,
                         env={**world.env, **shim(tmp_path)}, capture_output=True, encoding="utf-8")
     assert route.returncode == 0, route.stdout + route.stderr
+    world.first_ledgers(clone, "specs")
     adopted = world.tessr(clone, "adopt", "docs/specs")
     assert adopted.code == 0, adopted.out + adopted.err
     both = known_next(world, clone, "--debt", "docs/guides", "--history", "README.md")
