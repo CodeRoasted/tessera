@@ -415,6 +415,26 @@ def test_a_newer_tip_another_build_fetched_counts_as_none(world, scopes):
     kept_out_with_no_tip(world, clone, tip, NEWER, UPGRADE)
 
 
+@pytest.mark.parametrize("argv", [("check",), *READS], ids=lambda argv: argv[0])
+def test_a_newer_tip_another_build_fetched_is_told_when_no_fetch_can_record_it(world, scopes, argv):
+    # refs: ADR-33.2.3, AC-draft-6e5bb0-1
+    """With no record beside the store, and the remote gone so that no fetch writes one, the store's own tip says what
+    brings a verdict: the upgrade, never a fetch that would bring the same tip."""
+    moved_to(world, scopes.priv, T)
+    tip = moved_to(world, scopes.pub, NEWER)
+    clone = cloned(world, scopes, "clone")
+    fetched_by_another_build(world, scopes, clone)
+    assert not record_of(clone).exists()
+    scopes.pub.rename(scopes.pub.with_name("gone.git"))
+    if argv[0] == "check":
+        code, findings, citations, pub = checked(world, clone)
+        assert (code, findings, citations) == (0, [], UNVERIFIED)
+        assert pub["unread"] == {"tip": tip, "schema": NEWER, "next": UPGRADE}, pub
+    else:
+        refused_unfetched(world, clone, argv, UPGRADE)
+    assert not record_of(clone).exists(), "a fetch that failed recorded a tip"
+
+
 def test_the_next_of_an_older_scope_is_run_and_brings_the_verdict(world, scopes):
     # refs: AC-draft-6e5bb0-1
     """`pub`'s configuration moved to T in its own repository, then the fetch: `pub` is judged at its new tip."""
