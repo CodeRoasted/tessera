@@ -1360,3 +1360,149 @@ def test_a_head_said_to_draft_gets_a_new_head_though_its_validation_changes_no_f
     stage.settle()
     made = validated(stage, one, head)
     assert stage.hosted.tree(made) == stage.hosted.tree(head) and stage.verdict(one) == "success", stage.said(one)
+
+
+def test_a_head_that_drafts_a_name_is_green_only_once_the_name_is_bound(stage):
+    """The validator and `verdict` start together at the approval, and `verdict` is the faster. Merged in between, the
+    name lands bound to nothing, `tessr check` finds it on `main`, and no later validation binds it. What holds the head
+    is the plan of the pinned build, which lists the name since fabd1f04: an older pin leaves it green."""
+    names_on_main(stage)
+    lane = stage.on(DEFAULT)
+    stage.world.git(lane, "switch", "-q", "-C", "names")
+    assert stage.world.tessr(lane, "mint", "lexicon", "Portal").code == 0
+    stage.commit("Names alone")
+    stage.push("names")
+    pull = stage.open("names")
+    stage.settle()
+    drafted, seen = stage.head(pull), []
+    stage.actions.verdict_first = True
+    stage.actions.before_token = lambda name: seen.append((stage.head(pull) == drafted, stage.verdict(pull)))
+    stage.approve(pull)
+    stage.settle()
+    assert stage.head(pull) != drafted and stage.verdict(pull) == "success", stage.said(pull)
+    assert (True, "success") not in seen, "green while its name is bound to nothing"
+
+
+# -- counterexamples, each red until ci/validator.py is repaired --------------------------------------------------------
+
+@pytest.mark.parametrize("name, other", [("topic#1", "topic"), ("topic%231", "topic#1"), ("\u00e9tape", "")],
+                         ids=["fragment", "escape", "accent"])
+def test_the_app_moves_the_branch_it_validates_whatever_its_name_and_no_other(stage, name, other):
+    """A branch's name is the lane's: put as it is in a URL, `topic#1` is `topic`."""
+    lane = stage.on("one")
+    for branch, commit in ((name, "HEAD"), *([(other, f"origin/{DEFAULT}")] if other else [])):
+        stage.world.git(lane, "push", "-q", "--no-verify", "origin", f"{commit}:refs/heads/{branch}")
+    [one] = stage.stack(name)
+    drafted, before = stage.head(one), stage.hosted.head(other) if other else ""
+    stage.approve(one)
+    stage.settle()
+    assert not other or stage.hosted.head(other) == before, f"approving {name} moved {other}"
+    validated(stage, one, drafted)
+    assert stage.verdict(one) == "success", stage.said(one)
+
+
+def test_no_head_that_undoes_a_change_of_main_is_green_without_an_approval(stage):
+    """A merge of two commits `main` holds that keeps the tree of one: it differs in nothing from the merge base git names
+    first, and landing it takes the other's change out of `main`. Both ways round, so that git's choice is no matter."""
+    lane, git = stage.on(DEFAULT), stage.world.git
+    start, sides = git(lane, "rev-parse", "HEAD"), []
+    for side in ("left", "right"):
+        git(lane, "reset", "-q", "--hard", start)
+        write_lf(lane / f"{side}.txt", f"{side}\n")
+        sides.append(stage.commit(side))
+    git(lane, "merge", "-q", "--no-ff", "--no-verify", "--no-edit", sides[0])
+    main = stage.push(DEFAULT)
+    pulls = []
+    for kept, dropped in (sides, sides[::-1]):
+        made = git(lane, "commit-tree", f"{kept}^{{tree}}", "-p", kept, "-p", dropped, "-m", "A merge")
+        name = f"keeps-{len(pulls)}"
+        git(lane, "push", "-q", "--no-verify", "origin", f"{made}:refs/heads/{name}")
+        pulls += stage.stack(name)
+        merged = stage.hosted.git("merge-tree", "--write-tree", main, made).split()[0]
+        assert stage.hosted.git("diff", "--name-status", main, merged).startswith("D\t"), "the premise"
+    stage.settle()
+    assert [stage.verdict(pull) for pull in pulls if stage.verdict(pull) == "success"] == [], \
+        [stage.said(pull) for pull in pulls]
+
+
+@pytest.mark.parametrize("fork", ["stranger", ""], ids=["a-stranger", "a-lane"])
+def test_a_pull_request_nobody_linked_onto_a_layer_keeps_no_word_from_the_stack(stage, fork):
+    """Anyone may open a pull request onto any branch of a public repository, and commit a path that is no UTF-8."""
+    pulls = stage.stack(*PLAIN[:2])
+    lane = stage.on("plain-one")
+    blob = stage.world.git(lane, "hash-object", "-w", "wide.txt")
+    assert run_bounded(["git", "update-index", "-z", "--index-info"], cwd=lane, env=stage.world.env,
+                       input=f"100644 {blob}\tcaf".encode() + b"\xe9.txt\0").returncode == 0
+    stage.commit_as("A path in Latin-1")
+    stage.push("theirs")
+    stage.open("theirs", "plain-one", fork=fork)
+    stage.approve(*pulls)
+    stage.settle()
+    assert [stage.verdict(pull) for pull in pulls] == ["success"] * 2, stage.log()
+
+
+def test_a_head_whose_plan_is_refused_at_length_still_has_a_verdict(stage):
+    """What `drafts` hands to `verdict` is one environment variable, and a refusal lists every finding of the tree."""
+    lane = stage.on("one")
+    [draft] = (lane / "docs/decisions").glob("*draft*")
+    write_lf(draft, draft.read_text("utf-8") + "".join(f"See DEC-{number}.\n\n" for number in range(1000, 1700)))
+    stage.commit("Many citations of nothing")
+    stage.push("one")
+    [one] = stage.stack("one", read=False)
+    stage.settle()
+    assert stage.verdict(one) != "none", stage.log()[-2000:]
+    assert stage.hosted.check("drafts", stage.head(one))["conclusion"] == "failure"
+
+
+@pytest.mark.parametrize("how", ["dismissed", "changes-requested"])
+def test_an_approval_withdrawn_before_the_numbers_are_granted_grants_none(stage, how):
+    """A number is granted for good. The run reads the reviews, then plans each layer, then grants."""
+    [one] = stage.stack("one")
+    head, ledger = stage.head(one), stage.ledger()
+
+    def meanwhile(name):
+        if name == "validator":
+            stage.actions.before_token = lambda name: None
+            if how == "dismissed":
+                one.reviews[-1]["state"] = "DISMISSED"
+            else:
+                stage.review(one, "CHANGES_REQUESTED")
+
+    stage.actions.before_token = meanwhile
+    stage.approve(one)
+    stage.settle()
+    assert (stage.head(one), stage.ledger()) == (head, ledger), stage.log()
+
+
+def test_an_approval_of_the_second_in_which_the_branch_below_was_forced_counts_no_more(stage):
+    """GitHub stamps whole seconds: of two events of one second, which came first is not known."""
+    lower, upper = PLAIN[:2]
+    shown = stage.hosted.head(lower)
+    stage.edit(lower, 30, "HIDDEN")
+    stage.merge(upper, lower)
+    one, two = stage.stack(lower, upper)
+    stage.approve(two)
+    stage.on(lower)
+    stage.push(lower, shown, force=True)
+    [forced] = [event for event in two.events if event["event"] == "base_ref_force_pushed"]
+    forced["created_at"] = two.reviews[-1]["submitted_at"]
+    stage.approve(one)
+    stage.settle()
+    assert "need an owner's approval" in stage.said(two) and stage.verdict(two) != "success", stage.said(two)
+
+
+def test_a_file_that_is_not_utf8_is_validated_with_its_other_bytes_kept(stage):
+    """`tessr` rewrites a Provisional id in a file of any encoding, its other bytes kept."""
+    lane = stage.on("one")
+    [draft] = [DRAFT.search(path.name)[0] for path in (lane / "docs/decisions").glob("*draft*")]
+    (lane / "latin.c").write_bytes(b"// caf\xe9 " + draft.encode() + b"\n")
+    stage.commit("A source file in Latin-1")
+    stage.push("one")
+    [one] = stage.stack("one")
+    drafted = stage.head(one)
+    stage.approve(one)
+    stage.settle()
+    head = validated(stage, one, drafted)
+    held = run_bounded(["git", "cat-file", "blob", f"{head}:latin.c"], cwd=stage.bare, env=stage.world.env,
+                       capture_output=True).stdout
+    assert held == b"// caf\xe9 DEC-2\n", held
