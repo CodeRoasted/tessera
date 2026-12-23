@@ -255,8 +255,7 @@ working tree), and each read must answer the same question the same way whicheve
     order in which a rename and a deletion reach the disk is the file system's.
   - **What a kill leaves.** A process killed between the two steps leaves its temporary file,
     `.<name>.<pid>.<thread>.tmp`, beside the document. Nothing removes it and git does not ignore it: `git status`
-    shows it, `git add -A` takes it, and it is deleted by hand. Every `next:` that commits names its files, so none
-    takes it.
+    shows it, `git add -A` takes it, and it is deleted by hand.
   - **A symbolic link is replaced, never followed.** Where the file to write is one, the whole file takes the link's
     place, and the target, inside the repository or outside, keeps its bytes: nothing is lost, and git shows the change
     of kind. Written through, a command could change a file that no repository holds.
