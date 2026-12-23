@@ -151,6 +151,18 @@ def test_the_smallest_case_changes_no_byte_of_the_file_or_refuses_the_export(exp
     assert first == second, "\n".join(f"{name}:\n  - {one}\n  + {other}" for name, one, other in told)
 
 
+@pytest.mark.parametrize("written", [f"`<{HOST}{A.path}>`", f"<{HOST}docs/rows/row.md>", "`a` <b@example.invalid>"],
+                         ids=["in a code span", "to a shown entry", "of an email address"])
+def test_an_autolink_in_code_or_to_nothing_withheld_is_no_residue(exporter, small, written):
+    # refs: ADR-30.2.5, AC-569
+    """The gate reads a destination outside code that names a withheld file, and refuses nothing else."""
+    box, clone, _ = small
+    branch = f"no-residue-{len(written)}"
+    graph = committed(box, clone, branch, {ADR_2: f"# ADR-2 — Two\n\nSee {written}.\n"})
+    run = exporter.run(policy("remove"), "public", answer=graph)
+    assert run.code == 0 and written.encode("utf-8") in run.served("ADR-2"), run.err
+
+
 # -- the engine's answers over the file ---------------------------------------------------------------------------
 
 BODY = Small("a link in a paragraph", {ADR_2: f"# ADR-2 — Two\n\nRead {LINK} of it.\n"}, ("remove", "redact"))
