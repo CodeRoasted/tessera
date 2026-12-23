@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple, TypeVar
 
 from .errors import Diagnostic, TesseraError, fail, literal, operand
 from .runtime import Runtime, read_bytes, remove, remove_tree
-from .wire import FETCHED_IDENTITY_PREFIX, LEDGER_PREFIX, REGISTRIES_FILE, VIEW_PREFIXES
+from .wire import FETCHED_IDENTITY_PREFIX, LEDGER_PREFIX, VIEW_PREFIXES
 
 if TYPE_CHECKING:
     from . import objectview
@@ -632,8 +632,6 @@ def push_refusal(result: Completed, remote: str | None, ref: str | None = None) 
 
 _NAMED_ID = re.compile(r"(?<![\w/\\-])(?:[0-9a-f]{64}|[0-9a-f]{40})(?![\w/\\-]|\.\w)")
 """A full object id in git's words, never one that is part of a path, as in a pack's name."""
-_NAMED_PACK = re.compile(r"((?:[A-Za-z]:)?[/\\].*?)?\bpack-([0-9a-f]{64}|[0-9a-f]{40})\.[a-z]+")
-"""A pack's file in git's words, with the folder it lies in when it is said."""
 _COMMITTER_DATE = re.compile(rb"^committer [^\n]*>[^\S\n]*(\d+)", re.MULTILINE)
 _BROKEN_REF = re.compile(r"ignoring broken ref (\S+)")
 
@@ -783,18 +781,21 @@ class Git:
         """The view's answer to `args`, which it left unanswered: the same command run in the clone, which fetches what
         it reads where it has a promisor remote, its output dropped, then the view asked again. What the clone's settings
         kept it from reading is then fetched by id, one turn after another, as long as a turn names an id that no turn
-        named (ADR-29.2.5). What is still lacking then fails the request."""
+        named (ADR-29.2.5). An id that the store holds by now, fetched by another command, is a new one too: the view is
+        asked again. What is still lacking then fails the request."""
         self._derived(beside_view=True)._run(args, input_bytes)
-        asked: set[str] = set()
+        named: set[str] = set()
         while True:
             done = self._run(args, input_bytes)
             if not _unanswered(args, done):
                 return done
-            lacked = self._lacking(_named_objects(_words(done)))
-            if asked.issuperset(lacked):
+            said = _named_objects(_words(done))
+            lacked = self._lacking(said)
+            if named.issuperset(said):
                 raise self._unread(f"git {_subcommand(args)}", _words(done), lacked[:1])
-            asked.update(lacked)
-            self._bring(lacked)
+            named.update(said)
+            if lacked:
+                self._bring(lacked)
 
     def _bring(self, oids: list[str]) -> str:
         """`oids` asked of the clone, which fetches those that it lacks where it has a promisor remote; what git prints
@@ -1073,7 +1074,7 @@ class Git:
         commit = self._named("HEAD")
         if commit is None:
             return False
-        raise self._unread("git ls-tree", _words(done),
+        raise clone._unread("git ls-tree", _words(done),
                            clone._lacking([*_named_objects(_words(done)), commit])[:1])
 
     def refs(self, prefix: str, *more: str) -> dict[str, str]:
@@ -1376,66 +1377,9 @@ class Git:
         any, that the store lacks."""
         if self._of_scope:
             return f"delete the folder {operand(str(self.worktree))}, then run: tessr system fetch"
-        folder = self.objects_dir()
-        moves = [self._aside(path, path.name) for name in ("multi-pack-index", "multi-pack-index.d")
-                 if os.path.lexists(path := folder / "pack" / name)]
-        packed = _NAMED_PACK.search(said)
-        if packed is not None:
-            name = f"pack-{packed.group(2)}"
-            kept = folder / "pack" if any((folder / "pack").glob(f"{name}.*")) else Path(packed.group(1) or folder / "pack")
-            aside = self.git_dir()
-            first = "".join(f"{move} && " for move in moves)
-            return (f"{operand(str(kept / name))}.pack or its index is damaged: move the pack's files out of the store and "
-                    "write again each object that can be read, then send the request again: "
-                    f"{first}mv {operand(str(kept))}/{name}.* {operand(str(aside))}/ && git unpack-objects -r < "
-                    f"{operand(str(aside / name))}.pack")
-        remote = self._bringing()
-        source = "<repository>" if remote is None else operand(remote)
-        fetch = f"git -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head {source}"
-        other = ("<repository> the path or URL of a repository that holds the object" if remote is None else
-                 f"where {remote} does not hold the object, put in its place the path or URL of a repository that does")
-        if lacked:
-            stands = folder / lacked[0][:2] / lacked[0][2:]
-            if os.path.lexists(stands):
-                moves.append(self._aside(stands, lacked[0]))
-        first = "".join(f"{move} && " for move in moves)
-        why = "move aside what can keep git from reading its objects, then " if moves else ""
-        if lacked:
-            return f"{why}fetch the object: {first}{fetch} {lacked[0]}; {other}"
-        return f"{why}list the objects that are missing: {first}git fsck; then fetch each: {fetch} <id>; {other}"
+        from . import repair  # a failure's alone
 
-    def _aside(self, path: Path, name: str) -> str:
-        """The command that moves `path` out of git's way, to `<name>.aside` in the git directory that the worktrees
-        share, where what it holds is kept (ADR-29.2.5)."""
-        shared = Path(self.check("rev-parse", "--git-common-dir").text.removesuffix("\n"))
-        kept = Path(os.path.abspath(Path(self.worktree) / shared)) / f"{name}.aside"
-        return f"mv {operand(str(path))} {operand(str(kept))}"
-
-    def _bringing(self) -> str | None:
-        """The remote an object that this clone lacks is fetched from: its promisor remote, else the one that the
-        configuration names, else `origin`, else the first it has; None when it has none."""
-        remotes = self._remotes()
-        named = self._run(("config", "--get-regexp", r"^(remote\..*\.promisor|extensions\.partialclone)$"), None).text
-        promising = []
-        for line in named.splitlines():
-            key, _, value = line.partition(" ")
-            if key == "extensions.partialclone":
-                promising.append(value)
-            elif value.lower() not in ("false", "no", "off", "0"):
-                promising.append(key[len("remote."):-len(".promisor")])
-        for name in (*promising, self._allocator_remote(), "origin", *remotes):
-            if name in remotes:
-                return name
-        return None
-
-    def _allocator_remote(self) -> str | None:
-        import tomllib  # a failure's alone: a CLI process does not load it otherwise
-
-        try:
-            allocator = tomllib.loads((Path(self.worktree) / REGISTRIES_FILE).read_text("utf-8")).get("allocator")
-        except (OSError, ValueError):
-            return None
-        return allocator.get("remote") if isinstance(allocator, dict) else None
+        return repair.store_line(self, said, lacked)
 
     def _ref_name(self, name: str) -> bool:
         """Whether `name` is a full ref name, which git keeps under `refs/`."""
@@ -1462,6 +1406,8 @@ class Git:
 
     def _rewritten(self, ref: str) -> str:
         """The `next:` that writes the broken `ref` again, its file moved aside first (ADR-29.2.5)."""
+        from . import repair  # a failure's alone
+
         if ref == "HEAD" and not self._of_scope:
             return "name the branch of this worktree again: git symbolic-ref HEAD refs/heads/<branch>"
         find = ""
@@ -1478,7 +1424,7 @@ class Git:
         file = self.git_path(ref)
         if ref == "HEAD" or not os.path.lexists(file):
             return f"write the ref again: {again}{find}"
-        return f"move the ref's file aside, then write the ref again: {self._aside(file, ref.replace('/', '-'))} && {again}{find}"
+        return f"move the ref's file aside, then write the ref again: {repair.aside(self, file, ref.replace('/', '-'))} && {again}{find}"
 
     def _last_known(self, ref: str) -> str | None:
         """The id `ref` last named: a Ledger's by its High-water mark, any other by its reflog, else, for the branch of

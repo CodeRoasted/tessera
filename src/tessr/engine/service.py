@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -57,7 +58,7 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnosti
                                  from_folder, quoted, sent)
 from ..foundation import gitio, wire
 from ..foundation import objectview
-from ..foundation.gitio import Git, Memo, failed
+from ..foundation.gitio import Git, Memo, ReaderFailed, failed
 from ..foundation.runtime import BINARY, Runtime, leads_to_file, write_atomic
 from ..foundation.slug import DEFAULT_POLICY, casefold
 from ..foundation.spelling import distance
@@ -1836,11 +1837,13 @@ class Service:
 
     def renew_views(self) -> None:
         """Delete the object views of the clone and of each Scope's store, which another process may have written, and
-        write the clone's (ADR-29.2.5): for the engine once it holds the clone's lock."""
+        write the clone's (ADR-29.2.5): for the engine once it holds the clone's lock. Where a file that the view copies
+        cannot be read, the engine starts without one: each request asks for the view again, and says why it fails."""
         git_dir = self.git.git_dir()
         for path in (git_dir, *(path for _, path, _, _ in _stores(git_dir.joinpath(*foreign_scopes.STORES)))):
             objectview.clear(path)
-        self.git.view()
+        with contextlib.suppress(ReaderFailed):
+            self.git.view()
 
     default_tree = "worktree"
     """The tree a read names when its request names none."""
