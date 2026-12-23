@@ -38,8 +38,9 @@ Every number that any joined history records gets exactly one row in the reset c
 
 The file or row is the one that holds the Entry in the commit the plan read: its recorded place, or, when it moved
 since, the place of an exact move that git proves or of a landed `relink` line (UGD-9). So a move that `tessr sync` has
-not recorded yet releases no number, and the reset records the new place. An
-Entry whose document has not landed yet keeps its number where its file's name stated it when it was given.
+not recorded yet releases no number, and the reset records the new place. A name that
+your configuration no longer numbers is read as the configuration that numbered it read it: a file left under its old
+name keeps its number, landed or not.
 
 ## 3. The two refs an apply moves
 
