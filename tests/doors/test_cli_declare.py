@@ -745,16 +745,6 @@ def test_a_validation_starts_the_global_ledger_with_the_rows_then_the_drafted_na
         assert brief.code == 0 and name in brief.out, shown(brief)
 
 
-@pytest.mark.parametrize("files", [{LEXICON: ROWED}, None], ids=["a-row", "no-row"])
-def test_a_global_declaration_in_a_clone_with_no_hook_ends_on_init(world, tmp_path, files):
-    # refs: AC-415
-    repo = project(world, tmp_path, files=files)
-    for name in ("pre-commit", "pre-merge-commit", "commit-msg"):
-        (repo / ".git/hooks" / name).unlink(missing_ok=True)
-    line = last_line(declare(world, repo, tmp_path, LEXICON, "--global"))
-    assert line.endswith(f"&& {PUSH} && tessr init"), line
-
-
 @pytest.mark.parametrize("drafting", [False, True], ids=["granting", "drafting"])
 def test_a_global_declaration_over_a_file_with_a_row_starts_its_ledger_which_binds_it(world, tmp_path, drafting):
     # refs: AC-415
@@ -779,12 +769,9 @@ def test_a_global_declaration_over_a_file_with_a_row_starts_its_ledger_which_bin
 
 ONCE_INIT = "; then, once adopted: tessr init"
 """The clause a declaration's `next:` ends with where no hook runs the gate (ADR-26.2.24.7's rule 1)."""
-"""A declaring file holding one row, whose name the declaration's `next:` adopts."""
-
-
-def test_a_global_declaration_with_no_hook_plans_the_adoption_then_names_init_in_a_clause_of_its_own(world, tmp_path):
-    """ADR-26.2.24.7's rule 1: with no hook running the gate, the global declaration of a file holding a row ends on
-    the plan of its adoption, then `; then, once adopted: tessr init`; with no row, on `tessr init` itself."""
+def test_a_global_declaration_with_no_hook_ends_on_init_with_a_row_or_none(world, tmp_path):
+    # refs: AC-415
+    """`tessr init` starts the Ledger, which binds the row: the line names no convergence and no adoption."""
     repo = project(world, tmp_path)
     (repo / ".git/hooks/pre-commit").unlink()
     write_lf(repo / LEXICON, ROWED)
@@ -793,7 +780,7 @@ def test_a_global_declaration_with_no_hook_plans_the_adoption_then_names_init_in
     result = declare(world, repo, tmp_path, LEXICON, "--global")
     assert result.code == 0, shown(result)
     assert last_line(result) == (f'next: git add .tessera/registries.toml && git commit -m "Declare the global registry" '
-                                 f"&& {PUSH} && tessr setup converge && tessr adopt {LEXICON} --plan{ONCE_INIT}"), shown(result)
+                                 f"&& {PUSH} && tessr init"), shown(result)
     world.git(repo, "checkout", "-q", "--", CONFIG)
     write_lf(repo / LEXICON, NEW_TABLE)
     world.commit_all(repo, "an empty lexicon")
