@@ -189,9 +189,9 @@ SECTIONS = [Entry(f"Number {at}", (f"echo{at} fjord{at} the grove{at}",)) for at
 UNTITLED = [Entry("Notes")]
 
 
-def added(entries: list[Entry], prompt, length: int) -> Work:
-    """What doubling a prompt of `length` words of filler adds to the hint's work over `entries`."""
-    graph = source(entries)
+def added(entries: list[Entry], prompt, length: int, names: list[tuple[str, ...]] = ()) -> Work:
+    """What doubling a prompt of `length` words of filler adds to the hint's work over `entries` and `names`."""
+    graph = source(entries, names)
     answered(graph, "read the title table")
     short, long = (work(lambda text: answered(graph, text), prompt(size)) for size in (length, 2 * length))
     return Work(*(after - before for before, after in zip(short, long)))
@@ -229,6 +229,32 @@ def test_adr22_a_longer_prompt_costs_the_same_however_many_sections_it_holds(fil
     few, every = added(SECTIONS[:notes.MAX_ITEMS], prompt, 100), added(SECTIONS, prompt, 100)
     assert (every.steps <= 1.2 * few.steps, every.read <= 1.2 * few.read) == (True, True), (
         f"200 more words cost {few} with {notes.MAX_ITEMS} sections held and {every} with {HELD}")
+
+
+def test_adr22_a_longer_prompt_costs_the_same_however_many_names_share_its_words():
+    """Each name is the word the filler repeats, then a word of its own, which the prompt holds once, away from it."""
+    def prompt(size: int) -> str:
+        return " ".join([*(f"cove{at} or" for at in range(HELD)), *["harbor or"] * size])
+
+    names = [(f"harbor cove{at}",) for at in range(HELD)]
+    assert [item["address"] for item in answered(source(UNTITLED, names), "the harbor cove7")["items"]] == ["NAME-8"]
+    one, every = added(UNTITLED, prompt, 100, names[:1]), added(UNTITLED, prompt, 100, names)
+    assert every.steps <= 1.2 * one.steps, f"200 more words cost {one} with 1 name and {every} with {HELD}"
+    assert every.read <= 1.2 * one.read, (one, every)
+
+
+def test_adr22_a_misspelt_word_twice_as_long_costs_twice_the_work():
+    """A word of n, 2n and 4n letters, its last one wrong, under the 64 characters a name's word
+    may hold: an edit distance counted on a table of the two words grows with the square of their length."""
+    def spent(size: int) -> Work:
+        graph = source(UNTITLED, [("h" * size + "a",)])
+        written = f"the {'h' * size}q"
+        [item] = answered(graph, written)["items"]
+        assert (item["address"], item["class"]) == ("NAME-1", "near"), item
+        return work(lambda text: answered(graph, text), written)
+
+    small, twice, fourfold = map(spent, (15, 30, 60))
+    assert fourfold.steps - twice.steps <= 2.2 * (twice.steps - small.steps), (small, twice, fourfold)
 
 
 NEAR = {"quoted spans": "`zebra` or ",

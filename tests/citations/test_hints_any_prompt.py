@@ -131,6 +131,7 @@ def test_adr22_a_longer_number_costs_no_more_than_a_longer_word(world):
 
     service.hint(prompt("DEC-999"), "worktree")
     word, number = added("word", "s"), added("DEC-", "9")
+    assert (word, number) == (added("word", "s"), added("DEC-", "9")), "the count depends on more than the prompt"
     assert number <= 2 * word, f"300 more letters cost {word} steps, and 300 more digits {number}"
 
 
@@ -139,6 +140,27 @@ def test_adr22_a_span_whose_number_is_too_long_to_read_over_an_import(prefix):
     span = prefix + "9" * 5_000
     named = items(answered(source([Entry("One"), Entry("Two")], [("Ledger",)]), prompt(span)))
     assert [(address, kind) for address, kind, _ in named] == [("DEC-2", "address"), (span, "unresolved")]
+
+
+LONG = [prefix + "9" * digits for digits in (4_300, 4_301, 20_000) for prefix in ("DEC-", "DEC-0")] + [
+    "LEX-" + "9" * 4_300]
+
+
+def test_adr22_a_number_too_long_to_read_is_unresolved_through_every_door(world):
+    """The seven spans the criterion lists, through `tessr system hint --json`, the MCP door and the hook: `DEC-2` keeps
+    the item it has without the span. The hook's note is too short to write the span, and says that one is left out."""
+    repo = spans_repo(world)
+    declare_mcp(world, repo)
+    session = Mcp(world, repo)
+    for span in LONG:
+        printed = world.tessr(repo, "system", "hint", "-", "--json", stdin=prompt(span).encode("utf-8"))
+        assert printed.code == 0, (span[:6], len(span), printed.err[:300])
+        for answer in (printed.json(), session.data("hint", {"text": prompt(span)})):
+            assert items(answer)[0] == OTHER and [(address, kind) for address, kind, _ in items(answer)[1:]] == [
+                (span, "unresolved")], (span[:6], len(span))
+        note = hook_answer(world, repo, prompt(span))["hookSpecificOutput"]["additionalContext"].splitlines()
+        assert note[1:] == ['- DEC-2 "Number 2"', "- not resolved here: (+1 more)"], (span[:6], len(span), note)
+    assert session.close() == 0
 
 
 def test_ac202_the_hook_names_the_other_address_beside_a_padded_section(world):

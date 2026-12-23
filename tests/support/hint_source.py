@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 import sys
+from pathlib import Path
 from typing import Any, Callable, NamedTuple
 
 from support import hint_reference
@@ -67,10 +68,11 @@ def answered(graph: Imported, prompt: str) -> dict[str, Any]:
 
 
 class Work(NamedTuple):
-    """What a call did. `steps`: the lines of Python it ran, each turn of a loop or of a comprehension one. `read`: the
-    characters copied by slices of the prompt, and the characters or items each scanning method of a string, a list or
-    a tuple went over (`str.find`, `list.index`). `scans`: how many times a pattern was run over a text
-    (`PATTERN_SCANS`); what a pattern reads is not seen, so a caller holds the prompt still and counts the runs."""
+    """What a call did. `steps`: the lines of the product's Python it ran (`OWN`), each turn of a loop or of a
+    comprehension one. `read`: the characters copied by slices of the prompt, and the characters or items each scanning
+    method of a string, a list or a tuple went over (`str.find`, `list.index`). `scans`: how many times a pattern was
+    run over a text (`PATTERN_SCANS`); what a pattern reads is not seen, so a caller holds the prompt still and counts
+    the runs."""
 
     steps: int
     read: int
@@ -79,6 +81,13 @@ class Work(NamedTuple):
 
 SCANS = frozenset({"find", "rfind", "index", "rindex", "count", "split", "rsplit", "replace", "partition"})
 PATTERN_SCANS = frozenset({"search", "finditer", "findall", "split", "scanner"})
+
+
+OWN = str(Path(hints.__file__).parents[1])
+"""The product's package: `work` counts the steps of its code alone. A hint over a clone also runs git, and Python polls
+while it waits (`subprocess`, `selectors`, `foundation.gitio`): those steps follow the machine's load, up to 190 more or
+fewer from one call to the next."""
+WAITS = str(Path(OWN) / "foundation" / "gitio.py")
 
 
 class _Counted(str):
@@ -96,10 +105,13 @@ def work(ask: Callable[[str], Any], prompt: str) -> Work:
     """The work of `ask(prompt)`, counted by the interpreter's own tracing."""
     steps = read = scans = 0
 
-    def trace(_: Any, event: str, __: Any) -> Any:
+    def line(_: Any, event: str, __: Any) -> Any:
         nonlocal steps
         steps += event == "line"
-        return trace
+        return line
+
+    def trace(frame: Any, _: str, __: Any) -> Any:
+        return line if frame.f_code.co_filename.startswith(OWN) and frame.f_code.co_filename != WAITS else None
 
     def profile(_: Any, event: str, called: Any) -> None:
         nonlocal read, scans

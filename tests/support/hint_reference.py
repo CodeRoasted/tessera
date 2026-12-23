@@ -17,7 +17,7 @@ from tessr.citations.citations import foreign_line, markdown_code
 from tessr.documents import address as grammar
 from tessr.documents.markdown import parse
 from tessr.foundation import notes
-from tessr.foundation.errors import CLONE, RETIRED_SUGGESTION, STATE_SUGGESTIONS, TesseraError
+from tessr.foundation.errors import RETIRED_SUGGESTION, STATE_SUGGESTIONS, TesseraError
 from tessr.foundation.notes import ADDRESS, NAME, NEAR, TITLE, UNRESOLVED
 from tessr.foundation.slug import casefold, category_class, nfc, nfkd, slug, word_character
 from tessr.registries.entries import RETIRED
@@ -641,5 +641,5 @@ def hint(graph: Any, text: str, titles: Callable[[], Titles | None], named: bool
             item[notes.GLOBAL] = True
     reason = notes.READING if missing else None
     unnamed = [] if missing else matcher.unnamed()
-    shown, not_shown = notes.fitted(list(items.values()), unnamed, CLONE.get(), reason)
+    shown, not_shown = notes.fitted(list(items.values()), unnamed, None, reason)
     return _answer(shown + unnamed, not_shown, reason, missing)
