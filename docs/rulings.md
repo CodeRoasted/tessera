@@ -2663,11 +2663,11 @@ of its own schema under its own gates.
      "new"` gaining the ratchet at schema 15 is the one exception (RUL-214).
    - The decision records and criteria lead the build as always, marked decided, not built; the removal of
      the marks decided, not built lands after the bump, as an ordinary change judged by its configuration.
-   - **While a criterion is marked decided, not built, no test's name states its number.** The suite refuses such a
-     name, and it refuses a criterion without the mark that no test names. So the bump runs its tests under names
-     without the number, and the change that removes the mark adds the number to them. **Not chosen:** an exception in
-     the suite for a bump, read from a list or from the history, which would let a stale mark pass; and tests that
-     land after the bump, which would land its build unproven.
+   - **While a criterion is marked decided, not built, no test states it**, by its name or by a refs line.
+     The suite refuses such a test, and it refuses a criterion without the mark that no test states. So
+     the bump's tests state no criterion, and the change that removes the mark makes them state it. **Not
+     chosen:** an exception in the suite for a bump, read from a list or from the history, which would let a stale mark
+     pass; and tests that land after the bump, which would land its build unproven.
 4. **The dogfood test needs nothing new** (point (b) of RUL-208.9). `clone_under_test` makes the commit under
    test the clone's Default branch, so its `check --tree default` reads the bump's own configuration, with no bump
    in flight in that clone, and with point 2 the advance crosses the bump and reads the identity baseline at it.

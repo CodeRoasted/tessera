@@ -45,7 +45,7 @@ each at once, and so does the engine's own stop, 10 minutes after its last reque
 **None of them gives a user more than he had.** The answer holds what the same account read in the same clone: only that
 account can read the engine's key, and a request that names another git directory is refused (ADR-3.2). No gate and no
 write reads the kept state. What they share with it, the Derived index and answers by object id, holds under any setting
-(section 2.8).
+(ADR-29.2.5).
 
 **The engine's environment is no such case**: an engine that keeps no state answers a command of another environment in
 the same way.
@@ -65,8 +65,8 @@ state when each gives the same answer. So it needs no list of inputs, and none c
 
 **Nothing else decides a state.** Given the answers in its record, an engine of the same build makes the same state,
 with the disk and git out of reach, at any hour and with an empty Derived index. The Derived index and the record cache
-are keyed by content. No read uses the network, save where git fetches an object that a partial clone lacks (section
-2.8). ADR-3.3.15 checks the engine's own code at each request.
+are keyed by content. No read uses the network, save where git fetches an object that a partial clone lacks
+(ADR-29.2.5). ADR-3.3.15 checks the engine's own code at each request.
 
 **One module reads.** The three reads, and what their door reads for them, reach the disk and git through one module,
 which answers and records in one step. It gives a file's bytes, through any link; what a path is, a link followed or
@@ -90,7 +90,7 @@ The module knows a command by its name and the form of its arguments. So a read 
 is run again until its author gives it a row of its own.
 
 **No setting changes what an object id gives**, in memory or in the Derived index, even one changed and put back while
-the engine reads: git answers in the object view (section 2.8). Every record holds the bytes of `shallow` and
+the engine reads: git answers in the object view (ADR-29.2.5). Every record holds the bytes of `shallow` and
 `info/grafts`, which that view copies. It also holds `.git`, `commondir` and `objects/info/alternates`, which decide
 where git finds an object, never what the object holds.
 
@@ -253,40 +253,6 @@ the same `S` the same way, moved by an offset.
 An engine about to stop for idleness proves its state, builds a fresh one and compares the two. If they differ, it logs
 both, and the next engines of that build use the reread in that clone. It costs one build per engine life.
 
-### 2.8. The object view
-
-This section needs nothing else of the kept state, and can be built before it.
-
-Tessera remembers what git says of an object named by its full id, in memory and in the Derived index, and `tessr check`
-trusts it. Any git command may read any setting: `log.follow=true` adds commits to a `git log` of one file. So the
-engine lists no setting. It asks where git finds none.
-
-- **The object view is a git directory of the engine's own.** It holds a `HEAD` that names no commit, an empty `refs/`,
-  copies of `shallow` and `info/grafts`, and a `config` of fixed lines: the object format, `core.bare`,
-  `core.longPaths`, and `core.attributesFile`, which names an empty file. So git finds there no setting, replace ref,
-  mailmap, `.gitmodules` or attribute of the clone.
-- **Git starts in it with an environment of its own.** `GIT_DIR` names the view, and `GIT_OBJECT_DIRECTORY` the clone's
-  objects. `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL` and `GIT_ATTR_NOSYSTEM` leave out the files of the system and the
-  user. The engine drops every other variable it inherited whose name starts with `GIT_`, save
-  `GIT_ALTERNATE_OBJECT_DIRECTORIES`, which says only where objects are.
-- **Eight commands always run in it**: `blame`, `cat-file`, `diff-tree`, `log`, `ls-tree`, `merge-base`, `rev-list` and
-  `show`. The table of git commands (ADR-29.2.3) says of each command whether it runs in the view or in the clone. One
-  function starts git and reads that table, and it refuses a command that the table does not name. A call that needs
-  the clone, such as the blame of text not yet committed, says so. `HEAD` or a branch does not resolve in the view, so
-  the engine turns a name into its id first.
-- **Of what git says of objects, only an answer given in the view is used again without asking git.** AC-draft-5d50f5-1
-  holds each new command to these rules.
-- **A view never changes.** It lies in the worktree's git directory, at `tessera/view/<digest>/`, the digest of its
-  files. The engine writes it in a folder beside, then renames it into place. Other bytes in `shallow` or `info/grafts`
-  make another view. The key of an answer that depends on history holds the digest. An engine that starts compares its
-  view's files with what they must be, and deletes the other views.
-- **A partial clone.** The view names no remote, so git cannot fetch there: a command that lacks an object fails, or
-  says `missing`. Where the clone has a promisor remote, the engine then runs the same command in the clone, which
-  fetches, drops its output, and asks the view again.
-
-The view replaces `--no-replace-objects` (ADR-6.2) and the two replace views of ADR-29.2.1. No command needs one more
-process.
-
 ## 3. Why
 
 - **No other exact proof fits the time.** Comparing the times of every path takes 1.2 ms at best here, in C, and at
@@ -298,11 +264,6 @@ process.
   between them.
 - **Bytes, not times.** Here the bytes of 143 files take 1.4 ms to read, and their times 0.4 ms. The difference buys an
   answer that trusts no clock, on any disk.
-- **The object view, not a list of settings.** Four lists written by hand each missed some. 1200 settings were tried on
-  25 forms of the engine's commands, one value at a time, with git 2.56.1. Ten of them change what a form prints in the
-  clone, and none does in the view. Git's plumbing obeys settings too: `submodule.<name>.ignore` removes lines from
-  `diff-tree`. It also takes two processes where `log` takes one. A digest of the configuration in each key would miss a
-  setting changed and put back while git reads.
 - **Git asked again, not its files read by the engine.** Reading them takes as long, and needs a list of what git reads.
 - **Clean filters run again.** They cost no process of their own, and leaving them out would break section 2.1.
 - **Few object ids are asked for again.** Asking for all 895 that the three reads name here takes a fifth process at
@@ -342,8 +303,8 @@ process.
   with many clones or worktrees can reach the system's limit: the engines started last then use the reread.
 - **What breaks if a read escapes the record**, or a file the watch's list: a stale answer until another input changes.
   The two tests of AC-601 look for it, the audit finds what they missed, and `tessr check` never depends on either.
-- **What breaks if something of the clone reaches the object view**: a wrong record in the Derived index, which `tessr
-  check` trusts until `tessr system index rebuild` or another build of `tessr`.
+- **What breaks if something of the clone reaches the object view** (ADR-29.2.5): a wrong record in the Derived index,
+  which `tessr check` trusts until `tessr system index rebuild` or another build of `tessr`.
 - **An index as young as the files it lists**, as in a worktree just made, makes git compare their contents at each
   reread, 85 ms here, until a git command such as `git status` writes the index again.
 
@@ -365,5 +326,4 @@ process.
 - AC-602 — Where no watch proves the kept state, find, brief and the Prompt hint give the same bytes more slowly, and the engine's status names the proof
 - AC-603 — A narrow refresh of the kept state equals a full one, and is taken only where its conditions hold
 - AC-604 — The kept state is bounded in memory, processor time, watches and files
-- AC-draft-5d50f5-1 — No setting and no replace ref changes what tessr remembers of a git object
 - AC-607 — The model of the kept state is checked by CI when it or its record changes, and one broken variant must fail

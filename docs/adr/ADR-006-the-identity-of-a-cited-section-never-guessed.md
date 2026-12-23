@@ -14,9 +14,10 @@ stopped for editing a section nobody cites.
   renumbered, moved or rewritten in silence, and a body edit that keeps a cited section's title is
   silent too.
 - **A Citation means the title its Address held at the commit that introduced the citing line**,
-  found by plain blame (no `-M`, `-C`, `-w` or `--first-parent`, ignored revisions cleared, every
-  attribution-changing input pinned on the command line, `--no-replace-objects` on every git call
-  that reads an object). A line not yet committed means what its Address holds in the Judged tree.
+  found by plain blame (no `-M`, `-C`, `-w` or `--first-parent`, ignored revisions cleared, the diff
+  algorithm fixed on the command line). Git blames commits in the object view (ADR-29.2.5), where no
+  setting and no replace ref of the clone reaches it. A line not yet committed means what its Address
+  holds in the Judged tree.
   *Amended* on 2026-11-30, built: a line not yet committed that is one committed line with
   Citations rewritten from a `section` line's source to its target, every other character equal, as `tessr fix
   renumber`, `tessr fix` and `tessr sync` rewrite it, keeps that line's commit for each Citation left as written; a
