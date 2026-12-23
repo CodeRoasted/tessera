@@ -1166,7 +1166,8 @@ they are written in plain English, outside the house wording rule (ADR-23.2.5.1)
   ```
 
 - **The MCP door's `instructions`** end, after `The door is read-only: it never writes; in a clone that never fetched
-  its ledgers, its first read waits while the engine fetches them from the clone's own remote.` (ADR-12.2), with:
+  its ledgers, a question waits, 20 s at most, while the engine fetches them from the clone's own remote.` (ADR-12.2),
+  with:
 
   ```
   If you also run tessr in a shell here, draft first, unless the human told you not to: run tessr status, and if it prints drafting: off, run tessr draft start and do what its next: line says. While you draft, never edit .tessera/moves by hand, never switch branch to get a final number and never add --now. When your work is done, push the branch and report tessr draft stop --plan to the human, who alone validates.

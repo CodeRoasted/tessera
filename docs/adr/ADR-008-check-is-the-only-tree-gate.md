@@ -801,8 +801,8 @@ with, including on the commits that change the configuration itself.
     - **The `next:`.** `E-CHECK-LEDGER`'s `next: tessr system fetch` is printed only where no fetch ran or the fetch
       failed. After the run's own fetch, an absent Ledger is projected, or, when the projection does not decide
       everything, refused with the `next:` of the item it does not decide, as above.
-    - **What stays.** The doors that never fetch (the language server, the MCP door) keep the precondition as written
-      above, since they observe no fetch.
+    - **What stays.** The language server, which never fetches, keeps the precondition as written above. So does the
+      MCP door: where the session's fetch found no Ledger on the remote, it refuses (ADR-22.2.5.1) and projects none.
     - *Amended* on 2026-12-08 (to sign; not built): **`resolve` and `brief` judge an absent Ledger as `check` does.**
       From the build of the rule above, where, in the same repository before its first convergence, `tessr resolve`
       and `tessr brief` of a number the projection adopts fetched the ledgers, found none, and answered

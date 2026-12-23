@@ -2340,7 +2340,9 @@ not hold, in a clone whose last fetch brought the ledgers and the floors:
   `E-CHECK-LEDGER` and `next: tessr system fetch && tessr resolve ERC-20` and `next: tessr system fetch && tessr brief
   ERC-20`; a command-line read whose fetch fails gives the same `next:`, which, run as printed once the remote is
   reachable, answers as the first command above. No answer of `resolve` or `brief` before the first convergence reads
-  `(counter 0)`, and none is `E-RESOLVE-UNKNOWN` for a number the initialisation adopts.
+  `(counter 0)`, and none is `E-RESOLVE-UNKNOWN` for a number the initialisation adopts. Decided, not built: through the
+  MCP door, each of the two starts a fetch of its own, and both are refused with the `next:` that AC-draft-41622a-1
+  gives for a remote with no Ledger.
 - (amended on 2026-12-08, to sign) On that fixture, with `ERCS/erc-721.md` holding a Citation of `ERC-791` and listed
   in `citations.debt`, both landed on `main`, before any convergence: `tessr check --tree default --verbose`, run from
   the command line in a fresh clone, exits 0, its `ercs` line `  ercs absent, judged as its initialisation: counter
@@ -7384,7 +7386,8 @@ Entry `ADR-1` with a section `ADR-1.2`, and the door started as `tessr system mc
   read-only, idempotent, not destructive and not open-world;
 - for each of 20 texts recorded with the test, naming addresses, names, title words and an Address that does not
   resolve, `hint` called with the text answers one text item equal, byte for byte, to `tessr system hint --json` of the
-  same text at the same coordinate, as canonical JSON, with `isError` absent; no item holds a line of a node's text;
+  same text at the same coordinate, as canonical JSON, with `isError` absent; no item holds a line of a node's text.
+  Decided, not built: an `unfetched` answer of the door has two fields more (AC-draft-41622a-1);
 - a text of 40 000 bytes whose only Address stands after byte 32 768 answers no item; a text that is not valid for
   the schema is refused `E-CLI-USAGE` at `hint.text`;
 - the call is counted by the door's rate limit, refused `E-MCP-CLOSED` once the door is closed, and served when the
@@ -13659,7 +13662,8 @@ hint --hook claude-code`. Its whole answer is `DOC-1`, class `address`; `LEX-1`,
   never fetched`. After `tessr system fetch`, once the background build is complete, the same prompt gets the whole
   answer. Through the MCP door, whose first admission starts the fetch
   and whose reads wait for a fetch in flight, this state is reached with a remote whose fetch fails: its `hint` then
-  answers as above.
+  answers as above. Decided, not built: it answers so after its wait, with the two fields `found` and `next` that
+  AC-draft-41622a-1 adds.
 - **Still reading.** With the ledgers fetched and the title table not yet built, the answer is `"partial": true`,
   `"partial_reason": "reading"`, `"missing": ["title", "near", "unresolved"]`, its items `DOC-1` and `LEX-1`; the
   note's last line is `- partial: tessr is still reading this tree's documents, so matches by name or title may be
@@ -14959,69 +14963,111 @@ tessr: error[E-CHECK-LEDGER]: refs/tessera/alloc: this clone has never fetched i
 ```
 
 `<n>` below is a whole number of seconds, counted from the moment the fetch was asked for. The time a question **waits
-for the fetch** is read from a trace of the engine, so that the time of its own reading does not count.
+for the fetch** is read from a trace of the engine, so that the time of its own reading does not count. A wait of 20 s is
+one of 20 to 21 s. **Going on** is the `<next>` `ask again: the fetch goes on`.
 
 - **Fast.** With a remote that answers at once, the first question is answered with the entry, its `"fetched"` `null`.
 - **Slow remote.** The remote holds its first byte for 12 s: the first question is answered. The remote sends some bytes
   every 5 s and ends after 50 s: the first question is refused after a wait of 20 s, `<found>` `a fetch running for <n>
-  s, still receiving` and `<next>` `ask again: the fetch goes on`. Questions sent one after another are then refused the
-  same way or answered, the last one is answered, and the remote was asked for one fetch in all.
+  s, still receiving`, going on. Questions sent one after another are then refused the same way or answered, the last
+  one is answered, and the remote was asked for one fetch in all.
+- **A first byte after 30 s.** Of questions sent one after another, the first is refused after a wait of 20 s, and one is
+  answered less than 60 s after the first was sent. The remote was asked for two fetches.
 - **Slow machine.** Every git process the engine starts is held 0.5 s before it runs: the first question is answered.
-  Held 3 s, a question refused before git's fetch has started has the `<found>` `a fetch asked for <n> s ago that git
-  has not started`, the same `<next>`, and a later one is answered from that same fetch.
+  With the start of `git fetch` alone held 30 s, the first question is refused after a wait of 20 s, `<found>` `a fetch
+  asked for <n> s ago that git has not started`, `<n>` 20 or 21, going on. A later question is answered from that same
+  fetch.
 - **A remote that fails at once.** With `origin` set to a path that holds no repository, the first question is refused
-  as soon as git fails. `<found>` is `a fetch that failed: ` and git's first line of error, and `<next>` is `ask
-  again, which fetches again; to see what fails: git ls-remote origin`. The second question waits for nothing, is
-  refused in the same words, and starts a second fetch. With the remote restored, one question starts a fetch, and the first one
-  sent after that fetch has ended is answered. No `tessr` command was run and nothing was restarted.
-- **Offline.** The remote accepts the connection and sends nothing. The first question is refused after a wait of 20 s,
-  `<found>` `a fetch running for <n> s, with no answer from origin yet`. Of 30 more questions sent one after another
-  over two minutes, only those sent before that first fetch ended wait. The waits of all 31 add up to at most 20 s and
-  the time git took to start. Once the fetch has ended, `<found>` is `a fetch that failed: origin sent nothing for 20
-  s`.
+  in less than 5 s. `<found>` is `a fetch that failed: ` and git's first line of error, and `<next>` is `to see what
+  fails: git ls-remote origin; once it answers, ask again`. The second question waits for nothing, starts a second
+  fetch, and is refused in the same words, `<found>` ending with `; another is running`. With the remote restored and no
+  fetch running, one question is refused, and the first one sent after its fetch has ended is answered. No `tessr`
+  command was run and nothing was restarted.
+- **Offline.** The remote accepts the connection and sends nothing. The first question is refused after a wait of 20
+  s, `<found>` `a fetch running for <n> s, with no answer from origin yet` and `<next>` `ask again`. 30 more questions
+  are sent, one every 4 s. The waits of all 31 add up to at most 21 s and the time git took to start. After the first
+  fetch, `<found>` begins with `a fetch that failed: origin sent nothing for 20 s`, then `40 s` after the second, and
+  `<next>` is `check the network, then ask again: each new fetch waits twice as long`.
 - **A remote with no Ledger.** With `origin` set to `mirror`, `<found>` is `a fetch that found no ledger on origin`, and
-  `<next>` is `have someone who may write to origin run tessr setup converge once`.
-- **A remote the clone does not have.** With `[allocator] remote` naming `upstream`, `<found>` is `a fetch that
-  failed: ` then `E-CONFIG-SOURCE` and its message.
-- **No credential shown.** With a password in the remote's URL, no refusal and no line of the engine's log holds it.
+  `<next>` is `origin may be a copy: ask the repository's owner where its numbers are granted, point origin there, then
+  ask again`. After `git remote set-url origin` with the first remote's path, and with no fetch running, one question
+  is refused in the same words, and the first one sent after its fetch has ended is answered. No answer of the door
+  names `converge`.
+- **A remote the clone does not have.** With `[allocator] remote` naming `upstream` on the default branch, the door's
+  `initialize` is refused `E-CONFIG-SOURCE`, its `next` ending with `git remote rename origin upstream`. That command
+  run, a door started again answers the question.
+- **A Ledger that went backwards.** In a clone that fetched its ledgers, the refs under `refs/tessera/fetched/origin/` are
+  deleted, and the remote's Ledger of `doc` is set back to its parent. The question is refused `E-ALLOC-REGRESSION`,
+  with the message and the `next:` that `tessr system fetch` prints in a copy of that clone, and without the words above.
+  No ref of the clone's view has moved.
+- **No credential shown.** A `git` first on `PATH` fails the fetch with a first line of error that holds
+  `https://ada:s3cret@example.invalid/r`. The refusal holds that line without `ada:s3cret`, and neither the refusal nor
+  the engine's log holds `s3cret`.
 - **Never a false answer.** While the clone holds no Ledger, `resolve`, `cites`, `citers`, `check`, `list` and `find`
-  are refused in the same words. None answers that an id was never allocated, that a Registry has no Entry or that no
-  passage matches. `kinds` waits for no fetch and gives each Registry's `counts` as `null`.
+  are each called once, and each is refused in the question's words. `kinds`, called while the remote holds the fetch,
+  answers in less than 5 s and gives each Registry's `counts` as `null`.
 - **`hint`** waits as a question does. Where the ledgers do not come, it answers `"partial_reason": "unfetched"` with no
-  item, and two more fields, `"found"` and `"next"`, equal to the refusal's. With the ledgers there, it has neither.
-- **At most 20 s.** In every clause, no question waits longer than 20 s for the fetch, and 1 s more for the trace.
+  item, and two more fields, `"found"` and `"next"`, equal to the refusal's. With the regressed Ledger above, `"found"`
+  is `E-ALLOC-REGRESSION: ` and its message. With the ledgers there, it has neither field.
 - **Together.** Five questions sent at once while the remote holds its fetch are all answered when it ends, and the
   remote was asked for one fetch.
 - **Fetched by another.** While the remote holds the door's fetch and answers any other, `tessr system fetch` run in a
-  shell lets a waiting question be answered at once.
-- **Above the clone.** From a folder that holds the clone `widget` below it, the command in `<next>` is `git -C widget
-  ls-remote origin`.
+  shell lets a waiting question be answered less than 2 s after it ends.
+- **Above the clone, and a long name.** From a folder that holds the clone `my widget` below it, whose remote has a name
+  of 40 letters `r`, the command in the `<next>` of a failed fetch is `git -C 'my widget' ls-remote ` and the 40 letters.
 
-## AC-draft-41622a-2 — The session's fetch lives until the remote answers it, fails it or sends nothing for 20 s, and no command waits for it
+## AC-draft-41622a-2 — The session's fetch lives until it has the ledgers, git fails, or the remote is silent for too long, and no command waits for it
 
 Decided, not built: the life of the session's fetch, apart from any wait.
 
 The fixture is AC-560's. The fetch is started by the session hook, or by the MCP door's admission or question.
 
 - **Slow, and never cut.** A remote that sends some bytes every 15 s for 90 s is fetched whole, by one fetch.
-- **Silent, and ended.** A remote that sends nothing is given up 20 s after git started, and one that stops in the
-  middle 20 s after its last byte. No git process of the fetch is left.
+- **Silent, and ended.** On a fresh engine, a remote that sends nothing is given up 20 to 22 s after git started, and one
+  that stops in the middle 20 to 22 s after its last byte. No git process of the fetch is left. The next fetch of a
+  silent remote on that engine is given up after 40 to 42 s.
 - **A busy queue ends nothing.** With the engine's serial queue held 30 s by another command, the fetch succeeds, and
   the clone holds the ledgers once that command has ended.
 - **No command waits for it.** While the remote holds the fetch, a draft mint in the same clone takes at most 1 s more
   than with no fetch running, and `tessr system fetch`, which the remote serves at once, ends without waiting for it.
-  The session's fetch then moves no ref.
-- **All or nothing.** While the fetch runs, no command and no tool of the MCP door lists or reads a ref it brought.
-  With the engine killed during the transfer, and again just before the refs move, the clone still shows no fetch.
-  After the next fetch, `refs/tessera/` holds what one uninterrupted fetch leaves.
-- **Two worktrees of one clone**, each with its engine and its session's fetch at the same time, both end with the
-  remote's ledger refs, and neither fetch fails.
-- **A Ledger that went backwards** is refused `E-ALLOC-REGRESSION` before any ref of the view moves.
+  The session's fetch then moves no ref, and its outcome is `already fetched by another command`.
+- **All or nothing.** The engine is killed during the transfer, and in a second clone just before the refs move. Each
+  clone still shows no fetch, and no ref under `refs/tessera/` was added. After the next session's fetch,
+  `refs/tessera/` holds what one uninterrupted fetch leaves, and `refs/worktree/` holds nothing.
+- **Two worktrees of one clone.** Each has its engine and its session's fetch, and the remote holds both transfers until
+  both have begun, then ends them. Both engines are held just before they move the view, then let go together. Both
+  worktrees show the remote's Ledger refs. One outcome is `the ledgers are fetched`, the other that or `already fetched
+  by another command`.
+- **No idle stop under it.** With an idle period of 5 s and a remote that sends some bytes every 2 s for 15 s, the engine
+  that no request reaches still fetches the ledgers, then stops within 7 s.
+- **A Ledger that went backwards** is refused `E-ALLOC-REGRESSION` before any ref of the view moves, and the log's outcome
+  begins with that code. The fixture is that clause's of AC-draft-41622a-1.
 - **No pause for it, one after it.** Within 60 s of a failed session's fetch, a session start on the same engine starts
   another, and prints its note and notice. In those 60 s, `tessr check` runs no git fetch.
 - **The log.** For each fetch the engine's log gains two lines, `the session's fetch from origin: git started after <s>
   s`, then `the session's fetch from origin: ended after <s> s: <outcome>`, `<s>` with one decimal. The outcome is `the
-  ledgers are fetched`, `already fetched by another command`, `no ledger there`, or the `<reason>` that the refusal of
-  AC-draft-41622a-1 gives after `a fetch that failed: `. A fetch that git never started has the second line alone.
+  ledgers are fetched`, `already fetched by another command`, `no ledger there`, the code and message of tessr's own
+  refusal, or what the refusal of AC-draft-41622a-1 gives after `a fetch that failed: `. A fetch that git never started
+  has the second line alone.
 - **The stop.** `tessr system engine stop` during the fetch ends it with the engine, within the time a stop takes with
-  no fetch running and 1 s more.
+  no fetch running and 1 s more. No git process of the fetch is left.
+
+## AC-draft-48d3fb-1 — From the command line, tessr find in a clone that never fetched its ledgers fetches them once, or is refused
+
+Decided, not built: `tessr find` asks for the lazy fetch in such a clone.
+
+The fixture is AC-560's, and a fresh clone for each clause. The query is `tessr find doc --title Notes`, whose one hit in
+a fetched clone is `DOC-1`.
+
+- **Fetched, then answered.** With the remote reachable, the query exits 0 with that hit, its stamp ends ` (fetched by
+  this run)`, and the clone holds the remote's Ledger refs.
+- **Refused, never empty.** With `origin` set to a path that holds no repository, the query and its `--json` form exit 2
+  with one `E-CHECK-LEDGER` at `refs/tessera/alloc/doc`, `next: tessr system fetch && ` then the command as typed. So do
+  `tessr find --every-registry Notes` and `tessr find doc --plan`. None prints a count. A second query within 60 s is
+  refused the same way and runs no git fetch. With the remote restored, the `next:` run as printed gives the hit.
+- **A remote with no Ledger.** With `origin` set to `mirror`, the query is judged as `tessr resolve DOC-1` judges there
+  (AC-134): answered from the initialisation, or, where that does not decide the tree, refused with the same finding.
+- **Nothing else changes.** In a clone whose ledgers were fetched, with the remote unreachable, a query with a hit and one
+  without run no git fetch and exit 0.
+- **The listing of a Registry stays.** `tessr status doc`, the command that lists a Registry's numbers, lists none in the second
+  clause's clone, and ends with `next: tessr system fetch && tessr status doc`, as before.

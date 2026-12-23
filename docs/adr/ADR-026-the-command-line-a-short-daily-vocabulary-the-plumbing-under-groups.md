@@ -494,7 +494,8 @@ may filter on and what each filter leaves, with no text.
   judgement that holds a finding whose `next:` would name the refresh: a number above its Registry's Ledger view,
   as a Citation (`E-CITE-UNKNOWN`), as a candidate's stated number (`E-ENTRY-UNREGISTERED`) or as an Address asked
   for (`E-RESOLVE-UNKNOWN`), or a declared Registry with no Ledger in the view (`E-CHECK-LEDGER`). They then judge
-  again, and answer the second judgement alone.
+  again, and answer the second judgement alone. `tessr status` and `tessr find` fetch only in a clone that shows no
+  fetch of its ledgers; for `tessr find`, this is decided, not built (ADR-22.2.5.1, AC-draft-48d3fb-1).
   - **A fetch that moves nothing is judged once** (built on 2026-11-17; from the measurement of the second dry run
     on a private documentation repository, where every `check` judged twice). When the fetch leaves every ledger, reset witness and floor ref of the
     view where the first judgement read it, the second judgement would read the same inputs and give the same
@@ -509,9 +510,9 @@ may filter on and what each filter leaves, with no text.
   was never allocated, though the ledgers were just fetched` under `--fetched`, or when a refused finding of the
   same run started the fetch. An `ignored[…]` line takes no words of its own: one finding has one message at one
   stamp, ignored or refused, and the first says what this run knows, that it did not fetch.
-- **Never.** In Local mode; with `--propose`; with `--fetched`; from the MCP door (read-only, ADR-12; decided and
-  built on 2026-12-15: in a clone that never fetched its ledgers its read waits for the session's fetch instead,
-  ADR-22.2.5); from the LSP door (a keystroke never reaches the network). The CLI client asks for the lazy fetch in its request, and the engine
+- **Never.** In Local mode; with `--propose`; with `--fetched`; from the MCP door (read-only, ADR-12: in a
+  clone that never fetched its ledgers, its question waits for the session's fetch instead, ADR-22.2.5.1); from the
+  LSP door (a keystroke never reaches the network). The CLI client asks for the lazy fetch in its request, and the engine
   honours it from the CLI door alone. The staged tree (`--tree staged`, the commit's gate, whoever runs it, the
   pre-commit framework's entry included, and `tessr system pre-commit`) fetches as the proposal below says.
   - Proposed on 2026-12-01; decided on 2026-12-02 (RUL-187), and built on 2026-12-02: **the commit
@@ -566,7 +567,7 @@ may filter on and what each filter leaves, with no text.
   read, empty when the view holds none: two clones holding the same heads print the same digest.
 - **`--json`.** `check` answers `"fetched"`: `"run"` after a lazy fetch, `"stated"` under `--fetched`, else `null`.
   `brief` and `resolve` answer `"ledger_digest"`, the 12 hex digits, and `"fetched"`, `"run"` or `null`. Every door
-  answers these fields; the MCP door, which never fetches, answers `"fetched": null`.
+  answers these fields; the MCP door, which runs no lazy fetch, answers `"fetched": null`.
 - **The argument.** Tessera's determinism is a property of the stamp, never of the command line: every answer is a
   function of the inputs its stamp names, so equal stamps mean equal answers. The command line never fixed the
   answer, since a mint or a fetch moves the Ledger view between two runs. The lazy fetch keeps the property because:

@@ -347,8 +347,8 @@ working tree), and each read must answer the same question the same way whicheve
     working tree declares, keyed in the Derived index by the digest of that name set, as every record is keyed by
     what it was derived from. Once the Ledgers arrive, the read computes the name set it answers from; it reuses the
     matcher and the name records when that set's digest equals the early one, and derives them again when it
-    differs. No answer is given before the fetch ends (ADR-22.2.5 stands), and no answer reads a record keyed by a
-    name set other than its own, so an early guess that proves wrong costs time, never a byte. **What breaks if
+    differs. No answer is read from the Ledgers before they are there (ADR-22.2.5.1), and no answer reads a record
+    keyed by a name set other than its own, so an early guess that proves wrong costs time, never a byte. **What breaks if
     this is wrong:** where the Ledgers bind a set the tree does not declare as is (a name released, or one still
     pending), the early work is thrown away and the first answer pays it in full, as now.
   - **A file Registry's history is folded as keys** (*amended* on 2026-12-17). A row the Ledger

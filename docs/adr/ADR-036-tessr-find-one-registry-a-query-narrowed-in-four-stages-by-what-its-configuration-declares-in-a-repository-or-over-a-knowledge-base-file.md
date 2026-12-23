@@ -98,8 +98,10 @@ Not built: `find` over an imported Knowledge base (section 2.10), `--follow`, an
   says `--where 'state = active'`, and every hit prints its state and its successor. Under a hidden default, a query
   about why something was dropped finds nothing, and nothing says a filter ran.
 - **It is an engine read**: one read row of the endpoint table (ADR-3), `POST /v1/find`, opened to the command line
-  and to the MCP door, over a clone and over an imported Knowledge base alike (section 2.10). It carries a Coordinate stamp, writes
-  no file, no Ledger and no ref, and never fetches.
+  and to the MCP door, over a clone and over an imported Knowledge base alike (section 2.10). It carries a Coordinate stamp, and
+  writes no file and no Ledger. It fetches only in a clone that never fetched its ledgers, where it would find nothing:
+  the session's fetch through the MCP door, the lazy fetch from the command line (ADR-22.2.5.1; decided, not built for
+  the command line).
 - **What it claims** (RUL-198):
   - read under the same reporting rules, `find` is as accurate as grep, and no more accurate;
   - it works on any repository Tessera reads, and on a Knowledge base file with no repository behind it;

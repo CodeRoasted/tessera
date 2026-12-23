@@ -208,7 +208,8 @@ about which registries exist, and so about which numbers they own.
         debt at the default branch's commit, the notices and the waiting moves. Read from the branch, each would pass
         for the default branch's. Its refusal's `next:` fetches and records the default branch, which is what an
         agent about to act needs, since every side effect refuses here anyway. The tree's Registries and counters stay
-        readable: `kinds`, `list`, and `status` naming a Registry. **What breaks if this is wrong:** a session that
+        readable: `kinds`, `list`, and `status` naming a Registry; `list` and that `status` list the numbers once the
+        clone holds its Ledgers (ADR-22.2.5.1, ADR-26.2.4). **What breaks if this is wrong:** a session that
         runs `status` first stops there, told the one fetch that serves everything after it, and loses no read.
       - **`tessr system graph`, and with it `tessr kb export`.** The graph carries `check`'s verdict, and an export
         publishes a view. Judged by the branch's own configuration, a branch could publish a view that loosens its
