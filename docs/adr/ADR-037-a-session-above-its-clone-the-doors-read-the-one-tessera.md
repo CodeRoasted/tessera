@@ -146,7 +146,7 @@ for the user, when the folder is no Tessera clone and the search of section 2.2 
 
 - **Deterministic.** An answer read at the folder is a function of the inputs the same read has in the clone
   (ADR-12.2, ADR-22.2) and of the folder's directory entries to level 2. The same layout gives the same bytes.
-- **The Prompt hint's budget holds at the folder.** Its latency measurement (AC-205) adds 20 prompts sent from a
+- **The Prompt hint's budget holds at the folder.** Its latency measurement adds 20 prompts sent from a
   folder of at least 20 repositories, one of them this repository's Tessera clone, under the same budget: a 95th
   percentile under 500 ms. The deadline stays 1 000 ms counted from the door's start, the search included.
 
