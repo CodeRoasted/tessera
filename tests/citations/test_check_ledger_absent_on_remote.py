@@ -13,6 +13,7 @@ from pathlib import Path
 
 from support.check import NEXT_FETCH, offline, shim, stamp_block
 from support.lazy import Remote
+from support.firstquestion import FORKED
 from support.mcp import Mcp
 from support.world import run_bounded, write_lf
 
@@ -197,23 +198,20 @@ def test_ac134_a_failed_fetch_names_the_fetch_then_the_read_as_typed(world):
         assert served[0] >= 1, f"the route fetches, served {served}"
 
 
-def test_ac134_the_mcp_door_fetches_once_for_two_reads_and_names_the_fetch_then_the_read(world):
+def test_ac134_through_the_mcp_door_two_reads_are_refused_as_a_remote_with_no_ledger_is(world):
     """Through the MCP door, in a clone holding no Ledger of a remote that holds none, the first read waits for the
-    session's fetch (ADR-22.2.5), which finds none: one fetch for the two reads, each refused `E-CHECK-LEDGER` with the
-    fetch, then the read as typed, as its `next:`."""
+    session's fetch (ADR-22.2.5.1), which finds none: each of the two is refused `E-CHECK-LEDGER`, its `next:` naming
+    both cases, never a command that starts a Ledger. How many fetches the two start is AC-draft-41622a-1's."""
     remote = Remote(world, world.seeded_remote(REGISTRIES + '\n[mcp]\nclients = ["claude-code"]\n', FILES))
     clone = remote.counting(world.clone(remote.path, "clone"))
     session = Mcp(world, clone)
-    with remote.count() as served:
-        answers = {verb: session.tool(verb, {"address": "ERC-20"}) for verb in ("resolve", "brief")}
+    answers = {verb: session.tool(verb, {"address": "ERC-20"}) for verb in ("resolve", "brief")}
     assert session.close() == 0
-    assert served == [1], f"the MCP door fetches once for the two reads, served {served}"
     for verb, answer in answers.items():
         text = answer["content"][0]["text"]
         assert answer.get("isError") is True, f"{verb} through the MCP door is an error:\n{answer!r}"
         assert "E-CHECK-LEDGER" in text and "E-RESOLVE-UNKNOWN" not in text, text
-        assert text.rstrip("\n").splitlines()[-1].strip() == f"next: {NEXT_FETCH} && tessr {verb} ERC-20", \
-            f"{verb}'s next: is the fetch, then the read as typed:\n{text}"
+        assert text.rstrip("\n").splitlines()[-1].strip() == f"next: {FORKED}", f"{verb}:\n{text}"
 
 
 # -- AC-286 as amended on 2026-12-08: status reads the projection, and its next: never loops -------------------------

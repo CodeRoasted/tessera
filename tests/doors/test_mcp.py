@@ -2036,7 +2036,7 @@ def test_ac321_a_partial_hint_is_stated_as_the_hook_states_it(world, tmp_path):
 
 def test_ac321_an_unfetched_clone_is_stated_as_the_hook_states_it(world):
     """ADR-22.2.4 through the tool: in a fresh clone whose ledgers were never fetched, the tool's answer is
-    `tessr system hint --json`'s, partial `unfetched` with every class missing and no item, and the hook prints its
+    `tessr system hint --json`'s and its own two fields, partial `unfetched` with every class missing and no item, and the hook prints its
     rendering, the note's last line naming the fetch. The session's admission starts the ledger fetch (ADR-3.2), so the
     clone reaches its remote through an `upload-pack` that fails: the fetch is asked for, and the clone stays one that
     never fetched its ledgers."""
@@ -2053,7 +2053,10 @@ def test_ac321_an_unfetched_clone_is_stated_as_the_hook_states_it(world):
     world.git(fresh, "config", "remote.origin.uploadpack", "false")
     session = Mcp(world, fresh)
     try:
-        answer = assert_hint_carried(world, fresh, session, "DEC-1 and the ledger")
+        answer = json.loads(session.tool("hint", {"text": "DEC-1 and the ledger"})["content"][0]["text"])
+        told = {field: answer.pop(field) for field in ("found", "next")}  # the door's alone (AC-draft-41622a-1)
+        assert told["found"].startswith("a fetch that failed: ") and told["next"].startswith("to see what fails: "), told
+        assert answer == json.loads(cli_hint(world, fresh, "DEC-1 and the ledger"))
         assert (answer["items"], answer["partial_reason"], answer["missing"]) == (
             [], "unfetched", ["address", "name", "title", "near", "unresolved"]), answer
         context = json.loads(hook_hint(world, fresh, "DEC-1 and the ledger"))["hookSpecificOutput"]

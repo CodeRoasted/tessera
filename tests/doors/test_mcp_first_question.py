@@ -18,20 +18,24 @@ from support.firstquestion import (ADMITTED, BESIDE, CHECK_NETWORK, DOC, FORKED,
                                    ledger_refs, mirrored, moved_away, other_history, refusal, seeded, stopped,
                                    told_by_fetch, unseen)
 from support.mcp import Mcp
-from support.steered import FETCH, until
+from support.steered import FETCH, release, until
 from support.world import finished
 
 READ_ONLY = ("The door is read-only: it never writes; in a clone that cannot read its ledgers, a question waits, 20 s at "
              "most, while the engine fetches them from the clone's own remote. ")
 
 
+@pytest.fixture(autouse=True)
+def released(world):
+    """Whatever a test held is let go before its world stops its engines, a red's as a green's."""
+    yield
+    release(world)
+
+
 @pytest.fixture
 def fresh(world):
     """A fresh clone of the fixture's remote, what it reaches it through, and its engine's clock."""
-    made = cloned(world, seeded(world))
-    yield made
-    made[1].end()
-    made[2].end()
+    return cloned(world, seeded(world))
 
 
 def marks(clone) -> dict:
@@ -237,7 +241,6 @@ def test_a_remote_the_clone_does_not_have_is_refused_at_the_doors_start(world):
     assert in_shell(world, clone, "git remote rename origin upstream").returncode == 0
     stopped(world, clone)
     Door(world, clone, steered).served()
-    remote.end()
 
 
 def replaced(world, bare):
@@ -305,7 +308,6 @@ def test_a_ledger_this_clone_saw_and_the_remote_deleted_is_never_called_a_copy(w
     assert ran.returncode == 0, f"{push}: {ran.stderr}"
     door.refused_at_once()
     door.served()
-    remote.end()
 
 
 def test_a_ledger_set_back_to_its_parent_is_read_as_before(world, fresh):
@@ -443,4 +445,3 @@ def test_the_command_a_refusal_names_runs_from_the_folder_above(world):
                                           f"to see what fails: {command}; once it answers, ask again", long)
     ran = in_shell(world, clone.parent, command)
     assert ran.returncode != 0 and "missing.git" in ran.stderr, ran
-    remote.end()

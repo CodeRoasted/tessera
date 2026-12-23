@@ -31,6 +31,7 @@ from collections.abc import Callable
 from functools import cached_property
 from pathlib import Path
 
+from support.appending import APPEND
 from support.world import LAZY_FETCH_ENV, WAIT_SECONDS, World, alive, path_first, write_lf, write_sitecustomize
 from tessr.foundation.settings import IDLE_ENV
 
@@ -47,7 +48,7 @@ ENDED = re.compile(r"the session's fetch from (?P<remote>\S+): ended after (?P<s
 STARTED = re.compile(r"the session's fetch from (?P<remote>\S+): git started after (?P<seconds>\d+\.\d) s$", re.M)
 """The line it gains when git starts."""
 
-SHIM = r"""
+SHIM = APPEND + r"""
 import os as _os, sys as _sys
 _steer = _os.environ.get("TESSR_TEST_STEERED")
 if _steer and "tessr.engine.engine" in _sys.orig_argv and "--repo" in _sys.orig_argv:
@@ -75,11 +76,7 @@ if _steer:
             return ""
 
     def _line(name, text):
-        fd = _os.open(_path(name), _os.O_WRONLY | _os.O_CREAT | _os.O_APPEND, 0o600)
-        try:
-            _os.write(fd, (text + "\n").encode("utf-8", "replace"))
-        finally:
-            _os.close(fd)
+        _append(_path(name), text + "\n")
 
     def _now():
         try:
@@ -185,7 +182,7 @@ if _steer:
 
     def _kind(args):
         words = [str(word) for word in args]
-        if "update-ref" in words:
+        if "update-ref" in words or "for-each-ref" in words and any("refs/worktree/" in word for word in words):
             return "move"
         if "fetch" in words:
             return "move" if any(word.lstrip("+").startswith("refs/worktree/") for word in words) else "fetch"
@@ -282,6 +279,8 @@ sent = 0
 while head := exactly(child.stdout, 4):
     size = int(head, 16)
     data = head + (exactly(child.stdout, size - 4) if size > 4 else b"")
+    if b" refs/" in data:
+        open(os.path.join(where, f"listed-{{number}}"), "w").close()
     allowed(sent)
     sys.stdout.buffer.write(data)
     sys.stdout.buffer.flush()
@@ -343,6 +342,17 @@ class Remote:
         until(lambda: self.sent(connection) >= lines or self.gone(connection),
               f"{lines} pkt-lines sent to connection {connection}")
         assert self.sent(connection) >= lines, f"connection {connection} was cut after {self.sent(connection)} pkt-lines"
+
+    def listed(self, connection: int = 1) -> None:
+        """Hand `connection` what comes before the refs: it has read the remote's refs as they are now, and no more."""
+        done = self.where / f"listed-{connection}"
+        while not done.exists():
+            sent = self.sent(connection)
+            assert sent < 100, "the remote never listed its refs"
+            self.allow(sent + 1, connection)
+            before = time.monotonic()
+            while not done.exists() and time.monotonic() - before < 0.2:
+                time.sleep(LOOK_SECONDS)
 
     def sent(self, connection: int = 1) -> int:
         path = self.where / f"sent-{connection}"
@@ -481,7 +491,10 @@ class Steered:
             os.kill(pid, signal.SIGKILL)
         until(lambda: not alive(pid), "the killed engine's end")
 
-    def end(self) -> None:
-        """Every gate opened, so that the world can stop the engine."""
-        for gate in (FETCH, MOVE):
-            self.open(gate)
+
+def release(world: World) -> None:
+    """Every gate of the world's engines opened and every connection it holds ended, so that the world can stop them."""
+    for gate in (world.root / "steered").glob("*/*.gate"):
+        gate.unlink(missing_ok=True)
+    for remote in world.root.glob("*-remote/upload-pack.py"):
+        written(remote.with_name("end"), "")

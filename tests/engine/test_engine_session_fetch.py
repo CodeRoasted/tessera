@@ -17,7 +17,7 @@ import pytest
 from support.firstquestion import (REPLY_SECONDS, VIEW, Door, cloned, fetched, ledger_refs, moved_away,
                                    other_history, seeded, session_start, stopped, unseen)
 from support.firstquestion import DOC as LEDGER
-from support.steered import FETCH, MOVE, STARTED, Steered, until
+from support.steered import FETCH, MOVE, STARTED, Steered, release, until
 from support.world import alive, finished
 from tessr.foundation import notes
 
@@ -25,13 +25,17 @@ FETCHED, BY_ANOTHER = "the ledgers are fetched", "already fetched by another com
 DRAFT = ("mint", "doc", "A second note", "--json")
 
 
+@pytest.fixture(autouse=True)
+def released(world):
+    """Whatever a test held is let go before its world stops its engines, a red's as a green's."""
+    yield
+    release(world)
+
+
 @pytest.fixture
 def fresh(world):
     """A fresh clone of the fixture's remote, what it reaches it through, and its engine's clock."""
-    made = cloned(world, seeded(world))
-    yield made
-    made[1].end()
-    made[2].end()
+    return cloned(world, seeded(world))
 
 
 def begun(world, clone, remote, steered, connection: int = 1) -> None:
@@ -179,18 +183,21 @@ def test_an_engine_killed_during_the_transfer_or_before_the_move_leaves_nothing(
         assert engine.ended(1)[-1] == FETCHED
         assert ledger_refs(world, at) == expected
         assert fetching_refs(world, at) == ""
-    other.end()
 
 
 @pytest.mark.skipif(os.name == "nt", reason="on Windows the engine's Job object ends its git with it")
 def test_a_git_that_outlives_its_engine_changes_nothing_of_the_next_fetch(world, fresh):
+    """The remote's Ledger grants a number between the two fetches: what the first git brings is older."""
     clone, remote, steered = fresh
-    expected = whole(world, world.root / "remote.git")
+    bare = world.root / "remote.git"
     remote.hold(1)
     begun(world, clone, remote, steered)
-    remote.allow(3)
+    remote.listed(1)
     steered.kill()
     assert not remote.gone(1), "the git ended with its engine: the case proves nothing"
+    minted = world.tessr(world.clone(bare, "minter"), "mint", "doc", "A second note")
+    assert minted.code == 0, minted.err
+    expected = whole(world, bare)
     remote.hold(2)
     begun(world, clone, remote, steered, 2)
     steered.shut(MOVE)
@@ -229,7 +236,6 @@ def test_two_worktrees_of_one_clone_fetch_at_once(world, fresh, together):
     ledger = world.remote_refs(world.root / "remote.git")[LEDGER]
     for worktree in (clone, linked):
         assert ledger_refs(world, worktree)[VIEW + "doc"] == ledger
-    other.end()
 
 
 def test_an_engine_is_not_idle_while_it_fetches(world):

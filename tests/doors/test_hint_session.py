@@ -46,11 +46,6 @@ path = "docs/doc"
 FILES = {"docs/doc/DOC-1.md": "# DOC-1 — Notes\n\nA note.\n"}
 ADMITTED = REGISTRIES + '\n[mcp]\nclients = ["claude-code"]\n'
 """The fixture's configuration with the MCP door admitting Claude Code, for the door's clauses."""
-OFFLINE_SECONDS = 6.0
-"""How long the door's read in a clone whose remote does not answer may take (AC-560)."""
-HELD_SECONDS = 8.0
-"""How long the slow remote holds a command's fetch when the door's wait must end first: past the session fetch's 5 s
-deadline and `OFFLINE_SECONDS`."""
 HOOK_SECONDS = 60
 """How long a test waits for a hook to exit: a bound on a defect, never a condition of a pass."""
 DEADLINE_SECONDS = 1.0
@@ -283,8 +278,8 @@ def test_ac560_never_twice_never_in_local_mode(world):
 
 def test_ac560_a_failure_is_silent_and_said_by_the_hint(world):
     """With the remote failing the fetch, the session prints its note and notice and exits 0; the next prompt's answer
-    is `unfetched`, its line naming `tessr system fetch`. Within the pause, on the same engine, a session's start
-    queues nothing and prints nothing, and `tessr check` runs no fetch."""
+    is `unfetched`, its line naming `tessr system fetch`. What follows the failure on that engine is
+    AC-draft-41622a-2's (`tests/engine/test_engine_session_fetch.py`)."""
     clone, log = fresh(world, session_remote(world), mode="fail")
     assert printed(session(world, clone)[0], "a failing remote") == notes.fetching_output("origin")
     start = time.monotonic()
@@ -294,9 +289,6 @@ def test_ac560_a_failure_is_silent_and_said_by_the_hint(world):
     found = answer(world, clone)
     assert found["partial_reason"] == "unfetched", found
     assert "tessr system fetch" in world.tessr(clone, "system", "hint", PROMPT).out
-    assert printed(session(world, clone)[0], "a session within the pause") is None
-    world.tessr(clone, "check")
-    assert fetches(log) == 1, f"{fetches(log)} fetches: the pause queued another"
     assert ledger_refs(world, clone) == ""
 
 
@@ -366,90 +358,6 @@ def test_ac560_a_read_row_sent_again_queues_one_fetch(world):
         if row.cls != READ:
             refused = door.request(row.method, row.path, {})
             assert refused[1]["error"]["code"] == "E-HINT-READONLY", (row, refused)
-
-
-def test_ac560_a_resent_request_queues_no_second_fetch_of_a_failing_remote(world):
-    """Sent again while a fetch the remote holds, then fails, is running, `POST /v1/session` answers `queued` and
-    queues no second fetch: the remote is asked once, and the failure's pause answers `null` after it."""
-    clone, log = fresh(world, session_remote(world), mode="slow-fail")
-    door = Client(clone, {DOOR_HEADER: HINT_DOOR})
-    assert door.request("POST", "/v1/session", {})[1].get("fetch") == "queued"
-    assert door.request("POST", "/v1/session", {})[1].get("fetch") == "queued"
-    start = time.monotonic()
-    while door.request("POST", "/v1/session", {})[1].get("fetch") is not None:
-        assert time.monotonic() - start < WAIT_SECONDS, "still queued after the fetch failed"
-        time.sleep(0.05)
-    assert fetches(log) == 1, f"{fetches(log)} fetches"
-
-
-def test_ac560_a_remote_serving_no_ledger_is_asked_once_per_engine(world):
-    """A clone of `mirror`, which holds no ledger: the fetch succeeds and brings none, so the clone stays `unfetched`;
-    the next session's start on the same engine queues nothing, and one on a new engine asks again, once."""
-    mirror = world.root / "mirror.git"
-    world.git(world.root, "clone", "-q", "--bare", str(session_remote(world)), str(mirror))
-    for ref in world.git(mirror, "for-each-ref", "--format=%(refname)", "refs/tessera/").splitlines():
-        world.git(mirror, "update-ref", "-d", ref)
-    clone, log = fresh(world, mirror)
-    assert printed(session(world, clone)[0], "a remote with no ledger") == notes.fetching_output("origin")
-    door = Client(clone, {DOOR_HEADER: HINT_DOOR})
-    start = time.monotonic()
-    while fetches(log) == 0 or door.request("POST", "/v1/session", {})[1].get("fetch") is not None:
-        assert time.monotonic() - start < WAIT_SECONDS, "the fetch never ended"
-        time.sleep(0.05)
-    assert (fetches(log), ledger_refs(world, clone)) == (1, "")
-    assert printed(session(world, clone)[0], "the same engine") is None
-    assert world.tessr(clone, "system", "engine", "stop").code == 0
-    assert printed(session(world, clone)[0], "a new engine") == notes.fetching_output("origin")
-
-
-def test_ac560_a_fetch_queued_behind_a_commands_fetch_fetches_nothing(world):
-    """A session's fetch queued while `tessr system fetch` holds the serial queue finds the ledgers fetched when it
-    starts, and fetches nothing: the remote is asked what `tessr system fetch` asks alone."""
-    remote = session_remote(world)
-    alone, alone_log = fresh(world, remote, "alone")
-    assert world.tessr(alone, "system", "fetch").code == 0
-    clone, log = fresh(world, remote, mode="slow")
-    command = subprocess.Popen([sys.executable, "-m", "tessr", "system", "fetch"], cwd=clone, env=world.env,
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    try:
-        start = time.monotonic()
-        while fetches(log) == 0:
-            assert time.monotonic() - start < WAIT_SECONDS, "tessr system fetch never reached the remote"
-            time.sleep(0.05)
-        door = Client(clone, {DOOR_HEADER: HINT_DOOR})
-        assert door.request("POST", "/v1/session", {})[1].get("fetch") == "queued"
-    finally:
-        assert command.wait(HOOK_SECONDS) == 0
-    start = time.monotonic()
-    while door.request("POST", "/v1/session", {})[1].get("fetch") is not None:
-        assert time.monotonic() - start < WAIT_SECONDS, "the session's fetch never ended"
-        time.sleep(0.05)
-    assert fetches(log) == fetches(alone_log), f"{fetches(log)} fetches against {fetches(alone_log)} for the command"
-
-
-def test_ac560_a_pause_started_while_the_fetch_is_queued_answers_queued(world):
-    """A `tessr check` whose lazy fetch the remote holds, then fails, is running when the session asks: the session's
-    fetch is queued behind it, and once the check's failure has started the lazy fetch's pause, a request sent again
-    still answers `queued`, the fetch queued before the pause running after it."""
-    clone, log = fresh(world, session_remote(world), mode="slow-fail")
-    command = subprocess.Popen([sys.executable, "-m", "tessr", "check"], cwd=clone, env=world.env,
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    try:
-        start = time.monotonic()
-        while fetches(log) == 0:
-            assert time.monotonic() - start < WAIT_SECONDS, "tessr check never reached the remote"
-            time.sleep(0.05)
-        door = Client(clone, {DOOR_HEADER: HINT_DOOR})
-        assert door.request("POST", "/v1/session", {})[1].get("fetch") == "queued"
-    finally:
-        command.wait(HOOK_SECONDS)
-    resent = door.request("POST", "/v1/session", {})
-    assert resent[1].get("fetch") == "queued", resent
-    start = time.monotonic()
-    while door.request("POST", "/v1/session", {})[1].get("fetch") is not None:
-        assert time.monotonic() - start < WAIT_SECONDS, "the session's fetch never ended"
-        time.sleep(0.05)
-    assert fetches(log) == 2, f"{fetches(log)} fetches"
 
 
 def test_the_session_door_names_its_clone_and_waits_on_no_engine_past_its_deadline(world, monkeypatch):
@@ -542,12 +450,12 @@ def briefed(result: dict) -> dict:
 
 
 def refused_offline(result: dict) -> None:
-    """A door's `brief` of `DOC-1` refused as a clone that never fetched its ledgers is: `E-CHECK-LEDGER` at the Ledger,
-    its `next:` the fetch, then the read as sent."""
+    """A door's `brief` of `DOC-1` refused as a clone whose fetch failed is (AC-draft-41622a-1)."""
     text = result["content"][0]["text"]
     assert result.get("isError") is True, text
-    assert text.startswith("tessr: error[E-CHECK-LEDGER]: refs/tessera/alloc/doc: "), text
-    assert text.rstrip("\n").splitlines()[-1].strip() == "next: tessr system fetch && tessr brief DOC-1", text
+    assert text.startswith("tessr: error[E-CHECK-LEDGER]: refs/tessera/alloc: "), text
+    assert text.rstrip("\n").splitlines()[-1].strip() == (
+        "next: to see what fails: git ls-remote origin; once it answers, ask again"), text
 
 
 def test_ac560_the_mcp_doors_first_read_waits_for_the_sessions_fetch(world):
@@ -580,22 +488,6 @@ def test_ac560_the_mcp_doors_first_read_waits_for_the_sessions_fetch(world):
     assert door.close() == 0
 
 
-def test_ac560_the_mcp_door_offline_refuses_within_six_seconds_and_asks_once(world):
-    """The fresh clone's remote set to a path that holds no repository: the door's `brief` answers within 6 s,
-    `E-CHECK-LEDGER` with the fetch, then the read, as its `next:`; a second `brief` within 60 s runs no git fetch."""
-    clone, log = fresh(world, session_remote(world, ADMITTED))
-    world.git(clone, "remote", "set-url", "origin", str(world.root / "missing.git"))
-    door = Mcp(world, clone)
-    start = time.monotonic()
-    refused_offline(door.tool("brief", BRIEF["arguments"]))
-    took = time.monotonic() - start
-    assert took < OFFLINE_SECONDS, f"the offline read answered {took:.2f} s in"
-    assert fetches(log) == 1, f"{fetches(log)} fetches"
-    refused_offline(door.tool("brief", BRIEF["arguments"]))
-    assert fetches(log) == 1, f"the second read within the pause fetched: {fetches(log)} fetches"
-    assert door.close() == 0
-
-
 def test_ac560_a_running_door_follows_a_fetch_made_elsewhere(world):
     """With the door's fetch failed as offline, and the remote restored, `tessr system fetch` run in a shell makes the
     same door's next `brief` answer the entry, the door and the engine not restarted."""
@@ -611,28 +503,4 @@ def test_ac560_a_running_door_follows_a_fetch_made_elsewhere(world):
     assert briefed(door.tool("brief", BRIEF["arguments"]))["node"]["address"] == "DOC-1"
     assert door.proc.poll() is None, "the door was restarted"
     assert json.loads((clone / ".git/tessera/engine.json").read_text("utf-8"))["pid"] == pid, "another engine answered"
-    assert door.close() == 0
-
-
-def test_ac560_the_mcp_doors_wait_ends_at_the_session_fetchs_deadline(world):
-    """While `tessr system fetch` holds the serial queue, its fetch held by the remote past the session fetch's 5 s
-    deadline, the door's `brief` waits for the session's fetch queued behind it no longer than that deadline: it answers
-    within 6 s, refused as a clone that never fetched its ledgers, before the command's fetch has ended."""
-    clone, log = fresh(world, session_remote(world, ADMITTED), mode="slow", seconds=HELD_SECONDS)
-    door = Mcp(world, clone)
-    command = subprocess.Popen([sys.executable, "-m", "tessr", "system", "fetch"], cwd=clone, env=world.env,
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    try:
-        start = time.monotonic()
-        while fetches(log) == 0:
-            assert time.monotonic() - start < WAIT_SECONDS, "tessr system fetch never reached the remote"
-            time.sleep(0.05)
-        start = time.monotonic()
-        result = door.tool("brief", BRIEF["arguments"])
-        took = time.monotonic() - start
-        assert command.poll() is None, "the command's fetch ended before the door answered"
-    finally:
-        assert command.wait(HOOK_SECONDS) == 0
-    refused_offline(result)
-    assert took < OFFLINE_SECONDS, f"the door waited {took:.2f} s, past the session fetch's deadline"
     assert door.close() == 0
