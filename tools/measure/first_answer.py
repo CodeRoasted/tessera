@@ -23,7 +23,10 @@ process alone, the span of the session's Ledger fetch (`Service.session_fetch`),
 - `warm`: the second `brief`, from its request to its reply;
 - `workers`.
 
-The first `brief` must answer without `isError`; a run whose answer refused stops the instrument, naming it."""
+The first `brief` must answer without `isError`; a run whose answer refused stops the instrument, naming it. One refusal
+is no defect: ADR-22.2.5 bounds the session's fetch, and the read that waits for it, by one deadline counted from its
+queuing, and refuses the read when it passes. The engine records that deadline and the span of git's own fetch, so the
+instrument tells that refusal (`FetchSpent`: the machine or the remote was too slow to be measured) from every other."""
 
 from __future__ import annotations
 
@@ -80,7 +83,44 @@ if _trace and "tessr.engine.engine" in sys.orig_argv:
         if getattr(_module, "citation_table", None) is _table:
             _module.citation_table = _wrapped
     _service.Service.session_fetch = _spanned("fetch", _service.Service.session_fetch)
+    from tessr.foundation import gitio as _gitio
+    _gitio.Git.run_within = _spanned("git fetch", _gitio.Git.run_within)
+    _asked = _service.Service.session_asked
+
+    def _asking(self):
+        answer = _asked(self)
+        if answer[1]:
+            wall = time.time()  # read first: a thread held between the two clocks gives an earlier deadline, never later
+            _log(("deadline", wall + self._session_deadline - time.monotonic(), 0.0))
+        return answer
+    _service.Service.session_asked = _asking
 '''
+CLOCK_STEP = 0.05
+"""How far two readings of one instant may stand apart, in seconds: three steps of Windows' 15.6 ms clock. It is
+allowed for in comparing instants already recorded, and lengthens no wait."""
+
+
+class FetchSpent(SystemExit):
+    """The first `brief` refused once the session's fetch had passed its own deadline, as ADR-22.2.5 has it: nothing was
+    measured, and nothing is wrong."""
+
+
+def fetch_spent(rows: list[list], refused: float) -> bool:
+    """Whether a first `brief` refused at `refused` was refused because the session's fetch passed its deadline, by the
+    engine's trace: the fetch was queued, the refusal came no sooner than its deadline, and it had not ended before it.
+    False for a fetch that ended in time, failed or not, and for a wait that ended early."""
+    deadlines = [start for name, start, _ in rows if name == "deadline"]
+    if not deadlines:
+        return False
+    passed = max(deadlines) - CLOCK_STEP
+    return refused >= passed and all(end >= passed for name, _, end in rows if name == "fetch")
+
+
+def spans(rows: list[list], since: float) -> str:
+    """The deadline, the session's fetch and git's own fetch inside it, in seconds from `since`, for a refusal's text."""
+    told = [f"{name} {start - since:.2f}" + (f" to {end - since:.2f}" if name != "deadline" else "")
+            for name, start, end in rows if name in ("deadline", "fetch", "git fetch")]
+    return "; ".join(told) or "no fetch queued"
 
 
 def initialize() -> dict:
@@ -130,18 +170,22 @@ def run(src: Path, url: str, commit: str, address: str, scratch: Path) -> dict:
         send(brief(1, address))
         first = json.loads(door.stdout.readline())
         answered = time.time()
-        if first.get("result", {}).get("isError") or "error" in first:
-            raise SystemExit(f"the first brief of {address} refused: {json.dumps(first)[:2000]}")
-        asked = time.time()
-        send(brief(2, address))
-        door.stdout.readline()
-        warm = time.time() - asked
+        refused = bool(first.get("result", {}).get("isError") or "error" in first)
+        if not refused:
+            asked = time.time()
+            send(brief(2, address))
+            door.stdout.readline()
+            warm = time.time() - asked
     finally:
         door.stdin.close()
         door.wait(60)
         subprocess.run([sys.executable, "-m", "tessr", "system", "engine", "stop"], cwd=clone, env=env,
                        capture_output=True)
-    rows = [json.loads(line) for line in trace.read_text("utf-8").splitlines()]
+    rows = [json.loads(line) for line in trace.read_text("utf-8").splitlines()] if trace.exists() else []
+    if refused:
+        said = (f"the first brief of {address} refused {answered - spawned:.2f} s after the spawn: "
+                f"{json.dumps(first)[:2000]}; seconds from the spawn: {spans(rows, spawned)}")
+        raise FetchSpent(said) if fetch_spent(rows, answered) else SystemExit(said)
     fetches = [(start, end) for name, start, end in rows if name == "fetch"]
     tables = [(start, end) for name, start, end in rows if name == "table"]
     workers = int(next((start for name, start, _ in rows if name == "workers"), 0))
