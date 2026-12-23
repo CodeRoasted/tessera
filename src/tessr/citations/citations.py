@@ -156,21 +156,28 @@ def _alternatives(prefixes: Collection[str]) -> str:
     return "|".join(re.escape(prefix) for prefix in sorted(prefixes, key=lambda p: (-len(p), p)))
 
 
-def token_pattern(prefixes: Collection[str], relaxed: Collection[str]) -> re.Pattern[str]:
+def _after(own: str | None) -> str:
+    """What stands before a local token: never `::`, but after `own`, the repository's own scope, given (ADR-33.2.2)."""
+    if own is None:
+        return "(?<!::)"
+    return rf"(?:(?<!::)|(?<=[^A-Za-z0-9_-]{own}::)|(?<=^{own}::))"
+
+
+def token_pattern(prefixes: Collection[str], relaxed: Collection[str], own: str | None = None) -> re.Pattern[str]:
     """A local Citation's token: a prefix of `prefixes`, a dash and a number, never right after `::`, where it
-    is the Address of a foreign Citation (ADR-33.2.2). The number has no leading zero, but in a prefix of `relaxed`,
+    is the Address of a foreign Citation, unless its scope is `own` (`_after`). The number has no leading zero, but in a prefix of `relaxed`,
     read under the cite policy `relaxed` (ADR-7.2), where it is any run of digits holding one other than `0`."""
     strict = [prefix for prefix in prefixes if prefix not in relaxed]
     loose = [prefix for prefix in prefixes if prefix in relaxed]
     numbers = [rf"(?:{_alternatives(strict)})-(?:draft-[0-9a-f]{{6}}-)?[1-9][0-9]*"] if strict else []
     if loose:
         numbers.append(rf"(?:{_alternatives(loose)})-(?:draft-[0-9a-f]{{6}}-[1-9][0-9]*|0*[1-9][0-9]*)")
-    return re.compile(rf"(?<![A-Za-z0-9_-])(?<!::)(?:{'|'.join(numbers) or '(?!)'})")
+    return re.compile(rf"(?<![A-Za-z0-9_-]){_after(own)}(?:{'|'.join(numbers) or '(?!)'})")
 
 
-def padded_pattern(prefixes: Collection[str]) -> re.Pattern[str]:
+def padded_pattern(prefixes: Collection[str], own: str | None = None) -> re.Pattern[str]:
     """A zero-padded lookalike of a prefix of `prefixes`: read under the cite policy `strict` alone."""
-    return re.compile(rf"(?<![A-Za-z0-9_-])(?<!::)(?:{_alternatives(prefixes) or '(?!)'})-0+[1-9][0-9]*")
+    return re.compile(rf"(?<![A-Za-z0-9_-]){_after(own)}(?:{_alternatives(prefixes) or '(?!)'})-0+[1-9][0-9]*")
 
 
 FOREIGN = re.compile(rf"(?<![A-Za-z0-9_-])({SCOPE})::([A-Z][A-Z0-9]{{0,7}}-0*[1-9][0-9]*)")
@@ -929,13 +936,13 @@ def listing(git: Git, tree) -> dict[str, str]:
 
 
 def untracked_citations(git: Git, prefixes: list[str], relaxed: Collection[str], exclude: Callable[[str], bool],
-                        scoped: Collection[str]) -> list[Citation]:
+                        scoped: Collection[str], own: str | None = None) -> list[Citation]:
     """The citations of the working tree's untracked, not ignored text files (`ls-files -o --exclude-standard`)
     outside the scope, `.tessera/`, `exclude` and `scoped` (the untracked candidates a citation table already read),
     each file read as the scope reads a tracked one: markdown code and a link's destination hold none, a
     binary file (a NUL in its first 8 000 bytes) is skipped. A rewrite that must reach every file not yet added
     (`sync`'s) reads these beside the table."""
-    pattern = token_pattern(prefixes, relaxed)
+    pattern = token_pattern(prefixes, relaxed, own)
     root = Path(git.worktree)
     out: list[Citation] = []
     for raw in git.check("ls-files", "-z", "-o", "--exclude-standard").stdout.split(b"\0"):
@@ -1181,8 +1188,8 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     parsed again. `between`, when given, runs before each file scanned: the Prompt hint's background build pauses there
     while a hint is answered (ADR-22.2.4)."""
     prefixes, exclude, slugs, relaxed = state.prefixes(), state.citation_excluded, state.slugs, state.relaxed()
-    pattern = token_pattern([*prefixes, *former], relaxed)
-    padded = padded_pattern([prefix for prefix in prefixes if prefix not in relaxed])
+    pattern = token_pattern([*prefixes, *former], relaxed, state.scope)
+    padded = padded_pattern([prefix for prefix in prefixes if prefix not in relaxed], state.scope)
     every = listing(git, tree)
     if tree.proposed is not None and not tree.proposed.startswith(TESSERA_DIR):
         every.setdefault(tree.proposed, "")
@@ -1209,7 +1216,7 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
 
     def key(path: str) -> dict[str, Any]:
         out = {"prefixes": sorted(prefixes), "object": blobs[path], "markdown": path.endswith(".md"), "slugs": slugs,
-               "relaxed": relaxed}
+               "relaxed": relaxed, "own": state.scope}
         return {**out, "former": sorted(former)} if former else out
 
     records: dict[str, dict[str, list[list]]] = {}
@@ -1281,6 +1288,7 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     links: list[Link] = []
     found: list[Conflict] = []
     foreign: list[ForeignCitation] = []
+    owned: list[Citation] = []
     body = {path: record["body"] for path, record in records.items() if "body" in record}
     git_line: dict[tuple[str, int], int] = {}
     for path in sorted(records, key=lambda name: name.encode("utf-8", "surrogateescape")):
@@ -1295,9 +1303,12 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
             if scope != state.scope:
                 foreign.append(foreign_cited(path, line, start, end, scope, token))
             elif pattern.fullmatch(token.split(".", 1)[0]):
-                citations.append(cited(path, line, start + len(scope) + 2, end, token))
+                owned.append(cited(path, line, start + len(scope) + 2, end, token))
         links.extend(Link(path, *fields) for fields in records[path]["links"])
         found.extend(Conflict(path, *lines) for lines in records[path]["conflicts"])
+    if owned:  # the scan of local tokens reads all of them but those of link destinations
+        read_once = set(citations)
+        citations += [citation for citation in owned if citation not in read_once]
     citations.sort(key=lambda citation: (citation.path.encode("utf-8", "surrogateescape"), citation.line,
                                          citation.start))
     written: list[Citation] = []

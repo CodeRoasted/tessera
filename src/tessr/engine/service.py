@@ -6633,7 +6633,7 @@ class Service:
                                self._judge(state, self._view(state), tree), former)
         scanned = [*table.citations, *table.former,
                    *untracked_citations(self.git, [*state.prefixes(), *former], state.relaxed(),
-                                        state.citation_excluded, table.untracked)]
+                                        state.citation_excluded, table.untracked, state.scope)]
         return [citation for citation in scanned
                 if state.as_declared(citation.address.split(".", 1)[0]) in ids
                 and not state.in_history(citation.path)]
