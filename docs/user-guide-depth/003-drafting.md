@@ -163,9 +163,11 @@ this order:
 
 1. each grant in the order sync would make it, with the final id it would get against the heads it read;
 2. every Citation and link it would rewrite;
-3. each drafted act it would record;
-4. the ledger heads it read;
-5. a digest of the plan and of those heads.
+3. each drafted name it would bind, `would bind "<name>" to <id>`, and in a tree that drafts, before them, the
+   successor of each drafted rename;
+4. each drafted act it would record;
+5. the ledger heads it read;
+6. a digest of the plan and of those heads.
 
 The plan also adds the numbers the Default branch states above the ledgers with no grant, and the adoption that
 claims them (`tessr explain UC-4.7`). A Ledger head on the remote behind your clone's High-water mark is refused as
