@@ -780,9 +780,8 @@ discover it at merge.
     takes its number from each entry whose document states none: tessr ledger reset adr --floor <a number above it>
     --plan.` The head put back is this clone's mark. The run has first moved it to the head that its view held, where
     that one descends from it (rule 2), since git's own fetch moves the view and no mark. A view on another history is
-    not put back. Where git pruned the mark's commit, the head is the view's,
-    unless its counter is below the one the mark records: then nothing is put back, and the way on is the reset with
-    `--floor`.
+    not put back. Where git pruned the mark's commit, nothing is put back and nothing is asked: the refusal
+    names `tessr ledger reset <key> --plan --floor <a number above the last one given>`.
 
     On `y`, each head is pushed as it stands, only where the ref is still absent, and judged by its read-back: the same
     commits and the same numbers, no reset. The run prints `put back ledger adr at <12 hex>` and goes on. On any other
@@ -1120,7 +1119,7 @@ discover it at merge.
   - **A number that no row and no floor holds, below the counter**, as after a reset with a `--floor`. A file written
     by hand that states it is adopted under it, though another document may have had it. The reset's plan says `not
     listed: any entry given after` its last number: until those documents have landed, adopt no file that states a
-    number between that one and the floor.
+    number from the one after it to the floor.
   - **A Ledger published from Local mode whose publication this clone never saw land** (its read-back failed, or git's
     own fetch pruned the view beside a ref an older `tessr` left), then deleted on the remote. It still waits, so it
     is published with no question. After a publication that ended `E-ALLOC-REMOTE`, run `tessr system fetch` before
@@ -1128,9 +1127,11 @@ discover it at merge.
   - **An adoption killed between its push and that release**, right after a purge or a clear was undone (section 2,
     *The remote's record counts*). The file stays bound to a number another document may have. Where `tessr adopt`
     ended with no number printed, ask everyone who minted before you cite what `tessr resolve` says of that file.
-  - **A clone put back from a backup** forgot each grant it saw since. It refuses no Ledger that lost one, and its
-    mint gives the number again. Before you mint in it, run `tessr system fetch` in a clone that was not put back:
-    refused `E-ALLOC-REGRESSION` there, the Ledger lost a grant, and that refusal's `next:` repairs it.
+  - **A clone put back from a backup** forgot each grant it saw since, and so does one whose marks were rebuilt,
+    `tessr system fetch --rebuild-marks`, after git's own fetch brought the damaged Ledger to its view. It refuses no
+    Ledger that lost one, and its mint gives the number again. Before you mint in it, run `tessr system fetch` in a
+    clone that was neither put back nor rebuilt: refused `E-ALLOC-REGRESSION` there, the Ledger lost a grant, and that
+    refusal's `next:` repairs it.
   - **A copy that holds `refs/tessera/` too**, as `git clone --mirror` makes it. Both hold the same bytes, so to every
     reader each is the repository itself, and each grants the next number.
   - **A clone set to a fork, whose user pushes the Ledger there** as if it had been deleted: git keeps no trace of the
@@ -1160,7 +1161,9 @@ discover it at merge.
   - **Two drafts of one Provisional id that once had one title**, one of them retitled before the first validation.
     The earlier title still matches, so both get `DEC-1`; where both were retitled first, the second gets `DEC-2`. The
     validation's plan names the number: where another document has it already, draft yours again with `tessr mint
-    --provisional`, and delete the first draft.
+    --provisional`, and delete the first draft. Before the validation, change each Citation of the first draft's id to
+    the new one: one left in the tree is `E-CITE-PROVISIONAL`, which refuses the validation, and its `next:`, `tessr
+    sync`, can only rewrite it to `DEC-1`, the other document's.
   - **`tessr relink`, given to another document.** The command says that the Entry is now that file, and records it.
     With `--now` it is recorded at once, for an Entry that has not landed too. `tessr` prints it alone only for a file
     that git shows to be the Entry's, that states the number of an unbound Entry, or that has the recorded title in the

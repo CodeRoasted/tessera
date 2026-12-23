@@ -15644,7 +15644,10 @@ No ref of the remote moves, and no file is written.
   byte-unchanged. So it does in a tree that drafts. In B, once git's own fetch brought `S` before the deletion and no
   command read it, the question names `ADR-7`, and `y` puts back `S`. There, `tessr system fetch`, and `tessr setup
   converge` with no terminal, are refused and leave the mark of B at `S`. Where the view of B holds a head of another
-  history instead, the question names the last number of B's mark, `ADR-5`, and `y` puts back that mark.
+  history instead, the question names the last number of B's mark, `ADR-5`, and `y` puts back that mark. Where git
+  pruned the commit of B's mark, `tessr setup converge` asks nothing at a terminal and moves no ref: it is refused
+  `E-ALLOC-REGRESSION`, its `next:` naming `tessr ledger reset adr --plan --floor <a number above the last one
+  given>`.
 - **The clone that saw the most is gone.** With A lost, in B, `tessr ledger reset adr --floor 40 --plan`, then the apply
   it prints with its digest, exits 0, and the next mint gives `ADR-41`. An Entry whose document states its number stays
   bound. In a Registry `wip`, a table keyed by its text, the plan lists each row as released, and its Citation is then
