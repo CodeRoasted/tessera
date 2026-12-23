@@ -109,8 +109,6 @@ def test_with_one_letter_changed_before_its_adoption_it_is_new_unless_it_stands_
 
 def test_with_no_ledger_the_number_alone_makes_an_entry_old(world):
     # refs: AC-draft-26e73e-2
-    """`a.md` and `loose.md` are deleted first: with no Ledger, `check` judges no tree that holds a candidate whose name
-    states no number (`E-CHECK-LEDGER`)."""
     notes = notes_at_b(world)
     notes.delete("a")
     notes.delete("loose")
@@ -118,6 +116,16 @@ def test_with_no_ledger_the_number_alone_makes_an_entry_old(world):
     for size in (600, 601):
         notes.land("NOTE-1", doc("one", size, take=1))
         notes.judged("NOTE-1", ONE, "default")
+
+
+@pytest.mark.parametrize("left", ["a", "loose"])
+def test_with_no_ledger_a_file_whose_name_states_no_number_stops_the_check(world, left):
+    # refs: AC-draft-26e73e-2
+    notes = notes_at_b(world)
+    notes.delete("loose" if left == "a" else "a")
+    notes.without_ledger()
+    result = world.tessr(notes.repo, "check", "--tree", "default")
+    assert result.code == 2 and "error[E-CHECK-LEDGER]" in result.err, (result.code, result.out, result.err)
 
 
 # -- Old by its number -----------------------------------------------------------------------------------------------

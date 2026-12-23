@@ -427,6 +427,144 @@ def test_ac28_a_two_step_move_is_noticed_on_its_branch_and_bound_once_sync_write
     assert world.tessr(fast, "check", "--tree", "HEAD").code == 0, "a fast-forward keeps each commit's move"
 
 
+# -- moved to a name main still holds ---------------------------------------------------------------------------------
+
+OTHER_TEXT = "# Other\n\nA document of its own, beside the first decision, with no line of that one.\n"
+HELD_NOTICE = ["tessr: notice[move]: branch refactor moves DEC-1 to a name main still holds: a merge or a squash will "
+               "not follow it until tessr sync writes its relink line", "  next: tessr sync"]
+EDIT_NOTICE = ["tessr: notice[move]: branch refactor moves and edits DEC-1: a merge or a squash will not follow it "
+               "until tessr sync writes its relink line", "  next: tessr sync"]
+HELD_LINE = f"relink\tDEC-1\t{OTHER}\n"
+
+
+def beside_other(world) -> Path:
+    """A clone of the fixture whose `main` also holds `docs/adr/other.md`, which is no Entry."""
+    _, a = landed(world)
+    write_lf(a / OTHER, OTHER_TEXT)
+    world.commit_all(a, "other.md")
+    world.git(a, "push", "-q", "origin", "main")
+    world.git(a, "fetch", "-q", "origin", *VIEW)
+    return a
+
+
+def moved_onto_other(world, a: Path, drafting: bool = False) -> None:
+    """On `refactor`: `other.md` deleted in one commit, `old.md` moved there, unedited, in the next."""
+    world.git(a, "checkout", "-q", "-b", "refactor")
+    if drafting:
+        started = world.tessr(a, "draft", "start")
+        assert started.code == 0, started.err
+        world.commit_all(a, "Draft every act")
+    world.git(a, "rm", "-q", OTHER)
+    world.git(a, "commit", "-q", "-m", "other.md deleted")
+    world.git(a, "mv", OLD, OTHER)
+    world.git(a, "commit", "-q", "-m", "old.md moved to other.md")
+
+
+def move_notices(world, a: Path) -> tuple[list[str], list[dict]]:
+    """The move notices of `check --tree staged`, which exits 0: their lines, each with the line below it, and the
+    items of `"unfollowed"`."""
+    text, told = (world.tessr(a, "check", "--tree", "staged", *flags) for flags in ((), ("--json",)))
+    assert (text.code, told.code) == (0, 0), text.out + text.err
+    lines = text.out.splitlines()
+    found = [line for index, line in enumerate(lines) if line.startswith("tessr: notice[move]")
+             for line in lines[index:index + 2]]
+    return found, told.json().get("unfollowed", [])
+
+
+def lands_by(world, a: Path, how: str) -> None:
+    """`refactor` landed on this clone's `main`; by a rebase, after a commit of `main`'s own."""
+    if how == "rebase":
+        world.git(a, "checkout", "-q", "main")
+        write_lf(a / "docs/beside.md", "# Beside\n")
+        world.commit_all(a, "a commit of main's own")
+        world.git(a, "checkout", "-q", "refactor")
+        world.git(a, "rebase", "-q", "main")
+    land(world, a, "refactor", "ff" if how == "rebase" else how)
+
+
+def test_a_move_to_a_name_main_still_holds_is_noticed_in_its_own_words(world):
+    # refs: AC-28
+    a = beside_other(world)
+    moved_onto_other(world, a)
+    assert move_notices(world, a) == (HELD_NOTICE, [{"id": "DEC-1", "path": OTHER, "held": True}])
+
+
+def test_sync_writes_the_line_of_a_move_to_a_name_main_still_holds_and_the_notice_goes(world):
+    # refs: AC-28
+    a = beside_other(world)
+    moved_onto_other(world, a)
+    plan = world.tessr(a, "sync", "--plan")
+    assert f"would relink DEC-1 {OTHER}" in plan.out.splitlines(), plan.out + plan.err
+    synced = world.tessr(a, "sync")
+    assert f"relinked DEC-1 {OTHER} (line in .tessera/moves)" in synced.out.splitlines(), synced.out + synced.err
+    assert moves_of(a) == HELD_LINE
+    world.git(a, "add", MOVES)
+    assert move_notices(world, a) == ([], [])
+
+
+@pytest.mark.parametrize("how", ["merge", "squash"])
+@pytest.mark.parametrize("line", ["sync", "validation"])
+def test_a_move_to_a_name_main_still_holds_lands_bound_once_its_line_is_written(world, line, how):
+    # refs: AC-28
+    """`tessr sync` as the notice's `next:` names it, or the validation of a branch that drafts, and its files
+    committed: nothing else is done before the landing."""
+    a = beside_other(world)
+    moved_onto_other(world, a, drafting=line == "validation")
+    written = world.tessr(a, *(("sync",) if line == "sync" else ("draft", "stop")))
+    assert written.code == 0, written.out + written.err
+    world.git(a, "add", "-A")
+    world.git(a, "commit", "-q", "--allow-empty", "-m", "what the command wrote")
+    assert move_notices(world, a) == ([], [])
+    lands_by(world, a, how)
+    assert findings(world, a, "default") == [], f"{line}, then a {how}: DEC-1 is bound at other.md"
+    assert resolved(world, a, "DEC-1", "default") == ("relinked", OTHER)
+
+
+@pytest.mark.parametrize("how, bound", [("merge", False), ("squash", False), ("ff", True), ("rebase", True)])
+def test_with_no_line_a_move_to_a_name_main_still_holds_lands_bound_only_commit_by_commit(world, how, bound):
+    # refs: AC-28
+    a = beside_other(world)
+    moved_onto_other(world, a)
+    lands_by(world, a, how)
+    unbound = [code for code, _ in findings(world, a, "default") if code == "E-ENTRY-UNBOUND"]
+    assert unbound == ([] if bound else ["E-ENTRY-UNBOUND"])
+    if bound:
+        assert resolved(world, a, "DEC-1", "default")[1] == OTHER
+
+
+def test_a_plain_rename_to_a_free_name_gets_no_notice_and_no_line(world):
+    # refs: AC-28
+    """The branch deletes `other.md`, which `main` holds: it is not the name the Entry takes."""
+    a = beside_other(world)
+    world.git(a, "checkout", "-q", "-b", "refactor")
+    world.git(a, "rm", "-q", OTHER)
+    world.git(a, "mv", OLD, NEW)
+    world.git(a, "commit", "-q", "-m", "old.md moved to new.md, other.md deleted")
+    assert move_notices(world, a) == ([], [])
+    synced = world.tessr(a, "sync")
+    assert (synced.code, moves_of(a)) == (0, None), synced.out + synced.err
+
+
+@pytest.mark.parametrize("target", [NEW, OTHER], ids=["free-name", "held-name"])
+def test_a_move_with_an_edit_keeps_its_own_words(world, target):
+    # refs: AC-28
+    a = beside_other(world)
+    if target == OTHER:
+        moved_onto_other(world, a)
+    else:
+        world.git(a, "checkout", "-q", "-b", "refactor")
+        world.git(a, "rm", "-q", OTHER)
+        world.git(a, "mv", OLD, NEW)
+        world.git(a, "commit", "-q", "-m", "old.md moved to new.md, other.md deleted")
+    with (a / target).open("a", encoding="utf-8", newline="\n") as file:
+        file.write(EDIT)
+    world.commit_all(a, "edit")
+    lines, items = move_notices(world, a)
+    assert (lines, [(item["id"], item["path"]) for item in items]) == (EDIT_NOTICE, [("DEC-1", target)])
+    if target == NEW:
+        assert "held" not in items[0], items
+
+
 # -- left pending by an earlier build --------------------------------------------------------------------------------
 
 def test_ac28_an_entry_recorded_at_a_file_main_never_held_is_pending_until_relinked_on_main(world):
