@@ -1,7 +1,8 @@
 # UG-9 — Moving, replacing and ending a document
 
-A number, once given, belongs to its document for good. You can rename the file, replace the document or end it, and
-the number is never given to another. This chapter says how to do each without breaking what cites it.
+A number, once given, belongs to its document. You can rename the file, replace the document or end it, and the number
+is never given to another, unless your team moves the Horizon past it (UG-18.5). This chapter says how to do each
+without breaking what cites it.
 
 In depth: UGD-9 (every state of an Entry, the moves Tessera follows, the rule a move is judged by).
 
