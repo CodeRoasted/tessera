@@ -39,7 +39,6 @@ design prints is proposed, never run.
 | Step, on a toy with `text/0001-one.md` and `candidates = "named"` | What is printed |
 |---|---|
 | `tessr mint text "My awesome feature" --plan`, highest number 4030 | `would mint RFC-4031	text/4031-my-awesome-feature.md` |
-| `text/4033-my-feature.md` committed | `E-ENTRY-UNREGISTERED`, `next: … claim it: tessr adopt …` |
 | two files 4033 landed, none recorded | red at both; `tessr adopt text --plan` refuses both: nobody holds 4033 |
 | `x` landed and adopted, then another 4033 by `git pull` and `git push` | red at the second alone; `tessr brief RFC-4033` is still `x` |
 | the same, `x` then deleted | still taken; but `next: tessr relink RFC-4033 text/4033-other.md` |
