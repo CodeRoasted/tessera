@@ -15396,10 +15396,22 @@ that was never allocated.
   under the git directory is new or changed by `tessr`, it starts no engine, and a `git` on `PATH` records no call by
   it. An engine of root's, started without `SUDO_UID`, refuses a request that holds it.
 - **Root without `sudo` is served.** With `SUDO_UID` unset, then `0`, and root's `safe.directory` naming the user's
-  clone, root's `tessr check` gives its own answer. Without `safe.directory`, it is refused, and leaves no file and no
-  engine. With `GIT_DIR`, then with `GIT_WORK_TREE` alone, that ties a working tree to another git directory than the
-  one that git finds from it, it is refused `E-ENGINE-UNREACHABLE`. A `git` on `PATH` records that neither variable
-  reaches a git of root's `tessr`, those of a served command included.
+  clone, root's `tessr check` gives its own answer. With `GIT_DIR`, then with `GIT_WORK_TREE` alone, that ties a working
+  tree to another git directory than the one that git finds from it, it is refused `E-ENGINE-UNREACHABLE`. A `git` on
+  `PATH` records that neither variable reaches a git of root's `tessr`, those of a served command included.
+- **Root is told what `safe.directory` grants.** Where nothing names the user's clone, root's `tessr check`, `mint` and
+  `system fetch` are refused `E-ENGINE-UNREACHABLE`, `found` naming the clone and the user. They leave no file and no
+  engine. `next` is `run it as <owner>; or, only if everyone who can write in <path> may have root's rights, since git
+  runs with them each program that the configuration there names: git config --global --add safe.directory <path>, then
+  run the command again`. Once root has run that command as printed, in a clone whose path holds a space and a quote,
+  the check gives its own answer. So it is with the store of a Scope that the user's `tessr` fetched, `<path>` being the
+  store. All of it holds with git 2.34.1 as it was released, which checks no owner.
+- **What names a clone.** With the newest git, root is served where the value is the clone's path, a link to it, `*`,
+  `.` or `<folder>/*`, `<folder>` being two levels above the clone. So it is where the path stands in the system's file,
+  in root's, in a file that root's includes, and in `GIT_CONFIG_COUNT`. Root is refused as above where an empty value
+  follows the path, where the value is the folder that holds the clone, and where the clone's own configuration alone
+  holds `*`. Where a git refuses the clone though `<folder>/*` names it, as git 2.43 does, root is refused as above, and
+  served once it has run the command of `next`.
 - **A clone put in the place of root's runs nothing.** Root's clone, which cites a fetched Scope, lies in a folder of
   the user's. Root's `tessr check` and `tessr find` are served there, with `SUDO_UID` unset, once with `GIT_DIR` unset
   and once with it naming the clone. The user then puts a clone of their own at the same path. In its configuration, and
@@ -15408,9 +15420,10 @@ that was never allocated.
   a file of that clone changes and until the engine has stopped for idleness. So it is where the clone is replaced
   between two git of one command. There, the test fails where the engine starts no git after the exchange. A `git` on
   `PATH` then makes the exchange just before it runs `git cat-file --batch`, the user's clone holding other bytes under
-  the id of a cited document: no answer and no record holds them. So it is, with `GIT_DIR` naming the clone, where root
-  is the effective account alone and the user the real one. After the same commands under `sudo`, no engine runs. With a
-  Scope's store emptied, no git of root's fetches into the clone.
+  the id of a cited document: no answer and no record holds them. So it is just before a `git blame` of text not yet
+  committed. So it is, with `GIT_DIR` naming the clone, where root is the effective account alone and the user the real
+  one. After the same commands under `sudo`, no engine runs. With a Scope's store emptied, no git of root's fetches into
+  the clone.
 - **Root's `tessr` writes in the clone that it opened.** Root's clone is replaced as above. In the user's clone,
   `.git/tessera`, then each folder and each file that the engine or a git of its own writes below it, a Scope's store
   and a trace included, then the folder of a Registry, is a link to one outside, and `engine.log` a second name of a
@@ -15450,23 +15463,61 @@ that was never allocated.
   deletes those, the Scopes' included, and makes its own.
 - **Another account's engine is left alone**, where the test may use two accounts. With the user's engine running, the
   `tessr check` of root, served as above, fails `E-ENGINE-UNREACHABLE` within 1 s, `found` naming the account of
-  `engine.json`. It sends no variable, and the engine goes on. So does a user's command where root's engine runs. With
-  that engine killed and its `engine.json` left in a folder of the user's, the user's command is answered.
+  `engine.json`. It sends no variable, and the engine goes on.
+- **A user facing root's engine reads one of two lines**, each within 1 s and with `found` naming root, whose
+  `engine.json` the user can never read. Where the user's `tessr` made `engine.lock`, `next` is `run the command again
+  once that engine has ended, by default 10 minutes after its last request`. Once it is killed and its `engine.json`
+  left there, the user's command is answered. Where root's `tessr` made the lock, `next` is the line of the way out
+  below, whether root's engine still runs or not. The user's command stops no engine.
 - **The way out needs no right of root's.** Root's command, served as above, makes `.git/tessera/` in the user's clone.
   In a second case, it leaves a log that the user may not write in the user's own `.git/tessera/`. Once root's engine
   has ended, the user's command names what it may not open or write within 1 s. The user then runs the `mv` and `cp` of
   its `next:` line as printed, in a clone whose path holds a space and a quote. `cp` may exit 1, once it has named what
   it may not read, and the line says to run the command again all the same. That command is answered. A closed MCP door
   is still closed, and a Ledger behind its High-water mark is still refused.
-- **The user can read what root's `tessr` leaves.** Root's umask is 027, then 077, and the user's clone, which root's
-  `safe.directory` names, is a partial one that lacks a cited document. Root's `tessr check` fetches the document, and
-  root's `tessr mint` writes a Ledger. Once root's engine has ended, and the user has done what each `next` about
-  `.git/tessera/` says, the user's `tessr check` gives its own answer, and `git for-each-ref refs/tessera` lists that
-  Ledger to the user.
-- **A file that the system denies is no damage.** In the user's clone, root owns, with no right for others, the file of
-  a cited document's object, then its pack, then the folder `refs/tessera`. Each time the user's `tessr check` is
-  `E-GIT`, `found` naming the path and root, `next` being `clone the repository again, and work in the new clone`.
-  Nothing is remembered of it: once the user can read the file, the same engine gives the user's own answer.
+- **No other account reads root's secrets.** Under a umask of 0, 022 and 077, root's `tessr check` runs in a clone of
+  root's and in the user's, which root's `safe.directory` names, and root's MCP door answers there. The `engine.json`
+  that it leaves, and each lock and each log that it made, are root's and of mode 0600. The user can open none of them,
+  for reading or for writing, while the engine runs, after it has ended, and once the user has done what each `next`
+  says.
+- **The rest of what root's `tessr` leaves in the user's git directory, the user can read.** Root's umask is 027, then
+  077, and the user's clone, which root's `safe.directory` names, is a partial one that lacks a cited document. Root's
+  `tessr check` fetches the document, and root's `tessr mint` writes a Ledger. Once root's engine has ended, and the
+  user has done what each `next` says, the user's `tessr check` gives its own answer, and `git for-each-ref
+  refs/tessera` lists that Ledger to the user.
+- **Root's commands cost the user no work.** The user's clone has the commit hook, and its path holds a space and a
+  quote. It holds a commit, a branch and two stashes that were never pushed, and an uncommitted file. It never fetched
+  its ledgers, and its remote has a new commit. Root, served there, runs `tessr check`, `tessr mint` and `tessr system
+  fetch`. Root's engine has ended, and the user has set `.git/tessera/` aside as above.
+  - The user's `tessr mint`, then the hook of the user's `git commit`, is `E-GIT`, `found` naming a path of the git
+    directory and root. No Ledger moves, on the remote either. The user runs the line of `next` as printed: `while no
+    other git runs in this clone: ( cd <git dir> && for p in <places>; do [ ! -e "$p.1.new" ] && cp -RP "$p" "$p.1.new"
+    && mv "$p" "$p.1" && mv "$p.1.new" "$p" || exit 1; done ), then run the command again`.
+  - Then the user's `git commit`, `tessr mint` and `git fetch` pass, and so does `git hash-object -w` for one text of
+    each of the 256 first bytes of an id. Each branch, stash and commit has the id that it had, and the uncommitted file
+    its bytes. A second run of any command names no place.
+  - With a `cp` on `PATH` that writes one file, then fails, the line exits 1, and each file of the git directory that
+    was there holds the same bytes at the same path. The user's next command prints a line that passes with the real
+    `cp`.
+  - The user writes in the Entry that root minted, and mints in a Registry whose folder root's mint made: both pass. No
+    file or folder that root's `tessr` made or rewrote in the working tree is root's. In a clone of root's, each is.
+  - So it is in a linked worktree of the user's.
+- **A file that the system denies is no damage, and a new clone is the last answer.** In the user's clone, root owns,
+  with no right for others, the file of a cited document's object, then its pack, then the folder `refs/tessera`, then
+  the folder of a Registry, in which the user's `tessr mint` must write. Each time the user's command, `tessr check` for
+  the first three, is `E-GIT`, `found` naming the path and root, and no Ledger moves. `next` is `save first what only
+  this clone holds. Clone the repository again beside it, then from here: GIT_ALTERNATE_OBJECT_DIRECTORIES=<new
+  clone>/.git/objects git push <new clone> 'refs/heads/*:refs/heads/old/*', adding
+  'stash@{<n>}:refs/heads/old/stash-<n>' for each stash. Copy your uncommitted files, then work in the new clone`. With
+  the object, then with the pack, the user does what it says, in a clone that holds commits, a branch and two stashes
+  that were never pushed, and an uncommitted file. The new clone then holds them all, under the ids that they had, the
+  remote has no new ref, and the user's `git commit` and `tessr mint` pass there. Nothing is remembered of the refusal:
+  once the user can read the file, the same engine gives the user's own answer.
+- **Root repairs nothing in the clone of another account.** In the user's clone, which root's `safe.directory` names,
+  stand in turn an empty file of a cited document's object, a link in the place of a folder that root's `tessr` writes
+  in, and a named pipe in the place of `engine.log`. Root's `next` is `have <owner> run this: `, then the line that the
+  user reads for the first, and the one that root reads in a clone of root's for the others. Once the user has done what
+  it says, root's command is answered. In a clone of root's, no `next` starts so.
 - **Nobody is asked to act as root.** No `next:` line in the code and no command in the guides starts with `sudo` or
   runs `chown`. No `next:` line says to run a command as root: in a clone that root owns, the refusal of a user's
   command says `work in a clone of your own`.

@@ -231,9 +231,10 @@ A full `check`'s ancestry questions are asked for the commits after the identity
   engine forgets both, and the next git call of that environment resolves them again.
 - **Only the engine looks behind the launcher.** A door or a command that runs a handful of gits would pay the two
   questions to save fewer process starts. The first rule above holds for every process, since it starts none.
-- **What the reach does not cover.** A transport that git starts by itself inside a `clone` subcommand: in a
-  partial clone, a `cat-file` or a `blame` fetches a missing object from the promisor remote, and that fetch is a
-  child of R (the engine sets no `GIT_NO_LAZY_FETCH`). There the guarantee is Git for Windows' own design. Its real
+- **What the reach does not cover.** A transport that git starts by itself inside a `clone` subcommand. In a partial
+  clone, the engine runs an object command a second time in the clone to fetch what the store lacks (section 2.5). That
+  fetch is a child of R (the engine sets no `GIT_NO_LAZY_FETCH`). In the object view, git knows no remote and fetches
+  nothing. There the guarantee is Git for Windows' own design. Its real
   binary, started with `MSYSTEM` unset, sets the same three variables and prepends the same directories as the
   launcher (read in its sources from 2.26.0 to 2.48.1; measured on 2.55.0, where one of the 32 variables a child
   receives differs, `PATH`). Two differences remain: `%HOME%\bin` stands before the bundled tools in the `PATH` the
@@ -339,7 +340,7 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   `core.attributesFile`, which is `/dev/null`. So git finds there no setting, replace ref, mailmap, `.gitmodules` or
   attribute of the clone.
 - **Git starts in it with an environment of its own.** `GIT_DIR` names the view, save for root, whose git starts in the
-  view's folder, finds it there, and is given the objects by a path from that folder (ADR-3.2.2). `GIT_OBJECT_DIRECTORY`
+  view's folder, finds it there, and is given each store by a path from that folder (ADR-3.2.2). `GIT_OBJECT_DIRECTORY`
   names the store's objects. `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL` and `GIT_ATTR_NOSYSTEM` leave out the files of
   the system and the user. The engine drops every other variable of the command's (ADR-3.2.2) whose name starts with
   `GIT_`, save `GIT_ALTERNATE_OBJECT_DIRECTORIES`, which says only where objects are, and those that start with
@@ -350,12 +351,13 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   clone. One function starts git and reads that table, and it refuses a command that the table does not name. `HEAD` or
   a branch does not resolve in the view, so the engine turns a name into its id first.
 - **Text not yet committed is blamed there too, as a commit.** The engine writes the commit, its trees and its blobs in
-  a folder of their own, which git reads beside the store, and then deletes the folder. The commit's tree is the
-  index's, with the judged text of each file. A file that a merge leaves unresolved, and that is not judged, stays in it
-  with a version that the index holds: were it absent, git would take a new file of the same text for that file renamed.
-  The commit's parents are the commit of `HEAD` and those that `MERGE_HEAD` names. Its date is 2100-01-01, so git reads
-  it before the commits it follows. A line that git credits to it is the Judged tree's. In a repository with no commit
-  yet, every line is, and git is not asked.
+  a folder of their own, which git reads beside the store, and then deletes the folder. For root, a path from the view's
+  folder names the store there too (ADR-3.2.2). The commit's tree is the index's, with the judged text of each file. A
+  file that a merge leaves unresolved, and that is not judged, stays in it with a version that the index holds: were it
+  absent, git would take a new file of the same text for that file renamed. The commit's parents are the commit of
+  `HEAD` and those that `MERGE_HEAD` names. Its date is 2100-01-01, so git reads it before the commits it follows. A
+  line that git credits to it is the Judged tree's. In a repository with no commit yet, every line is, and git is not
+  asked.
 - **Every other command runs in the clone, with `--no-replace-objects`**, since it needs the index, the working tree, a
   ref or a remote. `diff-index` also takes `--ignore-submodules=none`: no other setting changes what it says of the
   index.
@@ -366,8 +368,9 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   these rules.
 - **The engine trusts no view that it did not write.** It writes and deletes none before it holds its lock. Then it
   deletes those it finds, the Scopes' and those of another account's engine included, whatever stands in the place of
-  their folder, and writes the clone's. It writes each other view at its first use, in a folder beside, then renames it
-  into place, so a view is there whole or not at all.
+  their folder, and writes the clone's. Views that the account may not delete are refused as ADR-3.2.2 says. It writes
+  each other view at its first use, in a folder beside, then renames it into place, so a view is there whole or not at
+  all.
 - **A view lies in the git directory it serves**, at `tessera/view/<digest>/`: the worktree's, which the engine opened
   when it started, for the clone's objects, and the store itself for a Scope's. The digest is that of its files, names
   and bytes. A view never changes: other bytes in `shallow` or `info/grafts` make another one. Its files name no path of
@@ -445,15 +448,17 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   for the id that the store lacks. For a command, it runs the same one. It drops what git prints there, and asks the
   view again. A setting of the clone can have kept the command from reading an object. So the engine then fetches each
   id that the view's failure names, one turn after another, as long as a turn names a new one.
-- **What the system denies the account is not damaged**, and no line may delete or move it. Where the account may not
-  open or write a file or a folder of the git directory that the command needs, such as an object's own file, a pack or
-  a folder of refs, the request is `E-GIT`. `found` names the path and its owner, and `next:` is `clone the repository
-  again, and work in the new clone`. What lies under `tessera/`, a Scope's store included, has the rule of ADR-3.2.2.
+- **What the system denies the account is not damaged**, and no line may delete it. Where the account may not open or
+  write a file or a folder of the git directory that the command needs, such as an object's own file, a pack or a folder
+  of refs, the request is `E-GIT`. `found` names the path and its owner, and `next:` is that of ADR-3.2.2: a copy where
+  a copy is enough, else a new clone, once what this one alone holds is saved. What lies under `tessera/`, a Scope's
+  store included, has a rule of its own there.
 - **What the store still lacks makes the request `E-GIT`**, as a reader that fails does (section 2.2): that answer
   replaces the request's, and nothing that outlives the request is written. So no record is made from an object that was
   not there. `found` names the first id that git names and that the store lacks: git can also name a commit that is
   there, whose tree is not. Where it names none, `found` quotes what git says. `next:` repairs the store when it is run
-  as printed, with git 2.34.1 or later:
+  as printed, with git 2.34.1 or later. Root, in the clone of another account, is told to have its owner run it
+  (ADR-3.2.2):
   - **In the clone**, `git -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head <remote> <id>`. It
     brings the object in a partial clone and in a whole one, there with all that lies below it, and changes no ref and
     no setting. `<remote>` is the promisor remote, else the one that the configuration names, else `origin`. The line

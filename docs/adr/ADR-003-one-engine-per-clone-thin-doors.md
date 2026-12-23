@@ -113,7 +113,8 @@ working tree), and each read must answer the same question the same way whicheve
   every read of the repository and every side effect, a Ledger push under the user's git
   credentials included, against every other local account and against the pages the user's
   browser loads. It does not separate the processes of one account, and it guards nothing against
-  an account that can already write the clone. So, on every OS and from the file's creation,
+  an account that can already write the clone, save an engine of root's (section 2.2).
+  So, on every OS and from the file's creation,
   `engine.json` is readable by the engine's account only: mode 0600 on Linux and macOS; on Windows,
   where the mode is not enforced, a protected DACL holding one ACE, full control for the engine
   process's user SID, given by `CreateFileW` before any byte is written and never inherited from
@@ -459,8 +460,9 @@ wrong.
   digest, made in memory and never written.
 - **What is declared to depend on content alone** is shared by all. Its key names everything that it was made from, the
   program `git` aside (*Left out*): the ids and digests of ADR-29.2.5, or the bytes themselves. The function that makes
-  it is given its key and the object view, and no environment. It asks git nothing in the clone, save to fetch an object
-  that the store lacks (ADR-29.2.5), by the environment of the command. The Derived index holds nothing else.
+  it is given its key and the object view, and nothing of the environment that can change its answer. It asks git
+  nothing in the clone, save to fetch an object that the store lacks (ADR-29.2.5), by the environment of the command.
+  The Derived index holds nothing else.
 - **What is under way is remembered too.** A command joins the work that another started, such as a fetch, a scan or a
   refresh, only in the same environment. In another, it does its own, and never receives the other's result or failure.
 - **A failure is its environment's**, with its text and the pause that follows it, for a Scope's fetch as for that of
@@ -529,10 +531,28 @@ setuid program of root's runs root's commands, whichever account started it.
     same path, while the command runs or later.
   - **What it costs.** A clone that root owns, such as one of `/etc`, is served to a login of root's, not to `sudo`.
 - **Root without `sudo` is served as any account**, as in a container or a CI job that runs as root on a checkout of
-  another account. Git itself refuses that clone, unless root's `safe.directory` names it.
+  another account, where root's `safe.directory` names that checkout.
+  - **Where it does not, root is refused** `E-ENGINE-UNREACHABLE`, before `tessr` writes a file or starts an engine.
+    `found` names the folder and its owner. `next` says what the setting grants, then gives the command: `run it as
+    <owner>; or, only if everyone who can write in <path> may have root's rights, since git runs with them each program
+    that the configuration there names: git config --global --add safe.directory <path>, then run the command again`.
+    `<path>` is the working tree or, for a Scope's store, the store. It is quoted for a POSIX shell.
+  - **`tessr` reads the owners itself**: that of the working tree, of its git directory and of the one that a linked
+    worktree shares. Git 2.34.1, the oldest that `tessr` takes, checks none as it was released: a distributor may have
+    added the check. And where git finds no clone, root's `tessr` looks for the nearest folder above that holds a
+    `.git`, before it says that there is no repository: the `next` of that refusal is `git init`.
+  - **Git reads `safe.directory` for it.** Root's `tessr` runs `git config --show-scope --type=path -z --get-all
+    safe.directory` in `/`, in the command's environment, and leaves out the values whose scope is `local` or
+    `worktree`. So it has those of the system's files, of root's own, of the files that they include and of
+    `GIT_CONFIG_COUNT`, and none that a clone holds. Status 1 says that there is none. Any other failure is `E-GIT`. It
+    asks only where one of these folders is not root's, so elsewhere it costs no process.
+  - **The forms are those of the newest git.** `*` and `.` name every folder, `<folder>/*` each one below it, and any
+    other value the folder itself. An empty value cancels those before it. Both paths are compared once their links are
+    resolved. An older git takes the exact path and `*` alone: where it refuses a clone that another form names, root
+    gets the refusal above, whose command adds the path.
   - **Where `SUDO_UID` is missing, every other rule here holds.** It is after `su`, `doas`, `pkexec` or `runuser`, in a
     cron job, in a setuid program, and under a `sudo` that is told to drop it. The variable is what makes git trust the
-    account's clone. Without it, git trusts root's clones alone, and nothing is left to refuse.
+    account's clone. Without it, root's clones alone are trusted, and nothing is left to refuse.
   - **What it leaves.** Root's command can hold the account's `HOME`, `PATH` or `GIT_CONFIG_GLOBAL`, as after `su -m`.
     The account then chooses root's `git`, or the settings that it reads: they can name a program, and name the clone in
     `safe.directory`. So the account's programs run as root, as they do at any `git status` that root types there.
@@ -542,25 +562,42 @@ setuid program of root's runs root's commands, whichever account started it.
   command holds them. It starts git in the working tree, in a Scope's store or in an object view (ADR-29.2.5), with
   `GIT_CEILING_DIRECTORIES` naming the folder above, or git would go up from an empty store to the clone. So git checks
   the owner at each call, those of the audit and of an early refresh included, whatever stands at the path by then.
-  - In an object view, git checks the owner of the view, not of the objects. So `GIT_OBJECT_DIRECTORY` names them by a
-    path from the view's folder, such as `../../../objects`. By a path from the root of the disk, a clone put in the
-    place of root's while git runs would give its own bytes for an id, and a record would keep them.
+  - In an object view, git checks the owner of the view, not of the objects. So each variable that names a store of the
+    clone or of a Scope for git, `GIT_OBJECT_DIRECTORY` and `GIT_ALTERNATE_OBJECT_DIRECTORIES` alike, names it by a path
+    from the view's folder, such as `../../../objects`. So it is where git reads the commit of uncommitted text beside
+    the store (ADR-29.2.5), whichever of the two is the alternate. `tessr` writes no `objects/info/alternates`, whose
+    paths count from another folder. By a path from the root of the disk, a clone put in the place of root's while git
+    runs would give its own bytes for an id, and a record would keep them.
   - Where root's command holds `GIT_DIR`, `GIT_WORK_TREE` or both, they must tie the working tree to the git directory
     that git finds from it. Otherwise it fails `E-ENGINE-UNREACHABLE`, `next` being `unset GIT_DIR and GIT_WORK_TREE,
     and run it in the clone's working tree`.
   - **What it costs.** Root's `safe.directory` must also name each Scope's store that another account made. Where the
     file system gives root's files to another account, git refuses the views, and `tessr` does not serve root.
-- **In a clone of another account, that account can read what root's `tessr` leaves.** There, `tessr` and its git have
-  root's umask without the bits that take reading away: 022 for 027 and for 077. Otherwise git lists none of the refs in
-  a folder that root made, and exits 0, and the account cannot replace a pack that root fetched.
+- **In a clone of another account, that account can read what git and the clone need of what root's `tessr` leaves, and
+  none of root's secrets.**
+  - **No other account ever reads root's `engine.json`, nor a lock or a log that root's `tessr` made.** Whoever reads
+    that `engine.json` runs programs with root's rights. So each of these files is made with mode 0600, whatever the
+    umask and whoever runs `tessr`: `engine.json`, `engine.lock`, `clone-id.lock`, `engine.log` and the logs of the
+    doors. No rule here gives one of them another mode or another owner. A log that the account made before stays its
+    own, and root's engine adds its lines there: they hold no value of a variable (*Secrets*).
+  - **The rest is readable.** `tessr` and its git have root's umask without the bits that take reading away: 022 for 027
+    and for 077. Otherwise git lists none of the refs in a folder that root made, and exits 0, and the account cannot
+    replace a pack that root fetched.
+  - **In the working tree, what root's `tessr` makes is not root's.** A file belongs to the account of the one that it
+    replaces, and any other file or folder to the account that owns the folder it is made in. `tessr` gives it by its
+    open descriptor, when it has just made it: a file before it takes its name, a folder while it is empty and still
+    root's. Otherwise the account cannot write the text of an Entry that root minted, nor mint another in a folder that
+    root made. Set aside there, that folder would stay for good, since its owner alone can empty it, and the next `git
+    add -A` would add it. Where the system refuses the gift, as in a container without that right, the file stays root's
+    and the command goes on.
 - **Root's `tessr` writes in the clone that it opened.** The engine, a client and a door each open the git directory
   once, with the one that a linked worktree shares, and the engine opens the working tree of each command. Each file of
   the clone that they create, replace or delete is named from that open folder, never by a path from the root of the
   disk. So where another clone is put at the path, they write nothing there, and still delete their own files in the
   first.
   - **What they open is root's, or `safe.directory` names it.** They read the owner from the folder once it is open.
-    That git served the path is no proof, since another clone can have been put there after. Otherwise root's command
-    fails `E-ENGINE-UNREACHABLE`, `found` naming the owner, `next` being `run the command again`.
+    That git served the path is no proof, since another clone can have been put there after. Otherwise root's command is
+    refused as above, `found` naming the owner.
   - **No link is followed below it.** Root's command that meets one in the place of a folder, on the way to a file that
     it writes, fails `E-ENGINE-UNREACHABLE`, `found` naming the link, `next` being `make <path> a folder of the clone,
     not a link, then run the command again`. A mint opens the folder of its Entry before it takes a number. One place is
@@ -592,7 +629,9 @@ setuid program of root's runs root's commands, whichever account started it.
     `refs/tessera/` there and prunes objects that no ref reaches. A document is read by its path. So where the clone is
     replaced while a command runs, a link in the place of a folder of documents can lead that command to a file that
     root alone may read. Its headings and its citations then go into records that the account can read. A `next` that
-    root runs goes by path, as does each command that root types there.
+    root runs goes by path, as does each command that root types there. And with a git that checks no owner, such as
+    2.34.1 as it was released, a clone that is put in the place of root's while a command runs can have its own programs
+    run with root's rights.
 - **A knowledge folder has no git, and the same rules.** Its engine's files lie in the cache folder that the command's
   environment names (ADR-30.2.7), which is the account's where root holds the account's `HOME`. So for root,
   `tessera/kb/<id>/` in that cache folder stands for `.git/tessera/` in the rules above. The cache folder must be root's
@@ -601,13 +640,16 @@ setuid program of root's runs root's commands, whichever account started it.
   `set XDG_CACHE_HOME to a folder of root's, then run the command again`.
 - **An engine of another account is left alone.** While the lock is held and `engine.json` belongs to another account, a
   command fails `E-ENGINE-UNREACHABLE` at once. The account is the owner of the file that the command read, and not of
-  what stands at its path before or after. The command sends that engine nothing, and does not stop it. With the lock
-  free, the command starts its own engine, which replaces the file. What the account may not open or write under
-  `$GIT_DIR/tessera/` is refused the same way, as soon as a command meets it. Elsewhere in the git directory, a file
-  that the system denies the account, such as an object that root's own `git` left, is `E-GIT`, and `next` asks for a
-  new clone (ADR-29.2.5). `found` names the other account, by its number where it has no name.
+  what stands at its path before or after. Where the system refuses the read, as it does of root's, it is the owner of
+  the file at the path. The command sends that engine nothing, and does not stop it. With the lock free, the command
+  starts its own engine, which replaces the file, whether it could read it or not.
+  - **A lock that the account may not open says nothing**: neither that it is held nor that it is free. It is a file
+    that may not be opened, as any other under `$GIT_DIR/tessera/` but `engine.json`. The command is refused the same
+    way as soon as it meets one that it may not open or write, and `next` is the second below.
+  - `found` names the other account, by its number where it has no name.
 - **No `next` asks anyone to act as root.** The account can write the program `tessr` and the files of the clone, so
-  root would run, or give away, what any process of the account had put there. `next` is:
+  root would run, or give away, what any process of the account had put there. The `next` of `safe.directory`, above,
+  writes in root's own configuration alone. For what lies under `$GIT_DIR/tessera/`, `next` is:
   - in a git directory of the caller's own, where the lock is held: `run the command again once that engine has ended,
     by default 10 minutes after its last request`;
   - there, where a file or a folder may not be opened or written: `once no tessr engine of <account> runs, by default 10
@@ -617,6 +659,38 @@ setuid program of root's runs root's commands, whichever account started it.
     names each file that it may not read, and then exits 1, so the line says to go on. The engine writes its own again,
     and the High-water marks and the MCP door's state are kept where `cp` could read them;
   - in the git directory of another: `run it as <owner>`, or, where the owner is root, `work in a clone of your own`.
+- **Root repairs nothing in the clone of another account.** Root's command can meet damage there, a link in the place of
+  a folder, or a log that is no regular file. Its `next` is then the usual line, after `have <owner> run this: `, the
+  owner being that of the git directory. So it is for each repair of ADR-29.2.5.
+- **Elsewhere in the git directory, the account's way out keeps its work.** Root's git makes folders in which the
+  account cannot write, such as `objects/3a`, and files that git writes in place, such as `FETCH_HEAD`. The account's
+  own `git add` then fails for one id and not for another, and a mint can lose its number.
+  - **Who looks, and when.** In a git directory of the caller's own, the commit hook looks before it judges, and each
+    command that writes there before it takes a number. They look at the folders that git uses under `objects/`, at
+    those under `refs/` and `logs/`, and at the files that git writes in place: those under `logs/`, `FETCH_HEAD` and
+    `COMMIT_EDITMSG`. A **place** is what belongs to another account and may not be written. Under `refs/` and `logs/`
+    it is the whole of `refs` or `logs`, since git reads as refs what is left beside a folder of refs. Elsewhere, it is
+    the topmost folder that is not the account's, or the file.
+  - **The first answer is a copy.** Where there is a place, the command is `E-GIT`, `found` naming the first one and its
+    owner. `next` is: `while no other git runs in this clone: ( cd <git dir> && for p in <places>; do [ ! -e "$p.1.new"
+    ] && cp -RP "$p" "$p.1.new" && mv "$p" "$p.1" && mv "$p.1.new" "$p" || exit 1; done ), then run the command again`.
+    `<git dir>` is the one that the worktrees share, and each place is a path from it. `1` stands for the first number
+    that is free beside every place.
+  - **Why the copy comes first.** A disk that is full stops the line before anything has moved, and the clone is as it
+    was. Nothing is deleted: each object, branch and stash is in the copy, and in what stands aside. A commit made
+    between the copy of `refs` and its move would leave its branch, so no other git may run.
+  - **The last answer is a new clone**, where a copy is not enough: the account may not read a file or a folder that the
+    command needs or that the line would copy, as after a `git gc` of root's own under a umask of 077. It is also the
+    answer where the command must write in a folder of the working tree that belongs to another account and that it may
+    not write. A mint looks there too before it takes a number. The command is `E-GIT`, `found` naming the path and its
+    owner, and `next` is `save first what only this clone holds. Clone the repository again beside it, then from here:
+    GIT_ALTERNATE_OBJECT_DIRECTORIES=<new clone>/.git/objects git push <new clone> 'refs/heads/*:refs/heads/old/*',
+    adding 'stash@{<n>}:refs/heads/old/stash-<n>' for each stash. Copy your uncommitted files, then work in the new
+    clone`. The new clone lends the objects that the account may not read, so git can send the others. Nothing goes to
+    the remote.
+  - **What it leaves.** A `git gc` of root's own under such a umask packs the account's refs and commits where it cannot
+    read them, so it cannot save them either: root alone can give them back. No git of `tessr`'s does, since it drops
+    the bits of root's umask that take reading away.
 
 **Secrets.** The values can hold tokens. They go only to a peer that proved the key, over `127.0.0.1`. The engine writes
 none to its log, nor to a file that outlives the request. Git's text can hold one: the engine quotes it only to the
@@ -674,6 +748,11 @@ inferred.
 - One engine for each environment: two would write in one clone (RUL-4).
 - A refusal of every account that does not own the git directory. It refuses root in a container on a mounted checkout,
   and a volume that belongs to root and that a group may write. Git already asks for a `safe.directory` there.
+- Folders of `objects/` and `refs/` moved one by one, then copied back. A line that stops between the two leaves the
+  clone without them, and `refs/tessera.1` is read as refs.
+- The whole of `objects/` copied: a second copy of every pack, where a few small folders are in the way.
+- `safe.directory` asked of git by `GIT_TEST_ASSUME_DIFFERENT_OWNER`: it is a variable of git's own tests. Or read by
+  `tessr` in git's files: it would follow the includes and the places of each file as git does, and miss one.
 - Root served with no engine and no file left behind. A mint needs the clone's one writer, so this is a second way to
   run every command. Under `sudo`, the clone's configuration would still name programs that run as root.
 - `sudo` served in a clone of root's. Git would have to start without `SUDO_UID`, so not in the command's environment.
@@ -713,7 +792,8 @@ environment changes, brings back a gate that passes because of who asked first.
 
 - **The account as the boundary**: an account that can read the clone but not write it must
   not gain the engine's verbs through the key, while one that can write the clone already holds
-  everything the key gives, through `.git/hooks`. Measured on Windows 11 on 2026-10-28: the 0600
+  everything the key gives, through `.git/hooks`, unless the engine is root's
+  (section 2.2). Measured on Windows 11 on 2026-10-28: the 0600
   mode reads back as 0666 and enforces nothing; `engine.json` inherits its directory's ACL, which in
   a clone under the user's profile names only SYSTEM, the Administrators and the user, but in a
   clone below `C:\` grants `BUILTIN\Users` read and Authenticated Users modify, so every account of

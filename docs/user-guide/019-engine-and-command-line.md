@@ -51,14 +51,27 @@ knowledge folder, and so is `sudo git commit` by the commit hook: run the comman
 
 A container, a CI job or a cron job can run as root on a checkout of yours. `tessr` serves it there once root's git
 configuration names the checkout in `safe.directory`, and with it each folder of `.git/tessera/scopes/` that is yours.
-From then on, git and `tessr` run as root any program that the checkout's git configuration names. So name a checkout
-there only where everyone who can write it may act as root.
+Until then it is refused `E-ENGINE-UNREACHABLE`, and the `next:` line gives the command. From then on, git and `tessr`
+run with root's rights any program that the checkout's git configuration names. So name a checkout there only where
+everyone who can write it may have those rights. Otherwise, run `tessr` there as the account that owns the checkout.
 
-While root's engine runs, and where it leaves a file in `.git/tessera/` that you may not open or write, your own
-commands are refused `E-ENGINE-UNREACHABLE`. The `next:` line needs none of root's rights. It says to wait until that
-engine has ended. Where a file is in the way, it then sets `.git/tessera/` aside and copies back what you may read. `cp`
-ends with an error when it skips a file: run your command again all the same. If `cp` names `high-water.json` or
-`doors.json`, your clone has lost that file (UGD-15.13).
+The entries that root's `tessr` writes in your checkout are yours. What it leaves in `.git/` is root's, and can stop
+your own commands. Each way out below needs none of root's rights, and none deletes your work.
+
+- **While root's engine runs, and where it leaves a file in `.git/tessera/` that you may not open or write**, your
+  commands are refused `E-ENGINE-UNREACHABLE`. The `next:` line says to wait until that engine has ended. Where a file
+  is in the way, it then sets `.git/tessera/` aside and copies back what you may read. `cp` ends with an error when it
+  skips a file: run your command again all the same. If `cp` names `high-water.json` or `doors.json`, your clone has
+  lost that file (UGD-15.13).
+- **Where root's git leaves a folder that you may not write in**, git says `insufficient permission for adding an object
+  to repository database`, at one `git add` and not at another. `tessr mint`, `tessr system fetch` and the commit hook
+  are refused `E-GIT`, and their `next:` line puts a copy of your own in the place of each such folder. Run it while no
+  other git runs in the clone, your editor's included. It keeps your commits, branches and stashes. What it set aside
+  stays beside, under a name that ends in `.1`: delete what you can of it when you like.
+- **Where you may not even read a file that root's git left**, a copy cannot help. The `next:` line then says how to
+  save what only your clone holds, before you work in a new one. Clone the repository again, beside it. From your old
+  clone, `git push` sends your branches and your stashes into the new clone, under `old/`, and nothing to the remote.
+  Copy your uncommitted files. If git still refuses because it may not read a file, only root can give you that file.
 
 When a code starts with `E-ENGINE-`, your files are not at fault. Do what its `next:` line says. If the code comes
 back, run `tessr system engine status`, then `tessr system engine stop`: the next command starts a new one. After an
