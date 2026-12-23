@@ -915,7 +915,11 @@ reverted with its commit, the break is `E-CITE-IDENTITY` again. With the working
 `fix renumber` does. Its text is `would append to .tessera/moves: <line>` under `--plan`, and `appended to .tessera/moves:
 <line>` then `wrote .tessera/moves (not committed)` when applied; its JSON is `{"plan", "registry", "address",
 "lines"}`, with `"configuration"` on a plan. A confirmation whose line would share an Address, title and body with a
-`section` or `confirm` line of the file and name another target exits 1 with `E-MOVES-CONFLICT` before any write.
+`section` or `confirm` line of the file and name another target Address exits 1 with `E-MOVES-CONFLICT` before any
+write. One section retitled twice within its Entry, `One` to `Uno` then `Uno` to `Ein`, may hold two lines from `One`
+with one body, one to each title: no conflict, and each covers only the step that gives its title. Two `section` lines
+that move one section to one Address of another Entry under two titles, read through the Ledger's `map`, are still
+`E-MOVES-CONFLICT` at both.
 A `confirm` or `section` line whose `<body>` field is empty is `E-MOVES-LINE`: an empty body has a
 hash too.
 
@@ -935,7 +939,9 @@ commit and edits its body in the next:
 - on a third branch, drafting, that renames the section in place, then edits its body to cite a Provisional id
   `DEC-draft-<clone>-1` it minted, the validation of the draft (`tessr draft stop --digest`) grants the id, rewrites
   it in that body and appends the one `confirm` line whose `<body>` is the section's body on `main`; the commit
-  `git merge --no-ff` makes of the validated branch on `main` then exits 0, with no `fix confirm` run anywhere;
+  `git merge --no-ff` makes of the validated branch on `main` then exits 0, with no `fix confirm` run anywhere; when
+  the new title cites that id too, the line's `<to-title>` holds the Provisional id, never the final one, whatever
+  number the grant gives, and the same merge commit exits 0;
 - a branch that renames no cited section, or edits one without renaming it, gets no notice and no line from `sync`;
   `sync --plan` prints the lines and writes none.
 

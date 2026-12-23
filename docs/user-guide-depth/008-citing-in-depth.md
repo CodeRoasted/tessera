@@ -1374,7 +1374,8 @@ is `-`, it ends dropped.
   follows and that step breaks, they print `tessr: notice[move]: branch <branch> renames <address>, which
   <path>:<line> cites: a merge or a squash will not follow it until tessr sync writes its confirm line`, then
   `next: tessr sync`; for a Citation the branch followed to another Address, `moves <address>` and `section line`.
-  `tessr sync` on the branch appends that line, whose titles and body are those of the one step, and `tessr sync
+  `tessr sync` on the branch appends that line, whose titles and body are those of the one step, a Provisional id in
+  it kept as written and read through the Ledger's `map`, and `tessr sync
   --plan` lists it as `would append to .tessera/moves for the landing of <address>: <line>`. The validation of a
   draft runs `sync`, so it writes them too. `tessr fix confirm` on a branch appends, after its own lines, the line
   the landing of each Address it confirms needs. A body edit after the step changes no line.
