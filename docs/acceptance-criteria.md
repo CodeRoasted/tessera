@@ -10126,8 +10126,9 @@ In `priv`, with `[scopes.pub] url` naming an unreachable URL that holds a user a
   pub: 4 citations unverified: fetching failed (…)`;
 - with a store fetched before the URL broke, the verdicts are those of that store's coordinate, the stamp names it,
   and the notice reads `notice[scope]: pub: fetching failed (…); judged at its last fetch, <that tip, 12 hex>`;
-- a second `tessr check` within ten minutes of the failed fetch makes no fetch attempt for `pub`,
-  its notice adding `not fetched again until <time>`; `tessr system fetch` then tries again at once;
+- a second `tessr check` in the same environment, on the same engine, within ten minutes of the failed fetch makes no
+  fetch attempt for `pub`, its notice adding `not fetched again until <time>`; `tessr system fetch` then tries again at
+  once;
 - an attempt whose remote gives no first byte within 5 s fails then; with a remote that answers at
   once and then sends `pub`'s tip slowly, a transfer of 120 s in all, never pausing 30 s, past the engine's 90 s
   answer bound: `tessr system fetch` completes and the store holds the tip, its client having received a `102

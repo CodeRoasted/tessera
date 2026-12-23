@@ -42,7 +42,8 @@ Each working tree has its own engine, lock and log. After an upgrade, the first 
 build and starts one of the new.
 
 Each command is answered with its own environment, whichever commands the engine served before: its git, its settings,
-its access to the remote.
+its access to the remote. One thing is shared: what git says of an object. If two different `git` programs serve your
+clone, the answer of the first can serve both.
 
 Run `tessr` as the account that owns the clone. In your clone, `sudo tessr` is refused `E-ENGINE-UNREACHABLE`, and so is
 `sudo git commit` by the commit hook: run the command without `sudo`.

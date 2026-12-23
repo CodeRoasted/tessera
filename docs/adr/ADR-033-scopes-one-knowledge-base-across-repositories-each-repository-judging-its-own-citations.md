@@ -244,8 +244,8 @@ public repository exists.
   all, keeps the store as it was, and says `notice[scope]: <scope>: the fetch takes longer than a check waits: run tessr
   system fetch`; `tessr system fetch` and `tessr sync` have no total bound, since a person asked for them and a first
   fetch of a large foreign tip over a slow link must be able to finish. A bound on the whole attempt would leave such a
-  scope unverified for good. A lazy fetch stopped at 60 s is recorded as a failure, so the next command-line read waits
-  the ten minutes above rather than another minute.
+  scope unverified for good. A lazy fetch stopped at 60 s is recorded as a failure, so the next command-line read of the
+  same environment waits the ten minutes above rather than another minute.
   - **How a client waits for a fetch with no total bound**. A client waits at most the engine's
     answer bound for each operation of its socket (ADR-3.4), 90 s by default, so a fetch longer than that would end
     in `E-ENGINE-LOST`. While a request's scope fetch receives bytes, the engine sends the client an interim answer,
