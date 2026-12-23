@@ -9,18 +9,20 @@ import os
 import posixpath
 import re
 import signal
+import stat
 import subprocess
 import threading
 import zlib
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cache, cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple, TypeVar
 
-from .errors import Diagnostic, TesseraError, fail, literal
-from .runtime import remove, remove_tree
+from .errors import Diagnostic, TesseraError, fail, literal, operand
+from .runtime import Runtime, read_bytes, remove, remove_tree
+from .wire import FETCHED_IDENTITY_PREFIX, LEDGER_PREFIX, REGISTRIES_FILE, VIEW_PREFIXES
 
 if TYPE_CHECKING:
     from . import objectview
@@ -626,8 +628,37 @@ def push_refusal(result: Completed, remote: str | None, ref: str | None = None) 
     return PushRefusal("E-ALLOC-REMOTE", words, f"check that the remote {remote} accepts refs/tessera/*")
 
 
-_NAMED_ID = re.compile(r"\b(?:[0-9a-f]{64}|[0-9a-f]{40})\b")
-_COMMITTER_DATE = re.compile(rb"^committer [^\n]* (-?\d+) [-+]\d+$", re.MULTILINE)
+_NAMED_ID = re.compile(r"(?<![\w/\\-])(?:[0-9a-f]{64}|[0-9a-f]{40})(?![\w/\\-]|\.\w)")
+"""A full object id in git's words, never one that is part of a path, as in a pack's name."""
+_NAMED_PACK = re.compile(r"((?:[A-Za-z]:)?[/\\].*?)?\bpack-([0-9a-f]{64}|[0-9a-f]{40})\.[a-z]+")
+"""A pack's file in git's words, with the folder it lies in when it is said."""
+_COMMITTER_DATE = re.compile(rb"^committer [^\n]*>[^\S\n]*(\d+)", re.MULTILINE)
+_BROKEN_REF = re.compile(r"ignoring broken ref (\S+)")
+
+
+def _named_objects(words: str) -> list[str]:
+    """The ids of the objects that git names in `words`, each once, in their order."""
+    return list(dict.fromkeys(_NAMED_ID.findall(words)))
+
+
+def _words(done: Completed) -> str:
+    return done.stderr.decode("utf-8", "replace").strip()
+
+
+def _unanswered(args: tuple[str, ...], done: Completed) -> bool:
+    """Whether an object command run in the view, the object reader aside, gave no answer (ADR-29.2.5): it exited with
+    another status than 0, save `merge-base`, whose 1 says that there is no such ancestor; or, whatever its status, git
+    said that it failed to read an object: a line that starts with `error:` or `fatal:` and names one. A line of that
+    kind that names none, as for an alternate whose folder is gone, is no failure."""
+    if done.returncode not in ((0, 1) if _subcommand(args) == "merge-base" else (0,)):
+        return True
+    return any(line.startswith(("error:", "fatal:")) and _named_objects(line) for line in _lines(done.stderr))
+
+
+def broken_ref(done: Completed) -> str | None:
+    """The first ref that git called broken in `done`, which its listing leaves out."""
+    found = _BROKEN_REF.search(_words(done))
+    return None if found is None else found.group(1)
 
 
 def _git_failed(args: tuple[str, ...], done: Completed) -> TesseraError:
@@ -645,7 +676,7 @@ class Git:
 
     def __init__(self, worktree: Path, options: tuple[str, ...] = (), index_file: str | None = None,
                  extra_env: dict[str, str] | None = None, places: tuple | None = None,
-                 packs: tuple[int, bool] | None = None, whole: bool = False, beside_view: bool = False):
+                 of_scope: bool = False, beside_view: bool = False):
         self.worktree = worktree
         self.options = options
         self.index_file = index_file
@@ -659,32 +690,25 @@ class Git:
         self._env = env
         self._places = places
         """Where this repository and its objects lie, the fields of an `objectview.Store`, once git was asked."""
-        self._whole = whole
-        self._packs = packs
-        """The modification time of the directory of packs when it was last listed, and whether it held a promised one."""
+        self._of_scope = of_scope
         self._beside_view = beside_view
         self._key = str(worktree)
 
     @staticmethod
     def bare(path: Path, object_format: str | None = None) -> "Git":
-        """The bare repository at `path`, its own git directory named, whatever the environment says. Given its
-        `object_format`, no git is asked where it lies. Tessera's own fetch fills it, and promises nothing."""
+        """A Scope's store, the bare repository at `path`, its own git directory named, whatever the environment says.
+        Given its `object_format`, no git is asked where it lies."""
         from . import objectview  # the engine's alone: a CLI process, which reads no object, does not load it
 
         places = None if object_format is None else (path, path / "objects", path / objectview.SHALLOW,
                                                      path / objectview.GRAFTS, object_format)
-        return Git(path, extra_env={"GIT_DIR": str(path)}, places=places, whole=True)
+        return Git(path, extra_env={"GIT_DIR": str(path)}, places=places, of_scope=True)
 
     def _derived(self, **changed: Any) -> "Git":
         """The same repository, run otherwise."""
         given = {"options": self.options, "index_file": self.index_file, "extra_env": self.extra_env,
-                 "places": self._places, "packs": self._packs,
-                 "whole": self._whole, "beside_view": self._beside_view, **changed}
+                 "places": self._places, "of_scope": self._of_scope, "beside_view": self._beside_view, **changed}
         return Git(self.worktree, **given)
-
-    def history(self) -> "Git":
-        """This repository: the object view reads its history whatever replace refs the clone holds."""
-        return self
 
     def beside(self, objects: str) -> "Git":
         """The same repository, whose object view also reads the objects of the directory `objects`."""
@@ -719,9 +743,9 @@ class Git:
 
     @property
     def reader_key(self) -> tuple:
-        """What identifies this repository's object reader within a request (ADR-29.2.1): its view, its object
-        directory, and whether it reads in the clone, to fetch (`promised`)."""
-        return (str(self.view().path), self._objects(), self._beside_view)
+        """What identifies this repository's object reader within a request (ADR-29.2.1): its view and its object
+        directory."""
+        return (str(self.view().path), self._objects())
 
     def _objects(self) -> str:
         return self.extra_env.get(OBJECT_DIRECTORY_ENV) or str(self.store().objects)
@@ -740,47 +764,48 @@ class Git:
     def run(self, *args: str, input_bytes: bytes | None = None) -> Completed:
         """Run git; with no `input_bytes` its standard input is the null device, never the caller's: on Windows a door
         whose reader thread waits on its standard input pipe would hold a git that inherited the pipe at its start.
-        In a partial clone, a command the view fails for an object the clone lacks is asked again once the clone has
-        fetched it (`_fetched`)."""
+        A command that the view leaves unanswered (`_unanswered`) is asked again once the clone has fetched what it
+        reads (`_fetched`). A listing in which git calls a ref broken is `E-GIT`, and so is a `symbolic-ref` that
+        neither names a ref nor says that there is none (ADR-29.2.5)."""
         done = self._run(args, input_bytes)
-        if done.returncode > 1 and self._in_view(args) and self.promised():
-            return self._fetched(args, input_bytes, done)
+        if self._in_view(args):
+            return self._fetched(args, input_bytes) if _unanswered(args, done) else done
+        subcommand = _subcommand(args)
+        if subcommand == "for-each-ref" and (broken := broken_ref(done)) is not None:
+            raise self._broken(broken, _words(done))
+        if subcommand == "symbolic-ref" and done.returncode not in (0, 1):
+            raise self._broken(self._head_target() if args[-1] == "HEAD" else args[-1], _words(done))
         return done
 
-    def promised(self) -> bool:
-        """Whether this is a partial clone: its object directory holds a pack its promisor remote gave, which git marks
-        by a file beside it. The directory is listed again only once it changed."""
-        if self._whole:
-            return False
-        packs = self.store().objects / "pack"
-        try:
-            changed = os.stat(packs).st_mtime_ns
-        except FileNotFoundError:
-            return False
-        listed = self._packs
-        if listed is None or listed[0] != changed:
-            listed = (changed, any(name.endswith(".promisor") for name in os.listdir(packs)))
-            if not failed():
-                self._packs = listed
-        return listed[1]
-
-    def _fetched(self, args: tuple[str, ...], input_bytes: bytes | None, done: Completed) -> Completed:
-        """The view's answer to `args`, which it failed (`done`) in a partial clone: the same command run in the clone,
-        which fetches what it reads, its output dropped, then the view asked again. What the clone's settings kept it
-        from reading is then fetched by the id the view's failure names, one at each turn (ADR-29.2.5). A fetch that
-        brings nothing is `E-GIT`, whatever the caller would have made of the failure."""
-        clone = self._derived(beside_view=True)
+    def _fetched(self, args: tuple[str, ...], input_bytes: bytes | None) -> Completed:
+        """The view's answer to `args`, which it left unanswered: the same command run in the clone, which fetches what
+        it reads where it has a promisor remote, its output dropped, then the view asked again. What the clone's settings
+        kept it from reading is then fetched by id, one turn after another, as long as a turn names an id that no turn
+        named (ADR-29.2.5). What is still lacking then fails the request."""
+        self._derived(beside_view=True)._run(args, input_bytes)
         asked: set[str] = set()
-        brought = clone._run(args, input_bytes)
         while True:
             done = self._run(args, input_bytes)
-            if done.returncode <= 1:
+            if not _unanswered(args, done):
                 return done
-            lacked = sorted({name for name in _NAMED_ID.findall(done.stderr.decode("utf-8", "replace"))} - asked)
-            if not lacked:
-                raise _git_failed(args, brought if brought.returncode > 1 else done)
+            lacked = self._lacking(_named_objects(_words(done)))
+            if asked.issuperset(lacked):
+                raise self._unread(f"git {_subcommand(args)}", _words(done), lacked[:1])
             asked.update(lacked)
-            brought = clone._run(("cat-file", "--batch-check"), "".join(f"{name}\n" for name in lacked).encode("ascii"))
+            self._bring(lacked)
+
+    def _bring(self, oids: list[str]) -> str:
+        """`oids` asked of the clone, which fetches those that it lacks where it has a promisor remote; what git prints
+        of them is dropped, and what it says of a failure answered."""
+        clone = self._derived(beside_view=True)
+        return _words(clone._run(("cat-file", "--batch"), "".join(f"{oid}\n" for oid in oids).encode("ascii")))
+
+    def _lacking(self, oids: list[str]) -> list[str]:
+        """Those of `oids`, ids that git names in a failure, that this store lacks or cannot read (ADR-29.2.5): git also
+        names a commit that is there, whose tree is not. Each is asked by a process of its own, since the request's
+        reader may be the one that failed."""
+        return [oid for oid in oids if (done := self._run(("cat-file", "--batch"), f"{oid}\n".encode("ascii"))).returncode
+                or done.stdout.startswith(f"{oid} missing\n".encode("ascii"))]
 
     def _run(self, args: tuple[str, ...], input_bytes: bytes | None) -> Completed:
         proc = self._spawn(args, subprocess.DEVNULL if input_bytes is None else subprocess.PIPE)
@@ -969,25 +994,85 @@ class Git:
         return "0" * (64 if self.object_format() == "sha256" else 40)
 
     def resolve(self, ref: str) -> str | None:
-        """The commit `ref` names, None when it names none: an object name (`OBJECT_NAME`) is asked of the request's
-        object reader, a name (a ref, `HEAD`, an abbreviated id) of `git rev-parse` (ADR-29.4.3); a full ref name the
-        running plan reads from the remote (`overlaid`) is answered from what the plan read."""
+        """The commit `ref` names, None when there is no such ref, or when it names no commit: an object name
+        (`OBJECT_NAME`) is asked of the request's object reader; `HEAD`, or a full ref name, of `git rev-parse` for its
+        id alone, whose object must then be there (ADR-29.2.5); a full ref name the running plan reads from the remote
+        (`overlaid`) is answered from what the plan read. A revision the user wrote is `revision`'s."""
         read = _OVERLAY.get()
         if read is not None and ref in read:
             return None if read[ref] is None else self.resolve(read[ref])
-        question = f"{ref}^{{commit}}"
-        if OBJECT_NAME.match(question):
-            found = self.objects([question])[0]
-            return found[0] if found is not None else None
-        result = self.run("rev-parse", "--verify", "--quiet", question)
-        return result.text.strip() if result.returncode == 0 else None
+        if not OBJECT_NAME.match(ref):
+            oid = self._named(ref)
+            if oid is None:
+                return None
+            ref = oid
+        found = self.objects([f"{ref}^{{commit}}"])[0]
+        return found[0] if found is not None else None
+
+    def _named(self, ref: str) -> str | None:
+        """The id that `HEAD` or the full ref name `ref` gives, its object not read; None once it is proved that no ref
+        gives one (ADR-29.2.5): `HEAD` names a branch with no commit yet, or git lists no such ref and calls none
+        broken."""
+        done = self.run("rev-parse", "--verify", "--quiet", ref)
+        if done.returncode == 0:
+            return done.text.strip()
+        if ref == "HEAD":
+            return self._unborn()[0]
+        return self._listed(ref).get(ref)
+
+    def _unborn(self) -> tuple[str | None, str]:
+        """No id and the branch that `HEAD` names, where git gives no id for `HEAD`: proved to have no commit yet. The id
+        of a commit made meanwhile."""
+        branch = self.run("symbolic-ref", "--quiet", "HEAD")
+        if branch.returncode != 0:
+            raise self._broken("HEAD", "")
+        name = branch.text.strip()
+        return self._listed(name).get(name), name
+
+    def head_and_branch(self) -> tuple[str | None, str | None]:
+        """`HEAD`'s commit and the branch it names, read by one git process: (None, the branch) with no commit yet, (the
+        commit, None) with `HEAD` detached."""
+        found = self.run("rev-parse", "HEAD", "--symbolic-full-name", "HEAD")
+        if found.returncode == 0:
+            oid, name = found.text.split()
+        else:
+            oid, name = self._unborn()
+        branch = name.removeprefix("refs/heads/") if name.startswith("refs/heads/") else None
+        return self.resolve(oid) if oid is not None else None, branch
+
+    def revision(self, written: str) -> str | None:
+        """The commit that `written`, a revision the user wrote, names; None, which its reader refuses, when git gives it
+        no id or this clone does not hold the id it is (`stored`)."""
+        read = _OVERLAY.get()
+        if written == "HEAD" or written.startswith("refs/") or read is not None and written in read:
+            return self.resolve(written)
+        if written.startswith("-"):
+            return None
+        if OBJECT_NAME.match(written):
+            return self.resolve(written) if self.stored([f"{written}^{{commit}}"]) else None
+        done = self.run("rev-parse", "--verify", "--quiet", written)
+        named = done.text.strip()
+        return self.resolve(named) if done.returncode == 0 and _NAMED_ID.fullmatch(named) else None
+
+    def head_holds(self, path: str) -> bool:
+        """Whether the commit of `HEAD` holds `path`, asked of the clone with one git process: the question of a client,
+        which has no engine and so no object view yet (ADR-29.2.5). False with no commit yet."""
+        args = ("ls-tree", "--name-only", "HEAD", "--", path)
+        done = self._derived(beside_view=True)._run(args, None)
+        if done.returncode == 0:
+            return done.stdout != b""
+        commit = self._named("HEAD")
+        if commit is None:
+            return False
+        named = _named_objects(_words(done))
+        if self.run("rev-parse", "--verify", "--quiet", "HEAD^0").returncode != 0:
+            named = [commit]
+        raise self._unread("git ls-tree", _words(done), named[:1])
 
     def refs(self, prefix: str, *more: str) -> dict[str, str]:
         """Every ref under `prefix` and each of `more`, by full name, in one `git for-each-ref`; within a plan that
         reads the remote (`overlaid`), each ref it read in place of the clone's."""
-        out = self.check("for-each-ref", "--format=%(refname) %(objectname)", prefix, *more).text
-        pairs = (line.split(" ", 1) for line in out.splitlines() if line)
-        found = {name: oid for name, oid in pairs}
+        found = self._listed(prefix, *more)
         read = _OVERLAY.get()
         if read is None:
             return found
@@ -999,15 +1084,12 @@ class Git:
                     found[name] = oid
         return dict(sorted(found.items()))
 
+    def _listed(self, *prefixes: str) -> dict[str, str]:
+        out = self.check("for-each-ref", "--format=%(refname) %(objectname)", *prefixes).text
+        return {name: oid for name, oid in (line.split(" ", 1) for line in out.splitlines() if line)}
+
     def is_ancestor(self, ancestor: str, descendant: str) -> bool:
-        result = self.run("merge-base", "--is-ancestor", ancestor, descendant)
-        if result.returncode in (0, 1):
-            return result.returncode == 0
-        raise fail(
-            "E-GIT", "git merge-base", "an ancestry check failed", "exit status 0 or 1",
-            f"exit status {result.returncode}: {result.stderr.decode('utf-8', 'replace').strip()}",
-            "check that both commits exist in this clone",
-        )
+        return self.run("merge-base", "--is-ancestor", ancestor, descendant).returncode == 0
 
     def has_parent(self, commit: str) -> bool:
         return self.resolve(f"{commit}^") is not None
@@ -1018,8 +1100,8 @@ class Git:
     # -- object reads -------------------------------------------------------
 
     def objects(self, questions: list[str]) -> list[Found | None]:
-        """Each question's object (`Found`), in the order asked, None where git answers it `missing` or `ambiguous`
-        (ADR-29.2.1). Every question is an object name (`OBJECT_NAME`), any other refused as a defect before a byte is
+        """Each question's object (`Found`), in the order asked, None where it is proved that there is none: an object
+        that the store lacks is fetched, or fails the request (ADR-29.2.5). Every question is an object name (`OBJECT_NAME`), any other refused as a defect before a byte is
         written. Within a request they are asked of its reader of this view (`serve`); outside one, of a reader of
         their own, ended before this returns. A question one line cannot carry is asked outside the batch."""
         refused = [question for question in questions if not OBJECT_NAME.match(question)]
@@ -1028,42 +1110,136 @@ class Git:
         scope = _SCOPE.get()
         if scope is None:
             return serve(lambda: self.objects(questions))
+        found = dict(zip(questions, self._answers(scope, questions)))
+        asked: set[str] = set()
+        said = ""
+        while lacked := self._proved([question for question, item in found.items() if item is None]):
+            wanted = sorted(set(lacked.values()))
+            if asked.issuperset(wanted):
+                raise self._unread("git cat-file", said, wanted[:1])
+            asked.update(wanted)
+            said = self._bring(wanted)
+            found.update(zip(lacked, self._answers(scope, list(lacked))))
+        return [found[question] for question in questions]
+
+    def _answers(self, scope: Scope, questions: list[str]) -> list[Found | None]:
+        """What git answers of `questions` in the view, None where it says `missing`."""
         batched = [question for question in questions if _batchable(question)]
-        found = iter(self._asked(scope, batched) if batched else [])
+        found = iter(scope.reader(self).ask(batched) if batched else [])
         return [next(found) if _batchable(question) else self._unbatched(question) for question in questions]
 
-    def _asked(self, scope: Scope, questions: list[str]) -> list[Found | None]:
-        """What the request's reader answers, what it lacks in a partial clone fetched first by a reader of the clone."""
-        found = scope.reader(self).ask(questions)
-        lacked = [question for question, item in zip(questions, found) if item is None]
-        if not lacked or self._beside_view or not self.promised():
-            return found
-        fetched = [question for question, item in
-                   zip(lacked, scope.reader(self._derived(beside_view=True)).ask(lacked)) if item is not None]
-        again = dict(zip(fetched, scope.reader(self).ask(fetched))) if fetched else {}
-        return [again.get(question) if item is None else item for question, item in zip(questions, found)]
+    def _proved(self, questions: list[str]) -> dict[str, str]:
+        """The proof of each absence (ADR-29.2.5): of `questions`, which git answers `missing`, those whose object must be
+        there, each with the first id on its way that the store lacks (or that the question names, where the store holds
+        it by now). A question left out names nothing."""
+        if not questions:
+            return {}
+        scope = _SCOPE.get()
+        if scope is None:
+            return serve(lambda: self._proved(questions))
+        proofs = {question: self._way(question) for question in questions}
+        waiting = {question: next(proof) for question, proof in proofs.items()}
+        read: dict[str, Found | None] = {}
+        lacked: dict[str, str] = {}
+        while waiting:
+            unread = sorted(set(waiting.values()) - read.keys())
+            if unread:
+                read.update(zip(unread, scope.reader(self).ask(unread)))
+            stepped = {}
+            for question, oid in waiting.items():
+                try:
+                    stepped[question] = proofs[question].send(read[oid])
+                except StopIteration as ended:
+                    if ended.value is not None:
+                        lacked[question] = ended.value
+            waiting = stepped
+        return lacked
 
-    def stored(self, oids: list[str]) -> set[str]:
-        """Those of the object ids `oids` this clone holds, none of them fetched."""
-        found = serve(lambda: _SCOPE.get().reader(self).ask(oids)) if oids else []
-        return {oid for oid, item in zip(oids, found) if item is not None}
+    def _way(self, question: str) -> Way:
+        """The objects that git reads to answer `question`, each asked by its id alone: what the walk answers is None
+        where one of them says that there is no such object, else the id where it stopped."""
+        parts = _QUESTION.match(question)
+        assert parts is not None
+        oid = parts["oid"]
+        found = yield oid
+        if found is None:
+            return oid
+        for operator in _OPERATOR.finditer(parts["chain"]):
+            kind, sign, digits = operator.groups()
+            found, lacked = yield from _peeled(found, kind or "commit")
+            if found is None:
+                return lacked
+            if kind:
+                continue
+            count = int(digits or 1)
+            for _ in range(count if sign == "~" else min(count, 1)):
+                parents = self._parents(found)
+                nth = 1 if sign == "~" else count
+                if len(parents) < nth:
+                    return None
+                oid = parents[nth - 1]
+                found = yield oid
+                if found is None:
+                    return oid
+        if parts["path"] is None:
+            return found[0]
+        found, lacked = yield from _peeled(found, "tree")
+        if found is None:
+            return lacked
+        rest = parts["path"].encode("utf-8", "surrogateescape")
+        while rest:
+            name, slash, rest = rest.partition(b"/")
+            mode, oid = _tree_entry(found, name)
+            if not mode or stat.S_IFMT(mode) == _SUBMODULE or slash and not stat.S_ISDIR(mode):
+                return None
+            if not rest:
+                return oid
+            found = yield oid
+            if found is None:
+                return oid
+        return found[0]
+
+    def _parents(self, commit: Found) -> list[str]:
+        """The parents of `commit` as the view gives them: none for a commit that `shallow` lists, else those of its line
+        in `info/grafts`, else its own."""
+        view = self.view()
+        oid = commit[0].encode("ascii")
+        if oid in (view.shallow or b"").split():
+            return []
+        for line in (view.grafts or b"").splitlines():
+            if line.startswith(oid):
+                return line.decode("ascii").split()[1:]
+        header = commit[2].partition(b"\n\n")[0]
+        return [line[len(b"parent "):].decode("ascii") for line in header.split(b"\n") if line.startswith(b"parent ")]
+
+    def stored(self, names: list[str]) -> set[str]:
+        """Those of the object names `names` whose object this store holds (ADR-29.2.5): a question of its own, whose no
+        is an answer. It fetches nothing, and serves the request alone. No object is read this way: a reader of one asks
+        `objects`."""
+        if not names:
+            return set()
+        scope = _SCOPE.get()
+        if scope is None:
+            return serve(lambda: self.stored(names))
+        return {name for name, item in zip(names, scope.reader(self).ask(names)) if item is not None}
+
+    def has_commit(self, oid: str) -> bool:
+        """Whether this store holds the commit `oid` (`stored`)."""
+        return bool(self.stored([f"{oid}^{{commit}}"]))
 
     def merge_base(self, left: str, right: str) -> str | None:
         """The best common ancestor of two commits; of several, the newest, then the one of the smallest id: git alone
         names one or another as a commit-graph comes or goes (ADR-29.2.5). None when they share none."""
-        done = self.run("merge-base", "--all", left, right)
-        if done.returncode > 1:
-            raise _git_failed(("merge-base", "--all", left, right), done)
-        bases = done.text.split()
+        bases = self.run("merge-base", "--all", left, right).text.split()
         if len(bases) < 2:
             return bases[0] if bases else None
-        dates = {base: int(_COMMITTER_DATE.search(item[2]).group(1)) for base, item in zip(bases, self.objects(bases))}
+        dates = {base: _committed_at(item[2]) for base, item in zip(bases, self.objects(bases))}
         return min(bases, key=lambda base: (-dates[base], base))
 
     def _unbatched(self, question: str) -> Found | None:
         """A question one line of `--batch` cannot carry (ADR-29.2.1): its type by `git cat-file -t`, then its bytes by
         `git cat-file <type>`, the question on the command line; its id computed from them."""
-        typed = self.run("cat-file", "-t", question)
+        typed = self._run(("cat-file", "-t", question), None)
         if typed.returncode != 0:
             return None
         kind = typed.text.strip()
@@ -1080,9 +1256,6 @@ class Git:
         """Objects by object name, their bytes dropped: (oid, kind), or None when absent."""
         return {spec: ((found[0], found[1]) if found is not None else None)
                 for spec, found in zip(specs, self.objects(specs))}
-
-    def has_commit(self, oid: str) -> bool:
-        return self.objects([f"{oid}^{{commit}}"])[0] is not None
 
     def read_paths(self, specs: list[str]) -> dict[str, bytes | None]:
         return {spec: (found[1] if found else None) for spec, found in self.read_objects(specs).items()}
@@ -1113,9 +1286,9 @@ class Git:
                 out[path] = (oid, data)
             else:
                 converted[path] = oid
-        stored = self.read_objects(sorted(set(converted.values()))) if converted else {}
+        stored = self.read_objects(sorted(self.stored(sorted(set(converted.values()))))) if converted else {}
         for path, oid in converted.items():
-            if stored.get(oid) is not None:
+            if oid in stored:
                 out[path] = (oid, stored[oid][1])
         unstored = [path for path in converted if path not in out]
         if unstored:
@@ -1156,6 +1329,113 @@ class Git:
         out = {path: (oid, found[oid][1]) for path, oid in oids.items()}
         out.update({path: (oid, found[oid][1]) for path, oid in buffered.items()})
         return out
+
+    # -- what cannot be read (ADR-29.2.5) -------------------------------------
+
+    def private_file(self, name: str) -> bytes | None:
+        """The bytes of the file `name` of the git directory; None only where the system says that there is none."""
+        return read_private(self.git_path(name))
+
+    def merge_heads(self) -> tuple[str, ...]:
+        """The commits `MERGE_HEAD` names while a merge is in progress, each there; none when none is."""
+        named = (self.private_file("MERGE_HEAD") or b"").decode("ascii", "replace").split()
+        for item in named:
+            if not _NAMED_ID.fullmatch(item):
+                raise _refused(Diagnostic("E-GIT", str(self.git_path("MERGE_HEAD")), "git's file of a merge in progress "
+                                          "cannot be read", "the id of each merged commit", literal(item),
+                                          "end the merge: git merge --abort"))
+        self.objects([f"{item}^{{commit}}" for item in named])
+        return tuple(named)
+
+    def _unread(self, location: str, said: str, lacked: list[str]) -> ReaderFailed:
+        """The request's failure for the object `lacked` (one id, or none where git names none that the store lacks), git
+        having `said` why."""
+        words = f"git said: {' | '.join(line.strip() for line in said.splitlines() if line.strip())}" if said else ""
+        named = f"no object {lacked[0]} that git can read" if lacked else ""
+        return _refused(Diagnostic("E-GIT", location, "the answer needs an object that this repository cannot read",
+                                   f"object {lacked[0]}" if lacked else "every object that the answer needs",
+                                   "; ".join(filter(None, (named, words))) or NO_OUTPUT, self.repair(said, lacked)))
+
+    def repair(self, said: str, lacked: list[str]) -> str:
+        """The `next:` that repairs this store (ADR-29.2.5), from what git `said` of its failure and the id in `lacked`, if
+        any, that the store lacks."""
+        if self._of_scope:
+            return f"delete the folder {operand(str(self.worktree))}, then run: tessr system fetch"
+        folder = self.objects_dir()
+        packed = _NAMED_PACK.search(said)
+        if packed is not None:
+            name = f"pack-{packed.group(2)}"
+            kept = folder / "pack" if any((folder / "pack").glob(f"{name}.*")) else Path(packed.group(1) or folder / "pack")
+            aside = self.git_dir()
+            return (f"move the damaged pack out of the store, then write again each of its objects that can be read: "
+                    f"mv {operand(str(kept))}/{name}.* {operand(str(aside))}/ && git unpack-objects -r < "
+                    f"{operand(str(aside / name))}.pack; then send the request again")
+        remote = self._bringing()
+        source = "<repository>" if remote is None else operand(remote)
+        fetch = f"git -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head {source}"
+        other = ("<repository> the path or URL of a repository that holds the object" if remote is None else
+                 f"where {remote} does not hold the object, put in its place the path or URL of a repository that does")
+        if lacked:
+            stands = folder / lacked[0][:2] / lacked[0][2:]
+            unread = f"delete the file {operand(str(stands))}, which git cannot read, then " if stands.is_file() else ""
+            return f"{unread}fetch the object: {fetch} {lacked[0]}; {other}"
+        listing = folder / "pack" / "multi-pack-index"
+        unread = f"delete the file {operand(str(listing))}, which git can write again, then " if listing.is_file() else ""
+        return f"{unread}list the objects that are missing: git fsck; then fetch each: {fetch} <id>; {other}"
+
+    def _bringing(self) -> str | None:
+        """The remote an object that this clone lacks is fetched from: its promisor remote, else the one that the
+        configuration names, else `origin`, else the first it has; None when it has none."""
+        remotes = self._remotes()
+        named = self._run(("config", "--get-regexp", r"^(remote\..*\.promisor|extensions\.partialclone)$"), None).text
+        promising = []
+        for line in named.splitlines():
+            key, _, value = line.partition(" ")
+            if key == "extensions.partialclone":
+                promising.append(value)
+            elif value.lower() not in ("false", "no", "off", "0"):
+                promising.append(key[len("remote."):-len(".promisor")])
+        for name in (*promising, self._allocator_remote(), "origin", *remotes):
+            if name in remotes:
+                return name
+        return None
+
+    def _allocator_remote(self) -> str | None:
+        import tomllib  # a failure's alone: a CLI process does not load it otherwise
+
+        try:
+            allocator = tomllib.loads((Path(self.worktree) / REGISTRIES_FILE).read_text("utf-8")).get("allocator")
+        except (OSError, ValueError):
+            return None
+        return allocator.get("remote") if isinstance(allocator, dict) else None
+
+    def _head_target(self) -> str:
+        """The ref that `HEAD` names, from its file, where git cannot say it; else `HEAD`."""
+        held = (self.private_file("HEAD") or b"").decode("utf-8", "replace")
+        return held.removeprefix("ref:").strip() if held.startswith("ref:") else "HEAD"
+
+    def _broken(self, ref: str, said: str) -> ReaderFailed:
+        """The request's failure for `ref`, which git cannot read, as a crash leaves it with an empty file."""
+        if self._of_scope or ref.startswith((*VIEW_PREFIXES, FETCHED_IDENTITY_PREFIX)):
+            again = "tessr system fetch"
+        elif ref.startswith("refs/remotes/"):
+            remotes = [remote for remote in self._remotes() if ref.startswith(f"refs/remotes/{remote}/")]
+            again = f"git fetch {operand(max(remotes, key=len)) if remotes else '<remote>'}"
+        else:
+            again = f"git update-ref {operand(ref)} {self._last_known(ref) or '<id>'}"
+        return _refused(Diagnostic(
+            "E-GIT", ref, "git cannot read a ref", "the id of an object", f"a broken ref; git said: {said}" if said
+            else "a broken ref", f"delete the file {operand(str(self.git_path(ref)))}, then write the ref again: {again}"))
+
+    def _last_known(self, ref: str) -> str | None:
+        """The id `ref` last named: a Ledger's by its High-water mark, any other by its reflog."""
+        if ref.startswith(LEDGER_PREFIX):
+            mark = (Runtime(self.git_dir()).high_water_read() or {}).get(ref[len(LEDGER_PREFIX):])
+            if mark is not None:
+                return mark["ledger"]
+        lines = (self.private_file(f"logs/{ref}") or b"").decode("utf-8", "replace").splitlines()
+        fields = lines[-1].split(" ", 2) if lines else []
+        return fields[1] if len(fields) > 1 and fields[1].strip("0") else None
 
     # -- object writes ------------------------------------------------------
 
@@ -1199,6 +1479,9 @@ class Git:
 Found = tuple[str, str, bytes]
 """An object a question names: its id, its type and its bytes."""
 
+Way = Generator[str, "Found | None", "str | None"]
+"""A walk that yields the id of each object it reads and is sent the object, None where the store lacks it."""
+
 T = TypeVar("T")
 K = TypeVar("K")
 V = TypeVar("V")
@@ -1209,6 +1492,10 @@ OBJECT_NAME = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})(?![0-9a-f])(?:\^\{(?:bl
 """A question the object reader is asked (ADR-29.2.1): a full object id, then any of `^{<type>}`, `^<n>` and `~<n>`,
 then optionally `:<path>`. Never a ref name, `HEAD`, an abbreviated id or an index path: its answer depends only on
 the objects the repository holds."""
+_QUESTION = re.compile(r"(?P<oid>[0-9a-f]+)(?P<chain>[^:]*)(?::(?P<path>.*))?\Z", re.DOTALL)
+_OPERATOR = re.compile(r"\^\{(\w+)\}|([\^~])([0-9]*)")
+"""One operator of a question's chain: `^{<type>}`, or `^<n>` or `~<n>`."""
+_SUBMODULE = 0o160000
 _ID_LENGTHS = {40: hashlib.sha1, 64: hashlib.sha256}
 READER_EXIT_SECONDS = 1.0
 """How long a reader whose input is closed is given to exit (ADR-29.2.2): one that exits with a status other than 0
@@ -1218,6 +1505,51 @@ INLINE_QUESTIONS_BYTES = 512
 """The most question bytes written on the asking thread: POSIX's least pipe buffer, which a pipe a reader has emptied
 always takes whole. More are written by a thread of their own while the answers are read, so no exchange blocks on a
 full pipe whatever its number of questions or the size of its answers."""
+
+
+def _peeled(found: Found, kind: str) -> Generator[str, Found | None, tuple[Found | None, str | None]]:
+    """The object of type `kind` that `found` is or leads to, a tag to what it names and a commit to its tree; else None,
+    with the id that the store lacks, None where `found` leads to none."""
+    while found[1] != kind:
+        if found[1] != "tag" and (found[1], kind) != ("commit", "tree"):
+            return None, None
+        oid = found[2].partition(b"\n")[0].partition(b" ")[2].decode("ascii")
+        below = yield oid
+        if below is None:
+            return None, oid
+        found = below
+    return found, None
+
+
+def _tree_entry(tree: Found, name: bytes) -> tuple[int, str]:
+    """The mode and the id of the entry `name` of `tree`; the mode 0 where it holds none."""
+    data, size, at = tree[2], len(tree[0]) // 2, 0
+    if b" " + name + b"\0" not in data:
+        return 0, ""
+    while at < len(data):
+        space, end = data.index(b" ", at), data.index(b"\0", at)
+        if data[space + 1:end] == name:
+            return int(data[at:space], 8), data[end + 1:end + 1 + size].hex()
+        at = end + 1 + size
+    return 0, ""
+
+
+def _committed_at(commit: bytes) -> int:
+    """The committer date of a commit's bytes as git reads it: 0 where its line holds none."""
+    found = _COMMITTER_DATE.search(commit.partition(b"\n\n")[0])
+    return 0 if found is None else int(found.group(1))
+
+
+def read_private(path: Path) -> bytes | None:
+    """The bytes of `path`, a file of a git directory; None only where the system says that there is no such file, any
+    other refusal to read it `E-GIT` (ADR-29.2.5)."""
+    try:
+        return read_bytes(path)
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        raise _refused(Diagnostic("E-GIT", str(path), "a file of the git directory cannot be read", "its bytes",
+                                  str(exc), f"make it a file that you can read: {operand(str(path))}")) from exc
 
 
 @contextmanager
@@ -1296,17 +1628,30 @@ def _after_request() -> TesseraError:
                 "report this defect with the engine log")
 
 
-class ReaderFailed(TesseraError):
-    """The object reader of a request failed (ADR-29.2.2): `found` says how, git's standard error quoted. Every later
-    read of the request raises it again, and it replaces the request's answer (`serve`)."""
+READER_NEXT = "see why git cannot read the objects of this clone, then send the request again: git fsck"
 
-    def __init__(self, found: str):
-        super().__init__(Diagnostic(
+
+class ReaderFailed(TesseraError):
+    """A request could not read what it needs of its git objects or refs: its object reader failed (ADR-29.2.2), `found`
+    saying how, git's standard error quoted; or `refusal` says what cannot be read (ADR-29.2.5). Every later read of the
+    request raises it again, and it replaces the request's answer (`serve`)."""
+
+    def __init__(self, found: str, next_action: str = READER_NEXT, refusal: Diagnostic | None = None):
+        super().__init__(refusal or Diagnostic(
             "E-GIT", "git cat-file", "a git cat-file --batch read failed",
             "every question answered in protocol, then exit status 0 within 1 s of its input being closed", found,
-            "see why git cannot read the objects of this clone, then send the request again: git fsck"))
+            next_action))
         self.found = found
         self.phase: str | None = None
+
+
+def _refused(refusal: Diagnostic) -> ReaderFailed:
+    """`refusal` as the failure of the request it is met in, recorded there, for its caller to raise."""
+    failure = ReaderFailed(refusal.found, refusal=refusal)
+    scope = _SCOPE.get()
+    if scope is not None:
+        scope.record(failure)
+    return failure
 
 
 class Scope:
@@ -1638,13 +1983,15 @@ class _Reader:
         if not line.endswith(b"\n"):
             raise self._failed(f"git cat-file --batch ended before its answer to {literal(question)} was complete")
         header = line[:-1].decode("utf-8", "surrogateescape")
-        if header in (f"{question} missing", f"{question} ambiguous"):
-            return None
         fields = header.split(" ")
+        if header in (f"{question} missing", f"{question} ambiguous") or (
+                len(fields) == 2 and fields[1] == "submodule" and _NAMED_ID.fullmatch(fields[0])):
+            return None
         if not (len(fields) == 3 and len(fields[0]) in _ID_LENGTHS and all(c in "0123456789abcdef" for c in fields[0])
                 and fields[1] in OBJECT_TYPES and fields[2].isascii() and fields[2].isdigit()):
             raise self._failed(f"git cat-file --batch answered {literal(question)} out of protocol: the header "
-                               f"{literal(header)} is neither <id> <type> <size>, <question> missing nor <question> ambiguous")
+                               f"{literal(header)} is neither <id> <type> <size>, <question> missing, <question> ambiguous "
+                               "nor <id> submodule")
         size = int(fields[2])
         data = out.read(size + 1)
         if len(data) < size + 1:
@@ -1658,8 +2005,13 @@ class _Reader:
         """The reader ended with every process it started, and its failure recorded as the request's."""
         assert self._proc is not None
         _end_tree(self._proc)
-        failure = ReaderFailed(f"{reason}; {self._said()}")
+        said = self._said()
         self._close_pipes()
+        try:
+            next_action = self._git.repair(said, self._git._lacking(_named_objects(said))[:1])
+        except (TesseraError, SpawnRefused):
+            next_action = READER_NEXT
+        failure = ReaderFailed(f"{reason}; {said}", next_action)
         self._ended = True
         self._scope.record(failure)
         return failure

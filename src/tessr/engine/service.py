@@ -1818,9 +1818,6 @@ class Service:
         self.retry_seconds = retry_seconds
         self.pace: dict[str, Pace] = {}
         self.runtime = Runtime(self.git.git_dir())
-        self.history_git = self.git
-        self.git.view()
-        self.git.promised()
         self.index = DerivedIndex(self.runtime.dir, cache_bytes=cache_bytes, through=(self.git,))
         self.limit = capacity()
         identity.POOL.size(self.limit.workers)
@@ -2132,7 +2129,7 @@ class Service:
         state, view, observed, listed = self._observed(refresh)
         read = ledger.read_heads(self.git, [view[key] for key in state.registries if view.get(key) is not None])
         heads = {key: read[view[key]] if view.get(key) is not None else None for key in state.registries}
-        checked_commit, checked_branch = movesfile.head_and_branch(self.git)
+        checked_commit, checked_branch = self.git.head_and_branch()
         tree = WorktreeTree(self.git, "worktree", checked_commit)
         pending = self._pending(state, heads, tree)
         registries = []
@@ -3154,8 +3151,8 @@ class Service:
                 for name in remotes]
             recorded = [self.git.finish(record) for record in records]
             read = [[self.git.finish(process) for process in pair] for pair in started]
-        if (any(done.returncode != 0 for done in (modified, untracked, attributed, configured,
-                                                  *(done for pair in read for done in pair)))
+        if (any(done.returncode != 0 or gitio.broken_ref(done) for done in (
+                modified, untracked, attributed, configured, *(done for pair in read for done in pair)))
                 or shown.returncode not in (0, 1) or (shown.returncode == 1 and shown.stdout)
                 or any(done.returncode not in (0, 1) for done in recorded)):
             return None
@@ -10375,7 +10372,7 @@ class Service:
         except DesiredAbsent as exc:
             state = replace(validate_worktree(self.git), coordinate=exc.commit, default_branch=exc.branch)
             first = True
-        commit = self.git.resolve(revision)
+        commit = self.git.revision(revision)
         if commit is None:
             raise fail("E-CLI-USAGE", "<commit>", "the horizon names no commit of this clone", "a revision git resolves",
                        quoted(revision), "name a first-parent commit of the default branch: git log --first-parent "

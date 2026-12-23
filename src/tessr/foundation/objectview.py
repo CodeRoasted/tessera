@@ -13,7 +13,8 @@ from pathlib import Path
 from typing import NamedTuple
 
 from .errors import fail
-from .runtime import read_bytes, remove, remove_tree, rename
+from .gitio import read_private
+from .runtime import remove, remove_tree, rename
 
 FOLDER = ("tessera", "view")
 """Where a repository's views lie, under its git directory."""
@@ -51,7 +52,6 @@ class View(NamedTuple):
     grafts: bytes | None
 
 
-
 def _files(object_format: str, shallow: bytes | None, grafts: bytes | None) -> dict[str, bytes]:
     """Every file of a view, by its path in it."""
     files = {"HEAD": _HEAD, "config": _CONFIG.format(object_format=object_format).encode("ascii")}
@@ -67,10 +67,6 @@ def _digest(files: dict[str, bytes]) -> str:
     for name in sorted(files):
         digest.update(f"{name} {len(files[name])}\n".encode("ascii") + files[name])
     return digest.hexdigest()
-
-
-def _cut(path: Path) -> bytes | None:
-    return read_bytes(path) if path.is_file() else None
 
 
 def _write(path: Path, files: dict[str, bytes]) -> None:
@@ -92,7 +88,7 @@ def _write(path: Path, files: dict[str, bytes]) -> None:
 def current(store: Store) -> View:
     """The view of `store` as its repository's `shallow` and `info/grafts` stand, written at its first use. The engine
     deletes at its start every view it finds (`clear`), so one that is there is its own."""
-    shallow, grafts = _cut(store.shallow), _cut(store.grafts)
+    shallow, grafts = read_private(store.shallow), read_private(store.grafts)
     files = _files(store.object_format, shallow, grafts)
     digest = _digest(files)
     folder = store.git_dir.joinpath(*FOLDER)

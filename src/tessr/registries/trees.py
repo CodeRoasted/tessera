@@ -555,8 +555,7 @@ def head_commit(git: Git) -> str | None:
 def merge_heads(git: Git) -> tuple[str, ...]:
     """The commits `MERGE_HEAD` names while a merge is in progress (one, or several for an octopus merge), read at
     `git rev-parse --git-path MERGE_HEAD`, the linked worktree's own; none when no merge is in progress."""
-    path = git.git_path("MERGE_HEAD")
-    return tuple(path.read_text("ascii").split()) if path.is_file() else ()
+    return git.merge_heads()
 
 
 def _literal(prefixes: list[str]) -> list[str]:
@@ -579,7 +578,7 @@ def open_tree(git: Git, label: str, default_commit: str, overlay: dict[str, byte
         return WorktreeTree(git, WORKTREE, head_commit(git), overlay, proposed)
     if label == STAGED:
         return IndexTree(git, STAGED, head_commit(git))
-    commit = git.resolve(label)
+    commit = git.revision(label)
     if commit is None:
         raise fail("E-CLI-USAGE", "--tree", "the judged tree names no commit",
                    "default, worktree, staged or a revision of this clone", f'"{label}"',

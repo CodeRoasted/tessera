@@ -77,9 +77,9 @@ from ..config.declare import PREFIX as _PREFIX
 from ..foundation.errors import TesseraError, fail, literal, operand
 from ..foundation.gitio import END_OF_OPTIONS, Git, failed
 from ..foundation.wire import (FETCHED_CLEARED_PREFIX, FETCHED_FLOOR_PREFIX, FETCHED_IDENTITY_PREFIX, FETCHED_PREFIX,
-                               FETCHED_RESET_PREFIX)
+                               FETCHED_RESET_PREFIX, LEDGER_PREFIX)
 
-REF_PREFIX = "refs/tessera/alloc/"
+REF_PREFIX = LEDGER_PREFIX
 RESET_PREFIX = "refs/tessera/reset/"
 FLOOR_PREFIX = "refs/tessera/floor/"
 CLEARED_REF = "refs/tessera/cleared"
@@ -846,7 +846,7 @@ def read_head(git: Git, commit: str) -> LedgerHead | None:
 
 
 def first_parent(git: Git, commit: str) -> str | None:
-    """The first parent of `commit`, read from its object; None for a first commit, or a commit this clone lacks."""
+    """The first parent of `commit`, read from its object; None for a first commit, or an object that is no commit."""
     found = git.objects([f"{commit}^{{commit}}"])[0]
     if found is None:
         return None

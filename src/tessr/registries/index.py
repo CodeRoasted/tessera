@@ -297,11 +297,14 @@ class DerivedIndex:
     def reading(self) -> "DerivedIndex":
         return DerivedIndex(self.runtime_dir, persist=False, build=self.build, through=self.through)
 
-    def _keyed(self, kind: str, key: dict[str, Any]) -> dict[str, Any]:
+    def _keyed(self, kind: str, key: dict[str, Any]) -> dict[str, Any] | None:
         """`key` with the digest of each object view this index's records are read through, unless `kind` is made from
-        texts alone (`FROM_TEXTS`)."""
-        if kind in FROM_TEXTS or not self.through:
+        texts alone (`FROM_TEXTS`); None for any other kind in an index opened for no store, which neither finds nor
+        keeps it."""
+        if kind in FROM_TEXTS:
             return key
+        if not self.through:
+            return None
         return {**key, "views": sorted({git.view().digest for git in self.through})}
 
     def read_through(self, *repositories: Git) -> "DerivedIndex":
@@ -319,6 +322,8 @@ class DerivedIndex:
         """The record's value, immutable: from the cache, or read and `decode`d (by default frozen) and cached. A
         record read from disk has its modification time set to now, unless this is a view that writes nothing."""
         key = self._keyed(kind, key)
+        if key is None:
+            return None
         slot = (kind, canonical_json(key))
         cached = self.cache.get(slot)
         if cached is not None:
@@ -344,6 +349,8 @@ class DerivedIndex:
         if not self.persist or failed():
             return
         key = self._keyed(kind, key)
+        if key is None:
+            return
         encoded = canonical_json(key)
         path = self._file(kind, encoded)
         data = canonical_json({"key": key, "value": value}) + b"\n"

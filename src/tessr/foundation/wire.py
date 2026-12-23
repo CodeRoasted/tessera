@@ -340,6 +340,8 @@ def hook_guard(hook: str, line: str) -> str:
 
 HOOK_CRLF_NEXT = "convert that hook's line endings to LF, then: tessr setup hooks"
 """The `next:` of the hook notice at a hook holding a carriage return, which git cannot run as written (ADR-26.2.18)."""
+LEDGER_PREFIX = "refs/tessera/alloc/"
+"""Where a repository keeps its Ledgers, one ref for each Registry."""
 FETCHED_PREFIX = "refs/tessera/fetched/"
 FETCHED_RESET_PREFIX = "refs/tessera/fetched-reset/"
 FETCHED_FLOOR_PREFIX = "refs/tessera/fetched-floor/"

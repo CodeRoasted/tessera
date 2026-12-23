@@ -1711,7 +1711,9 @@ def worktree_files(git: Git, data: bytes | None) -> dict[str, bytes]:
     """The working tree's configuration file, by path, from the bytes read at its path, None when no file is there:
     refused `E-CONFIG-SOURCE` then, its `next:` read from what `git`'s `HEAD` commit holds (ADR-37.2.1)."""
     if data is None:
-        held = git.run("rev-parse", "--verify", "--quiet", f"HEAD:{REGISTRIES_FILE}").returncode == 0
+        head = git.resolve("HEAD")
+        spec = f"{head}:{REGISTRIES_FILE}"
+        held = head is not None and git.object_ids([spec])[spec] is not None
         raise fail("E-CONFIG-SOURCE", REGISTRIES_FILE, "the configuration file is absent from the working tree",
                    "a file", "nothing", RESTORE_NEXT if held else UNDECLARED_NEXT, path=REGISTRIES_FILE)
     return {REGISTRIES_FILE: data}
