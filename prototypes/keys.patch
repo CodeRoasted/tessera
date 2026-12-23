@@ -1,0 +1,362 @@
+diff --git a/src/tessr/citations/baseline.py b/src/tessr/citations/baseline.py
+index 2bdd91d2..c04b9290 100644
+--- a/src/tessr/citations/baseline.py
++++ b/src/tessr/citations/baseline.py
+@@ -82,7 +82,8 @@ def node_keys(contents: dict[str, bytes | None]) -> dict[str, Any]:
+     declared = {key: decl for key, decl in _table(registries, "registries").items() if isinstance(decl, dict)}
+     return {"registries": {key: decl.get("prefix") for key, decl in declared.items()},
+             "forms": {key: decl.get("document") for key, decl in declared.items()},
+-            "storage": storages(registries),
++            "storage": {key: {"exclude": [], "include": [], "candidates": "all", **(where if isinstance(where, dict) else {})}
++                        for key, where in storages(registries).items()},
+             "global": _table(registries, "global"),
+             "exclude": _table(registries, "citations").get("exclude")}
+ 
+diff --git a/src/tessr/citations/check.py b/src/tessr/citations/check.py
+index 95d45f28..92c08902 100644
+--- a/src/tessr/citations/check.py
++++ b/src/tessr/citations/check.py
+@@ -59,7 +59,7 @@ from pathlib import Path
+ from typing import Any, Callable, Iterable, Mapping, Protocol
+ 
+ from .. import quantity
+-from ..config.config import (CANDIDATES_ALL, DIRECTORY, DURABLE, GLOBAL_KEY, GLOBAL_PREFIX, PATTERN_LISTS, REWRITTEN_LISTS,
++from ..config.config import (current_spelling, CANDIDATES_ALL, DIRECTORY, DURABLE, GLOBAL_KEY, GLOBAL_PREFIX, PATTERN_LISTS, REWRITTEN_LISTS,
+                              REGISTRIES_FILE, SCHEMA_VERSION, UNREGISTERED,
+                              DesiredAbsent, DesiredElsewhere, DesiredNewer, DesiredRefused, DesiredState, Registry, describe, head_pointers,
+                              cleared_on, first_committed, half_move, head_ref, recorded_head, bump_in_flight, format_context,
+@@ -725,6 +725,36 @@ def _bump_changes(desired: dict[str, Any], judged: dict[str, Any]) -> list[str]:
+     return out
+ 
+ 
++def _changes_of(desired, judged, tight, moved):
++    """Every change of a bump, by the words a refusal names it in, by the one list."""
++    out = _bump_changes(desired, judged)
++    skip = {"the document form": 0}
++    named = {f"the {path[2]} of registry {path[1]}" if path[0] == "registries" else ".".join(path) for path in tight}
++    was, now = _flat(desired), _flat(judged)
++    before, after = _registries({REGISTRIES_FILE: desired}), _registries({REGISTRIES_FILE: judged})
++    from ..config import classes  # noqa
++    for path in sorted({*was, *now}):
++        default = _default(path)
++        if was.get(path, default) == now.get(path, default) or _class_of(path) in (None, "gives no verdict", "verified by itself"):
++            continue
++        if path[0] == "registries":
++            if path[1] not in before or path[1] not in after or path[2] == "rows":
++                continue
++            if path[2] == "storage":
++                if path[3] in ("exclude", "include"):
++                    out.append(f"registries.{path[1]}.storage.{path[3]}")
++                continue
++            if path[2] in ("prefix", "document", "shape", "check_links"):
++                continue
++            out.append(f"the {path[2]} of registry {path[1]}")
++        elif path[0] == "policy":
++            out.append(".".join(path))
++    out = [change for change in dict.fromkeys(out) if change not in named]
++    # the one list decides, whatever _bump_changes compared
++    gone = {f"the {p[2]} of registry {p[1]}" if p[0] == "registries" else ".".join(p) for p in {*was, *now} if len(p) > 1 and _class_of(p) == "gives no verdict" and p[0] != "project"}
++    return [change for change in out if change not in gone]
++
++
+ def _bump_error(changes: list[str], desired_schema: int, next_action: str) -> Diagnostic:
+     listed = ", ".join(changes)
+     return Diagnostic("E-CHECK-BUMP", REGISTRIES_FILE,
+@@ -1601,7 +1631,10 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
+         if moving is None:
+             bump = bump_in_flight(git)
+             if bump is None and isinstance(exc, DesiredRefused) and not isinstance(exc, DesiredNewer) and not errors:
+-                return tree, _repairing(git, tree, kind, exc, documents, contents[REGISTRIES_FILE]), [], True, None
++                repairing = _repairing(git, tree, kind, exc, documents, contents[REGISTRIES_FILE])
++                if isinstance(repairing, list):
++                    return tree, None, repairing, False, None
++                return tree, repairing, [], True, None
+             if bump is None:
+                 reinstalled = horizon.reinstall_refusal(git, documents[REGISTRIES_FILE],
+                                                         _source_text(contents[REGISTRIES_FILE]), None) \
+@@ -1611,26 +1644,65 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
+             if errors:
+                 return tree, None, errors, False, None
+             commit, branch, desired_schema, desired = bump
+-            planned = plain_config(git, commit)
+-            keys = relocated_keys(planned, documents)
++            own_doc = documents[REGISTRIES_FILE]
++            valid_from, refused_doc = None, None
++            if reads_schema(desired_schema):
++                if validate_documents({REGISTRIES_FILE: git.read_paths([f"{commit}:{REGISTRIES_FILE}"])[f"{commit}:{REGISTRIES_FILE}"]},
++                                      replace(format_context(git), released=True))[1]:
++                    valid_from = exc.repair(git).lenient_from if isinstance(exc, DesiredRefused) else None
++                    if valid_from is not None:
++                        refused_doc, desired = desired, plain_config(git, valid_from)[REGISTRIES_FILE]
+ 
+             def bumping() -> Landing:
+                 return landing(git, tree, worktree_pointers(git)[1], branch)
+ 
+-            if keys:
+-                parts = [(BUMP_PART, frozenset({SCHEMA_PATH})), (f"the relocation of {', '.join(keys)}", frozenset())]
+-                return tree, None, [_relocate_error(keys, [f"the schema from {desired_schema} to {SCHEMA_VERSION}"],
+-                                                    split_next(bumping(), parts, documents))], False, None
+-            tight = tightened_keys({REGISTRIES_FILE: desired}, documents)
+-            named = {f"the {path[2]} of registry {path[1]}" if path[0] == "registries" else ".".join(path)
+-                     for path in tight}
+-            changes = [change for change in _bump_changes(desired, documents[REGISTRIES_FILE]) if change not in named]
+-            if changes:
+-                parts = [(BUMP_PART, frozenset({SCHEMA_PATH})), (f"the change to {', '.join(changes)}", frozenset())]
+-                return tree, None, [_bump_error(changes, desired_schema, split_next(bumping(), parts, documents))], \
+-                    False, None
+-            unreached = bump_baseline_refusal(git, commit, desired, documents[REGISTRIES_FILE], tree, desired_schema,
+-                                              bumping)
++            before = {REGISTRIES_FILE: desired}
++            moved = relocated_keys(before, documents)
++            tight = tightened_keys(before, documents)
++            changes = _changes_of(desired, own_doc, tight, moved)
++            text = _source_text(contents[REGISTRIES_FILE])
++            unreached = None
++            baseline, start = _own_split(git, own_doc, desired, text, None)
++            opening = ""
++            declared_parts = []
++            if refused_doc is not None:
++                fresh = [key for key in declared_keys(before, documents) if key in _registries({REGISTRIES_FILE: refused_doc})]
++                shifted = [key for key in moved if _storage({REGISTRIES_FILE: refused_doc}).get(key, {}).get("path") == _storage(documents)[key]["path"]]
++                if fresh or shifted:
++                    words = ([f"the declaration of {', '.join(fresh)}"] if fresh else []) + ([f"the relocation of {', '.join(shifted)}"] if shifted else [])
++                    back = ", its files moved back to " + ", ".join(_storage(before)[key]["path"] for key in shifted) if shifted else ""
++                    opening = f"take {' and '.join(words)} out of the tree{back}; "
++                if fresh:
++                    declared_parts = [(words[0], frozenset())]
++                    changes = [change for change in changes if change != "the registry set"]
++            if changes or moved or declared_parts or start or baseline:
++                if start == "back" and not (changes or moved or declared_parts or baseline):
++                    return tree, None, [horizon.back_error(horizon.declared(own_doc), horizon.declared(desired), text)], False, None
++                if not (changes or moved or declared_parts) and baseline:
++                    unreached = bump_baseline_refusal(git, commit, desired, own_doc, tree, desired_schema, bumping)
++                parts = [(BUMP_PART, frozenset({SCHEMA_PATH}))] + declared_parts + \
++                    ([(f"the change to {', '.join(changes)}", frozenset())] if changes else []) + \
++                    ([(f"the relocation of {', '.join(moved)}", frozenset())] if moved else []) + \
++                    ([("the change to identity.baseline", frozenset())] if baseline else []) + \
++                    ([(horizon.MOVE_PART, frozenset())] if start == "forward" else [])
++                following = opening + split_next(bumping(), parts, documents)
++                if start == "back":
++                    following = "write the start back: tessr fix; " + following
++                note = f" (against {valid_from[:12]}, the last valid configuration)" if valid_from else ""
++                if moved:
++                    error = _relocate_error(moved, [f"the schema from {desired_schema} to {SCHEMA_VERSION}"], following)
++                elif changes or declared_parts:
++                    error = _bump_error(changes or [name for name, _ in declared_parts], desired_schema, following)
++                    error = replace(error, message=error.message + note)
++                elif baseline:
++                    unreached = unreached or Diagnostic("E-CHECK-BUMP", baselines.LOCATION, "vouched", "alone", "both", following, path=REGISTRIES_FILE)
++                    error = unreached if "with a tessr" in unreached.next else replace(unreached, next=following)
++                else:
++                    error = Diagnostic("E-CHECK-START", horizon.LOCATION, "a bump that moves the horizon", "alone", "both", following, path=REGISTRIES_FILE)
++                if start == "back":
++                    error = replace(error, rewrites=horizon.back_error(horizon.declared(own_doc), horizon.declared(desired), text).rewrites)
++                return tree, None, [error], False, None
++            unreached = bump_baseline_refusal(git, commit, desired, own_doc, tree, desired_schema, bumping)
+             if unreached is not None:
+                 return tree, None, [unreached], False, None
+             return tree, own(commit, branch), [], True, Bump(kind, desired_schema, SCHEMA_VERSION)
+@@ -1800,6 +1872,8 @@ def _beside_desired(git: Git, cache: dict, errors: list[Diagnostic], stated: Any
+     try:
+         load_desired(git, cache)
+     except DesiredRefused as refused:
++        if stated == SCHEMA_VERSION and not isinstance(refused, DesiredNewer) and bump_in_flight(git) is not None:
++            return errors
+         if type(stated) is int and stated != SCHEMA_VERSION:
+             if isinstance(refused, DesiredNewer) and (refused.schema > stated or read and refused.schema == stated):
+                 return refused.diagnostics
+@@ -1829,29 +1903,75 @@ and `shape`, its `enforce` and Cite-from policy among it."""
+ LENIENT_REGISTRY_KEYS = ("check_links", "shape")
+ 
+ 
+-def _lenient(judged: dict[str, Any], lenient: dict[str, Any]) -> dict[str, Any]:
+-    """The configuration `judged` with every key that loosens judging (ADR-1.2) read from `lenient`, the last
+-    configuration that validated, or absent, its default, where `lenient` does not set it: `LENIENT_LISTS`, the
+-    `policy` table, and `LENIENT_REGISTRY_KEYS` of each registry, a registry `lenient` does not declare taking the
+-    defaults. A repair never grants itself leniency, nor loses what the last valid configuration gave (ADR-8.2)."""
++def _class_of(path):
++    from ..config import classes
++    for name, keys in classes.KEY_CLASSES.items():
++        for key in keys:
++            parts = key.split(".")
++            if len(path) >= len(parts) and all(p in ("*", q) for p, q in zip(parts, path)):
++                return name
++    return None
++
++
++def _put(doc, path, value):
++    for name in path[:-1]:
++        doc = doc.setdefault(name, {})
++    doc[path[-1]] = copy.deepcopy(value)
++
++
++def _drop(doc, path):
++    if len(path) == 1:
++        doc.pop(path[0], None)
++    elif isinstance(doc.get(path[0]), dict):
++        _drop(doc[path[0]], path[1:])
++        if not doc[path[0]]:
++            del doc[path[0]]
++
++
++def _lenient(judged, lenient):
+     out = copy.deepcopy(judged)
+-    for table, name in LENIENT_LISTS:
+-        out.get(table, {}).pop(name, None)
+-        if name in lenient.get(table, {}):
+-            out.setdefault(table, {})[name] = copy.deepcopy(lenient[table][name])
+-    out.pop("policy", None)
+-    if "policy" in lenient:
+-        out["policy"] = copy.deepcopy(lenient["policy"])
+-    held = lenient.get("registries", {}) if isinstance(lenient.get("registries"), dict) else {}
+-    for key, decl in out.get("registries", {}).items():
+-        was = held.get(key, {}) if isinstance(held.get(key), dict) else {}
+-        for name in LENIENT_REGISTRY_KEYS:
+-            decl.pop(name, None)
+-            if name in was:
+-                decl[name] = copy.deepcopy(was[name])
++    was, now = _flat(lenient), _flat(judged)
++    held, regs = _registries({REGISTRIES_FILE: lenient}), _registries({REGISTRIES_FILE: judged})
++    for path in sorted({*was, *now}):
++        if _class_of(path) != "loosens judging":
++            continue
++        if path[0] == "global" and not ("global" in lenient and "global" in judged):
++            continue
++        if path[0] == "registries":
++            if path[1] not in held or path[1] not in regs:
++                continue
++            old, new = held[path[1]].get("storage", {}), regs[path[1]].get("storage", {})
++            if path[2] == "storage" and (old.get("kind") != new.get("kind")
++                                         or path[3] == "candidates" and old.get("path") != new.get("path")):
++                continue
++        _drop(out, path)
++        if path in was:
++            _put(out, path, was[path])
+     return out
+ 
+ 
++DEFAULTS = {("project", "x"): None}
++
++
++def _default(path):
++    if path[0] == "registries" and len(path) >= 3:
++        return {"check_links": True, "cite_policy": "relaxed", "lifetime": "durable", "names": [],
++                "storage": {"exclude": [], "include": [], "candidates": "all", "file_name": DEFAULT_TEMPLATE}.get(path[-1])}.get(path[2])
++    return {("citations", "exclude"): [], ("citations", "history"): [], ("citations", "debt"): [], ("links", "untracked"): [],
++            ("policy", "adopt_on_commit"): False, ("policy", "draft"): "endings", ("global", "cite_policy"): "relaxed",
++            ("global", "key"): GLOBAL_KEY, ("global", "prefix"): GLOBAL_PREFIX}.get(path)
++
++
++def _own_split(git, judged, base, text, moved_start):
++    """(baseline changed, start: None | 'forward' | 'back')"""
++    baseline = judged.get("identity") != base.get("identity")
++    was, now = horizon.declared(base), horizon.declared(judged)
++    start = None
++    if was != now:
++        start = "forward" if now is not None and (was is None or git.is_ancestor(was, now)) else "back"
++    return baseline, start
++
++
+ def _repairing(git: Git, tree: Tree, kind: str, refused: DesiredRefused, documents: dict[str, dict[str, Any]],
+                source: bytes | None) -> DesiredState:
+     """The state a tree whose own configuration validates is judged by while the default branch's is refused, no
+@@ -1862,8 +1982,38 @@ def _repairing(git: Git, tree: Tree, kind: str, refused: DesiredRefused, documen
+     remote, the push, after the commit of the staged or working tree it judges outside the commit hook, whose commit
+     the push then lands."""
+     repair = refused.repair(git)
+-    lenient = plain_config(git, repair.lenient_from)[REGISTRIES_FILE] if repair.lenient_from is not None else {}
+-    base = {REGISTRIES_FILE: _lenient(documents[REGISTRIES_FILE], lenient)}
++    own = documents[REGISTRIES_FILE]
++    lenient = current_spelling(plain_config(git, repair.lenient_from)[REGISTRIES_FILE]) if repair.lenient_from is not None else own
++    if repair.lenient_from is None:
++        back = horizon.reinstall_refusal(git, own, _source_text(source), refused.commit)
++        if back is not None:
++            return [back]
++    baseline, start = _own_split(git, own, lenient, _source_text(source), None)
++    if baseline or start:
++        parts = [("the repair", frozenset())] + ([("the change to identity.baseline", frozenset())] if baseline else []) \
++            + ([(horizon.MOVE_PART, frozenset())] if start == "forward" else [])
++        if not baseline and start == "back":
++            return [horizon.back_error(horizon.declared(own), horizon.declared(lenient), _source_text(source))]
++        following = split_next(landing(git, tree, refused.remote, refused.branch), parts, documents)
++        rewrites = ()
++        if start == "back":
++            following = "write the start back: tessr fix; " + following
++            rewrites = horizon.back_error(horizon.declared(own), horizon.declared(lenient), _source_text(source)).rewrites
++        at, code = (baselines.LOCATION, "E-CHECK-BASELINE") if baseline else (horizon.LOCATION, "E-CHECK-START")
++        return [Diagnostic(code, at, "the judged tree repairs and also changes it", "a repair alone", "both", following,
++                           rewrites=rewrites, path=REGISTRIES_FILE)]
++    prior = {REGISTRIES_FILE: lenient}
++    removes, added = removed_keys(prior, documents), declared_keys(prior, documents)
++    if removes:
++        local = "" if refused.remote == "" else refused.remote
++        refs = {ref.rsplit("/", 1)[1]: oid for ref, oid in git.refs(ledger.REF_PREFIX, f"refs/tessera/fetched/{local}/").items()}
++        named = renamed_key(git, prior, documents, removes, added, refs) if added else None
++        if named is not None:
++            return [named]
++        gone = removal_errors(git, Declaration(kind, (), (), tuple(removes)), refs)
++        if gone:
++            return gone
++    base = {REGISTRIES_FILE: _lenient(own, lenient)}
+     state = state_from(base, refused.commit, source, refused.branch)
+     tight = tightened_keys(base, documents)
+     where = landing(git, tree, refused.remote, refused.branch)
+@@ -4984,6 +5134,19 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
+         errors = in_flight_nexts(errors, flown, landing(git, tree, state.remote, state.default_branch)
+                                  if staged else None, landed, left_out,
+                                  placed_in(git, index, tree) if staged else None)
++    if state.repair is not None:
++        def out_of(error):
++            if error.code != "E-ENTRY-UNREGISTERED" or not re.search("tessr adopt|the storage|exclude", error.next):
++                return error
++            if error.location.count(":"):
++                registry = next(r for r in state.registries.values() if r.is_file and error.path == r.path)
++                row = error.found.removeprefix("the unregistered row ")
++                return replace(error, next=f"take the row {row} out of {registry.path} and land the repair; then write it back "
++                               f"and adopt it: tessr adopt {registry.path}#{row} --plan")
++            registry = next(r for r in state.registries.values() if r.contains(error.path))
++            return replace(error, next=f"take {error.path} out of the tree and land the repair; then put it back, and exclude "
++                           f"it (registries.{registry.key}.storage.exclude) or adopt it: tessr adopt {error.path} --plan")
++        errors = [out_of(error) for error in errors]
+     planned_shapes = shaped if allows_unfinished and plan_shapes else []
+     for key, registry in state.registries.items():
+         counted = count_error(registry, judgements[key], tree)
+diff --git a/src/tessr/config/classes.py b/src/tessr/config/classes.py
+new file mode 100644
+index 00000000..983c86c2
+--- /dev/null
++++ b/src/tessr/config/classes.py
+@@ -0,0 +1,13 @@
++"""The one list of the classes of the configuration's keys (ADR-8.2)."""
++_R = "registries.*."
++KEY_CLASSES = {
++    "structure": (_R + "prefix", _R + "names", _R + "document", _R + "rows", _R + "storage.kind", _R + "storage.path",
++                  _R + "storage.file_name", "global.key", "global.prefix", "global.title", "global.files", "global.rows"),
++    "loosens judging": (_R + "check_links", _R + "shape", _R + "cite_policy", _R + "lifetime", _R + "counter_start",
++                        _R + "reused", _R + "storage.exclude", _R + "storage.include", _R + "storage.candidates",
++                        "global.cite_policy", "citations", "links", "policy", "scopes", "project.slugs",
++                        "project.scope"),
++    "verified by itself": ("identity", "horizon"),
++    "locates the Desired state": ("allocator.remote", "project.default_branch"),
++    "gives no verdict": (_R + "title", _R + "description", _R + "max_age", "project.name", "mcp"),
++}
+diff --git a/src/tessr/config/config.py b/src/tessr/config/config.py
+index 40e93f39..d3173ab3 100644
+--- a/src/tessr/config/config.py
++++ b/src/tessr/config/config.py
+@@ -2369,13 +2369,13 @@ class DesiredNewer(DesiredRefused):
+ def _lenient_from(git: Git, tip: str) -> str | None:
+     """The newest commit of `tip`'s first-parent history whose configuration file validates (ADR-8.2); None when none
+     does. Each distinct file is validated once."""
+-    ctx = format_context(git)
++    ctx = replace(format_context(git), released=True)
+     judged: dict[bytes, bool] = {}
+     for commit in git.check("rev-list", "--first-parent", tip).text.split():
+         spec = f"{commit}:{REGISTRIES_FILE}"
+         data = git.read_paths([spec])[spec]
+         if data is None:
+-            continue
++            return None
+         if data not in judged:
+             judged[data] = not validate_documents({REGISTRIES_FILE: data}, ctx)[1]
+         if judged[data]:

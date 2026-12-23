@@ -1,0 +1,316 @@
+diff -ru /home/user/tessera/src/tessr/citations/check.py proto/src/tessr/citations/check.py
+--- /home/user/tessera/src/tessr/citations/check.py	2026-12-23 14:12:19.437697436 +0000
++++ proto/src/tessr/citations/check.py	2026-12-23 20:05:34.988517910 +0000
+@@ -3728,6 +3728,183 @@
+     return owners
+ 
+ 
++PROTO_MIDDLES = {}
++
++
++def proto_middles(git, state, tree, refs):
++    token = re.compile(r"\b([A-Z][A-Z0-9]*)-((?:draft-[0-9a-f]+-)?0*[0-9]+)((?:\.[0-9a-z-]+)*)")
++    declared = {registry.prefix for registry in state.registries.values()} | ({state.names.prefix} if state.names else set())
++    held = {prefix for prefixes in ledger.recorded_prefixes(git, refs).values() for prefix in prefixes}
++    held |= {line.rsplit("/", 1)[1] for line in git.check("for-each-ref", "--format=%(refname)").stdout.decode().splitlines()
++             if "floor/" in line}
++    def prefixes(commit):
++        answer = git.run("show", f"{commit}:{REGISTRIES_FILE}")
++        try:
++            return {key: item["prefix"] for key, item in tomllib.loads(answer.stdout.decode())["registries"].items()}
++        except Exception:
++            return {}
++    out = {}
++    base, tip = state.coordinate, tree.commit
++    if tip is None:
++        return {}, {}
++    commits = [base, *git.check("log", "--full-history", "-m", "--format=%H", f"{base}..{tip}", "--", REGISTRIES_FILE).stdout.decode().split()]
++    for commit in reversed(commits):
++        for key, prefix in prefixes(commit).items():
++            if key in state.registries and prefix not in declared | held:
++                out[prefix] = (key, f"commit {commit[:12]}")
++    only = {}
++    if tree.kind != "commit":
++        now = {registry.key: registry for registry in state.registries.values()}
++        head = prefixes(tip)
++        before = {prefix: key for key, prefix in head.items()}
++        for key, registry in now.items():
++            for prefix in registry.prefixes:
++                before.setdefault(prefix, key)
++        diff = git.check("diff", *(["--cached"] if tree.kind == "index" else []), "--name-only", tip).stdout.decode().splitlines()
++        for path in diff:
++            old = git.run("show", f"{tip}:{path}").stdout.decode("utf-8", "replace").splitlines()
++            try:
++                new = tree.read(path).decode("utf-8", "replace").splitlines()
++            except Exception:
++                continue
++            by_mask = {}
++            for line in old:
++                by_mask.setdefault(token.sub("@", line), []).append(line)
++            for number, line in enumerate(new, 1):
++                if line in old:
++                    continue
++                for was in by_mask.get(token.sub("@", line), []):
++                    pairs = list(zip(token.finditer(was), token.finditer(line)))
++                    if all(a.group() == b.group() or a[1] != b[1] and a[2] == b[2] for a, b in pairs):
++                        for a, b in pairs:
++                            if a[1] != b[1] and b[1] not in declared | held | set(out) and a[1] in before:
++                                only.setdefault(b[1], set()).add((path, number, b.start()))
++        for prefix, places in only.items():
++            path, number, start = next(iter(places))
++            line = tree.read(path).decode().splitlines()[number - 1]
++            for was in git.run("show", f"{tip}:{path}").stdout.decode().splitlines():
++                for a, b in zip(token.finditer(was), token.finditer(line)):
++                    if b.start() == start and token.sub("@", was) == token.sub("@", line):
++                        out[prefix] = (before[a[1]], "your change")
++    return out, only
++
++
++def proto_middle_said(state, errors, table):
++    spans = {citation.location: citation for citation in table.former}
++    said = []
++    for error in errors:
++        citation = spans.get(error.location)
++        prefix = citation.address.split("-")[0] if citation is not None else None
++        if prefix in PROTO_MIDDLES and error.code == "E-CITE-STALE":
++            key, how = PROTO_MIDDLES[prefix]
++            means = error.expected
++            tail = "if it is a fixture, write tessr:ignore <reason> on its line, or list its file in citations.exclude" \
++                if table.read_whole(citation) else f"if it is no id of {key}, write it as code"
++            message = f"{citation.written} is written in {prefix}, which {how} gave registry {key} and no ledger records"
++            error = replace(error, message=message, rewrites=(), next=f"if it means {means}, write {means}; {tail}")
++        said.append(error)
++    return said
++
++
++def proto_refused(git, state, refs):
++    return {error.location.split(".")[1]: error for error in prefix_errors(git, state, refs)}
++
++
++def proto_former(git, index, state, heads, tree, table, judgements, unaddressable, judge_tree, drafted, named, errors,
++                 branch, fetched, located, history, refused):
++    out, fakes = [], {}
++    keys = {registry.key for registry in state.registries.values()}
++    for citation in table.former:
++        plain = former_error(state, citation, lambda: drafted().granted, named)
++        reading = former_reading(state, citation.address, lambda: drafted().granted)
++        key = reading.rewrites[0][0] if reading is not None and reading.one is not None else None
++        if key in refused:
++            declared = dict(reading.owners)[key]
++            out.append(replace(plain, message=f"{citation.written} is written in {reading.prefix}, a former prefix of "
++                               f"registry {key}, whose prefix {declared} is refused at registries.{key}.prefix",
++                               expected=f"an address in a prefix registry {key} may take",
++                               next=f"settle registries.{key}.prefix first, as its own finding says, then check again: "
++                               "tessr check", rewrites=()))
++            continue
++        parsed = grammar.parse(citation.address)
++        if key not in keys or parsed is None or plain.code != "E-CITE-STALE":
++            out.append(plain)
++            continue
++        fakes[citation] = (plain, replace(citation, address=reading.one), reading, key)
++    if fakes:
++        fake = replace(table, citations=[item[1] for item in fakes.values()], former=[], names=[])
++        found = {verdict.location: verdict for verdict in citation_verdicts(
++            git, index, state, heads, tree, fake, judgements, unaddressable, judge_tree, drafted, lasting=True, named=None,
++            branch=branch, fetched=fetched, located={(tree.kind, tree.commit): located}, history=history)}
++        for citation, (plain, read, reading, key) in fakes.items():
++            verdict = found.get(citation.location)
++            segments = "." in read.address
++            entry = judgements[key].entries.get(grammar.parse(read.address).number)
++            close = f"; {reading.prefix} is a former prefix of registry {key}, whose prefix is {dict(reading.owners)[key]}"
++            if segments and entry is not None and entry.state == "unbound":
++                out.append(replace(plain, message=f"{plain.message}, and E-ENTRY-UNBOUND leaves its section unread",
++                                   rewrites=(), next=f"settle {state.registries[key].repo_path(entry.row.locator)} first, as its own finding says, then check again: tessr check"))
++            elif verdict is None:
++                out.append(plain)
++            elif segments and verdict.code == "E-CITE-STALE":
++                out.append(replace(verdict, message=verdict.message + close, found=citation.address,
++                                   rewrites=(citation.rewritten(verdict.expected),), next=identity.STALE_NEXT))
++            elif segments and (verdict.code in ("E-CITE-IDENTITY", "E-CITE-DROPPED", "E-CITE-HISTORY", "E-CITE-PENDING")
++                               or verdict.code == "E-CITE-SECTION" and "E-FORM" in verdict.message):
++                out.append(replace(verdict, message=verdict.message.replace(read.address, citation.written, 1) + close, rewrites=(),
++                                   then=(plain,) if verdict.code == "E-CITE-IDENTITY" else ()))
++            elif verdict.code in ("E-CITE-FROM", "E-CITE-PROVISIONAL"):
++                out.append(plain)
++            else:
++                out.append(replace(plain, message=f"{plain.message}, and {plain.expected} is then refused {verdict.code}"))
++    return out
++
++
++def proto_waiting(git, state, tree, kept, before, table, judgements):
++    shown = {id(error) for error in kept}
++    head = {}
++    def committed(path, line):
++        if tree.kind == "commit":
++            return True
++        if path not in head:
++            answer = git.run("show", f"{tree.commit}:{path}")
++            head[path] = {re.sub(r"[A-Z]+-[0-9.a-z-]+[0-9a-z]", "@", text) for text in
++                          answer.stdout.decode("utf-8", "replace").splitlines()} if answer.returncode == 0 else set()
++        try:
++            text = tree.read(path).decode("utf-8", "replace").splitlines()[line - 1]
++        except Exception:
++            return False
++        return re.sub(r"[A-Z]+-[0-9.a-z-]+[0-9a-z]", "@", text) in head[path]
++    held = {}
++    def line_of(error):
++        found = re.fullmatch(r"(.*):(\d+):(\d+)", error.location)
++        return (found[1], int(found[2])) if found else None
++    spans = {citation.location: citation for citation in [*table.citations, *table.former]}
++    for error in before:
++        citation = spans.get(error.location)
++        if citation is None or "." not in citation.address:
++            continue
++        if error.code in ("E-CITE-IDENTITY", "E-CITE-DROPPED", "E-CITE-HISTORY") and id(error) in shown \
++                or error.code == "E-CITE-PENDING" or error.code == "E-CITE-SECTION" and "E-FORM" in error.message:
++            held.setdefault(line_of(error), error.location)
++    prefixes = {prefix: key for prefix, key in [(registry.prefix, registry.key) for registry in state.registries.values()]
++                + [(prefix, registry.key) for registry in state.registries.values() for prefix in registry.former]}
++    for citation in spans.values():
++        parsed = grammar.parse(citation.address)
++        if parsed is None or not parsed.segments or parsed.prefix not in prefixes:
++            continue
++        entry = judgements[prefixes[parsed.prefix]].entries.get(parsed.number)
++        if entry is not None and entry.state == "unbound":
++            held.setdefault((citation.path, citation.line), state.registries[prefixes[parsed.prefix]].repo_path(entry.row.locator))
++    out = []
++    for error in kept:
++        at = line_of(error)
++        if at in held and error.rewrites and held[at] != error.location and committed(*at):
++            error = replace(error, rewrites=(), next=f"settle {held[at]} first, as its own finding says, then check again: tessr check")
++        out.append(error)
++    return out
++
++
+ def former_error(state: DesiredState, citation: Citation, granted: Callable[[], dict[str, str]] = dict,
+                  named: NamesJudgement | None = None) -> Diagnostic:
+     """`E-CITE-STALE` for a token written in a former prefix (ADR-1.2, ADR-7.2), read by `former_reading`: its one
+@@ -4813,8 +4990,18 @@
+     tree.prepare(state.registries.values())
+     judgements = {key: judge_tree(registry, tree) for key, registry in state.registries.items()}
+     if projection.table is None:
++        middles, only_at = proto_middles(git, state, tree, refs)
++        extra = {key: (*registry.former, *(prefix for prefix, (owner, _) in middles.items() if owner == key))
++                 for key, registry in state.registries.items()}
++        if middles:
++            state = state.reading({**extra, **({state.names.key: state.names.former} if state.names else {})},
++                                  {key: registry.inert for key, registry in state.registries.items()}, state.undeclared_owners)
+         table = citation_table(git, tree, state, index, judgements,
+                                list(state.former_prefixes()))
++        PROTO_MIDDLES.clear(); PROTO_MIDDLES.update(middles)
++        table = replace(table, former=[citation for citation in table.former
++                                       if citation.address.split("-")[0] not in only_at
++                                       or (citation.path, citation.line, citation.start) in only_at[citation.address.split("-")[0]]])
+     table = foreign_scopes.with_foreign_names(git, index, state, table)
+     changed: set[str] | None = None
+     base = None
+@@ -4985,7 +5172,9 @@
+                                              directive.start))
+     if changed is not None:
+         errors += withheld_states(state, judgements, table, errors)
+-    errors += [former_error(state, citation, lambda: drafted().granted, named) for citation in table.former]
++    errors += proto_middle_said(state, proto_former(git, index, state, heads, tree, table, judgements, unaddressable, judge_tree, drafted, named,
++                           errors, lambda: judging_branch() is not None, fetched, located, history,
++                           {item for item in proto_refused(git, state, refs)}), table)
+     errors += [scope_error(state, citation) for citation in table.foreign if citation.scope not in state.scopes]
+     foreign = foreign_scopes.judged(git, index, state, table.foreign, snapshot is not None, fetch_dependent,
+                                     table.foreign_names).recorded(git)
+@@ -5025,8 +5214,10 @@
+                                ungranted)
+     if tree.kind in ("worktree", "index") and (state.draft_all or moving.read(tree, state.as_declared).drafting):
+         errors = [drafted_stale_said(drafted_adoption_said(error)) for error in errors]
+-    kept, ignored = ignore.apply(_sorted(errors), tokens, lists.applies, lists.judged,
++    before = _sorted(errors)
++    kept, ignored = ignore.apply(before, tokens, lists.applies, lists.judged,
+                                  not changed_only and proposed is None)
++    kept = proto_waiting(git, state, tree, kept, before, table, judgements)
+     lineage = None if changed is not None else any(error.code in LINEAGE_CODES
+                                                    for error in [*kept, *(item.finding for item in ignored)])
+     def is_debt(error: Diagnostic) -> bool:
+diff -ru /home/user/tessera/src/tessr/citations/identity.py proto/src/tessr/citations/identity.py
+--- /home/user/tessera/src/tessr/citations/identity.py	2026-12-23 14:12:19.437697436 +0000
++++ proto/src/tessr/citations/identity.py	2026-12-23 20:08:48.047410900 +0000
+@@ -669,8 +669,7 @@
+         targets = {target for _, target in pairs}
+         rewritten: dict[str, set[int]] = {}
+         for citation in table.citations:
+-            if citation.address in targets and \
+-                    found.get(citation.path, {}).get(table.git_line[(citation.path, citation.line)]) == TREE:
++            if found.get(citation.path, {}).get(table.git_line[(citation.path, citation.line)]) == TREE:
+                 rewritten.setdefault(citation.path, set()).add(citation.line)
+         paths = sorted(rewritten, key=lambda path: path.encode("utf-8", "surrogateescape"))
+         now, then = tree.read_many(paths), CommitTree(self.git, "HEAD", tree.commit).read_many(paths)
+@@ -678,7 +677,10 @@
+         for path in paths:
+             older: dict[tuple[str, ...], list[tuple[int, list[Citation]]]] = {}
+             texts = split_lines(then[path] or b"")
++            present = [line.text for line in split_lines(now[path])]
+             for number, cited in _by_line(head_table.citations, path).items():
++                if texts[number - 1].text in present:
++                    continue
+                 older.setdefault(_gaps(texts[number - 1].text, cited), []).append((number, cited))
+             texts = split_lines(now[path])
+             lines = _by_line(table.citations, path)
+@@ -686,8 +688,11 @@
+             for number in sorted(rewritten[path]):
+                 found_ = [(old, kept) for old, held in older.get(_gaps(texts[number - 1].text, lines[number]), [])
+                           if (kept := _kept(held, lines[number], pairs)) is not None]
+-                if len(found_) == 1:
+-                    matches[number] = found_[0]
++                same = [other for other in sorted(rewritten[path]) if texts[other - 1].text == texts[number - 1].text]
++                if len(found_) == len(same):
++                    matches[number] = sorted(found_)[same.index(number)]
++                elif found_:
++                    matches[number] = sorted(found_)[0]
+             asked = sorted({head_table.git_line[(path, old)] for old, _ in matches.values()})
+             credited = self.at_commit(tree.commit, {path: asked}, "head").get(path, {})
+             for number, (old, kept) in matches.items():
+@@ -715,13 +720,14 @@
+     rewritten from a pair's source to its target; None when it is not."""
+     kept, moved = [], False
+     for index, (old, new) in enumerate(zip(older, newer, strict=True)):
+-        if new.written == old.written:
++        if new.address == old.address:
+             kept.append(index)
++            moved = moved or new.written != old.written
+         elif (old.address, new.address) in pairs:
+             moved = True
+         else:
+             return None
+-    return tuple(kept) if moved else None
++    return tuple(kept)
+ 
+ 
+ ADOPTIONS = "adoptions"
+@@ -1819,7 +1825,14 @@
+     def table(self, tree: Tree) -> CitationTable:
+         tree.prepare(self.state.registries.values())
+         judgements = {key: self.judge_tree(registry, tree) for key, registry in self.state.registries.items()}
+-        return citation_table(self.git, tree, self.state, self.index, judgements)
++        table = citation_table(self.git, tree, self.state, self.index, judgements, list(self.state.former_prefixes()))
++        mapped = []
++        for citation in table.former:
++            head, dash, rest = citation.address.partition("-")
++            owners = self.state.former_prefixes().get(head, ())
++            if len(owners) == 1 and grammar.parse(citation.address) is not None:
++                mapped.append(replace(citation, address=owners[0][1] + dash + rest))
++        return replace(table, citations=sorted([*table.citations, *mapped], key=lambda c: (c.path.encode(), c.line, c.start)))
+ 
+     def candidates(self, tree: Tree, table: CitationTable) -> tuple[list[Citation], dict[str, Judgement]]:
+         """The citations this judge speaks about: with segments, of an entry bound or followed in `tree`."""
+diff -ru /home/user/tessera/src/tessr/engine/service.py proto/src/tessr/engine/service.py
+--- /home/user/tessera/src/tessr/engine/service.py	2026-12-23 19:40:25.352428173 +0000
++++ proto/src/tessr/engine/service.py	2026-12-23 19:58:32.555173507 +0000
+@@ -3720,6 +3720,12 @@
+         two ledgers own; never one onto an Entry the tree reads removed or retired, which `check` offers as a choice
+         (ADR-26.2.24.1). With them, the paths whose change those rewrites follow (`Rewrite.follows`): a lineage's, and
+         the moves file for a released id's Citation its lines rewrite."""
++        if True:
++            judged = checking.run(self.history_git, self.index, WORKTREE, False, self._cache, self._ledgers_read)
++            held = [(finding, finding.rewrites[0]) for finding in [*judged.errors, *(judged.debt or [])]
++                    if finding.code == "E-CITE-STALE" and len(finding.rewrites) == 1 and not finding.choice]
++            kept = [(Citation(item.path, item.line, item.start, item.end, item.old), item.new) for _, item in held]
++            return sorted(kept, key=_location), {path for _, item in held for path in item.follows}
+         report = self._identity(state, heads, tree)
+         follows = {verdict.citation.location: verdict.diagnostic.rewrites[0].follows for verdict in report.verdicts
+                    if verdict.kind == identity.STALE and verdict.diagnostic is not None}
