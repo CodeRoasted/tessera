@@ -854,6 +854,12 @@ discover it at merge.
     history a clone lacks is never read as empty (ADR-5.2). `tessr init` prints that refusal as its notice, and goes on.
     **What breaks if this is wrong:** on a throwaway repository, `TK-2` landed in a File registry after its
     declaration. A full clone refused to start the Ledger. A clone of depth 1 asked, and a `y` started it.
+  - **A Ledger that could not start is refused for that first.** Its initialisation is computed from the Default
+    branch alone, so what it would refuse, such as a number given to two documents (`E-HISTORY-NUMBER`,
+    `E-HISTORY-REUSED`, ADR-5.2), is known before anybody is asked. That refusal stands in place of the
+    `E-ALLOC-ABSENT` that asks for the word, in every command and its `--plan`: a word that leads to a refusal is not
+    worth asking for. `E-RESOLVE-SHALLOW` and the refusal where the numbers are taken come before it, since they say
+    that this history is not the one to read, or not here. `tessr init` prints it as its notice, and goes on.
   - **`tessr check` passes there, and says what it could not read.** A landed number means a lost Ledger, a fork, or a
     hand that wrote it while the Registry waits, and the last must stop no commit. So the initialisation judges the
     tree, whatever other Ledger the clone holds, and once per such Registry, where rule 1's notice goes: `tessr:

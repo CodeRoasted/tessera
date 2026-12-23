@@ -15668,6 +15668,11 @@ No ref of the remote moves, and no file is written.
 - **A bump declares nothing.** Where `ADR-4` landed after D, then a commit raised the `schema` of the configuration, and
   where one commit between them holds a configuration that is no TOML, a clone of `M` is refused as AC-460 says, D and
   `ADR-4` named, with nobody asked.
+- **A Ledger that could not start.** On the landed variants of AC-512 and AC-513 whose configuration is refused, with
+  no Ledger of `notes` and no word given, `tessr adopt docs/notes --plan`, `tessr setup converge` and its `--plan`
+  exit 1 with the `E-HISTORY-NUMBER` or `E-HISTORY-REUSED` findings of those criteria. At a terminal or not, no output
+  holds `E-ALLOC-ABSENT`, `would ask: ` or the question, and no Ledger is written. `tessr init` exits 0 and prints the
+  first finding as its `notice[ledger]`.
 - **What starts nothing asks nothing.** At a terminal, on `U`: `tessr init` in a second clone; `tessr mint --provisional`
   and `tessr draft start`, in a clone of `M` too; on a branch that declares a Registry, the commit, `tessr check` and
   `tessr draft stop`; and `tessr setup converge` after a schema bump, after a new prefix, title, folder and template of
