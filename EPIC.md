@@ -14,7 +14,7 @@ Status: running
 | 1a. Nine repairs of what deletes or loses | judged, every repair kept; six last repairs with a fresh builder (Local mode in one transaction, the way back after a purge or a clear, the clear's plan), their contract and tests nearly complete; then the judge again | `epic/numbers--repairs-nine`, `epic/numbers--repairs-nine-build` | |
 | 1b. The race of a clear or a purge with a landing | contract accepted but for two edits; no tests, no code. **Lands only after the ledger contract:** putting a Ledger back beside its floor gives a number twice on today's code | `epic/numbers--race` | |
 | 2. Three repairs of what falsifies | the plan's names and the files that are not UTF-8 have landed (#394). The foreign sections are repaired by `heph/foreign-moves` and judged outside this epic: nothing more to do here | | |
-| 3. A granted draft survives a full disk | contract accepted; red tests of the five criteria; a builder on criteria 2 to 5. Criterion 1 is the helper of `heph/whole-writes` (not pushed yet), which lands first | `epic/numbers--full-disk-build` | |
+| 3. A granted draft survives a full disk | contract accepted, one gap found by its tests being closed; 145 tests (134 red before the code); a builder on criteria 2 to 5. Criterion 1 is the helper of `heph/whole-writes` (not pushed yet), which lands first | `epic/numbers--full-disk-build` | |
 | 4. Sync: 2, 19, 20 | built, main merged: 312 passed, 3 skipped on the 16 files that the merge touches; 830 passed, 2 failed on 44 files before it (the 2 need `pip`, not run on main); with a judge | `epic/numbers--sync-landing` | `3e7e6fca` |
 | 5. Who starts a numbering: the judge's tools | **the search is ready** (`python trials/uniqueness/run.py --src <worktree>/src`; faults to plant in `FAULTS.md`); on main it breaks all six rules. The model is still running its configurations. The verdict waits for `ready for a judge` on `heph/ledger-trust` | `epic/numbers--trust-search`, `epic/numbers--trust-model` | `23308bdd` |
 | 6. The rest of the audits, and group A of the questions | built; `tests/recovery` and two files beside: 293 passed, 2 failed (one wrong test, corrected since); a judge at work, item by item, the renamed default branch first (`c3b1df26`). Built on piece 1a, lands after it | `epic/numbers--audits-build` | `6af0e69e` |
@@ -82,6 +82,8 @@ Nothing yet.
 Answered 2026-12-23 (`owner/answers`): a registry's key is never taken by a registry of the other kind (ADR-1.2).
 
 ## Notes for the other epics
+
+- **`heph/whole-writes`:** 41 tests of what a user sees when a write fails, naming no helper, wait for it: `tests/foundation/test_runtime_whole_file.py` on `epic/numbers--full-disk-tests` (`37f0ca4f`), with its support files. They expect the helper to look up `os.open`, `os.write`, `os.fsync`, `os.replace` or `os.link`, and `os.unlink` on `os` when called, and to name its temporary file after the target. `tessr init` writes `registries.toml` with a plain `write_bytes` today.
 
 
 - Not ours (owner's answers): the ways for a number to change document found by `epic/adoption`; foreign sections.
