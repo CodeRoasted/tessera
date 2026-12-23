@@ -39,7 +39,7 @@ from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, Tesser
 from ..foundation.wire import DEBT_ANSWERS as DECLARE_ANSWERS
 from ..foundation.lock import open_lock, try_lock, unlock
 from ..foundation.logstamp import stamp
-from ..foundation.opened import read
+from ..foundation.opened import is_root, read
 from ..foundation.runtime import no_room, no_room_refusal, pid_space, remove, write_private
 from ..foundation.settings import Settings, answer_seconds, engine_settings
 from ..registries.allocator import Fetched
@@ -1846,6 +1846,8 @@ def _opened(make: Callable[[], _Served]) -> _Served | None:
     try:
         return make()
     except TesseraError as exc:
+        if not is_root():
+            raise
         print(" ".join(line.strip() for line in exc.diagnostics[0].render().splitlines()), file=sys.stderr, flush=True)
         return None
 
