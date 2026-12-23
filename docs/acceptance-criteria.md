@@ -15008,6 +15008,12 @@ one of 20 to 21 s. **Going on** is the `<next>` `ask again: the fetch goes on`.
   and the engine restarted, the question is refused with that code, `<found>` and `<next>` those of a failed fetch.
   Once the first Ledger is pushed back and the remote is reachable, one question is refused, and the first one sent
   after its fetch has ended is answered. No `tessr` command was run.
+- **A deleted Ledger.** In a clone that fetched its ledgers, the remote's one Ledger, that of `doc`, is deleted, and the
+  refs under `refs/tessera/fetched/origin/` too. The question is refused `E-ALLOC-REGRESSION`, with the message and the
+  `next:` that `tessr system fetch` prints in a copy of that clone, a `git push` of the head the clone saw. The refusal
+  holds neither `found no ledger` nor `git remote rename`. It is the same where the remote also holds the Ledger of a
+  second Registry, whose Entries `brief` still answers. Once that push is run as printed, one question is refused, and
+  the first one sent after its fetch has ended is answered.
 - **A Ledger set back to its parent**, the refs of the view deleted as above: the question is answered as before the
   Ledger was set back.
 - **No credential shown.** A `git` first on `PATH` fails the fetch with a first line of error that holds

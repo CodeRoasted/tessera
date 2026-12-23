@@ -1007,18 +1007,22 @@ the third case.
 | bytes received | `a fetch running for <n> s, still receiving` | `ask again: the fetch goes on` |
 | ended by git | `a fetch that failed: <reason>` | `to see what fails: git ls-remote <remote>; once it answers, ask again` |
 | ended in silence | `a fetch that failed: <remote> sent nothing for <n> s` | `check the network, then ask again; if <remote> is only slow: tessr system fetch, which waits longer` |
-| ended with no Ledger there | `a fetch that found no ledger on <remote>` | `if nobody has numbered this repository yet, its owner starts the first ledger at a terminal; if its numbers are taken on another remote: git remote rename <remote> fork && git remote add <remote> <the URL of the repository you forked> && git fetch <remote> && git remote set-head <remote> --auto; then ask again` |
+| ended with no Ledger there, and this clone saw none | `a fetch that found no ledger on <remote>` | `if nobody has numbered this repository yet, its owner starts the first ledger at a terminal; if its numbers are taken on another remote: git remote rename <remote> fork && git remote add <remote> <the URL of the repository you forked> && git fetch <remote> && git remote set-head <remote> --auto; then ask again` |
 
 - `<reason>` is git's first line of error with its credentials removed, as a scope's notice gives it (ADR-33.2.3).
 - When the last fetch ended without the ledgers and the next one has no answer yet, the words are the last one's, and
   `<found>` ends with `; another is running`.
-- **For a Ledger this clone saw**, the same `<found>` and `next:` stand while no fetch has brought it, under
-  `E-ALLOC-REGRESSION`: `refs/tessera/alloc/<key>: this clone's view of the ledger lost grants this clone saw; expected
-  <12 hex of the High-water mark> or a descendant, found <found>`.
-- **A refusal of tessr's own is given as it is**, with its own code and `next:`: a fetch whose Ledger went backwards
-  (`E-ALLOC-REGRESSION`), or a configuration the engine cannot read. The next question is refused at once in the same
-  words and starts a fetch, so a Ledger repaired since is read with no command run. In a hint, `found` is its code
-  and message. A clone that lacks the configured remote is refused earlier, when the door starts (`E-CONFIG-SOURCE`).
+- **What this clone saw is judged before what a fetch found.** Where the clone holds the High-water mark of a Ledger the
+  question reads, the code is `E-ALLOC-REGRESSION`. A fetch that finds that Ledger deleted or replaced, alone on the
+  remote or beside another one, gives the refusal of `tessr system fetch`, whose `next:` is the push that restores it or
+  the plan of a reset (ADR-2.2). The mark shows that the Ledger was there, so the advice for a copy is never given. While
+  no fetch has reached the remote, the table's `<found>` and `next:` stand in `refs/tessera/alloc/<key>: this clone's
+  view of the ledger lost grants this clone saw; expected <12 hex of the High-water mark> or a descendant, found
+  <found>`.
+- **A refusal of tessr's own is given as it is**, with its own code and `next:`: that one, or the refusal of a
+  configuration the engine cannot read. The next question is refused at once in the same words and starts a fetch, so a
+  Ledger repaired since is read with no command run. In a hint, `found` is its code and message. A clone that lacks the
+  configured remote is refused earlier, when the door starts (`E-CONFIG-SOURCE`).
 - **A command is printed whole.** `<remote>` is never cut here, and is quoted in the command where a shell needs it.
   From a folder above the clone, the command is `git -C <clone> ls-remote <remote>`.
 - **No line names a command that starts a Ledger.** The remote may be a copy, where a new Ledger grants the numbers a

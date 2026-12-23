@@ -1165,7 +1165,7 @@ they are written in plain English, outside the house wording rule (ADR-23.2.5.1)
   An agent drafts first, unless the human told it not to: run `tessr status`, and if it prints `drafting: off`, run `tessr draft start` and do what its `next:` line says; only the human validates a draft.
   ```
 
-- **The MCP door's `instructions`** end, after `The door is read-only: it never writes; in a clone that never fetched
+- **The MCP door's `instructions`** end, after `The door is read-only: it never writes; in a clone that cannot read
   its ledgers, a question waits, 20 s at most, while the engine fetches them from the clone's own remote.` (ADR-12.2),
   with:
 
