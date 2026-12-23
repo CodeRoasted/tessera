@@ -51,12 +51,11 @@
 - **A Global entry** is a numbered Entry of the project's one **Global registry**. It holds one or more **names**,
   the first its **primary name** and the rest its **aliases**, and a **meaning**: its row's other cells, or a
   Registry's description (section 2.6).
-- **Its Address** is an ordinary id of the Global registry, `<PREFIX>-<n>`, citable under UG-8.2 as every id is. A
+- **Its Address** is an id of the Global registry, `<PREFIX>-<n>`, which a command takes and no text cites. A
   Global entry is a table row, so it has no Address inside it (UGD-12), and a name never carries segments. Its
-  prefix is lexed as every declared prefix is, so `<PREFIX>-<n>` is an address Citation judged as any other, and
-  the MCP door's `kinds` lists the Global registry after the registries, as `tessr status` lists it, marked `"global": true`
-  and serving the id form alone. Both arrive with name citations: a name that cites `<PREFIX>-<n>` while
-  `<PREFIX>-<n>` written out cites nothing would be two answers for one Entry.
+  prefix is lexed as every declared prefix is, and writing `<PREFIX>-<n>` outside markdown code is refused
+  `E-CITE-NAME-NUMBER` (section 2.10), and the MCP door's `kinds` lists the Global registry after the registries, as
+  `tessr status` lists it, marked `"global": true` and serving the id form alone.
 - **A name Citation** is a match of a declared name under the rules of section 2.3. It cites the whole Entry's
   Address.
 - **It enters the one Citation table.** ADR-7 and UGD-8.2 keep a single table read by every consumer. The name
@@ -138,7 +137,7 @@
     does (ADR-1), so moving a declaring file edits that key alone.
   - **Moving a declaring file** needs no relocation verb: `files` is a list, so a move is three commits, each judged
     by the Desired state and green: add the new path, move the rows, drop the old path.
-  - **No Cite-from policy.** `[global]` holds no `shape` table: a name, and its Address, cite from every place, as a
+  - **No Cite-from policy.** `[global]` holds no `shape` table: a name cites from every place, as a
     durable Registry's citations do under the default policy (UG-14.4). A name is vocabulary, and a project that
     declares its words for every writer has no place to forbid them; a writer who means the word and not the Entry
     writes it in a code span or a quotation (section 2.1). **What breaks if this is wrong**: a project that needs its
@@ -210,7 +209,8 @@
     reports another finding for another defect.
   - **`--provisional` is refused** on the Global registry (`E-CLI-USAGE`). A provisional number defers the
     compare-and-swap to `sync`, after the writer has used the name, and the collision this Ledger exists to catch
-    at declaration time (B1) would then surface after the fact.
+    at declaration time (B1) would then surface after the fact. *Replaced* by ADR-34.2.9: it drafts the name, its
+    declaring row and a `draft` line, and `tessr sync` binds it.
   - **`tessr adopt <file>#<name>`** binds a row written by hand. `<name>` is any one of the row's names, bound or
     not, and names the row: in a tree that check accepts, one name is in one row. The act binds every name of that
     row that no Ledger row binds, to the Entry the row's other names are bound to, or to the next number when none
@@ -698,9 +698,8 @@ order:
     never silently changes meaning. Granting it again would reach every older line that wrote it, by intent or by
     accident, and no rule could tell the two apart.
   - **Nothing frees a released name for another Entry, and only a restore returns a retired or a released name to
-    active.** The Registry's red button, `tessr ledger reset` (UG-18), does not reach the Global registry
-    (ADR-13.2): a Global entry's row states no number (section 2.2), so UG-18.2's rule would release every active
-    Entry of the Global registry. A reset commit holds no names record either.
+    active.** The Registry's red button, `tessr ledger reset` (UG-18), joins the histories of the Global
+    registry by their names (ADR-34.2.4), and gives no name to another Entry.
   - **A name's retirement or release is undone only by `tessr ledger restore --name "<name>"`** (ADR-34.2.3), the
     proper verb RUL-180 named to allow a retired or released name again. It is a red button: its plan lists every
     line of the working tree that cites again, and it applies only with the plan's digest and the Global
@@ -1011,8 +1010,9 @@ order:
     fetches the ledgers first and judges the branch against the written creation before it lands; and a command-line
     `check` whose verdict reads a row as bound only through the projection, a row the default branch's commit does not
     hold, fetches the ledgers once, as for a finding that names the refresh (UG-1.2), and judges again. The commit
-    hook never fetches and adds no notice: it cannot know whether the creation exists, and a notice on every commit
-    that adds a row in that window would be noise once it closes.
+    hook does not fetch for it, since a commit that passes never fetches (ADR-26.2.8), and adds no notice: it cannot
+    know whether the creation exists, and a notice on every commit that adds a row in that window would be noise once it
+    closes.
   - **The declaring commit signs these bindings** (ruled, RUL-146; for the rows, RUL-178.1). The creation's
     author is Tessera's fixed identity. The person who signs is the author of the commit that declared the registries,
     reviewed and judged by its own configuration (ADR-8.2), and the creation binds exactly what that commit declares,
@@ -1218,7 +1218,7 @@ order:
   - **The expected cost** is inferred, not measured end to end. Take the prototype's hook series (2026-11-06): its fixed part is about 13.4 ms, and the engine's cost per byte is 1.23 times the in-process scan's.
     Apply both to the matcher above: about 13.4 ms plus 0.08 ms per 1 000 changed bytes. That is about 14 ms for a 7
     215-byte file and about 35 ms for a 269 220-byte one, before the changed file's scope record is written. The scan as
-    built measured 14.5 ms and 38.3 ms on 2026-11-06, each within AC-262's budget.
+    built measured 14.5 ms and 38.3 ms on 2026-11-06, each within the budget of section 4.3.
 - **A declaration change** misses every names record and scans every in-scope markdown file once. It reads their
   bytes in one batch and their scopes from the scope records, and parses nothing. Inferred from the rough cost above
   and the prototype's read time of 0.017 s, this repository's rescan runs at about 15 MB/s. That figure leaves out the
@@ -1381,8 +1381,8 @@ cites, after a clear or on a fresh repository, another name, and passes. Writing
 - No match across markup inside a name.
 - No match of an NFD spelling.
 - No name in source code, in markdown code or in a block quote.
-- No re-grant of a retired or released name: the red button does not reach the Global registry (ADR-13.2). Once
-  built, `tessr ledger restore` returns such a name to its own Entry (ADR-34.2.3); no name is ever granted to
+- No re-grant of a retired or released name: a reset joins the Global registry by its names (ADR-34.2.4).
+  `tessr ledger restore` returns such a name to its own Entry (ADR-34.2.3); no name is ever granted to
   another Entry.
 - No refusal, inside `check` of the default branch's own tree, of a released name that a commit no gate judged put
   back on it: the hook and the CI gate refuse it before it lands (section 2.4).
@@ -1536,7 +1536,6 @@ cites, after a clear or on a fresh repository, another name, and passes. Writing
 - AC-258 — fix name rewrites exactly the refused name spans, and nothing else
 - AC-259 — A Registry is an Entry of the Global registry under the names its configuration lists, and its title is no name
 - AC-261 — brief, the language server, the MCP door and the Prompt hint serve name citations
-- AC-262 — The name scan's cost is measured against a budget fixed before it lands
 - AC-432 — A name's number written outside markdown code is refused, and its next line names the name
 - AC-433 — What a person reads names a declared name by the name, never by its number
 - AC-438 — The Global registry's first Ledger binds every declaring row the declaring commit holds, after its registries, and a row the tree refuses keeps its own finding

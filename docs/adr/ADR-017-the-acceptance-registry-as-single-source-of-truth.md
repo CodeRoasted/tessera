@@ -16,8 +16,11 @@ reads only beside the specification text cannot be read, tested or briefed on it
   Registry except the names of the Global registry and other criteria; a mention in markdown code is not a Citation.
 - **Each criterion has exactly one referencing home** (RUL-98): one list item `- AC-<n> — <title>`,
   with no text below it, in the ADR whose decision it proves, or in the user-guide Entry that
-  describes it when no ADR decides it. Any other document may still cite a criterion in prose;
+  describes it when no ADR decides it. A postponed criterion's home is always an ADR, since the guide holds nothing
+  unbuilt (ADR-24.2.2). Any other document may still cite a criterion in prose;
   `tessr brief AC-<n>` derives every backlink.
+- **A criterion is what a test can hold** (RUL-198). What only a published document can meet, such as a measurement on
+  one machine, is no criterion: the ADR that sets its budget holds it.
 - **Tessera's own documentation lives in Tessera's own registries** (RUL-41), and this repository
   checks itself: every document resolves by path to an Entry id, `tessr check --tree default` exits
   0, and `tessr brief registry` resolves through the Global registry. The dogfood test enforces every rule
@@ -51,4 +54,3 @@ reads only beside the specification text cannot be read, tested or briefed on it
 ## 6. Acceptance criteria
 
 - AC-88 — Dogfooding complete
-- AC-89 — Migration findings published
