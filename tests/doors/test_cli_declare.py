@@ -9,6 +9,7 @@ Each fixture is set up as a user's repository is: a default branch `main` whose 
 from __future__ import annotations
 
 import difflib
+import re
 import sys
 import tomllib
 from pathlib import Path
@@ -670,6 +671,7 @@ def test_ac372_in_local_mode_the_mixed_change_names_the_diff_against_main(world,
 # -- the global registry, declared by a command (AC-415, AC-416, AC-417) -----------------------------------------
 
 LEXICON = "docs/lexicon.md"
+ROWED = "| Name | Aliases | Meaning |\n|---|---|---|\n| Ledger | | The record of numbers. |\n"
 NEW_TABLE = "| Name | Aliases | Meaning |\n|---|---|---|\n"
 """The declaring file AC-415 says `--global` creates when it is absent."""
 GLOBAL_NEXT = "declare one: tessr setup declare docs/lexicon.md --global"
@@ -714,35 +716,62 @@ def test_ac415_global_creates_the_file_appends_the_tables_and_its_next_lands_the
     assert minted.code == 0 and minted.out.startswith("TERM" + "-1\t"), shown(minted)
 
 
+def test_a_validation_starts_the_global_ledger_with_the_rows_then_the_drafted_name(world, tmp_path):
+    # refs: AC-479
+    from support.question import at_a_console
+    repo = project(world, tmp_path, files={LEXICON: ROWED + "| Registry | | A folder of numbered documents. |\n"})
+    assert declare(world, repo, tmp_path, LEXICON, "--global").code == 0
+    world.commit_all(repo, "the global registry")
+    world.git(repo, "push", "-q", "origin", "main")
+    world.git(repo, "fetch", "-q", "origin")
+    config = repo / CONFIG
+    write_lf(config, config.read_text("utf-8") + '\n[policy]\ndraft = "all"\n')
+    world.commit_all(repo, "every act drafted")
+    world.git(repo, "push", "-q", "origin", "main")
+    world.git(repo, "fetch", "-q", "origin")
+    world.git(repo, "switch", "-qc", "topic")
+    minted = world.tessr(repo, "mint", "lexicon", "Citation")
+    assert minted.code == 0, shown(minted)
+    checked = world.tessr(repo, "check")
+    assert checked.code == 0, shown(checked)
+    world.commit_all(repo, "a drafted name")
+    planned = world.tessr(repo, "draft", "stop", "--plan")
+    assert planned.code == 0, shown(planned)
+    digest = re.search(r"^digest:? ([0-9a-f]{16})$", planned.out, re.M)[1]
+    stopped = at_a_console(world, repo, "draft", "stop", "--digest", digest, typed="y\n")
+    assert stopped.code == 0, shown(stopped)
+    for number, name in enumerate(("Ledger", "Registry", "Citation"), 1):
+        brief = world.tessr(repo, "brief", f"TERM-{number}")
+        assert brief.code == 0 and name in brief.out, shown(brief)
+
+
 @pytest.mark.parametrize("drafting", [False, True], ids=["granting", "drafting"])
-def test_a_global_declaration_over_a_file_with_a_row_starts_its_ledger_before_it_binds_it(world, tmp_path, drafting):
+def test_a_global_declaration_over_a_file_with_a_row_starts_its_ledger_which_binds_it(world, tmp_path, drafting):
     # refs: AC-415
-    """In a tree that drafts, the validation starts the Ledger, so the line names no convergence."""
+    """In a tree that drafts, the validation starts the Ledger, so the line ends on the landing."""
     repo = project(world, tmp_path, files={LEXICON: ROWED})
     if drafting:
         world.git(repo, "switch", "-q", "-c", "topic")
         started = world.tessr(repo, "draft", "start")
         assert started.code == 0, shown(started)
     line = last_line(declare(world, repo, tmp_path, LEXICON, "--global"))
+    assert "tessr adopt" not in line, line
     if drafting:
-        assert f"tessr adopt {LEXICON} --plan" in line and "tessr setup converge" not in line, line
+        assert "tessr setup converge" not in line and "tessr init" not in line and "git commit" in line, line
         return
-    assert line.endswith(f"&& {PUSH} && tessr setup converge && tessr adopt {LEXICON} --plan"), line
-    # The start of the Ledger binds the row, so the plan after it finds nothing left to adopt: the line runs up to it.
-    run_next(world, repo, tmp_path, line.removeprefix("next: ").removesuffix(f" && tessr adopt {LEXICON} --plan"))
+    assert line.endswith(f"&& {PUSH} && tessr setup converge"), line
+    run_next(world, repo, tmp_path, line.removeprefix("next: "))
+    checked = world.tessr(repo, "check")
+    assert checked.code == 0, shown(checked)
     bound = world.tessr(repo, "resolve", "TERM" + "-1", "--json")
     assert bound.code == 0 and bound.json()["state"] == "bound", shown(bound)
 
 
 ONCE_INIT = "; then, once adopted: tessr init"
 """The clause a declaration's `next:` ends with where no hook runs the gate (ADR-26.2.24.7's rule 1)."""
-ROWED = "| Name | Aliases | Meaning |\n|---|---|---|\n| Ledger | | The record of numbers. |\n"
-"""A declaring file holding one row, whose name the declaration's `next:` adopts."""
-
-
-def test_a_global_declaration_with_no_hook_plans_the_adoption_then_names_init_in_a_clause_of_its_own(world, tmp_path):
-    """ADR-26.2.24.7's rule 1: with no hook running the gate, the global declaration of a file holding a row ends on
-    the plan of its adoption, then `; then, once adopted: tessr init`; with no row, on `tessr init` itself."""
+def test_a_global_declaration_with_no_hook_ends_on_init_with_a_row_or_none(world, tmp_path):
+    # refs: AC-415
+    """`tessr init` starts the Ledger, which binds the row: the line names no convergence and no adoption."""
     repo = project(world, tmp_path)
     (repo / ".git/hooks/pre-commit").unlink()
     write_lf(repo / LEXICON, ROWED)
@@ -751,7 +780,7 @@ def test_a_global_declaration_with_no_hook_plans_the_adoption_then_names_init_in
     result = declare(world, repo, tmp_path, LEXICON, "--global")
     assert result.code == 0, shown(result)
     assert last_line(result) == (f'next: git add .tessera/registries.toml && git commit -m "Declare the global registry" '
-                                 f"&& {PUSH} && tessr setup converge && tessr adopt {LEXICON} --plan{ONCE_INIT}"), shown(result)
+                                 f"&& {PUSH} && tessr init"), shown(result)
     world.git(repo, "checkout", "-q", "--", CONFIG)
     write_lf(repo / LEXICON, NEW_TABLE)
     world.commit_all(repo, "an empty lexicon")

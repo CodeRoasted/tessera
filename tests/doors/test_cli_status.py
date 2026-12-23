@@ -164,7 +164,7 @@ def test_ac265_local_mode_reads_mode_local(world):
     assert [line.split()[:3] for line in (*lines[5:7], lines[8])] == [
         ["adr", "ADR", "-"], ["tasks", "TASK", "-"], ["lexicon", "TERM", "-"]], lines
     assert "absent" not in "\n".join(lines)
-    assert lines[-2:] == [f"next: restore it with: git update-ref refs/tessera/alloc/adr {seen['adr']}", ""], lines
+    assert lines[-2:] == ["next: git fetch origin refs/tessera/alloc/adr:refs/tessera/alloc/adr", ""], lines
 
 
 def test_ac265_floor_resets_add_epoch_and_resets_columns(world):
@@ -174,8 +174,8 @@ def test_ac265_floor_resets_add_epoch_and_resets_columns(world):
     clone, seen = in_local_mode(world)
     for key in sorted(seen):
         said = text(world, clone).splitlines()[-1]
-        assert said == f"next: restore it with: git update-ref refs/tessera/alloc/{key} {seen[key]}", said
-        world.git(clone, *said.partition(": git ")[2].split())
+        assert said == f"next: git fetch origin refs/tessera/alloc/{key}:refs/tessera/alloc/{key}", said
+        world.git(clone, *said.removeprefix("next: git ").split())
     c12 = world.git(clone, "rev-parse", "main")[:12]
     head_lines = f"mode: local\nconfiguration: default branch at {c12}\ndrafting: off\nregistries:\n"
     assert text(world, clone) == head_lines + (

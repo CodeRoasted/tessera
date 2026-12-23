@@ -592,7 +592,7 @@ def test_ac273_local_mode_never_sets_a_ledger_back_over_another_history(world):
     ancestor = world.git(repo, "rev-parse", f"{seen}~1")
     foreign = world.git(repo, "commit-tree", world.git(repo, "rev-parse", f"{seen}^{{tree}}"), "-m", "other")
     cases = [(["update-ref", REF, ancestor], f"restore it with: git update-ref {REF} {seen} {ancestor}"),
-             (["update-ref", "-d", REF], f"restore it with: git update-ref {REF} {seen}"),
+             (["update-ref", "-d", REF], "the owner of these numbers puts it back at a terminal: tessr setup converge"),
              (["update-ref", REF, foreign], "tessr ledger reset dec --plan")]
     for move, expected in cases:
         world.git(repo, *move)

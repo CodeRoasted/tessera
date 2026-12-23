@@ -104,8 +104,10 @@ class Lost:
                 ok(self.world.tessr(other, "mint", "adr", title), title)
 
     def put_back(self, first: str = "tessr explain E-ALLOC-ABSENT") -> str:
-        """The `next:` of a remote that holds no Ledger of `adr`: a fork's way out, `first`, before the push."""
-        return (f"if origin is a fork or a copy: {first}; if its ledger was deleted: git push origin {self.seen}:{ADR}")
+        """The `next:` of a remote that holds no Ledger of `adr`: a fork's way out, `first`, before the question that
+        puts the Ledger back."""
+        return (f"if origin is a fork or a copy: {first}; if its ledger was deleted, the owner of these numbers puts it "
+                "back at a terminal: tessr setup converge")
 
     def moved(self, by: str) -> None:
         """The view of A moved by the fetch `by`, which is refused, or by git's own."""
@@ -430,10 +432,12 @@ def test_a_clone_of_a_remote_set_to_local_mode_is_refused_until_the_ledger_is_br
     # refs: AC-draft-ac9003-2
     case = lost(world, ONE)
     before = {argv: ran(world, case.a, *argv).code for argv in GATES}
+    other = world.clone(case.remote, "other")
+    ok(world.tessr(other, "mint", "adr", "Three"), "DOC-3, given after S")
     remote = case.on_remote()
     in_local_mode(world, case.a)
     assert 'remote = ""' in (case.a / ".tessera/registries.toml").read_text("utf-8"), "the premise"
-    then = f"git update-ref {ADR} {case.seen}"
+    then = f"git fetch origin {ADR}:{ADR}"
     assert every(world, case.a, GATES * 2, then) == {}
     said = world.tessr(case.a, "check").err
     assert STUCK not in said, "in Local mode nobody else holds the Ledger"
@@ -441,7 +445,8 @@ def test_a_clone_of_a_remote_set_to_local_mode_is_refused_until_the_ledger_is_br
     assert {argv: ran(world, case.a, *argv).code for argv in GATES} == before
     answered = ok(world.tessr(case.a, "resolve", "DOC-1"), "resolve").out
     assert "retired" in answered, answered
-    assert (case.mark(), case.on_remote()) == (case.seen, remote)
+    assert case.on_remote() == remote
+    assert ok(world.tessr(case.a, "mint", "adr", "Four", "--json"), "mint").json()["id"] == "DOC-4", "above DOC-3"
 
 
 @pytest.mark.parametrize("how", ["deleted", "replaced", "rewound"])

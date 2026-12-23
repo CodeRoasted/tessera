@@ -7,7 +7,7 @@ git, first on the PATH of the engine the command starts (`Raced`)."""
 
 from __future__ import annotations
 
-import json
+import re
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -15,8 +15,9 @@ from pathlib import Path
 import pytest
 
 from support.appending import APPEND
+from support.racing import Raced, raced
 from support.view import ok
-from support.world import Result, command_shim, path_first, run_bounded
+from support.world import Result, run_bounded
 from support.world import write_lf as _write_lf
 
 ALLOC = "refs/tessera/alloc/"
@@ -613,72 +614,6 @@ def test_a_clone_that_is_behind_is_given_the_next_number(world, late):
     assert mint(world, behind, "x") == ["DOC-7"]
 
 
-RACE = APPEND + '''"""The test's git: every git it is given runs as its child. The steps of STEPS run once, at the first git it is given
-that is AT and names REF: before it, after it, or between its refspecs of the ledgers and the others."""
-import json, os, subprocess, sys
-
-REAL, LOG, GUARD, REMOTE = {real!r}, {log!r}, {guard!r}, {remote!r}
-AT, WHEN, STEPS = {at!r}, {when!r}, {steps!r}
-
-
-def act():
-    open(GUARD, "w").close()
-    for step in STEPS:
-        subprocess.run([REAL, "-C", REMOTE, *step], check=True, capture_output=True)
-
-
-args = sys.argv[1:]
-rest = list(args)
-while rest and rest[0].startswith("-"):
-    if rest.pop(0) in ("-C", "-c"):
-        rest.pop(0)
-command = rest[0] if rest else None
-if command in ("fetch", "push", "ls-remote"):
-    _append(LOG, json.dumps(rest) + "\\n")
-now = command == AT and not os.path.exists(GUARD) and any("refs/tessera/alloc/" in arg for arg in rest)
-if not now:
-    sys.exit(subprocess.run([REAL, *args]).returncode)
-if WHEN == "between":
-    specs = [arg for arg in rest if ":refs/" in arg]
-    kept = [arg for arg in args if arg not in specs]
-    ledgers = [arg for arg in specs if "refs/heads/" not in arg]
-    code = subprocess.run([REAL, *kept, *ledgers]).returncode
-    act()
-    others = [arg for arg in specs if "refs/heads/" in arg]
-    sys.exit(code or (subprocess.run([REAL, *kept, *others]).returncode if others else 0))
-if WHEN == "before":
-    act()
-code = subprocess.run([REAL, *args]).returncode
-if WHEN == "after":
-    act()
-sys.exit(code)
-'''
-
-
-@dataclass
-class Raced:
-    result: Result
-    network: list[list[str]]
-    acted: bool
-
-    def count(self, command: str) -> int:
-        return sum(argv[0] == command for argv in self.network)
-
-
-def raced(world, repo: Path, remote: Path, *argv: str, at: str = "fetch", when: str = "before",
-          steps: list[list[str]] | None = None) -> Raced:
-    """`tessr <argv>` in `repo`, its engine started for it under the test's git, `steps` run in `remote` at that
-    moment, and each git that reached the remote."""
-    world.tessr(repo, "system", "engine", "stop")
-    shims, log, guard = (world.root / f"{repo.name}-race{end}" for end in ("", ".log", ".guard"))
-    command_shim(shims, "git", RACE.format(real=shutil.which("git"), log=str(log), guard=str(guard), remote=str(remote),
-                                           at=at, when=when, steps=steps or []))
-    result = world.tessr(repo, *argv, env={"PATH": path_first(shims, world.env["PATH"])})
-    world.tessr(repo, "system", "engine", "stop")
-    network = [json.loads(line) for line in log.read_text("utf-8").splitlines()] if log.exists() else []
-    return Raced(result, network, guard.exists())
-
-
 def later(world, remote: Path, titles: tuple[str, ...]) -> tuple[list[list[str]], list[str]]:
     """The steps, run in the remote, by which another clone mints and lands `titles`, and the numbers it was given: made
     now, then taken back."""
@@ -750,6 +685,139 @@ def test_a_number_that_lands_between_the_fetch_and_the_push_of_a_mint_is_not_giv
     assert f"error[E-ALLOC-LANDED]: {ADR}: DOC-5 landed on origin/main at {late[:12]}, " in said, said
     assert world.git(fresh, "status", "--porcelain", "--untracked-files=all") == "", "a file was written"
     assert "\n5\t" in world.ledger_file(remote, ADR, "entries"), "its grant stays, held by no file"
+
+
+LOOSE, BY_HAND = "docs/adr/loose.md", "docs/adr/005-by-hand.md"
+GIVEN_BACK = f"tessr relink DOC-5 {BY_HAND} --now"
+
+
+def by_hand(world, a: Path) -> str:
+    """`005-by-hand.md` committed on `main`'s next commit and pushed as `late`: landed by a step of `raced`."""
+    write_lf(a / BY_HAND, "# By hand\n")
+    late = world.commit_all(a, "DOC-5 by hand")
+    world.git(a, "push", "-q", "origin", "HEAD:refs/heads/late")
+    return late
+
+
+def landed_between(world, act: str) -> tuple[Path, Path, Path, Raced]:
+    """`act`, whose number, DOC-5, lands on `main` in `005-by-hand.md` between its fetch and its push."""
+    remote, a = intact(world)
+    fresh = world.clone(remote, "fresh")
+    argv = ("adopt", LOOSE)
+    if act == "validation":
+        world.git(fresh, "switch", "-qc", "work")
+        ok(world.tessr(fresh, "draft", "start"), "draft start")
+        ok(world.tessr(fresh, "mint", "adr", "Drafted"), "a draft")
+        world.commit_all(fresh, "a draft")
+        planned = ok(world.tessr(fresh, "draft", "stop", "--plan"), "the plan")
+        argv = ("draft", "stop", "--digest", re.search(r"^digest:? ([0-9a-f]{16})$", planned.out, re.M)[1])
+    else:
+        write_lf(fresh / LOOSE, "# Loose\n")
+    late = by_hand(world, a)
+    ran = raced(world, fresh, remote, *argv, at="push", steps=[["update-ref", "refs/heads/main", late]])
+    commands = [argv[0] for argv in ran.network]
+    assert ran.acted and "fetch" in commands[:commands.index("push")], f"the premise: it fetched, then pushed: {commands}"
+    return remote, a, fresh, ran
+
+
+@pytest.mark.parametrize("act", ["adoption", "validation"])
+def test_a_number_that_lands_between_the_fetch_and_the_push_is_given_by_no_act(world, act):
+    # refs: AC-draft-32b49e-1
+    remote, a, fresh, ran = landed_between(world, act)
+    said = ran.result.out + ran.result.err
+    assert ran.result.code == 1 and said.count("error[") == 1, said
+    assert f"error[E-ALLOC-LANDED]: {ADR}: DOC-5 landed on origin/main at " in said, said
+    assert not re.search(r"^(adopted|granted) .*DOC-5", said, re.M), "it printed its number"
+    left = world.git(fresh, "status", "--porcelain", "--untracked-files=all")
+    assert left == (f"?? {LOOSE}" if act == "adoption" else ""), left
+
+
+def test_after_the_repair_the_validation_gives_its_draft_another_number(world):
+    # refs: AC-draft-32b49e-1
+    remote, a, fresh, ran = landed_between(world, "validation")
+    assert ran.result.code == 1, ran.result.out + ran.result.err
+    world.git(fresh, "fetch", "-q", "origin")
+    world.git(a, "fetch", "-q", "origin")
+    ok(world.tessr(a, "system", "fetch"), "fetch")
+    ok(world.tessr(a, "relink", "DOC-5", BY_HAND, "--now"), "the number goes to the file that landed")
+    planned = ok(world.tessr(fresh, "draft", "stop", "--plan"), "the plan, again")
+    digest = re.search(r"^digest:? ([0-9a-f]{16})$", planned.out, re.M)[1]
+    ok(world.tessr(fresh, "draft", "stop", "--digest", digest), "the validation, again")
+    assert [path.name for path in (fresh / "docs/adr").glob("*drafted.md")] == ["006-drafted.md"]
+
+
+def test_an_adoption_of_the_very_file_that_lands_meanwhile_exits_0(world):
+    # refs: AC-draft-32b49e-1
+    remote, a = intact(world)
+    fresh = world.clone(remote, "fresh")
+    late = by_hand(world, a)
+    write_lf(fresh / BY_HAND, "# By hand\n")
+    ran = raced(world, fresh, remote, "adopt", BY_HAND, at="push", steps=[["update-ref", "refs/heads/main", late]])
+    assert ran.acted and ran.result.code == 0, ran.result.out + ran.result.err
+
+
+@pytest.mark.parametrize("landed_before", [False, True], ids=["adopted-on-a-branch", "adopted-file-landed"])
+def test_the_number_goes_back_to_the_file_that_landed(world, landed_before):
+    # refs: AC-draft-32b49e-1
+    """`loose.md` is adopted as DOC-5 while `005-by-hand.md` lands; every command here is the one that is printed."""
+    remote, a = intact(world)
+    if landed_before:
+        land(world, a, "loose", {LOOSE: "# Loose\n"})
+    fresh = world.clone(remote, "fresh")
+    if not landed_before:
+        write_lf(fresh / LOOSE, "# Loose\n")
+    late = by_hand(world, a)
+    ran = raced(world, fresh, remote, "adopt", LOOSE, at="push", steps=[["update-ref", "refs/heads/main", late]])
+    said = ran.result.out + ran.result.err
+    assert ran.result.code == 1 and "error[E-ALLOC-LANDED]" in said, said
+    assert said.rstrip().endswith(f"if it is a record written by hand, give it its number: {BEHIND}{GIVEN_BACK}"), said
+    world.git(fresh, "merge", "-q", "--ff-only", "origin/main")
+    checked = world.tessr(fresh, "check")
+    text = checked.out + checked.err
+    line = GIVEN_BACK if not landed_before else (
+        f"if DOC-5 is this file: {GIVEN_BACK}; if DOC-5 is {LOOSE}: take DOC-5 out of this file's name and first line, "
+        "then adopt it: tessr adopt <its path> --plan")
+    assert checked.code == 1 and f"E-ENTRY-UNREGISTERED: {BY_HAND}" in text.replace("error[", "").replace("]:", ":"), text
+    assert f"  next: {line}\n" in text, text
+    ok(world.tessr(fresh, *GIVEN_BACK.split()[1:]), "the relink, as printed")
+    assert BY_HAND in ok(world.tessr(fresh, "resolve", "DOC-5"), "DOC-5").out
+    ok(world.tessr(fresh, "adopt", LOOSE), "loose.md is a new document again")
+    assert LOOSE in ok(world.tessr(fresh, "resolve", "DOC-6"), "DOC-6").out
+    if landed_before:
+        for repo in (fresh, a):
+            ok(world.tessr(repo, "system", "fetch"), "fetch")
+            ok(world.tessr(repo, "check", "--tree", "default"), "check --tree default")
+
+
+def test_after_a_refused_mint_the_relink_and_a_mint_give_the_next_number(world):
+    # refs: AC-draft-32b49e-1
+    remote, a = intact(world)
+    fresh = world.clone(remote, "fresh")
+    late = by_hand(world, a)
+    ran = raced(world, fresh, remote, "mint", "adr", "x", at="push", steps=[["update-ref", "refs/heads/main", late]])
+    assert ran.result.err.rstrip().endswith(f"{BEHIND}{GIVEN_BACK}"), ran.result.err
+    world.git(fresh, "merge", "-q", "--ff-only", "origin/main")
+    ok(world.tessr(fresh, *GIVEN_BACK.split()[1:]), "the relink, as printed")
+    assert mint(world, fresh, "x") == ["DOC-6"]
+
+
+@pytest.mark.parametrize("tree", ["not-stated", "stated-in-both", "drafting"])
+def test_the_number_goes_back_to_no_file_the_default_branch_does_not_show(world, tree):
+    # refs: AC-draft-32b49e-1
+    remote, a = intact(world)
+    write_lf(a / LOOSE, "# DOC-5 — Loose\n" if tree == "stated-in-both" else "# Loose\n")
+    ok(world.tessr(a, "adopt", LOOSE), "loose.md is DOC-5")
+    target = "docs/adr/other.md" if tree == "not-stated" else BY_HAND
+    land(world, a, "both land", {target: "# Another\n"})
+    if tree == "drafting":
+        world.git(a, "switch", "-qc", "work")
+        ok(world.tessr(a, "draft", "start"), "draft start")
+    before = state(world, a, remote)
+    said = world.tessr(a, "relink", "DOC-5", target, "--now")
+    code = "E-DRAFT-SHARED" if tree == "drafting" else "E-RELINK-STATE"
+    assert said.code == 1 and f"error[{code}]" in said.err, said.out + said.err
+    assert tree != "drafting" or "  next: tessr draft stop --plan\n" in said.err, said.err
+    assert state(world, a, remote) == before
 
 
 def test_a_mint_that_pushes_first_exits_0_where_nothing_was_lost(world):

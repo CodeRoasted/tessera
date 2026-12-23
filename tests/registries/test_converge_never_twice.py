@@ -145,14 +145,13 @@ def test_ac460_a_ledger_deleted_by_hand_is_refused_in_a_fresh_clone_and_a_regres
     ok(world.tessr(a, "mint", "adr", "Four"), "mint DOC-4")
     world.commit_all(a, "DOC-3 and DOC-4")
     world.git(a, "push", "-q", "origin", "main")
-    head = world.git(remote, "rev-parse", "refs/tessera/alloc/adr")
     world.git(remote, "update-ref", "-d", "refs/tessera/alloc/adr")
     fresh = world.clone(remote, "fresh")
     refused = world.tessr(fresh, "mint", "adr", "Five")
     assert "error[E-ALLOC-ABSENT]" in refused.err and "added DOC-4 at" in refused.err, refused.err
     regressed = world.tessr(a, "mint", "adr", "Five")
-    assert "error[E-ALLOC-REGRESSION]" in regressed.err and f"git push origin {head}:refs/tessera/alloc/adr" in \
-        regressed.err, regressed.err
+    assert "error[E-ALLOC-REGRESSION]" in regressed.err and "git push" not in regressed.err, regressed.err
+    assert regressed.err.rstrip().endswith("at a terminal: tessr setup converge"), regressed.err
 
 
 def test_ac460_in_local_mode_a_second_clone_refuses_and_names_the_clone_that_holds_the_ledgers(world):
