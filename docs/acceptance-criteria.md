@@ -10785,8 +10785,10 @@ fetched it:
 - a `retire` line that names `ADR-8`, granted by the other clone and landed since this clone's last fetch, gives no
   finding from `tessr check`, which fetches once for it, as for a Citation above the view (AC-287). Where the remote
   does not answer, the finding says `ADR-8 is above this clone's view of the adr ledger`, never `was never allocated`,
-  and its `next:` is `tessr system fetch && tessr check --fetched`. `ADR-99 was never allocated` is said only after a
-  fetch, or in Local mode. The same holds for a line whose successor is `ADR-8`;
+  and its `next:` is `tessr system fetch && tessr check --fetched`. That `next:` ends the matter: once the remote
+  answers, run as printed, it gives no finding of `ADR-8`, and for `ADR-99` the finding says `ADR-99 was never
+  allocated`. Those words are said only after a fetch, under `--fetched`, or in Local mode. The same holds for a line
+  whose successor is `ADR-8`;
 - two merged branches whose lines retire one Entry with two successors are each refused `E-MOVES-CONFLICT`, and
   neither line is read;
 - while one of these findings stands, `tessr sync --plan` lists it and `tessr sync` writes nothing in that
@@ -15334,8 +15336,9 @@ pushed from `main`, `main` drops its declaration, and the remote's `HEAD` is set
   convergence;
 - after the `next:` of the first clause, the purge is refused `E-PURGE-DECLARED`, and the plan
   of the clear deletes no ref of the remote;
-- where the clone and the remote name one branch, the three answer as AC-103, AC-130 and AC-462 state, and in Local mode
-  nothing is asked.
+- where the clone and the remote name one branch, the three answer as AC-103, AC-130 and AC-462 state, and in Local
+  mode, with a remote `origin` that does not answer, the purge, both runs of the clear and the reset work as with no
+  remote. The second run of the clear alone may list that remote's branches.
 
 ## AC-draft-63bdd2-2 — A Ledger ref that holds another Registry's Ledger stops that Registry alone in a clone that never saw its Ledger, and its reset takes nothing of the other's
 
@@ -15343,8 +15346,9 @@ A remote holds the ledgers of `adr` (`ADR-1` to `ADR-5`), `notes` (`NOTE-1`, its
 Global registry `lexicon`. The ref of `notes` is deleted, then the head of `adr`'s Ledger is pushed to it.
 
 - In the clone that minted, `tessr mint notes "x"` is refused `E-ALLOC-REGRESSION` at `refs/tessera/alloc/notes`, with
-  `next: tessr ledger reset notes --plan`, which exits 0. Its plan holds the line `parent <12 hex> not a ledger commit
-  of notes (remote head)`, keeps `NOTE-1`, lists no number of `adr`, and its floor is 1. Until that
+  `next: tessr ledger reset notes --plan`, which exits 0. Its plan holds the line `parent <40 hex> not a ledger commit
+  (remote head): no row: no ledger commit among its ancestors`, the commit being the head of `adr`'s Ledger, then
+  `parent <40 hex> counter 1 (last seen)`. It keeps `NOTE-1`, lists no number of `adr`, and its floor is 1. Until that
   reset, `tessr mint adr "x"` is refused in that clone too, with the same code at the same ref.
 - Applied, it pushes the epoch without force. `tessr mint notes "x"` then gives `NOTE-2`, `tessr mint adr "x"` gives
   `ADR-6`, `tessr check` exits 0, and a second `tessr ledger reset notes --plan` has nothing to reset, in that clone and
@@ -15366,7 +15370,10 @@ declares `[global]` with `key = "dec"` and the prefix `TERM`.
 - With `key = "names"` in its place, the tree passes, and once its Ledger is started, the first name minted
   is `TERM-1`.
 - The other way round, with a Global registry of the key `dec` whose one Entry is retired and whose removal has landed,
-  the declaration of `[registries.dec]` is refused the same way, its `next:` `give [registries.dec] another key`.
+  the declaration of `[registries.dec]`, a commit of its own, is refused the same way, its `next:` `give
+  [registries.dec] another key`. Where one commit removes `[global]` and declares `[registries.dec]`, `tessr check
+  --tree staged` refuses it `E-CHECK-DECLARE` first, and landed past the hook, `tessr setup converge` refuses it with
+  `E-CONVERGE-REMOVED` at `refs/tessera/alloc/dec`.
 - While a row is active, the `next:` first restores the declaration.
 - Once `dec` is withdrawn and purged, `[global]` declared with `key = "dec"` passes, and once its Ledger is started, the
   first name minted is `TERM-1`.
