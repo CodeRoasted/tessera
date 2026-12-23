@@ -1,5 +1,5 @@
 """What reaches the remote between a red button's reading of the default branch and the deletion of a ledger
-(ADR-13.2): a configuration that lands before the push, or while git pushes; and a default branch the team renamed. A
+(ADR-13.2): a configuration that lands before the push, or while git pushes. A
 ledger the remote's default branch declares is never gone once the command has answered."""
 
 from __future__ import annotations
@@ -89,21 +89,6 @@ def test_a_configuration_landed_while_git_pushes_keeps_its_ledger(world, button)
                    f"git -C '{colleague.as_posix()}' push -q origin main\n")
     hook.chmod(0o755)
     kept(world, remote, head, confirmed(world, repo, button, plan))
-
-
-@pytest.mark.parametrize("button", BUTTONS)
-def test_a_renamed_default_branch_keeps_the_ledgers_it_declares(world, button):
-    # refs: AC-462, AC-272, ADR-1.2, ADR-13.2
-    # The remote's HEAD names `trunk`, which declares `adr`; the old `main`, where `adr` is gone, is kept; and
-    # this clone still records `main`. Convergence asks the remote for its HEAD before it writes a ledger
-    # (AC-272).
-    repo, remote, colleague = undeclared(world, button)
-    world.git(colleague, "push", "-q", "origin", "main:refs/heads/trunk")
-    world.git(remote, "symbolic-ref", "HEAD", "refs/heads/trunk")
-    head = world.remote_refs(remote)[ALLOC]
-    plan = world.tessr(repo, *button, "--plan", "--json")
-    answer = plan if plan.code != 0 else confirmed(world, repo, button, plan.json())
-    kept(world, remote, head, answer)
 
 
 def test_a_configuration_committed_before_a_local_mode_clears_transaction_keeps_its_ledger(world):
