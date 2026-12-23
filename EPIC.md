@@ -58,15 +58,15 @@ The verdict on f547cd20 names points 2, 3, 4 and 6; points 8, 9 and 10 were foun
 | | Defect | State |
 |---|---|---|
 | 1 | Three `next:` lines held a command in prose | repaired upstream, f14a5a71 |
-| 2 | **Blocking.** Under `enforce = "new"`, an old entry that grew over a cap: `check` offers "raise max_lines", refused `E-CHECK-BUMP`, whose `next:` leads back: a loop | contract written (`epic/check--upgrade-contract` 99f00f2e), with a reviewer and a tester |
+| 2 | **Blocking.** Under `enforce = "new"`, an old entry that grew over a cap: `check` offers "raise max_lines", refused `E-CHECK-BUMP`, whose `next:` leads back: a loop | contract written and reviewed (3fba484f), red tests and build in hand |
 | 3 | After a bump that landed with a defect, its repair is refused on a file the configuration excludes | built, ecd9fe8d; the builder's report is awaited |
 | 4 | `tessr setup clear` begun with dev6: after the upgrade, its plan leaves out in silence the deletion of the shared Ledger | built, 0209b78e; the builder's report is awaited |
 | 5 | `tests/fixtures/schema_upgrade/scopes.tar.gz` holds a CR byte (AC-186) | repaired upstream, 748d3439: the archive is base64 text, with no CR byte in the directory |
 | 6 | `tessr draft stop --plan` does not wait while the bump waits: exit 0, "holds no line drafting", over two drafts (RUL-208.4) | contract written, with a tester |
 | 7 | Findings and a notice offer `sync --plan`, `adopt`, `relink` or `retire`, each refused while the bump waits | a detour, no loop. Ruled as a criterion of its own, AC-draft-1d70a7-1, decided and not built: after dev7 |
 | 8 | With the bump committed on its branch, `tessr init` prints `next: set schema = 15`, which the file already holds | reproduced by the designer; contract written, with a tester |
-| 9 | **Falsifies in silence.** A bump that also sets `[horizon] start` makes an existing `E-CITE-IDENTITY` disappear, and it stays green once landed; alone, at schema 14, dev6 refuses the same start `E-CHECK-START` (AC-352) | verified by the lead on `epic/check--upgrade-build`, with that control; for dev7; contract and red test being written |
-| 10 | **A second loop.** A registry declared and landed with dev6, never converged, with a document that has no number: the bump is refused `E-CHECK-LEDGER`, whose `next:` (`tessr setup converge`) waits for the bump. With every document numbered, the bump passes | verified by the lead on the same build; for dev7; contract and red test being written |
+| 9 | **Falsifies in silence.** A bump that also sets `[horizon] start` makes an existing `E-CITE-IDENTITY` disappear, and it stays green once landed; alone, at schema 14, dev6 refuses the same start `E-CHECK-START` (AC-352) | verified by the lead on `epic/check--upgrade-build`, with that control; for dev7; contract written (`epic/check--upgrade-contract` 3fba484f), red test and build in hand |
+| 10 | **A second loop.** A registry declared and landed with dev6, never converged, with a document that has no number: the bump is refused `E-CHECK-LEDGER`, whose `next:` (`tessr setup converge`) waits for the bump. With every document numbered, the bump passes | verified by the lead on the same build, and so is the way out in Local mode: the file out of the bump's commit, the bump landed, the file back and adopted; for dev7; contract written (`epic/check--upgrade-contract` 3fba484f), red test and build in hand |
 
 ## Piece 2: what its judge has found so far
 
