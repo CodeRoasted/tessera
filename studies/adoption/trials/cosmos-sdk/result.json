@@ -1,0 +1,48 @@
+{
+ "id": "cosmos-sdk",
+ "fit": "good",
+ "fit_reason": "60 records adopt cleanly, a mint gives the right number and name, two files with one number are refused, and 62 of 62 shown findings are real; but Enter alone declares nothing.",
+ "documents": 62,
+ "adopted": 60,
+ "init": {"declared": [], "right_by_enter": false, "said": "docs/architecture: 62 numbered documents (ADR). Declare it, exclude it, or judge it as it stands? [judge]", "seconds": 221.6},
+ "minutes_to_config": null,
+ "decisions": [
+  {"question": "What does 'judge it as it stands' mean?", "guide_answers": true, "settled_how": "answered declare"},
+  {"question": "Three files state number 50: which is the record?", "guide_answers": false, "settled_how": "the terminal asks; the main text, both annexes excluded"},
+  {"question": "PROCESS.md and adr-template.md are no records", "guide_answers": true, "settled_how": "excluded"},
+  {"question": "Links to files the site build copies in", "guide_answers": true, "settled_how": "links.untracked, ten patterns read from docs/pre.sh"},
+  {"question": "62 broken links", "guide_answers": true, "settled_how": "debt on 21 files, links judged everywhere"},
+  {"question": "Declare docs/rfc too?", "guide_answers": false, "settled_how": "no: one document, and 6 false findings for IETF numbers"},
+  {"question": "Seven folders of tutorials numbered for the sidebar", "guide_answers": false, "settled_how": "left undeclared"}
+ ],
+ "findings": {"total": 83, "true": 62, "false": 21, "noise": 0, "undecided": 0, "hidden": 21, "by_code": {"E-LINK-ANCHOR": {"true": 50, "false": 0, "noise": 0, "undecided": 0}, "E-LINK-TARGET": {"true": 12, "false": 21, "noise": 0, "undecided": 0}}},
+ "false_causes": [
+  {"cause": "link to a file the site build copies in", "count": 21, "example": "docs/docs/learn/advanced/01-transactions.md:49 ../../build/architecture/adr\u002d027-deterministic-protobuf-serialization.md"}
+ ],
+ "citations": [
+  {"form": "token with a space", "example": "ADR 038", "where": "records, index, READMEs, Go comments", "occurrences": 153, "read": 97},
+  {"form": "relative link", "example": "](./adr\u002d038-state-listening.md)", "where": "docs/architecture", "occurrences": 130, "read": 129},
+  {"form": "token with a dash", "example": "ADR\u002d028", "where": "Go, proto, documents", "occurrences": 101, "read": 101},
+  {"form": "GitHub URL", "example": "https://github.com/cosmos/cosmos-sdk/blob/main/docs/architecture/adr\u002d030-authz-module.md", "where": "module READMEs, Go comments", "occurrences": 35, "read": 0},
+  {"form": "link into the site's copy, or from another folder", "example": "](../../build/architecture/adr\u002d022-custom-panic-handling.md)", "where": "docs/docs and others", "occurrences": 11, "read": 3},
+  {"form": "site URL with no extension", "example": "https://docs.cosmos.network/main/build/architecture/adr\u002d059-test-scopes", "where": "docs/docs", "occurrences": 7, "read": 0},
+  {"form": "no separator", "example": "ADR43", "where": "x/README.md", "occurrences": 1, "read": 0}
+ ],
+ "replay": {"commits": 23, "replayed": 23, "passed": 23, "refused": 0, "not_judged": 0, "refused_rightly": 0, "refused_wrongly": 0, "caught": [], "unseen": [], "new_documents": 0, "renames": 0},
+ "needs": [
+  {"code": "first-minutes", "blocks_adoption": 60, "blocks_mint": false, "citations_unread": 0, "evidence": "Enter at eight questions prints 'nothing declared'; seven of the eight are about sidebar numbers", "workaround": "answer declare, or run the printed setup declare"},
+  {"code": "existing-duplicate", "blocks_adoption": 2, "blocks_mint": false, "citations_unread": 0, "evidence": "a record and its two annexes state number 50", "workaround": "name the record; the annexes get no id"},
+  {"code": "false-alarm", "blocks_adoption": 0, "blocks_mint": false, "citations_unread": 0, "evidence": "21 links to files that docs/pre.sh copies", "workaround": "links.untracked"},
+  {"code": "other:built-copy", "blocks_adoption": 0, "blocks_mint": false, "citations_unread": 8, "evidence": "after links.untracked, a renamed record leaves a dead site link that the commit does not show", "workaround": "none"},
+  {"code": "citation-form", "blocks_adoption": 0, "blocks_mint": false, "citations_unread": 100, "evidence": "56 with a space, 35 GitHub URLs, 7 site URLs, 1 with no separator, 1 relative link", "workaround": "write the dash form"},
+  {"code": "house-form", "blocks_adoption": 0, "blocks_mint": true, "citations_unread": 0, "evidence": "'# ADR\u002d77 — Title' for '# ADR 077: Title', and adr-template.md is not used", "workaround": "copy the template, then tessr adopt"},
+  {"code": "fork-contributor", "blocks_adoption": 0, "blocks_mint": false, "citations_unread": 0, "evidence": "PROCESS.md has authors propose a record by pull request; inferred, none in the window", "workaround": "a maintainer adopts"}
+ ],
+ "defects": [
+  {"what": "init proposes eight unrelated prefixes for a folder whose files all state one", "command": "tessr init, answering declare", "output": "held: prefix BSD for docs/architecture: 17 tokens BSD-<n> name 2 numbers the folder holds"},
+  {"what": "a missing anchor is reported without its cause when the heading is swallowed by an unclosed code block or a comment", "command": "tessr check", "output": "x/distribution/README.md holds no anchor #grpc"}
+ ],
+ "first_check_s": 43.264,
+ "warm_check_s": 1.156,
+ "engine_mb": 336
+}

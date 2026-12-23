@@ -1,0 +1,195 @@
+{
+ "id": "nist-oscal",
+ "fit": "none",
+ "fit_reason": "Nothing here is a numbered markdown document: the 1,196 controls are elements of XML files, numbered by NIST, and tessr reads neither their ids nor the links between them.",
+ "documents": 1196,
+ "adopted": 0,
+ "init": {
+  "declared": 0,
+  "right_by_enter": true,
+  "said": "22 folders of documents, none numbered or recognised. Create docs/adr as a registry of decision records? [y/N]; Enter ends in E-INIT-EMPTY and writes nothing",
+  "seconds": 3.865
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "Is there anything here for tessr?",
+   "guide_answers": "no (no chapter says for whom it is not; UG\u002d2 speaks of markdown documents)",
+   "settled_how": "read the tree: 111 XML, JSON and YAML files, README files, no numbered markdown"
+  },
+  {
+   "question": "Can a catalogue file or its folder be declared?",
+   "guide_answers": "partly (UG\u002d15.4: candidates are .md files)",
+   "settled_how": "E-DECLARE-PATH for the JSON file"
+  },
+  {
+   "question": "Can a configuration declare no registry, to have the link check alone?",
+   "guide_answers": "no",
+   "settled_how": "no: E-CONFIG-SCHEMA, at least 1 entry under [registries]; an empty docs/adr is declared in its place"
+  },
+  {
+   "question": "What of the 19 broken links?",
+   "guide_answers": "yes (UG\u002d2.2)",
+   "settled_how": "debt, 5 files, as drafted"
+  }
+ ],
+ "findings": {
+  "total": 19,
+  "true": 3,
+  "false": 15,
+  "noise": 1,
+  "undecided": 0,
+  "hidden": 0,
+  "by_code": {
+   "E-LINK-TARGET": {
+    "true": 2,
+    "false": 15,
+    "noise": 1,
+    "undecided": 0
+   },
+   "E-LINK-ANCHOR": {
+    "true": 1,
+    "false": 0,
+    "noise": 0,
+    "undecided": 0
+   }
+  }
+ },
+ "false_causes": [
+  {
+   "cause": "the build copies this README to nist.gov/SP800-53/rev4/, and every target exists from there",
+   "count": 8,
+   "example": "src/nist.gov/SP800-53/rev4/README.md:11 src/nist.gov/SP800-53/rev4/json/NIST_SP-800-53_rev4_catalog.json"
+  },
+  {
+   "cause": "GitHub path: from blob/main/, ../../issues is the issue tracker of the repository",
+   "count": 7,
+   "example": "CONTRIBUTING.md:17 ../../issues"
+  }
+ ],
+ "citations": [
+  {
+   "form": "control reference in XML (href=\"#ac\u002d2\")",
+   "example": "href=\"#ac\u002d2\"",
+   "where": "XML, JSON, YAML; 6447 in src/, the rest in files the build converts",
+   "occurrences": 23242,
+   "read": 0
+  },
+  {
+   "form": "control part reference in XML (href=\"#ac\u002d2_smt.a\")",
+   "example": "href=\"#ac\u002d2_smt.a\"",
+   "where": "XML, JSON, YAML; 3977 in src/, the rest in files the build converts",
+   "occurrences": 14360,
+   "read": 0
+  },
+  {
+   "form": "control or part reference in JSON (\"href\": \"#ac\u002d2\")",
+   "example": "\"href\": \"#ac\u002d2_smt\"",
+   "where": "XML, JSON, YAML; 0 in src/, the rest in files the build converts",
+   "occurrences": 51750,
+   "read": 0
+  },
+  {
+   "form": "control or part reference in YAML",
+   "example": "href: '#ac\u002d2'",
+   "where": "XML, JSON, YAML; 0 in src/, the rest in files the build converts",
+   "occurrences": 25875,
+   "read": 0
+  },
+  {
+   "form": "requirement of SP 800-171/172 (#SR-03.17.02, #03.01.01)",
+   "example": "#SR-03.17.02",
+   "where": "XML, JSON, YAML; 621 in src/, the rest in files the build converts",
+   "occurrences": 3105,
+   "read": 0
+  },
+  {
+   "form": "control id selected by a profile or a component (with-id, control-id)",
+   "example": "<with-id>ac\u002d2.1</with-id>",
+   "where": "XML, JSON, YAML; 2087 in src/, the rest in files the build converts",
+   "occurrences": 5565,
+   "read": 0
+  },
+  {
+   "form": "label in upper case, AC\u002d2 or AC\u002d2(1), outside a value attribute",
+   "example": "AC\u002d2(1)",
+   "where": "XML, JSON, YAML; 4417 in src/, the rest in files the build converts",
+   "occurrences": 26390,
+   "read": 0
+  }
+ ],
+ "replay": {
+  "commits": 15,
+  "replayed": 15,
+  "passed": 15,
+  "refused": 0,
+  "not_judged": 0,
+  "refused_rightly": 0,
+  "refused_wrongly": 0,
+  "caught": [],
+  "unseen": [
+   "5c83a33 (Fix #301): SA-24 assessment links pointed at ac\u002d2_smt.a.5, which does not exist, and at ac\u002d2_smt.b, the wrong control",
+   "b34cfcd: a task named an activity uuid that no activity has",
+   "b6eb3ee and d56011a (Fix #305): assessment objectives and labels missing"
+  ],
+  "new_documents": 0,
+  "renames": 0
+ },
+ "needs": [
+  {
+   "code": "no-fit",
+   "blocks_adoption": 1196,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "init offers a docs/adr registry and a setup declare line; it never says that the repository holds nothing it manages",
+   "workaround": "do not adopt"
+  },
+  {
+   "code": "other-format",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 17549,
+   "evidence": "controls live in XML, converted to JSON and YAML; links are href=\"#ac\u002d2_smt.a\". No control is kept out by the format alone: each is also an element inside a file. The count is of src/, what people write; the converted copies bring it to 150287",
+   "workaround": "none; the project checks them with Schematron"
+  },
+  {
+   "code": "outside-number",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "NIST sets the number of a control by family and position; nobody in the repository takes the next one",
+   "workaround": "none needed"
+  },
+  {
+   "code": "false-alarm",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "15 of 19 findings: 7 links to ../../issues, 8 in a README that the build copies elsewhere",
+   "workaround": "citations.history for the two files; links.untracked accepts ../../issues and does nothing with it"
+  },
+  {
+   "code": "other:link-check-alone",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "the one useful part here is the link check (3 true findings), and it cannot be had without declaring a registry",
+   "workaround": "declare an empty docs/adr"
+  }
+ ],
+ "defects": [
+  {
+   "what": "a configuration with no registry is refused, so a project of prose cannot have the link check alone",
+   "command": "tessr setup validate --worktree",
+   "output": ".tessera/registries.toml#registries: table has too few entries; expected at least 1 entry, found 0 entries"
+  },
+  {
+   "what": "links.untracked accepts a pattern above the repository root and never matches it: the 7 links to ../../issues stay findings",
+   "command": "untracked = [\"../../issues\", \"../../issues/**\"]; tessr setup validate --worktree; tessr check --debt",
+   "output": "valid (worktree), then E-LINK-TARGET CONTRIBUTING.md:17:97 ../../issues"
+  }
+ ],
+ "first_check_s": 64.546,
+ "warm_check_s": 2.166,
+ "engine_mb": 358
+}

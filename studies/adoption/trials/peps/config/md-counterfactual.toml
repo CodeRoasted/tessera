@@ -1,0 +1,18 @@
+schema = 15
+
+[project]
+name = "peps"
+
+[allocator]
+remote = "origin"
+
+[registries.peps]
+prefix = "PEP"
+title = "Python Enhancement Proposals"
+counter_start = 1
+
+[registries.peps.storage]
+kind = "directory"
+path = "peps"
+file_name = "pep-{n:04}.md"
+candidates = "named"

@@ -1,0 +1,60 @@
+schema = 15
+
+[project]
+name = "cosmos-sdk"
+scope = "cosmos-sdk"
+
+[allocator]
+remote = "origin"
+
+[registries.adr]
+prefix = "ADR"
+title = "Architecture decision records"
+counter_start = 1
+
+[registries.adr.storage]
+kind = "directory"
+path = "docs/architecture"
+file_name = "adr-{n:03}-{title}.md"
+exclude = ["PROCESS.md", "README.md", "adr-template.md", "adr-050-sign-mode-textual-annex1.md", "adr-050-sign-mode-textual-annex2.md"]
+
+[links]
+# What docs/pre.sh copies into the site before it is built.
+untracked = [
+  "docs/docs/build/architecture/**",
+  "docs/docs/build/rfc/**",
+  "docs/docs/build/spec/**",
+  "docs/docs/build/modules/**",
+  "docs/docs/build/tooling/01-cosmovisor.md",
+  "docs/docs/build/tooling/02-confix.md",
+  "docs/docs/build/packages/01-depinject.md",
+  "docs/docs/build/packages/02-collections.md",
+  "docs/docs/build/migrations/02-upgrade-reference.md",
+  "docs/docs/learn/advanced/17-autocli.md",
+]
+
+[citations]
+# Each holds a link that is broken today.
+debt = [
+  "docs/architecture/adr-054-semver-compatible-modules.md",
+  "docs/docs/build/building-modules/00-intro.md",
+  "docs/docs/build/building-modules/01-module-manager.md",
+  "docs/docs/build/building-modules/02-messages-and-queries.md",
+  "docs/docs/build/building-modules/03-msg-services.md",
+  "docs/docs/build/building-modules/08-genesis.md",
+  "docs/docs/build/building-modules/09-module-interfaces.md",
+  "docs/docs/learn/advanced/00-baseapp.md",
+  "docs/docs/learn/advanced/02-context.md",
+  "docs/docs/learn/advanced/04-store.md",
+  "docs/docs/learn/advanced/07-cli.md",
+  "docs/docs/learn/advanced/08-events.md",
+  "docs/docs/learn/beginner/00-app-anatomy.md",
+  "docs/docs/learn/beginner/01-tx-lifecycle.md",
+  "docs/docs/learn/beginner/03-accounts.md",
+  "enterprise/README.md",
+  "enterprise/group/tests/systemtests/README.md",
+  "enterprise/group/x/group/README.md",
+  "tests/systemtests/README.md",
+  "x/distribution/README.md",
+  "x/gov/README.md",
+]

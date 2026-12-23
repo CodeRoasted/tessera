@@ -1,0 +1,6 @@
+[{"name":"SPEC-n","kind":"token tessr would read","prefix":"SPEC","pattern":"\\bSPEC-0*(?P<n>\\d+)\\b"},
+{"name":"relative link to a spec's file","kind":"link","prefix":"SPEC","pattern":"(?:\\]\\(|^\\[[^\\]]+\\]: *)<?\\.[^)]*?(?:%23|#)0*(?P<n>\\d+)(?:%20|[ -])[^/)]*(?:\\.md)"},
+{"name":"absolute URL of a spec's file","kind":"URL","prefix":"SPEC","pattern":"microsoft/terminal/blob/[^)\\s]*?doc/specs/[^)\\s]*%230*(?P<n>\\d+)[^/)\\s]*\\.md"},
+{"name":"microsoft/terminal/issues/n","kind":"issue URL","prefix":"SPEC","pattern":"microsoft/terminal/issues/0*(?P<n>\\d+)"},
+{"name":"GH#n in code and text","kind":"issue short form","prefix":"SPEC","pattern":"\\bGH[ -]?#?0*(?P<n>\\d{3,5})\\b"},
+{"name":"#n, [#n]","kind":"issue short form","prefix":"SPEC","pattern":"(?<![\\w/&\"'=:;%])#0*(?P<n>\\d{3,5})\\b(?! - )(?![\\w-])"}]

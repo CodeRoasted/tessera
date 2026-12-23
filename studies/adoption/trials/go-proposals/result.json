@@ -1,0 +1,249 @@
+{
+ "id": "go-proposals",
+ "fit": "poor",
+ "fit_reason": "The files fit (89 of 91 numbered ones adopt as they are) and links are followed, but the numbers are GitHub issues, so every mint is wrong, and nobody writes PROPOSAL-n: 7 of 53 places that name a design are read.",
+ "documents": 91,
+ "adopted": 89,
+ "init": {
+  "declared": 1,
+  "right_by_enter": false,
+  "said": "design: 122 files. Declare it as a registry? [Y/n] ... key [design-notes] prefix [DN] ... 87 numbered, DN-2775 to DN-76331 ... 35 not numbered (unregistered until adopted) ... duplicate: DN-25530 is stated by 2 files, none numbered",
+  "seconds": 16.2
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "Which prefix, when the project writes none?",
+   "guide_answers": false,
+   "settled_how": "PROPOSAL, the word its prose uses; DN by default means nothing here"
+  },
+  {
+   "question": "What of the 35 drafts, annexes and TEMPLATE.md with no number?",
+   "guide_answers": true,
+   "settled_how": "candidates = \"named\" (UG\u002d15.4); init prints the hint after the numbers are taken, below a next: line that would number them"
+  },
+  {
+   "question": "Which file is 25530, and which 55022?",
+   "guide_answers": true,
+   "settled_how": "--record: 25530-sumdb (the other only says it moved) and 55022-pgo (the other discusses issue 55025)"
+  },
+  {
+   "question": "Judge links or not?",
+   "guide_answers": true,
+   "settled_how": "The draft turns them off for the registry; turned on (UG\u002d15.3), since links are the only citation read"
+  },
+  {
+   "question": "How does a design get its issue number?",
+   "guide_answers": false,
+   "settled_how": "By hand, then tessr adopt"
+  }
+ ],
+ "findings": {
+  "total": 53,
+  "true": 16,
+  "false": 35,
+  "noise": 2,
+  "undecided": 0,
+  "hidden": 0,
+  "by_code": {
+   "E-LINK-TARGET": {
+    "true": 11,
+    "false": 18,
+    "noise": 2,
+    "undecided": 0
+   },
+   "E-LINK-ANCHOR": {
+    "true": 5,
+    "false": 17,
+    "noise": 0,
+    "undecided": 0
+   }
+  }
+ },
+ "false_causes": [
+  {
+   "cause": "a source file whose links are written for the folder above, where its generated twin stands",
+   "count": 18,
+   "example": "design/44167/gc-pacer-redesign.src.md:758 44167/pacer-plots/old-steady.png"
+  },
+  {
+   "cause": "Gitiles anchors, the project's own renderer, judged by GitHub's rule",
+   "count": 17,
+   "example": "design/43651-type-parameters.md:83 #Examples"
+  }
+ ],
+ "citations": [
+  {
+   "form": "PROPOSAL-n",
+   "example": "none found",
+   "where": "nowhere",
+   "occurrences": 0,
+   "read": 0
+  },
+  {
+   "form": "relative link to the file",
+   "example": "17503-eliminate-rescan.md",
+   "where": "link targets between designs",
+   "occurrences": 7,
+   "read": 7
+  },
+  {
+   "form": "golang.org/design/n-name",
+   "example": "https://golang.org/design/16339-alias-decls",
+   "where": "prose and links",
+   "occurrences": 10,
+   "read": 0
+  },
+  {
+   "form": "absolute URL of the file",
+   "example": "https://github.com/golang/proposal/blob/master/design/17280-profile-labels.md",
+   "where": "links",
+   "occurrences": 11,
+   "read": 0
+  },
+  {
+   "form": "golang.org/issue/n",
+   "example": "https://golang.org/issue/12302",
+   "where": "links, \"Discussion at\"",
+   "occurrences": 188,
+   "read": 0
+  },
+  {
+   "form": "github.com/golang/go/issues/n",
+   "example": "https://github.com/golang/go/issues/17746",
+   "where": "links",
+   "occurrences": 58,
+   "read": 0
+  },
+  {
+   "form": "golang/go#n",
+   "example": "golang/go#28479",
+   "where": "prose",
+   "occurrences": 9,
+   "read": 0
+  },
+  {
+   "form": "issue n, issue #n",
+   "example": "issue 10669",
+   "where": "prose",
+   "occurrences": 27,
+   "read": 0
+  },
+  {
+   "form": "proposal n, proposal #n",
+   "example": "proposal #17503",
+   "where": "prose",
+   "occurrences": 9,
+   "read": 0
+  },
+  {
+   "form": "#n",
+   "example": "#11979",
+   "where": "prose",
+   "occurrences": 205,
+   "read": 0
+  }
+ ],
+ "replay": {
+  "commits": 7,
+  "replayed": 7,
+  "passed": 5,
+  "refused": 2,
+  "not_judged": 0,
+  "refused_rightly": 0,
+  "refused_wrongly": 2,
+  "caught": [],
+  "unseen": [],
+  "new_documents": 2,
+  "renames": 0
+ },
+ "needs": [
+  {
+   "code": "outside-number",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "README.md: \"design/NNNN-shortname.md, where NNNN is the GitHub issue number\". mint gave PROPOSAL-76332, the highest plus 1; both new documents of the window carry an issue number",
+   "workaround": "create by hand, tessr adopt"
+  },
+  {
+   "code": "citation-form",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 46,
+   "evidence": "53 places name a number that has a design here: 7 relative links read; golang.org/design/n 10, file URL 11, issue URLs 21, #n 11, proposal #n 6 are not (a place can carry two forms). A dead golang.org/design/99999-nothing was accepted by hand",
+   "workaround": "none"
+  },
+  {
+   "code": "fork-contributor",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "contributions go through Gerrit review, where an author pushes to refs/for and not to refs/tessera (inferred from README.md's \"usual Gerrit workflow\"); both new designs of the window are refused until someone adopts them",
+   "workaround": "a maintainer adopts, or policy.adopt_on_commit for those with push rights"
+  },
+  {
+   "code": "false-alarm",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "35 of 53 findings: 18 in one source file, 17 Gitiles anchors",
+   "workaround": "check_links = false loses the links; exclude the source file"
+  },
+  {
+   "code": "first-minutes",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "After Enter everywhere, next: tessr adopt design --plan would give DN-76332 to DN-76366 to 35 unnumbered files, TEMPLATE.md among them, all numbers of future issues; until then a commit that touches a draft is refused",
+   "workaround": "candidates = \"named\""
+  },
+  {
+   "code": "house-form",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "mint writes # PROPOSAL-76332 — Faster maps; 77 of 91 designs open with Proposal: and design/TEMPLATE.md holds the form",
+   "workaround": "copy TEMPLATE.md"
+  },
+  {
+   "code": "existing-duplicate",
+   "blocks_adoption": 2,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "25530 and 55022, two files each; the question at the terminal settles both",
+   "workaround": "--record"
+  },
+  {
+   "code": "named",
+   "blocks_adoption": 24,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "24 files of design/ with no number (go2draft-contracts.md, go13linker.md), which cite each other by link 29 times",
+   "workaround": "left out; their links are still judged"
+  },
+  {
+   "code": "other:renderer",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "17 anchors right on Gitiles are refused; no key names the renderer",
+   "workaround": "none but check_links = false"
+  }
+ ],
+ "defects": [
+  {
+   "what": "The next: line after a default init numbers templates and drafts",
+   "command": "tessr init; tessr adopt design --plan",
+   "output": "would adopt DN-76342\tdesign/TEMPLATE.md"
+  },
+  {
+   "what": "With check_links = false, as init drafts it, renaming a design that another links passes in silence",
+   "command": "git mv design/17503-eliminate-rescan.md design/17503-no-rescan.md; git commit",
+   "output": "[main 02a3c18] rename; with links judged: 2 findings E-LINK-TARGET in design/26903-simplify-mark-termination.md"
+  }
+ ],
+ "first_check_s": 10.0,
+ "warm_check_s": 0.75,
+ "engine_mb": 192
+}

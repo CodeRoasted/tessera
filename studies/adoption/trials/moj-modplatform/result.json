@@ -1,0 +1,144 @@
+{
+ "id": "moj-modplatform",
+ "fit": "good",
+ "fit_reason": "One setup declare adopts all 45 records with no finding and 116 commits replay without refusal. The gain is small: init with Enter declares nothing, and links in the 140 .md.erb pages of the site, where six dead ones are, are not judged.",
+ "documents": 45,
+ "adopted": 45,
+ "init": {
+  "declared": false,
+  "right_by_enter": false,
+  "said": "architecture-decision-record: 45 numbered documents. Declare it, exclude it, or judge it as it stands? [judge]; docs/sip: 2 numbered documents; nothing declared; next: tessr setup declare <folder> --prefix <PREFIX>",
+  "seconds": 7.6
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "The folder is not proposed: what now?",
+   "guide_answers": true,
+   "settled_how": "tessr setup declare, UG 1.2 and UG 2.1"
+  },
+  {
+   "question": "Which prefix?",
+   "guide_answers": false,
+   "settled_how": "ADR, the word their text uses; no evidence is printed for a folder declared by hand"
+  },
+  {
+   "question": "Which sections must a record hold?",
+   "guide_answers": true,
+   "settled_how": "the shape proposed by setup detect --shape, UG 14: Status and Context required"
+  },
+  {
+   "question": "Are the .md.erb pages of the site checked?",
+   "guide_answers": false,
+   "settled_how": "tried: ids with a dash are read, links are not; nothing to set"
+  }
+ ],
+ "findings": {
+  "total": 0,
+  "true": 0,
+  "false": 0,
+  "noise": 0,
+  "undecided": 0,
+  "hidden": 0,
+  "by_code": {}
+ },
+ "false_causes": [],
+ "citations": [
+  {
+   "form": "relative link to the file",
+   "example": "[Use AWS SSO](0003-use-aws-sso.md)",
+   "where": "44 in the index, 4 in records",
+   "occurrences": 48,
+   "read": 48
+  },
+  {
+   "form": "absolute URL on GitHub",
+   "example": "https://github.com/ministryofjustice/modernisation-platform/blob/main/architecture-decision-record/0022-patching-strategy.md",
+   "where": "4 in .md.erb pages, 1 in record 0021",
+   "occurrences": 5,
+   "read": 0
+  },
+  {
+   "form": "ADR n, a space",
+   "example": "[ADR 0043: Enforce S3 KMS Encryption with SCP Guardrails](https://github.com/...)",
+   "where": ".md.erb pages, each on one of the URLs above",
+   "occurrences": 2,
+   "read": 0
+  },
+  {
+   "form": "ADR-n, a dash",
+   "example": "documented in ADR\u002d43",
+   "where": "record 0044",
+   "occurrences": 1,
+   "read": 1
+  }
+ ],
+ "replay": {
+  "commits": 116,
+  "replayed": 116,
+  "passed": 116,
+  "refused": 0,
+  "not_judged": 0,
+  "refused_rightly": 0,
+  "refused_wrongly": 0,
+  "caught": [],
+  "unseen": [
+   "before the window and at its end: 6 dead links in .md.erb pages, 1 more undecided",
+   "before the window: records 0031 and 0032 titled 30"
+  ],
+  "new_documents": 0,
+  "renames": 0
+ },
+ "needs": [
+  {
+   "code": "other-format",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 4,
+   "evidence": "140 .md.erb pages with 332 relative links, none judged; 6 dead, 1 undecided. The 4 unread citations are the 4 of citation-form in those pages",
+   "workaround": "none"
+  },
+  {
+   "code": "citation-form",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 5,
+   "evidence": "5 places cite by a GitHub URL, 2 of them with `ADR n` as text",
+   "workaround": "write ADR\u002d43 in the text"
+  },
+  {
+   "code": "first-minutes",
+   "blocks_adoption": 45,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "init finds 45 numbered records in architecture-decision-record and Enter declares nothing",
+   "workaround": "tessr setup declare architecture-decision-record --key decisions --prefix ADR"
+  },
+  {
+   "code": "house-form",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "mint writes `# ADR\u002d46 — Use OpenTofu`, Status, Context; all 45 records hold `# n. Title` and Date, 44 hold Decision",
+   "workaround": "copy a record by hand, then tessr adopt"
+  },
+  {
+   "code": "other:title-number",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "records 0031 and 0032 are titled `# 30.`; tessr brief prints it and no finding says it",
+   "workaround": "none"
+  }
+ ],
+ "defects": [
+  {
+   "what": "links of .md.erb pages are not judged and check does not say so",
+   "command": "tessr check",
+   "output": "a link to ../nowhere.html added to source/runbooks/terraform.html.md.erb gives no finding, beside E-CITE-UNKNOWN for ADR\u002d99 on the same line"
+  }
+ ],
+ "first_check_s": 11.6,
+ "warm_check_s": 1.27,
+ "engine_mb": 195
+}

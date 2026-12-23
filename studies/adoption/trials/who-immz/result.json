@@ -1,0 +1,210 @@
+{
+ "id": "who-immz",
+ "fit": "none",
+ "fit_reason": "The numbered objects are FSH and CQL files and spreadsheet rows, named by process and antigen (IMMZ.D2.DT.BCG); not one is markdown, and tessr reads none of their ids.",
+ "documents": 505,
+ "adopted": 0,
+ "init": {
+  "declared": 0,
+  "right_by_enter": true,
+  "said": "four questions, each like: library/facilityanalysisguide-immunization/sections: 56 numbered documents (SEC). Declare it, exclude it, or judge it as it stands? [judge]; Enter to all ends in nothing declared, exit 0, and writes nothing",
+  "seconds": 6.686
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "Are the four numbered folders init found the documents to manage?",
+   "guide_answers": "partly (UG\u002d2.1 says declare, not when to leave alone)",
+   "settled_how": "no: they are pages a script cut out of PDF files, numbered by position"
+  },
+  {
+   "question": "Can the FSH files be declared?",
+   "guide_answers": "partly (UG\u002d15.4: candidates are .md files)",
+   "settled_how": "no"
+  },
+  {
+   "question": "What of 87 broken links to pages the build writes?",
+   "guide_answers": "yes (UG\u002d15.3 and UGD\u002d7.1, links.untracked)",
+   "settled_how": "for the run, debt as drafted; by hand, links.untracked and citations.history bring it to 0 findings"
+  }
+ ],
+ "findings": {
+  "total": 87,
+  "true": 0,
+  "false": 87,
+  "noise": 0,
+  "undecided": 0,
+  "hidden": 0,
+  "by_code": {
+   "E-LINK-TARGET": {
+    "true": 0,
+    "false": 54,
+    "noise": 0,
+    "undecided": 0
+   },
+   "E-LINK-ANCHOR": {
+    "true": 0,
+    "false": 33,
+    "noise": 0,
+    "undecided": 0
+   }
+  }
+ },
+ "false_causes": [
+  {
+   "cause": "page.html is the rendered name of input/pagecontent/page.md, listed in sushi-config.yaml",
+   "count": 44,
+   "example": "annexes/personas-swimlanes.md:9 annexes/business-processes.html"
+  },
+  {
+   "cause": "the fragment is appended to business-processes.md (annexes.json), whose heading has this kramdown anchor",
+   "count": 33,
+   "example": "annexes/processes-swimlanes.md:9 #a--vaccination-location-registration"
+  },
+  {
+   "cause": "a package the FHIR IG Publisher writes beside the page",
+   "count": 7,
+   "example": "input/pagecontent/downloads.md:5 input/pagecontent/package.tgz"
+  },
+  {
+   "cause": "artifacts.html, the index page the publisher generates (named in sushi-config.yaml)",
+   "count": 3,
+   "example": "input/pagecontent/data-models-and-exchange.md:17 input/pagecontent/artifacts.html"
+  }
+ ],
+ "citations": [
+  {
+   "form": "decision table IMMZ.D2.DT.BCG",
+   "example": "IMMZ.D2.DT.BCG",
+   "where": "FSH, CQL, JSON, a few pages of input/pagecontent",
+   "occurrences": 3649,
+   "read": 0
+  },
+  {
+   "form": "schedule IMMZ.D18.S.Hib",
+   "example": "IMMZ.D18.S.BCG",
+   "where": "FSH, CQL, JSON, a few pages of input/pagecontent",
+   "occurrences": 897,
+   "read": 0
+  },
+  {
+   "form": "data element IMMZ.D.DE10",
+   "example": "IMMZ.C.DE.1",
+   "where": "FSH, CQL, JSON, a few pages of input/pagecontent",
+   "occurrences": 1134,
+   "read": 0
+  },
+  {
+   "form": "indicator IMMZ.IND.01",
+   "example": "IMMZ.IND.01",
+   "where": "FSH, CQL, JSON, a few pages of input/pagecontent",
+   "occurrences": 797,
+   "read": 0
+  },
+  {
+   "form": "requirement IMMZ.FXNREQ.001 / NFXNREQ",
+   "example": "IMMZ.FXNREQ.001",
+   "where": "FSH, CQL, JSON, a few pages of input/pagecontent",
+   "occurrences": 135,
+   "read": 0
+  },
+  {
+   "form": "process step and other two-part ids IMMZ.D2",
+   "example": "IMMZ.C4",
+   "where": "FSH, CQL, JSON, a few pages of input/pagecontent",
+   "occurrences": 941,
+   "read": 0
+  },
+  {
+   "form": "run-together id in names IMMZD2DTBCG, IMMZD18S…",
+   "example": "IMMZD18SBCGLogic",
+   "where": "FSH, CQL, JSON, a few pages of input/pagecontent",
+   "occurrences": 3754,
+   "read": 0
+  },
+  {
+   "form": "business process IMMZ.D, no number",
+   "example": "IMMZ.D",
+   "where": "FSH, CQL, JSON, a few pages of input/pagecontent",
+   "occurrences": 1891,
+   "read": 0
+  }
+ ],
+ "replay": {
+  "commits": 21,
+  "replayed": 21,
+  "passed": 21,
+  "refused": 0,
+  "not_judged": 0,
+  "refused_rightly": 0,
+  "refused_wrongly": 0,
+  "caught": [
+   "README.md linked [issues](issues), dead on GitHub: already a finding at the start of the window, repaired by the project in 29080423 on 2026-10-15, after the window"
+  ],
+  "unseen": [
+   "196 renames of FSH, CQL and test files in the window, new ids included: nothing tessr reads. No old name is still written in input/fsh, input/cql, input/tests, input/maps or input/pagecontent, so nothing broke there"
+  ],
+  "new_documents": 0,
+  "renames": 0
+ },
+ "needs": [
+  {
+   "code": "no-fit",
+   "blocks_adoption": 505,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "init offers to declare 4 folders of extracted pages (82 files) and says nothing of the 505 numbered objects",
+   "workaround": "do not adopt"
+  },
+  {
+   "code": "other-format",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 13198,
+   "evidence": "the 505 numbered files are .fsh, beside .cql and .xlsx. The format alone is not what keeps them out: they are named too",
+   "workaround": "none"
+  },
+  {
+   "code": "named",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "IMMZ.D18.S.Hib.3 doses: a letter, a step and an antigen; 18 is a process step shared by every schedule, not the number of a document",
+   "workaround": "none"
+  },
+  {
+   "code": "outside-number",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "the ids are written in the WHO spreadsheets (input/L2, input/decision-logic) and tools/node/processDAK.js generates the FSH files",
+   "workaround": "none"
+  },
+  {
+   "code": "false-alarm",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "87 of 87 findings, all links into the rendered site",
+   "workaround": "links.untracked for 54, citations.history for the file that holds the other 33: 0 findings left"
+  },
+  {
+   "code": "first-minutes",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "init asks four questions about 82 pages a script extracted from PDF files, and prints a setup declare line for each; none is a record anybody numbers",
+   "workaround": "answer exclude"
+  }
+ ],
+ "defects": [
+  {
+   "what": "init --plan announces a file that init at a terminal, with the same default answers, does not write",
+   "command": "tessr init --plan; then tessr init with Enter to every question",
+   "output": "plan: would write .tessera/registries.toml: schema = 15 ...; terminal: nothing declared"
+  }
+ ],
+ "first_check_s": 18.451,
+ "warm_check_s": 1.635,
+ "engine_mb": 313
+}

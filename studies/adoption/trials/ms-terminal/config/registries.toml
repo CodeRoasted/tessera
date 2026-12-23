@@ -1,0 +1,19 @@
+schema = 15
+
+[project]
+name = "terminal"
+
+[allocator]
+remote = "origin"
+
+[registries.specs]
+prefix = "SPEC"
+title = "Windows Terminal specifications"
+counter_start = 1
+
+[registries.specs.storage]
+kind = "directory"
+path = "doc"
+candidates = "named"
+file_name = "specs/#{n} - {title}.md"
+exclude = ["specs/#2046 - Unified keybindings and commands, and synthesized action names.md"]

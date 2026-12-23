@@ -1,0 +1,297 @@
+{
+ "id": "k8s-keps",
+ "fit": "poor",
+ "fit_reason": "One numbering lies over 23 SIG folders, 37 documents two levels down; a registry holds one folder, so 139 of 683 numbered documents can be adopted under KEP and every id of the other 544 is then called never allocated. Numbers come from GitHub issues, which mint cannot follow.",
+ "documents": 683,
+ "adopted": 139,
+ "init": {
+  "declared": 0,
+  "right_by_enter": false,
+  "said": "keps/sig-release: 5 numbered documents. Declare it, exclude it, or judge it as it stands? [judge] ... nothing declared",
+  "seconds": 5.3
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "Which folder is the registry, when one numbering spans 23 folders?",
+   "guide_answers": false,
+   "settled_how": "UG\u002d15.4 describes one path per registry; nothing says what to do with siblings. Tried keps (0 documents numbered), then the largest folder, sig-node"
+  },
+  {
+   "question": "May each SIG folder be a registry with the prefix KEP?",
+   "guide_answers": true,
+   "settled_how": "UG\u002d15.3: the prefix is unique. 22 registries with 22 invented prefixes validate and number 646 documents, but no text writes those ids"
+  },
+  {
+   "question": "How are KEP folders named in a template?",
+   "guide_answers": true,
+   "settled_how": "setup declare proposed {n}-{title}/README.md by itself, right (UG\u002d16.1)"
+  },
+  {
+   "question": "What of the 405 folders that then hold findings?",
+   "guide_answers": true,
+   "settled_how": "UG\u002d2.2: debt. The terminal asks 405 questions one by one, --debt takes one folder each and refuses the parent folder; I copied the plan's default draft by hand"
+  },
+  {
+   "question": "How does a KEP get its issue number instead of the next one?",
+   "guide_answers": false,
+   "settled_how": "Write the file by hand, then tessr adopt; the guide says only that a mint gives the next number (UG\u002d17.2)"
+  }
+ ],
+ "findings": {
+  "total": 1057,
+  "true": 135,
+  "false": 904,
+  "noise": 7,
+  "undecided": 11,
+  "hidden": 35,
+  "by_code": {
+   "E-CITE-UNKNOWN": {
+    "true": 7,
+    "false": 893,
+    "noise": 0,
+    "undecided": 1
+   },
+   "E-LINK-ANCHOR": {
+    "true": 67,
+    "false": 0,
+    "noise": 0,
+    "undecided": 10
+   },
+   "E-LINK-TARGET": {
+    "true": 61,
+    "false": 0,
+    "noise": 7,
+    "undecided": 0
+   },
+   "E-CITE-REMOVED": {
+    "true": 0,
+    "false": 11,
+    "noise": 0,
+    "undecided": 0
+   }
+  }
+ },
+ "false_causes": [
+  {
+   "cause": "the cited document stands in another SIG folder",
+   "count": 456,
+   "example": "keps/sig-api-machinery/2340-Consistent-reads-from-cache/README.md:361 KEP-4988"
+  },
+  {
+   "cause": "the document's own number, in a folder the registry cannot hold",
+   "count": 387,
+   "example": "keps/sig-api-machinery/1027-api-unions/README.md:1 KEP-1027"
+  },
+  {
+   "cause": "an issue or open proposal with no document here yet",
+   "count": 47,
+   "example": "keps/sig-api-machinery/3716-admission-webhook-match-conditions/README.md:830 KEP-3693"
+  },
+  {
+   "cause": "a KEP of another repository",
+   "count": 10,
+   "example": "keps/sig-apps/5547-integrate-workload-with-job/README.md:487 KEP-969"
+  },
+  {
+   "cause": "placeholder id in a template",
+   "count": 4,
+   "example": "keps/sig-cloud-provider/providers/0000-cloud-provider-template/kep.yaml:21 KEP-1"
+  }
+ ],
+ "citations": [
+  {
+   "form": "KEP-n",
+   "example": "KEP-4671",
+   "where": "prose, titles, kep.yaml",
+   "occurrences": 1149,
+   "read": 1133
+  },
+  {
+   "form": "KEP n",
+   "example": "KEP 1710",
+   "where": "prose",
+   "occurrences": 60,
+   "read": 2
+  },
+  {
+   "form": "KEP#n, KEP #n, KEPn",
+   "example": "KEP #1693",
+   "where": "prose, code",
+   "occurrences": 27,
+   "read": 3
+  },
+  {
+   "form": "kep.k8s.io/n",
+   "example": "https://kep.k8s.io/4671",
+   "where": "link targets",
+   "occurrences": 68,
+   "read": 0
+  },
+  {
+   "form": "enhancements/issues/n",
+   "example": "https://github.com/kubernetes/enhancements/issues/5424",
+   "where": "link targets, kep.yaml",
+   "occurrences": 233,
+   "read": 0
+  },
+  {
+   "form": "enhancements#n",
+   "example": "enhancements#4603",
+   "where": "prose",
+   "occurrences": 2,
+   "read": 0
+  },
+  {
+   "form": "absolute URL of the folder",
+   "example": "https://github.com/kubernetes/enhancements/tree/master/keps/sig-node/693-topology-manager",
+   "where": "link targets",
+   "occurrences": 612,
+   "read": 5
+  },
+  {
+   "form": "/keps/sig-x/n-slug, no URL",
+   "example": "/keps/sig-api-machinery/555-server-side-apply",
+   "where": "kep.yaml see-also, links",
+   "occurrences": 469,
+   "read": 45
+  },
+  {
+   "form": "relative link",
+   "example": "../2290-kustomize-plugin-composition/README.md",
+   "where": "link targets",
+   "occurrences": 39,
+   "read": 23
+  },
+  {
+   "form": "kep-number: n",
+   "example": "kep-number: 1027",
+   "where": "prod-readiness/*.yaml and kep.yaml (metadata, not prose)",
+   "occurrences": 1193,
+   "read": 0
+  }
+ ],
+ "replay": {
+  "commits": 14,
+  "replayed": 14,
+  "passed": 14,
+  "refused": 0,
+  "not_judged": 0,
+  "refused_rightly": 0,
+  "refused_wrongly": 0,
+  "caught": [],
+  "unseen": [
+   "a08f18b475 renumbered keps/sig-contributor-experience/0000-community-forum to 6534: outside the registry, so not seen as a renumbering; its broken link ./0005-contributor-site.md, already broken before, was counted as new debt",
+   "b01b87319e and 18a70e7449 cite KEP-6089 and KEP-6012, both right: counted as new debt"
+  ],
+  "new_documents": 0,
+  "renames": 0
+ },
+ "needs": [
+  {
+   "code": "several-folders",
+   "blocks_adoption": 544,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "683 numbered KEPs in 23 folders of keps/, 37 of them two levels down; 843 of 912 citation findings are ids of KEPs that exist in another SIG folder, 387 of them a document's own number. By hand: keps/sig-network/6387-other-thing was committed in silence after the mint of KEP-6387 in sig-node",
+   "workaround": "one registry per folder with a prefix of its own: 646 documents, ids nobody writes"
+  },
+  {
+   "code": "outside-number",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "keps/README.md: \"KEPs are now prefixed with their associated tracking issue number\"; mint gave KEP-6387, the highest held plus 1, though KEPs 6395, 6404, 6406, 6456, 6534 already stand in other folders",
+   "workaround": "never mint; create the folder by hand and tessr adopt it (ran: adopted KEP-6700)"
+  },
+  {
+   "code": "citation-form",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 1164,
+   "evidence": "2323 distinct citing places (metadata keys left out), 1159 read, 298 of them accepted; URLs to the folder 607 unread, repository paths in kep.yaml 424, issue URLs 233, kep.k8s.io 68, KEP n 58",
+   "workaround": "none"
+  },
+  {
+   "code": "false-alarm",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "904 of 1057 findings are on correct documents; 57 of them would remain with one registry over all folders (47 proposals without a document here yet, 10 KEPs of jobset, descheduler, lws, spark-operator), 4 placeholders",
+   "workaround": "405 files as debt"
+  },
+  {
+   "code": "house-form",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "mint writes one line, # KEP-6387 — Pod widget lifecycle; the project writes # KEP-6387: Pod widget lifecycle, a copied template of 830 lines and a kep.yaml",
+   "workaround": "copy keps/NNNN-kep-template by hand, then adopt"
+  },
+  {
+   "code": "fork-contributor",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "all 14 commits of the window are merges of pull requests from personal forks",
+   "workaround": "a maintainer adopts at merge, or drafts"
+  },
+  {
+   "code": "first-minutes",
+   "blocks_adoption": 683,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "init names one folder, for its 5 dated files (20190121-artifact-management.md ...), and says nothing of the 683 numbered folders beside them; then nothing declared",
+   "workaround": "setup declare keps/sig-node --prefix KEP"
+  },
+  {
+   "code": "existing-duplicate",
+   "blocks_adoption": 2,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "2133 stands in sig-node and sig-cloud-provider; it would block once several folders make one registry. 0000 stands three times",
+   "workaround": "name one the record"
+  },
+  {
+   "code": "named",
+   "blocks_adoption": 7,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "7 dated KEPs without a number (keps/sig-auth/20190711-external-credential-providers.md)",
+   "workaround": "none needed: leave them out"
+  },
+  {
+   "code": "other:title-number",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "4 documents state in their title a number that is not their folder's; tessr names 3 as unknown ids and is silent on keps/sig-node/2053-downward-api-hugepages, titled # KEP-1967, because KEP-1967 exists",
+   "workaround": "none"
+  }
+ ],
+ "defects": [
+  {
+   "what": "A document whose title states the id of another entry gives no finding: it is read as a citation",
+   "command": "tessr check --json --debt",
+   "output": "no finding in keps/sig-node/2053-downward-api-hugepages/README.md, line 1: # KEP-1967: Downward API HugePages"
+  },
+  {
+   "what": "init counts files led by a compact date (20190121-) as numbered documents",
+   "command": "tessr init",
+   "output": "keps/sig-release: 5 numbered documents. Declare it, exclude it, or judge it as it stands? [judge]"
+  },
+  {
+   "what": "405 questions, and --debt refuses a parent folder",
+   "command": "tessr setup declare keps/sig-node --prefix KEP --debt keps",
+   "output": "error[E-CLI-USAGE]: --debt: keps is no folder whose outcome this declaration asks"
+  },
+  {
+   "what": "The next: line of a citation of a number never held says to correct the id, though the document exists",
+   "command": "tessr check --debt",
+   "output": "KEP-1027 was never allocated in registry sig-node, whose counter skipped it; next: correct the id; did you mean KEP-1029, KEP-127"
+  }
+ ],
+ "first_check_s": 43.0,
+ "warm_check_s": 1.57,
+ "engine_mb": 459
+}

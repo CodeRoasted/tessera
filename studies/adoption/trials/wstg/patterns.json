@@ -1,0 +1,168 @@
+[
+{
+"name": "id WSTG-INFO-nn",
+"kind": "token",
+"prefix": "INFO",
+"pattern": "\\bWSTG-INFO-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "versioned id WSTG-vNN-INFO-nn",
+"kind": "token",
+"prefix": "INFO",
+"pattern": "\\bWSTG-v\\d+-INFO-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "id WSTG-CONF-nn",
+"kind": "token",
+"prefix": "CONF",
+"pattern": "\\bWSTG-CONF-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "versioned id WSTG-vNN-CONF-nn",
+"kind": "token",
+"prefix": "CONF",
+"pattern": "\\bWSTG-v\\d+-CONF-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "id WSTG-IDNT-nn",
+"kind": "token",
+"prefix": "IDNT",
+"pattern": "\\bWSTG-IDNT-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "versioned id WSTG-vNN-IDNT-nn",
+"kind": "token",
+"prefix": "IDNT",
+"pattern": "\\bWSTG-v\\d+-IDNT-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "id WSTG-ATHN-nn",
+"kind": "token",
+"prefix": "ATHN",
+"pattern": "\\bWSTG-ATHN-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "versioned id WSTG-vNN-ATHN-nn",
+"kind": "token",
+"prefix": "ATHN",
+"pattern": "\\bWSTG-v\\d+-ATHN-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "id WSTG-ATHZ-nn",
+"kind": "token",
+"prefix": "ATHZ",
+"pattern": "\\bWSTG-ATHZ-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "versioned id WSTG-vNN-ATHZ-nn",
+"kind": "token",
+"prefix": "ATHZ",
+"pattern": "\\bWSTG-v\\d+-ATHZ-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "id WSTG-SESS-nn",
+"kind": "token",
+"prefix": "SESS",
+"pattern": "\\bWSTG-SESS-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "versioned id WSTG-vNN-SESS-nn",
+"kind": "token",
+"prefix": "SESS",
+"pattern": "\\bWSTG-v\\d+-SESS-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "id WSTG-INJT-nn",
+"kind": "token",
+"prefix": "INJT",
+"pattern": "\\bWSTG-INJT-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "versioned id WSTG-vNN-INJT-nn",
+"kind": "token",
+"prefix": "INJT",
+"pattern": "\\bWSTG-v\\d+-INJT-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "id WSTG-ERRH-nn",
+"kind": "token",
+"prefix": "ERRH",
+"pattern": "\\bWSTG-ERRH-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "versioned id WSTG-vNN-ERRH-nn",
+"kind": "token",
+"prefix": "ERRH",
+"pattern": "\\bWSTG-v\\d+-ERRH-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "id WSTG-CRYP-nn",
+"kind": "token",
+"prefix": "CRYP",
+"pattern": "\\bWSTG-CRYP-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "versioned id WSTG-vNN-CRYP-nn",
+"kind": "token",
+"prefix": "CRYP",
+"pattern": "\\bWSTG-v\\d+-CRYP-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "id WSTG-BUSL-nn",
+"kind": "token",
+"prefix": "BUSL",
+"pattern": "\\bWSTG-BUSL-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "versioned id WSTG-vNN-BUSL-nn",
+"kind": "token",
+"prefix": "BUSL",
+"pattern": "\\bWSTG-v\\d+-BUSL-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "id WSTG-CLNT-nn",
+"kind": "token",
+"prefix": "CLNT",
+"pattern": "\\bWSTG-CLNT-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "versioned id WSTG-vNN-CLNT-nn",
+"kind": "token",
+"prefix": "CLNT",
+"pattern": "\\bWSTG-v\\d+-CLNT-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "id WSTG-APIT-nn",
+"kind": "token",
+"prefix": "APIT",
+"pattern": "\\bWSTG-APIT-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "versioned id WSTG-vNN-APIT-nn",
+"kind": "token",
+"prefix": "APIT",
+"pattern": "\\bWSTG-v\\d+-APIT-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "id WSTG-WASM-nn",
+"kind": "token",
+"prefix": "WASM",
+"pattern": "\\bWSTG-WASM-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "versioned id WSTG-vNN-WASM-nn",
+"kind": "token",
+"prefix": "WASM",
+"pattern": "\\bWSTG-v\\d+-WASM-0*(?P<n>\\d+)\\b"
+},
+{
+"name": "file name",
+"kind": "path",
+"pattern": "@filenames"
+},
+{
+"name": "table of contents number n.n",
+"kind": "number",
+"pattern": "^(?:#+ )?\\d{1,2}\\.\\d{1,2}(?:\\.\\d+)? (?=\\[)"
+}
+]

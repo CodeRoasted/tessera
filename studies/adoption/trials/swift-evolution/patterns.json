@@ -1,0 +1,11 @@
+[
+ {"name": "SE-n", "kind": "token", "prefix": "SE", "pattern": "\\bSE-0*(?P<n>\\d+)\\b"},
+ {"name": "SE n, SEn, SE_n", "kind": "token", "prefix": "SE", "pattern": "\\bSE[ _]?0*(?P<n>\\d+)\\b"},
+ {"name": "se-n in lower case", "kind": "token", "prefix": "SE", "pattern": "\\bse-?0*(?P<n>\\d{4})\\b"},
+ {"name": "ST-n", "kind": "token", "prefix": "ST", "pattern": "\\bST-0*(?P<n>\\d+)\\b"},
+ {"name": "relative link to an SE file", "kind": "path", "prefix": "SE", "pattern": "(?:\\]\\(<?|\\]:\\s*<?)(?:\\./|\\.\\./|/?proposals/)*0*(?P<n>\\d{4})-[^/)\\s]*\\.md"},
+ {"name": "URL of an SE file on GitHub", "kind": "url", "prefix": "SE", "pattern": "swift-evolution/(?:blob|tree)/[^ )>\\]/]+/proposals/0*(?P<n>\\d{4})-"},
+ {"name": "URL of an ST file on GitHub", "kind": "url", "prefix": "ST", "pattern": "swift-evolution/(?:blob|tree)/[^ )>\\]/]+/proposals/testing/0*(?P<n>\\d{4})-"},
+ {"name": "forum thread of an SE review", "kind": "url", "prefix": "SE", "pattern": "forums\\.swift\\.org/t/[^ )>\\]/]*?\\bse-0*(?P<n>\\d{4})\\b"},
+ {"name": "swift.org page of a proposal", "kind": "url", "prefix": "SE", "pattern": "(?:swift\\.org/swift-evolution/#\\??(?:proposal=|id=)?|evolution/#)SE-0*(?P<n>\\d+)"}
+]

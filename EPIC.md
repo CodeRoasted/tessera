@@ -28,6 +28,17 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
   no comment for `tessr:ignore`. `harness/jsonsafe.py` writes the dash as its JSON escape; the value is unchanged.
   Tables in Markdown write such ids in backticks. This is itself a finding on adoption: data files that quote ids.
 
+## Defects met on the way (each to be reproduced by the judge)
+
+- **Touches the promise.** Two clones take one number for two documents: `adopt` refuses the second, but the hook tells its
+  author to run `tessr relink`, which binds the number to the second document (swift-evolution trial).
+- **Touches the promise.** After a renumbering, the printed `tessr relink INJT-1 ...` moves an id to another document in
+  silence (wstg trial).
+- Adoption gives numbers other than those the file names state, unwarned (mastg 124 of 169, asvs 17 of 17).
+- The template `#{n} - {title}.md` adopts, then every file is `E-ENTRY-UNBOUND` (ms-terminal).
+- A misnamed file, added and removed in one day in 2017, sets the counter 256 numbers too high (swift-evolution).
+- `init` installs a hook that refuses the commit `init` asks for, when a number was used twice (jabref).
+
 ## Questions for the owner
 
 None yet.

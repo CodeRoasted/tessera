@@ -1,0 +1,10 @@
+[{"name":"PROPOSAL-n","kind":"token tessr would read","prefix":"PROPOSAL","pattern":"\\bPROPOSAL-0*(?P<n>\\d+)\\b"},
+{"name":"relative link to the file","kind":"link","prefix":"PROPOSAL","pattern":"\\]\\((?:\\.{1,2}/)*(?:design/)?0*(?P<n>\\d{3,})-[^)\\s/]*\\.md"},
+{"name":"golang.org/design/n-name","kind":"short URL of the document","prefix":"PROPOSAL","pattern":"(?:golang\\.org|go\\.dev)/design/0*(?P<n>\\d+)"},
+{"name":"absolute URL of the file","kind":"URL","prefix":"PROPOSAL","pattern":"(?:github\\.com/golang/proposal|go\\.googlesource\\.com/proposal)/[^\\s)>\\]]*design/0*(?P<n>\\d+)-"},
+{"name":"golang.org/issue/n","kind":"issue URL","prefix":"PROPOSAL","pattern":"(?:golang\\.org|go\\.dev)/issues?/0*(?P<n>\\d+)"},
+{"name":"github.com/golang/go/issues/n","kind":"issue URL","prefix":"PROPOSAL","pattern":"github\\.com/golang/go/issues/0*(?P<n>\\d+)"},
+{"name":"golang/go#n","kind":"issue short form","prefix":"PROPOSAL","pattern":"golang/go#0*(?P<n>\\d+)"},
+{"name":"issue n, issue #n","kind":"prose","prefix":"PROPOSAL","pattern":"(?i)\\bissues? #?0*(?P<n>\\d{3,})\\b"},
+{"name":"proposal n, proposal #n","kind":"prose","prefix":"PROPOSAL","pattern":"(?i)\\bproposal #?0*(?P<n>\\d{3,})\\b"},
+{"name":"#n","kind":"issue short form","prefix":"PROPOSAL","pattern":"(?<![\\w/&\"'=:;])#0*(?P<n>\\d{3,5})\\b(?![\\w-])"}]

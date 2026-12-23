@@ -1,0 +1,10 @@
+[{"name":"KEP-n","kind":"token","prefix":"KEP","pattern":"\\bKEP-0*(?P<n>\\d+)\\b"},
+{"name":"KEP n","kind":"token with a space","prefix":"KEP","pattern":"(?i)\\bKEPs? 0*(?P<n>\\d+)\\b"},
+{"name":"KEP#n, KEP #n, KEPn","kind":"token, other separator","prefix":"KEP","pattern":"(?i)\\bKEP(?: ?#|_|:)?0*(?P<n>\\d{2,})\\b"},
+{"name":"kep.k8s.io/n","kind":"short URL","prefix":"KEP","pattern":"\\b(?:kep|features)\\.k8s\\.io/0*(?P<n>\\d+)"},
+{"name":"enhancements/issues/n","kind":"issue URL","prefix":"KEP","pattern":"kubernetes/enhancements/(?:issues|issue)/0*(?P<n>\\d+)"},
+{"name":"enhancements#n","kind":"issue short form","prefix":"KEP","pattern":"(?<!/)\\benhancements#0*(?P<n>\\d+)"},
+{"name":"absolute URL of the folder","kind":"URL","prefix":"KEP","pattern":"(?:kubernetes/enhancements/(?:blob|tree)/[^)\\s\"]*?|git\\.k8s\\.io/enhancements/)keps/(?:[a-z0-9-]+/)+?0*(?P<n>\\d+)-"},
+{"name":"/keps/sig-x/n-slug, no URL","kind":"repository path","prefix":"KEP","pattern":"(?<![\\w.-]/)(?<!enhancements/)(?<!master/)(?<![\\w])/?\\bkeps/(?:[a-z][a-z0-9-]*/)+0*(?P<n>\\d+)-"},
+{"name":"relative link","kind":"link","prefix":"KEP","pattern":"(?:\\]\\(|^\\[[^\\]]+\\]: *)<?(?:\\.{1,2}/)+(?:[a-z][a-z0-9-]*/)*0*(?P<n>\\d+)-"},
+{"name":"kep-number: n","kind":"YAML key","prefix":"KEP","pattern":"^kep-number: *[\"']?0*(?P<n>\\d+)"}]

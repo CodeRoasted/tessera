@@ -1,0 +1,156 @@
+{
+ "id": "wstg",
+ "fit": "poor",
+ "fit_reason": "All 135 scenarios are adoptable at their numbers in 13 registries, but the project's own ids are never read, it renumbers its chapters, and two of 13 registries would mint a wrong number.",
+ "documents": 135,
+ "adopted": 135,
+ "init": {
+  "declared": 0,
+  "right_by_enter": false,
+  "said": "15 folders reported as '<n> numbered documents. Declare it, exclude it, or judge it as it stands? [judge]'; Enter at each: nothing declared",
+  "seconds": 172.8
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "Can the prefix be WSTG-INFO?",
+   "guide_answers": false,
+   "settled_how": "no, by the key's rule in the depth guide; INFO"
+  },
+  {
+   "question": "One registry or 13?",
+   "guide_answers": true,
+   "settled_how": "13, one for each folder"
+  },
+  {
+   "question": "Sub-documents 01.1-Oracle.md",
+   "guide_answers": true,
+   "settled_how": "candidates = named"
+  },
+  {
+   "question": "Overview files numbered 00",
+   "guide_answers": false,
+   "settled_how": "excluded by name after init refused them"
+  }
+ ],
+ "findings": {
+  "total": 1,
+  "true": 1,
+  "false": 0,
+  "noise": 0,
+  "undecided": 0,
+  "hidden": 0,
+  "by_code": {
+   "E-LINK-TARGET": {
+    "true": 1,
+    "false": 0,
+    "noise": 0,
+    "undecided": 0
+   }
+  }
+ },
+ "false_causes": [],
+ "citations": [
+  {
+   "form": "relative link to a scenario's file",
+   "example": "](../11-Injection/16-Mass_Assignment.md)",
+   "where": "document/",
+   "occurrences": 717,
+   "read": 717
+  },
+  {
+   "form": "id with a dashed prefix (read only through the link around it)",
+   "example": "WSTG-INJT-16",
+   "where": "checklists (270), document (51), website, README.md, .github",
+   "occurrences": 333,
+   "read": 45
+  },
+  {
+   "form": "versioned id",
+   "example": "WSTG-v42-INFO-02",
+   "where": "website, document, README.md",
+   "occurrences": 7,
+   "read": 0
+  }
+ ],
+ "replay": {
+  "commits": 141,
+  "replayed": 141,
+  "passed": 117,
+  "refused": 24,
+  "not_judged": 0,
+  "refused_rightly": 6,
+  "refused_wrongly": 3,
+  "caught": [],
+  "unseen": [
+   "nothing broken in the window by an independent script; 41de998 repaired two scenarios missing from the table of contents, which tessr does not check"
+  ],
+  "new_documents": 5,
+  "renames": 80
+ },
+ "needs": [
+  {
+   "code": "citation-form",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 295,
+   "evidence": "288 WSTG-XXXX-nn and 7 WSTG-vNN-XXXX-nn; WSTG-INFO-77 passes the check",
+   "workaround": "none; a prefix holds no dash"
+  },
+  {
+   "code": "several-folders",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "one family of ids in 13 category folders",
+   "workaround": "13 registries"
+  },
+  {
+   "code": "house-form",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "10-shadow-api-versions.md titled '# INFO-10 — ...'; the house writes 10-Shadow_API_Versions.md, a plain title and an id table",
+   "workaround": "rename and rewrite after the mint"
+  },
+  {
+   "code": "other:renumbering",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "61b0d0e, 77fb0d0, 38b8d8d; mint gives APIT-100 for 12 and INJT-28 for 26",
+   "workaround": "none found; horizon.start may forget old numbers (not run)"
+  },
+  {
+   "code": "first-minutes",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "15 questions whose default declares nothing",
+   "workaround": "answer declare, or setup declare"
+  },
+  {
+   "code": "fork-contributor",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "CONTRIBUTING.md asks to fork; not run",
+   "workaround": "draft mode (not run)"
+  }
+ ],
+ "defects": [
+  {
+   "what": "after a renumbering, next: ties a number to a different document, without a warning",
+   "command": "git commit of 38b8d8d, then tessr relink INJT-1 document/11-Injection/01-SQL_Injection.md",
+   "output": "before: INJT-1 \"HTTP Parameter Pollution\"; after: INJT-1 \"SQL Injection\" · relinked"
+  },
+  {
+   "what": "setup validate passes a configuration that init then refuses for a file numbered 00",
+   "command": "tessr setup validate --worktree; then, landed, tessr init",
+   "output": "valid (worktree); then E-FORM-NAME: document/16-API_Testing/00-API_Testing_Overview.md: the file name states 0"
+  }
+ ],
+ "first_check_s": 21.5,
+ "warm_check_s": 1.27,
+ "engine_mb": 189
+}

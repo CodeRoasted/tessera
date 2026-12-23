@@ -1,0 +1,4 @@
+[{"name":"ADR-n, a dash","kind":"token","prefix":"ADR","pattern":"\\bADR-0*(?P<n>\\d+)\\b"},
+ {"name":"ADR n, a space","kind":"token","prefix":"ADR","pattern":"\\bADR 0*(?P<n>\\d+)\\b"},
+ {"name":"relative link to the file, in a record","kind":"path","prefix":"ADR","pattern":"\\]\\((?:\\./)?0*(?P<n>\\d+)-[^)\\s]*\\.md[^)]*\\)"},
+ {"name":"absolute URL on GitHub","kind":"url","prefix":"ADR","pattern":"https://github\\.com/ministryofjustice/modernisation-platform/blob/[^/]+/architecture-decision-record/0*(?P<n>\\d+)-[^)\"\\s]*\\.md"}]

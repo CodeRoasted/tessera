@@ -1,0 +1,247 @@
+{
+ "id": "swift-evolution",
+ "fit": "good",
+ "fit_reason": "The numbers are the project's own, all but one document is adopted and 1261 of 1509 citation places are read; a trap in the history must first be stepped over, or the next number is 832 in place of 576.",
+ "documents": 607,
+ "adopted": 606,
+ "init": {
+  "declared": [],
+  "right_by_enter": false,
+  "said": "proposals: 576 numbered documents. Declare it, exclude it, or judge it as it stands? [judge] / proposals/testing: 30 numbered documents ... [judge] ... nothing declared",
+  "seconds": 8.33
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "Declare folders init does not recognise",
+   "guide_answers": "UG\u002d2.1",
+   "settled_how": "three registries: SE, ST, SP"
+  },
+  {
+   "question": "proposals/testing is inside proposals",
+   "guide_answers": "UG\u002d15.4",
+   "settled_how": "candidates = named; the command proposes it"
+  },
+  {
+   "question": "Six numbers were given to two documents in the past",
+   "guide_answers": "UG\u002d18.5 offers reused or the horizon and favours reused",
+   "settled_how": "horizon at ce2888ea, because reused leaves the counter at 831"
+  },
+  {
+   "question": "The counter starts at 831 because of a file misnamed for some minutes in 2017",
+   "guide_answers": "no",
+   "settled_how": "found by reading the skipped line and git log; the horizon clears it"
+  },
+  {
+   "question": "Two files state 519",
+   "guide_answers": "no; the command marks one as a redirect",
+   "settled_how": "excluded the redirect"
+  },
+  {
+   "question": "Drafts are called NNNN-*.md until review",
+   "guide_answers": "UG\u002d15.4 by implication",
+   "settled_how": "named candidates leave them alone"
+  }
+ ],
+ "findings": {
+  "total": 41,
+  "true": 22,
+  "false": 11,
+  "noise": 0,
+  "undecided": 8,
+  "hidden": 0,
+  "by_code": {
+   "E-LINK-TARGET": {
+    "true": 4,
+    "false": 7,
+    "noise": 0,
+    "undecided": 0
+   },
+   "E-CITE-UNKNOWN": {
+    "true": 0,
+    "false": 4,
+    "noise": 0,
+    "undecided": 0
+   },
+   "E-LINK-ANCHOR": {
+    "true": 18,
+    "false": 0,
+    "noise": 0,
+    "undecided": 8
+   }
+  }
+ },
+ "false_causes": [
+  {
+   "cause": "placeholder in a proposal or policy template",
+   "count": 11,
+   "example": "proposal-templates/0000-swift-template.md:95"
+  }
+ ],
+ "citations": [
+  {
+   "form": "SE-n",
+   "example": "SE-0362",
+   "where": "proposal-templates/0000-swift-template.md:78",
+   "occurrences": 1268,
+   "read": 1242
+  },
+  {
+   "form": "SE n, SEn, SE_n",
+   "example": "",
+   "where": "",
+   "occurrences": 0,
+   "read": 0
+  },
+  {
+   "form": "se-n in lower case",
+   "example": "se-0344",
+   "where": "proposals/0548-resign-remote-id.md:114",
+   "occurrences": 50,
+   "read": 1
+  },
+  {
+   "form": "ST-n",
+   "example": "ST-1234",
+   "where": "proposal-templates/0000-swift-testing-template.md:50",
+   "occurrences": 23,
+   "read": 23
+  },
+  {
+   "form": "relative link to an SE file",
+   "example": "](0001-platform-support-tiers.md",
+   "where": "policies/0001-platform-support-tiers.md:3",
+   "occurrences": 285,
+   "read": 279
+  },
+  {
+   "form": "URL of an SE file on GitHub",
+   "example": "swift-evolution/blob/main/proposals/0362-",
+   "where": "proposal-templates/0000-swift-template.md:78",
+   "occurrences": 760,
+   "read": 0
+  },
+  {
+   "form": "URL of an ST file on GitHub",
+   "example": "swift-evolution/blob/main/proposals/testing/0009-",
+   "where": "proposals/testing/0011-issue-handling-traits.md:48",
+   "occurrences": 16,
+   "read": 0
+  },
+  {
+   "form": "forum thread of an SE review",
+   "example": "forums.swift.org/t/returned-for-revision-se-0095",
+   "where": "commonly_proposed.md:37",
+   "occurrences": 42,
+   "read": 0
+  },
+  {
+   "form": "swift.org page of a proposal",
+   "example": "",
+   "where": "",
+   "occurrences": 0,
+   "read": 0
+  }
+ ],
+ "replay": {
+  "commits": 35,
+  "replayed": 35,
+  "passed": 27,
+  "refused": 6,
+  "not_judged": 0,
+  "refused_rightly": 0,
+  "refused_wrongly": 6,
+  "caught": [
+   "proposals/0575-oneway-methods.md:1174, a section link that is dead, still so at the tip"
+  ],
+  "unseen": [],
+  "new_documents": 6,
+  "renames": 3
+ },
+ "needs": [
+  {
+   "code": "existing-duplicate",
+   "blocks_adoption": 1,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "519 is stated by a file and by the redirect at its old name; 50, 87, 184, 187, 354 and 396 each had an earlier document",
+   "workaround": "exclude the redirect; reused or the horizon for history"
+  },
+  {
+   "code": "other:history-counter",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "proposals/0831-substring-affordances.md was added and removed on 2017-07-18; with the reused keys that next: advises, the first mint is SE-832",
+   "workaround": "tessr setup horizon at a later commit"
+  },
+  {
+   "code": "citation-form",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 248,
+   "evidence": "file URLs on GitHub without SE-n on the line, and forum thread names (se-0095)",
+   "workaround": "none"
+  },
+  {
+   "code": "false-alarm",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "11 of 41 findings, all in templates",
+   "workaround": "citations.exclude for the template folders"
+  },
+  {
+   "code": "house-form",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "a mint writes \"# SE-576 — My feature\"; proposals are titled without the id and state it in a Proposal: field",
+   "workaround": "rename the draft and adopt it, instead of minting"
+  },
+  {
+   "code": "fork-contributor",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "155 of the last 216 pull request merges; 3 of the 6 numbered proposals in the window landed already numbered, 3 as NNNN- and were numbered by a maintainer",
+   "workaround": "number at the start of the review, by a maintainer"
+  },
+  {
+   "code": "first-minutes",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "Enter declares nothing; the printed command then stops on E-HISTORY-NUMBER",
+   "workaround": "follow the next line, then read the skipped line"
+  },
+  {
+   "code": "named",
+   "blocks_adoption": 9,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "visions/ holds 9 documents with a name and no number",
+   "workaround": "left out"
+  }
+ ],
+ "defects": [
+  {
+   "what": "The advice for a history with two documents per number leaves a counter 255 too high, and says so only after the numbers are granted",
+   "command": "tessr init, with [registries.proposals.reused] as its next: line gives it; then tessr mint proposals \"My feature\"",
+   "output": "skipped SE-576 to SE-830: tessr mint never grants them ... SE-832\tproposals/0832-my-feature.md"
+  },
+  {
+   "what": "When two clones take one number, the hook advises the second to take it over. The command then binds the number to the second document, and the commit passes",
+   "command": "tessr adopt proposals/0580-first.md in one clone; git commit of proposals/0580-second.md in another",
+   "output": "error[E-ENTRY-UNREGISTERED]: proposals/0580-second.md ... next: tessr relink SE-580 proposals/0580-second.md"
+  },
+  {
+   "what": "An unadopted file is refused twice: for itself, and for citing its own id",
+   "command": "git commit of proposals/0573-import-inline-arrays.md (replay)",
+   "output": "E-ENTRY-UNREGISTERED, and E-CITE-UNKNOWN for SE-573 at line 3; one tessr adopt clears both"
+  }
+ ],
+ "first_check_s": 26.959,
+ "warm_check_s": 1.219,
+ "engine_mb": 254
+}

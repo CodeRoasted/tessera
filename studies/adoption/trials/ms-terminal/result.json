@@ -1,0 +1,252 @@
+{
+ "id": "ms-terminal",
+ "fit": "poor",
+ "fit_reason": "One numbering in five naming shapes: a template takes one, so 19 of 52 numbered files adopt. Numbers are GitHub issues, citations are #n and GH#n, which are never read. A template that begins with # adopts files and then loses them all.",
+ "documents": 52,
+ "adopted": 19,
+ "init": {
+  "declared": 0,
+  "right_by_enter": false,
+  "said": "doc: 2 numbered documents (ROADMAP). Declare it, exclude it, or judge it as it stands? [judge] ... nothing declared",
+  "seconds": 4.4
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "Where are the numbered documents?",
+   "guide_answers": false,
+   "settled_how": "init names doc/roadmap-2022.md and roadmap-2023.md; setup declare doc/specs numbers none of the 58 files. I read the folder and wrote the template"
+  },
+  {
+   "question": "Which template fits # and spaces?",
+   "guide_answers": true,
+   "settled_how": "UG\u002d16.1: #{n} - {title}.md is accepted; none is proposed"
+  },
+  {
+   "question": "Why is every adopted file unbound?",
+   "guide_answers": false,
+   "settled_how": "By trial: path = \"doc\" and file_name = \"specs/#{n} - {title}.md\", so that no recorded name begins with #"
+  },
+  {
+   "question": "What of specs in a folder each, spec.md or a repeated name?",
+   "guide_answers": true,
+   "settled_how": "UG\u002d16.1: one template a registry, T2 refuses a second title; left out"
+  },
+  {
+   "question": "Two files state 2046",
+   "guide_answers": true,
+   "settled_how": "Excluded the longer addendum, kept Command Palette"
+  },
+  {
+   "question": "Which prefix?",
+   "guide_answers": false,
+   "settled_how": "SPEC; the project writes # and GH#"
+  }
+ ],
+ "findings": {
+  "total": 28,
+  "true": 11,
+  "false": 2,
+  "noise": 2,
+  "undecided": 13,
+  "hidden": 0,
+  "by_code": {
+   "E-LINK-TARGET": {
+    "true": 8,
+    "false": 1,
+    "noise": 0,
+    "undecided": 0
+   },
+   "E-LINK-ANCHOR": {
+    "true": 3,
+    "false": 1,
+    "noise": 2,
+    "undecided": 13
+   }
+  }
+ },
+ "false_causes": [
+  {
+   "cause": "GitHub prefixes HTML ids with user-content-",
+   "count": 1,
+   "example": "doc/specs/#1337 - Per-Profile Tab Colors/#1337 - Per-Profile Tab Colors.md:28 #user-content-footnote-1"
+  },
+  {
+   "cause": "a text a bot posts elsewhere, judged where it is stored",
+   "count": 1,
+   "example": ".github/actions/spelling/advice.md:33 ../tree/HEAD/README.md"
+  }
+ ],
+ "citations": [
+  {
+   "form": "SPEC-n",
+   "example": "none found",
+   "where": "nowhere",
+   "occurrences": 0,
+   "read": 0
+  },
+  {
+   "form": "relative link to a spec's file",
+   "example": "./%232046%20-%20Command%20Palette.md",
+   "where": "link definitions",
+   "occurrences": 12,
+   "read": 5
+  },
+  {
+   "form": "absolute URL of a spec's file",
+   "example": "https://github.com/microsoft/terminal/blob/master/doc/specs/%23754%20-%20Cascading%20Default%20Settings.md",
+   "where": "links",
+   "occurrences": 2,
+   "read": 0
+  },
+  {
+   "form": "microsoft/terminal/issues/n",
+   "example": "https://github.com/microsoft/terminal/issues/12948",
+   "where": "link definitions",
+   "occurrences": 245,
+   "read": 0
+  },
+  {
+   "form": "GH#n in code and text",
+   "example": "GH#11000",
+   "where": "C++ comments",
+   "occurrences": 529,
+   "read": 0
+  },
+  {
+   "form": "#n, [#n]",
+   "example": "[#5888]",
+   "where": "prose, reference links",
+   "occurrences": 596,
+   "read": 0
+  }
+ ],
+ "replay": {
+  "commits": 37,
+  "replayed": 37,
+  "passed": 35,
+  "refused": 1,
+  "not_judged": 0,
+  "refused_rightly": 1,
+  "refused_wrongly": 0,
+  "caught": [
+   "3b5e5cf5f1 \"Update paths to use linking within repo instead of github URL\": 4 links to specs that resolve to nothing, in #1032, #4472 and #6899; all four still broken at the tip, three years later"
+  ],
+  "unseen": [
+   "3b5e5cf5f1, #1032 line 616: a link definition with bare spaces in its path, which defines no link",
+   "dc986e4489 is refused only for findings older than the window (counted neither as passed nor as refused)"
+  ],
+  "new_documents": 1,
+  "renames": 0
+ },
+ "needs": [
+  {
+   "code": "outside-number",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "CONTRIBUTING.md: named [issue id] - [spec description].md. mint gave SPEC-13001, the highest held plus 1",
+   "workaround": "create by hand, tessr adopt"
+  },
+  {
+   "code": "other:one-template",
+   "blocks_adoption": 29,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "14 files #n - T/#m - T.md, 8 #n - T/spec.md, 7 under another name in a numbered folder. By hand, doc/specs/#17000 - Sixel/spec.md was committed in silence, then a flat file adopted as SPEC-17000",
+   "workaround": "none: one template a registry, one registry a folder"
+  },
+  {
+   "code": "several-folders",
+   "blocks_adoption": 1,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "doc/specs and doc/specs/drafts share the numbers; #1256 alone fits the template there. Moving a spec to drafts/ is refused E-ENTRY-NAME",
+   "workaround": "none"
+  },
+  {
+   "code": "citation-form",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 179,
+   "evidence": "184 places name a number that has a spec: #n 144, issue URLs 76, GH#n 15, links 12, file URLs 2 (a place can carry two forms); 5 read, 4 of them refused as dead",
+   "workaround": "none; ADR\u002d4.2 rules out # as a separator"
+  },
+  {
+   "code": "existing-duplicate",
+   "blocks_adoption": 1,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "47 numbers for 52 files: 1564 three files, 1595, 885 and 2046 two each, parts of one spec rather than errors",
+   "workaround": "exclude one"
+  },
+  {
+   "code": "first-minutes",
+   "blocks_adoption": 52,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "init offers ROADMAP-2022 and ROADMAP-2023 and says nothing of 52 files whose names begin with a number",
+   "workaround": "write the template by hand"
+  },
+  {
+   "code": "house-form",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "mint writes #13001 - tab-groups-in-the-title-bar.md and # SPEC-13001 — Tab groups in the title bar; the project writes #13001 - Tab Groups in the Title Bar.md, front matter with an issue id, and a plain title",
+   "workaround": "copy doc/specs/spec-template.md"
+  },
+  {
+   "code": "fork-contributor",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "CONTRIBUTING.md: \"Fork the repo if you haven't already\"; not simulated",
+   "workaround": "a maintainer adopts"
+  },
+  {
+   "code": "false-alarm",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "2 of 28, and 13 undecided on letter case in anchors",
+   "workaround": "tessr:ignore"
+  },
+  {
+   "code": "named",
+   "blocks_adoption": 4,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "Keybindings-spec.md, Proto extensions-spec.md, TerminalSettings-spec.md, portable-mode-spec.md",
+   "workaround": "left out"
+  },
+  {
+   "code": "other:own-metadata",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "3 specs state in issue id: a number that is not their file's: #532 says 523, #3062 says 8345, #4993 says 715; nothing reads that field",
+   "workaround": "none"
+  }
+ ],
+ "defects": [
+  {
+   "what": "A template that begins with # adopts the files, then finds none of them: the recorded name is taken for a row of a file registry. mint and adopt then write files whose commit is refused, and the next: relink does not say why",
+   "command": "file_name = \"#{n} - {title}.md\", path = \"doc/specs\": tessr setup converge; tessr check",
+   "output": "adopted 19 in specs; then 19 x error[E-ENTRY-UNBOUND]: SPEC-532 is unbound in the worktree tree: the ledger records it as #532 - Panes and Split Windows.md, a locator of the other storage kind"
+  },
+  {
+   "what": "init takes a year in a file name for a number",
+   "command": "tessr init --plan",
+   "output": "doc: 2 numbered documents (ROADMAP) ... file_name = \"roadmap-{n}.md\""
+  },
+  {
+   "what": "setup declare on a folder of 52 numbered files says 58 not numbered and proposes the default template",
+   "command": "tessr setup declare doc/specs --prefix SPEC --plan",
+   "output": "58 not numbered (unregistered until adopted)"
+  }
+ ],
+ "first_check_s": 18.0,
+ "warm_check_s": 0.72,
+ "engine_mb": 301
+}

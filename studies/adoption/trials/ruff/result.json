@@ -1,0 +1,197 @@
+{
+ "id": "ruff",
+ "fit": "none",
+ "fit_reason": "The numbered things are 987 rows of Rust code, new rules may have no number, and the documents are keyed by a rule name whose pages only the build writes.",
+ "documents": 987,
+ "adopted": 0,
+ "init": {
+  "declared": [],
+  "right_by_enter": true,
+  "said": "192 folders of documents, none numbered or recognised. Create docs/adr as a registry of decision records? [y/N]; then E-INIT-EMPTY",
+  "seconds": 26.418
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "Can the Rust table of codes be a registry?",
+   "guide_answers": "yes, by exclusion: UG\u002d2.1 takes a folder or one markdown document",
+   "settled_how": "no; E-DECLARE-PATH"
+  },
+  {
+   "question": "Can one check links and declare no registry?",
+   "guide_answers": "no",
+   "settled_how": "no: missing required key registries; an empty docs/adr was declared"
+  },
+  {
+   "question": "Can the regression tests named after issues be a registry?",
+   "guide_answers": "yes, UG\u002d17.2: a mint gives the next number",
+   "settled_how": "dropped: the number is GitHub's"
+  },
+  {
+   "question": "How to treat links to generated pages?",
+   "guide_answers": "yes, UGD\u002d7.1.3.2",
+   "settled_how": "links.untracked, copied from docs/.gitignore"
+  }
+ ],
+ "findings": {
+  "total": 111,
+  "true": 0,
+  "false": 105,
+  "noise": 5,
+  "undecided": 1,
+  "hidden": 92,
+  "by_code": {
+   "E-LINK-TARGET": {
+    "true": 0,
+    "false": 98,
+    "noise": 5,
+    "undecided": 1
+   },
+   "E-LINK-ANCHOR": {
+    "true": 0,
+    "false": 7,
+    "noise": 0,
+    "undecided": 0
+   }
+  }
+ },
+ "false_causes": [
+  {
+   "cause": "link to a page the build writes",
+   "count": 91,
+   "example": "docs/configuration.md:8 settings.md"
+  },
+  {
+   "cause": "placeholder in a template",
+   "count": 7,
+   "example": "report-template.md:34 project-url"
+  },
+  {
+   "cause": "heading id by attr_list, {: #id }",
+   "count": 5,
+   "example": "docs/editors/migration.md:32 settings.md#format_preview"
+  },
+  {
+   "cause": "HTML at the end of a heading leaves a dash in the anchor",
+   "count": 2,
+   "example": "docs/formatter.md:36 #style-guide"
+  }
+ ],
+ "citations": [
+  {
+   "form": "code in a code span",
+   "example": "`E501`",
+   "where": "docs, changelogs, tests",
+   "occurrences": 4178,
+   "read": 0
+  },
+  {
+   "form": "suppression comment",
+   "example": "# noqa: E501",
+   "where": "tests, code",
+   "occurrences": 840,
+   "read": 0
+  },
+  {
+   "form": "code elsewhere (upper bound)",
+   "example": "ANN206",
+   "where": "Rust, snapshots, tests",
+   "occurrences": 28330,
+   "read": 0
+  },
+  {
+   "form": "link by rule name",
+   "example": "rules/line-too-long.md",
+   "where": "docs, options.rs",
+   "occurrences": 102,
+   "read": 0
+  },
+  {
+   "form": "URL by rule name",
+   "example": "docs.astral.sh/ruff/rules/airflow3-removal",
+   "where": "changelogs",
+   "occurrences": 513,
+   "read": 0
+  },
+  {
+   "form": "issue or pull request",
+   "example": "#8143",
+   "where": "changelogs",
+   "occurrences": 3791,
+   "read": 0
+  }
+ ],
+ "replay": {
+  "commits": 861,
+  "replayed": 150,
+  "passed": 150,
+  "refused": 0,
+  "not_judged": 0,
+  "refused_rightly": 0,
+  "refused_wrongly": 0,
+  "caught": [],
+  "unseen": [],
+  "new_documents": 0,
+  "renames": 0
+ },
+ "needs": [
+  {
+   "code": "no-fit",
+   "blocks_adoption": 987,
+   "blocks_mint": false,
+   "citations_unread": 37349,
+   "evidence": "no document is numbered; init offers docs/adr and a declare command, and never says the tool does not fit",
+   "workaround": "none needed: do not adopt"
+  },
+  {
+   "code": "other-format",
+   "blocks_adoption": 987,
+   "blocks_mint": false,
+   "citations_unread": null,
+   "evidence": "E-DECLARE-PATH on crates/ruff_linter/src/codes.rs",
+   "workaround": "none"
+  },
+  {
+   "code": "named",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 615,
+   "evidence": "994 rules have a name, 7 of them no code; 615 links and URLs cite the name",
+   "workaround": "none"
+  },
+  {
+   "code": "outside-number",
+   "blocks_adoption": 12,
+   "blocks_mint": true,
+   "citations_unread": 3791,
+   "evidence": "mint offers 14335 for a test file whose number is a GitHub issue",
+   "workaround": "tessr adopt a file that states the issue's number"
+  },
+  {
+   "code": "citation-form",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 33348,
+   "evidence": "codes are written E501, mostly in code spans, which are never read",
+   "workaround": "none, in this build or by the decided id_separator"
+  },
+  {
+   "code": "false-alarm",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "105 of 111 findings",
+   "workaround": "links.untracked removes 91 of them; debt for the rest"
+  }
+ ],
+ "defects": [
+  {
+   "what": "A heading that ends in an HTML element gets an anchor with a trailing dash, so a right link is refused",
+   "command": "tessr check",
+   "output": "the link to #style-guide: a.md holds no anchor #style-guide (heading: ## Style Guide <span id=\"black\"></span>; #style-guide- is accepted)"
+  }
+ ],
+ "first_check_s": 54.069,
+ "warm_check_s": 1.817,
+ "engine_mb": 488
+}

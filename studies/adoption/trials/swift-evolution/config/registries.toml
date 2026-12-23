@@ -1,0 +1,49 @@
+schema = 15
+
+[project]
+name = "swift-evolution"
+scope = "swift-evolution"
+
+[allocator]
+remote = "origin"
+
+# Before this commit, history gave six numbers to two documents, and a file named 0831 by mistake for some
+# minutes in 2017 would put the next number at 832.
+[horizon]
+start = "ce2888ea01490e1879bcc79c6db183479ed8f0c1"
+
+[registries.proposals]
+prefix = "SE"
+title = "Swift evolution proposals"
+counter_start = 1
+
+[registries.proposals.storage]
+kind = "directory"
+path = "proposals"
+file_name = "{n:04}-{title}.md"
+# proposals/testing holds a numbering of its own; NNNN-*.md files are not numbered yet.
+candidates = "named"
+# The old name of SE-519, one line that links to the new name.
+exclude = ["0519-borrow-inout-types.md"]
+
+
+[registries.testing]
+prefix = "ST"
+title = "Swift Testing proposals"
+counter_start = 1
+
+[registries.testing.storage]
+kind = "directory"
+path = "proposals/testing"
+file_name = "{n:04}-{title}.md"
+
+[registries.policies]
+prefix = "SP"
+title = "Swift policies"
+counter_start = 1
+
+[registries.policies.storage]
+kind = "directory"
+path = "policies"
+file_name = "{n:04}-{title}.md"
+exclude = ["templates/**"]

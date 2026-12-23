@@ -1,0 +1,22 @@
+schema = 15
+
+[project]
+name = "smart-immunizations"
+
+[allocator]
+remote = "origin"
+
+[registries.adr]
+prefix = "ADR"
+title = "Architecture decision records"
+counter_start = 1
+
+[registries.adr.storage]
+kind = "directory"
+path = "docs/adr"
+
+[citations]
+history = ["annexes/processes-swimlanes.md"]
+
+[links]
+untracked = ["input/pagecontent/*.html", "input/pagecontent/*.zip", "input/pagecontent/*.tgz", "annexes/*.html"]

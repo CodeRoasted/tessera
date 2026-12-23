@@ -1,0 +1,37 @@
+[
+ {
+  "name": "control reference in XML (href=\"#ac\u002d2\")",
+  "kind": "xml",
+  "pattern": "href=\"#[a-z]{2}-(?P<n>\\d+)(?:\\.\\d+)*\""
+ },
+ {
+  "name": "control part reference in XML (href=\"#ac\u002d2_smt.a\")",
+  "kind": "xml",
+  "pattern": "href=\"#[a-z]{2}-(?P<n>\\d+)(?:\\.\\d+)*_[^\"]+\""
+ },
+ {
+  "name": "control or part reference in JSON (\"href\": \"#ac\u002d2\")",
+  "kind": "json",
+  "pattern": "\"href\": ?\"#[a-z]{2}-(?P<n>\\d+)[^\"]*\""
+ },
+ {
+  "name": "control or part reference in YAML",
+  "kind": "yaml",
+  "pattern": "href: ['\"]?#[a-z]{2}-(?P<n>\\d+)[\\w.]*"
+ },
+ {
+  "name": "requirement of SP 800-171/172 (#SR-03.17.02, #03.01.01)",
+  "kind": "any",
+  "pattern": "#(?:[A-Z]{1,3}-)?0*(?P<n>\\d+)\\.\\d+\\.\\d+[\\w.]*"
+ },
+ {
+  "name": "control id selected by a profile or a component (with-id, control-id)",
+  "kind": "any",
+  "pattern": "(?:<with-id>|control-id=\"|\"control-id\": ?\"|control-id: )[a-z]{2}-(?P<n>\\d+)[\\w.]*"
+ },
+ {
+  "name": "label in upper case, AC\u002d2 or AC\u002d2(1), outside a value attribute",
+  "kind": "token",
+  "pattern": "(?<![\\w-])(?<!value=\")(?<!\"value\": \")(?<!\"value\":\")(?<!value: )(?!SP-)[A-Z]{2}-0*(?P<n>\\d+)(?:\\(\\d+\\))?"
+ }
+]

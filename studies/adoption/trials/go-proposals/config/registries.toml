@@ -1,0 +1,19 @@
+schema = 15
+
+[project]
+name = "proposal"
+
+[allocator]
+remote = "origin"
+
+[registries.proposals]
+prefix = "PROPOSAL"
+title = "Go proposals"
+counter_start = 1
+
+[registries.proposals.storage]
+kind = "directory"
+path = "design"
+candidates = "named"
+file_name = "{n}-{title}.md"
+exclude = ["25530-notary.md", "55022-pgo-implementation.md"]

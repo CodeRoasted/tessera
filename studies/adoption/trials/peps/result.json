@@ -1,0 +1,187 @@
+{
+ "id": "peps",
+ "fit": "none",
+ "fit_reason": "749 numbered reStructuredText documents, none of which tessr can hold: a template must end in .md. The only honest configuration declares nothing over them, reads 0 citations and protects nothing.",
+ "documents": 749,
+ "adopted": 0,
+ "init": {
+  "declared": [
+   "ADR at docs/adr, an empty folder it creates"
+  ],
+  "right_by_enter": false,
+  "said": "No folder of documents. Create docs/adr as a registry of decision records? [Y/n]",
+  "seconds": 4.442
+ },
+ "minutes_to_config": null,
+ "decisions": [
+  {
+   "question": "Can the .rst files be a registry?",
+   "guide_answers": false,
+   "settled_how": "UG\u002d15.4 says candidates are .md files; no chapter says what to do with another format. The refusal T6 on file_name settles it"
+  },
+  {
+   "question": "Can tessr run with no registry, for links alone?",
+   "guide_answers": false,
+   "settled_how": "No: E-CONFIG-SCHEMA, at least 1 entry under [registries]. Kept init's empty docs/adr"
+  },
+  {
+   "question": "Can a Markdown index of the PEPs carry the numbers?",
+   "guide_answers": true,
+   "settled_how": "UG\u002d12.5 shows file registries, but not rows keyed by an id; key = \"id\" is in UGD\u002d12. Tried on a derived copy: 749 adopted"
+  }
+ ],
+ "findings": {
+  "total": 0,
+  "true": 0,
+  "false": 0,
+  "noise": 0,
+  "undecided": 0,
+  "hidden": 0,
+  "by_code": {}
+ },
+ "false_causes": [
+  {
+   "cause": "variant, folder declared: the cited document exists as .rst",
+   "count": 5,
+   "example": "PEP-728 in peps/pep-0705.rst:577"
+  },
+  {
+   "cause": "variants, folder and index: a branch name in a URL",
+   "count": 1,
+   "example": "PEP-9999 in peps/pep-0819.rst:303"
+  }
+ ],
+ "citations": [
+  {
+   "form": ":pep:`N` role",
+   "example": ":pep:`340`",
+   "where": "PEP bodies",
+   "occurrences": 3543,
+   "read": 0
+  },
+  {
+   "form": ":pep:`text <N>` role",
+   "example": ":pep:`… in the C implementation of Python <7>`",
+   "where": "PEP bodies",
+   "occurrences": 173,
+   "read": 0
+  },
+  {
+   "form": "PEP N",
+   "example": "PEP 795",
+   "where": "prose, code comments",
+   "occurrences": 630,
+   "read": 0
+  },
+  {
+   "form": "PEP-N",
+   "example": "PEP-728",
+   "where": "prose, URLs, one script",
+   "occurrences": 6,
+   "read": 0
+  },
+  {
+   "form": "bare number in a header field",
+   "example": "Requires: 234",
+   "where": "Requires, Replaces, Superseded-By",
+   "occurrences": 117,
+   "read": 0
+  },
+  {
+   "form": "URL",
+   "example": "https://peps.python.org/pep-0008/",
+   "where": "README, PEPs, scripts",
+   "occurrences": 45,
+   "read": 0
+  },
+  {
+   "form": "file name in CODEOWNERS",
+   "example": "peps/pep-8100.rst  @owner",
+   "where": ".github/CODEOWNERS",
+   "occurrences": 544,
+   "read": 0
+  },
+  {
+   "form": "file name elsewhere",
+   "example": "pep-0012.rst",
+   "where": "PEPs, scripts, tests",
+   "occurrences": 230,
+   "read": 0
+  }
+ ],
+ "replay": {
+  "commits": 30,
+  "replayed": 30,
+  "passed": 30,
+  "refused": 0,
+  "not_judged": 0,
+  "refused_rightly": 0,
+  "refused_wrongly": 0,
+  "caught": [],
+  "unseen": [],
+  "new_documents": 1,
+  "renames": 0
+ },
+ "needs": [
+  {
+   "code": "other-format",
+   "blocks_adoption": 749,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "Renaming .rst to .md in a copy, bytes unchanged: init reports 749 numbered documents and 749 are adopted; as .rst, 0. With the folder declared, mint gives PEP-1 as peps/pep-0001.md beside pep-0001.rst",
+   "workaround": "a generated Markdown index whose rows are the entries"
+  },
+  {
+   "code": "citation-form",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 5282,
+   "evidence": "3716 of 5288 are the :pep: role. The renamed copy still reads only 2 citations of another document; the index variant reads 6",
+   "workaround": "none"
+  },
+  {
+   "code": "outside-number",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "PEP 1: the next number not used by a published or in-PR PEP, or a special one (666, 3141). Index variant: mint offers PEP-8109 where the series stands at 853",
+   "workaround": "write the row by hand and adopt it"
+  },
+  {
+   "code": "fork-contributor",
+   "blocks_adoption": 0,
+   "blocks_mint": true,
+   "citations_unread": 0,
+   "evidence": "PEP 1 tells the author to fork the repository; the index variant refused the one new PEP until adopted, which needs a push to the ledger",
+   "workaround": "an editor adopts at the merge"
+  },
+  {
+   "code": "first-minutes",
+   "blocks_adoption": 0,
+   "blocks_mint": false,
+   "citations_unread": 0,
+   "evidence": "init says No folder of documents over 749 of them, and Enter creates an ADR registry the project does not want",
+   "workaround": "answer n"
+  }
+ ],
+ "defects": [
+  {
+   "what": "init denies the documents instead of naming their format",
+   "command": "tessr init",
+   "output": "No folder of documents. Create docs/adr as a registry of decision records? [Y/n]"
+  },
+  {
+   "what": "setup declare accepts a folder that holds 0 candidates and 749 .rst files without a word, and mint then grants a number a document already states",
+   "command": "tessr setup declare peps --prefix PEP; tessr mint peps \"A new proposal\"",
+   "output": "PEP-1\tpeps/pep-0001.md"
+  },
+  {
+   "what": "in that state the finding tells the author to change a right citation",
+   "command": "tessr check",
+   "output": "PEP-728 was never allocated in registry peps ... next: correct the id"
+  }
+ ],
+ "first_check_s": 26.78,
+ "warm_check_s": 1.249,
+ "engine_mb": 178
+}

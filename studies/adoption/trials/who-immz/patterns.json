@@ -1,0 +1,8 @@
+[{"name":"decision table IMMZ.D2.DT.BCG","kind":"token","pattern":"IMMZ\\.[A-Z](?P<n>\\d+)\\.DT\\.[\\w-]+(?:[.-]\\w+)*"},
+{"name":"schedule IMMZ.D18.S.Hib","kind":"token","pattern":"IMMZ\\.[A-Z](?P<n>\\d+)\\.S\\.[\\w-]+(?:[.-]\\w+)*"},
+{"name":"data element IMMZ.D.DE10","kind":"token","pattern":"IMMZ\\.[A-Z]\\d*\\.DE\\.?(?P<n>\\d+)"},
+{"name":"indicator IMMZ.IND.01","kind":"token","pattern":"IMMZ\\.IND\\.?(?P<n>\\d+)"},
+{"name":"requirement IMMZ.FXNREQ.001 / NFXNREQ","kind":"token","pattern":"IMMZ\\.N?FXNREQ\\.?0*(?P<n>\\d+)"},
+{"name":"process step and other two-part ids IMMZ.D2","kind":"token","pattern":"IMMZ\\.[A-Z](?P<n>\\d+)(?!\\.(?:DT|S)\\.|\\d|\\.DE)"},
+{"name":"run-together id in names IMMZD2DTBCG, IMMZD18S…","kind":"name","pattern":"IMMZ[A-Z](?P<n>\\d+)[A-Z]\\w+"},
+{"name":"business process IMMZ.D, no number","kind":"token","pattern":"IMMZ\\.[A-I]\\b(?!\\.?\\w)"}]

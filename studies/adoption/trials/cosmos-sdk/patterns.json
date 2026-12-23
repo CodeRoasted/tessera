@@ -1,0 +1,10 @@
+[
+ {"name": "ADR nnn (space)", "kind": "token", "prefix": "ADR", "pattern": "\\bADR 0*(?P<n>\\d{1,3})\\b"},
+ {"name": "ADR nnn (dash)", "kind": "token", "prefix": "ADR", "pattern": "\\bADR-0*(?P<n>\\d{1,3})\\b"},
+ {"name": "ADRnn (no separator)", "kind": "token", "prefix": "ADR", "pattern": "\\bADR0*(?P<n>\\d{2,3})\\b"},
+ {"name": "relative link in the folder", "kind": "path", "prefix": "ADR", "pattern": "(?<=\\]\\()(?:\\./)?adr\u002d0*(?P<n>\\d{3})-[^)#\\s]*"},
+ {"name": "relative link to the site's copy", "kind": "path", "prefix": "ADR", "pattern": "(?<=\\]\\()[./]+(?:build/)?architecture/adr\u002d0*(?P<n>\\d{3})-[^)#\\s]*"},
+ {"name": "GitHub URL", "kind": "url", "prefix": "ADR", "pattern": "cosmos-sdk/(?:blob|tree)/[^\\s)\"]*/adr\u002d0*(?P<n>\\d{3})-[^)#\\s\"]*"},
+ {"name": "site URL, no extension", "kind": "url", "prefix": "ADR", "pattern": "docs\\.cosmos\\.network/[^\\s)\"]*/adr\u002d0*(?P<n>\\d{3})-[^)#\\s\"]*"},
+ {"name": "RFC 001, the project's own", "kind": "undeclared", "pattern": "\\bRFC[- ]00?1\\b"}
+]

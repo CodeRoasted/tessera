@@ -1,0 +1,46 @@
+schema = 15
+
+[project]
+name = "modernisation-platform"
+
+[allocator]
+remote = "origin"
+
+[registries.decisions]
+prefix = "ADR"
+title = "Decisions"
+counter_start = 1
+
+[registries.decisions.storage]
+kind = "directory"
+path = "architecture-decision-record"
+file_name = "{n:04}-{title}.md"
+exclude = ["README.md"]
+
+[registries.decisions.shape]
+
+[[registries.decisions.shape.sections]]
+title = "Status"
+
+[[registries.decisions.shape.sections]]
+title = "Context"
+
+[[registries.decisions.shape.sections]]
+title = "Options"
+required = false
+
+[[registries.decisions.shape.sections]]
+title = "Decision"
+required = false
+
+[[registries.decisions.shape.sections]]
+title = "Consequences"
+required = false
+
+[[registries.decisions.shape.sections]]
+title = "Reason for rejection"
+required = false
+
+[[registries.decisions.shape.sections]]
+title = "Useful links"
+required = false

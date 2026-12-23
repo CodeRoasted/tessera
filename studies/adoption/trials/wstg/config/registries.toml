@@ -1,0 +1,154 @@
+schema = 15
+
+[project]
+name = "wstg"
+
+[allocator]
+remote = "origin"
+
+[registries.info]
+prefix = "INFO"
+title = "Information Gathering"
+counter_start = 1
+
+[registries.info.storage]
+kind = "directory"
+path = "document/05-Information_Gathering"
+file_name = "{n:02}-{title}.md"
+candidates = "named"
+exclude = ["00-Information_Gathering_Overview.md"]
+
+[registries.conf]
+prefix = "CONF"
+title = "Configuration and Deployment Management"
+counter_start = 1
+
+[registries.conf.storage]
+kind = "directory"
+path = "document/06-Configuration_and_Deployment_Management"
+file_name = "{n:02}-{title}.md"
+candidates = "named"
+
+[registries.idnt]
+prefix = "IDNT"
+title = "Identity Management"
+counter_start = 1
+
+[registries.idnt.storage]
+kind = "directory"
+path = "document/07-Identity_Management"
+file_name = "{n:02}-{title}.md"
+candidates = "named"
+
+[registries.athn]
+prefix = "ATHN"
+title = "Authentication"
+counter_start = 1
+
+[registries.athn.storage]
+kind = "directory"
+path = "document/08-Authentication"
+file_name = "{n:02}-{title}.md"
+candidates = "named"
+
+[registries.athz]
+prefix = "ATHZ"
+title = "Authorization"
+counter_start = 1
+
+[registries.athz.storage]
+kind = "directory"
+path = "document/09-Authorization"
+file_name = "{n:02}-{title}.md"
+candidates = "named"
+
+[registries.sess]
+prefix = "SESS"
+title = "Session Management"
+counter_start = 1
+
+[registries.sess.storage]
+kind = "directory"
+path = "document/10-Session_Management"
+file_name = "{n:02}-{title}.md"
+candidates = "named"
+
+[registries.injt]
+prefix = "INJT"
+title = "Injection"
+counter_start = 1
+
+[registries.injt.storage]
+kind = "directory"
+path = "document/11-Injection"
+file_name = "{n:02}-{title}.md"
+candidates = "named"
+
+[registries.errh]
+prefix = "ERRH"
+title = "Error Handling"
+counter_start = 1
+
+[registries.errh.storage]
+kind = "directory"
+path = "document/12-Error_Handling"
+file_name = "{n:02}-{title}.md"
+candidates = "named"
+
+[registries.cryp]
+prefix = "CRYP"
+title = "Weak Cryptography"
+counter_start = 1
+
+[registries.cryp.storage]
+kind = "directory"
+path = "document/13-Weak_Cryptography"
+file_name = "{n:02}-{title}.md"
+candidates = "named"
+
+[registries.busl]
+prefix = "BUSL"
+title = "Business Logic"
+counter_start = 1
+
+[registries.busl.storage]
+kind = "directory"
+path = "document/14-Business_Logic"
+file_name = "{n:02}-{title}.md"
+candidates = "named"
+exclude = ["00-Introduction_to_Business_Logic.md"]
+
+[registries.clnt]
+prefix = "CLNT"
+title = "Client-side"
+counter_start = 1
+
+[registries.clnt.storage]
+kind = "directory"
+path = "document/15-Client-side"
+file_name = "{n:02}-{title}.md"
+candidates = "named"
+
+[registries.apit]
+prefix = "APIT"
+title = "API Testing"
+counter_start = 1
+
+[registries.apit.storage]
+kind = "directory"
+path = "document/16-API_Testing"
+file_name = "{n:02}-{title}.md"
+candidates = "named"
+exclude = ["00-API_Testing_Overview.md"]
+
+[registries.wasm]
+prefix = "WASM"
+title = "WebAssembly Testing"
+counter_start = 1
+
+[registries.wasm.storage]
+kind = "directory"
+path = "document/17-WebAssembly_Testing"
+file_name = "{n:02}-{title}.md"
+candidates = "named"
+exclude = ["00-WebAssembly_Testing_Overview.md"]

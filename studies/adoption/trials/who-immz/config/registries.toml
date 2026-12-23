@@ -1,0 +1,33 @@
+# No honest configuration exists: the numbered objects are FSH, CQL and spreadsheet rows, never markdown. This declares an
+# empty docs/adr, since a configuration must declare a registry, with the debt `setup declare docs/adr` drafts.
+schema = 15
+
+[project]
+name = "smart-immunizations"
+
+[allocator]
+remote = "origin"
+
+[registries.adr]
+prefix = "ADR"
+title = "Architecture decision records"
+counter_start = 1
+
+[registries.adr.storage]
+kind = "directory"
+path = "docs/adr"
+
+[citations]
+debt = [
+  "annexes/personas-swimlanes.md",
+  "annexes/processes-swimlanes.md",
+  "input/pagecontent/business-requirements.md",
+  "input/pagecontent/data-models-and-exchange.md",
+  "input/pagecontent/downloads.md",
+  "input/pagecontent/index-ig.md",
+  "input/pagecontent/indicators-measures.md",
+  "input/pagecontent/security-privacy.md",
+  "input/pagecontent/system-actors.md",
+  "input/pagecontent/test-data.md",
+  "input/pagecontent/testing.md",
+]

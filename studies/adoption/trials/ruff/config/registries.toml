@@ -1,0 +1,29 @@
+schema = 15
+
+[project]
+name = "ruff"
+scope = "ruff"
+
+[allocator]
+remote = "origin"
+
+# Declares nothing that exists: a registry must be declared, and no document of this project is one.
+[registries.adr]
+prefix = "ADR"
+title = "Architecture decision records"
+counter_start = 1
+
+[registries.adr.storage]
+kind = "directory"
+path = "docs/adr"
+
+# Pages scripts/generate_mkdocs.py writes; docs/.gitignore lists the same six.
+[links]
+untracked = [
+  "docs/contributing.md",
+  "docs/default-rules.md",
+  "docs/index.md",
+  "docs/rules.md",
+  "docs/rules/**",
+  "docs/settings.md",
+]

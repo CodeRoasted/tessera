@@ -63,9 +63,8 @@ The fifth has a cost: `0121-remove-ember-cli-eslint.md` becomes `RFC-121`, but i
 | relative link | `./0311-angle-bracket-invocation.md` | 17 | 17 |
 | `emberjs/rfcs#n` | `emberjs/rfcs#119` | 11 | 0 |
 | `RFC-n` | `[RFC-931]` | 7 | 7 |
-| `RFCn` | `RFC294` | 4 | 0 |
 
-Forms overlap; the total counts file, line and target once. Reading `RFC #n` would refuse 34 more places: they name 15
+`RFC294` occurs 4 times, unread. Forms overlap; the total counts file, line and target once. Reading `RFC #n` would refuse 34 more places: they name 15
 numbers with no file here, such as `RFC #1154`, a proposal that RFC 1200 supersedes.
 
 ## Replay: 5 commits, 3 passed, 2 refused, both wrongly

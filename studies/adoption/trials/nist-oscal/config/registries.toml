@@ -1,0 +1,27 @@
+# No honest configuration exists: nothing here is a numbered markdown document. A configuration must declare at least one
+# registry, so this is the one `init` offers (an empty docs/adr), with the debt `setup declare docs/adr` drafts.
+schema = 15
+
+[project]
+name = "oscal-content"
+
+[allocator]
+remote = "origin"
+
+[registries.adr]
+prefix = "ADR"
+title = "Architecture decision records"
+counter_start = 1
+
+[registries.adr.storage]
+kind = "directory"
+path = "docs/adr"
+
+[citations]
+debt = [
+  "CONTRIBUTING.md",
+  "LICENSE.md",
+  "README.md",
+  "build/README.md",
+  "src/nist.gov/SP800-53/rev4/README.md",
+]

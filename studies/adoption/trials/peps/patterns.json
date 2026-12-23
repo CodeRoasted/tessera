@@ -1,0 +1,62 @@
+[
+ {
+  "name": ":pep:`N` role",
+  "kind": "role",
+  "prefix": "PEP",
+  "pattern": ":pep:`(?P<n>\\d+)(?:#[^`]*)?`"
+ },
+ {
+  "name": ":pep:`text <N>` role",
+  "kind": "role",
+  "prefix": "PEP",
+  "pattern": "(?::pep:`[^`<]*|^[^`<:]*)<(?P<n>\\d{1,4})(?:#[^>`]*)?>`"
+ },
+ {
+  "name": "PEP N",
+  "kind": "token",
+  "prefix": "PEP",
+  "pattern": "(?<![\\w`-])PEP (?P<n>\\d{1,4})\\b"
+ },
+ {
+  "name": "PEP-N",
+  "kind": "token",
+  "prefix": "PEP",
+  "pattern": "(?<![\\w-])PEP-0*(?P<n>\\d{1,4})\\b"
+ },
+ {
+  "name": "peps.python.org or python.org/dev/peps URL",
+  "kind": "url",
+  "prefix": "PEP",
+  "pattern": "(?:peps\\.python\\.org|python\\.org/dev/peps)/(?:pep-)?0*(?P<n>\\d{1,4})\\b"
+ },
+ {
+  "name": "header field Requires/Replaces/Superseded-By, 1st number",
+  "kind": "field",
+  "prefix": "PEP",
+  "pattern": "^(?:Requires|Replaces|Superseded-By): *(?:\\d+, *){0}(?P<n>\\d{1,4})\\b"
+ },
+ {
+  "name": "header field Requires/Replaces/Superseded-By, 2nd number",
+  "kind": "field",
+  "prefix": "PEP",
+  "pattern": "^(?:Requires|Replaces|Superseded-By): *(?:\\d+, *){1}(?P<n>\\d{1,4})\\b"
+ },
+ {
+  "name": "header field Requires/Replaces/Superseded-By, 3rd number",
+  "kind": "field",
+  "prefix": "PEP",
+  "pattern": "^(?:Requires|Replaces|Superseded-By): *(?:\\d+, *){2}(?P<n>\\d{1,4})\\b"
+ },
+ {
+  "name": "pep-NNNN.rst in CODEOWNERS",
+  "kind": "path",
+  "prefix": "PEP",
+  "pattern": "^peps/pep-(?P<n>\\d{4})\\.rst(?=\\s+@)"
+ },
+ {
+  "name": "pep-NNNN.rst elsewhere",
+  "kind": "path",
+  "prefix": "PEP",
+  "pattern": "(?<!\\w)pep-(?P<n>\\d{4})\\.rst\\b(?!\\s+@)"
+ }
+]
