@@ -117,10 +117,10 @@ See: [when to reset](../../../../docs/user-guide/018-recovery-and-leaving.md#2-r
 
 ## 14. I purged the wrong Registry
 
-Declare the Registry again and land it, then run the command of the line that begins `if this purge was a mistake`, in the clone that ran it or any clone that still holds the deleted head. Its plan lists every row and ends on the plain push that puts the Ledger back. Without such a clone, the rows are gone.
+Declare the Registry again and land it, then run the command of the line that begins `if this purge was a mistake`, in the clone that ran it or any clone that still holds the deleted head. Its plan lists every row and ends on what puts the Ledger back. Without such a clone, the rows are gone.
 
 ```sh
-tessr ledger reset <registry> --plan --include <deleted head>
+tessr ledger reset <registry> --plan --include <deleted head> --floor <recorded counter>
 ```
 
 See: [a purge made by mistake: putting the Ledger back](../../../../docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare), [deleting the history of a Registry no longer declared](../../../../docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare), [backing up the ledgers, and putting one back](../../../../docs/user-guide/017-the-ledger.md#5-when-the-ledger-on-the-remote-moves-backwards).
@@ -257,7 +257,7 @@ See: [when this clone's High-water file does not read](../../../../docs/user-gui
 
 ## 31. A purge or a clear deleted the Ledger of a Registry we still declare
 
-The configuration landed while git pushed the deletion. In a clone that holds the old Ledger, the one that ran the command first, pull your Default branch, then plan the reset below. The purge or the clear printed the old head and the counter it recorded. Run the push the plan ends on, or apply the plan. Never push the old head by hand: a Ledger put back below that counter can give a number twice.
+The configuration landed while git pushed the deletion. The command printed one line for each Ledger it deleted, ending on the reset below: run it in a clone that holds the old Ledger, such as the one that ran the command. Then run the push its plan ends on, or read what the plan releases and apply it. With the terminal closed, your remote keeps both values. Take the counter from there, never from the old Ledger.
 
 ```sh
 tessr ledger reset <registry> --plan --include <old head> --floor <recorded counter>

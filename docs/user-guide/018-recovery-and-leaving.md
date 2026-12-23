@@ -20,9 +20,17 @@ When the plan changed since you read it, the apply is refused and nothing is wri
 landed since the plan of a purge or a clear. Plan it again.
 
 One landing is not seen: a configuration that reaches your remote while git pushes, your `pre-push` hook included, loses
-its Ledger. After a purge or a clear, compare what your Default branch declares with `git ls-remote origin
-'refs/tessera/*'`: each Registry it declares has its `refs/tessera/alloc/<key>`. One that lacks it is put back from a
-clone that holds the old Ledger (`tessr explain UC-6.31`).
+its Ledger. After a purge or a clear, pull your Default branch. If it declares a Registry whose Ledger the command
+printed as deleted, that Ledger is lost, even where `git ls-remote origin 'refs/tessera/*'` lists a new one. Run the
+line the command printed for it, in a clone that holds the old Ledger (`tessr explain UC-6.31`). Read `released` in the
+plan first: where a new Ledger started, a document whose file states no number loses its number.
+
+Once that terminal is closed, your remote still keeps the old head and the counter that the line holds:
+
+- After a purge, `git fetch origin refs/tessera/floor/<PREFIX> && git show FETCH_HEAD:purged FETCH_HEAD:counter` prints
+  a line per purge, the Registry then its old head, the last one the latest. The counter is the number alone at the end.
+- After a clear, `git fetch origin refs/tessera/cleared && git show --format= FETCH_HEAD -- cleared` prints each ref
+  that the last clear deleted, with its old head, and `git show FETCH_HEAD:counters` the counter of each prefix.
 
 ## 2. Reset: an adoption gone wrong, or a Ledger with two histories
 
@@ -52,8 +60,8 @@ tessr ledger purge <registry> --plan
 
 A purge deletes the Ledger of a Registry whose tables you removed (UG-16), and frees its prefix. Its numbers stay
 taken. A purge made by mistake is put back while a clone still holds what it deleted: declare the Registry again, land
-it, run the command of the line the purge printed that begins `if this purge was a mistake`, then the push that its plan
-prints. The line after it, which moves the Horizon, gives the freed numbers out again.
+it, run the commands that end the line the purge printed, which begins `if this purge was a mistake`, then what its plan
+ends on. The line after it, which moves the Horizon, gives the freed numbers out again.
 
 ## 4. Restore: returning a retired document or name
 
