@@ -61,23 +61,8 @@ reaches the agent after the bytes are written; the same rule applied before the 
   A field's **Address type**, `cites` (a list of Registry keys), on `text` and `addresses`: every Citation
   in the value is an Address of one of those registries. A Citation in a field is still a Citation: C4
   judges whether it resolves; the shape judges only its Registry.
-  - **A field takes two more keys, `default` and `inherit`.**
-    - **`default`**, on an `enum` field declared `required = false`: one of its `values`. An Entry that writes no
-      line of the field holds that value, for every reader of a value. `mint` writes no line for it.
-    - **`inherit = true`**, on any field: the line may also open the lead of any heading section of the Entry, the
-      text from the line after that heading to its first child heading. A node holds the line at most once. A
-      node's value is that of its nearest enclosing node that writes the line, the Entry last, then the `default`.
-      `required` still asks for the line in the Entry's own lead, and a line in a list item is still no field.
-    - **C6 judges each written line** by the field's kind, wherever it stands, and refuses it twice in one node.
-    - **One reader of a value.** `check`, `setup detect`, `--propose` and `tessr find` (ADR-36)
-      read every node's value through it, the two keys included, so a query and the gate cannot disagree on what a
-      node holds.
-    - **`setup detect` proposes neither key**: each is a policy, which the documents cannot show.
-    - **Each is refused `E-CONFIG-SCHEMA` where it cannot hold**: a `default` on a required field, on another
-      kind or outside `values`. The keys enter the schema as ADR-1.2 has a key added.
-    - **What breaks without them.** A status that differs by section has no declared home and stays prose, which
-      no read can list. A rule such as "built unless marked" stays a sentence, and a query for the unmarked value
-      finds only the nodes that write it.
+  - **One reader of a value.** `check`, `setup detect`, `--propose` and `tessr find` (ADR-36) read a field through it,
+    so a query and the gate cannot disagree on what an Entry holds.
 - **Caps** count a range from a heading to the last non-blank line of the range: `max_lines` its lines, and
   `max_bytes` its bytes, the UTF-8 bytes of each line without its line ending plus one byte for each line break
   between two of its lines. A line ending of `\r\n` and one of `\n` count alike, so a working tree that checks a
@@ -271,8 +256,8 @@ reaches the agent after the bytes are written; the same rule applied before the 
   fix them in the commit that follows, or tighten with the fixes ready.
 - **A field label is bold markdown**: a renderer shows `**Done when:**` as the team wrote it, and a field
   written in another syntax (a table, a front-matter key) is not a field.
-- **The lead holds the fields**: a field written under a section heading counts only when the field is declared
-  `inherit` (section 2), so an Entry whose convention puts metadata at its end declares no field for it.
+- **The lead holds the fields**: a field written under a section heading is ordinary text, so an Entry whose convention
+  puts metadata at its end declares no field for it.
 - **An old Entry over its `max_bytes` takes no new byte.** An author who must add a true sentence to it moves as much
   out first, in the same commit or an earlier one. A repository that declared a cap under `"new"` before schema 15
   meets the ratchet at the bump (ADR-1.2), at each old Entry that grew past both its cap and its size in B's tree.
@@ -336,7 +321,6 @@ reaches the agent after the bytes are written; the same rule applied before the 
 - AC-181 — detect proposes an Entry shape
 - AC-182 — check judges a proposed file before it is written
 - AC-439 — Under enforce new, the entries a Registry's first adoption adopts are old, so an adoption that sets the shape grandfathers them
-- AC-508 — A field declared inherit may open the lead of any heading section; the value of a part is that of its nearest enclosing node, then the declared default
 - AC-591 — An Entry is capped in bytes and in sections, a byte counted as UTF-8 with one for each line break
 - AC-592 — Under enforce new, each cap but section_max_bytes judges an old Entry against the larger of the cap and its size at the baseline
 - AC-593 — Schema 15 is schema 14 with the ratchet and with section_max_bytes counting each heading's own text, and a repository at schema 14 bumps once no Entry exceeds what schema 15 allows
