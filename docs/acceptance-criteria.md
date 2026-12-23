@@ -15394,13 +15394,24 @@ ledger at a terminal; ` and the route.
 - **The word, typed.** `tessr setup converge --new-ledger adr` creates both ledgers, exit 0. With `main` citing `ADR-3`,
   it creates both, and prints `tessr: notice[ledger]: adr: a new ledger, though <path>:<line>:<column> cites ADR-3: a
   number granted there and never landed may be granted again`.
-- **Asked once.** After either word, a mint in another clone, a Registry declared later and its first mint ask
-  nothing. Nor does a convergence on a remote that holds a reset ref, a floor or the witness of a clear, and no Ledger.
+- **Asked once.** After either word, a mint in another clone, a Registry declared later whose numbers no file cites, and
+  its first mint ask nothing. Nor does a convergence on a remote that holds a reset ref, a floor or the witness of a
+  clear, and no Ledger.
 - **A Ledger lost beside another.** `U` holds the Ledger of `notes` alone, and `main` cites `ADR-3`. In a fresh clone,
   `tessr mint adr "x"` and `tessr setup converge` exit 1 with `E-ALLOC-ABSENT` naming the Citation's place, and `next: if
   ADR-3 was never taken, correct the id and land it; if it was: tessr explain E-ALLOC-ABSENT`. `tessr check` exits 2 with
-  that `next:`. With the citing file listed in `citations.debt` or matched by `citations.history`, or with no such
-  Citation, the mint creates the Ledger and asks nothing.
+  that `next:`. With no such Citation, the mint creates the Ledger and asks nothing.
+- **A listed file cites it.** On that remote, the Citation of `ADR-3` stands instead in a file that `citations.debt`
+  lists, or that `citations.history` or `citations.exclude` matches, each in turn. `tessr mint adr "x"`, `tessr sync`,
+  `tessr adopt` of a new file, and `tessr setup converge` and `tessr init` with no terminal, each exit 1 with one
+  `E-ALLOC-ABSENT` that names the Citation's place, and `next: if registry adr is new, its owner starts its ledger at a
+  terminal: tessr setup converge; if a ledger gave ADR-3: tessr explain E-ALLOC-ABSENT`. No ref of `U` moves. `tessr
+  check` in each tree exits 0. At a terminal, `tessr setup converge` and `tessr init` each print one question, which
+  names `adr`, the place and `ADR-3`, and ends as the first question does. On `y` the run creates the Ledger and exits
+  0, and no later command, in any clone, asks or refuses. On any other answer it exits 1 with that refusal. Their
+  `--plan` prints `would ask: ` and the question. `tessr setup converge --new-ledger adr` creates it, and prints the
+  notice above. With a second Registry in the same state, the one question names both, and `y` creates both. In a clone
+  of `M` with those files, the first question alone is asked, and either word creates every Ledger.
 - **Another remote holds it.** With `U` added to the clone of `M` as `upstream`, each route above is `git remote rename
   origin fork && git remote rename upstream origin && tessr system fetch`, alone in the `next:`.
 - **Local mode.** In a repository with no remote, `tessr init` and a mint create the ledgers and ask nothing. They do so

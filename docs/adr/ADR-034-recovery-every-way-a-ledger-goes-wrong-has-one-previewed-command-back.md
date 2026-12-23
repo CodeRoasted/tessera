@@ -985,8 +985,8 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
     nothing it runs while drafting reaches what others share; they list the acts that rule covers, mint, adopt,
     retire, relink and restore, and the fingerprint is not among them.
 - **What it costs.** No final number before a validation: a writer cites the Provisional id until then. A new
-  Registry's Ledger is created by the first validation after its declaration lands, except a remote's first one, which
-  a person starts (ADR-2.2), where `tessr init` created it. A
+  Registry's Ledger is created by the first validation after its declaration lands, except one that takes
+  a person's word (ADR-2.2), where `tessr init` created it. A
   repair waits for two landings. A repository adopts Tessera first and turns the policy on afterwards: the first
   ledgers are created before any policy has landed, as built.
 - **What breaks if this is wrong.** With `--now`, the red buttons and `tessr sync` left to write under the policy, as

@@ -664,9 +664,10 @@ discover it at merge.
   | What this clone reads after its fetch | What convergence does |
   |---|---|
   | its own High-water mark of the Registry | `E-ALLOC-REGRESSION`, as above |
-  | **the evidence**: a number that another Ledger granted, landed or cited on the Default branch | `E-ALLOC-ABSENT`, naming the number |
+  | **the evidence**: a number that another Ledger granted, landed on the Default branch, or cited there in a file that no list below covers | `E-ALLOC-ABSENT`, naming the number |
   | a remote that is not **started** | `E-ALLOC-ABSENT`, unless a person gives **the word** |
-  | a remote that is started | creates the Ledger, with no question |
+  | the evidence in **a listed file** alone: a Citation in a file that `citations.debt`, `citations.history` or `citations.exclude` covers | `E-ALLOC-ABSENT`, naming the number, unless a person gives the word for that Registry |
+  | none of these | creates the Ledger, with no question |
 
   In Local mode, "the remote" reads "this clone", and a repository that has no remote creates its Ledger in the third
   row, since no `git clone` made it. A Ledger this clone holds and has yet to publish is published, never created.
@@ -686,11 +687,11 @@ discover it at merge.
     counter the clear witness records (ADR-13.2), each read only where the start in force reads it;
   - **a Citation**, on the Default branch, of a number above the counter the new Ledger would start at is evidence
     where no landed number is. The gate refuses a declaration beside a Citation it does not decide (RUL-175), so one
-    that landed names a number of a lost Ledger, or a wrong id. It says so of no file that `citations.debt` lists or
-    `citations.history` matches, whose citations stop no commit, so neither is read here. A changelog cites old
-    numbers on purpose, and listing it is the declared way to say so (AC-464). Read as evidence, it would stop an honest
-    user, and tell them to correct a text that is right. Left out, it lets a number be given twice in one case, which
-    section 4 states;
+    that landed names a number of a lost Ledger, or a wrong id;
+  - **a Citation in a listed file** is evidence too, whatever the list: no number is given twice in silence because an
+    old text was set aside. An excluded file is read here as if no list named it, once, before a Ledger is created. Such
+    a text may be right and cite numbers of before Tessera, so nobody is told to correct it: a person says that the
+    Registry is new. On a remote that is not started, the first question is the only one;
   - in a repository that has no remote, no Citation is evidence: no other Ledger can have granted its number. The Ledger
     is created, and `tessr check` refuses the Citation, `E-CITE-UNKNOWN`;
   - with evidence, and no ref `refs/tessera/alloc/<key>` on the remote (in Local mode, in the clone), a Ledger
@@ -739,8 +740,20 @@ discover it at merge.
       It says who answers because an agent may hold a pseudo-terminal, and reaches it by a `next:` that ends on `tessr
       init`. The block that `tessr setup agents` writes says the same (ADR-34.2.11.8). `--plan` prints `would ask: ` and
       the question, then the lines of a run answered `y`.
-    - **`--new-ledger <key>` is the word typed**, for any declared Registry: it is said of the remote, so the others are
-      then decided as on a remote that is started.
+    - **They ask too for a Registry whose numbers listed files alone cite**, on a remote that is started. A run asks one
+      question, which names each such Registry with one Citation, and `y` creates them all:
+
+      ```
+      origin (https://github.com/acme/acme.git) holds no ledger of registry adr, and CHANGELOG.md:3:5 cites ADR-3. Is each of these registries new? Answer no if a ledger ever gave its numbers: a new one would give them again. Only the owner of its numbers answers: an agent stops and asks its user. [y/N]
+      ```
+
+      A second Registry follows the first Citation: `; none of registry rfc, and docs/old.md:1:1 cites RFC-7`. Anywhere
+      else, the refusal is the one a Citation gives, its message ending `: ask the repository's owner`, and its `next:`
+      is `if registry adr is new, its owner starts its ledger at a terminal: tessr setup converge; if a ledger gave
+      ADR-3: tessr explain E-ALLOC-ABSENT`. That command asks, and starts nothing by itself. The Ledger, once created,
+      ends the refusal for every command and every clone. The reads are not refused: they judge listed files as ever.
+    - **`--new-ledger <key>` is the word typed**, for any declared Registry. On a remote that is not started, it is said
+      of the remote, and covers every other Registry as a `y` does.
     - **Without it**, each other command that converges, and these two with `--json`, with `--defaults` or with no
       terminal, refuse and write nothing. The `next:` is **the question** of a copy, one text wherever a copy may be met:
 
@@ -756,13 +769,14 @@ discover it at merge.
       it, and has no knowledge to give. So none of them names `--new-ledger`. The help of `tessr setup converge` and
       UGD-17.7 document it, as what the owner of the numbers types once, by hand.
     - **What it costs.** Whoever follows UG-1.2 types one `y`. Whoever mints first, or starts from a script, meets one
-      refusal. Nobody is asked again, nor for a Registry declared later.
+      refusal. Nobody is asked again, but for a Registry declared later whose numbers old files already cite: one
+      question more, or one refusal whose `next:` leads to it.
   - **`tessr setup converge --new-ledger <key>`**, repeatable, also creates the Ledger of each Registry it names despite
     the evidence: a hard fork that starts its own numbering, a first install whose numbers were written by hand after
     its configuration landed, a Ledger lost with no clone left that holds it. Its plan and its run print, after the
     `created ledger` line, `tessr: notice[ledger]: adr: a new ledger, though ADR-2 was granted elsewhere: a number
     granted there and never landed may be granted again`, or `though NOTES.md:1:5 cites ADR-3` for a Citation. A `y`
-    never covers the evidence, which is refused before the question.
+    never covers a landed number, nor a Citation outside the listed files: both are refused before the question.
   - **`tessr mint --provisional` and `tessr draft start` are not refused**: they write no Ledger (above). A
     contributor without push rights drafts in a clone whose `allocator.remote` is the upstream, the remote every
     reader of the ledgers fetches.
@@ -876,9 +890,8 @@ discover it at merge.
   clone saw, and the word is worth what its speaker knows. These cases stay, and nothing refuses them:
   - **A Ledger rewound or replaced on the remote, in a clone that never saw what was lost.** The clone accepts the
     head it finds, and its next mint grants the lost numbers again. A clone that saw a lost grant refuses.
-  - **A Ledger deleted beside another one**, none of its numbers landed since the declaration, nor cited outside the
-    files of `citations.debt` and `citations.history`. It reads as a Registry just declared, and a clone that never saw
-    it creates it again.
+  - **A Ledger deleted beside another one**, none of its numbers landed since the declaration, nor cited in any file of
+    the Default branch. It reads as a Registry just declared, and a clone that never saw it creates it again.
   - **A Ledger that lost the places it recorded**: one started again from the files, or rewound past a grant or a move,
     in a clone that never saw what was lost. It says no more which document an Entry had. Under `enforce = "new"`, an
     old Entry whose file states no number can then read as new, and be refused by the whole shape (ADR-21.2).

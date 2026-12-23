@@ -213,9 +213,9 @@ may filter on and what each filter leaves, with no text.
        newcomer out of the commonest hosted start. **Accepted:** while no ref of the remote is in the clone, each
        command, the commit hook included, makes one network read, and offline it refuses; the state lasts until the
        first push or fetch.
-  3. **Converge** (`tessr setup converge`), its `next:` held back to the end of the chain. Where the remote is not
-     started (ADR-2.2), it asks at a terminal whether the repository takes its numbers there, and any answer but `y`, or
-     no terminal, stops the chain with its refusal (AC-draft-ac9003-1).
+  3. **Converge** (`tessr setup converge`), its `next:` held back to the end of the chain. Where a Ledger takes a
+     person's word (ADR-2.2), it asks at a terminal, and any answer but `y`, or no terminal, stops the chain with its
+     refusal (AC-draft-ac9003-1).
   4. **Hooks** (`tessr setup hooks`): the `pre-commit` and the `pre-merge-commit` hook (section 2.18).
 
   A step already satisfied does nothing and says so, so `tessr init` run twice is harmless. After the last step,
