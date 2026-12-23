@@ -15398,3 +15398,19 @@ On a Registry `dec` whose Ledger is at counter 2, `DEC-1` and `DEC-2` landed:
   hold the listed commit, and the remote no longer sends that commit, the plan exits 1 with `E-RESET-MOVED`, its `next:`
   `plan it again: tessr ledger reset dec --plan`, and writes nothing. The plan of a purge refuses `E-PURGE-MOVED` the
   same way.
+
+## AC-draft-63bdd2-5 — A reset judges by the commit the remote's default branch stands at, and a landing after that read voids its apply
+
+A remote's `main` declares `adr` (prefix `DEC`, `file_name = "{PREFIX}-{n}.md"`), `DEC-1` and `DEC-2` landed. A clone
+`old` fetched it then, and runs each command below without another fetch.
+
+- **A prefix changed.** Another clone lands the prefix `REC`, the two files moved to `REC-1.md` and `REC-2.md`, and
+  records both moves by `tessr sync`. In `old`, `tessr ledger reset adr --plan` prints `kept 2`, `released 0` and
+  `nothing to reset`, as in a fresh clone, and its `configuration:` line names the commit at which the remote's `main`
+  stands. It moves no ref of `old`, `refs/remotes/origin/main` included.
+- **A start raised.** Another clone lands `counter_start = 100`. In `old`, the plan prints `floor 99 (set by
+  counter_start)`, and applied, the next mint gives `DEC-100`.
+- **A landing between the plan and the apply**, of the prefix change or of `README.md` alone: the apply exits 1 with
+  `E-RESET-MOVED`, its `next:` naming the plan again, and no ref of the remote moves. So it is for a landing between the
+  apply's own reads and its push. Planned again, the apply exits 0 where the plan has something to do.
+- **In Local mode**, the plan reads the local default branch, and no remote is needed.
