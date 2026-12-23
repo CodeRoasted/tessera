@@ -13,7 +13,7 @@ import sys
 
 SETUP = """set -e
 "$READ_ONLY_BY" -I -c "$READ_ONLY"
-for folder in "$KEPT" "$PWD"; do case "$folder" in /tmp/*) tmp=1;; esac; done
+for folder in "$KEPT" "$PWD" "$GITS"; do case "$folder" in /tmp/*) tmp=1;; esac; done
 if [ "$tmp" ]; then
     mount -t tmpfs tmpfs /mnt
     mkdir /mnt/tmp
@@ -22,17 +22,17 @@ fi
 mount -t tmpfs -o mode=1777 tmpfs /tmp
 mount -t tmpfs -o mode=1777 tmpfs /var/tmp
 mount -t tmpfs -o mode=1777 tmpfs /dev/shm
-for folder in "$KEPT" "$PWD"; do
+for folder in "$KEPT" "$PWD" "$GITS"; do
     case "$folder" in /tmp/*) mkdir -p "$folder"; mount --bind "/mnt$folder" "$folder";; esac
 done
 [ -z "$tmp" ] || umount -l /mnt
 cd "$PWD"
-unset KEPT READ_ONLY READ_ONLY_BY
+unset KEPT GITS READ_ONLY READ_ONLY_BY
 export TMPDIR=/tmp HOME=/tmp PYTHONDONTWRITEBYTECODE=1
 exec "$@"
 """
-"""Each mount below `/` read-only, then the three folders. The folders of the interpreter and of the caller are bound
-again, read-only as they were, where the new `/tmp` hides them."""
+"""Each mount below `/` read-only, then the three folders. The folders of the interpreter, of the caller and of the old
+gits are bound again, read-only as they were, where the new `/tmp` hides them."""
 
 
 READ_ONLY = """import ctypes, os, struct
@@ -47,7 +47,8 @@ if ctypes.CDLL(None, use_errno=True).syscall(MOUNT_SETATTR, AT_FDCWD, b"/", AT_R
 def main(argv: list[str]) -> None:
     if not argv:
         sys.exit(__doc__)
-    os.environ |= {"KEPT": sys.prefix, "READ_ONLY": READ_ONLY, "READ_ONLY_BY": sys.executable}
+    os.environ |= {"KEPT": sys.prefix, "GITS": os.environ.get("TESSERA_TESTS_RELEASED_GITS", ""),
+                   "READ_ONLY": READ_ONLY, "READ_ONLY_BY": sys.executable}
     unshare = ("unshare", "--user", "--map-root-user", "--map-auto", "--mount", "--pid", "--fork", "--kill-child",
                "--mount-proc")
     os.execvp(unshare[0], [*unshare, "sh", "-c", SETUP, "sh", *argv])

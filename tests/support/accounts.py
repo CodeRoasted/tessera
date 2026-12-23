@@ -33,6 +33,8 @@ ROOT = 0
 PYTHON = os.path.realpath(sys._base_executable)
 """The interpreter of every process here: this one's own can be a virtual environment's, closed to another account, and
 `tessr` depends on no package."""
+RELEASED_GITS = "TESSERA_TESTS_RELEASED_GITS"
+"""The variable that names a folder of old gits: in `<version>/`, the content of Ubuntu's package of that version."""
 UNREACHABLE = "E-ENGINE-UNREACHABLE"
 AT_ONCE_SECONDS = 1.0
 CITED = "pub::" + "DEC-1"
@@ -123,7 +125,7 @@ class Accounts:
         self.package = package_copy(self.root / "package")
         shims = script(self.root / "shims/tessr", f'exec "{PYTHON}" -m tessr "$@"\n').parent
         self.path = path_first(shims, world.env["PATH"])
-        self.runs = 0
+        self.runs, self.disks = 0, []
         for uid in (ROOT, self.user):
             for name in ("home", "tmp", "clones"):
                 (self.root / f"{name}-{uid}").mkdir()
@@ -204,8 +206,11 @@ class Accounts:
         return self.as_root(PYTHON, "-I", "-c", source, *argv)
 
     def end(self) -> None:
-        """Every process whose command names the folder killed, then the folder deleted."""
+        """Every process whose command names the folder killed, each disk of the test's taken away, then the folder
+        deleted."""
         self.script_as_root(SWEEP, str(self.root))
+        for disk in self.disks:
+            self.as_root("umount", "-l", str(disk), cwd=Path("/"))
         self.as_root("rm", "-rf", "--one-file-system" if sys.platform == "linux" else "--", str(self.root),
                      cwd=Path("/"))
 
@@ -308,6 +313,30 @@ class Accounts:
         self.as_root("sh", "-c", f'mkdir -p "{path}" && chmod 0777 "{path}" && : > "{path}/log" && '
                                  f'chmod 0666 "{path}/log"')
         return path / "log"
+
+    def small_disk(self, megabytes: int) -> Path:
+        """A disk of its own, in memory, that the user may write."""
+        if sys.platform != "linux":
+            pytest.skip("the test's own disk is a tmpfs, which Linux alone has")
+        folder = self.root / f"disk-{len(self.disks)}"
+        self.as_root("mkdir", str(folder))
+        self.as_root("mount", "-t", "tmpfs", "-o", f"size={megabytes}m,uid={self.user},gid={self.user},mode=0755", "tmpfs", str(folder))
+        self.disks.append(folder)
+        return folder
+
+    def released_git(self, version: str) -> Path | None:
+        """The `git` that Ubuntu released as `version`, from the folder that `RELEASED_GITS` names; None where there is
+        none. The packages are unpacked, not installed, so it is told where its own programs are."""
+        kept = os.environ.get(RELEASED_GITS)
+        if not kept or sys.platform != "linux":
+            return None
+        made, target = Path(kept) / version / "usr", self.root / "gits" / version
+        self.as_root("mkdir", "-p", str(target))
+        self.as_root("cp", "-R", "-P", str(made / "bin"), str(made / "lib"), str(target))
+        program = self.program(f"git-{version}/git", f'GIT_EXEC_PATH="{target}/lib/git-core" exec "{target}/bin/git" "$@"\n')
+        said = self.ok(self.user, str(program), "--version")
+        assert said == f"git version {version}", f"the premise: the released git: {said}"
+        return program
 
     def program(self, name: str, text: str) -> Path:
         """A shell script that every account may run."""
