@@ -98,8 +98,9 @@ about which registries exist, and so about which numbers they own.
   structural changes at once, in any order, beside its provisional ids and its moves. ADR-8.2 already judges a
   declaration or a prefix change by the tree's own configuration when it is the tree's only structural change;
   the second step lifts "only".
-  - *Read from the Judged tree:* each Registry's declaration, a new one or a withdrawn one; its storage, a
-    relocation; its prefix; its Registry form and its Document form. A tree is read in the forms it declares.
+  - *Read from the Judged tree:* each Registry's declaration, a new one or a withdrawn one; its storage
+    (`exclude` and `include` aside), a relocation; its prefix; its Registry form and its Document form. A tree is read in
+    the forms it declares.
   - *Read from the default branch until they land:* the keys that loosen judging (ADR-8.2 lists each), `check_links`,
     a Cite-from policy, a shape's `enforce`, `citations.exclude` and `citations.history`, `policy.*` and the
     ignore list.

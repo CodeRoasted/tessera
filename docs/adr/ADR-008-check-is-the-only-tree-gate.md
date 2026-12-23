@@ -92,7 +92,8 @@ with, including on the commits that change the configuration itself.
 - **Which configuration: structure from the Judged tree, leniency from the default branch.** C1 judges the
   Judged tree's own `.tessera/`. C2–C4 judge with the **Desired state**, the default branch's configuration, as
   `resolve` and the allocator do, except for **structure**, what a Registry is, where it lives and what its
-  addresses are: its declaration or its removal, its prefix, its storage, its Document form and Row form, and the
+  addresses are: its declaration or its removal, its prefix, its storage (`exclude` and `include` aside), its Document
+  form and Row form, and the
   schema the configuration is written in. A tree is judged by the
   structure it declares, so a pull request gets the verdict the default branch will give once it lands, never a
   green that the merge turns red. A key that loosens judging (the class of every key is below; `check_links`, an Entry
@@ -108,8 +109,8 @@ with, including on the commits that change the configuration itself.
 
   | Class | Keys | In a repair | In a schema bump |
   |---|---|---|---|
-  | structure | the set of registries; of each, `prefix`, `names`, `document`, `rows`, and `kind`, `path`, `file_name` and `candidates` of its `storage`; every key of `global` but `cite_policy` | the tree's | refused, a Row form aside (RUL-78) |
-  | loosens judging | of each Registry, `check_links`, `shape`, `cite_policy`, `lifetime`, `counter_start`, `reused`, and `exclude` and `include` of its `storage`; `global.cite_policy`; every key of `citations`, `links`, `policy` and `scopes`; `project.slugs`, `project.scope` | the last valid configuration's | refused, unless it only tightens |
+  | structure | the set of registries; of each, `prefix`, `names`, `document`, `rows`, and `kind`, `path` and `file_name` of its `storage`; every key of `global` but `cite_policy` | the tree's | refused, the `rows` of a Registry aside (RUL-78) |
+  | loosens judging | of each Registry, `check_links`, `shape`, `cite_policy`, `lifetime`, `counter_start`, `reused`, and `exclude`, `include` and `candidates` of its `storage`; `global.cite_policy`; every key of `citations`, `links`, `policy` and `scopes`; `project.slugs`, `project.scope` | the last valid configuration's | refused, unless it only tightens |
   | verified by itself | every key of `identity` and `horizon` | refused where it differs from the last valid configuration's | refused |
   | locates the Desired state | `allocator.remote`, `project.default_branch` | the tree's | refused |
   | gives no verdict | of each Registry, `title`, `description`, `max_age`; `project.name`; every key of `mcp` | the tree's | passes, `project.name` aside, which RUL-208 compares with its table |
@@ -120,7 +121,18 @@ with, including on the commits that change the configuration itself.
     any change of one counts. `cite_policy = "strict"` refuses a padded token, and leaves `ADR-099-x.md` in prose
     uncited, which `"relaxed"` refuses. `lifetime = "temporary"` refuses a Citation from a lasting document, and reads
     a deleted Entry as removed. Under `check_links = false`, a file added to the Registry by `include` loses the
-    findings of its links, and a file taken out by `exclude` loses its `E-ENTRY-UNREGISTERED`.
+    findings of its links, and a file taken out by `exclude` loses its `E-ENTRY-UNREGISTERED`. `candidates = "named"`
+    takes files out as `exclude` does, and it is a relocation's key as well: in every other commit the tree's is read.
+  - **A bump may repair the configuration it raises.** Where the Desired state is of a released schema and refused at
+    it, as the reader of that schema finds (ADR-6.2), the bump is compared with the last valid configuration (the
+    repair, below) in place of the refused one. So it may carry the repair, and still loosens nothing. Its refusal then
+    names the commit of that configuration, and its `next:` lands the bump of it first. **What breaks without it:** the
+    bump alone is refused `E-CONFIG-SCHEMA` for the key it keeps broken, the bump with the repair `E-CHECK-BUMP`, and
+    each `next:` asks for the other.
+  - **One bump, one refusal.** Of several changes a bump may not carry, the first of these gives the finding: a
+    relocation, `E-CHECK-RELOCATE`; any other key, `E-CHECK-BUMP`; the identity baseline, `E-CHECK-BUMP` at its key;
+    the horizon, `E-CHECK-START`. Its message and its `next:` name every part, the bump first and a move of the horizon
+    last.
   - **What breaks if this is wrong.** With one list for the repair and another for the bump, a key is in one and not in
     the other. A repair that adds a pattern to `storage.exclude`, declares a scope or moves the horizon to the tip then
     passes the hook with the finding gone, and so does a bump that drops `cite_policy = "strict"`.
@@ -128,7 +140,8 @@ with, including on the commits that change the configuration itself.
   is decided on its own, per Registry where it is a Registry's: the Judged tree's value is read when it only
   tightens the Desired state's, else the Desired state's is, as above. A value only tightens when it judges a
   superset of what the old one judged, decided on the configuration text alone:
-  - `citations.history` and `citations.exclude`: the tree's list is the Desired state's with entries removed, every
+  - `citations.history`, `citations.exclude`, `citations.debt` and `links.untracked`: the tree's list is the Desired
+    state's with entries removed, every
     pattern compared as a string, order ignored; a pattern rewritten, even to a narrower one, is a removal and an
     addition, and an addition loosens;
   - `check_links`: `false` in the Desired state, `true` or absent in the tree;
@@ -207,8 +220,9 @@ with, including on the commits that change the configuration itself.
   `cited_from` included (RUL-115), or in any other key that loosens judging (the classes, above), unless the difference
   only tightens: a commit judged by its own configuration never loosens it. A row-form
   change is not refused (RUL-78). The comparison reads the Desired state's `registries.toml` as plain TOML, since
-  this tool cannot load it. A bump that moves the horizon is refused `E-CHECK-START` (ADR-6.2), and one that changes a
-  Registry's storage path, kind, template or `candidates` `E-CHECK-RELOCATE`, each `next:` landing the bump first. Of a
+  this tool cannot load it. A bump that changes the horizon is refused `E-CHECK-START` (ADR-6.2), and one that changes a
+  Registry's storage path, kind, template or `candidates` `E-CHECK-RELOCATE`, each `next:` landing the bump first, but
+  for a start removed or moved back, which keeps ADR-6.2's refusal and its `next:`, `tessr fix`. Of a
   `storage` table, `exclude` and `include` alone are compared: a relocation lands apart and is judged as a relocation
   is, by the tree's own configuration, where an Entry that no longer binds is refused.
   - *Amended* on 2026-12-09 (RUL-208): **what the other verbs read while a bump is
@@ -816,13 +830,6 @@ with, including on the commits that change the configuration itself.
     fetch neither that Ledger nor a floor of the prefix is known. **What breaks without it:** a declaration over
     a folder whose prose cites an id never granted, the case debt exists for (RUL-168), exits 2 before any debt is
     judged, so neither `tessr init` nor `tessr setup declare` can ask about it, nor the hook accept it as debt.
-  - **A declaration holds the documents it does not number** (AC-135; decided, not built). For the same Registry, a
-    candidate that states no number of it (an unnumbered file or row, or a file whose name states an id of another
-    numbering, ADR-5.2) leaves the projection decided, whether the commit adds it, an earlier commit of the branch did
-    or the Default branch holds it. It is unregistered, and no finding names it until the declaration lands. `check
-    --tree default` then exits 2 with its adoption as the `next:`. A candidate that states a number the projection
-    cannot adopt is still undecided. **What breaks without it:** the line `tessr setup declare` prints commits an
-    untracked document with the declaration (ADR-26.2.21), and the hook refuses that very commit.
   - *Amended* on 2026-12-07 (to sign; not built): **a run's own fetch shows the ledgers were fetched.** From the
     adoption of a public proposals repository on 2026-12-07, whose one Registry was declared and landed before any
     Ledger existed: `tessr check` fetched the ledgers itself (its stamp `ledgers <12 hex> (fetched by this run)`),
@@ -914,15 +921,25 @@ with, including on the commits that change the configuration itself.
   report the default branch's refusal as one notice, `tessr: notice[config]: the default branch's configuration is
   refused (<code> at <key>), and this tree repairs it: land it`, `  next: ` the landing of ADR-26.2.19's table. The
   ignore list and every key that loosens judging (the classes, above) are read from the last valid configuration, that
-  of the newest commit of the default branch's first-parent history, from its tip down to the horizon, whose
-  configuration validated, one of an older schema this build reads in history included: a repair never grants itself
-  leniency, and never loses the leniency the last valid configuration gave. The tree's own are read for a Registry that
-  configuration does not declare, as for a declaration, for `exclude` and `include` where the storage's kind differs,
-  and for every key when no configuration ever validated, as for the first configuration (below). A repair whose
-  `[identity]` or `[horizon]` differs from the last valid configuration's is refused `E-CHECK-BASELINE` at
-  `#identity.baseline` or `E-CHECK-START` at `#horizon.start`, since nothing verifies either there (ADR-6.2), its
-  `next:` the repair alone first, then that change. A Registry it removes or renames, against that configuration, meets
-  the refusals of a declaration, `E-CONVERGE-REMOVED` and `E-CONVERGE-PREFIX`. A tree whose
+  of the newest commit of the default branch's first-parent history whose configuration validated, one of an older
+  schema this build reads in history included. The search starts at the tip and stops at a commit that holds no
+  configuration, since a clear ends what an earlier installation gave. A repair never grants itself leniency, and never
+  loses the leniency the last valid configuration gave. The tree's own keys are read in three cases:
+  - for a Registry that configuration does not declare, as for a declaration;
+  - for `exclude`, `include` and `candidates` where the storage's kind differs, and for `candidates` alone where its
+    path does, as for a relocation;
+  - for every key where the search finds no valid configuration, as for the first configuration (below), the start
+    judged as that one's is.
+
+  A repair whose `[identity]` or `[horizon]` differs from the last valid configuration's is refused `E-CHECK-BASELINE`
+  at `#identity.baseline` or `E-CHECK-START` at `#horizon.start`, since nothing verifies either there (ADR-6.2), its
+  `next:` the repair alone first, then that change. A start removed or moved back keeps ADR-6.2's refusal, `next: tessr
+  fix`: only a move forward lands after the repair. A Registry a repair removes or renames, against that configuration,
+  meets the refusals of a declaration, `E-CONVERGE-REMOVED` and `E-CONVERGE-PREFIX`. An `E-ENTRY-UNREGISTERED` whose
+  `next:` would adopt the file or land a pattern first names a route the repair leaves open, since both wait for it:
+  `take <path> out of the tree and land the repair; then put it back, and exclude it
+  (registries.<key>.storage.exclude) or adopt it: tessr adopt <path> --plan`, a File registry's row named as `the row
+  <id> of <file>`. A tree whose
   own configuration is refused too is refused at its own file and key, its `next:` about that file; the default
   branch's refusal is located `<default ref>:.tessera/registries.toml#<key>`, so a `next:` never tells the user to
   repair a key the working tree already holds right. `check --tree default` and `setup validate`, which judge the
