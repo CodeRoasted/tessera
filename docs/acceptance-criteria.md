@@ -15286,7 +15286,7 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
 
 ## AC-draft-f705a4-2 — A Registry whose prefix holds a dash has its ids granted, written, cited and drafted under that prefix, in every answer
 
-Decided, not built: a prefix that holds a dash.
+Decided, not built: a prefix that holds a dash, the owner's option.
 
 On a clone with a bare remote whose Registry `best` declares `prefix = "MASTG-BEST"`, `file_name =
 "{PREFIX}-{n:04}.md"` and the cite policy `relaxed`, beside a Registry `apps` of prefix `APP`, and holds
@@ -15296,24 +15296,27 @@ writes, in prose, `MASTG-BEST-5`, `@MASTG-BEST-0005`, `MASTG-BEST-0005.scope`, `
 - the citations of the document are, as written, `MASTG-BEST-5`, `MASTG-BEST-0005`, `MASTG-BEST-0005.scope` and
   `MASTG-BEST-0099`, and no other token of it is a Citation or a finding;
 - `tessr check` exits 1 for one finding, `E-CITE-UNKNOWN`, for `MASTG-BEST-0099`;
-- `tessr brief MASTG-BEST-5` and `tessr brief MASTG-BEST-0005` print the same bytes, which name the Entry `MASTG-BEST-5`
-  and list the first three tokens among its citers;
+- `tessr brief MASTG-BEST-5` and `tessr brief MASTG-BEST-0005` print the same bytes, which name the Entry
+  `MASTG-BEST-5` and list the first three tokens among its citers;
 - `tessr mint best "Next"` prints `MASTG-BEST-6` and writes `MASTG-BEST-0006.md`, whose lead holds `MASTG-BEST-6`;
 - a draft of the Registry is printed `MASTG-BEST-draft-<clone>-<k>`, cited so, and once validated it is rewritten
   `MASTG-BEST-7` in its file's name, in its lead and in every file that cited it;
-- the `--json` answers of `resolve`, `cites`, `citers`, `find`, `status` and `check`, the MCP door's `brief`, the hover,
-  and a Knowledge base exported from the clone and served alone each name the Entry `MASTG-BEST-5`;
+- the `--json` answers of `resolve`, `cites`, `citers`, `find`, `status` and `check`, the MCP door's `brief`, the
+  hover, and a Knowledge base exported from the clone and served alone each name the Entry `MASTG-BEST-5`;
 - completion after `MASTG-` offers the stem `MASTG-BEST-`, and after `MASTG-BEST-` the numbers, in the shell and in the
   language server;
 - a prompt that holds `MASTG-BEST-5` gets the pointer a prompt that holds `APP-1` gets for its own Entry;
 - on a variant whose Document form has the heading syntax `{id}.{label} `, the heading `## MASTG-BEST-5.1 Scope` of the
   fifth document is read as `MASTG-BEST-5.1`, and `## MASTG-BEST-4.1 Scope` there is refused as another Entry's;
-- on a variant with `cite_policy = "strict"`, `MASTG-BEST-0005` is refused `E-CITE-PADDED` or `E-CITE-WIDTH`, as a
-  padded token of `APP` is.
+- a Knowledge base view whose `include` names `MASTG-BEST-5` exports that Entry and no other of `best`, and one whose
+  `include` names `MASTG-BEST-0005` is refused with a `next:` that names `MASTG-BEST-5`;
+- a prompt that holds `mastg-best-5` is answered as one that holds `app-1` is;
+- on a variant with `cite_policy = "strict"`, `MASTG-BEST-0005` is refused `E-CITE-PADDED`, as `APP-0001` is where the
+  template of `apps` writes four digits.
 
 ## AC-draft-f705a4-3 — A prefix is read whole: a prefix that begins with another declared or former prefix is never read as it
 
-Decided, not built: a prefix that holds a dash.
+Decided, not built: a prefix that holds a dash, the owner's option.
 
 On a clone whose Registry `old` has the prefix `MASTG`, `tests` the prefix `MASTG-TEST` and `long` the prefix
 `MASTG-TESTS`, each holding the Entries 1 to 5, titled `# <id>: Cookies`, and where a document writes `MASTG-5`,
@@ -15322,35 +15325,43 @@ On a clone whose Registry `old` has the prefix `MASTG`, `tests` the prefix `MAST
 - on a variant without `old`, where `tests` had the prefix `MASTG` when it granted its numbers and declares
   `MASTG-TEST` since, `tessr check` refuses `MASTG-5` alone, `E-CITE-STALE`, its one rewrite `MASTG-TEST-5`, and after
   `tessr fix` the document holds `MASTG-TEST-5` twice;
-- on that variant, renaming the file of the Entry 5 and running `tessr relink MASTG-TEST-5 <new path>` records a move of
-  `MASTG-TEST-5`, and `tessr check` exits 0;
+- on that variant, renaming the file of the Entry 5 and running `tessr relink MASTG-TEST-5 <new path>` records a move
+  of `MASTG-TEST-5`, and `tessr check` exits 0;
 - on that variant, a search of the answers of `brief`, `status`, `check` and `fix --plan`, of `.tessera/moves` and of
   the Ledger for `TEST-TEST` finds nothing;
 - on that variant, `tessr brief MASTG-TEST-5` names the title `Cookies`, whatever the order of the two prefixes in the
-  Ledger's record.
+  Ledger's record;
+- on a variant where `old` had the prefix `MASTG` and declares `LEGACY` since, and `tests` declares `MASTG-TEST`, the
+  document's `MASTG-TEST-5` cites the Entry of `tests`, a `.tessera/moves` line that names `MASTG-TEST-5` or
+  `MASTG-TEST-draft-<clone>-1` is read as an id of `tests`, and a search of every answer for `LEGACY-TEST` finds
+  nothing;
+- on a variant whose default branch declares `tests` alone and holds a document that cites `MASTG-TEST-99`, a branch
+  that declares `old` with the prefix `MASTG` gets for `MASTG-TEST-99` the finding, and the exit code, it gets when it
+  declares a Registry of prefix `ZED` in its place.
 
 ## AC-draft-f705a4-4 — A floor under a prefix that holds a dash is read, so a number purged under it is never granted again
 
-Decided, not built: a prefix that holds a dash.
+Decided, not built: a prefix that holds a dash, the owner's option.
 
 On a clone with a bare remote whose Registry `tests`, prefix `MASTG-TEST`, has granted the numbers 1 to 9, and whose
 default branch then withdraws the Registry and deletes its files:
 - `tessr ledger purge tests`, confirmed, writes the ref `refs/tessera/floor/MASTG-TEST`, whose commit holds the counter
   9;
-- in another clone, once the default branch declares a Registry `probes` with the prefix `MASTG-TEST`, the first
-  `tessr mint probes "Next"` prints `MASTG-TEST-10`;
+- in another clone, once the default branch declares a Registry `probes` with the prefix `MASTG-TEST`, the first `tessr
+  mint probes "Next"` prints `MASTG-TEST-10`;
 - a ref `refs/tessera/floor/MASTG-TEST` that holds no floor commit refuses that mint, `E-ALLOC-REGRESSION`;
-- a ref whose name is `MASTG-test`, `MASTG-` or `A-B-C` is no floor: the same mint succeeds beside it and names it
+- a ref whose name is `MASTG-tst`, `MASTG-` or `A-B-C` is no floor: the same mint succeeds beside it and names it
   nowhere.
 
 ## AC-draft-f705a4-5 — A foreign Address whose prefix holds a dash is read after a declared Scope alone
 
-Decided, not built: the foreign Address whose prefix holds a dash.
+Decided, not built: the foreign Address whose prefix holds a dash, the owner's option.
 
 On two fixture repositories, `mas` (scope `mas`; a Registry of prefix `MASTG-TEST` holding the Entry 58) and `app`,
 which declares `[scopes.mas]` with its url and no other scope, and where a markdown document and a text file of `app`
 each write `mas::MASTG-TEST-58`, `mas::MASTG-TEST-99` and `other::MASTG-TEST-58`:
-- before any fetch of `mas`, `tessr check` lists the two tokens of `mas` in each file as unverified and refuses nothing;
+- before any fetch of `mas`, `tessr check` lists the two tokens of `mas` in each file as unverified and refuses
+  nothing;
 - once `mas` is fetched, `mas::MASTG-TEST-58` is verified in both files, and `mas::MASTG-TEST-99` is refused
   `E-CITE-UNKNOWN` with its scope in both;
 - `other::MASTG-TEST-58` is no token at either step: no finding names it, `E-CITE-SCOPE` included;
@@ -15358,12 +15369,13 @@ each write `mas::MASTG-TEST-58`, `mas::MASTG-TEST-99` and `other::MASTG-TEST-58`
 
 ## AC-draft-f705a4-6 — A prefix of any other shape is refused, and the drafts propose a prefix with a dash only when a file's name or a link states it
 
-Decided, not built: a prefix that holds a dash.
+Decided, not built: a prefix that holds a dash, the owner's option.
 
 - On a fixture that is valid with `prefix = "MASTG-TEST"`, each of `MASTG-`, `-TEST`, `MASTG--TEST`, `MASTG-test`,
   `MASTG-1TEST`, `MASTG_TEST`, `A-B-C`, `MASTG-RESILIENCE` and `ABCDEFGHI` is refused `E-CONFIG-SCHEMA` at
-  `registries.<key>.prefix`, by one error whose `next:` begins `rewrite registries.<key>.prefix to match`; `ABCDEFGH-A2345678`
-  is accepted.
+  `registries.<key>.prefix`, by one error whose `next:` begins `rewrite registries.<key>.prefix to match`;
+  `ABCDEFGH-A2345678` is accepted. Asked for a prefix at a terminal, `tessr init` refuses `A-B-C` with a sentence that
+  says a prefix may be two such parts joined by one dash.
 - Two registries of the prefix `MASTG-TEST` are refused `E-CONFIG-SEMANTIC`, rule S1.
 - On a repository with no configuration whose folder `best` holds `MASTG-BEST-0001.md` to `MASTG-BEST-0005.md`, `tessr
   setup declare best --prefix MASTG-BEST` writes that prefix and `file_name = "{PREFIX}-{n:04}.md"`; once it lands,
@@ -15373,18 +15385,28 @@ Decided, not built: a prefix that holds a dash.
   (WSTG-INJT-16)](injection/16-p.md)`, `tessr init --plan` names the prefix `WSTG-INJT`, and never `INJT`.
 - On one whose folder `docs/adr` holds `0001-a.md` to `0090-c.md`, one file for each number, and whose files write
   `ML-DSA-44`, `ML-DSA-65` and `ML-DSA-87` in prose, `tessr init --plan` never names `ML-DSA` as a prefix.
+- On one whose folder `best` holds `mastg-best-0001.md` to `mastg-best-0005.md` in lower case, and whose folder `notes`
+  holds `release-notes-1.md` and `api-design-12-x.md`, `tessr init --plan` names neither `MASTG-BEST`, `RELEASE-NOTES`
+  nor `API-DESIGN` as a prefix.
+- On a configuration that declares the prefixes `MASTG-TEST` and `NOTE`, `tessr adopt <the folder of NOTE> --plan`
+  withholds `MASTG-TEST-0001.md` there, `(the name states MASTG-TEST-1, an id of another numbering`, and lists
+  `mastg-test-0002.md` and `MASTG-DEMO-0003.md` with the next numbers of `NOTE`, as it does today.
 
 ## AC-draft-f705a4-7 — A repository that declares no prefix with a dash gets the answers it had
 
-Decided, not built: a prefix that holds a dash.
+Decided, not built: a prefix that holds a dash, the owner's option.
 
 On a fixture whose Registries have the prefixes `ADR` and `TEST`, that declares the scope `lib` of a repository whose
 prefixes hold no dash, and whose files write `ADR-5`, `HMAC-SHA-256`, `ML-DSA-44`, `CC-BY-4`, `MASTG-TEST-5`,
 `crate::FOO-BAR-1` and `TEST-5`, the build that takes a dash in a prefix and the build of its parent commit give the
 same bytes, both on standard output and on standard error, and the same exit code, for:
-- `tessr check`, `tessr check --json`, `tessr brief ADR-5`, `tessr brief TEST-5`, `tessr status`, `tessr fix --plan` and
-  `tessr kb export`, times and the build's own name left out;
-- `tessr init --plan` on the same tree without its configuration;
+- `tessr check`, `tessr check --json`, `tessr brief ADR-5`, `tessr brief TEST-5`, `tessr status`, `tessr fix --plan`
+  and `tessr kb export`, times and the build's own name left out;
+- a variant whose Registry `ADR` has the Document form of heading syntax `{PREFIX}-{label} `, shape `token`, and holds
+  the heading `## ADR-API-Timeout limits`: both builds read the label `API-Timeout`, and no finding names the heading;
+- `tessr adopt <the folder of ADR> --plan`, where that folder also holds `release-notes-1.md`, `api-design-12-x.md` and
+  `MASTG-TEST-0001.md`;
+- `tessr init --plan` on the same tree without its configuration and without `MASTG-TEST-0001.md`;
 - the Prompt hint, for a prompt that holds the seven spans.
 
 ## AC-draft-f705a4-8 — An id written with a hash or in lower case cites nothing, and no finding names it
@@ -15399,3 +15421,21 @@ document writes, in prose, `RFC #7`, `RFC#7`, `rfc-7`, `Rfc-7`, `rfc 7`, `rfc7`,
 - the same holds in a text file read whole that writes the same lines;
 - on a variant for each value of `cite_separator` a build accepts, no token of the document that holds a `#` or a
   letter in lower case is a Citation or a finding.
+
+## AC-draft-f705a4-9 — A clear records the counter of a prefix that holds a dash where an older build keeps every other counter, and an unreadable witness is refused
+
+Decided, not built: a prefix that holds a dash, the owner's option.
+
+`before` is the build of the commit before the one that takes a dash in a prefix; `after` is that build. On a clone
+with a bare remote whose Registries `adr` (prefix `ADR`) and `best` (prefix `MASTG-BEST`) granted 3 and 6 numbers,
+`ADR-3` and `MASTG-BEST-6` never landed, and where `tessr setup clear` of `after` has run in its two runs:
+- the witness commit holds a file `counters` of one line, for `ADR` at 3, and a file `counters-dashed` of one line, for
+  `MASTG-BEST` at 6, each line of the form ADR-13.2 states, and the plan's witness line names both;
+- installed again by `before` with `adr` alone, the first `tessr mint adr "Next"` prints `ADR-4`;
+- installed again by `after`, the first mints print `ADR-4` and `MASTG-BEST-7`;
+- after an installation and a second clear by `before`, whose witness holds no `counters-dashed`, `after` still prints
+  `MASTG-BEST-7`: it reads the line in the nearest commit of the witness's history that holds one for the prefix;
+- a witness whose `counters` file holds a line for `MASTG-BEST`, as a clear by `before` writes it over a Ledger of that
+  prefix, is read by `after` with every line of the file;
+- a witness whose `counters` or `counters-dashed` file holds a line of two fields refuses, in `after`, every
+  convergence that would create a Ledger, `E-ALLOC-REGRESSION` at `refs/tessera/cleared`, and grants nothing.
