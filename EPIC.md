@@ -49,6 +49,8 @@ Status: running
 
 - **For the release notes of dev7, if it lands before AC-draft-1d70a7-1 is built:** where the default branch already holds an unregistered file, a pull request that moves the repository to schema 15 is refused by a CI that runs the full check (`E-ENTRY-UNREGISTERED`), and the printed `tessr adopt` waits for the landing. The way out, which no line names: take that file out in the bump's commit, land it, then put the file back and adopt it. The commit hook passes such a bump. Seen by the reviewer of piece 1's contract on 7bd4fa74.
 
+- Piece 1, left for after dev7: ADR-6.2's "every reader of history" against UGD-17.4 on `tessr status`, whose "since adoption" is unknown for a debt older than the bump. A designer is to say which holds; the code stays.
+
 ## Whole suite on GitHub, for the builders of pieces 1 and 2
 
 `main` at `0e2b4969` passes (run 51398375835, a push: without the slow half).
