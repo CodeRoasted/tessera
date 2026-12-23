@@ -24,7 +24,7 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 
 | Piece | Design | Review | Tests | Prototype | Judge |
 |---|---|---|---|---|---|
-| `binding` (ninth, added) | the promise: descent, then evidence; stops 5 of 11,199 real edits, 4 rightly; evidence, not a contract | 4 points block | | | |
+| `binding` (ninth, added) | the promise: descent, then evidence; stops 5 of 11,199 real edits, 4 rightly; evidence, not a contract; second version done | settled on paper | | | |
 | `first-minute` | yes, choose or no, three bars, each printed | settled | 143, 129 red | building | will use the holdout |
 | `given-number` | the Ledger alone holds; a maintainer runs `tessr sync` after the merge (owner, answer 3) | settled, two rounds | 127, being brought to answer 3 | building | |
 | `address-citation` | declared URL templates, a link edge | settled | 105, 103 red | building | |
@@ -69,6 +69,7 @@ The owner's side answers in `git show origin/owner/answers:ANSWERS.md` (fetch `o
 1. Repair the promise breaks before adoption work? **Answered: yes, first.** A designer outside this epic replays our 21
    defects on the coming release (`contract/ledger-trust-2`, 5349298e). `binding` stays here as evidence and prototype; its
    contract waits for that designer's note.
+   Their page is `studies/adoption/designs/binding-note.md`; the whole design is on `epic/adoption--binding`, 365d8af2.
    **For that designer (read, not run):** our reviewer compared 5349298e with the 21 defects, section 6 of
    `designs/binding-review.md` on `epic/adoption--binding`. It guards the grant and leaves what a tree reads at a recorded
    place. On paper still open: `defects.md` 1 and 2, `defects-2.md` 1, 2, 3, 4, 5, 7, 8. Closed: `defects.md` 8,
