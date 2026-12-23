@@ -16,7 +16,7 @@ Status: running
 | 3. What falsifies a citation | contract written (`epic/check--falsified`, 81279967), with its reviewer; a builder on findings 4, 31, 38 (`epic/check--falsified-build-a`); then the missing tests, then 1, 3 and 6 | `epic/check--falsified` | 81279967 |
 | 4. The hook's one verdict | red tests being written from `contract/hook-one-verdict` | `epic/check--hook-tests` | |
 | 5. The rest of the audits | contract accepted with corrections by its reviewer; its designer corrects it (r2675g 14, 15); a tester on the ten findings the review left alone; b9rubb 8 is a piece of its own, after `contract/ledger-trust-2`, not for dev7 | `epic/check--audits`, `epic/check--audits-tests` | 98189fe9 |
-| 6. Many registries | red tests being written; the build waits for piece 2 | `epic/check--many-tests` | |
+| 6. Many registries | red tests written: 28 of 44 fail today, all 44 pass with the older patch d and the shallow boundary in its key; the build waits for the verdict on piece 2 | `epic/check--many-tests` | 7cdf61c4 |
 | 7. Search for a tree judged two ways | waits for 3 and 4 | | |
 
 ## Decisions
@@ -25,6 +25,9 @@ Status: running
 - One container of 4 cores: a machine-wide lock of four one-core lanes; a run is split into parts over them.
 - Findings r2675g 18 and b9rubb 3 (files that are not UTF-8) leave piece 5: they are built on `claude/tessr-defects-repair-ud8fyk`, judged outside this epic. Findings 2, 18, 19 and 20 are with `epic/numbers`. Piece 5's diff repair (irqnc6 7, fkircz 36) lands after that branch, which changes the same function.
 - Piece 5, older decisions accepted: one list of loosening keys for the repair and the bump; `check` may refuse a file that cites its own future id; a declaration holds the documents it does not number. Refused in part: "unless the change only tightens" does not reach `cite_policy` and `lifetime`, which loosen in both directions; leaving out every line a move rewrote would hide an old path left in a comment on it; for a Registry that the last valid configuration lacks, the tree's own keys are read, not the defaults.
+
+- Piece 6, points its tester left open. (a) Where documents cite entries, a first check still reads R×V versions, even with patch d (414 reads at 65 registries and 6 versions; inferred cause: `identity.adoption_commit` walks once per registry). Real documents cite, so the builder measures it at 200 registries and takes the adoption commits from the same walk if they cost more than about a second; otherwise it is stated as a limit. (b) A run of `"new"` that reaches the shallow boundary, and (c) a version that does not parse inside the run: no record decides the baseline; the tests keep today's answers, since this piece changes the cost and no verdict. (d) The draft criterion AC-draft-ca41c2-1 is to be listed in ADR-21, section 6, by the builder's documentation commit.
+- Piece 6, for its builder: keep `rollout.baseline(git, coordinate, key, start)` and `rollout._baselines`, whose writer asks `failed()` itself (AC-312); the boundary comes from the clone's own file, never from a linked worktree's git directory; the answer is kept before the horizon applies, for at least 4 commits.
 
 ## Red tests on GitHub, for the builders of pieces 1 and 2
 
