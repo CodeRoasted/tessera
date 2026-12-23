@@ -16,6 +16,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from support.appending import APPEND
 from support.hint import unhurried_hint
 from support.view import ok
 from support.world import SRC, World, index_root, local_repo_with, path_first, write_lf, write_sitecustomize
@@ -200,7 +201,8 @@ def agent(text: str) -> str:
     return f"{AGENT_TAG}\n{text}\n</agent-message>"
 
 
-RECORDED = """import json as _json, os as _os, sys as _sys
+RECORDED = APPEND + """
+import json as _json, sys as _sys
 def _tessr_seen(event, args):
     if event in ("http.client.send", "socket.connect", "socket.getaddrinfo", "subprocess.Popen"):
         said = {{"argv": _sys.orig_argv, "event": event,
@@ -208,11 +210,7 @@ def _tessr_seen(event, args):
                           for value in args[1:]] if event != "subprocess.Popen" else [str(args[0]), str(args[1])]}}
         if event == "socket.getaddrinfo":
             said["args"] = [str(value) for value in args]
-        at = _os.open({path!r}, _os.O_WRONLY | _os.O_APPEND | _os.O_CREAT, 0o600)
-        try:
-            _os.write(at, (_json.dumps(said) + "\\n").encode("utf-8"))
-        finally:
-            _os.close(at)
+        _append({path!r}, _json.dumps(said) + "\\n")
 _sys.addaudithook(_tessr_seen)
 import tessr.doors.hint
 tessr.doors.hint.DEADLINE_SECONDS = 60.0

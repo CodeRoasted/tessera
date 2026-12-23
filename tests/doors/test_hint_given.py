@@ -211,6 +211,8 @@ def test_a_transcript_that_says_nothing_withholds_no_pointer(world, state):
 
 def test_the_request_holds_the_item_lines_and_no_other_text_of_the_transcript_and_no_file_changes(world):
     # refs: AC-draft-dfc1fc-4
+    """The earlier note ends with its `not shown` line, which is no item's: it is not sent, and what it leaves out is
+    still new."""
     repo = message_repo(world)
     marker = "PLANTED-c0ffee-MARKER"
     env, log = recording(world, "privacy")
@@ -218,15 +220,17 @@ def test_the_request_holds_the_item_lines_and_no_other_text_of_the_transcript_an
     transcript.said(f"{marker} typed")
     transcript.tool_result(f"{marker} result")
     transcript.note(f"{marker} another hook's note")
-    transcript.said("read DEC-1 and the ledger")
-    note = noted(world, repo, "read DEC-1 and the ledger")
+    every = "read " + ", ".join(f"DEC-{n}" for n in range(1, 10))
+    transcript.said(every)
+    note = noted(world, repo, every)
+    assert note.endswith("\n(+4 not shown)"), note
     transcript.note(note)
     transcript.answered(f"{marker} answered")
     transcript.loose("last-prompt", lastPrompt=f"{marker} last")
-    given(world, repo, agent("read DEC-2"), transcript.path)
+    given(world, repo, agent("read DEC-7"), transcript.path)
     before = kept(repo, transcript.path.parent)
     log.write_bytes(b"")
-    out = printed(world, repo, agent("read DEC-1 and DEC-2"), transcript.path, env=env)
+    out = printed(world, repo, agent("read DEC-1 and DEC-6"), transcript.path, env=env)
     sent = [text for said in recorded(log) if said["event"] == "http.client.send" for text in said["args"]]
     assert sent and marker not in "".join(sent), sent
     assert kept(repo, transcript.path.parent) == before
@@ -234,5 +238,5 @@ def test_the_request_holds_the_item_lines_and_no_other_text_of_the_transcript_an
     held = [body["given"] for body in bodies if "given" in body]
     assert held, f"no request holds `given`: {bodies}"
     lines = held[0].splitlines() if isinstance(held[0], str) else held[0]
-    assert [line.removeprefix("- ") for line in lines] == [line[2:] for line in note.split("\n")[1:]], held
-    assert note_of(out).split("\n")[1:] == [TWO], out
+    assert [line.removeprefix("- ") for line in lines] == [line[2:] for line in note.split("\n")[1:6]], held
+    assert note_of(out).split("\n")[1:] == ['- DEC-6 "Number 6"'], out
