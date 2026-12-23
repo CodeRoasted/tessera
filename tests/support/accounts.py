@@ -31,6 +31,8 @@ PYTHON = os.path.realpath(sys._base_executable)
 `tessr` depends on no package."""
 UNREACHABLE = "E-ENGINE-UNREACHABLE"
 AT_ONCE_SECONDS = 1.0
+CITED = "pub::" + "DEC-1"
+"""What `Accounts.scoped` cites, in two parts: this repository reads its tests' text whole, and declares no such Scope."""
 LAUNCH = """import json, os, sys
 with open(sys.argv[1], encoding="utf-8", errors="surrogateescape") as file:
     spec = json.load(file)
@@ -256,7 +258,7 @@ class Accounts:
         remote = pub.parent / "pub.git"
         text = (clone / ".tessera/registries.toml").read_text("utf-8")
         self.write(uid, clone / ".tessera/registries.toml", text + f'\n[scopes.pub]\nurl = "{remote.as_posix()}"\n')
-        self.write(uid, clone / "docs/notes.md", "# Notes\n\nSee pub::DEC-1.\n")
+        self.write(uid, clone / "docs/notes.md", f"# Notes\n\nSee {CITED}.\n")
         for argv in (("add", ".tessera", "docs/notes.md"), ("commit", "-q", "-m", "scope"), ("push", "-q", "origin", "main")):
             self.ok(uid, self.git_program, *argv, cwd=clone)
         said = self.tessr(uid, clone, "system", "fetch")

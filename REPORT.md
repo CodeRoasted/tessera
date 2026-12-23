@@ -36,12 +36,14 @@ The harness is `tests/support/environment.py` and `tests/support/accounts.py`.
 
 ### The red run, on main's code
 
-At 8ba446d3, the last commit that changes a test, in a clone of its own, with 4 workers and as root:
+At 8ba446d3, in a clone of its own, with 4 workers and as root:
 
 ```
 $ python -m pytest -p no:cacheprovider -q -n 4 --dist worksteal -rs tests/engine/*environment*.py tests/engine/*accounts*.py
 104 failed, 43 passed, 4 skipped in 410.98s (0:06:50)
 ```
+
+One commit after it changes a test file: it spells one fixture's citation in two parts.
 
 The four skipped are the rows whose `GIT_DIR` or `GIT_WORK_TREE` names a copy, which root is refused. As an unprivileged
 account: `3 failed, 1 passed in 28.93s`.
@@ -80,8 +82,8 @@ Main has none of these protections, so it is the prototype with each protection 
 
 Of the 43 account tests, 34 are red on main and nine hold already: a replaced clone with `GIT_DIR` unset (2), an emptied
 Scope's store, root served where `safe.directory` names the clone (2), a container's ordinary clone, a folder in place
-of the door's log, a link in place of a file, and nobody asked to act as root. For the emptied store, the harm shows once
-the prototype drops `GIT_CEILING_DIRECTORIES`: the Scope's `refs/tessera/alloc/dec` and `refs/tessera/tip` appear in
+of the door's log, a link in place of a file, and nobody asked to act as root. For the emptied store, the harm shows
+once the prototype drops `GIT_CEILING_DIRECTORIES`: the Scope's `refs/tessera/alloc/dec` and `refs/tessera/tip` appear in
 root's clone.
 
 ### The planted faults
@@ -153,7 +155,7 @@ Outside the repository, never committed here. They are no design.
 
 ### Which job runs the account tests
 
-**Each part of `.github/workflows/tests.yml` can**, and so can the macOS leg (inferred for both: no hosted run was made).
+**Each part of `.github/workflows/tests.yml` can**, and so can the macOS leg. Both are inferred: no hosted run was made.
 A test needs this process to be root, or `sudo -n` with no password, which GitHub's runners give; and `ps`. It needs no
 account made: the user is a number that no name has, so nothing is written in `/etc`.
 
@@ -185,8 +187,8 @@ commands, 769 s.
   makes its own.
 - **Six pushes** reads the progress answers, and checks that the bound is 30 s.
 - **Two names** asserts a push for each.
-- **The rows** ask `status`, a hover and a definition too. One test holds the table to its rule that each command has two
-  own answers in one row at least.
+- **The rows** ask `status`, a hover and a definition too. One test holds the table to its rule: each command has two own
+  answers in one row at least.
 
 ### Checks of the repository
 
@@ -195,6 +197,8 @@ commands, 769 s.
   which you told me to leave.
 - `claude plugin test editors/claude-code`: `35 pass, 1 fail`, the new one: the mod sends no `worktree` yet. So
   `test_ac229_the_mod_s_kit_tests_all_run_and_pass` is red until the mod is changed.
+- `tessr check` from this branch's source, in a throwaway clone with its full history and its
+  ledgers: `✓ 0 findings`.
 - The rest of the suite was not run.
 
 ## Inferred
@@ -210,8 +214,8 @@ commands, 769 s.
 
 I found no point where your message and the contract disagree. These are points where the text leaves a choice or a gap.
 
-1. **A mint whose clone is replaced after its last git.** The Entry is in the right clone, but the client then runs a git
-   for its notice on the hooks, which refuses the user's clone. The command ends `E-GIT`, exit 2, though its number is
+1. **A mint whose clone is replaced after its last git.** The Entry is in the right clone. But the client then runs a
+   git for its notice on the hooks, which refuses the user's clone. The command ends `E-GIT`, exit 2, though its number is
    granted. The test asks for the Entry, not for the exit code.
 2. **The rows with `GIT_DIR` or `GIT_WORK_TREE` naming a copy cannot pass as root**, whom ADR-3.2.2 refuses there. The
    tests skip as root. They pass as an unprivileged account.
@@ -239,7 +243,7 @@ I found no point where your message and the contract disagree. These are points 
 - **An account with a name** as the user: `found` is judged by a number for the user, and by `root` for root.
 - **A file outside the three named** (`clone-id`, `engine.json`, a record) at whose place a link stands.
 - **The mod against a real engine.** Its kit has a fake one. The engine's half is asked by raw requests.
-- **macOS and Windows.** The account tests are written for macOS and were not run there. On Windows all these files skip.
+- **macOS and Windows.** The account tests are written for macOS too, and were not run there. On Windows they skip.
 - **A loaded machine.** "Within 1 s" is judged on the fastest of three tries. Two waits are watched for 5 s and 10 s: a
   slow machine could hide a defect there, never fail correct code.
 - **The whole suite**, on the branch or on a prototype.
