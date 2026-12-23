@@ -145,6 +145,24 @@ def plan_reset(world, clone: Path) -> dict:
     return result.json()
 
 
+@pytest.mark.parametrize("regress, pushes", [(rewound, 1), (deleted, 0)], ids=["rewound", "deleted"])
+def test_the_output_of_a_refused_mint_holds_one_push_for_a_rewound_ledger_and_none_for_a_deleted_one(world, regress, pushes):
+    # refs: AC-11
+    remote, clone, seen = saw_both(world)
+    regress(world, remote, seen[TASKS])
+    refused = world.tessr(clone, "mint", "tasks", "Second task")
+    told = refused.out + refused.err
+    assert refused.code == 1 and f"error[E-ALLOC-REGRESSION]: {TASKS}: " in told and seen[TASKS] in told, told
+    assert told.count("git push") == pushes and "--force" not in told, told
+    if not pushes:
+        assert "tessr explain E-ALLOC-ABSENT" in told and told.rstrip().endswith("tessr setup converge"), told
+        return
+    push = f"git push origin {seen[TASKS]}:{TASKS}"
+    assert push in told, told
+    world.git(clone, *push.split()[1:])
+    assert minted(world, clone, "tasks", "Second task")["id"] == "TSK-2"
+
+
 def test_a_reset_plan_runs_while_one_or_two_ledgers_are_regressed(world):
     remote, clone, seen = saw_both(world)
     deleted(world, remote, seen[TASKS])

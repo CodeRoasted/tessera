@@ -312,6 +312,8 @@ def paste_defects(template: Template) -> list[str]:
         if isinstance(words, str):
             defects.append(f"{words}: {stated!r}")
             continue
+        if not words:
+            continue  # what follows the `&& ` of a fragment that another text completes: that text is judged
         if whole and any(word.endswith((",", ";", ":", ".")) for word in words):
             defects.append(f"prose in a command line: {stated!r}")
             continue

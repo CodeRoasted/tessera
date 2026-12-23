@@ -103,11 +103,11 @@ class Lost:
             for title in ("Other one", "Other two", "Other three"):
                 ok(self.world.tessr(other, "mint", "adr", title), title)
 
-    def put_back(self, first: str = "tessr explain E-ALLOC-ABSENT") -> str:
-        """The `next:` of a remote that holds no Ledger of `adr`: a fork's way out, `first`, before the question that
-        puts the Ledger back."""
+    def put_back(self, first: str = "tessr explain E-ALLOC-ABSENT", asks: str = "tessr setup converge") -> str:
+        """The `next:` of a remote that holds no Ledger of `adr`: a fork's way out, `first`, before the command whose
+        question puts the Ledger back, `asks`."""
         return (f"if origin is a fork or a copy: {first}; if its ledger was deleted, the owner of these numbers puts it "
-                "back at a terminal: tessr setup converge")
+                f"back at a terminal: {asks}")
 
     def moved(self, by: str) -> None:
         """The view of A moved by the fetch `by`, which is refused, or by git's own."""
@@ -171,6 +171,19 @@ def test_a_lost_ledger_refuses_every_read_at_the_first_question_and_at_every_lat
     rounds["a new engine"] = every(world, case.a, GATES, then)
     assert rounds == {"first": {}, "second": {}, "a new engine": {}}, json.dumps(rounds, indent=1)
     assert (case.mark(), case.on_remote()) == (case.seen, before), "a refused read wrote"
+
+
+@pytest.mark.parametrize("by", ["tessr", "git"])
+def test_in_a_tree_that_drafts_the_question_is_the_validations(world, by):
+    # refs: AC-draft-ac9003-2
+    case = lost(world)
+    world.git(case.a, "switch", "-qc", "work")
+    ok(world.tessr(case.a, "draft", "start"), "draft start")
+    case.lose("deleted")
+    case.moved(by)
+    then = case.put_back(asks="tessr draft stop --plan")
+    assert every(world, case.a, GATES * 2, then) == {}
+    assert (case.mark(), ADR in case.on_remote()) == (case.seen, False), "a refused read wrote"
 
 
 VIEWS = """\
@@ -314,6 +327,31 @@ def test_a_clone_that_may_not_push_is_told_its_way_out(world):
     fresh = world.clone(case.remote, "fresh")
     said = world.tessr(fresh, "check")
     assert "E-ALLOC-REGRESSION" not in said.out + said.err, said.err
+
+
+def test_a_repair_that_never_held_the_mark_leaves_the_refusal_until_the_clones_own_reset(world):
+    # refs: AC-draft-ac9003-2
+    """`other` gave the numbers of the replaced Ledger and never saw S: its reset joins nothing of A's."""
+    case = lost(world)
+    case.lose("replaced")
+    other = world.root / "other"
+    argv = ("ledger", "reset", "adr", "--floor", "10")
+    plan = ok(world.tessr(other, *argv, "--plan", "--json"), "the plan of other").json()
+    ok(world.tessr(other, *argv, "--confirm", "adr", "--digest", plan["digest"]), "the reset of other")
+    head = world.git(case.remote, "rev-parse", ADR)
+    assert run_bounded(["git", "merge-base", "--is-ancestor", case.seen, head], cwd=case.a, env=world.env,
+                       capture_output=True).returncode != 0, "the premise: S is no part of the repaired Ledger"
+    refused = world.tessr(case.a, "system", "fetch")
+    assert refusal(refused, RESET) is None and f"or a descendant of it{STUCK}" in refused.err, refused.err
+    assert every(world, case.a, GATES, RESET) == {}
+    planned = ok(world.tessr(case.a, "ledger", "reset", "adr", "--plan"), "the plan of A").out
+    assert "DOC-1" in planned and "DOC-2" in planned, planned
+    ok(world.tessr(world.clone(case.remote, "fresh"), "check"), "a fresh clone passes")
+    reset(world, case.a)
+    after = world.tessr(case.a, "check")
+    assert "E-ALLOC-REGRESSION" not in after.out + after.err, after.out + after.err
+    given = int(ok(world.tessr(case.a, "mint", "adr", "x", "--json"), "mint").json()["id"][4:])
+    assert given > 10, given
 
 
 @pytest.mark.parametrize("how", ["deleted", "replaced", "rewound"])
@@ -476,9 +514,11 @@ def test_local_mode_reads_by_the_same_rule(world, how):
         assert (told.out + told.err).count(notice(parent, seen, f"git update-ref {ADR} {seen} {parent}")) == 1, told.out
         assert "bound" in ok(world.tessr(repo, "resolve", "DOC-2"), "resolve").out
         return
-    then = f"git update-ref {ADR} {seen}" if how == "deleted" else RESET
+    then = "the owner of these numbers puts it back at a terminal: tessr setup converge" if how == "deleted" else RESET
     commands = [(*argv[:1], "DOC-2") if argv[0] in ("resolve", "brief") else argv for argv in GATES]
     assert every(world, repo, commands * 2, then) == {}
+    said = world.tessr(repo, "mint", "adr", "Three")
+    assert refusal(said, then) is None and "git update-ref" not in said.out + said.err, said.out + said.err
 
 
 def test_a_repository_in_order_answers_the_same_and_fetches_nothing(world):
