@@ -560,6 +560,10 @@ def drafts_check(api: Api, head: str) -> dict | None:
     return max(mine, key=lambda run: run["id"]) if mine else None
 
 
+def drafting_head(api: Api, head: str) -> bool:
+    return (drafts_check(api, head) or {}).get("conclusion") == "neutral"
+
+
 def drafted_count(check: dict | None) -> int:
     """How many acts of its own the App's `drafts` check run says its head drafts: none when it drafts none, its plan is
     refused, or no such check run exists."""
@@ -573,13 +577,18 @@ def quantity(count: int, one: str, many: str) -> str:
     return f"{count} {one if count == 1 else many}"
 
 
-def drafted_name(grant: dict) -> str:
-    return grant["draft"] if "draft" in grant else f"adopt {grant.get('adopt')}"
-
-
 def grants(answer: dict, arrow: str) -> list[str]:
-    """Each grant of a plan, its Provisional id (or the adoption) `arrow` the id it gets."""
-    return [f"{drafted_name(grant)} {arrow} {grant['id']}" for grant in answer["sync"].get("grants", [])]
+    """Each grant of a plan, its Provisional id (or the adoption) `arrow` the id it gets, then each name it binds,
+    quoted, `arrow` its entry's id: a plan says them under `bound`, which a build before 0.1.0.dev7 leaves out."""
+    lines = [f"{grant['draft'] if 'draft' in grant else 'adopt ' + str(grant.get('adopt'))} {arrow} {grant['id']}"
+             for grant in answer["sync"].get("grants", [])]
+    return lines + [f'"{" ".join(named["name"].split())}" {arrow} {row["id"]}'
+                    for row in answer["sync"].get("bound", []) for named in row["names"]]
+
+
+def drafts_in(lines: Iterable[str], arrow: str) -> list[str]:
+    """What each line of `grants` drafts, without the id it gets."""
+    return [line.rsplit(f" {arrow} ", 1)[0] for line in lines]
 
 
 def endings(answer: dict) -> list[str]:
@@ -613,7 +622,7 @@ def plan_of(head: str, answer: dict, lower: Iterable[str] = ()) -> dict:
     grants as `lines`, those of the drafts `lower`, which the layers below hold too, as `below` when there are some;
     its drafted endings, which hold no head, aside."""
     lines = grants(answer, "\u2192")
-    below = [line for line in lines if line.split(" \u2192 ")[0] in set(lower)]
+    below = [line for line, name in zip(lines, drafts_in(lines, "\u2192")) if name in set(lower)]
     return {"head": head, "state": "drafts" if lines else "none", "lines": [line for line in lines if line not in below],
             "endings": endings(answer), "text": "", **({"below": below} if below else {})}
 
@@ -1062,7 +1071,7 @@ def read_drafts(trusted: str, number: int, pull: dict, below: str = "") -> dict:
         if below and grants(answer, ""):
             git(work, "checkout", "--quiet", "-B", ref, git(trusted, "merge-base", below, head).stdout.strip())
             try:
-                lower = [drafted_name(grant) for grant in plan_json(work)[0]["sync"].get("grants", [])]
+                lower = drafts_in(grants(plan_json(work)[0], "\u2192"), "\u2192")
             except Refusal as refused:
                 say("drafts", f"#{number}: the drafts of the layer below are not told apart: {refused}")
     except (Refusal, RuntimeError) as refused:
@@ -1201,11 +1210,13 @@ def authorise(api: Api, trusted: str, number: int, alone: bool) -> list[Layer]:
 
 
 def validated_already(api: Api, layer: Layer) -> bool:
-    """Whether a validation would write nothing on `layer`: it holds the layer below, and its head is the App's validation
-    or drafts nothing by the App's `drafts`. So a bell that rings on such a stack holds the one queue for seconds."""
+    """Whether a validation would write nothing on `layer`, which holds the layer below: its head is the App's
+    validation, or one that ran on it had nothing to write (`write`) and the head is not said to draft. A plan that
+    lists nothing is not enough: a build before 0.1.0.dev7 leaves out the names it would bind."""
     if layer.below and not holds(layer.graph.git_dir, layer.head, layer.below.head):
         return False
-    return bool(layer.graph.validates(layer.head)) or (drafts_check(api, layer.head) or {}).get("conclusion") == "success"
+    return bool(layer.graph.validates(layer.head)) or (
+        attested_parent(api, layer.head) == layer.head and not drafting_head(api, layer.head))
 
 
 def fetch_build(trusted: str) -> None:
@@ -1240,8 +1251,8 @@ def plan() -> int:
     known: list[str] = []
     while line and validated_already(api, line[0]):
         done = line.pop(0)
-        known += [grant.split(" \u2192 ")[0] for _, granted in validations(api, trusted, done.number, done.head)
-                  for grant in granted]
+        for _, granted in validations(api, trusted, done.number, done.head):
+            known += drafts_in(granted, "\u2192")
     if not line:
         say("validator", "nothing to validate")
         return 0
@@ -1249,7 +1260,6 @@ def plan() -> int:
     state = {"known": known, "refused": "", "layers": [
         {"number": layer.number, "ref": layer.ref, "approved": layer.head, "login": layer.approval[0],
          "review": layer.approval[1], "below": layer.below.head if layer.below else ""} for layer in line]}
-    writes = any(layer.below and not holds(trusted, layer.head, layer.below.head) for layer in line)
     for chosen in state["layers"]:
         try:
             work = cloned(chosen["number"], chosen["ref"], chosen["approved"])
@@ -1262,10 +1272,6 @@ def plan() -> int:
         except Refusal as refusal:
             state.update(refused=str(refusal), layers=[chosen])
             break
-        writes = writes or bool(grants(answer, ""))
-    if not writes and not state["refused"]:
-        say("validator", "nothing to validate")
-        return 0
     state_path().write_text(json.dumps(state), "utf-8")
     output("next", "app")
     return 0
@@ -1296,7 +1302,7 @@ def grant(chosen: dict, work: str, known: list[str], push: dict) -> None:
             raise Refusal(STOPPED + said)
     else:
         raise Refusal(STOPPED + said)
-    names = [drafted_name(granted) for granted in answer["sync"].get("grants", [])]
+    names = drafts_in(grants(answer, "->"), "->")
     chosen.update(grants=[line for name, line in zip(names, grants(answer, "->")) if name not in known],
                   recorded=recorded(answer))
     known += names
@@ -1315,14 +1321,19 @@ STOPPED = ("the validation is refused; its numbers may be granted already, and r
 
 
 def write(app: Api, chosen: dict, work: str, below: str) -> str:
-    """The head of the layer once validated: its own when the validation changes nothing and it holds `below`, the head
-    of the layer below, else the App's commit on it, whose second parent is `below` when the head does not hold it.
+    """The head of the layer once validated: its own when the validation changes nothing, it holds `below`, the head of
+    the layer below, and it is not said to draft, which the App's `validation` on it then says, `external_id` the head
+    itself; else the App's commit on it, whose second parent is `below` when the head does not hold it. The successor of
+    a drafted rename is bound with no change to the tree, and only a new head starts the tests: its commit is empty.
     GitHub signs the commit because the request names no author. Its tree is compared before the commit exists, and it is
     attested before the branch moves, without force, so no head is ever a validation nothing attests."""
     approved, before = chosen["approved"], git(work, "rev-parse", "HEAD^{tree}").stdout.strip()
     brought = [below] if below and not holds(work, approved, below) else []
-    if chosen["tree"] == before and not brought:
+    if chosen["tree"] == before and not brought and not drafting_head(app, approved):
         say("validator", f"#{chosen['number']}: nothing to validate at {approved}")
+        if not attested_parent(app, approved):
+            post_check(app, ATTESTATION, approved, "completed", "success", "nothing to validate",
+                       "The validation ran on this head and had nothing to write.", external_id=approved)
         return approved
     listed = git(work, "diff", "--cached", "--raw", "--no-abbrev", "--no-renames", "-z", approved).stdout.split("\0")
     entries = []

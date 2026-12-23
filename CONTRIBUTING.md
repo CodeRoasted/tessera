@@ -42,7 +42,7 @@ Merge.
    anything of the pull request, which may therefore change the gate too (`.github/`, `ci/`, `action.yml`). It commits
    the result as the App, `Validate the draft`, signed by GitHub, attests it with the App's check `validation`, then
    moves the branch to it, without force. A refusal is that check, failed, on the head, with its reason. A head that
-   drafts nothing has nothing to validate, and nothing is written.
+   drafts nothing has nothing to validate: `validation` says so on it, and nothing is written.
 3. **The checks run again, and `verdict` decides.** The validation commit starts `tessera`, `tests` and `identity`
    like any push. `.github/workflows/verdict.yml` posts the check `verdict`, which the ruleset of `main` requires from
    the App. It passes when every other check the rules of `main` require, read from GitHub at each run, is a job that
@@ -82,7 +82,8 @@ What a head drafts is said on the pull request before anyone reviews it. On each
 completes (`tessera`, within about a minute of the push), `verdict.yml` reads the head's plan with the pinned build, in
 a job that holds no credential, and the App posts it twice: its check `drafts` on the head, and one comment on the pull
 request, edited in place on each push, that names the acts the head drafts and the numbers approving it grants
-(`AC-draft-386625-1 → AC-494`), or says that it drafts none. A layer's count is its own, without the drafts of the
+(`AC-draft-386625-1 → AC-494`) and the names it binds, each counted as one act (`"Portal" → TERM-42`), or says that
+it drafts none. A build of `tessr` before 0.1.0.dev7 does not list the names. A layer's count is its own, without the drafts of the
 layers below. On a head that holds drafts, the `tests` workflow runs no test: its job `drafting` reads the App's
 `drafts` from the Default branch's `ci/validator.py`, and `linux` is skipped, with the notice "drafting head, tests run
 after validation". `verdict` reads such a head as waiting (`waiting for the owner's approval: 1 draft`), never as a

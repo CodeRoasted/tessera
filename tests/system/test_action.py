@@ -1423,6 +1423,24 @@ def drafts_of(module, monkeypatch, tmp_path, answer, head):
 
 
 @pytest.mark.reads_repository
+def test_a_head_that_drafts_names_alone_is_announced_with_each_name_it_binds(tmp_path, monkeypatch):
+    """A plan lists the names it binds under `bound` from 0.1.0.dev7 on; a build before it leaves the key out."""
+    module, head = validator_module(), "a" * 40
+    sync = {"grants": [], "bound": [{"path": "docs/words.md", "row": 7, "id": "ZW-3", "number": 3,
+                                     "names": [{"name": "Portal"}, {"name": "Doorway"}]}]}
+    plan = drafts_of(module, monkeypatch, tmp_path, {"sync": sync}, head)
+    assert plan["state"] == "drafts" and plan["lines"] == ['"Portal" \u2192 ZW-3', '"Doorway" \u2192 ZW-3']
+    assert module.sound_plan(plan, head) == plan and module.held_drafts(plan, None) == "2 drafts"
+    assert 'drafts 2 acts' in module.drafts_comment(plan) and '`"Doorway" \u2192 ZW-3`' in module.drafts_comment(plan)
+    posted = []
+    monkeypatch.setattr(module, "post_check", lambda *said, **more: posted.append((said, more)))
+    module.say_drafts(None, plan)
+    [(said, more)] = posted
+    assert "neutral" in said and more["external_id"] == "2" and '"Portal"' in said[-1], posted
+    assert drafts_of(module, monkeypatch, tmp_path, {"sync": {"grants": []}}, head)["state"] == "none"
+
+
+@pytest.mark.reads_repository
 def test_a_drafted_ending_lands_with_the_branch_and_never_holds_its_validated_head(tmp_path, monkeypatch):
     """CodeRoasted/tessera#122 drafted three numbers and `retire ZZ-532`. The App's validation granted the numbers and,
     as ADR-34.2.11.7 says, wrote no ending: the retirement lands with the branch and the first validation after the
