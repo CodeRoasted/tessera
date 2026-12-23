@@ -226,7 +226,7 @@ over records that do not fit it. It never edits a document.
 | | Judged |
 |---|---|
 | a document or a row whose text the Registry held in the baseline, the commit before the one that set `enforce = "new"`, or that commit when it declares the Registry | no, while the text is unchanged: whatever its number or place, a draft or a second copy included. Line endings and blank lines at its end do not count |
-| an Entry the Registry held in the baseline, by its number, by a text that the Ledger recorded for it, or by the place where its number was granted | by the shape's caps alone (sections 5.3 and 5.4): grandfathered, so an edit within them, a move or a relocation keeps it so |
+| an Entry the Registry held in the baseline, by its number, by a text or by a place that the Ledger recorded for it | by the shape's caps alone (sections 5.3 and 5.4): grandfathered, so an edit within them, a move or a relocation keeps it so |
 | a Citation of the Registry whose line was written in the baseline or before, when the Registry declares `cited_from` | no: grandfathered |
 | every other Entry and Citation | yes, against the shape your Default branch declares |
 | the Registry's Entry count, `E-SHAPE-COUNT` | always: it counts a tree, not an Entry |
@@ -234,9 +234,11 @@ over records that do not fit it. It never edits a document.
 An Entry's document in the baseline is the first of these that Tessera finds:
 
 1. the one whose file name, or whose row, states the Entry's number;
-2. the one with the text that the number was granted with;
-3. the one at the place where the number was granted, unless the Ledger first gave it to another Entry;
-4. one with a text recorded with a move of the Entry, the oldest text first.
+2. the one that the Ledger's records of the Entry give, the oldest record first, its grant: for each record, a document
+   with the recorded text, else the one at the recorded place.
+
+A record never takes room away: once a move is recorded, an edit that was refused may pass, and none that passed is
+refused.
 
 So these entries are new, although their text comes from an old one. Each passes once its text is put back:
 
@@ -244,17 +246,16 @@ So these entries are new, although their text comes from an old one. Each passes
 |---|---|
 | a new number written in the text, in its heading or its row, and the text then edited | give the numbers before you set `enforce = "new"` |
 | a document with no number, moved or renamed, and edited before its number was granted | have the number granted first: `tessr adopt`, and in a draft the validation |
-| a file name that states no number, moved and edited before the baseline | give your files names that state their number |
-| a file name that states no number, adopted where another Entry had stood, and edited before the baseline | give a new document a place of its own |
+| a file name that states no number, moved and edited before the baseline with no `tessr sync` since | run `tessr sync` after a move lands |
 | a file name that states no number, its Ledger begun again since the baseline, or its number released by a reset, and edited before it was adopted again | adopt it again before you edit it |
 | a file name that states no number, where `tessr check` has no Ledger and reads the files alone | run `check` where the Ledger is |
 
 To make one old after the fact, land its old text and have the Ledger record it: `tessr adopt`, or a move of its file
 without an edit, then `tessr sync`. Or move the baseline (section 5.1).
 
-What takes an old document's place keeps its limits: a new text written over its file, or a document adopted where one
-with no number stood. An Entry moved and edited before the baseline has the limits of the document that stood where its
-number was granted.
+What takes an old document's place keeps its limits: a new text written over its file, a document adopted at its
+name, or a new Entry moved to its name, once `tessr sync` has recorded the move. An Entry moved and edited before the
+baseline has the limits of the document that stood at its oldest recorded place.
 
 ### 5.1. The baseline
 

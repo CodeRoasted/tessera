@@ -116,8 +116,8 @@ tessr: error[E-SHAPE-SECTION]: docs/decisions/DEC-3.md:1:3: DEC-3 lacks the requ
 - **A text your Registry held when you set `"new"` is never refused while it is unchanged**, whatever its number or
   place today.
 - **An Entry is old when the Registry held it then**: a document stated its number, held a text its Ledger recorded for
-  it, or stood where its number was granted. You can edit an old Entry within the shape's caps (section 4), or within
-  its size then where that is larger. No other rule judges it.
+  it, or stood at a place its Ledger recorded for it. You can edit an old Entry within the shape's caps (section
+  4), or within its size then where that is larger. No other rule judges it.
 - **Everything else is new**, and meets the whole shape.
 
 What was held is read on your Default branch, just before the commit that set `"new"`. No document is edited for you.
@@ -127,8 +127,8 @@ Some edits of an old document are refused as a new one's, because Tessera no lon
 - you moved or renamed a document that had no number, and edited it before its number was granted. In a draft, the number
   is granted when the draft is validated;
 - you wrote a new number in its heading or its row;
-- its file name states no number, and you had moved it and edited it before you set `"new"`, its Ledger was begun again,
-  or it was adopted where another document had stood;
+- its file name states no number, and you had moved it and edited it with no `tessr sync` since, or its Ledger was begun
+  again;
 - its file name states no number, and `tessr check` reads the files alone, as in a copy that has no Ledger.
 
 Put the text back, and it passes. To make it old, have the Ledger record that text before you
