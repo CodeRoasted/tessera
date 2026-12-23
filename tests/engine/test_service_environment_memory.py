@@ -389,7 +389,8 @@ def test_two_hundred_environments_leave_sixteen_memories(world):
 def test_an_environment_whose_work_is_under_way_is_not_dropped(world):
     # refs: AC-draft-6aa761-1
     """While the session's fetch of one environment is held, twenty others send two requests each: a second question of
-    the first then joins that same fetch."""
+    the first then joins that same fetch. A fetch made again would wait behind the others', so one more environment is
+    asked last, and its fetch ends after every other."""
     engine = Remembered(world)
     engine.gate.hold("busy")
     try:
@@ -405,9 +406,10 @@ def test_an_environment_whose_work_is_under_way_is_not_dropped(world):
             for _ in range(2):
                 engine.asks(f"other-{at}")
         assert engine.asks("busy"), "the held fetch is still the one that the first environment waits for"
+        assert engine.asks("last"), "the premise: a fetch queued behind every other"
     finally:
         engine.gate.let_go("busy")
-    engine.gate.reaches("end other-19")
+    engine.gate.reaches("end last")
     assert engine.gate.fetches("busy") == 1, engine.gate.calls()
 
 
