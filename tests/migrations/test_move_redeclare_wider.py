@@ -5,6 +5,7 @@ commit passes `tessr check --tree HEAD` before it lands."""
 
 from __future__ import annotations
 
+import tomllib
 from pathlib import Path
 
 from support.caused import assert_refused_alike, judged, placed, write
@@ -188,6 +189,28 @@ def test_ac345_a_path_that_gives_the_place_of_an_entry_to_another_file_renames_t
     bound(world, repo, "DEC-1", named)
 
 
+def test_ac345_a_pattern_escapes_the_wildmatch_characters_of_a_file_name(world):
+    """The patterns are read from the `next:` as the list they stand in, landed, and match the file they name."""
+    odd = "docs/other/[a-z].md"
+    _, repo = landed(world, DEC, {ENTRY: FILES[ENTRY], odd: "# Odd\n\nNo record.\n"}, "docs/dec")
+    widened(world, repo, "first")
+    errors = assert_refused_alike(world, repo, [(UNREGISTERED, odd)])
+    before, _, rest = errors[0]["next"].partition("land the patterns ")
+    listed, _, after = rest.partition(" added to ")
+    assert before == "" and after == ("registries.dec.storage.exclude alone on main (merge or pull request), then this "
+                                      "change"), errors[0]["next"]
+    names = tomllib.loads(f"names = [{listed}]")["names"]
+    assert len(names) == 1 and names != ["other/[a-z].md"], names
+    world.git(repo, "commit", "-q", "--no-verify", "-m", "kept aside")
+    on(world, repo, "patterns")
+    configure(repo, 'exclude = ["notes.md"]', f'exclude = ["notes.md", {listed}]')
+    commit(world, repo, "Keep the odd file out")
+    land(world, repo)
+    widened(world, repo)
+    commit(world, repo, "Store the decisions in docs")
+    land(world, repo)
+
+
 # -- a File registry -----------------------------------------------------------------------------------------------------------------
 
 RULES = """\
@@ -289,3 +312,16 @@ def test_ac345_an_empty_registry_names_the_one_file_its_template_does_not_number
     ok(world.tessr(repo, "setup", "converge"), "converge")
     for number, path in enumerate(("technical_docs/adr/001-a.md", "technical_docs/adr/002-b.md", NEW), 1):
         bound(world, repo, f"ADR-{number}", path)
+
+
+def test_ac345_an_empty_registry_names_each_file_that_states_one_number(world):
+    # refs: ADR-8.2
+    """Two files that state one number keep the projection from deciding as an unnumbered one does."""
+    twice = {"technical_docs/adr/001-a.md": "# A\n\nText.\n", "technical_docs/adr/001-b.md": "# B\n\nText.\n",
+             "technical_docs/adr/002-c.md": "# C\n\nText.\n"}
+    _, repo = landed(world, ADR, twice)
+    on(world, repo, "topic")
+    configure(repo, STORED, REDECLARED)
+    world.git(repo, "add", "-A")
+    errors = [error for error in judged(world, repo)[1] if error["code"] == UNREGISTERED]
+    assert [error["next"] for error in errors] == [patterns("001-a.md", "001-b.md", key="adr")] * len(twice), errors

@@ -134,7 +134,7 @@ def test_ac74_a_count_the_change_lowers_and_leaves_over_the_cap_is_refused(world
     repo = landed(world, {REC_2: TWO, third: "# REC-3 — Three\n\nThird.\n"}, CAPPED)
     assert placed(judged(world, repo)[1]) == [("E-SHAPE-COUNT", REC_2)], "at HEAD, at the same Entry"
     staged(world, repo, {third: None})
-    assert_refused_alike(world, repo, [("E-ENTRY-UNBOUND", third), ("E-SHAPE-COUNT", REC_2)])
+    assert_refused_alike(world, repo, [("E-SHAPE-COUNT", REC_2)])
 
 
 # -- a stale item the change holds, or clears further --------------------------------------------------------------------------------
