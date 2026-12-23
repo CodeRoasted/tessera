@@ -14,7 +14,9 @@ from typing import Any
 from support.kb import Exporter
 
 KINDS = ("line", "history", "name", "configuration")
-"""The four groups in their order, by what they hold; the plan's own words for them are its own."""
+"""The four groups, in the order the plan lists them (ADR-30.2.5)."""
+KEYS = ("root", "path", "line", "field", "literal", "group")
+"""The keys of a place, all of them present in each."""
 
 
 @dataclass(frozen=True)
@@ -26,7 +28,7 @@ class Listed:
     line: int | None
     field: str | None
     literal: str
-    group: Any
+    group: str | None
 
 
 @dataclass(frozen=True)
@@ -43,8 +45,7 @@ class Plan:
 
 
 def listed(residue: list[dict[str, Any]]) -> list[Listed]:
-    return [Listed(place["root"], place.get("path"), place.get("line"), place.get("field"), place["literal"],
-                   place.get("group")) for place in residue]
+    return [Listed(*map(place.get, KEYS)) for place in residue]
 
 
 def planned(exporter: Exporter, policy: str, graph: dict[str, Any], *argv: str) -> Plan:

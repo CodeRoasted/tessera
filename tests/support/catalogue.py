@@ -75,7 +75,7 @@ SHOWN = ("adr", "near", "shared", "lexicon")
 NAMES = ("Falcon Wing", "Falcon Wing Team", "Vault", "Entry")
 ENDED = "Iron Strongroom"
 """An alias `Vault` had and has no more."""
-WITHHELD = ("priv", "sec", "bare", "rul", "deal", "memo", "far", "Falcon Wing", "Vault", "Entry", "ADR-1.2")
+WITHHELD = ("priv", "sec", "bare", "rul", "deal", "memo", "far", "Falcon Wing", "Vault", "Entry", "ADR-1.2", "ADR-1.3")
 
 
 def one_file(prefix: str, title: str) -> str:
@@ -83,7 +83,8 @@ def one_file(prefix: str, title: str) -> str:
 
 
 ENTRIES = {
-    f"docs/adr/ADR-{1:03}.md": "# ADR-1 — Public decision\n\n## 1. Shown part\n\nText.\n\n## 2. Hidden terms\n\nPrivate.\n",
+    f"docs/adr/ADR-{1:03}.md": "# ADR-1 — Public decision\n\n## 1. Shown part\n\nText.\n\n## 2. Hidden terms\n\nPrivate.\n"
+                               "\n## 3. Décision d'achat\n\nPrivate.\n",
     "docs/priv/001-acquire-initech.md": "# PRIV-1 — Acquire Initech\n\nPrivate.\n",
     "docs/priv/002-see-the-plan.md": "# PRIV-2 — See [the plan](https://example.invalid/x)\n\nPrivate.\n",
     "docs/priv/003-wedgewood.md": "# PRIV-3 — Wedgewood\n\nPrivate.\n",
@@ -91,6 +92,7 @@ ENTRIES = {
     "docs/priv/005-close-lisbon.md": "# PRIV-5 — Close Lisbon\n\nPrivate.\n",
     "docs/priv/006-sell-porto.md": "# PRIV-6 — Sell Porto\n\nPrivate.\n",
     "docs/priv/007-buy-vigo.md": "# PRIV-7 — Buy Vigo\n\nPrivate.\n",
+    "docs/priv/008-cloture-d-usine.md": "# PRIV-8 — Clôture d'usine\n\nPrivate.\n",
     "docs/sec/SEC-002-secret-plan/README.md": "# SEC-2 — Secret plan\n\nPrivate.\n",
     "docs/sec/SEC-003-acquisition/README.md": "# SEC-3 — Acquisition\n\nPrivate.\n",
     "docs/bare/BARE-002.md": "# BARE-2 — Tungsten\n\nPrivate.\n",
@@ -143,13 +145,15 @@ ONE_FILE = said(
     "See acquire-initech.md there.", "See acquire-initech there.", "See docs/acquire-initech there.",
     "See rulings.md there.", "See docs/rulings there.", "See `rulings/1`.", "See https://example.invalid/rulings/ there.",
     "See `BARE-002.md`.", "See docs/bare/BARE-002 there.",
-    "See notes.md there.", "See far/ledger.md there.", "See docs/far/ledger.md there.")
+    "See notes.md there.", "See far/ledger.md there.", "See docs/far/ledger.md there.",
+    "See far/ledger there.", "See `far/ledger`.", "See https://example.invalid/far/ledger/ there.")
 RECORDED = said(
     EVERY, "the path a Ledger row records of an Entry removed, retired or moved, and the path it has now",
     "See 005-close-lisbon.md there.", "See 006-sell-porto.md there.", "See 007-buy-vigo.md there.",
     "See 007-buy-coruna.md there.")
-ANCHORS = said(EVERY, "a withheld section's slug just after a #", "See `#hidden-terms` there.",
-               "See https://example.invalid/page#hidden-terms there.")
+ANCHORS = said(EVERY, "a withheld section's slug just after a #, Tessera's and GitHub's", "See `#hidden-terms` there.",
+               "See https://example.invalid/page#hidden-terms there.", "See `#decision-d-achat` there.",
+               "See `#décision-dachat` there.", "See https://example.invalid/page#d%C3%A9cision-dachat there.")
 WORDS = said(
     REDACT, "a withheld Address, name or title, however its words are parted",
     "See `PRIV-1`.", "See `PRIV-001`.", "See `priv-1`.", "See `PRIV-<b>1</b>`.", "See PRIV&#45;1 there.",
@@ -161,9 +165,11 @@ WORDS = said(
     "The `Iron Strongroom` is what we called it.",
     "We Acquire Initech soon.", "See `Acquire Initech`.", "See `acquire-initech-old`.",
     "It says See the plan of it.", "It says `See [the plan](https://example.invalid/x)`.", "It is at `#see-the-plan`.",
-    "The Close Lisbon matter is over.", "The Sell Porto matter is over.")
+    "The Close Lisbon matter is over.", "The Sell Porto matter is over.",
+    "A Clôture d'usine was told.", "See `cloture-d-usine`.", "See `clôture-dusine`.", "It is at `#clôture-dusine`.",
+    "See `falcon-wing-team`.")
 """`acquire-initech-old` holds the title's slug, which no `-` after it ends, and is no page of `docs/acquire-initech.md`,
-which one does."""
+which one does. `falcon-wing-team` is no name, since a name keeps its case, and holds the slug of `Falcon Wing`."""
 TIED = said(REDACT, "a longer name a - or a _ makes, in which redact finds the title's slug",
             "See old-001-acquire-initech.md there.", "See draft_001-acquire-initech.md there.",
             "See 001-acquire-initech-old there.")
@@ -176,15 +182,19 @@ EXPORTS = [
     *said(NONE, "encoded text", "![x](data:text/plain;base64,RmFsY29uIFdpbmc=)"),
     *said(NONE, "the configuration file's path", "See `.tessera/registries.toml`."),
     *said(NONE, "a longer path that a shown file has", "See docs/notes.md there."),
-    *said(NONE, "a last name that a shown file has too", "See ledger.md there.", "See near/ledger.md there."),
+    *said(NONE, "a last name that a shown file has too", "See ledger.md there.", "See near/ledger.md there.",
+          "See near/ledger there.", "See pub/ledger there."),
+    *said(NONE, "a page of one word whose folder no slash parts from it", "See far-ledger there.", "See `far_ledger`."),
     *said(REDACT, "an Address alone in code is a word, where the file is its Address", "See `BARE-002`."),
     *said(NONE, "a title of one word", "The Wedgewood matter is over."),
     *said(NONE, "a name in another case", "A falcon wing is a wing.", "The vault is shut."),
     *said(NONE, "a title that a shown node has too", "This is a Public decision of ours."),
-    *said(NONE, "a longer name that is shown", "Ask the Falcon Wing Team of it.", "Ask `Falcon Wing Team` of it."),
+    *said(NONE, "a longer name that is shown", "Ask the Falcon Wing Team of it.", "Ask `Falcon Wing Team` of it.",
+          "Ask `Falcon-Wing-Team` of it."),
     *said(NONE, "another repository's Address", f"See `lib{SEP}PRIV-1`."),
     *said(NONE, "a longer number, a longer word", "See `PRIV-10`, `XPRIV-1` and `Vaults`."),
-    *said(REDACT, "a slug of a withheld section that no # leads is its title's, a word", "See `hidden-terms`."),
+    *said(REDACT, "a slug of a withheld section that no # leads is its title's, a word", "See `hidden-terms`.",
+          "See `décision-dachat`."),
 ]
 CATALOGUE = (*PATHS, *FOLDER_NAMES, *ONE_FILE, *RECORDED, *ANCHORS, *WORDS, *TIED, *EXPORTS)
 FIRST = 10

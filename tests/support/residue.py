@@ -115,14 +115,14 @@ def readings(string: Traced) -> tuple[Reading, Reading, Reading]:
 class Thing:
     """One way a withheld node is looked for: `kind` (`path`, `page`, `anchor`, `address`, `name`, `title` or `slug`),
     the `node` it tells of, `written`, how the repository writes it, and its `words`. `blank`: its path holds a blank.
-    `slashed`: a hit only beside a `/`. `inside`: the longer shown things in whose place it is no hit."""
+    `slashed`: a hit only with a `/` just before or after its last words, as many as this. `inside`: the longer shown things in whose place it is no hit."""
 
     kind: str
     node: str
     written: str
     words: tuple[str, ...]
     blank: bool = False
-    slashed: bool = False
+    slashed: int = 0
     inside: tuple[Thing, ...] = ()
 
 
@@ -155,7 +155,7 @@ def stands(thing: Thing, reading: Reading, scope: str = "") -> Iterator[tuple[in
             continue
         if thing.kind == "anchor" and not before.endswith("#"):
             continue
-        if thing.slashed and not (before.endswith("/") or after.startswith("/")):
+        if thing.slashed and not ([before, *gaps][size - thing.slashed].endswith("/") or after.startswith("/")):
             continue
         if thing.kind == "address" and before.endswith("::"):
             owner = re.search(r"([\w.-]+)::$", text[:found[at].start])
@@ -169,6 +169,10 @@ def stands(thing: Thing, reading: Reading, scope: str = "") -> Iterator[tuple[in
 @functools.cache
 def spelled(text: str) -> tuple[str, ...]:
     return tuple(word.text for word in words(decoded(Traced.of(text))).words)
+
+
+def blank(path: str) -> bool:
+    return re.search(r"\s", path) is not None
 
 
 def tails(path: str) -> list[str]:
@@ -199,10 +203,10 @@ def path_things(node: str, path: str, shown: set[str], prefixes: set[str], files
     out = []
     if name != "README.md" or not folder:
         tail = next((tail for tail in tails(path) if compared(tail) not in files), None)
-        longer = () if tail else tuple(Thing("path", node, other, key("path", spelled(other)), " " in other)
+        longer = () if tail else tuple(Thing("path", node, other, key("path", spelled(other)), blank(other))
                                        for other in sorted(shown) if compared(path) in every_tail([other]))
         tail = tail or path
-        out.append(Thing("path", node, tail, key("path", spelled(tail)), " " in tail, inside=longer))
+        out.append(Thing("path", node, tail, key("path", spelled(tail)), blank(tail), inside=longer))
     page = folder if name == "README.md" else without_extension(path)
     tail = next((tail for tail in tails(page) if compared(tail) not in pages), None) if page else None
     if tail:
@@ -210,14 +214,18 @@ def path_things(node: str, path: str, shown: set[str], prefixes: set[str], files
         an_address = len(last) >= 2 and last[-1].isdigit() and any(key("path", spelled(prefix)) == key("path", last[:-1])
                                                                    for prefix in prefixes)
         telling = len(last) >= 2 and any(not word.isdigit() for word in last) and not an_address
-        out.append(Thing("page", node, tail, key("page", spelled(tail)), " " in tail, slashed=not telling))
+        out.append(Thing("page", node, tail, key("page", spelled(tail)), blank(tail), slashed=0 if telling else len(last)))
     return out
 
 
-def slug(found: Iterable[str]) -> tuple[str, ...]:
-    """The words of a title's slug: lower case, each letter without its accent."""
-    return tuple("".join(char for char in unicodedata.normalize("NFKD", word) if not unicodedata.combining(char)
-                         ).casefold() for word in found)
+def slugs(title_read: Reading) -> set[tuple[str, ...]]:
+    """The words of the two slugs of one reading of a title: Tessera's (UGD-8.1.2), in which every word is lower case
+    and each letter without its accent; and the anchor GitHub gives a heading (ADR-8.2), in which each blank is a `-`
+    and any other character but a letter, a digit, a `-` and a `_` is dropped, so that two words it parted are one."""
+    plain = "".join(char for char in unicodedata.normalize("NFKD", title_read.string.text)
+                    if not unicodedata.combining(char))
+    hosted = re.sub(r"[^\w\- ]", "", title_read.string.text.strip().lower()).replace(" ", "-")
+    return {key("slug", spelled(plain)), key("slug", spelled(hosted))} - {()}
 
 
 HEADING = re.compile(r"^#+ +(.*?)(?: +\{#[^}]*\})?$", re.MULTILINE)
@@ -275,6 +283,8 @@ class Viewed:
         prefixes = {kind["prefix"] for kind in self.graph["kinds"]}
         shown_titles = {tuple(word.text for word in one.words) for address in self.shown
                         for one in readings(Traced.of(title(self.nodes[address])))}
+        shown_slugs = {one for address in self.shown for read in readings(Traced.of(title(self.nodes[address])))
+                       for one in slugs(read)}
         shown_names = tuple(Thing("name", address, name, spelled(name)) for address in self.shown
                             for name in self.names.get(address, []))
         out: list[Thing] = []
@@ -282,20 +292,22 @@ class Viewed:
             section = node["parent"] is not None
             if address in self.shown or section and self.root(address) not in self.shown:
                 continue
-            read = {tuple(word.text for word in one.words) for one in readings(Traced.of(title(node)))} - {()}
+            read: dict[tuple[str, ...], set[tuple[str, ...]]] = {}
+            for one in readings(Traced.of(title(node))):
+                if one.words:
+                    read.setdefault(tuple(word.text for word in one.words), set()).update(slugs(one))
             if section:
-                slugs = {slug(tuple(word.text for word in one.words)) for shown in self.shown
-                         for one in readings(Traced.of(title(self.nodes[shown])))}
-                out += [Thing("anchor", address, title(node), slug(one)) for one in read if slug(one) not in slugs]
+                out += [Thing("anchor", address, title(node), one)
+                        for one in sorted(set().union(*read.values()) - shown_slugs)]
             else:
                 out += [thing for path in sorted(self.paths(address) - shown_paths)
                         for thing in path_things(address, path, shown_paths, prefixes, files, pages)]
             out.append(Thing("address", address, address, key("address", spelled(address))))
             for name in self.names.get(address, []):
                 out.append(Thing("name", address, name, spelled(name), inside=shown_names))
-            for one in sorted(it for it in read - shown_titles if len(it) >= 2):
-                out += [Thing("title", address, title(node), one, inside=shown_names),
-                        Thing("slug", address, title(node), slug(one), inside=shown_names)]
+            for one in sorted(it for it in read.keys() - shown_titles if len(it) >= 2):
+                out.append(Thing("title", address, title(node), one, inside=shown_names))
+                out += [Thing("slug", address, title(node), it, inside=shown_names) for it in sorted(read[one])]
         return out
 
     # -- the cut --------------------------------------------------------------------------------------------------
