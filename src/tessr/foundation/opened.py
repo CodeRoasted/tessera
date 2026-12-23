@@ -7,7 +7,7 @@ from __future__ import annotations
 import errno
 import os
 import stat
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from types import TracebackType
 
@@ -231,6 +231,20 @@ def spot(path: str | os.PathLike[str], make: Callable[[str, int, str, Folder], N
         os.close(fd)
         raise
     return Spot(whole, parts[-1], fd, root)
+
+
+def refuse_linked(paths: Iterable[Path]) -> None:
+    """Root's command is refused where a link stands at one of `paths`, files that it will write, or at a folder on the way
+    to one: called before a number is granted for it. Any other account's opens none."""
+    if not is_root():
+        return
+    for path in paths:
+        try:
+            with spot(path) as at:
+                if is_link(at.name, at.folder):
+                    raise _linked(at.path, "file")
+        except FileNotFoundError:
+            continue
 
 
 def _down(name: str, folder: int, path: str, root: Folder, make: Callable[[str, int, str, Folder], None] | None) -> int:

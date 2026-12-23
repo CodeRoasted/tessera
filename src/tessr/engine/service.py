@@ -61,7 +61,7 @@ from ..foundation import gitio, wire
 from ..foundation import objectview
 from ..foundation.gitio import Git, Memo, failed
 from ..foundation import trust
-from ..foundation.opened import is_root, make_folder, reach
+from ..foundation.opened import is_root, make_folder, reach, refuse_linked
 from ..foundation.runtime import Runtime, Unwritten, leads_to_file, remove, remove_folder, said, write_atomic
 from ..foundation.runtime import rewrite as rewrite_file
 from ..foundation.runtime import write_new as _write_new
@@ -4622,6 +4622,7 @@ class Service:
                         self._check_title(reg, requests[index].title)
                         self._check_count(reg, groups.get(request.registry, []) + members[:count])
                         if reg.is_file:
+                            refuse_linked([self.worktree / reg.path])
                             renders[reg.key] = self._check_row(reg, requests[index].title,
                                                                planned.setdefault(reg.key, set()))
                 except TesseraError:
@@ -5062,6 +5063,7 @@ class Service:
                                     dates={number: day}, names=bound, author=author)
             return built, (number, built.commit)
 
+        refuse_linked([self.worktree / target])
         (number, commit), _ = allocator.write({registry.key: compute}, heads)[registry.key]
         entry_id = registry.entry_id(number)
         try:
@@ -5424,6 +5426,10 @@ class Service:
             unportable_error = _unportable_error(reg, path)
             if unportable_error is not None:
                 return unportable_error
+            try:
+                refuse_linked([self.worktree / path])
+            except TesseraError as linked:
+                return linked
             others = tracked.matching(path)
             if others:
                 return fail("E-MINT-EXISTS", path, "a tracked file holds the entry path under case folding and NFC",
@@ -6314,6 +6320,10 @@ class Service:
         if any(grant.lines for items in grants.values() for grant in items) or consumed:
             paths.add(movesfile.MOVES_FILE)
         tree.rewritable(sorted(paths, key=lambda path: path.encode("utf-8", "surrogateescape")))
+        paths.update(layout.final_path(grant, number) for key, items in grants.items()
+                     for grant, (_, number, _) in zip(items, finals[key])
+                     if grant.kind == movesfile.DRAFT and not grant.registry.is_file)
+        refuse_linked(self.worktree / path for path in sorted(paths))
         layout.edits, layout.stale = edits, stale
         return layout
 
