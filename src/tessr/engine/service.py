@@ -1455,11 +1455,15 @@ def _numbered(allocator: Allocator, registry: Registry, grants: list[_Grant], he
     stated, counter, landed = _claimed(grants), allocator.counter(registry, head), allocator.landings.of(registry.key)
     above = landed.above(counter) if landed is not None else None
     numbers = following(above if above in stated else counter, stated | registry.reused_numbers)
-    out = []
+    kept, out = allocator.kept(head), []
     for grant in grants:
         recorded = drafts.given(head, grant.name, None, registry.declared_form) if grant.kind == movesfile.DRAFT else None
         if recorded is not None:
             out.append((recorded, parse_address(recorded).number, False))
+            continue
+        if grant.kind == movesfile.ADOPT and grant.candidate.locator in kept:
+            number = kept[grant.candidate.locator]
+            out.append((registry.entry_id(number), number, False))
             continue
         if grant.candidate is not None and grant.candidate.number is not None:
             number = grant.candidate.number
@@ -5679,8 +5683,12 @@ class Service:
 
         def compute(head: ledger.LedgerHead) -> tuple[ledger.BuiltCommit, tuple[list[int], str]]:
             rows, counter, dates, bound, adopted, op, message = list(head.rows), head.counter, {}, [], [], "", ""
+            kept = allocator.kept(head)
             granted_numbers, fresh = [], allocator.numbers(registry, head)
             for member, row, unbound, number in bindings:
+                if number is None and f"{REGISTRIES_FILE}#{row.registry}" in kept:
+                    granted_numbers.append(kept[f"{REGISTRIES_FILE}#{row.registry}"])
+                    continue
                 refused = naming_rows.taken_refusal(registry, head, unbound, number, judging.slugs, default)
                 if refused is not None:
                     raise TesseraError(refused)
@@ -7862,19 +7870,23 @@ class Service:
     @staticmethod
     def _adoption_commit(allocator: Allocator, registry: Registry, plan: adoption.AdoptionPlan, day: str,
                          drafted: dict[str, str], head: ledger.LedgerHead
-                         ) -> tuple[ledger.BuiltCommit, tuple[list[ledger.Row], str, int]]:
+                         ) -> tuple[ledger.BuiltCommit | None, tuple[list[ledger.Row], str, int]]:
         """The commit adopting `plan`'s candidates of `registry` on `head` (`_record_adoption`): their rows, assigned
         on that head, a drafted adoption's grant recorded in the `map` (`drafted`, its Provisional id by locator); and
         the rows, the head and the counter they were counted from. The floor is read on each attempt, as the counter is."""
-        held = allocator.floors(allocator.listed()).get(registry.prefix)
+        held, kept = allocator.floors(allocator.listed()).get(registry.prefix), allocator.kept(head)
+        plan = replace(plan, candidates=[candidate for candidate in plan.candidates if candidate.locator not in kept])
         rows = plan.assign(head, allocator.counter(registry, head), held.counter if held is not None else None)
+        given = sorted([*rows, *(row for row in head.rows if row.number in kept.values())], key=lambda row: row.number)
+        if not rows:
+            return None, (given, head.commit, allocator.counter(registry, head))
         numbers = [row.number for row in rows]
         granted = tuple((drafted[row.locator], registry.entry_id(row.number)) for row in rows if row.locator in drafted)
         built = allocator.child(head, max([head.counter, *numbers]), ledger.with_rows(head, rows),
                                 ledger.adopt_op(numbers), f"Adopt {len(rows)} in {registry.key}\n",
                                 dates={number: day for number in numbers}, drafts=(*head.drafts, *granted) if granted else None,
                                 claimed=plan.claimed, taken=partial(plan.refused_place, head))
-        return built, (rows, head.commit, allocator.counter(registry, head))
+        return built, (given, head.commit, allocator.counter(registry, head))
 
     def _planned_start(self, state: DesiredState, keys: list[str]) -> None:
         """Refuse a plan that writes in the ledgers `keys` where its command is refused for want of a word

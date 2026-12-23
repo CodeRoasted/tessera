@@ -1464,6 +1464,12 @@ def cleared_at(git: Git, remote: str) -> Cleared | None:
     return read_cleared(git, commit) if commit is not None else None
 
 
+def deleted_heads(key: str, floors: Iterable[Floor], cleared: Cleared | None) -> list[str]:
+    """Every head of the Ledger `key` that a purge recorded by one of `floors`, or the clear's witness, lists as deleted."""
+    return [*(head for floor in floors for registry, head, _, _ in floor.purged if registry == key),
+            *(head for name, head in (cleared.deleted if cleared is not None else ()) if name == ledger_ref(key))]
+
+
 def fetched_counters(git: Git, listed: dict[str, str], prefix: str, behind: Callable[[str], bool]) -> list[int]:
     """The counters that the floors of `prefix` and the witnesses in this clone's view of each remote record, of the refs
     `listed`, as the horizon reads them: what a clone in Local mode counts from beside its own (ADR-13.2)."""
