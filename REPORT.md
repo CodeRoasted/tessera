@@ -6,6 +6,10 @@ repositories with a local bare remote, on the build of `eac7a81f`. No product co
 "R1" is the report of `kb-contradiction-audit`, "R2" the report of `tessr-user-guide-test`. In the "How" column, "ran"
 means I ran the command and read its output, and "read" means I read both texts.
 
+Pull request #389 has landed the first five commits of this branch, up to `c7ca86e6`, and removed this report from
+`main`. What is left to land is the ADR-34 decision of section 2: ADR-34 and UGD-17.6.1. Merged with `main` at
+`1c8aa0b8`, it passes `tessr check --tree HEAD` with 0 findings; the one conflict is this file, which `main` deleted.
+
 ## 1. The four that can hurt a user
 
 | Source | How | Correction |
