@@ -14,7 +14,8 @@ from pathlib import Path
 import pytest
 
 from support.drafts import DRAFTS_REGISTRIES, FILES
-from support.failingwrites import APPEAR, FOREIGN, HALF, PUBLISH, SHORT, SYNC, TORN, WRITE, FailingWrites, files
+from support.failingwrites import (APPEAR, FOREIGN, HALF, PUBLISH, SHORT, SYNC, TORN, WRITE, FailingWrites, files,
+                                   temporary, whole)
 from support.world import ask_to_stop, write_lf
 from tessr.doors.client import Client
 
@@ -101,8 +102,9 @@ def state(repo: Path) -> dict[str, bytes]:
             if path.is_file() and path.relative_to(runtime).parts[0] != "index"}
 
 
-def temporary(*trees: dict[str, bytes]) -> list[str]:
-    return [path for tree in trees for path in tree if path.endswith(".tmp")]
+def left(tree: dict[str, bytes]) -> list[str]:
+    """The temporary files of `tree`."""
+    return [path for path in tree if temporary(path)]
 
 
 def drawn(text: str) -> str:
@@ -143,9 +145,9 @@ def test_a_step_that_fails_leaves_the_old_bytes_and_no_temporary_file(world, fau
         found = [] if fired else [f"the command makes no such step: {faults.steps()}"]
         if failed.code == 0:
             found.append("exit 0")
-        if {path: data for path, data in after.items() if name in path and not path.endswith(".tmp")} != before:
+        if {path: data for path, data in whole(after).items() if name in path} != before:
             found.append("the file holds neither its old bytes nor nothing")
-        found += [f"{path} is left" for path in temporary(after)]
+        found += [f"{path} is left" for path in left(after)]
         wrong += [f"{fault} at the {step}: {item}" for item in found]
         ask_to_stop(Client(repo))
     assert not wrong, "\n".join(wrong)
@@ -159,7 +161,7 @@ def test_a_process_ended_in_the_middle_of_a_write_leaves_no_cut_document(world, 
         before = {path: data for path, data in files(repo).items() if name in path}
         faults.arm(repo, TORN, WRITE, name=name, lasting=False)
         assert world.tessr(repo, *argv, env=faults.env).code != 0 and faults.fired()
-        after = {path: data for path, data in files(repo).items() if name in path and not path.endswith(".tmp")}
+        after = {path: data for path, data in whole(files(repo)).items() if name in path}
         if {path: data for path, data in after.items() if data} != before:
             wrong.append(f"{command}: {({path: len(data) for path, data in after.items()})}")
     assert not wrong, wrong
@@ -189,7 +191,7 @@ def test_a_new_file_never_replaces_one_that_appeared_at_any_step(world, faults, 
         else:
             assert minted.code == 0 and "Cache reads" in held, (at, minted.out, held)
         assert at > 0 or held == FOREIGN, "the control: a file there before the first step is kept"
-        assert temporary(files(repo)) == [], at
+        assert left(files(repo)) == [], at
         at += 1
     assert at > 1, faults.steps()
 
@@ -256,4 +258,4 @@ def judged(fault: str, result, before: bytes | None, after: dict[str, bytes], na
     keeps the bytes it had, or stays absent. No temporary file is left."""
     assert (result.code == 0) == (fault == SHORT), (result.code, after.get(name))
     assert fault == SHORT or after.get(name) == before, after.get(name)
-    assert temporary(after) == []
+    assert left(after) == []

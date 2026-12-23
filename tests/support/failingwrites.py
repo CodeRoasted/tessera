@@ -275,9 +275,16 @@ def files(tree: Path) -> dict[str, bytes]:
             if path.is_file() and path.relative_to(tree).parts[0] != ".git"}
 
 
+def temporary(path: str) -> bool:
+    """Whether `path` is a write's temporary file, whatever helper names it: it ends in `.tmp`, or it is a hidden file
+    other than the `.gitattributes` Tessera writes."""
+    name = path.rsplit("/", 1)[-1]
+    return name.endswith(".tmp") or name.startswith(".") and name != ".gitattributes"
+
+
 def whole(tree: dict[str, bytes]) -> dict[str, bytes]:
-    """`files` less the temporary ones, which end in `.tmp`."""
-    return {path: data for path, data in tree.items() if not path.endswith(".tmp")}
+    """`files` less the temporary ones."""
+    return {path: data for path, data in tree.items() if not temporary(path)}
 
 
 def refuse_writes(monkeypatch, name: str) -> None:
