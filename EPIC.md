@@ -50,12 +50,13 @@ Found by its judge on `heph/schema-upgrade`, with commands; scripts in the conta
 | | Defect | State |
 |---|---|---|
 | 1 | Three `next:` lines held a command in prose | repaired upstream, f14a5a71 |
-| 2 | **Blocking.** Under `enforce = "new"`, an old entry that grew over a cap: `check` offers "raise max_lines", refused `E-CHECK-BUMP`, whose `next:` leads back: a loop | contract being written |
+| 2 | **Blocking.** Under `enforce = "new"`, an old entry that grew over a cap: `check` offers "raise max_lines", refused `E-CHECK-BUMP`, whose `next:` leads back: a loop | contract written (`epic/check--upgrade-contract` 99f00f2e), with a reviewer and a tester |
 | 3 | After a bump that landed with a defect, its repair is refused on a file the configuration excludes | red tests written; being built |
 | 4 | `tessr setup clear` begun with dev6: after the upgrade, its plan leaves out in silence the deletion of the shared Ledger | red tests written; being built |
 | 5 | `tests/fixtures/schema_upgrade/scopes.tar.gz` holds a CR byte (AC-186) | repaired upstream, 748d3439: the archive is base64 text, with no CR byte in the directory |
-| 6 | `tessr draft stop --plan` does not wait while the bump waits: exit 0, "holds no line drafting", over two drafts (RUL-208.4) | reproduced on f14a5a71; contract being written |
-| 7 | Findings and a notice offer `sync --plan`, `adopt`, `relink` or `retire`, each refused while the bump waits | reproduced on f14a5a71; a detour, no loop: seven red repositories landed the bump. May follow dev7 if it is not a small change |
+| 6 | `tessr draft stop --plan` does not wait while the bump waits: exit 0, "holds no line drafting", over two drafts (RUL-208.4) | contract written, with a tester |
+| 7 | Findings and a notice offer `sync --plan`, `adopt`, `relink` or `retire`, each refused while the bump waits | a detour, no loop. Ruled as a criterion of its own, AC-draft-1d70a7-1, decided and not built: after dev7 |
+| 8 | With the bump committed on its branch, `tessr init` prints `next: set schema = 15`, which the file already holds | reproduced by the designer; contract written, with a tester |
 
 ## Piece 2: what its judge has found so far
 
