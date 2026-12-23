@@ -993,7 +993,7 @@ class Waiting(TesseraError):
     their numbers are taken."""
 
     def __init__(self, refused: TesseraError, keys: list[str], question: str | None = None):
-        super().__init__(refused.diagnostics)
+        super().__init__(refused.diagnostics if refused.is_list else refused.diagnostics[0])
         self.keys, self.question = keys, question
 
     def asked(self) -> dict[str, list[str]]:

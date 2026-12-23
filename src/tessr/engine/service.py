@@ -7754,7 +7754,8 @@ class Service:
         `"at": "creation"`, or `"at": "convergence"` for one of `converged`, a Ledger that had granted no number
         whose projection this convergence wrote (ADR-8.2), a registry with no assignment of its own included. On a plan, an assignment
         stating a number above the counter of this clone's ledger view carries `"above_view"`, that counter: the plan
-        never fetches, so it cannot tell a number granted since from one written by hand (AC-219). An
+        never fetches, so it cannot tell a number granted since from one written by hand (AC-219), and it refuses none
+        below a number that landed, but in Local mode. An
         assignment whose name is dated carries `"dated": true`: its name states no number (ADR-4.2, ADR-5.2); one whose
         name states an id of another numbering carries it, `"states"` (`adoption.states_foreign`, ADR-5.2). A report
         whose acts move the counter past numbers no row holds lists them under `"skipped"` (`converge.skipped_json`,
@@ -7796,7 +7797,7 @@ class Service:
                 held = allocator.floors(allocator.listed()).get(registry.prefix)
                 rows = plan.assign(heads[key], allocator.counter(registry, heads[key]),
                                    held.counter if held is not None else None)
-                refused = None if self._drafting() is not None else allocator.landed_refusal(
+                refused = None if self._drafting() is not None or not state.local_mode else allocator.landed_refusal(
                     key, heads[key], Given({row.number: row.locator for row in rows}, plan.claimed))
                 if refused is not None:
                     raise refused
