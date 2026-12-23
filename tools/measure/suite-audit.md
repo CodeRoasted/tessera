@@ -36,6 +36,12 @@ engine writes the files, so the engine would have to give the capability up.
 For `test_cli_usage.py::test_a_color_argparse_did_not_take_leaves_auto`, a planted fault survived. It changes the branch
 of a line that names no command, which none of its four cases seems to reach. Whether another test holds it is open.
 
+### Found last, not proved
+
+`test_purge.py::test_ac130_explicit_no_other_verb_purges` runs verbs on a Registry `dec` that its fixture does not
+declare: at least ten of them are refused before they do anything, and the test reads no result. No fault was planted.
+The commands that the pass met as refused and unread are otherwise of tests about a failing check or a refusal.
+
 ## Candidates that are sound
 
 The reader's 17 strong candidates were read one by one, and 8 of the 18 tests that only compare two answers. Seven
@@ -60,8 +66,8 @@ entries, and both are empty in this repository. Its other assertions run.
 
 ## Time
 
-The record covers the 9,651 tests of the fast half, taken under a load of 12 to 22 on 4 cores by two runs. Only the shares mean
-something. The 50 dearest tests take 13% of the test time, the 200 dearest 25%, the 1,000 dearest 55%.
+The record (`hits/times`) names 9,675 tests and 66,569 s, taken under a load of 12 to 22 on 4 cores by two runs. Only
+the shares mean something. The 50 dearest tests take 13% of the test time, the 200 dearest 25%, the 1,000 dearest 55%.
 
 | Share | Test | What makes it dear |
 |---|---|---|
@@ -73,7 +79,20 @@ something. The 50 dearest tests take 13% of the test time, the 200 dearest 25%, 
 | 0.3% | `test_index_cache.py::test_ac197_answers_identical_...` | 150 processes: each command asked twice, under two budgets |
 | 0.3% | `test_allocator_concurrency.py::test_ac8_...` | 1,000 mints, stated by AC-8 |
 
-`python3 tools/measure/suite_seconds.py <hits> --top 50` prints the whole tables, by file and by criterion too.
+| Share | Tests | File |
+|---|---|---|
+| 3.5% | 111 | `system/test_guide_replay.py` |
+| 3.4% | 44 | `citations/test_scopes_names.py` |
+| 2.8% | 4 | `registries/test_index_history.py` |
+| 2.4% | 62 | `engine/test_service_warm_graph.py` |
+| 1.9% | 27 | `doors/test_cli_system_graph.py` |
+| 1.9% | 56 | `registries/test_drafted_agent.py` |
+| 1.8% | 32 | `citations/test_scopes.py` |
+| 1.7% | 8 | `registries/test_allocator_concurrency.py` |
+
+By criterion: AC-434 2.0%, AC-586 1.8%, AC-225 1.8%, AC-323 1.6%, AC-473 1.5%, AC-536 1.2%, AC-421 1.2%, AC-130 1.1%,
+AC-354 1.1%. Tests that name no criterion take 14.6%, 2,312 tests. `python3 tools/measure/suite_seconds.py <hits>
+--top 50` prints the whole tables, the 50 dearest tests with them.
 
 The larger cost is spread: a builder that makes a remote and its clones through 10 to 30 commands, once for each test.
 The bound is (tests - 1) × the cheapest test that calls the builder.
@@ -108,16 +127,29 @@ the other, on the loaded machine. CPU is that of the test process and the comman
 | 6 | `poll.diff`: wait until no engine runs, for 2 s at most | 22.6 → 20.1; 21.7 → 18.5 s | same | yes | low |
 
 A copied scene saved 18, 14, 14, 6 and 6 s of loaded test time for each test after the first. Over the 81 tests that
-call the five builders, with one build a worker, that is about 700 s of 64,000 s, 1.1% (computed, not run).
+call the five builders, with one build a worker, that is about 700 s of 66,569 s, 1.1% (computed, not run).
 
 Tried and not proposed: a cheaper `git` shim for `test_engine_reader.py` (99 → 94 s, one run, within the noise), and a
 scene for `ids_world` (29 → 28 s). A copied `seeded_remote` was written and not run.
+
+### The balance
+
+| What | Seconds of the record | How it is known |
+|---|---|---|
+| `facts.diff` | -870 of 1,199 | the trial's share, 73%, applied to the record |
+| `ac43.diff` | -120 of 315 | the trial's share, 39% |
+| `ac74.diff`, `census.diff`, `poll.diff` | -26, -9, -3 | the trials' shares, 33%, 42% and 13% |
+| `scene.diff` | -700 | computed from the trials of 3 tests a builder; not run whole |
+| The repairs of this audit | about +1 to 2 | AC-37's test plans one migration more; the others start no command more |
+
+That is about 1,030 s, 1.5%, measured by share, and 700 s, 1.1%, computed. Nothing of it is applied. The seconds of the
+epic's other new tests are not in the record, which was taken on main, so they are not counted here.
 
 ## For the owner
 
 | Question | Recommendation |
 |---|---|
-| `test_index_history.py` reads the whole history, 2.9% of the test time, and grows with each commit. Bound it to the last N versions plus a sample of the older ones? | Apply `facts.diff` first; then decide on a bound, since it does weaken the test |
+| `test_index_history.py` reads the whole history, 2.8% of the test time, and grows with each commit. Bound it to the last N versions plus a sample of the older ones? | Apply `facts.diff` first; then decide on a bound, since it does weaken the test |
 | AC-249's loop calls `capacity()` for every limit from 1,025 to 4,096, where the budget is 1,024 each time. Try one limit in ten there? | Yes, once the criterion says so: three quarters of its loop is that range |
 | AC-244's flood lasts 120 s of real time. Shorten the minute in the engine under test? | No: the criterion states the minute |
 
@@ -128,8 +160,8 @@ pair was tried with faults, so this is a reading and not a proof.
 ## Not done
 
 - The probe ran 158 test functions (746 tests), those with a suspect loop, and not the suite. The pass over the
-  refused commands had met 35 tests of 190. Both passes were started again on 2026-12-23 at 20:55 UTC, the probe over
-  the whole fast half: their findings are not in this file.
-- The slow half of the suite is in no time record.
+  refused commands met 105 tests of 190, then was stopped. Both tools go on from where they stopped.
+- The slow half was not studied.
 - In the probe's run `test_ac245_a_flood_of_2000_...` failed: a status took 2.0 s, over its bound of 2 s, at a load
-  above 14. It is a test bound to the clock.
+  above 14. In the second pass `test_ac287_offline_gives_up_within_the_deadline` failed the same way, 6.1 s for 6 s.
+  Both are tests bound to the clock.
