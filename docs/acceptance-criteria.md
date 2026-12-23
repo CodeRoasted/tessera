@@ -15313,12 +15313,26 @@ an older commit. The wanted ones come from a clone that holds every object.
   with a repository that holds the object in the place that the line says; for an empty file of an object; for a lost
   tree whose failure names only its commit; in a Scope's store; for each ref above; and for the commit hook, which then
   says what it said before the loss. The clone's configuration is the same bytes as before.
-- **A damaged pack is repaired in one turn.** It is the only one of a clone that has a commit of its own, which no
-  remote holds. It is damaged near its start, in its middle and near its end, each time outside the objects of that
-  commit, then cut to two thirds, then changed in its last bytes. Its index is left empty, then damaged near its end.
-  The wanted answers follow one `next:`, from `origin`, and from a repository in the place that the line says. With no
-  repository, every object that git could still read after the damage is in the store, those of the commit that no
-  remote holds included. Where the pack was cut, every object before the cut is.
+- **A damaged pack is repaired in one turn**, by the line of `next:` run as printed. The pack is the only one of a clone
+  that has a linked worktree and `origin`. It is damaged near its start, in its middle and near its end, cut to two
+  thirds, changed in its last bytes, then deleted with its index left. Its index is left empty, damaged in its middle
+  and near its end, then deleted, then left empty with the pack damaged too. The wanted answers follow, and `git fsck`
+  finds no fault. So they do with a path or a URL in the place of `origin`, with `origin` a relative path, in a SHA-256
+  clone, in a shallow one, which stays shallow, and in a `--shared` clone whose lender's pack is damaged, which does not
+  change.
+  - **Commits that were never pushed come through** where git can still read them. The clone has some, and what is
+    damaged is an object that `origin` holds, or the index alone. Each of their objects is then in the store.
+  - **An object that git cannot read and no remote holds** leaves the clone as it was: the line exits with another
+    status than 0, and each file under `objects` holds the same bytes. The line names the page of the guide. Its steps,
+    done as written, end in a clone where `git fsck` finds no fault and each file of the working tree has its bytes.
+  - **An index alone is written again with no fetch**, `origin` being out of reach.
+  - **In a partial clone**, made with `--filter=blob:none` and with `tree:0`, the line moves the pack that has a
+    `.promisor` file, and the wanted answers follow. For a pack that has none, `next:` names the guide alone.
+  - **Stopped at any moment, it loses nothing.** The line is stopped after each of its commands, and killed while it
+    fetches, repacks and moves. The next request's `next:` then repairs the clone. With `origin` out of reach, the line
+    fails, and each file under `objects` holds the same bytes.
+  - **It can be read**: with a clone at `/home/ana/shop`, no command of these is longer than 400 characters, and each
+    is a command of git, `cd`, `mkdir` or `mv`.
 - **A damaged multi-pack-index**, whose second half, then every byte, is zero, is `E-GIT` or changes no answer. Its
   `next:` repairs the clone, whether git names it or not. So it does, in two turns at most, where an object was also
   taken away or left empty, and, with a git that writes them, for a chain of multi-pack-indexes.
