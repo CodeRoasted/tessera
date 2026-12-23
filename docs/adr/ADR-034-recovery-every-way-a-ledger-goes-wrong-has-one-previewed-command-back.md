@@ -295,8 +295,9 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
   `E-ADOPT-FLOOR` and `E-CHECK-LEDGER`, when the floor of the Registry's prefix records a head this clone holds, name
   the same reset first.
 - **A clear prints that reset too**, in the plan of the run that deletes the ledgers, outside its digest, and in its
-  apply, one line per Ledger, before the line `if this clear was a mistake`: `if <branch> declares adr again: git pull
-  <remote> <branch> && tessr ledger reset adr --plan --include <head> --floor <counter>`, the counter being the
+  apply, one line per Ledger that granted a number, before the line `if this clear was a mistake`, since a Ledger that
+  granted none has nothing to put back: `if <branch> declares adr again: git pull <remote> <branch> &&
+  tessr ledger reset adr --plan --include <head> --floor <counter>`, the counter being the
   recorded counter of ADR-13.2.
 - **A clear is put back the same way.** Its witness, `refs/tessera/cleared`, lists each ref it deleted and that
   ref's head (ADR-13.2). The confirmed clear's last lines gain, before its `next:`, `if this clear was a mistake:
