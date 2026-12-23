@@ -709,8 +709,9 @@ User guide gains no chapter for it.
    | a number minted by mistake: `<id> · pending` | `tessr status <registry>` | `tessr retire <id>` |
    | documents adopted under wrong numbers | `tessr status <registry>` | `tessr ledger reset <registry> --plan` |
    | a file tied to the wrong id: `<id> … · bound · <wrong path>` | `tessr status <registry>` | remove the file in one commit, then `tessr relink <id> <right file>` |
-   | `E-ALLOC-REGRESSION`, with a `git push` | any command that writes | that push, as printed |
-   | `E-ALLOC-REGRESSION`, `carries another history` or `not a Tessera ledger commit` | any command that writes | `tessr ledger reset <registry> --plan` |
+   | `E-ALLOC-REGRESSION`, with `tessr system fetch` | a command that reads and did not fetch | that fetch: it answers, or prints one of the next two rows |
+   | `E-ALLOC-REGRESSION`, with a `git push` | any command that fetches | that push, as printed |
+   | `E-ALLOC-REGRESSION`, `carries another history` or `not a Tessera ledger commit` | any command that fetches | `tessr ledger reset <registry> --plan` |
    | `E-ALLOC-PUBLISH` | `tessr setup converge` | `tessr ledger reset <registry> --plan` |
    | `notice[view]: … above this clone's ledger view` | `tessr status` | `tessr system fetch` |
    | `E-ALLOC-MARK` | any command that writes | `tessr system fetch --rebuild-marks` |
@@ -939,8 +940,8 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
   remote, where RUL-188 sets a mint's budget.
 - **The validation is the one writer, in every tree.** `tessr draft stop [--plan | --digest <digest>]` grants the
   tree's drafts, binds its drafted names and successors, records the lines the Default branch holds and, by sync's
-  convergence, creates the Ledger of each Registry the Default branch declares that has none; its plan lists each
-  Ledger it would create, in the words of `tessr setup converge --plan`. It deletes the line if the tree holds one. On
+  convergence, creates the Ledger of each Registry the Default branch declares that has none, where ADR-2.2 creates it with no
+  question; its plan lists each Ledger it would create, in the words of `tessr setup converge --plan`. It deletes the line if the tree holds one. On
   the Default branch's checkout after a landing, it is what records the endings that landed.
   With no line, its line reads `drafting: validated; this repository drafts every act, as policy.draft says`, and
   with nothing to write, `drafting: nothing to validate; this repository drafts every act, as policy.draft says`.

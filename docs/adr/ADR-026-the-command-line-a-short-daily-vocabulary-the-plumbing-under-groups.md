@@ -213,7 +213,10 @@ may filter on and what each filter leaves, with no text.
        newcomer out of the commonest hosted start. **Accepted:** while no ref of the remote is in the clone, each
        command, the commit hook included, makes one network read, and offline it refuses; the state lasts until the
        first push or fetch.
-  3. **Converge** (`tessr setup converge`), its `next:` held back to the end of the chain.
+  3. **Converge** (`tessr setup converge`), its `next:` held back to the end of the chain. Where the remote holds no ref
+     of Tessera's, this step asks at a terminal whether the repository takes its numbers there, and stops the chain
+     with convergence's refusal on any answer but `y`, or with no terminal (ADR-2.2; decided, not built,
+     AC-draft-ac9003-1).
   4. **Hooks** (`tessr setup hooks`): the `pre-commit` and the `pre-merge-commit` hook (section 2.18).
 
   A step already satisfied does nothing and says so, so `tessr init` run twice is harmless. After the last step,
@@ -502,6 +505,12 @@ may filter on and what each filter leaves, with no text.
     `next:` or message depends on whether the ledgers were just fetched rewritten to the after-fetch form, the form
     `--fetched` gives, and the stamp ending ` (fetched by this run)`. Only a fetch that moves a ref judges again.
     The answer is the one the second judgement would give, so equal stamps still mean equal answers.
+  - **A Ledger that the view holds neither at its High-water mark nor after it starts it too**, where rule 1 of ADR-2.2
+    reads nothing (decided, not built; AC-draft-ac9003-2). There is no first judgement to answer then. The fetch brings
+    a head at or after the mark, and the run judges; or it is refused by the mark, and the run ends on its
+    `E-ALLOC-REGRESSION`; or it fails, or the pause holds, and the run ends on the same code, its `next:` `tessr
+    system fetch`. The commit hook fetches there as it does for a Registry with no Ledger. So a Ledger repaired on the
+    remote is read again by the next command, with nothing to run first.
 - **Only a finding that refuses starts it.** A finding the ignore list ignores (ADR-11.2) or `citations.debt`
   holds (section 2.25) starts no fetch, above the view or not: it stops no commit, and it would otherwise fetch
   at every run for as long as it is listed. Its message is its own at the stamp, as any finding's: `<id> is above
@@ -548,7 +557,8 @@ may filter on and what each filter leaves, with no text.
   the deadline passes is not run, and git runs for what remains of the 5 s. When the fetch fails or the deadline
   passes, the run answers the first judgement, with today's `next:` text and an unchanged stamp. A regressed Ledger
   ends the run with `E-ALLOC-REGRESSION`, exit 1, the exit that code has wherever it is raised (UG-20.1): no verdict
-  is given against a Ledger that lost grants.
+  is given against a Ledger that lost grants, by this run or by a later one, since the view keeps what the remote
+  served (ADR-2.2). Such a fetch did not fail, and opens no pause.
 - **A pause after a failure.** After a lazy fetch that fails or passes its deadline, the engine attempts no lazy
   fetch for 60 s. A run in those 60 s answers exactly as a run whose fetch failed: the same output, the same stamp.
   The pause is held in the engine's memory, with no setting, so a stopped engine forgets it. `tessr sync` and `tessr
@@ -2382,6 +2392,9 @@ skip it.
   - The plan ends with the configuration line `tessr setup converge --plan` prints, which says that the working
     tree's configuration differs and takes effect once it lands.
   - With no configuration file, the plan is the draft, as today: the run stops there too.
+  - Where the run would ask whether the remote is where the repository takes its numbers (ADR-2.2), the plan prints
+    that question as `would ask: <the question>`, then the lines of a run answered `y` (decided, not built;
+    AC-draft-ac9003-1).
   - **The test that proves it.** In three states of one fixture (the Global registry declared in the working
     tree; committed and not pushed; landed), `tessr init --plan` then `tessr init`: every line of the run that starts
     `did ` or `wrote ` is in the plan with `would` in its place, in the same order; the plan holds no `would` line
@@ -2701,6 +2714,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   | `E-RETIRE-STATE`, for an Entry the Moves file relinks | the retirement now, the move kept and landed first | section 2.24.2 (RUL-167.2): the refusal stands between two commands the user gave |
   | `E-INIT-ASK` and `E-AGENTS-ASK` | the answer at a terminal, the answer in writing | section 2.24.2 and section 2.24.4: who answers is the owner's choice |
   | `E-ENTRY-UNREGISTERED`, in a Registry holding an unbound Entry whose number the file's name does not state | `tessr relink <id> <path>`, `tessr adopt <path>` | whether the file is that Entry moved or a new document is the writer's knowledge, and each wrong answer is recorded: an Entry bound to another document, whose citations then verify, or one document under two numbers. The commit hook's adoption withholds such a file for the same reason (AC-30) |
+  | `E-ALLOC-ABSENT` with no number landed, and `E-CHECK-LEDGER` in the same state (decided, not built; AC-draft-ac9003-1) | `tessr explain E-ALLOC-ABSENT`, the route to the remote that holds the ledgers; for a Citation, the id corrected, and that page | whether the remote is a copy, or a number was ever taken, is the owner's knowledge; a wrong default starts a second numbering (ADR-2.2) |
   | `E-ENTRY-UNREGISTERED`, a candidate listed in `citations.debt` | `tessr adopt <path> --plan`, the exclusion in `registries.<key>.storage.exclude` | the owner declared the file older material, kept as it is, and whether it is a record is his knowledge; each wrong answer is recorded: a page numbered for good, one retired row; or a record excluded, one line of the configuration's diff (the amendment below) |
 
 - *Amended* (decided and built on 2026-12-01): **`E-ENTRY-UNREGISTERED` of a file listed in

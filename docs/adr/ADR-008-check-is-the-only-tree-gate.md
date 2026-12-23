@@ -787,6 +787,18 @@ with, including on the commits that change the configuration itself.
     fetch neither that Ledger nor a floor of the prefix is known. **What breaks without it:** a declaration over
     a folder whose prose cites an id never granted, the case debt exists for (RUL-168), exits 2 before any debt is
     judged, so neither `tessr init` nor `tessr setup declare` can ask about it, nor the hook accept it as debt.
+  - **No `next:` creates a Ledger that convergence would not create with no question** (decided, not built;
+    AC-draft-ac9003-1). The item that a projection does not decide names `tessr setup converge` only where the table of
+    ADR-2.2 creates the Ledger. Where the remote holds no ref under `refs/tessera/`, the `next:` of an unnumbered
+    file, of unnumbered rows and of a Citation is that table's question, in the words of `E-ALLOC-ABSENT`. Where it
+    holds one, a Citation of a number above the projection's counter takes the `next:` that table gives a Citation. An
+    item whose `next:` names no convergence, such as a number found twice, keeps it. `tessr status`, `resolve` and
+    `brief` give the same line. A projection that decides everything is still used: each of its verdicts is one the
+    files alone support, and it writes nothing. **What breaks if this is wrong:** a reader of a copy runs the `next:`
+    of a check as printed, and the copy starts to grant the numbers that its upstream grants.
+  - **A mark is never projected over** (decided, not built; AC-draft-ac9003-2). A Registry whose Ledger is absent and
+    whose head this clone saw is no Registry before its first convergence: the read is refused `E-ALLOC-REGRESSION`
+    (ADR-2.2). Projected, a retired Entry reads as bound, since no file says that it was retired.
   - *Amended* on 2026-12-07 (to sign; not built): **a run's own fetch shows the ledgers were fetched.** From the
     adoption of a public proposals repository on 2026-12-07, whose one Registry was declared and landed before any
     Ledger existed: `tessr check` fetched the ledgers itself (its stamp `ledgers <12 hex> (fetched by this run)`),
@@ -1101,8 +1113,9 @@ with, including on the commits that change the configuration itself.
 - **The hook is bypassable**; CI runs the same `check` where it cannot be skipped.
 - **A declaration no longer reds the default branch**: an empty Registry is judged as its initialisation
   with nothing adopted, and a declaration over numbered files as its initialisation adopting them; the first side effect
-  on any clone then writes the Ledger. Stated limits: a repository's first Registry has no other Ledger to
-  show the fetch, so its first declaration exits 2 until `tessr setup converge` runs; the projection of the
+  on any clone then writes the Ledger, where ADR-2.2 asks nothing first. Stated limits: a repository's first
+  Registry has no other Ledger to show the fetch, so its first declaration exits 2 until its first Ledger is started
+  (ADR-2.2); the projection of the
   default branch's commit is exactly the first Ledger commit convergence writes, since that adoption
   reads the same commit (ADR-5); a clone whose last
   fetch predates the convergence that created the Ledger can read green where the real Ledger disagrees,
