@@ -15143,7 +15143,7 @@ document whole and closes it.
   `docs/adr`, in name order and starting again at the first, and one of the three is asked. The engine at rest, its
   resident memory (`VmRSS`) is at most 256 MiB above that of an engine started with `TESSR_KEPT_STATE_BYTES=0` and given
   the same run, and its highest (`VmHWM`) at most 512 MiB above. `TESSR_KEPT_STATE_BYTES`, read when the engine starts,
-  bounds the kept states of all environments together (ADR-15.2.8), 268 435 456 by default.
+  bounds the kept states of all environments together, 268 435 456 by default.
 - **Processor time.** After one question, a writer saves a document of 90 KB every 50 ms for 9 minutes and nobody asks.
   The engine's processor time (`utime` and `stime` of `/proc/<pid>/stat`, its children's included) is at most 60 s in
   the first minute, and at most 12 % of one core over the 8 minutes after it.
