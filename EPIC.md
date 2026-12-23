@@ -54,6 +54,8 @@ Nothing yet.
 
 - **Piece 1**, 2026-12-23. Recovery, registries and 23 related files, `-m "not slow"`: 2241 passed, 4 failed, 7 skipped, 2 xfailed; the 4 fail on main too (findings 6 and 26, not repaired here). `tessr check`: 0 findings. One more network call for a clear or a purge; `mint` and `check` unchanged. Without the repair, a test goes red for each, but for two halves that no test holds yet: a commit read by its own configuration (A4), and the drafts of one group of requests (A21).
 
+- **Piece 6, item 1 (the renamed default branch, `c3b1df26`)**, 2026-12-23: **accepted, may land** after 1a. Tried with a HEAD that is changed, detached or names no branch, protocols 0, 1 and 2, plain HTTP, single-branch and shallow clones, odd branch names; no false refusal. The other items are still being judged.
+
 ## Follow-ups
 
 - A far number (`202612231507`): `ledger reset --unknown released` and a purge floor in `citations/horizon.py` still walk every number, and should hang (read in the code, not run). Needs a design decision.
@@ -70,6 +72,9 @@ Nothing yet.
 
 ## Defects known and not repaired yet
 
+- **NUMBERS IN USE RELEASED, severe, easy to reach.** `tessr ledger reset` judges by the clone's last fetch: after the team changed a prefix and moved its files, a clone that did not fetch plans both live numbers as `unnumbered`, and its apply releases them for good, exit 0. Run by the judge of piece 6 at `6af0e69e`. A rule, a test and a repair are under way in piece 6.
+- `remote.origin.pushurl` naming another server than `url`: a purge deletes the ledger on the one and says "nothing landed", reading the other. Rare; older than this work.
+
 - **A number given twice.** (Run on piece 1a, `27581f23`; not tried on main.) The line that a purge prints, `if this purge was a mistake: …`, has no `--floor`: on a remote whose Ledger had been rewound, following it puts back an older head, and the next mint gives a number again. To be repaired in piece 1a.
 - **A number in use released.** (Run on piece 1a, `27581f23`; not tried on main.) `tessr ledger reset --include <head> --floor <n>` after a purge releases the number of a document whose file name states none, against ADR-13.2 and ADR-34.2.6. The plan lists it. To be repaired in piece 1a.
 - **DATA LOSS.** When the default branch was renamed on the remote and the old one kept, `ledger purge` and the clear delete the live Ledger that the new branch declares. Reproduced by the designer of piece 6, on main and with the nine repairs. Contract: AC-draft-63bdd2-1.
@@ -84,7 +89,6 @@ Answered 2026-12-23 (`owner/answers`): a registry's key is never taken by a regi
 ## Notes for the other epics
 
 - **`heph/whole-writes`:** 41 tests of what a user sees when a write fails, naming no helper, wait for it: `tests/foundation/test_runtime_whole_file.py` on `epic/numbers--full-disk-tests` (`37f0ca4f`), with its support files. They expect the helper to look up `os.open`, `os.write`, `os.fsync`, `os.replace` or `os.link`, and `os.unlink` on `os` when called, and to name its temporary file after the target. `tessr init` writes `registries.toml` with a plain `write_bytes` today.
-
 
 - Not ours (owner's answers): the ways for a number to change document found by `epic/adoption`; foreign sections.
 
