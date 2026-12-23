@@ -15432,8 +15432,8 @@ that was never allocated.
   running, root's `tessr check`, `tessr mint` and `tessr system engine stop`, with the user's number in `SUDO_UID`, each
   fail `E-ENGINE-UNREACHABLE` within 1 s, `next` being `run it as <account>, without sudo`. So does the hook of root's
   `git commit`. No file under the git directory is new or changed by `tessr`, no engine starts, and a program that the
-  clone names in `core.fsmonitor` records no call by `tessr`. In a clone that root owns, each is served. A `tessr find`
-  that the native command serves fails so too, with the user's engine running or not.
+  clone names in `core.fsmonitor` records no call by `tessr`. A `tessr find` that the native command serves fails so
+  too, with the user's engine running or not. In a clone that root owns, each is served.
 - **Root without `sudo` is served.** With `SUDO_UID` unset, then `0`, and root's `safe.directory` naming the user's
   clone, root's `tessr check` gives its own answer. Without `safe.directory`, it is refused, and leaves no file and no
   engine.
