@@ -46,7 +46,8 @@ tessr ledger purge <registry> --plan
 
 A purge deletes the Ledger of a Registry whose tables you removed (UG-16), and frees its prefix. Its numbers stay
 taken. A purge made by mistake is put back while a clone still holds what it deleted: declare the Registry again, land
-it, and run the line the purge printed last.
+it, run the command of the line the purge printed that begins `if this purge was a mistake`, then the push that its plan
+prints. The line after it, which moves the Horizon, gives the freed numbers out again.
 
 ## 4. Restore: returning a retired document or name
 
@@ -109,7 +110,7 @@ stands, it plans the removal of the team's ledgers too.
 - a move of the Horizon, once it has landed;
 - a name given to the wrong Entry.
 
-A number or a name once given is never given to another holder.
+A name once given is never given to another holder, and a number neither, unless you move the Horizon past it (UG-18.5).
 
 More: `tessr explain UC-6` (a mistake in the Ledger, thirty questions), `tessr explain UC-7` (leaving Tessera),
 `tessr help ledger reset`, `tessr help ledger purge`, `tessr help setup clear`, `tessr help setup horizon`.

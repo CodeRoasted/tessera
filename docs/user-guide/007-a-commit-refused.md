@@ -51,8 +51,9 @@ How to read a `next:` line:
 
 A `did you mean:` line names what you may have meant. Nothing was run for it.
 
-To see the findings again without committing, run `tessr check --tree staged`. A plain `tessr check` judges your whole
-working tree, and `tessr check --tree HEAD` a commit.
+To see the findings again without committing, run `tessr check --tree staged`. A plain `tessr check` judges your
+working tree: every file git tracks, and every file of a Registry's folder. It does not read another new file before you
+`git add` it. `tessr check --tree HEAD` judges a commit.
 
 Your working tree is work in progress, so `tessr check` lets some findings stand there that a commit refuses, such as a
 file with no number yet. It calls them unfinished, prints each as a `notice[unfinished]`, and exits 1 without a ✓:
@@ -69,7 +70,7 @@ tessr: notice[unfinished]: E-ENTRY-UNREGISTERED: docs/decisions/expiry.md: the f
 
 | The finding says | What it means | What to do |
 |---|---|---|
-| an id `is above this clone's view` | your clone may be behind: someone may have taken that number since your last fetch. The commit hook fetches once before such a refusal; offline, it cannot | run the whole `next:` line, `tessr system fetch && tessr check --tree staged --fetched`, before you mint anything |
+| an id `is above this clone's view` | your clone may be behind: someone may have taken that number since your last fetch. The commit hook fetches once when the commit is refused for nothing else; offline, it cannot | run the whole `next:` line, `tessr system fetch && tessr check --tree staged --fetched`, before you mint anything |
 | an id `was never allocated` | nobody ever took that number: a typo, or a document planned and never created | correct the id. For a planned document, mint first, then cite the id the mint prints |
 | a file has no number (`E-ENTRY-UNREGISTERED`) | a file sits in a Registry's folder and the Ledger does not know it | `tessr adopt <path> --plan`, then the adoption; or list it in the Registry's `exclude` when it is no document |
 | `E-CITE-STALE` | a section you cite was renamed or moved, and Tessera knows where | `tessr fix` (UG-8) |
@@ -92,7 +93,7 @@ From the narrowest way to the widest:
 1. In markdown, write the id as code, between backticks. An id in code is an example. In any other file, take its
    line out with a directive, `tessr:ignore <reason>`, in a comment on that line (UG-8.7).
 2. Name that one finding in the ignore list, `.tessera/ignore.toml`, with a reason, when your Default branch already
-   holds it:
+   holds the finding. The item applies once that branch holds it too:
 
    <!-- replay
    git rm -q --cached docs/decisions/expiry.md && rm docs/decisions/expiry.md
@@ -152,7 +153,7 @@ The fix is in your environment: fetch, unshallow, reach the remote. When the cod
 
 ## 5. The hooks
 
-`tessr init` installs two hooks, and `tessr setup hooks` installs them in a clone that lacks them. git never copies
+`tessr init` installs three hooks, and `tessr setup hooks` installs them in a clone that lacks them. git never copies
 hooks, so each new clone runs it once. Until then, a command that writes, and at a terminal a command that reads,
 says so:
 

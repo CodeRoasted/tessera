@@ -444,13 +444,8 @@ binds. It uses the hint's own matching, slug tokens in any case, and N1 to N8 do
 
 ## 9. The Global registry's addresses
 
-The Global registry's prefix is lexed as every declared prefix is (UGD-8.2), so `<PREFIX>-<n>` is a Citation of the
-kind `address`, judged as any other.
-
-- A number its Ledger never granted is `E-CITE-UNKNOWN`.
-- A pending Entry is `E-CITE-PENDING`.
-- A section of it is `E-CITE-SECTION`, since a declaring row holds no Address inside it.
-- A bound, retired or unbound Entry's Citation resolves, as a Registry's does.
+The Global registry's prefix is lexed as every declared prefix is (UGD-8.2), and `check` refuses each
+`<PREFIX>-<n>` written outside markdown code (section 8.1).
 
 The commands answer for such an Address as follows:
 
