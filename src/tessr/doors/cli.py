@@ -5,13 +5,15 @@ from __future__ import annotations
 import argparse
 import contextlib
 import io
+import json
 import os
 import re
 import sys
+import threading
 import time
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any, NoReturn
 
 from .. import Uninstalled, product_version, quantity
@@ -19,7 +21,7 @@ from ..foundation import wire
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, fail, operand, quoted,
                                  rendered)
 from ..foundation.gitio import INDEX_FILE_ENV, Git
-from ..foundation.runtime import is_terminal, pid_space
+from ..foundation.runtime import is_terminal, pid_space, stated
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
                                agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, marked, shown_span,
                                withheld_reason, yes_no)
@@ -725,6 +727,8 @@ class _Parser(argparse.ArgumentParser):
         option and one optional operand. Its reading is this parser's: every CPython's argparse reads a word that
         looks like a negative number as an operand unless an option string looks like one, which `_recorded` refuses
         (each CPython's form starts with `-` and a digit, or `-.`)."""
+        if not word.startswith("-"):
+            return False
         probe = argparse.ArgumentParser(prog="tessr", add_help=False)
         probe.add_argument("operand", nargs="?")
         return probe.parse_known_args([word])[0].operand != word
@@ -4355,6 +4359,9 @@ def _engine_status(client: Client, as_json: bool, colour: _Colour) -> int:
         response = client.request(*ENGINE_STATE, None, start=False)
         if response is not None:
             _, payload = response
+            if "error" not in payload:
+                why = _command_in_python(payload["package"])
+                payload["in_python"].update({} if why is None else {NATIVE_PARTS[0]: why})
             if as_json or "error" in payload:
                 return _print(payload, "system engine status", as_json, colour)
             print(_engine_text(payload))
@@ -4374,6 +4381,37 @@ def _engine_text(payload: dict[str, Any]) -> str:
             ("kept", _kept_text(**payload["kept"])),
             ("native", _native_text(payload["in_python"])))
     return "\n".join([f"engine running for {payload['worktree']}", *(f"  {label:<10}{value}" for label, value in rows)])
+
+
+def _command_in_python(serving: str) -> str | None:
+    """Why the `tessr` that prints the status answers its reads in Python (ADR-3.2.1.1), None when its native command
+    does: `serving` is the package of the engine it asked."""
+    asked = wire.HANDED_OVER.program
+    program = _installed_program() if asked is None else Path(asked)
+    held = b"" if program is None or not program.is_file() else program.read_bytes()
+    if not held.startswith(b"\x7fELF"):
+        return wire.NO_NATIVE_BUILD
+    if asked is None:
+        return "started by python -m tessr"
+    if f"{wire.BUILD_HEADER}: {build_digest()}\r\n".encode("ascii") not in held:
+        return "built for another tessr"
+    parts = os.environ.get(NATIVE_VARIABLE)
+    if parts is not None and NATIVE_PARTS[0] not in parts.split(","):
+        return f"{NATIVE_VARIABLE}={parts}"
+    return None if serving == wire.PACKAGE.as_posix() else "another install's engine serves this clone"
+
+
+def _installed_program() -> Path | None:
+    """The native command that the installer put with this package, as its record names it; None for a package that no
+    installer put here, or without one."""
+    import csv
+
+    for record in wire.PACKAGE.parent.glob("tessr-*.dist-info/RECORD"):
+        with open(record, encoding="utf-8", newline="") as rows:
+            scripts = [row[0] for row in csv.reader(rows) if row and PurePosixPath(row[0]).name == wire.PROGRAM_SCRIPT]
+        if scripts:
+            return Path(os.path.normpath(wire.PACKAGE.parent / scripts[0])).with_name(PROGRAM)
+    return None
 
 
 def _kept_text(proof: str | None, why: str | None) -> str:
@@ -4663,25 +4701,31 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
             for line in floor_notices(payload, colour.out):
                 print(line)
         return payload["exit"]
+    out, err, code = answered(payload, command, as_json, colour, verbose)
+    if out:
+        print(out)
+    if err:
+        print(err, file=sys.stderr)
+    return code
+
+
+def answered(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour,
+             verbose: bool) -> tuple[str, str, int]:
+    """What `_print` prints of `payload`, the answer to any command but `check`, `fix` and `init`: the lines of standard
+    output, those of standard error, each without its last line end, and the exit code."""
+    code = payload.get("exit", EXIT_OK) if "error" in payload or "refusal" in payload else EXIT_OK
     if as_json:
-        print(canonical_json(payload).decode("utf-8"))
-    elif "error" in payload:
-        print(colour.errors(rendered(payload["error"], f"tessr {command}")), file=sys.stderr)
-    elif command == "system engine stop":
-        print("engine stopped")
-    else:
-        text = _human(command, payload, colour.out, verbose)
-        if text:
-            print(text)
-        if command in ("system fetch", "sync"):
-            for item in payload.get("scopes", ()):
-                if not item["fetched"]:
-                    print(scope_fetch_notice(item, colour.out))
-        for line in floor_notices(payload, colour.out):
-            print(line)
-        if "refusal" in payload:
-            print(colour.errors(rendered(payload["refusal"], f"tessr {command}")), file=sys.stderr)
-    return payload.get("exit", EXIT_OK) if "error" in payload or "refusal" in payload else EXIT_OK
+        return canonical_json(payload).decode("utf-8"), "", code
+    if "error" in payload:
+        return "", colour.errors(rendered(payload["error"], f"tessr {command}")), code
+    if command == "system engine stop":
+        return "engine stopped", "", code
+    lines = [_human(command, payload, colour.out, verbose)]
+    if command in ("system fetch", "sync"):
+        lines += [scope_fetch_notice(item, colour.out) for item in payload.get("scopes", ()) if not item["fetched"]]
+    lines += floor_notices(payload, colour.out)
+    refused = colour.errors(rendered(payload["refusal"], f"tessr {command}")) if "refusal" in payload else ""
+    return "\n".join(line for line in lines if line), refused, code
 
 
 def _utf8_streams() -> None:
@@ -4781,11 +4825,14 @@ def _coloured(stream: Any, flag: str) -> bool:
     """The first rule that applies: `--color=always` or `never`; `NO_COLOR` set and not empty; `TERM=dumb`;
     then whether `stream` is a terminal, on Windows one whose virtual terminal processing turns on. `FORCE_COLOR` is
     not read."""
-    if flag != "auto":
+    if flag != "auto" or colourless(os.environ) or not stream.isatty():
         return flag == "always"
-    if os.environ.get("NO_COLOR") or os.environ.get("TERM") == "dumb" or not stream.isatty():
-        return False
     return sys.platform != "win32" or _virtual_terminal(stream)
+
+
+def colourless(environment: Mapping[str, str]) -> bool:
+    """Whether the environment asks for no colour: `NO_COLOR` set and not empty, or `TERM=dumb`."""
+    return bool(environment.get("NO_COLOR")) or environment.get("TERM") == "dumb"
 
 
 def _virtual_terminal(stream: Any) -> bool:
@@ -4900,8 +4947,16 @@ def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], w
         return False
     if command == "check" and args.tree == "staged":
         return False
-    hook = worktree / Git(worktree).check("rev-parse", "--git-path", HOOK_PATH).text.strip()
-    return not (hook.is_file() or hook.is_symlink())
+    return not hooked(hook_place(worktree))
+
+
+def hook_place(worktree: Path) -> Path:
+    """Where git looks for the clone's pre-commit hook, as its configuration says."""
+    return worktree / Git(worktree).check("rev-parse", "--git-path", HOOK_PATH).text.strip()
+
+
+def hooked(hook: Path) -> bool:
+    return hook.is_file() or hook.is_symlink()
 
 
 def _notice_hook(command: str, args: argparse.Namespace, payload: dict[str, Any], worktree: Path,
@@ -5057,6 +5112,28 @@ def _find_operands(words: list[str], parser: _Parser) -> list[str]:
     return [*kept, "--", *operands] if operands else kept
 
 
+def parsed(parser: _Parser, words: list[str]) -> argparse.Namespace:
+    """The command line `words` as `parser` reads it, refused as every command line is."""
+    args = parser.parse_args(_find_operands(words, parser))
+    _refuse_before_action(parser)
+    _refuse_served_options(parser)
+    return args
+
+
+def _refuse_undecoded(words: list[str]) -> None:
+    """Refuse a word of `find` or `brief` that is not UTF-8 before any engine is asked (ADR-3.2.1.1): no declared name
+    and no text of a document holds it."""
+    if words[:1] not in (["find"], ["brief"]):
+        return
+    for word in words:
+        try:
+            os.fsencode(word).decode("utf-8")
+        except UnicodeDecodeError:
+            shown = os.fsencode(word).decode("utf-8", "backslashreplace")
+            raise fail("E-CLI-USAGE", f"tessr {words[0]}", "a word of the command line is not UTF-8", "words in UTF-8",
+                       shown, f"write the word in UTF-8; to list the options: tessr {words[0]} --help") from None
+
+
 def _helped(words: list[str]) -> list[str] | None:
     """`tessr help …` as the command line it stands for (ADR-26.2.2): `tessr help <command>…` is `tessr <command>…
     -h`, `tessr help frob` refused as `tessr frob` is; None for any command line that does not start with `help`."""
@@ -5065,11 +5142,162 @@ def _helped(words: list[str]) -> list[str] | None:
     return [*words[1:], "-h"]
 
 
+PROGRAM = "tessr"
+"""The native command, beside `wire.PROGRAM_SCRIPT`. `tools/native_wheel.py` writes the tables below in it."""
+NATIVE_VARIABLE = "TESSR_NATIVE"
+EVENT_LATE = "late"
+READ_BY_OTHERS = ("GIT_", "PYTHON")
+"""How the names of the variables start that git or Python reads, and that may change an answer."""
+HARMLESS = ("GIT_EDITOR", "GIT_SEQUENCE_EDITOR", "GIT_PAGER", "GIT_ASKPASS", "GIT_TERMINAL_PROMPT", "GIT_SSH",
+            "GIT_SSH_COMMAND", "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_AUTHOR_DATE", "GIT_COMMITTER_NAME",
+            "GIT_COMMITTER_EMAIL", "GIT_COMMITTER_DATE", "PYTHONUNBUFFERED", "PYTHONDONTWRITEBYTECODE",
+            "PYTHONHASHSEED")
+"""Those that change no answer of the three reads, which an agent's shell sets (AC-605)."""
+SERVED_DOORS = (["system", "mcp"], ["system", "lsp"])
+"""The commands that live for hours with the package they were started with, and so say nothing of the one that a later
+command imports."""
+
+
+def withheld(environment: Mapping[str, str]) -> bool:
+    """Whether a variable leaves every command to Python (AC-605). Such a one may also give this Python another package
+    than the next one's."""
+    parts = environment.get(NATIVE_VARIABLE)
+    return (parts is not None and NATIVE_PARTS[0] not in parts.split(",")
+            or any(name.startswith(READ_BY_OTHERS) and name not in HARMLESS for name in environment))
+
+
+def _first_words(words: list[str]) -> list[str]:
+    """The first two words of a command line that are no option."""
+    return [word for word in words if not word.startswith("-")][:2]
+
+
+def handed_over() -> int:
+    """`tessr` as `.tessr-python`, the script beside the native command, runs it (ADR-3.2.1.1). The program gives the
+    script one word before the command line: the seconds it waited for the engine, once they reached the bound of the
+    read, `late` when the hook's event ended late, and `0` otherwise."""
+    script, waited, *words = sys.argv
+    wire.HANDED_OVER.program = os.path.join(os.path.dirname(os.path.realpath(script)), PROGRAM)
+    if not withheld(os.environ) and _first_words(words) not in SERVED_DOORS:
+        wire.HANDED_OVER.name()
+    wire.HANDED_OVER.event_late = waited == EVENT_LATE
+    wire.HANDED_OVER.waited = int(waited) if waited.isdigit() else 0
+    sys.argv = [PROGRAM, *words]
+    return main()
+
+
+Ask = Callable[[str, str, dict[str, Any]], tuple[int, dict[str, Any]]]
+"""The engine's answer to a request: its status and its payload."""
+Answer = tuple[int, bytes, bytes]
+"""The exit code, and the bytes of standard output and of standard error."""
+
+
+class Reads:
+    """The three reads of a native command, answered in the process of the engine of the clone at `worktree` by the
+    command line's own code (ADR-3.2.1.1): the same parser, request and text, with no process of their own. None hands
+    the line to the program's Python, which reads it whole: a help, a refused option, a word that is not UTF-8, a clone
+    whose working tree declares nothing. One parser serves every request, a line at a time: it keeps what it last
+    read."""
+
+    def __init__(self, worktree: Path) -> None:
+        self.worktree = worktree
+        self.parser = _parser()
+        self.parsing = threading.Lock()
+        self.hook_place: tuple[object, Path] | None = None
+
+    def read(self, line: list[bytes], terminals: int, clone: object, ask: Ask) -> Answer | None:
+        """What `tessr <line>` prints, a line of `find` or `brief`. `clone` differs once the clone's own configuration
+        does."""
+        if not self._declared():
+            return None
+        try:
+            words = [word.decode("utf-8") for word in line]
+            with self.parsing:
+                if self._asks_help(words):
+                    return None
+                args = parsed(self.parser, words)
+                command = " ".join(args.command_path)
+                _refuse_operands(args, command, self.parser)
+                flag = _color_flag(self.parser)
+            method, path, body = _request(args, command, self.worktree)
+        except (UnicodeDecodeError, TesseraError):
+            return None
+        status, payload = ask(method, path, {**(body or {}), **({"lazy_fetch": wire.FETCH_LEFT} if command == "brief" else {})})
+        if status >= 500:
+            return None
+        if not args.json:
+            payload = json.loads(canonical_json(payload))
+        colour = _Colour(*(_Paint(_painted(flag, terminals, stream)) for stream in (wire.OUT_IS_TERMINAL, wire.ERR_IS_TERMINAL)))
+        out, err, code = answered(payload, command, args.json, colour, command in STAMPED and args.verbose)
+        if (command in HOOK_READS and terminals & wire.ERR_IS_TERMINAL and not args.json and "error" not in payload
+                and not hooked(self._hook_place(clone))):
+            err = _hook_notice(colour.err)
+        return code, _line(out), _line(err)
+
+    def hook(self, event: bytes, ask: Ask) -> Answer | None:
+        """What `tessr system hint --hook claude-code` prints for `event`."""
+        from .hint import PATH, WORKTREE, hook_bytes, prompt_of
+
+        if not self._declared():
+            return None
+        try:
+            prompt = prompt_of(event)
+        except ValueError:
+            prompt = None
+        except RecursionError:
+            return None
+        if prompt is None:
+            return 0, b"", b""
+        status, payload = ask("POST", PATH, {"text": prompt, "tree": WORKTREE})
+        if status != 200 or payload.get("error") is not None:
+            return None
+        return 0, hook_bytes(json.loads(canonical_json(payload))), b""
+
+    def _declared(self) -> bool:
+        from .client import declares
+
+        return declares(self.worktree)
+
+    def _hook_place(self, clone: object) -> Path:
+        """`hook_place`, asked of git again once a configuration it reads has changed."""
+        read = (clone, *(stated(path) for path in _user_configurations()))
+        if self.hook_place is None or self.hook_place[0] != read:
+            self.hook_place = read, hook_place(self.worktree)
+        return self.hook_place[1]
+
+    def _asks_help(self, words: list[str]) -> bool:
+        return "--help" in self.parser.commands[words[0]].read(tuple(words[1:]))[1]
+
+
+def _user_configurations() -> tuple[str, ...]:
+    """The configuration files git reads outside the clone."""
+    home = os.path.expanduser("~")
+    return ("/etc/gitconfig", f"{home}/.gitconfig",
+            os.path.join(os.environ.get("XDG_CONFIG_HOME") or f"{home}/.config", "git/config"))
+
+
+def _painted(flag: str, terminals: int, stream: int) -> bool:
+    return flag == "always" or flag == "auto" and not terminals & wire.PLAIN and bool(terminals & stream)
+
+
+def _line(text: str) -> bytes:
+    return f"{text}\n".encode("utf-8") if text else b""
+
+
+def _nothing_printed(*_: Any) -> None:
+    """The report of a Ctrl-C that a read was ended by."""
+
+
 def main(argv: list[str] | None = None) -> int:
     """The command line `argv` run, then standard output flushed: when its reader closed it first (`tessr check | head
     -1`), what is left unprinted is dropped (`_ReaderMayLeave`), and the exit stays the run's. A served door that
-    closed standard output at its end (`tessr system mcp`) has nothing left to flush."""
-    code = _run(argv)
+    closed standard output at its end (`tessr system mcp`) has nothing left to flush. Ctrl-C ends `find` and `brief` by
+    its signal, which the interpreter sends itself again once it has reported the interrupt, with nothing printed."""
+    try:
+        code = _run(argv)
+    except KeyboardInterrupt:
+        if (sys.argv[1:] if argv is None else argv)[:1] in (["find"], ["brief"]):
+            sys.excepthook = _nothing_printed
+        raise
     if not sys.stdout.closed:
         sys.stdout.flush()
     return code
@@ -5117,11 +5345,10 @@ def _run(argv: list[str] | None) -> int:
     words, paths = _fix_operands(words)
     parser = _parser()
     try:
-        args = parser.parse_args(_find_operands(words, parser))
+        _refuse_undecoded(words)
+        args = parsed(parser, words)
         args.fix_paths = paths
         args.typed = typed
-        _refuse_before_action(parser)
-        _refuse_served_options(parser)
         colour = _colour_of(parser)
         command = " ".join(args.command_path)
         found = _after(parser)

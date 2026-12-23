@@ -10,7 +10,7 @@ import json
 import os
 import re
 import shlex
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -54,6 +54,14 @@ NONCE_HEADER = "X-Tessera-Nonce"
 GIT_DIR_HEADER = "X-Tessera-Git-Dir"
 """The client's `$GIT_DIR`, as it spells it, percent-encoded (ADR-3.2): the directory the engine judges by
 device and inode before it admits the request, and the `<git dir>` both proofs carry as sent."""
+PROGRAM_HEADER = "X-Tessera-Program"
+"""The path of the native command that asks, or that handed its command line to the Python that asks, its links resolved
+and percent-encoded as `X-Tessera-Git-Dir` is (ADR-3.2.1.1)."""
+PACKAGE_HEADER = "X-Tessera-Package"
+"""The directory of the package that Python imported, its links resolved, encoded the same way (ADR-3.2.1.1): sent beside
+`X-Tessera-Program` by a Python, never by the native command."""
+PROGRAM_SCRIPT = ".tessr-python"
+"""The script beside the native command that hands a command line to the Python it was installed with."""
 PROOF_HEADER = "X-Tessera-Proof"
 PROOF_SCHEME = "Tessera"
 """The client authenticates its engine: the client's proof goes as `Authorization: Tessera <proof>` with its
@@ -228,7 +236,9 @@ _ROWS = {(row.method, row.path): row for row in ENDPOINTS}
 KEPT_STATE_READS = frozenset({("POST", "/v1/find"), ("POST", "/v1/brief"), ("POST", "/v1/hint")})
 """The three reads that the kept state is for (ADR-15.2). Over the working tree, each is a question."""
 NATIVE_PARTS = ("command", "search", "hint")
-"""The routines a native part may do (ADR-3.2.1), in the order the engine's status names them."""
+"""The routines a native part may do (ADR-3.2.1), in the order the engine's status names them: the first is the command
+line's, the others the engine's."""
+NO_NATIVE_BUILD = "no native build for this platform"
 
 
 def row_of(method: str, path: str) -> Endpoint | None:
@@ -239,6 +249,41 @@ def row_of(method: str, path: str) -> Endpoint | None:
 def door_rows(door: str) -> tuple[Endpoint, ...]:
     """The rows a door may call, in the table's order."""
     return tuple(row for row in ENDPOINTS if door in row.doors)
+
+
+@dataclass
+class HandedOver:
+    """What the native command that started this process says of the command line it hands over (ADR-3.2.1.1); in a
+    process that none started, nothing."""
+
+    program: str | None = None
+    """The path of the program."""
+    headers: dict[str, str] = field(default_factory=dict)
+    """`X-Tessera-Program` and `X-Tessera-Package`, which every request then carries; none where they are withheld."""
+    waited: int = 0
+    """The seconds the program waited for the engine's answer to this command line, once they reached its bound."""
+    event_late: bool = False
+    """The hook's event ended only after `LATE_EVENT_SECONDS`."""
+
+    def name(self) -> None:
+        """From now on each request names the program and this package."""
+        if self.program is None:
+            raise ValueError("no program started this process")
+        self.headers = {PROGRAM_HEADER: git_dir_header(self.program), PACKAGE_HEADER: git_dir_header(os.fspath(PACKAGE))}
+
+
+HANDED_OVER = HandedOver()
+HOOK_SECONDS = 1.0
+"""When the prompt hook gives up, from its process's creation (ADR-22)."""
+LATE_EVENT_SECONDS = 0.6
+"""When the native command stops waiting for the hook's answer, and from when an unfinished event is late, both from the
+process's creation (ADR-3.2.1.1)."""
+OUT_IS_TERMINAL, ERR_IS_TERMINAL, PLAIN = 1, 2, 4
+"""What a native command says of its streams, bits of one digit (ADR-3.2.1.1): standard output is a terminal, standard
+error is one, and `NO_COLOR` or `TERM=dumb` asks for no colour."""
+FETCH_LEFT = "left"
+"""`"lazy_fetch"` of a read that the engine asks itself for a native command (ADR-3.2.1): one that needs the fetch is
+refused, and the command's Python asks it again."""
 
 
 def is_read(method: str, path: str, body: dict[str, Any] | None) -> bool:

@@ -13,8 +13,8 @@ input, sends its `prompt` to `POST /v1/hint` with `X-Tessera-Door: hint`, at a c
 clone, at the one tree of the knowledge folder every command reads there (ADR-30.2.7), and prints one JSON object:
 the notice as `systemMessage`, the note as `hookSpecificOutput.additionalContext` (`foundation.notes`). A whole answer
 with no item prints nothing; a partial one says so and why; at a Tessera clone or a knowledge folder, no answer by
-the deadline, an engine that cannot be reached, or a refusal, prints one line saying why, naming the folder's engine
-as the folder's (`notes.absent_output`, ADR-22.2.4, ADR-30.2.6). It prints nothing for standard input that is not
+the deadline, an engine that cannot be reached, a refusal, or an event that ends late or never, prints one line saying
+why, naming the folder's engine as the folder's (`notes.absent_output`, ADR-22.2.4, ADR-30.2.6). It prints nothing for standard input that is not
 the hook's JSON, a prompt that is not a string, and a folder that is no Tessera clone and reads no knowledge folder.
 It never prints a `decision`."""
 
@@ -23,15 +23,19 @@ from __future__ import annotations
 import json
 import os
 import sys
+import threading
 import time
 from pathlib import Path
 
 from ..foundation import notes
 from ..foundation.created import created
-from ..foundation.wire import DOOR_HEADER, HINT_DOOR, canonical_json
+from ..foundation.wire import DOOR_HEADER, HANDED_OVER, HINT_DOOR, HOOK_SECONDS, LATE_EVENT_SECONDS, canonical_json
 from .client import LATE, STARTING, UNREACHABLE, Below, Client, Located, chosen, clone_header, survey
 
-DEADLINE_SECONDS = 1.0
+DEADLINE_SECONDS = HOOK_SECONDS
+READING_SECONDS = 0.05
+"""How long an event that is whole on standard input may take to be read, on a loaded machine, before the door says that
+it waits for its end."""
 CLAUDE_CODE = "claude-code"
 PATH = "/v1/hint"
 WORKTREE, DEFAULT = "worktree", "default"
@@ -41,37 +45,85 @@ ABSENT_CASES = {STARTING: notes.STARTING, LATE: notes.LATE, UNREACHABLE: notes.U
 """The absent answer's case (`notes.absent_output`) of each way `Client.within` gets no answer at a Tessera clone."""
 
 
-def _answer(started: float, session: bool, slow: bool) -> bytes:
-    """The bytes the hook prints: on a prompt, the engine's answer within the deadline, nothing for a whole answer with
-    no item, and at a Tessera clone why no answer came (`_absent`), at once when the door's first line came past its
-    deadline (`slow`), an engine start requested and not waited for; at the session's start, the note on what lies
-    below a folder that is no Tessera clone (`_session`)."""
-    if session:
-        return _session(Path.cwd(), started)
+class _Event:
+    """The hook's event, read from standard input on a thread of its own, since no system lets a read of every kind of
+    input end at an instant: the door then ends while the read still waits."""
+
+    def __init__(self) -> None:
+        self._descriptor = sys.stdin.fileno()
+        self._parts: list[bytes] = []
+        self._refused: OSError | None = None
+        self._reading = threading.Thread(target=self._read, daemon=True)
+        self._reading.start()
+
+    def _read(self) -> None:
+        try:
+            while part := os.read(self._descriptor, 1 << 20):
+                self._parts.append(part)
+        except OSError as refused:
+            self._refused = refused
+
+    def ended_by(self, instant: float) -> bool:
+        """Whether the event ended by `instant`; one that was whole before the door read it always did."""
+        self._reading.join(max(instant - time.monotonic(), READING_SECONDS))
+        return not self._reading.is_alive()
+
+    def prompt(self) -> str | None:
+        if self._refused is not None:
+            raise self._refused
+        return prompt_of(b"".join(self._parts))
+
+
+def prompt_of(event: bytes) -> str | None:
+    """The prompt of the hook's JSON `event`; None when it names none that is a string."""
+    hook = json.loads(event)
+    prompt = hook.get("prompt") if isinstance(hook, dict) else None
+    return prompt if isinstance(prompt, str) else None
+
+
+def _answer(started: float, slow: bool) -> bytes:
+    """The bytes the hook prints for a prompt: the engine's answer within the deadline, nothing for a whole answer with
+    no item, and at a Tessera clone why no answer came (`_absent`). An event that never ends, one that the native
+    command says came late, and a door whose first line came past its deadline (`slow`) ask nothing: the engine's start
+    is requested and not waited for."""
     found = survey(Path.cwd())
     located = chosen(found, Path.cwd())
     client = Client(located.worktree, {DOOR_HEADER: HINT_DOOR, **clone_header(located.clone)}, located.kb,
                     git_dir=located.git_dir)
-    hook = json.loads(sys.stdin.buffer.read())
-    prompt = hook.get("prompt") if isinstance(hook, dict) else None
-    if not isinstance(prompt, str):
-        return b""
-    tree = WORKTREE if located.kb is None else DEFAULT
     read = isinstance(found, Located)
     engine = notes.CLONE_ENGINE if located.kb is None else notes.FOLDER_ENGINE
-    if slow:
+    deadline = started + DEADLINE_SECONDS
+    event = _Event()
+    late = not event.ended_by(started + LATE_EVENT_SECONDS) or HANDED_OVER.event_late
+
+    def absent(case: str, code: str | None = None) -> bytes:
+        return _absent(read, notes.EVENT_LATE if late else case, engine, code)
+
+    if not event.ended_by(deadline):
         client.request_start()
-        return _absent(read, notes.SLOW, engine)
-    answer = client.within("POST", PATH, {"text": prompt, "tree": tree}, started + DEADLINE_SECONDS)
+        return absent(notes.EVENT_LATE)
+    prompt = event.prompt()
+    if prompt is None:
+        return b""
+    if slow or HANDED_OVER.event_late:
+        client.request_start()
+        return absent(notes.LATE if HANDED_OVER.waited else notes.SLOW)
+    answer = client.within("POST", PATH, {"text": prompt, "tree": WORKTREE if located.kb is None else DEFAULT}, deadline)
     if isinstance(answer, str):
-        return _absent(read, ABSENT_CASES[answer], engine)
+        return absent(ABSENT_CASES[answer])
     status, payload = answer
-    error = payload.get("error")
-    if status != 200 or error is not None:
-        first = error[0] if isinstance(error, list) and error else error
-        code = first.get("code") if isinstance(first, dict) else None
-        return _absent(read and isinstance(code, str), notes.REFUSED, engine, code)
+    if status != 200 or payload.get("error") is not None:
+        code = refusal_code(payload)
+        return absent(notes.REFUSED, code) if code is not None or late else b""
     return hook_bytes(payload)
+
+
+def refusal_code(payload: dict) -> str | None:
+    """The code of the engine's refusal `payload`, the first of several; None when it names none."""
+    error = payload.get("error")
+    first = error[0] if isinstance(error, list) and error else error
+    code = first.get("code") if isinstance(first, dict) else None
+    return code if isinstance(code, str) else None
 
 
 def hook_bytes(payload: dict) -> bytes:
@@ -156,7 +208,8 @@ def hook(argv: list[str], first_line: float) -> int:
             flags.remove("--session")
         if flags != ["--hook", CLAUDE_CODE]:
             return 0
-        out = _answer(started, session, first_line >= started + DEADLINE_SECONDS)
+        out = (_session(Path.cwd(), started) if session
+               else _answer(started, first_line >= started + DEADLINE_SECONDS))
         if out:
             sys.stdout.buffer.write(out)
             sys.stdout.buffer.flush()

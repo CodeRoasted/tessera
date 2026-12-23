@@ -86,6 +86,15 @@ def remove(path: Path) -> None:
     _retried(lambda: path.unlink(missing_ok=True))
 
 
+def stated(path: str | bytes) -> tuple[int, ...] | None:
+    """What tells one state of the file at `path` from another; None where it cannot be read."""
+    try:
+        found = os.stat(path)
+    except (OSError, ValueError):
+        return None
+    return found.st_dev, found.st_ino, found.st_size, found.st_mtime_ns, found.st_ctime_ns
+
+
 def is_terminal(stream: Any) -> bool:
     """Whether `stream` is a terminal: `isatty()` on POSIX. On Windows `isatty()` is true of every character device,
     the null device `NUL` included (a door started with `< NUL`), so a stream is a terminal there when it is also a

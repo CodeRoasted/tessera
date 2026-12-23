@@ -72,6 +72,9 @@ engine that answered not proving its key (ADR-22.2.4)."""
 SLOW = "slow"
 """An absent answer's case: the hook door itself reached its first line past its deadline, counted from its process's
 creation (ADR-22.2.4)."""
+EVENT_LATE = "event late"
+"""An absent answer's case: the hook door still waited for the end of its event `LATE_EVENT_SECONDS` after its process's
+creation (ADR-3.2.1.1). It takes the place of any other case."""
 ABSENT_LEAD = "tessr system hint: no hint for this prompt: "
 ABSENT_END = " Ask the MCP door's hint tool for it, which has no deadline."
 """The end of every absent answer's note line (ADR-22.2.4): the agent's next step, the door's `hint`, which gives this
@@ -275,7 +278,7 @@ CLONE_ENGINE, FOLDER_ENGINE = "tessr's engine for this clone", "tessr's engine f
 def absent_output(case: str, deadline_ms: int, code: str | None = None, engine: str = CLONE_ENGINE) -> dict[str, Any]:
     """Claude Code's `UserPromptSubmit` answer when no answer reached the hook door (ADR-22.2.4): one note line and one
     notice saying why, `case` one of `STARTING`, `LATE` and `SLOW` (`deadline_ms` the door's deadline, its thousands
-    set apart by a space), `UNREACHABLE` and `REFUSED` (`code` the refusal's code); `engine`, how the engine is named, a
+    set apart by a space), `UNREACHABLE`, `EVENT_LATE` and `REFUSED` (`code` the refusal's code); `engine`, how the engine is named, a
     clone's (`CLONE_ENGINE`) or a knowledge folder's (`FOLDER_ENGINE`, ADR-30.2.6). The note line ends with
     `ABSENT_END`."""
     if case == STARTING:
@@ -285,6 +288,8 @@ def absent_output(case: str, deadline_ms: int, code: str | None = None, engine: 
     elif case == SLOW:
         why = f"tessr took more than {deadline_ms:,} ms to start on this machine.".replace(",", " ")
         part = "slow start"
+    elif case == EVENT_LATE:
+        why, part = "the whole prompt did not reach tessr in time.", "prompt came late"
     elif case == UNREACHABLE:
         why, part = f"{engine} cannot be reached.", "engine unreachable"
     else:

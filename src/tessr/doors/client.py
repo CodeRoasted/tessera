@@ -24,11 +24,14 @@ from ..foundation.lock import held
 from ..foundation.runtime import Runtime, leads_to_file, lock_holder_step, log_holder_step
 from ..foundation.settings import engine_settings
 from ..kb import kbfolder as folders
-from ..foundation.wire import (BUILD_HEADER, CLONE_HEADER, GIT_DIR_HEADER, KEY_BYTES, NAMED_CLONES, NONCE_BYTES,
+from ..foundation.wire import (BUILD_HEADER, CLONE_HEADER, GIT_DIR_HEADER, HANDED_OVER, KEY_BYTES, NAMED_CLONES, NONCE_BYTES,
                                NONCE_HEADER, PACKAGE, PROOF_HEADER, PROOF_SCHEME, REGISTRIES_FILE, SEARCH_ENTRIES,
                                SEARCHED, STOPPING_MESSAGE, build_digest, client_proof, clone_value, disk_build,
                                engine_proof, git_dir_header, is_hex, is_read, own_build, same_proof)
 
+READS = "tessr.doors.cli"
+"""The module an engine answers a native command's line with (ADR-3.2.1.1). The engine imports no door: the door that
+starts it names this one, and an engine started without it leaves every line to Python."""
 START_TIMEOUT_SECONDS = 15.0
 START_INTERVAL_SECONDS = 2.0
 LOCK_WAIT_SECONDS = 15.0
@@ -399,7 +402,7 @@ def survey(cwd: Path, kb: str | None = None) -> Located | Below:
         return _knowledge(cwd / kb)
     found = _toplevel(cwd)
     top, git_dir = found if found is not None else (None, None)
-    if top is not None and (_declares(top) or _committed(top)):
+    if top is not None and (declares(top) or _committed(top)):
         return Located(top, git_dir=git_dir)
     named = folders.named(dict(os.environ))
     if named is not None:
@@ -468,7 +471,7 @@ def _no_repository(cwd: Path) -> TesseraError:
                 "git init")
 
 
-def _declares(worktree: Path) -> bool:
+def declares(worktree: Path) -> bool:
     """Whether `worktree`'s root holds the configuration file."""
     return leads_to_file(worktree / REGISTRIES_FILE)
 
@@ -651,6 +654,7 @@ class Client:
             "X-Tessera-Engine": product_version(),
             BUILD_HEADER: build_digest(),
             "Content-Type": "application/json",
+            **HANDED_OVER.headers,
             **(self.headers if door else {}),
         }
         conn = _Connection(port, timeout=wait)
@@ -736,7 +740,8 @@ class Client:
         engine_settings(os.environ)
         env = {key: value for key, value in os.environ.items() if key != INDEX_FILE_ENV}
         argv = [_engine_interpreter(env), *ENGINE_FLAGS, "-m", "tessr.engine.engine",
-                "--repo" if self.kb is None else "--kb", str(self.worktree), *(["--session"] if session else [])]
+                *(("--repo", str(self.worktree), "--reads", READS) if self.kb is None else ("--kb", str(self.worktree))),
+                *(["--session"] if session else [])]
         ready: tuple[int, int] | None = None
         try:
             with _appending(self.runtime.log_path) as log:
@@ -1045,7 +1050,11 @@ class Client:
         it took is counted.
 
         Between two looks at the lock and `engine.json` the client waits `POLL_SECONDS` at most, less once the engine it
-        started serves or the engine it stopped has released its lock (`_Waker`)."""
+        started serves or the engine it stopped has released its lock (`_Waker`).
+
+        A command line whose native command already waited the engine's bound asks nothing again (ADR-3.2.1.1)."""
+        if HANDED_OVER.waited:
+            raise _lost(method, path, body, Lost(f"no answer within {HANDED_OVER.waited} seconds", late=True))
         waker = _Waker()
         try:
             return self._request(method, path, body, start, waker)

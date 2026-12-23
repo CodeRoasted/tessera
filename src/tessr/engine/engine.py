@@ -9,6 +9,7 @@ if __name__ == "__main__":
 
 import argparse
 import errno
+import importlib
 import io
 import json
 import os
@@ -40,17 +41,19 @@ from ..foundation.settings import Settings, engine_settings
 from ..registries.allocator import Fetched
 from ..registries.index import deriving
 from ..foundation.wire import (BUILD_HEADER, CLIENT_HEADER, CLONE_HEADER, CLOSED, DOOR_HEADER, ENDPOINTS, GIT_DIR_HEADER,
-                               HINT_DOOR, KEPT_STATE_READS, KEY_BYTES, MCP_DOOR, NATIVE_PARTS, NONCE_BYTES,
-                               NONCE_HEADER, OPEN, PLAN, PROOF_HEADER,
+                               HINT_DOOR, KEPT_STATE_READS, KEY_BYTES, MCP_DOOR, NATIVE_PARTS, NO_NATIVE_BUILD, NONCE_BYTES,
+                               NONCE_HEADER, OPEN, PACKAGE, PACKAGE_HEADER, PLAN, PROGRAM_HEADER, PROOF_HEADER,
                                PROOF_SCHEME, STOPPING_MESSAGE, Endpoint, build_digest, canonical_json, client_proof,
                                disk_build, door_rows, engine_proof, is_hex, is_read, named_clone, named_git_dir,
                                package_witness, row_of, same_proof)
+from ..foundation.wire import FETCH_LEFT
 from ..foundation.wire import READ as READ_ROW
 from . import bounds as bounding
 from . import limits
 from .folder import written_from
 from .kbservice import KnowledgeService
 from .connections import Connection, Connections, HeadReaders, Prefixed
+from .native import Question, Reads, ServedProgram, framed
 from .service import LAZY_FETCH_SECONDS, MintRequest, Service
 
 LOCK_ATTEMPTS = 11
@@ -121,7 +124,6 @@ BUILT_AFRESH = {"proof": "none", "why": "this build keeps no state and reads the
 """What proved the answer of an engine that builds every answer afresh."""
 FOLDER_READ_ONCE = {"proof": "none", "why": "the engine reads a knowledge folder once, when it starts"}
 """What proved the answer of a knowledge folder's engine, which never reads the folder again (ADR-30.2.6)."""
-NO_NATIVE_BUILD = "no native build for this platform"
 TIMING_HEADER = "Server-Timing"
 NO_REFRESH = ', refresh;dur=0;desc="0"'
 """What a question's cost says of refreshes in an engine that keeps no state: there is none to wait for."""
@@ -309,6 +311,9 @@ class Engine:
         self.build = build_digest()
         # The package on disk, compared with `build` at each request (ADR-3.3.15).
         self.on_disk = OnDisk(self.build)
+        self.program = ServedProgram(None if isinstance(service, KnowledgeService) else clone[1])
+        self.reads_module: str | None = None
+        self.reads: Future[Reads] | None = None
         self.connections = Connections(service.limit)
         self.shortages = limits.Shortages(ACCEPT_RETRY_SECONDS)
         # Set once `serve`'s loop has returned: the watches end on it, so an engine served in a process that goes on
@@ -317,6 +322,22 @@ class Engine:
         self.threads: list[threading.Thread] = []
 
     # -- the serial queue ---------------------------------------------------------
+
+    def prepare_reads(self) -> None:
+        """Once a program is served, the doors' module that answers its command lines (`reads_module`), which the client
+        that started the engine named, is loaded beside the requests: an engine that serves no program never loads it."""
+        with self.activity_lock:
+            if self.reads is not None or self.reads_module is None or self.program.clone is None:
+                return
+            self.reads = loading = Future()
+
+        def load(engine: Engine) -> None:
+            try:
+                loading.set_result(importlib.import_module(self.reads_module).Reads(self.service.worktree))
+            except BaseException as exc:
+                loading.set_exception(exc)
+
+        self.beside(load)
 
     def worker(self) -> None:
         while True:
@@ -540,7 +561,8 @@ class Engine:
                 "log": runtime.log_path.as_posix(), "pid": os.getpid(), "pid_space": pid_space(),
                 "api": API_VERSION, "build": self.build, "started": stamp(self.started_at),
                 "up_seconds": int(time.monotonic() - self.started), "idle_seconds": self.idle_seconds,
-                "kept": self.kept, "in_python": dict.fromkeys(NATIVE_PARTS, NO_NATIVE_BUILD), "coordinate": None}
+                "kept": self.kept, "in_python": dict.fromkeys(NATIVE_PARTS[1:], NO_NATIVE_BUILD), "package": PACKAGE.as_posix(),
+                "coordinate": None}
 
     def is_question(self, method: str, path: str, body: dict[str, Any]) -> bool:
         """Whether a request is one of the three reads over the working tree as the disk holds it (ADR-15.2), never over
@@ -877,6 +899,8 @@ def _refresh(engine: Engine, body: dict[str, Any], door: str | None) -> Callable
     waits for them. Its answer is the view after the fetch (`Fetched`); None once the deadline has passed, the Ledger
     fetch then left to a queue that will not run it, and the lazy fetch paused; None with no fetch queued while it is
     paused (`Service.lazy_fetch_paused`), as when the fetch fails."""
+    if door is None and body.get("lazy_fetch") == FETCH_LEFT:
+        return lambda: None if engine.service.lazy_fetch_paused() else _left_to_python()
     if door is not None or body.get("lazy_fetch") is not True:
         return None
 
@@ -894,6 +918,11 @@ def _refresh(engine: Engine, body: dict[str, Any], door: str | None) -> Callable
         return None if fetched is None else engine.service.lazy_fetch_scopes(fetched, answer["scopes"])
 
     return refresh
+
+
+def _left_to_python() -> None:
+    raise fail("E-ENGINE-UNREACHABLE", "tessr", "this read fetches", "a read of what the clone holds",
+               "ledgers to fetch", "the program hands the command to its Python")
 
 
 def _session(engine: Engine) -> dict[str, Any]:
@@ -1274,14 +1303,17 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
             the engine is stopping keeps its connection open until the engine lock is released (`Connection.kept`).
             A read's answer tells its cost (`Engine.told_beside`): the engine's time runs from the request's head read
             to the write of the answer's first byte, its waits for the client left out, so its header is computed last."""
-            data = canonical_json(payload)
+            self._write(status, canonical_json(payload), "application/json", unread)
+
+        def _write(self, status: int, data: bytes, kind: str, unread: bool = False) -> None:
+            """The answer `data`, of the media type `kind`, written as `_reply` says."""
             stopping = engine.stopping
             if stopping and self.counted and self.path == SHUTDOWN_PATH:
                 self.record.kept = True
             started = time.monotonic()
             self.writing = status
             self.send_response(status)
-            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(data)))
             if self.proof is not None:
                 self.send_header(PROOF_HEADER, self.proof)
@@ -1380,6 +1412,12 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
                              "run the command again: a client of the package's build starts an engine of it")
                 engine.stop_outdated(self.headers.get(BUILD_HEADER), found)
                 return
+            if not engine.program.admits(self.headers.get(PROGRAM_HEADER), self.headers.get(PACKAGE_HEADER)):
+                self._refuse(409, "E-ENGINE-VERSION", "the program's own Python has not named this engine's package",
+                             f"the program whose Python last named {PACKAGE.as_posix()}",
+                             str(self.headers.get(PROGRAM_HEADER)), "the program hands the command to its Python")
+                return
+            engine.prepare_reads()
             if self.awaiting:
                 if self._stopping():
                     return
@@ -1393,6 +1431,9 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
             raw = self._body(method)
             if raw is None or self._stopping():
                 return
+            if self.headers.get(PROGRAM_HEADER) is not None and self.headers.get(PACKAGE_HEADER) is None:
+                self._answer_program(raw)
+                return
             status, payload = self._answer(method, raw)
             if self.headers.get(DOOR_HEADER) != MCP_DOOR:
                 self._reply(status, payload)
@@ -1403,6 +1444,38 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
                     status, payload = 422, {"error": diag.to_json(), "exit": CATALOG[diag.code].exit,
                                             "coordinate": None, "engine_version": product_version()}
                 self._reply(status, payload)
+
+        def _answer_program(self, raw: bytes) -> None:
+            """What the native command prints for the command line `raw` holds, whole; a refusal where its Python must
+            answer."""
+            printed = self._printed(raw)
+            if printed is not None:
+                self._write(200, framed(*printed), "application/octet-stream")
+                return
+            diag = Diagnostic("E-ENGINE-VERSION", self.routed, "this command line is not the engine's to answer",
+                              "one of the three reads, in this clone, as Python reads it", "another",
+                              "the program hands the command to its Python")
+            self._reply(409, {"error": diag.to_json(), "exit": CATALOG[diag.code].exit, "coordinate": None,
+                              "engine_version": product_version()})
+
+        def _printed(self, raw: bytes) -> tuple[int, bytes, bytes] | None:
+            question = Question.read(raw)
+            if question is None or engine.reads is None or question.folder != os.fsencode(engine.service.worktree):
+                return None
+
+            def ask(method: str, path: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+                if (method, path) != (self.command, self.path):
+                    raise ValueError(f"{self.command} {self.path} asked {method} {path}")
+                return self._answer(method, json.dumps(body).encode("utf-8"))
+
+            try:
+                reads = engine.reads.result()
+                if self.headers.get(DOOR_HEADER) == HINT_DOOR:
+                    return reads.hook(question.rest, ask)
+                return reads.read(question.words, question.terminals, engine.program.clone, ask)
+            except Exception as exc:
+                _failed_payload(exc, Progress(self.path.rsplit("/", 1)[-1]))
+                return None
 
         def _body(self, method: str) -> bytes | None:
             """The admitted request's body, read whole; None when it is not (a reset, a per-byte wait passing, a close
@@ -1695,7 +1768,7 @@ def answer_seconds(retry_seconds: float) -> float:
 
 
 def serve(worktree: Path, ready: int | None = None, serving: Callable[[], None] | None = None,
-          session: bool = False) -> int:
+          session: bool = False, reads: str | None = None) -> int:
     """The engine of the clone at `worktree`: its settings checked before it takes its lock (ADR-3.2), a
     refusal written to its log as one line; then the lock, `engine.json`, and the requests until it stops. Once it
     serves, one byte is written to the descriptor `ready`, when given, which is then closed: the client that started
@@ -1703,7 +1776,8 @@ def serve(worktree: Path, ready: int | None = None, serving: Callable[[], None] 
     lock is released, the connections the stop was answered on are closed (`_Server.let_go`). `serving`, when given, is
     called once the line that says the engine serves is written (`_ServingLog`). `session`, a start a session's start
     requested: once the engine serves, the session's fetch is queued beside the first requests, as `POST /v1/session`
-    queues it (`_session_started`, ADR-22.2.5), whether or not the door that requested it still waits."""
+    queues it (`_session_started`, ADR-22.2.5), whether or not the door that requested it still waits. `reads`: the
+    module that answers a native command's line (`Engine.prepare_reads`)."""
     settings = _settings()
     if settings is None:
         return 1
@@ -1714,7 +1788,7 @@ def serve(worktree: Path, ready: int | None = None, serving: Callable[[], None] 
         service.index.sweep_temporaries()
         service.index.prune(started)
 
-    return _serve(service, settings, "clone", prepared, ready, serving, session=session)
+    return _serve(service, settings, "clone", prepared, ready, serving, session=session, reads=reads)
 
 
 def serve_knowledge(folder: Path, ready: int | None = None, serving: Callable[[], None] | None = None) -> int:
@@ -1742,7 +1816,7 @@ def _settings() -> Settings | None:
 
 def _serve(service: Service | KnowledgeService, settings: Settings, serves: str, prepared: Callable[[], None],
            ready: int | None, serving: Callable[[], None] | None, begun: Callable[[], None] = lambda: None,
-           session: bool = False) -> int:
+           session: bool = False, reads: str | None = None) -> int:
     """What `serve` says, for `service`: `serves` names what a second engine is told is already served, `prepared`
     runs once the lock is held, before the engine is built, and `begun` once the engine has told its client it is
     ready, before it serves its first request; with `session`, the session's fetch is then asked for on a thread beside
@@ -1763,6 +1837,7 @@ def _serve(service: Service | KnowledgeService, settings: Settings, serves: str,
         server = _Server(("127.0.0.1", 0), make_handler(engine))
         engine.server = server
         engine.port = server.server_address[1]
+        engine.reads_module = reads
         endpoint = {"pid": os.getpid(), "port": engine.port, "key": engine.key,
                     "api": API_VERSION, "engine_version": product_version(), "build": engine.build,
                     "answer_seconds": answer_seconds(retry_seconds)}
@@ -1868,13 +1943,14 @@ def main() -> int:
     parser.add_argument("--ready", type=int, help="a descriptor written one byte and closed once the engine serves")
     parser.add_argument("--session", action="store_true",
                         help="started by a session's start: queue its fetch once the engine serves (ADR-22.2.5)")
+    parser.add_argument("--reads", help="the module that answers a native command's line (ADR-3.2.1.1)")
     args = parser.parse_args()
     log = _ServingLog()
     gitio.report_late_readers(LateReaders().ended)
     if args.kb is not None:
         return serve_knowledge(Path(args.kb).resolve(), args.ready, log.serving)
     gitio.look_behind_launcher(log.write)
-    return serve(Path(args.repo).resolve(), args.ready, log.serving, args.session)
+    return serve(Path(args.repo).resolve(), args.ready, log.serving, args.session, args.reads)
 
 
 if __name__ == "__main__":
