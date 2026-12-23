@@ -6695,7 +6695,7 @@ class Service:
             return locator
         return registry.repo_path(locator)
 
-    def _sync_layout(self, state: DesiredState, tree: WorktreeTree,
+    def _sync_layout(self, state: DesiredState, allocator: Allocator, tree: WorktreeTree,
                      heads: dict[str, ledger.LedgerHead | None]) -> _Layout:
         """What a sync of `tree` grants, against `heads` (each declared registry's, a projected initial head where it
         has no ledger, and the Global registry's, which judges the targets of the stale Citations it rewrites,
@@ -6713,7 +6713,6 @@ class Service:
                 elif grant.kind == movesfile.DRAFT:
                     row = grant.draft.row
                     grant.source, grant.title = tree.read(grant.registry.path)[row.start:row.end], grant.draft.title or ""
-        allocator = self.allocator(state)
         floors = allocator.floors(allocator.listed())
         finals = {key: _numbered(allocator, state.registries[key], items, heads[key])
                   for key, items in grants.items()}
@@ -6816,7 +6815,8 @@ class Service:
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         judged = self._as_drafted(state, {key: head if head is not None else self._simulated_initial(
             state, state.registries[key]) for key, head in self._act_heads(state, fetched).items()}, tree)
-        layout, allocator = self._sync_layout(state, tree, judged), self.allocator(state)
+        allocator = self.allocator(state)
+        layout = self._sync_layout(state, allocator, tree, judged)
         self._refuse_places(allocator, tree, layout, judged)
         grants = []
         for key, items in layout.grants.items():
@@ -6914,8 +6914,8 @@ class Service:
         recorded number. The mappings, in key order, and every path it wrote, removed or created."""
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         heads = self._as_drafted(state, {**self._act_heads(state, fetched), **self._projected(state, fetched)}, tree)
-        layout = self._sync_layout(state, tree, heads)
         allocator = self.allocator(state)
+        layout = self._sync_layout(state, allocator, tree, heads)
         floors = allocator.floors(allocator.listed())
         moves_bytes = (self.worktree / movesfile.MOVES_FILE).read_bytes() if (
             self.worktree / movesfile.MOVES_FILE).is_file() else None

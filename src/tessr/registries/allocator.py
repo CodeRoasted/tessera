@@ -491,7 +491,7 @@ class Allocator:
         the High-water file does not read: the head is then read as it stands. Rule 2's record: each head read that is
         not its mark is added to `seen`, the heads the current command read, which the engine moves the marks to once
         it has answered (`advance`)."""
-        listed = self.fetched_refs()
+        listed = self._listing = self.fetched_refs()
         marks = self.runtime.high_water_read()
         if marks is None:
             return Trusted(listed)

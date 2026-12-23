@@ -519,8 +519,7 @@ def worktree_differ(git: Git, tree: Tree, state: DesiredState | None) -> dict[st
     untracked files, the path `check --propose` writes. A path whose bytes equal `HEAD`'s, a file only touched or a
     buffer holding the committed text, differs in none."""
     zero = git.zero_oid()
-    read = [TESSERA_DIR, *(registry.path for registry in state.registries.values())] if state is not None \
-        else [TESSERA_DIR]
+    read = judged_folders(state)
     tree.list_under(read)
     untracked = {path for prefix in read for path in tree.untracked(prefix)}
     index = tree.index_entries()
@@ -561,9 +560,13 @@ def untracked_read(state: DesiredState | None, untracked: Iterable[str]) -> set[
     """Those of the working tree's `untracked` paths the judgement reads: the files of `.tessera/` and the
     candidates of the Registries' storage of `state`, the configuration that judges the tree; of `.tessera/` alone
     when none does. The stamp counts these, and the list-only rule compares them."""
-    storage = [registry.path for registry in state.registries.values()] if state is not None else []
-    return {path for under in by_prefix([TESSERA_DIR, *storage], ((path, None) for path in untracked)).values()
+    return {path for under in by_prefix(judged_folders(state), ((path, None) for path in untracked)).values()
             for path in under}
+
+
+def judged_folders(state: DesiredState | None) -> list[str]:
+    """`.tessera/` and the storage of each Registry of `state`, whose untracked files the judgement reads."""
+    return [TESSERA_DIR, *(registry.path for registry in state.registries.values())] if state is not None else [TESSERA_DIR]
 
 
 TESSERA_REFS = "refs/tessera/"
@@ -2243,6 +2246,8 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
             continue
         projected[key] = first
         heads[key] = first.head()
+    if tree.kind == "worktree" and any(head is not None and head.drafts for head in heads.values()):
+        tree.list_under(judged_folders(state))  # one git process with what the stamp lists
     heads = with_drafts(git, index, state, heads, tree)
     overlay = drafted_acts(git, index, state, tree, heads)
     heads, shielded = shield_drafts(state, overlay.heads, moves)
