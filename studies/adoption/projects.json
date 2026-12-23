@@ -1,0 +1,1563 @@
+[
+ {
+  "id": "govuk-aws",
+  "url": "https://github.com/alphagov/govuk-aws",
+  "category": "decision records (adr-tools)",
+  "why": "adr-tools house style in an infrastructure repository; once maintained, now quiet",
+  "earlier_trial": true,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/alphagov__govuk-aws.git",
+  "commit": "81ee9f6e91fd8692fbf751ecf980c671c13aa3c0",
+  "commit_date": "2024-10-24T09:41:41+01:00",
+  "commits": 4193,
+  "size_mb": 73,
+  "tracked_files": 396,
+  "numbered_docs": {
+   "pattern": "^docs/architecture/decisions/(\\d{4})-.*\\.md$",
+   "kind": "files",
+   "count": 38,
+   "distinct_ids": 38,
+   "documents": 47,
+   "issued": "next integer, by adr-tools on the author's machine"
+  },
+  "documents_pattern": "^docs/.*\\.md$",
+  "how_it_cites": {
+   "pattern": "\\]\\([0-9]{4}-[a-z0-9-]+\\.md",
+   "matching_lines": 6,
+   "examples": [
+    {
+     "where": "docs/architecture/decisions/0004-dns-definitions-for-hosts-and-services.md:7",
+     "text": "Superseded by [DNS Infrastructure](0015-dns-infrastructure.md)"
+    },
+    {
+     "where": "docs/architecture/decisions/0017-terraform-data-structure.md:9",
+     "text": "Amends [10. Terraform directory structure](0010-terraform-directory-structure.md)"
+    },
+    {
+     "where": "docs/architecture/decisions/0033-ip-ranges.md:11",
+     "text": "This ADR in part supersedes [0003](0003-aws-networking-outline.md)."
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "90119b6502fee71ced76a24dd06a6b2e571d9862",
+   "to_sha": "d1f61bb1cfeab0924727544258af69fb63f82594",
+   "from_date": "2020-06-17T10:30:17+01:00",
+   "to_date": "2020-07-14T12:07:47+01:00",
+   "commits": 5,
+   "all_commits": 30,
+   "new_docs": 0,
+   "renamed_docs": 0,
+   "new_numbered_docs": 0
+  },
+  "licence": "MIT"
+ },
+ {
+  "id": "jabref",
+  "url": "https://github.com/JabRef/jabref",
+  "category": "decision records (MADR, in a code repository)",
+  "why": "MADR records beside a Java application, cited from docs and from source comments",
+  "earlier_trial": false,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/JabRef__jabref.git",
+  "commit": "a78882e828ecac9fb95b0e61b8ab2b798d4b18de",
+  "commit_date": "2026-12-23T15:02:14+00:00",
+  "commits": 25653,
+  "size_mb": 291,
+  "tracked_files": 5015,
+  "numbered_docs": {
+   "pattern": "^docs/decisions/(\\d{4})-.*\\.md$",
+   "kind": "files",
+   "count": 87,
+   "distinct_ids": 87,
+   "documents": 196,
+   "issued": "next integer chosen by the author (no written rule found)"
+  },
+  "documents_pattern": "^docs/.*\\.md$",
+  "how_it_cites": {
+   "pattern": "ADR-[0-9]{4}",
+   "matching_lines": 43,
+   "examples": [
+    {
+     "where": "docs/code-howtos/openoffice/index.md:10",
+     "text": "uirements](../../requirements/openoffice.md) and [ADR\u002d0084](../../decisions/0084-canonical-writer-citations.md) describe canonical marks, next-CSL-ins"
+    },
+    {
+     "where": "docs/code-howtos/slr.md:231",
+     "text": "d not on `StudyFetcher` directly is explained in [ADR\u002d0014](../decisions/0014-separate-URL-creation-to-enable-proper-logging.md) — URL/payload constru"
+    },
+    {
+     "where": "jabgui/src/main/java/org/jabref/gui/groups/GroupNodeViewModel.java:406",
+     "text": "// ADR\u002d0038"
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "9d5bd28f7cfb76fd68c3a89f7590731e9216da48",
+   "to_sha": "7a4635c9d315af0b8f94f1d8156dca76239b5da9",
+   "from_date": "2026-11-23T19:45:48+00:00",
+   "to_date": "2026-12-22T16:31:08+00:00",
+   "commits": 32,
+   "all_commits": 221,
+   "new_docs": 6,
+   "renamed_docs": 0,
+   "new_numbered_docs": 3
+  },
+  "licence": "MIT"
+ },
+ {
+  "id": "moj-modplatform",
+  "url": "https://github.com/ministryofjustice/modernisation-platform",
+  "category": "decision records (own house style)",
+  "why": "records with emoji status and a hand-kept index, in a very busy Terraform repository",
+  "earlier_trial": false,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/ministryofjustice__modernisation-platform.git",
+  "commit": "25c9c63b6a3d7488ce2171836b0e1a962f675184",
+  "commit_date": "2026-12-23T15:43:44+00:00",
+  "commits": 23700,
+  "size_mb": 44,
+  "tracked_files": 2004,
+  "numbered_docs": {
+   "pattern": "^architecture-decision-record/(\\d{4})-.*\\.md$",
+   "kind": "files",
+   "count": 45,
+   "distinct_ids": 45,
+   "documents": 188,
+   "issued": "next integer chosen by the author (no written rule found)"
+  },
+  "documents_pattern": "^(architecture-decision-record|docs|source)/.*\\.(md|erb)$",
+  "how_it_cites": {
+   "pattern": "\\]\\([0-9]{4}-[a-z0-9-]+\\.md|architecture-decision-record/[0-9]{4}",
+   "matching_lines": 9,
+   "examples": [
+    {
+     "where": "architecture-decision-record/0003-use-aws-sso.md:15",
+     "text": "and some disadvantages, over [IAM Federated Access](0002-use-iam-federated-access.md), as listed below."
+    },
+    {
+     "where": "architecture-decision-record/0019-use-bash-go-as-core-languages.md:29",
+     "text": "- this will help with our [choice of testing tools](0007-use-terratest-opa-and-go-for-testing.md)"
+    },
+    {
+     "where": "source/concepts/sdlc/patching.html.md.erb:38",
+     "text": "inistryofjustice/modernisation-platform/blob/main/architecture-decision-record/0022-patching-strategy.md) or [contact us](../../getting-help) for more"
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "08626ee18b465499bf6c3f562f3396e769746ea8",
+   "to_sha": "2b358b1c721e63e62f2d46821054255bc612dd46",
+   "from_date": "2026-11-25T10:49:36+00:00",
+   "to_date": "2026-12-21T13:56:42+00:00",
+   "commits": 17,
+   "all_commits": 334,
+   "new_docs": 0,
+   "renamed_docs": 0,
+   "new_numbered_docs": 0
+  },
+  "licence": "MIT"
+ },
+ {
+  "id": "k8s-keps",
+  "url": "https://github.com/kubernetes/enhancements",
+  "category": "enhancement proposals, numbered by issue",
+  "why": "largest proposal set with issue numbers; a directory per proposal, with yaml metadata",
+  "earlier_trial": true,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/kubernetes__enhancements.git",
+  "commit": "4bc1288ebf599c39a74161294769689f713618f7",
+  "commit_date": "2026-12-21T22:11:56+00:00",
+  "commits": 11877,
+  "size_mb": 64,
+  "tracked_files": 2308,
+  "numbered_docs": {
+   "pattern": "^keps/sig-[^/]+/(\\d+)-[^/]+/README\\.md$",
+   "kind": "files",
+   "count": 643,
+   "distinct_ids": 641,
+   "documents": 1888,
+   "issued": "GitHub tracking-issue number"
+  },
+  "documents_pattern": "^keps/.*\\.(md|yaml)$",
+  "how_it_cites": {
+   "pattern": "KEP-[0-9]{2,}",
+   "matching_lines": 743,
+   "examples": [
+    {
+     "where": "keps/sig-apps/5547-integrate-workload-with-job/README.md:1024",
+     "text": "now driven by the mutable `minCount` ([KEP-4671]), `spec.parallelism` is no longer frozen for gang"
+    },
+    {
+     "where": "keps/sig-node/5359-swap-awareness-api/README.md:91",
+     "text": "separate KEP for placement control ([KEP-5424](https://github.com/kubernetes/enhancements/issues/5424))."
+    },
+    {
+     "where": "keps/sig-scheduling/5732-topology-aware-workload-scheduling/README.md:141",
+     "text": "([KEP-4671](https://kep.k8s.io/4671))."
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "dfba09be0a2f6bcbbca8efd180c772e2fc4f69fb",
+   "to_sha": "4bc1288ebf599c39a74161294769689f713618f7",
+   "from_date": "2026-11-26T13:44:47+00:00",
+   "to_date": "2026-12-21T22:11:56+00:00",
+   "commits": 14,
+   "all_commits": 29,
+   "new_docs": 0,
+   "renamed_docs": 2,
+   "new_numbered_docs": 0
+  },
+  "licence": "Apache-2.0"
+ },
+ {
+  "id": "go-proposals",
+  "url": "https://github.com/golang/proposal",
+  "category": "enhancement proposals, numbered by issue",
+  "why": "issue-numbered like KEPs, but flat files and citations by URL; low traffic",
+  "earlier_trial": false,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/golang__proposal.git",
+  "commit": "83ee2aaf9fdcc1a1cf4bb4d20216fc979635cf04",
+  "commit_date": "2026-10-16T09:55:23-07:00",
+  "commits": 406,
+  "size_mb": 9,
+  "tracked_files": 301,
+  "numbered_docs": {
+   "pattern": "^design/(\\d+)[-/].*\\.md$",
+   "kind": "files",
+   "count": 103,
+   "distinct_ids": 90,
+   "documents": 131,
+   "issued": "GitHub issue number of the proposal"
+  },
+  "documents_pattern": "^(design/.*|[^/]+)\\.md$",
+  "how_it_cites": {
+   "pattern": "(golang\\.org|go\\.dev)/(issue|design)/[0-9]+|\\]\\([0-9]+-[a-z-]+\\.md",
+   "matching_lines": 160,
+   "examples": [
+    {
+     "where": "design/24301-versioned-go.md:197",
+     "text": "5 [proposal to adopt semantic versioning](https://golang.org/issue/12302)"
+    },
+    {
+     "where": "design/36460-lazy-module-loading.md:777",
+     "text": "[#34016]: https://golang.org/issue/34016"
+    },
+    {
+     "where": "design/56986-godebug.md:6",
+     "text": "Earlier discussion at https://go.dev/issue/55090."
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "3d7db7df374a3c9a2e5b1ecad9e4e02d6588dc91",
+   "to_sha": "d79dc87fa59e4b8614b56e57b84b4cb391bcc8f7",
+   "from_date": "2024-10-16T22:58:44+00:00",
+   "to_date": "2024-11-14T04:38:15+00:00",
+   "commits": 7,
+   "all_commits": 7,
+   "new_docs": 2,
+   "renamed_docs": 0,
+   "new_numbered_docs": 2
+  },
+  "licence": "BSD-3-Clause"
+ },
+ {
+  "id": "rust-rfcs",
+  "url": "https://github.com/rust-lang/rfcs",
+  "category": "requests for comments, numbered by pull request",
+  "why": "the reference pull-request-numbered process; files go from 0000- to their number",
+  "earlier_trial": true,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/rust-lang__rfcs.git",
+  "commit": "8d5464536b47165c6ddc2d51e5667a482b5c164a",
+  "commit_date": "2026-12-22T12:20:32-08:00",
+  "commits": 8462,
+  "size_mb": 14,
+  "tracked_files": 674,
+  "numbered_docs": {
+   "pattern": "^text/(\\d{4})-.*\\.md$",
+   "kind": "files",
+   "count": 657,
+   "distinct_ids": 647,
+   "documents": 657,
+   "issued": "number of the pull request that proposes it"
+  },
+  "documents_pattern": "^text/.*\\.md$",
+  "how_it_cites": {
+   "pattern": "RFC #?[0-9]{2,}",
+   "matching_lines": 660,
+   "examples": [
+    {
+     "where": "text/1122-language-semver.md:184",
+     "text": "as specified in [RFC 320]. This may affect destructors that rely on overwriting"
+    },
+    {
+     "where": "text/2295-os-str-pattern.md:30",
+     "text": "The solution proposed by RFC #1309 is to create two sets of APIs. One, `.contains_os()`,"
+    },
+    {
+     "where": "text/3101-reserved_prefixes.md:54",
+     "text": "This would be a breaking change, which is why RFC 3098 is currently aiming to be implemented across an edition. However, the time-sensitivity of that"
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "f43d5789b838fb0d80962e3d4b45fb9ddfcc9a07",
+   "to_sha": "8d5464536b47165c6ddc2d51e5667a482b5c164a",
+   "from_date": "2026-11-27T14:54:24-05:00",
+   "to_date": "2026-12-22T12:20:32-08:00",
+   "commits": 5,
+   "all_commits": 165,
+   "new_docs": 3,
+   "renamed_docs": 0,
+   "new_numbered_docs": 3
+  },
+  "licence": "Apache-2.0 OR MIT"
+ },
+ {
+  "id": "ember-rfcs",
+  "url": "https://github.com/emberjs/rfcs",
+  "category": "requests for comments, numbered by pull request",
+  "why": "same numbering as Rust, with stage front matter and imported ember-cli and ember-data RFCs that share numbers",
+  "earlier_trial": false,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/emberjs__rfcs.git",
+  "commit": "c7841718cbd87f4f28d62cd0690cd0be3609bed0",
+  "commit_date": "2026-12-15T11:44:43-05:00",
+  "commits": 3336,
+  "size_mb": 9,
+  "tracked_files": 321,
+  "numbered_docs": {
+   "pattern": "^text/(\\d{4})-.*\\.md$",
+   "kind": "files",
+   "count": 272,
+   "distinct_ids": 266,
+   "documents": 272,
+   "issued": "number of the pull request that proposes it"
+  },
+  "documents_pattern": "^text/.*\\.md$",
+  "how_it_cites": {
+   "pattern": "RFC ?#[0-9]+|rfcs/blob/[^ )]*text/[0-9]{4}",
+   "matching_lines": 229,
+   "examples": [
+    {
+     "where": "text/0286-block-let-template-helper.md:153",
+     "text": "to [Named Blocks RFC](https://github.com/emberjs/rfcs/blob/master/text/0226-named-blocks.md),"
+    },
+    {
+     "where": "text/0496-handlebars-strict-mode.md:98",
+     "text": "It is worth mentioning that [RFC #432](https://github.com/emberjs/rfcs/pull/432)"
+    },
+    {
+     "where": "text/0800-ts-adoption-plan.md:564",
+     "text": "tProject` option for `.ember-cli` (introduced in [RFC #0776][rfc-0776]) to `true`, so that blueprints are generated with TypeScript by default in the"
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "f72bf573a0ff48abd33179b9b4ae7deb5ec1ddad",
+   "to_sha": "c7841718cbd87f4f28d62cd0690cd0be3609bed0",
+   "from_date": "2026-11-23T11:13:16-05:00",
+   "to_date": "2026-12-15T11:44:43-05:00",
+   "commits": 5,
+   "all_commits": 57,
+   "new_docs": 2,
+   "renamed_docs": 0,
+   "new_numbered_docs": 2
+  },
+  "licence": "none found in the repository"
+ },
+ {
+  "id": "swift-evolution",
+  "url": "https://github.com/swiftlang/swift-evolution",
+  "category": "enhancement proposals, own sequential numbers",
+  "why": "sequential numbers not tied to an issue or pull request, plus a second series (ST) in a subfolder",
+  "earlier_trial": false,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/swiftlang__swift-evolution.git",
+  "commit": "d0aae69cad105358714847c79c2d4be5f16019fb",
+  "commit_date": "2026-12-22T13:33:06-05:00",
+  "commits": 8244,
+  "size_mb": 19,
+  "tracked_files": 642,
+  "numbered_docs": {
+   "pattern": "^proposals/(\\d{4})-.*\\.md$",
+   "kind": "files",
+   "count": 576,
+   "distinct_ids": 575,
+   "documents": 617,
+   "issued": "sequence number per series; who gives it is not written in the repository"
+  },
+  "documents_pattern": "^(proposals|visions|policies)/.*\\.md$",
+  "how_it_cites": {
+   "pattern": "SE-[0-9]{4}",
+   "matching_lines": 1002,
+   "examples": [
+    {
+     "where": "proposals/0166-swift-archival-serialization.md:63",
+     "text": "e will offer encoders and decoders (described in [SE-0167](0167-swift-encoders.md), not here) that take advantage of this conformance to offer type-sa"
+    },
+    {
+     "where": "proposals/0397-freestanding-declaration-macros.md:19",
+     "text": "`#warning` and `#error` directives introduced in [SE-0196](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0196-diagnostic-directives"
+    },
+    {
+     "where": "proposals/0485-outputspan.md:12",
+     "text": "[SE-0447]: https://github.com/swiftlang/swift-evolution/blob/main/proposals/0447-span-access-shared-contiguous-storage.md"
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "58a97fabc7233f58af6b8a1e8d3d5a25fb4f7060",
+   "to_sha": "d0aae69cad105358714847c79c2d4be5f16019fb",
+   "from_date": "2026-11-30T10:13:01-08:00",
+   "to_date": "2026-12-22T13:33:06-05:00",
+   "commits": 35,
+   "all_commits": 70,
+   "new_docs": 6,
+   "renamed_docs": 3,
+   "new_numbered_docs": 3
+  },
+  "licence": "Apache-2.0 with Swift exception"
+ },
+ {
+  "id": "peps",
+  "url": "https://github.com/python/peps",
+  "category": "proposals in reStructuredText",
+  "why": "reStructuredText with a dedicated citation role and chosen, non-sequential numbers",
+  "earlier_trial": false,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/python__peps.git",
+  "commit": "d4e9da7d3c2412dcafc583e93f0f0b52f57fe8c2",
+  "commit_date": "2026-12-23T00:29:59+02:00",
+  "commits": 11750,
+  "size_mb": 33,
+  "tracked_files": 920,
+  "numbered_docs": {
+   "pattern": "^peps/pep-(\\d{4})\\.rst$",
+   "kind": "files",
+   "count": 749,
+   "distinct_ids": 749,
+   "documents": 769,
+   "issued": "author takes a free number, an editor confirms it (PEP 1)"
+  },
+  "documents_pattern": "^peps/.*\\.rst$",
+  "how_it_cites": {
+   "pattern": ":pep:`[0-9]+",
+   "matching_lines": 3254,
+   "examples": [
+    {
+     "where": "peps/pep-0343.rst:65",
+     "text": ":pep:`340` and :pep:`346` also overlapped with this PEP, but were"
+    },
+    {
+     "where": "peps/pep-0550.rst:29",
+     "text": "EP has been withdrawn and superseded by a simpler :pep:`567`, which has"
+    },
+    {
+     "where": "peps/pep-0710.rst:689",
+     "text": "Thanks to Stéphane Bidoul and Chris Jerdonek for :pep:`610`, and related"
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "4434e728a7db24540d581f52e96570ca1230356e",
+   "to_sha": "d4e9da7d3c2412dcafc583e93f0f0b52f57fe8c2",
+   "from_date": "2026-11-23T23:38:01+02:00",
+   "to_date": "2026-12-23T00:29:59+02:00",
+   "commits": 25,
+   "all_commits": 30,
+   "new_docs": 2,
+   "renamed_docs": 0,
+   "new_numbered_docs": 1
+  },
+  "licence": "public domain / CC0 (per document)"
+ },
+ {
+  "id": "asvs",
+  "url": "https://github.com/OWASP/ASVS",
+  "category": "standard with numbered requirements",
+  "why": "requirements are table rows, renumbered between editions and copied into translations",
+  "earlier_trial": true,
+  "language": "en, plus 8 translations",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/OWASP__ASVS.git",
+  "commit": "55c2dab2cbfc9b80c8e838c114febf3b9dea733d",
+  "commit_date": "2026-12-08T12:47:57+02:00",
+  "commits": 3314,
+  "size_mb": 154,
+  "tracked_files": 488,
+  "numbered_docs": {
+   "pattern": "^\\| \\*\\*([0-9]+\\.[0-9]+\\.[0-9]+)\\*\\*",
+   "kind": "entries in 5.0/en",
+   "count": 345,
+   "distinct_ids": 345,
+   "documents": 230,
+   "issued": "chapter.section.requirement position, set by the editors"
+  },
+  "documents_pattern": "^[45]\\.\\d/.*\\.md$",
+  "how_it_cites": {
+   "pattern": "(section|chapter|requirement|see) .{0,40}V?[0-9]+\\.[0-9]+",
+   "matching_lines": 9,
+   "examples": [
+    {
+     "where": "5.0/en/0x03-What-is-the-ASVS.md:143",
+     "text": "ed that it maintains traceability so that passing requirement 4.1.1 means the same across all versions."
+    },
+    {
+     "where": "5.0/en/0x15-V6-Authentication.md:134",
+     "text": "The requirements in this section mostly relate to [&sect; 5.1.7.2](https://pages.nist.gov/800-63-3/sp800-63b.html#sfcdv) of [NIST's Guidance](https://"
+    },
+    {
+     "where": "5.0/en/0x92-Appendix-C_Cryptography.md:107",
+     "text": "has 64 bits of security. This does not conform to requirement 11.2.3 which requires at least 128 bits of security."
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "650b4bff6f1b1850a66d98b4c4e481706567eb4d",
+   "to_sha": "55c2dab2cbfc9b80c8e838c114febf3b9dea733d",
+   "from_date": "2026-11-18T00:28:16+01:00",
+   "to_date": "2026-12-08T12:47:57+02:00",
+   "commits": 7,
+   "all_commits": 20,
+   "new_docs": 0,
+   "renamed_docs": 0
+  },
+  "licence": "CC-BY-SA-4.0"
+ },
+ {
+  "id": "mastg",
+  "url": "https://github.com/OWASP/mastg",
+  "category": "test cases (linked to a standard)",
+  "why": "several id series that cite each other with @ID, and cite the MASVS standard",
+  "earlier_trial": false,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/OWASP__mastg.git",
+  "commit": "eecafaded7676668c97a999b657908ffa3a95836",
+  "commit_date": "2026-12-21T13:25:41+01:00",
+  "commits": 10764,
+  "size_mb": 433,
+  "tracked_files": 2288,
+  "numbered_docs": {
+   "pattern": "/(MASTG-(?:TEST|TECH|TOOL|KNOW|BEST|DEMO|APP)-\\d{4})(?:/[^/]*)?\\.md$",
+   "kind": "files",
+   "count": 1005,
+   "distinct_ids": 1005,
+   "documents": 1020,
+   "issued": "provisional id in the pull request (MASTG-TEST-0x01), real id given by the team at merge (.github/instructions)"
+  },
+  "documents_pattern": "^(tests|tests-beta|techniques|tools|knowledge|best-practices|demos|Document)/.*\\.md$",
+  "how_it_cites": {
+   "pattern": "@MASTG-(TEST|KNOW|TECH|TOOL)-[0-9]{4}",
+   "matching_lines": 1028,
+   "examples": [
+    {
+     "where": "techniques/android/MASTG-TECH-0143.md:13",
+     "text": "- or use @MASTG-TECH-0032, e.g. with `strace -p <app_pid>`, to monitor file operations in that directory."
+    },
+    {
+     "where": "tests-beta/android/MASVS-CODE/MASTG-TEST-0400.md:21",
+     "text": "This complements static analysis (@MASTG-TEST-0398) by providing actual runtime evidence of URL handling behavior."
+    },
+    {
+     "where": "tests-beta/ios/MASVS-AUTH/MASTG-TEST-0269.md:20",
+     "text": "2. Use @MASTG-TECH-0095 to hook the relevant APIs."
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "78f9980c682f50ce91c3af10b90c6e9dcfc305ab",
+   "to_sha": "c80a12abf2ece138fbd906e90c325ccca2754a4f",
+   "from_date": "2026-10-31T13:10:08+01:00",
+   "to_date": "2026-11-24T11:50:20+01:00",
+   "commits": 5,
+   "all_commits": 8,
+   "new_docs": 10,
+   "renamed_docs": 0,
+   "new_numbered_docs": 10
+  },
+  "licence": "CC-BY-SA-4.0"
+ },
+ {
+  "id": "wstg",
+  "url": "https://github.com/OWASP/wstg",
+  "category": "test plans and test cases",
+  "why": "test guide whose id (WSTG-INFO-02) differs from its file number, both changed by the version 5 move",
+  "earlier_trial": false,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/OWASP__wstg.git",
+  "commit": "4d61ab05e5cefea5eeb0b1218d60d9f299863e9f",
+  "commit_date": "2026-12-23T10:48:22-05:00",
+  "commits": 1675,
+  "size_mb": 29,
+  "tracked_files": 345,
+  "numbered_docs": {
+   "pattern": "^\\|(WSTG-[A-Z]+-[0-9]+)\\s*\\|",
+   "kind": "entries in document",
+   "count": 135,
+   "distinct_ids": 135,
+   "documents": 185,
+   "issued": "category and position, set by the editors"
+  },
+  "documents_pattern": "^document/.*\\.md$",
+  "how_it_cites": {
+   "pattern": "\\]\\((\\.\\./)?[0-9]{2}-[A-Za-z_/0-9-]+\\.md",
+   "matching_lines": 501,
+   "examples": [
+    {
+     "where": "document/06-Configuration_and_Deployment_Management/14-Web_Cache_Poisoning.md:136",
+     "text": "- [Host Header Injection](../11-Injection/21-Host_Header_Injection.md)"
+    },
+    {
+     "where": "document/11-Injection/18-HTTP_Parameter_Pollution.md:142",
+     "text": "er-side counterpart of [Client-side Path Traversal](../15-Client-side/17-Client-side_Path_Traversal.md)."
+    },
+    {
+     "where": "document/15-Client-side/README.md:21",
+     "text": "15.6 [Client-side Resource Manipulation](06-Client-side_Resource_Manipulation.md)"
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "f5f317ebb410666eb65edff469c3a380d55d2af3",
+   "to_sha": "4d61ab05e5cefea5eeb0b1218d60d9f299863e9f",
+   "from_date": "2026-11-25T10:03:32-05:00",
+   "to_date": "2026-12-23T10:48:22-05:00",
+   "commits": 106,
+   "all_commits": 141,
+   "new_docs": 5,
+   "renamed_docs": 74
+  },
+  "licence": "CC-BY-SA-4.0"
+ },
+ {
+  "id": "prom-runbooks",
+  "url": "https://github.com/prometheus-operator/runbooks",
+  "category": "runbooks",
+  "why": "one page per alert, named not numbered; once maintained, now quiet",
+  "earlier_trial": false,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/prometheus-operator__runbooks.git",
+  "commit": "a685d14cf5128bb30e2bf935c3983decd772d885",
+  "commit_date": "2024-10-03T15:27:07+02:00",
+  "commits": 131,
+  "size_mb": 1,
+  "tracked_files": 128,
+  "numbered_docs": {
+   "pattern": "^content/runbooks/[^/]+/([A-Za-z]\\w+)\\.md$",
+   "kind": "files",
+   "count": 108,
+   "distinct_ids": 108,
+   "documents": 119,
+   "issued": "no number: the alert name is the key"
+  },
+  "documents_pattern": "^content/.*\\.md$",
+  "how_it_cites": {
+   "pattern": "\\{\\{< ref ",
+   "matching_lines": 7,
+   "examples": [
+    {
+     "where": "content/runbooks/node/NodeClockNotSynchronising.md:22",
+     "text": "See [Node Clok Skew Detected]({{< ref \"./NodeClockSkewDetected.md\" >}}) for mitigation steps."
+    },
+    {
+     "where": "content/runbooks/node/NodeFilesystemAlmostOutOfSpace.md:27",
+     "text": "See [Node Filesystem FilesFilling Up]({{< ref \"./NodeFilesystemFilesFillingUp.md\" >}})"
+    },
+    {
+     "where": "content/runbooks/node/NodeRAIDDiskFailure.md:8",
+     "text": "See [Node RAID Degraded]({{< ref \"./NodeRAIDDegraded.md\" >}})"
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "a6bc8eabf38685c8b2f0db928fea3b015bea5f2a",
+   "to_sha": "4504eff950783c513d418f30b9463571bceebbdc",
+   "from_date": "2023-02-13T19:04:41+01:00",
+   "to_date": "2023-02-13T19:15:01+01:00",
+   "commits": 16,
+   "all_commits": 62,
+   "new_docs": 72,
+   "renamed_docs": 0,
+   "new_numbered_docs": 72
+  },
+  "licence": "Apache-2.0"
+ },
+ {
+  "id": "nist-oscal",
+  "url": "https://github.com/usnistgov/oscal-content",
+  "category": "security controls (NIST OSCAL)",
+  "why": "control ids inside generated XML, JSON and YAML, with almost no prose",
+  "earlier_trial": false,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/usnistgov__oscal-content.git",
+  "commit": "f0de6d8d8c059d374f15e0ae07508d82e370fc1d",
+  "commit_date": "2026-10-22T21:56:10+00:00",
+  "commits": 444,
+  "size_mb": 94,
+  "tracked_files": 252,
+  "numbered_docs": {
+   "pattern": "^ *\"id\": \"([a-z]{2}-[0-9]+(\\.[0-9]+)?)\",",
+   "kind": "entries in nist.gov/SP800-53/rev5/json/NIST_SP-800-53_rev5_catalog.json",
+   "count": 1196,
+   "distinct_ids": 1196,
+   "documents": 111,
+   "issued": "family and position, set by NIST"
+  },
+  "documents_pattern": "^(src|nist\\.gov)/.*\\.(xml|json|yaml)$",
+  "how_it_cites": {
+   "pattern": "\"href\": \"#[a-z]{2}-[0-9.]+\"",
+   "matching_lines": 4425,
+   "examples": [
+    {
+     "where": "nist.gov/SP800-53/rev5/json/NIST_SP-800-53_rev5_catalog.json:27768",
+     "text": "\"href\": \"#ir-4\","
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "ba2bc0b0a75c4b97b9b3e2ff2ccc8c11ba76bcbe",
+   "to_sha": "f0de6d8d8c059d374f15e0ae07508d82e370fc1d",
+   "from_date": "2026-10-12T13:28:04-04:00",
+   "to_date": "2026-10-22T21:56:10+00:00",
+   "commits": 11,
+   "all_commits": 15,
+   "new_docs": 6,
+   "renamed_docs": 0
+  },
+  "licence": "public domain (US government)"
+ },
+ {
+  "id": "rhel9-cis",
+  "url": "https://github.com/ansible-lockdown/RHEL9-CIS",
+  "category": "security controls (CIS benchmark)",
+  "why": "external control numbers used as keys in Ansible tasks; renumbered at each benchmark edition",
+  "earlier_trial": false,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/ansible-lockdown__RHEL9-CIS.git",
+  "commit": "5ef5363ffede7b2e46f8fd8af9f26258eba8aec2",
+  "commit_date": "2026-12-08T12:49:29+00:00",
+  "commits": 1453,
+  "size_mb": 3,
+  "tracked_files": 148,
+  "numbered_docs": {
+   "pattern": "name: \"([0-9]+(\\.[0-9]+){2,}) \\|",
+   "kind": "entries in tasks",
+   "count": 1026,
+   "distinct_ids": 350,
+   "documents": 57,
+   "issued": "position in the CIS benchmark, an outside body"
+  },
+  "documents_pattern": "(\\.md$|^tasks/section_.*\\.yml$)",
+  "how_it_cites": {
+   "pattern": "rule_[0-9]+[._][0-9._]+",
+   "matching_lines": 428,
+   "examples": [
+    {
+     "where": "templates/etc/sysctl.d/60-kernel_sysctl.conf.j2:12",
+     "text": "{% if rhel9cis_rule_1_5_3 %}"
+    },
+    {
+     "where": "templates/lockdown_audit.yml.j2:164",
+     "text": "rhel9cis_rule_2_1_10: {{ rhel9cis_rule_2_1_10 }}"
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "f9bcb1111464b1cc111a767aab368f0da0251198",
+   "to_sha": "4cd3d8bab27a8ca3a3e2339592e9716a2b9e83fd",
+   "from_date": "2025-10-01T10:24:13+01:00",
+   "to_date": "2025-10-16T10:54:53-04:00",
+   "commits": 5,
+   "all_commits": 36,
+   "new_docs": 0,
+   "renamed_docs": 0
+  },
+  "licence": "MIT"
+ },
+ {
+  "id": "comply-soc2",
+  "url": "https://github.com/strongdm/comply",
+  "category": "security controls (SOC 2 policy set)",
+  "why": "policy and procedure documents that name in front matter the criteria they satisfy; once maintained",
+  "earlier_trial": false,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/strongdm__comply.git",
+  "commit": "aab484948d71417e35a079c0395bcf42e16a8dd9",
+  "commit_date": "2022-07-21T10:02:53+02:00",
+  "commits": 240,
+  "size_mb": 7,
+  "tracked_files": 1727,
+  "numbered_docs": {
+   "pattern": "^([A-Z]{1,2}[0-9]+\\.[0-9]+):",
+   "kind": "entries in themes/comply-soc2/standards/TSC-2017.yml",
+   "count": 61,
+   "distinct_ids": 61,
+   "documents": 88,
+   "issued": "AICPA criterion number, an outside body"
+  },
+  "documents_pattern": "^(themes|example)/.*\\.(md|yml)$",
+  "how_it_cites": {
+   "pattern": "^ +- [A-Z]{1,2}[0-9]+\\.[0-9]+",
+   "matching_lines": 79,
+   "examples": [
+    {
+     "where": "themes/comply-soc2/narratives/control.md:12",
+     "text": "- CC5.3"
+    },
+    {
+     "where": "themes/comply-soc2/policies/continuity.md:5",
+     "text": "- CC9.1"
+    },
+    {
+     "where": "themes/comply-soc2/policies/privacy.md:13",
+     "text": "- P5.2"
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "e2281b5fe3cda4931e1f56baaf74f36ccf7f75a6",
+   "to_sha": "3ebccc281125170d7781113d46af934bf462b8a8",
+   "from_date": "2018-12-06T10:10:18-05:00",
+   "to_date": "2018-12-17T14:51:46-08:00",
+   "commits": 5,
+   "all_commits": 16,
+   "new_docs": 0,
+   "renamed_docs": 0
+  },
+  "licence": "Apache-2.0"
+ },
+ {
+  "id": "ms-terminal",
+  "url": "https://github.com/microsoft/terminal",
+  "category": "specifications in Markdown inside a code repository",
+  "why": "specs keyed by issue number in paths that hold # and spaces, among C++ sources",
+  "earlier_trial": false,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/microsoft__terminal.git",
+  "commit": "852689efb13d7b5097470fdcd13c6c0f24512fe3",
+  "commit_date": "2026-12-22T17:20:35-06:00",
+  "commits": 5168,
+  "size_mb": 140,
+  "tracked_files": 3682,
+  "numbered_docs": {
+   "pattern": "^doc/specs/(?:drafts/)?#?(\\d+)[ -].*\\.md$",
+   "kind": "files",
+   "count": 52,
+   "distinct_ids": 44,
+   "documents": 91,
+   "issued": "GitHub issue number"
+  },
+  "documents_pattern": "^doc/.*\\.md$",
+  "how_it_cites": {
+   "pattern": "\\[?#[0-9]{3,5}\\]?",
+   "matching_lines": 385,
+   "examples": [
+    {
+     "where": "doc/specs/#11000 - Marks/Shell-Integration-Marks.md:478",
+     "text": "[#12948]: https://github.com/microsoft/terminal/issues/12948"
+    },
+    {
+     "where": "doc/specs/#2046 - Unified keybindings and commands, and synthesized action names.md:387",
+     "text": "the new tab dropdown customizations in [#5888]? In recent iterations of that"
+    },
+    {
+     "where": "doc/specs/#607 - Commandline Arguments for the Windows Terminal.md:716",
+     "text": "dows terminal here\" into right-click context menu [#1060]"
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "59dcbbe0e94814b94a7bfc5ae189d36c4bb0436f",
+   "to_sha": "dc986e44898c0927010b258dcfc06986a3a9885e",
+   "from_date": "2023-11-07T11:51:13-06:00",
+   "to_date": "2023-12-05T15:40:23-08:00",
+   "commits": 6,
+   "all_commits": 37,
+   "new_docs": 1,
+   "renamed_docs": 0,
+   "new_numbered_docs": 0
+  },
+  "licence": "MIT"
+ },
+ {
+  "id": "gesetze",
+  "url": "https://github.com/bundestag/gesetze",
+  "category": "legal text",
+  "why": "German federal law, one file per act, cited by section sign; huge files, one bulk update per commit; once maintained",
+  "earlier_trial": false,
+  "language": "de",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/bundestag__gesetze.git",
+  "commit": "77abca2ceea3b7b89ea70afb13b5dd55415eb124",
+  "commit_date": "2022-03-26T05:32:03+01:00",
+  "commits": 531,
+  "size_mb": 443,
+  "tracked_files": 10709,
+  "numbered_docs": {
+   "pattern": "^[^/]+/([^/]+)/index\\.md$",
+   "kind": "files",
+   "count": 6636,
+   "distinct_ids": 6636,
+   "documents": 6636,
+   "issued": "section number, set by the legislator"
+  },
+  "documents_pattern": "^[^/]+/[^/]+/index\\.md$",
+  "how_it_cites": {
+   "pattern": "§ [0-9]+ des (Strafgesetz|Bürgerlichen)",
+   "matching_lines": 102,
+   "examples": [
+    {
+     "where": "s/sag/index.md:9538",
+     "text": "für Vorsatz und grobe Fahrlässigkeit. § 31 des Bürgerlichen"
+    },
+    {
+     "where": "s/sgb_8/index.md:2989",
+     "text": "von Mündelgeld gemäß § 1807 des Bürgerlichen Gesetzbuchs ist auch bei"
+    },
+    {
+     "where": "s/stpo/index.md:9992",
+     "text": "Freiheitsstrafe in den Fällen des § 47 des Strafgesetzbuches. Die"
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "d26b3963a52a1a25b33d00eb3012342bcf78d1cc",
+   "to_sha": "c0deb02dbcefcbff5fba52faaf697d3b3d6d37ff",
+   "from_date": "2012-12-30T15:36:17+01:00",
+   "to_date": "2013-01-11T21:43:40+01:00",
+   "commits": 38,
+   "all_commits": 141,
+   "new_docs": 48,
+   "renamed_docs": 0,
+   "new_numbered_docs": 48
+  },
+  "licence": "Unlicense (texts are public domain)"
+ },
+ {
+  "id": "who-immz",
+  "url": "https://github.com/WorldHealthOrganization/smart-immunizations",
+  "category": "medical and health text",
+  "why": "WHO immunisation guideline: business processes, decision tables and indicators with structured ids",
+  "earlier_trial": false,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/WorldHealthOrganization__smart-immunizations.git",
+  "commit": "31220c5a788f1dc31e36fd0a00781a14f6e0b9fb",
+  "commit_date": "2026-11-19T09:41:10+01:00",
+  "commits": 1059,
+  "size_mb": 108,
+  "tracked_files": 3173,
+  "numbered_docs": {
+   "pattern": "^input/fsh/.*/(IMMZ[A-Z]?\\d+\\w*)\\.fsh$",
+   "kind": "files",
+   "count": 505,
+   "distinct_ids": 505,
+   "documents": 785,
+   "issued": "process letter, step and table, set by the WHO authors"
+  },
+  "documents_pattern": "^input/(pagecontent/.*\\.md|fsh/.*\\.fsh)$",
+  "how_it_cites": {
+   "pattern": "IMMZ\\.[A-Z][0-9.]+[A-Z0-9.]*",
+   "matching_lines": 2241,
+   "examples": [
+    {
+     "where": "input/fsh/codesystems/IMMZDAK.fsh:574",
+     "text": "* ^property[=].valueString = \"IMMZ.D2.DT.BCG Inputs\""
+    },
+    {
+     "where": "input/fsh/plandefinitions/IMMZD2DTTBEFSMEImmun.fsh:5",
+     "text": "IMMZ.D2.DT.TBE.FSME-Immun"
+    },
+    {
+     "where": "input/fsh/valuesets/IMMZD2DTTBEFSMEImmunVS.fsh:6",
+     "text": "Trigger: IMMZ.D2 Determine required vaccination(s) if any"
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "6ec264875b3eaa7bfc2e38f4ddd4ff68f51b034e",
+   "to_sha": "2be0fba38c27eb7bdeb9c1c431cb4081b7f1fd5d",
+   "from_date": "2025-10-30T15:17:19-07:00",
+   "to_date": "2025-11-25T11:40:04-08:00",
+   "commits": 21,
+   "all_commits": 21,
+   "new_docs": 16,
+   "renamed_docs": 196,
+   "new_numbered_docs": 16
+  },
+  "licence": "CC-BY-NC-SA-3.0-IGO"
+ },
+ {
+  "id": "ss14-docs",
+  "url": "https://github.com/space-wizards/docs",
+  "category": "game design documents",
+  "why": "Space Station 14 design documents and proposals, named not numbered, merged by review",
+  "earlier_trial": false,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/space-wizards__docs.git",
+  "commit": "dc770d4a11b490bdff674fc2a2f3bb81d2a3406d",
+  "commit_date": "2026-12-23T12:51:41+03:00",
+  "commits": 742,
+  "size_mb": 33,
+  "tracked_files": 610,
+  "numbered_docs": {
+   "pattern": "^src/en/.*/proposals/([^/]+)\\.md$",
+   "kind": "files",
+   "count": 36,
+   "distinct_ids": 36,
+   "documents": 331,
+   "issued": "no number: a file name in a proposals folder"
+  },
+  "documents_pattern": "^src/en/.*\\.md$",
+  "how_it_cites": {
+   "pattern": "\\]\\(\\.\\.?/[^)]*\\.md",
+   "matching_lines": 12,
+   "examples": [
+    {
+     "where": "src/en/space-station-14/departments/atmos/atmos-design-choices.md:7",
+     "text": "You should read the [Atmospherics design document](../atmos.md) before continuing."
+    },
+    {
+     "where": "src/en/space-station-14/departments/medical/medical-workgroup.md:56",
+     "text": "ors. Instead we have a general [medical design doc](../medical.md) which goes over what behavior is desired for a new medical system as well as a numb"
+    },
+    {
+     "where": "src/en/space-station-14/round-flow/antagonists/Wizard.md:252",
+     "text": "How does the feature fit into the [design document](../space-station-14/departments.md) for that department?"
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "874a670a8d9ed0bc882634f97025d06d3d53b0a4",
+   "to_sha": "71a0bc3a8107ce61cfa392c6c398218254a39c00",
+   "from_date": "2026-11-28T17:07:37+03:00",
+   "to_date": "2026-12-21T21:34:48-08:00",
+   "commits": 25,
+   "all_commits": 30,
+   "new_docs": 8,
+   "renamed_docs": 0,
+   "new_numbered_docs": 0
+  },
+  "licence": "MPL-2.0"
+ },
+ {
+  "id": "hugo-docs",
+  "url": "https://github.com/gohugoio/hugoDocs",
+  "category": "documentation site",
+  "why": "plain documentation site, dense links by site path, no numbered document: a negative case",
+  "earlier_trial": false,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/gohugoio__hugoDocs.git",
+  "commit": "b62aed24e777b6ad8063619513dc136f228025a9",
+  "commit_date": "2026-12-22T13:23:17-08:00",
+  "commits": 15823,
+  "size_mb": 185,
+  "tracked_files": 1301,
+  "numbered_docs": {
+   "pattern": "^content/(\\d{3,})-.*\\.md$",
+   "kind": "files",
+   "count": 0,
+   "distinct_ids": 0,
+   "documents": 1029,
+   "issued": "no number"
+  },
+  "documents_pattern": "^content/.*\\.md$",
+  "how_it_cites": {
+   "pattern": "^\\[[^]]+\\]: /",
+   "matching_lines": 1797,
+   "examples": [
+    {
+     "where": "content/en/configuration/all.md:460",
+     "text": "[languages sort order]: /configuration/languages/#sort-order"
+    },
+    {
+     "where": "content/en/functions/go-template/try.md:100",
+     "text": "[`resources.GetRemote`]: /functions/resources/getremote/"
+    },
+    {
+     "where": "content/en/methods/page/RawSummary.md:49",
+     "text": "[summary]: /content-management/summaries/"
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "5a06b1c08bee7b5c07eff61ee7290e28d9b630bd",
+   "to_sha": "b62aed24e777b6ad8063619513dc136f228025a9",
+   "from_date": "2026-11-22T14:04:07-08:00",
+   "to_date": "2026-12-22T13:23:17-08:00",
+   "commits": 138,
+   "all_commits": 176,
+   "new_docs": 27,
+   "renamed_docs": 0,
+   "new_numbered_docs": 0
+  },
+  "licence": "Apache-2.0"
+ },
+ {
+  "id": "cosmos-sdk",
+  "url": "https://github.com/cosmos/cosmos-sdk",
+  "category": "monorepo with docs in many packages",
+  "why": "README files in many Go modules, a docs tree with numbered pages, and ADRs cited from both",
+  "earlier_trial": false,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/cosmos__cosmos-sdk.git",
+  "commit": "c080468085b367bc39e3dd3d8062118e0178cb8e",
+  "commit_date": "2026-12-18T05:44:10+00:00",
+  "commits": 16111,
+  "size_mb": 294,
+  "tracked_files": 4293,
+  "numbered_docs": {
+   "pattern": "^docs/architecture/adr-(\\d{3})-.*\\.md$",
+   "kind": "files",
+   "count": 62,
+   "distinct_ids": 60,
+   "documents": 244,
+   "issued": "next integer, chosen by the author (docs/architecture/PROCESS.md)"
+  },
+  "documents_pattern": "\\.md$",
+  "how_it_cites": {
+   "pattern": "ADR[ -][0-9]{3}|adr-[0-9]{3}",
+   "matching_lines": 54,
+   "examples": [
+    {
+     "where": "baseapp/msg_service_router.go:22",
+     "text": "com/cosmos/cosmos-sdk/blob/main/docs/architecture/adr\u002d031-msg-service.md"
+    },
+    {
+     "where": "docs/docs/learn/advanced/01-transactions.md:49",
+     "text": "is `SignDoc` (deterministically serialized using [ADR\u002d027](../../build/architecture/adr\u002d027-deterministic-protobuf-serialization.md)):"
+    },
+    {
+     "where": "x/auth/README.md:146",
+     "text": "eck transactions within the current context, per [ADR 010](https://github.com/cosmos/cosmos-sdk/blob/main/docs/architecture/adr\u002d010-modular-antehandle"
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "bd8cd0e3744bbee3f846f00a2f194fb589ab8efa",
+   "to_sha": "c080468085b367bc39e3dd3d8062118e0178cb8e",
+   "from_date": "2026-11-20T15:00:58+01:00",
+   "to_date": "2026-12-18T05:44:10+00:00",
+   "commits": 10,
+   "all_commits": 28,
+   "new_docs": 0,
+   "renamed_docs": 0,
+   "new_numbered_docs": 0
+  },
+  "licence": "Apache-2.0"
+ },
+ {
+  "id": "rgaa",
+  "url": "https://github.com/DISIC/accessibilite.numerique.gouv.fr",
+  "category": "standard with numbered requirements, not in English",
+  "why": "French accessibility criteria, one folder per criterion and one file per test",
+  "earlier_trial": false,
+  "language": "fr",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/DISIC__accessibilite.numerique.gouv.fr.git",
+  "commit": "ca4019f95073b6cbd2482a16e9f12b52d8de678d",
+  "commit_date": "2026-08-18T15:51:24+02:00",
+  "commits": 937,
+  "size_mb": 21,
+  "tracked_files": 2775,
+  "numbered_docs": {
+   "pattern": "^src/rgaa/criteres/(\\d+\\.\\d+)/index\\.md$",
+   "kind": "files",
+   "count": 106,
+   "distinct_ids": 106,
+   "documents": 657,
+   "issued": "theme.criterion.test position, set by the administration"
+  },
+  "documents_pattern": "^src/.*\\.md$",
+  "how_it_cites": {
+   "pattern": "crit[èe]res? [0-9]+\\.[0-9]+",
+   "matching_lines": 35,
+   "examples": [
+    {
+     "where": "src/ressources/notes-de-revision-4-1.md:173",
+     "text": "ession de la mention “(hors cas particuliers)” du critère 8.2 et du test 8.2.1."
+    },
+    {
+     "where": "src/rgaa/criteres/1.6/annexe.md:20",
+     "text": "tée via une balise `<figcaption>`, dans ce cas le critère 1.9 doit être vérifié (utilisation de `<figure>` et des attributs WAI-ARIA `role=\"figure\"` e"
+    },
+    {
+     "where": "src/rgaa/criteres/4.3/annexe.md:19",
+     "text": "Voir cas particuliers critère 4.1."
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "d542c94739408157eeba1a84f46babe9828dd28d",
+   "to_sha": "9e1c2f7a8ac82418a443ebfa6bd103587ff79bcf",
+   "from_date": "2023-03-28T09:28:15+02:00",
+   "to_date": "2023-04-18T14:04:46+02:00",
+   "commits": 19,
+   "all_commits": 53,
+   "new_docs": 11,
+   "renamed_docs": 1,
+   "new_numbered_docs": 0
+  },
+  "licence": "Licence Ouverte 2.0 (texts), MIT (code)"
+ },
+ {
+  "id": "future-standards",
+  "url": "https://github.com/future-architect/coding-standards",
+  "category": "guide not in English",
+  "why": "Japanese coding standards in long files, with links to Japanese heading anchors",
+  "earlier_trial": false,
+  "language": "ja",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/future-architect__coding-standards.git",
+  "commit": "37acc79aa588a74c76d5259ee279efea7b218748",
+  "commit_date": "2026-12-08T03:40:43+00:00",
+  "commits": 348,
+  "size_mb": 8,
+  "tracked_files": 69,
+  "numbered_docs": {
+   "pattern": "^documents/.*/(\\d{3,})-.*\\.md$",
+   "kind": "files",
+   "count": 0,
+   "distinct_ids": 0,
+   "documents": 13,
+   "issued": "no number: headings"
+  },
+  "documents_pattern": "^documents/.*\\.md$",
+  "how_it_cites": {
+   "pattern": "\\]\\(#[^)]+\\)",
+   "matching_lines": 17,
+   "examples": [
+    {
+     "where": "documents/forAWSResource/AWSインフラリソース命名規約.md:469",
+     "text": "- [IAM ロール](#iam-ロール) を参照"
+    },
+    {
+     "where": "documents/forJava/Javaコーディング規約.md:1708",
+     "text": "[※パフォーマンスについても記載しているので参考にしてください](#ラムダ式メソッド参照コンストラクタ参照-1)"
+    },
+    {
+     "where": "documents/forJava/Javaコーディング規約_for_17.md:1217",
+     "text": "[※パフォーマンスについても記載しているので参考にしてください](#文字列連結)"
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "65cf78813300405bfdd410f87a6c229def3e5d54",
+   "to_sha": "db0dfd006794ed4b172ddfb223b09831b00ba34e",
+   "from_date": "2025-01-29T16:03:44+09:00",
+   "to_date": "2025-02-20T13:21:22+09:00",
+   "commits": 5,
+   "all_commits": 6,
+   "new_docs": 0,
+   "renamed_docs": 0,
+   "new_numbered_docs": 0
+  },
+  "licence": "CC-BY-4.0"
+ },
+ {
+  "id": "slips",
+  "url": "https://github.com/satoshilabs/slips",
+  "category": "registry kept as a table",
+  "why": "numbered proposals, one of which (SLIP-0044) is itself a registry with a row per coin",
+  "earlier_trial": true,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/satoshilabs__slips.git",
+  "commit": "465d3434a87d73988bd033e0a184639956c7020d",
+  "commit_date": "2026-12-21T16:53:13+01:00",
+  "commits": 2018,
+  "size_mb": 3,
+  "tracked_files": 47,
+  "numbered_docs": {
+   "pattern": "^\\| *([0-9]+) *\\| *(0x[0-9a-f]+|[A-Za-z0-9$]+)",
+   "kind": "entries in slip-0044.md",
+   "count": 1358,
+   "distinct_ids": 1357,
+   "documents": 26,
+   "issued": "SLIP: maintainers; coin type: a free value chosen in the pull request"
+  },
+  "documents_pattern": "\\.md$",
+  "how_it_cites": {
+   "pattern": "SLIP-[0-9]{4}",
+   "matching_lines": 45,
+   "examples": [
+    {
+     "where": "slip-0013.md:52",
+     "text": "rive the HD node `m/13'/A'/B'/C'/D'` according to SLIP-0010."
+    },
+    {
+     "where": "slip-0021.md:116",
+     "text": "* [SLIP-0011: Symmetric encryption of key-value pairs using deterministic hierarchy](https://github.com/satoshilabs/slips/blob/master/slip-0011.md)"
+    },
+    {
+     "where": "slip-0023.md:61",
+     "text": "e master secret obtained from the following three SLIP-0039 share mnemonics with the passphrase \"TREZOR\":"
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "2a81fd0f55a210dce874855676e77cf8005d14d7",
+   "to_sha": "465d3434a87d73988bd033e0a184639956c7020d",
+   "from_date": "2026-12-01T12:11:07+01:00",
+   "to_date": "2026-12-21T16:53:13+01:00",
+   "commits": 28,
+   "all_commits": 40,
+   "new_docs": 1,
+   "renamed_docs": 0
+  },
+  "licence": "CC-BY-SA-4.0"
+ },
+ {
+  "id": "multicodec",
+  "url": "https://github.com/multiformats/multicodec",
+  "category": "registry kept as a table",
+  "why": "one CSV file, hexadecimal codes, almost no prose",
+  "earlier_trial": false,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/multiformats__multicodec.git",
+  "commit": "78028759a26d0650fe20e7a7963f6e712b426f9e",
+  "commit_date": "2026-12-22T13:54:14+01:00",
+  "commits": 371,
+  "size_mb": 1,
+  "tracked_files": 8,
+  "numbered_docs": {
+   "pattern": ", *(0x[0-9a-f]+),",
+   "kind": "entries in table.csv",
+   "count": 670,
+   "distinct_ids": 670,
+   "documents": 2,
+   "issued": "a free hexadecimal code chosen in the pull request, \"first come, first assign\" (README)"
+  },
+  "documents_pattern": "(^table\\.csv|\\.md)$",
+  "how_it_cites": {
+   "pattern": "(specified|defined) (in|by) |https?:",
+   "matching_lines": 55,
+   "examples": [
+    {
+     "where": "table.csv:167",
+     "text": "0x1015,         permanent,  aka SHA-512/256; as specified by FIPS 180-4."
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "912596d33fbc3a04e1b2129f39f50e1a8b9591ae",
+   "to_sha": "18729cacb70013fd1cbbb1f6338ede61078c031f",
+   "from_date": "2026-11-25T14:42:02+11:00",
+   "to_date": "2026-12-22T13:27:27+01:00",
+   "commits": 6,
+   "all_commits": 6,
+   "new_docs": 0,
+   "renamed_docs": 0
+  },
+  "licence": "MIT"
+ },
+ {
+  "id": "jenkins-jep",
+  "url": "https://github.com/jenkinsci/jep",
+  "category": "AsciiDoc",
+  "why": "AsciiDoc proposals, a directory per number, number blocks by type",
+  "earlier_trial": false,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/jenkinsci__jep.git",
+  "commit": "ceab1087980e9cb231df91dbb0213ddea1fbee55",
+  "commit_date": "2026-12-19T17:33:00-07:00",
+  "commits": 1184,
+  "size_mb": 9,
+  "tracked_files": 100,
+  "numbered_docs": {
+   "pattern": "^jep/(\\d+)/README\\.adoc$",
+   "kind": "files",
+   "count": 67,
+   "distinct_ids": 67,
+   "documents": 72,
+   "issued": "given by an editor when the draft is approved (JEP-1)"
+  },
+  "documents_pattern": "\\.adoc$",
+  "how_it_cites": {
+   "pattern": "JEP-[0-9]+|link:.*jep/[0-9]+",
+   "matching_lines": 209,
+   "examples": [
+    {
+     "where": "jep/204/README.adoc:52",
+     "text": "| JEP-203"
+    },
+    {
+     "where": "jep/232/README.adoc:51",
+     "text": "//| JEP-7 (optionally)"
+    },
+    {
+     "where": "jep/README.adoc:31",
+     "text": "| link:5/README.adoc[JEP-5: Jenkins Ambassador Program]"
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "ef6019654bfb2abd5c2e1a7361a04632e3e34641",
+   "to_sha": "4288cc74f51fbaea8786cf388f8ddb843b7021ef",
+   "from_date": "2025-11-12T21:34:17+00:00",
+   "to_date": "2025-12-07T21:37:30+00:00",
+   "commits": 10,
+   "all_commits": 10,
+   "new_docs": 0,
+   "renamed_docs": 0,
+   "new_numbered_docs": 0
+  },
+  "licence": "CC-BY-SA-4.0"
+ },
+ {
+  "id": "riscv-isa",
+  "url": "https://github.com/riscv/riscv-isa-manual",
+  "category": "AsciiDoc",
+  "why": "a specification as one book: AsciiDoc anchors and cross-references instead of numbered files",
+  "earlier_trial": false,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/riscv__riscv-isa-manual.git",
+  "commit": "2c955229b05f39d2dd4762eb2d96d3b7e4051f75",
+  "commit_date": "2026-12-20T16:28:48-08:00",
+  "commits": 4778,
+  "size_mb": 42,
+  "tracked_files": 579,
+  "numbered_docs": {
+   "pattern": "^\\[#(norm:[^,\\]]+)",
+   "kind": "entries in src",
+   "count": 1926,
+   "distinct_ids": 1926,
+   "documents": 289,
+   "issued": "no number: named anchors"
+  },
+  "documents_pattern": "\\.adoc$",
+  "how_it_cites": {
+   "pattern": "<<[a-z][a-z0-9_-]+",
+   "matching_lines": 1602,
+   "examples": [
+    {
+     "where": "src/debug-trace/ntrace-spec.adoc:847",
+     "text": "|Var |F-ADDR           |Standard Full Address (<<field_F-ADDR,F-ADDR>>) field."
+    },
+    {
+     "where": "src/debug-trace/trace-ingress.adoc:168",
+     "text": "<<sec:InstructionInterfaceRequirements>>. Signals are assigned to one"
+    },
+    {
+     "where": "src/unpriv/mm-explanatory.adoc:586",
+     "text": "Consider the litmus test of <<litmus-rsw>>."
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "c05f1725f25526dd8463bac6ca75cfcfbee17d05",
+   "to_sha": "2c955229b05f39d2dd4762eb2d96d3b7e4051f75",
+   "from_date": "2026-11-21T01:02:34+00:00",
+   "to_date": "2026-12-20T16:28:48-08:00",
+   "commits": 65,
+   "all_commits": 100,
+   "new_docs": 4,
+   "renamed_docs": 0
+  },
+  "licence": "CC-BY-4.0"
+ },
+ {
+  "id": "stylecop",
+  "url": "https://github.com/DotNetAnalyzers/StyleCopAnalyzers",
+  "category": "error-code and lint-rule catalogue",
+  "why": "one page per numbered rule, with full translated copies that repeat the same ids",
+  "earlier_trial": false,
+  "language": "en, plus cs, ru, zh",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/DotNetAnalyzers__StyleCopAnalyzers.git",
+  "commit": "b8f1943cfeaaffa807803a95d08001435abe185e",
+  "commit_date": "2026-12-23T12:32:20+00:00",
+  "commits": 6345,
+  "size_mb": 26,
+  "tracked_files": 2765,
+  "numbered_docs": {
+   "pattern": "^documentation/(S[AX]\\d{4})\\.md$",
+   "kind": "files",
+   "count": 210,
+   "distinct_ids": 210,
+   "documents": 896,
+   "issued": "number in a block per category; how it is chosen is not written in the repository"
+  },
+  "documents_pattern": "^documentation/.*\\.md$",
+  "how_it_cites": {
+   "pattern": "S[AX][0-9]{4}",
+   "matching_lines": 1320,
+   "examples": [
+    {
+     "where": "documentation/KnownChanges.md:32",
+     "text": "| SA1628 | Documentation text should begin with a capital letter | [#1057](https://github.com/DotNetAnalyzers/StyleCopAnalyzers/issues/1057) |"
+    },
+    {
+     "where": "documentation/cs-cz/NamingRules.md:17",
+     "text": "[SA1305](SA1305.md) | FieldNamesMustNotUseHungarianNotation | Název pole, proměnné nebo parametru v jazyce C# používá maďarskou notaci."
+    },
+    {
+     "where": "documentation/ru-ru/ReadabilityRules.md:44",
+     "text": "[SA1133](SA1133.md) | DoNotCombineAttributes | Два или более атрибута находятся в одном блоке квадратных скобок."
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "f341fb3d3f41b9db6d090cb6abb60dbb4bae044e",
+   "to_sha": "b8f1943cfeaaffa807803a95d08001435abe185e",
+   "from_date": "2026-11-23T11:08:24-07:00",
+   "to_date": "2026-12-23T12:32:20+00:00",
+   "commits": 10,
+   "all_commits": 33,
+   "new_docs": 16,
+   "renamed_docs": 0,
+   "new_numbered_docs": 4
+  },
+  "licence": "MIT"
+ },
+ {
+  "id": "ruff",
+  "url": "https://github.com/astral-sh/ruff",
+  "category": "error-code and lint-rule catalogue",
+  "why": "codes allocated in Rust source, with the documentation in doc comments, not files",
+  "earlier_trial": false,
+  "language": "en",
+  "clone": "/tmp/claude-0/s/749649225957/scratchpad/trials/src/astral-sh__ruff.git",
+  "commit": "00c6fdada477d7cb8082df545560e05fd5f3444c",
+  "commit_date": "2026-12-23T16:42:18+01:00",
+  "commits": 19260,
+  "size_mb": 204,
+  "tracked_files": 9563,
+  "numbered_docs": {
+   "pattern": "^\\s*\\(([A-Za-z0-9]+, \"[0-9A-Z]+\")\\) =>",
+   "kind": "entries in crates/ruff_linter/src/codes.rs",
+   "count": 987,
+   "distinct_ids": 987,
+   "documents": 818,
+   "issued": "upstream linter code, or next number in the RUF block"
+  },
+  "documents_pattern": "^(docs/.*\\.md|crates/ruff_linter/src/codes\\.rs|crates/ruff_linter/src/rules/.*/rules/.*\\.rs)$",
+  "how_it_cites": {
+   "pattern": "\\(`[A-Z]+[0-9]{3,}`\\)",
+   "matching_lines": 32,
+   "examples": [
+    {
+     "where": "docs/faq.md:14",
+     "text": "Ruff's [`line-too-long`](rules/line-too-long.md) (`E501`) rule checks lines against"
+    },
+    {
+     "where": "docs/formatter.md:421",
+     "text": "nline-string`](rules/bad-quotes-inline-string.md) (`Q000`)"
+    },
+    {
+     "where": "docs/linter.md:275",
+     "text": "`mutable-parameter-default` (`B006`) that are almost always wrong but may be intentional in some"
+    }
+   ]
+  },
+  "window": {
+   "from_sha": "fb5813a081e39cbbc6f7dc1f8767b2a56bc002de",
+   "to_sha": "a9dea8a9fe1db19abd9173696150504069a379ef",
+   "from_date": "2026-11-23T13:52:22-05:00",
+   "to_date": "2026-12-23T16:38:10+01:00",
+   "commits": 72,
+   "all_commits": 861,
+   "new_docs": 3,
+   "renamed_docs": 105
+  },
+  "licence": "MIT"
+ }
+]

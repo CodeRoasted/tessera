@@ -12,7 +12,7 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 |---|---|---|
 | 0. Inventory: what is already ruled, built or postponed | done, `studies/adoption/inventory.md` | epic/adoption |
 | 1. Harness: scripted trial of one project (init, findings, citation census, one-month replay) | running | epic/adoption |
-| 2. Thirty projects chosen, pinned to a commit | running | epic/adoption |
+| 2. Thirty projects chosen, pinned to a commit | done, `studies/adoption/projects.md` | epic/adoption |
 | 3. Thirty trials | waits for 1 and 2 | |
 | 4. Needs, counted | waits for 3 | |
 | 5. Designs, prototypes, second trials | waits for 4 | |
@@ -24,6 +24,9 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 
 - Everything is measured with `tessr` built from main `1c8aa0b8` (build `3a7544fe983f`), so the thirty trials compare.
 - The replay runs the command the hook runs, on each commit of the project, and records its verdict. No hook is bypassed.
+- Evidence that quotes another project's `ADR-84` is refused by this repository's own check (`E-CITE-UNKNOWN`): JSON has
+  no comment for `tessr:ignore`. `harness/jsonsafe.py` writes the dash as its JSON escape; the value is unchanged.
+  Tables in Markdown write such ids in backticks. This is itself a finding on adoption: data files that quote ids.
 
 ## Questions for the owner
 
