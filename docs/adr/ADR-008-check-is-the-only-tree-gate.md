@@ -549,6 +549,46 @@ with, including on the commits that change the configuration itself.
 - **`--changed`** judges only what a change can have affected; its errors are exactly the full
   check's errors in that set, never a different verdict. The editor, the agent hook and the commit
   hook run it.
+  - **The set is what the change causes, wherever it is located.** `--changed` refuses each finding of the full check
+    that is located in a changed path, and each one located elsewhere that the base does not already refuse. A finding
+    located elsewhere that was there before the change stays out of it. The base is the commit the change is measured
+    against (**The base**, below).
+    - **The base already refuses a finding** when the check of the base gives an error of the same code, at the same
+      location, with the same message. A location alone does not decide: two missing fields of one Entry stand at one
+      line. A finding the base accepts, as debt or by an item of the ignore list, is not one it refuses.
+    - **The base is judged as the Judged tree is**: on the same branch, so its drafts are allowed as the branch's are,
+      against the same Default branch and Ledger view, with the configuration that judges the base's own tree. A base
+      that no check can judge, its configuration refused or its history cut, refuses nothing: the full check decides.
+    - **A changed file is judged whole**, so a finding it already held refuses the commit that edits it.
+    - **Two findings keep the scope their own record gives them**: `E-IGNORE-STALE`, judged by the full check alone
+      (ADR-11.2), and `E-DEBT-STALE` (**Debt in the gate**, below).
+    - **The editor's diagnostics** stay the findings located in the open buffers and the changed paths
+      (ADR-25.2.6.1).
+  - **The full check judges a change of what judges.** It runs under `--changed` in two cases:
+    - the change touches a file under `.tessera/`: the configuration, the Moves file or the ignore list. Such a file
+      moves verdicts in files the commit need not touch, by a declaration, a prefix, a storage path, a form, a list, a
+      line that binds an Entry or states a section's identity, or an item that waives a finding. The path decides, never
+      the kind of the change, so a key added later needs no rule of its own;
+    - the base is judged with another configuration, or with other applying items of the ignore list, than the Judged
+      tree is. A branch whose one change is an ignore item, or an outcome list, is judged by its own, and the next
+      commit, which adds any other file, ends that.
+  - **Every other change is judged from what it touches**, and pays for no full check:
+    - C1 to C3 and the Moves file's own lines are judged over the whole tree, as under the full check, since the state
+      of each Entry is read there in any case. An unbound Entry's finding is located at the path its Ledger row records,
+      a colliding name's at either file and a duplicate name's at the later row, so where it is located never says what
+      caused it;
+    - C4 judges the Citations of the changed files, and each Citation, wherever it stands, of a node the change adds,
+      removes or edits: an Entry's, a Draft's under its Provisional id, or a Global entry's declaring row (ADR-23.2.8);
+    - C5 judges the links of the changed files, and each link whose target is a changed path or a directory holding one.
+  - **What it costs.** The base is judged only when a finding is located outside the changed paths, and at the paths of
+    those findings alone, so a commit that passes never pays for it. Measured on 2026-12-23 with a prototype, on this
+    repository, warm, in a 4-core Linux container: an ordinary commit 0.8 s to 1.0 s, as without the rule; a change
+    under `.tessera/` 3.9 s, the full check's time, against 0.6 s; an ordinary commit refused after its base was judged
+    1.2 s. 17 of the 869 commits then in the history that are no merge touch `.tessera/`.
+  - **What breaks if this is wrong.** Kept by its location alone, a finding the commit causes elsewhere passes the
+    hook, and the default branch turns red at the merge: a renamed document deleted later, a line of the Moves file
+    taken back, a Draft deleted while a file cites it. Refused without asking the base, one old finding blocks every
+    commit that touches the configuration or the Moves file.
   - **C6 reads only the entries it may report** (built on 2026-11-14). Under `--changed`, C6 reads, outlines and
     judges an Entry only when its location's path is in the change set, by the predicate that filters every
     finding's location, and reads the grandfathered entries of `enforce = "new"` (UG-14.3) only when it judges one.
@@ -558,26 +598,21 @@ with, including on the commits that change the configuration itself.
     gives: for a directory Registry, each Entry's file; for a File registry, whose rows share its one file, all its
     rows or none. `E-SHAPE-COUNT` is no per-entry finding and keeps its own scope (UG-14). The branch notice of a
     held shape (`notice[shape]`, above) states the whole tree and keeps reading every Entry.
-  - **A finding's path is carried, never parsed back from its location** (built on 2026-11-14). `--changed` keeps a
-    finding when the path it is located in is in the change set. That path is the one the finding was located at,
-    held beside the location text, never cut from the text at its first `:` or `#`: a path may hold either. Cut from
-    the text, `docs/adr/a:b.md` reads as `docs/adr/a`, and the commit hook drops that file's `E-FORM-PORTABLE`, the
-    very finding that refuses the colon, while the full check reports it. The editor's ranges read the same path
-    (AC-224): a finding read back from the wire, which carries none, and one located in no file of the Judged tree,
-    a ref, a configuration key or `info/grafts`, are the only ones located by their text.
-  - **A Citation the change judges never passes without a verdict.** A Citation whose cited Entry's state needs
-    history the clone lacks, an Entry pending in a repository holding a non-empty `info/grafts`, gets no verdict of
-    its own: the Entry's `E-RESOLVE-SHALLOW`, located at the Entry's file, is that defect's one error. Under
-    `--changed` that finding is kept whenever a Citation the change judges names the Entry, wherever it is located, so
-    the commit hook exits 2 as the full check does. **What breaks if this is wrong:** the finding sits at a path the
-    commit does not touch, the hook drops it, and a commit citing an Entry nothing could judge passes exit 0 in
+  - **A finding's path is carried, never parsed back from its location** (built on 2026-11-14). `--changed` asks the
+    base about a finding only when the path it is located in is no changed path. That path is the one the finding was
+    located at, held beside the location text, never cut from the text at its first `:` or `#`: a path may hold either.
+    Cut from the text, `docs/adr/a:b.md` reads as `docs/adr/a`, and the commit hook drops that file's `E-FORM-PORTABLE`,
+    the very finding that refuses the colon, while the full check reports it. The editor's ranges read the same path
+    (AC-224): a finding read back from the wire, which carries none, and one located in no file of the Judged tree, a
+    ref, a configuration key or `info/grafts`, are the only ones located by their text.
+  - **A Citation the change judges never passes without a verdict.** A Citation whose cited Entry's state needs history
+    the clone lacks, an Entry pending in a repository holding a non-empty `info/grafts`, gets no verdict of its own: the
+    Entry's `E-RESOLVE-SHALLOW`, located at the Entry's file, is that defect's one error. Under `--changed` that finding
+    is kept whenever a Citation the change judges names the Entry, wherever it is located and whether or not the base
+    holds it, so the commit hook exits 2 as the full check does. **What breaks if this is wrong:** the finding sits at a
+    path the commit does not touch, the hook drops it, and a commit citing an Entry nothing could judge passes exit 0 in
     silence, the one outcome a gate must never give. A finding about an Entry no judged Citation names stays out of
     scope, so an unrelated commit in a grafted clone is not blocked.
-  - **A tightening read from the tree is judged by the full check** (built on 2026-11-14), as a form change is. Its
-    findings sit at entries and citations the commit need not touch: a commit that adds a required field, and edits
-    no Entry, would pass `--changed` and turn the default branch red at the merge, the green the tightening rule
-    exists to prevent. So a tree whose stamp names a key `tightened by the <tree> tree` is judged by the full
-    check under `--changed`.
 - **The fix.** `tessr fix` judges the working tree and writes the rewrite of every finding whose
   `next:` names exactly one rewrite
   (a stale Citation's proven Address, a zero-padded lookalike with no segment's unpadded Address); every

@@ -2125,6 +2125,23 @@ It runs two steps:
 
 Its exit code is the first failing step's, else `check`'s.
 
+`--changed` measures the staged tree against `HEAD`, its base, and refuses two kinds of finding:
+
+- a finding located in a file the commit changes, whether or not it was there before;
+- a finding located in any other file, when `check` of `HEAD` does not already refuse it: the same code, at the same
+  location, with the same message.
+
+So a finding that was there before, in a file you did not touch, never stops your commit. What the commit changes
+decides how much is judged:
+
+| The commit | What is judged |
+|---|---|
+| changes a file under `.tessera/`: the configuration, the Moves file or the ignore list | the whole tree, as `check` without `--changed` judges it |
+| is the first to add another file to a branch whose one change was an ignore item or an outcome list (section 3.7.3) | the whole tree |
+| changes any other file | every Entry's file, name and number; the Citations and links of the changed files; each Citation of an Entry, a section, a Draft or a name the commit changes; each link to a file it changes |
+
+A commit of the first two kinds takes the time of a full `check`. One that edits or adds documents does not.
+
 What it prints:
 
 - When `check` exits 1 or 2, it prints `check`'s output. That is `check`'s standard output and standard error together,
@@ -2769,8 +2786,9 @@ was. An item for that `E-CITE-STALE` accepts it in its turn.
 
 #### 3.7.6. A stale item is itself a finding
 
-Staleness is judged on a full check only, and on the Judged tree's list. `--changed` judges only a subset, so it cannot
-know that an item matches nothing.
+Staleness is judged on a full check only, and on the Judged tree's list. `--changed` judges it only for a change it
+judges as a full check does (section 3.2). For any other, it judges a subset, and cannot know that an item matches
+nothing.
 
 On a full `check`, an item of the Judged tree's list is refused `E-IGNORE-STALE` (exit 1) when the tree's findings,
 counted before any is ignored, hold its (`code`, `path`, `address`) fewer times than its `count`.

@@ -1118,9 +1118,40 @@ and after deleting `$GIT_DIR/tessera/index/`.
 
 ## AC-74 — `--changed` is the full verdict, restricted
 
-Over a scripted sequence of 30 edits on the
-AC-71 fixture, after each edit the errors of `check --changed` equal the full check's errors
-located in changed files or citing a node whose bytes changed, byte for byte.
+Over a scripted sequence of 30 edits on the AC-71 fixture, after each edit the errors of `check --changed` equal, byte
+for byte, the full check's errors less each one that is located in no changed file and that the check of the base, the
+commit the change is measured against, also gives with the same code, location and message. The base is judged on the
+same branch and against the same ledgers. `E-IGNORE-STALE` and `E-DEBT-STALE` are compared by the criteria that state
+them.
+
+From a `HEAD` the full check passes, with each of these changes staged alone, `check --tree staged --changed` gives the
+full check's errors, byte for byte, and `tessr system pre-commit` exits 1:
+- the file of an Entry that an earlier commit moved is removed, or is moved again and rewritten: `E-ENTRY-UNBOUND` at
+  the path the Ledger records;
+- a `relink` line or a `confirm` line of `.tessera/moves` is taken back: `E-ENTRY-UNBOUND`, or `E-CITE-IDENTITY` at the
+  citing file;
+- an item of `.tessera/ignore.toml` is removed, or its count lowered, while its finding stands: the finding;
+- a Registry's `prefix` changes, or a Registry is declared whose prefix a file already uses: `E-CITE-STALE`, or
+  `E-CITE-UNKNOWN`, at the citing file;
+- a Registry's `storage.path` changes and its files stay: `E-ENTRY-UNBOUND` for each Entry;
+- a file is added whose name differs from an Entry file's by case alone: `E-FORM-PORTABLE` at the Entry file;
+- a row is added that declares a name a later declaring file already declares: `E-NAME-DUPLICATE` at the later file;
+- on a branch, a Draft is removed, or a section of it, while an unchanged file cites it: `E-CITE-PROVISIONAL`, or
+  `E-CITE-SECTION`, at the citing file;
+- on a branch whose one change is an item of `.tessera/ignore.toml`, or an entry of `citations.debt`, that accepts a
+  finding of the default branch, any other file is added: the finding.
+
+From a `HEAD` whose `README.md` holds an `E-CITE-UNKNOWN`, `check --tree staged --changed` leaves that finding out:
+- of a commit that edits another file, which exits 0;
+- of a commit that adds a key to the configuration, which exits 0;
+- of a commit that adds a required field to a Registry's shape, which exits 1 with the findings of that field alone,
+  those of a field its entries already lacked left out too;
+- and, from a `HEAD` whose `.tessera/moves` holds an `E-MOVES-LINE`, that finding is left out of a commit that edits
+  another file, which exits 0.
+
+A staged commit that edits or adds documents, touches no file under `.tessera/` and passes, on a branch whose
+configuration and ignore list are the default branch's, judges the staged tree alone, never its base, and gives a
+verdict to no Citation written in an unchanged file whose cited node is unchanged (counted through the calls).
 
 In a clone holding a non-empty `info/grafts`, where an Entry minted with its file never committed is pending: with a
 staged file citing that Entry, `check --tree staged --changed` exits 2 with the full check's `E-RESOLVE-SHALLOW` of

@@ -171,8 +171,10 @@ tessr: notice[hook]: this clone has no pre-commit hook: its commits are not chec
 When a hook manager such as husky or lefthook owns your pre-commit hook, `tessr setup hooks` leaves it alone and names
 the one line to add to it.
 
-The hook judges only what your commit can affect. Findings in files you did not touch mean your
-change altered a section those files cite, or a merge brought a move or a number your clone has not fetched.
+The hook refuses what your commit breaks, in whatever file the finding is. A finding in a file you did not touch does
+not stop your commit when it was there before. When the hook names such a file, your commit changed something that file
+depends on: a section it cites, a file it links to, the configuration, a line of `.tessera/moves` or an item of the
+ignore list. It can also mean that a merge brought a move or a number your clone has not fetched.
 
 To remove the hooks from a clone: `cd "$(git rev-parse --git-path hooks)" && rm pre-commit pre-merge-commit post-merge`. Your
 commits are then unchecked there, and CI still judges your pull requests (UG-11).
