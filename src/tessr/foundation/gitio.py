@@ -681,7 +681,8 @@ class Git:
 
     def __init__(self, worktree: Path, options: tuple[str, ...] = (), index_file: str | None = None,
                  extra_env: dict[str, str] | None = None, places: tuple | None = None,
-                 of_scope: bool = False, beside_view: bool = False, environment: Environment | None = None):
+                 of_scope: bool = False, beside_view: bool = False, environment: Environment | None = None,
+                 opened: Path | None = None):
         self.worktree = worktree
         self.options = options
         self.index_file = index_file
@@ -691,6 +692,9 @@ class Git:
         """Where this repository and its objects lie, the fields of an `objectview.Store`, once git was asked."""
         self._of_scope = of_scope
         self._beside_view = beside_view
+        self._opened = opened
+        """The git directory that the engine opened at its start, whose folders hold every object view: a command's
+        `GIT_DIR` can spell it otherwise."""
         self._key = str(worktree)
 
     @property
@@ -725,7 +729,7 @@ class Git:
         """The same repository, run otherwise."""
         given = {"options": self.options, "index_file": self.index_file, "extra_env": self.extra_env,
                  "places": self._places, "of_scope": self._of_scope, "beside_view": self._beside_view,
-                 "environment": self.environment, **changed}
+                 "environment": self.environment, "opened": self._opened, **changed}
         return Git(self.worktree, **given)
 
     def beside(self, objects: str) -> "Git":
@@ -747,7 +751,12 @@ class Git:
             places = (Path(git_dir), root / objects, root / shallow, root / grafts, object_format)
             if not failed():
                 self._places = places
-        return objectview.Store(*places)
+        found = objectview.Store(*places)
+        return found if self._opened is None else found._replace(git_dir=self._opened)
+
+    def opened_at(self, git_dir: Path) -> "Git":
+        """The same repository, whose git directory is `git_dir`, however git spells it."""
+        return self._derived(opened=git_dir)
 
     def view(self) -> objectview.View:
         """The object view this repository's objects are read through, one per request (`remembered`), chosen again
@@ -2119,13 +2128,14 @@ class _Reader:
                     reason = f"git cat-file --batch exited with status {code} once its input was closed"
             said = self._said()
             self._close_pipes()
+            told = said if said == NO_OUTPUT else "git wrote to its standard error"
             if reason is not None:
                 self._scope.record(ReaderFailed(f"{reason}; {said}"))
             if late and _LATE_READERS:
                 served = f" serving {self._scope.request}" if self._scope.request is not None else ""
                 _LATE_READERS[0](f"git cat-file --batch{served} had not exited {READER_EXIT_SECONDS:g} s after its input "
                              f"was closed, having answered every question: ended with its processes, and the "
-                             f"answer served; {said}")
+                             f"answer served; {told}")
 
     def _said(self) -> str:
         """git's standard error, quoted once and its file deleted: `git said: ` and its lines joined by ` | `. The

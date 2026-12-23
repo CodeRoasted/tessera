@@ -61,6 +61,10 @@ byte for byte, and a file added there by hand would be overwritten or reported a
   the engine started in, by device and inode (ADR-3.2): the engine of another clone, a copied clone's original whose
   `engine.json` the copy carries, refuses the request unproven, and is taken as no engine answering. What stays exposed: the lines of one request, should the engine die and its port be taken
   in the instant between its two connections; that answer is still not drawn.
+- **The session's environment** (ADR-3.2.2). The engine runs git in the environment of whoever asks, so each
+  `/v1/text-links` request carries the clone's root and the variables by which git finds its programs and its
+  configuration: `PATH`, `HOME`, `XDG_CONFIG_HOME` and `GIT_CONFIG_GLOBAL`, and on Windows `USERPROFILE`, `HOMEDRIVE`,
+  `HOMEPATH`, `PROGRAMDATA`, `SYSTEMROOT` and `TEMP`. The host gives a variable by its name alone, so no other is sent.
 - **Freshness.** A line's answer stands until a batch of tool calls ends or a turn starts, either of
   which may have moved a definition; a stale answer is drawn while it is asked again.
 - **Outside a Tessera clone** (no `.tessera/registries.toml` at the git toplevel) the mod does

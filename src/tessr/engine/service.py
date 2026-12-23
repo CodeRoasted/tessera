@@ -53,7 +53,7 @@ from ..documents.markdown import parse as parse_markdown, split_lines
 from ..documents.forms import SAME, DocumentForm, node_table, outline, root_title, supported_pair
 from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
-from ..foundation.environment import Pauses, Unnamed, author_date, caller
+from ..foundation.environment import Pauses, Unnamed, author_date, caller, carried
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, fail, operand,
                                  from_folder, quoted, sent)
 from ..foundation import gitio, wire
@@ -1801,7 +1801,7 @@ class Service:
         until an engine serving this service names its own (`Engine.lost`). `beside`, the engine's first service, whose
         files, Derived index and pauses this one shares: it serves another environment of the same clone, and shares
         nothing else that it remembers (ADR-3.2.2)."""
-        self.git = Git(worktree)
+        self.git = Git(worktree, opened=None if beside is None else Path(beside.runtime.git_dir))
         self.lost: Callable[[], None] = nobody_told
         self.clock = clock
         self.sleep = sleep
@@ -1822,6 +1822,7 @@ class Service:
             """Until when no lazy fetch is attempted, on `clock` (`pause_lazy_fetch`), in memory alone."""
             self.pace: dict[str, Pace] = {}
             self.runtime = Runtime(self.git.git_dir())
+            self.git = self.git.opened_at(Path(self.runtime.git_dir))
             self.index = DerivedIndex(self.runtime.dir, cache_bytes=cache_bytes, through=(self.git,))
             self.limit = capacity()
             identity.POOL.size(self.limit.workers)
@@ -1849,6 +1850,7 @@ class Service:
         git_dir = Path(self.runtime.git_dir)
         for path in (git_dir, *(path for _, path, _, _ in _stores(git_dir.joinpath(*foreign_scopes.STORES)))):
             objectview.clear(path)
+        foreign_scopes.forget_failures(git_dir)
 
     default_tree = "worktree"
     """The tree a read names when its request names none."""
@@ -2809,6 +2811,9 @@ class Service:
             held = refusal
         if failed():
             return held
+        if isinstance(held, TesseraError):
+            # Kept with its frames, it would keep the variables of the command that met it (ADR-3.2.2, *Secrets*).
+            held.__traceback__ = held.__context__ = held.__cause__ = None
         with self._hint_lock:
             self._hint_creations.pop(slot, None)
             self._hint_creations[slot] = held
@@ -2892,7 +2897,7 @@ class Service:
                 with self._hint_lock:
                     self._hint_building = False
 
-        threading.Thread(target=run, daemon=True).start()
+        threading.Thread(target=carried(run), daemon=True).start()
 
     def _keep_titles(self, key: str, table: hints.Titles) -> None:
         """`table` kept under `key`, the oldest past `HINT_TABLES` dropped; none kept once the request's reader has

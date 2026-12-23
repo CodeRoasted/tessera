@@ -45,9 +45,11 @@ this build reads, and deleted after every fetch."""
 STORES = ("tessera", "scopes")
 """The store's directory under the clone's git directory: `$GIT_DIR/tessera/scopes/<scope>.git`."""
 FAILED = "failed scope"
-"""Beside a store, the record of the last fetch of its scope that failed (ADR-33.2.3): its time, then git's first line
-of error, credentials removed; deleted by the next fetch that succeeds. Runtime state, never an input of a verdict:
-`check`'s notice reads it, and the lazy fetch skips the scope while it is younger than `RETRY_SECONDS`."""
+"""What an environment remembers of a scope's last fetch that failed (`Failure`, ADR-33.2.3), in memory alone, until one
+succeeds. Never an input of a verdict: `check`'s notice reads it, and the lazy fetch skips the scope while it is younger
+than `RETRY_SECONDS`."""
+FORMER_FAILED = ".failed"
+"""Beside a store, the record of a failed fetch that an earlier build wrote, git's line in it (`forget_failures`)."""
 UNREAD = ".unread"
 """Beside a store, the foreign tip the last fetch brought and kept out (ADR-33.2.3): its commit and the schema its
 configuration states, which this build does not read; deleted by the next fetch that brings a readable tip."""
@@ -103,9 +105,16 @@ def store(git: Git, scope: str) -> Path:
 
 
 def beside(git: Git, scope: str, suffix: str) -> Path:
-    """The runtime record `suffix` (`FAILED`, `UNREAD`) beside the store of `scope`."""
+    """The runtime record `suffix` (`UNREAD`) beside the store of `scope`."""
     path = store(git, scope)
     return path.with_name(path.name + suffix)
+
+
+def forget_failures(git_dir: Path) -> None:
+    """Delete each record of a failed fetch that an earlier build left beside a store: no file holds one (ADR-3.2.2)."""
+    for record in git_dir.joinpath(*STORES).glob(f"*.git{FORMER_FAILED}"):
+        if not record.is_dir() or record.is_symlink():
+            record.unlink(missing_ok=True)
 
 
 def store_git(path: Path, tip: str | None = None) -> Git:
@@ -150,7 +159,8 @@ class Pulse:
     each lost attempt of a Ledger write that goes on, for every request the write serves or that waits behind it on the
     engine's queue (`Engine.lost`, ADR-2.2), and each record a judgement writes that the Derived index did not hold
     (`derived`, `index.deriving`), for the request whose judgement wrote it and each request waiting behind its side
-    effect on the engine's queue (`Engine._derived`). A record written before the next interim answer is due is told
+    effect on the engine's queue (`Engine._derived`), and each operation that ends there, for every request behind it
+    (`ended`, `Engine._ended`). A record written or an operation ended before the next interim answer is due is told
     when it falls due (`_due`), so the client's silence is the judgement's own: the derivation of one record, or a
     stretch that derives none. A hung fetch or push, and a judgement that writes no new record, make no progress and
     send nothing. Nothing is sent once the request's operation has returned (`close`), so no interim answer is written
@@ -175,6 +185,13 @@ class Pulse:
     def derived(self) -> None:
         """A record the request wrote that the Derived index did not hold: sent now when an interim answer is due,
         else when it falls due."""
+        self._progressed()
+
+    def ended(self) -> None:
+        """An operation ahead of the request on the engine's queue ended: told as a record is."""
+        self._progressed()
+
+    def _progressed(self) -> None:
         with self.lock:
             self.fresh = True
             self._look(timed=True)
