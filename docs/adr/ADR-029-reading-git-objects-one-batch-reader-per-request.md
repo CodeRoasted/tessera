@@ -26,9 +26,10 @@ A full `check`'s ancestry questions are asked for the commits after the identity
 ### 2.1. One object reader per request
 
 - **What reads through it.** Every read of a git object that an engine request makes: an object's bytes, its type,
-  its id, whether it exists, a commit's parent. It is one `git cat-file --batch` process per request, the object
-  reader, which runs in the object view (section 2.5). It starts at the request's first object read and never before,
-  and it ends with the request. A request that reads no object starts none.
+  its id, whether it exists, a commit's parent. It is one `git cat-file --batch` process per request and object store,
+  the clone's or a Scope's: the object reader, which runs in that store's object view (section 2.5). It starts at the
+  request's first read of the store and never before, and it ends with the request. A request that reads no object
+  starts none. Only a partial clone can need one more (section 2.5).
 - **What it is asked: object names alone.** A question is a full object id in the repository's object format,
   followed by any sequence of `^{<type>}`, `^<n>` and `~<n>` (`<n>` optional, as git reads it), then optionally by
   `:<path>`: `<id>^^{commit}`, the commit a parent names, is one. It is never a ref name, `HEAD`, an abbreviated id
@@ -331,32 +332,48 @@ Tessera remembers what git says of an object named by its full id, in memory and
 trusts it. Any git command may read any setting or ref: `log.follow=true` adds commits to a `git log` of one file, and a
 replace ref gives a blob another text. So the engine lists none of them. It asks where git finds none.
 
-- **The object view is a git directory of the engine's own.** It holds a `HEAD` that names no commit, an empty `refs/`,
-  copies of `shallow` and `info/grafts`, and a `config` of fixed lines: the object format, `core.bare`,
-  `core.longPaths`, and `core.attributesFile`, which names an empty file. So git finds there no setting, replace ref,
-  mailmap, `.gitmodules` or attribute of the clone.
-- **Git starts in it with an environment of its own.** `GIT_DIR` names the view, and `GIT_OBJECT_DIRECTORY` the clone's
+- **The object view is a git directory of the engine's own, one for each object store**: the clone's, and that of each
+  Scope (ADR-33.2.3). It holds a `HEAD` that names no commit, an empty `refs/`, copies of the store's `shallow` and
+  `info/grafts`, and a `config` of fixed lines: the object format, `core.bare`, `core.longPaths`, and
+  `core.attributesFile`, which is `/dev/null`. So git finds there no setting, replace ref, mailmap, `.gitmodules` or
+  attribute of the clone.
+- **Git starts in it with an environment of its own.** `GIT_DIR` names the view, and `GIT_OBJECT_DIRECTORY` the store's
   objects. `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL` and `GIT_ATTR_NOSYSTEM` leave out the files of the system and the
   user. The engine drops every other variable it inherited whose name starts with `GIT_`, save
-  `GIT_ALTERNATE_OBJECT_DIRECTORIES`, which says only where objects are.
+  `GIT_ALTERNATE_OBJECT_DIRECTORIES`, which says only where objects are, and those that start with `GIT_TRACE`, which
+  change no answer.
 - **Eight commands always run in it**: `blame`, `cat-file`, `diff-tree`, `log`, `ls-tree`, `merge-base`, `rev-list` and
   `show`. The table of git commands (section 2.3) says of each command whether it runs in the view or in the clone. One
-  function starts git and reads that table, and it refuses a command that the table does not name. A call that needs
-  the clone, such as the blame of text not yet committed, says so. `HEAD` or a branch does not resolve in the view, so
-  the engine turns a name into its id first.
-- **Of what git says of objects, only an answer given in the view is used again without asking git.** AC-draft-81b0f7-1
-  holds each new command to these rules.
-- **A view never changes.** It lies in the worktree's git directory, at `tessera/view/<digest>/`, the digest of its
-  files. The engine writes it in a folder beside, then renames it into place. Other bytes in `shallow` or `info/grafts`
-  make another view. An engine that starts compares its view's files with what they must be, and deletes the other
-  views.
-- **The key of a record made from history holds the view's digest.** The view alone does not make this true: an answer
-  given while `shallow` cut the history is wrong once `git fetch --unshallow` has run. The Derived index has a table of
-  its kinds of record, and each says whether it is made from history. The index refuses a kind that is not in it, and a
-  key of history with no digest.
+  function starts git and reads that table, and it refuses a command that the table does not name. `HEAD` or a branch
+  does not resolve in the view, so the engine turns a name into its id first.
+- **Text not yet committed is blamed there too, as a commit.** The engine writes the commit in a folder of its own,
+  which git reads beside the store, and then deletes the folder. The commit's tree is the index's, with the judged text
+  of each file. Its parents are the commit of `HEAD` and those that `MERGE_HEAD` names. A line that git credits to it is
+  the Judged tree's.
+- **Every other command runs in the clone, with `--no-replace-objects`**, since it needs the index, the working tree, a
+  ref or a remote. `diff-index` also takes `--ignore-submodules=none`: no other setting changes what it says of the
+  index.
+- **Of what git says of objects, only an answer given in the view is used again without asking git.** One given in the
+  clone serves a later request only once the engine has proved that the clone's own files are the same (ADR-15.2.2,
+  ADR-25.2.10). AC-draft-81b0f7-1 holds each new command to these rules.
+- **The engine trusts no view that it did not write.** When it starts, once it holds its lock, it deletes those it
+  finds. It writes each view at its first use, in a folder beside, then renames it into place: `tessera/view/<digest>/`
+  in the worktree's git directory, the digest of its files. A view never changes: other bytes in `shallow` or
+  `info/grafts` make another one. Its files name no path of the machine, so two clones have the same digest.
+- **Each key holds the view's digest unless its kind is listed**, in the Derived index and in memory. The list names the
+  kinds made from texts alone, each with its id or digest in the key. The view does not make an answer true for ever:
+  one given while `shallow` cut the history is wrong once `git fetch --unshallow` has run. So a kind that its author
+  forgets to list costs time, and is never wrong.
+- **`merge-base` is asked for every base** (`--all`), and the engine takes the newest, then the smallest id. Of several,
+  git alone names one or another as a commit-graph comes or goes.
 - **A partial clone.** The view names no remote, so git cannot fetch there: a command that lacks an object fails, or
   says `missing`. Where the clone has a promisor remote, the engine then runs the same command in the clone, which
   fetches, drops its output, and asks the view again. There a request can start a second reader, in the clone.
+
+**What the view does not cover**: the program `git` itself, replaced or found by another `PATH`; what the object stores
+hold, a commit-graph and the stores that `objects/info/alternates` names included; and a view rewritten while the engine
+runs. Each takes the rights of the account that runs `tessr`. A pull request brings none of them, unless the pipeline's
+`PATH` names a folder of the checkout, where it can replace any program.
 
 **After an upgrade, no record of an earlier build is read.** An earlier build may have written one under a replace ref
 or a setting. The index holds the records of one build under its digest (AC-295), so a new build starts with none. It
@@ -390,7 +407,12 @@ no part of the index and stays.
   forms of the engine's commands, one value at a time, with git 2.56.1. Ten of them change what a form prints in the
   clone, and none does in the view. Git's plumbing obeys settings too: `submodule.<name>.ignore` removes lines from
   `diff-tree`. It also takes two processes where `log` takes one. A digest of the configuration in each key would miss a
-  setting changed and put back while git reads. No command needs one more process in the view.
+  setting changed and put back while git reads. In a clone that holds every object, no command needs one more process.
+- **A commit for the text not yet committed, not `blame --contents`.** That option needs `HEAD`, `MERGE_HEAD`, the index
+  and a working tree, and converts the text again by the attributes it finds. The commit needs objects alone. It gave
+  the same commit for each line in 6 672 blames of random edits, renames and merges (git 2.56.1).
+- **The digest by default, not in every key.** In every key, each fetch that moves a Scope's tip would have all its
+  documents parsed again, since its `shallow` names that tip.
 
 ## 4. Consequences
 
@@ -437,11 +459,12 @@ Inferred from the census of section 1, each `git cat-file` counted as one reader
 
 ### 4.2. Descriptors
 
-- A request holds at most two readers, each holding two descriptors in the engine (its input and its output); its
-  standard error goes to a file the engine does not hold. The budget's arithmetic is unchanged: requests draw on the
-  descriptors left after N connections and the engine's own needs, as their git processes already do (UG-21).
-- Under a flood of concurrent requests, `E-ENGINE-EXHAUSTED` comes at fewer requests than before, since each holds up
-  to four descriptors for its whole duration (inferred).
+- A request holds one reader for each object store it reads, and one more in a partial clone. Each holds two descriptors
+  in the engine (its input and its output); its standard error goes to a file the engine does not hold. The budget's
+  arithmetic is unchanged: requests draw on the descriptors left after N connections and the engine's own needs, as
+  their git processes already do (UG-21).
+- Under a flood of concurrent requests, `E-ENGINE-EXHAUSTED` comes at fewer requests than before, since each holds its
+  readers' descriptors for its whole duration (inferred).
 
 ### 4.3. What changes for a reader of the code
 
@@ -450,9 +473,8 @@ Inferred from the census of section 1, each `git cat-file` counted as one reader
 
 ## 5. Alternatives rejected
 
-- **One reader per engine, with a coordinate per request.** It holds pack files open while idle, which blocks
-  `git gc` on Windows, and a reader's death needs a restart rule
-  shared by every request.
+- **One reader per engine, with a coordinate per request.** It holds pack files open while idle, which blocks `git gc`
+  on Windows, and a reader's death needs a restart rule shared by every request.
 - **One reader per judgement.** A lazy fetch between two judgements changes no answer of a reader asked object names
   alone, so a second reader buys nothing.
 - **`git cat-file --batch-command`.** It needs git 2.36, above the 2.34.1 floor. It would let one process serve both
@@ -486,7 +508,7 @@ Inferred from the census of section 1, each `git cat-file` counted as one reader
 
 ## 6. Acceptance criteria
 
-- AC-306 — A request reads git objects through at most one git cat-file --batch, started at its first read and ended with it
+- AC-306 — A request reads each object store through at most one git cat-file --batch, started at its first read and ended with it
 - AC-307 — A batch read that fails, stops early or answers out of protocol makes the request answer E-GIT, never an answer
 - AC-308 — A question that one line of git cat-file --batch cannot carry is read outside the batch, and the batch's later answers stay aligned
 - AC-draft-81b0f7-1 — No setting and no replace ref changes what tessr remembers of a git object
