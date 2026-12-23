@@ -6281,7 +6281,7 @@ class Service:
         _, fetched = self._converge(state, apply=True, fetched=fetch is not None, record=False,
                                     starting=self._sync_starts(state, word), word=word)
         landed = self._record_landed(state)
-        if self._planned_names(state, self.allocator(state).local_view()):
+        if state.names is not None and self._planned_names(state, self.allocator(state).local_view()):
             # What a name or a grant after it is refused for is found before the first of them is pushed.
             self._signer()
             tree, heads, layout = self._act_layout(state, self.allocator(state).local_view())
@@ -6522,9 +6522,9 @@ class Service:
         """The drafted names sync binds against the Global registry's Ledger among `refs` (ADR-34.2.9): each `draft`
         line of a declaring row to which the Ledger's `map` gives no number (`drafts.given`) and none of whose names the
         Ledger binds, by the operand `tessr adopt` takes for it, `<file>#<name>`: its locator and its Provisional id."""
-        tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         if state.names is None:
             return {}
+        tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         listed = movesfile.read(tree, state.as_declared).named_drafts
         if not listed:
             return {}
@@ -6565,7 +6565,7 @@ class Service:
         """The drafted names sync binds once the drafts and the drafted adoptions are granted (`_sync_drafts`,
         ADR-34.2.9), each bound as `tessr adopt <file>#<name>` binds it, its grant recorded in the `map`. The rows
         bound, as `adopt` answers them."""
-        drafted = self._drafted_names(state, self.allocator(state).local_view())
+        drafted = self._drafted_names(state, self.allocator(state).local_view()) if state.names is not None else {}
         return self.adopt_names(list(drafted), False, {locator: provisional for locator, provisional
                                                        in drafted.values()})["names"] if drafted else []
 
@@ -8340,7 +8340,7 @@ class Service:
     def _bind_drafted_successors(self, state: DesiredState) -> list[dict[str, Any]]:
         """The validation's first write of the Global registry (ADR-34.2.9): each successor `_drafted_successors` lists
         bound to its Entry by the signed commit `_bind_successor` writes, before any other grant. Those it bound."""
-        wanted = self._drafted_successors(state, self.allocator(state).local_view())
+        wanted = self._drafted_successors(state, self.allocator(state).local_view()) if state.names is not None else []
         if not wanted:
             return []
         reading = self._worktree_reading()
