@@ -20,28 +20,21 @@ its criterion by the contract's label, `site-links C3`, in its docstring, and no
 | C10 | `tests/citations/test_check_sites_changed.py` | `--changed` comparing the path alone; the lower-case or index names left out of what is compared |
 | C11 | `tests/migrations/test_move_sites.py`, `tests/registries/test_converge_sites.py`, `tests/citations/test_brief_sites.py` | the address rewritten, or not listed; an address followed by `brief` |
 
-`tests/doors/test_cli_links_alone_sites.py` holds what C4, C8 and C9 say of `alone = true`, the answer `links` and
-`tessr init --links`. Those belong to `first-minute`, on another branch: here its tests fail for want of that door and prove
-nothing of this piece. They count once the two are merged.
+`tests/doors/test_cli_links_alone_sites.py` holds what C4, C8 and C9 say of `alone = true` and `tessr init --links`. Those are
+`first-minute`'s: here its tests fail for want of that door and prove nothing. They count once the two are merged.
 
 ## 2. The red run
 
-On the unchanged code (`src/` equal to main's at `0e2b4969`), every file above, `-n 2`: **94 failed, 7 passed in 320 s**.
+On the unchanged code (`src/` equal to main's at `0e2b4969`), before the answers of section 3, `-n 2`: **94 failed, 7 passed in 320 s**.
 
 - **68 of them stop at the key**: `E-CONFIG-SCHEMA … unknown key sites; expected one of untracked`, before their own assertion.
   So all but those of values and of `--links` were run again with the key left out of each fixture (a scratch plugin, not
   committed): **68 failed, 8 passed** of 76. All but three failed at their own assertion: a site address is `E-LINK-TARGET`, no
   `stays:` line. The three need the key to go on: two had nothing left to commit, one writes the key by hand.
-- **C6**: the `next:` is `correct the fragment, or add the heading or the anchor it names`.
-- **C7**: `check_links = false` is drafted, no question comes, `--debt docs/adr` is `E-CLI-USAGE`. **C8**: no `held:` line.
-- **`init --links`**: `E-CLI-USAGE … --links is no option of tessr init`, five tests.
+- **C6**: today's `next:`. **C7**: the key drafted, nothing asked. **C8**: no `held:` line. **`init --links`**: no such option.
 - **The seven that pass** are guards: five of C5, the `check_links = false` written by hand, the count of C8's fixture. C5's
-  can fail: with one more `git ls-files` and one more file opened by the arm, its two counts fail; with one word of the message
-  changed, its two answers do. Its records are three equal runs, on an engine already started: the start of an engine asks git a
-  varying number of times under load.
-
-**Not proved.** What follows a test's first failure has never run against code that has the key. For C7 I put the state the
-contract asks by hand, and the rest of each test then held: the landing, the refused rename, the notice, the move.
+  can fail: one more `git ls-files` and one more file opened, or one word of a message, planted, fail them. The records are three
+  equal runs, on an engine already started, since its start asks git a varying number of times under load.
 
 ## 3. The contract's answers, and the tests that follow them
 
@@ -77,12 +70,10 @@ Each is amended only as its sentence asks, its name kept so that it can be compa
 | `test_ac345_an_empty_registry_moves_onto_its_documents_and_lands_in_one_commit` | the dead link stays judged, so the Default branch lists it |
 | `test_ac345_once_landed_adopt_numbers_the_documents_and_check_judges_no_link` | the same |
 
-**The `--history` of the 13th.** The answers file asks for a second answer `--history` or `--exclude`. Alone it is refused,
-`E-CLI-USAGE`: a file already listed is asked about no more, and an answer that no question needs is an error. So the fixture
-gains one citation of the second prefix, which makes the declaration ask about that folder.
+**The 13th.** The `--history` answer that the answers file asks for is refused alone, `E-CLI-USAGE`: no folder is asked about.
+So the fixture gains one citation of the second prefix, which makes the declaration ask.
 
 **Run**, `-n 1`, the tests added, changed or amended, and the others of their site files:
-
 - On the unchanged code: 93 failed, 8 passed. The 20 of the table are red; the 8 are guards and no-link cases.
 - Over a scratch copy whose one writer of `check_links` writes nothing, C7's tests and the older ones it concerns: 54 passed,
   3 failed, the three of `setup detect`, for want of its `debt:` line. So C7's other tests can be met. Nothing of the site's
