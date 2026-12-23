@@ -79,14 +79,19 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
    - Steps: a Registry is withdrawn and purged by one person; another, who has not fetched, mints in another Registry. Refused `E-ADOPT-FLOOR`, "drop the number it states and adopt it unnumbered".
    - Expected: `next: tessr system fetch`, after which the mint passes (run). The refusal itself is documented (ADR-1.2). Test: `tests/recovery/test_purge_stale_clone.py`.
 
+5. **ONE NUMBER GRANTED TWICE, by doing what `next:` prints.** (found by the judge of the guide's map, run again by the lead on `main`: DEC-3 twice)
+   - Steps: clone A mints DEC-3. Clone B runs `git fetch`, and no `tessr` command. The Ledger's ref is lost on the remote, and `git fetch --prune` (or `remote.origin.prune = true`) takes B's copy of it too. B mints: `E-ALLOC-REGRESSION`, `next: git push origin <head>:refs/tessera/alloc/dec`, where `<head>` is older than DEC-3. B runs that line and mints: DEC-3 again. The same with `git push --mirror` from B, the accident that UG-17.5 names (run once by the judge).
+   - Not so when B keeps its copy: `next:` then names the newer head and the mint gives DEC-4 (run).
+   - Cause: B's High-water mark lags, since `git fetch` moves none (AC-11), and the view that knew better is gone. `src/tessr/registries/allocator.py:630`, `_regression`, prints the push all the same.
+   - `heph/ledger-trust` (`6291196c`) prints no push here, and sends the user to the repository's owner (run). What the owner's answer then puts back from such a clone is not tried yet.
+   - It is the class of trace 4.1 of `claude/tlaplus-number-grants-hl62wr`, met with an ordinary `git fetch --prune`. Test: being written.
+
 ### Claimed by their authors, not judged yet
 
 Each has a strict expected failure on its branch. A fresh judge replays each before it moves to the list above.
 
 - `epic/proof--model-numbers`, eleven tests: a number is granted again, or a wrong Ledger is deleted, after a purge or a clear by a clone that is behind, by a push that starts a Ledger late, by a reset planned behind a purge, and by a number purged in Local mode once a remote is declared. All need a red button.
 - `epic/proof--model-validation`, three tests: `draft stop --digest` writes although the remote moved after its digest was judged; a validation refused between two files does not resume with the same command; a validated branch that merges a late draft passes the commit hook.
-
-- One number granted twice after a printed `next:` (said by the judge of the guide's map). The lead ran the same steps on `main` and got a new number, so it is **not reproduced**; the judge is asked for the exact script. On `heph/ledger-trust` (`6291196c`) the lost Ledger is refused `E-ALLOC-ABSENT` and a person is asked: that path is not there.
 
 ### Sentences of the documents that are false of today's tool (judged)
 
