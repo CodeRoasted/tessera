@@ -17,7 +17,7 @@ everything, signed with a key generated here, and imported into a folder that ho
   import, before any match.
 - **AC-507, AC-337**: `tools/list` is the same bytes in the clone and over the folder.
 
-`--follow` (AC-506's last clause, AC-511) is not built, and no test here follows a Citation."""
+`--follow` (AC-511) is not built: `FOLLOWING` holds its queries, and their test is red until it is."""
 
 from __future__ import annotations
 
@@ -437,6 +437,39 @@ def test_tessr_find_json_answers_with_tessr_kb_dir_as_in_the_clone(served):
                 assert two["knowledge_base"]["parts"][0]["commit"] == served.commits[name], two["knowledge_base"]
     assert not different, "\n".join(different)
 
+
+
+FOLLOWING: list[dict[str, Any]] = [
+    {"registry": "rulings", "n": "3", "follow": "cites"}, {"registry": "rulings", "n": "3", "follow": "citers"},
+    {"registry": "rulings", "n": "3", "follow": "both"}, {"registry": "adr", "follow": "cites"},
+    {"registry": "adr", "follow": "citers"}, {"registry": "adr", "follow": "both"},
+    {"registry": "rulings", "follow": "both"}, {"registry": "adr", "words": ["cache"], "follow": "both"},
+    {"registry": "adr", "follow": "both", "max_results": 1}, {"registry": "adr", "follow": "both", "max_bytes": 256},
+    {"registry": "rulings", "plan": True, "follow": "both"}, {"registry": "rulings", "n": "3", "follow": "sideways"},
+]
+"""The queries of AC-511, asked with the tool's own field: each direction, the cap on the parts, the cap on the bytes,
+the plan, and a value outside the three."""
+
+
+def test_every_query_that_follows_a_citation_answers_over_the_import_as_in_the_clone(served):
+    # refs: AC-333
+    different, followed = [], 0
+    for name in ("C", "G"):
+        over_clone = served.door(None, [("find", {**query, "tree": served.commits[name]}) for query in FOLLOWING])
+        over_import = served.door(name, [("find", query) for query in FOLLOWING])
+        for query, clone, imported in zip(FOLLOWING, over_clone, over_import, strict=True):
+            sideways, plan = query["follow"] == "sideways", "plan" in query
+            assert clone.refused == sideways, f"find {canonical(query)} in the clone: {canonical(clone.value)[:400]}"
+            if sideways:
+                assert "E-FIND-FOLLOW" in canonical(clone.value), clone.value
+            else:
+                assert ("followed" in clone.value) != plan, (query, sorted(clone.value))
+                followed += len(clone.value.get("followed", ()))
+            found = differences(compared(clone.value), compared(imported.value))
+            if found or clone.refused != imported.refused:
+                different.append(f"at {name}, find {canonical(query)}:\n  " + "\n  ".join(found))
+    assert not different, "\n".join(different)
+    assert followed >= 10, f"{followed} parts were reached by a Citation"
 
 
 # -- AC-506: over a view that withholds ---------------------------------------------------------------------------
