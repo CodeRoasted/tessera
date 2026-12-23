@@ -679,8 +679,8 @@ def numbered_off_template(registry: Registry, judgement: Judgement,
     (`leading_number`), and whose number a Ledger row, an Entry or another candidate holds (`holder`) or that the
     rename to the template's rendering of that number may take (`_rendering`): each with that path and what its name
     states. No other Registry holds such a file (`_off_named`), and a template that opens with the mark `**/` gives no
-    notice: it would meet any page of any folder. A name such as `0019-use-redis.md` may be a record numbered another way, or a page that
-    only starts with a number, so it is noticed, never refused."""
+    notice: it would meet any page of any folder. A name such as `0019-use-redis.md` may be a record numbered another
+    way, or a page that only starts with a number, so it is noticed, never refused."""
     if registry.any_folder:
         return []
     entries = {entry.path for entry in judgement.entries.values() if entry.path is not None}

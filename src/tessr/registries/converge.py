@@ -324,7 +324,8 @@ def removed_rows(git: Git, index: DerivedIndex, registry: Registry, base: str, h
               for number, commit in sorted(stated["unwaived"].items())]
     if waived:
         raise TesseraError(waived if len(waived) > 1 else waived[0])
-    found = {number: held for number, held in sorted(stated["conflicts"].items()) if number not in known and (floor is None or number > floor)}
+    found = {number: held for number, held in sorted(stated["conflicts"].items())
+             if number not in known and (floor is None or number > floor)}
     if found:
         raise history_refusal(git, registry, base, found, start)
     rows = [ledger.Row(number, ledger.REMOVED, registry.locator(path), blob, removed_by=commit)

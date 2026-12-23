@@ -598,7 +598,7 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
         for index, (key, path, kind) in enumerate(paths):
             for (other_key, other_path, other_kind), other_folded in zip(paths[:index], keys):
                 folded = keys[index]
-                both = _both_hold(folded, other_folded, held[other_key], held[key])
+                both = _both_hold(other_folded, folded, held[other_key], held[key])
                 if both is not None:
                     shown = f": both would hold {both}" if both else ""
                     relation = ("equals" if path == other_path else "equals under case folding and NFC"
