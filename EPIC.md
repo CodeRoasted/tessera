@@ -83,6 +83,7 @@ Nothing yet.
 ## Questions for the owner
 
 1. Any landing on main voids the plan of a clear or a purge, a README edit included; with a slow hook and a busy branch, a purge may need several tries. **Recommendation: keep it**; the alternative compares the configuration alone, and the commit recorded may then be older than the tip.
+2. A remote whose push address differs from its fetch address (a mirror): a purge deletes on the one and reads the answer on the other. **Recommendation:** a purge, a clear and a reset read the remote's branch, refs and answer at the address they push to, and a remote with several push addresses is refused. Do not refuse two different addresses as such: fetching over HTTPS and pushing over SSH is common. A mint may have the same fault: not checked.
 
 Answered 2026-12-23 (`owner/answers`): a registry's key is never taken by a registry of the other kind (ADR-1.2).
 
