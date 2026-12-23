@@ -15373,16 +15373,17 @@ be classed as one key, `shape` for instance: it is then compared and read whole.
   older released schema, the commit that raised the number being the refused one, the table above holds with its values.
 - **A repair moves no start.** A repair that also sets, changes or removes `[identity] baseline` is refused with one
   finding, `E-CHECK-BASELINE` at `.tessera/registries.toml#identity.baseline`, and one that sets `[horizon] start` or
-  moves it forward with `E-CHECK-START` at `.tessera/registries.toml#horizon.start`, each against the last valid configuration. The
-  `next:` lands the repair alone first, then the change, in the words of a split change where the user stands (AC-343).
-  Followed with a baseline that verifies, or with a start that moves forward and verifies, each commit passes the hook.
-  A start removed or moved back gives the refusal of AC-352, its `next:` `tessr fix`, which writes the start back and
-  leaves the rest of the repair. It fails if an `E-CITE-IDENTITY` of the tree is silenced by either key.
+  moves it forward with `E-CHECK-START` at `.tessera/registries.toml#horizon.start`, each against the last valid
+  configuration. The `next:` lands the repair alone first, then the change, in the words of a split change where the
+  user stands (AC-343). Followed with a baseline that verifies, or with a start that moves forward and verifies, each
+  commit passes the hook. A start removed or moved back gives the refusal of AC-352, its `next:` `tessr fix`, which
+  writes the start back and leaves the rest of the repair. It fails if an `E-CITE-IDENTITY` of the tree is silenced by
+  either key.
 - **A file a repair may not adopt has a way out.** The `E-ENTRY-UNREGISTERED` of the `storage.exclude` row has the
   `next:` `take docs/dec/notes.md out of the tree and land the repair; then put it back, and exclude it
   (registries.dec.storage.exclude) or adopt it: tessr adopt docs/dec/notes.md --plan`. Followed, the repair passes the
-  hook. Once it lands, the pattern landed alone and then the file, or the file adopted, passes too. It fails if the `next:` names a pattern to land first, or an
-  adoption before the repair lands.
+  hook. Once it lands, the pattern landed alone and then the file, or the file adopted, passes too. It fails if the
+  `next:` names a pattern to land first, or an adoption before the repair lands.
 - **A repair ends no Registry in silence.** A repair that also removes a Registry whose Ledger holds an active row is
   refused `E-CONVERGE-REMOVED` at `.tessera/registries.toml`, as a declaration that removes it is, and one that renames
   that Registry's key `E-CONVERGE-PREFIX`.
