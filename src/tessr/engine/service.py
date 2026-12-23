@@ -57,7 +57,8 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnosti
                                  from_folder, quoted, sent)
 from ..foundation import gitio, wire
 from ..foundation.gitio import Git, Memo, failed
-from ..foundation.runtime import BINARY, Runtime, leads_to_file, write_atomic
+from ..foundation.runtime import Runtime, Unwritten, leads_to_file, remedy, said, unwritten_refusal, wrote, write_atomic
+from ..foundation.runtime import write_new as _write_new
 from ..foundation.slug import DEFAULT_POLICY, casefold
 from ..foundation.spelling import distance
 from ..foundation.wire import (AGENTS_NEXT, BRIEF_LISTS, FETCH_NEXT, NEIGHBOUR_LISTS, UNANSWERED, agents_ask_refusal, answered_yes,
@@ -405,14 +406,17 @@ def _spread(found: dict[int, TesseraError], owners: list[int], pending: list[int
 
 def _folded(requests: list[MintRequest], owners: list[int],
             outcomes: list[dict[str, Any] | TesseraError | None]) -> list[dict[str, Any] | TesseraError]:
-    """One outcome per request from its units' outcomes (`_batches`): the first refusal among them; else, without
+    """One outcome per request from its units' outcomes (`_batches`): the first refusal among them, or every one
+    where the disk refused files of numbers already granted (`Undelivered`); else, without
     `--also`, its one Entry; else the Entry of its own title with `also`, the Entries of its `--also` titles in
     order."""
     folded: list[dict[str, Any] | TesseraError] = []
     for index, request in enumerate(requests):
         mine = [outcome for outcome, owner in zip(outcomes, owners) if owner == index]
         refused = next((outcome for outcome in mine if isinstance(outcome, TesseraError)), None)
-        if refused is not None:
+        if isinstance(refused, Undelivered):
+            folded.append(_every_undelivered(mine))
+        elif refused is not None:
             folded.append(refused)
         elif request.also:
             folded.append({**mine[0], "also": mine[1:]})
@@ -977,23 +981,6 @@ def provisional_text(entry_id: str, title: str, reg: Registry) -> bytes:
     return (f"# {entry_id} — {title}\n" + skeleton(reg.shape, None, entry_id, reg.form)).encode("utf-8")
 
 
-def _write_new(path: Path, data: bytes) -> bool:
-    """Create `path` with `data`, and its missing parent directories; False when it already exists."""
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-    except (FileExistsError, NotADirectoryError):
-        return False
-    try:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | BINARY, 0o644)
-    except FileExistsError:
-        return False
-    try:
-        os.write(fd, data)
-    finally:
-        os.close(fd)
-    return True
-
-
 def _afar(refused: ConvergenceRefusal) -> TesseraError:
     """A convergence refusal about a registry a side effect's arguments do not name, each message prefixed with
     it."""
@@ -1119,10 +1106,34 @@ def _unwritten(registry: Registry, source: str, target: str, found: str) -> Tess
     """A write sync could not make after a registry's commit was pushed (AC-275): its numbers stay granted and
     recorded in the map, sync stops there, and the next sync renames each draft to its recorded number."""
     draft = registry.draft_of(source)
-    what = f"the draft {draft} could not be written at {target}" if draft is not None else f"{source} could not be rewritten"
+    what = (f"the draft {draft}, whose text is still in {source}, could not be written at {target}" if draft is not None
+            else f"{source}, which keeps its text, could not be rewritten")
     return fail("E-SYNC-CONFLICT", draft or source, f"{what} after the numbers of {registry.key} were granted; they stay "
                 "granted and sync stops here", f"a writable {target} with no file at it" if draft else f"a writable {source}",
                 found, "fix the cause, then sync again, which renames each draft to its recorded number: tessr sync")
+
+
+class Undelivered(TesseraError):
+    """The refusal of a file whose number was granted just before (`_undelivered`)."""
+
+
+def _every_undelivered(units: list[dict[str, Any] | TesseraError]) -> TesseraError:
+    """One batch's refusal: each number granted whose file was not written, then, on the last, the Entries written."""
+    told = [diag for unit in units if isinstance(unit, Undelivered) for diag in unit.diagnostics]
+    written = ", ".join(f"{unit['id']} in {unit['path']}" for unit in units if isinstance(unit, dict))
+    if written:
+        told[-1] = replace(told[-1], found=f"{told[-1].found}; granted and written: {written}")
+    return _single(told)
+
+
+def _undelivered(entry_id: str, path: str, title: str, refused: Unwritten) -> Undelivered:
+    """A mint whose number was granted and whose file the disk did not take: the number stays granted, and no other
+    command writes that Entry or that row, so `next` says what to write."""
+    refusal = unwritten_refusal(path, refused, f"{entry_id} is granted and stays granted; {path} could not be written, "
+                                "and is as it was", "",
+                                f"if you keep {entry_id}: {remedy(refused)}, then write it in {path} under its title, "
+                                f"{sent(title)}; if you do not: {remedy(refused)}, then end it: tessr retire {entry_id}")
+    return Undelivered(refusal.diagnostics[0])
 
 
 def _moves_conflict(line: int, source: str, target: str, verb: str = "renumber") -> TesseraError:
@@ -4681,8 +4692,13 @@ class Service:
                        outcomes: list[dict[str, Any] | TesseraError | None]) -> None:
         """Write the Entry file, or the row, of each number `granted` to the requests of `pending`, in order."""
         for index, minted in zip(pending, granted):
-            outcomes[index] = (self._write_row(reg, minted, requests[index].title) if reg.is_file
-                               else self._write_entry(reg, minted, requests[index].title))
+            title = requests[index].title
+            try:
+                outcomes[index] = (self._write_row(reg, minted, title) if reg.is_file
+                                   else self._write_entry(reg, minted, title))
+            except Unwritten as refused:
+                outcomes[index] = _undelivered(
+                    minted.entry_id, reg.path if reg.is_file else reg.entry_path(minted.number, title), title, refused)
 
     def _mint_first(self, state: DesiredState, allocator: Allocator, groups: dict[str, list[int]],
                     requests: list[MintRequest], owners: list[int], renders: dict[str, Any],
@@ -5017,6 +5033,8 @@ class Service:
             self._write_declaring_row(registry, target, row, f"; {entry_id} stays owned")
         except TesseraError as exc:
             return exc
+        except Unwritten as refused:
+            return _undelivered(entry_id, target, request.title, refused)
         return {"plan": False, "id": entry_id, "number": number, "address": entry_id, "path": target,
                 "provisional": False, "ledger": commit, "names": [item.to_json() for item in previews]}
 
@@ -6492,7 +6510,7 @@ class Service:
                 if created:
                     full.unlink()
             except OSError as exc:
-                raise _unwritten(registry, source, target, f"{type(exc).__name__}: {exc.strerror or exc}") from exc
+                raise _unwritten(registry, source, target, said(exc)) from exc
             if not created:
                 raise _unwritten(registry, source, target, "an existing file")
         for path, changes in edits.edits.items():
@@ -6502,7 +6520,7 @@ class Service:
             try:
                 write_atomic(full, rewrite(full.read_bytes(), changes), mode=stat.S_IMODE(full.stat().st_mode))
             except OSError as exc:
-                raise _unwritten(registry, path, path, f"{type(exc).__name__}: {exc.strerror or exc}") from exc
+                raise _unwritten(registry, path, path, said(exc)) from exc
         out = []
         for grant, (final, number, _) in zip(items, numbered):
             draft = grant.kind == movesfile.DRAFT
@@ -8144,6 +8162,7 @@ class Service:
             for move in planned:
                 (self.worktree / move.target).parent.mkdir(parents=True, exist_ok=True)
                 self.git.check("mv", "--", move.source, move.target)
+                wrote(self.worktree / move.target)
                 self._prune(Path(move.source).parent)
             if removed is not None:
                 self._remove_empty(Path(removed))
@@ -8543,7 +8562,7 @@ class Service:
                 self._worktree_state(text)
             return {"drafted": False, "plan": True, **told, "questions": questions, "draft": text, "next": None}
         (self.worktree / REGISTRIES_FILE).parent.mkdir(exist_ok=True)
-        (self.worktree / REGISTRIES_FILE).write_bytes(text.encode("utf-8"))
+        write_atomic(self.worktree / REGISTRIES_FILE, text.encode("utf-8"))
         validate_worktree(self.git)
         landing = landing_next(decided.remote, decided.branch, decided.checked_out, self._tessera_to_commit(),
                                self._untracked_folders(text, decided.remote, decided.branch),

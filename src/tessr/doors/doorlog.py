@@ -27,7 +27,7 @@ from .. import product_version, quantity
 from ..foundation.gitio import Git
 from ..foundation.lock import exclusive, open_lock
 from ..foundation.logstamp import stamp
-from ..foundation.runtime import BINARY, rename
+from ..foundation.runtime import BINARY, rename, write_all
 from ..foundation.wire import build_digest
 
 LOG_LIMIT = 1 << 20
@@ -150,9 +150,7 @@ class DoorLog:
                 rename(self.path, self.path.with_name(f"{self.path.name}.1"))
             fd = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | BINARY, 0o644)
             try:
-                written = 0
-                while written < len(data):
-                    written += os.write(fd, data[written:])
+                write_all(fd, data)
             finally:
                 os.close(fd)
 

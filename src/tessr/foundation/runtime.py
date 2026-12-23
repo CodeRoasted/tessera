@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import sys
 import threading
 import time
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager, suppress
+from contextvars import ContextVar
+from dataclasses import dataclass, field
 from pathlib import Path, PurePath
 from typing import Any, Callable
 
-from .errors import fail
+from .errors import TesseraError, fail
 from .wire import is_hex
 
 
@@ -56,16 +61,6 @@ def read_bytes(path: Path) -> bytes:
     read: list[bytes] = []
     _retried(lambda: read.append(path.read_bytes()))
     return read[0]
-
-
-def replace(source: Path, target: Path) -> None:
-    """`os.replace(source, target)`, retried as `_retried` says; when it still fails, `source` is deleted and `target`
-    keeps its old bytes."""
-    try:
-        rename(source, target)
-    except OSError:
-        source.unlink(missing_ok=True)
-        raise
 
 
 def leads_to_file(path: str | os.PathLike[str]) -> bool:
@@ -131,17 +126,161 @@ def temporary_name(path: Path) -> Path:
     return path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
 
 
-def write_atomic(path: Path, data: bytes, mode: int = 0o644) -> None:
-    """`data` at `path` by a rename of a temporary file written and synced first; the rename is retried for at most
-    2 s while another handle holds `path` open (`replace`)."""
-    tmp = temporary_name(path)
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY, mode)
+class Unwritten(OSError):
+    """The OS refused a file's bytes, their sync, their close or their rename into place: `filename` is the file asked
+    for, which holds what it held before, or is not there when it was not. The kind of the OS's error is kept: a
+    `PermissionError` is caught as one still (`unwritten`)."""
+
+
+class _UnwrittenHeld(Unwritten, PermissionError):
+    pass
+
+
+class _UnwrittenNowhere(Unwritten, FileNotFoundError):
+    pass
+
+
+def unwritten(path: Path, refusal: OSError) -> Unwritten:
+    """`refusal`, met while writing the file `path`, as the refusal of that file."""
+    kind = next((kind for kind in (_UnwrittenHeld, _UnwrittenNowhere) if isinstance(refusal, kind.__bases__[1])), Unwritten)
+    return kind(refusal.errno, refusal.strerror or str(refusal), str(path), getattr(refusal, "winerror", None))
+
+
+@dataclass
+class Effects:
+    """What a side effect has done that its refusal must tell: the files `written`, and the ids `landed` in a Ledger,
+    each once and in order."""
+
+    written: dict[Path, None] = field(default_factory=dict)
+    landed: dict[str, None] = field(default_factory=dict)
+
+
+_EFFECTS: ContextVar[Effects | None] = ContextVar("effects", default=None)
+
+
+@contextmanager
+def recording(effects: Effects) -> Iterator[None]:
+    """What the block writes on this thread recorded in `effects` (`wrote`, `landed`)."""
+    token = _EFFECTS.set(effects)
     try:
-        os.write(fd, data)
-        os.fsync(fd)
+        yield
     finally:
-        os.close(fd)
-    replace(tmp, path)
+        _EFFECTS.reset(token)
+
+
+def wrote(path: Path) -> None:
+    if (effects := _EFFECTS.get()) is not None:
+        effects.written[path] = None
+
+
+def landed(ids: Iterable[str]) -> None:
+    if (effects := _EFFECTS.get()) is not None:
+        effects.landed.update(dict.fromkeys(ids))
+
+
+def write_all(fd: int, data: bytes) -> None:
+    """Every byte of `data` to `fd`: `os.write` stores what fits and answers how many bytes that was, so on a disk
+    almost full a short count is all it says, and only the next write is refused."""
+    left = memoryview(data)
+    while len(left):
+        count = os.write(fd, left)
+        if count == 0:
+            raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+        left = left[count:]
+
+
+def _fill(path: Path, fd: int, data: bytes, sync: bool) -> None:
+    """`data` whole in `path`, the new file `fd` is open on, synced with `sync` and closed; on any failure, the file
+    deleted: a file system may refuse its room at the write, at the sync or at the close."""
+    try:
+        try:
+            write_all(fd, data)
+            if sync:
+                os.fsync(fd)
+        finally:
+            os.close(fd)
+    except BaseException:
+        _discard(path)
+        raise
+
+
+def _discard(path: Path) -> None:
+    """`path`, a file this process made and could not finish, deleted; the failure that ended it is the one to tell."""
+    with suppress(OSError):
+        remove(path)
+
+
+def _created(path: Path, mode: int) -> int:
+    return os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY, mode)
+
+
+def write_whole(path: Path, data: bytes, create: Callable[[Path], int], sync: bool = True,
+                place: Callable[[Path, Path], None] = rename) -> None:
+    """`data` at `path`, whole or not at all: every byte in a temporary file beside it, which `create` opens, synced and
+    closed, then moved over `path` by `place`. Post: `path` holds `data`; or `Unwritten`, `path` as it was, and no
+    temporary file."""
+    tmp = temporary_name(path)
+    try:
+        _fill(tmp, create(tmp), data, sync)
+        try:
+            place(tmp, path)
+        except BaseException:
+            _discard(tmp)
+            raise
+    except OSError as refusal:
+        raise unwritten(path, refusal) from refusal
+    wrote(path)
+
+
+def write_atomic(path: Path, data: bytes, mode: int = 0o644, sync: bool = True,
+                 place: Callable[[Path, Path], None] = rename) -> None:
+    """`write_whole` with a temporary file of `mode`; the rename is retried for at most 2 s while another handle holds
+    `path` open (`rename`)."""
+    write_whole(path, data, lambda tmp: _created(tmp, mode), sync, place)
+
+
+def write_new(path: Path, data: bytes) -> bool:
+    """A file created at `path` with `data`, its missing parent directories too; False, and nothing written, when `path`
+    exists or lies under a file. Post: `path` holds `data`, synced, so what it was made from may be deleted; or
+    `Unwritten`, and no file at `path`."""
+    try:
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+        except (FileExistsError, NotADirectoryError):
+            return False
+        try:
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | BINARY, 0o644)
+        except FileExistsError:
+            return False
+        _fill(path, fd, data, True)
+    except OSError as refusal:
+        raise unwritten(path, refusal) from refusal
+    wrote(path)
+    return True
+
+
+def said(refusal: OSError) -> str:
+    """What the OS says of `refusal`, then its name: `No space left on device (ENOSPC)`."""
+    name = errno.errorcode.get(refusal.errno, type(refusal).__name__) if refusal.errno is not None \
+        else type(refusal).__name__
+    return f"{refusal.strerror or refusal} ({name})"
+
+
+_REMEDIES = {errno.ENOSPC: "free space on that disk", errno.EROFS: "make that disk writable",
+             errno.EFBIG: "raise the limit on a file's size, then stop the engine so its next start inherits it",
+             **({errno.EDQUOT: "free space in your quota on that disk"} if hasattr(errno, "EDQUOT") else {})}
+
+
+def remedy(refusal: OSError) -> str:
+    """What lifts `refusal`, as a `next` opens."""
+    return _REMEDIES.get(refusal.errno, "let that file be written")
+
+
+def unwritten_refusal(location: str, refusal: OSError, message: str, found: str, next_action: str) -> TesseraError:
+    """The refusal of a file the OS would not store: `E-ENGINE-EXHAUSTED`, the catalog's code of a resource the OS refuses
+    and no defect of tessr; `found` follows what the OS says."""
+    return fail("E-ENGINE-EXHAUSTED", location, message, "a disk that takes the whole file", said(refusal) + found,
+                next_action)
 
 
 PRIVATE_SDDL = "D:P(A;;FA;;;{sid})"
@@ -175,18 +314,11 @@ def write_private(path: Path, data: bytes) -> None:
     """`data` at `path` readable by this process's account only, from the file's creation (ADR-3.2, AC-193): on
     Linux and macOS mode 0600; on Windows, where the mode is not enforced, the temporary file is created by
     `CreateFileW` (`CREATE_NEW`) with the protected one-ACE DACL `PRIVATE_SDDL` before any byte is written, then
-    moved by the same `replace` as every other write, which keeps its DACL."""
+    moved by the same `rename` as every other write, which keeps its DACL."""
     if os.name != "nt":
         write_atomic(path, data, mode=0o600)
         return
-    tmp = temporary_name(path)
-    fd = _create_private(tmp)
-    try:
-        os.write(fd, data)
-        os.fsync(fd)
-    finally:
-        os.close(fd)
-    replace(tmp, path)
+    write_whole(path, data, _create_private)
 
 
 def _create_private(path: Path) -> int:

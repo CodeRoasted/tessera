@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 from .errors import Diagnostic, TesseraError, fail, literal
-from .runtime import remove, remove_tree
+from .runtime import remove, remove_tree, write_atomic
 
 INDEX_FILE_ENV = "GIT_INDEX_FILE"
 OBJECT_DIRECTORY_ENV = "GIT_OBJECT_DIRECTORY"
@@ -1022,16 +1022,18 @@ class Git:
         if path.exists():
             return oid
         directory.mkdir(exist_ok=True)
-        tmp = directory / f".tmp-{os.getpid()}-{threading.get_ident()}-{oid[2:]}"
-        tmp.write_bytes(zlib.compress(kind.encode("ascii") + b" %d\0" % len(data) + data))
-        os.chmod(tmp, 0o444)
-        try:
-            os.replace(tmp, path)
-        except PermissionError:
-            if not path.exists():
-                raise
-            os.chmod(tmp, 0o644)
-            tmp.unlink()
+
+        def stored(tmp: Path, target: Path) -> None:
+            os.chmod(tmp, 0o444)
+            try:
+                os.replace(tmp, target)
+            except PermissionError:
+                os.chmod(tmp, 0o644)
+                if not target.exists():
+                    raise
+                tmp.unlink()
+
+        write_atomic(path, zlib.compress(kind.encode("ascii") + b" %d\0" % len(data) + data), sync=False, place=stored)
         return oid
 
 

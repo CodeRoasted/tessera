@@ -20,7 +20,7 @@ from ..documents import address as grammar
 from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_folder
 from ..foundation import gitio
 from ..foundation.gitio import Git, scope_repository
-from ..foundation.runtime import remove_tree
+from ..foundation.runtime import remove_tree, write_atomic
 from ..foundation.slug import casefold
 from ..foundation.wire import SCOPE_TOO_LONG, ledger_digest
 from ..registries import drafted, ledger, moves as moving
@@ -379,7 +379,7 @@ def _fetch(git: Git, scope: str, url: str, until: float | None, held_slot: Slot,
     moved = False
     kept_out = Unread(tip, schema) if schema is not None else None
     if schema is not None:
-        unread.write_text(f"{tip} {schema}\n", "utf-8")
+        write_atomic(unread, f"{tip} {schema}\n".encode("utf-8"))
     else:
         unread.unlink(missing_ok=True)
         after = {name: oid for name, oid in (("refs/" + name[len(INCOMING):], oid) for name, oid in incoming.items())
@@ -451,7 +451,7 @@ def unread_schema(held: Git, tip: str) -> int | None:
 
 
 def _failed(path: Path, scope: str, error: str) -> Fetch:
-    path.write_text(f"{time.time():.3f}\n{error}\n", "utf-8")
+    write_atomic(path, f"{time.time():.3f}\n{error}\n".encode("utf-8"))
     return Fetch(scope, error)
 
 
