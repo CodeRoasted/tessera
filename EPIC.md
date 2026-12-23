@@ -11,7 +11,7 @@ Status: running
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 1. Schema upgrade | refused at f547cd20 (`epic/check--judges`); repaired; the final candidate is 56cc4db0 with one test more; whole suite running on it (51458344407); the second judge has tried its last repairs by hand, all hold, and is closing the verdict. **Not ready until both are in** | `epic/check--ready-schema-upgrade` | 7c4bf796 |
+| 1. Schema upgrade | **accepted by its second judge at 7c4bf796, if the whole suite on it ends green** (run 51458344407, in progress); report on `epic/check--judges`, `judges/schema-upgrade/second/` | `epic/check--ready-schema-upgrade` | 7c4bf796 |
 | 2. Renamed files | refused at 43a9f115 for D1; D1 and the rule on `cited_from` (ADR-21.2, AC-180; `--renamed-contract` a8c70b15, reviewed) have their tests (`--renamed-build` 67ffe265) and are built; being run together, then the whole suite and a short judgement | `epic/check--renamed-code` | 9c4dee57 |
 | 3a. A conflict across a fence; git settings that change a verdict (findings 4, 38) | refused at b8e8ab3c (`epic/check--judges`, `judges/falsified-a/`): a real conflict still lands, a nested one shown whole is refused, `git -c log.showSignature=true commit` breaks the engine. Finding 31, the section moved in a file that moved, is taken out and handed off. Tests of the three being written, then a fresh builder | `epic/check--conflicts` | 3ff90efa |
 | 3. What else falsifies a citation (1, 3, 6, the waiting line, a prefix changed twice) | contract final after two reviews; two testers (`--falsified-tests`, `--scope-tests`) | `epic/check--falsified` | 062a2115 |
@@ -60,6 +60,9 @@ Status: running
 - Older than piece 1, left as it is: in a registry never converged whose number was given twice and written again after the declaration, the horizon's move leaves the default branch green, and `tessr setup converge` is then refused `E-ALLOC-ABSENT` (found by the tester of piece 1, on 87c3cab1 too).
 
 - Piece 4: where HEAD already refuses a citation, a commit that edits another node may change that refusal (`E-CITE-STALE` to `E-CITE-IDENTITY`): the full check says it, the hook does not. The cost clause of AC-74 wins over its equality: no clean tree meets the case, and the full check stays red at the same place.
+
+- **For the release notes of dev7,** from the second judge of piece 1, beside the points above: while the bump waits, some lines still name `sync`, `adopt`, `relink` or `ledger reset`, which wait too; after the upgrade, a horizon cannot be set at a commit of the older schema, and the refusal names one that passes; in a never-converged registry, undecided documents leave the tree for the bump, one refusal each, and a link to such a document must be taken out too; `tessr status` no longer knows the age of a debt older than the move.
+- Piece 1, left for after dev7: on a branch that holds the line `drafting`, over a default branch newer than the tool, `tessr draft stop` says `E-DRAFT-FINDINGS`, `next: tessr check`, where AC-draft-3b2d9d-2 asks for the upgrade line at once; five planted faults that no test sees, each found right by hand: `horizon-own-start`, `horizon-no-fallback`, `cap-drafted-kept`, `ledger-line-reach`, `ledger-foreign`; one not tried by hand: `draft-stop-unlocated`.
 
 ## Whole suite on GitHub
 
