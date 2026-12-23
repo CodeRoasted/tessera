@@ -17,7 +17,7 @@ Status: running
 | 1c. AC-222 to AC-321: 498 promises, 475 held by a test seen red, 23 weak (output and time alone); 14 new tests | done by its author, being judged | `epic/proof--map-ac-3` | `ea7ec64e` |
 | 1d. README, user guide, cases: 260 promises, 9 weak and 17 with nothing behind them (false sentences among them), 13 new test functions | **closed**: accepted by its judge, merged | `epic/proof--map-guide` | `9cac933e` |
 | 1e. AC-322 to AC-418: 429 promises, 10 new tests | judged: accepted but for a list (4 of 25 sampled lines wrong; nothing holds the lease of a clear's push), with a fresh repairer | `epic/proof--map-ac-4` | `02a8bee0` |
-| 1f. AC-419 to AC-514 | running | `epic/proof--map-ac-5` | |
+| 1f. AC-419 to AC-514: 449 promises, 335 held by a test seen red; most of output and time by reading; 9 new tests | done by its author, being judged | `epic/proof--map-ac-5` | `e0d1f62d` |
 | 1g. AC-515 to AC-609, guide in depth, knowledge base guide | not started, by the Founder's order | | |
 | 2. Mutation: the tools | done; soundness: 152 of 152 the same verdict forked and fresh, 60 known mutants replayed (4 killed ones survived a partial set of tests, not confirmed why) | `epic/proof--mutation-tool` | `4200ded4` |
 | 2a. Mutation: the campaign | runs alone until 05:57 UTC over the files that can lose data, a number or a citation; about 740 mutants an hour, so it will not cover them all. 16,139 mutants outside them are a hand-off | the same | |
@@ -129,6 +129,7 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
 
 ### Claimed by their authors, not judged yet
 
+- `epic/proof--map-ac-5`: `tessr find --every-registry` counts entries by their number alone, so `ADR-1` and `RUL-1` count as one: 3 where the hits name 7 (AC-499; `src/tessr/citations/find.py`). A wrong count, nothing lost.
 - `epic/proof--model-kept`: `tessr setup clear` stops the engine and then deletes `$GIT_DIR/tessera/` whole, the lock file with it (`src/tessr/doors/cli.py`, about line 2141). A command that starts an engine between the two leaves an engine that no client can reach, until it goes idle after 10 minutes, and a second one starts (run, the deletion held open by the test). No wrong number was seen.
 
 Each has a strict expected failure on its branch. A fresh judge replays each before it moves to the list above.
