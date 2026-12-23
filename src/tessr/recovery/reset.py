@@ -29,10 +29,10 @@ from ..foundation.runtime import Runtime
 from ..foundation.wire import canonical_json
 from ..registries import ledger, moves
 from ..registries.allocator import lease, restoring
-from ..registries.converge import check_unaccepted
 from ..registries.entries import judge, proven_path, stated_number
 from ..registries.granted import committer_day, stamped_days
 from ..registries.index import DerivedIndex
+from ..registries.converge import check_unaccepted
 from ..registries.ledger import (FETCHED_RESET_PREFIX, RELEASED, REMOVED, RESET_PREFIX, RETIRED, LedgerHead, Row,
                                  ref_epoch)
 from ..registries.trees import CommitTree
