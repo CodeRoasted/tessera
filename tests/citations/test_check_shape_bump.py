@@ -76,7 +76,8 @@ def grown(world, mode: str, cap: Cap, schema: int = OLD_SCHEMA) -> Repository:
 
 
 def nexts(payload: dict) -> list[tuple[str, str]]:
-    return sorted((error["code"], error["next"]) for error in payload["errors"])
+    """Each finding's code and `next:`: of the working tree, those a commit would refuse too."""
+    return sorted((error["code"], error["next"]) for error in payload["errors"] + payload.get("unfinished", []))
 
 
 @BOTH
