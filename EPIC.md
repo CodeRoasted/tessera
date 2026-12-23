@@ -14,7 +14,7 @@ Status: running
 | 1a. Nine repairs of what deletes or loses | judged, every repair kept; six last repairs with a fresh builder (Local mode in one transaction, the way back after a purge or a clear, the clear's plan), their contract and tests nearly complete; then the judge again | `epic/numbers--repairs-nine`, `epic/numbers--repairs-nine-build` | |
 | 1b. The race of a clear or a purge with a landing | contract accepted but for two edits; no tests, no code. **Lands only after the ledger contract:** putting a Ledger back beside its floor gives a number twice on today's code | `epic/numbers--race` | |
 | 2. Three repairs of what falsifies | **closed, outside this epic**: two landed (#394); for the foreign sections the owner's judge chose `claudia/foreign-moves`, now a pull request. Ours (`epic/numbers--three-repairs`) is dropped, nothing of it lands | | |
-| 3. A granted draft survives a full disk | contract final (`3f126f6e`; its rule for a validation run again was refuted twice before a build, then replaced by the reviewer's); 145 tests, more coming (134 red before the code); a builder on criteria 2 to 5. Criterion 1 is the helper of `heph/whole-writes` (not pushed yet), which lands first | `epic/numbers--full-disk-build` | |
+| 3. A granted draft survives a full disk | contract final (`3f126f6e`), three cases asked by the owner being added. Criteria 1 and 4 are built on `heph/whole-writes`, with its judge, and land first; ours are 2 (a stopped sync or validation is finished by the next), 3 (`E-MINT-WRITE`) and 5 (the High-water mark): a builder on them, over that helper | `epic/numbers--full-disk-build` | |
 | 4. Sync: 2, 19, 20 | built, main merged: 312 passed, 3 skipped on the 16 files that the merge touches; 830 passed, 2 failed on 44 files before it (the 2 need `pip`, not run on main); with a judge | `epic/numbers--sync-landing` | `3e7e6fca` |
 | 5. Who starts a numbering: the judge's tools | **the search is ready** (`python trials/uniqueness/run.py --src <worktree>/src`; faults to plant in `FAULTS.md`); on main it breaks all six rules. The model is still running its configurations. The verdict waits for `ready for a judge` on `heph/ledger-trust` | `epic/numbers--trust-search`, `epic/numbers--trust-model` | `23308bdd` |
 | 6. The rest of the audits, and group A of the questions | built; `tests/recovery` and two files beside: 293 passed, 2 failed (one wrong test, corrected since); a judge at work, item by item, the renamed default branch first (`c3b1df26`). Built on piece 1a, lands after it | `epic/numbers--audits-build` | `6af0e69e` |
@@ -99,6 +99,8 @@ Answered 2026-12-23 (`owner/answers`): a registry's key is never taken by a regi
 - The ledger contract (`contract/ledger-trust-2`): finding 42. It should say that a tree is read "at the storage that tree's configuration declares", and `test_a_folder_moved_before…` should then expect the new question.
 
 ## Next step
+
+Running on GitHub since 21:08 UTC, the whole suite: `epic/numbers--audits-build` at `953ba2a4` (run 51438269985) and `epic/numbers--sync-landing` at `3e7e6fca` (run 51438274641).
 
 At each step, read `git show origin/owner/answers:ANSWERS.md` and the `## Ready` of `epic/check`.
 
