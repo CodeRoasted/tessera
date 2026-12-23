@@ -124,7 +124,9 @@ def test_ac11_deleted_ref_refused(world):
     assert result.error()["code"] == "E-ALLOC-REGRESSION"
     assert seen in result.error()["expected"]
     assert result.error()["next"] == ("if origin is a fork or a copy: tessr explain E-ALLOC-ABSENT; if its ledger was "
-                                      f"deleted: git push origin {seen}:{REF}"), result.error()
+                                      "deleted, the owner of these numbers puts it back at a terminal: tessr setup "
+                                      "converge"), result.error()
+    assert "git push" not in result.out + result.err, "another clone may have seen a later head: no line prints a push"
     assert REF not in world.remote_refs(remote), "a refused mint must not recreate the ref"
     converge = world.tessr(clone, "setup", "converge", "--json")
     assert converge.code == 1 and converge.error()["code"] == "E-ALLOC-REGRESSION"
