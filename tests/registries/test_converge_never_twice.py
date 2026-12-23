@@ -271,6 +271,27 @@ def test_ac461_a_horizon_moved_to_the_clears_commit_frees_the_counter(world):
         "the next number the history alone gives, above DOC-1 and DOC-2"
 
 
+def test_a_horizon_moved_past_the_clears_commit_frees_the_counter(world):
+    # refs: AC-461, ADR-13.2
+    remote, a, _ = upstream(world)
+    config = (a / ".tessera/registries.toml").read_text("utf-8")
+    for path in a.glob("docs/doc/DOC-3*.md"):
+        path.unlink()
+    cleared(world, a)
+    [read] = [line.split("\t")[2] for line in (world.ledger_file(remote, "refs/tessera/cleared", "counters") or "")
+              .splitlines()]
+    write_lf(a / "docs/later.md", "# Later\n")
+    later = world.commit_all(a, "work after the clear")
+    world.git(a, "push", "-q", "origin", "main")
+    assert world.git(a, "rev-list", "--count", f"{read}..{later}") != "0", "the start must stand after the clear's read"
+    write_lf(a / ".tessera/registries.toml", config)
+    ok(world.tessr(a, "setup", "horizon", later), "the horizon at the later commit")
+    converged = reinstalled(world, a, (a / ".tessera/registries.toml").read_text("utf-8"))
+    assert "from refs/tessera/cleared" not in converged, converged
+    assert ok(world.tessr(a, "mint", "adr", "Again", "--json"), "mint").json()["id"] == "DOC-3", \
+        "the next number the history alone gives, above DOC-1 and DOC-2"
+
+
 def test_ac461_a_malformed_counters_line_makes_the_commit_no_witness(world):
     from tessr.foundation.gitio import Git
     from tessr.registries import ledger
