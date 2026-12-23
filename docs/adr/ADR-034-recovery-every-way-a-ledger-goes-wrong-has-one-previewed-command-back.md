@@ -276,13 +276,14 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
   `--unknown released` included (ADR-13.2).
 - **A head that is another Registry's Ledger is no Ledger commit of this one** (AC-draft-63bdd2-2). One push that names
   the wrong ref leaves it so. The refusal, its `next:` and the reset are those above. A clone that saw the Ledger of
-  `notes` is refused in every Registry until the reset (ADR-2.2). The plan's line reads `not a
-  ledger commit of notes`. Its `counter` counts the other Registry's numbers, so the floor leaves it out. No reader of a
-  Ledger's history takes anything, a row, a counter, an epoch, an owned prefix (ADR-1.2) or a line of its `op`, from a
-  commit whose `registry` file names another Registry, before the reset or after it, though the epoch descends from that
-  commit. **What breaks if this is wrong:** the reset that the refusal names is refused `E-RESET-INCLUDE`. In a fresh
-  clone, `tessr mint adr` is refused `E-CONVERGE-PREFIX`, its `next:` telling the user to rename the sound Registry
-  `adr` and rewrite each of its ids. After the reset, `NOTE-1` shows the reason that `ADR-1` was retired for.
+  `notes` is refused in every Registry until the reset (ADR-2.2). The plan's line is the one
+  above, unchanged, ending `no row: no ledger commit among its ancestors`: none of them is a Ledger commit of `notes`.
+  Its `counter` counts the other Registry's numbers, so the floor leaves it out. No reader of a Ledger's history takes
+  anything, a row, a counter, an epoch, an owned prefix (ADR-1.2) or a line of its `op`, from a commit whose `registry`
+  file names another Registry, before the reset or after it, though the epoch descends from that commit. **What breaks
+  if this is wrong:** the reset that the refusal names is refused `E-RESET-INCLUDE`. In a fresh clone, `tessr mint adr`
+  is refused `E-CONVERGE-PREFIX`, its `next:` telling the user to rename the sound Registry `adr` and rewrite each of
+  its ids. After the reset, `NOTE-1` shows the reason that `ADR-1` was retired for.
 - **Why it keeps never twice.** Every command refuses such a head, so no grant of Tessera descends from it
   without a Ledger commit above it, and a head that is a Ledger commit holds every row that its Registry's commits wrote
   (ADR-13.3). The commit stays reachable from the epoch, for whoever asks what it was.
@@ -410,8 +411,8 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     write one line.
   - A line whose id, or whose successor's, is above this clone's Ledger view may name a number granted since the last
     fetch. It is a finding that starts the one fetch of ADR-26.2.8. Where the run made none, the message says that the
-    id is above the view, and the `next:` is the fetch, then the check again: only after a fetch, or in Local mode, does
-    it say that the number was never allocated (AC-456).
+    id is above the view, and the `next:` is the fetch, then the check again: only after a fetch,
+    under `--fetched`, which states one, or in Local mode, does it say that the number was never allocated (AC-456).
   - Any other line is **contradicted**, `E-DRAFT-CONFLICT` (below). Two lines of one generation, not below the
     Ledger's, that state two acts are `E-MOVES-CONFLICT`, and neither is read, even where the Ledger's state
     lets one of them be made and not the other: that says nothing of which one the drafter meant, so the drafter

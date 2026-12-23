@@ -152,7 +152,7 @@ one, and nothing in it reads the order of its parents.
 |---|---|
 | `reset <registry> (remote <name>): epoch <k>` | the Registry, the mode, and the epoch the reset will write; `(local mode)` in Local mode |
 | `parent <sha> counter <n> (<source>)` | each parent and its counter; the source is `remote head`, `last seen`, `--include`, or `ledger head` in Local mode |
-| `parent <sha> not a ledger commit (<source>): rows read from <sha>, …` | a parent that is not a Tessera Ledger commit, and the Ledger commits its rows are read from; `no row: no ledger commit among its ancestors` when there is none (section 1). Its `--json` item adds `"ledger": false` and `"rows_from"` |
+| `parent <sha> not a ledger commit (<source>): rows read from <sha>, …` | a parent that is not a Ledger commit of this Registry, and the Ledger commits its rows are read from; `no row: no ledger commit among its ancestors` when there is none (section 1). Its `--json` item adds `"ledger": false` and `"rows_from"` |
 | `witnesses:` and `W1` to `W5` | each witness, its value and where it was read (section 9) |
 | `floor <n> (set by <witness>)` | the floor, and the witness that set it |
 | `kept`, `retired`, `released` | the rows: the kept ids, the retired ids, and each released id with its last file and its reason |

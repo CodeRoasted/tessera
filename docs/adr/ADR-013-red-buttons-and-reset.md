@@ -252,11 +252,12 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
       `refs/remotes/<remote>/HEAD`, with convergence's message, and delete, stage and write nothing. Where it names
       another branch, the `next:` is `git fetch <remote> && git remote set-head <remote> --auto`, after `git remote
       set-branches --add <remote> '*' && ` where the clone does not fetch every branch. A remote that does not answer is
-      refused `E-ALLOC-REMOTE`, its `next:` the plan again. In Local mode nothing is asked. **What breaks if this is
-      wrong:** a team makes `trunk` its default branch and keeps `main`, which no longer declares the Registry. In a
-      clone that still records `main`, the clear and the purge each delete the live Ledger that `trunk` declares. A
-      reset reads the file names and `counter_start` that `main` states, and releases for good the numbers that the
-      names of `trunk` keep.
+      refused `E-ALLOC-REMOTE`, its `next:` the plan again. In Local mode no remote is needed, and one that
+      does not answer refuses nothing: only the second run of a clear, with no configuration left to state the mode, may
+      list the branches of a remote that the clone names. **What breaks if this is wrong:** a team makes `trunk` its
+      default branch and keeps `main`, which no longer declares the Registry. In a clone that still records `main`, the
+      clear and the purge each delete the live Ledger that `trunk` declares. A reset reads the file names and
+      `counter_start` that `main` states, and releases for good the numbers that the names of `trunk` keep.
     - **Between the two runs** a plan prints `nothing to clear until main declares no registry: the commit that
       removes .tessera/ has not landed`, exit 0, and writes nothing. A mint, an adoption or a sync meanwhile grants
       on the Ledger that still stands; when one lands after the second run's plan read, that run's leases refuse
