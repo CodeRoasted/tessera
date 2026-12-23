@@ -14,7 +14,7 @@ Status: running
 | 1a. Nine repairs of what deletes or loses | **landing**: a pull request of the owner's side from `epic/numbers--ready-1a`; nothing more is pushed there. It is being joined to the ledger contract, so that the judges read the tree that lands | `epic/numbers--ready-1a` | `69987c49` |
 | 1b. The race of a clear or a purge with a landing | contract accepted but for two edits; no tests, no code. **Lands only after the ledger contract:** putting a Ledger back beside its floor gives a number twice on today's code | `epic/numbers--race` | |
 | 2. Three repairs of what falsifies | **closed, outside this epic**: two landed (#394); for the foreign sections the owner's judge chose `claudia/foreign-moves`, now a pull request. Ours (`epic/numbers--three-repairs`) is dropped, nothing of it lands | | |
-| 3. A granted draft survives a full disk | contract final (`3f126f6e`), three cases asked by the owner being added. Criteria 1 and 4 are built on `heph/whole-writes`, with its judge, and land first; ours are 2 (a stopped sync or validation is finished by the next), 3 (`E-MINT-WRITE`) and 5 (the High-water mark): a builder on them, over that helper | `epic/numbers--full-disk-build` | |
+| 3. A granted draft survives a full disk | criteria 2, 3 and 5 built on the accepted helper (`kleio/whole-writes` `e05ceffe`, a pull request, which lands first); **no test has run on this tip yet**: at an earlier commit, 199 passed and 27 failed, 19 of them repaired since and 4 of those rerun. Whole suite on GitHub (run 51463968416) and a judge since 23:43 UTC. How to merge it with the ledger contract is in the section below | `epic/numbers--full-disk-build-2` | `6ef366d1` |
 | 4. Sync: 2, 19, 20 | **judged, refused for one regression**: a branch that renames a section with a title citing a draft, then confirms it, can no longer be validated (`E-MOVES-CONFLICT`); main does it right. Findings 2, 19 and 20 are repaired; 340 random histories: what the plan says is what is written. A fresh builder has the regression and one dead end; then the judge and the suite | `epic/numbers--sync-landing`, `epic/numbers--sync-landing-judge` | `3e7e6fca` |
 | 5. The ledger contract, first piece of the release | judged twice and refused (findings below); **third build, joined with piece 1a: `d27e1f84`**, with the five defects of the second round repaired; its judges and its whole suite since 23:32 UTC. Two testers on the 80 old tests. RUL-153 waits for the owner | `epic/numbers--ledger-build` | `d27e1f84` |
 | 6. The rest of the audits, and group A of the questions | items 1, 3, 5, 6 accepted; item 2 taken out (6c); regressions repaired; joined with 1a and main; **whole suite green in its seven parts** (`82d274af`, run 51455980448). Left: item 4's one line (being committed) and the judge's second look (begun 23:07 UTC) | `epic/numbers--assemble-6` | `82d274af` |
@@ -148,6 +148,15 @@ For the pull request:
   - item 4, a key keeps its kind: after a reset with `--unknown released` on a Global registry that binds no name, every mint of the repository is refused. A one-line repair was tried and passes.
   Evidence: `epic/numbers--audits-judge`. Contract, then a fresh builder, then the judge.
 - **Piece 6, item 1 (the renamed default branch, `c3b1df26`)**, 2026-12-23: **accepted, may land** after 1a. Tried with a HEAD that is changed, detached or names no branch, protocols 0, 1 and 2, plain HTTP, single-branch and shallow clones, odd branch names; no false refusal. The other items are still being judged.
+
+## Merging piece 3 with the ledger contract
+
+By its builder, who read their code and did not try it. Conflicts in `citations/scopes.py` (the helper's, not looked at), `engine/service.py`, `registries/allocator.py`, `registries/drafts.py`, the criteria, ADR-2 and UGD-20.
+
+- `_fetch_all`: theirs; their `_level_marks` does what our `move_marks` does: drop ours there and in `fetch()`.
+- `_written_before` and `kept`: replace by our `_left_by_a_stop`, which also covers drafts already deleted; pass it to their `_final_path_refusal`, and keep their checks of case folding and of a name misread.
+- `_write_grants`: ours (drafts deleted last). `_finals_left` and `_as_finished`: read the number with their `drafts.given`. The end of `sync`: their lines, inside our `with self._after_grants(...)`.
+- `write()`: ours around `_hand`, then their `overtaken` refusal. `mint_first`: their `missing`, then our `unmarked` check. `fetch_within`: theirs, with `accept` in our `try`. Imports, constructor arguments, `drafts.py`: both.
 
 ## Merging piece 6 with `heph/ledger-trust`
 
