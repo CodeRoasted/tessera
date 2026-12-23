@@ -17,7 +17,7 @@ from typing import Any, Callable
 from ..config.config import (REGISTRIES_FILE, SCHEMA_VERSION, STRICT, DesiredState, FormatContext, Registry, state_from,
                              unreadable, validate_documents)
 from ..documents import address as grammar
-from ..documents.written import spoken
+from ..documents.written import DASH, spoken
 from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_folder, quoted
 from ..foundation import gitio
 from ..foundation.gitio import Git, scope_repository
@@ -765,12 +765,33 @@ def declaring_scopes(git: Git, index: DerivedIndex, state: DesiredState, argumen
     return out
 
 
+def _strange(git: Git, index: DerivedIndex, table: CitationTable) -> set[ForeignCitation]:
+    """Each foreign token of `table` written with a space or without a separator whose fetched Scope declares no such
+    prefix, now or formerly: `lib::HTTP 2` is a name's words there, read as they were before these spellings
+    (ADR-33.2.11), not an Address. One of a Scope never fetched stays, unverified."""
+    apart = {item for item in table.foreign if item.separator != DASH}
+    views = {scope: opened(git, index, scope) for scope in {item.scope for item in apart}}
+
+    def strange(item: ForeignCitation) -> bool:
+        view = views[item.scope]
+        if view is None or view.state is None:
+            return False
+        parsed, names = grammar.parse(item.address), view.names()
+        return view.registry_of(parsed.prefix) is None and (
+            names is None or parsed.prefix not in (names.registry.prefix, *names_former(names)))
+
+    return {item for item in apart if strange(item)}
+
+
 def with_foreign_names(git: Git, index: DerivedIndex, state: DesiredState, table: CitationTable) -> CitationTable:
     """`table` with its foreign names (ADR-33.2.11): each markdown file holding a head after a scope `state` declares
     scanned (`naming.foreign_scan`) against that scope's names as its store holds them, or for its head alone when it
     was never fetched; and the coordinate of each fetched scope, which keys the name records."""
     if not state.scopes:
         return table
+    strange = _strange(git, index, table)
+    table = replace(table, foreign=[item for item in table.foreign if item not in strange]) if strange else table
+    dropped = {(item.path, item.line, item.start) for item in strange}
     held = sorted({head[3] for record in table.sources.records.values() for head in record.get("heads", ())
                    if head[3] in state.scopes})
     if not held:
@@ -797,7 +818,8 @@ def with_foreign_names(git: Git, index: DerivedIndex, state: DesiredState, table
         record = (sources.scopes.get(oid) or index.get("scope", scope_key(oid))) if oid is not None else None
         if record is None:
             record = markdown_scope(data)
-        addresses = {(line, start) for line, _, start, *_ in sources.records[path]["foreign"]}
+        addresses = {(line, start) for line, _, start, *_ in sources.records[path]["foreign"]
+                     if (path, line, start) not in dropped}
         scope = naming.NameScope.of(record)
         out += naming.foreign_scan(path, data, scope, sources.records[path]["heads"], addresses, tables)
         if scope.unread:
