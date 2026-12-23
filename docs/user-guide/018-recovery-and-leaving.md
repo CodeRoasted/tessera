@@ -29,8 +29,9 @@ Once that terminal is closed, your remote still keeps the old head and the count
 
 - After a purge, `git fetch origin refs/tessera/floor/<PREFIX> && git show FETCH_HEAD:purged FETCH_HEAD:counter` prints
   a line per purge, the Registry then its old head, the last one the latest. The counter is the number alone at the end.
-- After a clear, `git fetch origin refs/tessera/cleared && git show --format= FETCH_HEAD -- cleared` prints each ref
-  that the last clear deleted, with its old head, and `git show FETCH_HEAD:counters` the counter of each prefix.
+- After a clear, `git fetch origin refs/tessera/cleared && git show --format= FETCH_HEAD -- cleared` prints, on each
+  line that begins with `+refs/`, a ref that the last clear deleted and its old head. `git show FETCH_HEAD:counters`
+  then prints the counter of each prefix.
 
 ## 2. Reset: an adoption gone wrong, or a Ledger with two histories
 
