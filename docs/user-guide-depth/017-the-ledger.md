@@ -33,9 +33,9 @@ or test its text output.
    columns are `KEY`, `PREFIX`, `COUNTER`, `PATH` and `TITLE`:
    - `COUNTER` is the highest number the Ledger ever granted, as last fetched. From the command line, `status` and
      `status <registry>` fetch the ledgers once when nothing shows they were fetched: no declared Registry's Ledger
-     in the clone, outside Local mode, as in a fresh clone. A Registry whose Ledger is absent where the ledgers were
-     fetched (another Ledger present, Local mode, or that fetch) is read as its projection (UGD-7.1.19): its `COUNTER`
-     is the projection's counter, and a line after the registries' rows, `  <key> absent, judged as its
+     in the clone, outside Local mode, as in a fresh clone. A Registry whose Ledger is gone though this clone read it
+     before shows `-` (UG-17.5). Any other whose Ledger is absent where the ledgers were fetched (another Ledger present,
+     Local mode, or that fetch) is read as its projection (UGD-7.1.19): its `COUNTER` is the projection's counter, and a line after the registries' rows, `  <key> absent, judged as its
      initialisation`, one per such Registry in key order, says that no Ledger holds it yet. `tessr status
      <registry>` then prints `counter <n> (absent, judged as its initialisation)` and lists the projection's numbers;
      `--json` gives that Registry the projection's `counter` and `"projected": true`. Where the projection does not
@@ -237,8 +237,11 @@ A command that would create a missing Ledger decides by the first row that appli
 |---|---|
 | it saw a head of that Ledger before | refuses `E-ALLOC-REGRESSION` (UG-17.5) |
 | a number that another Ledger gave: landed after the Registry's declaration, or cited above the counter the new Ledger would start at | refuses `E-ALLOC-ABSENT`, and names the number |
-| no ref under `refs/tessera/` on the remote | `tessr init` and `tessr setup converge` ask at a terminal; everywhere else, refuses `E-ALLOC-ABSENT` |
-| such a ref | creates the Ledger |
+| no trace of a Ledger on the remote | `tessr init` and `tessr setup converge` ask at a terminal; everywhere else, refuses `E-ALLOC-ABSENT` |
+| a trace of one | creates the Ledger |
+
+A trace is another Registry's Ledger, a reset ref, a floor ref or a clear's witness. The fingerprint that `tessr system
+identity` writes is none, since a copy can have one of its own.
 
 The third row is a first installation, or a copy of a repository that has its ledgers elsewhere. Nothing in the
 branches tells which, so the person who knows says it. A repository with no remote is not asked. No Citation stops it
@@ -247,7 +250,7 @@ either: no other Ledger gave the number, so the Ledger is created and `tessr che
 For the second row, your clone reads your Default branch's history. It looks for a number of the Registry that a
 commit added after the Registry's declaration, and that is above every counter a floor ref or a clear's witness
 records. Such a number was granted by a Ledger this clone cannot read. In a fork, that is the upstream's Ledger. A
-Citation in a file that `citations.debt` lists is not read here.
+Citation in a file that `citations.debt` lists, or that `citations.history` matches, is not read here.
 
 A new Ledger would give again every number granted there and never landed. So every command that would create it
 refuses and writes nothing, and its `next:` brings the ledgers first. `tessr mint --provisional` and `tessr draft
@@ -470,4 +473,6 @@ its own refspec, as `git pull origin main` does, brings none of them.
   `E-ALLOC-REGRESSION` (UG-17.5). A Ledger the pull removed, or replaced by another history, is refused with that code
   by every command that reads it. While a line of Tessera's stands under another remote, no mark moves.
 - **They follow your git's pruning.** A Ledger deleted on the remote stays in the view after a pull, unless
-  `remote.origin.prune` is true, which also prunes the remote's deleted branches. `tessr system fetch` always prunes.
+  `remote.origin.prune` is true, which also prunes the remote's deleted branches. Until a command of Tessera's
+  fetches, your reads answer at the newest head your clone saw. Every fetch of Tessera's prunes: the next one refuses
+  `E-ALLOC-REGRESSION`, or lets the Ledger go where a purge or a clear deleted it.

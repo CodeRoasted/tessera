@@ -1263,7 +1263,7 @@ In both cases, a file at or below a floor ref's counter gets `rename <file> to a
 then converge and adopt the renamed file: tessr setup converge && tessr adopt <renamed file>`, and any other refusal
 gets its own `next:`.
 
-On a remote that holds no ref under `refs/tessera/`, none of these lines names `tessr setup converge`: the remote may
+On a remote that holds no trace of a Ledger (UGD-17.7), none of these lines names `tessr setup converge`: the remote may
 be a copy, and the `next:` is the one of `E-ALLOC-ABSENT` (UGD-17).
 
 #### 1.19.5. What a stale fetch can do

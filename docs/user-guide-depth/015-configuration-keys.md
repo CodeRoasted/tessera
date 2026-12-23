@@ -374,7 +374,7 @@ tessr setup converge [--plan] [--new-ledger <key>]… [--json]
   <key> <target>`), then the `configuration:` line. It writes no file, no index, no Ledger and no branch. It still
   fetches the ledgers into your clone's view (UG-17.1).
 - `--new-ledger <key>` creates that Registry's Ledger where convergence refuses `E-ALLOC-ABSENT`. It is for whoever owns
-  the repository's numbers, once, by hand (UGD-17.7). On a remote that holds no ref of Tessera's, one key is enough for
+  the repository's numbers, once, by hand (UGD-17.7). On a remote that holds no trace of a Ledger, one key is enough for
   every Registry, and at a terminal the command asks instead. Repeat the option for each other key it refuses.
 
 Convergence visits each declared Registry in key order, then the Global registry (UG-12) when one is declared. It

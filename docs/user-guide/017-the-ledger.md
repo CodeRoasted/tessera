@@ -104,6 +104,10 @@ title must never carry a secret.
 A repository with no remote, or whose configuration sets `allocator.remote = ""`, runs in Local mode: its ledgers
 live in the local repository, and `tessr status` prints `mode: local`. Mints work the same, without the push.
 
+A clone that read its ledgers on a remote does not hold them itself. Set to Local mode, it refuses
+`E-ALLOC-REGRESSION`, once for each Registry. Each `next:` prints the `git update-ref` command that brings that Ledger
+into the clone.
+
 To share them later, add the remote, push your Default branch, run `git remote set-head <remote> --auto`, set
 `allocator.remote` to its name and remove `project.default_branch` in one commit, land it, then run `tessr setup
 converge`:
@@ -145,7 +149,7 @@ descendant of it is refused:
 <!-- replay: not run: a remote whose Ledger was rewound by hand, which the replay does not rewind -->
 
 ```
-tessr: error[E-ALLOC-REGRESSION]: refs/tessera/alloc/decisions: the ledger regressed: it is not the last-seen head or a descendant of it; if you may not push, ask the repository's owner to repair it, and take a fresh clone if they keep this ledger; expected ffd21f687bf2ac80d6e941374cccac9a7c517aad or a descendant, found b6075608396216edf79bc5a74135ea8f7731e38e.
+tessr: error[E-ALLOC-REGRESSION]: refs/tessera/alloc/decisions: the ledger regressed: it is not the last-seen head or a descendant of it; if you may not push, ask the repository's owner to repair it, and take a fresh clone if they leave it as it is; expected ffd21f687bf2ac80d6e941374cccac9a7c517aad or a descendant, found b6075608396216edf79bc5a74135ea8f7731e38e.
   next: restore it with: git push origin ffd21f687bf2ac80d6e941374cccac9a7c517aad:refs/tessera/alloc/decisions
 ```
 
