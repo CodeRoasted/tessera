@@ -225,10 +225,48 @@ over records that do not fit it. It never edits a document.
 
 | | Judged |
 |---|---|
-| an Entry bound or followed in the baseline, the commit before the one that set `enforce = "new"`, or that commit when it declares the Registry | by the shape's caps alone (sections 5.3 and 5.4): grandfathered, by its number, so an edit, a move or a relocation keeps it so |
+| a document or a row whose text the Registry held in the baseline, the commit before the one that set `enforce = "new"`, or that commit when it declares the Registry | no, while the text is unchanged: whatever its number or place, a draft or a second copy included. Line endings and blank lines at its end do not count |
+| an Entry the Registry held in the baseline, by its number, by a text or by a place that the Ledger recorded for it | by the shape's caps alone (sections 5.3 and 5.4): grandfathered, so an edit within them, a move or a relocation keeps it so |
 | a Citation of the Registry whose line was written in the baseline or before, when the Registry declares `cited_from` | no: grandfathered |
 | every other Entry and Citation | yes, against the shape your Default branch declares |
 | the Registry's Entry count, `E-SHAPE-COUNT` | always: it counts a tree, not an Entry |
+
+An Entry's document in the baseline is the first of these that Tessera finds:
+
+1. the one whose file name, or whose row, states the Entry's number, when it is the only one to state it;
+2. the one that the Ledger's records of the Entry give, the oldest record first, its grant: for each record, a document
+   with the recorded text, else the one at the recorded place.
+
+A record never takes room away: once a move is recorded, an edit that was refused may pass, and none that passed is
+refused. There are three exceptions:
+
+- a reset of the Ledger that joins two histories;
+- a draft whose file another clone adopts first, with another text;
+- a draft whose granted number a file name of the baseline states.
+
+So these entries are new, although their text comes from an old one. Each passes once its text is put back, but a row
+whose number changed: its text holds the number, so make it fit the shape or move the baseline.
+
+| Case | How to keep it old |
+|---|---|
+| a new number written in the text, in its heading or its row | give the numbers before you set `enforce = "new"` |
+| a document with no number, moved or renamed, and edited before its number was granted | have the number granted first: `tessr adopt`, and in a draft the validation |
+| a file name that states no number, moved and edited before the baseline with no `tessr sync` since | run `tessr sync` after a move lands |
+| a file name that states no number, its Ledger begun again since the baseline, or its number released by a reset, and edited before it was adopted again | adopt it again before you edit it |
+| a file name that states no number, where `tessr check` has no Ledger and reads the files alone | run `check` where the Ledger is |
+
+To make one old after the fact, land its old text and have the Ledger record it: `tessr adopt`, or a move of its file
+without an edit, then `tessr sync`. Or move the baseline (section 5.1).
+
+These pass within the limits of another document of the baseline:
+
+- a new text written over an old file, a document adopted at an old name, or a new Entry moved to an old name, once
+  `tessr sync` has recorded the move;
+- a text adopted from a copy of an old one, then edited;
+- an Entry whose number a file name of the baseline states for another document;
+- an Entry edited before the baseline, when another document stood there at a place recorded for it, or held a text
+  recorded for it. Its limit may then be smaller than its own size in the baseline;
+- an Entry that the baseline does not hold, relinked to an old document, once the Ledger has recorded it.
 
 ### 5.1. The baseline
 
@@ -245,7 +283,9 @@ entries.
 - A tree that declares `enforce = "new"` while your Default branch does not has its baseline at your Default branch's
   commit, as the Default branch has once the tree lands. So the shape and the entries it would refuse land in one
   commit: those entries are grandfathered, and the ones the commit adds are judged.
-- A shape tightened later keeps the baseline. The entries bound in the baseline stay grandfathered, and those added
+- To move the baseline, remove the shape in one commit of your Default branch and declare it again in the next. No shape
+  judges the first. Do not remove `enforce` alone: that commit is judged under `"all"`.
+- A shape tightened later keeps the baseline. What the baseline held stays grandfathered, and the entries added
   since it meet the tighter shape at the next full `check`.
 - A Temporary registry's default policy, rooting, is never grandfathered. A line not yet committed is never
   grandfathered either.
@@ -262,7 +302,7 @@ when no Registry declares `"new"`. `tessr status --json` names the baseline in i
 
 | Case | Notice |
 |---|---|
-| some grandfathered entries or citations would be refused | `notice[shape]: <key>: <n> grandfathered entries and <m> citations would be refused`, a count of 0 left out, a count of 1 in the singular; `next: list them: tessr status --json; fix each, then set enforce = "all" in [registries.<key>.shape]` |
+| some grandfathered entries or citations would be refused, an Entry that passes only because its text is unchanged included | `notice[shape]: <key>: <n> grandfathered entries and <m> citations would be refused`, a count of 0 left out, a count of 1 in the singular; `next: list them: tessr status --json; fix each, then set enforce = "all" in [registries.<key>.shape]` |
 | none would be | `notice[shape]: <key>: no grandfathered entry or citation would be refused`; `next: set enforce = "all" in [registries.<key>.shape]: every entry fits` |
 
 ### 5.3. The caps of a grandfathered Entry
@@ -292,9 +332,9 @@ the cap.
 In a grandfathered Entry, an own text over `section_max_bytes` passes only while it is unchanged. Once changed, it
 must meet the cap, and the refusal names no size in the baseline.
 
-A text is unchanged when the lines under its heading equal the lines under one heading of the same Entry in the baseline,
-byte for byte apart from line endings. The heading itself may change, up to 300 bytes. A longer heading must be
-unchanged too. An opening text is compared from its first line.
+A text is unchanged when the lines under its heading equal the lines under one heading of the Entry's document in the
+baseline, byte for byte apart from line endings. The heading itself may change, up to 300 bytes. A longer heading must
+be unchanged too. An opening text is compared from its first line.
 
 For example, under `section_max_bytes = 8000`, an old text of 9,000 bytes under `## Context`:
 
