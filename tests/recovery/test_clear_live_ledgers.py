@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from support.installed import (CONFIGURATION, before_push, configured, decision, drop_row, edit, installed, land, ok,
-                               with_names)
+from support.installed import (CONFIGURATION, LEXICON, before_push, configured, decision, drop_row, edit, installed, land,
+                               ok, rename_row, with_names)
 
 ALLOC = "refs/tessera/alloc/adr"
 JOBS = """
@@ -231,3 +231,24 @@ def test_the_clears_plan_names_a_retired_name(world):
     first_run_landed(world, a)
     text = ok(world, a, "setup", "clear", "--plan").out
     assert "WORD-1" in text or "Gate" in text, f"a reinstall can grant the withdrawn name again:\n{text}"
+
+
+def test_the_clears_plan_says_what_becomes_of_a_retired_name_and_of_one_never_landed(world):
+    # refs: AC-461, ADR-13.2
+    a, _ = installed(world)
+    with_names(world, a, "Gate")
+    ok(world, a, "retire", "--name", "Gate", "--by", "Portal", "--now")
+    rename_row(a, "Gate", "Portal")
+    land(world, a, "Gate is now Portal")
+    assert ok(world, a, "mint", "lexicon", "Alcove", "--json").json()["id"] == "WORD-2"
+    drop_row(a, "Alcove")
+    first_run_landed(world, a)
+    text = ok(world, a, "setup", "clear", "--plan").out
+    lines = text.splitlines()
+    assert ('the name "Gate" of WORD-1 retired, it can be granted again; its successor "Portal" is forgotten'
+            in lines), text
+    assert "WORD-1 retired" not in text, f"WORD-1 stays active as Portal:\n{text}"
+    assert ('WORD-2 pending, its name "Alcove" never on main: the number stays taken; once its row lands after a '
+            f"reinstall, it takes a new number: tessr adopt {LEXICON}#Alcove --plan") in lines, text
+    first = plan(world, a)["not_rebuilt"][0]
+    assert (first["id"], first.get("name")) == ("WORD-1", "Gate"), first
