@@ -23,15 +23,16 @@ records the new locator."""
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Iterable
 
-from ..config.config import REGISTRIES_FILE, UNREGISTERED, Registry, registries_at_many, relocated
+from ..config.config import REGISTRIES_FILE, UNREGISTERED, Registry, registries_at, registries_at_many, relocated
 from ..config.template import NUMBERED, REFUSED, BoundTemplate
-from ..documents.rows import LOCATOR_MARK, RowTable, row_keys
+from ..documents.rows import ID_KEY, LOCATOR_MARK, TABLE, FileRow, RowForm, RowTable, row_keys
 from ..foundation import wire
 from ..foundation.errors import Diagnostic, fail, operand
-from ..foundation.gitio import Git
+from ..foundation.gitio import Git, remembered
 from . import history
 from .index import IN_FLIGHT, DerivedIndex
 from .ledger import ACTIVE, REMOVED, RETIRED, VACATED, LedgerHead, Row, former_of, with_rows
@@ -90,6 +91,17 @@ class EntryState:
         return self.path if self.key is None else f"{self.path}{LOCATOR_MARK}{self.key}"
 
 
+@dataclass(frozen=True)
+class Reformed:
+    """Why a changed Row form leaves an Entry unbound (ADR-draft-4b6ca5-10.2): the row that bears its key under `former`, the form
+    declared before, stands at `line` of the judged file, and `row`, what the new form reads there, does not state the
+    Entry's number (None where it reads no row)."""
+
+    former: RowForm
+    line: int
+    row: FileRow | None
+
+
 @dataclass
 class Judgement:
     """A registry judged in one tree: every row's state, its candidates (files, or a file registry's row
@@ -106,6 +118,8 @@ class Judgement:
     declared prefix: no candidate, yet a file of the registry, so a line it holds lies in the registry's place."""
     shallow_reason: str | None = None
     rows: RowTable | None = None
+    reformed: dict[int, Reformed] = field(default_factory=dict)
+    """Each Entry a changed Row form would give another row, by number: unbound (`_reformed`, `_rekeyed`)."""
     data: bytes | None = None
     retired_moves: dict[str, EntryState] = field(default_factory=dict)
     earlier_files: dict[str, EntryState] = field(default_factory=dict)
@@ -593,6 +607,7 @@ def _judge_file(git: Git, registry: Registry, head: LedgerHead | None, tree: Tre
             judgement.entries[row.number] = EntryState(row, entry_id, BOUND, present, written)
         else:
             absent.append((row, key))
+    _reformed(git, registry, tree, judgement, index)
     reformed = _rekeyed(git, registry, tree, judgement, index, absent) if absent else set()
     relinked = relinks(registry, tree, head)
     if relinked and absent:
@@ -607,11 +622,12 @@ def _judge_file(git: Git, registry: Registry, head: LedgerHead | None, tree: Tre
                 absent.remove((row, key))
     if absent:
         reason = history_gap(git, tree.commit, registry.horizon)
-        seen = set() if reason is not None else _row_keys_seen(git, registry, tree, index)
+        wanted = {key for _, key in absent}
+        seen = set() if reason is not None else _row_keys_seen(git, registry, tree, index, wanted)
         if reason is None:
             for former in former_declarations(git, registry, tree):
                 if former.is_file:
-                    seen |= _row_keys_seen(git, former, tree, index)
+                    seen |= _row_keys_seen(git, former, tree, index, wanted)
         gone = REMOVED if registry.is_temporary else UNBOUND
         for row, key in absent:
             entry_id = registry.entry_id(row.number)
@@ -622,7 +638,10 @@ def _judge_file(git: Git, registry: Registry, head: LedgerHead | None, tree: Tre
                 was = key in seen or key in reformed or any(alias in seen for alias in _id_forms(registry, key))
                 judgement.entries[row.number] = EntryState(row, entry_id, gone if was else PENDING, None, key)
     resolved = {entry.member for entry in judgement.entries.values() if entry.member is not None}
-    judgement.unregistered = [member for member in judgement.candidates if member not in resolved]
+    withheld = {registry.repo_path(row.locator) for row in judgement.rows.duplicates}
+    withheld.update(registry.repo_path(item.row.locator) for item in judgement.reformed.values() if item.row is not None)
+    judgement.unregistered = [member for member in judgement.candidates
+                              if member not in resolved and member not in withheld]
     return judgement
 
 
@@ -671,12 +690,19 @@ def version_keys(git: Git, registry: Registry) -> VersionKeys:
 def _rekeyed(git: Git, registry: Registry, tree: Tree, judgement: Judgement, index: DerivedIndex,
              absent: list[tuple[Row, str]]) -> set[str]:
     """The absent row locators' keys a former Row form of the registry gives a row of the judged file (ADR-8.2): a row
-    the new form keys differently. Each binds by the number it states, as a locator of the other storage kind does
-    (`OTHER_KIND`), and leaves `absent`; the keys of those that state none are returned, unbound until relinked."""
+    the new form keys differently. Each binds where that same row states the Entry's number, as a locator of the other
+    storage kind does (`OTHER_KIND`), and leaves `absent`; where it states another, the Entry is unbound and leaves it
+    too (`Judgement.reformed`), since the change of form would give the id another row; the keys of those that state
+    none are returned, unbound until relinked. From a table to headings, or back, no line of the file is a row of both:
+    the row that states the number is then the Entry's."""
     formers = reformed_declarations(git, registry, tree)
     if not formers or judgement.data is None:
         return set()
-    keyed = {row.key for former in formers for row in index.rows(judgement.data, former).rows}
+    keyed: dict[str, tuple[RowForm, FileRow]] = {}
+    for former in formers:
+        for row in index.rows(judgement.data, former).rows:
+            keyed.setdefault(row.key, (former.rows, row))
+    at_line = {row.line: row for row in judgement.rows.rows}
     stating = {row.number: row.key for row in judgement.rows.rows
                if row.number is not None and row_draft(registry, row) is None}
     taken = {entry.key for entry in judgement.entries.values() if entry.key is not None and entry.path is not None}
@@ -684,7 +710,16 @@ def _rekeyed(git: Git, registry: Registry, tree: Tree, judgement: Judgement, ind
     for row, key in list(absent):
         if key not in keyed:
             continue
+        form, was = keyed[key]
+        now = at_line.get(was.line)
+        if form.on == registry.rows.on and now is not None and now.number is not None and now.number != row.number:
+            judgement.entries[row.number] = EntryState(row, registry.entry_id(row.number), UNBOUND, None, key)
+            judgement.reformed[row.number] = Reformed(form, was.line, now)
+            absent.remove((row, key))
+            continue
         written = stating.get(row.number)
+        if form.on == registry.rows.on and (now is None or now.key != written):
+            written = None
         if written is None or written in taken:
             out.add(key)
             continue
@@ -695,15 +730,119 @@ def _rekeyed(git: Git, registry: Registry, tree: Tree, judgement: Judgement, ind
     return out
 
 
-def _row_keys_seen(git: Git, registry: Registry, tree: Tree, index: DerivedIndex) -> set[str]:
-    """Every row key the registry's file held on the judged tree's first-parent history (`keys_seen`), plus the staged
-    file beneath a working tree."""
-    seen: set[str] = set(keys_seen(git, registry, tree.commit, index)) if tree.commit is not None else set()
+def _form_base(git: Git, registry: Registry, tree: Tree) -> str | None:
+    """The commit whose Row form a tree's is compared with (ADR-draft-4b6ca5-10.2): the merge base of the tree's commit with the
+    Default branch, or, for that branch's own commit, its first parent; None where there is none."""
+    if registry.landed is None or tree.commit is None:
+        return None
+    if tree.commit != registry.landed:
+        return remembered(("form-base", str(git.worktree), tree.commit, registry.landed), lambda: git.run(
+            "merge-base", tree.commit, registry.landed).text.strip() or None)
+    return git.resolve(f"{tree.commit}^") if isinstance(tree, CommitTree) else tree.commit
+
+
+def _reformed(git: Git, registry: Registry, tree: Tree, judgement: Judgement, index: DerivedIndex) -> None:
+    """Unbind each Entry recorded by its id that a changed `rows.column` would give another row (ADR-draft-4b6ca5-10.2,
+    `Judgement.reformed`): the row that bears the id under the column declared before (`_form_base`), read in the
+    judged file, is not the row that bears it now. Where that column names no row of the Entry, as when its header was
+    renamed with the declaration, the Entry is bound by its number."""
+    form = registry.rows
+    if form.on != TABLE or form.key != ID_KEY or judgement.data is None:
+        return
+    base = _form_base(git, registry, tree)
+    former = (registries_at(git, base) or {}).get(registry.key) if base is not None else None
+    if (former is None or not former.is_file or relocated(former, registry) or former.rows.on != TABLE
+            or former.rows.key != ID_KEY or former.rows.column == form.column):
+        return
+    former = former.reading(tuple(prefix for prefix in registry.prefixes if prefix != former.prefix))
+    before = {row.number: row for row in index.rows(judgement.data, former).rows if row.number is not None}
+    at_line = {row.line: row for row in judgement.rows.rows}
+    for number, entry in judgement.entries.items():
+        was = before.get(number)
+        if entry.state != BOUND or was is None:
+            continue
+        now = at_line.get(was.line)
+        if now is None or now.number != number:
+            judgement.entries[number] = replace(entry, state=UNBOUND, path=None)
+            judgement.reformed[number] = Reformed(former.rows, was.line, now)
+
+
+def _row_keys_seen(git: Git, registry: Registry, tree: Tree, index: DerivedIndex, wanted: set[str]) -> set[str]:
+    """The row keys of `wanted`, among others, the registry's file held on the judged tree's first-parent history, plus
+    those of the staged file beneath a working tree: an id by its number (`numbers_held`), any other key by the fold of
+    every version (`keys_seen`), which then answers for the ids too."""
+    numbers = {key: number for key in wanted if (number := registry.id_number(key)) is not None}
+    by_number = len(numbers) == len(wanted)
+    seen: set[str] = set()
+    if tree.commit is not None and by_number:
+        held = numbers_held(git, registry, tree.commit, index, set(numbers.values()))
+        seen.update(key for key, number in numbers.items() if number in held)
+    elif tree.commit is not None:
+        seen.update(keys_seen(git, registry, tree.commit, index))
     if isinstance(tree, WorktreeTree):
         staged = index_beneath(git, tree)
-        if registry.path in staged.files(registry.path):
-            seen.update(index.rows(staged.read(registry.path), registry).keys())
+        data = staged.read(registry.path) if registry.path in staged.files(registry.path) else None
+        if data is not None and (not by_number or _stating(data, set(numbers.values()))):
+            seen.update(index.rows(data, registry).keys())
     return seen
+
+
+def _stating(data: bytes, numbers: Iterable[int]) -> set[int]:
+    """Those of `numbers` whose digits `data` holds, no digit beside them: the only ones a row of it can state."""
+    return {number for number in numbers if (digits := b"%d" % number) in data
+            and re.search(rb"(?<![0-9])%s(?![0-9])" % digits, data)}
+
+
+VERSIONS_READ = 64
+"""How many versions of a file `numbers_held` reads at once, newest first: it stops at the batch that answers it."""
+
+
+def numbers_held(git: Git, registry: Registry, tip: str, index: DerivedIndex, numbers: set[int]) -> set[int]:
+    """Those of `numbers` a row of the registry's file stated on the first-parent history of `tip`. A version is parsed
+    only for a number whose digits its bytes hold (`_stating`) and that no newer version answered, so a number granted
+    on another branch, which no version held, costs the reading of the versions and no parse. The answers are kept in
+    the derived index, by number, at the newest commit that changed the file and at `tip`, as the `keys_seen` fold is
+    kept, so a later tip reads the versions since."""
+    cut = history_digest(git)
+
+    def key(commit: str) -> dict[str, Any]:
+        return {**index.row_history_key(commit, registry.path, registry, cut), "by": "number"}
+
+    known = dict(index.get("row-history", key(tip)) or {})
+    asked = {number for number in numbers if str(number) not in known}
+    if not asked:
+        return {number for number in numbers if known[str(number)]}
+    out = git.check("--no-replace-objects", "log", "--first-parent", "--diff-merges=first-parent", "--root",
+                    "--raw", "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", tip, "--", registry.path).stdout
+    changes = changes_by_commit(out, registry.path)
+    found: dict[int, bool] = {}
+    versions: dict[str, set[int]] = {}
+    left = set(asked)
+    newest: dict[str, bool] = {}
+    for at, (commit, blob) in enumerate(changes):
+        record = index.get("row-history", key(commit)) or {}
+        newest = dict(record) if at == 0 else newest
+        found.update({number: record[str(number)] for number in left if str(number) in record})
+        left -= found.keys()
+        if not left:
+            break
+        if blob is not None:
+            versions.setdefault(blob, set()).update(left)
+    blobs = list(versions)
+    for start in range(0, len(blobs), VERSIONS_READ):
+        batch = [blob for blob in blobs[start:start + VERSIONS_READ] if any(not found.get(n) for n in versions[blob])]
+        for blob, read in (git.read_objects(batch) if batch else {}).items():
+            stating = _stating(read[1], {n for n in versions[blob] if not found.get(n)}) if read is not None else set()
+            if stating:
+                stated = {number for _, number in row_keys(read[1], registry.rows, registry.prefix, list(registry.peers),
+                                                           registry.slugs, registry.former)}
+                found.update({number: True for number in stating & stated})
+    answers = {str(number): found.get(number, False) for number in asked}
+    if changes and changes[0][0] != tip:
+        index.put("row-history", key(changes[0][0]), dict(sorted({**newest, **answers}.items())))
+    known.update(answers)
+    index.put("row-history", key(tip), dict(sorted(known.items())))
+    return {number for number in numbers if known[str(number)]}
 
 
 def keys_seen(git: Git, registry: Registry, tip: str, index: DerivedIndex, read: VersionKeys | None = None
@@ -1224,6 +1363,46 @@ def _ending(entry_id: str) -> str:
     review; with `--by` or `--force`, which `E-RETIRE-BOUND` asks of an Entry the default branch binds (ADR-5.2)."""
     return (f"to end it, drafted, if it is superseded: tessr retire {entry_id} --by <its successor>; if it is withdrawn "
             f"for good: tessr retire {entry_id} --force")
+
+
+def reformed_error(registry: Registry, entry: EntryState, tree_label: str, reformed: Reformed) -> Diagnostic:
+    """`E-ENTRY-UNBOUND` of an Entry a changed Row form would give another row (`Judgement.reformed`): the row that
+    bore its key, with what the new form reads there; its `next:` is first to keep the form declared before."""
+    now = reformed.row
+    says = "no key" if now is None else registry.entry_id(now.number) if now.number is not None else f"the key {now.key}"
+    former = reformed.former
+    declared = f'on = "{former.on}"' + (f', column = "{former.column}", key = "{former.key}"' if former.on == TABLE else
+                                        f", level = {former.level}, syntax = {former.syntax!r}")
+    where = f"{registry.path}:{reformed.line}"
+    return Diagnostic("E-ENTRY-UNBOUND", where,
+                      f"{entry.entry_id} is unbound in the {tree_label} tree: registries.{registry.key}.rows changed, and "
+                      f"the row that was {entry.entry_id} states {says} under the new form",
+                      f"a form under which that row states {entry.entry_id}", says,
+                      f"keep the declared form, registries.{registry.key}.rows with {declared}; or, if the new one is "
+                      f"right, write {entry.entry_id} in the key of that row", path=registry.path)
+
+
+def shared_errors(registry: Registry, judgement: Judgement) -> list[Diagnostic]:
+    """`E-ENTRY-SHARED` (ADR-draft-4b6ca5-10.2), one for each row of a File registry two active Entries or more are
+    bound to: a Ledger an earlier build wrote, or a restore. The first number is the row's, and the `next:` retires
+    each later one by it."""
+    holders: dict[str, list[EntryState]] = {}
+    for number in sorted(judgement.entries):
+        entry = judgement.entries[number]
+        if entry.resolves and entry.key is not None:
+            holders.setdefault(entry.key, []).append(entry)
+    out = []
+    for key, entries in holders.items():
+        if len(entries) < 2:
+            continue
+        row = judgement.rows.find(key)
+        first, later = entries[0].entry_id, [entry.entry_id for entry in entries[1:]]
+        out.append(Diagnostic("E-ENTRY-SHARED", f"{registry.path}:{row.key_line}:{row.key_column}",
+                              f"the row {key} is {first} and {' and '.join(later)}: the ledger holds an active entry for "
+                              "each at its key", "one active entry for one row", f"{len(entries)} active entries",
+                              " && ".join(f"tessr retire {entry_id} --by {first}" for entry_id in later),
+                              path=registry.path))
+    return out
 
 
 def unbound_error(registry: Registry, entry: EntryState, tree_label: str, candidate: str | None = None,

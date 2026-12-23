@@ -15381,8 +15381,6 @@ On the fixture of AC-draft-4b6ca5-4, recorded:
 
 ## AC-draft-4b6ca5-3 — Rows that share a key are withheld from adoption, and hold back no other row of the file
 
-Decided, not built: a row withheld alone.
-
 - **Text keys.** Under `on = "table"`, `key = "text"`, a file holds the rows Bitcoin, Zeno, Zeno and Ether. `tessr
   adopt` of the file grants 1 and 2 to Bitcoin and Ether, prints one line that begins `withheld` with the key `zeno`
   and both lines, and exits 0. `tessr adopt 'docs/coins.md#bitcoin'` alone exits 0.
@@ -15399,8 +15397,6 @@ Decided, not built: a row withheld alone.
 
 ## AC-draft-4b6ca5-7 — A change of the row form never gives an id another row
 
-Decided, not built: the check of each row when a declaration changes `rows.key` or `rows.column`.
-
 - **Numbers that differ.** Rows `COIN-2` Alpha, then `COIN-1` Beta, adopted under `key = "text"` as `COIN-1` Alpha and
   `COIN-2` Beta, and landed. The commit that changes the form to `key = "id"` is refused by the hook,
   `E-ENTRY-UNBOUND` for each id. Each finding names the number its row states, and its first `next:` begins with the
@@ -15415,8 +15411,6 @@ Decided, not built: the check of each row when a declaration changes `rows.key` 
   `1`, and those of the column hold under `"number"`.
 
 ## AC-draft-4b6ca5-8 — One row key holds one active id: a second mint of the same row is refused, and a Ledger that holds two is told
-
-Decided, not built: one active Ledger row for each Row key, and the code `E-ENTRY-SHARED`.
 
 On a File registry `coins` under `on = "table"`, `key = "text"`, that holds Bitcoin, adopted and landed, with two
 clones A and B:
@@ -15435,8 +15429,6 @@ clones A and B:
 - After `COIN-2` is retired and its row removed, a mint of Ether is granted the next number.
 
 ## AC-draft-4b6ca5-9 — A row Registry costs its rows and never the size of its numbers or the length of its history
-
-Decided, not built: the bounds, proved by counts on the engine's own work.
 
 - **The size of a number.** On a table of the rows `COIN-1` and `COIN-2147483647` under `key = "id"`, and on a
   directory Registry with the files 1 and 2147483647, `tessr init`, `tessr adopt --plan` and `tessr check` each answer

@@ -951,6 +951,23 @@ def _commented_move(root: dict[str, Any]) -> str:
             f"# {root['command']}\n")
 
 
+def _row_held(reg: Registry) -> Callable[[str, int], TesseraError] | None:
+    """For a text-keyed table, the refusal of a title whose Row key an active Entry of the Ledger has
+    (`Wanting.held`, ADR-draft-4b6ca5-10.2): its row is not in this tree, so it was minted elsewhere, and one written
+    here binds to that Entry. None for a registry whose Locator holds the number."""
+    if not reg.is_file or reg.rows.on != rowform.TABLE or reg.rows.key != rowform.TEXT_KEY:
+        return None
+
+    def refuse(title: str, number: int) -> TesseraError:
+        entry_id = reg.entry_id(number)
+        return fail("E-MINT-EXISTS", reg.path, f"{entry_id} is the row this title names: the ledger holds an active entry "
+                    "at its key; nothing is granted", "a title whose key no active entry has",
+                    f"{entry_id} at #{rowform.row_text_key(title, reg.slugs)}",
+                    f"if it is that row: write it by hand in {operand(reg.path)}, \"{title}\" under {reg.rows.column}, and "
+                    f"it is {entry_id}; if it is another: mint it under another title", path=reg.path)
+    return refuse
+
+
 def _oversized_error(path: str, owned: str) -> TesseraError | None:
     component = oversized_component(path)
     if component is None:
@@ -1218,17 +1235,9 @@ class _Layout:
         the grants were numbered in declares, registries in key order, each one's runs ascending."""
         out: list[dict[str, Any]] = []
         for key, finals in self.finals.items():
-            granted = {number for _, number, fresh in finals if fresh}
-            top = max(granted, default=heads[key].counter)
-            run: list[int] = []
-            for number in range(heads[key].counter + 1, top + 1):
-                if number not in granted:
-                    run.append(number)
-                    continue
-                if run:
-                    out.append({"registry": key, "prefix": self.grants[key][0].registry.prefix, "from": run[0],
-                                "to": run[-1]})
-                    run = []
+            runs = converge.skipped_runs(heads[key].counter, (number for _, number, fresh in finals if fresh))
+            out += [{"registry": key, "prefix": self.grants[key][0].registry.prefix, "from": first, "to": last}
+                    for first, last in runs]
         return out
 
     def drafted(self) -> list[tuple[_Grant, str, str]]:
@@ -4070,14 +4079,15 @@ class Service:
         self._cold_nodes(briefing.Graph(self.git, self.index, state, tree, self._view(state)))
 
     def cold_rows(self) -> None:
-        """The row table of every version of each file registry's file on HEAD's first-parent history, which reads no
+        """The row keys of every version of each text-keyed table's file on HEAD's first-parent history, which reads no
         Ledger, made beside the session's fetch and its cold scan (ADR-3.2), each derived in the scan pool and written
-        here: the keys that history held, which judging the registry reads (`keys_seen`)."""
+        here: the keys that history held, which judging the registry reads (`keys_seen`). A row keyed by its id is
+        looked for by its digits when the tree lacks it (`numbers_held`), so its file's versions are not read ahead."""
         commit = head_commit(self.git)
         if commit is None:
             return
         for registry in self.read_desired()[0].registries.values():
-            if registry.is_file and registry.rows is not None:
+            if registry.is_file and registry.rows is not None and registry.rows.key == rowform.TEXT_KEY:
                 self._cold_rows(registry, commit)
 
     def _cold_rows(self, registry: Registry, tip: str) -> None:
@@ -4651,7 +4661,7 @@ class Service:
             if left:
                 pending[key] = left
                 wanted[key] = Wanting(reg, [requests[index].title for index in left], renders.get(key), refuse,
-                                      [owners[index] for index in left])
+                                      [owners[index] for index in left], _row_held(reg))
 
         def landed(key: str, granted: Granted) -> None:
             for position, refusal in granted.refused.items():
@@ -4702,7 +4712,8 @@ class Service:
             self._write_granted(state.registries[key], groups[key], granted.minted, requests, outcomes)
 
         return allocator.mint_first({key: Wanting(state.registries[key], [requests[index].title for index in indices],
-                                                  renders.get(key), refuses[key]) for key, indices in groups.items()},
+                                                  renders.get(key), refuses[key], held=_row_held(state.registries[key]))
+                                     for key, indices in groups.items()},
                                     view, landed=landed)
 
     def _held(self, state: DesiredState, allocator: Allocator, groups: dict[str, list[int]],
@@ -4920,9 +4931,14 @@ class Service:
                 if refused:
                     raise refused[min(refused)]
             planned = []
+            held = _row_held(reg)
+            active = {row.locator: row.number for row in reversed(head.rows)
+                      if row.state == ledger.ACTIVE} if held is not None else {}
             for number, unit in enumerate(units, head.counter + 1):
                 if reg.is_file:
-                    path, data = reg.path, render(number, unit.title, day)[1]
+                    path, (locator, data) = reg.path, render(number, unit.title, day)
+                    if locator in active:
+                        raise held(unit.title, active[locator])
                 else:
                     path, data = reg.entry_path(number, unit.title), reg.entry_bytes(number, unit.title, day)
                 planned.append({"id": reg.entry_id(number), "number": number, "path": path,

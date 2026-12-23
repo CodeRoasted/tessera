@@ -182,6 +182,11 @@ class Wanting:
     render: Callable[[int, str, str], tuple[str, bytes]] | None = None
     refuse: Callable[[int, str], TesseraError | None] | None = None
     batches: list[int] | None = None
+    held: Callable[[str, int], TesseraError] | None = None
+    """For a registry whose Locator is no function of the number, a text-keyed row's: the refusal of a title whose
+    Locator an active Entry of the head has, given the title and that Entry's number (ADR-draft-4b6ca5-10.2, one Row
+    key, one active Entry). Judged on each head the grant is built on, so of two mints at once the second is
+    refused."""
 
 
 @dataclass(frozen=True)
@@ -1006,6 +1011,11 @@ class Allocator:
                 if refusal is not None:
                     raise TitleRefused(positions[at], refusal)
             rendered = [render(number, title, day) for number, title in zip(numbers, titles)]
+            if want.held is not None:
+                active = {row.locator: row.number for row in reversed(head.rows) if row.state == ledger.ACTIVE}
+                for at, (locator, _) in enumerate(rendered):
+                    if locator in active:
+                        raise TitleRefused(positions[at], want.held(titles[at], active[locator]))
             rows = [ledger.Row(number, ledger.ACTIVE, locator, self.git.object_oid("blob", data))
                     for number, (locator, data) in zip(numbers, rendered)]
             op = "".join(f"mint {number} {title}\n" for number, title in zip(numbers, titles))

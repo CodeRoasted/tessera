@@ -327,9 +327,10 @@ A row whose key changed, in its key cell or its heading, is unbound, and the new
 it as for a file, on any branch (UG-9.2), naming the row `<file>#<key>`, and stage the line `tessr relink` writes
 with the file. Once it lands, `tessr sync` records the new key.
 
-Adopting a file, or one of its rows, is refused while the file holds a row defect. Each defect is reported at its
-place: two rows with one key as `E-ADOPT-DUPLICATE`, the others as `E-FORM-ROWS`. Here, a table row with an empty key
-cell:
+A row defect withholds its own rows from the adoption of the file, and no other: rows that share a key, a row with an
+empty key cell, a row that holds another Registry's id. The adoption prints a line `withheld` for each and exits 0, and
+`check` refuses each as `E-FORM-ROWS`. A key that several rows share, named alone, is refused `E-ADOPT-DUPLICATE`. A
+heading of a lower level after the first row still refuses the whole file. Here, a table row with an empty key cell:
 
 <!-- replay
 cd ..
@@ -347,7 +348,8 @@ printf '# Risks\n\n| Risk | Owner |\n|---|---|\n| Disk full | ops |\n| Slow quer
 <!-- replay: in risks -->
 
 ```
-$ tessr adopt docs/risks.md  # exits 1
-tessr: error[E-FORM-ROWS]: docs/risks.md:7:2: the key cell is empty; expected a non-empty cell under column Risk, found an empty cell.
-  next: write the row's key in the cell, or remove the row
+$ tessr adopt docs/risks.md
+adopted RISK-1	docs/risks.md#disk-full
+adopted RISK-2	docs/risks.md#slow-queries
+withheld	docs/risks.md:7:2	(the key cell is empty)
 ```

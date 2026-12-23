@@ -559,6 +559,12 @@ CATALOG: dict[str, Code] = {
          "The Judged tree holds an Entry whose recorded file is gone and no move explains it. Restore the "
          "file, or tie it to its new place with tessr relink."),
         "docs/user-guide-depth/020-errors-by-code.md"),
+    "E-ENTRY-SHARED": Code(
+        EXIT_REFUSED,
+        (
+         "One row of a File registry has two active Entries in the Ledger. Retire the later one by the "
+         "earlier."),
+        "docs/user-guide-depth/020-errors-by-code.md"),
     "E-FORM-ANCHOR": Code(
         EXIT_REFUSED,
         (

@@ -91,7 +91,7 @@ from ..registries.adoption import owning_registry
 from ..registries.drafts import Draft, granted_all as granted_drafts, stated as stated_drafts
 from ..registries.entries import (BOUND, FOLLOWED, PENDING, recorded_at, RELEASED, RELINKED, REMOVED, RETIRED, SHALLOW, UNBOUND, EntryState, Judgement, judge,
                                   final_removals, landed_removals, released_error, admitted, removal_admitted, citers, landed_clause, landed_pending, pending_next, places, removed_error, removing_commit, shallow_error,
-                                  sole_candidate, unbound_error)
+                                  reformed_error, shared_errors, sole_candidate, unbound_error)
 from ..registries.index import DerivedIndex
 from ..registries.names import (Creation, NamesJudgement, changed_entries, default_declared, judge_names,
                                 name_errors, name_key, projected_only)
@@ -2665,7 +2665,9 @@ def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, 
     unaddressable: dict[str, RefusedForm] = {}
     for number in sorted(judgement.entries):
         entry = judgement.entries[number]
-        if entry.state == UNBOUND:
+        if number in judgement.reformed:
+            out.append(reformed_error(registry, entry, tree.label, judgement.reformed[number]))
+        elif entry.state == UNBOUND:
             landed = landed_pending(tree.git, index, registry, entry.row, state.coordinate)
             unbound = unbound_error(registry, entry, tree.label, sole_candidate(registry, judgement, entry),
                                     state.default_ref if landed else None, judgement.staged_moves.get(number))
@@ -2675,6 +2677,7 @@ def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, 
         elif entry.state == SHALLOW:
             out.append(shallow_state_error(registry, judgement, entry))
     if registry.is_file:
+        out += shared_errors(registry, judgement)
         for error in judgement.rows.errors:
             out.append(Diagnostic(error.code, f"{registry.path}:{error.line}:{error.column}", error.message,
                                   error.expected, error.found, error.next, path=registry.path))

@@ -195,16 +195,14 @@ def initial(git: Git, index: DerivedIndex, registry: Registry, tree: Tree, floor
 def skipped_runs(base: int, held: Iterable[int]) -> list[tuple[int, int]]:
     """The numbers an act moves a counter standing at `base` past with no row holding them (ADR-5.2): each number above
     `base` and below the greatest of `held` that `held` does not hold, `tessr mint` never granting it, as runs of
-    consecutive numbers, `(first, last)`, ascending."""
+    consecutive numbers, `(first, last)`, ascending: read from the numbers held, never from the integers between them."""
     numbers = set(held)
     runs: list[tuple[int, int]] = []
-    for number in range(base + 1, max(numbers, default=base)):
-        if number in numbers:
-            continue
-        if runs and runs[-1][1] == number - 1:
-            runs[-1] = (runs[-1][0], number)
-        else:
-            runs.append((number, number))
+    last = base
+    for number in sorted(number for number in numbers if number > base):
+        if number > last + 1:
+            runs.append((last + 1, number - 1))
+        last = number
     return runs
 
 

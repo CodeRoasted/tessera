@@ -231,6 +231,7 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
     errors: list[Diagnostic] = []
     chosen: dict[str, dict[str, None]] = {}
     foreign: dict[str, Withheld] = {}
+    rows: dict[str, list[Withheld]] = {}
     root = tree.git.worktree
     for argument in arguments:
         path = argument.strip("/")
@@ -238,6 +239,8 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
         if registry is not None and registry.is_file:
             _choose_rows(registry, judgements[registry.key], path, chosen, errors,
                          created.get(registry.key, frozenset()))
+            if path == registry.path:
+                rows[registry.key] = withheld_rows(registry, judgements[registry.key])
             continue
         full = root / path if path else root
         if path and symlink(tree.git, path):
@@ -300,7 +303,21 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
     named = {path for picked in chosen.values() for path in picked}
     withheld = sorted((item for path, item in foreign.items() if path not in named),
                       key=lambda item: item.path.encode("utf-8", "surrogateescape"))
+    withheld += [item for key in sorted(rows) for item in rows[key]]
     return _plans(state, tree, judgements, chosen, errors), withheld
+
+
+def withheld_rows(registry: Registry, judgement: Judgement) -> list["Withheld"]:
+    """The rows of a File registry's file its adoption leaves to a person, in file order (ADR-draft-4b6ca5-10.2): the
+    rows that share a key, one item for the key, and each row with no key of its own. `check` refuses each
+    `E-FORM-ROWS`, and none holds back another row."""
+    table = judgement.rows
+    repeated_at = {(row.key_line, row.key_column) for row in table.duplicates}
+    found = [(rows[0].line, Withheld(registry.key, registry.repo_path(rows[0].locator),
+                                     lines=tuple(row.line for row in rows))) for rows in table.repeated().values()]
+    found += [(error.line, Withheld(registry.key, f"{registry.path}:{error.line}:{error.column}", defect=error.message))
+              for error in table.errors if error not in table.misread and (error.line, error.column) not in repeated_at]
+    return [item for _, item in sorted(found, key=lambda pair: pair[0])]
 
 
 @dataclass(frozen=True)
@@ -328,10 +345,20 @@ class Withheld:
     states: str | None = None
     storage: bool = False
     foreign: str | None = None
+    lines: tuple[int, ...] = ()
+    """The lines of the rows of a File registry that share the key `path` names, each withheld until they are told
+    apart (ADR-draft-4b6ca5-10.2)."""
+    defect: str | None = None
+    """Why a row of a File registry has no key, `path` then its place, `<file>:<line>:<column>`: its key cell is empty,
+    or holds another Registry's id."""
 
     def to_json(self) -> dict[str, Any]:
         out: dict[str, Any] = {"registry": self.registry, "path": self.path}
-        if self.foreign is not None:
+        if self.lines:
+            out["lines"] = list(self.lines)
+        elif self.defect is not None:
+            out["defect"] = self.defect
+        elif self.foreign is not None:
             out["states"] = self.foreign
         elif self.storage:
             out["storage"] = f"registries.{self.registry}.storage"
@@ -434,7 +461,7 @@ def _plans(state: DesiredState, tree: Tree, judgements: dict[str, Judgement], ch
 def _choose_rows(registry: Registry, judgement: Judgement, argument: str, chosen: dict[str, dict[str, None]],
                  errors: list[Diagnostic], created: frozenset[str]) -> None:
     """A file registry's file means its unregistered rows; `<file>#<key>` names one row, satisfied when the ledger
-    creation records it (`created`)."""
+    creation records it (`created`), and refused at every row of its key when several have it (`E-ADOPT-DUPLICATE`)."""
     picked = chosen.setdefault(registry.key, {})
     if judgement.data is None:
         errors.append(_error("E-ADOPT-MISSING", argument, "the registry's file does not exist in the working tree",
@@ -449,6 +476,13 @@ def _choose_rows(registry: Registry, judgement: Judgement, argument: str, chosen
                              f"a row of {registry.path}", "no such row",
                              "name a row as <file>#<key>, or adopt the whole file"))
         return
+    repeated = judgement.rows.repeated().get(registry.locator(argument)[len(LOCATOR_MARK):], ())
+    if repeated:
+        errors.extend(_error("E-ADOPT-DUPLICATE", f"{registry.path}:{row.key_line}:{row.key_column}",
+                             "two rows have one key", "one row per key",
+                             f"key {row.key} at lines " + ", ".join(str(other.line) for other in repeated),
+                             "change the key of one of the rows (its heading or its key cell)") for row in repeated)
+        return
     owner = judgement.owner_of(argument)
     if owner is not None and argument in created:
         return
@@ -462,25 +496,17 @@ def _choose_rows(registry: Registry, judgement: Judgement, argument: str, chosen
 
 def _row_plan(tree: Tree, registry: Registry, judgement: Judgement, members: list[str],
               errors: list[Diagnostic]) -> AdoptionPlan:
-    """The rows to adopt, after the file's own refusals: a row form defect (`E-FORM-ROWS`), two rows with one
-    key (`E-ADOPT-DUPLICATE`, every row of the key), a number with a ledger row (`E-ADOPT-NUMBER-TAKEN`)."""
+    """The rows to adopt, after the file's own refusals: a row form defect that puts every row in doubt
+    (`E-FORM-ROWS`, `RowTable.misread`), a number with a ledger row (`E-ADOPT-NUMBER-TAKEN`). A defect of one row, or a
+    key several share, withholds those rows alone (`withheld_rows`), and none of them is among `members`."""
     table = judgement.rows
-    duplicated = {row.key for row in table.duplicates}
-    repeated_at = {(row.key_line, row.key_column) for row in table.duplicates}
 
     def located(line: int, column: int) -> str:
         return f"{registry.path}:{line}:{column}"
 
-    for error in table.errors:
-        if (error.line, error.column) not in repeated_at:
-            errors.append(_error(error.code, located(error.line, error.column), error.message, error.expected,
-                                 error.found, error.next))
-    for row in sorted([*[row for row in table.rows if row.key in duplicated], *table.duplicates],
-                      key=lambda row: row.line):
-        errors.append(_error("E-ADOPT-DUPLICATE", located(row.key_line, row.key_column), "two rows have one key",
-                             "one row per key", f"key {row.key} at lines " + ", ".join(
-                                 str(other.line) for other in [*table.rows, *table.duplicates] if other.key == row.key),
-                             "change the key of one of the rows (its heading or its key cell)"))
+    for error in table.misread:
+        errors.append(_error(error.code, located(error.line, error.column), error.message, error.expected,
+                             error.found, error.next))
     head = judgement.head
     unbound = unbound_numbers(judgement)
     order = {registry.repo_path(row.locator): index for index, row in enumerate(table.rows)}

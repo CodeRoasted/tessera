@@ -1154,6 +1154,9 @@ class Registry:
     """The repository's horizon (`DesiredState.horizon`, ADR-6.2), the same for every Registry of one state, carried
     here so that every read of its Entries' history starts there; no part of the declaration, so no comparison of two
     declarations reads it."""
+    landed: str | None = field(default=None, compare=False)
+    """The Default branch's commit the state was read beside (`DesiredState.coordinate`), carried here as the horizon is:
+    a changed Row form is compared with the one the merge base with it declares (`entries._reformed`)."""
 
     def reading(self, former: tuple[str, ...]) -> "Registry":
         """This registry with `former` as its former prefixes; itself when they are already."""
@@ -1658,8 +1661,8 @@ def state_from(documents: dict[str, dict[str, Any]], coordinate: str | None, sou
             registries[key] = replace(registries[key], reused=tuple(sorted(
                 (int(number), commit.lower()) for number, commit in decl["reused"].items())))
     horizon = reg.get("horizon", {}).get("start")
-    if horizon is not None:
-        registries = {key: replace(registry, horizon=horizon) for key, registry in registries.items()}
+    if horizon is not None or coordinate is not None:
+        registries = {key: replace(registry, horizon=horizon, landed=coordinate) for key, registry in registries.items()}
     return DesiredState(coordinate, reg["project"]["name"],
                         branch if branch is not None else reg["project"].get("default_branch", ""),
                         _checked_operand(reg["allocator"]["remote"]), registries, slugs, tuple(reg.get("citations", {}).get("exclude", ())),

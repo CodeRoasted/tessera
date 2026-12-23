@@ -184,11 +184,26 @@ class RowTable:
     errors: tuple[FormError, ...]
     tables: int = 0
 
+    @property
+    def misread(self) -> tuple[FormError, ...]:
+        """The refusals that concern no row alone: a lower heading, which ends a row the reader meant to go on, so that
+        every row of the file is in doubt. Any other names the one row it is located at."""
+        return tuple(error for error in self.errors if error.message == LOWER_HEADING)
+
+    def repeated(self) -> dict[str, tuple[FileRow, ...]]:
+        """The rows that share a key, by that key, each key's in file order."""
+        keys = dict.fromkeys(row.key for row in self.duplicates)
+        rows = sorted((*self.rows, *self.duplicates), key=lambda row: row.line) if keys else []
+        return {key: tuple(row for row in rows if row.key == key) for key in keys}
+
     def find(self, key: str) -> FileRow | None:
         return next((row for row in self.rows if row.key == key), None)
 
     def keys(self) -> list[str]:
         return [row.key for row in self.rows]
+
+
+LOWER_HEADING = "a heading of a lower level after the first row ends a row without opening one"
 
 
 def _rows_error(line: int, column: int, message: str, expected: str, found: str, next_action: str) -> FormError:
@@ -295,8 +310,7 @@ def _opened_rows(document: TopHeadings, form: RowForm) -> tuple[list[tuple[Block
             boundaries.append(block.start_line)
         elif block.level < form.level and started:
             boundaries.append(block.start_line)
-            errors.append(_rows_error(line, column, "a heading of a lower level after the first row ends a row "
-                                      "without opening one", f"after the first row, headings of level {form.level} "
+            errors.append(_rows_error(line, column, LOWER_HEADING, f"after the first row, headings of level {form.level} "
                                       "or deeper", f"a level-{block.level} heading",
                                       f"make it a level-{form.level} row heading, or a deeper heading inside a row"))
     return opened, boundaries, errors
