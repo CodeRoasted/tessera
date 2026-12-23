@@ -163,7 +163,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     (ADR-36.2.10). Both are fields added, so they keep the format number.
     - Each item of `kinds` gains `declared`: the Registry form, as its file-name template or its Row form; the
       shape's `headings` and its sections, each with its `label`, `title` and `required`; and the shape's fields,
-      each with its `name`, `value`, `values`, `cites`, `required`, `inherit` and `default` (ADR-21.2). The label
+      each with its `name`, `value`, `values`, `cites` and `required` (ADR-21.2). The label
       rules of the Document form stand in `kinds` already. The MCP door's `kinds` tool, which answers the same
       items, shows them too.
     - Each root node gains `fields`: `[{"node", "name", "value", "within", "fits"}]`, one item for each line of a
@@ -189,7 +189,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
       configuration's own, so a reader maps them
       to `.tessera/registries.toml` without a table: `file_name` or `rows` for the Registry form, `headings`,
       `sections` and `fields` for the shape, `cite_policy`. A key is written once the declaration it reads is built
-      (a field's `inherit` and `default`, `id_width`, `id_separator`, `cite_separator`), and an added key keeps the
+      (`id_width`, `id_separator`, `cite_separator`), and an added key keeps the
       format.
     - Each item of `kinds` gains, in `declared`, the keys of its declaration that the Citation grammar reads:
       `cite_policy`, and `id_width`, `id_separator` and `cite_separator` once each is built (ADR-4.2), each as the
