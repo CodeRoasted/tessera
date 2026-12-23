@@ -334,7 +334,11 @@ class Oracle:
         unbound = {ident for finding in found for ident in re.findall(rf"\b{IDENT}\b", finding["message"])
                    if finding["code"].startswith(("E-ENTRY", "E-MOVES"))}
         tree = Tree(files)
+        declared = files.get(".tessera/registries.toml", b"").decode("utf-8", "replace")
         for path, number, label, wanted, ident, rest in tree.cites():
+            if f'prefix = "{ident.split("-")[0]}"' not in declared:
+                self.limits["an id no registry of the tree declares is plain text (UG-8.1)"] += 1
+                continue
             self.counts["citations judged"] += 1
             state, marker = self.meant(tree, ident, rest)
             if state == "unknown" or (state == "held" and marker == wanted
@@ -379,9 +383,15 @@ class Oracle:
 
     def rewritten(self, clone: str, before: dict[str, bytes], after: dict[str, bytes], ran) -> None:
         """A command that rewrites a citation keeps what its line means, where it still named it before."""
+        if all(after.get(path) == data for path, data in before.items()):
+            return
         old, new = Tree(before), Tree(after)
+        copies = Counter(label for tree in (old, new) for _, _, label, *_ in tree.cites())
         was = {label: (wanted, ident, rest) for _, _, label, wanted, ident, rest in old.cites()}
         for path, number, label, wanted, ident, rest in new.cites():
+            if copies[label] > 2:  # a merge kept two copies of the line: which one became which is not known
+                self.limits["not judged: a citing line that stands twice"] += 1
+                continue
             if label not in was or was[label][1:] == (ident, rest) or ident not in self.given:
                 continue
             self.counts["citations rewritten"] += 1
