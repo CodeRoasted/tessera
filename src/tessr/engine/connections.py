@@ -104,6 +104,8 @@ class Connection:
     read: bytearray = field(default_factory=bytearray)
     heard: float = 0.0
     """When its last bytes were read from the socket, on `time.perf_counter`'s clock."""
+    waited: float = 0.0
+    """The seconds its request handler spent in reads of the socket, waiting for the client."""
     admitted: bool = False
     closed: str | None = None
     kept: bool = False
@@ -553,7 +555,7 @@ class _Reader:
 
 class Prefixed(io.RawIOBase):
     """A connection's bytes as its request handler reads them: first those read before it was given its thread, then
-    the socket's, each read of which is timed on the connection's record (`Connection.heard`)."""
+    the socket's, each read of which is timed on the connection's record (`heard`, `waited`)."""
 
     def __init__(self, connection: Connection):
         self._left = memoryview(bytes(connection.read))
@@ -569,8 +571,10 @@ class Prefixed(io.RawIOBase):
             buffer[:count] = self._left[:count]
             self._left = self._left[count:]
             return count
+        asked = time.perf_counter()
         count = self._socket.readinto(buffer)
         self._connection.heard = time.perf_counter()
+        self._connection.waited += self._connection.heard - asked
         return count
 
     def close(self) -> None:

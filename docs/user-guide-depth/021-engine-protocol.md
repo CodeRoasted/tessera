@@ -323,8 +323,9 @@ Desired state is the configuration as the Default branch commits it (UG-15.1).
 - `check`, `brief`, `cites`, `hint`, `fix`, `list`, `find`, `registry` and, through the MCP door, `citers` carry the
   Coordinate stamp of the tree they read instead, an object that names the tree (UGD-7.2).
 
-The answer to a read, a refusal included, carries the header `Server-Timing: engine;dur=<ms>`: the milliseconds from the
-last byte of the request read to the first byte of the answer written. The answer to a question (section 13.19) adds
+The answer to a read, a refusal included, carries the header `Server-Timing: engine;dur=<ms>`: the milliseconds from
+the request's head read to the first byte of the answer written. They hold the request's admission, and leave out the
+time the engine waited for the client to send the body. The answer to a question (section 13.19) adds
 `, refresh;dur=<ms>;desc="<n>"`: the time it waited for refreshes, and how many. A request refused before the engine
 serves it carries no such header.
 
@@ -683,8 +684,8 @@ The request has no body, and no door may call it. The answer comes from the engi
 - `up_seconds` is in whole seconds.
 - `idle_seconds` is the idle period the engine read at start.
 - `kept` is `{"proof", "why"}`: what proved the answer to the last question, and the reason or `null`. Both are `null`
-  before the first question. This build builds every answer afresh, so `proof` is then `none`. A question is a
-  `find`, a `brief` or a `hint` over the working tree, with no `overlay`. An engine over a knowledge folder gets none.
+  before the first question. This build keeps no state, so `proof` is then `none`. A question is a `find`, a
+  `brief` or a `hint` with no `overlay`, over the working tree or over a knowledge folder.
 - `in_python` holds one key for each native part that runs in Python (`command`, `search`, `hint`), its value the
   reason.
 

@@ -119,6 +119,8 @@ UNASKED = {"proof": None, "why": None}
 """What proved the last question's answer, before the first question."""
 BUILT_AFRESH = {"proof": "none", "why": "this build keeps no state and reads the working tree again at each question"}
 """What proved the answer of an engine that builds every answer afresh."""
+FOLDER_READ_ONCE = {"proof": "none", "why": "the engine reads a knowledge folder once, when it starts"}
+"""What proved the answer of a knowledge folder's engine, which never reads the folder again (ADR-30.2.6)."""
 NO_NATIVE_BUILD = "no native build for this platform"
 TIMING_HEADER = "Server-Timing"
 NO_REFRESH = ', refresh;dur=0;desc="0"'
@@ -541,11 +543,11 @@ class Engine:
                 "kept": self.kept, "in_python": dict.fromkeys(NATIVE_PARTS, NO_NATIVE_BUILD), "coordinate": None}
 
     def is_question(self, method: str, path: str, body: dict[str, Any]) -> bool:
-        """Whether a request is one of the three reads over the working tree as the disk holds it (ADR-15.2): never one
-        over an editor's buffers, nor one of a knowledge folder, which has no working tree."""
+        """Whether a request is one of the three reads over the working tree as the disk holds it (ADR-15.2), never over
+        an editor's buffers, or over a knowledge folder, whatever tree it names there."""
         return ((method, path) in KEPT_STATE_READS and body.get("overlay") is None
-                and not isinstance(self.service, KnowledgeService)
-                and str(body.get("tree", self.service.default_tree)) == "worktree")
+                and (isinstance(self.service, KnowledgeService)
+                     or str(body.get("tree", self.service.default_tree)) == "worktree"))
 
     def told_beside(self, method: str, path: str, body: dict[str, Any]) -> str | None:
         """What an answer's `Server-Timing` says after the engine's own time: a question's refreshes, nothing for any
@@ -554,10 +556,10 @@ class Engine:
             return None
         return NO_REFRESH if self.is_question(method, path, body) else ""
 
-    def _answered_afresh(self, job: Callable[[], Any]) -> Callable[[], Any]:
-        """`job`, a question's, which builds its answer from the disk: the engine's state names that proof."""
+    def _question(self, job: Callable[[], Any]) -> Callable[[], Any]:
+        """`job`, a question's: once it runs, the engine's state says what proves its answer."""
         def run() -> Any:
-            self.kept = BUILT_AFRESH
+            self.kept = FOLDER_READ_ONCE if isinstance(self.service, KnowledgeService) else BUILT_AFRESH
             return job()
         return run
 
@@ -721,7 +723,7 @@ class Engine:
                 return lambda: self.recalled(job, progress)
             read = self._advanced(job) if advance else job
             if self.is_question(method, path, body):
-                read = self._answered_afresh(read)
+                read = self._question(read)
             if door == MCP_DOOR and (method, path) in FETCHED_FIRST and not isinstance(self.service, KnowledgeService):
                 def fetched_first() -> Any:
                     _fetched_first(self)
@@ -1234,12 +1236,16 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
             self.writing = None
 
         def parse_request(self) -> bool:
-            """No request is proved to before its credential is checked (`proof`)."""
+            """No request is proved to before its credential is checked (`proof`). The engine's time for the request
+            starts once its head is read, `begun`, and its waits for the client are counted from there."""
             self.awaiting = False
             self.proof: str | None = None
             self.told_beside: str | None = None
             self.routed = "another path"
-            return super().parse_request()
+            parsed = super().parse_request()
+            self.begun = self.record.heard
+            self.record.waited = 0.0
+            return parsed
 
         def handle_expect_100(self) -> bool:
             """A request that asks for the go-ahead (`Expect: 100-continue`, every request with a body but `shutdown`)
@@ -1266,8 +1272,8 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
             within `PEER_WAIT_SECONDS`, its headers and its body together, the body in pieces of
             `WRITE_PIECE_BYTES`, each waiting at most what is left of that bound. An admitted `shutdown` answered once
             the engine is stopping keeps its connection open until the engine lock is released (`Connection.kept`).
-            A read's answer tells its cost (`Engine.told_beside`): the engine's time runs from the last byte read of
-            the request to the write of the answer's first byte, so its header is computed last."""
+            A read's answer tells its cost (`Engine.told_beside`): the engine's time runs from the request's head read
+            to the write of the answer's first byte, its waits for the client left out, so its header is computed last."""
             data = canonical_json(payload)
             stopping = engine.stopping
             if stopping and self.counted and self.path == SHUTDOWN_PATH:
@@ -1282,7 +1288,7 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
             if stopping or self.awaiting or unread:
                 self.send_header("Connection", "close")
             if self.told_beside is not None:
-                spent = (time.perf_counter() - self.record.heard) * 1000
+                spent = (time.perf_counter() - self.begun - self.record.waited) * 1000
                 self.send_header(TIMING_HEADER, f"engine;dur={spent:.3f}{self.told_beside}")
             self.end_headers()
             try:
