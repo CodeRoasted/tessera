@@ -580,9 +580,9 @@ discover it at merge.
     once, whichever clone syncs it and on whichever branch.
   - **A draft file is deleted last** (AC-draft-fd2ea1-2). The grant is on the remote before any file is written, so the
     draft file is the only copy of its document until its final file is whole. Once a Registry's commit landed, sync
-    writes that Registry's files in this order: every final file, then every file whose Citations or links it rewrites,
-    then the Moves file, then it deletes the Registry's draft files. A step that fails stops it there,
-    `E-SYNC-CONFLICT`.
+    writes that Registry's files in this order: every final file, or the file that holds the Registry's rows, then
+    every other file whose Citations or links it rewrites, then the Moves file, then it deletes the Registry's draft
+    files. A step that fails stops it there, `E-SYNC-CONFLICT`.
     - **What breaks if this is wrong.** Deleted as soon as its final file is created, a draft whose final file was cut
       short is in no file. Deleted before the links to it are rewritten, it leaves links no later sync repairs.
   - **A sync or a validation killed after a grant ends at its next run** (AC-draft-fd2ea1-2). At the final path of a
@@ -590,10 +590,13 @@ discover it at merge.
     its own work: it completes the file, goes on, and deletes the draft file. The two are compared once every
     Provisional id that a `map` file gives one final id, and every link to a file named after one, is rewritten in both,
     so a draft already deleted changes nothing. Any other file there is `E-SYNC-CONFLICT`.
-    - **The validation's judgement leaves out what the run finishes**: a finding located in a draft file is not counted
-      by `E-DRAFT-FINDINGS` (ADR-34.2.11.1) where its final file is such work and not empty, since that file holds the
-      same text and is judged in its place. Beside an empty final file, the draft is judged. A draft left behind cites
-      and links to one already deleted, so its validation would otherwise be refused before it could go on.
+    - **The validation judges the draft, as the run will leave it.** Where a draft file and a final file that is such
+      work both stand, `E-DRAFT-FINDINGS` (ADR-34.2.11.1) counts the draft file's findings and not the final file's:
+      the two hold the same text, so no finding is lost. A Citation of a Provisional id that a `map` file gives one
+      final id, and that the tree states no draft of, is judged as a Citation of that final id, and a link to a file
+      named after one as a link to its final file: the run rewrites both. So a draft already deleted, or a row already
+      rewritten, refuses nothing, and a section or a file that does not exist still does. A file at a final path that
+      is not such work is refused `E-SYNC-CONFLICT` before anything is judged.
   - A Citation of a Provisional id the `map` file holds is `E-CITE-STALE` in every tree, with the rewrite to
     its final id.
   - **A Provisional id is written in its Registry's declared prefix**, the one `mint --provisional` uses. A
