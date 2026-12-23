@@ -197,6 +197,8 @@ Answered (`owner/answers`): any landing voids the plan of a clear or a purge, ke
 
 ## Notes for the other epics
 
+- **Merging the ready pieces of `epic/check` with ours** (trial merges, 23:22 UTC; text conflicts only). With 1a: at most the criteria. With the ledger contract: `citations/check.py`, and for `check--ready-hook` also `doors/cli.py` and `engine/service.py`. With piece 6: `check--ready-hook` in `citations/check.py`, `citations/horizon.py` and `engine/service.py`.
+
 
 - Not ours (owner's answers): the ways for a number to change document found by `epic/adoption`; foreign sections.
 
