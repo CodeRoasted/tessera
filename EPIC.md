@@ -42,4 +42,4 @@ None yet.
 
 ## Next step
 
-At work since 18:15 UTC: two reviewers (contracts of 3 and 5), testers (4, 6), a builder (3: findings 4, 31, 38), the instruments of the judges (1, 2; in the container only, `/home/user/lab/judge1` and `judge2`). After each review: corrections by the designer, testers for the clauses with no test, builders, a judge. The judge of piece 1 starts on `heph/schema-upgrade` when his instruments are proved; the judge of piece 2 when `heph/dated-places` holds the last tests (`kleio/dated-places` 9d8e3382) and is still. Piece 4 is built on top of piece 1.
+At work, as of 18:13 UTC: two reviewers (contracts of 3 and 5), testers (4, 6), a builder (3: findings 4, 31, 38), the instruments of the judges (1, 2; in the container only, `/home/user/lab/judge1` and `judge2`). After each review: corrections by the designer, testers for the clauses with no test, builders, a judge. The judge of piece 1 starts on `heph/schema-upgrade` when his instruments are proved; the judge of piece 2 when `heph/dated-places` holds the last tests (`kleio/dated-places` 9d8e3382) and is still. Piece 4 is built on top of piece 1.
