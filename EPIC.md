@@ -14,7 +14,7 @@ Status: running
 | 0. Which test reaches which line, whole suite | done 20:49 UTC: all 9,651 parallel tests of `1c8aa0b`; the slow ones are being added | none, in the container (`/opt/proof/cov`) | |
 | 1a. Map of the promises, AC-1 to AC-102: 412 promises, 6 new tests | judged: accepted but for 2 tests, 6 lines and 14 clauses missing in 6 of 8 criteria read; with a fresh repairer | `epic/proof--map-ac-1` | `cc93f2a3` |
 | 1b. AC-103 to AC-221: 517 promises, 22 new tests | judged: accepted but for 5 tests that repeat older ones, 4 lines, and clauses missing in 7 of 8 criteria read; with a fresh repairer | `epic/proof--map-ac-2` | `60343de4` |
-| 1c. AC-222 to AC-321: 498 promises, 475 held by a test seen red, 23 weak (output and time alone); 14 new tests | done by its author, being judged | `epic/proof--map-ac-3` | `ea7ec64e` |
+| 1c. AC-222 to AC-321: 498 promises, 14 new tests | judged: accepted but for 2 tests to drop (one asked for what RUL-211 has decided and not built), 1 to strengthen, 16 lines and missing clauses; with a fresh repairer | `epic/proof--map-ac-3` | `ea7ec64e` |
 | 1d. README, user guide, cases: 260 promises, 9 weak and 17 with nothing behind them (false sentences among them), 13 new test functions | **closed**: accepted by its judge, merged | `epic/proof--map-guide` | `9cac933e` |
 | 1e. AC-322 to AC-418: 429 promises, 10 new tests | judged: accepted but for a list (4 of 25 sampled lines wrong; nothing holds the lease of a clear's push), with a fresh repairer | `epic/proof--map-ac-4` | `02a8bee0` |
 | 1f. AC-419 to AC-514: 449 promises, 335 held by a test seen red; most of output and time by reading; 9 new tests | done by its author, being judged | `epic/proof--map-ac-5` | `e0d1f62d` |
@@ -134,7 +134,6 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
 
 Each has a strict expected failure on its branch. A fresh judge replays each before it moves to the list above.
 
-- `epic/proof--map-ac-3`, one test: the engine's refusal of a body with a bad `plan` is located at the endpoint, where AC-237 says at the field. Nothing is lost: question 17.
 ### Sentences of the documents that are false of today's tool (judged)
 
 The author's list was cut by its judge, who ran each: 9 lines are false, 4 true with an exception that the text should name, 2 true, 1 not judged.
@@ -171,8 +170,7 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 15. In a drafting tree whose ledgers were never created, `tessr draft stop` refuses with `next: tessr check`, and `tessr check` says 0 findings (seen once, no test). **Recommendation:** its `next:` names `tessr setup converge`.
 16. A branch rebased or squash-merged onto a renumbering of the sections that it cites ends green with the wrong section, for final numbers too (run by the designer for one commit and for a rebase). **Recommendation:** a question of its own, for every id, after the release.
 
-17. AC-237 says that a body with a missing or wrong `plan` is refused "located at the field", its `found` the JSON type or `missing`. The engine locates it at the endpoint and shows the value sent, and an older test asserts that. **Recommendation:** amend AC-237: the value helps more than its type.
-
+17. **Withdrawn.** It asked whether AC-237 or the engine is right about a body with a bad `plan`. RUL-211 decided it on 2026-12-13: AC-237 is the text to come, decided and not built. What is left: AC-237 does not say so itself, as AC-563 to AC-565 do. **Recommendation:** add the mark to that clause.
 18. `tessr setup clear` and the lock file (above). **Recommendation:** it keeps `engine.lock` and deletes the rest.
 
 ## Changes outside the files owned
