@@ -15330,14 +15330,14 @@ file of the working tree that an undisturbed `tessr sync` makes after its push, 
   sync`: every stop leaves the line `drafting`, and the next run ends as the undisturbed validation. The `next:` of a
   step that fails ends `: tessr draft stop --plan`. With `DEC-1.md` whole and `DEC-2.md` not written, it is not refused
   `E-DRAFT-FINDINGS` for what `DEC-1.md` says of `DEC-2`. With one draft left, it is not refused `E-DRAFT-FINDINGS` for
-  the Citation of the deleted draft or the link to it; with a dead link added to `notes.md`, it is. With an empty final
-  file and a dead link added to its draft, it is refused too. With the row of a File registry rewritten and a file that
-  cites it not yet, it is not refused `E-DRAFT-FINDINGS`; with a Citation of a section that row does not have, it is.
-  With one draft left and another draft minted since, it is not refused. With `DEC-1.md` whole and edited, and
-  `DEC-2.md` not written, it exits 1 with `E-SYNC-CONFLICT` at `docs/adr/DEC-1.md`. With the row of a File registry
-  rewritten and the Moves file not yet, it is not refused for the `draft` line of that row, and the line is gone after
-  it. With neither final file written and `tessr fix` run, it is not refused for the Citations that `tessr fix`
-  rewrote.
+  the Citation of the deleted draft, or the link to its file, in the draft left; with a dead link added to `notes.md`,
+  or a link there to the deleted draft's file, it is. With an empty final file and a dead link added to its draft, it
+  is refused too. With the row of a File registry rewritten and a file that cites it not yet, it is not refused
+  `E-DRAFT-FINDINGS`; with a Citation of a section that row does not have, it is. With one draft left and another draft
+  minted since, it is not refused. With `DEC-1.md` whole and edited, and `DEC-2.md` not written, it exits 1 with
+  `E-SYNC-CONFLICT` at `docs/adr/DEC-1.md`. With the row of a File registry rewritten and the Moves file not yet, it is
+  not refused for the `draft` line of that row, and the line is gone after it. With neither final file written and
+  `tessr fix` run, it is not refused for the Citations that `tessr fix` rewrote.
 
 ## AC-draft-fd2ea1-3 — A mint whose Entry cannot be written says which number was granted and what to write
 
@@ -15378,10 +15378,15 @@ once the Ledger commit landed.
 - `EIO` in the same place gives `E-ENGINE-INTERNAL`, whose `found` names the file.
 - With every write of a Derived index record raising `ENOSPC`, then `EIO`, and the index deleted, `tessr check`, `tessr
   status` and `tessr brief` give the output and the exit code they give with no failure.
-- With no engine running and no room for `engine.json`, `tessr status` exits 2 with `E-ENGINE-EXHAUSTED` naming that
-  file, less than 5 s after it started. Its `found` ends `before the request was sent, which changed nothing`, and its
-  `next:` is `free space on the disk that holds <path>, then send the request again`. No engine of the clone runs then.
-  Once there is room, the same command exits 0.
+- With no engine running and every write and creation of a file under `.git/tessera/` raising `ENOSPC`, in the client
+  and in the engine, `tessr status` exits 2 with `E-ENGINE-EXHAUSTED` naming a file of that folder, less than 5 s after
+  it started: in a clone that holds `clone-id`, `engine.lock` and `engine.log`, and in one that holds none of them. Its
+  `found` ends `before the request was sent, which changed nothing`, and its `next:` is `free space on the disk that
+  holds <path>, then send the request again`. No engine of the clone runs then. Once there is room, the same command
+  exits 0.
+- With `clone-id` absent and its write raising `EIO` in the client, `tessr status` exits 2 with `E-ENGINE-UNREACHABLE`
+  at `.git/tessera/clone-id`, less than 5 s after it started, its `found` naming the OS error and its `next:` `repair
+  the disk that holds .git/tessera/clone-id, then run the command again`. It prints no traceback.
 - `ENOSPC` on a file written for a number already granted gives `E-SYNC-CONFLICT` for a sync and `E-MINT-WRITE` for a
   mint, never `E-ENGINE-EXHAUSTED`.
 
