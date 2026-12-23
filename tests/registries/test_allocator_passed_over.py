@@ -50,10 +50,13 @@ def test_a_mint_passes_over_the_number_a_file_of_another_format_states(world, ow
     assert unknown.code == 1 and "whose counter skipped it" in unknown.err, unknown.out + unknown.err
 
 
-def test_the_mixed_folder_of_the_default_template_gives_four(world):
+def test_the_mixed_folder_of_a_drafted_template_gives_four(world):
     # refs: AC-draft-198223-8
-    _, clone = landed(world, registry("notes", "NOTE", None, candidates="all"),
+    """The template is the one `tessr setup declare` drafts for this folder: under the default one, `0001-a.md` is refused
+    at 1, `E-ADOPT-NAME-NUMBER`."""
+    _, clone = landed(world, registry("notes", "NOTE", "{n:04}-{title}.md", candidates="all"),
                       {"notes/0001-a.md": "# A\n", "notes/0002-b.txt": "B\n", "notes/0003-c.txt": "C\n"})
+    assert counter(world, clone, "notes") == 1
     done = mint(world, clone, key="notes")
     assert granted(done) == [4], done.out
     assert passed(done) == ["passed over NOTE-2: notes/0002-b.txt states it",

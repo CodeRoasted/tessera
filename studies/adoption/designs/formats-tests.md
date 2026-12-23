@@ -6,17 +6,21 @@ The shared fixture is `tests/support/formats.py`.
 ## The red run, on the code of `main` under this branch
 `<python> -m pytest tests/*/test_*formats*.py tests/*/test_*roles*.py tests/registries/test_allocator_passed_over.py -p no:cacheprovider`
 
-RED_RUN
+`115 failed, 15 passed, 35 errors in 1522.66s`, at `7922d90c` with two workers and a load of 45 on 4 cores. All but one of the 150 red are red for the
+contract. That one, `init --plan` beside unnumbered files, met `E-ENGINE-UNREACHABLE` (no engine within 15 s) and passed alone. One more test, of this whole
+repository, ran apart: `1 passed in 705.32s`. The mixed folder of C8 was mended after that run, and is red on `[2] == [4]`.
+The interpreter was `S/work/venv/bin/python`: `S/venv`, which the rules name, does not exist.
 
-| Reason, from the assertions | What it says |
-|---|---|
-| `E-CONFIG-SCHEMA`, "T6: the template does not end with the literal `.md`" | every test over a `.rst` or `.adoc` Registry; many stop in the fixture, so pytest prints ERROR |
-| `E-CONFIG-SCHEMA`, "unknown key cite_roles" | the tests of roles |
-| `would mint PEP-10`, 11 expected | the numbers passed over, over a Markdown Registry: defect 10 itself |
-| `file_name = "{n:04}-{title}.md"` or none, where `.rst` is expected | the drafts of `init` and `setup declare` |
+| Reason, from the assertions | Tests | Where |
+|---|---|---|
+| `E-CONFIG-SCHEMA`, "T6: the template does not end with the literal `.md`" | 95 | every test over a `.rst` or `.adoc` Registry; many stop in the fixture, so pytest prints ERROR |
+| `E-CONFIG-SCHEMA`, "unknown key cite_roles" | 16 | the tests of roles |
+| the number a file states is granted: 10 for 11, 2 for 4, 2024 for 2025 | 22 | C8 over a Markdown Registry: defect 10 itself, and C9's mint |
+| `file_name = "{n:04}-{title}.md"` or none, where `.rst` is expected | 16 | the drafts of `init` and `setup declare` |
 
 **What this run does not prove.** A test that stops at the declaration never ran its later lines. So I ran six files with the suffixes rewritten to
-`.md` in a scratch copy: 19 passed, and each of the others failed at a line that Markdown rightly answers otherwise, or at a mistake of mine, since mended.
+`.md` in a scratch copy: 19 passed, and each of the others failed at a line that Markdown rightly answers otherwise, at a trace of the rewriting, or at a
+mistake of mine, since mended.
 The tests of roles have no such twin: their later lines have run on no build.
 
 **Green today, on purpose** (guards for who uses none of it): C9's answers and reads, a Markdown Registry that reads no deleted `.rst`, a move or a block
@@ -44,7 +48,9 @@ Two of the last were planted in a scratch clone, and both were caught: a key add
 defect of the test, which failed on any other build because the engine deletes the index of the build before. It is mended: a build that differs by one
 comment passes. The judge plants the rest once the code is there.
 
-`test_this_repository_gets_the_bytes_of_the_build_before` asks for every Entry of this repository, twice. REPO_RUN
+`test_this_repository_gets_the_bytes_of_the_build_before` compares the graph of this repository (each node and Citation), `check`, `status`, a mint's
+plan and one brief for each Registry. **It is a sample where C9 says each Entry**: 967 briefs of 4 to 41 s each, twice, at a load of 50, fit no suite. The
+fixture of 50 documents asks for the brief of each. The judge can ask for all 967 on a quiet machine.
 
 ## What cannot be tested as written
 I chose nothing. Where a test had to run, it says which reading it takes.
@@ -58,3 +64,5 @@ I chose nothing. Where a test had to run, it says which reading it takes.
 5. **C5**, the export's location, "the Registry of that format". Its form is not given: the test asks that the location names the key.
 6. **C7**, the line of a role that is not drafted, and **C2**, the line that names the other format. Their words are not given: the tests ask for the
    counts and the ending on one line. "The removal lands alone" names no refusal: the tests ask that the removal alone passes, and is not read before.
+7. **C8**, "a Markdown Registry of the default template, `0001-a.md` adopted at 1". Under `{PREFIX}-{n}.md` that file is refused `E-ADOPT-NAME-NUMBER` (run).
+   The test takes `{n:04}-{title}.md`, which `setup declare` drafts for the folder.
