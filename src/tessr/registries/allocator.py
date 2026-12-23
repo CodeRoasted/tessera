@@ -583,29 +583,31 @@ class Allocator:
         a remote, what Local mode left."""
         return self.git.refs(ledger.REF_PREFIX, FLOOR_PREFIX, ledger.CLEARED_REF)
 
-    def _own_records(self, own: dict[str, str]) -> list[tuple[str, ledger.Floor | ledger.Cleared,
+    def _own_records(self, own: dict[str, str]) -> list[tuple[str, ledger.Floor | ledger.Cleared | None,
                                                                ledger.Floor | ledger.Cleared | None, str | None]]:
         """Each floor and the clear's witness of `own`, this clone's own refs, made in Local mode (ADR-13.2): its ref, what it
-        records, the remote's record of that ref in the view, None where there is none or it does not read, and where the view
-        holds the ref."""
+        records, None where it does not read, the remote's record of that ref in the view, None where there is none or it does
+        not read, and where the view holds the ref."""
         if self.state.local_mode or all(name.startswith(ledger.REF_PREFIX) for name in own):
             return []
         listed = self.listed()
         theirs, at = self.floor_refs(listed).held, listed.get(self.view_of(ledger.CLEARED_REF))
-        out = [(ref := ledger.floor_ref(prefix), floor, theirs.get(prefix), listed.get(self.view_of(ref)))
-               for prefix, floor in ledger.read_floors(self.git, own, FLOOR_PREFIX).held.items()]
-        mine = ledger.read_cleared(self.git, own[ledger.CLEARED_REF]) if ledger.CLEARED_REF in own else None
-        return out if mine is None else [
-            *out, (ledger.CLEARED_REF, mine, ledger.read_cleared(self.git, at) if at is not None else None, at)]
+        mine = ledger.read_floors(self.git, own, FLOOR_PREFIX)
+        out = [(ref := ledger.floor_ref(prefix), mine.held.get(prefix), theirs.get(prefix), listed.get(self.view_of(ref)))
+               for prefix in sorted({*mine.held, *mine.unread})]
+        return out if ledger.CLEARED_REF not in own else [
+            *out, (ledger.CLEARED_REF, ledger.read_cleared(self.git, own[ledger.CLEARED_REF]),
+                   ledger.read_cleared(self.git, at) if at is not None else None, at)]
 
     def unpublished(self, own: dict[str, str] | None = None) -> dict[str, tuple[ledger.BuiltCommit | str, str | None]]:
         """The records of `own` (`_own_records`; `own_refs` when None) that the remote's do not hold, by ref: what publishes
-        each, its commit, or the one that joins it to the remote's, and where the view holds that ref. Refused where the
-        remote's does not read."""
+        each, its commit, or the one that joins it to the remote's, and where the view holds that ref. Refused where one of
+        the two does not read."""
         out: dict[str, tuple[ledger.BuiltCommit | str, str | None]] = {}
-        for ref, mine, held, at in self._own_records(self.own_refs() if own is None else own):
-            if at is not None and held is None:
-                raise ledger.unread_record(ref, at)
+        own = self.own_refs() if own is None else own
+        for ref, mine, held, at in self._own_records(own):
+            if mine is None or at is not None and held is None:
+                raise ledger.unread_record(ref, own[ref] if mine is None else at)
             if held is None or not held.holds(mine):
                 out[ref] = mine.commit if held is None else held.joined(self.git, mine), at
         return out
@@ -886,7 +888,8 @@ class Allocator:
                 self.runtime.set_high_water(registry, head, found.counter)
         if not self.state.local_mode:
             self._drop(refs, [ledger.ledger_ref(registry) for registry in self._published(waiting, heads)])
-            self._drop(refs, [ref for ref, mine, held, _ in self._own_records(refs) if held is not None and held.holds(mine)])
+            self._drop(refs, [ref for ref, mine, held, _ in self._own_records(refs)
+                              if None not in (mine, held) and held.holds(mine)])
             self.runtime.record_fetch()
 
     def _drop(self, own: dict[str, str], names: Iterable[str]) -> None:
