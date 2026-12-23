@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from support.bump import at_schema
-from support.scopes import CITING
+from support.scopes import CITING, spelled
 from support.view import ok
 from support.world import FIXTURES, package_copy, write_lf
 from tessr.config.config import SCHEMA_VERSION
@@ -137,8 +137,9 @@ def cites_only_what_holds(world, scopes: Recorded) -> None:
 def correct(clone: Path) -> None:
     path = clone / CITING
     text = path.read_text("utf-8")
-    assert text.count("pub::ADR-9") == 1, text
-    write_lf(path, text.replace("pub::ADR-9", "pub::ADR-1"))
+    wrong, right = spelled("pub::@-9"), spelled("pub::@-1")
+    assert text.count(wrong) == 1, text
+    write_lf(path, text.replace(wrong, right))
 
 
 def upgraded(world, schema: int) -> dict[str, str]:

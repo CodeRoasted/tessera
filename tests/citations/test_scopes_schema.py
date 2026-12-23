@@ -1,8 +1,9 @@
-"""AC-draft-6e5bb0-1 (ADR-33.2.3, ADR-33.2.4, ADR-1.2, ADR-6.2): two repositories that cite each other upgrade Tessera at
-different times. This tool judges a foreign tip of a released schema as the release does, and the notice of a tip it
-cannot read names what brings a verdict. The release is 0.1.0.dev6, recorded (`support.scopesrecorded`): none runs here.
+"""AC-draft-6e5bb0-1 (ADR-33.2.3, ADR-33.2.4, ADR-1.2, ADR-6.2): two repositories upgrade Tessera at different times.
+This tool judges a foreign tip of a released schema as the release does, and the notice of a tip it cannot read names
+what brings a verdict. The release is 0.1.0.dev6, recorded (`support.scopesrecorded`): none runs here.
 
-A test named `control` holds what the build before the criterion already does: it is green there, and must stay so."""
+A test named `control` holds what the build before the criterion already does: it is green there, and must stay so.
+Tokens are spelled with `@` for the fixture's prefix (`support.scopes.spelled`)."""
 
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ from support.scopesrecorded import (EMPTY_KEPT_OUT, FINDINGS, HELD, HELD_KEPT_OU
                                     VERDICTS, after, checked, cites_only_what_holds, cloned, correct, fetched,
                                     fetched_by_another_build, moved_to, moved_to_the_kept_out_tip, notices,
                                     record_of, recorded_scopes, store_tip, tip_of, upgraded)
+from support.scopes import spelled
 from support.view import ok
 from support.world import write_lf
 
@@ -23,7 +25,7 @@ BOTH_CLONES = pytest.mark.parametrize("store", [HELD, None], ids=["the-release-s
 KEPT_OUT = pytest.mark.parametrize("store", [HELD_KEPT_OUT, EMPTY_KEPT_OUT])
 """The clone where the release kept out `pub` at T, its store holding `pub` at N, and the one whose store holds
 nothing."""
-READS = (("resolve", "pub::ADR-1"), ("brief", "pub::ADR-1"))
+READS = (("resolve", spelled("pub::@-1")), ("brief", spelled("pub::@-1")))
 
 
 @pytest.fixture
@@ -54,12 +56,12 @@ def refused_unfetched(world, clone, following: str) -> list[dict]:
 
 def test_control_the_recorded_release_refuses_the_wrong_id_alone():
     # refs: AC-draft-6e5bb0-1
-    """The fixture is the one the criterion describes: a published release of schema N, its one finding at `ADR-9`."""
+    """The fixture is the one the criterion describes: a published release of schema N, its one finding at `pub`'s 9."""
     assert SAID["release"].startswith("tessr 0.1.0.dev6,") and N == 14 and N < T, SAID["release"]
     assert FINDINGS == [("E-CITE-UNKNOWN", "docs/notes.md:3:31")]
     assert [(item["token"], item["verdict"]) for item in VERDICTS] == [
-        ("pub::ADR-1", "verified"), ("pub::ADR-1.2", "verified"), ("pub::ADR-9", "refused"),
-        ("pub::ADR-2", "verified")]
+        (spelled("pub::@-1"), "verified"), (spelled("pub::@-1.2"), "verified"), (spelled("pub::@-9"), "refused"),
+        (spelled("pub::@-2"), "verified")]
 
 
 def test_control_both_repositories_at_this_schema_give_the_finding_of_the_release(world, scopes):
@@ -100,10 +102,10 @@ def test_the_reads_answer_at_the_tip_of_a_released_schema(world, scopes, store):
     # refs: AC-draft-6e5bb0-1
     moved_to(world, scopes.priv, T)
     clone, tip = cloned(world, scopes, "clone", store), tip_of(world, scopes.pub)
-    for argv in (("resolve", "pub::ADR-1.2"), ("brief", "pub::ADR-1")):
+    for argv in (("resolve", spelled("pub::@-1.2")), ("brief", spelled("pub::@-1"))):
         answer = ok(world.tessr(clone, *argv, "--json"), " ".join(argv)).json()
         assert answer["scope_stamp"].startswith(f"scope pub at {tip[:12]}, ledgers "), answer["scope_stamp"]
-    error = world.tessr(clone, "resolve", "pub::ADR-9", "--json").error()
+    error = world.tessr(clone, "resolve", spelled("pub::@-9"), "--json").error()
     assert error["code"] == "E-RESOLVE-UNKNOWN" and "in scope pub at " in error["message"], error
 
 
@@ -125,8 +127,8 @@ def test_the_next_of_the_wrong_id_is_run_and_ends_on_a_clean_check(world, scopes
     clone, tip = cloned(world, scopes, "clone"), tip_of(world, scopes.pub)
     correction = "correct it to an address pub allocated"
     for argv, following in (((), correction),
-                            (("--fetched",), f"if pub::ADR-9 was written in pub after its fetch at {tip[:12]}, {FETCH}; "
-                                             f"else {correction}")):
+                            (("--fetched",), spelled(f"if pub::@-9 was written in pub after its fetch at {tip[:12]}, "
+                                                     f"{FETCH}; else {correction}"))):
         found = world.tessr(clone, "check", *argv, "--json").json()["errors"]
         assert [error["next"] for error in found] == [following], (argv, found)
     assert "scope pub: fetched" in fetched(world, clone).splitlines()
@@ -206,8 +208,9 @@ def test_the_scope_upgrades_first_and_a_clone_that_holds_a_readable_tip_judges_t
 
 def test_the_next_of_a_newer_scope_is_run_and_brings_the_verdict(world, scopes):
     # refs: AC-draft-6e5bb0-1
-    """The upgrade the `next:` asks for, a build that reads K, `priv` moved to K with it, then the fetch: `pub` is
-    judged at its new tip."""
+    """The upgrade the `next:` asks for, a build that reads K, then the fetch it names, run as printed. `priv` is still
+    at T there, and the criterion does not say what that fetch answers: it fetches, or it is refused for `priv`'s own
+    schema and for nothing else. With `priv` moved to K too, the same fetch brings the verdict at `pub`'s new tip."""
     moved_to(world, scopes.priv, T)
     tip = moved_to(world, scopes.pub, NEWER)
     clone = cloned(world, scopes, "clone")
@@ -215,6 +218,8 @@ def test_the_next_of_a_newer_scope_is_run_and_brings_the_verdict(world, scopes):
     following = after(said, f"tessr: notice[scope]: pub: {unread(tip, NEWER)}; 4 citations unverified")
     assert following == UPGRADE
     build = upgraded(world, NEWER)
+    first = world.tessr(clone, "system", "fetch", "--json", env=build)
+    assert first.code == 0 or first.error()["code"] == "E-CONFIG-SCHEMA", first.out + first.err
     moved_to(world, scopes.priv, NEWER)
     world.git(clone, "pull", "-q", "--ff-only")
     assert "scope pub: fetched" in fetched(world, clone, build).splitlines()
