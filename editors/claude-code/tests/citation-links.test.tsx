@@ -66,6 +66,8 @@ type World = {
   squatter?: boolean
   unprovenLinks?: boolean
   received?: string[]
+  /** Each body sent to `/v1/text-links`, as read. */
+  bodies?: { environment?: Record<string, string>; worktree?: string }[]
   cloneId?: string
 }
 
@@ -205,6 +207,7 @@ function world(on: On, w: World): void {
       return { value: { status: 404, ok: false, headers: proof, text: JSON.stringify({ error: { code: 'E-CLI-USAGE' } }) } }
     }
     const { text, units } = JSON.parse(e.init?.body ?? '{}') as { text: string; units: string }
+    w.bodies?.push(JSON.parse(e.init?.body ?? '{}'))
     if (units !== 'utf-16') throw new Error(`the mod indexes JavaScript strings: units must be utf-16, got ${units}`)
     w.texts?.push(text)
     const links = []
@@ -607,6 +610,16 @@ test('in a terminal Tessera VS Code extension links, an address is coloured as a
 test('outside VS Code (the variable unset, or set to another value) the mod links as ever', async ($, on) => {
   const text = await drawnUnder($, on, { isClone: true, engine: true, asked: [], ran: [], env: { TESSERA_TERMINAL_LINKS: 'other' } })
   expect(text, `drawn: ${text}`).toBe(`See [QA-1](file://${PATH}#7).`)
+})
+
+test('the engine is told the session environment, by the names a git reads that the host can give, and the clone', async ($, on) => {
+  // ADR-3.2.2, AC-draft-6aa761-1: a request that lacks either is refused; the host gives one variable for each name asked.
+  const env = { HOME: '/home/someone', XDG_CONFIG_HOME: '/home/someone/.config', GIT_CONFIG_GLOBAL: '/home/someone/git' }
+  const w: World = { isClone: true, engine: true, asked: [], ran: [], bodies: [], env }
+  await drawnUnder($, on, w)
+  expect(w.bodies?.length, 'one request').toBe(1)
+  expect(w.bodies?.[0]?.worktree).toBe(ROOT)
+  expect(w.bodies?.[0]?.environment).toEqual({ PATH: HOST_PATH, ...env })
 })
 
 test('the engine finds and places the addresses: one /v1/text-links request per drawing, after the door proves the key, code and fences unread', async ($, on) => {

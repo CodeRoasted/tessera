@@ -1,0 +1,229 @@
+"""Root and a user who share one clone without `sudo` (ADR-3.2.2, "Another account"): root is served as any account, the
+engine of one is left alone by the other, and what root leaves behind is put right with the user's rights alone."""
+
+from __future__ import annotations
+
+import ast
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from support.accounts import ROOT, Accounts, lines, refused, refused_at_once
+from support.appending import APPEND
+from support.world import REPO, SRC
+
+ENDED = "run the command again once that engine has ended, by default 10 minutes after its last request"
+SET_ASIDE = re.compile(r"once no tessr engine of (\S+) runs, by default 10 minutes after its last request: "
+                       r"(mv .* && cp -RP .*), then run the command again")
+
+
+@pytest.fixture
+def two(world):
+    accounts = Accounts(world)
+    yield accounts
+    accounts.end()
+
+
+def refuses_the_document(said) -> bool:
+    return said.code == 1 and b"DEC-999" in said.err
+
+
+def test_root_without_sudo_is_served_where_safe_directory_names_the_clone(two):
+    # refs: AC-draft-6aa761-1
+    """A green control on a tool that knows no account: with no `safe.directory`, git refuses the clone, and nothing is
+    left there."""
+    clone = two.clone(two.user)
+    two.ok(two.user, "rm", "-rf", str(clone / ".git/tessera"))
+    before = two.tree(clone / ".git")
+    said = two.tessr(ROOT, clone, "check")
+    assert said.code not in (0, 1), f"served in a clone that git refuses: {said}"
+    assert (two.tree(clone / ".git"), two.engines()) == (before, []), "a file or an engine left in a clone git refuses"
+    two.trusts(clone)
+    for number in (None, "0"):
+        said = two.tessr(ROOT, clone, "check", env=two.environment(ROOT, SUDO_UID=number))
+        assert refuses_the_document(said), f"root's own answer, SUDO_UID {number}: {said}"
+
+
+def test_root_s_command_whose_git_dir_is_not_that_of_its_working_tree_is_refused(two):
+    # refs: AC-draft-6aa761-1
+    """`GIT_DIR` names a clone of the user's, whose configuration names a program: a git given it checks no owner."""
+    own, other, ran = two.clone(ROOT), two.clone(two.user, "other"), two.open_log("ran")
+    program = two.program("monitor", f'id -u >> "{ran}"\nprintf "token\\0"\n')
+    two.ok(two.user, two.git_program, "config", "core.fsmonitor", str(program), cwd=other)
+    said = two.tessr(ROOT, own, "check", env=two.environment(ROOT, GIT_DIR=str(other / ".git")))
+    assert lines(ran) == [], f"the user's program ran as {sorted(set(lines(ran)))}"
+    refused(said, following="unset GIT_DIR and GIT_WORK_TREE, and run it in the clone's working tree")
+    assert two.engines() == []
+
+
+def test_a_container_s_ordinary_clone_is_served_to_root(two):
+    # refs: AC-draft-6aa761-1
+    """A green control: `umask 0000`, a folder that every account may write, no `safe.directory`."""
+    folder = two.root / "shared"
+    two.as_root("sh", "-c", f'mkdir "{folder}" && chmod 0777 "{folder}"')
+    clone = two.clone(ROOT, folder=folder, umask=0)
+    assert refuses_the_document(two.tessr(ROOT, clone, "check", umask=0))
+    found = two.tessr(ROOT, clone, "find", "dec", "first", umask=0)
+    minted = two.tessr(ROOT, clone, "mint", "dec", "Second", umask=0)
+    assert (found.code, minted.code) == (0, 0) and b"DEC-1" in found.out and b"DEC-2" in minted.out, (found, minted)
+
+
+def test_a_checkout_in_which_the_user_s_engine_has_run_is_served_to_root(two):
+    # refs: AC-draft-6aa761-1
+    """Root's engine makes its own views: none of the user's is left once it has answered."""
+    clone = two.clone(two.user)
+    assert refuses_the_document(two.tessr(two.user, clone, "check"))
+    two.stop(two.user, clone)
+    two.trusts(clone)
+    assert refuses_the_document(two.tessr(ROOT, clone, "check"))
+    views = {path: owner for path, (_, owner, *_) in two.tree(clone / ".git/tessera").items() if path.startswith("view/")}
+    assert set(views.values()) <= {ROOT}, f"a view that the user's engine made: {views}"
+
+
+# -- another account's engine ------------------------------------------------------------------------------------------
+
+LISTENER = APPEND + """
+import json, os, socket, sys, time
+from pathlib import Path
+from tessr.foundation.lock import open_lock, wait_lock
+runtime, told = Path(sys.argv[1]), sys.argv[2]
+wait_lock(open_lock(runtime / "engine.lock"))
+server = socket.create_server(("127.0.0.1", 0))
+endpoint = json.loads((runtime / "kept.json").read_text())
+endpoint.update(pid=os.getpid(), port=server.getsockname()[1])
+(runtime / "engine.json").write_text(json.dumps(endpoint))
+print("ready", flush=True)
+while True:
+    peer, _ = server.accept()
+    _append(told, "reached\\n")
+    peer.close()
+"""
+"""A process that stands for an engine: it holds the lock, `engine.json` names it, and it writes a line for each
+connection."""
+
+
+def test_the_engine_of_another_account_receives_nothing_and_goes_on(two):
+    # refs: AC-draft-6aa761-1
+    """The user's engine runs, and root is refused at once. Then a listener of the user's stands in its place, so that
+    whatever root's command would send is seen."""
+    clone, told = two.clone(two.user), two.open_log("reached")
+    two.trusts(clone)
+    assert refuses_the_document(two.tessr(two.user, clone, "check"))
+    running = two.engines()
+    refused_at_once(lambda: two.tessr(ROOT, clone, "check", seconds=30), found=str(two.user))
+    assert two.engines() == running, "the user's engine was stopped, or root started another"
+    endpoint = clone / ".git/tessera/engine.json"
+    two.ok(two.user, "cp", str(endpoint), str(endpoint.with_name("kept.json")))
+    two.kill_engines()
+    listener = two.left_running(two.user, *two.command()[:3], "-c", LISTENER, str(endpoint.parent), str(told), cwd=clone,
+                                env=two.environment(two.user))
+    assert listener.stdout.readline() == b"ready\n", "the premise: the listener serves"
+    refused_at_once(lambda: two.tessr(ROOT, clone, "check", seconds=30), found=str(two.user))
+    assert lines(told) == [], "root's command reached the engine of another account"
+
+
+def test_a_user_s_command_where_root_s_engine_runs_is_refused_until_it_ends(two):
+    # refs: AC-draft-6aa761-1
+    """Root's engine is killed, so its `engine.json` stays, in a folder of the user's."""
+    clone = two.clone(two.user)
+    two.trusts(clone)
+    assert two.tessr(ROOT, clone, "status").code == 0
+    running = two.engines()
+    assert running, "the premise: root's engine runs"
+    refused_at_once(lambda: two.tessr(two.user, clone, "check", seconds=30), found="root", following=ENDED)
+    assert two.engines() == running, "root's engine was stopped, or the user started another"
+    two.kill_engines()
+    owner = two.tree(clone / ".git/tessera")["engine.json"][1]
+    assert owner == ROOT, f"the premise: root's file is left: {owner}"
+    said = two.tessr(two.user, clone, "check")
+    assert refuses_the_document(said), f"the user is answered once root's engine has ended: {said}"
+
+
+# -- the way out -------------------------------------------------------------------------------------------------------
+
+def set_aside(two, clone: Path) -> None:
+    """The user's command names what is in its way within a second, and what its `next` says, run by the user as
+    printed, is enough: the command after it is answered."""
+    following = refused_at_once(lambda: two.tessr(two.user, clone, "check", seconds=30), found="root")
+    told = SET_ASIDE.fullmatch(following)
+    assert told is not None and told[1] == "root", f"`next` is the user's own way out: {following!r}"
+    moved = two.run(two.user, "sh", "-c", told[2], cwd=clone)
+    assert (clone / ".git/tessera").is_dir(), f"`cp` names what it may not read, and copies the rest: {moved}"
+
+
+@pytest.mark.parametrize("left", ["the folder", "the log"])
+def test_what_root_left_is_put_right_with_the_user_s_rights_alone(two, left):
+    # refs: AC-draft-6aa761-1
+    """The clone's path holds a space and a quote. Where root left a log alone, the user's closed MCP door is still
+    closed after it, and a Ledger behind its High-water mark is still refused."""
+    clone = two.clone(two.user, "it's a clone")
+    runtime = clone / ".git/tessera"
+    two.trusts(clone)
+    if left == "the folder":
+        two.ok(two.user, "rm", "-rf", str(runtime))
+    else:
+        assert two.tessr(two.user, clone, "system", "mcp", "close").code == 0
+        two.stop(two.user, clone)
+        two.ok(two.user, "rm", str(runtime / "engine.log"))
+    assert two.tessr(ROOT, clone, "status").code == 0
+    two.kill_engines()
+    place = "." if left == "the folder" else "engine.log"
+    owner = two.tree(clone / ".git")["tessera"][1] if left == "the folder" else two.tree(runtime)[place][1]
+    assert owner == ROOT, f"the premise: root made {left}"
+    set_aside(two, clone)
+    if left == "the folder":
+        assert refuses_the_document(two.tessr(two.user, clone, "check"))
+        return
+    door = two.tessr(two.user, clone, "system", "engine", "status")
+    assert json.loads((runtime / "doors.json").read_text("utf-8"))["mcp"] == "closed", door
+    refs = two.ok(two.user, two.git_program, "for-each-ref", "--format=%(refname)", "refs/tessera/fetched/", cwd=clone)
+    fetched = next(ref for ref in refs.splitlines() if ref.endswith("/dec"))
+    remote = two.root / f"clones-{two.user}/it's a clone.git"
+    ledger = next(ref for ref in two.ok(two.user, two.git_program, "for-each-ref", "--format=%(refname)",
+                                        "refs/tessera/", cwd=remote).splitlines() if ref.endswith("/dec"))
+    for where, ref in ((remote, ledger), (clone, fetched)):
+        first = two.ok(two.user, two.git_program, "rev-list", "--max-parents=0", ref, cwd=where)
+        two.ok(two.user, two.git_program, "update-ref", ref, first, cwd=where)
+    said = two.tessr(two.user, clone, "check")
+    assert said.code != 0 and b"E-ALLOC-REGRESSION" in said.err, f"a Ledger behind its mark is refused: {said}"
+
+
+# -- nobody is asked to act as root ------------------------------------------------------------------------------------
+
+def test_a_user_s_command_in_a_clone_of_root_s_is_sent_to_a_clone_of_its_own(two):
+    # refs: AC-draft-6aa761-1
+    clone = two.clone(ROOT)
+    two.ok(two.user, two.git_program, "config", "--global", "--add", "safe.directory", str(clone))
+    said = two.tessr(two.user, clone, "check", seconds=30)
+    refused(said, found="root", following="work in a clone of your own")
+
+
+ASKS = re.compile(r"(?:^|&& |\|\| |[;|(]\s*|: )sudo\s+\S|\bchown\b")
+"""A command that starts with `sudo`, alone or after another, and any `chown`."""
+
+
+@pytest.mark.reads_repository
+def test_no_next_and_no_command_of_the_guides_acts_as_root():
+    # refs: AC-draft-6aa761-1
+    """Every text of the code, since a `next` is put together from several, and every command line of the guides."""
+    assert ASKS.search("stop it, then: sudo chown -R you .git/tessera") and not ASKS.search("run it without sudo")
+    asked = []
+    for path in sorted((SRC / "tessr").rglob("*.py")):
+        tree = ast.parse(path.read_text("utf-8"))
+        documented = {id(node.body[0].value) for node in ast.walk(tree)
+                      if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+                      and node.body and isinstance(node.body[0], ast.Expr)}
+        asked += [f"{path.name}:{node.lineno}: {node.value}" for node in ast.walk(tree)
+                  if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in documented
+                  and (ASKS.search(node.value) or re.search(r"as root\b", node.value))]
+    for folder in ("docs/user-guide", "docs/user-guide-depth", "docs/kb-guide"):
+        for path in sorted((REPO / folder).glob("*.md")):
+            fenced = False
+            for number, line in enumerate(path.read_text("utf-8").splitlines(), start=1):
+                if line.lstrip().startswith("```"):
+                    fenced = not fenced
+                elif fenced and ASKS.search(line.lstrip().removeprefix("$ ")):
+                    asked.append(f"{path.name}:{number}: {line}")
+    assert not asked, "someone is asked to act as root:\n" + "\n".join(asked)
