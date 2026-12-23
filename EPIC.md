@@ -31,17 +31,13 @@ Status: running
 - Piece 6, points its tester left open. (a) Where documents cite entries, a first check still reads R×V versions, even with patch d (414 reads at 65 registries and 6 versions; inferred cause: `identity.adoption_commit` walks once per registry). Real documents cite, so the builder measures it at 200 registries and takes the adoption commits from the same walk if they cost more than about a second; otherwise it is stated as a limit. (b) A run of `"new"` that reaches the shallow boundary, and (c) a version that does not parse inside the run: no record decides the baseline; the tests keep today's answers, since this piece changes the cost and no verdict. (d) The draft criterion AC-draft-ca41c2-1 is to be listed in ADR-21, section 6, by the builder's documentation commit.
 - Piece 6, for its builder: keep `rollout.baseline(git, coordinate, key, start)` and `rollout._baselines`, whose writer asks `failed()` itself (AC-312); the boundary comes from the clone's own file, never from a linked worktree's git directory; the answer is kept before the horizon applies, for at least 4 commits.
 
-## Red tests on GitHub, for the builders of pieces 1 and 2
+## Whole suite on GitHub, for the builders of pieces 1 and 2
 
-`main` at `0e2b4969` passes (run 51398375835, a push: without the slow half). On the two branches, 2026-12-23:
+`main` at `0e2b4969` passes (run 51398375835, a push: without the slow half).
 
-- `heph/schema-upgrade` d2a1c153, run 51401693718 (part 1 not ended when read):
-  - `test_cli_next_paste.py::test_every_clause_of_a_next_carries_a_command_or_none_and_its_text_says_which`: "upgrade tessr to a build that reads schema {}, then run tessr check: …" holds a command in its prose.
-  - `test_wire.py::test_ac186_an_autocrlf_checkout_holds_its_commits_bytes`: `tests/fixtures/schema_upgrade/scopes.tar.gz` holds a CR byte.
-- `heph/dated-places` 47f5d40b, run 51401483559 (both repaired at 5dad3b1e says its commit; not yet verified):
-  - the same test of `test_cli_next_paste.py`: 'run git fsck in this clone to see what it lacks'.
-  - `test_cli_next_paste.py::test_every_command_a_next_names_pastes_in_bash_and_zsh`: one command does not paste.
-- Both: `test_dogfood.py::test_the_validation_of_three_drafts_…` (slow) counts more grants than three. Inferred: the branch's own drafts; the judge of piece 1 verifies it.
+- `heph/schema-upgrade` 748d3439: run 51414303652, started by this epic. At d2a1c153 (run 51401693718) three tests were red: the wording of a `next:` and the CR byte, both since repaired, and the one below.
+- `heph/dated-places` 5dad3b1e: run 51407786276 ended. Two red tests: `test_entries_relink.py::test_a_move_with_an_edit_keeps_its_own_words[held-name]`, older than the contract, and the one below. The two tests of `test_cli_next_paste.py` that were red at 47f5d40b pass.
+- Both: `test_dogfood.py::test_the_validation_of_three_drafts_…` (slow) counts more grants than three. Inferred: the branch's own drafts; the judges verify it.
 
 ## Piece 1: what the judge refuses, and who repairs it
 
