@@ -537,6 +537,10 @@ setuid program of root's runs root's commands, whichever account started it.
     <owner>; or, only if everyone who can write in <path> may have root's rights, since git runs with them each program
     that the configuration there names: git config --global --add safe.directory <path>, then run the command again`.
     `<path>` is the working tree or, for a Scope's store, the store. It is quoted for a POSIX shell.
+  - **A folder named `*` gets no command.** Git reads the value `<folder>/*` as every folder below `<folder>`. So where
+    the last name of `<path>` is `*`, `next` is `run it as <owner>` alone. No other path is read as a pattern: git
+    expands `*` at the end alone, and `<path>` starts with `/`, so it is never `.`, `*` or empty, nor does it start with
+    `~`, `%(prefix)` or `:(optional)`.
   - **`tessr` reads the owners itself**: that of the working tree, of its git directory and of the one that a linked
     worktree shares. Git 2.34.1, the oldest that `tessr` takes, checks none as it was released: a distributor may have
     added the check. And where git finds no clone, root's `tessr` looks for the nearest folder above that holds a
@@ -604,7 +608,14 @@ setuid program of root's runs root's commands, whichever account started it.
     apart: an engine that starts deletes whatever stands in the place of a folder of views, the link and not what it
     names (ADR-29.2.5).
   - **A file is replaced, never written in place**, save a log and a lock. The new file is made under a name that no
-    file has, then renamed over the old one. A link in the place of the old one is replaced too.
+    file has, then renamed over the old one. A link in the place of one that `tessr` makes anew, such as `clone-id`,
+    `engine.json` or a record of the Derived index, is replaced too.
+  - **A file that root rewrites is read there too**: a document, a file of `.tessera/`, or `high-water.json`, for
+    example. It is read from the folder that `tessr` opened, with no link followed, at its last name too. Its owner and
+    its mode are read from that descriptor, and the new file takes both. Read by its path, a link that the account puts
+    there for a moment would lead to a file that root alone may read, and its text would go into a file of the
+    account's. Where a link stands there, root's command is refused as above, `next` being `make <path> a file of the
+    clone, not a link, then run the command again`.
   - **A log or a lock is written only where it is a regular file with one name**, since another name can lie outside the
     clone. Root's command that meets anything else in the place of the engine's log or of a lock fails
     `E-ENGINE-UNREACHABLE` without waiting on it, as a named pipe would have it do. `found` says what stands there, and
@@ -626,12 +637,12 @@ setuid program of root's runs root's commands, whichever account started it.
   - **What it leaves.** A file outside the clone that root itself names, such as the call log of the MCP door, stands
     where root says. A link to another clone of root's, put in the place of a folder just before a git starts there,
     leads that git to the other clone. In the place of a Scope's store, its fetch then moves the refs under
-    `refs/tessera/` there and prunes objects that no ref reaches. A document is read by its path. So where the clone is
-    replaced while a command runs, a link in the place of a folder of documents can lead that command to a file that
-    root alone may read. Its headings and its citations then go into records that the account can read. A `next` that
-    root runs goes by path, as does each command that root types there. And with a git that checks no owner, such as
-    2.34.1 as it was released, a clone that is put in the place of root's while a command runs can have its own programs
-    run with root's rights.
+    `refs/tessera/` there and prunes objects that no ref reaches. A document that a command reads and does not rewrite
+    is read by its path. So where the clone is replaced while a command runs, a link in the place of a folder of
+    documents can lead that command to a file that root alone may read. Its headings and its citations then go into
+    records that the account can read. A `next` that root runs goes by path, as does each command that root types there.
+    And with a git that checks no owner, such as 2.34.1 as it was released, a clone that is put in the place of root's
+    while a command runs can have its own programs run with root's rights.
 - **A knowledge folder has no git, and the same rules.** Its engine's files lie in the cache folder that the command's
   environment names (ADR-30.2.7), which is the account's where root holds the account's `HOME`. So for root,
   `tessera/kb/<id>/` in that cache folder stands for `.git/tessera/` in the rules above. The cache folder must be root's
@@ -653,11 +664,15 @@ setuid program of root's runs root's commands, whichever account started it.
   - in a git directory of the caller's own, where the lock is held: `run the command again once that engine has ended,
     by default 10 minutes after its last request`;
   - there, where a file or a folder may not be opened or written: `once no tessr engine of <account> runs, by default 10
-    minutes after its last request: mv <git dir>/tessera <aside> && cp -RP <aside> <git dir>/tessera, then run the
-    command again, whatever cp could not read`. The owner of the git directory needs no other right for it. `<aside>` is
-    the first free name of `<git dir>/tessera.1`, `tessera.2` and so on, and each path is quoted for a POSIX shell. `cp`
-    names each file that it may not read, and then exits 1, so the line says to go on. The engine writes its own again,
-    and the High-water marks and the MCP door's state are kept where `cp` could read them;
+    minutes after its last request: ( cd <git dir> && mkdir tessera.1.new && cp -RP <names> tessera.1.new && mv tessera
+    tessera.1 && mv tessera.1.new tessera ), then run the command again`. The owner of the git directory needs no other
+    right for it.
+    - `<names>` are those directly under `tessera/` that the account may read whole, such as `tessera/high-water.json`.
+      Where there is none, the line has no `cp`. `1` stands for the first number that is free, and each path is quoted
+      for a POSIX shell.
+    - **The copy comes first**, and holds only what `cp` can read. So any error of `cp` stops the line before anything
+      has moved, that of a full disk included, and the High-water marks and the MCP door's state are where they were.
+    - The engine writes again what is left out: its own files, the Derived index, and a Scope's store, which it fetches;
   - in the git directory of another: `run it as <owner>`, or, where the owner is root, `work in a clone of your own`.
 - **Root repairs nothing in the clone of another account.** Root's command can meet damage there, a link in the place of
   a folder, or a log that is no regular file. Its `next` is then the usual line, after `have <owner> run this: `, the
@@ -672,25 +687,57 @@ setuid program of root's runs root's commands, whichever account started it.
     it is the whole of `refs` or `logs`, since git reads as refs what is left beside a folder of refs. Elsewhere, it is
     the topmost folder that is not the account's, or the file.
   - **The first answer is a copy.** Where there is a place, the command is `E-GIT`, `found` naming the first one and its
-    owner. `next` is: `while no other git runs in this clone: ( cd <git dir> && for p in <places>; do [ ! -e "$p.1.new"
-    ] && cp -RP "$p" "$p.1.new" && mv "$p" "$p.1" && mv "$p.1.new" "$p" || exit 1; done ), then run the command again`.
-    `<git dir>` is the one that the worktrees share, and each place is a path from it. `1` stands for the first number
-    that is free beside every place.
-  - **Why the copy comes first.** A disk that is full stops the line before anything has moved, and the clone is as it
-    was. Nothing is deleted: each object, branch and stash is in the copy, and in what stands aside. A commit made
-    between the copy of `refs` and its move would leave its branch, so no other git may run.
-  - **The last answer is a new clone**, where a copy is not enough: the account may not read a file or a folder that the
-    command needs or that the line would copy, as after a `git gc` of root's own under a umask of 077. It is also the
-    answer where the command must write in a folder of the working tree that belongs to another account and that it may
-    not write. A mint looks there too before it takes a number. The command is `E-GIT`, `found` naming the path and its
-    owner, and `next` is `save first what only this clone holds. Clone the repository again beside it, then from here:
-    GIT_ALTERNATE_OBJECT_DIRECTORIES=<new clone>/.git/objects git push <new clone> 'refs/heads/*:refs/heads/old/*',
-    adding 'stash@{<n>}:refs/heads/old/stash-<n>' for each stash. Copy your uncommitted files, then work in the new
-    clone`. The new clone lends the objects that the account may not read, so git can send the others. Nothing goes to
-    the remote.
-  - **What it leaves.** A `git gc` of root's own under such a umask packs the account's refs and commits where it cannot
-    read them, so it cannot save them either: root alone can give them back. No git of `tessr`'s does, since it drops
-    the bits of root's umask that take reading away.
+    owner. `next` is: `while no other git or tessr runs in this clone: ( cd <git dir> && for p in <places>; do [ ! -e
+    "$p.1.new" ] && cp -RP "$p" "$p.1.new" && mv "$p" "$p.1" && mv "$p.1.new" "$p" || exit 1; done ), then run the
+    command again`. `<git dir>` is the one that the worktrees share, and each place is a path from it. `1` stands for
+    the first number that is free beside every place.
+  - **Why the copy comes first.** A disk that is full stops the line before a folder has moved, and each path holds
+    what it held. Nothing is deleted: each object, branch and stash is in the copy, and in what stands aside. What another git
+    writes in `refs` between its copy and its move, or a `tessr` that grants a number there, would be left aside. So
+    neither may run.
+  - **A line that is killed between its two moves** leaves no `<place>`, but `<place>.1` and the whole copy,
+    `<place>.1.new`. Without `refs`, git says that there is no repository, and a `git init` would then show a clone
+    with no commit. Without `logs`, the stashes are gone from `git stash list`. So a command that finds the two names
+    and no `<place>` is `E-GIT`, `next` being `mv <place>.1.new <place>, then run the command again`, both by their
+    whole path. It looks for them where it looks for places. It also does before it makes a new `tessera/`, and before
+    it says that there is no repository, in the nearest folder above that holds a `.git`.
+  - **The last answer is a copy of the whole clone**, where a copy of the places is not enough: the account may not read
+    a file or a folder that the command needs or that the line would copy, as after a `git gc` of root's own under a
+    umask of 077. It is also the answer where the command must write in a folder of the working tree that belongs to
+    another account and that it may not write. A mint looks there too before it takes a number. The command is `E-GIT`,
+    `found` naming the path and its owner. `next` is `while no other git or tessr runs in this clone: cp -RP <clone>
+    <copy>. cp names each file that it may not read: go on without them. At any other error, delete <copy>, make room
+    and copy again. Then: git -C <copy> worktree repair. Then run the command again in <there>, and work no more in
+    <clone>`. Each path is quoted for a POSIX shell.
+    - `<clone>` is the folder whose `.git` is the git directory that the worktrees share, or that directory itself where
+      it has another name. For a submodule, it is the working tree of the outermost repository. For a folder of a linked
+      worktree, it is that worktree.
+    - `<copy>` is the first free name of `<clone>.1`, `<clone>.2` and so on or, where the account may not write beside
+      `<clone>`, of the same name in its `HOME`.
+    - `<there>` is the working tree of the command in `<copy>`. In a linked worktree that the copy does not hold, it is
+      that worktree itself, which `git worktree repair` has tied to `<copy>`.
+  - **What only the clone holds is carried**, since `cp` takes all that the account may read, and no list can miss one:
+    - branches, tags, notes, a detached `HEAD`, the stashes in their order, the reflogs, and what is staged;
+    - uncommitted and ignored files, and each submodule with its own commits;
+    - the configuration, the hooks and `info/exclude`;
+    - where the repository has no remote, its Ledgers, which are nowhere else;
+    - what lies under `tessera/`: the High-water marks, the next provisional number and the MCP door's state. The copy
+      draws a clone id of its own (section 2).
+  - **What `cp` leaves out is not lost in silence.** An object that the remote holds comes back by the `next` of
+    ADR-29.2.5, and a Ledger's view by the next fetch. `git restore` brings back a committed file of the working tree.
+    The rest is in `<clone>`, and its owner alone can read it.
+  - **No copy is offered where it would hide a loss.** Without `packed-refs`, git shows a clone with no commit, and one
+    with no remote would grant its numbers again. So the look also covers `HEAD`, `config`, `packed-refs`, `index`,
+    `logs/refs/stash` and the refs, those under `refs/remotes/` aside, and those under `refs/tessera/` where the clone
+    has a remote. Where the account may not read one, `next` is `commit nothing here, nor in a copy: <path> holds what
+    only this clone has, and only <owner> can read it. Once your account can read it, run the command again`. Git says
+    that there is no repository where it may not read `HEAD`, so `tessr` looks at the nearest folder above that holds a
+    `.git` before it says so.
+  - **What it leaves.** In a repository with no remote, `<clone>` and `<copy>` each hold the Ledgers, so numbers granted
+    in both would be granted twice: `next` says to work in one. A git directory made with `--separate-git-dir` is
+    copied without its working tree. A `git gc` of root's own under a umask of 077 packs the account's refs and commits
+    where it cannot read them, so root alone can give them back. No git of `tessr`'s does, since it drops the bits of
+    root's umask that take reading away.
 
 **Secrets.** The values can hold tokens. They go only to a peer that proved the key, over `127.0.0.1`. The engine writes
 none to its log, nor to a file that outlives the request. Git's text can hold one: the engine quotes it only to the
@@ -750,6 +797,12 @@ inferred.
   and a volume that belongs to root and that a group may write. Git already asks for a `safe.directory` there.
 - Folders of `objects/` and `refs/` moved one by one, then copied back. A line that stops between the two leaves the
   clone without them, and `refs/tessera.1` is read as refs.
+- A new clone as the last answer, into which the account pushes its branches and its stashes. Each kind of thing that
+  only the old clone holds needs its own command, and the list missed the Ledgers of a repository with no remote, which
+  has nothing to clone from. The index, the hooks and the ignored files have no command.
+- The copy of the whole clone put in its place by two moves, as for a folder. `cp` exits 1 for a file that it may not
+  read and for a full disk alike, so the line could not tell a whole copy from a part of one. It also takes the right to
+  write in the folder that holds the clone.
 - The whole of `objects/` copied: a second copy of every pack, where a few small folders are in the way.
 - `safe.directory` asked of git by `GIT_TEST_ASSUME_DIFFERENT_OWNER`: it is a variable of git's own tests. Or read by
   `tessr` in git's files: it would follow the includes and the places of each file as git does, and miss one.

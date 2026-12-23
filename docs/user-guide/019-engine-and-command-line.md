@@ -60,18 +60,25 @@ your own commands. Each way out below needs none of root's rights, and none dele
 
 - **While root's engine runs, and where it leaves a file in `.git/tessera/` that you may not open or write**, your
   commands are refused `E-ENGINE-UNREACHABLE`. The `next:` line says to wait until that engine has ended. Where a file
-  is in the way, it then sets `.git/tessera/` aside and copies back what you may read. `cp` ends with an error when it
-  skips a file: run your command again all the same. If `cp` names `high-water.json` or `doors.json`, your clone has
-  lost that file (UGD-15.13).
+  is in the way, it then copies what you may read of `.git/tessera/`, and puts the copy in its place. If the line does
+  not name `high-water.json` or `doors.json` though the folder holds it, your clone loses that file (UGD-15.13).
 - **Where root's git leaves a folder that you may not write in**, git says `insufficient permission for adding an object
   to repository database`, at one `git add` and not at another. `tessr mint`, `tessr system fetch` and the commit hook
   are refused `E-GIT`, and their `next:` line puts a copy of your own in the place of each such folder. Run it while no
-  other git runs in the clone, your editor's included. It keeps your commits, branches and stashes. What it set aside
-  stays beside, under a name that ends in `.1`: delete what you can of it when you like.
-- **Where you may not even read a file that root's git left**, a copy cannot help. The `next:` line then says how to
-  save what only your clone holds, before you work in a new one. Clone the repository again, beside it. From your old
-  clone, `git push` sends your branches and your stashes into the new clone, under `old/`, and nothing to the remote.
-  Copy your uncommitted files. If git still refuses because it may not read a file, only root can give you that file.
+  other git or `tessr` runs in the clone, your editor's included. It keeps your commits, branches and stashes. What it
+  set aside stays beside, under a name that ends in `.1`: delete what you can of it when you like.
+- **Where you may not even read a file that root's git left**, the `next:` line has you copy the whole clone, then work
+  in the copy. It holds all that you may read: your commits, branches, tags and stashes, your uncommitted and ignored
+  files, your hooks and settings. `git worktree repair` ties your linked worktrees to it. `cp` names each file that it
+  may not read. The next commands say how to fetch a missing object, and `git restore` brings back a committed file.
+- **Where a copy would hide a loss**, the `next:` line says to commit nothing. It names a file that says which branches
+  or which numbers your clone holds. Only the account that owns it can give it back to you.
+
+Do not go on in both the clone and its copy. In a repository with no remote, each would grant the same numbers.
+
+If one of these lines is stopped half-way, run your command again. A disk that is full stops it before it moves a folder
+away. If it was killed between its two moves, a folder is missing, and `git` can say that there is no repository. Do
+not run `git init`: `tessr` finds the copy, and its `next:` line gives the command that puts it in place.
 
 When a code starts with `E-ENGINE-`, your files are not at fault. Do what its `next:` line says. If the code comes
 back, run `tessr system engine status`, then `tessr system engine stop`: the next command starts a new one. After an
