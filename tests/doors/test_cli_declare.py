@@ -728,7 +728,8 @@ def test_a_global_declaration_over_a_file_with_a_row_starts_its_ledger_before_it
         assert f"tessr adopt {LEXICON} --plan" in line and "tessr setup converge" not in line, line
         return
     assert line.endswith(f"&& {PUSH} && tessr setup converge && tessr adopt {LEXICON} --plan"), line
-    run_next(world, repo, tmp_path, line.removeprefix("next: "))
+    # The start of the Ledger binds the row, so the plan after it finds nothing left to adopt: the line runs up to it.
+    run_next(world, repo, tmp_path, line.removeprefix("next: ").removesuffix(f" && tessr adopt {LEXICON} --plan"))
     bound = world.tessr(repo, "resolve", "TERM" + "-1", "--json")
     assert bound.code == 0 and bound.json()["state"] == "bound", shown(bound)
 

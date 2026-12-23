@@ -165,7 +165,7 @@ def test_the_next_of_a_declared_registry_names_the_convergence_only_before_a_fin
     started = world.tessr(repo, "draft", "start", env=shim(tmp_path))
     assert started.code == 0, shown(started)
     drafting = next_of()
-    assert "tessr setup converge" not in drafting and drafting.endswith('tessr mint notes "First"'), drafting
+    assert "tessr setup converge" not in drafting and drafting.removesuffix(" --provisional").endswith('tessr mint notes "First"'), drafting
 
 
 def test_the_next_of_a_declared_registry_stops_at_the_convergence_with_no_terminal(world, tmp_path):

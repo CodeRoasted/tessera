@@ -566,7 +566,7 @@ def test_a_drafting_tree_with_a_ledger_that_waits_names_the_validation_and_draft
     drafting(world, clone, policy, "adr")
     planned = world.tessr(clone, "sync", "--plan")
     assert unstarted(planned, "adr", then=owner_starts("adr", command=STOP_PLAN)) is None, planned.err + planned.out
-    refused = world.tessr(clone, "retire", "DOC-1", "--now", "--reason", "x")
+    refused = world.tessr(clone, "retire", "DOC-1", "--now", "--force", "--reason", "x")  # DOC-1 is bound
     assert refused.code == 1 and "error[E-DRAFT-SHARED]" in refused.err and "E-ALLOC-ABSENT" not in refused.err, refused.err
     line = refused.err.splitlines()[-1].removeprefix("  next: ")
     command = line[line.index("tessr retire DOC-1"):]

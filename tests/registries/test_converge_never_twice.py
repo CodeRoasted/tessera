@@ -221,6 +221,7 @@ def test_a_judgement_with_a_ledger_missing_passes_and_says_what_it_could_not_rea
         assert ok(world.tessr(clone, verb, "--json"), verb).json()["missing"] == entry, verb
     assert ok(world.tessr(clone, "resolve", "DOC-2", "--json"), "resolve").json()["state"] == "bound"
     write_lf(clone / "NOTES.md", "See DOC-3.\n")
+    world.git(clone, "add", "NOTES.md")
     checked = world.tessr(clone, "check", "--json")
     [error] = checked.json()["errors"]
     minted = world.tessr(clone, "mint", "adr", "x").err.splitlines()[-1].removeprefix("  next: ")

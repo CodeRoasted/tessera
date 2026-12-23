@@ -115,7 +115,7 @@ def test_a_stated_fetch_is_taken_once_a_fetch_of_tesseras_has_run_and_not_after_
         shown = world.tessr(clone, "check", "--tree", "default", "--fetched", "--verbose")
         payload = world.tessr(clone, "check", "--tree", "default", "--fetched", "--json")
         assert "fetched" in payload.json(), payload.out
-        return shown.code, "(stated fetched)" in shown.out + shown.err, payload.json()["fetched"], nexts(payload), shown
+        return shown.code, "stated fetched" in shown.out + shown.err, payload.json()["fetched"], nexts(payload), shown
 
     assert stated()[:4] == (2, False, None, [NEXT_FETCH]), "in a fresh clone"
     with offline(world, clone):

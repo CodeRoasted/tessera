@@ -1191,8 +1191,9 @@ class World:
             started = self._ran(owner, ("setup", "converge", *worded(keys)), None, None)
             if more := self._may_word(owner, started):
                 started = self._ran(owner, ("setup", "converge", *worded([*keys, *more])), None, None)
-        held = self.git(cwd, "ls-remote", "origin") if "origin" in refused.err + refused.out else \
-            self.git(cwd, "for-each-ref", "--format=%(refname)")
+        where = UNWORDED.search(refused.out + refused.err)[1]
+        held = self.git(cwd, "for-each-ref", "--format=%(refname)") if where == "this clone" else \
+            self.git(cwd, "ls-remote", where)
         assert all(f"refs/tessera/alloc/{key}" in held for key in keys), \
             f"the word of {keys} in {cwd}: {started.out}{started.err}"
         if before is not None:

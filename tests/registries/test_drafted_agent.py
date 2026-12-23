@@ -734,6 +734,7 @@ def test_ac479_a_registry_with_no_ledger_is_created_by_the_validation_alone(worl
     assert untouched(world, remote, a) == before
     converging = ok(world.tessr(a, "setup", "converge", "--plan"), "converge --plan prints as ever").out.splitlines()
     (created,) = [line for line in converging if line.startswith("would create ledger notes ")]
+    ok(world.tessr(a, "mint", "notes", "Drafted"), "a draft of notes, which the validation writes in")
     planned = ok(world.tessr(a, "draft", "stop", "--plan"), "the validation's plan").out.splitlines()
     assert created in planned, (created, planned)
     ok(world.tessr(a, "draft", "stop"), "the validation creates it")
