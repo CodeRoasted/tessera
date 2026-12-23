@@ -151,17 +151,25 @@ def test_a_clone_put_in_the_place_of_root_s_between_two_gits_of_one_command_runs
 
 def test_an_empty_scope_s_store_leads_no_git_of_root_s_to_the_clone(two):
     # refs: AC-draft-6aa761-1
-    """A green control on a tool that names the store in `GIT_DIR`. Git goes up from a folder that is no git directory: from an emptied store it would find the clone around it, and
-    fetch the Scope's refs there."""
+    """A green control on a tool that names the store in `GIT_DIR`. Git goes up from a folder that is no git directory:
+    from an emptied store it would find the clone around it, and fetch the Scope's refs there. A `git` on root's `PATH`
+    empties the store just before each git that starts in it, whatever `tessr` checked before."""
     clone = two.scoped(ROOT, shared_folder(two))
     store = clone / ".git/tessera" / next(path for path in two.stores(clone) if path.startswith("scopes"))
-    two.as_root("sh", "-c", f'rm -rf "{store}"/* && mkdir -p "{store}"')
+    emptied = two.open_log("emptied")
+    program = two.program("emptying/git", f'''case "$PWD $*" in *"{store}"*)
+    rm -rf "{store}"/*; echo "$*" >> "{emptied}";; esac
+exec "{two.git_program}" "$@"
+''')
     refs = ("for-each-ref", "--format=%(refname) %(objectname)")
     before = two.ok(ROOT, two.git_program, *refs, cwd=clone)
     config = two.as_root("cat", str(clone / ".git/config"))
+    env = two.environment(ROOT, PATH=f"{program.parent}:{two.path}")
     for argv in (("check",), ("system", "fetch")):
-        two.tessr(ROOT, clone, *argv)
-    assert two.ok(ROOT, two.git_program, *refs, cwd=clone) == before, "a git of a Scope wrote its refs in the clone"
+        two.tessr(ROOT, clone, *argv, env=env)
+    assert lines(emptied), "the premise: a git that starts in an emptied store"
+    after = two.ok(ROOT, two.git_program, *refs, cwd=clone)
+    assert after == before, f"a git of a Scope wrote its refs in the clone:\n{before}\n{after}"
     assert two.as_root("cat", str(clone / ".git/config")) == config
 
 
