@@ -95,7 +95,7 @@ counter_start = 1
 
 [registries.{key}.storage]
 kind = "file"
-path = "docs/{key}.md"
+path = "docs/rows/{key}.md"
 
 [registries.{key}.rows]
 on = "table"
@@ -310,7 +310,7 @@ def tree(secret: Secret, longer: bool, all_cases: list[Case]) -> dict[str, str]:
     for case in all_cases:
         out.update(case.files(secret))
     for header in HEADERS:
-        out[f"docs/{header.key}.md"] = header.text(secret)
+        out[f"docs/rows/{header.key}.md"] = header.text(secret)
     return out
 
 
@@ -342,7 +342,7 @@ def declared(box: Sandbox, tables: list[tuple[str, str]]) -> Path:
     box.write(clone / "docs/lexicon.md", LEXICON)
     box.write(clone / SHARED, "# Log\n")
     for key, _ in tables:
-        box.write(clone / f"docs/{key}.md", "# Rows\n\n| Id | Row | See |\n|---|---|---|\n")
+        box.write(clone / f"docs/rows/{key}.md", "# Rows\n\n| Id | Row | See |\n|---|---|---|\n")
     box.commit_all(clone, "Declare Tessera registries")
     box.push(clone)
     box.tessr(clone, "init")
@@ -364,7 +364,7 @@ def built(box: Sandbox, all_cases: list[Case]) -> Path:
     clone = declared(box, [(header.key, header.key.upper()) for header in HEADERS])
     for path, text in tree(A, False, all_cases).items():
         box.write(clone / path, text)
-    granted(box, clone, [f"docs/{header.key}.md" for header in HEADERS])
+    granted(box, clone, [f"docs/rows/{header.key}.md" for header in HEADERS])
     for case in all_cases:
         if case.ended is not None:
             after = ("--by", f"ADR-{case.number}") if case.copy == "successor" else ("--force",)
@@ -383,11 +383,11 @@ def small_repository(box: Sandbox) -> Path:
     clone = declared(box, [("row", "ROW")])
     for path, text in {**{f"docs/adr/ADR-{number:03}.md": f"# ADR-{number} — Entry {number}\n" for number in range(1, 5)},
                        SHARED: "# Log\n\n## LOG-1 — One\n\n## LOG-2 — Two\n\n## LOG-3 — Three\n",
-                       "docs/row.md": SMALL_ROW.format(header="See"),
+                       "docs/rows/row.md": SMALL_ROW.format(header="See"),
                        A.path: f"# {A.address} — Acquire Initech\n",
                        B.path: f"# {B.address} — Close the Lisbon office\n"}.items():
         box.write(clone / path, text)
-    granted(box, clone, ["docs/row.md"])
+    granted(box, clone, ["docs/rows/row.md"])
     box.tessr(clone, "retire", "--now", "ADR-4", "--by", "ADR-2", "--reason", "it ended")
     box.tessr(clone, "system", "fetch")
     return clone

@@ -50,6 +50,7 @@ def test_what_a_view_withholds_changes_no_byte_of_its_file_wherever_a_shown_entr
                                                                                              history):
     # refs: ADR-30.2.5, AC-569
     seed, all_cases, graphs = generated
+    assert [graph["verdict"]["exit"] for graph in graphs] == [0, 0], [graph["verdict"] for graph in graphs]
     found = verdict(graphs, all_cases, dangling, history)
     assert 0 < found.refused < found.judged, (f"seed {seed}", found)
     assert not found.failures, (
@@ -60,8 +61,8 @@ def test_what_a_view_withholds_changes_no_byte_of_its_file_wherever_a_shown_entr
 
 # -- the smallest cases -------------------------------------------------------------------------------------------
 
-ADR_2, ADR_3, ADR_4, ROWS, LOG = (f"docs/{name}.md" for name in ("adr/ADR-002", "adr/ADR-003", "adr/ADR-004", "row",
-                                                                 "log"))
+ADR_2, ADR_3, ADR_4, ROWS, LOG = (f"docs/{name}.md" for name in ("adr/ADR-002", "adr/ADR-003", "adr/ADR-004",
+                                                                 "rows/row", "log"))
 LINK = "[the plan](../priv/{file})"
 
 
@@ -90,7 +91,7 @@ SMALLEST = (
           {ADR_2: f"# ADR-2 — See {LINK}\n"}, ("remove", "redact")),
     Small("a link in a setext title", {ADR_2: f"ADR-2 — See {LINK}\n===\n"}, ("remove", "redact")),
     Small("a link in the header of a shown row's table",
-          {ROWS: SMALL_ROW.format(header="See [the plan](priv/{file})")}, ("block", "remove", "redact")),
+          {ROWS: SMALL_ROW.format(header=f"See {LINK}")}, ("block", "remove", "redact")),
     Small("an autolink", {ADR_2: f"# ADR-2 — Two\n\n<{HOST}{{path}}>\n"}, POLICIES),
     Small("a url link in a table row between two backticks",
           {ADR_2: f"# ADR-2 — Two\n\n| a | b | c |\n|---|---|---|\n| ` | [x]({HOST}{{path}}) | ` |\n"}, POLICIES),

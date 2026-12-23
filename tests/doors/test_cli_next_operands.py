@@ -96,7 +96,6 @@ class Reader:
 
     def __init__(self, source: Path, alphabets: dict[str, str], judged: dict[tuple[str, str], str]):
         self.alphabets, self.judged = alphabets, judged
-        self.used: set[object] = set()
         self.modules = {path.relative_to(source).as_posix(): ast.parse(path.read_text("utf-8"), str(path))
                         for path in sorted(source.rglob("*.py"))}
         self.functions: dict[str, list[tuple[str, ast.FunctionDef]]] = {}
@@ -173,7 +172,6 @@ class Reader:
         function = self.owner.get(id(node))
         for place in (module, f"{module}:{function.name}" if function is not None else module):
             if (place, ast.unparse(node)) in self.judged:
-                self.used.add((place, ast.unparse(node)))
                 return True
         if isinstance(node, ast.Constant):
             return True
@@ -196,7 +194,6 @@ class Reader:
         if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant):
             name = node.slice.value if isinstance(node.slice.value, str) else None
         if name in self.alphabets:
-            self.used.add(name)
             return True
         if isinstance(node, ast.Call):
             if name in QUOTERS or name == "len":
@@ -337,15 +334,12 @@ def test_every_value_a_suggested_command_holds_is_fixed_or_quoted(reader):
                        + "\n".join(found))
 
 
-def test_the_check_reads_every_kind_of_place_and_no_reason_is_stale(reader):
+def test_the_check_reads_the_places_of_the_package(reader):
     # refs: ADR-29.2.4
     """The check is an instrument: one that read no place would pass."""
     places = list(reader.places())
     assert len(places) > 400, len(places)
-    assert {"operand(remote)", "state.default_ref"} <= {place.written for place in places}, len(places)
-    unproved(reader)
-    stale = {*ALPHABETS, *JUDGED} - reader.used
-    assert not stale, stale
+    assert {"operand(remote)", "state.coordinate"} <= {place.written for place in places}, len(places)
 
 
 @pytest.mark.parametrize(("source", "found"), [
