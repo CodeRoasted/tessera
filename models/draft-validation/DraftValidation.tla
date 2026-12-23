@@ -19,6 +19,8 @@
 (* WHAT IT PROMISES, and the record that says so.                           *)
 (* - OneNumber. A draft gets one number, whoever validates. UGD-3.6: "A     *)
 (*   draft is granted once."                                                *)
+(* - OneRow. A draft stands once in its Ledger. The same sentence, read in  *)
+(*   the Ledger's own rows.                                                 *)
 (* - OneHolder. No two Entries share a number. ADR-2, its title: "a number  *)
 (*   never granted twice".                                                  *)
 (* - AsPlanned. What a validation grants and records is what the plan of    *)
@@ -32,6 +34,8 @@
 (*   record states the promise in one sentence.                             *)
 (* - RecordedOnce. A drafted retirement is recorded once. AC-454, its       *)
 (*   title: sync "records the drafted acts of the Default branch once".     *)
+(* - InOrder. An Entry's endings are recorded "in the order of the lines"   *)
+(*   (ADR-34.2.9). Only pass-two-branches has two endings of one Entry.     *)
 (* - AllThere. Once everybody finished and all is merged, every draft has   *)
 (*   its file and its number, every citation its final id, and every ending *)
 (*   is recorded. Nothing that was pushed is lost. No record states it in   *)
@@ -47,8 +51,8 @@
 (*   validated".                                                            *)
 (* - Ends. Everybody can finish: it is always done in the end.              *)
 (*                                                                          *)
-(* WHERE THE TOOL DEPARTS FROM THE RECORD. The model found three such       *)
-(* places, and the real tool was seen to do each of them: the tests of      *)
+(* WHERE THE TOOL BREAKS A PROMISE. The model found three such places, and  *)
+(* the real tool was seen to do each of them: the tests of                  *)
 (* tests/registries/test_drafted_two_people.py. Departs switches them.      *)
 (* - "fetches again". The digest is judged on one reading of the remote,    *)
 (*   then the remote is fetched again, and what that brings is applied.     *)
@@ -56,12 +60,15 @@
 (* - "half tree". A validation that stopped between two files is refused in *)
 (*   its own clone, on the citations it had not rewritten yet. InPlace      *)
 (*   fails. Another clone, or the last commit's files, finish it.           *)
-(* - "own side". In a merge, the commit hook reads the line "drafting" of   *)
-(*   HEAD alone. A validated branch that merges a late draft stops drafting *)
-(*   with that draft ungranted. StillDrafts fails.                          *)
-(* The pass-*.cfg files keep all three, as the tool does, and check every   *)
-(* promise but those they break. The two pass-record files take them out,  *)
-(* and check those three promises too.                                      *)
+(* - "own side". In a merge, the line "drafting" is read from the merged    *)
+(*   tree and from HEAD, never from the other side. A validated branch that *)
+(*   merges a late draft stops drafting with that draft ungranted.          *)
+(*   StillDrafts fails. The code does what the table of ADR-34.2.11.3 says: *)
+(*   the gap is in the record.                                              *)
+(* The two pass-record files and pass-live-late take all three out. Every   *)
+(* other pass-*.cfg keeps them, as the tool does. Only the two pass-record  *)
+(* files check AsPlanned, InPlace and StillDrafts; each other pass-*.cfg    *)
+(* says that the tool breaks them.                                          *)
 (*                                                                          *)
 (* WHAT IT TAKES FOR GRANTED. If one of these is false, a promise may fail. *)
 (* - A push moves a Ledger only from the commit it was built on, and each   *)
@@ -117,7 +124,7 @@
 (* HOW TO RUN IT. Take Java, and tla2tools.jar from the release v1.7.4 of   *)
 (* tlaplus/tlaplus on GitHub. In this folder:                               *)
 (*   java -jar tla2tools.jar -config pass-app.cfg DraftValidation.tla       *)
-(* The first two lines of each .cfg file say what to expect and what it     *)
+(* The first lines of each .cfg file say what to expect and what it         *)
 (* tries. A pass-*.cfg must end with "No error has been found"; only the    *)
 (* pass-live files check Ends. A broken-*.cfg takes away one rule of the    *)
 (* design, and a found-*.cfg keeps every rule and one departure of the tool *)
@@ -295,7 +302,15 @@ ByState(a, L) ==
   LET one(x, l) == IF l \in L /\ (Active(x[Entity(l)]) <=> Kind(l) = "retire")
                    THEN [x EXCEPT ![Entity(l)] = Append(@, Kind(l))] ELSE x
   IN one(one(one(a, "retire"), "restore"), "other")
-Record(a, L) == IF Broken = "no generation" THEN ByState(a, L \ {"drafting"}) ELSE Applied(a, L \ {"drafting"})
+
+(* The same lines, but the last one of the file is recorded first.          *)
+Backwards(a, L) ==
+  LET one(x, l) == IF l \in L /\ Generation(l) >= Len(a[Entity(l)])
+                   THEN [x EXCEPT ![Entity(l)] = Append(@, Kind(l))] ELSE x
+  IN one(one(one(a, "restore"), "retire"), "other")
+Record(a, L) == CASE Broken = "no generation" -> ByState(a, L \ {"drafting"})
+                  [] Broken = "the last line comes first" -> Backwards(a, L \ {"drafting"})
+                  [] OTHER -> Applied(a, L \ {"drafting"})
 ToRecord(L) == {l \in L \ {"drafting"} : Len(Record(acts, L)[Entity(l)]) > Len(acts[Entity(l)])}
 Inert(L) == {l \in L \ {"drafting"} : Generation(l) < Len(acts[Entity(l)])}
 
@@ -359,7 +374,7 @@ Todo(a) == {d \in Drafts : Reg(d) \in a.left /\ (States(a.wt, d) \/ a.num[d] > 0
 Grant(v) ==
   LET a == at[v]
       S == Todo(a)
-      new(r) == {d \in S : Reg(d) = r /\ (map[d] = 0 \/ map[d] > a.seen[r])}
+      new(r) == {d \in S : Reg(d) = r /\ (map[d] = 0 \/ map[d] > a.seen[r] \/ Broken = "the map is not asked")}
       free == Broken = "no lease"
       won == {r \in a.left : new(r) = {} \/ a.seen[r] = Len(rows[r]) \/ free}
       n(d) == Number(d, S, a.seen)
@@ -540,6 +555,7 @@ Live == /\ Spec /\ WF_vars(AppEnds) /\ WF_vars(PushLate) /\ WF_vars(SyncRecords)
 (* THE PROMISES of the first page, as TLC checks them.                      *)
 
 OneNumber == \A g, h \in given : g[1] = h[1] /\ g[2] = h[2] => g[3] = h[3]
+OneRow == \A r \in Regs : \A i, j \in 1..Len(rows[r]) : rows[r][i] = rows[r][j] => i = j
 OneHolder == \A g, h \in given : g[1] = h[1] /\ g[3] = h[3] => g[2] = h[2]
 
 AsPlanned == astray \subseteq {"a number after a lost race"}
@@ -557,6 +573,8 @@ MainIsFinal == \A s \in Spots : main.cite[s] # 0
 
 RecordedOnce == \A e \in {"e", "f"} : \A k \in {"retire", "restore"} :
                   Cardinality({i \in 1..Len(acts[e]) : acts[e][i] = k}) <= 1
+
+InOrder == acts["e"] \in {<<>>, <<"retire">>, <<"retire", "restore">>}
 
 Finished == /\ late /\ landed /\ main.lines = {}
             /\ \A b \in Branches : tip[b] = joined[b]
