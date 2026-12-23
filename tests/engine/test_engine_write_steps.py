@@ -10,6 +10,7 @@ import errno
 import json
 import os
 import re
+import stat
 from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
@@ -47,9 +48,21 @@ path = "docs/log.md"
 [registries.log.rows]
 on = "heading"
 level = 2
+
+[global]
+key = "words"
+files = ["docs/words.md"]
+prefix = "WORD"
+title = "Words"
+
+[global.rows]
+on = "table"
+column = "Name"
+aliases = "Aliases"
 """, "docs/dec", 3)
 WORDS = "".join(f"Line {number} of the user's own words, which no command may lose.\n" for number in range(620))
 LOG = f"# Log\n\n{WORDS}"
+NAMES = f"# Words\n\n{WORDS}\n| Name | Aliases |\n|---|---|\n"
 
 FAULT_ENV = "TESSR_TEST_WRITE_FAULT"
 FAULT_SHIM = APPEND + """
@@ -207,7 +220,7 @@ def clone(world, shim) -> Callable[..., Clone]:
             world.commit_all(path, "documents")
             return Clone(world, path, shim)
         path = local_repo_with(world, {"docs/dec/DEC-001.md": "# DEC-1 — First\n\nText.\n", "docs/log.md": LOG,
-                                       "notes.md": f"# Notes\n\n{WORDS}"}, REGISTRIES, name, adopt=("docs/dec",))
+                                       "docs/words.md": NAMES, "notes.md": f"# Notes\n\n{WORDS}"}, REGISTRIES, name, adopt=("docs/dec",))
         (path / "notes.md").write_bytes(f"# Notes\n\nSee DEC-001, an edit no commit holds.\n\n{WORDS}".encode("utf-8"))
         world.tessr(path, "system", "engine", "stop")
         return Clone(world, path, shim)
@@ -232,6 +245,7 @@ COMMANDS = {
     "fix": Command(("fix",), "notes.md"),
     "mint-row": Command(("mint", "log", "Hello"), "docs/log.md", granted="LOG-1"),
     "mint-file": Command(("mint", "dec", "Second"), "docs/dec/DEC-002.md", granted="DEC-2"),
+    "mint-name": Command(("mint", "words", "Ledger"), "docs/words.md", granted="WORD-1"),
     "draft-file": Command(("mint", "dec", "Second", "--provisional"), "docs/dec/DEC-draft-*.md"),
     "draft-row": Command(("mint", "log", "Hello", "--provisional"), "docs/log.md"),
     "move": Command(("registry", "move", "dec", "--path", "docs/decisions"), ".tessera/registries.toml"),
@@ -365,3 +379,14 @@ def test_an_engine_whose_endpoint_could_not_be_written_leaves_none_and_the_next_
         assert not endpoint.exists()
     assert one.temporaries() == []
     one.ready("status")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows keeps no such mode")
+@pytest.mark.parametrize("mode", [0o600, 0o755, 0o444])
+def test_a_rewritten_document_keeps_its_mode(clone, mode):
+    one = clone()
+    notes = one.path / "notes.md"
+    notes.chmod(mode)
+    one.ready("fix")
+    assert b"See DEC-1," in notes.read_bytes()
+    assert stat.S_IMODE(notes.stat().st_mode) == mode
