@@ -484,6 +484,11 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
     docs/adr/other.md` gives back the two files of `main`. Its `tessr retire ADR-6 --by ADR-5` leaves `ADR-5` at
     `docs/adr/old.md`. After either, `check` finds nothing.
   - With an unregistered file beside them, or in a Temporary Registry, the `next:` is that `git mv` alone.
+  - Landed on `main` with no check, by a fast-forward, a merge or a squash, `ADR-5` gets the same choice. After the `git
+    mv`, the `next:` of `ADR-6`, in `check` and in `resolve`, opens with `to restore it: put docs/adr/other.md back` and
+    holds no `git checkout`. With the file taken from the commit before the rename, `check` finds nothing, and each id
+    resolves to its own document. Where `main` holds one text at both paths and `other.md` alone is deleted, the `next:`
+    keeps its `git checkout main -- docs/adr/other.md`.
 - **Equal texts.** `main` holds one text at `old.md` and at `other.md`. One of them filled in, or both, and that text
   written at `third.md`: `next: tessr adopt docs/adr/third.md --plan`. `ADR-7` bound at `docs/adr/last.md`, both files
   moved to new names and `last.md` moved to `old.md`: `ADR-7` and both new files get `next: git mv docs/adr/old.md
