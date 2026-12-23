@@ -326,7 +326,7 @@ reaches the agent after the bytes are written; the same rule applied before the 
 - AC-592 — Under enforce new, each cap but section_max_bytes judges an old Entry against the larger of the cap and its size at the baseline
 - AC-593 — Schema 15 is schema 14 with the ratchet and with section_max_bytes counting each heading's own text, and a repository at schema 14 bumps once no Entry exceeds what schema 15 allows
 - AC-594 — A draft is held to its Registry's caps as a new Entry, never to a size at the baseline
-- AC-595 — A configuration that declares no cap is judged as the build before the byte caps judged it, with the same git processes
+- AC-595 — A configuration that declares no cap is judged as the build before the byte caps judged it, with no git process more
 - AC-596 — With no cap declared, each timed row of the build with the byte caps stays within 3 % of the build before them
 - AC-597 — section_max_bytes caps each heading's own text, up to the next heading of any level
 - AC-598 — Under enforce new, an old text over section_max_bytes passes only while it is unchanged

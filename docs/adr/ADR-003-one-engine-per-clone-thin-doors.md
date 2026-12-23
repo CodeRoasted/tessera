@@ -467,9 +467,10 @@ wrong.
   the ledgers. No file holds them.
 - **Files have one writer at a time.** The serial queue orders the writers of the clone, and one lock those of a Scope's
   store (ADR-33.2.3), whatever their environments: with a lock for each, two `git fetch` would write one store at once.
-  A command can wait there for its turn, one that must fetch behind another's fetch for example. Then it
-  reads the files as they stand, and does its own work if any is left: an MCP door that finds the ledgers there fetches
-  nothing. One that has nothing to write or to fetch does not wait there.
+  A command can wait there for its turn, one that must fetch behind another's fetch for example. Then it reads the files
+  as they stand, and does its own work if any is left: an MCP door that finds the ledgers there fetches nothing. One
+  that has nothing to write or to fetch does not wait there. Nor does the fetch of an object that a store lacks, nor the
+  writing of an object view (ADR-29.2.5): each adds whole files, and changes none that is there.
 - **Work that no command waits for** has the environment of what it serves: an early refresh and the audit that of their
   state (AC-draft-7f91a5-1), the cold build and the session's fetch that of the request that asked for them, a start
   that carries the session's request included (ADR-22.2.5).
@@ -541,11 +542,17 @@ setuid program of root's runs root's commands, whichever account started it.
   command holds them. It starts git in the working tree, in a Scope's store or in an object view (ADR-29.2.5), with
   `GIT_CEILING_DIRECTORIES` naming the folder above, or git would go up from an empty store to the clone. So git checks
   the owner at each call, those of the audit and of an early refresh included, whatever stands at the path by then.
+  - In an object view, git checks the owner of the view, not of the objects. So `GIT_OBJECT_DIRECTORY` names them by a
+    path from the view's folder, such as `../../../objects`. By a path from the root of the disk, a clone put in the
+    place of root's while git runs would give its own bytes for an id, and a record would keep them.
   - Where root's command holds `GIT_DIR`, `GIT_WORK_TREE` or both, they must tie the working tree to the git directory
     that git finds from it. Otherwise it fails `E-ENGINE-UNREACHABLE`, `next` being `unset GIT_DIR and GIT_WORK_TREE,
     and run it in the clone's working tree`.
   - **What it costs.** Root's `safe.directory` must also name each Scope's store that another account made. Where the
     file system gives root's files to another account, git refuses the views, and `tessr` does not serve root.
+- **In a clone of another account, that account can read what root's `tessr` leaves.** There, `tessr` and its git have
+  root's umask without the bits that take reading away: 022 for 027 and for 077. Otherwise git lists none of the refs in
+  a folder that root made, and exits 0, and the account cannot replace a pack that root fetched.
 - **Root's `tessr` writes in the clone that it opened.** The engine, a client and a door each open the git directory
   once, with the one that a linked worktree shares, and the engine opens the working tree of each command. Each file of
   the clone that they create, replace or delete is named from that open folder, never by a path from the root of the
@@ -584,7 +591,8 @@ setuid program of root's runs root's commands, whichever account started it.
     leads that git to the other clone. In the place of a Scope's store, its fetch then moves the refs under
     `refs/tessera/` there and prunes objects that no ref reaches. A document is read by its path. So where the clone is
     replaced while a command runs, a link in the place of a folder of documents can lead that command to a file that
-    root alone may read. Its headings and its citations then go into records that the account can read.
+    root alone may read. Its headings and its citations then go into records that the account can read. A `next` that
+    root runs goes by path, as does each command that root types there.
 - **A knowledge folder has no git, and the same rules.** Its engine's files lie in the cache folder that the command's
   environment names (ADR-30.2.7), which is the account's where root holds the account's `HOME`. So for root,
   `tessera/kb/<id>/` in that cache folder stands for `.git/tessera/` in the rules above. The cache folder must be root's
@@ -595,9 +603,9 @@ setuid program of root's runs root's commands, whichever account started it.
   command fails `E-ENGINE-UNREACHABLE` at once. The account is the owner of the file that the command read, and not of
   what stands at its path before or after. The command sends that engine nothing, and does not stop it. With the lock
   free, the command starts its own engine, which replaces the file. What the account may not open or write under
-  `$GIT_DIR/tessera/` is refused the same way, as soon as a command meets it. What git left elsewhere for another
-  account, such as an object, git refuses itself (`E-GIT`). `found` names the other account, by its number where it has
-  no name.
+  `$GIT_DIR/tessera/` is refused the same way, as soon as a command meets it. Elsewhere in the git directory, a file
+  that the system denies the account, such as an object that root's own `git` left, is `E-GIT`, and `next` asks for a
+  new clone (ADR-29.2.5). `found` names the other account, by its number where it has no name.
 - **No `next` asks anyone to act as root.** The account can write the program `tessr` and the files of the clone, so
   root would run, or give away, what any process of the account had put there. `next` is:
   - in a git directory of the caller's own, where the lock is held: `run the command again once that engine has ended,
@@ -632,9 +640,8 @@ its host for one by name: it sends `PATH`, `HOME`, `XDG_CONFIG_HOME`, `GIT_CONFI
   another.
 - What a process inherits beside its variables: an engine started in a sandbox that has no network cannot push for a
   command outside it. Nor does the Python that runs the engine count, between two installs of one build.
-- `GIT_COMMON_DIR`, `GIT_OBJECT_DIRECTORY` and `GIT_ALTERNATE_OBJECT_DIRECTORIES`. The engine finds once where git keeps
-  its files, and what is declared stays true of its id. So a command can be answered from an object that git, alone,
-  would say is missing.
+- `GIT_COMMON_DIR`, `GIT_OBJECT_DIRECTORY` and `GIT_ALTERNATE_OBJECT_DIRECTORIES`. What is declared stays true of its
+  id. So a command that holds one of them can be answered from an object that git, alone, would say is missing.
 - Time. A command can wait behind another's work, and a fetch whose time passes in the queue or at a Scope's lock then
   fails.
 - Any program that git starts and that reads the author's date, or one of the variables that the client leaves out: a
