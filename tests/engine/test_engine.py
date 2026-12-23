@@ -17,7 +17,7 @@ import pytest
 from support.builds import (CLI_MODULES, CLIENT_MODULES, HELP_MODULES, build_environments, build_of, engine_stopped,
                             loaded_modules, version_bumped)
 from support.serving import STUB_CLONE, credential, local_clone, run_engine, stop_engine
-from support.world import clone_of, path_first, shortened_client_waits, write_sitecustomize
+from support.world import WAIT_SECONDS, clone_of, path_first, shortened_client_waits, write_sitecustomize
 from tessr.doors.client import START_INTERVAL_SECONDS, START_TIMEOUT_SECONDS
 from tessr.foundation.lock import held
 from tessr.foundation.notes import UNREACHABLE, absent_output
@@ -579,6 +579,51 @@ if "tessr.engine.engine" in sys.orig_argv:
 module is imported, so before it takes the lock; every other process starts as it would."""
 
 
+SLOW_START = """
+import sys, time
+if "tessr.engine.engine" in sys.orig_argv:
+    time.sleep(3)
+"""
+"""A `sitecustomize` that holds each engine's start past `STARTS_APART_SECONDS`, before it takes the lock."""
+STARTS_APART_SECONDS = 2.0
+"""The least time between two engine starts of one client (ADR-3.2)."""
+_SERVING = re.compile(r"\S+ tessr engine (\d+): serving at most \d+ connections? "
+                      r"\(descriptor budget \d+, \d+ workers? for \d+ CPUs?\)")
+_GITS = re.compile(r"\S+ tessr engine \d+: git is .+ for a remote subcommand and .+ for a clone subcommand")
+_LOST_THE_LOCK = re.compile(r"\S+ tessr engine: another engine already serves this clone")
+
+
+def _served_by_one(world, repo: Path, log: str, env: dict[str, str]) -> int:
+    """`tessr status` run in `repo`, no engine running and its engine log holding `log`: it exits 0 and leaves one
+    engine, whose lines the log gains, and one line for each start that lost the lock to it. Their count, which the
+    client's rule bounds: it starts one engine every `STARTS_APART_SECONDS` at most (ADR-3.2), so a command that
+    took less than one interval has none. The log is read once the starts that lost have exited."""
+    began = time.monotonic()
+    valid = subprocess.run([sys.executable, "-m", "tessr", "status"], cwd=repo, env=env,
+                           capture_output=True, encoding="utf-8", timeout=30)
+    elapsed = time.monotonic() - began
+    world.clones.append(repo)
+    assert valid.returncode == 0, (valid.returncode, valid.stderr)
+    until = time.monotonic() + WAIT_SECONDS
+    while len(running := _engines_of(repo)) > 1 and time.monotonic() < until:
+        time.sleep(0.1)
+    assert len(running) == 1, f"a valid start left {running}, expected exactly one engine"
+    after = (repo / ".git/tessera/engine.log").read_text("utf-8", "replace")
+    assert after.startswith(log), "the valid start rewrote the engine log"
+    written = after[len(log):].splitlines()
+    lost = [line for line in written if _LOST_THE_LOCK.fullmatch(line)]
+    told = [line for line in written if line not in lost]
+    git_lines = 1 if os.name == "nt" else 0
+    assert len(told) == 1 + git_lines and _SERVING.fullmatch(told[0]) and all(map(_GITS.fullmatch, told[1:])), (
+        f"the valid start logged other lines than the one saying how many connections it serves, then, on Windows, "
+        f"the one naming the gits it starts, and those of the starts that lost the lock: {written}")
+    assert int(_SERVING.fullmatch(told[0])[1]) == endpoint(repo)["pid"], (told[0], endpoint(repo))
+    assert len(lost) <= elapsed // STARTS_APART_SECONDS, (
+        f"{len(lost)} starts lost the lock in a command of {elapsed:.2f} s, whose client starts one engine every "
+        f"{STARTS_APART_SECONDS:g} s at most: {written}")
+    return len(lost)
+
+
 def test_ac183_an_engine_that_dies_at_every_start_ends_the_wait(world):
     """The log is counted once no engine of the clone runs: an engine the client started in its last 2 s may still be
     dying when the client exits, its failure not yet written; once it has exited, every start's failure is."""
@@ -612,21 +657,18 @@ def test_ac183_an_engine_that_dies_at_every_start_ends_the_wait(world):
     log = (repo / ".git/tessera/engine.log").read_text("utf-8", "replace")
     assert log.count("Traceback") == starts, f"engine.log holds {log.count('Traceback')} start failures, " \
                                              f"the error names {starts} starts:\n{log}"
-    valid = subprocess.run([sys.executable, "-m", "tessr", "status"], cwd=repo, env=world.env,
-                           capture_output=True, encoding="utf-8", timeout=30)
-    world.clones.append(repo)
-    assert valid.returncode == 0, (valid.returncode, valid.stderr)
-    assert len(_engines_of(repo)) == 1, f"a valid start left {_engines_of(repo)}, expected exactly one engine"
-    after = (repo / ".git/tessera/engine.log").read_text("utf-8", "replace")
-    assert after.startswith(log), "the valid start rewrote the engine log"
-    written = after[len(log):].splitlines()
-    git_lines = 1 if os.name == "nt" else 0
-    assert len(written) == 1 + git_lines and re.fullmatch(
-        r"\S+ tessr engine \d+: serving at most \d+ connections? \(descriptor budget \d+, \d+ workers? for \d+ CPUs?\)",
-        written[0]) and all(re.fullmatch(r"\S+ tessr engine \d+: git is .+ for a remote subcommand and .+ for a clone "
-                                         r"subcommand", line) for line in written[1:]), (
-        f"the valid start logged other lines than the one saying how many connections it serves, then, on Windows, "
-        f"the one naming the gits it starts: {written}")
+    _served_by_one(world, repo, log, world.env)
+
+
+def test_ac183_a_start_slower_than_the_interval_leaves_one_engine_and_a_start_that_lost(world):
+    """Every start held past the client's 2 s interval before it takes the lock: the client starts another (ADR-3.2),
+    one engine takes the lock and serves the command, and the other start exits."""
+    repo = world.clone(world.seeded_remote(), "clone")
+    shim = world.root / "slow-start"
+    shim.mkdir()
+    write_sitecustomize(shim, SLOW_START)
+    assert _served_by_one(world, repo, "", {**world.env, "PYTHONPATH": path_first(shim, world.env["PYTHONPATH"])}) >= 1, \
+        "no second start in a start held past the interval: this test proves nothing"
 
 
 UNREADABLE_SETTINGS = [("TESSR_ENGINE_IDLE_SECONDS", value, "a number of seconds greater than 0", "600")
