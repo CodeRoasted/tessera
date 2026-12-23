@@ -916,7 +916,8 @@ def test_a_clone_that_did_not_give_the_number_gets_the_choice_of_a_pending_entry
 def test_after_the_reset_that_joins_both_histories_the_validation_gives_its_draft_a_new_number(world):
     # refs: AC-draft-32b49e-1
     """The Ledger was rewound to counter 4, below the DOC-5 `a` gave; `a` lands it between a validation's fetch and its
-    push, then resets the Ledger, which joins the two histories."""
+    push, then resets the Ledger, which joins the two histories. DOC-5, given in both to two documents, is released
+    (RUL-53): neither holds it."""
     remote, a = intact(world)
     kept = world.git(remote, "rev-parse", ADR)
     assert mint(world, a, "Five") == ["DOC-5"]
@@ -941,7 +942,8 @@ def test_after_the_reset_that_joins_both_histories_the_validation_gives_its_draf
     ok(world.tessr(fresh, *validation()), "the validation, again")
     given = [path.name for path in (fresh / "docs/adr").glob("*drafted.md")]
     assert len(given) == 1 and re.fullmatch(r"\d{3}-drafted\.md", given[0]) and int(given[0][:3]) > 5, given
-    assert "005-five.md" in ok(world.tessr(a, "resolve", "DOC-5"), "DOC-5").out
+    released = world.tessr(a, "resolve", "DOC-5")
+    assert released.code == 1 and "error[E-RESOLVE-RELEASED]" in released.err, released.out + released.err
 
 
 def test_after_a_refused_mint_the_relink_and_a_mint_give_the_next_number(world):

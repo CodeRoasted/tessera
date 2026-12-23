@@ -323,12 +323,14 @@ def test_ac130_a_mark_this_clone_cannot_place_is_dropped_up_to_its_purged_counte
     ADR-13.2, *A stale mark is judged by its counter*, rule 1). A mark above it names numbers the floor does not hold (rule 3):
     refused `E-ALLOC-REGRESSION` on every fetch, the mark kept, its message naming the floor and both counters, its
     `next:` the purge that raises the floor, and no line pushing the purged Ledger back. A mark of another Registry
-    is no purge the floor records (rule 5): refused, its `next:` the one of a deleted Ledger. The mark
+    is no purge the floor records (rule 5): refused, its `next:` the one of a deleted Ledger. The refused fetch moves no
+    mark to a head it brought, and writes one alone: `plan`'s, which has none there, at the head the view held. The mark
     is written by hand, as a clone that saw a head the remote was rewound from would hold it."""
     _, b, seen = stale_mark_after_purge(world)
     held = {name: mark for name, mark in marks(b).items() if name != "plan"}
     written = {**held, key: {**seen, "counter": counter}}
     write_lf(b / ".git/tessera/high-water.json", json.dumps(written))
+    assert world.git(b, "rev-parse", "refs/tessera/fetched/origin/plan") == seen["ledger"], "the premise: the view's head"
     fetched = world.tessr(b, "system", "fetch", "--json")
     if dropped:
         ok(fetched, f"b's fetch, its mark of {key} at {counter}")
@@ -336,7 +338,8 @@ def test_ac130_a_mark_this_clone_cannot_place_is_dropped_up_to_its_purged_counte
         return
     error = refused(fetched, "E-ALLOC-REGRESSION", f"a mark of {key} at {counter}")
     assert error["location"] == f"refs/tessera/alloc/{key}", error
-    assert marks(b) == written, ("the refused fetch keeps the mark", marks(b))
+    assert marks(b) == (written if key == "plan" else {**written, "plan": seen}), \
+        ("the refused fetch keeps the mark", marks(b))
     again = world.tessr(b, "system", "fetch")
     assert again.code == 1 and recreating(again.out + again.err) == [], again.out + again.err
     if key != "plan":
