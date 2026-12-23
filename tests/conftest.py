@@ -24,9 +24,9 @@ from support.world import (SRC, WAIT_SECONDS, World, end_knowledge_engine, engin
                            knowledge_engines_left, run_bounded)
 from tessr.citations import identity, scanpool
 
-pytest_plugins = ["support.reads", "support.shards"]
+pytest_plugins = ["support.reads", "support.shards", "support.meaning"]
 """The audit of what a test reads of this repository (`support.reads`): a test that reads it unmarked fails. The
-`--shard` option (`support.shards`)."""
+`--shard` option (`support.shards`), and the `--meaning` one (`support.meaning`)."""
 
 
 @pytest.hookimpl(tryfirst=True)
