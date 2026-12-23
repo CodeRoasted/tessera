@@ -424,6 +424,22 @@ def test_what_the_derived_index_holds_depends_on_content_alone(world, name):
     assert not changed, f"one key, two contents: {changed}"
 
 
+def test_one_engine_serves_each_door_and_each_terminal(world):
+    # refs: AC-draft-6aa761-1
+    """A green control: a clone with a clean filter, and a terminal, another, one below the clone, an editor, an MCP door
+    and an agent's shell, each with a variable of its own. A difference of environment stops and starts no engine."""
+    clone, here = environment_repo(world), base(world)
+    filtered(world, clone, "cat")
+    pid = started(world, clone, here)
+    for name, change in (("terminal", {}), ("another", {}), ("below", {"PWD": str(clone / "docs")}), ("agent", {})):
+        said = asked(world, clone, {**here, **change, "SESSION_NAME": name}, "check")
+        assert said.code == 1 and engine_pid(clone) == pid, f"{name}: {said}"
+    assert asked(world, clone, {**here, "SESSION_NAME": "editor"}, EDITOR).code == 0
+    assert first_brief(world, clone, {**here, "SESSION_NAME": "door"}).get("isError") is not True
+    assert asked(world, clone, {**here, "SESSION_NAME": "prompt"}, "hint").code == 0
+    assert engine_pid(clone) == pid, "one engine answers every environment (its pid changed)"
+
+
 def test_two_folders_of_one_working_tree_are_answered_alike(world):
     # refs: AC-draft-6aa761-1
     """A green control: a `cd` below the clone changes no answer and starts no second engine."""

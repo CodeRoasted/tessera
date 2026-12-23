@@ -125,8 +125,8 @@ class Accounts:
         folder = Path(self.world.root) / "launches"
         folder.mkdir(exist_ok=True)
         spec = folder / f"{self.runs}.json"
-        spec.write_text(json.dumps({"uid": uid, "umask": umask, "cwd": str(cwd or self.root), "argv": list(argv),
-                                    "env": self.environment(uid) if env is None else env}), "utf-8")
+        write_lf(spec, json.dumps({"uid": uid, "umask": umask, "cwd": str(cwd or self.root), "argv": list(argv),
+                                   "env": self.environment(uid) if env is None else env}))
         become = [] if os.geteuid() == ROOT else ["sudo", "-n"]
         return [*become, PYTHON, "-I", "-c", LAUNCH, str(spec)]
 

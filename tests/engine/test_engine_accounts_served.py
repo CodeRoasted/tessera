@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from support.accounts import ROOT, Accounts, lines, refused, refused_at_once
+from support.appending import APPEND
 from support.world import REPO, SRC
 
 ENDED = "run the command again once that engine has ended, by default 10 minutes after its last request"
@@ -83,7 +84,8 @@ def test_a_checkout_in_which_the_user_s_engine_has_run_is_served_to_root(two):
 
 # -- another account's engine ------------------------------------------------------------------------------------------
 
-LISTENER = """import json, os, socket, sys, time
+LISTENER = APPEND + """
+import json, os, socket, sys, time
 from pathlib import Path
 from tessr.foundation.lock import open_lock, wait_lock
 runtime, told = Path(sys.argv[1]), sys.argv[2]
@@ -95,8 +97,7 @@ endpoint.update(pid=os.getpid(), port=server.getsockname()[1])
 print("ready", flush=True)
 while True:
     peer, _ = server.accept()
-    with open(told, "a") as file:
-        file.write("reached\\n")
+    _append(told, "reached\\n")
     peer.close()
 """
 """A process that stands for an engine: it holds the lock, `engine.json` names it, and it writes a line for each
