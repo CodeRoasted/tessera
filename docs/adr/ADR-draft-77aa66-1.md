@@ -1,4 +1,4 @@
-# ADR-draft-77aa66-1 — The first minute: init reads names before documents, answers yes, in part or no, and links are checked with no Registry
+# ADR-draft-77aa66-1 — The first minute: init reads names before documents, says the fact that decided its answer, and links are checked with no Registry
 
 ## 1. Context
 
@@ -22,107 +22,125 @@ templates. On thirty public projects tried on 2026-12-23:
 
 Decided, not built, every section of it.
 
-### 2.1. Names first, then a verdict, then the questions
+### 2.1. One answer, and the fact that decided it
 
-`tessr init` with no configuration in the working tree starts with a survey. It reads the names of the tracked files
-that ADR-26.2.21 has it read, and opens no document. The survey ends in a verdict, printed before the first question:
+`tessr init` with no configuration in the working tree gives one answer before its first question. Three bars decide it,
+and no other: **three** documents, **half**, **one in ten**. Every line that a bar decided prints the count and the bar.
 
-| Verdict | When | Enter |
+| Answer | When | Enter |
 |---|---|---|
-| **yes** | a folder passes section 2.3 | declares that folder |
-| **in part** | no folder passes, and a series that is no place in an order holds one document in ten or more (section 2.2) | declares nothing |
-| **no** | neither | writes nothing |
+| **yes**, `tessr fits <folder>` | a folder passes the three points of section 2.2 | declares it |
+| **no**, `tessr is not for these documents as they stand` | none passes, and one of the four facts of section 2.3 holds | writes nothing |
+| **choose**, `tessr can hold <folder>, and Enter does not declare it` | otherwise | writes nothing |
 
-`init` opens documents only when a folder may pass section 2.3: it holds two numbered files or more, or its name is
-recognised. The verdict and its counts are the same at a terminal, under `--plan` and under `--defaults`, and `--json`
-gives them as `"verdict"`, `{"answer": "yes" | "part" | "no", "documents", "series"}`.
+**The words used.**
 
-A repository whose only documents stand at its root and state no number, or that holds none, gets the verdict **no**
-and, after it, the question of section 2.5.
+- A **document** is a tracked file ending in `.md`, `.markdown`, `.rst`, `.adoc`, `.asciidoc`, `.org` or `.txt`, no part of
+  its path starting with a dot. Its name is the file's, or its folder's when the file is a `README`, an `index` or a `spec`.
+- A document is **numbered** when its name holds a digit and no date (`2021-09-19`, `2021-09`).
+- The **formats held** are those a Registry of this build may hold: `.md` alone until another is decided. Every rule and
+  every message below that speaks of a format takes this one list, so a format added to it is counted, read and named with no change here.
+- A numbered document is **read** when its format is held and a template that detection tries, section 2.7's included,
+  numbers its name. A **numbered folder** is one in which two documents or more are read, with two numbers or more.
 
-### 2.2. The survey
+**What it opens.** Names alone decide between **no** and **choose**. `init` opens documents, to look for a **yes**, only when the
+tree holds a numbered folder, a recognised one, or a file named like a recognised one, such as `docs/roadmap.md`
+(ADR-26.2.26.3, whose proposal counts as a **yes**). It then reads every document of a format held.
 
-- **A document** is a tracked file ending in `.md`, `.markdown`, `.rst`, `.adoc`, `.asciidoc`, `.org` or `.txt`, no
-  component of its path starting with a dot.
-- **A name** is the file's name less its extension. A document named `README`, `index` or `spec` also gives its
-  folder's name.
-- **A series** is the names that share the text before their first number and their format, when they hold five
-  distinct numbers or more. A name led by a date or a year (ADR-4.2) states none. A number written `1.10` has two
-  parts, and makes a series of its own.
-- **A place in an order.** A series spread over three folders or more, in which a number occurs twice, and half of
-  whose files stand in folders that count from 0 or 1 with at least eight numbers in ten used, numbers pages by their
-  place. It is counted in the verdict's lines and never makes it **in part**.
-- **A small series**, under one document in ten, is named in the verdict's lines and never makes it **in part**.
+### 2.2. Yes: the three points
 
-### 2.3. When Enter declares a folder
+1. **The prefix is known.** The folder's name is recognised, or its file names state one prefix, or its links bind one
+   (ADR-26.2.26.2). A token in prose is no such proof: it may name another body's document of the same number.
+2. **The numbers are the documents' own.** The folder's name is recognised, or three of its documents have a title that
+   opens with their number, or links name three of them by it.
+3. **Half of the numbers between its lowest and its highest are used.** A folder with no number passes.
 
-A folder is declared by Enter when the three hold:
-
-1. **Its prefix is known**: its name is recognised, or its file names, its links or its tokens bind one prefix to it
-   (ADR-26.2.26.2). A token or a link text preceded by `-`, as `SESS-03` in `WSTG-SESS-03`, binds nothing.
-2. **Its numbers are its documents' own**: its name is recognised; or half of its numbered documents or more open with
-   a title that states the document's own number; or three distinct numbers of the folder or more are bound by links or tokens.
-3. **Its numbers are its own to give**: it holds fewer than ten numbers, or at least half of the numbers between its
-   lowest and its highest.
-
-`architecture-decision-record`, `architecture-decision-records` and `architecture-decisions` join the recognised
-names, each as `adr`. A folder that fails point 3 alone keeps its question with `[y/N]`, the records at the repository
-root included. Every other numbered folder is asked in one question for them all, not one each: `Declare one of these
-folders? Its path, or Enter for none [none]`. A second numbering keeps its own question (ADR-26.2.21).
-
-### 2.4. The three texts
-
-**Yes.** One line for each folder that passes, then ADR-26.2.23's questions:
+`architecture-decision-record`, `architecture-decision-records` and `architecture-decisions` are recognised, each as
+`adr`. A folder whose one document is `index.md` or `_index.md` is not recognised, whatever its name: that is a page. A
+folder that holds `README.md` alone is an empty collection, and passes. The records at the repository root meet the same
+three points.
 
 ```
-tessr fits docs/architecture: 62 numbered documents, 61 titled with their own number, 48 cited by it as ADR.
+tessr fits docs/architecture: 62 numbered documents; 61 titled with their number, 48 linked by it as ADR (3 are enough); 60 of the 75 numbers from 2 to 76 used (half is enough).
 ```
 
-**In part.** The first line counts and gives the reason. The second says what follows from it. When several reasons
-hold, the first of this table is printed for each series, three series at most:
+A count of 0 is left out, and a recognised name prints `a folder name tessr knows`.
 
-| Reason | First line, after `tessr can hold these documents only in part: ` | Second line |
+### 2.3. No: the four facts
+
+The first that holds is the one printed, after `tessr is not for these documents as they stand: `:
+
+| Fact | Words |
+|---|---|
+| Fewer than one document in ten is numbered | `15 of 1037 have a number in their names (one in ten is needed).` |
+| Half of the numbered ones are in a format not held | `753 numbered files ending in .rst, a format tessr does not read as documents (peps/pep-0001.rst …), of 753 numbered (half is too many).` |
+| Half of the numbered ones have a name no template reads | `225 of 225 numbered names have a form tessr cannot read (5.0/en/0x10-V1-Encoding-and-Sanitization.md …; half is too many).` |
+| Of the documents read, more than one in ten repeats a number of another | `167 numbered documents share 26 numbers, so a number does not name one document (one repeat in ten is too many).` |
+
+Two documents repeat a number when the text before it is the same too. The whole text, its counts being the tree's:
+
+```
+tessr is not for these documents as they stand: 15 of 1037 have a number in their names (one in ten is needed).
+  nearest: content/en/_common, 4 numbered documents: 0 titled with their number, 0 linked by it (3 are needed)
+  not read: the inside of a data file or of a table, so not a number that stands there
+Two parts of tessr work here all the same:
+  adr     begin decision records in docs/adr: each gets a number that no other branch can take
+  links   refuse a commit that adds a dead relative link or a merge conflict to a Markdown file, and number nothing.
+          A link that starts with / is judged as a path of the repository. A file that holds a dead link today is kept
+          as debt: its dead links are counted and never refuse a commit.
+Type adr, links, or a folder to declare; Enter writes nothing [nothing]
+```
+
+`nearest:` is the numbered folder with the most documents read, and each point of section 2.2 it lacks, or `nearest:
+none`. A folder named like a recognised one that holds a page alone is named too: `a/adr has a name tessr knows and holds
+one page, index.md`. Enter prints `nothing written` and the written form of each answer, on one line:
+
+```
+next: to begin decision records: mkdir -p docs/adr && tessr setup declare docs/adr; to check links alone: tessr init --links; to declare a folder, with a prefix such as ADR: tessr setup declare <folder> --prefix <PREFIX>
+```
+
+### 2.4. Choose: a folder can be held, and something is missing
+
+The folder named holds the most documents read. One line follows for each point of section 2.2 it fails, then one when
+other folders hold numbered documents too:
+
+```
+tessr can hold design, and Enter does not declare it:
+  89 of the 73557 numbers from 2775 to 76331 are used (half is needed). Numbers so far apart are most often given elsewhere, by an issue or a pull request. tessr mint would give 76332, and that source may give it to another document.
+```
+
+- `0 titled with their number, 2 linked by it (3 are needed): nothing shows that these numbers are the documents' own.`
+- `no folder name, file name or link gives their prefix.`
+- `it holds 139 of the 695 numbered documents read. A registry holds one folder: tessr would call every other number unknown.`
+
+The lines from `Two parts` to the question of section 2.3 follow, with the same `next:`.
+
+### 2.5. The questions, and the doors
+
+**The order.** The answer comes first. The project's name, its Scope and the remote are asked only when something is to be
+written, just before the first key.
+
+- **yes**: each folder that passes, `[Y/n]`, with its key, prefix and title; a second numbering (ADR-26.2.21); `Declare
+  another folder? Its path, or Enter for none [none]`, only where another numbered folder exists, asked again after each
+  path; the history question (section 2.8); the debt.
+- **no** and **choose**: the one question above. `adr` drafts `adr` at `docs/adr`. A path is declared with its key, prefix
+  and title, its history and its debt. A path that `tessr setup declare` refuses is refused in its words, and the question
+  comes again.
+
+A numbered folder left undeclared keeps its `not declared:` line, whose command declares it. Leaving a folder out of every
+judgement is written in `citations.exclude`. Judging it as it stands is what happens with no answer.
+
+| | yes | choose, no |
 |---|---|---|
-| format | `752 numbered files ending in .rst, a format tessr does not read as documents (peps/pep-0001.rst …)` | `No registry can hold them, and one declared here would start a second numbering beside theirs.` |
-| two numbers | `most of 225 file names hold two numbers (5.0/en/0x10-V1-Encoding-and-Sanitization.md …)` | `tessr reads one number in a name and cannot tell which is the document's. Do not adopt this folder as it stands.` |
-| several parts | `106 documents are numbered in two parts (src/rgaa/criteres/1.1 …)` | `A number of tessr has one part.` |
-| `#` | `42 file names begin with # (doc/specs/#1142 - Keybinding Arguments.md …)` | `A file-name template cannot begin with #.` |
-| same numbers | `828 documents named SA<n> hold the same numbers in 4 folders (documentation …)` | `A registry holds one folder. The others would stay outside it.` |
-| several folders | `664 numbered documents share one numbering over 32 folders (keps/sig-node holds 139)` | `A registry holds one folder. tessr would call every other number unknown, and could give it again.` |
-| given elsewhere | `91 documents use 89 of the numbers 2775 to 76331 (design/2775-binary-only-packages.md …)` | `Numbers this far apart are most often given elsewhere, by an issue or a pull request. tessr would hold these files, and tessr mint would give 76332, which that source may give to another document.` |
+| terminal | asks | asks; Enter: `nothing written`, the `next:` above, exit 0 |
+| `--defaults` | drafts the folders that pass | `E-INIT-EMPTY`, its message the first line, that `next:`, exit 1 |
+| `--plan` | the answer, then the plan of ADR-26.2.23 | the answer, `init would ask, and this plan takes the default in brackets:` and the question, `would write nothing`, that `next:`, exit 0 |
+| no terminal, or `--json` alone | `E-INIT-ASK`, as today, exit 1 | `E-INIT-ASK`, its message the first line, that `next:`, exit 1 |
+| `--links` | asks nothing, writes the file of section 2.6, exit 0 | the same |
 
-**No.** Word for word, the counts and the middle lines being the tree's:
-
-```
-tessr is not for this repository: its documents are not numbered one by one.
-  read: the names of 1301 tracked files, 1037 of them documents
-  numbers met: none
-  not read: the inside of a file, so not a number in a table, in a heading or in a data file
-One part of tessr needs no number, the link check: it refuses a commit that adds a relative link to a file or a
-heading that does not exist, or that leaves a merge conflict in a document.
-Check the links of these 1037 Markdown documents, with no registry and no number? [y/N]
-```
-
-`numbers met:` is `none`, or one line for each series, three at most: `167 files in 17 folders count from the start in
-each (document/11-Injection/01-SQL_Injection.md …): a place in an order`, or `101 of 6637 documents
-(l/luftvodv_106 …)`. A folder named like a recognised one that holds no record adds `a/adr is named like decision records and holds
-one page, index.md`. Enter ends with:
-
-```
-nothing written
-next: to check links alone: tessr init --links; if a folder does hold numbered documents: tessr setup declare <folder> --prefix <PREFIX>
-```
-
-At a terminal it exits 0. Under `--defaults`, and with no terminal, a verdict of **no** refuses `E-INIT-EMPTY`, exit
-1, its message the first line above, and so does **in part** with its own first line. It is never `E-INIT-ASK`: there is no answer to write. `--plan` prints the same
-text and exits 0. The link question also closes a verdict of **in part**.
-
-### 2.5. No Registry is offered from a name alone
-
-- **A recognised folder that holds documents and no record is not offered** when the only Markdown file the proposal
-  leaves out is a page, `index.md` or `_index.md`. A folder that holds `README.md` alone is offered, as today.
-- **`docs/adr` is offered with `[y/N]`** wherever it is offered. After **no**, it is offered only when no folder holds
-  a document, in place of the link question when the repository holds no Markdown document but a root `README.md`.
+`--json` holds `"verdict"`: `{"answer", "fact", "folder", "counts", "lines"}`. `fact` is `few`, `format`, `name` or `repeat`
+on a **no**, the first of `range`, `own`, `prefix` that fails on a **choose**, `folders` when none does, and null on a **yes**. `lines` is the text
+printed. `--links` with `--preset` or `--defaults` is `E-CLI-USAGE`. Beside a configuration it is `E-INIT-EXISTS`.
 
 ### 2.6. Links with no Registry
 
@@ -131,107 +149,110 @@ text and exits 0. The link question also closes a verdict of **in part**.
 alone = true
 ```
 
-- **Written** by hand, by `tessr init --links`, or by a yes to the link question. The three give the same bytes:
-  `schema`, `[project]`, `[allocator]`, `[links]`, and `[citations] debt` where files hold findings.
-- **Valid exactly when `[registries]` and `[global]` are absent.** A configuration with neither a Registry nor the key
-  is refused as today, so a table deleted by mistake never turns the check off. The key beside a Registry is refused
-  `E-CONFIG-SEMANTIC`, its `next:` dropping the key.
-- **What it promises.** `tessr check`, the hooks and the pull request check judge every tracked Markdown file for
-  `E-LINK-TARGET`, `E-LINK-ANCHOR` and `E-CHECK-CONFLICT`, by the rules and the `citations` and `links` keys of
-  ADR-8.2. The verdict line ends `(links alone: no registry is declared, so no id is judged)`.
-- **What it does not promise.** It judges no id, no absolute URL, no path from a site's root and no link syntax of a
-  site generator. It grants nothing, creates no Ledger and writes no ref.
-- **Findings already there** are asked in one question, not one for each folder: `87 findings in 12 of 153 files. Keep
-  these files as debt, or write nothing? [debt]`. `tessr init --links --plan` prints the count and writes nothing.
-- **It ends by a declaration.** `tessr setup declare` removes `alone` in the diff that declares the first Registry.
-  Until then `tessr mint` and `tessr adopt` refuse, their `next:` the declaration.
+- **Written** by hand, by `links` at the question or by `tessr init --links`: the same bytes, `schema`, `[project]`,
+  `[allocator]`, `[links]`, and `citations.debt` with every file that holds a finding. No question is asked about the debt.
+  The count is printed, `debt: 87 findings in 12 of 153 files`, before the `next:`. `--plan` prints it and writes nothing.
+- **Valid only with no `[registries]`, `[global]` or `[scopes]`.** Beside one, it is refused `E-CONFIG-SEMANTIC`, its
+  `next:` dropping the key. A configuration with neither a Registry nor the key is refused as today, so a table deleted by
+  mistake never turns the check off. The schema in force takes the key (ADR-1.2).
+- **What it promises.** `tessr check`, the hooks and the pull request check judge each tracked Markdown file for
+  `E-LINK-TARGET`, `E-LINK-ANCHOR` and `E-CHECK-CONFLICT`, by the rules of ADR-8.2. The verdict line ends `(links alone:
+  no registry is declared, so no id is judged)`. It grants nothing, creates no Ledger and writes no ref.
+- **What it does not.** It judges no id and no absolute URL. It reads `/x/` as a path, right or wrong on the site.
+- **The second `init`** validates, installs the hooks and ends `nothing left to run`. It does not name `tessr setup
+  agents`, whose text teaches to mint. `tessr setup clear` removes the file as any other.
+- **It ends by a declaration.** `tessr setup declare` removes `alone` in the diff that declares the first Registry. That
+  removal is the one change of `[links]` that a declaration may carry (ADR-8.2). Until then `tessr mint` and `tessr adopt`
+  refuse, their `next:` the declaration.
 
-### 2.7. A name that states another number is never numbered in silence
+### 2.7. Detection reads the text the names share, and an adoption refuses a number that is not the name's
 
-A file its template does not number **states a number** when its name holds, between separators or its ends:
-
-1. the Registry's prefix, in any case, followed by digits, directly or after one separator: `V6` in
-   `0x15-V6-Authentication.md` under `V`, `TECH-0058` in `MASTG-TECH-0058.md` under `TECH`; or
-2. a number of a series: three candidates or more of the Registry share the text before it, with different numbers.
-
-An adoption of the folder withholds such a file, on a line of its own: `withheld<TAB><path><TAB>(the name states 58;
-tessr would give TECH-100)`. Named by its own path, it is refused `E-ADOPT-STATED`: `<path>: the name states 58, and
-the adoption would give TECH-100, for good; expected the number the name states, found another`. Its `next:` is the
-template that reads the name, `if it is number 58: tessr setup detect <key>`, when one does; else `if it is number 58:
-rename it to a name the template reads`; then `if its name only mentions 58: tessr adopt <path> --ignore-name`. The
-rule on an id of another numbering stays (ADR-5.2). A root title that states another number than the name withholds
-nothing: the plan names it, `the title states 12: <path>`, and the name decides (RUL-12).
-
-### 2.8. What detection and the declaration see
-
-- **The shared text is a candidate.** After its twelve templates, detection tries the text that the largest series of
-  the folder shares, when it begins with a letter: `SA{n}.md`, `MASTG-TECH-{n:04}.md`, each with and without
+- **The shared text is a template.** After its twelve templates, detection tries the text that the most names of the folder
+  share before their number, when it starts with a letter: `SA{n}.md`, `MASTG-TECH-{n:04}.md`, each with and without
   `-{title}`, under the choice rule of UGD-2.
-- **A folder numbered in a format tessr does not read is refused.** `tessr setup declare`, with and without `--plan`,
-  writes nothing and refuses a folder that holds two numbered files or more of such a format, itself or in folders named
-  by a number, and no numbered file of a format it reads: `tessr: error[E-DECLARE-FORMAT]: peps: the folder's numbered
-  files are in a format tessr does not read as documents; expected numbered files ending in .md, found 749 ending in .rst
-  (pep-0001.rst …)`. Its `next:` is `if they are the documents to number, give them a name ending in .md; if not, name the
-  folder that holds them: tessr setup declare <folder>`. Both lines name every format a Registry may hold, `.md` alone
-  until another is decided. The formats counted as unread are `.txt`, `.org`, `.asciidoc`, `.textile` and `.html`, with
-  `.rst` and `.adoc` while no Registry holds them.
+- **`E-ADOPT-NAME-NUMBER` covers one case more** (ADR-5.2). A name that no template numbers, and that
+  holds the Registry's prefix, in its own case, between separators or its ends and followed by digits, directly or after
+  `-`, states that number: `0x15-V6-Authentication.md` states 6 under `V`, and `MASTG-TECH-0058.md` states 58 under `TECH`.
+  The code, the refusal of the folder as of the path, and the ways out of its `next:` are those built. `v2-plan.md` and
+  `notes-on-adr-3.md` still state nothing. The refusal reads the name alone, so the shared text, which reads a folder, is
+  no part of it: it is what `tessr setup declare` proposes, and what the `next:` offers.
+- **An id of another numbering** keeps its rule whole: withheld from the folder, adopted by its own path.
+- **A title never decides.** Where a root title states another number than the name, the plan says so, `the title states 12:
+  <path>`, and the name's number is given (RUL-12).
+- **A folder numbered in a format not held is refused.** `tessr setup declare`, with and without `--plan`, writes nothing
+  and refuses a folder that holds two numbered files or more of such a format, itself or in folders named by a number, and
+  no document of a format held but a `README.md`: `tessr: error[E-DECLARE-FORMAT]: peps: the folder's numbered files are in
+  a format tessr does not read as documents; expected numbered files ending in .md, found 749 ending in .rst (pep-0001.rst
+  …)`. Its `next:` is `if they are the documents to number, give them a name ending in .md; if not, name the folder that
+  holds them: tessr setup declare <folder> --prefix <PREFIX>`. Both lines name every format held. The formats counted here as not held
+  are those of `.rst`, `.adoc`, `.asciidoc`, `.org`, `.txt`, `.textile` and `.html` that no Registry of the build may hold.
 
-### 2.9. What history changes is said before the draft
+### 2.8. What history changes is said before the draft lands
 
-For each folder to be declared, `init` makes the history read of ADR-26.2.19 before it writes. It asks:
+For each folder to be declared, `init` makes the history read of ADR-26.2.19 before it writes.
 
-- `SE-50, SE-87 and 4 more named another document in the past. Let each name the document that holds it today? [Y/n]`.
-  A yes writes `reused` as `--reused` does. A no leaves the folder undeclared, and prints the `history:` line.
-- When a deleted file states a number above every living one: `The next number would be SE-832, not SE-576:
-  proposals/0831-substring-affordances.md, deleted on 2017-07-18, stated 831. Read history from after that deletion,
-  and give SE-576? [y/N]`. A yes writes the Horizon of `tessr setup horizon`. This question comes first.
-
-Neither is asked where history holds no such number.
+- **A number given twice is asked**: `SE-50, SE-87 and 4 more named another document in the past. Let each name the
+  document that holds it today? [Y/n]`. A yes writes `reused` as `--reused` does, and `--defaults` takes it. A no leaves
+  the folder undeclared, with its `history:` line. This replaces the refusal that ADR-26.2.19 decides for `init`.
+- **A next number set by a deleted file is said, never asked.** After the draft: `history: the next number will be SE-832,
+  not SE-576: proposals/0831-substring-affordances.md, deleted on 2017-07-18, stated 831. A later horizon would free it, and
+  every number deleted before it, in every registry. To see them all: tessr setup horizon <commit> --plan`. The commit is
+  the one of the Default branch's first-parent history that deleted the file. One such line prints for each folder. `init`
+  moves no Horizon, so no answer to it frees a number.
+- **A shallow clone** is told `history: not read, this clone is shallow: git fetch --unshallow`, and drafts as today.
+  Before a first commit there is no history, and nothing prints.
 
 ## 3. Why
 
-- **The no is the most useful answer for two projects in five of the thirty**, and it costs only names. Reading names
-  took at most 0.4 s on each, where `tessr init` took 144 s on the largest.
+- **One sentence, one fact, one bar.** A maintainer one file under a bar learns it from the line that sends him away. An
+  agent reads the same in `fact` and `counts`.
 - **Evidence in the documents, not in the folder's name.** Decision records state their number in their title, or are
-  cited by it. Pages in an order do neither. On the thirty, the rule declares six folders, all right, and none of the
-  30 other numbered folders that `init` sees and that hold no records.
+  linked by it. Pages in an order do neither. On the thirty, the rule declares six folders, all right.
+- **Tokens in prose do not count for Enter.** In one of the thirty, 44 ids of another body all fall among the 75 numbers of
+  a folder, and would have given it that body's prefix, for good.
 - **A number given elsewhere is the one case where a right adoption makes a wrong mint.** `init` cannot know who gives
   the numbers. It can see that most of them are missing.
 - **The key `alone` is written, not inferred.** An empty configuration that checks nothing and prints green is the
   worst answer a gate can give.
-- **The guard stands at the grant**, because an adopted number is never taken back. A warning in a plan is read by the
-  owner who already knows to doubt it.
+- **The refusal of a wrong number stands at the grant**, because an adopted number is never taken back.
+- **The Horizon stays out of the questions.** It is one for the repository, so a yes about 831 would free number 40 of
+  another folder as well.
 
 ## 4. Consequences
 
-- A repository that holds a configuration sees no change but sections 2.7 and 2.8.
-- A new repository that wants decision records presses `y` once more, or runs the printed command.
-- The numbered records of a project whose numbers are far apart are no longer drafted by Enter, at the root included.
-  A key that says who gives the numbers would let Enter declare them again.
-- **What breaks if this is wrong.** A false **no** sends away a project that Tessera suits. It happens to a set of
-  numbered records in a folder of another name, that nothing cites, whose titles hold no number, and that is under a
-  tenth of the documents. The text then names the set and the command that declares it.
-- The bars, one in ten, one half, five and three, were chosen on the same thirty projects that show them right.
+- A repository that holds a configuration is asked nothing new and its check is no slower. Its `adopt`, the adoption by its
+  hook and its `setup detect` change by section 2.7: a name that states a number beside the Registry's own
+  prefix is refused where it took the counter's next number, and detection proposes templates it did not.
+- A new project that wants decision records types `adr` where it pressed Enter.
+- A folder of few numbers with wide gaps, such as 21 and 102, is no longer declared by Enter, whatever its name. Nor are
+  the records at the root whose numbers are far apart. A key that says who gives the numbers would let Enter declare them.
+- **What breaks if this is wrong.** A false **no** sends away records that Tessera suits, in a folder of another name, not
+  titled or linked by their numbers. `nearest:` names their folder and what it lacks only when it is the largest.
+- The three bars were chosen on the same thirty projects that show them right.
 
 ## 5. Alternatives rejected
 
 - **Better words over the same decisions**: the traps and the unread folders stay, and Enter stays wrong.
 - **Every numbered folder declared by Enter, to be sorted later**: on the thirty it declares 30 folders that hold no
   records, each with a prefix that is for good.
+- **An answer "in part" over documents no Registry can hold**: a promise of nothing.
+- **Six bars and seven reasons**, series, places in an order and editions told apart: right on the same projects, and
+  nobody could foretell the answer.
 - **A score of fit**: a number nobody can check, in place of a count and a file name.
 - **`tessr check` with no configuration at all**: a typo in a path would then read as a green check.
-- **A refusal with no way through for a stated number**: `notes-on-adr-3.md` only mentions one.
-- **The horizon moved by default past a deleted number**: that number named a document once.
+- **A name judged by its neighbours**, withheld once three share its lead: a file's status would change when another file
+  is added (ADR-5.2).
+- **A question that moves the Horizon**: it frees numbers its words do not name.
 
 ## 6. Acceptance criteria
 
-- AC-draft-77aa66-2 — tessr init answers from file names alone where nothing is numbered, and opens no document before that answer
-- AC-draft-77aa66-3 — Where a repository numbers no document by its name, tessr init says that tessr is not for it, writes nothing on Enter, and offers the link check alone
-- AC-draft-77aa66-4 — Where tessr can hold numbered documents only in part, tessr init names the reason, with its count and one example, and Enter declares nothing
-- AC-draft-77aa66-5 — A numbered folder is declared by Enter only where its documents state or are cited by their own numbers under one prefix, with at least half of the numbers in its range used
-- AC-draft-77aa66-6 — A recognised folder that holds one page and no record is not offered, and a repository with no folder of documents is offered docs/adr with no as its default
+- AC-draft-77aa66-2 — tessr init reads names alone, and opens documents only where the tree holds a numbered folder, a recognised one or a recognised file name
+- AC-draft-77aa66-3 — Where no folder can be held as it stands, tessr init says so with one fact, its count and its bar, and keeps two ways open: decision records and links alone
+- AC-draft-77aa66-4 — Where a folder can be held and Enter does not declare it, tessr init names the folder and each point it lacks, with its count and its bar
+- AC-draft-77aa66-5 — Enter declares a folder only where its prefix is known, its numbers are shown to be its documents' own, and half of the numbers in its range are used
+- AC-draft-77aa66-6 — Every door of tessr init gives one answer in one order of questions, and never asks for a name before something is to be written
 - AC-draft-77aa66-7 — A configuration that declares no Registry and says links.alone = true is valid, and tessr check judges links and conflict markers under it
 - AC-draft-77aa66-8 — A repository that checks links alone holds no Ledger and grants no number, and declaring a Registry ends that state in one diff
-- AC-draft-77aa66-9 — No adoption gives a file a number other than the one its name states beside the prefix, and a file of a numbered series is withheld from the adoption of its folder
+- AC-draft-77aa66-9 — No adoption gives a file a number other than the one its name states beside the prefix, with or without a folder's other files
 - AC-draft-77aa66-10 — Detection proposes a template with the text the file names share, and setup declare refuses a folder whose numbered documents are in a format no Registry holds
-- AC-draft-77aa66-11 — tessr init names, before it writes the draft, each number history gave to two documents and a next number that a deleted file sets
+- AC-draft-77aa66-11 — tessr init asks about each number history gave to two documents, and says, without asking, which deleted file sets the next number
