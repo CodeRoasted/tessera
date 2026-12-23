@@ -24,6 +24,7 @@ from ..foundation.runtime import Runtime
 from ..foundation.settings import DEFAULT_RETRY_SECONDS, RETRY_ENV
 from ..foundation.wire import FETCH_NEXT, level_next
 from . import fetchlines, ledger, moves
+from .landed import LandedAbove, Landings, passes
 from .ledger import FETCHED_FLOOR_PREFIX, FETCHED_RESET_PREFIX, FLOOR_PREFIX, RESET_PREFIX
 
 T = TypeVar("T")
@@ -206,12 +207,14 @@ class First:
     """What a mint's first push did (`Allocator.mint_first`): `won`, what it granted in each Registry whose commit
     landed, by key, a Registry that lost absent; `heads`, every Ledger head its read-back brought; `started`, the clock
     when the push's cycle began, from which a lost Registry's retries count their budget; `landing`, what the push
-    landed, which the retries' refusals name."""
+    landed, which the retries' refusals name; `below`, the refusal of each Registry whose grant landed in the Ledger and
+    is given to nobody (`Allocator._given_below`)."""
 
     won: dict[str, Granted]
     heads: dict[str, str]
     started: float
     landing: Landing
+    below: dict[str, LandedAbove]
 
 
 WON, LOST, REFUSED = "won", "lost", "refused"
@@ -350,12 +353,15 @@ class Allocator:
                  retry_seconds: float = DEFAULT_RETRY_SECONDS, pace: dict[str, Pace] | None = None,
                  rng: random.Random | None = None, sleep: Callable[[float], None] = time.sleep,
                  clock: Callable[[], float] = time.monotonic, today: Callable[[], str] = ledger.today,
-                 seen: dict[str, str] | None = None, lost: Callable[[], None] = nobody_told):
+                 seen: dict[str, str] | None = None, lost: Callable[[], None] = nobody_told,
+                 landings: Landings | None = None):
         """`seen`, where the heads the current command read are recorded (`marked`), None when no mark moves by what
         it reads (a plan, the MCP door, the language server). `lost`, called once each attempt of a write has lost and
-        the write goes on, so the engine tells the clients waiting on it (ADR-3.4)."""
+        the write goes on, so the engine tells the clients waiting on it (ADR-3.4). `landings`, what landed on the default
+        branch, which every grant is judged against (`child`)."""
         self.git = git
         self.lost = lost
+        self.landings = landings
         self.seen = seen
         self.runtime = runtime
         self.state = state
@@ -550,16 +556,19 @@ class Allocator:
         return floor.counter if floor is not None else None
 
     def fetch(self) -> dict[str, str]:
-        """Refresh the view of every ledger head, of every reset ref and of every floor,
-        and refuse a regression. A High-water file that does not read is refused first, before any fetch
+        """Refresh the view of every ledger head, of every reset ref and of every floor, and the default branch beside
+        them, which a grant is judged against (`landed_refusal`), and refuse a regression. A High-water file that does not read is refused first, before any fetch
         (`E-ALLOC-MARK`, ADR-34.2.7)."""
         self.runtime.high_water()
         if not self.state.local_mode:
             result = self.git.run("fetch", "--quiet", "--no-tags", "--prune", "--no-write-fetch-head",
-                                  "--no-auto-maintenance", "--no-write-commit-graph",
-                                  self.remote, *ledger.fetch_refspecs(self.remote))
+                                  "--no-auto-maintenance", "--no-write-commit-graph", self.remote,
+                                  *ledger.branch_refspecs(self.remote, self.state.default_branch),
+                                  *ledger.fetch_refspecs(self.remote))
             if result.returncode != 0:
                 raise self._remote_error("fetching the counter refs failed", result.stderr)
+        if self.landings is not None:
+            self.landings.moved()
         listed = self.fetched_refs()
         self.accept(listed)
         heads = self._ledgers_of(listed)
@@ -655,6 +664,61 @@ class Allocator:
             return frozenset(keys)
         return frozenset(refs[line.partition("\t")[2]] for line in listed.text.splitlines()
                          if line.partition("\t")[2] in refs)
+
+    def landed_refusal(self, key: str, head: ledger.LedgerHead, given: Iterable[int]) -> LandedAbove | None:
+        """`E-ALLOC-LANDED` of an act that gives the numbers `given` on `head`, the Ledger of `key`, below one that landed
+        on the default branch above its counter (ADR-2.2, AC-draft-32b49e-1); None where it may give them (`passes`)."""
+        found = self.landings.of(key) if self.landings is not None else None
+        if found is None or passes(found, head.counter, given):
+            return None
+        return LandedAbove(self.landings.refusal(key, head.counter))
+
+    def next_refused(self, keys: Iterable[str], heads: dict[str, str]) -> tuple[dict[str, str], dict[str, LandedAbove]]:
+        """The heads a grant of the next number of each Ledger of `keys` goes on from, and the refusal of each it may not
+        give one of (`landed_refusal`), judged on `heads`, then on a second fetch before any is refused."""
+
+        def refused(heads: dict[str, str]) -> dict[str, LandedAbove]:
+            judged = {key: self.head(key, heads) for key in keys}
+            found = {key: self.landed_refusal(key, head, (head.counter + 1,)) for key, head in judged.items()
+                     if head is not None}
+            return {key: refusal for key, refusal in found.items() if refusal is not None}
+
+        if not refused(heads):
+            return heads, {}
+        heads = self.fetch()
+        return heads, refused(heads)
+
+    def _given_below(self, built: dict[str, tuple[ledger.LedgerHead, Granted]], heads: dict[str, str]
+                     ) -> dict[str, LandedAbove]:
+        """The refusal of each grant of `built`, by key with the head it was built on, that a mint pushed before it
+        fetched and that `heads`, its read-back, shows given below a number that landed (ADR-2.2): one the default branch
+        states already, which no grant made just now can have landed; or one above the counter read back. The second may
+        be another clone's grant, landed between two refs of that fetch, so the remote is asked whether the Ledger moved
+        since, and read again where it did."""
+        if self.landings is None:
+            return {}
+
+        def below(heads: dict[str, str]) -> dict[str, bool]:
+            found = {}
+            for key, (_, granted) in built.items():
+                landed = self.landings.of(key)
+                if landed is None:
+                    continue
+                stated = not landed.stated.isdisjoint(minted.number for minted in granted.minted)
+                if stated or landed.above(self.head(key, heads).counter) is not None:
+                    found[key] = stated
+            return found
+
+        found = below(heads)
+        doubtful = {ledger.ledger_ref(key): heads[key] for key, stated in found.items() if not stated}
+        if doubtful:
+            listed = self.git.run("ls-remote", self.remote, *doubtful)
+            if listed.returncode != 0:
+                raise self._remote_error("reading the counter refs failed", listed.stderr)
+            stand = {ref: oid for oid, _, ref in (line.partition("\t") for line in listed.text.splitlines())}
+            if any(stand.get(ref) != head for ref, head in doubtful.items()):
+                found = below(self.fetch())
+        return {key: LandedAbove(self.landings.refusal(key, built[key][0].counter), settled=True) for key in found}
 
     def _remote_error(self, message: str, stderr: bytes):
         return fail("E-ALLOC-REMOTE", self.remote, message, "a reachable remote that accepts refs/tessera/*",
@@ -1067,9 +1131,10 @@ class Allocator:
         computes = {key: self._granting(wanted[key]) for key in order}
         started = self._clock()
         built: dict[str, tuple[ledger.BuiltCommit, Granted]] = {}
+        parents = {key: self._read_head(key, heads[key]) for key in order}
         for key in order:
             try:
-                commit, granted = computes[key](self._read_head(key, heads[key]))
+                commit, granted = computes[key](parents[key])
             except (TitleRefused, TesseraError):
                 return None
             if commit is None or granted.refused:
@@ -1086,17 +1151,19 @@ class Allocator:
             pace = self.pace.setdefault(key, Pace())
             pace.cycle, pace.ended = now - started, now
         won = {key: built[key][1] for key in order if settled.verdicts[key] == WON}
+        below = self._given_below({key: (parents[key], granted) for key, granted in won.items()}, settled.heads)
+        won = {key: granted for key, granted in won.items() if key not in below}
         for key in won:
             landing.landed[key] = [minted.entry_id for minted in won[key].minted]
         for key in won:
             landed(key, won[key])
         refused = [key for key in order if settled.verdicts[key] == REFUSED]
-        missing = [key for key in order if key not in won]
+        missing = [key for key in order if key not in won and key not in below]
         if refused:
             raise landing.refuse(self._refusal(refused[0], settled.written[refused[0]]), missing)
         if missing:
             self.lost()
-        return First(won, settled.heads, started, landing)
+        return First(won, settled.heads, started, landing, below)
 
     @staticmethod
     def _attempts(granted: Granted, attempts: int) -> Granted:
@@ -1166,6 +1233,12 @@ class Allocator:
               superseded: ledger.Superseded | None = None, names: tuple[ledger.NameBinding, ...] | None = None,
               author: bytes = ledger.IDENTITY, drafts: tuple[ledger.DraftPair, ...] | None = None,
               start: str | None = None, acts: tuple[ledger.Recorded, ...] | None = None) -> ledger.BuiltCommit:
+        """The next commit of the Ledger `head`, the one way a number is granted on a Ledger that stands: refused where
+        a row it adds gives one below a number that landed (`landed_refusal`)."""
+        held = head.by_number()
+        refused = self.landed_refusal(head.registry, head, (row.number for row in rows if row.number not in held))
+        if refused is not None:
+            raise refused
         return ledger.build_child(self.git, head, counter, rows, op, self.runtime.clone_id(), secrets.token_hex(8),
                                   message, prefixes, dates, superseded, names, author, drafts, start, acts)
 
@@ -1185,7 +1258,8 @@ class Allocator:
         each Ledger still to write has lost every attempt so far. A write that has just lost an attempt is refused
         `E-ALLOC-CONTENTION`, at the first Ledger still to write, once both hold: `retry_seconds` have passed since its
         first attempt began, and `CONTENTION_ATTEMPTS` attempts have lost. Each lost attempt the write goes on from is
-        told to `lost`.
+        told to `lost`. Before a compute's `E-ALLOC-LANDED` is given (`child`), the ledgers are read once more, and every one
+        still to write is built again on that read.
 
         A refusal stops the write with no further push: a compute's (raised against the head it is given, never
         retried), a ref the remote refused (`_refusal`), once more where `_attempt` pushed it twice, `E-ALLOC-CONTENTION`, a regression or a failed read-back
@@ -1208,6 +1282,7 @@ class Allocator:
         else:
             heads, attempt = prefetched, 1
         done: dict[str, tuple[T, int]] = {}
+        settled_landed = False
         while True:
             attempt += 1
             cycle_started = self._clock()
@@ -1222,6 +1297,12 @@ class Allocator:
                         raise fail("E-ALLOC-REGRESSION", ledger.ledger_ref(key), "the ledger ref is absent",
                                    "an initialised ledger", "no ref", "tessr setup converge")
                     commit, result = computes[key](self._read_head(key, parent))
+                except LandedAbove as refused:
+                    if settled_landed:
+                        raise landing.refuse(LandedAbove(refused, settled=True),
+                                             [key for key in pending if key not in done]) from refused
+                    settled_landed = True
+                    break
                 except TesseraError as refused:
                     raise landing.refuse(refused, [key for key in pending if key not in done]) from refused
                 if commit is None:
@@ -1229,6 +1310,13 @@ class Allocator:
                     finished.append(key)
                 else:
                     built[key] = (commit, parent, result)
+            else:
+                settled_landed = False
+            if settled_landed:
+                for key in finished:
+                    del done[key]
+                heads, attempt = self.fetch(), attempt - 1
+                continue
             if not built:
                 self._hand(finished, done, landed, landing, pending)
                 return done

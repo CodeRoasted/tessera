@@ -182,6 +182,16 @@ CATALOG: dict[str, Code] = {
          "any more, a new one is for whoever owns the numbers to start at a terminal, where Tessera asks: an agent stops "
          "and asks its user."),
         "docs/user-guide/017-the-ledger.md#1-where-numbers-live"),
+    "E-ALLOC-LANDED": Code(
+        EXIT_REFUSED,
+        (
+         "A number of a Registry landed on the default branch above its Ledger's counter, and the act would give one at "
+         "or below it, which may be given already. Either the Ledger lost its grants, or the number was written by hand. "
+         "Whoever landed it runs tessr system fetch in the clone that did it: refused E-ALLOC-REGRESSION there, the "
+         "Ledger lost grants, and that refusal's next: line repairs it. Otherwise the number was written by hand: claim "
+         "it with the adoption the refusal's next: line plans, or declare it reused where its file is gone. A draft waits "
+         "for neither: tessr draft start."),
+        "docs/user-guide/017-the-ledger.md#5-when-the-ledger-on-the-remote-moves-backwards"),
     "E-ALLOC-PUBLISH": Code(
         EXIT_REFUSED,
         (

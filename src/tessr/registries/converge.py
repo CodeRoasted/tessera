@@ -18,8 +18,9 @@ from ..foundation.gitio import Git, stripped
 from . import ledger
 from .adoption import floor_error, portability_error, refused_name_error
 from .allocator import Allocator, ConvergenceRefusal, converging
-from .entries import judge, shallow_error, stated_numbers
+from .entries import history_digest, judge, shallow_error, stated_numbers
 from .granted import committer_day, next_commit_day
+from .landed import LandedNumbers
 from .index import DerivedIndex
 from .names import Creation
 from .trees import DEFAULT, CommitTree, Tree, history_cut
@@ -271,7 +272,7 @@ def removed_rows(git: Git, index: DerivedIndex, registry: Registry, base: str, h
 
 
 def stated_history(git: Git, index: DerivedIndex, registry: Registry, base: str,
-                   start: str | None = None) -> dict[str, dict[int, Any]]:
+                   start: str | None = None, cut: str | None = None) -> dict[str, dict[int, Any]]:
     """What `base`'s first-parent history, down to the horizon `start` and never behind it (the root when None),
     stated under a directory registry's storage path, by its template and `exclude`: `removed`, each number no file of
     `base` states, with its removing commit, its last path and that path's blob in the removing commit's first parent;
@@ -298,10 +299,11 @@ def stated_history(git: Git, index: DerivedIndex, registry: Registry, base: str,
     under the storage path, its files stated from the start; one more batch read only when two blobs across a gap
     differ, their bytes compared under the forms. A horizon `base` does not descend from is behind nothing it reads:
     the history is empty. Kept in the derived index under `base`, the horizon and the storage table, so a later read
-    at the same `base` starts none."""
+    at the same `base` starts none; `cut`, the digest of what cuts the history of a caller that reads it all the same
+    (`landed`), is part of that key."""
     key = {"base": base, "path": registry.path, "template": registry.template.source,
            "prefixes": list(registry.prefixes), "exclude": list(registry.exclude),
-           **({"start": start} if start is not None else {}),
+           **({"start": start} if start is not None else {}), **({"cut": cut} if cut is not None else {}),
            **({"reused": [[number, commit] for number, commit in registry.reused]} if registry.reused else {})}
     stored = index.get(REMOVED_KIND, key)
     if stored is not None:
@@ -375,6 +377,25 @@ def stated_history(git: Git, index: DerivedIndex, registry: Registry, base: str,
         if not _same_document(contents[left][1], contents[right][1], before, after):
             conflicts[number] = (before, ended, after, began)
     return _stored(index, key, removed, present, conflicts, unwaived)
+
+
+def landed(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, tip: str) -> LandedNumbers:
+    """What `tip` shows of `registry`. Each read is kept in the derived index, the tree's by its object, the history's by
+    `tip`, and by what cuts it in a shallow or grafted clone, where it shows what it holds."""
+    spec = f"{tip}:{registry.object_path}"
+    found = git.object_ids([spec])[spec]
+    stated = stated_numbers(git, index, registry, *found) if found is not None else set()
+    if registry.is_file:
+        return LandedNumbers(tip, frozenset(stated), {})
+    cut = history_digest(git) if history_cut(git, tip, state.horizon) is not None else None
+    history = stated_history(git, index, registry, tip, state.horizon, cut)
+    return LandedNumbers(tip, frozenset(stated), {number: commit for number, (commit, _, _) in history["removed"].items()})
+
+
+def added_by(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, number: int, tip: str) -> str:
+    """The oldest first-parent commit of `tip`, after the start in force, whose storage states `number`; `tip` when none
+    does, a number the start's own tree states."""
+    return additions(git, index, registry, state.horizon, tip).get(number, tip)
 
 
 def _stored(index: DerivedIndex, key: dict[str, Any], removed: dict[int, tuple[str, str, str]],
@@ -801,25 +822,32 @@ def absent_evidence(git: Git, index: DerivedIndex, state: DesiredState, registry
     if declared is None:
         return None
     above = max(held for held in (floor, cleared, 0) if held is not None)
+    added = additions(git, index, registry, declared, state.coordinate)
+    above_all = [number for number in added if number > above]
+    if not above_all:
+        return None
+    number = max(above_all)
+    return Evidence(number, added[number], declared)
+
+
+def additions(git: Git, index: DerivedIndex, registry: Registry, since: str | None, tip: str) -> dict[int, str]:
+    """Each number a first-parent commit of `tip` after `since`, or after nothing when None, adds to the storage of
+    `registry` and `since`'s tree does not state, with the oldest such commit."""
 
     def stated(commit: str) -> set[int]:
         spec = f"{commit}:{registry.object_path}"
         found = git.object_ids([spec])[spec]
         return stated_numbers(git, index, registry, *found) if found is not None else set()
 
-    seen = stated(declared)
+    seen = stated(since) if since is not None else set()
     added: dict[int, str] = {}
-    later = git.check("rev-list", "--first-parent", "--reverse", f"{declared}..{state.coordinate}", "--",
+    later = git.check("rev-list", "--first-parent", "--reverse", f"{since}..{tip}" if since is not None else tip, "--",
                       registry.path).text.split()
     for commit in later:
         for number in stated(commit) - seen:
             added.setdefault(number, commit)
         seen |= set(added)
-    above_all = [number for number in added if number > above]
-    if not above_all:
-        return None
-    number = max(above_all)
-    return Evidence(number, added[number], declared)
+    return added
 
 
 def absent_refusal(git: Git, state: DesiredState, registry: Registry, evidence: Evidence) -> TesseraError:
