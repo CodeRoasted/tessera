@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from registries.test_ledger_landed import ADR, CONFIG, REGISTRIES, configured, mint, write_lf
+from support.ledgerlanded import ADR, CONFIG, REGISTRIES, configured, mint, write_lf
 from support.question import answered, at_a_console
 from support.view import ok
 from support.world import remove_tree

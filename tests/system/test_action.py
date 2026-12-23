@@ -463,9 +463,9 @@ def test_a_job_warns_of_no_ledger_where_none_is_missing(world, state):
 def test_a_warning_of_a_missing_ledger_is_escaped_as_an_error_is(world):
     # refs: AC-460
     report = {"errors": [], "missing": [{"registry": "a%b", "landed": "DOC-2\r\n::error::x", "commit": "c" * 40}]}
-    done = run_bounded([sys.executable, str(REPO / "ci/annotate.py")], input=json.dumps(report), capture_output=True,
-                       encoding="utf-8")
-    assert done.stdout.splitlines() == [MISSING.format(key="a%25b", landed="DOC-2%0D%0A::error::x", commit="c" * 12)]
+    done = run_bounded([sys.executable, str(REPO / "ci/annotate.py")], input=json.dumps(report).encode("utf-8"),
+                       capture_output=True)
+    assert done.stdout.decode("utf-8").splitlines() == [MISSING.format(key="a%25b", landed="DOC-2%0D%0A::error::x", commit="c" * 12)]
 
 
 @pytest.mark.reads_repository

@@ -262,12 +262,13 @@ def test_ac64_mint_inserts_after_the_last_row_of_the_last_row_table(world):
     text = ROADMAP_TABLE + "\nTrailing prose.\n"
     repo = file_repo(world, {"docs/roadmap.md": text})
     collision = world.tessr(repo, "mint", "roadmap", "Collides", "--json")
-    assert (collision.code, errors_of(collision)) == (1, [("E-MINT-EXISTS", "docs/roadmap.md#RM-1")]), \
-        "an unadopted row already carries the next id; the number stays owned"
-    assert resolved(world, repo, "RM-1") == ("bound", "docs/roadmap.md", [5, 5]), \
-        "the owned number's locator is the row that carries it, as a directory mint's is the existing file"
+    assert (collision.code, errors_of(collision)) == (1, [("E-ALLOC-LANDED", "refs/tessera/alloc/roadmap")]), \
+        "rows landed above the counter stop the grant until they are adopted (ADR-2.2)"
+    assert (repo / "docs/roadmap.md").read_text("utf-8") == text, "nothing is written"
+    assert world.ledger_file(repo, "refs/tessera/alloc/roadmap", "counter") == "0\n", "nothing is given"
     adoption = world.tessr(repo, "adopt", "docs/roadmap.md", "--json")
-    assert adopted(adoption.json()) == [("RM-2", "docs/roadmap.md#RM-2"), ("RM-3", "docs/roadmap.md#later")]
+    assert adopted(adoption.json()) == [
+        ("RM-1", "docs/roadmap.md#RM-1"), ("RM-2", "docs/roadmap.md#RM-2"), ("RM-3", "docs/roadmap.md#later")]
     minted = world.tessr(repo, "mint", "roadmap", "Inserted", "--json")
     assert minted.code == 0 and minted.json()["id"] == "RM-4", minted.out
     assert (repo / "docs/roadmap.md").read_text("utf-8") == text.replace(

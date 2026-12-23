@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import difflib
 import re
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -708,7 +709,7 @@ def test_ac415_global_creates_the_file_appends_the_tables_and_its_next_lands_the
     run_next(world, repo, tmp_path, next_line)
     clean(world, repo)
     alone = run_bounded([sys.executable, "-m", "tessr", "mint", "lexicon", "Ledger"], cwd=repo, env=world.env,
-                        capture_output=True, encoding="utf-8", input="")
+                        capture_output=True, encoding="utf-8", stdin=subprocess.DEVNULL)
     assert alone.returncode == 1 and "error[E-ALLOC-ABSENT]" in alone.stderr, alone.stdout + alone.stderr
     assert alone.stderr.rstrip().endswith("at a terminal: tessr setup converge"), alone.stderr
     world.first_ledgers(repo, "lexicon")

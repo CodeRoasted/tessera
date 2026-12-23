@@ -6,7 +6,7 @@ import re
 
 import pytest
 
-from registries.test_ledger_landed import ADR, intact, write_lf
+from support.ledgerlanded import ADR, intact, write_lf
 from support.view import ok
 
 

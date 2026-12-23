@@ -303,6 +303,25 @@ def takes(world, a: Path, key: str) -> None:
         assert mint(world, a, key, "fix login") == f"{TAKEN[key][0]}-1"
 
 
+def refused_after_a_plan_that_fetched_nothing(world, remote: Path, b: Path, ref: str, place: str) -> None:
+    """`b` has not fetched since another clone took `place`: its adoption's plan judges the Ledger it names, the one last
+    fetched, and the act, which fetches, is refused (ADR-5.2)."""
+    key, path = ref.rpartition("/")[2], place.partition("#")[0]
+    viewed = world.git(b, "rev-parse", f"refs/tessera/fetched/origin/{key}")
+    before, held_bytes, status = ledgers(world, remote), (b / path).read_bytes(), world.git(b, "status", "--porcelain")
+    assert viewed != world.git(remote, "rev-parse", ref), "the premise: `b` is behind"
+    planned = ok(world.tessr(b, "adopt", place, "--plan"), "the plan of a clone that is behind")
+    assert re.search(rf"^would adopt \S+\t{re.escape(place)}$", planned.out, re.M), planned.out
+    assert f"{key}: computed against ledger {viewed}" in planned.out.splitlines(), planned.out
+    assert world.git(b, "rev-parse", f"refs/tessera/fetched/origin/{key}") == viewed, "the plan fetched"
+    done = world.tessr(b, "adopt", place)
+    holder = f"{key.upper()}-1"
+    assert done.code == 1 and "error[E-ADOPT-KNOWN]: " in done.err and holder in done.err, done.out + done.err
+    assert f"{key.upper()}-2" not in done.out + done.err, done.out + done.err
+    assert ((b / path).read_bytes(), world.git(b, "status", "--porcelain")) == (held_bytes, status)
+    assert ledgers(world, remote) == before
+
+
 def replace_in(path: Path, old: str, new: str) -> None:
     text = path.read_text("utf-8")
     assert text.count(old) == 1, text
@@ -381,6 +400,8 @@ def test_a_plan_at_a_held_place_is_refused_with_the_lines_of_its_act(world, act,
         write_lf(b / "docs/wip.md", TABLE + "| fix, login |  |\n")
     argv = ("mint", "wip", "fix, login") if act == "mint" else ("adopt", "docs/wip.md#fix-login")
     before = ledgers(world, remote)
+    if act == "adopt":
+        refused_after_a_plan_that_fetched_nothing(world, remote, b, WIP, "docs/wip.md#fix-login")
     planned, done = world.tessr(b, *argv, "--plan"), world.tessr(b, *argv)
     for said in (planned, done):
         assert held(said, "docs/wip.md#fix-login", "WIP-1", code, "take another title" if act == "mint" else None) is None, \
@@ -450,10 +471,12 @@ def test_a_file_whose_path_folds_as_one_another_clone_adopted_is_given_no_number
     assert "adopted DEC-1\t" in ok(world.tessr(a, "adopt", paths[0]), "adopt").out
     before = ledgers(world, remote)
     write_lf(b / paths[1], "# Another document, of b\n")
-    for argv in (("adopt", paths[1], "--plan"), ("adopt", paths[1])):
-        said = world.tessr(b, *argv)
+    refused_after_a_plan_that_fetched_nothing(world, remote, b, DEC, paths[1])
+    planned, done = world.tessr(b, "adopt", paths[1], "--plan"), world.tessr(b, "adopt", paths[1])
+    for said in (planned, done):
         assert said.code == 1 and "error[E-ADOPT-KNOWN]: " in said.err and "DEC-1" in said.err, said.out + said.err
         assert "DEC-2" not in said.out + said.err and ledgers(world, remote) == before
+    assert (planned.out, planned.err) == (done.out, done.err)
 
 
 def test_a_mint_never_writes_the_path_another_entry_was_moved_to(world):

@@ -6,6 +6,7 @@ deleted."""
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -147,6 +148,24 @@ def test_a_head_that_gits_own_fetch_brought_is_the_one_put_back(world):
     said = at_a_console(world, case.b, "setup", "converge", typed="y\n")
     assert said.code == 0 and case.question(7) in said.err, said.out + said.err
     assert case.head() == case.seen
+
+
+@pytest.mark.parametrize("argv", [("system", "fetch"), ("setup", "converge")], ids=" ".join)
+def test_a_refused_fetch_leaves_the_mark_at_the_head_that_gits_own_fetch_brought(world, argv):
+    # refs: AC-draft-ac9003-1
+    """The refused fetch prunes the view, so the mark alone still holds S: the question then names DOC-7."""
+    case = gone(world)
+    ok(world.tessr(case.b, "setup", "hooks"), "the values of AC-320")
+    world.git(case.remote, "update-ref", ADR, case.seen)
+    world.git(case.b, "fetch", "-q", "origin")
+    world.git(case.remote, "update-ref", "-d", ADR)
+    marks = case.b / ".git/tessera/high-water.json"
+    assert json.loads(marks.read_text("utf-8"))["adr"] == {"ledger": case.behind, "counter": 5}, "git moves no mark"
+    said = world.tessr(case.b, *argv)
+    assert said.code == 1 and "error[E-ALLOC-REGRESSION]" in said.err and pushes_nothing(said), said.out + said.err
+    assert json.loads(marks.read_text("utf-8"))["adr"] == {"ledger": case.seen, "counter": 7}
+    said = at_a_console(world, case.b, "setup", "converge", typed="y\n")
+    assert said.code == 0 and case.question(7) in said.err and case.head() == case.seen, said.out + said.err
 
 
 def test_a_ledger_that_arrives_while_the_question_waits_is_kept(world):
