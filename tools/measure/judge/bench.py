@@ -41,6 +41,7 @@ The verdict, every line of which must hold:
 - the costs: no median over the baseline's of the same run, plus MARGIN (times) or SIZE_MARGIN (bytes);
 - the answers: each the same bytes from both builds, wherever both were asked, and every warm hint the recorded one
   (`answers/hint-bench.tsv`), where its message is judged (`oracle.py`);
+- the first answers: each holds the word just written, or is what the reference gives on a fresh copy of the tree;
 - the late hints: none of the warm and first ones. A hint that says it is partial, or that the engine is too slow, is a
   failure, never a fast answer; after a stop, no more of them than the baseline gives;
 - the compiled part, where the build ships one: no warm command started Python where the build has a compiled `tessr`,
@@ -219,11 +220,17 @@ class Side:
         """The recorded answer of each hint of the warm rows."""
         self.watch = native.Watch(binaries)
         self.unused: list[str] = []
+        self.unshown: list[tuple[str, Sequence[str], bytes, Ran]] = []
+        """The answers that lack the word just written, until `fresh_answers` judges them."""
+        self.left_out: list[str] = []
+        """The keys of those that were right to lack it."""
+        self.refused: list[dict[str, str]] = []
 
     def ask(self, argv: Sequence[str], probe: bool = False, key: str | None = None, holds: str | None = None,
             command: Sequence[str] | None = None, given: bytes = b"") -> float | None:
-        """One command: its milliseconds, or, probed, its wait for the engine. A command that fails, or whose answer
-        lacks `holds`, is a failure of the build, and `key` names an answer to compare with the other side's."""
+        """One command: its milliseconds, or, probed, its wait for the engine. A command that fails is a failure of
+        the build, an answer that lacks `holds` waits for `fresh_answers`, and `key` names an answer to compare with
+        the other side's."""
         clock, probed = self.tools
         into, out, err, log = (self.box.root / "tmp" / f"judge-{part}" for part in ("in", "out", "err", "log"))
         into.write_bytes(given)
@@ -248,8 +255,9 @@ class Side:
             self.was_late.add((probe, given))
         if ran.exit != 0 or not (ran.out or command or given):
             self.failures.append(f"{shown}: exit {ran.exit}: {ran.err.decode('utf-8', 'replace')[:200]}")
+            self.keep(key or shown, ran)
         if holds is not None and not late and holds.encode() not in ran.out:
-            self.failures.append(f"{shown}: a stale answer: it does not hold the word just written")
+            self.unshown.append((key or shown, argv, given, ran))
         if key is not None and not late:
             self.answers[key] = ran.digest(self.box.root)
         if not probe:
@@ -259,6 +267,39 @@ class Side:
         for left in log.parent.glob("judge-log.*"):
             left.unlink()
         return ran.seconds * 1000 if late else milliseconds
+
+    def keep(self, key: str, ran: Ran, right: Ran | None = None) -> None:
+        texts = {"out": ran.out, "err": ran.err, **({"right": right.out} if right else {})}
+        self.refused.append({"key": key, **{name: text.decode("utf-8", "replace") for name, text in texts.items()}})
+
+    def fresh_answers(self, row: str) -> None:
+        """Judges each answer that lacks the word just written, on the tree it was asked of. A hint may leave out an
+        entry its message names: the note holds 1,024 bytes, and items give way to the ids it cannot resolve. So the
+        right answer is asked of the reference, in a new sandbox, on a copy of the tree with no store and no engine:
+        nothing there can be stale. Other bytes are a stale answer."""
+        for key, argv, given, ran in self.unshown:
+            root = Path(tempfile.mkdtemp(prefix="fresh-", dir=self.box.root.parent))
+            box = Box(root, self.places.baseline)
+            try:
+                repo = root / "work/repo"
+                must(["cp", "-a", "--reflink=auto", str(self.repo), str(repo)])
+                self.places._stripped(repo)
+                deadline = time.monotonic() + 60
+                right = box.tessr(repo, *argv, stdin=given)
+                while waits(right) and time.monotonic() < deadline:
+                    time.sleep(0.2)
+                    right = box.tessr(repo, *argv, stdin=given)
+                if waits(right) or right.exit != 0:
+                    raise Instrument(f"{row}, {key}: the reference gives no whole answer on a fresh copy")
+                if right.digest(root) == ran.digest(self.box.root):
+                    self.left_out.append(key)
+                else:
+                    self.failures.append(f"{' '.join(argv)[:80]}: {row}, {key}: a stale answer: it lacks the word just "
+                                         "written and is not the reference's on a fresh copy of the tree")
+                    self.keep(key, ran, right)
+            finally:
+                box.close()
+        self.unshown.clear()
 
     def git(self, *argv: str) -> None:
         self.box.git(self.repo, *argv)
@@ -456,6 +497,7 @@ class Bench:
             if counted:
                 side.rested(pid)
                 self.cost(side, "processor an edit costs the engine, ms", (spent(pid) - before) * 1000)
+            side.fresh_answers(row)
             side.git("reset", "-q", "--hard")
 
     def guards(self) -> None:
