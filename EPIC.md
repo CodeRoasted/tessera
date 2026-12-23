@@ -28,20 +28,19 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
   no comment for `tessr:ignore`. `harness/jsonsafe.py` writes the dash as its JSON escape; the value is unchanged.
   Tables in Markdown write such ids in backticks. This is itself a finding on adoption: data files that quote ids.
 
-## Defects met on the way (each to be reproduced by the judge)
+## First: the promise breaks today, on main
 
-- **Touches the promise.** Two clones take one number for two documents: `adopt` refuses the second, but the hook tells its
-  author to run `tessr relink`, which binds the number to the second document (swift-evolution trial).
-- **Touches the promise.** After a renumbering, the printed `tessr relink INJT-1 ...` moves an id to another document in
-  silence (wstg trial).
-- Adoption gives numbers other than those the file names state, unwarned (mastg 124 of 169, asvs 17 of 17).
-- The template `#{n} - {title}.md` adopts, then every file is `E-ENTRY-UNBOUND` (ms-terminal).
-- A misnamed file, added and removed in one day in 2017, sets the counter 256 numbers too high (swift-evolution).
-- `init` installs a hook that refuses the commit `init` asks for, when a number was used twice (jabref).
+Reproduced from nothing by a judge, then again by the lead (`studies/adoption/defects.md`, 1): two clones each add a
+document that states number 3. `adopt` refuses the second. The hook then prints `next: tessr relink ADR-3 <second file>`.
+Run it, land, `tessr sync`: the number names the second document for good, a citation of the first now reads the second,
+and `tessr check` says `0 findings` throughout. `mint` and `adopt` are sound; the wrong advice is `remedy` in
+`src/tessr/citations/check.py`. The same happens with no advice at all under the template `{PREFIX}-{n}.md`.
+Twelve defects are judged in that file: 10 hold, 1 is conditional, 1 is mostly refuted.
 
 ## Questions for the owner
 
-None yet.
+1. **The relink defect above: who repairs it?** It is product code, which this epic does not land. Recommendation: a piece
+   of its own, before any adoption work: the hook never proposes `relink` for a file whose text is not the entry's.
 
 ## Next step
 
