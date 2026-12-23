@@ -592,7 +592,7 @@ class Client:
         self.answered_by: int | None = None
         # The last overlay encoded (`_encoded`): its items, and their JSON as UTF-8 bytes.
         self._overlay: tuple[tuple[tuple[str, str], ...], bytes] | None = None
-        # The account whose file `engine.json` was when it was last read, or refused (`_own_endpoint`).
+        # The account whose file `engine.json` was when it was last read, or refused (`_own`).
         self._whose: int | None = None
         # This clone's id and its `$GIT_DIR` as `X-Tessera-Git-Dir` names it, which every proof carries (`_send`,
         # ADR-3.2): read at the first request, which draws a copied clone's id.
@@ -615,11 +615,10 @@ class Client:
                 raise
             raise another from None
 
-    def _own_endpoint(self, running: bool) -> tuple[dict[str, Any] | None, bytes | None]:
-        """`_endpoint_read`, `running` telling whether the lock is held. An engine of another account's is sent nothing, and
+    def _own(self, found: tuple[dict[str, Any] | None, bytes | None], running: bool) -> tuple[dict[str, Any] | None, bytes | None]:
+        """`found`, what `_endpoint_read` has just read, `running` telling whether the lock is held. An engine of another account's is sent nothing, and
         never stopped: refused at once. One that starts in the place of such an engine, ended, deletes its file as soon
         as it holds the lock (`denied.forget_engine`): so the file is looked at again for `TAKING_SECONDS`."""
-        found = self._endpoint_read()
         until = time.monotonic() + TAKING_SECONDS
         while running and self._whose is not None and hasattr(os, "geteuid") and self._whose != os.geteuid():
             if time.monotonic() > until:
@@ -985,7 +984,7 @@ class Client:
         if not self.engine_running():
             self._start()
             return None
-        endpoint, _ = self._own_endpoint(True)
+        endpoint, _ = self._own((self.endpoint(), None), True)
         remaining = deadline - time.monotonic()
         if endpoint is None or not keyed(endpoint) or remaining <= 0:
             return None
@@ -1037,7 +1036,7 @@ class Client:
                             return UNREACHABLE
                     waker.pause()
                     continue
-                endpoint, _ = self._own_endpoint(True)
+                endpoint, _ = self._own((self.endpoint(), None), True)
                 if endpoint is None:
                     waker.pause()
                     continue
@@ -1157,7 +1156,7 @@ class Client:
             running = self.engine_running()
             if running:
                 self.refuse_directory(running)
-            endpoint, before = self._own_endpoint(running)
+            endpoint, before = self._own(self._endpoint_read(), running)
             live = endpoint is not None and running
             proven = live and keyed(endpoint)
             stopping = False
