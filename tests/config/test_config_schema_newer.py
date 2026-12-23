@@ -143,3 +143,22 @@ def test_control_an_older_file_is_still_raised_to_the_tools_schema(world, mode, 
     payload = repo.check()
     assert ("E-CONFIG-SCHEMA", SCHEMA_AT) in located(payload), payload
     assert {error["next"] for error in payload["errors"]} == {f"set schema = {TOOL}"}, payload
+
+
+# -- An older file under a newer Default branch gets one instruction ---------------------------------------------------
+
+@BOTH
+def test_an_older_file_under_a_newer_default_branch_asks_for_the_upgrade_alone(world, mode):
+    # refs: AC-draft-3b2d9d-2
+    """`set schema = M` beside it would ask for a number the Default branch has passed. `setup validate --worktree`
+    reads the tree's file alone, and keeps it."""
+    repo = newer_default(world, mode)
+    repo.stage({CONFIG: configuration(mode, RELEASED[-1])})
+    at = f"{repo.default}:{SCHEMA_AT}"
+    is_r(repo.tessr("check", "--json"), at, "worktree")
+    is_r(repo.tessr("check", "--tree", "staged", "--json"), at, "staged")
+    hooked = repo.hooked("a tree at an older schema")
+    assert hooked.returncode != 0, "the hook passed the commit"
+    assert printed(hooked) == [("E-CONFIG-SCHEMA", at, UPGRADE)], hooked.stderr
+    own = refusals(repo.tessr("setup", "validate", "--worktree", "--json"))
+    assert [(e["location"], e["next"]) for e in own] == [(SCHEMA_AT, f"set schema = {TOOL}")], own

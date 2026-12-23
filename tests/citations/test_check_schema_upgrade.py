@@ -63,6 +63,26 @@ def test_the_schema_line_alone_passes_the_hook_then_the_commit_then_the_default_
     clean(repo.check("--tree", "default"), "the bump landed")
 
 
+@BOTH
+@FROM_RELEASED
+def test_until_the_bump_lands_a_writer_and_a_read_name_its_landing_and_no_older_build(world, mode, schema):
+    # refs: AC-draft-3b2d9d-1
+    repo = repository(world, mode, schema)
+    repo.git("switch", "-q", "-c", "bump")
+    repo.stage_bump()
+    repo.commit({}, "the bump, not landed")
+    before = repo.ledgers()
+    for argv in (("status",), ("mint", "spec", "Another")):
+        refused = repo.tessr(*argv, "--json")
+        errors = refused.error()
+        errors = errors if isinstance(errors, list) else [errors]
+        assert (refused.code, [(e["code"], e["location"], e["next"]) for e in errors]) == (
+            1, [("E-CONFIG-SCHEMA", f"{repo.default}:{SCHEMA_AT}",
+                 f"the default branch is at schema {schema} and this tool reads schema {TOOL}: land the schema bump "
+                 "alone, judged by its own configuration (tessr check --tree staged)")]), argv
+    assert repo.ledgers() == before
+
+
 # -- A protected Default branch ---------------------------------------------------------------------------------------
 
 @BOTH
@@ -297,6 +317,18 @@ def test_a_bump_that_changes_the_identity_baseline_names_the_two_landings(world,
         repo.git("switch", "-q", "-c", branch)
     repo.stage({CONFIG: configuration(mode, TOOL, None if change == "removed" else tip)})
     assert refused_once(repo, change) == APART[mode, branch]
+
+
+@FROM_RELEASED
+def test_a_baseline_staged_on_a_bump_committed_and_not_pushed_names_the_push_first(world, schema):
+    # refs: AC-draft-3b2d9d-1
+    """Remote mode alone: in Local mode the bump's commit lands it."""
+    repo = repository(world, "remote", schema)
+    repo.stage_bump()
+    repo.git("commit", "-q", "--no-verify", "-m", "the schema bump alone, not pushed")
+    repo.stage({CONFIG: configuration("remote", TOOL, repo.git("rev-parse", "HEAD"))})
+    assert refused_once(repo, "added") == ("land the schema bump, already committed: git push origin main; commit the "
+                                           "change to identity.baseline and push it")
 
 
 @BOTH

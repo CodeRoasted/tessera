@@ -2,12 +2,14 @@
 
 ## 1. Where it stands
 
-The contract of `contract/schema-upgrade` (5c101309) has its tests, on `claude/schema-upgrade-tests-fm1zir`. No product
-file is changed. On the code as it stands, 98 of the 108 new cases are red and 10 are green controls. On a prototype
-kept off the branch, all 108 pass, so none asks for the impossible.
+The two drafts of `contract/schema-upgrade` have their tests, on `claude/schema-upgrade-tests-fm1zir`. No product file is
+changed. On the code as it stands, 103 of the 113 new cases are red and 10 are green controls. On a prototype kept off
+the branch, all 113 pass, so none asks for the impossible.
 
-**Three questions are yours before the build** (section 5). None blocks the tests: each is a case the contract leaves
-open, and no test decides it.
+The branch starts from 5c101309 and is not merged with the contract's later commits. The tests follow the two drafts as
+they read at 2bed893.
+
+**No question is left for the owner.** Section 5 gives the rule each open point now follows.
 
 **One more test turns red with this branch**, by its own rule:
 `test_no_criterion_marked_not_built_has_a_test` refuses a criterion marked `Decided, not built` that a test states. It
@@ -50,9 +52,11 @@ released schemas equal to the tags'; and the tag reader failing without tags.
 **The two runs**
 
 ```
-base        the two new files                     98 failed, 10 passed in 32.91s
-base        the four files of the six tests       4 failed, 44 passed in 23.93s
-prototype   both together                         156 passed in 69.46s
+base        the two new files                                 103 failed, 10 passed in 44.95s
+base        the four files of the six tests                   4 failed, 44 passed in 23.93s
+prototype   both, with test_check_repair.py,
+            test_service_bump_in_flight.py and
+            test_service_plans_read.py, in three parts        72 passed; 56 passed; 58 passed
 ```
 
 **The circle, from the user's-path test on `base`** (the same in both modes):
@@ -84,6 +88,9 @@ $ tessr check  -> E-CONFIG-SCHEMA, next: set schema = 15
 | The same: `check`, `brief`, `resolve`, `find` | `E-CHECK-BUMP` |
 | The same: `system fetch`, and the fetch that brings the newer schema | `exit 0` |
 | The number is never lowered | with a baseline, `exit 0` and no finding; without one, `E-CHECK-BUMP` |
+| Before the bump lands, `status` and `mint` | the `next:` ends `, or run this command with a tool of schema 14 until the bump lands` |
+| A baseline staged on a bump not pushed | `declare [identity] baseline = …`, not `land the schema bump, already committed: …` |
+| An older file under a newer Default branch | two findings, the first `set schema = 15` |
 
 **The release's list.** 0.1.0.dev6, from the package index, printed at the commit before the bump, in both modes:
 `E-CITE-IDENTITY` at `README.md:3:25` and `7:10`, `E-CITE-SECTION` at `8:23`, `E-CITE-STALE` at `5:26` and `6:32`,
@@ -105,7 +112,7 @@ code itself. Every wrong version is caught:
 | A newer file told `set schema` | 6 |
 | A newer Default branch taken for a bump in flight | 3 |
 
-These figures predate the last test added, the one on a defective commit. The bare value's run printed 10: the other two
+These figures predate the defective-commit test and the three tests of section 5. The bare value's run printed 10: the other two
 were a first draft of that test, which expected the wrong thing.
 
 **A clone without tags fails.** In `git clone --no-tags`, `git tag | wc -l` gives 0, and:
@@ -121,11 +128,11 @@ A clone that lacks a single one of the six tags fails too.
 files: `base` refuses the bump's commit (exit 1). With the prototype, `set schema = 15`, then `✓ 0 findings`, the commit
 passes, `tessr check --tree default` gives `✓ 0 findings`, and `tessr mint` grants SPEC-2.
 
-**The prototype**, 36 lines added and 14 removed in `config.py` and `check.py`. It reads history of schema 14
+**The prototype**, 40 lines added and 17 removed in `config.py` and `check.py`. It reads history of schema 14
 with the number alone changed, and nothing else reads that schema. It stops asking a released schema for a baseline, but still refuses a bump
 that changes one. It treats a newer Default branch as neither a bump nor something to repair.
 
-**The rest of the suite on the prototype.** I ran the 77 test files that touch bumps, baselines, schemas or history, the
+**The rest of the suite on the prototype**, before section 5's three changes to it. I ran the 77 test files that touch bumps, baselines, schemas or history, the
 four that the earlier report could not run included: `4 failed, 1357 passed, 2 skipped, 2 xfailed, 7 errors`. Among
 them, no seventh existing test needs the new contract. The failures:
 
@@ -155,29 +162,30 @@ which this machine's environment lacks.
 - The follower knows two forms of `next:`, `set schema = <n>` and today's `declare … baseline`. A third form fails with
   `no step for …`, so a new wording on that path must be added there.
 
-## 5. Questions on the contract
+## 5. The points that were open, and the rule each follows
 
-1. **A tree older than the tool, on a Default branch newer than it.** The tree is at 14, the tool reads 15, the Default
-   branch is at 16. AC-draft-3b2d9d-2 states an older tree only with the Default branch there too or at the tool's
-   schema. Should the user read `set schema = 15`, `upgrade tessr`, or both? The prototype prints both.
-2. **A bump committed on the Default branch but not pushed, in Remote mode, then a baseline staged.** The contract gives
-   `commit the schema bump alone and push it to origin main, …`. The rule every other split follows prints `land the
-   schema bump, already committed: git push origin main; …` once the bump is committed. Which of the two?
-3. **The commit hook on a one-line bump over an Entry the new schema refuses.** The contract states only that `tessr
-   check --tree HEAD` gives `E-SHAPE-LINES`. The hook passes that commit on the prototype. Should it refuse? The test
-   makes that commit with `--no-verify`, so it decides nothing.
+The contract's branch settled all four in its later commits, and each has its test, or needs none.
 
-One observation, not a question on a clause: while a bump waits to land, `tessr status` and `tessr mint` still offer to
-"run this command with a tool of schema 14 until the bump lands". The first criterion says no other build runs, and only
-the second forbids that phrase, for a newer Default branch.
+1. **A tree at 14, a tool at 15, a Default branch at 16: `upgrade tessr` alone.** The number only rises, and a newer
+   Default branch refuses whatever schema the tree states (ADR-8.2). `set schema = 15` would ask for a number that the
+   Default branch has passed. `tessr setup validate --worktree` reads the tree's file alone and keeps `set schema`. Test:
+   `test_an_older_file_under_a_newer_default_branch_asks_for_the_upgrade_alone`.
+2. **A bump committed and not pushed, then a baseline staged: the push comes first**, in the words AC-343 gives every
+   split. Test: `test_a_baseline_staged_on_a_bump_committed_and_not_pushed_names_the_push_first`.
+3. **The hook on a one-line bump over an Entry the new schema refuses.** The contract commits that bump with
+   `--no-verify` and asks nothing of the hook. The test already did so. The hook passes that commit on the prototype;
+   `tessr check --tree HEAD` refuses it before it lands.
+4. **`tessr status` and `tessr mint` before the bump lands** name its landing alone, and no older build (RUL-208). Test:
+   `test_until_the_bump_lands_a_writer_and_a_read_name_its_landing_and_no_older_build`.
 
 ## 6. Not covered
 
+- **AC-draft-6e5bb0-1**, on foreign scopes, which joined the contract's branch after this work began. It has no test here.
 - **The clause "it fails on the build before it"**, in both criteria, has no test: once built, nothing in the suite holds
   that build. The runs above are its evidence.
 - **The guides** of `contract/schema-upgrade-guides`: I read them against the tests and wrote none.
 - **The text of `E-CHECK-BUMP` in `errors.py`**, which still speaks of an identity baseline, and the message beside the
   new `next:` lines: the contract gives no words for them.
 - **The rest of the suite** beyond those 77 files and 459 tests, on the prototype.
-- **Windows and macOS**, foreign scopes at another schema, large histories, a pull request merged by squash, and the
+- **Windows and macOS**, large histories, a pull request merged by squash, and the
   `slow` half of the suite.
