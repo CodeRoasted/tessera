@@ -176,6 +176,14 @@ def test_a_remote_that_does_not_answer_is_refused_with_the_plan_again(world, but
 # -- the controls: what each button still does ------------------------------------------------------------------------
 
 @every_button
+def test_once_the_clone_records_the_new_default_branch_the_button_judges_by_it(world, button):
+    # refs: AC-draft-63bdd2-1, ADR-13.2
+    fixture = team(world, button)
+    assert run_line(world, fixture.old, SET_HEAD).returncode == 0
+    judged_by_trunk(world, fixture, button)
+
+
+@every_button
 def test_the_button_answers_as_before_where_the_clone_and_the_remote_name_one_branch(world, button):
     # refs: AC-draft-63bdd2-1, AC-103, AC-130, AC-462
     fixture = team(world, button, head="main")
