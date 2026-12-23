@@ -1191,14 +1191,14 @@ def _full_payload(refused: OSError, progress: Progress, root: Path) -> dict[str,
     return {"error": refusal.to_json(), "exit": refusal.exit_code}
 
 
-def _failed_payload(exc: Exception, progress: Progress, root: Path) -> tuple[int, dict[str, Any]]:
+def _failed_payload(exc: Exception, progress: Progress, engine: Engine) -> tuple[int, dict[str, Any]]:
     """An unexpected failure's answer: a limit, or a disk with no room, is `E-ENGINE-EXHAUSTED` (503), anything else
     `E-ENGINE-INTERNAL` (500), a defect."""
     refused = limits.refusal(exc)
     if refused is not None:
         return 503, _exhausted_payload(refused, progress)
     if no_room(exc):
-        return 503, _full_payload(exc, progress, root)
+        return 503, _full_payload(exc, progress, engine.service.worktree)
     return 500, _internal_payload(progress)
 
 
@@ -1486,7 +1486,7 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
                 with deriving(pulse.derived):
                     status, payload = self._outcome(method, raw, progress)
             except Exception as exc:
-                status, payload = _failed_payload(exc, progress, engine.service.worktree)
+                status, payload = _failed_payload(exc, progress, engine)
             finally:
                 pulse.close()
             payload.setdefault("coordinate", None)
@@ -1522,7 +1522,7 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
                     payload = {"error": exc.to_json(), "exit": exc.exit_code, **exc.extra,
                                **({} if clone is None else {"clone": clone})}
                 except Exception as exc:
-                    status, payload = _failed_payload(exc, progress, engine.service.worktree)
+                    status, payload = _failed_payload(exc, progress, engine)
                 if "coordinate" not in payload:
                     with gitio.remembering(progress.memory), gitio.requesting(progress.request):
                         payload["coordinate"] = engine.service.coordinate()
