@@ -15333,8 +15333,6 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
 
 ## AC-draft-9c0c28-1 — Every key of the configuration has one class, which a repair and a schema bump both read
 
-Decided, not built: the one list of classes, and the repair and the bump that read it.
-
 The classes are structure, loosens judging, verified by itself, locates the Desired state, and gives no verdict. A key
 is a path of the schema file the build reads, down to its leaf, any Registry key and any scope read as one. A table may
 be classed as one key, `shape` for instance: it is then compared and read whole.

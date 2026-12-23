@@ -172,7 +172,7 @@ def test_a_folder_the_refused_commit_moved_keeps_its_candidates_and_not_its_patt
 
 
 ROWED = {"kind": "file", "path": "docs/turned.md"}
-FOLDED = {"kind": "directory", "path": "docs/turned", "exclude": ["raw.md"], "include": ["kept.txt.md"],
+FOLDED = {"kind": "directory", "path": "docs/turned", "exclude": ["TRN-1.md"], "include": ["kept.md"],
           "candidates": "named"}
 
 
@@ -187,7 +187,7 @@ def test_a_storage_whose_kind_the_refused_commit_changed_keeps_its_own_keys(worl
     repo = repository(world)
     land(repo, changed(base(), turned(was)), "a Registry with no Entry")
     after = changed(base(), turned(now))
-    files = {"docs/turned/raw.md": "# Raw\n\nNo number.\n"} if now is FOLDED else {"docs/turned.md": "# Turned\n"}
+    files = {"docs/turned/TRN-1.md": "# Raw\n\nLeft out.\n"} if now is FOLDED else {"docs/turned.md": "# Turned\n"}
     land(repo, changed(after, TITLE), "its kind changed, and a title that is no string", files)
     stage(repo, after)
     assert [error for error in judged(repo) if error[0] != "E-CHECK-LEDGER"] == []

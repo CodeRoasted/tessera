@@ -19,8 +19,8 @@ import pytest
 
 from support.keyclasses import (LANDED, PLANTED, ROWS, TITLE, WITHOUT_A_ROW, base, changed, land,
                                 repository, stage)
-from support.upgrade import CONFIG, TOOL
-from support.world import package_copy
+from support.upgrade import RELEASED
+from support.world import package_copy, write_lf
 from tessr.config import config
 
 LOOSENS = "loosens judging"
@@ -141,13 +141,15 @@ def test_the_walk_fails_a_key_of_two_classes_and_one_the_file_lacks():
                                            "links.gone is no key of the schema file"]
 
 
+def starred(key: str) -> str:
+    """The key of a change as the schema file's walk writes it."""
+    head, *rest = key.split(".")
+    return ".".join([head, "*", *rest[1:]]) if head in ("registries", "scopes") else key
+
+
 def rowless(schema: dict, classes: Classes) -> list[str]:
     """The keys of `schema` that `classes` says loosen judging and no row of the table changes: a table classed as one
     key has one row for all of it where its row changes a key below it, as `shape` has."""
-    def starred(change: str) -> str:
-        head, *rest = change.split(".")
-        return ".".join([head, "*", *rest[1:]]) if head in ("registries", "scopes") else change
-
     rows = [starred(row.change.key) for row in ROWS]
     tables = [held for held in classes[LOOSENS] if held.endswith(".shape") and any(covers(held, row) for row in rows)]
     return [key for key in leaves(schema) if any(covers(held, key) for held in classes[LOOSENS])
@@ -185,41 +187,46 @@ def test_the_builds_list_fails_a_copy_of_the_schema_file_with_one_more_key(key):
 
 # -- One list, two readers --------------------------------------------------------------------------------------------
 
-MOVED = """
+MOVED = [held for held in CONTRACT[LOOSENS] if not held.startswith(("global.", "project.", "scopes"))]
+"""The keys that loosen judging and that no other rule compares in a bump: the `[global]` table is what a Registry is,
+and `[project]` and `[scopes]` are compared as written (RUL-208)."""
+REBOUND = f"""
 
-KEY_CLASSES = {name: tuple(key for key in keys if key != "registries.*.cite_policy")
-               + (("registries.*.cite_policy",) if name == "gives no verdict" else ())
-               for name, keys in KEY_CLASSES.items()}
+KEY_CLASSES = {{name: tuple(key for key in keys if key not in {MOVED})
+               + (tuple({MOVED}) if name == {NOTHING!r} else ())
+               for name, keys in KEY_CLASSES.items()}}
 """
-"""`cite_policy` of a Registry moved from the class that loosens judging to the one that gives no verdict."""
 
 
 def moved_package(root: Path) -> dict[str, str]:
-    """The environment of a build whose one list is `MOVED`."""
+    """The environment of a build whose one list says that every key of `MOVED` gives no verdict."""
     the_list()
     package = package_copy(root)
     source = package / "tessr/config/classes.py"
-    source.write_text(source.read_text("utf-8") + MOVED, "utf-8")
+    write_lf(source, source.read_text("utf-8") + REBOUND)
     return {"PYTHONPATH": str(package)}
 
 
 def test_the_repair_and_the_bump_both_read_the_one_list(world, tmp_path):
     # refs: AC-draft-9c0c28-1
-    """A build whose list says that `cite_policy` gives no verdict takes a repair's and lets a bump change it; the one
-    under test does neither. So neither judgement holds a list of its own."""
-    moved = moved_package(tmp_path / "moved")
-    strict = next(row for row in ROWS if row.name == "cite_policy, strict removed")
-    repair = repository(world, name="repair", landed=LANDED)
-    land(repair, changed(base(), TITLE), "a title that is no string")
-    stage(repair, changed(base(), strict.change), PLANTED)
-    bump = repository(world, min(14, TOOL - 1), name="bump")
-    stage(bump, changed(base(), strict.change))
+    """That build takes every one of those changes from a repair, and lets a bump carry them: neither judgement holds a
+    list of its own, for one key or for all. `candidates` stays a relocation's, and a debt file with no finding is
+    stale, so the bump makes neither change."""
+    env = moved_package(tmp_path / "moved")
+    rows = [row for row in ROWS if not row.unfinished and any(covers(held, starred(row.change.key)) for held in MOVED)]
+    assert len(rows) == 13
 
-    def found(repo, env: dict[str, str] | None = None) -> list[tuple[str, str]]:
+    def found(repo) -> list[tuple[str, str]]:
         repo.tessr("system", "engine", "stop")
         errors = world.tessr(repo.path, "check", "--tree", "staged", "--json", env=env).json()["errors"]
         world.tessr(repo.path, "system", "engine", "stop", env=env)
         return [(error["code"], error["location"]) for error in errors]
 
-    assert strict.finding in found(repair) and strict.finding not in found(repair, moved)
-    assert (found(bump), found(bump, moved)) == ([("E-CHECK-BUMP", CONFIG)], [])
+    repair = repository(world, name="repair", landed=LANDED)
+    land(repair, changed(base(), TITLE), "a title that is no string")
+    stage(repair, changed(base(), *(row.change for row in rows)), PLANTED)
+    assert not {row.finding for row in rows} & set(found(repair)), "a key the repair reads from another list"
+    bump = repository(world, RELEASED[-1], name="bump")
+    stage(bump, changed(base(), *(row.change for row in rows if row.name not in ("storage.candidates",
+                                                                                 "citations.debt"))))
+    assert found(bump) == [], "a key the bump compares by another list"

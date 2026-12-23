@@ -228,10 +228,12 @@ TITLE = Change("registries.dec.title", 7)
 
 LONG_AT = "docs/capped/CAP-001-one.md"
 CITES = "docs/cites.md"
+PUB, MINE = "pub::" + "DEC-1", "mine::" + "DEC-1"
+"""Two Citations of a scope, spelled apart: this file is in this repository's Citation scope."""
 PLANTED: dict[str, str | None] = {
     CITES: "# Cites\n\nSee DEC-1.9.\n",
     "docs/plan.md": ("# Plan\n\n[built](build/out.md)\n\nSee FIRM-001.\n\nSee WRD-001.\n\nSee DEC-099-x.md.\n\n"
-                     "See BRF-1.\n\nSee pub::DEC-1.\n\nSee mine::DEC-1.\n\nSee LAX-1.кэш-и-очередь.\n"),
+                     "See BRF-1.\n\nSee " + PUB + ".\n\nSee " + MINE + ".\n\nSee LAX-1.кэш-и-очередь.\n"),
     "docs/dec/DEC-002-two.md": "# Two\n\n[gone](nowhere.md)\n",
     "docs/dec/notes.md": "# Notes\n\nNo number.\n",
     "docs/named/notes.md": "# Notes\n\nNo number.\n",
@@ -293,8 +295,8 @@ ROWS = (
     Row("storage.include", Change("registries.named.storage.include"), "E-ENTRY-UNREGISTERED", "docs/named/notes.md"),
     Row("storage.candidates", Change("registries.dec.storage.candidates", "named"), "E-ENTRY-UNREGISTERED",
         UNREGISTERED),
-    Row("scopes", Change("scopes.pub.url", "https://example.org/pub.git"), "E-CITE-SCOPE", at(PLAN, "pub::DEC-1")),
-    Row("project.scope", Change("project.scope", "mine"), "E-CITE-SCOPE", at(PLAN, "mine::DEC-1")),
+    Row("scopes", Change("scopes.pub.url", "https://example.org/pub.git"), "E-CITE-SCOPE", at(PLAN, PUB)),
+    Row("project.scope", Change("project.scope", "mine"), "E-CITE-SCOPE", at(PLAN, MINE)),
     Row("project.slugs", Change("project.slugs", "unicode"), "E-CITE-SECTION", at(PLAN, "LAX-1.")),
     Row("policy.adopt_on_commit", Change("policy.adopt_on_commit", True), "E-ENTRY-UNREGISTERED", UNREGISTERED,
         unfinished=True),
