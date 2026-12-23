@@ -5,6 +5,7 @@ pass."""
 from __future__ import annotations
 
 import sys
+import threading
 
 import pytest
 
@@ -83,3 +84,25 @@ def test_a_merge_a_close_and_a_request_nobody_read_an_answer_for_fail_the_test(s
     asked(stage, method, path, {"state": "closed"} if method == "PATCH" else {})
     with pytest.raises(AssertionError):
         stage.end()
+
+
+def test_a_run_stopped_in_the_middle_of_a_write_ends_once_that_write_landed(stage):
+    """The write is held until the runner, its process dead, asks whether GitHub is idle: a runner that never asked would
+    return with the write still to come, and a test would read the refs of before it."""
+    [one] = stage.stack("one")
+    stage.review(one)
+    stage.actions.queue.clear()
+    asked, held, idle = threading.Event(), [], stage.hosted.idle
+
+    def asking():
+        asked.set()
+        idle()
+
+    def stopping(method, path, body):
+        stage.actions.stop()
+        held.append(asked.wait(20))
+
+    stage.hosted.idle, stage.hosted.before_write = asking, stopping
+    assert not stage.hosted.writes
+    stage.actions.dispatch_alone("validator", pull_request=one.number)
+    assert held == [True] and len(stage.hosted.writes) == 1, (held, stage.hosted.writes)
