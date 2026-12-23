@@ -17,7 +17,8 @@ Status: running
 | 3. What else falsifies a citation (1, 3, 6, the waiting line, a prefix changed twice) | contract final after two reviews; two testers (`--falsified-tests`, `--scope-tests`) | `epic/check--falsified` | 062a2115 |
 | 3b. Exchanged names | written upstream; second review at e5998882: 8 of 16 points closed, **four block** (`REVIEW-names-change-hands.md`). For its author; judged apart, after piece 2 | `contract/dated-places-2` | e5998882 |
 | 4. The hook's one verdict | contract final (a9e39aba), joined with piece 1's; red tests written; being built on top of piece 1's repairs, lands after them | `epic/check--hook-build`, `epic/check--hook-contract` | 7fd720ff |
-| 5. The rest of the audits | contract accepted by its reviewer and corrected; a tester on ten findings; a tester on the key classes (r2675g 14, 15); then the build | `epic/check--audits`, `epic/check--audits-tests`, `epic/check--keys-tests` | 5076b707 |
+| 5a. The rest of the audits, ten findings | red tests written (114 cases, 79 red today, all green on a throwaway prototype, 35 controls of which one had no fault of its own); being built on main | `epic/check--audits-build` | 8a54bb42 |
+| 5c. The class of each configuration key, in a repair and a bump (r2675g 14, 15) | contract final; red tests being proved; built after piece 1 | `epic/check--audits`, `epic/check--keys-tests` | 5076b707, 095061ae |
 | 5b. The line of `setup declare` | contract written on `contract/ledger-trust-2`, its line not run yet; not for dev7 | `epic/check--declaration` | 8ffb30a7 |
 | 6. Many registries | red tests written: 28 of 44 fail today, all 44 pass with the older patch d and the shallow boundary in its key; the build waits for the verdict on piece 2 | `epic/check--many-tests` | 7cdf61c4 |
 | 7. Search for a tree judged two ways | waits for 3 and 4 | | |
@@ -106,6 +107,8 @@ From piece 3's contract (`epic/check--falsified`, 062a2115: ADR-6.2, ADR-2.2, AD
 3. A draft can be granted while a citation of it stays provisional, `E-CITE-STALE` through the `map`: `--full-disk` and `draft stop` must not read that as an unfinished sync.
 4. ADR-5.2 is yours, and the contract adds to it: `relink` and `retire` without `--now` judge the working tree's configuration in place of the default branch's, or the `next:` printed after an uncommitted prefix change is refused. Please accept it or say what to write instead, in your EPIC.md.
 5. `registry move` and `registry migrate` refuse `E-MIGRATE-STATE`, before any write, while a line they would rewrite holds a refused citation. The refusal is in migrations/, this epic's; it touches service.py only where the plan is made.
+
+For `epic/numbers`: `--sync-landing` carries another version of `tests/support/landed.py` than `--repairs-nine` and this epic's branches (blob b7a08fa3): both add the file, so the second to land conflicts. Please take the common one.
 
 Taken from `epic/numbers`, into piece 5, after its present tests: finding 27 (the count of debt, `citations/check.py`, AC-391; red tests in `test_adoption_debt.py`), group A's question 8 (`migrations/migrate.py`, AC-126), and whether the age of a debt and the start of a cite policy read a replace ref as a cut of the history.
 
