@@ -14,6 +14,10 @@ that had no need to run), `unsound`, `left` (not run yet).
 survivor of `3/800` says little, one of `800/800` says that no test of the parallel suite sees the fault. A `negate`
 that survives beside its line's other mutants says more than they do: nothing that a test asserts reads that decision.
 
+`--keep tools/mutation` writes the compact form that the repository holds, under 2 MB: `whole-results.tsv.gz`, a row for
+each mutant that was judged (its strings escaped as in JSON, `start` and `end` its bytes in the file at the campaign's
+commit), and `whole-unreached.txt.gz`, the statements that no test reaches (whole_map.py).
+
 `--kills` prints a JSON object, one criterion a line: {"criterion", "test", "file", "line", "old", "new", "said", "id"}:
 one mutant that turned red a test which cites the criterion, on its `# refs:` line or by the `test_ac<n>_` of its name.
 It proves that this test can fail, not that the mutant breaks the criterion's own promise. A killer whose test asserts
@@ -25,6 +29,7 @@ from __future__ import annotations
 import argparse
 import ast
 import collections
+import gzip
 import json
 import re
 import sys
@@ -156,6 +161,30 @@ def against(mutants: list[dict], last: dict[str, dict]) -> None:
         print(f"known {known}, now {now}: {count}")
 
 
+def keep(mutants: list[dict], last: dict[str, dict], unreached: Path, folder: Path) -> int:
+    """The compact form for the repository: what is needed to read a verdict or to run the mutant again."""
+    columns = ("id", "file", "line", "function", "kind", "start", "end", "new", "verdict", "met", "reach", "by")
+    rows = ["\t".join(columns)]
+    for m in mutants:
+        row = last.get(m["id"])
+        if row is None or row["verdict"] in ("implied", "unmapped"):
+            continue
+        merged = m | {key: row.get(key, "") for key in columns[8:]}
+        rows.append("\t".join(json.dumps(merged[key], ensure_ascii=False)[1:-1] if isinstance(merged[key], str)
+                              else str(merged[key]) for key in columns))
+    size = 0
+    for name, text in (("whole-results.tsv.gz", "\n".join(rows) + "\n"),
+                       ("whole-unreached.txt.gz", unreached.read_text("utf-8"))):
+        data = gzip.compress(text.encode("utf-8"), 9, mtime=0)
+        size += len(data)
+        if size > 2_000_000:
+            print(f"{name}: {size} bytes in all, over 2 MB: not written", file=sys.stderr)
+            return 1
+        (folder / name).write_bytes(data)
+    print(f"{len(rows) - 1} verdicts, {size} bytes in {folder}")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--mutants", type=Path, required=True)
@@ -164,6 +193,7 @@ def main() -> int:
     parser.add_argument("--file", help="this file of src/tessr alone")
     for view in ("watch", "table", "survivors", "kills", "timeouts", "banned", "unsound", "against"):
         parser.add_argument(f"--{view}", action="store_true")
+    parser.add_argument("--keep", type=Path, metavar="FOLDER", help="write the compact form there")
     args = parser.parse_args()
     mutants = [json.loads(line) for line in args.mutants.read_text("utf-8").splitlines()]
     rows = rows_of(args.results)
@@ -171,6 +201,8 @@ def main() -> int:
     last = {row["id"]: row for row in rows if row.get("id") in known}
     if args.file:
         mutants = [m for m in mutants if m["file"] == args.file]
+    if args.keep:
+        return keep(mutants, last, args.results.parent / "whole_unreached.txt", args.keep)
     if args.against:
         against(mutants, last)
     elif args.watch:

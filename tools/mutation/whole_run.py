@@ -21,11 +21,11 @@ leaves is a child of the worker's pytest, and is killed there.
 The order of its tests: those that killed a neighbour in the same function; then by seconds, a test counting for more
 when its file is the module's own, when it names the function, and for less when a sibling of it was taken already.
 
-First pass, file by file, the files whose fault loses data or passes a wrong citation first: a mutant's tests up to a
+First pass: the most telling mutant of each statement, then the others; file by file, the files whose fault loses data or passes a wrong citation first: a mutant's tests up to a
 budget in seconds of tests. The budget is set again at every function from what is left of `--hours`, between 3 and 60
 s, so that the pass ends over all files. A fallback (`after`) runs only when none of what it waits for was killed.
 
-Second pass, until `--until` hours: the survivors, those of registries, recovery, citations and migrations first, over
+Second pass, until `--until` hours: the survivors, in the order of the first pass, over
 the rest of their reaching tests. Up to 24 of them, each in a function of its own, are planted in one copy together: a
 green test lets each of them through, a red one is run again on halves until one mutant alone turns it red.
 
@@ -45,12 +45,14 @@ the same id replaces an earlier one.
 from __future__ import annotations
 
 import argparse
+import calendar
 import collections
 import fcntl
 import hashlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -62,10 +64,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from whole_draw import TELLING
 from whole_map import Map
 
 HERE = Path(__file__).resolve().parent
-DATA = ("registries/", "recovery/", "citations/", "migrations/")
 LANE = os.environ.get("WHOLE_LANE", "--mutation")
 SLOT_SECONDS = 1800
 DEAR = 20
@@ -76,6 +78,32 @@ TEXTUAL = ("tests/system/", "tests/harness/", "tests/measure/")
 
 class Ended(Exception):
     """The campaign was asked to stop."""
+
+
+def in_scope(mutant: dict, scope: list[str]) -> bool:
+    """`scope`: starts of a path, or `<file>:<expression>`, the functions of that file whose name the expression finds."""
+    for each in scope:
+        name, _, functions = each.partition(":")
+        if mutant["file"].startswith(name) and (not functions or re.search(functions, mutant["function"])):
+            return True
+    return False
+
+
+def rounds(mutants: list[dict]) -> list[list[dict]]:
+    """The most telling mutant of each statement, then all the others and the fallbacks."""
+    best: dict[tuple, dict] = {}
+    for m in mutants:
+        if not m["after"]:
+            key = m["file"], tuple(m["stmt"])
+            if key not in best or TELLING.index(m["kind"]) < TELLING.index(best[key]["kind"]):
+                best[key] = m
+    first = {m["id"] for m in best.values()}
+    return [[m for m in mutants if m["id"] in first], [m for m in mutants if m["id"] not in first]]
+
+
+def moment(text: str) -> float:
+    """`<year>-<month>-<day>T<hour>:<minute>`, UTC, in seconds; no text is never."""
+    return calendar.timegm(time.strptime(text, "%Y-%m-%dT%H:%M")) if text else float("inf")
 
 
 def limit(seconds: float, patient: bool = False) -> float:
@@ -250,6 +278,9 @@ class Campaign:
         leading = [name for name in args.lead.split(",") if name]
         self.mutants.sort(key=lambda m: next((at for at, name in enumerate(leading) if m["file"].startswith(name)),
                                              len(leading)))
+        if args.scope:
+            self.mutants = [m for m in self.mutants if in_scope(m, args.scope.split())]
+        self.ends = moment(args.first_ends)
         if args.only:
             wanted = set(args.only.split(","))
             self.mutants = [m for m in self.mutants if m["file"] in wanted or m["id"] in wanted]
@@ -378,7 +409,8 @@ class Campaign:
             return self.args.budget
         with self.lock:
             left = sum(1 for m in self.mutants if m["id"] not in self.verdict and not m["after"]) or 1
-            time_left = max(0.0, self.args.hours * 3600 * len(self.args.copies) - self.spent)
+            time_left = max(0.0, min(self.args.hours * 3600 * len(self.args.copies) - self.spent,
+                                     (self.ends - time.time()) * len(self.args.copies)))
             killed, survived = self.walls["killed"], self.walls["budget"]
             share = survived[1] / (survived[1] + killed[1])
             each = time_left / left - (1 - share) * killed[0] / killed[1]
@@ -489,7 +521,7 @@ class Campaign:
     # ---------------------------------------------------------------------------------------------------- the passes
 
     def stopped(self) -> bool:
-        return Path(f"{self.args.out}.stop").exists()
+        return Path(f"{self.args.out}.stop").exists() or time.time() > self.ends
 
     def work(self, worker: Worker, queue: collections.deque, call) -> None:
         try:
@@ -604,7 +636,7 @@ class Campaign:
         ready = [m for m in self.mutants if self.verdict.get(m["id"], {}).get("verdict") in ("budget", "later") and m["outer"]
                  and (m["file"], m["outer"][1]) not in self.early]
         among = {m["id"] for m in ready}
-        ready.sort(key=lambda m: (not m["file"].startswith(DATA), bool(m["after"])))
+        ready.sort(key=lambda m: bool(m["after"]))  # else in the first pass's order
         found: list[tuple[set, str, bool, list]] = []
         for mutant in ready:
             key, domain = (mutant["file"], tuple(mutant["outer"])), mutant["file"].split("/")[0]
@@ -623,12 +655,15 @@ class Campaign:
         Path(f"{self.args.out}.stop").unlink(missing_ok=True)
         workers = [Worker(copy, self.args.scratch, self.args.suite.split()) for copy in self.args.copies]
         by: dict[tuple, list] = {}
-        for mutant in self.mutants:
-            if mutant["id"] not in self.verdict:
-                by.setdefault((mutant["file"], str(mutant["outer"])), []).append(mutant)
+        for at, part in enumerate(rounds(self.mutants)):
+            for mutant in part:
+                if mutant["id"] not in self.verdict:
+                    by.setdefault((at, mutant["file"], str(mutant["outer"])), []).append(mutant)
         try:
             for name, queue, call in (("first", lambda: collections.deque(by.values()), self.first),
                                       ("second", self.groups, self.second)):
+                if name == "second":
+                    self.ends = moment(self.args.ends)
                 if name == "second" and (self.args.no_second or self.map.waiting or self.over()):
                     break
                 if name == "second":
@@ -643,7 +678,7 @@ class Campaign:
                     thread.start()
                 for thread in threads:
                     thread.join()
-                if self.stopped():
+                if self.stopped() and (name == "second" or time.time() < self.ends):
                     break
         finally:
             for worker in workers:
@@ -668,6 +703,10 @@ def main() -> int:
     parser.add_argument("--fresh", action="store_true", help="a new pytest for every mutant (to compare)")
     parser.add_argument("--lead", default="", help="the domains or files to run first, with commas")
     parser.add_argument("--thin", default="", help="domains whose mutants get half the budget, with commas")
+    parser.add_argument("--scope", default="", help="run these alone, with spaces: starts of a path under src/tessr, or "
+                        "<file>:<regular expression> for the functions of a file")
+    parser.add_argument("--first-ends", default="", help="the UTC time the first pass ends at, as 2026-12-24T03:00")
+    parser.add_argument("--ends", default="", help="the UTC time everything ends at")
     parser.add_argument("--no-second", action="store_true")
     return Campaign(parser.parse_args()).run()
 
