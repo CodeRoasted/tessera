@@ -425,8 +425,8 @@ stale clone is never told to mint.
 `tessr check`, run from the command line in a clone of a remote, fetches the ledgers once when its first judgement
 holds one of these:
 
-- a number above the fetched counter, as a Citation (`E-CITE-UNKNOWN`) or as a candidate's stated number
-  (`E-ENTRY-UNREGISTERED`);
+- a number above the fetched counter, as a Citation (`E-CITE-UNKNOWN`), as a candidate's stated number
+  (`E-ENTRY-UNREGISTERED`), or as the id or the successor of a drafted act (`E-DRAFT-CONFLICT`);
 - a declared Registry with no Ledger in the view (`E-CHECK-LEDGER`);
 - no Ledger of the Global registry in the view. Its creation is then projected on the Judged tree, and a name of a
   declaring row reads as bound through that projection alone. Your Default branch's commit holds no row declaring the
