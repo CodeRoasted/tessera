@@ -12,7 +12,7 @@ Status: running
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 0. Which test reaches which line, whole suite | done 20:49 UTC: all 9,651 parallel tests of `1c8aa0b`; the slow ones are being added | none, in the container (`/opt/proof/cov`) | |
-| 1a. Map of the promises, AC-1 to AC-102: 412 promises, 411 held by a test seen red (AC-16, `uv`, cannot be judged behind this proxy); 6 new tests | done by its author, being judged | `epic/proof--map-ac-1` | `cc93f2a3` |
+| 1a. Map of the promises, AC-1 to AC-102: 412 promises, 6 new tests | judged: accepted but for 2 tests, 6 lines and 14 clauses missing in 6 of 8 criteria read; with a fresh repairer | `epic/proof--map-ac-1` | `cc93f2a3` |
 | 1b. AC-103 to AC-221: 517 promises, 22 new tests | judged: accepted but for 5 tests that repeat older ones, 4 lines, and clauses missing in 7 of 8 criteria read; with a fresh repairer | `epic/proof--map-ac-2` | `60343de4` |
 | 1c. AC-222 to AC-321: 498 promises, 475 held by a test seen red, 23 weak (output and time alone); 14 new tests | done by its author, being judged | `epic/proof--map-ac-3` | `ea7ec64e` |
 | 1d. README, user guide, cases: 260 promises, 9 weak and 17 with nothing behind them (false sentences among them), 13 new test functions | **closed**: accepted by its judge, merged | `epic/proof--map-guide` | `9cac933e` |
@@ -65,7 +65,7 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
      - **`tessr sync` and `tessr draft stop`, 60 KB free: a draft of 37,925 bytes is granted, exit 0, the entry holds 8,192 bytes (`draft stop`: 4,096) and the draft file is deleted.** The document is in no file any more. Cause: `_write_new` (`service.py:991`), then the delete (`service.py:6491`). With 36 to 52 KB free (6 runs) both commands failed and the draft stayed whole.
      - `mint` of a new entry file: 7 runs, no cut file seen (203 bytes fit in one block).
    - The clone's own state files, cut by a shim in 4 trials and not by a real disk: no number was given twice. `provisional.json` cut: every later `mint --provisional` ends `E-ENGINE-INTERNAL` and no repair is printed. `high-water.json` cut: refused `E-ALLOC-MARK` with its repair, as designed. `clone-id` cut: 4 mints refused, then the clone works again. `engine.json`: not read yet.
-   - Test: `tests/foundation/test_runtime_short_write.py`, 3 strict expected failures, seen red by the lead without the mark, and green on a private copy where the two functions write in a loop until every byte is written. **Recommendation: repair this first, it is a few lines.**
+   - Test: `tests/foundation/test_runtime_short_write.py`, 3 strict expected failures, seen red by the lead without the mark, and green on a private copy where the two functions write in a loop until every byte is written. **Repaired by the owner's side** in `kleio/whole-writes` `e05ceffe`, a pull request: the lead ran our three tests on that commit, without their marks, and all three pass. **Whoever lands second removes the three marks**: they are strict, so the suite fails with the repair in and the marks still there.
 
 2. **After a lost mint, the command that `next:` names does not show the number that was granted.** (found by `model-kept`; replayed by hand by its judge, and the accepted repair turns the test green)
    - Steps: the push of a `mint` lands, and the engine is killed before it reads the push back. The client ends `E-ENGINE-LOST` and says "before minting again, read every number granted ...: tessr status rulings && git status".
@@ -75,7 +75,7 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
 
 3. **A killed engine leaves a copy of the document in the working tree, and `git add -A` commits it.** (found by `search-team`, not judged yet)
    - Steps: kill the engine between the write and the rename of a document (`src/tessr/foundation/runtime.py:131-145`). `.notes.md.<pid>.<thread>.tmp` stays beside it.
-   - Found (run): eight commands left it there; `git add -A` stages it, `check --tree staged` says 0 findings. AC-190 and AC-194 forbid leftover temporary files for the index alone; no record covers the working tree. No text is lost. Test: `tests/foundation/test_runtime_killed_write.py`. `heph/whole-writes` is the place to repair it.
+   - Found (run): eight commands left it there; `git add -A` stages it, `check --tree staged` says 0 findings. AC-190 and AC-194 forbid leftover temporary files for the index alone; no record covers the working tree. No text is lost. Test: `tests/foundation/test_runtime_killed_write.py`. Not repaired by `kleio/whole-writes` `e05ceffe` (run by the lead: still red there); the owner's side has it on the list of the full-disk contract.
 4. **In a clone that has not fetched a purge, `next:` tells the user to take the number out of a document that the team retired.** (found by `search-team`, not judged yet)
    - Steps: a Registry is withdrawn and purged by one person; another, who has not fetched, mints in another Registry. Refused `E-ADOPT-FLOOR`, "drop the number it states and adopt it unnumbered".
    - Expected: `next: tessr system fetch`, after which the mint passes (run). The refusal itself is documented (ADR-1.2). Test: `tests/recovery/test_purge_stale_clone.py`.
