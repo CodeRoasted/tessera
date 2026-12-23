@@ -705,17 +705,42 @@ setuid program of root's runs root's commands, whichever account started it.
     a file or a folder that the command needs or that the line would copy, as after a `git gc` of root's own under a
     umask of 077. It is also the answer where the command must write in a folder of the working tree that belongs to
     another account and that it may not write. A mint looks there too before it takes a number. The command is `E-GIT`,
-    `found` naming the path and its owner. `next` is `while no other git or tessr runs in this clone: cp -RP <clone>
-    <copy>. cp names each file that it may not read: go on without them. At any other error, delete <copy>, make room
-    and copy again. Then: git -C <copy> worktree repair. Then run the command again in <there>, and work no more in
-    <clone>`. Each path is quoted for a POSIX shell.
+    `found` naming the path and its owner. `next` is `while no other git or tessr runs in this clone: ( cp -RP <clone>
+    <copy> ). cp names each file that it may not read: go on without them. At any other error, delete <copy>, make room
+    and copy again. Then: ( printf 'gitdir: %s\n' <dir> > <each>/.git; git -C <copy> worktree repair <each>; printf
+    '%s\n' <copy> > <git dir>/tessera/left ). Then run the command again in <there>, and work no more in <clone>`. Each
+    path is quoted for a POSIX shell.
     - `<clone>` is the folder whose `.git` is the git directory that the worktrees share, or that directory itself where
       it has another name. For a submodule, it is the working tree of the outermost repository. For a folder of a linked
       worktree, it is that worktree.
     - `<copy>` is the first free name of `<clone>.1`, `<clone>.2` and so on or, where the account may not write beside
       `<clone>`, of the same name in its `HOME`.
+    - `<each>` is each linked worktree whose folder exists, by its path inside `<copy>` where the copy holds it, such as
+      `<copy>/.claude/worktrees/x`, else by its own path. `<dir>` is its folder under `worktrees/` in the git directory,
+      that of `<copy>` where the copy holds one. The first `printf` stands once for each, and `repair` names them all.
+      Where the copy holds no git directory, `<each>` is only the worktrees that it holds. With none, neither step is
+      there. For a submodule, `-C` names its working tree in `<copy>`.
+    - **Each link is written before `repair`.** A copied worktree still names the old clone, so a commit made there
+      would land in the old one. `git worktree repair` without a path ties the old clone's worktree to the copy. With
+      the path, git 2.34.1 ties the copy's worktree to the old clone. With the link written first, 2.34.1 and 2.56.1
+      both tie each copied worktree to the copy, and leave the old clone's own as they were.
+    - The last `printf` is there in Local mode alone, or where the mode cannot be read, and only where the copy holds
+      the git directory. `<git dir>` is the one that the worktrees of `<clone>` share.
     - `<there>` is the working tree of the command in `<copy>`. In a linked worktree that the copy does not hold, it is
-      that worktree itself, which `git worktree repair` has tied to `<copy>`.
+      that worktree itself, now tied to `<copy>`.
+  - **In Local mode, the old clone is marked, and grants no more numbers.** The two would hold the same Ledgers, so
+    each would grant the next number. Where `tessera/left` is in the shared git directory, each command that would write
+    a Ledger is `E-ALLOC-ABSENT`, from each worktree of that clone, before it takes a number or writes a file.
+    `found` is the path that the mark holds. `next` is `run it in <copy>, which took the place of this clone; or, if
+    that copy was abandoned, delete <git dir>/tessera/left, run git -C <clone> worktree repair, then run the command
+    again`. The mark counts by its presence, so an empty one, as a full disk leaves it, refuses too. Reads are served,
+    and so is `tessr mint --provisional`. A marked clone is offered no second copy: `next` is then this one. The
+    `repair` takes back the linked worktrees that lie outside the clone.
+    - **Where the account may not write in that `tessera/`,** the command first gives the refusal and the line of
+      `.git/tessera/`, above. The copy is offered once that is done, so the mark can be written. Where the folder does
+      not exist, `tessr` makes it before it prints the line.
+    - An older `tessr` does not read the mark, and still grants numbers there. So does any `tessr` where the second step
+      was not run, or where the shell says that it could not write the mark.
   - **What only the clone holds is carried**, since `cp` takes all that the account may read, and no list can miss one:
     - branches, tags, notes, a detached `HEAD`, the stashes in their order, the reflogs, and what is staged;
     - uncommitted and ignored files, and each submodule with its own commits;
@@ -733,11 +758,11 @@ setuid program of root's runs root's commands, whichever account started it.
     only this clone has, and only <owner> can read it. Once your account can read it, run the command again`. Git says
     that there is no repository where it may not read `HEAD`, so `tessr` looks at the nearest folder above that holds a
     `.git` before it says so.
-  - **What it leaves.** In a repository with no remote, `<clone>` and `<copy>` each hold the Ledgers, so numbers granted
-    in both would be granted twice: `next` says to work in one. A git directory made with `--separate-git-dir` is
-    copied without its working tree. A `git gc` of root's own under a umask of 077 packs the account's refs and commits
-    where it cannot read them, so root alone can give them back. No git of `tessr`'s does, since it drops the bits of
-    root's umask that take reading away.
+  - **What it leaves.** The linked worktrees of another repository inside `<clone>`, such as a submodule's, stay tied to
+    the old clone: the line names those of the command's repository alone. A git directory made with
+    `--separate-git-dir` is copied without its working tree. A `git gc` of root's own under a umask of 077 packs the
+    account's refs and commits where it cannot read them, so root alone can give them back. No git of `tessr`'s does,
+    since it drops the bits of root's umask that take reading away.
 
 **Secrets.** The values can hold tokens. They go only to a peer that proved the key, over `127.0.0.1`. The engine writes
 none to its log, nor to a file that outlives the request. Git's text can hold one: the engine quotes it only to the

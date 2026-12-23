@@ -535,6 +535,7 @@ lives in no branch, no command pushes it, and deleting the clone deletes it.
 | `doors.json` | the MCP door's state, once you close or open it (UG-6.5) |
 | `lsp.log`, `mcp.log` | the logs of the language server and of the MCP door, once one has run (UGD-5, UGD-6) |
 | `index/` | the Derived index, a cache (UGD-19) |
+| `left` | the path of the copy that took this clone's place, once you ran the line that copies a clone with no remote (UG-19.1): no number is granted here while it stands |
 
 To delete `.git/tessera/` yourself, stop the engine first, with `tessr system engine stop`. The next command creates
 the folder again, with a new clone id. The Derived index is rebuilt.
