@@ -233,6 +233,7 @@ def test_ac448_an_entry_each_history_left_one_name_of_is_retired_left_with_no_na
 def test_ac448_a_name_retired_with_two_successors_keeps_none_and_the_plan_lists_both(world):
     def a_acts(world, repo):
         ok(world.tessr(repo, "retire", "--now", "--name", "Fence", "--by", "Rail"), "Fence by Rail")
+        ok(world.tessr(repo, "retire", "--now", "--name", "Eighth", "--by", "Eight"), "Eighth by Eight")
 
     def b_acts(world, repo):
         ok(world.tessr(repo, "retire", "--now", "--name", "Fence", "--by", "Hedge"), "Fence by Hedge")
@@ -244,16 +245,23 @@ def test_ac448_a_name_retired_with_two_successors_keeps_none_and_the_plan_lists_
     assert applied.code == 0, applied.out + applied.err
     record = (world.ledger_file(remote, REF, "names") or "").splitlines()
     assert "Fence\t4\tretired\t" in record, record
+    assert "Eighth\t8\tretired\tEight" in record, f"a name given one successor keeps it, and is not listed: {record}"
 
 
-def test_ac448_a_name_any_head_records_ended_stays_ended_and_a_name_a_tip_declares_unbound_is_listed(world):
+def end(world, repo: Path, released: str, retired: str) -> None:
+    """The alias `released` retired, then released; the alias `retired` retired alone."""
+    for name in (released, retired):
+        ok(world.tessr(repo, "retire", "--now", "--name", name), f"retire {name}")
+    unalias(repo, released)
+    ok(world.tessr(repo, "retire", "--now", "--name", released, "--release"), f"release {released}")
+
+
+def test_ac448_a_name_any_head_records_released_stays_released_and_a_name_a_tip_declares_unbound_is_listed(world):
     def a_acts(world, repo):
-        ok(world.tessr(repo, "retire", "--now", "--name", "Fence"), "retire Fence")
-        unalias(repo, "Fence")
-        ok(world.tessr(repo, "retire", "--now", "--name", "Fence", "--release"), "release Fence")
-        ok(world.tessr(repo, "retire", "--now", "--name", "Eighth"), "retire Eighth")
+        end(world, repo, released="Fence", retired="Eighth")
 
     def b_acts(world, repo):
+        end(world, repo, released="Eighth", retired="Fence")
         alias(repo, "Seven", "Nobody")
 
     remote, a, b, a_head, b_head = forked(world, a_acts, b_acts)
@@ -264,7 +272,8 @@ def test_ac448_a_name_any_head_records_ended_stays_ended_and_a_name_a_tip_declar
     applied = world.tessr(a, "ledger", "reset", "lexicon", "--confirm", "lexicon", "--digest", planned["digest"])
     assert applied.code == 0, applied.out + applied.err
     names = names_at(world, remote, REF)
-    assert (names["Fence"], names["Eighth"]) == (["4", "released"], ["8", "retired"]), names
+    assert (names["Fence"], names["Eighth"]) == (["4", "released"], ["8", "released"]), \
+        f"released in one history and retired in the other, whichever is read first: {names}"
 
 
 def test_ac448_the_plan_reads_no_order_of_its_parents(world):
@@ -399,3 +408,18 @@ def test_ac448_a_name_and_an_entry_the_histories_differ_on_take_one_generation_a
     drafted_lines(world, a, "retire-name\tFence\t0\tBarrier", "retire\tLEX-6\t0", "restore-name\tFence\t2")
     assert (findings(world, a), under(world, a, "LEX-4")) == ([], []), \
         "written again against the epoch, the restore applies"
+
+
+def test_ac273_the_plan_of_a_global_ledger_the_remote_lost_prints_the_push_that_restores_it(world):
+    # refs: AC-273
+    """AC-273 states it of a Registry `tasks`; the Global registry's Ledger, lost the same way, is restored by the same
+    push, which the plan prints as the refusal does."""
+    remote = world.seeded_remote(REGISTRIES, {LEXICON: HEADER, "docs/decisions/.keep": ""})
+    a = world.clone(remote, "a")
+    mint(world, a, "One")
+    head = world.git(remote, "rev-parse", REF)
+    world.git(remote, "update-ref", "-d", REF)
+    refused = world.tessr(a, "mint", "lexicon", "Two", "--json").error()
+    assert refused["code"] == "E-ALLOC-REGRESSION" and f"git push origin {head}:{REF}" in refused["next"], refused
+    planned = plan(world, a)
+    assert (planned["empty"], planned["next"]) == (True, [refused["next"]]), planned

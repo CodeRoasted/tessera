@@ -205,6 +205,19 @@ def test_ac83_tessr_brief_at_a_position_is_the_brief_of_the_address_or_name_ther
     session.close()
 
 
+def test_tessr_brief_answers_at_the_first_character_of_a_documents_first_line(world):
+    # refs: AC-83
+    """An editor's position counts from 0: line 0, character 0, on the Address a document opens with, is answered."""
+    repo = brief_repo(world)
+    session = Session(world, repo)
+    uri = open_document(session, repo / "README.md", "LEX-3 opens this buffer.\n")
+    answer = session.request("workspace/executeCommand", {
+        "command": "tessr.brief", "arguments": [uri, {"line": 0, "character": 0}]})
+    assert answer == session.request("workspace/executeCommand", {
+        "command": "tessr.brief", "arguments": [{"address": "LEX-3"}]}), answer
+    session.close()
+
+
 def test_ac83_tessr_brief_where_no_address_and_no_name_stands_is_the_e_brief_term_refusal(world):
     """At a position of a served file with no Address and no name (a blank line, a word no row declares), and for a
     term the clone does not declare, `tessr.brief` answers the engine's `E-BRIEF-TERM` refusal as an error response
