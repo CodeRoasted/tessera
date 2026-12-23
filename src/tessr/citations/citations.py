@@ -190,9 +190,12 @@ def foreign_line(text: str, excluded: list[tuple[int, int]]) -> list[tuple[int, 
 
 
 def scan_line(text: str, pattern: re.Pattern[str], excluded: list[tuple[int, int]]) -> list[tuple[int, int, str]]:
-    """(start, end, token) of every citation in one line, outside the excluded character ranges."""
+    """(start, end, token) of every citation in one line, outside the excluded character ranges. Tokens are found left
+    to right, so each range is read once: `high` is the furthest end of the ranges starting before the token's end."""
     out = []
     position = 0
+    ranges = sorted(excluded)
+    index = high = 0
     while True:
         match = pattern.search(text, position)
         if match is None:
@@ -205,7 +208,10 @@ def scan_line(text: str, pattern: re.Pattern[str], excluded: list[tuple[int, int
         position = end
         if end < len(text) and (text[end].isascii() and (text[end].isalnum() or text[end] == "_")):
             continue
-        if any(low < end and match.start() < high for low, high in excluded):
+        while index < len(ranges) and ranges[index][0] < end:
+            high = max(high, ranges[index][1])
+            index += 1
+        if match.start() < high:
             continue
         out.append((match.start(), end, text[match.start():end]))
 
