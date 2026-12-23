@@ -103,7 +103,7 @@ Taken from that branch into the contract: the form of a batch that fits in part 
 
 ## Ready
 
-**1a. Nine repairs of what deletes or loses.** Branch `epic/numbers--ready-1a`, commit `69987c49`, on main `be154a71`. Whole suite on GitHub, run 51453737298: 9862 passed, 0 failed, 26 skipped, 2 xfailed. `tessr check`: 19 findings, all provisional ids of its two drafted criteria's citations. Judge: accepted (his report is summed up under Verdicts; he wrote none of it). Before it: nothing. With the ledger contract: conflicts in `recovery/reset.py`, `registries/ledger.py`, `registries/names.py`, whichever lands second.
+**1a. Nine repairs of what deletes or loses.** Branch `epic/numbers--ready-1a`, commit `69987c49`, on main `be154a71`. Whole suite on GitHub, run 51453737298: 9862 passed, 0 failed, 26 skipped, 2 xfailed. `tessr check`: 19 findings, all provisional ids of its two drafted criteria's citations. Judge: accepted (his report is summed up under Verdicts; he wrote none of it). Before it: nothing. With the ledger contract: seven files conflict (`recovery/reset.py`, `registries/converge.py`, `ledger.py`, `names.py`, ADR-34, the criteria, UGD-20). Whichever lands second is merged by us, and its suite runs again.
 
 For the pull request:
 
