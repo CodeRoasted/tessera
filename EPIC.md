@@ -22,7 +22,7 @@ Status: running
 | 2. Mutation: the tools | done; soundness: 152 of 152 the same verdict forked and fresh, 60 known mutants replayed (4 killed ones survived a partial set of tests, not confirmed why) | `epic/proof--mutation-tool` | `4200ded4` |
 | 2a. Mutation: the campaign | runs alone until 05:57 UTC over the files that can lose data, a number or a citation; about 740 mutants an hour, so it will not cover them all. 16,139 mutants outside them are a hand-off | the same | |
 | 2b. Judging the survivors | only what survives every reaching test, after the second pass | | |
-| 3a. Generated search over clones, git and faults | judged: a good finder, whose clean runs prove less than they say (three excuses too wide, one assertion never seen red). Its author repairs the oracle; the hours go on until 03:00 UTC. Its red tests are with a fresh repairer, `epic/proof--search-tests` | `epic/proof--search-team` | `1e19689e` |
+| 3a. Generated search over clones, git and faults | judged: a good finder, whose clean runs prove less than they say (three excuses too wide, one assertion never seen red). Its author repairs the oracle; the hours go on until 03:00 UTC. Its red tests are repaired, `epic/proof--search-tests` `fff791f7`, and back with their judge | `epic/proof--search-team` | `1e19689e` |
 | 3b. Generated search with the editor and agent doors open | to start | | |
 | 4a. Model: numbers with reset, purge, clear: 34 configurations; 11 red tests from 5 causes. The model's passing files hold with the gaps **closed by proposals**: the design as built does not pass, and each file now says so | judged, repaired on every point, back with its judge | `epic/proof--model-numbers` | `f328e723` |
 | 4b. Model: a draft validated by two people, 21 configurations; 4 red tests | judged: the three behaviours are real; three repairs of the tests, three of the model (two planted faults passed unseen), with a fresh repairer | `epic/proof--model-validation` | `13712ff8` |
@@ -198,6 +198,12 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 2. The open pieces end, each judged by somebody who did not write it, the nearest to its end first: guide map, engine model, criteria maps, the two models with red tests, the suite's audit, the search's 6 hours, the proposal on a draft's section.
 3. The mutation campaign is cut to the files whose fault loses data or passes a wrong citation; the rest is a hand-off with the command that resumes it.
 4. What is accepted goes together on `epic/proof--ready`, brought up to main, its whole suite run on GitHub.
+
+## Marks to remove when another branch lands
+
+Each is a strict expected failure: the suite turns red as soon as the repair is in and the mark is still there.
+- `kleio/whole-writes`: the 3 of `tests/foundation/test_runtime_short_write.py`.
+- `heph/ledger-trust`: the 2 of `tests/recovery/test_purge_stale_clone.py`, and three of `epic/proof--model-numbers`, whose set-up must first converge, as a person must start the first Ledger there (named at the head of `tests/support/endings.py`).
 
 ## Ready
 
