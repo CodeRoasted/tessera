@@ -648,19 +648,29 @@ with, including on the commits that change the configuration itself.
       - A message can name the tree judged, as those of `E-ENTRY-UNBOUND` and `E-LINK-TARGET` do, or depend on whether
         the Ledgers were just fetched, as that of `E-CITE-UNKNOWN` does. So the base is judged under the Judged tree's
         name, the one `--tree` gives it, and with its fetch state, and both messages read alike. The base takes that
-        name in its messages alone: its commit, its configuration and its ignore list stay its own.
+        name in its messages alone: its commit and its configuration stay its own, but for the lists (below).
       - A location alone does not decide: two missing fields of one Entry stand at one line.
       - A count is part of the message. So a commit is refused when it changes the number of entries of a Registry and
         leaves it over its `max_entries`, or clears one more finding of an ignore item that was stale already.
       - **The base is judged with the lists that judge the Judged tree**: the outcome lists and the applying items of
         the ignore list, whichever they are. To them is added each entry that judged the base and that the change takes
         out of its file, an item at the higher count when the change lowers it. So a finding both trees hold is old when
-        the two trees differ only in which lists judge them, and new when the change removes what accepted it. The
-        entries that `E-IGNORE-STALE` and `E-DEBT-STALE` judge are still those of each tree's own file.
+        the two trees differ only in which lists judge them, and new when the change removes what accepted it.
         **What breaks if this is wrong:** an owner lands a list alone, as its notice says, in a commit not yet pushed.
         Their next commit, of any other file, ends the outcome-only change, and is refused for a finding it did not
         cause. With the Judged tree's lists alone, a commit that removes a debt entry while its finding stands would
         pass the hook, and turn the default branch red.
+      - **What a list makes stale is asked of the base's own lists.** When the change touches
+        `.tessera/registries.toml` or `.tessera/ignore.toml`, an `E-IGNORE-STALE` or an `E-DEBT-STALE` is old only when
+        the check of the base gives it with the lists that judge the base itself. When it touches neither, the lists
+        above decide these two as they decide every finding. They are the only findings that a list causes: any other
+        finding a list can only accept, or stop accepting.
+        **What breaks if this is wrong:** an ignore item is added for a finding that debt already accepts, or a pattern
+        of `citations.exclude` or `citations.history` for a file that an ignore item names. The change makes the older
+        entry stale. Asked with the new lists, the base gives that finding too, the hook passes the commit, and the
+        default branch turns red. Asked of the base's own lists in every commit, a finding that the end of an
+        outcome-only change alone brings back refuses a commit that touches no list, and its `next:` removes an entry
+        that is needed once it lands.
     - **A run that could not judge everything never passes.** Nothing is old in a run that stops before its last arm,
       and neither is a finding that exits 2, or one located at no path, such as a ref or `info/grafts`. An
       `E-ENTRY-UNBOUND` stands at the path its Ledger row records, where the tree holds no file, so it can be old.

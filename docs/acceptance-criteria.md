@@ -1125,7 +1125,9 @@ the same message, as first written, before a change in flight puts its own words
 column it gives of a place in another file, whose path is compared. The base is judged under the
 name and the fetch state of the judged tree, on the same branch and against the same ledgers. It is judged with the
 outcome lists and the ignore items that judge the judged tree, and with each entry or item that judged the base and that
-the change removes, or whose count it lowers.
+the change removes, or whose count it lowers. An `E-IGNORE-STALE` or an `E-DEBT-STALE` of a change that touches
+`.tessera/registries.toml` or `.tessera/ignore.toml` is old only when the check of the base gives it with the lists that
+judge the base itself.
 
 Two errors of the full check are not old, and `--changed` leaves them out where the change touches no file under
 `.tessera/`:
@@ -1156,6 +1158,9 @@ Two errors of the full check are not old, and `--changed` leaves them out where 
   change rewrites or removes `REC-1.2` alone: `E-CITE-IDENTITY` at the citing file, and `E-IGNORE-STALE`. With an entry
   of `citations.debt` in place of the item, both checks exit 0, the new finding being debt. Both exit 0 too where a
   `section` line of `.tessera/moves` moved `REC-1.1` to `REC-2.2`, and the change rewrites or removes `REC-2.2`;
+- one list accepts a finding, and the change, to another list alone, takes it over: an item of `.tessera/ignore.toml`
+  is added for the finding of a file that `citations.debt` lists, `E-DEBT-STALE`; or a pattern of `citations.exclude`,
+  or of `citations.history`, is added for a file that an item of `.tessera/ignore.toml` names, `E-IGNORE-STALE`;
 - an item of `.tessera/ignore.toml`, or an entry of `citations.debt`, accepts a finding, and the change clears it from
   the file it names, or from another file, by adding the section it cites: `E-IGNORE-STALE`, or `E-DEBT-STALE`. The
   entry of `citations.debt` is stale too when the change adds the file its file links to.
@@ -1168,7 +1173,9 @@ Two errors of the full check are not old, and `--changed` leaves them out where 
   those of a field its entries already lacked left out too;
 - of a commit that adds any other file on a branch whose one earlier commit, not landed, is an item of
   `.tessera/ignore.toml`, or an entry of `citations.debt`, `citations.history` or `citations.exclude`, that accepts that
-  finding: the commit exits 0, and the full check refuses it with the finding. A commit there that removes the item or
+  finding: the commit exits 0, and the full check refuses it with the finding. It exits 0 too where the earlier commit
+  narrows a landed pattern of `citations.exclude` and lists as debt the file it no longer matches: the full check then
+  gives the `E-DEBT-STALE` of that entry, since the landed pattern judges again. A commit there that removes the item or
   the entry beside the other file is refused with the finding.
 
 So it is, each in a commit that edits another file and exits 0, of an `E-LINK-TARGET` in an untouched file, of an
