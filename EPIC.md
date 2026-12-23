@@ -34,6 +34,13 @@ The contract says: "A grant counts from the greatest counter on record: the Ledg
 
 22:12 UTC. **One drafted document is given a second number once its landed file was renamed on main**, at `98174fff`; main `be154a71` does it right. With `file_name = "{PREFIX}-{n}-{title}.md"`: a draft is validated as DEC-1 and lands; main renames the file, bytes unchanged; a clone still on the branch validates again: `granted … -> DEC-2`, exit 0, its citations rewritten, and `check` finds nothing after the merge. Against AC-draft-65e3d9-1, "Once is once". Cause, by reading: `_landed_elsewhere` in `registries/mapped.py` does not follow a later move. With the same builder.
 
+22:20 UTC, from the first judge, all with the same builder:
+
+- The first finding holds for **every grant**: a mint, an adoption or a validation that fetched before the purge and pushes after its undo gives DEC-3 again too.
+- **A Ledger published from Local mode, then deleted on the remote**, is put back by a plain `tessr mint`, with no question, and DEC-2 is given twice. On main too; against the contract. (Point 1 of the list below, trace 3 of the model.)
+- **A floor or a clear's witness written in Local mode is not published**, so the first Ledger on the remote gives DEC-2 again. On main too; stated nowhere. (Trace 4.) We add the sentence and build it: a publication carries them in the same push.
+- Closed by the build: the reviewer's purge and clear; two drafts under one id retitled before the first validation; two `draft` lines with one id; the races of a validation over several registries.
+
 ## Order of the Founder, 2026-12-23, night: start nothing new
 
 Finish what is open, push often, then stop. So:
