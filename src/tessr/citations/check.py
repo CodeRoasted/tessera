@@ -144,6 +144,11 @@ class Bump:
                 "tool_schema": self.tool_schema}
 
 
+CAP_RAISED = re.compile(r", or raise (?:its )?max_\w+ in \[registries\.[^\]]+\.shape\]\Z")
+"""The second way out in the `next:` of an Entry or a section over its cap (`shapes.judge_caps`), which a bump may not
+carry (`E-CHECK-BUMP`): left out while one waits to land (ADR-8.2)."""
+
+
 @dataclass(frozen=True)
 class Relocation:
     """A relocation judged by the judged tree's own configuration (UGD-7.1): the judged tree's kind and the keys
@@ -4965,6 +4970,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                                         judged_entry)]
     shaped += [error for entry_id in sorted(drafted().stated, key=lambda entry_id: entry_id.encode("utf-8"))
                for error in drafted().shaped(entry_id)]
+    if isinstance(bump, Bump):
+        shaped = [replace(error, next=CAP_RAISED.sub("", error.next)) for error in shaped]
     errors = [error for error in errors + shaped if in_scope(error)]
     if flown:
         on_default: dict[str, frozenset[str]] = {}
