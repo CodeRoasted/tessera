@@ -11,7 +11,7 @@
 
 static void (*const checks[])(struct text) = {
     check_number, check_hex, check_quoted, check_member, check_endpoint, check_clone_id, check_git_file,
-    check_head, check_headers, check_printed, check_created, check_variable, check_proof};
+    check_head, check_answer, check_headers, check_printed, check_created, check_variable, check_proof};
 
 int LLVMFuzzerInitialize(int *count, char ***words);
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size);

@@ -1,4 +1,4 @@
-/* One routine on every string of at most ROOM bytes, for CBMC (`tools/native_check.py --prove`). */
+/* One routine on START and then every string of at most ROOM bytes, for CBMC (`tools/native_check.py --prove`). */
 
 #define HOLDS(property) __CPROVER_assert(property, #property)
 
@@ -12,9 +12,11 @@ usize nondet_size(void);
 void prove(void);
 
 void prove(void) {
+    static const char start[] = START;
     usize size = nondet_size();
     __CPROVER_assume(size <= ROOM);
-    u8 *bytes = malloc(size);
+    u8 *bytes = malloc(sizeof start - 1 + size);
     __CPROVER_assume(bytes != 0);
-    ROUTINE((struct text){bytes, size});
+    for (usize i = 0; i < sizeof start - 1; i++) bytes[i] = (u8)start[i];
+    ROUTINE((struct text){bytes, sizeof start - 1 + size});
 }

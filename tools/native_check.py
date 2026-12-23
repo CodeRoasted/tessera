@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import hmac
+import json
 import shutil
 import subprocess
 import sys
@@ -49,17 +50,22 @@ class Routine:
     right: str
     wrong: str
     file: str = "text.h"
+    start: str = ""
+    """The bytes before them, for a routine that reads nothing further without them."""
 
 
+ANSWERED = "HTTP/1.1 200\r\n"
+ENGINE = '{"build":"b","key":"' + "0" * 63 + '1","port":1,"answer_seconds":9'
 ROUTINES = (
     Routine("check_number", 20, 21, "digits.size > MOST_DIGITS", "digits.size > MOST_DIGITS + 1"),
     Routine("check_hex", 10, 11, "if (written.size != 2 * count) return false;", "if (written.size > 2 * count) return false;"),
     Routine("check_quoted", 6, 10, "more.size > line->room - line->size", "more.size > line->room - line->size + 1"),
     Routine("check_member", 8, 17, "size + 1));\n        if (decimals == 0)", "size + 2));\n        if (decimals == 0)"),
-    Routine("check_endpoint", 12, 65, "while (rest->size > 0 && (rest->at[0] == ' '", "while ((rest->at[0] == ' '"),
+    Routine("check_endpoint", 3, 140, "while (rest->size > 0 && (rest->at[0] == ' '", "while ((rest->at[0] == ' '", start=ENGINE),
     Routine("check_clone_id", 41, 43, "take_decimal(&rest, '\\n', inode) && rest.size == 0", "take_decimal(&rest, '\\n', inode)"),
     Routine("check_git_file", 14, 16, "return path.size > 0 && found_at", "return found_at"),
-    Routine("check_head", 9, 65, "i + 4 <= received.size", "i + 3 <= received.size"),
+    Routine("check_head", 14, 16, "i + 4 <= received.size", "i + 3 <= received.size"),
+    Routine("check_answer", 5, 65, "return rest.size == 0 && answer->proved;", "return rest.size == 0;", start=ANSWERED),
     Routine("check_headers", 18, 65, "line->size == 0 || line->at", "line->at"),
     Routine("check_printed", 10, 21, "size > rest.size) return false;\n    *printed", "size > rest.size + 1) return false;\n    *printed"),
     Routine("check_created", 10, 12, "while (name_end > 0 && file.at", "while (file.at"),
@@ -114,7 +120,8 @@ def fuzzed(program: Path, scratch: Path, seconds: int, routine: Routine | None =
 def proved(tree: Path, cbmc: str, routine: Routine) -> tuple[bool | None, str]:
     """Whether every property of `routine` holds up to its size; None with no verdict."""
     try:
-        ran = subprocess.run([cbmc, f"-DROUTINE={routine.check}", f"-DROOM={routine.size}", "--unwind", str(routine.unwind),
+        ran = subprocess.run([cbmc, f"-DROUTINE={routine.check}", f"-DROOM={routine.size}",
+                              f"-DSTART={json.dumps(routine.start)}", "--unwind", str(routine.unwind),
                               *PROOF_CHECKS, f"{NATIVE}/check/prove.c"], cwd=tree, capture_output=True, encoding="utf-8",
                              timeout=PROOF_SECONDS)
     except subprocess.TimeoutExpired:
@@ -149,7 +156,7 @@ def prove_all(cbmc: str, scratch: Path, only: list[str]) -> int:
         took = time.monotonic() - begun
         held_with, _ = proved(planted(scratch / routine.check, routine), cbmc, routine)
         bad += held is not True or held_with is not False
-        print(f"{routine.check}: up to {routine.size} bytes, {({True: 'proved', False: 'FAILED', None: 'NO VERDICT'})[held]} "
+        print(f"{routine.check}: up to {routine.size} bytes{' after its start' if routine.start else ''}, {({True: 'proved', False: 'FAILED', None: 'NO VERDICT'})[held]} "
               f"in {took:.0f} s; its planted fault {'was found' if held_with is False else 'was MISSED'}", flush=True)
         if held is not True:
             print(failures(said), flush=True)

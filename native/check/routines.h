@@ -68,15 +68,17 @@ static void check_git_file(struct text any) {
 }
 
 static void check_head(struct text any) {
+    usize end = head_end(any, 0);
+    HOLDS(end <= any.size);
+    if (end > 0) HOLDS(any.at[end - 1] == '\n' && any.at[end - 4] == '\r');
+}
+
+static void check_answer(struct text any) {
     u8 proof[PROOF];
     struct answer answer;
     for (u32 i = 0; i < PROOF; i++) proof[i] = 'a';
-    usize end = head_end(any, 0);
-    HOLDS(end <= any.size);
-    if (end == 0) return;
-    HOLDS(any.at[end - 1] == '\n' && any.at[end - 4] == '\r');
-    if (!answer_read((struct text){any.at, end}, proof, &answer)) return;
-    HOLDS(answer.proved && answer.status < 1000 && end > PROOF);
+    if (!answer_read(any, proof, &answer)) return;
+    HOLDS(answer.proved && answer.status < 1000 && any.size > PROOF && head_end(any, any.size - 4) == any.size);
     HOLDS(answer.sized || answer.length == 0);
 }
 
