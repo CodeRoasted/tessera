@@ -26,7 +26,8 @@ Status: running
 | 4b. Model: a draft validated by two people | running | `epic/proof--model-validation` | |
 | 4c. Model: the kept answer, against today's engine, and the engine that ends or is replaced | running | `epic/proof--model-kept` | |
 | 5. The suite itself: audit, then repairs | running | `epic/proof--suite-audit` | |
-| 6. Judges for each piece | to start as pieces end | | |
+| 6. Judges for each piece | the guide's map is being judged | | |
+| 7. A rule for a citation of a draft's section (answer 6) | being designed | `epic/proof--draft-sections` | |
 
 ## Decisions
 
@@ -73,19 +74,26 @@ Each has a strict expected failure on its branch. A fresh judge replays each bef
 
 ## Questions for the owner
 
-1. A full disk that is noticed answers `E-ENGINE-INTERNAL`, "report this defect", exit 2. No record speaks of a full disk. **Recommendation:** a refusal of its own that names the file and says that nothing was changed.
+Answers are read at each step: `git fetch -q origin owner/answers && git show origin/owner/answers:ANSWERS.md`.
 
-2. AC-237 fixes the `next:` of a lost mint as `tessr status <registry>` and `git status`, which cannot show the lost number (defect 2). **Recommendation:** old text "its `next` naming `tessr status <registry>` and `git status`"; new text "its `next` naming `tessr system fetch`, `tessr status <registry>` and `git status`".
-3. `models/kept-answer` describes a design that is not built: `src/tessr` holds no watcher. What the engine keeps today rests on other rules. **Recommendation:** say so in the model's opening comment when ADR-15 is next touched, so that nobody takes it for a proof of today's engine.
+### Answered (2026-12-23, 20:45)
 
-4. AC-450 (one push restores the ledgers before the clearing commit) contradicts AC-462. **Recommendation:** amend AC-450.
-5. With `origin` out of reach and no recorded HEAD, `E-CONFIG-SOURCE` exits 1, and UG-1.3 says that a remote out of reach is exit 2. **Recommendation:** exit 2.
+1. A full disk that is noticed: a refusal of its own, written by `epic/numbers--full-disk`, on the helper of `heph/whole-writes`, which repairs defect 1. Our three red tests are its proof; whoever lands it removes their marks.
+2. AC-237: accepted, with `tessr system fetch` first. **Not amended here:** the criterion would state what the build does not do yet. The builder of defect 2 changes `_lost` in `src/tessr/doors/client.py`, the criterion and its test together. New text: "its `next` naming `tessr system fetch`, `tessr status <registry>` and `git status`".
+3. `models/kept-answer`: its opening comment now says that the method is decided, not built.
+4. AC-450 against AC-462: AC-450 is amended here. Its test already proved AC-462's way.
+5. A remote out of reach: exit 2, as UG-1.3 says. Today it is 1: a red test is to be written, and it waits for a builder.
+6. A citation of a draft's section that ends on another section: to be refused. The smallest rule is being designed (`epic/proof--draft-sections`), as a proposal with its cost, for a reviewer.
 
-6. **A citation of a draft's section can end on the wrong section, and nothing says so.** Commit a draft and a line that cites its section 1, insert a section before it: the citation names the new section, `check` has 0 findings, the validation writes it so, and the final tree is green (run by `search-team`, 3 of 3 variants; with a final id the same steps are refused `E-CITE-STALE`). ADR-34.2.11.1 accepts this, because "both stand in the one diff the validation's reviewer reads". That diff shows both in their final form only, so it does not show that the citation changed its target. **Recommendation:** a notice in the plan of the validation for each citation of a draft's section that moved since the line was written; at the least, a sentence in UG-3.
+### Open
+
+None.
 
 ## Changes outside the files owned
 
-`EPIC.md` alone.
+- `EPIC.md`.
+- `docs/acceptance-criteria.md`, AC-450, its clause on a clear alone (answer 4).
+- `models/kept-answer/KeptAnswer.tla`, three lines of its opening comment (answer 3).
 
 ## Next step
 
