@@ -1,7 +1,7 @@
 """The address grammar:
 
     address  := id ( "." segment )*
-    id       := PREFIX "-" n                 n: decimal, no leading zero
+    id       := PREFIX "-" n                 n: decimal, no leading zero, at most `MAX_DIGITS` digits
     segment  := anchor | slug | position | label-part
 
 A segment is checked here only for its characters (ASCII letters, digits and `-`, or the letters, marks
@@ -19,6 +19,15 @@ _PROVISIONAL = re.compile(r"([A-Z][A-Z0-9]{0,7})-draft-[0-9a-f]{6}-[1-9][0-9]*\Z
 PROVISIONAL_TOKEN = re.compile(r"(?<![A-Za-z0-9_-])(?<!::)[A-Z][A-Z0-9]{0,7}-draft-[0-9a-f]{6}-[1-9][0-9]*")
 """A provisional id written in a text, bounded as a Citation's token is: what a grant rewrites."""
 _SEGMENT_CLASSES = frozenset("ncedNL")
+MAX_DIGITS = 4300
+"""The digits the number of an id holds at most, its leading zeros aside: the most Python converts by default."""
+
+
+def number_of(digits: str) -> int | None:
+    """The number the ASCII digits `digits` write, leading zeros or not; None for one of more than `MAX_DIGITS`, which
+    is the number of no id."""
+    read = digits.lstrip("0")
+    return int(read or "0") if len(read) <= MAX_DIGITS else None
 
 
 @dataclass(frozen=True)
@@ -47,10 +56,13 @@ def parse(text: str) -> Address | None:
     match = _ID.match(head)
     if match is None:
         return None
+    number = number_of(match.group(2))
+    if number is None:
+        return None
     segments = tuple(rest.split(".")) if rest else ()
     if not all(_segment_ok(segment) for segment in segments) or (rest == "" and text.endswith(".")):
         return None
-    return Address(match.group(1), int(match.group(2)), segments)
+    return Address(match.group(1), number, segments)
 
 
 def entry_of(address: str) -> str:

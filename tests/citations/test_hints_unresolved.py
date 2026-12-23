@@ -8,6 +8,7 @@ all the hint has, the door prints the note with no `systemMessage`."""
 
 from __future__ import annotations
 
+import random
 import re
 from pathlib import Path
 
@@ -161,3 +162,25 @@ def test_ac380_a_span_in_a_former_prefix_is_read_through_its_rewrite(world):
                          f"- not resolved here: DN-1 (reads as NOTE-1, removed by {removing[:12]})"], lines
     answer = hook_answer(world, repo, "read DN-2 and DN-1")
     assert answer["systemMessage"].endswith("; not resolved: DN-1"), answer
+
+
+def test_ac380_the_unresolved_line_names_every_span_that_fits_and_counts_the_rest():
+    """For 1 to 30 spans of 1 to 300 characters, ASCII or not, then for one span of each length around the room, the
+    line is the longest that keeps the note within `MAX_BYTES` among those that name the first 0, 1, 2… of them."""
+    rng, cut = random.Random(380), 0
+    drawn = [[(rng.choice("Dé") * rng.choice([1, 8, 40, 300]), rng.choice(["released", "é" * rng.randint(1, 60)]))
+              for _ in range(rng.randint(1, 30))] for _ in range(300)]
+    for named in [*drawn, *([("D" * length, "released")] for length in range(700, notes.MAX_BYTES))]:
+        printed = notes.note([{"address": span, "title": None, "class": notes.UNRESOLVED, "span": span, "why": why}
+                              for span, why in named], 0).split("\n")
+        room = notes.MAX_BYTES - len(printed[0].encode("utf-8")) - 1
+        fitting = []
+        for kept in range(len(named) + 1):
+            line = " ".join(["- not resolved here:", *([", ".join(f"{span} ({why})" for span, why in named[:kept])]
+                                                       if kept else []),
+                             *([f"(+{len(named) - kept} more)"] if kept < len(named) else [])])
+            if len(line.encode("utf-8")) <= room:
+                fitting.append(line)
+        assert printed[1:] == [fitting[-1]], named
+        cut += printed[1].endswith(" more)")
+    assert 0 < cut < 300 + notes.MAX_BYTES - 700, cut

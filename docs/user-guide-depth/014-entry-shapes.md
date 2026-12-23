@@ -1,8 +1,8 @@
 # UGD-14 — Entry shapes: sections, fields and the baseline
 
-In depth for UG-14: the keys of a section and of a field, where a field's value ends, when `check` judges a shape and
-with which configuration, what `mint` writes, the baseline of `enforce = "new"`, `check --propose`, and two shapes to
-start from.
+In depth for UG-14: the keys of a section and of a field, what `section_max_bytes` counts, where a field's value ends,
+when `check` judges a shape and with which configuration, what `mint` writes, the baseline of `enforce = "new"`, `check
+--propose`, and two shapes to start from.
 
 ## 1. Which headings an Entry must hold: sections
 
@@ -14,7 +14,8 @@ A section is a heading directly under the Entry's root: its nearest ancestor of 
 | `title` | the heading's text, trimmed, its label removed when the Registry's Document form reads one (`## 1. Context` has the title `Context`); compared byte for byte after NFC |
 | `label` | a label a heading label rule of the Registry's Document form reads (`1`, `4a`, `D2`) |
 | `required` | `true` when absent, or `false` |
-| `max_lines` | optional: the section's lines, from its heading to the last non-blank line of its range (UGD-8.1) |
+| `max_lines` | optional: caps the section's lines, from its heading to the last non-blank line of its range (UGD-8.1), its subsections included |
+| `max_bytes` | optional: caps the bytes of the same lines, in UTF-8, each line break counted as one byte |
 
 A section declares `title`, `label` or both. With both, both must match. `check` refuses `E-SHAPE-SECTION` in these
 cases:
@@ -27,8 +28,24 @@ cases:
 | a required section holds nothing but its heading and blank lines | its heading |
 | under `headings = "closed"`, a heading directly under the root matches no declared section | it |
 
-Headings below a section, and every heading under `headings = "open"`, are never judged. A section over its
-`max_lines` is `E-SHAPE-LINES` at its heading, naming the count and the cap.
+`E-SHAPE-SECTION` is never given for a heading below a section, nor for an undeclared heading under `headings =
+"open"`. A section over its `max_lines` is `E-SHAPE-LINES` at its heading, and one over its `max_bytes` is
+`E-SHAPE-BYTES` there, each naming the count and the cap.
+
+### 1.1. What `section_max_bytes` counts
+
+`section_max_bytes` caps the own text of every heading of an Entry, at every depth. A heading's own text runs from the
+heading's first line to the last non-blank line before the next heading of any level, or before the Entry's end.
+
+In the divided document of UG-14.4, a `max_bytes` on the declared section `Decision` counts both headings' texts and the
+blank line between them, 142 bytes.
+
+- The Entry's title, or the heading of a heading row, is one of the headings. When a document has no title heading, its
+  opening text, from its first line to its first heading, is capped too, and refused at line 1.
+- Every line counts: code blocks, comments, link definitions and field lines. A line `## Aside` inside a code block, a
+  block quote, a list item or an HTML comment is text, not a heading.
+- What stands above the title is outside the Entry, and no cap counts it.
+- A declared section's `max_bytes` applies beside `section_max_bytes`. A heading over both is refused once by each.
 
 ## 2. Which labelled lines an Entry must hold: fields
 
@@ -160,7 +177,7 @@ A shape added where there was none, and a shape that only adds requirements, are
 A requirement added is one of these:
 
 - a required section or field;
-- a cap lowered;
+- a cap added or lowered;
 - a place taken off `cited_from`;
 - `headings` closed;
 - `enforce` raised to `"all"`.
@@ -212,7 +229,7 @@ over records that do not fit it. It never edits a document.
 
 | | Judged |
 |---|---|
-| an Entry bound or followed in the baseline, the commit before the one that set `enforce = "new"`, or that commit when it declares the Registry | by the shape's caps alone (section 5.3): grandfathered, by its number, so an edit, a move or a relocation keeps it so |
+| an Entry bound or followed in the baseline, the commit before the one that set `enforce = "new"`, or that commit when it declares the Registry | by the shape's caps alone (sections 5.3 and 5.4): grandfathered, by its number, so an edit, a move or a relocation keeps it so |
 | a Citation of the Registry whose line was written in the baseline or before, when the Registry declares `cited_from` | no: grandfathered |
 | every other Entry and Citation | yes, against the shape your Default branch declares |
 | the Registry's Entry count, `E-SHAPE-COUNT` | always: it counts a tree, not an Entry |
@@ -254,15 +271,17 @@ when no Registry declares `"new"`. `tessr status --json` names the baseline in i
 
 ### 5.3. The caps of a grandfathered Entry
 
-Each cap judges a grandfathered Entry against the larger of two numbers, its limit: the cap, and the size the Entry had
-in the baseline. A section directly below the root is judged the same way, against the size it had there. The Entry is
-never refused for a missing, misplaced or undeclared section, nor for a field.
+Each cap but `section_max_bytes` (section 5.4) judges a grandfathered Entry against the larger of two numbers, its
+limit: the cap, and the size the Entry had in the baseline. A declared section with a cap of its own is judged the same
+way, against the size it had there. The Entry is never refused for a missing, misplaced or undeclared section, nor for a
+field.
 
 | Case | Result |
 |---|---|
 | the Entry shrinks, or grows back to its limit | passes |
-| the Entry or a section grows past its limit | refused `E-SHAPE-LINES`, `E-SHAPE-BYTES` or `E-SHAPE-SECTIONS`, naming the cap and the size in the baseline when that size is the limit |
-| a section is added, or retitled when it has no label | the section is new: the plain cap judges it |
+| the Entry or a declared section grows past its limit | refused `E-SHAPE-LINES`, `E-SHAPE-BYTES` or `E-SHAPE-SECTIONS`, naming the cap and the size in the baseline when that size is the limit |
+| the baseline holds no section to match it, by label, else title, in order | the section is new: the plain cap judges it |
+| a section is retitled, and no declaration matches it any more | the caps of its declaration no longer judge it |
 | a cap is declared after the baseline | the limit is still the larger of the cap and the size in the baseline, so an Entry that grew past it since is refused |
 | a move lengthens the Entry past its limit | refused, though nobody edited the Entry |
 
@@ -271,6 +290,30 @@ lengthens it when it writes a heading one level deeper, adds a label, writes a t
 rewrites a Citation to a longer Address. Each command can also lengthen an Entry of another Registry, which links to or
 cites what changes. If a move would take an Entry past its limit, first land a commit that shortens the Entry or raises
 the cap.
+
+### 5.4. An old text over `section_max_bytes`
+
+In a grandfathered Entry, an own text over `section_max_bytes` passes only while it is unchanged. Once changed, it
+must meet the cap, and the refusal names no size in the baseline.
+
+A text is unchanged when the lines under its heading equal the lines under one heading of the same Entry in the baseline,
+byte for byte apart from line endings. The heading itself may change, up to 300 bytes. A longer heading must be
+unchanged too. An opening text is compared from its first line.
+
+For example, under `section_max_bytes = 8000`, an old text of 9,000 bytes under `## Context`:
+
+| Change | Result |
+|---|---|
+| the section is moved, or `## Context` is retitled or given another level | passes |
+| one word of the text is corrected, or a blank line is added inside it | refused |
+| the text is shortened to 8,500 bytes | refused |
+| the text is shortened to 8,000 bytes, or divided by headings into parts of at most 8,000 bytes each | passes |
+| the text is divided, and one part still holds more than 8,000 bytes | refused at that part |
+| the text is changed, then put back as it was in a later commit | passes |
+| the text is copied under a second heading | refused at the copy: one text in the baseline lets one text pass |
+
+`tessr registry move`, `tessr registry migrate` and `tessr fix` change a text when they rewrite a link or a Citation in
+it. If one of them would change an old text over the cap, first land a commit that brings that text within the cap.
 
 ## 6. Judging a file before it is written: `check --propose`
 
