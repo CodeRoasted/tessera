@@ -39,6 +39,7 @@ from . import moves as moving
 from .entries import BOUND, PENDING, UNBOUND
 from .index import DerivedIndex
 from .ledger import ACTIVE, RELEASED, RETIRED, BuiltCommit, LedgerHead, NameBinding, Row, with_names
+from .shown import History, drafted_places
 from .trees import DEFAULT, CommitTree, Tree, index_beneath, merge_heads, parse_raw
 
 NAME_MIN = 2
@@ -353,6 +354,9 @@ def judge_names(git: Git, state: DesiredState, head: LedgerHead | None, tree: Tr
                    if bound.state in (ACTIVE, RETIRED) and bound.name not in declared]
     if absent or held_absent:
         judgement.seen = names_seen(git, registry, tree, index)
+        for name in _drafted_names(git, state, head, tree, [
+                bound for bound in bindings.values() if bound.name in judgement.seen and bound.name not in declared]):
+            del judgement.seen[name]
         judgement.seen.update(registries_seen(git, tree, index, head))
     gone = {name for name in held_absent if bindings[name].state == ACTIVE and name in judgement.seen}
     landing = gone & default_declared(git, state, registry) if gone else set()
@@ -416,6 +420,21 @@ def changed_entries(judged: NamesJudgement, base: NamesJudgement) -> set[int]:
 
     before, after = nodes(base), nodes(judged)
     return {number for number in before.keys() | after.keys() if before.get(number) != after.get(number)}
+
+
+def _drafted_names(git: Git, state: DesiredState, head: LedgerHead, tree: Tree, gone: list[NameBinding]) -> set[str]:
+    """The names `gone` from `tree` that its history shows only in rows a `draft` line names, under an id the `map` does not
+    give the name's Entry (ADR-34.2.9): another document's, so that Entry stays pending."""
+    registry = state.names
+
+    def rows(path: str, data: bytes) -> dict[str, str]:
+        return {declared.name: name_key(row.names[0].name, state.slugs)
+                for row in declaring_rows(path, data, registry)[0] for declared in row.names}
+
+    found = drafted_places(History.of(git, tree, linear=False), {
+        (path, bound.name): registry.entry_id(bound.number) for path in registry.files for bound in gone},
+        head.drafts, state.as_declared, rows) if gone else {}
+    return {name for _, name in found} - {name for (_, name), own in found.items() if own is not None}
 
 
 def names_seen(git: Git, registry: GlobalRegistry, tree: Tree, index: DerivedIndex) -> dict[str, str]:

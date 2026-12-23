@@ -34,12 +34,13 @@ from ..foundation.errors import Diagnostic, fail, operand
 from ..foundation.gitio import Git
 from . import history
 from .index import IN_FLIGHT, DerivedIndex
-from .ledger import ACTIVE, REMOVED, RETIRED, VACATED, LedgerHead, Row, former_of, with_rows
+from .ledger import ACTIVE, REMOVED, RETIRED, VACATED, DraftPair, LedgerHead, Row, former_of, with_rows
 from .ledger import recorded_locators as ledger_history
 from .ledger import recorded_removals as ledger_removals
 from .ledger import RELEASED as RELEASED  # re-exported: the citations package reads every entry state from here
 from . import moves as moving
 from .drafts import row_draft
+from .shown import History, drafted_places
 from .trees import (DEFAULT, CommitTree, IndexTree, Tree, WorktreeTree, history_cut, index_beneath,
                     parse_raw)
 
@@ -472,6 +473,12 @@ def _follow(git: Git, registry: Registry, rows: tuple[Row, ...], absent: list[Ro
     (UGD-7.1), from its locator below each former directory declaration, newest first: the first of those paths the
     judged tree's history holds decides the row."""
     declarations, tracks = _tracks(git, registry, rows, absent, tree, index)
+    shown = _drafted_files(git, registry, tree, judgement.head, absent, declarations, tracks)
+    if any(own is not None for own in shown.values()):
+        _, tracks = _tracks(git, registry, rows, absent, tree, index, shown=shown)
+    for path, own in shown.items():
+        if own is None:
+            tracks[path] = history.Track()
     files = tree.files(registry.path)
     for row in absent:
         entry_id = registry.entry_id(row.number)
@@ -491,6 +498,17 @@ def _follow(git: Git, registry: Registry, rows: tuple[Row, ...], absent: list[Ro
         judgement.staged_moves = _staged_moves(git, registry, rows, unbound, tree, index)
 
 
+def _drafted_files(git: Git, registry: Registry, tree: Tree, head: LedgerHead, gone: list[Row],
+                   declarations: list[Registry], tracks: dict[str, history.Track]) -> dict[str, str | None]:
+    """The recorded paths of the rows `gone` that the judged tree's history shows as a draft's file, each with the first
+    commit that shows the Entry's own there, None where none does (`shown.drafted_places`, ADR-34.2.9)."""
+    owners = {(path, None): registry.entry_id(row.number) for row in gone for declaration in declarations
+              if tracks[path := declaration.repo_path(row.locator)].seen}
+    found = drafted_places(History.of(git, tree), owners,
+                           head.drafts, registry.declared_form, lambda path, data: {})
+    return {path: own for (path, _), own in found.items()}
+
+
 def _retired_moves(git: Git, registry: Registry, rows: tuple[Row, ...], retired: list[Row], tree: Tree,
                    index: DerivedIndex, judgement: Judgement) -> None:
     """Each unregistered candidate git proves to be an exact move of a retired entry's file whose recorded
@@ -500,9 +518,12 @@ def _retired_moves(git: Git, registry: Registry, rows: tuple[Row, ...], retired:
     if reason is not None:
         judgement.unproven = reason
         return
-    _, tracks = _tracks(git, registry, rows, retired, tree, index)
+    declarations, tracks = _tracks(git, registry, rows, retired, tree, index)
+    drafted = _drafted_files(git, registry, tree, judgement.head, retired, declarations, tracks)
     unregistered = set(judgement.unregistered)
     for row in retired:
+        if registry.repo_path(row.locator) in drafted:
+            continue
         current = tracks[registry.repo_path(row.locator)].current
         if current is not None and current in unregistered and current not in judgement.moved_files:
             judgement.moved_files[current] = MovedFile(judgement.entries[row.number], registry.repo_path(row.locator))
@@ -524,10 +545,13 @@ def judge_all(git: Git, registries: dict[str, Registry], heads: dict[str, Ledger
         if registry.is_file or not others or not lost or history_gap(git, tree.commit, registry.horizon) is not None:
             continue
         rows = tuple(row for row in judgement.head.rows if row.state not in VACATED)
-        _, tracks = _tracks(git, registry, rows, lost, tree, index, tuple(sorted(
+        declarations, tracks = _tracks(git, registry, rows, lost, tree, index, tuple(sorted(
             {other.registry.path for other in others.values()})), frozenset(others))
+        drafted = _drafted_files(git, registry, tree, judgement.head, lost, declarations, tracks)
         for row in lost:
             recorded = registry.repo_path(row.locator)
+            if recorded in drafted:
+                continue
             current = tracks[recorded].current
             if current in others:
                 others[current].moved_files.setdefault(current, MovedFile(judgement.entries[row.number], recorded))
@@ -550,12 +574,13 @@ def proven_path(git: Git, registry: Registry, rows: tuple[Row, ...], row: Row, t
 
 
 def _tracks(git: Git, registry: Registry, rows: tuple[Row, ...], wanted: list[Row], tree: Tree,
-            index: DerivedIndex, beside: tuple[str, ...] = (), reached: frozenset[str] = frozenset()
-            ) -> tuple[list[Registry], dict[str, history.Track]]:
+            index: DerivedIndex, beside: tuple[str, ...] = (), reached: frozenset[str] = frozenset(),
+            shown: dict[str, str | None] | None = None) -> tuple[list[Registry], dict[str, history.Track]]:
     """The declarations whose storage the rows' locators are read below (the registry, then each former directory
     declaration, newest first) and every plain locator's track in the judged tree, by repository path; the untracked
     candidates of a working tree are hashed only when a track of `wanted` reaches the index. A track may also land on a
-    path of `reached`, in the storages `beside`: other registries' candidates."""
+    path of `reached`, in the storages `beside`: other registries' candidates. `shown`: where a draft's file held a
+    recorded path first, the commit that first shows the Entry's own there, from which its track is walked."""
     formers = [former for former in former_declarations(git, registry, tree) if not former.is_file]
     declarations = [registry, *formers]
     storage_paths = tuple(dict.fromkeys([*(declaration.path for declaration in declarations), *beside]))
@@ -576,6 +601,10 @@ def _tracks(git: Git, registry: Registry, rows: tuple[Row, ...], wanted: list[Ro
             # A record whose tip is the judged commit already holds these tracks: the key holds no tip, so writing
             # it again would only rewrite the same bytes.
             index.save_walk(walk_key, locators, slot, tree.commit, tracks)
+        for path, own in (shown or {}).items():
+            if own is not None:
+                tracks[path] = history.walk(git, tree.commit, storage_paths, [path], is_candidate, forms,
+                                            (own, {path: history.Track(True, path)}))[path]
     staged = _index_step(git, tree, storage_paths) if tree.kind in ("index", "worktree") else None
     if isinstance(tree, WorktreeTree):
         need = any(tracks[declaration.repo_path(row.locator)].current is not None
@@ -667,21 +696,24 @@ def _judge_file(git: Git, registry: Registry, head: LedgerHead | None, tree: Tre
                 absent.remove((row, key))
     if absent:
         reason = history_gap(git, tree.commit, registry.horizon)
-        seen = set() if reason is not None else _row_keys_seen(git, registry, tree, index)
+        seen: set[str] = set()
         if reason is None:
-            for former in former_declarations(git, registry, tree):
-                if former.is_file:
-                    seen |= _row_keys_seen(git, former, tree, index)
+            holders = [registry, *(former for former in former_declarations(git, registry, tree) if former.is_file)]
+            held = {(holder.path, key): holder for holder in holders for key in _row_keys_seen(git, holder, tree, index)}
+            shown = drafted_places(
+                History.of(git, tree),
+                {(holder.path, key): registry.entry_id(row.number) for holder in holders for row, key in absent
+                 if (holder.path, key) in held}, head.drafts, registry.declared_form,
+                lambda path, data: _version_rows(next(holder for holder in holders if holder.path == path), data))
+            seen = {key for path, key in held if (path, key) not in shown or shown[path, key] is not None}
         gone = REMOVED if registry.is_temporary else UNBOUND
-        drafted = _drafted_only(git, registry, tree, head, {key: registry.entry_id(row.number) for row, key in absent
-                                                            if key in seen and row.state == ACTIVE}) if seen else set()
         for row, key in absent:
             entry_id = registry.entry_id(row.number)
             if reason is not None:
                 judgement.shallow_reason = reason
                 judgement.entries[row.number] = EntryState(row, entry_id, SHALLOW, None, key)
             else:
-                was = key in seen and key not in drafted or key in reformed or any(alias in seen for alias in _id_forms(registry, key))
+                was = key in seen or key in reformed or any(alias in seen for alias in _id_forms(registry, key))
                 judgement.entries[row.number] = EntryState(row, entry_id, gone if was else PENDING, None, key)
     resolved = {entry.member for entry in judgement.entries.values() if entry.member is not None}
     judgement.unregistered = [member for member in judgement.candidates if member not in resolved]
@@ -693,6 +725,12 @@ def _id_forms(registry: Registry, key: str) -> list[str]:
     may be written in, the declared one and each former one (ADR-1.2); none for a text key."""
     number = registry.id_number(key)
     return [] if number is None else [f"{prefix}-{number}" for prefix in registry.prefixes]
+
+
+def _version_rows(registry: Registry, data: bytes) -> dict[str, str]:
+    """Each key a version `data` of the registry's file holds, in each of its forms (`_row_keys`), with the row's own."""
+    return _row_keys(registry, row_keys(data, registry.rows, registry.prefix, list(registry.peers), registry.slugs,
+                                        registry.former))
 
 
 def _row_keys(registry: Registry, keys: Iterable[tuple[str, int | None]]) -> dict[str, str]:
@@ -728,60 +766,6 @@ def version_keys(git: Git, registry: Registry) -> VersionKeys:
                                registry.former)
                 for blob in blobs if found.get(blob)}
     return read
-
-
-def _drafted_only(git: Git, registry: Registry, tree: Tree, head: LedgerHead | None, owners: dict[str, str]) -> set[str]:
-    """The keys of `owners`, each with the id of the Entry the Ledger records there, that the first-parent history of
-    `tree` held only as the row of another document: at each commit whose file holds the key, a `draft` line of the Moves
-    file names that row under a Provisional id the `map` does not give that Entry (ADR-2.2, *The way on is named*). The
-    Entry stays pending once the row takes another title. Read only where a tree's drafts could have held a key."""
-    if not owners or tree.commit is None or not (
-            head.drafts or moving.read(tree, registry.declared_form).named_drafts):
-        return set()
-    owned = {(registry.declared_form(draft), registry.declared_form(final)) for draft, final in head.drafts}
-    paths = (moving.MOVES_FILE, registry.path)
-    versions: list[tuple[str | None, str | None]] = []
-    held: dict[str, str | None] = dict.fromkeys(paths)
-    log = git.check("--no-replace-objects", "log", "--first-parent", "--diff-merges=first-parent", "--root", "--reverse",
-                    "--raw", "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", tree.commit, "--", *paths).stdout
-    for changed in path_changes(log):
-        held.update(changed)
-        versions.append((held[paths[0]], held[registry.path]))
-    if not any(moves is not None for moves, _ in versions):
-        return set()
-    found = git.read_objects(list({blob for version in versions for blob in version if blob is not None}))
-    read = [tuple(found[blob][1] if blob is not None else None for blob in version) for version in versions]
-    if isinstance(tree, WorktreeTree):
-        staged = index_beneath(git, tree)
-        read.append(tuple(staged.read(path) if path in staged.files(path) else None for path in paths))
-    own: set[str] = set()
-    drafted: set[str] = set()
-    for moves, table in dict.fromkeys(read):
-        if table is None:
-            continue
-        named = {member: registry.declared_form(draft) for _, draft, member in moving.parse(moves).named_drafts}
-        keys = {key for key, _ in row_keys(table, registry.rows, registry.prefix, list(registry.peers), registry.slugs,
-                                           registry.former)}
-        for key in owners.keys() & keys:
-            draft = named.get(f"{registry.path}{LOCATOR_MARK}{key}")
-            (own if draft is None or (draft, owners[key]) in owned else drafted).add(key)
-    return drafted - own
-
-
-def path_changes(out: bytes) -> list[dict[str, str | None]]:
-    """The changes of a `git log --format=%x01%H --raw -z`, a commit each, in its order: each path with the blob of the
-    regular file the commit left there, None where it left none."""
-    commits: list[dict[str, str | None]] = []
-    tokens = iter(out.split(b"\0"))
-    for token in tokens:
-        token = token.lstrip(b"\n")
-        if token.startswith(b"\x01"):
-            commits.append({})
-        elif token.startswith(b":"):
-            _, mode, _, blob, status = token[1:].decode("ascii").split()[:5]
-            commits[-1][next(tokens).decode("utf-8", "surrogateescape")] = \
-                blob if status in ("A", "M", "T") and mode.startswith("100") else None
-    return commits
 
 
 def _rekeyed(git: Git, registry: Registry, tree: Tree, judgement: Judgement, index: DerivedIndex,
@@ -1021,14 +1005,15 @@ def removing_commit(git: Git, registry: Registry, row: Row, tree: str | None, de
 
 
 def final_removals(git: Git, registry: Registry, rows: tuple[Row, ...], tip: str,
-                   index: DerivedIndex) -> dict[int, str]:
+                   index: DerivedIndex, granted: tuple[DraftPair, ...] = ()) -> dict[int, str]:
     """For each of a temporary registry's `rows` whose locator `tip`'s first-parent history held and then lost, the
     first commit after which it is absent (ADR-16.2): a removal is final once its commit is on the default
     branch, so a later commit that holds the row again does not undo it; a removal at or behind the Registry's horizon
     is known only from the Ledger, which the move of the horizon caught up (ADR-6.2). A file registry's row is held while the file
     holds its key, or its id in another prefix of the registry; a file follows exact moves. The walk is kept
     in the derived index with the tip it reached and resumed from there (`_absences`), so a default branch that moved
-    by a commit costs the log of that commit."""
+    by a commit costs the log of that commit. A commit that holds the locator as a draft's shows no Entry there
+    (`shown.drafted_places`), `granted` the Ledger's `map`: the removal is then the first after the Entry's own."""
     plain = sorted((row for row in rows if row.locator.startswith(LOCATOR_MARK) == registry.is_file),
                    key=lambda row: row.number)
     if not plain:
@@ -1036,9 +1021,26 @@ def final_removals(git: Git, registry: Registry, rows: tuple[Row, ...], tip: str
     locators = {(row.locator[len(LOCATOR_MARK):] if registry.is_file else registry.repo_path(row.locator)): row.number
                 for row in plain}
     walked = _absences(git, registry, tip, index, None if registry.is_file else sorted(locators))
+    walked = {locator: commit for locator, commit in walked.items() if locator in locators}
+    drafted = drafted_places(History(git, (tip,)), {
+        (registry.path, locator) if registry.is_file else (locator, None): registry.entry_id(locators[locator])
+        for locator in walked}, granted, registry.declared_form, lambda path, data: _version_rows(registry, data))
+    for (path, key), own in drafted.items():
+        locator = path if key is None else key
+        again = _removed_after(git, registry, own, tip, locator) if own is not None else None
+        walked = {**walked, locator: again} if again is not None else \
+            {held: commit for held, commit in walked.items() if held != locator}
     start = registry.horizon
     return {locators[locator]: commit for locator, commit in walked.items() if locator in locators
             and (start is None or commit != start and not git.is_ancestor(commit, start))}
+
+
+def _removed_after(git: Git, registry: Registry, own: str, tip: str, locator: str) -> str | None:
+    """The first commit of `own..tip` after which `locator`, held at `own`, is absent; None while it stands."""
+    state: dict[str, Any] = {"present": [locator], "tracks": {locator: [True, locator]}, "removed": {}}
+    if own != tip:
+        (_fold_rows if registry.is_file else _fold_files)(git, registry, f"{own}..{tip}", state)
+    return state["removed"].get(locator)
 
 
 def _absences(git: Git, registry: Registry, tip: str, index: DerivedIndex,
@@ -1123,7 +1125,7 @@ def landed_removals(git: Git, registry: Registry, head: LedgerHead | None, defau
     if head is None or default is None or not registry.is_temporary:
         return head
     active = tuple(row for row in head.rows if row.state == ACTIVE)
-    gone = final_removals(git, registry, active, default, index)
+    gone = final_removals(git, registry, active, default, index, head.drafts)
     if not gone:
         return head
     return replace(head, rows=tuple(with_rows(head, [replace(row, state=REMOVED) for row in active

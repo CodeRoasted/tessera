@@ -2328,7 +2328,7 @@ def removal_reading(git: Git, index: DerivedIndex, state: DesiredState, tree: Tr
         if (registry.key, number) not in known:
             row = head.row(number)
             landed = state.coordinate is not None and number in final_removals(git, registry, (row,), state.coordinate,
-                                                                                index)
+                                                                                index, head.drafts)
             known[registry.key, number] = landed or judge(git, registry, head, tree, index).entries[number].state \
                 == REMOVED
         return known[registry.key, number]

@@ -1434,10 +1434,12 @@ def _draft_taken(layout: _Layout, items: list[_Grant], numbered: list[tuple[str,
                   if _granted_locator(layout, grant, final, number) == found.row.locator]
         grant = placed[-1]
         registry, owner_id = grant.registry, grant.registry.entry_id(found.holder.number)
+        path = registry.repo_path(found.row.locator)
+        if found.beside:
+            return adoption.place_twice(registry, path, registry.repo_path(found.holder.locator))
         if grant.kind == movesfile.ADOPT:
             return TesseraError(movesfile.taken_draft(registry, grant.name, owner_id, grant.provisional or grant.name,
                                                       min(grant.lines), grant.name))
-        path = registry.repo_path(found.row.locator)
         return fail("E-DRAFT-CONFLICT", grant.draft.path, f"{owner_id} holds {path}, the final path of {grant.name}, in the "
                     f"ledger; nothing of {registry.key} is granted", f"a place no entry of {registry.key} holds", owner_id,
                     "to give this draft a number of its own, change the title in its first line, then grant it: tessr sync")
@@ -6507,7 +6509,7 @@ class Service:
         if head is None or not registry.is_temporary:
             return []
         active = tuple(row for row in head.rows if row.state == ledger.ACTIVE)
-        gone = final_removals(self.git, registry, active, tree.commit, self.index)
+        gone = final_removals(self.git, registry, active, tree.commit, self.index, head.drafts)
         return [row for row in active if row.number in gone]
 
     def _record_removals(self, state: DesiredState) -> list[dict[str, Any]]:

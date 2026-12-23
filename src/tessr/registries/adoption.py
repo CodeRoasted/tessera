@@ -102,14 +102,25 @@ class AdoptionPlan:
                         known_next(registry, path, holder.number, holder.state == RETIRED, tracked,
                                    head.successor(holder.number), " at its recorded path"))
         where = registry.repo_path(holder.locator)
+        if found.beside:
+            return place_twice(registry, path, where)
         return fail("E-ADOPT-KNOWN", path,
-                    "a candidate of this adoption holds this place, under case folding and NFC" if found.beside
-                    else f"{entry_id} holds this place in the ledger", f"a place no entry of {registry.key} holds",
-                    where if found.beside else f"{entry_id} at {where}, {holder.state}",
+                    f"{entry_id} holds this place in the ledger", f"a place no entry of {registry.key} holds",
+                    f"{entry_id} at {where}, {holder.state}",
                     f"give the row another title, then adopt it under its new key: tessr adopt {operand(registry.path)}#<its "
                     "new key> --plan" if registry.is_file else
                     f"rename it and adopt it there: {'git mv' if tracked else 'mv'} {operand(path)} <new name> && tessr adopt "
                     "<new name> --plan")
+
+
+def place_twice(registry: Registry, path: str, other: str) -> TesseraError:
+    """Two equal places that one adoption or one validation would add (ADR-2.2): `E-ADOPT-DUPLICATE` for rows,
+    `E-ADOPT-CASE` for files."""
+    if registry.is_file:
+        return fail("E-ADOPT-DUPLICATE", path, "two rows have one key under case folding and NFC", "one row per key", other,
+                    "change the key of one of the rows (its heading or its key cell)")
+    return fail("E-ADOPT-CASE", path, "another candidate equals this path under case folding or NFC normalisation",
+                "paths that differ on a case-insensitive filesystem", f"{path}, {other}", "rename one of the files")
 
 
 def _error(code: str, location: str, message: str, expected: str, found: str, next_action: str,
