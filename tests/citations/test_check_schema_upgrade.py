@@ -63,6 +63,26 @@ def test_the_schema_line_alone_passes_the_hook_then_the_commit_then_the_default_
     clean(repo.check("--tree", "default"), "the bump landed")
 
 
+WAITS = ("the default branch is at schema {default} and this tool reads schema {tool}: land the schema bump alone, "
+         "judged by its own configuration: tessr check --tree staged")
+"""The `next:` of a command that waits for the landing (RUL-208.5), whole: one route, and no build of schema N."""
+
+
+@BOTH
+@FROM_RELEASED
+@pytest.mark.parametrize("command", [("status",), ("mint", "spec", "Another")], ids=["status", "mint"])
+def test_a_command_refused_while_the_bump_waits_names_the_landing_alone(world, mode, schema, command):
+    # refs: AC-draft-3b2d9d-1, RUL-208.5
+    repo = repository(world, mode, schema)
+    repo.git("switch", "-q", "-c", "bump")
+    repo.stage_bump()
+    repo.passes_hook()
+    refused = repo.tessr(*command)
+    said = [line for line in (refused.out + refused.err).splitlines() if line.startswith("  next: ")]
+    assert (refused.code, said) == (1, ["  next: " + WAITS.format(default=schema, tool=TOOL)]), \
+        refused.out + refused.err
+
+
 # -- A protected Default branch ---------------------------------------------------------------------------------------
 
 @BOTH
