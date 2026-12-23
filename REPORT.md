@@ -58,7 +58,9 @@ After the prototype's long run I changed three files: `test_hints_sections.py`, 
 `test_hint_given.py`. I ran them again on it: 2 passed, then 35 passed. The last commit changes how one string of
 `test_hints_native.py` is written, after the 105 were counted.
 
-@@CHECK@@
+`tessr check` refuses this session's shallow clone, so I ran it on the pushed branch in a throwaway full clone that cannot
+push: `✓ 0 findings`, exit 0. `tests/system/test_layout.py` passes, and `tests/system/test_criteria_coverage.py` has the
+one failure of decision 1.
 
 Failures by file: `test_hint_given` 23, `test_hint_messages` 20, `test_hints_long_prompt` 12, `test_hints_common_words` 10,
 `test_hints_scopes` 8, `test_hint_subagent` 7, `test_hints` 5, `test_hints_unresolved` 4, `test_kbservice_hint` 4,
