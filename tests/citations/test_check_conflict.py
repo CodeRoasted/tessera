@@ -150,6 +150,13 @@ def test_a_conflict_that_opens_in_prose_is_refused_whatever_code_its_sides_hold(
         ("E-CHECK-CONFLICT", f"{NOTES}:3:1")], case
 
 
+def test_a_conflict_that_closes_the_fence_it_opens_in_is_refused(world, plain):
+    # refs: AC-317, ADR-26.2.18
+    """A conflict is text where one code block shows it whole, from its first line to its last."""
+    text = "# Notes\n\n```js\nx\n<<<<<<< HEAD\n```\n=======\n```\n\nMore.\n>>>>>>> side\n"
+    assert committed_check(world, plain, {NOTES: text}) == [("E-CHECK-CONFLICT", f"{NOTES}:5:1")]
+
+
 def test_a_merge_that_conflicts_on_the_line_opening_a_fence_is_refused_by_the_hook(world, tmp_path):
     # refs: AC-317, ADR-26.2.18
     remote, _ = union_remote(world)

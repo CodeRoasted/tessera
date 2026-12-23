@@ -199,7 +199,7 @@ def test_a_file_the_engine_cannot_read_is_left_out_and_named_and_the_others_are_
     status = kbimport.cli(world.box, folder.parent, "status", "--json", env={"TESSR_KB_DIR": str(folder)})
     assert status.returncode == 0, f"exit {status.returncode}\n{status.stdout}{status.stderr}"
     answer = json.loads(status.stdout)
-    assert [item["file"] for item in answer["refused"]] == [world.view.name], answer
+    assert answer["refused"] == [{"file": world.view.name, "code": "E-KB-MEMBER"}], answer
     served, = world.ask(folder, RESOLVE)
     assert not served.refused, served.value
 

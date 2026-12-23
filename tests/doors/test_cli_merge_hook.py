@@ -390,3 +390,18 @@ def test_a_hook_of_tesseras_that_git_would_skip_is_made_executable_again(world, 
     assert result.code == 0, shown(result)
     modes = {hook: oct(stat.S_IMODE((repo / hook).stat().st_mode)) for hook in HOOK_PATHS}
     assert modes == dict.fromkeys(HOOK_PATHS, oct(0o755)), shown(result)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no executable bit")
+def test_a_hook_of_the_users_that_git_would_skip_is_kept_as_it_is_and_named(world):
+    # refs: ADR-26.2.18
+    """A hook git ignores carries no verdict, whatever its first command: it is never answered as running the gate."""
+    repo = clone(world)
+    (repo / PRE_COMMIT).parent.mkdir(parents=True, exist_ok=True)
+    write_lf(repo / PRE_COMMIT, "#!/bin/sh\ntessr system pre-commit || exit $?\n")
+    (repo / PRE_COMMIT).chmod(0o644)
+    kept = world.tessr(repo, "setup", "hooks")
+    assert kept.code == 0, shown(kept)
+    assert stat.S_IMODE((repo / PRE_COMMIT).stat().st_mode) == 0o644, "setup hooks changed a hook it did not write"
+    assert f"unchanged {PRE_COMMIT}" not in kept.out.splitlines(), shown(kept)
+    assert f"tessr: notice[hook]: {PRE_COMMIT}" in kept.out + kept.err, shown(kept)

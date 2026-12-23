@@ -813,19 +813,19 @@ def test_ac466_a_padded_foreign_token_reads_under_the_foreign_registry_s_cite_po
     assert found == [("E-CITE-PADDED", "docs/padded.md:3:5")], strict.out
 
 
-def test_a_scope_whose_table_was_added_again_is_unverified_until_it_is_fetched_from_its_url(world):
+@pytest.mark.parametrize("removed_first", [True, False], ids=["the table added again", "the url edited in place"])
+def test_a_scope_that_names_another_repository_is_unverified_until_it_is_fetched_from_its_url(world, removed_first):
     # refs: ADR-33.2.4
-    """A store fetched for a table since removed is no fetch of the table added after it, whose URL names another
-    repository: judged at it, a Citation is verified against a repository the configuration no longer names."""
+    """A store fetched from one URL is no fetch of another: judged at it, a Citation is verified against a repository
+    the configuration no longer names."""
     scopes = scopes_fixture(world)
     ok(world.tessr(scopes.priv, "system", "fetch"), "fetch pub")
     path = scopes.priv / ".tessera/registries.toml"
     declared = path.read_text("utf-8")
     table = f'\n[scopes.pub]\nurl = "{scopes.pub_remote.as_posix()}"\n'
     assert declared.count(table) == 1, declared
-    for message, text in (("pub leaves", declared.replace(table, "")),
-                          ("pub is another repository", declared.replace(scopes.pub_remote.as_posix(),
-                                                                         scopes.priv_remote.as_posix()))):
+    other = ("pub is another repository", declared.replace(scopes.pub_remote.as_posix(), scopes.priv_remote.as_posix()))
+    for message, text in ([("pub leaves", declared.replace(table, "")), other] if removed_first else [other]):
         write_lf(path, text)
         world.commit_all(scopes.priv, message)
         world.git(scopes.priv, "push", "-q", "origin", "main")

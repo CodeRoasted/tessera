@@ -726,3 +726,14 @@ def test_a_scope_a_citation_writes_naming_a_later_export_of_its_target_is_refuse
     bound = [] if run.done.returncode else [(line["scope"], line["verdict"], line["target"]) for line in run.bindings]
     assert bound == [], f"bound to a part the written scope does not name: {bound}"
     run.refused("E-KB-MERGE")
+
+
+def test_a_scope_a_citation_writes_naming_one_of_two_parts_it_binds_to_neither_of_is_refused(fx, tmp_path):
+    # refs: ADR-38.2.2
+    """Neither later export is at the cited commit, so the Citation has no target, and the scope it writes names one."""
+    named = ('[files."lib-later.kb.zip"]\nsame_repository = true\n'
+             '[files."lib-other.kb.zip"]\nscope = "other"\nsame_repository = true\n')
+    run = merge(fx, tmp_path, ("app", "lib-later", "lib-other"), fx.trust(named))
+    bound = [] if run.done.returncode else [(line["scope"], line["reason"], line["target"]) for line in run.bindings]
+    assert bound == [], f"the written scope names a part that is no target: {bound}"
+    run.refused("E-KB-MERGE")
