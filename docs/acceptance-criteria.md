@@ -1121,16 +1121,17 @@ and after deleting `$GIT_DIR/tessera/index/`.
 Over a scripted sequence of 30 edits on the AC-71 fixture, after each edit the errors of `check --changed` equal, byte
 for byte, the full check's errors less the old ones. An old error is located at a path the edit does not change, and the
 check of the base, the commit the change is measured against, also gives it: the same code, at the same location, with
-the same message, as first written, before a change in flight puts its own words on it. The base is judged under the
+the same message, as first written, before a change in flight puts its own words on it, and less the line and the
+column it gives of a place in another file, whose path is compared. The base is judged under the
 name and the fetch state of the judged tree, on the same branch and against the same ledgers. It is judged with the
 outcome lists and the ignore items that judge the judged tree, and with each entry or item that judged the base and that
 the change removes, or whose count it lowers.
 
 Two errors of the full check are not old, and `--changed` leaves them out where the change touches no file under
 `.tessera/`:
-- a Citation in an unchanged file, which the base already refuses, changes its refusal by an edit of another node: at a
-  Citation of `REC-1.1`, moved to `REC-1.2`, the base gives `E-CITE-STALE`, and the change rewrites `REC-1.2`, so the
-  full check gives `E-CITE-IDENTITY`;
+- a Citation in an unchanged file that no ignore item and no debt entry names, which the base already refuses, changes
+  its refusal by an edit of another node: at a Citation of `REC-1.1`, moved to `REC-1.2`, the base gives
+  `E-CITE-STALE`, and the change rewrites `REC-1.2`, so the full check gives `E-CITE-IDENTITY`;
 - a link in an unchanged file, dead in the base too, changes its message by an edit of a `.gitignore` alone.
 
 **What the change causes is refused.** From a `HEAD` the full check passes, with each of these changes staged alone,
@@ -1151,6 +1152,10 @@ Two errors of the full check are not old, and `--changed` leaves them out where 
   name: `E-IGNORE-UNUSED` at the directive, beside `E-ENTRY-UNBOUND` and `E-NAME-UNBOUND` at the declaring file;
 - on a branch, a Draft is removed, or a section of it, while an unchanged file cites it: `E-CITE-PROVISIONAL`, or
   `E-CITE-SECTION`, at the citing file;
+- an item of `.tessera/ignore.toml` accepts the `E-CITE-STALE` of a Citation of `REC-1.1`, moved to `REC-1.2`, and the
+  change rewrites or removes `REC-1.2` alone: `E-CITE-IDENTITY` at the citing file, and `E-IGNORE-STALE`. With an entry
+  of `citations.debt` in place of the item, both checks exit 0, the new finding being debt. Both exit 0 too where a
+  `section` line of `.tessera/moves` moved `REC-1.1` to `REC-2.2`, and the change rewrites or removes `REC-2.2`;
 - an item of `.tessera/ignore.toml`, or an entry of `citations.debt`, accepts a finding, and the change clears it from
   the file it names, or from another file, by adding the section it cites: `E-IGNORE-STALE`, or `E-DEBT-STALE`. The
   entry of `citations.debt` is stale too when the change adds the file its file links to.
@@ -1172,6 +1177,12 @@ So it is, each in a commit that edits another file and exits 0, of an `E-LINK-TA
 gives, whether or not that commit edits the file the item or the entry names. An item that `HEAD` gives as stale is
 refused in a commit that edits `.tessera/ignore.toml` and leaves it, and in a commit that clears one more of its
 findings.
+
+A message that gives a line of another file does not make its finding new. From a `HEAD` where `docs/n2.md` declares a
+name that `docs/n1.md` declares first, a commit that adds a line of prose above the row of `docs/n1.md` exits 0, though
+the message of the `E-NAME-DUPLICATE` in `docs/n2.md` gives that row's new line. So it is of the `E-CITE-SECTION` whose
+message says where the cited Entry's form is refused, when a line is added above that place: that finding is left out,
+and the form's own finding, in the changed file, is not.
 
 The `E-LINK-TARGET` and the `E-ENTRY-UNBOUND`, whose messages name the tree judged, are left out alike by `check
 --changed` with the edit unstaged, by `check --tree staged --changed`, and by `check --tree HEAD --changed` once it is
@@ -1201,7 +1212,8 @@ passes the hook. From a schema no release has carried, the bump is refused with 
   changed files;
 - judges its base at the files of those findings alone, where it gives some;
 - gives a verdict to no Citation written in an unchanged file whose cited node is unchanged, unless an item of
-  `.tessera/ignore.toml` or an entry of `citations.debt` names that file.
+  `.tessera/ignore.toml` or an entry of `citations.debt` names that file, and the file links to a path the change holds,
+  or cites a name whose row the change edits, or an Entry the change edits.
 
 ## AC-75 — The hook judges what the commit records
 
