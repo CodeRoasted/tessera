@@ -7160,8 +7160,7 @@ On a fixture with a File registry of heading rows at `docs/tasks.md`, where two 
 - the same conflict written with `merge.conflictStyle=diff3`, holding a `|||||||` line, is one finding; two conflicts
   in one file are two findings;
 - none of these is a finding: the three marker lines inside a fenced code block, or an indented one; a line of seven
-  `=` under a paragraph with no marker line around it; a `<<<<<<< ` line with no `>>>>>>>` line after it; a line of
-  eight `<`; the three marker lines in a tracked `notes.txt`; the three marker lines in a file `citations.exclude`
+  `=` under a paragraph with no marker line around it; a `  eight `<`; the three marker lines in a tracked `notes.txt`; the three marker lines in a file `citations.exclude`
   matches;
 - an ignore entry naming `E-CHECK-CONFLICT` is refused `E-IGNORE-CODE`;
 - in a file of a File registry of heading rows, the `next:` reads `keep both sides' rows, each heading with its own
@@ -15296,6 +15295,7 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
 - A declared field of another kind, such as a `date`, stands in none of these answers.
 - Over an import of the fixture, each answer is the same. Where the view withholds the field's line, no value is.
 
+<<<<<<< HEAD
 ## AC-draft-dce5e6-1 — A withheld path stands nowhere in an exported file, and under redact no withheld Address, name or title does
 
 The property AC-569 states, over what cites nothing. On two committed trees of a generated repository that differ by
@@ -15378,6 +15378,15 @@ the withheld things alone, each form below written at each place below gives equ
 - **A stranger's ref runs nothing.** With a ref under the ledgers' namespace named `x;echo${IFS}INJECTED`, a remote and
   a Default branch named likewise, the `next:` of `status`, of `check`, of `setup clear` and of a mint, pasted in each
   shell, runs its own command alone.
-- **A stranger's ref stops nothing.** With a ref pushed under `refs/tessera/alloc/`, then one under
-  `refs/tessera/floor/`, whose name holds U+0085, U+2028, U+2029 or the byte 0xFF, `tessr system fetch`, `status`,
-  `check` and `mint` exit as they do with a ref named `x;y` in its place, and none ends `E-ENGINE-INTERNAL`.
+
+## AC-draft-055d29-1 — A ref's name stops no command, whatever bytes it holds
+
+On a remote whose clone has converged and holds a granted number, a ref whose name holds U+0085, U+2028, U+2029 or, on
+Linux, the byte 0xFF is pushed, at each of three places: a commit of the default branch under `refs/tessera/alloc/`, one
+under `refs/tessera/floor/`, and the head of a Ledger that granted no number under `refs/tessera/alloc/`:
+
+- `tessr system fetch`, `status`, `status --json`, `check`, `mint` and `setup clear --plan` in that clone, and `setup
+  converge` as the first command of a new one, each exit 0 with no refusal, as they do with the same commit pushed under
+  the name `x;y` in its place;
+- `status` names the ref as often as it names `x;y`, and every character it prints is printable;
+- the ref is on the remote after them, at the commit pushed.
