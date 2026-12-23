@@ -69,6 +69,10 @@ Written for a successor who knows nothing of the session. Each piece has its con
 
 **Left:** the build; the whole suite on 9f40ead7 or its successor; the splits' wording in Local mode.
 
+## A finding cannot move from one list of accepted findings to the other
+
+Found by the designer of the hook (`trials/hook-design/t3.py`, in the container only), in the full check too: a finding accepted in `ignore.toml` cannot be moved to `citations.debt`, `history` or `exclude`, nor back. The new acceptance alone is refused as stale; with the old one removed in the same commit, the finding itself is refused. The stale finding's `next:` so leads to a second refusal. UGD-7.3.2 says "Keep a finding in one list" on `epic/check--hook-contract`. **Recommended:** a change to `.tessera/registries.toml`'s outcome lists and `.tessera/ignore.toml` alone is judged with its own lists. No contract yet.
+
 ## Finding 17 of the audits: a `{label}` between two identity fields
 
 AC-339 refuses `"{PREFIX}.{label}.{n}"`; main's code accepts it, for headings and items. **Built, then taken out of piece 5a:** 1bcbfb92 on `epic/check--audits-build`, tests in 334a5ecc. Its judge ran a repository that dev6 accepts with `syntax = "{PREFIX}-{label}-{n}: "`: with that repair the move to schema 15 alone is refused for the syntax, the new syntax beside the bump is refused `E-CHECK-BUMP`, and before it the schema is refused: only dev6 gets out (`lock14.py`, `lock14b.py`, in `judges/ten-findings/` on `epic/check--judges`). **Left:** a rule for a landed configuration, then the repair again. Two ways the judge names: accept the syntax while a bump carries it unchanged, and refuse it as an ordinary repair afterwards; or bring the refusal with a schema of its own.
