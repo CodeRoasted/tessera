@@ -1264,6 +1264,10 @@ def _parser() -> _Parser:
                           help="named: the folder's candidates are the files its template names; all: every markdown "
                                "file (the default, but for the root and a folder holding a numbering of its own)",
                           kind=CHOICE)
+    declared.add_argument("--numbers-from", metavar="text",
+                          help="the documents take their numbers from elsewhere, as this text says where: a pull "
+                               "request, an issue, an editor; the registry then counts nothing and tessr mint grants "
+                               "none in it", kind=NONE)
     declared.add_argument("--reused", action="append", default=[], metavar="id",
                           help="a number history gave to two documents, declared reused: read from the deletion of "
                                "its earlier document", kind=NONE)
@@ -1682,10 +1686,10 @@ def _index_file() -> str | None:
 HOOK_NOTICES = {"tessr: notice[draft]": 2, "tessr: notice[move]": 2, "tessr: notice[shape]": 1,
                 "tessr: notice[sync]": 2, "tessr: notice[config]": 2, "tessr: notice[horizon]": 1,
                 "tessr: notice[debt]": 1, "tessr: notice[scope]": 2, "tessr: notice[name]": 2,
-                "tessr: notice[moves]": 2}
+                "tessr: notice[moves]": 2, "tessr: notice[given]": 1}
 """The first words of each notice `tessr system pre-commit` prints on a pass, and its lines: a draft notice,
 a move notice, a sync notice, a configuration notice, a scope notice and a name notice, two each, and a shape notice, a
-horizon notice and a debt notice, one each; a moves notice, two (ADR-26.2.24.13)."""
+horizon notice, a debt notice and a given notice, one each; a moves notice, two (ADR-26.2.24.13)."""
 
 
 def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
@@ -1945,7 +1949,7 @@ def _declare_body(args: argparse.Namespace, worktree: Path, answers: list[str] |
     answers so far, None with no terminal (ADR-26.2.25.4), and `ended`, the question its input ended at."""
     return {"path": _path_from_cwd(args.path, worktree), "key": args.key, "prefix": args.prefix, "title": args.title,
             "plan": args.plan, "debt": args.debt, "fix": args.fix, "history": args.history, "exclude": args.exclude,
-            "record": [_path_from_cwd(path, worktree) for path in args.record], "reused": args.reused, "candidates": args.candidates, "answers": answers, **({"ended": ended} if ended is not None else {}), **({"global": True, "column": args.column} if args.declares_global else {})}
+            "record": [_path_from_cwd(path, worktree) for path in args.record], "reused": args.reused, "candidates": args.candidates, "answers": answers, **({"numbers_from": args.numbers_from} if args.numbers_from is not None else {}), **({"ended": ended} if ended is not None else {}), **({"global": True, "column": args.column} if args.declares_global else {})}
 
 
 def _asked_declare(client: Client, args: argparse.Namespace, colour: _Colour) -> int:
@@ -2753,7 +2757,7 @@ STATUS_NOTICES = {"age": _age_notice_lines, "agents": _agents_notice_lines, "lin
 def _status_cells(reg: dict[str, Any]) -> dict[str, str]:
     """One row of the registries table, each cell by its column's header."""
     return {"KEY": reg["registry"], "PREFIX": reg["prefix"],
-            "COUNTER": "unknown" if reg.get("fetched") is False else "-" if reg["counter"] is None
+            "COUNTER": "given" if reg.get("given") else "unknown" if reg.get("fetched") is False else "-" if reg["counter"] is None
             else str(reg["counter"]),
             "PENDING": str(reg["provisional_pending"]), "EPOCH": str(reg["epoch"]),
             "RESETS": ", ".join(str(epoch) for epoch in reg["resets"]) or "-", "PATH": reg["path"],
@@ -3133,6 +3137,11 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
     if command == "adopt":
         if payload.get("policy") is False:
             return ""
+        if "given" in payload:
+            others = {name: value for name, value in payload.items() if name != "given"}
+            return "\n".join([*(_given_line(item) for item in payload["given"]),
+                              *([_text(command, others, paint)] if others.get("registries") or "provisional" in others
+                                else [])])
         if payload.get("provisional") is True and payload.get("names"):
             return "\n".join([*(f"drafted {drafted}" for drafted in payload["lines"]),
                               "wrote .tessera/moves (not committed); tessr sync binds each in its turn"])
@@ -3714,11 +3723,22 @@ def _synced_text(payload: dict[str, Any]) -> str:
     lines.extend(f"recorded {_drafted_text(item['line'])} in {item['registry']}" for item in payload.get("acts", ()))
     lines.extend(f"recorded nothing in its registry: {item['code']} at {item['location']}: {item['message']}"
                  for item in payload.get("refused", ()))
+    lines.extend(f"recorded {item['id']}\t{item['path']}" for item in payload.get("given", ()))
     lines.extend(f"recorded move {move['id']} {move['from']} -> {move['to']}" for move in payload["moves"])
     lines.extend(f"recorded removal {item['id']} (removed by {item['commit'][:12]})" for item in payload["removed"])
     lines.extend(f"deleted drafted line {_drafted_text(item['line'])} (recorded)" if "line" in item
                  else f"deleted relink line {item['id']} {item['path']} (recorded)" for item in payload["deleted_lines"])
     return "\n".join(lines) or "nothing to sync"
+
+
+def _given_line(item: dict[str, Any]) -> str:
+    """What `tessr adopt` did with one document of a Registry whose numbers come from elsewhere
+    (ADR-draft-a47165-1.2.5)."""
+    said = {"waits": f"its number is granted once the file lands on {item['branch']}, by tessr sync",
+            "granted": f"granted: the document {item['branch']} holds keeps the number",
+            "would": f"would be granted: the document {item['branch']} holds keeps the number",
+            "recorded": "nothing to adopt: the ledger grants it already"}
+    return f"{item['id']}\t{item['path']}\t({said[item['state']]})"
 
 
 def _with_apply(payload: dict[str, Any], args: argparse.Namespace) -> dict[str, Any]:
@@ -3793,6 +3813,9 @@ def _sync_plan_text(payload: dict[str, Any]) -> str:
         lines.append(f"would leave {prefix}-{gap['from']} ungranted (a stated number skips it)" if gap["from"] == gap["to"]
                      else f"would leave {prefix}-{gap['from']} to {prefix}-{gap['to']} ungranted (a stated number skips "
                           "them)")
+    lines += [f"would record {item['id']}\t{item['path']}" for item in payload.get("given", ())]
+    lines += [f"would record none of the documents at {item['location']}: {item['message']}"
+              for item in payload.get("contested", ())]
     lines += [f"would relink {item['id']} {item['path']}" for item in payload["relinks"]]
     lines += [f"would append to .tessera/moves for the landing of {item['address']}: {item['line']}"
               for item in _landing_lines(payload)]
@@ -4613,6 +4636,14 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
             print(_text(command, payload, colour.out))
         plan = payload["fix_plan"]
         return EXIT_OK if plan["not_planned"] == 0 and not plan.get("outside_left") else EXIT_REFUSED
+    if command == "sync" and payload.get("contested") and "digest" not in payload:
+        # Everything else is recorded: the contested numbers alone make the exit (ADR-draft-a47165-1.2.4).
+        print(canonical_json(payload).decode("utf-8") if as_json else _text(command, payload, colour.out), flush=True)
+        for item in [] if as_json else payload["contested"]:
+            refused = TesseraError(Diagnostic(item["code"], item["location"], item["message"], item["expected"],
+                                              item["found"], item["next"]))
+            print(colour.errors(str(refused)), file=sys.stderr)
+        return EXIT_REFUSED
     if command == "init" and "steps" in payload and not as_json:
         return _init_printed(payload, colour, verbose)
     if command in ("check", "fix") and "error" not in payload:
@@ -4642,6 +4673,8 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
                       else landing_notice(payload["branch"], item, colour.out))
             for item in payload.get("held_shapes", []):
                 print(held_shape_notice(item, colour.out))
+            for item in payload.get("given_notices", []):
+                print(f"tessr: {colour.out.notice('given')}: {item['message']}")
             for item in payload.get("name_notices", []):
                 print("tessr: " + "\n".join(name_notice_lines(item, colour.out)))
             if "sync" in payload:

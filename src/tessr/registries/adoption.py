@@ -371,7 +371,7 @@ def plan_unregistered(state: DesiredState, tree: Tree, judgements: dict[str, Jud
     entry's file; less every candidate whose name states an id of another numbering (`states_foreign`), withheld; and less every candidate of a registry of `in_flight`, whose `storage` table the committed
     configuration changes, withheld with the candidates that configuration gives it, its value (ADR-8.2), each once
     per registry. The withheld candidates come back in path order."""
-    in_flight = in_flight or {}
+    in_flight = in_flight or {}  # a Registry whose numbers come from elsewhere is passed over: it is granted once landed
     chosen: dict[str, dict[str, None]] = {}
     withheld: list[Withheld] = []
     for key, members in unregistered_candidates(state, judgements).items():
@@ -379,6 +379,8 @@ def plan_unregistered(state: DesiredState, tree: Tree, judgements: dict[str, Jud
             withheld.extend(Withheld(key, member, storage=True) for member in dict.fromkeys([*members, *in_flight[key]]))
             continue
         registry = state.registries[key]
+        if registry.numbers_from is not None:
+            continue
         judgement = judgements[key]
         unbound = tuple(entry.entry_id for number, entry in sorted(judgement.entries.items())
                         if entry.state == UNBOUND)

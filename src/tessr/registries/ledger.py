@@ -49,6 +49,9 @@ answers every question:
             registry, one `unbind-name <n> <name>` line per binding of a name two histories bound twice it voids
             (ADR-34.2.4); absent on an
             initial commit that adopted and removed nothing
+            `landed <commit>`, in a Ledger whose Registry takes its numbers from elsewhere (`numbers_from`,
+            ADR-draft-a47165-1.2.2): R, the Default branch's commit its last recording read. The recording writes it, the
+            initial commit included, and every later commit carries it (`build_child`), so the head's `op` answers alone
   minter    `<clone-id> <nonce>`; absent on the initial commit
   granted   one line per row, sorted by number: `<n>\t<YYYY-MM-DD>`, the UTC calendar day the row was granted
             (UGD-17): a mint's and an `adopt`'s from the writing clone's clock, the rows a ledger's creation adopts
@@ -338,6 +341,16 @@ class LedgerHead:
     shielded: frozenset[int] = frozenset()
     """The numbers whose file or row a drafted grant of the judged tree holds in conflict (ADR-34.2.9,
     `check.shield_drafts`): each such Entry is pending in that tree, its recorded locator read as no file there."""
+
+    landed: str | None = None
+    """R (ADR-draft-a47165-1.2.2): the Default branch's commit the last recording of landed numbers read, the `landed`
+    line of the commit's `op`; None for a Ledger whose Registry never took its numbers from elsewhere."""
+    unrecorded: frozenset[int] = frozenset()
+    """The numbers of a judged tree's projection that no Ledger row grants yet (`given.Reading`): one that landed on the
+    Default branch, or that a document of the tree alone states. Each has a row in this head and none in the Ledger."""
+    contested: frozenset[int] = frozenset()
+    """The numbers two documents state and no row grants (`given.Reading`): they name no document, and a Citation of one
+    is no second finding beside theirs."""
 
     @property
     def binds_names(self) -> bool:
@@ -643,6 +656,20 @@ def _files(registry: str, counter: int, rows: list[Row] | tuple[Row, ...], grant
     return files
 
 
+_LANDED = re.compile(r"landed ([0-9a-f]{40}|[0-9a-f]{64})")
+
+
+def landed_op(commit: str) -> str:
+    """The `op` line of a recording of landed numbers (ADR-draft-a47165-1.2.2), naming the commit it read."""
+    return f"landed {commit}\n"
+
+
+def recorded_landing(op: bytes) -> str | None:
+    """The commit the `landed` line of an `op` names, None when it holds none."""
+    return next((found[1] for line in op.decode("utf-8", "replace").splitlines()
+                 if (found := _LANDED.fullmatch(line)) is not None), None)
+
+
 def adopt_op(numbers: list[int]) -> str:
     return "adopt " + " ".join(str(number) for number in sorted(numbers)) + "\n"
 
@@ -679,14 +706,15 @@ def recorded_removals(git: Git, head: str) -> dict[int, str]:
 
 def build_initial(git: Git, registry: str, prefix: str, counter: int, adopted: list[Row], day: str | None,
                   names: tuple[NameBinding, ...] = (), record: str = "", removed: list[Row] | None = None,
-                  start: str | None = None) -> BuiltCommit:
+                  start: str | None = None, landed: str | None = None) -> BuiltCommit:
     """Byte-deterministic: a function of the registry key, its prefix, the counter, the adopted rows, the `removed`
     rows its history removed (ADR-5.2, each with the commit that removed it) and `day`, the committer day of the
     default-branch commit the adoption read, every row's grant day (None only when it records no row); and, for the
     global registry's creation (ADR-23.2.6), the names it binds, one `bind <n> <name>` op line each, in the order
     given, and `record`, its message's lines after a blank line. Its `op` holds `adopt <n>…`, the `bind` lines, then
     one `remove <n> <commit>` line per removed number, ascending. Its `start` file holds the horizon `start` in force,
-    none when None (ADR-6.2)."""
+    none when None (ADR-6.2). Its `op` ends with the `landed` line when `landed`, R, is given: a Registry whose
+    numbers come from elsewhere (ADR-draft-a47165-1.2.2)."""
     removed = sorted(removed or [], key=lambda row: row.number)
     rows = [*adopted, *removed]
     if rows and day is None:
@@ -697,6 +725,8 @@ def build_initial(git: Git, registry: str, prefix: str, counter: int, adopted: l
         files["op"] = ((adopt_op([row.number for row in adopted]) if adopted else "")
                        + "".join(bind_op(bound.number, [bound.name]) for bound in names)
                        + "".join(remove_op(row) for row in removed)).encode("utf-8")
+    if landed is not None:
+        files["op"] = files.get("op", b"") + landed_op(landed).encode("utf-8")
     return _build(git, files, (), f"Initialise ledger {registry}\n" + (f"\n{record}" if record else ""))
 
 
@@ -710,7 +740,8 @@ def build_child(git: Git, head: LedgerHead, counter: int, rows: list[Row] | tupl
     with `acts` appended, or unless given those its `op` records (`recorded_acts`, ADR-34.2.9), which a commit of several
     acts on one name or Entry gives, the minter, `head`'s epoch, and the grant days:
     `dates` for the rows this commit grants, `head`'s for the others (`carried_dates`); `author` is Tessera's identity
-    unless the commit is a signed act, a name's binding. Byte-deterministic: a function of its arguments
+    unless the commit is a signed act, a name's binding. The `landed` line of `head` is carried unless `op` writes
+    another (ADR-draft-a47165-1.2.2). Byte-deterministic: a function of its arguments
     only."""
     superseded = head.superseded if superseded is None else superseded
     names = head.names if names is None else names
@@ -718,6 +749,8 @@ def build_child(git: Git, head: LedgerHead, counter: int, rows: list[Row] | tupl
                    head.prefixes if prefixes is None else prefixes, superseded, names,
                    head.drafts if drafts is None else drafts, head.start if start is None else start,
                    (*head.acts, *(recorded_acts(op, superseded, names) if acts is None else acts)))
+    if head.landed is not None and recorded_landing(op.encode("utf-8")) is None:
+        op += landed_op(head.landed)
     files["op"] = op.encode("utf-8")
     files["minter"] = f"{clone_id} {nonce}\n".encode("ascii")
     return _build(git, files, (head.commit,), message, author)
@@ -837,7 +870,7 @@ def parse_entries(data: bytes) -> tuple[Row, ...] | None:
 
 
 HEAD_FILES = ("counter", "registry", "entries", "minter", "epoch", "prefixes", "granted", "superseded", "names", "map",
-              "start", "acts")
+              "start", "acts", "op")
 
 
 def read_head(git: Git, commit: str) -> LedgerHead | None:
@@ -866,7 +899,7 @@ def _parsed_head(commit: str, files: list[tuple[str, bytes] | None]) -> LedgerHe
     """The one reader of what a Ledger commit is (ADR-2.2, ADR-34.2.5): None when any file it reads does not parse,
     or when it holds rows and no `granted` file; a ref holding such a commit is refused by name, never answered
     `E-ENGINE-INTERNAL`."""
-    counter, registry, entries, minter, epoch, prefixes, granted, superseded, names, mapped, start, acted = files
+    counter, registry, entries, minter, epoch, prefixes, granted, superseded, names, mapped, start, acted, op = files
     if counter is None or registry is None or not counter[1].strip().isdigit():
         return None
     if start is not None and not _COMMIT.fullmatch(start[1].decode("ascii", "replace").rstrip("\n")):
@@ -899,7 +932,8 @@ def _parsed_head(commit: str, files: list[tuple[str, bytes] | None]) -> LedgerHe
     return LedgerHead(commit, int(counter[1].decode("ascii")), key, rows,
                       minter[1].decode("ascii", "replace").split(" ", 1)[0] if minter else None,
                       int(epoch[1]) if epoch else 0, recorded, dates, successors, names=bindings, drafts=pairs,
-                      start=start[1].decode("ascii").rstrip("\n") if start is not None else None, acts=acts)
+                      start=start[1].decode("ascii").rstrip("\n") if start is not None else None, acts=acts,
+                      landed=recorded_landing(op[1]) if op is not None else None)
 
 
 def former_of(prefix: str, recorded: tuple[str, ...], inert: tuple[str, ...] = ()) -> tuple[str, ...]:

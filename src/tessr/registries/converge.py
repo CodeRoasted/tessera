@@ -132,7 +132,10 @@ class Initial:
 
     @property
     def skipped(self) -> list[tuple[int, int]]:
-        """The numbers this creation moves the counter past with no row holding them (ADR-5.2), as `skipped_runs`."""
+        """The numbers this creation moves the counter past with no row holding them (ADR-5.2), as `skipped_runs`; none
+        in a Registry whose numbers come from elsewhere, where no mint ever reaches one."""
+        if self.registry.numbers_from is not None:
+            return []
         return skipped_runs(self.base, (row.number for row in self.rows))
 
     @property
@@ -179,7 +182,8 @@ def initial(git: Git, index: DerivedIndex, registry: Registry, tree: Tree, floor
     commit the adoption reads from (UGD-17), or, while that branch has no commit, the day of the commit being made. A
     history this clone lacks refuses `E-RESOLVE-SHALLOW`, never read as one that removed nothing; a number that history
     gave two documents refuses `E-HISTORY-NUMBER` (RUL-159.4). `undo`, the way back from a purge of the registry this
-    clone can put back (ADR-34.2.6), is named first by a refusal of the floor."""
+    clone can put back (ADR-34.2.6), is named first by a refusal of the floor. The Ledger of a Registry whose numbers
+    come from elsewhere records `base` as the commit its first recording read (ADR-draft-a47165-1.2.2)."""
     adopted = scan_adoption(tree, registry, floor, undo)
     removed = [row for row in (removed_rows(git, index, registry, base, {row.number for row in adopted}, start, floor)
                                if base is not None else []) if floor is None or row.number > floor]
@@ -188,7 +192,7 @@ def initial(git: Git, index: DerivedIndex, registry: Registry, tree: Tree, floor
     counter = max([below, *(row.number for row in rows)])
     day = None if not rows else committer_day(git, base) if base is not None else next_commit_day(git)
     built = ledger.build_initial(git, registry.key, registry.prefix, counter, adopted, day, removed=removed,
-                                 start=start)
+                                 start=start, landed=base if registry.numbers_from is not None else None)
     return Initial(registry, counter, tuple(sorted(rows, key=lambda row: row.number)), day, built, start, below)
 
 
@@ -796,7 +800,10 @@ def absent_evidence(git: Git, index: DerivedIndex, state: DesiredState, registry
     """ADR-2.2's evidence for `registry`, which has no Ledger: the greatest number a first-parent commit of the Default
     branch after D (`declared_at`) adds to the Registry's storage, that D's tree does not state, above the prefix's
     `floor` and the counter the clear's witness records (`cleared`, as read where the start in force reads it), with
-    the oldest such commit; None when there is none."""
+    the oldest such commit; None when there is none, and for a Registry whose numbers come from elsewhere, where
+    documents land before any row (ADR-draft-a47165-1.2.5)."""
+    if registry.numbers_from is not None:
+        return None
     declared = declared_at(git, state, registry.key)
     if declared is None:
         return None
@@ -941,7 +948,7 @@ def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocato
                 return Action("init-ledger", key, detail, first.built, first)
 
             head = _ledger_actions(git, actions, refused, key, heads, local_ledgers, initialised)
-            if head is not None and never_granted(git, state, registry, head):
+            if head is not None and registry.numbers_from is None and never_granted(git, state, registry, head):
                 first = grantless_projection(git, index, state, registry, committed, floors.get(registry.prefix),
                                              state.coordinate, cleared_counter(git, state, registry.prefix))
                 if first is not None:

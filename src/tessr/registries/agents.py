@@ -193,6 +193,19 @@ def _table(state: DesiredState) -> str:
     return "| Registry | Prefix | Title | Storage |\n|---|---|---|---|\n" + "\n".join(rows) + "\n"
 
 
+def _create(state: DesiredState) -> str:
+    """The rule that tells how an entry is made: by a mint, and, for each registry whose numbers come from elsewhere, by
+    hand under the number it was given (ADR-draft-a47165-1.2.5)."""
+    given = [reg for reg in state.registries.values() if reg.numbers_from is not None]
+    if not given:
+        return '- Create an entry with `tessr mint <registry> "<title>"`, never by hand.\n'
+    counted = len(given) < len(state.registries)
+    mint = ('- Create an entry with `tessr mint <registry> "<title>"`, never by hand, but in '
+            f"{', '.join(f'`{reg.key}`' for reg in given)}.\n") if counted else ""
+    return mint + "".join(f"- Write a document of `{reg.key}` by hand in `{reg.path}`, named with the number it was given by "
+                          f"{reg.numbers_from}: `tessr mint` grants none there.\n" for reg in given)
+
+
 def _rules(state: DesiredState) -> str:
     """The block's intro line, its rules in ADR-26.2.12's order, the global registry's after the first when the
     configuration declares one, then its table."""
@@ -200,7 +213,7 @@ def _rules(state: DesiredState) -> str:
     return (
         "This repository's numbered documents are managed by Tessera (`tessr`).\n"
         "\n"
-        '- Create an entry with `tessr mint <registry> "<title>"`, never by hand.\n'
+        f"{_create(state)}"
         f"{declare}"
         "- Never choose an id yourself: `tessr mint` allocates it and prints it.\n"
         "- Cite an entry by writing its id in plain prose, `<PREFIX>-<n>`, or `<PREFIX>-<n>.<section>` for a section; "

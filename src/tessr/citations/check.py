@@ -92,6 +92,7 @@ from ..registries.drafts import Draft, granted_all as granted_drafts, stated as 
 from ..registries.entries import (BOUND, FOLLOWED, PENDING, recorded_at, RELEASED, RELINKED, REMOVED, RETIRED, SHALLOW, UNBOUND, EntryState, Judgement, judge,
                                   final_removals, landed_removals, released_error, admitted, removal_admitted, citers, landed_clause, landed_pending, pending_next, places, removed_error, removing_commit, shallow_error,
                                   sole_candidate, unbound_error)
+from ..registries.given import Reading, read_tree
 from ..registries.index import DerivedIndex
 from ..registries.names import (Creation, NamesJudgement, changed_entries, default_declared, judge_names,
                                 name_errors, name_key, projected_only)
@@ -101,6 +102,7 @@ from . import baseline as baselines, identity, ignore, naming, released, rollout
 from .citations import (TESSERA_DIR, Citation, CitationTable, Conflict, ForeignCitation, NameCitation, Width, citation_table,
                         other_width, scan_bytes, token_pattern)
 from .directives import FIXTURE_CLAUSE, NUMBERING_CLAUSE, REASON_NEXT, UNUSED_NEXT, Directive
+from .landed import Judged as Landed, registry_unrecorded, unknown_citation
 from .links import Untracked, judge_links, unjudged
 from .resolution import (above_view, above_view_after, above_view_before, above_view_found,
                          above_view_fresh, claim, fetched_unknown, former_reading, hop_title, listing_debt, refetch,
@@ -320,6 +322,10 @@ class Outcome:
     """The name notices (ADR-5.2, `numbered_off_template`): one `name_notice` per file of a `"named"` storage whose
     name starts with a number its template does not name, in registry then path order; under `--changed`, those of
     the files it judges. Never a finding."""
+    given_notices: list[dict[str, Any]] = field(default_factory=list)
+    """The notices of the Registries whose numbers come from elsewhere (ADR-draft-a47165-1.2.3, `landed.Judged`): one per
+    file that states a number no Ledger row grants yet, that waits for one, or that is back at a retired Entry's
+    recorded path; under `--changed`, those of the files it judges. Never a finding."""
     baseline_candidate: str | None = None
     """The judged commit, when it is a first-parent commit of the default branch that would verify as the identity
     baseline (UGD-7.1, `candidate`); None otherwise."""
@@ -436,6 +442,8 @@ class Outcome:
             out["held_shapes"] = self.held_shapes
         if self.name_notices:
             out["name_notices"] = self.name_notices
+        if self.given_notices:
+            out["given_notices"] = self.given_notices
         if self.untracked_judged:
             out["untracked_judged"] = self.untracked_judged
         if self.foreign is not None and self.foreign.views:
@@ -2027,6 +2035,9 @@ class Projection:
     """Each drafted grant of the judged tree in conflict (ADR-34.2.9), by the file, the row or the declaring row its
     `draft` line names: the line, its Provisional id and the Entry the Ledger records there; `heads` reads none of
     them as that Entry's (`shield_drafts`)."""
+    given: dict[str, Reading] = field(default_factory=dict)
+    """What the judged tree makes of each Registry whose numbers come from elsewhere (`given.read_tree`), by key: `heads`
+    holds the head each one gives. A Registry no longer declared is there while its Ledger names what is due."""
 
 
 @dataclass(frozen=True)
@@ -2185,6 +2196,8 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
                 heads[key] = created.head() if created is not None else None
     overlay = drafted_acts(git, index, state, tree, heads)
     heads, shielded = shield_drafts(state, overlay.heads, moving.read(tree, state.as_declared))
+    given = given_readings(git, index, state, tree, view, heads)
+    heads = {**heads, **{key: reading.head for key, reading in given.items() if key in state.registries}}
     absent = [key for key in state.registries if key not in view.refs]
     grantless = {key: first for key in redeclares if key in state.registries and heads.get(key) is not None
                  and never_granted(git, state, state.registries[key], heads[key])
@@ -2196,7 +2209,7 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
     for key, first in grantless.items():
         heads[key] = replace(first.head(), decided=True)
     if not absent or not (drafting or observed or fetched(state, view.refs)):
-        return Projection(heads, projected, undecided, drafted=overlay, shielded=shielded)
+        return Projection(heads, projected, undecided, drafted=overlay, shielded=shielded, given=given)
     guarded = prefix_guards(git, state, view.refs)
     base = adoption_base(git, state.coordinate, tree.commit)
     shallow: Diagnostic | None = None
@@ -2257,7 +2270,28 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
             heads[key] = None
     return Projection(heads, projected, undecided, judgements, table,
                       {key: members for key, members in held.items() if members and key not in undecided}, shallow,
-                      overlay, shielded)
+                      overlay, shielded, given)
+
+
+def given_readings(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view: LedgerView,
+                   heads: dict[str, ledger.LedgerHead | None]) -> dict[str, Reading]:
+    """`given.read_tree` of each Ledger of `view` whose Registry takes its numbers from elsewhere, or whose head names
+    the commit of its last recording, one of a Registry no longer declared included, against the heads `heads` with the
+    tree's drafted acts applied. Nothing is read for any other."""
+    names = state.names.key if state.names is not None else None
+    undeclared = [key for key in view.refs if key not in state.registries and key != names]
+    held = {**ledger.read_heads(git, [view.refs[key] for key in undeclared])} if undeclared else {}
+    out: dict[str, Reading] = {}
+    for key in sorted(view.refs):
+        head = held.get(view.refs[key]) if key in undeclared else heads.get(key)
+        if head is None or key == names:
+            continue
+        registry = state.registries.get(key)
+        prefix = registry.prefix if registry is not None else (head.prefixes or ("",))[-1]
+        reading = read_tree(git, index, registry, key, head, tree, state.coordinate, view.floors.get(prefix))
+        if reading is not None:
+            out[key] = reading
+    return out
 
 
 def drafted_acts(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
@@ -2663,8 +2697,12 @@ def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, 
     branch's restore (`unbound_error`)."""
     out: list[Diagnostic] = []
     unaddressable: dict[str, RefusedForm] = {}
+    unrecorded = judgement.head.unrecorded if judgement.head is not None else frozenset()
+    """The numbers of a Registry whose numbers come from elsewhere that no row grants: `landed.py` judges their files."""
     for number in sorted(judgement.entries):
         entry = judgement.entries[number]
+        if number in unrecorded:
+            continue
         if entry.state == UNBOUND:
             landed = landed_pending(tree.git, index, registry, entry.row, state.coordinate)
             unbound = unbound_error(registry, entry, tree.label, sole_candidate(registry, judgement, entry),
@@ -2682,7 +2720,7 @@ def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, 
         files = tree.folded(registry.path)
         for path in judgement.candidates:
             outcome = registry.template.parse(registry.locator(path))
-            if outcome.kind == REFUSED:
+            if outcome.kind == REFUSED and not (outcome.states_zero and registry.numbers_from is not None):
                 out.append(form_name_error(registry, path, outcome))
             portable = portability_error(registry, path, files)
             if portable is not None:
@@ -2691,7 +2729,7 @@ def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, 
                  if judgement.entries[number].resolves]
     contents = {} if registry.is_file else tree.read_many([entry.path for _, entry in resolving])
     for number, entry in resolving:
-        if not registry.is_file:
+        if not registry.is_file and number not in unrecorded:
             outcome = registry.template.parse(registry.locator(entry.path))
             if outcome.kind == NUMBERED and outcome.number != number:
                 out.append(Diagnostic("E-ENTRY-NAME", entry.path,
@@ -4169,6 +4207,9 @@ def entry_verdict(citation: Citation, prefixes: dict[str, Registry], judgements:
         return NAME_NUMBER
     registry = prefixes[parsed.prefix]
     entry = judgements[registry.key].entries.get(parsed.number)
+    head_ = judgements[registry.key].head
+    if entry is None and head_ is not None and parsed.number in head_.contested:
+        return None
     if entry is None:
         draft = None if provisional_refused else stated_draft(parsed, drafted)
         if draft is None:
@@ -4406,7 +4447,9 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
         parsed = grammar.parse(citation.address)
         registry = prefixes[parsed.prefix]
         entry = judgements[registry.key].entries.get(parsed.number)
-        if code == "E-CITE-UNKNOWN":
+        if code == "E-CITE-UNKNOWN" and registry.numbers_from is not None:
+            out.append(unknown_citation(state, registry, citation, parsed.entry_id))
+        elif code == "E-CITE-UNKNOWN":
             current = heads[registry.key]
             counter = current.counter if current is not None else registry.counter_start - 1
             highest = unknown_expected(registry, counter, parsed.number)
@@ -4449,7 +4492,8 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
                      f"that has not landed{'' if state.local_mode else f' on {state.default_ref} as last fetched'}")
             out.append(Diagnostic(
                 "E-CITE-PENDING", citation.location,
-                f"{parsed.entry_id} is recorded at {where}, a {'row' if registry.is_file else 'file'} this tree never "
+                f"{parsed.entry_id} {'landed' if parsed.number in heads[registry.key].unrecorded else 'is recorded'} at "
+                f"{where}, a {'row' if registry.is_file else 'file'} this tree never "
                 f"held: {cause}", where, "no row" if registry.is_file else "no file",
                 pending_next(registry, parsed.entry_id, state.default_ref, landed[slot], state.local_mode),
                 path=citation.path))
@@ -4896,12 +4940,14 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
             registry, judgements[key],
             None if changed is None else [path for path in judgements[key].tree.files(registry.path) if path in changed])]
         if adopted and proposed is None:
-            adopts += len(judgements[key].unregistered)
+            adopts += len(judgements[key].unregistered) if registry.numbers_from is None else 0
         if not adopted:
             members: dict[str, str] = {}
             held = projection.held.get(key, frozenset())
-            left = replace(judgements[key], unregistered=[member for member in judgements[key].unregistered
-                                                          if member not in held]) if held else judgements[key]
+            ruled = projection.given[key].stating if key in projection.given else {}
+            left = replace(judgements[key], unregistered=[
+                member for member in judgements[key].unregistered if member not in held and member not in ruled]) \
+                if held or ruled else judgements[key]
             errors += [error for error in unregistered_errors(
                 state, registry, left,
                 lambda entry, registry=registry: removing_commit(git, registry, entry.row, tree.commit,
@@ -4913,6 +4959,13 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                        if (error.next != "tessr sync" or judging_branch() is None)
                        and not (error.code == "E-ENTRY-UNREGISTERED" and shielded_at(error, projection.shielded))]
             flown.update((location, (registry, member)) for location, member in members.items())
+    given = Landed(git, state, tree, table).judge(
+        projection.given.values(), judgements,
+        lambda: allows_unfinished or tree.kind == "index" and checked_out_branch(git, state) is not None)
+    errors += given.errors
+    if tree.kind == "commit" and tree.commit == state.coordinate:
+        errors += [registry_unrecorded(registry, state.default_branch) for key, registry in state.registries.items()
+                   if registry.numbers_from is not None and key in projection.projected]
     errors += [error for entry_id in sorted(drafted().stated, key=lambda entry_id: entry_id.encode("utf-8"))
                for error in drafted().document(entry_id).errors]
     if isinstance(bump, Declaration):
@@ -5067,7 +5120,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                    {key: rollout.baseline(git, state.coordinate, key, state.horizon) for key, registry in sorted(state.registries.items())
                     if rollout.staged(registry)},
                    planned_shapes, held_notices(git, index, state, judgements, tree, heads) if branch is not None else [],
-                   name_notices=named_numbers,
+                   name_notices=named_numbers, given_notices=[item for item in given.notices
+                                                              if changed is None or item["path"] in changed],
                    baseline_candidate=candidate(git, state, tree, lineage), lineage=lineage, fetched=said,
                    snapshot=taken, untracked_judged=table.untracked_judged(), unfinished=allowed, debt=debt,
                    debt_grown=grown, outcome_lists=state.outcome_lists, outcome_held=None if state.outcome_held is None

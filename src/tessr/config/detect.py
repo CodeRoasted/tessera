@@ -1075,21 +1075,26 @@ def set_registry_key(text: str, key: str, name: str, value: bool | str) -> str:
                       f"write {name} by hand; report this defect")
 
 
-def append_registry(text: str, key: str, prefix: str, title: str, path: str, candidates: str | None = None) -> str:
+def append_registry(text: str, key: str, prefix: str, title: str, path: str, candidates: str | None = None,
+                    numbers_from: str | None = None) -> str:
     """`text` (a registries.toml, its line ends LF) with the directory registry `key` declared at `path` after its last
-    line, one empty line before it (ADR-26.2.19): its `[registries.<key>]` table and `counter_start = 1`, then its
+    line, one empty line before it (ADR-26.2.19): its `[registries.<key>]` table and `counter_start = 1`, or in its place
+    `numbers_from` when given (ADR-draft-a47165-1.2.1), then its
     storage table, its `candidates` when given (ADR-5.2). The one writer of a new Registry's table, for `init`'s draft and `tessr setup declare` alike; its
     `check_links` is written by the one rule that writes it (ADR-26.2.21), after. A `registries` declared as an inline
     table, which no table may extend, is refused `E-CONFIG-LAYOUT` before anything is written; the result is read
     back."""
     _refuse_inline_registry(text, _statements(text), key)
     table = _format_keys(("registries", key))
-    block = (f"\n[{table}]\nprefix = {toml_string(prefix)}\ntitle = {toml_string(title)}\ncounter_start = 1\n\n"
+    counting = "counter_start = 1" if numbers_from is None else f"numbers_from = {toml_string(numbers_from)}"
+    block = (f"\n[{table}]\nprefix = {toml_string(prefix)}\ntitle = {toml_string(title)}\n{counting}\n\n"
              f'[{table}.{STORAGE_TABLE}]\nkind = "directory"\n{PATH_KEY} = {toml_string(path)}\n'
              + (f"{CANDIDATES_KEY} = {toml_string(candidates)}\n" if candidates is not None else ""))
     result = text + ("" if text == "" or text.endswith("\n") else "\n") + block
     expected = tomllib.loads(text)
-    expected.setdefault("registries", {})[key] = {"prefix": prefix, "title": title, "counter_start": 1,
+    expected.setdefault("registries", {})[key] = {"prefix": prefix, "title": title,
+                                                  **({"counter_start": 1} if numbers_from is None else
+                                                     {"numbers_from": numbers_from}),
                                                   STORAGE_TABLE: {"kind": "directory", PATH_KEY: path,
                                                                   **({CANDIDATES_KEY: candidates}
                                                                      if candidates is not None else {})}}

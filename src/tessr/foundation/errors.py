@@ -241,6 +241,13 @@ CATALOG: dict[str, Code] = {
          "Registry under the numbers their names state; or, if they are another numbering you keep apart, add them to "
          "citations.history, or to citations.exclude, then mint again."),
         "docs/user-guide-depth/020-errors-by-code.md#2-the-general-codes"),
+    "E-MINT-GIVEN": Code(
+        EXIT_REFUSED,
+        (
+         "The Registry takes its numbers from elsewhere: a pull request, an issue, an editor. No mint grants one "
+         "there. Write the document under the number it was given, and commit it: the Ledger grants it that number "
+         "once it has landed, at the next tessr sync."),
+        "docs/user-guide-depth/020-errors-by-code.md#2-the-general-codes"),
     "E-MINT-TITLE": Code(
         EXIT_REFUSED,
         (
@@ -743,6 +750,20 @@ CATALOG: dict[str, Code] = {
         (
          "A bound file's name states another number than its Entry's id."),
         "docs/user-guide-depth/020-errors-by-code.md"),
+    "E-ENTRY-TAKEN": Code(
+        EXIT_REFUSED,
+        (
+         "In a Registry that takes its numbers from elsewhere, a file states the number of another document, or two "
+         "files state one number. Rename the file to the number it was given; if that is this number, it is spent: ask "
+         "for another."),
+        "docs/user-guide-depth/020-errors-by-code.md#2-the-general-codes"),
+    "E-ENTRY-UNRECORDED": Code(
+        EXIT_REFUSED,
+        (
+         "In a Registry that takes its numbers from elsewhere, a document landed and the Ledger has not granted it its "
+         "number yet, so another document could take it. Someone who may push records it with tessr sync, then runs the "
+         "failed check again; on a branch, wait for that."),
+        "docs/user-guide-depth/020-errors-by-code.md#2-the-general-codes"),
     "E-ENTRY-UNREGISTERED": Code(
         EXIT_REFUSED,
         (

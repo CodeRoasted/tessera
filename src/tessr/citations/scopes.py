@@ -903,6 +903,12 @@ def verdict(citation: ForeignCitation, view: Foreign, fetched: bool) -> Diagnost
     judgement = view.judgement(registry)
     entry = judgement.entries.get(parsed.number)
     head = judgement.head
+    if entry is None and registry.numbers_from is not None:
+        return _refusal("E-CITE-UNKNOWN", citation, view,
+                        f"{citation.scope} has recorded no document of its registry {registry.key} at {parsed.entry_id}",
+                        f"an address {citation.scope}'s ledger holds", citation.written,
+                        _newer(citation, view, fetched, f"cite it once it has landed in {citation.scope} and is recorded "
+                               "there, or correct it"))
     if entry is None:
         counter = head.counter if head is not None else registry.counter_start - 1
         return _refusal("E-CITE-UNKNOWN", citation, view,

@@ -605,6 +605,13 @@ def resolve(state: DesiredState, tree: Tree, address_text: str, index: DerivedIn
     registry = prefixes[parsed.prefix]
     judgement = judge(registry)
     entry = judgement.entries.get(parsed.number)
+    if entry is None and registry.numbers_from is not None:
+        contested = judgement.head is not None and parsed.number in judgement.head.contested
+        raise fail("E-RESOLVE-UNKNOWN", parsed.entry_id,
+                   f"two documents of registry {registry.key} state the id, and no ledger row grants it" if contested else
+                   f"no document of registry {registry.key} holds the id in this tree or on {state.default_branch}",
+                   f"an id one document of {registry.key} holds", parsed.entry_id,
+                   "tessr check" if contested else "correct the address, or read it once its document has landed")
     if entry is None:
         counter = judgement.head.counter if judgement.head is not None else registry.counter_start - 1
         raise fail("E-RESOLVE-UNKNOWN", parsed.entry_id, resolve_unknown(registry, counter, parsed.number),

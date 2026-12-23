@@ -50,6 +50,7 @@ from ..foundation.slug import slug, word_character
 from ..foundation.words import found as explained_word, shipped_words
 from ..registries import ledger
 from ..registries.drafts import stated
+from ..registries.given import UNRECORDED
 from ..registries.entries import (DRAFT, REMOVED, RETIRED, EntryState, Judgement, admitted, history_gap, judge,
                                   last_absence, places, removal_admitted, removing_commit)
 from ..registries.index import DerivedIndex
@@ -1054,7 +1055,8 @@ def node_of(graph: Graph, address: str) -> tuple[dict[str, Any], Registry | None
     ended = entry.state in (RETIRED, REMOVED)
     gone = entry.state == REMOVED or graph.taken(registry, entry) or graph.deleted(registry, entry) is not None
     span = graph.span_of(address) if not gone else None
-    node = {"address": address, "registry": registry.key, "registry_title": registry.title, "state": entry.state,
+    node = {"address": address, "registry": registry.key, "registry_title": registry.title,
+            "state": UNRECORDED if entry.row.number in graph.heads[registry.key].unrecorded else entry.state,
             "path": entry.path if not gone else None, "title": span.title if span and not ended else None,
             "lines": [span.line, span.last_line] if span and not ended else None, "table_header": None, "text": ""}
     chain = graph.superseded_by(address)

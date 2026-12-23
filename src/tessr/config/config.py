@@ -876,6 +876,52 @@ def _file_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnosti
     return out
 
 
+def _numbering_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnostic]:
+    """S23 (ADR-draft-a47165-1.2.1): a registry counts from its `counter_start`, or takes its numbers from elsewhere,
+    `numbers_from`, and then it is a directory one of `candidates = "named"` that counts nothing. The schema requires
+    neither key, since each stands for the other: one that declares neither is refused as a missing required key is."""
+    out: list[Diagnostic] = []
+    registries = reg.get("registries") if isinstance(reg, dict) else None
+    if not isinstance(registries, dict):
+        return out
+
+    def report(code: str, path: tuple[str, ...], rule: str, message: str, expected: str, found: str, next_action: str) -> None:
+        location = f"{REGISTRIES_FILE}#{dotted(path)}"
+        if location not in flagged:
+            out.append(Diagnostic(code, location, message, expected, found, next_action, rule, path=REGISTRIES_FILE))
+
+    storage = _storages(reg)
+    for key in sorted(registries):
+        decl = registries[key]
+        if not isinstance(decl, dict):
+            continue
+        at = ("registries", key)
+        if "numbers_from" not in decl:
+            if "counter_start" not in decl:
+                report("E-CONFIG-SCHEMA", (*at, "counter_start"), "required", "missing required key counter_start",
+                       "key counter_start", "nothing", f"add counter_start to [{dotted(at)}]")
+            continue
+        where = storage.get(key) or {}
+        if where.get("kind") == FILE:
+            report("E-CONFIG-SEMANTIC", (*at, "numbers_from"), "S23",
+                   "a file registry's rows take their numbers from its ledger alone",
+                   "numbers_from on directory registries only", "key `numbers_from`",
+                   f"remove `numbers_from` from [{dotted(at)}], and declare counter_start")
+            continue
+        if "counter_start" in decl:
+            report("E-CONFIG-SEMANTIC", (*at, "counter_start"), "S23",
+                   "a registry whose numbers come from elsewhere counts nothing",
+                   "counter_start or numbers_from, not both", "key `counter_start` beside `numbers_from`",
+                   f"remove `counter_start` from [{dotted(at)}]")
+        if where.get("candidates", CANDIDATES_ALL) != CANDIDATES_NAMED:
+            report("E-CONFIG-SEMANTIC", _storage_path(key, "candidates"), "S23",
+                   "a registry whose numbers come from elsewhere holds the files its template names alone",
+                   'candidates = "named" beside numbers_from',
+                   f'candidates = "{where["candidates"]}"' if "candidates" in where else "no candidates key",
+                   f'set candidates = "named" in [registries.{key}.storage]')
+    return out
+
+
 UNREGISTERED = "unregistered"
 TABLE_ROW_SHAPE_KEYS = ("cited_from", "enforce", "max_bytes", "max_entries")
 SECTION_CAP_KEYS = ("max_sections", "section_max_bytes")
@@ -1059,6 +1105,7 @@ def validate_documents(contents: dict[str, bytes | None], ctx: FormatContext
     diagnostics.extend(_default_branch_rule(documents.get(REGISTRIES_FILE), flagged))
     diagnostics.extend(_semantic(documents.get(REGISTRIES_FILE), schema_errors))
     diagnostics.extend(_file_rules(documents.get(REGISTRIES_FILE), flagged))
+    diagnostics.extend(_numbering_rules(documents.get(REGISTRIES_FILE), flagged))
     diagnostics.extend(_shape_rules(documents.get(REGISTRIES_FILE), flagged))
     diagnostics.sort(key=_sort_key)
     return documents, diagnostics
@@ -1147,6 +1194,10 @@ class Registry:
     """The prefixes its ledger records and does not own while another ledger records them too (ADR-1.2), as the
     desired state read them: never its former prefixes, so a judgement reading the registry's ledger head leaves them
     out."""
+    numbers_from: str | None = None
+    """`registries.<key>.numbers_from` (ADR-draft-a47165-1.2.1): where the numbers of its documents come from, in the
+    words the configuration gives, for a registry that counts nothing; None for one that counts, whose Ledger alone
+    chooses a number. `counter_start` is then 1, and nothing grants from it."""
     reused: tuple[tuple[int, str], ...] = ()
     """The numbers declared reused (`registries.<key>.reused`, ADR-5.2, RUL-199), ascending, each with the commit that
     deleted its earlier document: the history read reads no commit at or behind that commit for that number alone."""
@@ -1646,7 +1697,7 @@ def state_from(documents: dict[str, dict[str, Any]], coordinate: str | None, sou
         decl = reg["registries"][key]
         where = decl["storage"]
         peers = tuple(sorted(prefix for other, prefix in prefixes.items() if other != key))
-        registries[key] = make_registry(key, decl["prefix"], decl["title"], decl["counter_start"],
+        registries[key] = make_registry(key, decl["prefix"], decl["title"], decl.get("counter_start", 1),
                                         where["path"], where.get("file_name"), slugs,
                                         document_form(decl.get("document")), tuple(where.get("exclude", ())),
                                         where["kind"], row_form(decl.get("rows")), peers,
@@ -1654,6 +1705,8 @@ def state_from(documents: dict[str, dict[str, Any]], coordinate: str | None, sou
                                         decl.get("check_links", True), tuple(decl.get("names", ())),
                                         decl.get("description"), where.get("candidates", CANDIDATES_ALL),
                                         decl.get("cite_policy", RELAXED), tuple(where.get("include", ())))
+        if "numbers_from" in decl:
+            registries[key] = replace(registries[key], numbers_from=decl["numbers_from"])
         if "reused" in decl:
             registries[key] = replace(registries[key], reused=tuple(sorted(
                 (int(number), commit.lower()) for number, commit in decl["reused"].items())))
