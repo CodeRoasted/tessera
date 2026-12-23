@@ -219,7 +219,7 @@ def test_the_next_of_a_newer_scope_is_run_and_brings_the_verdict(world, scopes):
     assert following == UPGRADE
     build = upgraded(world, NEWER)
     first = world.tessr(clone, "system", "fetch", "--json", env=build)
-    assert first.code == 0 or first.error()["code"] == "E-CONFIG-SCHEMA", first.out + first.err
+    assert first.code == 0 or [error["code"] for error in first.error()] == ["E-CONFIG-SCHEMA"], first.out + first.err
     moved_to(world, scopes.priv, NEWER)
     world.git(clone, "pull", "-q", "--ff-only")
     assert "scope pub: fetched" in fetched(world, clone, build).splitlines()
