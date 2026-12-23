@@ -331,6 +331,8 @@ about which registries exist, and so about which numbers they own.
   release has shipped, so no history, file, Ledger or engine written by a pre-release build exists outside this
   repository: no compatibility code, no legacy reader and no transition path is kept for one. This repository's own
   history is settled by a one-time pass when such code leaves. Compatibility promises begin at the first release.
+  One begins earlier (decided, not built): a build reads, in history, every schema a version of `tessr` on the package
+  index has carried, a development version included (ADR-6.2).
   The code already built for pre-release states leaves before the first release, each item with its pass:
   1. **The fallback for an unproven form step**, `citations/identity.py` (`_read_before`, `_first_form_step`, and
      the `unproven` loop of `_verdict`). A form step the follower cannot prove breaks there like any step:

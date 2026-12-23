@@ -2,18 +2,30 @@
 
 ## 1. The decision
 
-**Recommended: the new build reads, in history only, the configuration of every schema a release has carried.** The
+**The repair: the new build reads, in history only, the configuration of every schema a release has carried.** The
 user then types one line, `schema = 15`, and commits it. No identity baseline is needed. Each Citation is still judged
 through its whole history, so nothing changes meaning in silence.
 
 ADR-6.2 already promised this reader "from the first release on". It was never built. That gap is the loop: the new build
 asks for a baseline because it cannot read the history, and only the old build can write that baseline.
 
-**What you decide:**
+**Decided, with the simplest rule that keeps the contract's promise:**
 
-1. Do 0.1.0.dev1 to 0.1.0.dev6 count as releases for that promise? I wrote yes: anyone can install them, and all six
-   carry schema 14. If no, the loop stays for every repository they set up.
-2. May a bump from a released schema carry documents? I wrote yes. Without it a second loop remains (section 3).
+1. **A schema counts as released once any version of `tessr` on the package index has carried it,** a development version
+   included. The promise is made to whoever upgrades, and the defect was met by someone who installed 0.1.0.dev6. The
+   index answers the question with no judgement to make. Today that is schema 14, in 0.1.0.dev1 to 0.1.0.dev6. The rule
+   covers reading schemas in history and starts no other promise tied to the first release; ADR-1.2 and ADR-6.2 say so.
+2. **A bump from a released schema may carry documents.** Without it, the second loop of section 3 has no way out with
+   the new build alone.
+
+**Only the owner can decide, left aside here:**
+
+1. **Should RUL-213 still keep documents out of the bumps of Tessera's own repository, once schema 15 is released?** It
+   is a ruling, so I did not touch it. My recommendation: keep it. It costs nothing, and a bump of one line is easier to
+   review.
+2. **Should the commit hook judge every file when the commit changes the schema?** Today it judges the changed files, so it
+   passes a bump that the full check then refuses `E-SHAPE-LINES`. My recommendation: yes, as a change of its own. The
+   contract holds without it, since step 2 of UG-15.5 runs the full check first.
 
 **What breaks if it is wrong.** Each raise of the schema adds one mapping that is kept for good. For 14 to 15 it changes
 the number alone. A later mapping that misreads a key would read an old section wrongly, in silence. ADR-6.2 now asks for
@@ -97,12 +109,11 @@ commit are refused with the new `next:`. This session's own MCP server, pinned t
 that same wrong advice.
 
 **Checks on this branch.** `tessr check`: 0 findings. `tessr check --tree HEAD`: 11 findings, each
-`E-CITE-PROVISIONAL`, the two provisional ids. `test_criteria_coverage.py`: 47 passed before main was merged in. The
+`E-CITE-PROVISIONAL`, the two provisional ids. `test_criteria_coverage.py`: 47 passed, main merged in. The
 replay of UG-1 and UG-15: 0 differences.
 
-**The validation plan** (`tessr draft stop --plan`, nothing written): it would grant AC-draft-3b2d9d-1 the number 610 and
-AC-draft-3b2d9d-2 the number 611, and rewrite their citations, this report's included. It would also record the retirement of five criteria, 77, 89, 205, 262 and 508. Those
-come from main's own `.tessera/moves`, not from this work.
+**The validation plan** (`tessr draft stop --plan`, nothing written) grants the two drafted criteria their numbers and
+rewrites their citations, this report's included. Run it again before you validate, since main moves.
 
 ## 4. What I wrote, and where
 
@@ -155,8 +166,6 @@ sentences that change:
 - dev6 cannot be corrected: a colleague who keeps it still reads `set schema = 14`. Only the guide and an upgrade help.
 - Moving a CI pin in the bump's own commit rests on AC-585. I ran no GitHub workflow.
 - Skipping a version, 14 straight to 16, should work, since each build keeps every reader.
-- RUL-213 keeps documents out of the bumps of Tessera's own repository. Once schema 15 is released that is a choice, no
-  longer a need. I did not touch the ruling.
 
 ## 7. Not covered
 
@@ -165,8 +174,6 @@ sentences that change:
   `test_forms_required_set.py`. `test_ledger_unreadable.py`, `test_check_reads.py`, `test_identity_owners.py` and
   `test_action.py` gave no result or were not run.
 - **The exact `next:` texts.** The trial patch printed close variants of three of them, not the final words.
-- **A defect to decide apart.** The commit hook judges changed files only, so it passes a bump that `tessr check --tree
-  HEAD` then refuses `E-SHAPE-LINES`. It is so on main today. Step 2 of UG-15.5 runs the full check first.
 - **Foreign scopes** at another schema, Windows and macOS, and large histories.
 - **The `writing-rules` skill** you named is no longer on main (removed in `f4744ae`). I followed ADR-24.2 instead.
-- Main moved during the work. I merged it once; the one conflict was two criteria added at the same place.
+- Main moved during the work. I merged it twice; the one conflict was two criteria added at the same place.
