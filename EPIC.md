@@ -25,7 +25,7 @@ Status: running
 | 3a. Generated search over clones, git and faults | every kind of step and of fault has happened, every assertion was seen red on a planted fault; the 6 counted hours run since 20:58 UTC; three defects so far (3, 4 and 7); its red tests are being judged | `epic/proof--search-team` | `30581e8a` |
 | 3b. Generated search with the editor and agent doors open | to start | | |
 | 4a. Model: numbers with reset, purge, clear: 34 configurations; 11 red tests from 5 causes | judged: the causes are real; four repairs of tests and of the model's wording, with a fresh repairer. The model's passing files hold with the gaps **closed**: the design as built does not pass | `epic/proof--model-numbers` | `52f8ebcd` |
-| 4b. Model: a draft validated by two people, 21 configurations (one run on TLC 1.7.4 is left); 4 red tests | done by its author, being judged | `epic/proof--model-validation` | `13712ff8` |
+| 4b. Model: a draft validated by two people, 21 configurations; 4 red tests | judged: the three behaviours are real; three repairs of the tests, three of the model (two planted faults passed unseen), with a fresh repairer | `epic/proof--model-validation` | `13712ff8` |
 | 4c. Model: the engine that ends or is replaced, 26 configurations | judged: the model and its defect hold; four planted faults pass unseen, and the inputs tool proves less than it says. With a fresh repairer | `epic/proof--model-kept` | `65899f65` |
 | 5. The suite itself: 4 tests repaired, 5 cheaper forms proposed and not applied, no deletion proposed | judged: accepted but for a list (one repair had lost a proof; two of the five diffs need a line), with a fresh repairer | `epic/proof--suite-audit` | `b4e5797b` |
 | 6. Judges for each piece | the guide's map is being judged | | |
@@ -118,16 +118,17 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
 
 10. **`tessr status --json` dates a debt from a commit older than the horizon.** (found by `map-ac-4`; replayed by hand by its judge) AC-391 and ADR-26.2.25.6 say that it is the horizon's commit. A wrong statement, nothing lost. Cause: `debt_adoptions`, `src/tessr/citations/check.py:5228`, takes no horizon. Test: `tests/registries/test_adoption_debt_horizon_promises.py`. **Recommendation:** after the release.
 
+11. **Three ways a validation by two people goes wrong.** (found by `model-validation`; each replayed with the real tool by its judge, on our branch and on `heph/ledger-trust` `e7be3d7d`)
+   - **A colleague's late draft merged into a validated branch ends drafting without a word:** `status` says `drafting: off`, `mint` spends a number at once, and the advised `tessr sync` numbers the draft with no review. After an ordinary merge the hook does say that CI will refuse it, so it does not land unseen. The code does what ADR-34.2.11.3 says: the record has the gap. Ordinary where two people share a branch that drafts by its line; not where `policy.draft = "all"` (from the record, not run).
+   - **An interrupted validation does not resume with the same command** in its own clone (`src/tessr/citations/check.py:3827`), against ADR-34.2.9. `tessr check`, `tessr fix`, `tessr draft stop` get out of it, but the last `next:` leaves the renamed files out of the commit. Uncommon: a locked file, a full disk, a crash.
+   - **`draft stop --digest` reads the remote again after it judged its plan** (`src/tessr/engine/service.py:5807`), so an act that landed in that instant is applied too. Rare; this repository's validator runs that command.
+   - **Recommendation:** the second before or with the full-disk contract; the first to a designer, for ADR-34.2.11.3; the third after the release.
+
 ### Claimed by their authors, not judged yet
 
 Each has a strict expected failure on its branch. A fresh judge replays each before it moves to the list above.
 
 - `epic/proof--map-ac-3`, one test: the engine's refusal of a body with a bad `plan` is located at the endpoint, where AC-237 says at the field. Nothing is lost: question 17.
-- `epic/proof--model-validation`, three claims, each red on `main` and on `heph/ledger-trust`:
-  - `draft stop --digest` judges its digest, then fetches again (`service.py:5795`, `:5807`): it can grant other numbers than the plan, or record a retirement that no plan listed (ADR-34.2.9).
-  - A validation that stopped between two files does not resume with the same command in its own clone, `E-DRAFT-FINDINGS` (`check.py:3827`). Another clone finishes it.
-  - A validated branch that merges a late draft ends drafting with the draft ungranted, and nothing says so (`check.py:5504`). Its author calls it the likeliest of the three.
-
 ### Sentences of the documents that are false of today's tool (judged)
 
 The author's list was cut by its judge, who ran each: 9 lines are false, 4 true with an exception that the text should name, 2 true, 1 not judged.
