@@ -64,15 +64,14 @@ the blob the Ledger recorded at the grant. Also `tessr init --defaults` drafts a
 
 ## Questions for the owner
 
-1. **The promise breaks above: repair them before any adoption work?** Recommendation: yes. The ninth piece, `binding`, writes
-   the contract and a prototype; `several-folders`, `row-number` and `given-number` rest on it.
+The owner's side answers in `git show origin/owner/answers:ANSWERS.md` (fetch `owner/answers`), read at each step.
 
-2. **The drafts of `site-links` are not minted.** The session's permission check refused the command that minted its record and
-   eight criteria. Nothing was minted and nobody tried another way. The text is in `designs/site-links-contract.md` on
-   `epic/adoption--site-links`, with the commands. Recommendation: allow them, or run them, if you want that contract.
-
-3. **A job that records a landed number writes the Ledger with no review at that moment**, which `RUL-209.5` rejected for this
-   repository. The best design of `given-number` needs it for other projects, or a maintainer's `tessr sync` after each merge.
+1. Repair the promise breaks before adoption work? **Answered: yes, first.** A designer outside this epic replays our 21
+   defects on the coming release (`contract/ledger-trust-2`, 5349298e). `binding` stays here as evidence and prototype; its
+   contract waits for that designer's note.
+2. The drafts of `site-links`, whose mint the session refused. **Answered: leave the text, minted nowhere.**
+3. A job that records a landed number. **Answered: not now.** `given-number` is designed around a maintainer's `tessr sync`
+   after the merge; the job is written as an alternative, with its risk.
 
 ## Next step
 
