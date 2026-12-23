@@ -13,7 +13,7 @@ Status: running
 |---|---|---|---|
 | 1. Schema upgrade, judge | interim: to be sent back. Its three `next:` lines are repaired upstream (f14a5a71); open: two readers of history that know this build's schema alone (a repair refused after the upgrade; `setup clear` that leaves out the deletion of the Ledger in silence), and the points of the list below. Red tests being written, then a builder of this epic | `heph/schema-upgrade`, `epic/check--upgrade-tests` | 7164f55e |
 | 2. Renamed files, judge | the judge ends his verdict on 5dad3b1e; the contract grew since (54651ab3, 84c2e292) and the build must follow it; whole suite on GitHub: run 51407786276 | `heph/dated-places` | 326654e3 |
-| 3. What falsifies a citation | contract written (`epic/check--falsified`, 81279967), with its reviewer; a builder on findings 4, 31, 38 (`epic/check--falsified-build-a`); then the missing tests, then 1, 3 and 6 | `epic/check--falsified` | 81279967 |
+| 3. What falsifies a citation | contract accepted with corrections (six block the tests), being corrected; the builder of findings 4, 31, 38 reworks one commit that the whole suite refuses; then tests, then 1, 3 and 6 | `epic/check--falsified`, `epic/check--falsified-build-a` | 81279967, e17c70eb |
 | 3b. A rename that exchanges two numbers in silence | written upstream, `contract/dated-places-2` 84c2e292; reviewed here: **four blocking points, see `REVIEW-names-change-hands.md` on this branch**. For its author; this epic writes nothing on that contract | | |
 | 4. The hook's one verdict | red tests being written from `contract/hook-one-verdict` | `epic/check--hook-tests` | c6888580 |
 | 5. The rest of the audits | contract accepted by its reviewer and corrected; a tester on ten findings; a tester on the key classes (r2675g 14, 15); then the build | `epic/check--audits`, `epic/check--audits-tests`, `epic/check--keys-tests` | 5076b707 |
@@ -30,6 +30,10 @@ Status: running
 
 - Piece 6, points its tester left open. (a) Where documents cite entries, a first check still reads R×V versions, even with patch d (414 reads at 65 registries and 6 versions; inferred cause: `identity.adoption_commit` walks once per registry). Real documents cite, so the builder measures it at 200 registries and takes the adoption commits from the same walk if they cost more than about a second; otherwise it is stated as a limit. (b) A run of `"new"` that reaches the shallow boundary, and (c) a version that does not parse inside the run: no record decides the baseline; the tests keep today's answers, since this piece changes the cost and no verdict. (d) The draft criterion AC-draft-ca41c2-1 is to be listed in ADR-21, section 6, by the builder's documentation commit.
 - Piece 6, for its builder: keep `rollout.baseline(git, coordinate, key, start)` and `rollout._baselines`, whose writer asks `failed()` itself (AC-312); the boundary comes from the clone's own file, never from a linked worktree's git directory; the answer is kept before the horizon applies, for at least 4 commits.
+
+- Piece 3, decision A of the older session (finding 4 of r2675g: "nothing changes") is refused. `tessr fix` on a line that holds a moved section and a refused neighbour re-approves the neighbour, and so does `tessr sync` when it grants a draft on such a line (both reproduced by the reviewer on the contract's worktree, whose code is main's). While a line holds a refused citation, `fix` and `sync` write nothing on it.
+- Piece 3, a prefix changed twice before it lands: the reviewer finds no record that decides it, so the owner's rule applies: a finding, no rewrite. It is written into ADR-1.2.
+- Piece 3, stores of a scope with no recorded URL: they go on counting after an upgrade unless the project's own history shows another URL, since an upgrade changes no verdict.
 
 ## Whole suite on GitHub, for the builders of pieces 1 and 2
 
