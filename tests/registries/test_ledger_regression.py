@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from support.question import at_a_console
 from support.recovery import git_state
 from support.world import write_lf
 
@@ -21,6 +22,9 @@ TASKS = "refs/tessera/alloc/tasks"
 RESTORE = re.compile(r"\bgit push origin (?P<head>[0-9a-f]{40}):(?P<ref>\S+)$")
 """The push a regression's `next` names (ADR-2.2, "the exact push that restores it"): the head C saw, back onto its
 ref, without `--force`."""
+BY_A_WORD = ("if origin is a fork or a copy: tessr explain E-ALLOC-ABSENT; if its ledger was deleted, the owner of these "
+             "numbers puts it back at a terminal: tessr setup converge")
+"""The `next:` where the remote holds no Ledger (AC-draft-ac9003-2): no line pushes a deleted one."""
 AFAR = "while converging registry tasks (not among your arguments): "
 
 REGISTRIES = """\
@@ -119,6 +123,7 @@ def regressed(result, message_prefix: str) -> dict:
 
 @pytest.mark.parametrize("regress", REGRESSIONS)
 def test_a_regressed_ledger_refuses_a_mint_in_another_registry(world, regress):
+    # refs: AC-273, AC-11
     remote, clone, seen = saw_both(world)
     regress(world, remote, seen[TASKS])
     before = git_state(world, clone, None)
@@ -130,10 +135,15 @@ def test_a_regressed_ledger_refuses_a_mint_in_another_registry(world, regress):
     assert world.remote_refs(remote)[ADR] == seen[ADR], "a refused mint must not move the adr Ledger"
     assert (after["files"], after["index"]) == (before["files"], before["index"]), "a refused mint writes no file"
     converge = world.tessr(clone, "setup", "converge", "--json")
-    assert regressed(converge, "")["next"] == error["next"], "converge and the mint name the same restoring push"
+    assert regressed(converge, "")["next"] == error["next"], "converge and the mint name the same repair"
     push = RESTORE.search(error["next"])
-    assert push is not None and push["head"] == seen[TASKS] and push["ref"] == TASKS, error["next"]
-    world.git(clone, "push", "-q", "origin", f"{push['head']}:{push['ref']}")
+    if regress is deleted:
+        assert push is None and error["next"] == BY_A_WORD, error["next"]
+        answered = at_a_console(world, clone, "setup", "converge", typed="y\n")
+        assert answered.code == 0, answered.out + answered.err
+    else:
+        assert push is not None and push["head"] == seen[TASKS] and push["ref"] == TASKS, error["next"]
+        world.git(clone, "push", "-q", "origin", f"{push['head']}:{push['ref']}")
     assert world.remote_refs(remote)[TASKS] == seen[TASKS], f"`{error['next']}` must restore the head C saw"
     assert minted(world, clone, "adr", "Second decision")["id"] == "DEC-2"
     assert world.remote_refs(remote)[TASKS] == seen[TASKS], "a mint in adr leaves the restored tasks Ledger alone"
@@ -217,7 +227,7 @@ def confirmed_reset(world, clone: Path, plan: dict, *options: str):
     return world.tessr(clone, "ledger", "reset", "tasks", *options, "--confirm", "tasks", "--digest", plan["digest"], "--json")
 
 
-def test_an_empty_reset_of_a_deleted_ledger_names_the_push_the_regression_names(world):
+def test_an_empty_reset_of_a_deleted_ledger_names_the_way_out_the_regression_names(world):
     remote, clone, seen = saw_both(world)
     deleted(world, remote, seen[TASKS])
     regression = world.tessr(clone, "mint", "tasks", "Second task", "--json")

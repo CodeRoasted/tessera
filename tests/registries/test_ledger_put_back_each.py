@@ -10,7 +10,6 @@ from __future__ import annotations
 import re
 import shutil
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -91,8 +90,9 @@ class Seen:
             self.world.git(self.remote, "update-ref", "-d", ALLOC + key)
 
     def day(self, key: str) -> str:
-        at = int(self.world.git(self.remote, "show", "-s", "--format=%ct", self.heads[key]))
-        return datetime.fromtimestamp(at, timezone.utc).strftime("%Y-%m-%d")
+        """The grant day of the row of number 4, as the Ledger records it (`granted`)."""
+        granted = self.world.ledger_file(self.remote, self.heads[key], "granted").splitlines()
+        return dict(line.split("\t") for line in granted)["4"]
 
     def question(self, key: str) -> str:
         local = self.remote == self.a
@@ -375,7 +375,7 @@ def test_what_was_given_after_this_clones_head_is_told_by_its_citations(world, k
     lines = planned.out.splitlines()
     at = lines.index(f"not listed: any entry given after {PREFIX[key]}-2, the last number this reset knows; one whose "
                      "document states no number loses it")
-    cited = [f"{NOTE}:3:5\t{three}", f"{NOTE}:4:5\t{four}"]
+    cited = [f"  {NOTE}:3:5\t{three}", f"  {NOTE}:4:5\t{four}"]
     assert lines[at + 1:at + 4] == ["citations on the default branch of numbers with no row: 2", *cited], planned.out
     rest = "\n".join(lines[:at] + lines[at + 4:])
     assert not re.search(rf"\b({three}|{four})\b|{LOOSE}", rest), rest
@@ -385,7 +385,7 @@ def test_what_was_given_after_this_clones_head_is_told_by_its_citations(world, k
     more = ok(world.tessr(case.b, *argv, "--json"), "the plan, again").json()
     assert len(more["unseen"]) == 3 and more["digest"] != plan["digest"], more
     ok(reset(world, case.b, key, "--floor", "40"), "the reset")
-    world.git(case.b, "merge", "-q", "--ff-only", "origin/main")
+    world.git(case.b, "pull", "-q", "--ff-only", "origin", "main")
 
     def unknown() -> set[str]:
         judged = world.tessr(case.b, "check", "--json").json()
@@ -429,8 +429,8 @@ def test_in_local_mode_what_was_given_after_the_mark_is_told_by_its_citations(wo
     lines = planned.splitlines()
     at = lines.index("not listed: any entry given after DOC-2, the last number this reset knows; one whose document states "
                      "no number loses it")
-    assert lines[at + 1:at + 4] == ["citations on the default branch of numbers with no row: 2", f"{NOTE}:3:5\tDOC-3",
-                                    f"{NOTE}:4:5\tDOC-4"], planned
+    assert lines[at + 1:at + 4] == ["citations on the default branch of numbers with no row: 2", f"  {NOTE}:3:5\tDOC-3",
+                                    f"  {NOTE}:4:5\tDOC-4"], planned
     ok(reset(world, b, "adr", "--floor", "40"), "the reset")
     adopted = ok(world.tessr(b, "adopt", "docs/adr"), "the adoption").out
     assert "adopted DOC-3\tdocs/adr/DOC-3.md" in adopted and f"adopted DOC-41\t{LOOSE}" in adopted, adopted
