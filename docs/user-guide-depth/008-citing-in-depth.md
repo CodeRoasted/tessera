@@ -1255,8 +1255,8 @@ its label alone, is `E-CITE-STALE`, which `tessr fix` rewrites.
 
 #### 3.2.4. History this build cannot read
 
-A build reads the configuration of its own schema alone. A commit is history it
-cannot read when its `.tessera/registries.toml` does not parse, declares another schema, or holds a schema defect in
+In history, a build reads the configurations of its own schema and of every released one (UGD-7.1). A commit is
+history it cannot read when its `.tessera/registries.toml` does not parse, declares any other schema, or holds a schema defect in
 a key `check` reads (UGD-15). A Citation whose line was introduced in such a commit, before the build's readable
 boundary, is refused `E-CITE-HISTORY`. The message names the boundary and the title the Address holds there. `tessr
 fix confirm <address>` re-affirms it, and so does rewriting the citing line.

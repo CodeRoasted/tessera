@@ -715,7 +715,7 @@ stamp: worktree 532f1e9b0607, 1 path differs (41e33bc99c0b) · worktree (declare
 Any other change mixed with one of the four is refused before C2. The refusal's `next:` names the parts in an order
 that passes:
 
-1. A schema bump comes first of all, since this build reads no configuration of the schema before it.
+1. A schema bump comes first of all, since this build judges with no configuration of the schema before it.
 2. Then, beside a relocation, a form change, or a declaration that edits a Registry the Default branch holds, come
    the change to the outcome lists and the patterns added to a Registry's `storage.exclude`. The judgement reads
    those lists over the whole Registry. The added patterns alone pass as an ordinary configuration change.
@@ -839,7 +839,7 @@ judge with it.
 
 #### 1.14.1. What a bump may not carry
 
-A bump lands alone. A tree whose configuration is of another schema is refused `E-CHECK-BUMP` (exit 1, at
+A bump changes the configuration in nothing else. A tree whose configuration is of another schema is refused `E-CHECK-BUMP` (exit 1, at
 `.tessera/registries.toml`, before C2) when any of these differs from the Desired state's:
 
 - its Registry set (keys and prefixes);
@@ -873,21 +873,25 @@ These are not compared, or not refused:
 
 The comparison reads the Desired state's `registries.toml` as plain TOML, since this tool cannot load it.
 
-#### 1.14.2. A bump needs an identity baseline
+#### 1.14.2. The history a bump is judged through
 
-This build reads only its own schema, so a bump makes every Citation with segments written before it `E-CITE-HISTORY`
-unless an identity baseline covers it. Stage the bump on a Default branch whose identity baseline advances to its tip
-(section 1.15).
+This build judges with its own schema alone. In history it also reads every released schema, one that a version of
+`tessr` on the package index has carried. So a bump from a released schema needs no identity baseline: each Citation
+is judged through the history written before the bump, as in any other commit.
 
-A bump is refused `E-CHECK-BUMP` before C2 in three cases:
+- An identity baseline you declared before the bump stays valid, wherever it stands.
+- A document may change beside the bump, and is judged as in any commit. Use it to repair an Entry the new schema refuses.
+- A change to `[identity] baseline` is refused `E-CHECK-BUMP`, with `next:` `commit the schema bump alone, then the change
+  to identity.baseline`.
 
-- its Default branch declares no identity baseline;
-- its effective identity baseline does not reach the bump's tree as its read point, because a commit since it changed
-  a judged path;
-- the bump changes the identity baseline.
+A bump from a schema no release has carried is refused `E-CHECK-BUMP` before C2 unless an identity baseline covers it: its
+Default branch declares one that advances to its tip (section 1.15), and the bump changes no judged path but the
+configuration. The `next:` is `with a tessr that reads schema <n>, set [identity] baseline = "<the default branch's tip>"
+and land it alone, then stage the bump on it`.
 
-The `next:` is `declare [identity] baseline = <the default branch's tip> and land it alone, then stage the bump on
-it`.
+A configuration of a newer schema than this build's is no bump. Whether the Judged tree or the Default branch holds it,
+the run stops after C1 with `E-CONFIG-SCHEMA`, whose `next:` is `upgrade tessr to a build that reads schema <n>, and leave
+schema = <n> as it is`. A tree that states a lower schema than the Default branch's is refused the same way.
 
 #### 1.14.3. The other commands during a bump
 
