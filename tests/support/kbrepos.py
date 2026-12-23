@@ -293,8 +293,9 @@ def view_entries(box: Sandbox, name: str, first: bool = True) -> Path:
     config = clone / CONFIG
     drafted = config.read_text("utf-8").replace('[registries.adr.storage]\nkind = "directory"\npath = "docs/adr"\n', "")
     if not first:
-        assert drafted.count("counter_start = 1\n") == 1, drafted
-        drafted = drafted.replace("counter_start = 1\n", "counter_start = 2\n")
+        declared = 'title = "Architecture decision records"\ncounter_start = '
+        assert drafted.count(declared + "1\n") == 1, drafted
+        drafted = drafted.replace(declared + "1\n", declared + "2\n")
     box.write(config, drafted.rstrip("\n") + "\n" + DECLARED)
     box.write(clone / "docs/lexicon.md", LEXICON)
     box.write(clone / "docs/tasks.md", "# Tasks\n")
