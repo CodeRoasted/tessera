@@ -5181,6 +5181,8 @@ class Service:
         if marks is None or set(marks) != set(view) or any(marks[name]["ledger"] != head
                                                             for name, head in view.items()):
             return None
+        if any(key not in view for key in state.ledger_keys()):  # it waits for a word, so no plan holds an action for it
+            return None
         clone_id = self.runtime.clone_id()
         for key in groups:
             head = view.get(key)
