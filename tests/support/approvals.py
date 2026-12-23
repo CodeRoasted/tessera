@@ -187,10 +187,11 @@ class Stage:
 
     # -- the pull requests ----------------------------------------------------------------------------------------------
 
-    def open(self, branch: str, base: str = DEFAULT, draft: bool = False) -> Pull:
+    def open(self, branch: str, base: str = DEFAULT, draft: bool = False, fork: str = "") -> Pull:
         number = len(self.hosted.pulls) + 1
         self.hosted.git("update-ref", f"refs/pull/{number}/head", self.hosted.head(branch))
-        pull = Pull(number, branch, base, self.hosted.head(base), draft=draft, title=f"Pull request {branch}")
+        pull = Pull(number, branch, base, self.hosted.head(base), draft=draft, title=f"Pull request {branch}",
+                    fork=fork)
         self.hosted.pulls[number] = pull
         self.actions.pushed(pull, "opened")
         return pull

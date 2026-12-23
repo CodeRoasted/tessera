@@ -12,6 +12,7 @@ App starts workflows), and the settings of the repository."""
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 import sys
@@ -22,7 +23,7 @@ from support.actions import loaded
 from support.approvals import DECISIONS, DRAFT, LAYERS, PLAIN, TASK, TASKS, Stage, minted
 from support.expressions import condition, filled
 from support.hosted import ACTIONS, ACTIONS_ID, APP, APP_BOT, APP_ID, DEFAULT, Lost
-from support.world import REPO, run_bounded, write_lf
+from support.world import REPO, run_bounded, write_lf, write_sitecustomize
 
 pytestmark = [pytest.mark.reads_repository,
               pytest.mark.skipif(sys.platform != "linux", reason="these workflows run on ubuntu alone")]
@@ -102,6 +103,9 @@ def test_no_branch_moves_until_every_layer_is_approved_then_one_run_validates_th
     below = validated(stage, one, drafted["one"])
     above = validated(stage, two, drafted["two"], below)
     assert (stage.numbers(below), stage.numbers(above)) == ([1, 2], [1, 2, 3])
+    for pull, commit, number in ((one, below, 2), (two, above, 3)):
+        for said in (stage.hosted.git("log", "-1", "--format=%B", commit), stage.said(pull, "validation")):
+            assert re.findall(r"-> DEC-(\d+)", said) == [str(number)], f"#{pull.number} names its own grant alone: {said}"
     assert "Said again on two by DEC-2" in stage.read(above, "docs/decisions/DEC-2.md"), "#2's own change is kept"
     assert "Said by DEC-2" in stage.read(below, "docs/decisions/DEC-2.md")
     assert (stage.verdict(one), stage.verdict(two)) == ("success", "success"), stage.said(two)
@@ -314,10 +318,11 @@ def test_a_drafting_pull_request_that_changes_the_gate_is_validated_and_nothing_
     marker = stage.world.root / "ran"
     planted = PLANTED.format(marker=str(marker))
     lane = stage.on("one")
-    for path in ("ci/validator.py", "tessr/__init__.py", "tessr/__main__.py", "json.py", "sitecustomize.py",
+    for path in ("ci/validator.py", "tessr/__init__.py", "tessr/__main__.py", "json.py",
                  "src/tessr/__init__.py", "src/tessr/__main__.py", "ci/json.py"):
         (lane / path).parent.mkdir(parents=True, exist_ok=True)
         write_lf(lane / path, planted)
+    write_sitecustomize(lane, planted)
     review = lane / ".github/workflows/review.yml"
     write_lf(review, review.read_text("utf-8") + "# changed\n")
     stage.commit("A change to the gate, and a draft")
@@ -332,6 +337,52 @@ def test_a_drafting_pull_request_that_changes_the_gate_is_validated_and_nothing_
     assert stage.read(head, ".github/workflows/review.yml").endswith("# changed\n")
     assert stage.read(head, "ci/validator.py") == planted
     assert stage.verdict(one) == "success", stage.said(one)
+
+
+def names_on_main(stage: Stage) -> None:
+    """`main` declares the Global registry `lexicon`, which binds "Gate" and its alias "Door" to LEX-1."""
+    from support.restore import HEADER, LEXICON, NAMES_REGISTRIES
+    lane = stage.on(DEFAULT)
+    configuration = lane / ".tessera/registries.toml"
+    names = NAMES_REGISTRIES[NAMES_REGISTRIES.index("[global]"):]
+    drafting = configuration.read_text("utf-8")
+    write_lf(configuration, drafting.replace('draft = "all"\n', "") + "\n" + names)
+    write_lf(lane / LEXICON, HEADER)
+    stage.commit("A registry of names")
+    stage.push(DEFAULT)
+    for act in (("setup", "converge"), ("mint", "lexicon", "Gate", "--alias", "Door")):
+        done = stage.world.tessr(lane, *act)
+        assert done.code == 0, done.out + done.err
+    write_lf(configuration, drafting + "\n" + names)
+    stage.commit("Gate")
+    stage.push(DEFAULT)
+
+
+@pytest.mark.parametrize("act", [("mint", "lexicon", "Portal"), ("retire", "--name", "Door", "--by", "Portal")],
+                         ids=["a-name", "a-rename"])
+def test_a_head_that_drafts_names_alone_is_validated_and_then_left_alone(stage, act):
+    """Whether the pinned build lists the names it binds or not: the approval binds them, the head it leaves is green,
+    and the next bell writes nothing."""
+    names_on_main(stage)
+    lane = stage.on(DEFAULT)
+    stage.world.git(lane, "switch", "-q", "-C", "names")
+    done = stage.world.tessr(lane, *act)
+    assert done.code == 0, done.out + done.err
+    if act[0] == "retire":
+        path = lane / "docs/lexicon.md"
+        write_lf(path, path.read_text("utf-8").replace("Door", "Portal"))
+    stage.commit("Names alone")
+    stage.push("names")
+    names = stage.hosted.git("rev-parse", "refs/tessera/alloc/lexicon")
+    pull = stage.open("names")
+    stage.settle()
+    stage.approve(pull)
+    stage.settle()
+    assert stage.hosted.git("rev-parse", "refs/tessera/alloc/lexicon") != names, stage.log()
+    assert stage.verdict(pull) == "success", stage.said(pull)
+    head, writes = stage.head(pull), len(stage.hosted.moves)
+    stage.validate(pull)
+    assert stage.head(pull) == head and len(stage.hosted.moves) == writes, stage.log()
 
 
 def test_a_push_after_the_approval_ends_it_and_the_new_heads_approval_grants_only_what_is_new(stage):
@@ -1109,3 +1160,203 @@ def test_a_pin_outside_mains_history_runs_nothing(stage):
     stage.approve(one)
     stage.settle()
     assert (stage.heads(), stage.ledger()) == (heads, ledger) and not marker.exists(), stage.log()
+
+
+# -- what no other test here would miss ---------------------------------------------------------------------------------
+
+def pin(stage: Stage, source: str) -> None:
+    """`main` pins a build of `tessr` that runs `source` first, a commit of its own history."""
+    lane, git = stage.on(DEFAULT), stage.world.git
+    files = [lane / f".github/workflows/{name}.yml" for name in ("validator", "verdict")]
+    [pinned] = set(re.findall(r"TESSR_COMMIT: ([0-9a-f]{40})", "".join(path.read_text("utf-8") for path in files)))
+    git(lane, "switch", "-q", "--detach", pinned)
+    module = lane / "src/tessr/__init__.py"
+    write_lf(module, source + module.read_text("utf-8"))
+    made = stage.commit("Another build")
+    stage.on(DEFAULT)
+    git(lane, "merge", "-q", "-s", "ours", "--no-ff", "--no-verify", "--no-edit", made)
+    for path in files:
+        write_lf(path, path.read_text("utf-8").replace(pinned, made))
+    stage.commit("The pin moves")
+    stage.push(DEFAULT)
+
+
+def test_a_tree_github_holds_otherwise_than_the_validation_wrote_it_is_never_committed(stage):
+    [one] = stage.stack("one")
+    drafted, wrong = stage.head(one), []
+
+    def otherwise(method, path, body):
+        if path.endswith("/git/trees") and not wrong:
+            wrong.append(True)
+            entry = next(entry for entry in body["tree"] if "content" in entry)
+            entry["content"] += "GitHub wrote this\n"
+
+    stage.hosted.before_write = otherwise
+    stage.approve(one)
+    stage.actions.queue[1:] = []
+    stage.actions.dispatch_alone("validator", pull_request=one.number)
+    assert wrong and stage.head(one) == drafted, stage.log()
+    assert stage.hosted.check("validation", drafted)["conclusion"] == "failure"
+    stage.settle()
+    head = validated(stage, one, drafted)
+    assert stage.numbers(head) == [1, 2] and "GitHub wrote this" not in stage.read(head, "docs/decisions/DEC-2.md")
+
+
+def test_a_validated_tree_that_tessr_check_refuses_is_not_committed_and_says_its_numbers_are_granted(stage):
+    pin(stage, "import sys\nif sys.argv[1:] == ['check']:\n    print('a finding of the validated tree')\n    sys.exit(1)\n")
+    [one] = stage.stack("one")
+    drafted = stage.head(one)
+    stage.approve(one)
+    stage.settle()
+    assert stage.head(one) == drafted and not stage.hosted.moves, stage.log()
+    said = stage.said(one, "validation")
+    assert "a finding of the validated tree" in said and "granted" in said, said
+
+
+def test_a_number_taken_between_the_last_plan_and_its_grant_is_planned_again_in_the_same_run(stage):
+    """Another branch's number reaches the Ledger as the run asks `tessr` to apply the digest it just read."""
+    before = stage.hosted.git("rev-parse", DECISIONS).strip()
+    lane = stage.on("plain-one")
+    minted(stage.world, lane, "Taken first")
+    stage.commit("A decision of another branch")
+    assert stage.world.tessr(lane, "draft", "stop").code == 0
+    taken = stage.hosted.git("rev-parse", DECISIONS).strip()
+    assert taken != before
+    stage.hosted.git("update-ref", DECISIONS, before)
+    once = stage.world.root / "taken"
+    pin(stage, "import os, subprocess, sys\n"
+               f"if '--digest' in sys.argv and not os.path.exists({str(once)!r}):\n"
+               f"    open({str(once)!r}, 'w').close()\n"
+               f"    subprocess.run(['git', '-C', {str(stage.bare)!r}, 'update-ref', {DECISIONS!r}, {taken!r}], check=True)\n")
+    [one] = stage.stack("one")
+    drafted = stage.head(one)
+    stage.approve(one)
+    stage.actions.queue.clear()
+    stage.actions.dispatch_alone("validator", pull_request=one.number)
+    assert once.exists() and "E-SYNC-MOVED" in stage.log(), stage.log()
+    head = validated(stage, one, drafted)
+    assert stage.numbers(head) == [1, 3] and "-> DEC-3" in stage.said(one, "validation")
+
+
+def test_the_pinned_tessr_is_handed_no_token_by_name(stage):
+    """It reads a tree a stranger may have written. Only the App's validation hands git a credential, for one URL."""
+    seen = stage.world.root / "environments"
+    pin(stage, "import os, sys\nwith open(" + repr(str(seen)) + ", 'a') as _out:\n"
+               "    _out.write(repr((sys.argv[1:], sorted(name for name, value in os.environ.items()"
+               " if '-token-' in value))) + '\\n')\n")
+    [one] = stage.stack("one", read=False)
+    stage.approve(one)
+    stage.settle()
+    assert stage.verdict(one) == "success", stage.said(one)
+    lines = [ast.literal_eval(line) for line in seen.read_text("utf-8").splitlines()]
+    assert {name for _, names in lines for name in names} == {"GIT_CONFIG_KEY_0"}, lines
+
+
+def test_no_text_of_a_pull_request_begins_a_line_a_runner_reads_as_a_command(stage):
+    lane = stage.on("plain-one")
+    write_lf(lane / "\n::add-path::planted", "a path that holds a line\n")
+    stage.commit("A path of two lines")
+    stage.push("plain-one")
+    [one] = stage.stack("plain-one", read=False)
+    stage.settle()
+    assert "::add-path::planted" in stage.log(), "the premise: the path is printed"
+    commands = [line for line in stage.log().splitlines() if line.startswith("::")]
+    assert not commands, commands
+
+
+def test_a_forks_pull_request_is_validated_by_no_approval_and_no_dispatch(stage):
+    """Its branch is none of this repository's, where one of the same name may be another."""
+    pull = stage.open("one", fork="stranger")
+    ledger, head = stage.ledger(), stage.head(pull)
+    stage.approve(pull)
+    stage.settle()
+    stage.validate(pull)
+    assert (stage.ledger(), stage.head(pull), stage.hosted.moves) == (ledger, head, []), stage.log()
+    assert stage.verdict(pull) == "in_progress", stage.said(pull)
+
+
+def test_a_layer_refused_as_its_numbers_are_granted_leaves_the_layers_below_unwritten(stage):
+    """V1 alone would put #2 in conflict. `main` closes ITEM-2 once the plans are read, and only #2 still holds it."""
+    one, two = stage.stack(*LAYERS[:2])
+    write_lf(stage.on("one") / "docs/tasks.md", TASKS.replace(TASK, ""))
+    stage.commit("ITEM-2 is done")
+    stage.push("one")
+    stage.merge("two", "one")
+    write_lf(stage.on("two") / "docs/tasks.md", TASKS)
+    stage.commit("ITEM-2 is not done")
+    stage.push("two")
+    heads = stage.heads()
+
+    def meanwhile(name):
+        if name == "validator":
+            stage.actions.before_token = lambda name: None
+            close_the_task(stage)
+
+    stage.actions.before_token = meanwhile
+    stage.approve(one, two)
+    stage.settle()
+    assert stage.heads() == heads and not stage.hosted.moves, stage.log()
+    assert "E-ENTRY-UNREGISTERED" in stage.said(two, "validation"), stage.log()
+
+
+def test_a_layer_over_a_validation_it_lacks_is_not_green_and_says_how_to_bring_it_up(stage):
+    """#1 validated alone. #2 dropped its draft, so nothing of its own holds it back; GitHub refuses to merge it."""
+    stage.world.git(stage.on("one"), "switch", "-q", "-C", "plain-two")
+    for path in (stage.lane / "docs/decisions").glob("*draft*"):
+        path.unlink()
+    stage.commit("The draft is dropped")
+    stage.push("plain-two", force=True)
+    stage.world.git(stage.lane, "switch", "-q", "-C", "plain-three")
+    stage.commit("Another layer")
+    stage.push("plain-three", force=True)
+    one, two, _ = stage.stack("one", "plain-two", "plain-three")
+    drafted = stage.head(one)
+    stage.approve(one, two)
+    stage.settle()
+    stage.validate(one)
+    validated(stage, one, drafted)
+    assert stage.verdict(one) == "success", stage.said(one)
+    assert stage.verdict(two) == "in_progress" and f"validator with {two.number}" in stage.said(two), stage.said(two)
+
+
+def test_a_branch_proposed_into_two_bases_is_green_in_neither(stage):
+    """One head carries one `verdict`, and its runs name both pull requests."""
+    stage.world.git(stage.lane, "push", "-q", "--no-verify", "origin", f"origin/{DEFAULT}:refs/heads/release")
+    [one] = stage.stack("plain-one")
+    other = stage.open("plain-one", "release")
+    stage.approve(one, other)
+    stage.settle()
+    assert stage.verdict(one) == "failure" and "close that pull request" in stage.said(one), stage.said(one)
+
+
+def test_a_layer_nobody_linked_is_not_validated(stage):
+    one, two = stage.stack(*LAYERS[:2], linked=False)
+    drafted = stage.heads()
+    stage.approve(two, one)
+    stage.settle()
+    validated(stage, one, drafted["one"])
+    stage.validate(two)
+    assert stage.head(two) == drafted["two"] and counted(stage) == 2, stage.log()
+    assert stage.verdict(two) == "failure", stage.said(two)
+
+
+def test_a_closed_pull_request_of_a_layers_branch_is_no_layer(stage):
+    """A lane closed it and proposed the branch again."""
+    stage.open("plain-one").state = "closed"
+    stage.actions.queue.clear()
+    pulls = stage.stack(*PLAIN[:2])
+    stage.approve(*pulls)
+    stage.settle()
+    assert [stage.verdict(pull) for pull in pulls] == ["success"] * 2, stage.said(pulls[1])
+
+
+def test_a_head_said_to_draft_gets_a_new_head_though_its_validation_changes_no_file(stage):
+    """Its tests were skipped, and only a new head starts them."""
+    [one] = stage.stack("plain-one", read=False)
+    head = stage.head(one)
+    stage.hosted.post_check({"name": "drafts", "head_sha": head, "status": "completed", "conclusion": "neutral",
+                             "external_id": "1"}, APP, APP_ID)
+    stage.approve(one)
+    stage.settle()
+    made = validated(stage, one, head)
+    assert stage.hosted.tree(made) == stage.hosted.tree(head) and stage.verdict(one) == "success", stage.said(one)

@@ -36,6 +36,8 @@ WORKFLOWS = ".github/workflows/"
 SECRETS = {"VALIDATOR_CLIENT_ID": "the App's client id", "VALIDATOR_PRIVATE_KEY": "the App's private key"}
 RINGS = frozenset({"tessera", "review", "base"})
 STEP_SECONDS = 300
+MOST_OF_ONE_VARIABLE = 128 * 1024
+"""What Linux takes of one environment variable, its name with it (`MAX_ARG_STRLEN`): a step given more never starts."""
 
 GH = """import json, os, subprocess, sys, urllib.request
 assert sys.argv[1] == "api" and sys.argv[3] == "--jq" and len(sys.argv) == 5, sys.argv
@@ -278,6 +280,9 @@ class Actions:
             write_lf(temp / name.lower(), "")
             env[name] = str(temp / name.lower())
         write_lf(temp / "step.sh", filled(step["run"], contexts))
+        longest = max(len(f"{name}={value}".encode("utf-8")) for name, value in env.items())
+        if longest >= MOST_OF_ONE_VARIABLE:
+            return 1, f"Argument list too long: a variable of {longest} bytes", {}
         with subprocess.Popen(["bash", "--noprofile", "--norc", "-eo", "pipefail", str(temp / "step.sh")], cwd=workspace,
                               env=env, stdin=subprocess.DEVNULL, stdout=(temp / "said").open("wb"),
                               stderr=subprocess.STDOUT, start_new_session=True) as self.process:

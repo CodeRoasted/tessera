@@ -15,7 +15,8 @@ of CodeRoasted/tessera's `main`; the numbers in brackets are that trial's pull r
   refused 422 in a linked stack [17];
 - a pull request closed then opened again keeps its reviews and its place in the stack, writes `closed` and `reopened`,
   and starts its workflows as `reopened` (CodeRoasted/tessera, pull requests 63 and 191);
-- a workflow run names the pull request's present base and head, whatever it ran against [10, 16, 26];
+- a workflow run names the pull request's present base and head, whatever it ran against [10, 16, 26]; a fork's run names
+  none (cli/cli, every run of a fork's pull request among its last 60);
 - a commit made through REST is signed by GitHub, one parent or two, when the request names no author; with one it is
   `unsigned`, and its committer is its author;
 - a check run can be posted on a commit no branch holds;
@@ -76,6 +77,9 @@ class Pull:
     reviews: list[dict] = field(default_factory=list)
     comments: list[dict] = field(default_factory=list)
     title: str = ""
+    fork: str = ""
+    """The account whose fork holds the branch, "" for a branch of this repository. Its commits are held here too, under
+    the same name, since GitHub serves them by `refs/pull/<number>/head`."""
 
 
 @dataclass(frozen=True)
@@ -215,10 +219,12 @@ class Hosted:
             layers = self.stack_of(pull.stack)
             stack = {"id": 5688000 + pull.stack, "number": pull.stack, "size": len(layers),
                      "position": layers.index(pull) + 1, "base": {"ref": DEFAULT, "sha": self.head(DEFAULT)}}
+        by = pull.fork or owner
+        source = repo if not pull.fork else {**repo, "id": 2, "full_name": f"{by}/{name}", "owner": {"login": by}, "fork": True}
         return {"id": 5999000 + pull.number, "number": pull.number, "node_id": f"PR_{pull.number}", "state": pull.state,
                 "draft": pull.draft, "locked": False, "title": pull.title, "body": "", "user": {"login": AGENT},
-                "head": {"label": f"{owner}:{pull.ref}", "ref": pull.ref, "sha": head, "user": {"login": owner},
-                         "repo": repo},
+                "head": {"label": f"{by}:{pull.ref}", "ref": pull.ref, "sha": head, "user": {"login": by},
+                         "repo": source},
                 "base": {"label": f"{owner}:{pull.base}", "ref": pull.base, "sha": pull.base_sha,
                          "user": {"login": owner}, "repo": repo},
                 "merged": pull.merged, "merged_at": self.stamp() if pull.merged else None, "auto_merge": pull.armed,
@@ -240,7 +246,7 @@ class Hosted:
     def named_pulls(self, head: str, ref: str) -> list[dict]:
         found = []
         for pull in self.open_pulls():
-            if pull.ref == ref:
+            if pull.ref == ref and not pull.fork:
                 whole = self.pull_json(pull)
                 found.append({"id": whole["id"], "number": pull.number,
                               "head": {"ref": pull.ref, "sha": whole["head"]["sha"]},
