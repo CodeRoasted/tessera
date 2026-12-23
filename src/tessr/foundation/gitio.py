@@ -774,7 +774,7 @@ class Git:
         if subcommand == "for-each-ref" and (broken := broken_ref(done)) is not None:
             raise self._broken(broken, _words(done))
         if subcommand == "symbolic-ref" and done.returncode not in (0, 1):
-            raise self._broken(self._head_target() if args[-1] == "HEAD" else args[-1], _words(done))
+            raise self._broken(self._target(args[-1]), _words(done))
         return done
 
     def _fetched(self, args: tuple[str, ...], input_bytes: bytes | None) -> Completed:
@@ -1367,13 +1367,16 @@ class Git:
         if self._of_scope:
             return f"delete the folder {operand(str(self.worktree))}, then run: tessr system fetch"
         folder = self.objects_dir()
+        listing = folder / "pack" / "multi-pack-index"
+        listed = f"delete the file {operand(str(listing))}, which git can write again, then " if listing.is_file() else ""
         packed = _NAMED_PACK.search(said)
         if packed is not None:
             name = f"pack-{packed.group(2)}"
             kept = folder / "pack" if any((folder / "pack").glob(f"{name}.*")) else Path(packed.group(1) or folder / "pack")
             aside = self.git_dir()
-            return (f"move the damaged pack out of the store and write again each of its objects that can be read, then send "
-                    f"the request again: mv {operand(str(kept))}/{name}.* {operand(str(aside))}/ && git unpack-objects -r < "
+            return (f"{operand(str(kept / name))}.pack or its index is damaged: {listed}move the pack's files out of the store and write "
+                    "again each object that can be read, then send the request again: "
+                    f"mv {operand(str(kept))}/{name}.* {operand(str(aside))}/ && git unpack-objects -r < "
                     f"{operand(str(aside / name))}.pack")
         remote = self._bringing()
         source = "<repository>" if remote is None else operand(remote)
@@ -1383,10 +1386,8 @@ class Git:
         if lacked:
             stands = folder / lacked[0][:2] / lacked[0][2:]
             unread = f"delete the file {operand(str(stands))}, which git cannot read, then " if stands.is_file() else ""
-            return f"{unread}fetch the object: {fetch} {lacked[0]}; {other}"
-        listing = folder / "pack" / "multi-pack-index"
-        unread = f"delete the file {operand(str(listing))}, which git can write again, then " if listing.is_file() else ""
-        return f"{unread}list the objects that are missing: git fsck; then fetch each: {fetch} <id>; {other}"
+            return f"{listed}{unread}fetch the object: {fetch} {lacked[0]}; {other}"
+        return f"{listed}list the objects that are missing: git fsck; then fetch each: {fetch} <id>; {other}"
 
     def _bringing(self) -> str | None:
         """The remote an object that this clone lacks is fetched from: its promisor remote, else the one that the
@@ -1414,10 +1415,11 @@ class Git:
             return None
         return allocator.get("remote") if isinstance(allocator, dict) else None
 
-    def _head_target(self) -> str:
-        """The ref that `HEAD` names, from its file, where git cannot say it; else `HEAD`."""
-        held = (self.private_file("HEAD") or b"").decode("utf-8", "replace")
-        return held.removeprefix("ref:").strip() if held.startswith("ref:") else "HEAD"
+    def _target(self, ref: str) -> str:
+        """The ref that the symbolic `ref` names, from its file, where git cannot say it; `ref` itself where it names
+        none."""
+        held = (self.private_file(ref) or b"").decode("utf-8", "replace")
+        return held.removeprefix("ref:").strip() if held.startswith("ref:") else ref
 
     def _broken(self, ref: str, said: str) -> ReaderFailed:
         """The request's failure for `ref`, which git cannot read, as a crash leaves it with an empty file."""
