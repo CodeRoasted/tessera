@@ -96,7 +96,8 @@ Applied by that digest, it printed `bound "Hatch" to LEX-1`, `bound "Portal", "P
 | The two sync tests that skip under root, as `nobody` | `pytest tests/registries/test_drafts.py -k "a_write_that_fails or a_draft_line_whose_number"` | `2 passed, 34 deselected in 6.87s` |
 | This repository, in a throwaway full clone | `tessr check` | `✓ 0 findings`, exit 0 |
 | The linter | `ruff check src tests tools ci` (0.17.3) | `All checks passed!` |
-| The sync, plan, status and guide tests of other directories | 17 test files | still running; the next commit fills this row |
+| 17 test files of `engine`, `migrations`, `doors` and `system` that read a sync, a plan or the guide, in the full clone | `pytest -m "not slow" -n 6 <the 17 files>` | `470 passed in 353.13s` |
+| The 12 tests marked `slow` of the three directories, one at a time | `pytest -m slow`, then the last one alone | 11 passed before my 10-minute limit stopped the run; then `1 passed in 64.97s` |
 
 The run of the three directories was made on `493eda7`, the same code before two guide edits and one re-wrapped import
 line.
@@ -129,9 +130,8 @@ Also tried by hand, in throwaway repositories:
 
 ## 5. Not covered
 
-- The tests marked `slow` of the three directories: still to run; the next commit says how they went.
 - `fix renumber`, `registry move` and `registry migrate` on a file that is not UTF-8. They share the repaired
   function, but no trial of them reached the rewrite.
-- The MCP server, the editor extension, Windows, macOS, and the tests of the other directories not named above.
+- The MCP server, the editor extension, Windows, macOS, and the tests outside the three directories and those 17 files.
 - A merge with `heph/ledger-trust`. The changes in `engine/service.py` stay in the sync, its plan and the binding of
   names.
