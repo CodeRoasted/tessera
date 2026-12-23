@@ -43,12 +43,17 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
    - Steps: a clone on a file system with 8 to 36 KB free; a `notes.md` of 37,914 bytes with one stale citation; `tessr fix`.
    - Expected: a refusal, and the file untouched. Found (run, 8 of 8 sizes of free space, by the worker): "wrote notes.md", "1 rewritten, 0 left", exit 0, and the file holds only as many bytes as were free. The rest is gone, uncommitted edits included.
    - Cause (read, by the worker and by the lead): `src/tessr/foundation/runtime.py:140`, `write_atomic` ignores the count that `os.write` returns. A short write raises nothing, and the rename puts the cut file over the whole one. `src/tessr/doors/doorlog.py:155` does it right, in a loop.
-   - Same pattern, not tried: `runtime.py:185` (Windows only), `src/tessr/engine/service.py:991` (new entry files). Inferred: every command that rewrites a file through `write_atomic` does the same (`sync`, `draft stop`, `fix renumber`, `registry move`).
+   - Other commands, run on a real small file system by the worker (transcript kept in the container only):
+     - `tessr mint` into a File registry, 32 KB free: exit 0, prints `LOG-3`, the file goes from 37,913 to 4,096 bytes.
+     - `registry move`: 5 of 5 runs exit 0 with `.tessera/registries.toml` cut to the free space.
+     - `retire` in a drafting tree: 4 of 4 exit 0 and say "drafted in .tessera/moves"; the file is cut and the new line is not in it. In 3 of the 4, `check` then says 0 findings.
+     - `mint` of a new entry file: 7 runs, no cut file seen (203 bytes fit in one block). `sync` and `draft stop`: 8 runs, all ended `E-ENGINE-INTERNAL` with the citing file whole, which is no proof that they are safe.
+   - Read, not run: `sync` writes a granted draft through `service.py:991`, then deletes the draft (`service.py:6491`), so a cut there would lose the document. The clone's own state files: not run yet.
    - Test: being written, a strict expected failure. **Recommendation: repair this first, it is a few lines.**
 
 ## Questions for the owner
 
-None yet.
+1. A full disk that is noticed answers `E-ENGINE-INTERNAL`, "report this defect", exit 2. No record speaks of a full disk. **Recommendation:** a refusal of its own that names the file and says that nothing was changed.
 
 ## Changes outside the files owned
 
