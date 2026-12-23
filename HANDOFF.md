@@ -31,6 +31,23 @@ Written for a successor who knows nothing of the session. Each piece has its con
 
 **Left to write:** -6's "no document scanned again, no other process"; `relink --now`; faults for the green controls named in the tester's report: `LAW` in the owner's-token test, three no-prefix controls, `--now`, move and migrate, settle, one renumber, seeds 0, 1, 3 of the model.
 
+### A scope's store counts only for the URL it was fetched from (AC-draft-afeeb4-4)
+
+**Tests written, mostly not proved:** `epic/check--scope-tests` 24dc6b33, on contract 9ec58f51 (this criterion has not changed since) and a main older than be154a71, which changes `citations/scopes.py`: merge main first. **They never ran on today's code**, so what is red today is a reading, not a result. No fault was planted.
+
+| File under `tests/citations/` | State |
+|---|---|
+| `test_scopes_source.py`, 40 cases | 39 pass on a throwaway prototype; `test_two_scopes_that_exchange_their_urls_are_both_fetched_again` is broken by its own fixture: write the two files with `write_lf`, then `land(...)` |
+| `test_scopes_source_history.py`, 9 tests; `test_scopes_source_reads.py`, 10 | never completed a run |
+| `test_scopes_source_recorded.py`, 2 | never run; needs `support.scopesrecorded` of piece 1 |
+| three tests of `test_scopes.py`, rewritten since they judged at the old store after a change of URL | not run |
+
+**The builder must respect:** old tests call `fetch(git, "pub", url, …)`, `fetch_all`, `opened` and `coordinate` with their present signatures; the recorded URL enters the warm graph's key and `judged_coordinate`, since a mirror's fetch moves no ref; `knowledge._scopes` opens a store by itself; the failure and kept-out records need their URL too, and those of dev6 name none.
+
+**Chosen where the contract is silent:** a URL written back also hides the other URL's failure; a commit without the table is not "another URL". Not tested: whether the horizon's own commit counts.
+
+**Left, in order:** the broken test; all four files on today's code; history and reads on the prototype (`prototypes/scopes.py` on `epic/check--judges`); the recorded file with piece 1 merged; the 21 faults (`prototypes/scopes-faults.py`); the two system tests and the three rewritten ones; the build.
+
 ## Piece 5c: the class of each configuration key, in a repair and in a schema bump
 
 **Contract, reviewed twice:** `epic/check--audits` 5076b707: ADR-1.2, ADR-8.2 (the class table, the repair, the bump, "One bump, one refusal") and AC-draft-9c0c28-1. **Red tests:** `epic/check--keys-tests` 9f40ead7, on that contract and heph/schema-upgrade f547cd20: 75 tests in `tests/citations/test_check_{key_classes,repair_leniency,repair_split,bump_keys,bump_split}.py`, with `tests/support/keyclasses.py` and `splitnext.py`. **No build. It lands after piece 1**, whose reader of released schemas it needs.
