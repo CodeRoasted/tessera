@@ -29,9 +29,10 @@
 (*   long as no purge and no clear ended the Ledger that gave the first     *)
 (*   one.                                                                   *)
 (* - Seen. A clone never grants a number that it saw granted to another     *)
-(*   holder, unless the Horizon freed it. This one holds even when somebody *)
-(*   rewinds or deletes the ref by hand. The others do not (ADR-2.4), so a  *)
-(*   file with a rewind checks Seen and Reported alone.                     *)
+(*   holder, unless the Horizon freed it. It saw what its High-water mark   *)
+(*   reached. This one holds even when somebody rewinds or deletes the ref  *)
+(*   by hand. The others do not (ADR-2.4), so a file with a rewind checks   *)
+(*   Seen and Reported alone.                                               *)
 (*                                                                          *)
 (* THE EXCEPTIONS, and the record that states each one.                     *)
 (* - The Horizon frees a number when it moves to the commit that the purge  *)
@@ -77,7 +78,8 @@
 (*   the same Registry with a counter as low, also the mark of a Ledger     *)
 (*   that began, or was put back, after that purge. The clone then accepts  *)
 (*   a rewind that it should refuse. Closed: a mark remembers the lines it  *)
-(*   was taken beside, and these never drop it. (test_purge_numbers.py)     *)
+(*   was taken beside, and these never drop it. No line drops a mark while  *)
+(*   the remote holds an ancestor of its head. (test_purge_numbers.py)      *)
 (* - "a clear drops the mark". The clone's part of a clear forgets a mark   *)
 (*   that the witness does not cover. Closed: it keeps that mark.           *)
 (*   (test_clear_numbers.py)                                                *)
@@ -151,6 +153,7 @@ CONSTANTS Clones,       \* the clones, each with one engine
           MaxResets,    \* resets and put-backs
           MaxLands,     \* commits that land on the Default branch
           MaxRewinds,   \* times somebody rewinds or deletes the Ledger's ref by hand
+          MaxLate,      \* pushes that do not arrive at once: any step may come before them, or they never arrive
           MaxCrashes,   \* engines killed between a push and its read-back
           StartsLocal,  \* whether the history begins in Local mode, in one clone
           Open,         \* the gaps of the design left open, see GAPS
@@ -159,8 +162,10 @@ CONSTANTS Clones,       \* the clones, each with one engine
 VARIABLES
   rem,     \* what the remote holds under refs/tessera/: ref, floor, wit
   main,    \* the Default branch: decl, hor, now
-  at,      \* each clone: main (its view of the Default branch), mark, held, op
+  at,      \* each clone: main (its view of the Default branch), mark (its High-water mark), held (the commits it
+           \* holds), saw (the grants it saw), op (the grant it waits for)
   wire,    \* the pushes on their way
+  late,    \* how many pushes did not arrive at once
   grants,  \* every grant the Ledger's ref ever held: n, h, e
   told,    \* the grants reported as won: pairs <<n, h>>
   past,    \* the commits the ref held, for a rewind to name one
@@ -168,7 +173,7 @@ VARIABLES
   left,    \* what may still happen
   home     \* the one clone that holds the ledgers in Local mode, or None in Remote mode
 
-vars == <<rem, main, at, wire, grants, told, past, made, left, home>>
+vars == <<rem, main, at, wire, late, grants, told, past, made, left, home>>
 
 Gaps == {"a purge covers a later mark", "a put-back ignores the floor", "a clear forgets the purges",
          "a button reads an old branch", "a first push arrives late", "a clear drops the mark",
@@ -206,10 +211,12 @@ Olds == IF rem.wit = None THEN {} ELSE rem.wit.olds
 Enough(a, b) == Broken = "a purge covers any mark" \/ a <= b
 
 (* ADR-13.2, A stale mark is judged by its counter: rules 1 and 2.          *)
+Rewound(m) == rem.ref # None /\ rem.ref.id \in m.led.anc
 Covered(m) ==
-  \/ \E l \in Lines : l.k \notin m.kn /\ Enough(m.led.cnt, l.cnt)
-  \/ \E o \in Olds : o.k \notin m.kn /\ m.led.id \in o.old.anc
-  \/ Olds # {} /\ rem.wit.k \notin m.kn /\ Enough(m.led.cnt, rem.wit.cnt)
+  /\ Mended("a purge covers a later mark") => ~Rewound(m)
+  /\ \/ \E l \in Lines : l.k \notin m.kn /\ Enough(m.led.cnt, l.cnt)
+     \/ \E o \in Olds : o.k \notin m.kn /\ m.led.id \in o.old.anc
+     \/ Olds # {} /\ rem.wit.k \notin m.kn /\ Enough(m.led.cnt, rem.wit.cnt)
 
 Straight(m) == m = None \/ (rem.ref # None /\ m.led.id \in rem.ref.anc)
 Accepts(c) == (\/ Straight(at[c].mark) \/ Covered(at[c].mark)
@@ -219,7 +226,10 @@ Accepts(c) == (\/ Straight(at[c].mark) \/ Covered(at[c].mark)
 Newest(S) == {x \in S : ~\E y \in S : y # x /\ x.id \in y.anc}
 With(c, S) == Newest(at[c].held \cup (S \ {None}))
 Holds(c, x) == \E y \in at[c].held : x.id \in y.anc
-Saw(c) == UNION {x.rows : x \in at[c].held}
+
+(* The grants that a clone saw: those of the heads it took as its mark. The *)
+(* plan of a button reads a head too, but a plan moves no mark (ADR-2.2).   *)
+Saw(c) == IF rem.ref = None \/ ~Accepts(c) THEN at[c].saw ELSE at[c].saw \cup rem.ref.rows
 
 MarkNow == IF rem.ref = None THEN None ELSE [led |-> rem.ref, kn |-> Known]
 
@@ -237,8 +247,8 @@ Added(rows) == {[n |-> r[1], h |-> r[2], e |-> 0] : r \in {x \in rows : ~\E g \i
 Init ==
   /\ rem = [ref |-> None, floor |-> None, wit |-> None]
   /\ main = [decl |-> TRUE, hor |-> 0, now |-> 1]
-  /\ at = [c \in Clones |-> [main |-> main, mark |-> None, held |-> {}, op |-> None]]
-  /\ wire = {} /\ grants = {} /\ told = {} /\ past = {} /\ made = 0
+  /\ at = [c \in Clones |-> [main |-> main, mark |-> None, held |-> {}, saw |-> {}, op |-> None]]
+  /\ wire = {} /\ late = 0 /\ grants = {} /\ told = {} /\ past = {} /\ made = 0
   /\ left = [mint |-> MaxMints, button |-> MaxButtons, reset |-> MaxResets, land |-> MaxLands,
              rewind |-> MaxRewinds, crash |-> MaxCrashes]
   /\ IF StartsLocal THEN home \in Clones ELSE home = None
@@ -248,10 +258,14 @@ Idle(c) == at[c].op = None /\ home \in {None, c}
 (* Every push has these fields: t, what it is; who, its sender; com, the    *)
 (* commit for the Ledger's ref; on, the commit it replaces; floor and wit,  *)
 (* what it writes there; wasf and wasw, the names of the floor and of the   *)
-(* witness that its sender read.                                            *)
+(* witness that its sender read, and hor, the Horizon at that time. A push  *)
+(* that is not slow is the next step.                                       *)
 Send(t, who, com, on, floor, wit) ==
-  wire' = wire \cup {[t |-> t, who |-> who, com |-> com, on |-> on, floor |-> floor, wit |-> wit,
-                      wasf |-> FloorName(rem.floor), wasw |-> WitName(rem.wit)]}
+  \E slow \in BOOLEAN :
+    /\ slow => late < MaxLate
+    /\ late' = IF slow THEN late + 1 ELSE late
+    /\ wire' = wire \cup {[t |-> t, who |-> who, com |-> com, on |-> on, floor |-> floor, wit |-> wit,
+                           wasf |-> FloorName(rem.floor), wasw |-> WitName(rem.wit), hor |-> main.hor, slow |-> slow]}
 
 ---------------------------------------------------------------------------
 (* WHAT A CLONE DOES.                                                       *)
@@ -260,13 +274,13 @@ Send(t, who, com, on, floor, wit) ==
 (* under refs/tessera/, checks the mark, and moves it or drops it.          *)
 Pull(c) ==
   /\ Idle(c) /\ at[c].main # main /\ at' = [at EXCEPT ![c].main = main]
-  /\ UNCHANGED <<rem, main, wire, grants, told, past, made, left, home>>
+  /\ UNCHANGED <<late, rem, main, wire, grants, told, past, made, left, home>>
 Look(c) ==
   /\ Idle(c)
   /\ at' = [at EXCEPT ![c].mark = IF Accepts(c) THEN MarkNow ELSE @,
-                      ![c].held = With(c, {rem.ref})]
+                      ![c].held = With(c, {rem.ref}), ![c].saw = Saw(c)]
   /\ at' # at
-  /\ UNCHANGED <<rem, main, wire, grants, told, past, made, left, home>>
+  /\ UNCHANGED <<late, rem, main, wire, grants, told, past, made, left, home>>
 
 (* Convergence creates the Ledger that the Default branch declares.         *)
 Create(c) ==
@@ -296,7 +310,8 @@ Grant(c, h, first) ==
         /\ Send("mint", c, com, head, None, None)
         /\ at' = [at EXCEPT ![c].op = [id |-> com.id, n |-> com.cnt, h |-> h],
                             ![c].mark = IF first THEN @ ELSE MarkNow,
-                            ![c].held = IF first THEN @ ELSE With(c, {rem.ref})]
+                            ![c].held = IF first THEN @ ELSE With(c, {rem.ref}),
+                            ![c].saw = IF first THEN @ ELSE Saw(c)]
   /\ made' = made + 1 /\ left' = [left EXCEPT !.mint = @ - 1]
   /\ UNCHANGED <<rem, main, grants, told, past, home>>
 
@@ -310,13 +325,13 @@ ReadBack(c) ==
                 \/ Broken = "the push decides"
      IN told' = IF Accepts(c) /\ won THEN told \cup {<<at[c].op.n, at[c].op.h>>} ELSE told
   /\ at' = [at EXCEPT ![c].op = None, ![c].mark = IF Accepts(c) THEN MarkNow ELSE @,
-                      ![c].held = With(c, {rem.ref})]
-  /\ UNCHANGED <<rem, main, wire, grants, past, made, left, home>>
+                      ![c].held = With(c, {rem.ref}), ![c].saw = Saw(c)]
+  /\ UNCHANGED <<late, rem, main, wire, grants, past, made, left, home>>
 
 Crash(c) ==
   /\ at[c].op # None /\ left.crash > 0
   /\ at' = [at EXCEPT ![c].op = None] /\ left' = [left EXCEPT !.crash = @ - 1]
-  /\ UNCHANGED <<rem, main, wire, grants, told, past, made, home>>
+  /\ UNCHANGED <<late, rem, main, wire, grants, told, past, made, home>>
 
 ---------------------------------------------------------------------------
 (* THE RED BUTTONS.                                                         *)
@@ -373,7 +388,7 @@ Forget(c) ==
   /\ at[c].mark # None
   /\ Mended("a clear drops the mark") => Covered(at[c].mark)
   /\ at' = [at EXCEPT ![c].mark = None]
-  /\ UNCHANGED <<rem, main, wire, grants, told, past, made, left, home>>
+  /\ UNCHANGED <<late, rem, main, wire, grants, told, past, made, left, home>>
 
 (* An ended Ledger's head that this clone still holds: ADR-34.2.6.          *)
 Kept1(c) == {x \in {l.old : l \in Lines} \cup {o.old : o \in Olds} : Holds(c, x)}
@@ -421,7 +436,7 @@ PutBack(c) ==
 Same(m) == m.wasf = FloorName(rem.floor) /\ m.wasw = WitName(rem.wit)
 SameFloor(m) == rem.floor = None \/ m.wasf = rem.floor.k
 InTime(m) == Mended("a first push arrives late") => Same(m)
-Fresh(m) == Mended("the Horizon overtakes a button") =>
+Fresh(m) == Mended("the Horizon overtakes a button") /\ m.hor # main.hor =>
               \A p \in {l.p : l \in {x \in (IF m.floor = None THEN {} ELSE m.floor.lines) : x.k = m.floor.k}}
                        \cup (IF m.wit = None THEN {} ELSE {m.wit.p}) : p > main.hor
 
@@ -437,12 +452,13 @@ Takes(m) ==
     [] m.t = "clear" -> /\ m.on = None \/ rem.ref = m.on \/ Broken = "a clear is not leased"
                         /\ Same(m) /\ Fresh(m)
 
-(* A clone whose purge or clear landed forgets its mark, unless it was      *)
-(* killed before that.                                                      *)
+(* A clone whose purge or clear landed at once forgets its mark, unless it  *)
+(* was killed before that. One whose push was late keeps it: it had other   *)
+(* things to do by then, or a later fetch drops the mark.                   *)
 Arrive(m) ==
   /\ wire' = wire \ {m}
   /\ \/ UNCHANGED at
-     \/ m.t \in {"purge", "clear"} /\ Takes(m) = TRUE /\ at[m.who].mark # None /\ at' = [at EXCEPT ![m.who].mark = None]
+     \/ m.t \in {"purge", "clear"} /\ ~m.slow /\ Takes(m) = TRUE /\ at[m.who].mark # None /\ at' = [at EXCEPT ![m.who].mark = None]
   /\ IF ~Takes(m) THEN UNCHANGED <<rem, grants, past>>
      ELSE
      /\ rem' = CASE m.t \in {"mint", "start", "reset", "back"} -> [rem EXCEPT !.ref = m.com]
@@ -455,7 +471,7 @@ Arrive(m) ==
                          LET l == CHOOSE x \in m.floor.lines : x.k = m.floor.k IN Ended(l.p, l.cnt)
                     [] m.t = "clear" -> Moved(m.wit.p, Max({m.wit.cnt, IF m.on = None THEN 0 ELSE m.on.cnt}))
      /\ past' = IF MaxRewinds > 0 THEN past \cup ({rem'.ref} \ {None}) ELSE past
-  /\ UNCHANGED <<main, told, made, left, home>>
+  /\ UNCHANGED <<late, main, told, made, left, home>>
 
 ---------------------------------------------------------------------------
 (* THE TEAM. Its commits on the Default branch declare the Registry,        *)
@@ -464,32 +480,34 @@ Arrive(m) ==
 Declare ==
   /\ left.land > 0 /\ left' = [left EXCEPT !.land = @ - 1]
   /\ main' = [main EXCEPT !.decl = ~@, !.now = @ + 1]
-  /\ UNCHANGED <<rem, at, wire, grants, told, past, made, home>>
+  /\ UNCHANGED <<late, rem, at, wire, grants, told, past, made, home>>
 
 MoveHorizon ==
   /\ left.land > 0 /\ left' = [left EXCEPT !.land = @ - 1]
   /\ \E s \in (main.hor + 1)..main.now :
        /\ main' = [main EXCEPT !.hor = s, !.now = @ + 1]
        /\ grants' = {IF g.e \in 1..s THEN [g EXCEPT !.e = Free] ELSE g : g \in grants}
-  /\ UNCHANGED <<rem, at, wire, told, past, made, home>>
+  /\ UNCHANGED <<late, rem, at, wire, told, past, made, home>>
 
 (* Somebody rewinds the ref, or deletes it, with git and by hand.           *)
 Rewind ==
   /\ left.rewind > 0 /\ left' = [left EXCEPT !.rewind = @ - 1] /\ rem.ref # None
   /\ \E x \in {None} \cup {y \in past : y.id \in rem.ref.anc /\ y # rem.ref} : rem' = [rem EXCEPT !.ref = x]
-  /\ UNCHANGED <<main, at, wire, grants, told, past, made, home>>
+  /\ UNCHANGED <<late, main, at, wire, grants, told, past, made, home>>
 
 (* The team adds a remote, and the clone publishes its Ledger there.        *)
 Publish ==
   /\ home # None /\ wire = {} /\ at[home].op = None /\ home' = None
   /\ rem' = IF Mended("publishing leaves the floors") THEN rem ELSE [rem EXCEPT !.floor = None, !.wit = None]
-  /\ UNCHANGED <<main, at, wire, grants, told, past, made, left>>
+  /\ UNCHANGED <<late, main, at, wire, grants, told, past, made, left>>
 
 Clone(c) == \/ Pull(c) \/ Look(c) \/ Create(c) \/ Mint(c) \/ Validate(c) \/ ReadBack(c) \/ Crash(c)
             \/ Purge(c) \/ Raise(c) \/ Clear(c) \/ Forget(c) \/ Reset(c) \/ PutBack(c)
-Next == \/ \E c \in Clones : Clone(c)
-        \/ \E m \in wire : Arrive(m)
-        \/ Declare \/ MoveHorizon \/ Rewind \/ Publish
+Next == IF \E m \in wire : ~m.slow
+        THEN \E m \in wire : ~m.slow /\ Arrive(m)
+        ELSE \/ \E c \in Clones : Clone(c)
+             \/ \E m \in wire : Arrive(m)
+             \/ Declare \/ MoveHorizon \/ Rewind \/ Publish
 
 Spec == Init /\ [][Next]_vars
 
@@ -505,7 +523,7 @@ Kept == \A g \in grants : <<g.n, g.h>> \in told /\ g.e = 0 => rem.ref # None /\ 
 DraftOnce == \A g, f \in grants : g.h \in Drafts /\ g.h = f.h /\ g.e = 0 /\ f.e = 0 => g.n = f.n
 Seen == \A c \in Clones : at[c].op # None =>
           ~\E g \in grants : /\ g.n = at[c].op.n /\ g.h # at[c].op.h /\ g.e # Free
-                             /\ <<g.n, g.h>> \in Saw(c)
+                             /\ <<g.n, g.h>> \in at[c].saw
 
 Alike == Permutations(Clones)
 =============================================================================
