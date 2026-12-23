@@ -233,12 +233,12 @@ def _traces() -> bool:
 def test_no_object_command_looks_for_a_file_of_the_clone_the_store_or_the_user(seen):
     # refs: AC-draft-81b0f7-1
     """Traced with `strace`, a recorded command names no file of the clone's git directory, of its working tree, of the
-    Scope's store, of the user's configuration or of the system's: the objects, and the directory it is started in under
-    `.git/tessera/view`, aside, with the directories above each."""
+    Scope's store, of the user's configuration or of the system's: the objects, and the two folders of views, the clone's and
+    the Scope's, aside, with the directories above each."""
     made, world = seen.made, seen.made.world
     home, looked = Path(world.env["HOME"]), {}
     read_here = (str(made.repo), str(home), str(world.env["GIT_CONFIG_GLOBAL"]), "/etc/gitconfig", "/etc/gitattributes")
-    aside = (str(made.repo / ".git/objects"), str(made.store / "objects"), str(made.repo / ".git/tessera/view/"))
+    aside = (str(made.repo / ".git/objects"), str(made.store / "objects"), *(f"{git_dir}/tessera/view/" for git_dir in (made.repo / ".git", made.store)))
     log = world.root / "strace"
     for call in seen.object_calls:
         call.run(world, {"HOME": str(home)}, (STRACE, "-f", "-e", "trace=%file", "-s", "4096", "-o", str(log)))

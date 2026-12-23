@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from support.hiding import BAD, UNKNOWN, NO_SECTION, hiding_fixture
-from support.identity import PLAN, SPEC_DOC, write
+from support.identity import PLAN, RETITLED, SPEC_DOC, write
 from support.names import GLOBAL_REGISTRIES, NAMES_HEADER
 from support.scopes import CITING, landed, scopes_fixture, spelled
 from support.view import ok
@@ -17,16 +17,18 @@ from support.world import FORMS_REGISTRIES, WAIT_SECONDS, World, index_root, loc
 
 from tessr.foundation import gitio
 from tessr.foundation.gitio import Git
+from tessr.registries import index as derived
 from tessr.registries.index import DerivedIndex
 
 FROM_TEXTS = frozenset({"nodes", "rows", "declarations", "evidence", "sizes", "citations", "anchors", "heading-anchors",
-                        "prose", "words", "row-facts", "node-facts"})
-"""The kinds a text gives alone, whatever its history: the most the index may list as such. A kind that is not here and
-is read under two histories fails the test: is it made from texts alone, its digest or id in its key?"""
+                        "prose", "words", "row-facts", "node-facts", "scope", "lineage", "names"})
+"""The kinds a text gives alone, whatever its history: the ones the index lists as such, and no other. A kind that is
+not here and is read under two histories fails the test: is it made from texts alone, its digest or id in its key?"""
 REGISTRIES = FORMS_REGISTRIES + GLOBAL_REGISTRIES + """
 [registries.note]
 prefix = "NOTE"
 title = "Notes"
+names = ["Notes"]
 counter_start = 1
 
 [registries.note.storage]
@@ -70,7 +72,7 @@ def varied(world: World) -> tuple[Path, str]:
     write(repo, {"docs/names.md": NAMES_HEADER, "docs/plan.md": PLAN,
                  CONFIGURATION: (repo / CONFIGURATION).read_text("utf-8") + CAP})
     start = world.commit_all(repo, "the name gone, a cap")
-    write(repo, {"docs/items.md": ITEMS + "\nMore, by SPEC-1.4.2.\n", "docs/bad.md": BAD,
+    write(repo, {"docs/items.md": ITEMS + "\nMore, by SPEC-1.4.2.\n", "docs/bad.md": BAD, "docs/spec/SPEC-1.md": RETITLED,
                  CONFIGURATION: (repo / CONFIGURATION).read_text("utf-8") + f'\n[horizon]\nstart = "{start}"\n'})
     world.commit_all(repo, "the horizon")
     return repo, start
@@ -121,44 +123,72 @@ def test_a_record_is_read_under_a_cut_and_without_it_only_when_texts_alone_made_
 
 
 @pytest.mark.parametrize("cut", CUTS)
-@pytest.mark.parametrize("where", ["clone", "scope"])
-def test_a_kind_nobody_listed_is_not_read_again_once_the_history_changed(world, monkeypatch, where, cut):
+@pytest.mark.parametrize("opened, moved", [("clone", "clone"), ("scope", "scope"), ("both", "clone"), ("both", "scope")])
+def test_a_kind_nobody_listed_is_not_read_again_once_a_history_changed(world, monkeypatch, opened, moved, cut):
     # refs: AC-draft-81b0f7-1
-    """A kind of record that this test alone knows, written after a read of the history of the clone, or of a Scope's
-    store: it is found again with that history as it was, and not once it is cut elsewhere, nor the other way round."""
-    if where == "clone":
-        repo = hiding_fixture(world)
-        read, tip = repo, world.git(repo, "rev-parse", "HEAD")
-        held = repo / ".git"
-    else:
-        repo = scopes_fixture(world).priv
-        landed(world, repo, {CITING: spelled("# Notes\n\nSee pub::@-1.\n")}, "notes")
-        ok(world.tessr(repo, "system", "fetch"), "fetch")
-        world.tessr(repo, "system", "engine", "stop")
-        read = held = repo / ".git/tessera/scopes/pub.git"
-        tip = world.git(read, "rev-parse", "refs/tessera/tip")
+    """A kind of record that this test alone knows, in an index opened for the clone, for a Scope's store or for both:
+    it is found again with their histories as they were, and not once one of them is cut elsewhere, nor the other way
+    round. A cut of the store the index is not opened for takes nothing from it."""
+    repo = scopes_fixture(world).priv
+    landed(world, repo, {CITING: spelled("# Notes\n\nSee pub::@-1.\n")}, "notes")
+    ok(world.tessr(repo, "system", "fetch"), "fetch")
+    world.tessr(repo, "system", "engine", "stop")
+    store = repo / ".git/tessera/scopes/pub.git"
+    held = {"clone": repo / ".git", "scope": store}
+    tips = {"clone": world.git(repo, "rev-parse", "HEAD"), "scope": world.git(store, "rev-parse", "refs/tessera/tip")}
     world.sandbox_this_process(monkeypatch)
 
     def seen(value: str | None = None) -> object:
         """What an engine that starts now finds of the record; with `value`, it is written after a read of git."""
         def ask() -> object:
-            index = DerivedIndex(repo / ".git/tessera")
-            assert Git(read).run("rev-list", "-n", "1", tip).returncode == 0
+            stores = {"clone": Git(repo), "scope": Git.bare(store)}
+            read = tuple(stores.values()) if opened == "both" else (stores[opened],)
+            index = DerivedIndex(repo / ".git/tessera", through=read)
             if value is not None:
-                index.put("kleio-unlisted", {"tip": tip}, value)
-            return index.get("kleio-unlisted", {"tip": tip})
+                index.put("kleio-unlisted", {"tip": tips[moved]}, value)
+            return index.get("kleio-unlisted", {"tip": tips[moved]})
         return gitio.serve(ask)
 
-    path = held / cut
-    before = path.read_bytes() if path.exists() else None
-    others = [commit for commit in world.git(read, "rev-list", "--all").split() if commit != tip]
-    other = f"{tip}\n" if before is None else before.decode() + f"{others[0]}\n"
+    def cut_at(where: str) -> bytes | None:
+        path = held[where] / cut
+        before = path.read_bytes() if path.exists() else None
+        path.parent.mkdir(exist_ok=True)
+        others = [commit for commit in world.git(held[where], "rev-list", "--all").split() if commit != tips[where]]
+        path.write_text(f"{tips[where]}\n" if before is None else before.decode() + f"{others[0]}\n", "utf-8")
+        return before
+
+    def put_back(where: str, before: bytes | None) -> None:
+        path = held[where] / cut
+        path.unlink() if before is None else path.write_bytes(before)
+
     assert (seen("as it was"), seen()) == ("as it was", "as it was")
-    path.write_text(other, "utf-8")
+    before = cut_at(moved)
     assert seen() is None, f"a record of the history as it was is read with another {cut}"
     assert (seen("changed"), seen()) == ("changed", "changed")
-    path.unlink() if before is None else path.write_bytes(before)
+    put_back(moved, before)
     assert seen() in ("as it was", None), f"a record made with another {cut} is read without it"
+    if opened != "both":
+        assert seen("again") == "again"
+        other = {"clone": "scope", "scope": "clone"}[opened]
+        before = cut_at(other)
+        assert seen() == "again", f"an index opened for the {opened} alone lost a record to a cut of the {other}"
+        put_back(other, before)
+
+
+def test_the_index_lists_the_kinds_made_from_texts_alone_and_no_other():
+    # refs: AC-draft-81b0f7-1
+    assert set(derived.FROM_TEXTS) == set(FROM_TEXTS)
+
+
+def test_an_index_opened_for_no_store_keeps_the_listed_kinds_alone(tmp_path):
+    # refs: AC-draft-81b0f7-1
+    """What it was given of a kind that nobody listed is neither found by it nor written for another."""
+    index = DerivedIndex(tmp_path)
+    index.put("kleio-unlisted", {"tip": "a" * 40}, "a value")
+    index.put("nodes", {"bytes": "ab" * 32}, "a value")
+    assert index.get("kleio-unlisted", {"tip": "a" * 40}) is None
+    assert index.get("nodes", {"bytes": "ab" * 32}) == "a value"
+    assert kinds(path.relative_to(index.root).as_posix() for path in index.root.glob("*/*.json")) == {"nodes"}
 
 
 def judged(world: World, repo: Path) -> dict[tuple[str, ...], tuple[int, str]]:
@@ -262,7 +292,7 @@ def test_an_entry_is_not_excused_because_the_history_was_once_cut(world, cut, co
     it. A cut at the tip makes the cap look declared there: once the clone is whole again, NOTE-2 is refused, by the
     engine that read the cut history as by a new one."""
     repo = local_repo_with(world, {"docs/note/NOTE-1.md": "# NOTE-1\n\n" + "word " * 30 + "\n"},
-                           REGISTRIES.replace(GLOBAL_REGISTRIES, ""), name="capped")
+                           REGISTRIES.replace(GLOBAL_REGISTRIES, "").replace('names = ["Notes"]\n', ""), name="capped")
     write(repo, {CONFIGURATION: (repo / CONFIGURATION).read_text("utf-8") + CAP})
     world.commit_all(repo, "a cap")
     ok(world.tessr(repo, "mint", "note", "Later"), "mint")

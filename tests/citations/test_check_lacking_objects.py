@@ -1,0 +1,414 @@
+"""What `tessr` answers in a clone that lacks an object: the answer of a clone that holds it, or `E-GIT`, and nothing is
+remembered of the lack (AC-draft-5017b5-1). Through the command line, on `support.hiding`'s fixture."""
+
+from __future__ import annotations
+
+import re
+import shutil
+from pathlib import Path
+
+import pytest
+
+from citations.test_check_object_view import partial_clone
+from support.hiding import NAME_GONE, NO_SECTION, RETITLED_SINCE, UNKNOWN, hiding_fixture, whole_clone
+from support.lacking import ASKS, CHECKS, ask, egit, emptied, ended, forgotten, git_first, loose, repaired, wrong
+from support.scopes import CITING, landed, scopes_fixture
+from support.view import ok
+from support.world import World, run_bounded, write_lf
+
+SHARDS = 8
+DEFAULT = ("check", "--tree", "default")
+
+
+def on_a_topic(world: World, name: str = "damaged") -> Path:
+    """A whole clone on a branch with a commit of its own and an edit, each object of its store a file."""
+    repo = whole_clone(world, hiding_fixture(world), name)
+    world.git(repo, "checkout", "-q", "-b", "topic")
+    plan = repo / "docs/plan.md"
+    write_lf(plan, plan.read_text("utf-8") + "More, by SPEC-1.99.\n")
+    world.git(repo, "commit", "-q", "--no-verify", "-am", "of the topic")
+    write_lf(plan, plan.read_text("utf-8") + "Not staged, SPEC-1.98.\n")
+    return repo
+
+
+def share(paths: dict[str, Path], shard: int, of: int) -> list[tuple[str, Path]]:
+    return list(paths.items())[shard::of]
+
+
+def without_each(world: World, repo: Path, objects: list[tuple[str, Path]], how: str, asks) -> tuple[list[str], int]:
+    """Each of `objects` taken away or emptied in turn, the index emptied and a new engine started: what was wrong of
+    the answers, and of the same engine's once the object is there; and how many answers were `E-GIT`."""
+    wanted = ask(world, repo, asks)
+    assert not any(egit(answer) for answer in wanted.values()), wanted
+    bad, refusals = [], 0
+    for oid, path in objects:
+        aside = repo / ".git/one-object"
+        forgotten(world, repo)
+        shutil.copyfile(path, aside)
+        path.unlink() if how == "taken away" else emptied(path)
+        try:
+            found = ask(world, repo, asks)
+        finally:
+            path.unlink(missing_ok=True)
+            aside.rename(path)
+        bad += [f"{oid} {how}: {line}" for line in wrong(found, wanted, oid)]
+        lacked = tuple(argv for argv, answer in found.items() if egit(answer))
+        refusals += len(lacked)
+        if lacked:
+            after = ask(world, repo, lacked)
+            bad += [f"{oid} there again: {' '.join(argv)}: {after[argv][1][:200]}" for argv in lacked
+                    if after[argv] != wanted[argv]]
+    return bad, refusals
+
+
+@pytest.mark.parametrize("how", ["taken away", "left empty"])
+@pytest.mark.parametrize("shard", range(SHARDS))
+def test_each_object_that_a_clone_lacks_is_refused_or_changes_nothing(world, shard, how):
+    # refs: AC-draft-5017b5-1
+    repo = on_a_topic(world)
+    bad, refusals = without_each(world, repo, share(loose(world, repo / ".git"), shard, SHARDS), how, ASKS)
+    assert bad == [], "\n".join(bad)
+    assert refusals, "no answer missed an object: the trial proves nothing"
+
+
+@pytest.mark.parametrize("how", ["taken away", "left empty"])
+@pytest.mark.parametrize("shard", range(4))
+def test_each_object_that_a_scope_s_store_lacks_is_refused_or_changes_nothing(world, shard, how):
+    # refs: AC-draft-5017b5-1
+    repo = scopes_fixture(world).priv
+    landed(world, repo, {CITING: "# Notes\n\nSee pub::@-1, pub::@-1.2, pub::@-9 and pub::@-1.7.\n"}, "notes")
+    ok(world.tessr(repo, "system", "fetch"), "fetch")
+    objects = loose(world, repo / ".git/tessera/scopes/pub.git")
+    bad, refusals = without_each(world, repo, share(objects, shard, 4), how, (("check", "--fetched", "--tree", "default"),))
+    assert bad == [], "\n".join(bad)
+    assert refusals, "no answer missed an object: the trial proves nothing"
+
+
+# -- partial clones ----------------------------------------------------------------------------------------------
+
+PARTIAL = (DEFAULT, ("find", "spec", "body", "--tree", "default"), ("brief", "SPEC-1", "--tree", "default"),
+           ("check", "--tree", "HEAD~2"))
+FILTERS = ("blob:none", "tree:0", "tree:1", "tree:2")
+"""`tree:1` holds a commit's root tree and not the trees below it: `git ls-tree -r` prints some of it, then exits 1."""
+
+
+def bad_citations(answer: tuple[int, str]) -> bool:
+    return all(f'"{code}"' in answer[1] for code, _ in (UNKNOWN, NO_SECTION, NAME_GONE, RETITLED_SINCE))
+
+
+def wanted_of(world: World, source: Path) -> dict:
+    wanted = ask(world, whole_clone(world, source, "whole"), PARTIAL)
+    assert bad_citations(wanted[DEFAULT]), wanted[DEFAULT]
+    return wanted
+
+
+@pytest.mark.parametrize("misled", [False, True], ids=["alone", "with settings and replace refs"])
+@pytest.mark.parametrize("filtered", FILTERS)
+def test_a_partial_clone_answers_as_a_whole_one(world, filtered, misled):
+    # refs: AC-draft-5017b5-1
+    source = hiding_fixture(world)
+    wanted = wanted_of(world, source)
+    repo = partial_clone(world, source, "partial", filtered)
+    if misled:
+        def held(revision: str) -> str:
+            return world.git(source, "rev-parse", revision)
+
+        introduced = world.git(source, "log", "--format=%H", "--diff-filter=A", "--", "docs/plan.md")
+        another = world.git(repo, "commit-tree", held("HEAD^{tree}"), "-p", held(f"{introduced}~1"), "-m", "another text")
+        for old, new in {held("HEAD~2:docs/names.md"): held("HEAD:docs/names.md"),
+                         held("HEAD~2^{tree}"): held("HEAD^{tree}"), introduced: another}.items():
+            world.git(repo, "update-ref", f"refs/replace/{old}", new)
+        world.git(repo, "config", "log.follow", "true")
+        world.git(repo, "config", "log.showRoot", "false")
+    assert ask(world, repo, PARTIAL) == wanted
+
+
+@pytest.mark.parametrize("filtered", ["blob:none", "tree:0"])
+def test_a_clone_that_borrows_from_a_partial_mirror_answers_as_a_whole_one(world, filtered):
+    # refs: AC-draft-5017b5-1
+    """It holds no pack from its promisor remote: nothing in its own store says that it is partial."""
+    source = hiding_fixture(world)
+    wanted = wanted_of(world, source)
+    for name in ("allowFilter", "allowAnySHA1InWant"):
+        world.git(source, "config", f"uploadpack.{name}", "true")
+    mirror, repo = world.root / "mirror.git", world.root / "borrower"
+    world.git(world.root, "clone", "-q", "--mirror", f"--filter={filtered}", source.as_uri(), str(mirror))
+    world.git(world.root, "clone", "-q", "--no-checkout", f"--filter={filtered}", "--reference", str(mirror),
+              source.as_uri(), str(repo))
+    for line in world.git(mirror, "for-each-ref", "--format=%(objectname) %(refname)", "refs/tessera/").splitlines():
+        oid, ref = line.split()
+        world.git(repo, "update-ref", ref, oid)
+    assert not list((repo / ".git/objects/pack").glob("*.promisor")), "the clone holds a promised pack: not the case"
+    world.git(repo, "checkout", "-q", "main")
+    world.clones.append(repo)
+    assert ask(world, repo, PARTIAL) == wanted
+
+
+@pytest.mark.parametrize("case", ["its remote gone, blob:none", "its remote gone, tree:0", "shared from a partial clone"])
+def test_an_object_that_no_remote_gives_is_refused_and_nothing_is_remembered(world, case):
+    # refs: AC-draft-5017b5-1
+    """Refused `E-GIT`; then, once the object can be had, by the engine that refused and by a new one that keeps the
+    index, the wanted answers."""
+    source = hiding_fixture(world)
+    wanted = wanted_of(world, source)
+    partial = partial_clone(world, source, "partial", "tree:0" if "tree:0" in case else "blob:none")
+    repo = partial
+    if case.startswith("shared"):
+        repo = world.root / "shared"
+        world.git(world.root, "clone", "-q", "--shared", str(partial), str(repo))
+        world.git(repo, "fetch", "-q", "origin", "+refs/tessera/*:refs/tessera/*")
+        world.clones.append(repo)
+    source.rename(world.root / "gone")
+    found = ask(world, repo, PARTIAL)
+    assert egit(found[("check", "--tree", "HEAD~2")]), found[("check", "--tree", "HEAD~2")]
+    assert wrong(found, wanted) == []
+    (world.root / "gone").rename(source)
+    if case.startswith("shared"):
+        whole = run_bounded(["git", "rev-list", "--objects", "--all"], cwd=source, env=world.env, capture_output=True)
+        run_bounded(["git", "cat-file", "--batch-check"], cwd=partial, env=world.env, capture_output=True,
+                    input=b"".join(line.split()[0] + b"\n" for line in whole.stdout.splitlines()))
+    assert ask(world, repo, PARTIAL) == wanted, "the engine that refused"
+    ended(world, repo)
+    assert ask(world, repo, PARTIAL) == wanted, "a new engine that keeps the index"
+
+
+@pytest.mark.parametrize("filtered", ["blob:none", "tree:0"])
+def test_what_the_clone_prints_while_it_fetches_is_dropped(world, filtered):
+    # refs: AC-draft-5017b5-1
+    source = hiding_fixture(world)
+    wanted = wanted_of(world, source)
+    repo = partial_clone(world, source, "partial", filtered)
+    env = git_first(world, KLEIO_SPOIL="1")
+    assert ask(world, repo, PARTIAL, env) == wanted
+    assert Path(env["KLEIO_MARK"]).read_text("utf-8").split(), "no object command ran in the clone: nothing was changed"
+
+
+# -- failures that a command only prints -------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("command", ["blame", "log", "ls-tree", "rev-list"])
+@pytest.mark.parametrize("line, refused", [
+    ("error: Could not read {id}", True), ("fatal: bad object {id}", True),
+    ("error: something is odd here", False), ("error: packfile .git/objects/pack/pack-{id}.pack cannot be accessed", False),
+    ("error: index file /a/b/pack-{id}.idx is too small", False), ("warning: {id} is odd", False)])
+def test_an_error_line_refuses_only_where_it_names_an_object(world, command, line, refused):
+    # refs: AC-draft-5017b5-1
+    repo = hiding_fixture(world)
+    wanted = ask(world, repo, (DEFAULT,))
+    forgotten(world, repo)
+    env = git_first(world, KLEIO_LINE=line.format(id=world.git(repo, "rev-parse", "HEAD")), KLEIO_ONLY=command)
+    found = ask(world, repo, (DEFAULT,), env)
+    assert Path(env["KLEIO_MARK"]).exists(), f"check asks no git {command} here: the line was never printed"
+    if refused:
+        assert egit(found[DEFAULT]), found
+    else:
+        assert found == wanted
+
+
+@pytest.mark.parametrize("lost", ["behind a citing line", "on the way to the base"])
+def test_a_commit_that_git_only_says_it_cannot_read_is_refused(world, lost):
+    # refs: AC-draft-5017b5-1
+    """`git blame` then exits 0, and `git merge-base` of 2.34.1 exits 1, as where there is no common ancestor."""
+    repo = on_a_topic(world)
+    objects = loose(world, repo / ".git")
+    path = {"behind a citing line": "docs/plan.md", "on the way to the base": "docs/bad.md"}[lost]
+    commit = world.git(repo, "log", "--format=%H", "--diff-filter=A", "main", "--", path)
+    if lost == "on the way to the base":
+        for at in range(3):
+            world.git(repo, "commit", "-q", "--no-verify", "--allow-empty", "-m", f"on {at}")
+        commit = world.git(repo, "rev-parse", "HEAD~1")
+        objects = loose(world, repo / ".git")
+    forgotten(world, repo)
+    objects[commit].unlink()
+    found = ask(world, repo, (("check", "--tree", "worktree"),))
+    error = egit(found[("check", "--tree", "worktree")])
+    assert error and commit in error["found"], found
+
+
+# -- a whole clone that git complains of ---------------------------------------------------------------------------
+
+
+def stale_alternate(world: World, repo: Path, where: str) -> None:
+    write_lf(repo / ".git/objects/info/alternates", f"{where}\n")
+
+
+def damaged_graph(world: World, repo: Path) -> None:
+    world.git(repo, "commit-graph", "write", "--reachable")
+    graph = repo / ".git/objects/info/commit-graph"
+    data = graph.read_bytes()
+    graph.unlink()
+    graph.write_bytes(b"XXXX" + data[4:])
+
+
+def second_pack(world: World, repo: Path) -> None:
+    """A second pack of the same objects, whose index a crash left empty."""
+    packs = repo / ".git/objects/pack"
+    listed = world.git(repo, "rev-list", "--objects", "--all").splitlines()[:3]
+    before = set(packs.glob("*.idx"))
+    run_bounded(["git", "pack-objects", "-q", str(packs / "pack")], cwd=repo, env=world.env, check=True, capture_output=True,
+                input="".join(line.split()[0] + "\n" for line in listed).encode())
+    (index,) = set(packs.glob("*.idx")) - before
+    emptied(index)
+
+
+HARMLESS = {"an absolute alternate": lambda world, repo: stale_alternate(world, repo, str(world.root / "gone/objects")),
+            "a relative alternate": lambda world, repo: stale_alternate(world, repo, "../../../gone/objects"),
+            "a damaged commit-graph": damaged_graph, "a second pack": second_pack}
+
+
+@pytest.mark.parametrize("what", list(HARMLESS))
+def test_a_whole_clone_that_git_complains_of_answers_as_before(world, what):
+    # refs: AC-draft-5017b5-1
+    repo = whole_clone(world, hiding_fixture(world), "whole")
+    wanted = ask(world, repo)
+    forgotten(world, repo)
+    HARMLESS[what](world, repo)
+    complained = run_bounded(["git", "log", "-1", "HEAD"], cwd=repo, env=world.env, capture_output=True).stderr
+    complained += run_bounded(["git", "cat-file", "-e", "0" * 39 + "1"], cwd=repo, env=world.env, capture_output=True).stderr
+    assert re.search(rb"^(error|warning):", complained, re.MULTILINE), f"git complains of nothing: {complained!r}"
+    assert ask(world, repo) == wanted
+
+
+# -- the `next:` repairs ---------------------------------------------------------------------------------------------
+
+
+def repairs(world: World, repo: Path, wanted: dict, asks, turns: int = 1, lent: str | None = None) -> list[str]:
+    """`asks` refused `E-GIT`, the printed `next:` run, at most `turns` times: the wanted answers follow, and the
+    clone's configuration is the same bytes. The commands run."""
+    config, ran = (repo / ".git/config").read_bytes(), []
+    for turn in range(turns + 1):
+        found = ask(world, repo, asks)
+        error = next((error for answer in found.values() if (error := egit(answer))), None)
+        if error is None:
+            break
+        assert turn < turns, f"still refused after {ran}: {error}"
+        ran += repaired(world, repo, error["next"], lent)
+    assert ran, f"nothing was refused: {found}"
+    assert found == wanted, ran
+    assert (repo / ".git/config").read_bytes() == config, f"the configuration changed by {ran}"
+    return ran
+
+
+OBJECTS = {"blob": "HEAD:docs/bad.md", "tree": "HEAD:docs", "commit": "HEAD~1"}
+
+
+@pytest.mark.parametrize("spelled", ["a path", "a URL"])
+@pytest.mark.parametrize("kind", list(OBJECTS))
+@pytest.mark.parametrize("clone", ["whole", "partial"])
+def test_the_next_line_brings_an_object_that_was_lost(world, clone, kind, spelled):
+    # refs: AC-draft-5017b5-1
+    """In the partial clone the remote was away when it was asked, and is back when the line is run."""
+    source = hiding_fixture(world)
+    wanted = ask(world, whole_clone(world, source, "healthy"), CHECKS)
+    if clone == "whole":
+        repo = whole_clone(world, source, "lossy")
+        path = loose(world, repo / ".git")[world.git(repo, "rev-parse", OBJECTS[kind])]
+        path.unlink()
+    else:
+        repo = partial_clone(world, source, "lossy", "tree:0" if kind != "blob" else "blob:none")
+        if kind == "commit":
+            loose(world, repo / ".git")[world.git(source, "rev-parse", OBJECTS[kind])].unlink()
+    world.git(repo, "remote", "set-url", "origin", str(source) if spelled == "a path" else source.as_uri())
+    asks = CHECKS
+    if clone == "partial" and kind != "commit":  # what the tip needs was fetched with the checkout: ask an older commit
+        asks = (("check", "--tree", "HEAD~2"),)
+        wanted = ask(world, world.root / "healthy", asks)
+    source.rename(world.root / "away")
+    refused = ask(world, repo, asks)
+    assert any(egit(answer) for answer in refused.values()), refused
+    (world.root / "away").rename(source)
+    error = next(error for answer in refused.values() if (error := egit(answer)))
+    ran = repaired(world, repo, error["next"])
+    assert any(" origin " in line for line in ran), ran
+    config = (repo / ".git/config").read_bytes()
+    assert ask(world, repo, asks) == wanted, ran
+    assert (repo / ".git/config").read_bytes() == config
+
+
+@pytest.mark.parametrize("case", ["shared", "no remote", "an empty file", "an empty file, a stale alternate",
+                                  "taken away, a stale alternate"])
+def test_the_next_line_repairs_a_clone_with_another_repository(world, case):
+    # refs: AC-draft-5017b5-1
+    source = hiding_fixture(world)
+    repo = whole_clone(world, source, "lossy")
+    lent, objects = None, loose(world, repo / ".git")
+    if case == "shared":
+        lender, repo = repo, world.root / "shared"
+        world.git(world.root, "clone", "-q", "--shared", str(lender), str(repo))
+        world.git(repo, "fetch", "-q", "origin", "+refs/tessera/*:refs/tessera/*")
+        world.clones.append(repo)
+        lent = str(source)
+    wanted = ask(world, repo, CHECKS)
+    forgotten(world, repo)
+    if case == "no remote":
+        world.git(repo, "remote", "remove", "origin")
+        world.git(repo, "config", "tessera.kleio", "kept")
+        lent = source.as_uri()
+        wanted = ask(world, repo, CHECKS)
+        forgotten(world, repo)
+    path = objects[world.git(repo, "rev-parse", "HEAD:docs/bad.md")]
+    emptied(path) if "empty" in case else path.unlink()
+    if "alternate" in case:
+        stale_alternate(world, repo, str(world.root / "nowhere/objects"))
+    repairs(world, repo, wanted, CHECKS, lent=lent)
+
+
+def damaged_pack(world: World, repo: Path) -> None:
+    (pack,) = (repo / ".git/objects/pack").glob("*.pack")
+    data = pack.read_bytes()
+    middle = len(data) // 2
+    pack.unlink()
+    pack.write_bytes(data[:middle] + bytes(byte ^ 0xFF for byte in data[middle:middle + 40]) + data[middle + 40:])
+
+
+def damaged_index(world: World, repo: Path) -> None:
+    (index,) = (repo / ".git/objects/pack").glob("*.idx")
+    emptied(index)
+
+
+def damaged_multi_pack_index(world: World, repo: Path) -> None:
+    world.git(repo, "multi-pack-index", "write")
+    midx = repo / ".git/objects/pack/multi-pack-index"
+    data = midx.read_bytes()
+    midx.unlink()
+    midx.write_bytes(data[:len(data) // 2] + bytes(len(data) - len(data) // 2))
+
+
+def lost_tree(world: World, repo: Path) -> None:
+    """The tree of a commit that `git log` and `git blame` walk: their failure names the commit."""
+    tree = world.git(repo, "rev-parse", "HEAD~2^{tree}")
+    loose(world, repo / ".git")[tree].unlink()
+
+
+PACKED = {"the only pack": damaged_pack, "the only pack's index": damaged_index,
+          "a multi-pack-index": damaged_multi_pack_index, "a tree lost, its commit named": lost_tree}
+
+
+@pytest.mark.parametrize("what", list(PACKED))
+def test_the_next_line_repairs_a_damaged_pack_or_a_tree_that_git_does_not_name(world, what):
+    # refs: AC-draft-5017b5-1
+    """Each `next:` names the next step; a damaged pack can lack many objects, and a line names one, so the lines
+    are followed until none is refused."""
+    source = hiding_fixture(world)
+    repo = whole_clone(world, source, "lossy")
+    world.git(repo, "repack", "-q", "-a", "-d")
+    wanted = ask(world, repo, CHECKS)
+    forgotten(world, repo)
+    PACKED[what](world, repo)
+    if what == "a multi-pack-index" and not any(egit(answer) for answer in ask(world, repo, CHECKS).values()):
+        assert ask(world, repo, CHECKS) == wanted, "git does without the damaged multi-pack-index"
+        return
+    repairs(world, repo, wanted, CHECKS, turns=80 if what == "the only pack" else 8)
+
+
+def test_the_next_line_repairs_a_scope_s_store(world):
+    # refs: AC-draft-5017b5-1
+    asked = (("check", "--fetched", "--tree", "default"),)
+    repo = scopes_fixture(world).priv
+    ok(world.tessr(repo, "system", "fetch"), "fetch")
+    store = repo / ".git/tessera/scopes/pub.git"
+    wanted = ask(world, repo, asked)
+    forgotten(world, repo)
+    cited = world.git(store, "ls-tree", "-r", "refs/tessera/tip", "docs/adr").splitlines()[0].split()[2]
+    loose(world, store)[cited].unlink()
+    assert repairs(world, repo, wanted, asked) == ["tessr system fetch"]

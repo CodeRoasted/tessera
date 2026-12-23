@@ -233,7 +233,7 @@ def test_an_unresolved_file_and_folder_of_one_name_stop_no_verdict(world, one_na
         assert refused(world, repo, tree) == SETTLED, tree
 
 
-def test_a_repository_with_no_commit_is_judged_and_asks_git_for_no_blame(world):
+def test_a_repository_with_no_commit_yet_starts_no_blame(world):
     # refs: AC-draft-81b0f7-1
     repo = world.repo("unborn")
     world.write_config(repo, FORMS_REGISTRIES, remote="")

@@ -388,9 +388,12 @@ def test_ac307_a_mint_whose_reader_fails_names_its_phase(world, fixture, tmp_pat
     mint = MINT
     findings = []
     phases = set()
-    for mode, k in [*(("die", k) for k in first_and_last(exchange_starts(world, clone, gitlog, mint))), *CASES]:
+    gitlog.case(None)  # each reader in turn: they are not closed in the order they start, and one alone is the mint's last
+    readers = len(Served(world, clone, gitlog, mint).batches)
+    cases = [("die", k, None) for k in first_and_last(exchange_starts(world, clone, gitlog, mint))]
+    for mode, k, only in [*cases, *((mode, k, None) for mode, k in CASES), *(("exit", 0, n) for n in range(1, readers + 1))]:
         before = granted(world, clone, gitlog)
-        gitlog.case(mode, k)
+        gitlog.case(mode, k, only)
         served = Served(world, clone, gitlog, mint)
         problems = case_findings(served, mode)
         error = json.loads(served.result.out).get("error", {}) if not problems else {}

@@ -1,0 +1,200 @@
+"""A ref that git cannot read, and a `HEAD` whose commit was lost, are `E-GIT`; a branch with no commit yet, a detached
+`HEAD` and a remote's `HEAD` that names a pruned branch are none of these (AC-draft-5017b5-1). Through the command line."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from support.hiding import hiding_fixture, whole_clone
+from support.identity import SPEC_DOC
+from support.lacking import CHECKS, ask, asked_of_the_door, egit, forgotten, git_first, loose, repaired, wrong
+from support.scopes import scopes_fixture
+from support.view import ok
+from support.world import FORMS_REGISTRIES, World, removed, write_lf
+
+STATUS = ("status",)
+WORKTREE, STAGED, DEFAULT = CHECKS
+FETCHED = ("check", "--fetched", "--tree", "default")
+
+
+def local(world: World) -> Path:
+    """In local mode, `HEAD` on a branch of its own, `main` the Default branch, each ref a file."""
+    repo = hiding_fixture(world)
+    world.git(repo, "checkout", "-q", "-b", "topic")
+    world.git(repo, "commit", "-q", "--allow-empty", "--no-verify", "-m", "of the topic")
+    return repo
+
+
+def remote(world: World) -> Path:
+    """In remote mode, the Default branch, the Ledgers and a Scope's tip as the last fetch left them."""
+    repo = scopes_fixture(world).priv
+    ok(world.tessr(repo, "system", "fetch"), "fetch")
+    world.git(repo, "checkout", "-q", "-b", "topic")
+    world.git(repo, "commit", "-q", "--allow-empty", "--no-verify", "-m", "of the topic")
+    return repo
+
+
+REFS = {"the branch of HEAD": (local, "refs/heads/topic", (WORKTREE, STAGED, STATUS)),
+        "the Default branch": (local, "refs/heads/main", (DEFAULT, STATUS)),
+        "a Ledger": (local, "refs/tessera/alloc/global", (WORKTREE, DEFAULT, STATUS)),
+        "the Default branch, fetched": (remote, "refs/remotes/origin/main", (DEFAULT, STATUS)),
+        "a Ledger, fetched": (remote, "refs/tessera/fetched/origin/adr", (WORKTREE, DEFAULT, STATUS)),
+        "a Scope's tip": (remote, "refs/tessera/tip", (FETCHED,))}
+"""Each ref, and the commands that read it."""
+
+
+@pytest.mark.parametrize("held", ["", "word\n"], ids=["empty", "a word"])
+@pytest.mark.parametrize("which", list(REFS))
+def test_a_ref_that_git_cannot_read_is_refused_and_its_next_line_repairs_it(world, which, held):
+    # refs: AC-draft-5017b5-1
+    build, ref, readers = REFS[which]
+    repo = build(world)
+    git_dir = repo / ".git/tessera/scopes/pub.git" if which == "a Scope's tip" else repo / ".git"
+    asks = tuple(dict.fromkeys((*readers, *CHECKS, STATUS)))
+    wanted = ask(world, repo, asks)
+    oid = world.git(git_dir, "rev-parse", ref)
+    config = (repo / ".git/config").read_bytes()
+    forgotten(world, repo)
+    file = git_dir / ref
+    file.parent.mkdir(parents=True, exist_ok=True)
+    write_lf(file, held)
+    found = ask(world, repo, asks)
+    passed = [" ".join(argv) for argv in readers if not egit(found[argv])]
+    assert passed == [], f"answered with {ref} unreadable: {[found[argv] for argv in readers if not egit(found[argv])]}"
+    assert wrong(found, wanted) == []
+    ran = repaired(world, repo, egit(found[readers[0]])["next"])
+    assert world.git(git_dir, "rev-parse", ref) == oid, ran
+    assert ask(world, repo, asks) == wanted, ran
+    assert (repo / ".git/config").read_bytes() == config
+
+
+HOOK = ("system", "pre-commit")
+
+
+def undeclared(world: World) -> Path:
+    """A clone whose `HEAD` holds the configuration file, removed from the index and from the working tree."""
+    repo = local(world)
+    world.git(repo, "rm", "-q", "-r", "--cached", ".tessera")
+    (repo / ".tessera/registries.toml").unlink()
+    return repo
+
+
+@pytest.mark.parametrize("lost", ["HEAD", "HEAD:.tessera"])
+def test_the_commit_hook_refuses_where_head_s_commit_or_its_configuration_s_tree_is_lost(world, lost):
+    # refs: AC-draft-5017b5-1
+    repo = undeclared(world)
+    healthy = world.tessr(repo, *HOOK)
+    assert "E-CONFIG" in healthy.out + healthy.err and healthy.code != 0, healthy
+    oid = world.git(repo, "rev-parse", lost)
+    forgotten(world, repo)
+    loose(world, repo / ".git")[oid].unlink()
+    found = world.tessr(repo, *HOOK)
+    assert found.code == 2 and "error[E-GIT]" in found.err + found.out, found
+
+
+def test_a_repository_with_no_commit_yet_is_no_broken_one(world):
+    # refs: AC-draft-5017b5-1
+    repo = world.repo("unborn")
+    world.write_config(repo, FORMS_REGISTRIES, remote="")
+    write_lf_into(repo, "docs/spec/SPEC-1.md", SPEC_DOC)
+    world.git(repo, "add", "-A")
+    found = ask(world, repo, (WORKTREE, STAGED))
+    assert [code for code, _ in found.values()] == [0, 0], found
+    bare = world.repo("undeclared")
+    write_lf(bare / "a.md", "# A\n")
+    world.git(bare, "add", "-A")
+    hook = world.tessr(bare, *HOOK)
+    assert "E-GIT" not in hook.out + hook.err, hook
+
+
+def write_lf_into(repo: Path, path: str, text: str) -> None:
+    (repo / path).parent.mkdir(parents=True, exist_ok=True)
+    write_lf(repo / path, text)
+
+
+def test_a_detached_head_answers_as_its_branch(world):
+    # refs: AC-draft-5017b5-1
+    repo = hiding_fixture(world)
+    wanted = ask(world, repo, CHECKS)
+    world.git(repo, "checkout", "-q", "--detach")
+    assert ask(world, repo, CHECKS) == wanted
+
+
+def test_a_remote_s_head_that_names_a_pruned_branch_answers_as_before(world):
+    # refs: AC-draft-5017b5-1
+    repo = whole_clone(world, hiding_fixture(world), "whole")
+    wanted = ask(world, repo, CHECKS)
+    forgotten(world, repo)
+    world.git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/pruned")
+    assert ask(world, repo, CHECKS) == wanted
+
+
+# -- parents, absent paths, the working tree's text ------------------------------------------------------------------
+
+
+def in_the_clone(env: dict[str, str]) -> list[str]:
+    mark = Path(env["KLEIO_MARK"])
+    return mark.read_text("utf-8").split() if mark.exists() else []
+
+
+@pytest.mark.parametrize("cut", [None, "shallow", "a graft"])
+def test_a_parent_that_is_cut_is_absent_and_one_that_was_lost_is_refused(world, cut):
+    # refs: AC-draft-5017b5-1
+    repo = hiding_fixture(world)
+    objects = loose(world, repo / ".git")
+    first, tip = world.git(repo, "rev-list", "--max-parents=0", "HEAD"), world.git(repo, "rev-parse", "HEAD")
+    parent = world.git(repo, "rev-parse", "HEAD~1")
+    env = git_first(world, KLEIO_SPOIL="1")
+    asks = [f"{tip}^", f"{tip}~1"]
+    if cut is None:
+        assert asked_of_the_door(world, repo, [f"{first}^", f"{first}~1", *asks], env) == [None, None, parent, parent]
+        assert in_the_clone(env) == []
+        objects[parent].unlink()
+        assert asked_of_the_door(world, repo, asks) == ["E-GIT", "E-GIT"]
+        return
+    write_lf(repo / (".git/shallow" if cut == "shallow" else ".git/info/grafts"), f"{tip}\n")
+    objects[parent].unlink()
+    assert asked_of_the_door(world, repo, asks, env) == [None, None]
+    assert in_the_clone(env) == []
+
+
+@pytest.mark.parametrize("clone", ["whole", "partial"])
+def test_an_absent_path_is_an_answer(world, clone):
+    # refs: AC-draft-5017b5-1
+    from citations.test_check_object_view import partial_clone
+
+    source = hiding_fixture(world)
+    world.git(source, "update-index", "--add", "--cacheinfo", f"160000,{'1' * 40},docs/part")
+    world.git(source, "commit", "-q", "--no-verify", "-m", "a submodule")
+    tip = world.git(source, "rev-parse", "HEAD")
+    repo = whole_clone(world, source, "whole") if clone == "whole" else partial_clone(world, source, "partial", "blob:none")
+    env = git_first(world, KLEIO_SPOIL="1")
+    paths = ["nowhere.md", "docs/nowhere/deep.md", "docs/bad.md/below", "docs/part", "docs/part/below", "docs/not\nthere.md"]
+    assert asked_of_the_door(world, repo, [f"{tip}:{path}" for path in paths], env) == [None] * len(paths)
+    assert in_the_clone(env) == []
+
+
+def test_the_working_tree_s_text_is_never_read_by_its_id(world):
+    # refs: AC-draft-5017b5-1
+    """With `core.autocrlf=true`, an untracked file and an edited one have ids that no store holds."""
+    repo = hiding_fixture(world)
+    world.git(repo, "config", "core.autocrlf", "true")
+    (repo / "docs/new.md").write_bytes(b"# New\r\n\r\nSee SPEC-1.97.\r\n")
+    (repo / "docs/plan.md").write_bytes((repo / "docs/plan.md").read_bytes().replace(b"\n", b"\r\n") + b"SPEC-1.96.\r\n")
+    env = git_first(world, KLEIO_SPOIL="1")
+    code, out = ask(world, repo, (WORKTREE,), env)[WORKTREE]
+    assert code == 1 and "SPEC-1.96" in out and "E-GIT" not in out, out
+    assert in_the_clone(env) == []
+
+
+def test_a_merge_head_that_names_a_lost_commit_is_refused(world):
+    # refs: AC-draft-5017b5-1
+    repo = local(world)
+    write_lf(repo / ".git/MERGE_HEAD", "1" * 40 + "\n")
+    error = egit(ask(world, repo, (WORKTREE,))[WORKTREE])
+    assert error and "1" * 40 in error["found"], error
+    (repo / ".git/MERGE_HEAD").unlink()
+    removed(repo / ".git/tessera/index")
+    assert not egit(ask(world, repo, (WORKTREE,))[WORKTREE])
