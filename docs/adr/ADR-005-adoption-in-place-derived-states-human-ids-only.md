@@ -590,7 +590,8 @@ guessing which file a vanished one became.
   registry memos: tessr relink NOTE-3 docs/memos/q3.md`.
 - **A plan annotates what only a fetch can decide** (AC-219). `adopt --plan` reads the ledgers as last fetched and
   never fetches; a candidate stating a number above its Ledger view's counter is planned `may adopt`, exit 0, with the
-  fetch that refreshes the view, and the apply, which fetches first, decides.
+  fetch that refreshes the view, and the apply, which fetches first, decides. A place that another clone took since the
+  last fetch is not in that view: the plan reads `would adopt`, and the apply is refused `E-ADOPT-KNOWN` (ADR-2.2).
 - **Validators never write the user's files** (amended on 2026-11-14): `setup validate`, `check`, `status`, `resolve`, `brief`, every
   `--plan` and the Derived index write no file of the working tree, no git index, no Ledger and no branch. A fetch one
   of them makes moves only the clone's view of the remote: its fetched refs, the default branch's remote-tracking ref

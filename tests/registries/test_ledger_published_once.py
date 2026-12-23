@@ -1,0 +1,120 @@
+"""What a clone that left Local mode still holds never stands for a word, and what ended its ledgers follows them (ADR-2.2,
+*No Ledger starts without a person's word* and *A grant counts from the greatest counter on record*): its own Ledger ref,
+published long ago, is no Ledger that waits, and the floors and the clear's witness go to the remote with the ledgers."""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+from registries.test_ledger_landed import ADR, CONFIG, REGISTRIES, configured, mint, write_lf
+from support.question import answered, at_a_console
+from support.view import ok
+
+FLOOR, CLEARED = "refs/tessera/floor/DOC", "refs/tessera/cleared"
+
+
+def local(world, name: str, *titles: str) -> Path:
+    """A repository in Local mode whose first title is committed on `main` and whose others never land."""
+    repo = world.repo(name)
+    world.write_config(repo, REGISTRIES, "")
+    world.commit_all(repo, "configuration")
+    ok(answered(world, repo, "setup", "converge"), "the first ledgers")
+    first = mint(world, repo, titles[0])
+    world.commit_all(repo, "the first document")
+    assert first + mint(world, repo, *titles[1:]) == [f"DOC-{n + 1}" for n in range(len(titles))]
+    for path in (repo / "docs/adr").glob("*.md"):
+        if not path.name.startswith("001-"):
+            path.unlink()
+    return repo
+
+
+def given_a_remote(world, repo: Path, remote: Path) -> None:
+    """The configuration of `repo` declares every Registry again and names `remote`; landed there."""
+    world.git(repo, "remote", "add", "origin", str(remote))
+    world.write_config(repo, REGISTRIES)
+    world.commit_all(repo, "a remote")
+    world.git(repo, "push", "-q", "origin", "main")
+    world.git(repo, "remote", "set-head", "origin", "--auto")
+
+
+def ended(world, repo: Path, end: str) -> None:
+    """The Ledger of `adr` ended in Local mode by `end`, which records its counter; a purge's document is removed too,
+    since a file that states a number at or below a floor is refused (`E-ADOPT-FLOOR`)."""
+    if end == "a clear":
+        for _ in range(2):
+            plan = ok(world.tessr(repo, "setup", "clear", "--plan", "--json"), "clear plan").json()
+            ok(world.tessr(repo, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]), "clear")
+            if world.git(repo, "status", "--porcelain"):
+                world.commit_all(repo, "Clear Tessera")
+        return
+    table = REGISTRIES[REGISTRIES.index("[registries.adr]"):REGISTRIES.index("[registries.notes]")]
+    write_lf(repo / CONFIG, configured(repo, table, "")[CONFIG])
+    (repo / "docs/adr/001-one.md").unlink()
+    world.commit_all(repo, "adr is removed")
+    plan = ok(world.tessr(repo, "ledger", "purge", "adr", "--plan", "--json"), "purge plan").json()
+    ok(world.tessr(repo, "ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"]), "purge")
+
+
+@pytest.mark.parametrize("act", ["mint", "converge", "answered no"])
+def test_a_ledger_published_once_is_not_put_back_without_a_word(world, act):
+    # refs: AC-draft-ac9003-1
+    """DOC-1 is given in Local mode and published, DOC-2 is given by another clone, then the remote loses the Ledger."""
+    repo = local(world, "first", "One")
+    remote = world.bare("shared.git", started=False)
+    given_a_remote(world, repo, remote)
+    ok(world.tessr(repo, "setup", "converge"), "the publication")
+    other = world.clone(remote, "other")
+    assert mint(world, other, "Two") == ["DOC-2"]
+    world.git(remote, "update-ref", "-d", ADR)
+    before = world.git(repo, "status", "--porcelain", "--untracked-files=all")
+    if act == "mint":
+        said = world.tessr(repo, "mint", "adr", "Three")
+    elif act == "converge":
+        said = world.tessr(repo, "setup", "converge")
+    else:
+        said = at_a_console(world, repo, "setup", "converge", typed="n\n")
+        assert "Put it back as this clone saw it?" in said.err + said.out, said.err + said.out
+    assert ADR not in world.remote_refs(remote), f"put back with no word: {said.out}{said.err}"
+    assert said.code == 1 and "E-ALLOC-REGRESSION" in said.err + said.out, said.err + said.out
+    assert world.git(repo, "status", "--porcelain", "--untracked-files=all") == before, "a file was written"
+
+
+@pytest.mark.parametrize("starts", ["the same clone", "a fresh clone"])
+@pytest.mark.parametrize("end", ["a purge", "a clear"])
+def test_what_ended_a_ledger_in_local_mode_counts_on_the_remote_it_is_given(world, end, starts):
+    # refs: AC-draft-32b49e-1
+    """DOC-2 was given in Local mode and never landed; the Ledger ended at counter 2, then a remote was declared."""
+    repo = local(world, "first", "One", "Two")
+    ended(world, repo, end)
+    remote = world.bare("shared.git", started=False)
+    given_a_remote(world, repo, remote)
+    if starts == "the same clone":
+        ok(answered(world, repo, "setup", "converge"), "the publication, and the word")
+        writer = repo
+    else:
+        at_a_console(world, repo, "setup", "converge", typed="n\n")
+        writer = world.clone(remote, "fresh")
+        ok(answered(world, writer, "setup", "converge"), "the word")
+    held = world.remote_refs(remote)
+    assert mint(world, writer, "Three") == ["DOC-3"], held
+    assert (FLOOR if end == "a purge" else CLEARED) in held, held
+    assert mint(world, world.clone(remote, "last"), "Four") == ["DOC-4"]
+
+
+@pytest.mark.parametrize("already, stands", [(1, 2), (3, 3)], ids=["below", "above"])
+def test_the_greatest_floor_stands_where_the_remote_holds_one(world, already, stands):
+    # refs: AC-draft-32b49e-1
+    """The remote holds the floor of another repository's purge, at counter `already`; this clone's own stands at 2."""
+    elsewhere = local(world, "elsewhere", *["One", "Two", "Three"][:already])
+    ended(world, elsewhere, "a purge")
+    repo = local(world, "first", "One", "Two")
+    ended(world, repo, "a purge")
+    remote = world.bare("shared.git", started=False)
+    world.git(elsewhere, "push", "-q", str(remote), f"{FLOOR}:{FLOOR}")
+    assert world.git(remote, "cat-file", "-p", f"{FLOOR}:counter") == str(already), "the premise"
+    given_a_remote(world, repo, remote)
+    ok(answered(world, repo, "setup", "converge"), "the publication, and the word")
+    assert re.match(r"\d+", world.git(remote, "cat-file", "-p", f"{FLOOR}:counter"))[0] == str(stands)
+    assert mint(world, repo, "Next") == [f"DOC-{stands + 1}"]

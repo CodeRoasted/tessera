@@ -421,7 +421,8 @@ refs under `refs/tessera/reset/` are W3. The apply is one ref transaction: the L
 plan read, and the reset ref is created only if it does not exist. The plan labels its first parent `ledger head`.
 
 A Ledger reset before you add a remote is published as it is, its reset refs included, by the first `tessr setup
-converge` after the remote is declared (UG-17.4).
+converge` after the remote is declared (UG-17.4). The floors and the clear's witness that Local mode wrote are
+published with it.
 
 ### 12.1. How the publish is judged
 

@@ -101,6 +101,20 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   commits. `setup converge` never pushes a missing reset name on its own: the `next` gives the `git push`
   that does. Reset refs are listed by epoch, as a number, and the plan's `--include` commits come
   greatest ref first.
+- **Publishing the floors and the witness that Local mode wrote** (AC-draft-32b49e-1). Every floor of the clone and its
+  `refs/tessera/cleared` are published in the same push as the ledgers that wait and their reset refs. Where no Ledger
+  waits, they have a push of their own. No Ledger is started, and no number given, before the read-back shows them.
+  - **Where the remote holds one already**, the greatest counter of each prefix stands. The commit pushed is a child
+    of the remote's, without force, as a second purge or a second clear writes it. A floor takes the greater counter
+    and the `purged` lines of both. A witness takes the deleted refs of both, the newer start, and for each prefix the
+    greater counter with the newer commit. Where the remote's already holds all of it, nothing is pushed.
+  - **Once the read-back shows them**, the clone's own floors and witness are deleted: the remote's are the record,
+    and a later clear there would otherwise be undone by the next convergence.
+  - **It asks nothing**, since a floor starts no numbers: it can only pass over some. A convergence prints `published
+    floor DEC at 2` and `published the clear's witness`, its plan `would publish` each. A remote's ref that moved
+    meanwhile is `E-ALLOC-PUBLISH`, as for a Ledger.
+  - **What breaks if this is wrong.** In Local mode, `DEC-1` and `DEC-2` were given and the Ledger purged. A remote
+    was declared, and `dec` started there with nothing to say that two numbers were taken, so `DEC-2` was given again.
 - **`tessr ledger purge <registry>`** (RUL-103) cleans an **undeclared**
   Registry's history so a human never edits refs by hand: it deletes `refs/tessera/alloc/<registry>`
   and every `refs/tessera/reset/<registry>/*`, and, when the Ledger granted a number, writes a **floor**
