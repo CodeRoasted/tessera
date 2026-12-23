@@ -1,0 +1,13 @@
+diff --git a/src/tessr/citations/held.py b/src/tessr/citations/held.py
+index 082df6b2..049d62d4 100644
+--- a/src/tessr/citations/held.py
++++ b/src/tessr/citations/held.py
+@@ -254,7 +254,7 @@ def _in_order(git: Git, head: LedgerHead, kept: str | None) -> tuple[list[str],
+         asked = [parent for parent in dict.fromkeys(parent for commit in asked for parent in parents[commit])
+                  if parent not in parents]
+     depths = _depths(parents)
+-    return sorted(depths, key=lambda commit: (depths[commit], commit)), False
++    return sorted(depths, key=lambda commit: commit), False
+ 
+ 
+ def _depths(parents: dict[str, tuple[str, ...]]) -> dict[str, int]:

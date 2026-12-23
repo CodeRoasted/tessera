@@ -1,0 +1,2 @@
+for k,f in S.items():
+    if not only or k in only: print("######",k,":",f.__doc__,f"[{b}]"); f()

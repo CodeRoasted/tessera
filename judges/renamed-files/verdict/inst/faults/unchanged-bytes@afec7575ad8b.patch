@@ -1,0 +1,13 @@
+diff --git a/src/tessr/citations/held.py b/src/tessr/citations/held.py
+index 082df6b2..40c34cdd 100644
+--- a/src/tessr/citations/held.py
++++ b/src/tessr/citations/held.py
+@@ -61,7 +61,7 @@ class Text:
+ 
+ 
+ def unchanged(data: bytes) -> str:
+-    return hashlib.sha256(canonical_body(data).rstrip(b" \t\n")).hexdigest()
++    return hashlib.sha256(data).hexdigest()
+ 
+ 
+ class Held:

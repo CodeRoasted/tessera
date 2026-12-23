@@ -1,0 +1,13 @@
+diff --git a/src/tessr/citations/held.py b/src/tessr/citations/held.py
+index 082df6b2..73abb0bf 100644
+--- a/src/tessr/citations/held.py
++++ b/src/tessr/citations/held.py
+@@ -160,7 +160,7 @@ class Held:
+         never changes a document found."""
+         if number in self.stated:
+             return self.stated[number]
+-        for locator, blob in records:
++        for locator, blob in tuple(records)[-1:]:
+             same = self._by_blob.get(blob, ())
+             if same:
+                 return locator if locator in same else same[0]

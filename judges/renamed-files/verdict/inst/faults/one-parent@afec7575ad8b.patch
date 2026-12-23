@@ -1,0 +1,11 @@
+diff --git a/src/tessr/citations/held.py b/src/tessr/citations/held.py
+index 082df6b2..cd896b10 100644
+--- a/src/tessr/citations/held.py
++++ b/src/tessr/citations/held.py
+@@ -289,5 +289,5 @@ def _parents(git: Git, head: LedgerHead, commits: list[str]) -> dict[str, tuple[
+                        "run git fsck in this clone to see what it lacks")
+         header = found[2].split(b"\n\n", 1)[0]
+         out[commit] = tuple(line[len(b"parent "):].decode("ascii") for line in header.split(b"\n")
+-                            if line.startswith(b"parent "))
++                            if line.startswith(b"parent "))[:1]
+     return out

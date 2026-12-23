@@ -1,0 +1,13 @@
+diff --git a/src/tessr/citations/held.py b/src/tessr/citations/held.py
+index 082df6b2..ebf6437a 100644
+--- a/src/tessr/citations/held.py
++++ b/src/tessr/citations/held.py
+@@ -171,8 +171,6 @@ class Held:
+     def adopted(self, number: int | None, place: str) -> str | None:
+         """The locator of the document a drafted adoption was here, as its grant would find it: the one that alone states
+         the `number` it states, else the one at its `place`, the text it would record being asked before (`unchanged`)."""
+-        if number in self.stated:
+-            return self.stated[number]
+         return place if place in self._places else None
+ 
+     def sizes(self, locators: Iterable[str]) -> dict[str, Sizes]:
