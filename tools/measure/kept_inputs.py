@@ -1,6 +1,6 @@
 """Changes each thing an answer reads, under a warm engine, and compares its answers with a cold engine's.
 
-    python3 tools/measure/kept_inputs.py [--src <tessr/src>] [--only <text>] [--list] [--shown]
+    python3 tools/measure/kept_inputs.py [--src <tessr/src>] [--only <text>] [--part K/N] [--list] [--shown]
 
 An engine may keep in memory, or in its Derived index, only what it can tell has changed (ADR-15.2.2, ADR-25.2.10). The
 danger is a forgotten input: a file, a ref, a setting or a program that an answer reads and that nothing watches. This
@@ -606,6 +606,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--src", type=Path, default=Path(__file__).resolve().parents[2] / "src")
     parser.add_argument("--only", default="", help="the inputs whose name holds this text")
+    parser.add_argument("--part", default="1/1", help="K/N: every N-th input, from the K-th")
     parser.add_argument("--list", action="store_true", help="name the inputs and try none")
     parser.add_argument("--shown", action="store_true", help="print each answer that differs")
     parser.add_argument("--scratch", type=Path, help="where to make the throwaway directory")
@@ -614,7 +615,8 @@ def main() -> int:
     if args.ask is not None:
         print(json.dumps(asked(args.ask)))
         return 0
-    chosen = [item for item in INPUTS if args.only in item.name]
+    part, parts = map(int, args.part.split("/"))
+    chosen = [item for item in INPUTS if args.only in item.name][part - 1::parts]
     if args.list:
         print("\n".join(item.name for item in chosen))
         return 0
@@ -634,7 +636,7 @@ def main() -> int:
             kept, line, shown = tried(item, template, root, args.src.resolve())
             wrong += not kept
             print(line, flush=True)
-            if args.shown:
+            if args.shown and shown:
                 print("\n".join(shown), flush=True)
     print(f"{len(chosen)} inputs tried, {wrong} wrong")
     return 1 if wrong else 0
