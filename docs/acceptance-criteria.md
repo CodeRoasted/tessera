@@ -15312,15 +15312,19 @@ On a fixture with a remote, its ledgers fetched, every file tracked, `tessr chec
   `notes.md` closed in its place, `check`, `brief DEC-1` and `find dec x` do the same at `notes.md`. In both cases
   `resolve DEC-1` and `check --tree staged` answer as before. With `.tessera/registries.toml` closed in its place, then
   a tracked `.tessera/moves`, `check`, `brief DEC-1` and `resolve DEC-1` each exit 1 with one error, `E-CONFIG-SOURCE`
-  located at that file, with the same `found` and a `next:` that names it. Once the file is opened, every answer has its
-  first bytes again. It fails if one of the refused commands prints a brief, a result or a verdict, if the error names
-  no file, if a closed file of `.tessera/` gives `E-GIT`, or if an error is `E-ENGINE-INTERNAL`.
+  located at that file, with the same `found` and the `next:` `let this account read <file>, then run the command
+  again`, `<file>` being its path. Once the file is opened, every answer has its first bytes again. It fails if one of
+  the refused commands prints a brief, a result or a verdict, if the error names no file, if a closed file of
+  `.tessera/` gives `E-GIT` or a `next:` that restores the file, or if an error is `E-ENGINE-INTERNAL`.
 - **A file name that is not UTF-8.** On Linux, a tracked file is named `caf`, the byte `E9`, then `.md`. When it holds
   `See DEC-7.`, `tessr check` exits 1 with one error, `E-FORM-PORTABLE` located at `caf\udce9.md`, its `found` `a name
   that is not UTF-8` and its `next:` ending `git mv <file> <portable name>`; with `--json`, it is one JSON object. When
   the file holds `See DEC-1.`, `brief DEC-1`, whose answer would name it as a Citer, is refused with the same error, and
-  `check` and `brief DEC-2` exit 0. The client sends each request once. It fails if a request is sent again, if the
-  error is `E-ENGINE-INTERNAL`, or if an answer that names no such file is refused.
+  `check` and `brief DEC-2` exit 0. When a file of that name, which states no number, is an unadopted document of
+  `docs/dec`, `tessr adopt docs/dec` and the same with `--plan` are refused with the same error, located at
+  `docs/dec/caf\udce9.md`, and grant no number. The client sends each request once. It fails if a request is sent
+  again, if the error is `E-ENGINE-INTERNAL` or `E-ENGINE-LOST`, if the Ledger of `dec` changes, or if an answer that
+  names no such file is refused.
 - **An internal failure.** A fault is injected in a function 20 calls below the request's handler, in a read, while a
   side effect runs and after it completed (AC-14.b). It raises an exception caused by another of another type, and the
   text of each holds a random marker of its own. Each request adds one record to `engine.log`: its method, the path of
