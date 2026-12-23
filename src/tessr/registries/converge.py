@@ -547,13 +547,15 @@ def taken_over(state: DesiredState, key: str, head: ledger.LedgerHead) -> str | 
     return "[global]" if key not in state.registries else f"[registries.{key}]"
 
 
-def removal_next(key: str, head: ledger.LedgerHead, active: str) -> str:
+def removal_next(key: str, head: ledger.LedgerHead, active: str, taker: str | None = None) -> str:
     """The `next:` of a Registry whose declaration is removed while its Ledger holds the active Entry `active`
     (ADR-23.2.6, `E-CONVERGE-REMOVED`): the declaration restored, which keeps every Entry; else the rows ended first,
     on a branch that still declares the Registry, landed and recorded before the removal, since a drafted line names
-    no Registry the removing tree declares (ADR-34.2.9) and the gate reads the shared Ledger."""
+    no Registry the removing tree declares (ADR-34.2.9) and the gate reads the shared Ledger. Where `taker`, a table,
+    was given the key (`taken_over`), the restore gives it another."""
     table = declaring_table(key, head)
-    return (f"restore {table} in {REGISTRIES_FILE}, which keeps {active}; to remove {key} instead, first end each "
+    freed = f", and give {taker} another key" if taker is not None else ""
+    return (f"restore {table} in {REGISTRIES_FILE}, which keeps {active}{freed}; to remove {key} instead, first end each "
             f"active Entry on a branch that still declares it: tessr retire {active} --force; land that branch, then "
             f"record it: tessr sync; once it is recorded, remove {table}")
 
@@ -733,7 +735,7 @@ def check_unaccepted(git: Git, state: DesiredState, registry: str, commit: str) 
         raise fail("E-CONVERGE-REMOVED", ref, "an undeclared registry still holds an active row",
                    f"{table} declared, or every row retired",
                    f"{', '.join(names)} active" + (f", and the key {registry} given to {taker}" if taker else ""),
-                   (f"give {taker} another key; then " if taker else "") + removal_next(registry, head, names[0]))
+                   removal_next(registry, head, names[0], taker))
     if withdrawal(git, head) == UNACCEPTED:
         raise fail("E-CONVERGE-REMOVED", ref,
                    "an undeclared registry's ledger records no prefix, so no longer declaring it could not guard it",
