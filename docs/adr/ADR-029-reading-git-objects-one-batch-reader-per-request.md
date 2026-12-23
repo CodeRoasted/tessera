@@ -278,8 +278,8 @@ remote, and a scope's URL was checked only for being non-empty.
   `E-CONFIG-SCHEMA` at its key (ADR-33.2.3).
 - **A `next:` line carries only values written as one word** (ADR-26.2.24.14). A remote's name and a scope's URL that
   passed this section's checks are still values, quoted as any other: a valid ref component may hold `;` or `$`. A
-  refused value is written only in the refusal's `found`, as a JSON string, so a control character in it is written
-  escaped.
+  refused value is written only in the refusal's `found`, between double quotes, each character that is not printable
+  written as its escape, so a control character in it reaches no terminal.
 - **A remote the clone lists and cannot name is skipped.** Where a command reads every remote the clone lists, as the
   search of the other remotes for a Ledger, a clear's default branches and the commit hook's reading of a clone made
   empty do, a name that fails the first check is read as if the clone did not have it, and the engine's log records

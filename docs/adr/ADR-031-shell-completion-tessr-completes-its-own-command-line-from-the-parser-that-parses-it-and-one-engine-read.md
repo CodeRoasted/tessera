@@ -92,8 +92,8 @@ Two subcommands of `system`, which holds what a program runs (ADR-26.2.6): here 
   nothing more: it is a function of the build.
 - **A candidate line** is the candidate, a tab, `word` or `stem`, a tab, and its description, which may be empty.
   A `word` is a whole operand, after which the shell puts a space; a `stem` is the start of one (`ADR-`, `ADR-26.`,
-  `AC-1` standing for more than it shows, section 2.6), after which it puts none. A tab, a line break and every
-  other character that acts on a terminal (ADR-26.2.15) is written as one space in a description.
+  `AC-1` standing for more than it shows, section 2.6), after which it puts none. A tab, a line break or any other
+  control character in a description is written as one space.
 - **A stem that can be the only candidate ends in `-` or `.`** (`ADR-`, `ADR-6.`): a continuation (section 2.6) is
   never alone, so a shell that decides the space by the last character inserts none after a stem.
 - **A script treats a first line it does not know as no answer**, so a later mode never prints garbage in an earlier

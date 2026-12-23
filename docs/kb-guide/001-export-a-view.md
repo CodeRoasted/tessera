@@ -81,6 +81,8 @@ citations per Scope, and any residue (section 6.7). It reads any tree, the worki
 and writes nothing. Run it before the first export of a view, and after you change its policy. `--json` prints the
 same plan as one JSON object.
 
+Before you publish a file, read section 4.1: it says what no policy hides.
+
 The export itself reads a commit, `--tree default` unless you name another, under your clone's Ledgers as last
 fetched, and writes `<view>.kb.zip` unless `--out` names another file. It prints what it wrote: the file and its
 SHA-256, the commit, the view's policies and the counts of nodes, citations and bytes of text.
@@ -99,6 +101,32 @@ are listed up to the first withheld one. `dangling` decides what the file does w
 
 A withheld section is cut from its Entry's text, its heading included, and replaced by one `[withheld]` line, whatever
 the policy.
+
+### 4.1. Before you publish: what the file still tells
+
+A published file cannot be called back, and no policy hides everything about what a view withholds. Whatever
+`dangling` says, the file can still tell:
+
+- **What you say in your own words.** The export never reads for meaning. If a shown Entry says "the company we are
+  about to buy", those words are in the file.
+- **What another team withholds.** The export knows what your view withholds, and nothing of theirs. If your text
+  gives the path or the URL of a file in their repository, it stays as you wrote it, even when their own view withholds
+  that file. When someone merges your file with theirs (KBG-2), the merged file holds what they refused to publish. Ask
+  them before you publish such a link.
+- **Whether a guess is right.** For each text you cite in a repository that `open` names, your file holds a Digest of
+  the whole text, taken before that team's view cuts it. Someone who guesses the text, or a name the team replaced with
+  `[withheld]`, can check the guess against the Digest. A short text is guessed in a few tries. Open a Scope only if
+  that team accepts this.
+- **That something is missing.** A gap between two numbers, each `[withheld]`, and a mark in the file that says that the
+  view withholds something.
+- **Which repository it comes from.** Its fingerprint and the commit are in every file, so two files of one repository
+  can be matched.
+
+Under `remove` and `allow`, an Address and a name you wrote stay readable, and under `allow` each withheld Entry you
+cite shows its title.
+
+Read the file before you send it: `tessr kb text <file>` prints its index and its whole text. The plan and the
+refusals name what the view withholds, so do not run an export in a job whose log is public.
 
 ## 5. Citations of other repositories
 

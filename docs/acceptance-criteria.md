@@ -6855,7 +6855,7 @@ Under a pseudo-terminal for both streams, `NO_COLOR` unset, `TERM=xterm-256color
   prints the fixed help text, byte for byte;
 - no escape byte is printed under `NO_COLOR=1`, `TERM=dumb`, `--color=never`, `--json`, either stream a pipe or a
   file for that stream, by `tessr system hint --hook`, `tessr system lsp` or `tessr system mcp`; `--color=always`
-  colours as the pseudo-terminal run does; an escape byte that a document holds is no exception (AC-draft-dce5e6-2);
+  colours as the pseudo-terminal run does;
 - `tessr system pre-commit`, its refusals included, prints its output coloured as `check` colours the same lines when
   both its streams are pseudo-terminals, and with either stream a pipe or a file prints no escape byte, the bytes it
   printed before it coloured anything;
@@ -7556,8 +7556,10 @@ at the commit:
   reference definition's line is gone with its line ending, and its use is `[plan][plan]`; no line of
   `citations.jsonl` has `to` `ADR-2`; `ADR-3`'s `superseded_by` is cut before `ADR-2`; the word `Vault` stays and its
   citation is gone;
-- **`allow`**: `ADR-1`'s text equals the commit's; `citations.jsonl` keeps every citation to `ADR-2` and `WORD-2`, and
-  `nodes.jsonl` holds a card for each, with `address`, `title`, `registry`, `state`, and `path`, `lines`, `bytes` and
+- **`allow`**: `ADR-1`'s text is the one `remove` serves; `citations.jsonl` keeps every `address` and `name` citation to
+  `ADR-2`, `JOB-2` and `WORD-2`, and no `link` to `ADR-2`; a link to a file that is no Entry's document stays as
+  written and keeps its line; `nodes.jsonl` holds a card for each target kept, and for none that a link alone names,
+  with `address`, `title`, `registry`, `state`, and `path`, `lines`, `bytes` and
   `text_bytes` null or 0, and no section of either;
 - **`redact`**: each `ADR-2` and `JOB-2` Citation token is `[withheld]`, and so is the whole inline link; an image of a
   withheld file is `[withheld]` too, its alternative text included; the reference definition is cut as under `remove`;
@@ -13896,7 +13898,8 @@ withheld) and a view `all` (`include = ["*"]`):
 - **one title**: a link to `ADR-2`'s file in the title of a shown Entry, written with `#`, over a line of `=` or in
   front matter, is cut alike from the title of its node, of each Entry of equal title that lists it, of each retired
   Entry it succeeds, from the index of `README.md` and from the line above its text; in the title of `ADR-3`, a retired
-  card, `block` lists it, and `remove` and `redact` cut it;
+  card, `block` lists it, and `remove`, `allow` and `redact` cut it; under `allow`, so is a link to another withheld
+  file in the title of the card of `ADR-2`;
 - **a withheld length**: two trees that differ by the length of a withheld section above a shown one, or of a withheld
   row above a shown row of its file, give equal files under every policy; `find` over each answers the same hits in
   the same order, their `lines` `null`;
@@ -13920,7 +13923,7 @@ withheld) and a view `all` (`include = ["*"]`):
   own `README.md`, an `href` to its own folder and a link to the repository's `README.md` export; in `ADR-1`, a link
   `[x](../ADR-2-secret/)`, a link `[x](../ADR-2-secret/README.md#y)` and a link to
   `https://example.org/acme/app/blob/main/docs/adr/ADR-2-secret/README.md` each refuse the export `E-KB-RESIDUE`, naming
-  the file, the line and the words found, and `[x](../OLD-ADR-2-secret/)` does not.
+  the file, the line and `docs/adr/ADR-2-secret`'s own name, and `[x](../OLD-ADR-2-secret/)` does not.
 
 ## AC-570 — An import refuses a file that requires what it does not understand, and an exporter writes no key it does not know
 
@@ -15298,62 +15301,64 @@ The property AC-569 states, over what cites nothing. On two committed trees of a
 the withheld things alone, each form below written at each place below gives equal files or an export refused
 `E-KB-RESIDUE`.
 
+- **The rule is computed twice.** The test holds a computation of its own, with no import of the product: a string
+  decoded, read three times (as decoded; its markup out; its markup out and a space for each HTML tag), and cut into
+  words. Over every string of the generated repository, the places the export refuses are the places it finds.
 - **Under every policy, a path.** The withheld file `docs/priv/001-acquire-initech.md` written as its last name, as a
-  relative path, as the end of an `https` URL, with a percent-escape or a character reference in it, or in another
-  case; and `001-acquire-initech` with no extension, as a site's URL ends. As a link, a bare URL, an autolink, a
-  `srcset`, a `data-` attribute, or a word of prose.
+  relative path, as the end of an `https` URL, with a percent-escape or a character reference in it, encoded twice,
+  between backslashes, `docs\priv\001-acquire-initech.md`, or in another case; and `001-acquire-initech` with no
+  extension, as a site's URL ends. As a link, a bare URL, an autolink, a `srcset`, a `data-` attribute, or a word of
+  prose.
 - **At every place**: a paragraph, a title in each of its forms, a table's cell and its header, a list, a quote, a
   field, front matter, an HTML comment, an HTML block, a code span, a fence, a retirement's reason under
-  `history = true`, a text under `history = true` whose file the tree no longer holds, and the configuration's
-  description of a shown Registry.
+  `history = true`, a text under `history = true` whose file the tree no longer holds, the title of a card, and a
+  shown Registry's title.
 - **A withheld file that is gone or moved**: the path its Ledger row records is read for as its path in the tree is,
-  whether the withheld Entry is removed, retired or followed.
-- **Under `redact`, a word too**: the withheld Address, padded or not; the withheld name `Falcon Wing`, and a name it
-  had and has no more; the title `Acquire Initech` and its slug `acquire-initech`. Each as written, and as
-  `Falcon *Wing*`, `Falcon <b>Wing</b>`, `Falcon&#32;Wing`, over two lines, over two lines of a quote, and in code over
-  two lines.
+  whether the withheld Entry is removed, retired or followed; and under `redact`, the title of a withheld Entry the
+  tree no longer holds is its last text's.
+- **Under `redact`, a word too**: the withheld Address, padded or not and in any case; the withheld name `Falcon Wing`,
+  and a name it had and has no more; the title `Acquire Initech` and its slug `acquire-initech`. Each as written, and
+  as `Falcon *Wing*`, `Fal**con** Wing`, `Falcon <b>Wing</b>`, `Falcon<br>Wing`, `Falcon [Wing](https://example.org)`,
+  `[Falcon](https://example.org) Wing`, `[Falcon][r] Wing`, `Falcon&#32;Wing`, `PRIV-<b>1</b>`, over two lines, over two
+  lines of a quote, and in code over two lines.
 - **Under `block`**, an Address or a name in a table's header or in a reason is refused, as no Citation is listed there.
-- **Under `allow`**, a link to a withheld file exports as written, and the same path as a bare URL is refused.
-- **The refusal names the place**: the Entry; the file and its line for a text; the field, such as `reason`, for
-  another string; and the words found. `--plan` lists each.
+- **Under `allow`**, the Address and the name export as written, each with its card; a link to a withheld file exports
+  as its text, with no destination and no line of `citations.jsonl`; the same path as a bare URL is refused.
+- **A path no tail of which is its own**: a withheld `notes.md` at the root beside a shown `docs/notes.md`: `notes.md`
+  in a sentence is refused, and `docs/notes.md` exports.
 - **What exports**, under every policy: `README.md` in a sentence, where the withheld files are their folders'
-  `README.md`; a last name that a shown Entry's file has too; the path of the configuration file, a Registry's own
-  names withheld; and, under `redact`, a withheld title of one word, `falcon wing` in lower case, a title that a shown
-  node has too, `lib::PRIV-1` of another repository, and the words `Address` and `Entry` in `README.md`'s fixed
-  paragraphs where a withheld Global entry has that name.
+  `README.md`; a last name that a shown Entry's file has too; `rulings` in a sentence, where `docs/rulings.md` is
+  withheld; `old-001-acquire-initech.md`; the path of the configuration file, a Registry's own names withheld; and,
+  under `redact`, a withheld title of one word, `falcon wing` in lower case, a title that a shown node has too,
+  the shown name `Falcon Wing Team`, `lib::PRIV-1` of another repository, and the words `Address` and `Entry` in
+  `README.md`'s fixed paragraphs where a withheld Global entry has that name.
+- **The refusal says where and what to do.** Each place names its root; the file and its line, or the field, such as
+  `reason`; and the withheld thing as the repository writes it, a withheld node once a line. The places stand in four
+  groups in this order, each under its way out: a line of a file; the history; the name of a shown thing; the
+  configuration. `next:` is the way out of the first place listed. `--plan` lists the same groups, and `--json` gives
+  each place its group.
+- **Each `next:` runs as printed.** On a repository with a hit in each group, a loop makes the edit the words of the
+  `next:` ask for, runs its command in a shell as printed, finds the place gone from the plan, and commits. It ends on
+  an export that exits 0. So it does with the policy file named by `--policy`, its name holding a space.
 - **A view that withholds nothing** refuses nothing, and every source coordinate stands in its file.
-
-## AC-draft-dce5e6-2 — What tessr prints as text holds no character of a document that acts on a terminal, and --json and a file keep every byte
-
-On a fixture where the title of an Entry, of a section, a declared name, a file's name, a Registry's title, a
-retirement's reason and an Entry's text each hold U+001B, U+0007, U+0008, U+000D alone, U+007F, U+009B, U+0085, U+2028,
-U+202E and U+2066, or as many of them as `check` lets that value hold:
-
-- the standard output and standard error of `status`, `status <registry>`, `brief`, `brief --short`, `find`, `resolve`,
-  `cites`, `citers`, `check`, `mint --plan`, `fix --plan`, `retire --plan`, `sync --plan`, `kb export --plan`,
-  `kb text`, the commit hook and every refusal hold none of them, each written as one space, under `--color=never`;
-- under `--color=always`, removing the colour spans gives those bytes;
-- the output is the same bytes on a pseudo-terminal, in a pipe and redirected to a file, colour aside;
-- a text of several lines keeps its line feeds, its tabs, and a carriage return just before a line feed; a file name
-  that holds a line feed prints on one line, so no output line starts with `next:` that `tessr` did not write;
-- `--json` answers each value as it is, parsed; a file that `tessr mint`, `tessr fix` or `tessr kb export` writes holds
-  the document's bytes;
-- a completion's description writes one space for each, as the other outputs do.
 
 ## AC-draft-dce5e6-3 — A value in a suggested command is one word to bash, zsh and fish, or the command is not written
 
 - **No value reaches a command unwritten.** A static check reads each command that a `next:`, an undo and a
   `did you mean:` of the package holds, and finds each value in it passed through the one function that writes an
   operand, or proved fixed or safe by its grammar in a table that states why.
-- **The shells read back the value.** Each value of a list, and 400 drawn from the characters shells read by a seed the
-  test prints, is written as an operand and typed at an interactive prompt on a pseudo-terminal of bash, of zsh with no
-  start-up file, of zsh with `extendedglob`, and of fish with no configuration, each where it is installed: the program
-  receives exactly that value. The list holds `=ls`, `%self`, `~`, `x=~`, `a#b`, `^a^b`, `!!`, `it's!`, `$HOME`,
-  `a;b`, `{a,b}`, a word that ends in a backslash, one that holds two, and the empty word.
+- **The shells read back the value.** Each value of a list, and 400 drawn from the characters shells read by a seed
+  the test prints, is written as an operand and typed at an interactive prompt on a pseudo-terminal of bash, of zsh
+  with no start-up file, of zsh with `extendedglob`, and of fish with no configuration: the program receives exactly
+  that value. Where one of the three shells is missing, the test fails in CI on Linux, and skips that shell elsewhere.
+  The list holds `=ls`, `%self`, `~`, `x=~`, `a#b`, `^a^b`, `!!`, `it's!`, `$HOME`, `a;b`, `{a,b}`, `é`, a word that
+  ends in a backslash, one that holds two, and the empty word.
 - **A path that starts with `-`** is written `./-rf`, and the command names that file.
-- **A value no line can carry** is written in no command: with a file name that holds a line feed, U+001B or U+202E,
-  and with a value that starts with `-` and is no path, the `next:` starts with prose, holds a placeholder in the
-  value's place, stays on one line, and `found` holds the value as a JSON string.
+- **A value no line can carry** is written in no command: with a file name that holds a line feed, U+001B, U+200F,
+  U+202E or a byte that is no UTF-8, and with a value that starts with `-` and is no path, the `next:` starts with
+  prose, holds a placeholder in the value's place, stays on one line and passes the grammar of AC-467, and `found`
+  holds the value with that character as its escape. A `did you mean:` for a declared name that holds one names its
+  Address, and an undo is prose as a `next:` is.
 - **A stranger's ref runs nothing.** With a ref under the ledgers' namespace named `x;echo${IFS}INJECTED`, a remote and
   a Default branch named likewise, the `next:` of `status`, of `check`, of `setup clear` and of a mint, pasted in each
   shell, runs its own command alone.
