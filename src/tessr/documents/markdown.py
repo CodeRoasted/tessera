@@ -821,8 +821,9 @@ class Document:
     root: Block
     refmap: dict[str, tuple[str, str]]
     definitions: list["WrittenLink"] = field(default_factory=list)
-    conflicts: list[tuple[int, int, int]] = field(default_factory=list)
-    """Its unresolved merge conflicts, in order, each as its three marker lines (`conflicts`, `_unresolved`)."""
+    conflicts: list[tuple[int, int, int, bool]] = field(default_factory=list)
+    """Its unresolved merge conflicts, in order, each as its three marker lines (`conflicts`, `_unresolved`) and
+    whether one of them stands in a code block of the document as written."""
 
     @property
     def size(self) -> int:
@@ -858,11 +859,12 @@ def conflicts(lines: list[tuple[int, str]]) -> list[tuple[int, int, int]]:
     return found
 
 
-def _code_blocks(block: Block) -> list[tuple[int, int]]:
-    """The first and last line of each code and HTML block under `block`, in order."""
-    if block.kind in ("code_block", "html_block"):
+def _code_blocks(block: Block, kinds: tuple[str, ...] = ("code_block", "html_block")) -> list[tuple[int, int]]:
+    """The first and last line of each block of `kinds`, by default the code and HTML blocks, under `block`, in
+    order."""
+    if block.kind in kinds:
         return [(block.start_line, max(block.end_line, block.start_line))]
-    return [lines for child in block.children for lines in _code_blocks(child)]
+    return [lines for child in block.children for lines in _code_blocks(child, kinds)]
 
 
 def _unresolved(markers: list[tuple[int, str]], root: Block) -> list[tuple[int, int, int]]:
@@ -896,8 +898,9 @@ def parse(data: bytes, tables: bool = False) -> Document:
     if not found:
         return document
     blank = {number for conflict in found for number in conflict}
+    code = {number for first, last in _code_blocks(document.root, ("code_block",)) for number in range(first, last + 1)}
     document = _parsed(lines, [_blank(line) if line.number in blank else line for line in read], tables)
-    document.conflicts = found
+    document.conflicts = [(*conflict, not code.isdisjoint(conflict)) for conflict in found]
     return document
 
 

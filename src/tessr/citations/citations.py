@@ -278,7 +278,7 @@ def _runs(lines: set[int]) -> list[list[int]]:
 
 
 def _parsed(data: bytes) -> tuple[set[int], dict[int, list[tuple[int, int]]], list[WrittenLink], dict[str, Any],
-                                   set[int], list[tuple[int, int, int]]]:
+                                   set[int], list[tuple[int, int, int, bool]]]:
     """A markdown file's one parse (ADR-23.2.8): the lines of code and HTML blocks; per line the character ranges of
     its code spans and of its link destinations, which leave the scope as code does; its links (`written_links`);
     and its scope record (`scope_key`), the name scope that parse yields: the first body line, after the front
@@ -293,7 +293,7 @@ def _parsed(data: bytes) -> tuple[set[int], dict[int, list[tuple[int, int]]], li
 
 
 ParseReading = tuple[set[int], dict[int, list[tuple[int, int]]], list[WrittenLink], dict[str, Any], set[int],
-                     list[tuple[int, int, int]]]
+                     list[tuple[int, int, int, bool]]]
 """A markdown file's one parse as a scan reads it (`_parsed`): its code lines, its excluded spans by line, its links,
 its scope record, its fenced lines and its unresolved conflicts. No reader mutates one, so a draft's evidence and its
 citation table share it."""
@@ -427,12 +427,14 @@ def padded_line(text: str, pattern: re.Pattern[str], excluded: list[tuple[int, i
 @dataclass(frozen=True)
 class Conflict:
     """An unresolved git conflict of a markdown file (ADR-26.2.18): the lines of its `<<<<<<<`, `=======` and
-    `>>>>>>>` markers. It cites nothing (`address` None), so a table's restriction keeps it by its path alone."""
+    `>>>>>>>` markers, and whether one of them stands in a code block of the file as written (`coded`). It cites
+    nothing (`address` None), so a table's restriction keeps it by its path alone."""
 
     path: str
     line: int
     middle: int
     closed: int
+    coded: bool
 
     address = None
 
@@ -526,7 +528,7 @@ class Scan:
     exempt: list[Citation]
     links: list[Link]
     scope: dict[str, Any] | None
-    conflicts: list[tuple[int, int, int]] = field(default_factory=list)
+    conflicts: list[tuple[int, int, int, bool]] = field(default_factory=list)
     foreign: list[ForeignCitation] = field(default_factory=list)
     heads: list[tuple[int, int, int, str]] = field(default_factory=list)
     """In a markdown file's prose of the name scope, each foreign head, `(line, start, end, scope)`: the span from a
@@ -555,7 +557,7 @@ def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[st
     spans: dict[int, list[tuple[int, int]]] = {}
     written: list[WrittenLink] = []
     scope = None
-    conflicts: list[tuple[int, int, int]] = []
+    conflicts: list[tuple[int, int, int, bool]] = []
     if path.endswith(".md"):
         code_lines, spans, written, scope, fenced, conflicts = reading if reading is not None else _parsed(data)
     lines = split_lines(data)
