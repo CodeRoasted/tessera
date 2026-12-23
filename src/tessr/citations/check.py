@@ -806,25 +806,29 @@ def lands_first(key: str, was: dict[tuple[str, ...], Any], now: dict[tuple[str, 
     return isinstance(before, list) and isinstance(after, list) and set(after) > set(before)
 
 
+def lands_as(where: Landing, name: str) -> str:
+    """What landing `name` is where the user stands (ADR-8.2): committed and pushed to the default branch with a remote,
+    committed in Local mode, merged into it from another branch."""
+    branch = operand(where.branch)
+    if not where.on_default:
+        return f"land {name} on {branch} {'(merge or pull request)' if where.remote else '(merge or cherry-pick)'}"
+    return f"commit {name} and push it to {operand(where.remote)} {branch}" if where.remote else f"commit {name}"
+
+
 def split_next(where: Landing, parts: list[tuple[str, frozenset[tuple[str, ...]]]],
                judged: dict[str, dict[str, Any]]) -> str:
     """The `next:` of a refusal that splits a configuration change (ADR-8.2): `parts` in their order, each but the last
-    alone, and what landing is where the user stands: committed and pushed to the default branch with a remote,
-    committed in Local mode, merged into it from another branch. A first part the commit beneath the judged tree
+    alone, and what landing is where the user stands (`lands_as`). A first part the commit beneath the judged tree
     already holds is landed by its push alone, since a part lands once the Desired state holds it."""
     names = [name + (" alone" if position < len(parts) - 1 else "") for position, (name, _) in enumerate(parts)]
-    branch = operand(where.branch)
-    if not where.on_default:
-        how = "(merge or pull request)" if where.remote else "(merge or cherry-pick)"
-        return f"land {names[0]} on {branch} {how}, then " + ", then ".join(names[1:])
-    if not where.remote:
-        return "commit " + ", then ".join(names)
+    if not where.on_default or not where.remote:
+        return ", then ".join([lands_as(where, names[0]), *names[1:]])
     later = ", then ".join(f"commit {name} and push it" for name in names[1:])
     now = _flat(judged[REGISTRIES_FILE])
     first, keys = parts[0]
     if keys and all(where.head.get(path) == now.get(path) for path in keys):
-        return f"land {first}, already committed: git push {operand(where.remote)} {branch}; {later}"
-    return f"commit {names[0]} and push it to {operand(where.remote)} {branch}, then {later}"
+        return f"land {first}, already committed: git push {operand(where.remote)} {operand(where.branch)}; {later}"
+    return f"{lands_as(where, names[0])}, then {later}"
 
 
 def _flat(node: Any, path: tuple[str, ...] = ()) -> dict[tuple[str, ...], Any]:
@@ -3017,7 +3021,8 @@ class Placed:
 
 def in_flight_nexts(errors: list[Diagnostic], flown: dict[str, tuple[Registry, str]], where: Landing | None,
                     landed: Callable[[Registry], frozenset[str]],
-                    left_out: Callable[[Registry, str], bool], placed: Placed | None = None) -> list[Diagnostic]:
+                    left_out: Callable[[Registry, str], bool], placed: Placed | None = None,
+                    ahead: Mapping[str, str] = {}) -> list[Diagnostic]:
     """`errors` with the `next:` of each `E-ENTRY-UNREGISTERED` `flown` names, by location, its Registry and candidate,
     the order that passes (ADR-8.2): the storage change lands without the candidates, then they are adopted, in the
     rows of ADR-26.2.19's table, where the user stands (`where`). In a staged tree, `placed` sorts the candidates of
@@ -3030,13 +3035,15 @@ def in_flight_nexts(errors: list[Diagnostic], flown: dict[str, tuple[Registry, s
     the commit brings first; one the default branch already holds (`landed`) cannot be left out of the change, and
     keeps its own `next:`. A candidate the changed storage itself leaves out (`left_out`: an `exclude` pattern of the
     change, say) is no candidate once it lands, so its route ends at the landing: `tessr adopt` would refuse it
-    (ADR-26.2.24.7). Each message then says whether its `next:` adopts (`adoption_said`)."""
+    (ADR-26.2.24.7). `ahead`, by Registry, is the one `next:` of every such finding of it while the change makes a
+    candidate of a file `HEAD` holds as none (`landed_ahead`). Each message then says whether its `next:` adopts
+    (`adoption_said`)."""
     named: dict[str, list[str]] = {}
     registries: dict[str, Registry] = {}
     for error in errors:
         if error.code == "E-ENTRY-UNREGISTERED" and error.location in flown:
             registry, member = flown[error.location]
-            if where is None and member in landed(registry):
+            if registry.key in ahead or where is None and member in landed(registry):
                 continue
             registries[registry.key] = registry
             named.setdefault(registry.key, []).append(member)
@@ -3056,7 +3063,9 @@ def in_flight_nexts(errors: list[Diagnostic], flown: dict[str, tuple[Registry, s
     for error in errors:
         if error.code == "E-ENTRY-UNREGISTERED" and error.location in flown:
             registry, member = flown[error.location]
-            if registry.key in routes and member in named[registry.key]:
+            if registry.key in ahead:
+                error = adoption_said(replace(error, next=ahead[registry.key]))
+            elif registry.key in routes and member in named[registry.key]:
                 error = adoption_said(replace(error, next=routes[registry.key]))
         out.append(error)
     return out
@@ -3077,6 +3086,67 @@ def placed_in(git: Git, index: DerivedIndex, tree: Tree) -> Placed:
         return held[registry.key]
 
     return Placed(staged.__contains__, at_head)
+
+
+def landed_ahead(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, judgements: dict[str, Judgement],
+                 candidates: Iterable[tuple[Registry, str]]) -> dict[str, str]:
+    """By Registry, the `next:` of its unregistered `candidates` while its storage in flight makes a candidate of a file
+    that `HEAD` (a commit's first parent) holds and that `HEAD`'s own configuration makes none (ADR-8.2): no restore
+    leaves it out, no adoption precedes the landing, and a protected default branch refuses the tree that would land. It
+    lands first the patterns that exclude those files, for a Ledger that has granted no number those alone that keep its
+    projection from deciding (`_undeciding`); a File registry excludes no row, so its change lands without them. A file
+    `HEAD` binds to an Entry whose recorded place the change gives to another file is never excluded, which would leave
+    the Entry to that other file: its rename lands before anything else."""
+    head = tree.commit if tree.kind == "index" else git.resolve(f"{tree.commit}^1")
+    if head is None:
+        return {}
+    named: dict[str, tuple[Registry, list[str]]] = {}
+    for registry, member in candidates:
+        named.setdefault(registry.key, (registry, []))[1].append(member)
+    beneath, before = CommitTree(git, "HEAD", head), registries_at(git, head) or {}
+    where = landing(git, tree, state.remote, state.default_branch)
+    out = {}
+    for key, (registry, members) in named.items():
+        judgement = judgements[key]
+        own = judge(git, before[key], judgement.head, beneath, index) if key in before else None
+        members = sorted(members, key=lambda member: member.encode("utf-8", "surrogateescape"))
+        bound = {entry.member: number for number, entry in own.entries.items() if entry.resolves} if own else {}
+        taken = [(member, entry.path) for member in members if not registry.is_file and member in bound
+                 and (entry := judgement.entries[bound[member]]).resolves]
+        if taken:
+            renames = " and of ".join(f"{operand(member)}, whose place {operand(place)} takes," for member, place in taken)
+            out[key] = f"{lands_as(where, f'the rename of {renames} alone')}, run tessr sync, then make this change again"
+            continue
+        held = judge(git, registry, None, beneath, index).candidates
+        alone = [member for member in members if member in held and (own is None or member not in own.candidates)]
+        if alone and never_granted(git, state, registry, judgement.head):
+            alone = _undeciding(registry, judgement, alone) or alone
+        if not alone:
+            continue
+        if registry.is_file:
+            rows = ", ".join(registry.locator(member)[1:] for member in alone)
+            noun, them = ("row", "it") if len(alone) == 1 else ("rows", "them")
+            change = lands_as(where, f"this change without the {noun} {rows} of {operand(registry.path)}")
+            out[key] = (f"{change}, then write {them} back and adopt {them}: tessr adopt "
+                        f"{' '.join(map(operand, alone))} --plan")
+            continue
+        patterns = ", ".join(detect.toml_string(wildmatch.literal(registry.locator(member))) for member in alone)
+        out[key] = split_next(where, [(f"the patterns {patterns} added to registries.{key}.storage.exclude", frozenset()),
+                                      ("this change", frozenset())], {REGISTRIES_FILE: {}})
+    return out
+
+
+def _undeciding(registry: Registry, judgement: Judgement, members: list[str]) -> list[str]:
+    """Those of `members` that keep the projection of a Ledger that has granted no number from deciding (ADR-8.2): each
+    states no number, or one that another candidate of the storage states too."""
+    def stated(member: str) -> int | None:
+        if registry.is_file:
+            return judgement.rows.find(registry.locator(member)[1:]).number
+        outcome = registry.template.parse(registry.locator(member))
+        return outcome.number if outcome.kind == NUMBERED else None
+
+    numbers = Counter(map(stated, judgement.unregistered))
+    return [member for member in members if (number := stated(member)) is None or numbers[number] > 1]
 
 
 def committed_route(key: str, members: list[str], adopted: list[str]) -> str:
@@ -5032,7 +5102,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
             if first.message != last.message:
                 worded[_given(last)] = worded.pop(_given(first), first.message)
         return reworded
-    if flown:
+    if flown and asked is None:
         on_default: dict[str, frozenset[str]] = {}
 
         def landed(registry: Registry) -> frozenset[str]:
@@ -5049,7 +5119,10 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         staged = tree.kind == "index"
         errors = saying(in_flight_nexts(errors, flown, landing(git, tree, state.remote, state.default_branch)
                                  if staged else None, landed, left_out,
-                                 placed_in(git, index, tree) if staged else None))
+                                 placed_in(git, index, tree) if staged else None,
+                                 landed_ahead(git, index, state, tree, judgements, [
+                                     flown[error.location] for error in errors
+                                     if error.code == "E-ENTRY-UNREGISTERED" and error.location in flown])))
     planned_shapes = shaped if allows_unfinished and plan_shapes else []
     for key, registry in state.registries.items():
         counted = count_error(registry, judgements[key], tree)
