@@ -11,14 +11,14 @@ Status: running
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 0. Which test reaches which line, whole suite | 7,872 of 9,651 tests recorded at 19:19 UTC, the rest running, expected about 21:00 UTC | none, in the container (`/opt/proof/cov`) | |
+| 0. Which test reaches which line, whole suite | 8,835 of 9,651 tests recorded at 20:10 UTC, the rest running | none, in the container (`/opt/proof/cov`) | |
 | 1a. Map of the promises, AC-1 to AC-102 | running | `epic/proof--map-ac-1` | |
 | 1b. AC-103 to AC-221 | running | `epic/proof--map-ac-2` | |
 | 1c. AC-222 to AC-321 | running | `epic/proof--map-ac-3` | |
 | 1d. README, user guide, cases: 250 promises, 11 new tests, 12 false sentences | done by its author, being judged | `epic/proof--map-guide` | `7c6b8bce` |
 | 1e. AC-322 to AC-418 | running | `epic/proof--map-ac-4` | |
 | 1f. AC-419 to AC-609, guide in depth, knowledge base guide | to start when a worker ends | | |
-| 2. Mutation of every file: the campaign | first pass over 36,220 mutants of `1c8aa0b`; 341 lines of results at 19:19 UTC, about 14 a minute, too slow, to be cut, results in the container (`/opt/proof/mutation`) | `epic/proof--mutation-tool` | |
+| 2. Mutation of every file: the campaign | first pass over 36,220 mutants of `1c8aa0b`; 1,298 lines of results at 20:10 UTC; its runner is being made faster, results in the container (`/opt/proof/mutation`) | `epic/proof--mutation-tool` | |
 | 2b. Judging the survivors, by domain | waits for 2 | | |
 | 3a. Generated search over clones, git and faults | 45 minutes of finished search by 19:22 UTC, 31 cases; no new defect; purge, clear and slow remotes have never really happened in it, and its assertion on `next:` lines is not proved able to fail | `epic/proof--search-team` | `30581e8a` |
 | 3b. Generated search with the editor and agent doors open | to start | | |
@@ -38,6 +38,14 @@ Status: running
 - The model of the numbers on `claude/tlaplus-number-grants-hl62wr` lands by itself; ours models what it leaves out.
 
 - `origin/main` at `0e2b496` was merged at 18:30 UTC. It holds the tests of the three earlier campaigns and changes `documents/markdown.py` and `citations/citations.py`. The campaign goes on from `1c8aa0b`: a survivor is tried again with main's tests before anyone judges it.
+
+## Failures of the suite in this container, not explained yet
+
+Seen in the coverage run, on a machine loaded about five times over. None is called a defect before it was run again alone.
+
+- By time, probably the load: `test_ac245_a_flood_of_2000_trickling_connections…`, `test_ac244_a_churning_flood…`, `test_ac287_offline_gives_up_within_the_deadline`.
+- `test_doorlog.py`, 4 cases with an unwritable directory: probably because the container runs as root.
+- `test_install.py`, 4 cases (`uv`, the README's install steps): not read yet.
 
 ## Defects found
 
