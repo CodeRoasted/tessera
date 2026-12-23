@@ -16,7 +16,7 @@ Status: running
 | 3. A granted draft survives a full disk | contract accepted after two reviews (AC-draft-fd2ea1-1 to -5); a tester writes the red tests; then a builder | `epic/numbers--full-disk` (contract), `epic/numbers--full-disk-tests` | `a5d72a5a` |
 | 4. Sync: 2, 19, 20 (18 comes with piece 2) | builder running; 20 is also repaired on `heph/ledger-trust` (`71a16b5b`): same code asked for | `epic/numbers--sync-landing` | |
 | 5. Who starts a numbering: the judge's tools | harness and model being prepared from the contract at `b6fd2223` | `epic/numbers--trust-search`, `epic/numbers--trust-model` | |
-| 6. The rest of the audits, and group A of the questions | contract accepted by its reviewer at the third pass; a tester writes the red tests on top of piece 1, the renamed default branch first; then a builder | `epic/numbers--audits` (contract), `epic/numbers--audits-tests` | `86c02654` |
+| 6. The rest of the audits, and group A of the questions | contract accepted at the third pass (`86c02654`); red tests committed group by group; a builder starts on the renamed default branch | `epic/numbers--audits-tests`, `epic/numbers--audits-build` | |
 | 7. The guide and the refusals say the same as the code | after 1 to 6 | | |
 | 8. Search further | after 5 | | |
 
@@ -27,7 +27,7 @@ Nothing yet.
 ## Decisions
 
 - The session's own instructions name the branch `claude/epic-the-numbers-brpi0m`; the owner's brief names `epic/numbers`. The brief decides, and nothing is pushed on the other one.
-- Heavy runs take a machine-wide lock, one at a time (4 cores). Workers commit in their own worktree; only the lead pushes.
+- Heavy runs take a machine-wide queue, one at a time, first come first served, model checkers last (4 cores). Workers commit in their own worktree; only the lead pushes.
 - 2026-12-23 18:02 UTC: a reviewer deleted another worker's scratch clone. Nothing was lost (a clean clone of main; trials run again, same results). Each worker now has a private scratch directory.
 - The reviewers' and judges' full reports stay in the container, `/opt/numbers/reports/`; what matters is copied here.
 
