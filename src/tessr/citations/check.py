@@ -59,16 +59,16 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Protocol
 
 from .. import quantity
-from ..config.config import (CANDIDATES_ALL, DIRECTORY, DURABLE, GLOBAL_KEY, GLOBAL_PREFIX, PATTERN_LISTS, REWRITTEN_LISTS,
+from ..config.config import (CANDIDATES_ALL, DIRECTORY, DURABLE, GLOBAL_KEY, GLOBAL_PREFIX, PATTERN_LISTS, REWRITTEN_LISTS, ROOT,
                              REGISTRIES_FILE, SCHEMA_VERSION, UNREGISTERED,
                              DesiredAbsent, DesiredElsewhere, DesiredRefused, DesiredState, Registry, describe, head_pointers,
                              cleared_on, first_committed, half_move, head_ref, recorded_head, bump_in_flight, format_context,
                              in_hook, load_desired, locate_coordinate, DefaultUnlocated, fetch_and_record_next,
                              worktree_files,
-                             readable_at, registries_at, rewrite_prefix, state_from, unreadable, untracked_links,
+                             make_registry, readable_at, registries_at, rerooted_lists, rewrite_prefix, state_from, unreadable, untracked_links,
                              validate_documents, validate_worktree, worktree_pointers)
 from ..config import detect, wildmatch
-from ..config.template import DEFAULT_TEMPLATE, NUMBERED, REFUSED, Folded
+from ..config.template import ANY_FOLDER, DEFAULT_TEMPLATE, NUMBERED, REFUSED, Folded
 from ..documents import address as grammar
 from ..documents.forms import MIGRATED_PAIRS, MISSING_LABEL, outline, supported_pair
 from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE, FileRow
@@ -871,10 +871,24 @@ def _kept_under(old: list[str], new: list[str], moves: list[tuple[str, str]]) ->
     return {pattern for pattern in new if pattern in old and rewrite_prefix_all(pattern, moves) != pattern}
 
 
+def _widened_lists(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
+    """The storage lists a widening may change with it: `exclude` and `include`, where the new template opens with the
+    mark `**/` and the new storage path holds the old one, each old line kept at its place below the new path
+    (`rerooted_lists`), and, in `exclude`, lines added for the new places."""
+    old, new, template = before.get("path"), after.get("path"), after.get("file_name")
+    if not (isinstance(old, str) and isinstance(new, str) and isinstance(template, str)) or old == new \
+            or not template.startswith(ANY_FOLDER) or not (new == ROOT or old.startswith(f"{new}/")):
+        return []
+    lists = {name: tuple(before.get(name, ())) for name in ("exclude", "include")}
+    moved = rerooted_lists(make_registry("x", "X", "X", 1, old, None, **lists), new)
+    return [name for name in lists if set(moved.get(name, ())) <= set(after.get(name, ()))
+            and (name == "exclude" or len(moved.get(name, ())) == len(after.get(name, ())))]
+
+
 def relocation_changes(desired: dict[str, dict[str, Any]], judged: dict[str, dict[str, Any]], keys: list[str]) -> list[str]:
     """What a relocation of `keys` changes besides the relocation (UGD-7.1): every dotted key of the two
     configurations that differs, except each relocated registry's storage path and kind, a directory registry's new file-name
-    template and `candidates`, the file name, storage excludes and `rows` table a change of kind brings, and the `citations.exclude`
+    template and `candidates`, the storage lists a widening re-roots (`_widened_lists`), the file name, storage excludes and `rows` table a change of kind brings, and the `citations.exclude`
     and `citations.history` patterns and `citations.debt` paths rewritten by a relocated path's prefix: the desired
     entries, each with the old storage path's prefix replaced by the new, sorted, equal to the judged ones, sorted, a
     multiset in which no entry is paired with another (ADR-8.2)."""
@@ -887,6 +901,7 @@ def relocation_changes(desired: dict[str, dict[str, Any]], judged: dict[str, dic
             allowed.add((*storage, "file_name"))
         if _recandidated(before[key], after[key]):
             allowed.add((*storage, "candidates"))
+        allowed |= {(*storage, name) for name in _widened_lists(before[key], after[key])}
         if before[key].get("kind") != after[key].get("kind"):
             allowed |= {(*storage, "file_name"), (*storage, "exclude")}
             allowed |= {path for side in (desired, judged) for path in _flat(side[REGISTRIES_FILE])
@@ -1087,8 +1102,8 @@ def entry_origins(git: Git, index: DerivedIndex, state: DesiredState, keys: list
                   heads: dict[str, ledger.LedgerHead | None], tree: Tree, tracked: list[str]) -> dict[str, str]:
     """The path before the relocation of `keys` of each file among `tracked` that UGD-7.1's first rule maps: the
     relocated registries judged on `tree` under the judged configuration `state`, an entry file the judgement follows
-    maps to the path it was followed from, and, when the entry's file name has a directory part, every file
-    inside the entry's directory maps by that directory, the rest of its path unchanged."""
+    maps to the path it was followed from, and, when the entry has a directory of its own (`own_directory`), every file
+    inside it maps by that directory, the rest of its path unchanged."""
     registries = [state.registries[key] for key in keys]
     tree.prepare(registries)
     files: dict[str, str] = {}
@@ -1097,7 +1112,7 @@ def entry_origins(git: Git, index: DerivedIndex, state: DesiredState, keys: list
         for entry in judge(git, registry, heads.get(registry.key), tree, index).entries.values():
             if entry.path is None or entry.followed_from is None:
                 continue
-            if "/" in registry.locator(entry.path):
+            if registry.template.own_directory(registry.locator(entry.path)):
                 directories[posixpath.dirname(entry.path)] = posixpath.dirname(entry.followed_from)
             else:
                 files[entry.path] = entry.followed_from

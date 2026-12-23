@@ -89,9 +89,11 @@ class Entry:
 
 
 def rendered(old: BoundTemplate, new: BoundTemplate, entry: Entry, slugs: str) -> str:
-    """The entry's locator under the new template: the `{title}` text of its old name, else its title's slug."""
-    text = old.title_text(entry.locator)
-    return new.render_text(entry.number, text) if text is not None else new.render(entry.number, entry.title, slugs)
+    """The entry's locator under the new template: the `{title}` text of its old name, else its title's slug; under two
+    templates that open with the mark `**/`, in the folder it stands in."""
+    text, folder = old.title_text(entry.locator), old.folder(entry.locator) if new.any_folder else ""
+    return new.render_text(entry.number, text, folder) if text is not None \
+        else new.render(entry.number, entry.title, slugs, folder)
 
 
 def untitled(registry: Registry, template: BoundTemplate, entries: list[Entry]) -> TesseraError | None:
@@ -112,18 +114,18 @@ def untitled(registry: Registry, template: BoundTemplate, entries: list[Entry]) 
 def moves(registry: Registry, tracked: list[str], target_path: str, template: BoundTemplate | None,
           entries: list[Entry]) -> list[Move]:
     """Every move, in source order. A file registry's file goes to `target_path`. A directory registry's entry files
-    go to their rendering under `template` (when given), each with its whole directory when both renderings have a
-    directory part and no other entry lives in the old one; every other tracked file keeps its path below the
+    go to their rendering under `template` (when given), each with its whole directory when both renderings give it a
+    directory of its own and no other entry lives in the old one; every other tracked file keeps its path below the
     storage, re-rooted at `target_path`."""
     if registry.is_file:
         return [Move(path, target_path) for path in tracked if path == registry.path]
     locators = [registry.locator(path) for path in tracked if registry.holds(path)]
     planned: dict[str, str] = {}
     if template is not None:
-        directories = [posixpath.dirname(entry.locator) for entry in entries]
+        directories = [registry.template.own_directory(entry.locator) for entry in entries]
         for entry, directory in zip(entries, directories):
             locator = rendered(registry.template, template, entry, registry.slugs)
-            new_directory = posixpath.dirname(locator)
+            new_directory = template.own_directory(locator)
             planned[entry.locator] = locator
             if directory and new_directory and directories.count(directory) == 1:
                 for other in locators:

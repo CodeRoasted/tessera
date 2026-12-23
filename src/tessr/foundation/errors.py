@@ -1098,6 +1098,12 @@ CATALOG: dict[str, Code] = {
          "A staged or committed tree holds more entries than its Registry's shape allows, "
          "shape.max_entries."),
         "docs/user-guide/014-entry-shapes.md#4-the-other-keys"),
+    "E-MINT-FOLDER": Code(
+        EXIT_REFUSED,
+        (
+         "The Registry's template opens with **/, so its entries lie in several folders, and the mint names none, or "
+         "one that cannot hold the entry. Nothing is allocated."),
+        "docs/user-guide/015-configuration.md"),
     "E-MINT-COUNT": Code(
         EXIT_REFUSED,
         (

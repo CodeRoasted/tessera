@@ -2,7 +2,7 @@
 clone records nothing.
 
 A directory registry's draft is the file `<storage>/<Provisional id>.md` (`Registry.draft_of`), whatever the file-name
-template; a file registry's draft is a row carrying its Provisional id where the row's id is written (a row heading, an
+template, in any folder of the storage where that template opens with the mark `**/`; a file registry's draft is a row carrying its Provisional id where the row's id is written (a row heading, an
 id key cell). A text-keyed row states no id: its draft is the `adopt` line of the tree's moves file that names it
 (`moves.Moves.adopts`), a candidate until sync adopts it. Drafts are ordered by their clone part, compared by UTF-8
 bytes, then by `k` as an integer, whichever clone minted them, after the order the moves file gives."""
@@ -96,8 +96,9 @@ def lined(state: DesiredState, tree: Tree, rows: Callable[[bytes | None, Registr
     for _, provisional, member in movesfile.read(tree, state.as_declared).named_drafts:
         path, _, key = member.partition("#")
         registry = next((registry for registry in state.registries.values()
-                         if (registry.path == path if registry.is_file else registry.contains(path))), None)
-        if registry is None or provisional_of(registry.prefixes, provisional) is None:
+                         if provisional_of(registry.prefixes, provisional) is not None
+                         and (registry.path == path if registry.is_file else registry.contains(path))), None)
+        if registry is None:
             continue
         if not registry.is_file:
             if path in tree.files(registry.path):

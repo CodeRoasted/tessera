@@ -12,6 +12,7 @@ import stat
 import threading
 import time
 import tomllib
+from collections import Counter
 from concurrent.futures import Future
 from contextlib import ExitStack
 from functools import partial
@@ -41,10 +42,10 @@ from ..config.config import (CANDIDATES_ALL, CANDIDATES_NAMED, DURABLE, NEVER_EN
                              checked_out, checked_remote, fetch_and_record_next, head_pointers, head_ref, landing_next, recorded_head, source_ref, tessera_to_commit,
                              hook_reading, merge_first, remote_empty, unfetched_refusal, untracked_folders,
                              worktree_pointers,
-                             load_desired, locate_coordinate, format_context, make_registry, registries_at, state_from,
+                             load_desired, locate_coordinate, format_context, make_registry, registries_at, rerooted_lists, state_from,
                              read_worktree_files, validate_documents, validate_worktree)
-from ..config.template import (COMPONENT_MAX_BYTES, NOT_NUMBERED, NUMBERED, REFUSED, Folded, after_lead, fold_key, name_title,
-                               oversized_component, unportable)
+from ..config.template import (ANY_FOLDER, COMPONENT_MAX_BYTES, NOT_NUMBERED, NUMBERED, REFUSED, Folded, after_lead, fold_key, name_title,
+                               check as template_fault, oversized_component, parse_template, unportable)
 from ..documents import rows as rowform
 from ..documents.address import parse as parse_address, provisional_prefix
 from ..documents.anchors import heading_anchors
@@ -286,6 +287,24 @@ class MintRequest:
                 + "".join(f" --alias {operand(alias)}" for alias in self.aliases)
                 + (f" --in {operand(self.into)}" if self.into is not None else "")
                 + (" --provisional" if self.provisional else "") + (" --plan" if self.plan else ""))
+
+
+def _folder(reg: Registry, request: MintRequest) -> tuple[str, ...]:
+    """The folder a mint into a registry over several folders names, below the storage path, as the last argument of
+    what renders or refuses its entry (`Registry.entry_path`); none for any other registry, which has one folder."""
+    return (reg.locator(request.into) if request.into != reg.path else "",) \
+        if reg.any_folder and request.into is not None else ()
+
+
+_FOLDER = "FOLDER"
+
+
+def _folder_refused(reg: Registry, request: MintRequest, message: str, expected: str, found: str,
+                    again: str = "name another folder") -> TesseraError:
+    """`E-MINT-FOLDER`: a mint into a registry over several folders that names no folder, or one the entry cannot
+    stand in; nothing is granted. Its `next:` is the whole command, its folder left to the reader."""
+    command = replace(request, into=_FOLDER).command(reg.key).replace(f" --in {_FOLDER}", " --in <folder>")
+    return fail("E-MINT-FOLDER", reg.key, message, expected, found, f"{again}: {command}")
 
 
 def _misnamed(state: DesiredState, request: MintRequest) -> TesseraError | None:
@@ -828,9 +847,10 @@ def _naming(registry: Registry, files: list[str], held: dict[int, str] | None = 
     proposed `exclude` leaves a candidate (ADR-26.2.21)."""
     naming = detect.propose(registry, files, held)
     exclude = detect.propose_exclude(registry, files, naming.template, naming.duplicates, records)
-    return naming, exclude, make_registry(registry.key, registry.prefix, registry.title, registry.counter_start,
-                                          registry.path, naming.file_name, registry.slugs, registry.form, exclude,
-                                          candidates=registry.candidates, include=registry.include)
+    return naming, exclude, replace(make_registry(
+        registry.key, registry.prefix, registry.title, registry.counter_start, registry.path, naming.file_name,
+        registry.slugs, registry.form, exclude, candidates=registry.candidates, include=registry.include),
+        beside=registry.beside)
 
 
 def _plain_beside_records(registry: Registry, files: list[str]) -> list[str]:
@@ -949,6 +969,29 @@ def _commented_move(root: dict[str, Any]) -> str:
     return (f"\n# the repository root: {quantity(root['numbered'], 'numbered document', 'numbered documents')}{stated}, "
             "which no registry can hold at the root.\n# To declare them, move them into a folder and declare it:\n"
             f"# {root['command']}\n")
+
+
+def _over_folders(state: DesiredState, key: str) -> bool:
+    """Whether `state` declares under `key` a registry over several folders, whose mint names one."""
+    return key in state.registries and state.registries[key].any_folder
+
+
+def _folders(reg: Registry, requests: list[MintRequest], units: list[int]) -> list[str] | None:
+    """The folder of each of `units` in a registry over several folders (`Wanting.folders`); None for any other."""
+    return [folder for index in units for folder in _folder(reg, requests[index])] if reg.any_folder else None
+
+
+def _leaving_out(reg: Registry, path: str) -> str | None:
+    """The pattern of `exclude` that covers a file to be written at `path` in a registry over several folders, None for
+    none; with one folder, the registry's owner excluded it knowing where every mint writes, and it is no refusal."""
+    return next((pattern for pattern in reg.exclude if wildmatch.matches(pattern, reg.locator(path))), None) \
+        if reg.any_folder else None
+
+
+def _reached(actions: list[converge.Action]) -> list[dict[str, Any]]:
+    """What a convergence read of each registry whose reach changed (`converge.read_reach`), as an answer holds it under
+    `read`."""
+    return [action.detail["read"] for action in actions if action.kind == "record-reach" and "read" in action.detail]
 
 
 def _oversized_error(path: str, owned: str) -> TesseraError | None:
@@ -1091,7 +1134,7 @@ def claim_next(claimed: str) -> str:
     return f"fetch the ledgers: {FETCH_NEXT}; if this notice stays, claim the number: {claimed}"
 
 
-SYNC_WRITES = ("ledgers", "grants", "relinks", "landing", "acts", "moves", "removed", "deleted_lines", "rewrites", "days", "links", "stale")
+SYNC_WRITES = ("ledgers", "read", "grants", "relinks", "landing", "acts", "moves", "removed", "deleted_lines", "rewrites", "days", "links", "stale")
 """The lists of a sync's plan each of whose items the apply writes."""
 
 
@@ -1210,7 +1253,7 @@ class _Layout:
             return grant.registry.path
         if grant.kind == movesfile.ADOPT:
             return grant.candidate.path
-        return grant.registry.entry_path(number, grant.title)
+        return grant.registry.entry_path(number, grant.title, grant.registry.folder_of(grant.draft.path))
 
     def gaps(self, heads: dict[str, ledger.LedgerHead]) -> list[dict[str, Any]]:
         """Each run of numbers above a registry's counter and below the counter the sync leaves that no grant takes, a
@@ -4562,13 +4605,14 @@ class Service:
                     raise misnamed
                 if state.names is not None and request.registry == state.names.key:
                     raise _also_global(request.registry, whole)
-                if request.aliases or request.into is not None:
+                if request.aliases or request.into is not None and not _over_folders(state, request.registry):
                     raise _global_only(state, request.registry)
                 reg = self._registry(state, request.registry, whole.command(request.registry))
+                self._check_folder(reg, whole)
                 kept = set(planned.get(reg.key, ()))
                 try:
                     for count, index in enumerate(members):
-                        self._check_title(reg, requests[index].title)
+                        self._check_title(reg, requests[index])
                         self._check_count(reg, groups.get(request.registry, []) + members[:count])
                         if reg.is_file:
                             renders[reg.key] = self._check_row(reg, requests[index].title,
@@ -4585,9 +4629,9 @@ class Service:
                 continue
             groups.setdefault(request.registry, []).extend(members)
         for index in drafting:
-            outcomes[index] = self._provisional_outcome(state.registries[requests[index].registry],
-                                                        requests[index].title)
+            outcomes[index] = self._provisional_outcome(state.registries[requests[index].registry], requests[index])
         named = frozenset(groups)
+        read: list[dict[str, Any]] = []
         try:
             if groups:
                 allocator = self.allocator(state)
@@ -4595,7 +4639,7 @@ class Service:
                 if first is not None:
                     groups = {key: indices for key, indices in groups.items() if key not in first.won}
                 if groups:
-                    self._grant(state, allocator, groups, requests, owners, renders, outcomes, first, named)
+                    read = self._grant(state, allocator, groups, requests, owners, renders, outcomes, first, named)
         except ConvergenceRefusal as refused:
             exc = refused if refused.registry in named else _afar(refused)
             for index in range(len(requests)):
@@ -4612,13 +4656,14 @@ class Service:
                 outcomes[index] = exc
         if any(isinstance(outcome, dict) for outcome in outcomes):
             noticed = ledger.floor_notices(self.allocator(state).floor_refs())
+            noticed = {**noticed, **({"read": read} if read else {})}
             outcomes = [{**outcome, **noticed} if isinstance(outcome, dict) else outcome for outcome in outcomes]
         return outcomes
 
     def _grant(self, state: DesiredState, allocator: Allocator, groups: dict[str, list[int]],
                requests: list[MintRequest], owners: list[int], renders: dict[str, Any],
                outcomes: list[dict[str, Any] | TesseraError | None], first: First | None,
-               named: frozenset[str]) -> None:
+               named: frozenset[str]) -> list[dict[str, Any]]:
         """Grant each Registry of `groups` its requests' numbers, one Ledger commit each, in order, the
         commits pushed together (`Allocator.mint`, ADR-2.2, *One push for several ledgers*), after one convergence: on a
         fetch of its own, or, after a first push (`_mint_first`), on what its read-back brought, the registries of
@@ -4627,8 +4672,9 @@ class Service:
         granted, judged on the converged heads and the units left judged again on the numbers they then expect; then
         by the grant itself, on each head it is built on (`Wanting.batches`). Each Registry's files are written once
         its commit landed. A Registry a floor ref holding no floor commit of its prefix refuses (`Allocator.floor_refusal`,
-        ADR-13.2) has every unit refused, before any number is granted."""
-        _, heads = self._converge(state, apply=True, named=named, fetched=first is not None)
+        ADR-13.2) has every unit refused, before any number is granted. What the convergence read of a changed reach
+        (`_reached`)."""
+        actions, heads = self._converge(state, apply=True, named=named, fetched=first is not None)
         wanted: dict[str, Wanting] = {}
         pending: dict[str, list[int]] = {}
         floors = allocator.floor_refs()
@@ -4651,7 +4697,7 @@ class Service:
             if left:
                 pending[key] = left
                 wanted[key] = Wanting(reg, [requests[index].title for index in left], renders.get(key), refuse,
-                                      [owners[index] for index in left])
+                                      [owners[index] for index in left], _folders(reg, requests, left))
 
         def landed(key: str, granted: Granted) -> None:
             for position, refusal in granted.refused.items():
@@ -4662,6 +4708,7 @@ class Service:
         if wanted:
             allocator.mint(wanted, prefetched=heads, started=first.started if first is not None else None,
                            landing=first.landing if first is not None else None, landed=landed)
+        return _reached(actions)
 
     def _grant_refusals(self, state: DesiredState, reg: Registry, head: ledger.LedgerHead | None,
                         requests: list[MintRequest], owners: list[int], pending: list[int],
@@ -4682,7 +4729,7 @@ class Service:
         """Write the Entry file, or the row, of each number `granted` to the requests of `pending`, in order."""
         for index, minted in zip(pending, granted):
             outcomes[index] = (self._write_row(reg, minted, requests[index].title) if reg.is_file
-                               else self._write_entry(reg, minted, requests[index].title))
+                               else self._write_entry(reg, minted, requests[index]))
 
     def _mint_first(self, state: DesiredState, allocator: Allocator, groups: dict[str, list[int]],
                     requests: list[MintRequest], owners: list[int], renders: dict[str, Any],
@@ -4702,8 +4749,9 @@ class Service:
             self._write_granted(state.registries[key], groups[key], granted.minted, requests, outcomes)
 
         return allocator.mint_first({key: Wanting(state.registries[key], [requests[index].title for index in indices],
-                                                  renders.get(key), refuses[key]) for key, indices in groups.items()},
-                                    view, landed=landed)
+                                                  renders.get(key), refuses[key],
+                                                  folders=_folders(state.registries[key], requests, indices))
+                                     for key, indices in groups.items()}, view, landed=landed)
 
     def _held(self, state: DesiredState, allocator: Allocator, groups: dict[str, list[int]],
               requests: list[MintRequest], owners: list[int],
@@ -4807,7 +4855,8 @@ class Service:
         """The numbered files that show another numbering of `reg`'s prefix (ADR-2.2, `_numbering_evidence`): each
         numbered file of a folder of documents, or of the repository root, whose names state the prefix, two or more,
         outside the storage or under a name the declared template does not number, among the files `git add` would
-        hold, less those `citations.exclude` or `citations.history` of `judging` classify; in byte order."""
+        hold, and, in a registry over several folders, each candidate its template numbers, which its adoption takes
+        (`_numbering_next`), less those `citations.exclude` or `citations.history` of `judging` classify; in byte order."""
         paths = self._candidate_paths()
         files: list[str] = []
         for found in [*declaring.discover(paths), *declaring.root_records(paths)]:
@@ -4815,7 +4864,9 @@ class Service:
                 continue
             for name in declaring.numbered_names(found):
                 path = posixpath.join(found.path, name) if found.path else name
-                own = (found.path or ROOT) == reg.path and reg.template.parse(reg.locator(path)).kind == NUMBERED
+                inside = reg.contains(path) if reg.any_folder else (found.path or ROOT) == reg.path
+                own = inside and reg.template.parse(reg.locator(path)).kind == NUMBERED \
+                    and not (reg.any_folder and reg.is_candidate(path))
                 if not own and not judging.citation_excluded(path) and not judging.in_history(path):
                     files.append(path)
         return sorted(files, key=lambda path: path.encode("utf-8", "surrogateescape"))
@@ -4827,12 +4878,15 @@ class Service:
         = "named"` for the root, ADR-5.2), else the files outside its storage moved into it (`git mv`, `mv` when the
         index does not hold one); then the template their names state detected, the change landed, and the convergence
         that adopts them, each under the number its name states, as the projection of a Ledger that has granted no
-        number (ADR-8.2); with padded
+        number (ADR-8.2), or, where a registry over several folders names every one of them, their adoption where they
+        stand; with padded
         ids alone, whose records the tree does not hold, the files citing them recorded as history, then `again`."""
         if not files:
             citing = sorted({item.path for item in padded}, key=lambda path: path.encode("utf-8", "surrogateescape"))
             return (f"if they cite another numbering kept elsewhere, add the files that cite them to citations.history "
                     f"in {REGISTRIES_FILE} ({', '.join(citing)}), then mint again: {again}")
+        if reg.any_folder and all(reg.contains(path) and reg.is_candidate(path) for path in files):
+            return f"tessr adopt {operand(reg.path)}"
         outside = [path for path in files if (posixpath.dirname(path) or ROOT) != reg.path]
         folders = {posixpath.dirname(path) or ROOT for path in outside}
         home = reg.path
@@ -4885,18 +4939,19 @@ class Service:
         misnamed = _misnamed(state, request)
         if misnamed is not None:
             raise misnamed
-        if request.aliases or request.into is not None:
+        if request.aliases or request.into is not None and not _over_folders(state, request.registry):
             raise _global_only(state, request.registry)
         if request.provisional:
             raise fail("E-CLI-USAGE", "--provisional", "a provisional mint writes its draft and grants nothing, so it has "
                        "no plan", "--provisional or --plan", "both",
                        "drop --plan; to see the ids its drafts would get: tessr sync --plan")
         reg = self._registry(state, request.registry, request.command(request.registry))
+        self._check_folder(reg, request)
         units, _ = _batches([request])
         rows: set[str] = set()
         render = None
         for count, unit in enumerate(units):
-            self._check_title(reg, unit.title)
+            self._check_title(reg, unit)
             self._check_count(reg, list(range(count)))
             if reg.is_file:
                 render = self._check_row(reg, unit.title, rows)
@@ -4910,6 +4965,7 @@ class Service:
             head = allocator.head(reg.key, allocator.local_view())
             if head is None:
                 head = self._simulated_initial(state, reg)
+            head, reading = self._simulated_reach(state, reg, head)
             numbering = self._other_numbering(state, reg, head, request.command(reg.key))
             if numbering is not None:
                 raise numbering
@@ -4924,10 +4980,11 @@ class Service:
                 if reg.is_file:
                     path, data = reg.path, render(number, unit.title, day)[1]
                 else:
-                    path, data = reg.entry_path(number, unit.title), reg.entry_bytes(number, unit.title, day)
+                    path = reg.entry_path(number, unit.title, *_folder(reg, unit))
+                    data = reg.entry_bytes(number, unit.title, day)
                 planned.append({"id": reg.entry_id(number), "number": number, "path": path,
-                                "bytes": data.decode("utf-8", "surrogateescape")})
-            return {"plan": True, **planned[0], **({"also": planned[1:]} if request.also else {}), "fetch": fetch,
+                                "bytes": data.decode("utf-8", "surrogateescape"), **self._new_folder(reg, unit)})
+            return {"plan": True, **({"read": [reading.to_json()]} if reading is not None else {}), **planned[0], **({"also": planned[1:]} if request.also else {}), "fetch": fetch,
                     "configuration": self._configuration(state),
                     **({"drafting": True} if self._drafts_every_act(state) else {}), **ledger.floor_notices(floors)}
 
@@ -5363,12 +5420,18 @@ class Service:
     def _locator_refusal(self, reg: Registry):
         """What refuses a directory registry's title against the number it would be granted, before the ledger moves: a
         rendered locator that is not portable, `E-MINT-TITLE`; an entry path equal to a tracked path of the
-        storage under full case folding and NFC, `E-MINT-EXISTS`."""
+        storage under full case folding and NFC, `E-MINT-EXISTS`; and, in a registry over several folders, given the
+        folder the mint names, a path that `exclude` leaves out, `E-MINT-FOLDER`."""
         tracked = Folded(record.decode("utf-8", "surrogateescape")
                          for record in self.git.check("ls-files", "-z", "--", reg.path).stdout.split(b"\0") if record)
 
-        def refuse(number: int, title: str) -> TesseraError | None:
-            path = reg.entry_path(number, title)
+        def refuse(number: int, title: str, folder: str = "") -> TesseraError | None:
+            path = reg.entry_path(number, title, folder)
+            pattern = _leaving_out(reg, path)
+            if pattern is not None:
+                return _folder_refused(reg, MintRequest(reg.key, title, False), "storage.exclude leaves out the file "
+                                       "this mint would write; nothing is granted", "an entry path outside every "
+                                       f"pattern of registries.{reg.key}.storage.exclude", f"{path}, which {pattern} covers")
             unportable_error = _unportable_error(reg, path)
             if unportable_error is not None:
                 return unportable_error
@@ -5381,7 +5444,7 @@ class Service:
         return refuse
 
     def _existing_refusals(self, reg: Registry, head: ledger.LedgerHead | None, requests: list[MintRequest],
-                           pending: list[int], refuse: Callable[[int, str], TesseraError | None]
+                           pending: list[int], refuse: Callable[..., TesseraError | None]
                            ) -> dict[int, TesseraError]:
         """Each pending request refused before any number is taken, for the number it expects at `head` (the ledger as
         just fetched): first by `refuse`, the locator's refusal (`_locator_refusal`); then `E-MINT-EXISTS` (AC-13) when
@@ -5392,9 +5455,10 @@ class Service:
         refused: dict[int, TesseraError] = {}
         number = head.counter + 1 if head is not None else reg.counter_start
         for index in pending:
-            path = reg.entry_path(number, requests[index].title)
+            folder = _folder(reg, requests[index])
+            path = reg.entry_path(number, requests[index].title, *folder)
             full = self.worktree / path
-            located = refuse(number, requests[index].title)
+            located = refuse(number, requests[index].title, *folder)
             if located is not None:
                 refused[index] = located
                 continue
@@ -5408,8 +5472,10 @@ class Service:
             number += 1
         return refused
 
-    def _write_entry(self, reg: Registry, minted: Minted, title: str) -> dict[str, Any] | TesseraError:
-        path = reg.entry_path(minted.number, title)
+    def _write_entry(self, reg: Registry, minted: Minted, request: MintRequest) -> dict[str, Any] | TesseraError:
+        title = request.title
+        path = reg.entry_path(minted.number, title, *_folder(reg, request))
+        created = self._new_folder(reg, request)
         oversized = _oversized_error(path, f"; {minted.entry_id} stays owned")
         if oversized is not None:
             return oversized
@@ -5418,7 +5484,63 @@ class Service:
                         f"its document", "no file at the entry path", "an existing file",
                         f"keep it as {minted.entry_id}, or move it away and retire {minted.entry_id}")
         return {"id": minted.entry_id, "number": minted.number, "address": minted.entry_id,
-                "path": path, "provisional": False}
+                "path": path, "provisional": False, **created}
+
+    def _new_folder(self, reg: Registry, request: MintRequest) -> dict[str, str]:
+        """The folder a mint names that the working tree does not hold, `new_folder`, said so that a folder typed wrong
+        is seen; nothing for one it holds, or for a registry with one folder."""
+        return {"new_folder": request.into or ROOT} if _folder(reg, request) \
+            and not (self.worktree / request.into).is_dir() else {}
+
+    def _check_folder(self, reg: Registry, request: MintRequest) -> None:
+        """`E-MINT-FOLDER` for a mint into a registry over several folders, before any number is taken: one that names no
+        folder, told the five that hold the most entries in the working tree; else a folder outside the storage path, a
+        file, a path through a symbolic link, a component that is no portable name, or one that differs from a name of
+        its folder by its letter case or its Unicode form alone, at any depth."""
+        if not reg.any_folder:
+            return
+        if request.into is None:
+            held = Counter(reg.template.folder(reg.locator(path)) for path in WorktreeTree(
+                self.git, WORKTREE, head_commit(self.git)).files(reg.path)
+                if reg.is_candidate(path) and reg.template.parse(reg.locator(path)).kind == NUMBERED)
+            most = sorted(held.items(), key=lambda item: (-item[1], item[0].encode("utf-8", "surrogateescape")))
+            named = ", ".join(f"{(reg.repo_path(folder) if folder else reg.path)} ({count})" for folder, count in most[:5])
+            raise _folder_refused(reg, request, f"the entries of {reg.key} lie in several folders, and this mint names "
+                                  "none; nothing is granted", "a folder of its storage"
+                                  + (f", of which these hold the most entries: {named}" if named else ""), "no --in",
+                                  "name the folder")
+        said = request.into or ROOT
+        if not (request.into == ("" if reg.at_root else reg.path) or reg.contains(request.into)):
+            raise _folder_refused(reg, request, f"the folder lies outside the storage of {reg.key}; nothing is granted",
+                                  f"{reg.path} or a folder below it", said)
+        why = unportable(request.into) if request.into else None
+        if why is not None:
+            raise _folder_refused(reg, request, "the folder is not a portable name; nothing is granted",
+                                  "a folder Linux, macOS and Windows can all create (UGD-16.1)", why)
+        at = self.worktree
+        for component in Path(request.into).parts:
+            below = at / component
+            other = next((name for name in sorted(os.listdir(at)) if name != component
+                          and fold_key(name) == fold_key(component)), None) if at.is_dir() else None
+            shown = below.relative_to(self.worktree).as_posix()
+            if other is not None:
+                raise _folder_refused(reg, request, "the tree holds this folder under another letter case or Unicode "
+                                      "form; nothing is granted", (at / other).relative_to(self.worktree).as_posix(), shown)
+            if below.is_symlink() or below.exists() and not below.is_dir():
+                raise _folder_refused(reg, request, "the folder cannot hold the entry; nothing is granted",
+                                      "a folder, reached through no symbolic link",
+                                      f"{shown}, {'a symbolic link' if below.is_symlink() else 'a file'}")
+            at = below
+
+    def _simulated_reach(self, state: DesiredState, reg: Registry, head: ledger.LedgerHead
+                         ) -> tuple[ledger.LedgerHead, converge.Reading | None]:
+        """For a plan, `head` as the read of a changed reach would leave it, and that read, written nowhere; `head` and
+        None while the reach is the recorded one (`converge.reach_changed`)."""
+        if state.coordinate is None or not converge.reach_changed(reg, head):
+            return head, None
+        reading = converge.read_reach(self.git, self.index, reg, head, state.coordinate, state.horizon,
+                                      self.allocator(state).floor_counter(reg.prefix))
+        return reading.after(head), reading
 
     def _file_bytes(self, reg: Registry) -> bytes | None:
         path = self.worktree / reg.path
@@ -5521,16 +5643,17 @@ class Service:
         write_atomic(full, after, mode=mode)
         return key
 
-    def _provisional_outcome(self, reg: Registry, title: str) -> dict[str, Any] | TesseraError:
+    def _provisional_outcome(self, reg: Registry, request: MintRequest) -> dict[str, Any] | TesseraError:
         try:
-            return self._mint_provisional(reg, title)
+            return self._mint_provisional(reg, request)
         except TesseraError as exc:
             return exc
 
-    def _check_title(self, reg: Registry, title: str) -> None:
+    def _check_title(self, reg: Registry, request: MintRequest) -> None:
         """Refuse a title before any number is allocated: its text, and its rendering by the file-name
         template with the narrowest number, its components' length and portability (a wider number's length is
         checked again once it is owned; its portability and collisions before, by `_locator_refusal`)."""
+        title = request.title
         problem = None
         if title == "":
             problem = "an empty title"
@@ -5546,18 +5669,19 @@ class Service:
                        "pass a one-line title")
         if reg.is_file:
             return
-        narrowest = reg.entry_path(reg.counter_start, title)
+        narrowest = reg.entry_path(reg.counter_start, title, *_folder(reg, request))
         refusal = _oversized_error(narrowest, "") or _unportable_error(reg, narrowest)
         if refusal is not None:
             raise refusal
 
-    def _mint_provisional(self, reg: Registry, title: str) -> dict[str, Any]:
+    def _mint_provisional(self, reg: Registry, request: MintRequest) -> dict[str, Any]:
         """A Provisional id, `<PREFIX>-draft-<clone6>-<k>`: a directory registry's draft is the file named after
-        it, whatever the file-name template; a file registry's draft is a row carrying it where the id is written (a row
+        it, whatever the file-name template, in the folder the mint names in a registry over several; a file registry's draft is a row carrying it where the id is written (a row
         heading, an id key cell). A text-keyed row states no id: the mint writes the row and appends its `draft` line,
         `draft<TAB><Provisional id><TAB><file>#<key>`, a drafted adoption (ADR-34.2.9), which sync adopts in its turn,
         recording the id in the Ledger's `map`. The tree is the draft's whole state; the clone records only its
         sequence of `k`."""
+        title, created = request.title, self._new_folder(reg, request)
         entry_id = f"{reg.prefix}-draft-{self.runtime.clone_id()[:6]}-{self.runtime.next_provisional()}"
         if reg.is_file and reg.rows.on == rowform.TABLE and reg.rows.key == rowform.TEXT_KEY:
             key = self._write_file_row(reg, self._file_bytes(reg), "", title, "")
@@ -5573,12 +5697,17 @@ class Service:
             if directory.exists() and not directory.is_dir():
                 raise fail("E-CONVERGE-PATH", reg.key, "the storage path cannot be a directory",
                            f"a directory at {reg.path}", "a file", "move that file away or change the storage path")
+            path = reg.repo_path(posixpath.join(*_folder(reg, request), f"{entry_id}.md"))
+            pattern = _leaving_out(reg, path)
+            if pattern is not None:
+                raise _folder_refused(reg, request, "storage.exclude leaves out the draft this mint would write",
+                                      f"a folder outside every pattern of registries.{reg.key}.storage.exclude",
+                                      f"{path}, which {pattern} covers")
             directory.mkdir(parents=True, exist_ok=True)
-            path = reg.repo_path(f"{entry_id}.md")
             if not _write_new(self.worktree / path, provisional_text(entry_id, title, reg)):
                 raise fail("E-MINT-EXISTS", path, "the provisional entry file already exists",
                            "no file at the entry path", "an existing file", "move the existing file away")
-        return {"id": entry_id, "number": None, "address": entry_id, "path": path, "provisional": True}
+        return {"id": entry_id, "number": None, "address": entry_id, "path": path, "provisional": True, **created}
 
     def _unheld_moves(self, lines: list[str]) -> list[str]:
         """The lines of `lines` (each ending in LF) the working tree's moves file does not hold, once each, in order:
@@ -5808,7 +5937,8 @@ class Service:
         floors = self._refuse_sync_floors(state)
         fetch = None if found is None else found.answer(state.ledger_keys())
         reach = {"fetch": fetch, "configuration": self._configuration(state), **ledger.floor_notices(floors)}
-        _, fetched = self._converge(state, apply=True, fetched=fetch is not None, record=False)
+        actions, fetched = self._converge(state, apply=True, fetched=fetch is not None, record=False)
+        read = _reached(actions)
         landed = self._record_landed(state)
         successors = self._bind_drafted_successors(state) if validate else False
         mappings, written = self._sync_drafts(state, self.allocator(state).local_view() if landed.wrote or successors
@@ -5831,7 +5961,8 @@ class Service:
         if stopped is not None:
             written.add(movesfile.MOVES_FILE)
         endings = self._endings(state, self._heads(state, self.allocator(state).local_view()), set()) if validate else []
-        return {"mappings": mappings, "stale": stale, "relinks": relinks, "landing": landing,
+        return {**({"read": read} if read else {}),
+                "mappings": mappings, "stale": stale, "relinks": relinks, "landing": landing,
                 "moves": landed.relinks + moves,
                 "removed": removed, "acts": landed.acts, "refused": landed.refused, "bound": bound,
                 "deleted_lines": deleted, **({"stopped": stopped} if stopped is not None else {}),
@@ -6205,6 +6336,10 @@ class Service:
                     floors[registry.prefix].counter if registry.prefix in floors else None)
         finals = {key: _numbered(state.registries[key], items, heads[key]) for key, items in grants.items()}
         layout = _Layout(grants, consumed, finals)
+        for key, items in grants.items():
+            for grant, (_, number, _) in zip(items, finals[key]):
+                if grant.kind == movesfile.DRAFT and grant.registry.any_folder:
+                    self._excluded_refusal(grant, layout.final_path(grant, number))
         today = self.allocator(state).today()
         days = {grant.name: day for key, items in grants.items()
                 for grant, (_, number, fresh) in zip(items, finals[key])
@@ -6277,6 +6412,9 @@ class Service:
         heads = self._heads(state, fetched)
         judged = {key: head if head is not None else self._simulated_initial(state, state.registries[key])
                   for key, head in self._act_heads(state, fetched).items()}
+        judged.update((action.registry, action.reading.after(judged[action.registry])) for action in actions
+                      if action.kind == "record-reach")
+        read = _reached(actions)
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         layout = self._sync_layout(state, tree, judged)
         grants = []
@@ -6300,7 +6438,7 @@ class Service:
         acts, refused, inert = self._planned_acts(state, fetched)
         above = self._stated_above(state, heads)
         endings = self._endings(state, heads, {item["line"] for item in inert}) if movesfile.VALIDATING.get() else []
-        plan = {**({"ledgers": created} if created else {}), **({"endings": endings} if endings else {}),
+        plan = {**({"ledgers": created} if created else {}), **({"read": read} if read else {}), **({"endings": endings} if endings else {}),
                 "grants": grants, "gaps": layout.gaps(judged), "relinks": self._branch_relinks(state, judged),
                 "landing": self._branch_landing(state, judged),
                 "acts": acts, "refused": refused, "moves": moves, "removed": removed, "deleted_lines": deleted + inert,
@@ -6460,10 +6598,22 @@ class Service:
                       source.decode("utf-8"), count=1)
         return rowform.LOCATOR_MARK + final, self.git.object_oid("blob", text.encode("utf-8"))
 
+    def _excluded_refusal(self, grant: _Grant, path: str) -> None:
+        """Refuse a draft of a registry over several folders that stands where `exclude` applies, or whose final path
+        `path` it leaves out (`E-SYNC-CONFLICT`), before any number is granted: the entry would be no candidate."""
+        found = _leaving_out(grant.registry, grant.draft.path) or _leaving_out(grant.registry, path)
+        if found is not None:
+            table = f"registries.{grant.registry.key}.storage.exclude"
+            raise fail("E-SYNC-CONFLICT", grant.draft.path, f"{table} leaves out the folder this draft stands in, or the "
+                       f"file it would become; nothing of {grant.registry.key} is granted",
+                       f"a draft outside every pattern of {table}", f"{path}, which {found} covers",
+                       f"move the draft to another folder of {grant.registry.path}, then sync again: tessr sync")
+
     def _final_path_refusal(self, grant: _Grant, path: str, final: str) -> None:
         """A draft file's final path, the template's rendering of `final`, refused before its registry's commit is
         pushed: a component over 255 bytes (`E-MINT-TITLE`), or another file at it (`E-SYNC-CONFLICT`); nothing is
         granted in that registry."""
+        self._excluded_refusal(grant, path)
         oversized = _oversized_error(path, f"; nothing of {grant.registry.key} is granted")
         if oversized is not None:
             raise oversized
@@ -6654,10 +6804,14 @@ class Service:
             for key in absent:
                 firsts[key] = self._simulated_first(state, state.registries[key])
                 heads[key] = firsts[key].head()
+            read = []
+            for key, registry in state.registries.items():
+                heads[key], reading = self._simulated_reach(state, registry, heads[key])
+                read += [reading.to_json()] if reading is not None else []
         else:
-            named = frozenset(registry.key for registry in
-                              (adoption.owning_registry(state, path.strip("/")) for path in paths) if registry is not None)
+            named = frozenset(key for path in paths for key in self._owners(state, path.strip("/")))
             actions, fetched = self._converge(state, apply=True, named=named)
+            read = _reached(actions)
             state = self._reading(state, fetched)
             heads = self._heads(state, fetched)
             absent = [action.registry for action in actions
@@ -6673,6 +6827,7 @@ class Service:
         judgements = self._judge(state, heads, tree)
         plans, withheld = adoption.plan_adoption(state, tree, judgements, paths, recorded)
         held = {"withheld": [item.to_json() for item in withheld]} if withheld else {}
+        held.update({"read": read} if read else {})
         floors = self._refuse_floors(state, [state.registries[key] for key in sorted(plans)],
                                      None if plan_only else fetched)
         held.update(ledger.floor_notices(floors))
@@ -6713,6 +6868,15 @@ class Service:
                 raise blocked
         return floors
 
+    def _owners(self, state: DesiredState, member: str) -> set[str]:
+        """The keys of the registries an argument of an adoption names files of: a file's or a row's one
+        (`owning_registry`), and, for a folder, every other whose storage shares its registry's place."""
+        registry = adoption.owning_registry(state, member)
+        if registry is None:
+            return set()
+        shared = registry.beside if not registry.is_file and (self.worktree / member).is_dir() else ()
+        return {registry.key, *(other.key for other in shared)}
+
     def _refuse_config_in_flight(self, state: DesiredState, paths: list[str]) -> None:
         """Refuse `E-ADOPT-CONFIG`, before anything is written, each argument naming files of a registry, as the
         Desired state or the working tree declares it, whose storage table differs between the two (ADR-26.2.21): an
@@ -6724,8 +6888,7 @@ class Service:
         errors = []
         for path in paths:
             member = path.strip("/")
-            owners = {registry.key for registry in (adoption.owning_registry(state, member),
-                                                    adoption.owning_registry(worktree, member)) if registry is not None}
+            owners = {*self._owners(state, member), *self._owners(worktree, member)}
             changes = adoption.storage_changes(desired, written, sorted(key for key in owners if key in state.registries
                                                                          and key in worktree.registries))
             if changes:
@@ -6931,7 +7094,8 @@ class Service:
         staged = IndexTree(self.git.with_index(index_file), STAGED, head_commit(self.git))
         if state.draft_all or movesfile.drafting_of(self.git, staged.read(movesfile.MOVES_FILE)).on:
             return {"plan": False, "policy": False, "registries": [], "drafting": True}
-        _, fetched = self._converge(state, apply=True)
+        actions, fetched = self._converge(state, apply=True)
+        read = _reached(actions)
         state = self._reading(state, fetched)
         heads = self._heads(state, fetched)
         git = self.git.with_index(index_file)
@@ -6942,7 +7106,8 @@ class Service:
                                                      self._storage_in_flight(state, git, tree, heads))
         self._refuse_floors(state, [state.registries[key] for key in sorted(plans)], fetched)
         out: dict[str, Any] = {"plan": False, "policy": True,
-                               "registries": self._record_adoption(state, plans, heads, False)}
+                               "registries": self._record_adoption(state, plans, heads, False),
+                               **({"read": read} if read else {})}
         if withheld:
             out["withheld"] = [item.to_json() for item in withheld]
         return out
@@ -8072,7 +8237,11 @@ class Service:
             registries = detect.set_storage_key(registries, key, detect.CANDIDATES_KEY, CANDIDATES_NAMED)
         if renamed:
             registries = detect.set_storage_key(registries, key, detect.FILE_NAME_KEY, template)
-        for name in REWRITTEN_LISTS:
+        widened = self._widened(state, registry, target, template)
+        if widened:
+            for name, listed in rerooted_lists(registry, target).items():
+                registries = detect.set_storage_key(registries, key, name, listed)
+        for name in REWRITTEN_LISTS if not widened else ():
             registries = detect.rewrite_patterns(registries, name, registry.path, target)
         if target != registry.path and empty:
             registries = self._links_rule(registries, [key])
@@ -8101,7 +8270,7 @@ class Service:
         refused = moving.untitled(registry, moved.template, entries) if renamed else None
         if refused is not None:
             raise refused
-        planned = [] if unentered else moving.moves(registry, tracked, target, moved.template if renamed else None,
+        planned = [] if unentered or widened else moving.moves(registry, tracked, target, moved.template if renamed else None,
                                                     entries)
         clashes = moving.duplicates(planned)
         if clashes:
@@ -8134,11 +8303,11 @@ class Service:
                 moving.prove_same_entry(path, contents[path], links)
         diff = "".join(migration.unified(label, files[label], rewritten[label]) for label in configs)
         mentions = self._mentions([move.source for move in planned], links)
-        untracked = [] if registry.is_file else tree.untracked(registry.path)
+        untracked = [] if registry.is_file or widened else tree.untracked(registry.path)
         stays: list[str] = []
-        if unentered and target != registry.path:
+        if unentered and target != registry.path and not widened:
             stays, untracked = sorted([*tracked, *untracked], key=lambda path: path.encode("utf-8", "surrogateescape")), []
-        removed = registry.path if unentered and target != registry.path \
+        removed = registry.path if unentered and not widened and target != registry.path \
             and self._holds_no_file(Path(registry.path)) else None
         if not plan_only:
             for move in planned:
@@ -8156,14 +8325,41 @@ class Service:
                 write_atomic(full, rewrite(full.read_bytes(), moving.edits(links, path)),
                              mode=stat.S_IMODE(full.stat().st_mode))
             self.git.check("add", "--", *configs, *[relocated.get(path, path) for path in edited])
-        return _with_refusal({"plan": plan_only, "registry": key, "moves": [move.to_json() for move in planned],
+        then = AGENTS_NEXT if not plan_only and self._stale_agents() else None
+        read: list[dict[str, Any]] = []
+        if head is not None and converge.reach_changed(moved, head):
+            then = ("once this move is made and landed, record what its new places state: tessr sync" if plan_only else
+                    self._landing_then(f"Move {key}", state.remote, state.default_branch, "tessr sync",
+                                       said="record what its new places state"))
+            try:
+                reading = self._simulated_reach(state, moved, head)[1] if plan_only else None
+                read = [reading.to_json()] if reading is not None else []
+            except TesseraError as refusal:
+                dirty = dirty or refusal
+        return _with_refusal({"plan": plan_only, "registry": key, **({"read": read} if read else {}),
+                              "moves": [move.to_json() for move in planned],
                               "diff": diff, "patterns": [loss.to_json() for loss in patterns],
                               "links": [link.to_json() for link in links], "mentions": mentions,
                               "untracked": untracked, "stays": stays,
                               "written": [] if plan_only else [*[move.target for move in planned], *configs,
                                                                *[path for path in edited if path not in moved_from]],
                               "staged": configs, "removed": removed,
-                              "next": AGENTS_NEXT if not plan_only and self._stale_agents() else None}, dirty)
+                              "next": then}, dirty)
+
+    def _widened(self, state: DesiredState, registry: Registry, target: str, template: str | None) -> bool:
+        """Whether a move of `registry` to the storage path `target` and the template `template` (its own when None)
+        widens it: the template opens with the mark `**/`, the old storage lies in the new one, and the new storage
+        names every Entry's file where it stands, with its own number. Then no file below the old path moves."""
+        source = template if template is not None else registry.template.source
+        if registry.is_file or not source.startswith(ANY_FOLDER) or template_fault(source) is not None:
+            return False
+        wide = replace(registry, path=target, template=parse_template(source).bind(registry.prefix, registry.former),
+                       beside=())
+        if target != registry.path and not wide.contains(registry.path):
+            return False
+        _, judgement = self._judged_in_worktree(state, registry)
+        return all(wide.template.parse(wide.locator(entry.path)).number == entry.row.number
+                   for entry in judgement.entries.values() if entry.resolves)
 
     def _links_rule(self, text: str, keys: list[str], parsed: Mapping[str, Parsed] | None = None) -> str:
         """The one rule, and the one writer, of `check_links` for a Registry's table, whatever writes it: `init`'s
@@ -9046,7 +9242,7 @@ class Service:
         form) and its candidate documents under it, which the shape reads. Under `"named"`, the files the report
         judges are the template's; the others are listed apart, `not_candidates`. `held` and `records` are `_naming`'s;
         the report names each duplicate, `duplicates`, and the challenger not proposed, `not_proposed` (ADR-26.2.21)."""
-        files = self._markdown_files(registry.path)
+        files = [path for path in self._markdown_files(registry.path) if not registry.held_beside(path)]
         naming, exclude, judged = _naming(registry, files, held, records)
         companions = _entry_folders(judged, files, _plain_beside_records(judged, files)) if held is None else []
         if companions:

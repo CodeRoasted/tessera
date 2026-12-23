@@ -31,7 +31,7 @@ from ..documents.shapes import (ADDRESS_SEPARATOR, ADDRESSES, DATE, ENFORCE_NEW,
 from ..foundation.errors import TesseraError, fail
 from . import wildmatch
 from .config import NEVER_ENTRIES, REGISTRIES_FILE, Registry, make_registry, rewrite_prefix, states_foreign
-from .template import (DEFAULT_TEMPLATE, NOT_NUMBERED, NUMBERED, REFUSED, BoundTemplate, Field, Outcome, is_year,
+from .template import (ANY_FOLDER, DEFAULT_TEMPLATE, NOT_NUMBERED, NUMBERED, REFUSED, BoundTemplate, Field, Outcome, is_year,
                        name_title, oversized_component, parse_template, unportable)
 
 STORAGE_TABLE = "storage"
@@ -82,13 +82,15 @@ def _width(twin: str, prefix: str, locators: list[str]) -> int | None:
     return width if width is not None and width <= WIDTH_MAX else None
 
 
-def candidates(locators: list[str], prefix: str) -> list[str]:
+def candidates(locators: list[str], prefix: str, declared: str = "") -> list[str]:
     """The fixed candidate list (UGD-2), each `{n:0W}` candidate only when its unpadded twin's number field parses,
     in `locators` under `prefix`, digit runs beginning with `0` of one length W (1 to 9); `LOWERCASE` written as
-    `prefix` in lowercase."""
+    `prefix` in lowercase. Beside a `declared` template that opens with the mark `**/`, each opens with it too: a
+    registry over several folders is judged by templates that read every folder."""
     out = []
+    mark = ANY_FOLDER if declared.startswith(ANY_FOLDER) else ""
     for written, padded in CANDIDATE_SHAPES:
-        shape = written.replace(LOWERCASE, prefix.lower())
+        shape = mark + written.replace(LOWERCASE, prefix.lower())
         if not padded:
             out.append(shape)
             continue
@@ -113,7 +115,7 @@ def stated_number(declared: str, prefix: str, locator: str) -> Stated | None:
     `candidates` reads it, that numbers `locator`, the number it reads and the digits it read them from; None
     when none does. For a locator `declared` does not number, it is the number its name states under a template the
     registry does not declare."""
-    for candidate in candidates([locator], prefix):
+    for candidate in candidates([locator], prefix, declared):
         if candidate == declared:
             continue
         outcome = parse_template(candidate).bind(prefix).parse(locator)
@@ -133,12 +135,14 @@ UNSHALLOW_NEXT = {"shallow": "git fetch --unshallow", "grafts": "git replace --c
 
 @dataclass(frozen=True)
 class Statement:
-    """The number a file's name states (UGD-2), the digit run the reading took it from, and the `{title}` text of
-    the template that read it, None when that template has no `{title}`."""
+    """The number a file's name states (UGD-2), the digit run the reading took it from, the `{title}` text of
+    the template that read it, None when that template has no `{title}`, and the folder that template leaves before it,
+    where a rename of the file keeps it."""
 
     number: int
     digits: str
     title: str | None
+    folder: str = ""
 
     @property
     def year(self) -> bool:
@@ -156,12 +160,13 @@ def statement(template: BoundTemplate, locator: str) -> Statement | None:
         return None
     if outcome.kind == REFUSED:
         number = int(outcome.digits)
-        return Statement(number, outcome.digits, template.title_text(locator)) if number >= 1 else None
+        return Statement(number, outcome.digits, template.title_text(locator), template.folder(locator)) \
+            if number >= 1 else None
     stated = stated_number(template.source, template.prefix, locator)
     if stated is None:
         return None
-    return Statement(stated.number, stated.digits,
-                     parse_template(stated.template).bind(template.prefix).title_text(locator))
+    read = parse_template(stated.template).bind(template.prefix)
+    return Statement(stated.number, stated.digits, read.title_text(locator), read.folder(locator))
 
 
 @dataclass(frozen=True)
@@ -249,15 +254,15 @@ def renames(registry: Registry, paths: list[str], unregistered: set[str],
             withheld[path] = Withheld(path, number, TAKEN)
             continue
         if found.title is not None:
-            locator = template.render_text(number, found.title)
+            locator = template.render_text(number, found.title, found.folder)
         elif titled:
             title = name_title(worktree.heading(path), (registry.prefix,), number)
             if not title:
                 withheld[path] = Withheld(path, number, NO_TITLE)
                 continue
-            locator = template.render(number, title, registry.slugs)
+            locator = template.render(number, title, registry.slugs, found.folder)
         else:
-            locator = template.render_text(number, "")
+            locator = template.render_text(number, "", found.folder)
         target = registry.repo_path(locator)
         if oversized_component(target) is not None or unportable(target) is not None or worktree.occupied(target):
             withheld[path] = Withheld(path, number, TARGET)
@@ -345,7 +350,8 @@ def dated(template: BoundTemplate, locator: str) -> bool:
     """Whether `locator` is a dated name (ADR-4.2): the number field of `template`, or of a candidate template of the
     fixed list, would read a date lead in it, so no template numbers it and it states no number."""
     return template.parse(locator).dated or any(parse_template(candidate).bind(template.prefix).parse(locator).dated
-                                                for candidate in candidates([locator], template.prefix))
+                                                for candidate in candidates([locator], template.prefix,
+                                                                            template.source))
 
 
 @dataclass(frozen=True)
@@ -404,7 +410,7 @@ def propose(registry: Registry, paths: list[str], held: dict[int, str] | None = 
     kept = _judge(incumbent, registry.prefix, locators, False)
     winner, winner_numbered = incumbent, None
     best: tuple[str, _Judged] | None = None
-    for candidate in candidates(locators, registry.prefix):
+    for candidate in candidates(locators, registry.prefix, incumbent):
         if candidate == incumbent:
             continue
         judged = _judge(candidate, registry.prefix, locators, True, held)

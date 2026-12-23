@@ -1,13 +1,16 @@
 """The file-name template of a registry form: one reversible declaration that parses an
 existing file's locator into a number and renders the locator of a newly minted entry.
 
-    template := part+
+    template := "**/"? part+
     part     := literal | field
     literal  := characters other than "{" and "}"; "{{" is a literal "{", "}}" a literal "}"
     field    := "{n}" | "{n:0" W "}" | "{title}" | "{PREFIX}"          W := one digit 1-9
 
 `check` returns the first broken validation rule (T7, then T1 to T6); `parse_template` builds the
 template of a valid declaration; `Template.bind` substitutes the prefix and compiles the parser.
+
+The mark `**/` stands for the storage path itself or any folder below it, at any depth; what follows it names a fixed
+number of path components, so a locator has one reading: its last components, and before them its folder.
 """
 
 from __future__ import annotations
@@ -22,6 +25,8 @@ from ..foundation.slug import DEFAULT_POLICY, DIGIT_PREFIX, all_digits, casefold
 
 DEFAULT_TEMPLATE = "{PREFIX}-{n}.md"
 MARKDOWN_SUFFIX = ".md"
+ANY_FOLDER = "**/"
+"""The mark that opens the template of a numbering spread over folders."""
 COMPONENT_MAX_BYTES = 255
 
 NUMBERED = "numbered"
@@ -151,10 +156,12 @@ def _portable_field(field: Field, number: int) -> str:
 
 
 def check(source: str) -> Broken | None:
-    """The first rule `source` breaks (T7, T1, T2, T3, T4, T5, T6 in that order), or None."""
-    if source == "":
+    """The first rule `source` breaks (T7, T1, T2, T3, T4, T5, T6 in that order), or None. The mark `**/` is read at the
+    start alone: anywhere else its `*` breaks T5, as any `*` does."""
+    named = source.removeprefix(ANY_FOLDER)
+    if named == "":
         return Broken("T1", "an empty template, where exactly one number field is required")
-    parts, broken = _tokenize(source)
+    parts, broken = _tokenize(named)
     return broken if broken is not None else _broken_rule(parts)
 
 
@@ -162,8 +169,8 @@ def parse_template(source: str) -> "Template":
     broken = check(source)
     if broken is not None:
         raise TemplateError(broken)
-    parts, _ = _tokenize(source)
-    return Template(source, tuple(parts))
+    parts, _ = _tokenize(source.removeprefix(ANY_FOLDER))
+    return Template(source, tuple(parts), source.startswith(ANY_FOLDER))
 
 
 @dataclass(frozen=True)
@@ -201,6 +208,9 @@ def is_year(digits: str) -> bool:
 class Template:
     source: str
     parts: tuple[Part, ...]
+    """What the template names, the mark `**/` left out."""
+    any_folder: bool = False
+    """Whether it opens with the mark `**/`."""
 
     @property
     def number_field(self) -> Field:
@@ -257,35 +267,32 @@ class BoundTemplate:
                 pieces.append("(?P<n>[0-9]+)")
             else:
                 pieces.append("(?P<title>[^/]+)")
-        self._regex = re.compile("".join(pieces))
+        self._regex = re.compile(("(?:[^/]+/)*" if template.any_folder else "") + "".join(pieces))
 
     @property
     def source(self) -> str:
         return self.template.source
 
     @property
+    def any_folder(self) -> bool:
+        """Whether the template opens with the mark `**/`: its registry's files lie in any folder of the storage."""
+        return self.template.any_folder
+
+    @property
     def depth(self) -> int:
-        """How many path components a locator the template names holds: one, then one more for each `/` it writes."""
+        """How many path components the template names: one, then one more for each `/` it writes after the mark
+        `**/`; without the mark, those of every locator it names."""
         return 1 + sum(part.count("/") for part in self.template.parts if isinstance(part, str))
 
-    def names_component(self, component: str) -> bool:
-        """Whether the template's first path component, read as `parse` reads a name, under full case folding and NFC,
-        matches `component`, one path component (ADR-5.2): how a storage with `candidates = "named"` tells whether
-        another storage below it lies among the files it names (UGD-15, S3)."""
-        pieces = []
-        for part in self.template.parts:
-            if isinstance(part, str):
-                head, slash, _ = part.partition("/")
-                pieces.append(re.escape(fold_key(head)))
-                if slash:
-                    break
-            elif part.kind == "PREFIX":
-                pieces.append(f"(?:{prefix_alternatives(fold_key(prefix) for prefix in (self.prefix, *self.former))})")
-            elif part.kind == "n":
-                pieces.append("[0-9]+")
-            else:
-                pieces.append("[^/]+")
-        return re.fullmatch("".join(pieces), fold_key(component)) is not None
+    def folder(self, locator: str) -> str:
+        """The folder of a locator the template reads, below the storage path: what stands before the components the
+        template names; empty for the storage path itself, and without the mark `**/`."""
+        return "/".join(locator.split("/")[:-self.depth]) if self.any_folder else ""
+
+    def own_directory(self, locator: str) -> str:
+        """The directory that is an Entry's own, given its file's locator: the locator's, where the template names one;
+        under the mark `**/`, a file the template names with no directory has none, its folder being its group's."""
+        return "" if self.any_folder and self.depth == 1 else locator.rpartition("/")[0]
 
     def parse(self, locator: str) -> Outcome:
         """The locator's outcome. Where the number field would read a date lead, four digits reading 1900 to
@@ -309,18 +316,19 @@ class BoundTemplate:
             return None
         return match.group("title")
 
-    def render_text(self, number: int, text: str) -> str:
-        """The locator of `number` with `text` in the `{title}` field verbatim, never re-slugged."""
-        return self._renderer(text)(number)
+    def render_text(self, number: int, text: str, folder: str = "") -> str:
+        """The locator of `number` with `text` in the `{title}` field verbatim, never re-slugged, in `folder` below the
+        storage path (`folder`), which a template without the mark `**/` never has."""
+        return self._renderer(text, folder)(number)
 
-    def renderer(self, title: str, policy: str = DEFAULT_POLICY) -> Callable[[int], str]:
+    def renderer(self, title: str, policy: str = DEFAULT_POLICY, folder: str = "") -> Callable[[int], str]:
         """The locator of each number for `title`: everything but the number field is rendered once, the `{title}`
-        field the title's slug cut to `TITLE_FIELD_CAP` characters (`title_field`)."""
+        field the title's slug cut to `TITLE_FIELD_CAP` characters (`title_field`), in `folder` as `render_text`."""
         titled = any(isinstance(part, Field) and part.kind == "title" for part in self.template.parts)
-        return self._renderer(title_field(slug(title, policy), policy) if titled else "")
+        return self._renderer(title_field(slug(title, policy), policy) if titled else "", folder)
 
-    def _renderer(self, title_part: str) -> Callable[[int], str]:
-        before: list[str] = []
+    def _renderer(self, title_part: str, folder: str) -> Callable[[int], str]:
+        before: list[str] = [f"{folder}/"] if folder else []
         after: list[str] = []
         target = before
         for part in self.template.parts:
@@ -336,8 +344,8 @@ class BoundTemplate:
         render_number = self.template.render_number
         return lambda number: head + render_number(number) + tail
 
-    def render(self, number: int, title: str, policy: str = DEFAULT_POLICY) -> str:
-        return self.renderer(title, policy)(number)
+    def render(self, number: int, title: str, policy: str = DEFAULT_POLICY, folder: str = "") -> str:
+        return self.renderer(title, policy, folder)(number)
 
 
 LEAD_SPACES = " \t"

@@ -332,6 +332,9 @@ class LedgerHead:
     """The horizon in force when the commit was written (ADR-6.2): its `start` file, None when it holds none."""
     acts: tuple[Recorded, ...] = ()
     """The acts recorded on each Entry and name, in order (the `acts` file, ADR-34.2.9)."""
+    reach: str | None = None
+    """The reach its registry was last read under (`converge.reach_text`): its `reach` file's line, None when it holds
+    none, empty after a reset that joined histories read under several."""
     drafted_reasons: tuple[tuple[int, str], ...] = field(default=(), compare=False)
     """The reason of each retirement a tree's drafted acts made over this head, by number, in the order made, empty for
     one given none (`drafted.apply`): no file, since no commit records it yet (`reasons_of`)."""
@@ -621,7 +624,7 @@ def with_prefix(prefixes: tuple[str, ...], prefix: str) -> tuple[str, ...]:
 def _files(registry: str, counter: int, rows: list[Row] | tuple[Row, ...], granted: dict[int, str],
            epoch: int = 0, prefixes: tuple[str, ...] = (), superseded: Superseded = (),
            names: tuple[NameBinding, ...] = (), drafts: tuple[DraftPair, ...] = (),
-           start: str | None = None, acts: tuple[Recorded, ...] = ()) -> dict[str, bytes]:
+           start: str | None = None, acts: tuple[Recorded, ...] = (), reach: str | None = None) -> dict[str, bytes]:
     files = {"counter": f"{counter}\n".encode("ascii"), "registry": f"{registry}\n".encode("utf-8"),
              "granted": granted_text(granted)}
     if start is not None:
@@ -640,6 +643,8 @@ def _files(registry: str, counter: int, rows: list[Row] | tuple[Row, ...], grant
         files["map"] = map_text(drafts)
     if acts:
         files["acts"] = acts_text(acts)
+    if reach is not None:
+        files["reach"] = f"{reach}\n".encode("utf-8")
     return files
 
 
@@ -679,20 +684,20 @@ def recorded_removals(git: Git, head: str) -> dict[int, str]:
 
 def build_initial(git: Git, registry: str, prefix: str, counter: int, adopted: list[Row], day: str | None,
                   names: tuple[NameBinding, ...] = (), record: str = "", removed: list[Row] | None = None,
-                  start: str | None = None) -> BuiltCommit:
+                  start: str | None = None, reach: str | None = None) -> BuiltCommit:
     """Byte-deterministic: a function of the registry key, its prefix, the counter, the adopted rows, the `removed`
     rows its history removed (ADR-5.2, each with the commit that removed it) and `day`, the committer day of the
     default-branch commit the adoption read, every row's grant day (None only when it records no row); and, for the
     global registry's creation (ADR-23.2.6), the names it binds, one `bind <n> <name>` op line each, in the order
     given, and `record`, its message's lines after a blank line. Its `op` holds `adopt <n>…`, the `bind` lines, then
     one `remove <n> <commit>` line per removed number, ascending. Its `start` file holds the horizon `start` in force,
-    none when None (ADR-6.2)."""
+    none when None (ADR-6.2), and its `reach` file the reach it read, for a registry over several folders."""
     removed = sorted(removed or [], key=lambda row: row.number)
     rows = [*adopted, *removed]
     if rows and day is None:
         raise ValueError(f"the initial commit of {registry} records rows and has no grant day")
     files = _files(registry, counter, rows, {row.number: day for row in rows}, prefixes=(prefix,),
-                   names=with_names((), list(names)), start=start)
+                   names=with_names((), list(names)), start=start, reach=reach)
     if rows:
         files["op"] = ((adopt_op([row.number for row in adopted]) if adopted else "")
                        + "".join(bind_op(bound.number, [bound.name]) for bound in names)
@@ -704,20 +709,22 @@ def build_child(git: Git, head: LedgerHead, counter: int, rows: list[Row] | tupl
                 clone_id: str, nonce: str, message: str, prefixes: tuple[str, ...] | None = None, dates: dict[int, str] | None = None,
                 superseded: Superseded | None = None, names: tuple[NameBinding, ...] | None = None,
                 author: bytes = IDENTITY, drafts: tuple[DraftPair, ...] | None = None,
-                start: str | None = None, acts: tuple[Recorded, ...] | None = None) -> BuiltCommit:
+                start: str | None = None, acts: tuple[Recorded, ...] | None = None,
+                reach: str | None = None) -> BuiltCommit:
     """A ledger commit after `head`: the whole table `rows`, the prefixes, the successors, the names record, the map's grants of
     drafts and the horizon in force, `start` (`head`'s unless given; ADR-6.2), `op` (one or more lines), the acts, `head`'s
     with `acts` appended, or unless given those its `op` records (`recorded_acts`, ADR-34.2.9), which a commit of several
     acts on one name or Entry gives, the minter, `head`'s epoch, and the grant days:
     `dates` for the rows this commit grants, `head`'s for the others (`carried_dates`); `author` is Tessera's identity
-    unless the commit is a signed act, a name's binding. Byte-deterministic: a function of its arguments
-    only."""
+    unless the commit is a signed act, a name's binding; and the reach its registry was read under, `head`'s unless
+    given. Byte-deterministic: a function of its arguments only."""
     superseded = head.superseded if superseded is None else superseded
     names = head.names if names is None else names
     files = _files(head.registry, counter, rows, carried_dates(head, rows, dates or {}), head.epoch,
                    head.prefixes if prefixes is None else prefixes, superseded, names,
                    head.drafts if drafts is None else drafts, head.start if start is None else start,
-                   (*head.acts, *(recorded_acts(op, superseded, names) if acts is None else acts)))
+                   (*head.acts, *(recorded_acts(op, superseded, names) if acts is None else acts)),
+                   head.reach if reach is None else reach)
     files["op"] = op.encode("utf-8")
     files["minter"] = f"{clone_id} {nonce}\n".encode("ascii")
     return _build(git, files, (head.commit,), message, author)
@@ -727,21 +734,29 @@ def build_reset(git: Git, registry: str, parents: tuple[str, ...], counter: int,
                 prefixes: tuple[str, ...], granted: dict[int, str],
                 superseded: Superseded, released: list[int], clone_id: str, nonce: str,
                 drafts: tuple[DraftPair, ...] = (), start: str | None = None, names: tuple[NameBinding, ...] = (),
-                unbound: tuple[tuple[int, str], ...] = (), acts: tuple[Recorded, ...] = ()) -> BuiltCommit:
+                unbound: tuple[tuple[int, str], ...] = (), acts: tuple[Recorded, ...] = (),
+                reach: str | None = None) -> BuiltCommit:
     """A reset commit E of epoch `epoch`: its parents in order, the whole table `rows` with each row's
     grant day in `granted`, each retired row's successor in `superseded`, the map's grants `drafts`, the horizon in force
     `start` (ADR-6.2), the op `reset <k>` then one `release <n>` per number in `released`; for the Global registry, its
     names record `names` and one `unbind-name <n> <name>` line per binding of `unbound` voided (ADR-34.2.4); and the
-    acts it records (`joined_acts`, ADR-34.2.4). Byte-deterministic but for the minter's nonce."""
+    acts it records (`joined_acts`, ADR-34.2.4), and the reach `reach` (`joined_reach`). Byte-deterministic but for the minter's nonce."""
     if sorted(granted) != sorted(row.number for row in rows):
         raise ValueError(f"the reset commit of {registry} dates {sorted(granted)}, its rows are "
                          f"{sorted(row.number for row in rows)}")
     files = _files(registry, counter, rows, granted, epoch, prefixes, superseded, names, drafts=drafts, start=start,
-                   acts=acts)
+                   acts=acts, reach=reach)
     files["op"] = (f"reset {epoch}\n" + "".join(f"release {number}\n" for number in sorted(released))
                    + "".join(f"unbind-name {number} {name}\n" for number, name in unbound)).encode("utf-8")
     files["minter"] = f"{clone_id} {nonce}\n".encode("ascii")
     return _build(git, files, parents, f"Reset ledger {registry} to epoch {epoch}\n")
+
+
+def joined_reach(heads: Iterable[LedgerHead]) -> str | None:
+    """The reach a reset of `heads` records: theirs when they agree, else the empty line, which is no declaration's, so
+    that the next act that grants reads the history again."""
+    found = {head.reach for head in heads}
+    return "" if len(found) > 1 else found.pop() if found else None
 
 
 def joined_acts(heads: list[LedgerHead], rows: Iterable[Row], names: Iterable[NameBinding],
@@ -837,7 +852,7 @@ def parse_entries(data: bytes) -> tuple[Row, ...] | None:
 
 
 HEAD_FILES = ("counter", "registry", "entries", "minter", "epoch", "prefixes", "granted", "superseded", "names", "map",
-              "start", "acts")
+              "start", "acts", "reach")
 
 
 def read_head(git: Git, commit: str) -> LedgerHead | None:
@@ -866,7 +881,7 @@ def _parsed_head(commit: str, files: list[tuple[str, bytes] | None]) -> LedgerHe
     """The one reader of what a Ledger commit is (ADR-2.2, ADR-34.2.5): None when any file it reads does not parse,
     or when it holds rows and no `granted` file; a ref holding such a commit is refused by name, never answered
     `E-ENGINE-INTERNAL`."""
-    counter, registry, entries, minter, epoch, prefixes, granted, superseded, names, mapped, start, acted = files
+    counter, registry, entries, minter, epoch, prefixes, granted, superseded, names, mapped, start, acted, reached = files
     if counter is None or registry is None or not counter[1].strip().isdigit():
         return None
     if start is not None and not _COMMIT.fullmatch(start[1].decode("ascii", "replace").rstrip("\n")):
@@ -894,12 +909,13 @@ def _parsed_head(commit: str, files: list[tuple[str, bytes] | None]) -> LedgerHe
     try:
         key = registry[1].decode("utf-8").strip()
         recorded = tuple(line for line in prefixes[1].decode("utf-8").splitlines() if line) if prefixes else ()
+        reach = reached[1].decode("utf-8").removesuffix("\n") if reached is not None else None
     except UnicodeDecodeError:
         return None
     return LedgerHead(commit, int(counter[1].decode("ascii")), key, rows,
                       minter[1].decode("ascii", "replace").split(" ", 1)[0] if minter else None,
                       int(epoch[1]) if epoch else 0, recorded, dates, successors, names=bindings, drafts=pairs,
-                      start=start[1].decode("ascii").rstrip("\n") if start is not None else None, acts=acts)
+                      start=start[1].decode("ascii").rstrip("\n") if start is not None else None, acts=acts, reach=reach)
 
 
 def former_of(prefix: str, recorded: tuple[str, ...], inert: tuple[str, ...] = ()) -> tuple[str, ...]:

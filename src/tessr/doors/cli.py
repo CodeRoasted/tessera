@@ -1089,7 +1089,9 @@ def _parser() -> _Parser:
                            "choice to refactor otherwise")
     mint.add_argument("--alias", action="append", default=[], metavar="name",
                       help="the global registry: an alias bound with the name (repeatable)", kind=NONE)
-    mint.add_argument("--in", dest="into", metavar="file", help="the global registry: the declaring file to write into", kind=FILES)
+    mint.add_argument("--in", dest="into", metavar="path",
+                      help="the global registry: the declaring file to write into; a registry whose template opens with "
+                           "**/: the folder to write in", kind=FILES)
     mint.add_argument("--plan", action="store_true",
                       help="print the id and the bytes it would write, or for the global registry every citation "
                            "the names would make; write nothing")
@@ -2475,6 +2477,8 @@ def _human(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool =
         text = f"{text}\n{paint.next(payload['next'])}"
     if payload.get("plan") and payload.get("drafting"):
         text = f"{text}\n{wire.DRAFTED_MINT_PLAN if command == 'mint' else wire.DRAFTED_PLAN}"
+    if command == "adopt" and payload.get("read"):
+        text = "\n".join([*_reach_lines(payload), text])
     if command == "adopt" and "apply" in payload:
         text = f"{text}\n{paint.next(payload['apply'])}"
     if command == "ledger reset" and payload.get("plan"):
@@ -2918,6 +2922,22 @@ AT_WORDS = {"creation": "at ledger creation", "convergence": "at convergence"}
 of a Ledger that had granted no number."""
 
 
+def _reach_lines(payload: dict[str, Any]) -> list[str]:
+    """What an act read of a registry whose reach changed, before its own lines: `read: <key> now reaches <reach>: <n>
+    removed numbers recorded, counter <from> to <to>`, the counter alone when it stays."""
+    return [f"read: {item['registry']} now reaches {item['reaches']}: "
+            f"{quantity(len(item['removed']), 'removed number', 'removed numbers')} recorded, counter "
+            + (f"{item['counter']['from']} to {item['counter']['to']}"
+               if item["counter"]["from"] != item["counter"]["to"] else f"{item['counter']['to']} as before")
+            for item in payload.get("read", ())]
+
+
+def _new_folders(payload: dict[str, Any]) -> list[str]:
+    """`new folder: <folder>` for a mint into a folder the tree did not hold, once, so that a wrong one is seen."""
+    found = (entry.get("new_folder") for entry in (payload, *payload.get("also", ())))
+    return [f"new folder: {folder}" for folder in dict.fromkeys(found) if folder is not None]
+
+
 def _adopted_line(plan: bool, row: dict[str, Any]) -> str:
     """One assignment of `adopt`: a plan's assignment stating a number above the ledger view is `may adopt`,
     in the view notice's words, since the plan cannot tell a number granted since from one written by hand. A dated
@@ -2989,11 +3009,14 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
                  else [f"{payload['id']}\t{payload['path']}"])
         return "\n".join(lines + _preview_lines(payload["names"], payload.get("plan", False)))
     if command == "mint" and payload.get("plan"):
-        return "\n".join(line for entry in (payload, *payload.get("also", ()))
-                         for line in (f"would mint {entry['id']}\t{entry['path']}", entry["bytes"].removesuffix("\n")))
+        return "\n".join([*_reach_lines(payload),
+                          *(line for entry in (payload, *payload.get("also", ())) for line in (
+                              f"would mint {entry['id']}\t{entry['path']}", entry["bytes"].removesuffix("\n"))),
+                          *_new_folders(payload)])
     if command == "mint":
-        return "\n".join(f"{entry['id']}\t{entry['path']}" + ("\t(provisional)" if entry["provisional"] else "")
-                         for entry in (payload, *payload.get("also", ())))
+        return "\n".join([*_reach_lines(payload),
+                          *(f"{entry['id']}\t{entry['path']}" + ("\t(provisional)" if entry["provisional"] else "")
+                            for entry in (payload, *payload.get("also", ()))), *_new_folders(payload)])
     if command == "sync":
         fetched = [_fetch_text(payload["fetch"])] if payload["fetch"] is not None else []
         fetched += [f"configuration: {_configured(payload)}"] if payload["fetch"] is not None or _in_flight(payload) \
@@ -3260,6 +3283,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         lines = [payload["diff"].rstrip("\n")]
         lines.extend([f"git mv {operand(move['from'])} {operand(move['to'])}" for move in payload["moves"]]
                      or ["no file to move"])
+        lines.extend(_reach_lines(payload))
         lines.extend(f"pattern {item['list']} {item['pattern']} no longer matches {item['from']} -> {item['to']}"
                      for item in payload["patterns"])
         lines.extend(f"{_rewrote(payload) if link['rewritten'] else 'lists (history, excluded, or a moved entry: not rewritten)'} link "
@@ -3696,7 +3720,7 @@ def _synced_text(payload: dict[str, Any]) -> str:
     lines, the drafted acts recorded and each finding that kept a Registry's acts unrecorded, as `--plan` names it
     (`_sync_plan_text`), the moves and removals recorded, the relink lines deleted; `nothing to sync` when it did and
     named none."""
-    lines: list[str] = []
+    lines = _reach_lines(payload)
     for mapping in payload["mappings"]:
         named = mapping["provisional"] if mapping["adopt"] is None else f"adopt {mapping['adopt']}"
         lines.append(f"granted {named} -> {mapping['id']} {mapping['path']}")
@@ -3785,6 +3809,7 @@ def _sync_plan_text(payload: dict[str, Any]) -> str:
     branch states numbers above the ledgers, by their count and `claim`, the engine's command that claims them
     (ADR-26.2.21)."""
     lines = [f"{CONVERGED['init-ledger'][1]} {action['registry']} {action['ref']}" for action in payload.get("ledgers", ())]
+    lines += _reach_lines(payload)
     lines += [f"would grant {grant['draft'] if 'draft' in grant else 'adopt ' + grant['adopt']} -> {grant['id']} "
               f"{grant['path']}"
               for grant in payload["grants"]]
@@ -3835,6 +3860,7 @@ CONVERGED = {"create-directory": ("created directory", "would create directory")
              "publish-ledger": ("published ledger", "would publish ledger"),
              "record-prefix": ("recorded prefix", "would record prefix"),
              "record-start": ("recorded start", "would record start"),
+             "record-reach": ("recorded reach", "would record reach"),
              "merge-union": ("wrote union merge", "would write union merge")}
 """What `init` and `setup converge` print for each action of a convergence, by its kind (ADR-26.2.24.9): a verb in the
 past tense and what it acted on after the write, and the same under `would` for a plan, as every other write of the

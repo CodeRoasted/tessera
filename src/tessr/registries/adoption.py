@@ -188,9 +188,16 @@ def floor_error(registry: Registry, location: str, number: int, floor: int, undo
 
 
 def owning_registry(state: DesiredState, path: str) -> Registry | None:
+    """The registry the repository path `path` belongs to, the one answer of every command: a file registry's file; the
+    registry of which the file is a draft or a candidate, which rule S3 leaves one; for a path none holds, the registry
+    whose storage path contains it deepest, the first in key order among equals; None outside every storage."""
     file_path = path.split(LOCATOR_MARK, 1)[0]
-    return next((reg for reg in state.registries.values()
-                 if (reg.path == file_path if reg.is_file else (reg.contains(path) or reg.path == path))), None)
+    around = [reg for reg in state.registries.values()
+              if (reg.path == file_path if reg.is_file else (reg.contains(path) or reg.path == path))]
+    if len(around) < 2:
+        return around[0] if around else None
+    held = next((reg for reg in around if reg.is_file or reg.draft_of(path) is not None or reg.is_candidate(path)), None)
+    return held or max(around, key=lambda reg: 0 if reg.at_root else 1 + reg.path.count("/"))
 
 
 def storage_changes(desired: dict[str, Any], worktree: dict[str, Any], keys: list[str]) -> list[str]:
@@ -250,15 +257,16 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
                               if undeclarable(path) is None else
                               _outside(path or ".", "a directory outside every registry"))
                 continue
-            prefix = "" if registry.at_root and path in ("", ROOT) else path + "/"
-            for candidate in judgements[registry.key].unregistered:
-                if not candidate.startswith(prefix):
-                    continue
-                stated = states_foreign(registry, candidate)
-                if stated is not None:
-                    foreign[candidate] = Withheld(registry.key, candidate, foreign=stated)
-                else:
-                    chosen.setdefault(registry.key, {})[candidate] = None
+            prefix = "" if path in ("", ROOT) else path + "/"
+            for held in (registry, *registry.beside):
+                for candidate in judgements[held.key].unregistered:
+                    if not candidate.startswith(prefix):
+                        continue
+                    stated = states_foreign(held, candidate)
+                    if stated is not None:
+                        foreign[candidate] = Withheld(held.key, candidate, foreign=stated)
+                    else:
+                        chosen.setdefault(held.key, {})[candidate] = None
             continue
         if not full.exists():
             errors.append(_error("E-ADOPT-MISSING", path, "the path does not exist in the working tree",
@@ -279,7 +287,8 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
                 errors.append(_outside(path, f"excluded by {table}",
                                        f"remove its pattern from {table}, and land that change, to adopt it"))
                 continue
-            errors.append(_outside(path, "outside every registry" if registry is None else "not a markdown candidate"))
+            errors.append(_outside(path, "outside every registry" if registry is None else "not a markdown candidate",
+                                   *_brought_in(state, tree, path)))
             continue
         judgement = judgements[registry.key]
         if path not in judgement.candidates:
@@ -509,6 +518,24 @@ def _outside(path: str, why: str,
                   "a .md file under a registry's storage path, not excluded and not ignored", path, next_action)
 
 
+def _brought_in(state: DesiredState, tree: WorktreeTree, path: str) -> tuple[str, ...]:
+    """The `next:` of a file outside every storage whose name states the prefix of a registry over several folders: its
+    move under the name the template gives, in a folder the reader names, since the file has none there; nothing for any
+    other file, whose `next:` is `_outside`'s own."""
+    for registry in state.registries.values():
+        stated = states_prefix(registry, path) if registry.any_folder and not registry.contains(path) else None
+        if stated is None or stated.title is None and _titled(registry):
+            continue
+        name = registry.template.render_text(stated.number, stated.title or "")
+        if unportable(name) is None:
+            target = operand(f"{registry.path}/<folder>/{name}".removeprefix("./"))
+            move = "git mv" if tree.tracked(path) else "mv"
+            return (f"name the folder of {registry.key} it belongs to, then adopt it there as "
+                    f"{registry.entry_id(stated.number)}, the number its name states: {move} {operand(path)} {target} && "
+                    f"tessr adopt {target} --plan",)
+    return ()
+
+
 TEMPLATE_LANDS = "which takes effect once .tessera/registries.toml lands on the default branch"
 """What declaring a template means for the file `E-ADOPT-NAME-NUMBER` refused (ADR-5.2): the adoption reads the
 default branch's configuration, so the declaration numbers the file only once it lands there."""
@@ -544,13 +571,15 @@ def renamed(registry: Registry, judgement: Judgement, path: str, stated: Stated)
     move = "mv" if isinstance(judgement.tree, WorktreeTree) and not judgement.tree.tracked(path) else "git mv"
     held = judgement.tree.files(registry.path)
     folded = Folded(held)
-    title = parse_template(stated.template).bind(registry.prefix, registry.former).title_text(registry.locator(path))
+    read = parse_template(stated.template).bind(registry.prefix, registry.former)
+    title = read.title_text(registry.locator(path))
     head = judgement.head
     holders = [other for other in judgement.candidates if other != path and _number_of(registry, other) == stated.number]
     kept = None
     if not is_year(stated.digits) and (head is None or head.row(stated.number) is None) and not holders \
             and stated.number not in judgement.entries and (title is not None or not _titled(registry)):
-        kept = registry.repo_path(registry.template.render_text(stated.number, title or ""))
+        kept = registry.repo_path(registry.template.render_text(stated.number, title or "",
+                                                                read.folder(registry.locator(path))))
     unnumbered = posixpath.join(posixpath.dirname(path), f"{title}.md") if title else None
 
     def free(target: str | None) -> bool:
@@ -624,13 +653,15 @@ def leading_number(path: str) -> OffTemplate | None:
 
 def _off_named(registry: Registry, paths: Iterable[str]) -> list[str]:
     """The files among `paths` a `"named"` storage holds off its template (ADR-5.2): each markdown file where the
-    template names files, at its depth under the storage path, not excluded, no draft, that the template does not
-    name, in path order. None for any other storage."""
+    template names files, at its depth under the storage path, or in any folder of it under the mark `**/`, not excluded,
+    no draft, that the template does not name and no other registry holds or answers for, in path order. None for any
+    other storage."""
     if registry.is_file or not registry.named:
         return []
     return [path for path in sorted(paths, key=lambda path: path.encode("utf-8", "surrogateescape"))
             if registry.follows(path) and not registry.template_names(path)
-            and registry.locator(path).count("/") + 1 == registry.template.depth]
+            and (registry.any_folder or registry.locator(path).count("/") + 1 == registry.template.depth)
+            and registry.answers(path)]
 
 
 def stating_off_template(registry: Registry, paths: Iterable[str]) -> list[tuple[str, OffTemplate]]:
@@ -647,9 +678,11 @@ def numbered_off_template(registry: Registry, judgement: Judgement,
     when given, that is no Entry's file, whose name states no prefix (`states_prefix`) and starts with a number
     (`leading_number`), and whose number a Ledger row, an Entry or another candidate holds (`holder`) or that the
     rename to the template's rendering of that number may take (`_rendering`): each with that path and what its name
-    states. No other Registry names such a file: rule S3 lets no storage hold a file at the depth a `"named"` template
-    names files in its folder. A name such as `0019-use-redis.md` may be a record numbered another way, or a page that
+    states. No other Registry holds such a file (`_off_named`), and a template that opens with the mark `**/` gives no
+    notice: it would meet any page of any folder. A name such as `0019-use-redis.md` may be a record numbered another way, or a page that
     only starts with a number, so it is noticed, never refused."""
+    if registry.any_folder:
+        return []
     entries = {entry.path for entry in judgement.entries.values() if entry.path is not None}
     held = judgement.tree.files(registry.path) if paths is None else paths
     out = []
@@ -756,7 +789,8 @@ def _rendering(registry: Registry, judgement: Judgement, path: str, stated: OffT
     held = judgement.tree.files(registry.path)
     if holder(registry, judgement, path, stated.number) is not None or (stated.title is None and _titled(registry)):
         return None
-    target = registry.repo_path(registry.template.render_text(stated.number, stated.title or ""))
+    target = registry.repo_path(registry.template.render_text(stated.number, stated.title or "",
+                                                              registry.folder_of(path)))
     if target in held or set(Folded(held).collisions(target)) - {path} \
             or unportable(registry.locator(target)) is not None \
             or registry.template.parse(registry.locator(target)).number != stated.number:

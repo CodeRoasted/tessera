@@ -175,13 +175,20 @@ class Minted:
 class Wanting:
     """What a mint asks of one Registry (`Allocator.mint`): its `titles`, in grant order; `render` and `refuse`, as
     `mint` reads them; `batches`, the batch of each title (RUL-193.4), a title refused leaving its whole batch out and
-    the rest granted, or None, where the first refusal raises `TitleRefused`."""
+    the rest granted, or None, where the first refusal raises `TitleRefused`; `folders`, the folder of each title below
+    the storage path in a registry over several folders, which `refuse` is then given too; None for any other."""
 
     registry: Registry
     titles: list[str]
     render: Callable[[int, str, str], tuple[str, bytes]] | None = None
-    refuse: Callable[[int, str], TesseraError | None] | None = None
+    refuse: Callable[..., TesseraError | None] | None = None
     batches: list[int] | None = None
+    folders: list[str] | None = None
+
+    def placed(self, position: int) -> tuple[str, ...]:
+        """The folder of the title at `position` as the last argument of `refuse` and of an entry's path: none for a
+        registry with one folder."""
+        return (self.folders[position],) if self.folders is not None else ()
 
 
 @dataclass(frozen=True)
@@ -993,8 +1000,9 @@ class Allocator:
             if registry.is_file:
                 raise ValueError(f"minting into file registry {registry.key} needs its row rendering")
 
-            def render(number: int, title: str, day: str) -> tuple[str, bytes]:
-                return registry.locator(registry.entry_path(number, title)), registry.entry_bytes(number, title, day)
+            def render(number: int, title: str, day: str, *folder: str) -> tuple[str, bytes]:
+                return (registry.locator(registry.entry_path(number, title, *folder)),
+                        registry.entry_bytes(number, title, day))
 
         day = self.today()
 
@@ -1002,10 +1010,12 @@ class Allocator:
             titles = [want.titles[position] for position in positions]
             numbers = range(head.counter + 1, head.counter + 1 + len(titles))
             for at, (number, title) in enumerate(zip(numbers, titles)):
-                refusal = want.refuse(number, title) if want.refuse is not None else None
+                refusal = (want.refuse(number, title, *want.placed(positions[at])) if want.refuse is not None
+                           else None)
                 if refusal is not None:
                     raise TitleRefused(positions[at], refusal)
-            rendered = [render(number, title, day) for number, title in zip(numbers, titles)]
+            rendered = [render(number, title, day, *want.placed(position))
+                        for number, title, position in zip(numbers, titles, positions)]
             rows = [ledger.Row(number, ledger.ACTIVE, locator, self.git.object_oid("blob", data))
                     for number, (locator, data) in zip(numbers, rendered)]
             op = "".join(f"mint {number} {title}\n" for number, title in zip(numbers, titles))
@@ -1039,9 +1049,10 @@ class Allocator:
               message: str, prefixes: tuple[str, ...] | None = None, dates: dict[int, str] | None = None,
               superseded: ledger.Superseded | None = None, names: tuple[ledger.NameBinding, ...] | None = None,
               author: bytes = ledger.IDENTITY, drafts: tuple[ledger.DraftPair, ...] | None = None,
-              start: str | None = None, acts: tuple[ledger.Recorded, ...] | None = None) -> ledger.BuiltCommit:
+              start: str | None = None, acts: tuple[ledger.Recorded, ...] | None = None,
+              reach: str | None = None) -> ledger.BuiltCommit:
         return ledger.build_child(self.git, head, counter, rows, op, self.runtime.clone_id(), secrets.token_hex(8),
-                                  message, prefixes, dates, superseded, names, author, drafts, start, acts)
+                                  message, prefixes, dates, superseded, names, author, drafts, start, acts, reach)
 
     def write(self, computes: dict[str, Callable[[ledger.LedgerHead], tuple[ledger.BuiltCommit | None, T]]],
               prefetched: dict[str, str] | None = None, started: float | None = None, landing: Landing | None = None,

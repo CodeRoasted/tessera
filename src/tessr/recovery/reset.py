@@ -661,7 +661,9 @@ class Reset:
         built = ledger.build_reset(self.git, key, plan.parents, plan.counter, plan.epoch, list(plan.rows),
                                    plan.prefixes, self._granted(registry, plan), plan.superseded,
                                    list(plan.released), self.runtime.clone_id(), secrets.token_hex(8),
-                                   plan.drafts, self.state.horizon, plan.names, plan.unbound, plan.acts)
+                                   plan.drafts, self.state.horizon, plan.names, plan.unbound, plan.acts,
+                                   ledger.joined_reach(head for head in ledger.read_heads(
+                                       self.git, list(plan.parents)).values() if head is not None))
         built.write(self.git)
         result = self.push(built.commit, plan.remote_head, alloc, created)
         back = read_back(self.git, self.state, [alloc, created], "the reset")

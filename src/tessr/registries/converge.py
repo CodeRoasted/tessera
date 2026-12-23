@@ -5,9 +5,10 @@ refused convergence leaves the working tree and every ref unchanged."""
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Callable, Iterable
+from typing import Any, Callable, Collection, Iterable
 
 from ..config.config import ASK_SECONDS, GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry, registries_at_many
 from ..config.template import NUMBERED, REFUSED, Outcome
@@ -34,6 +35,8 @@ class Action:
     first: "Initial | None" = None
     """The initial commit an `init-ledger` action writes, or the projection an `adopt-ledger` action writes as the
     Ledger's next commit (`never_granted`, ADR-8.2)."""
+    reading: "Reading | None" = None
+    """What a `record-reach` action records: the read of a registry whose reach changed."""
 
     def to_json(self) -> dict[str, Any]:
         return {"action": self.kind, "registry": self.registry, **self.detail}
@@ -148,7 +151,8 @@ class Initial:
         return ledger.LedgerHead(self.built.commit, self.counter, self.registry.key, self.rows, None,
                                  prefixes=(self.registry.prefix,),
                                  granted=tuple((row.number, self.day) for row in self.rows if self.day is not None),
-                                 projected=True, start=self.start)
+                                 projected=True, start=self.start,
+                                 reach=reach_text(self.registry) if self.registry.any_folder else None)
 
 
 def cleared_counter(git: Git, state: DesiredState, prefix: str) -> int | None:
@@ -178,7 +182,8 @@ def initial(git: Git, index: DerivedIndex, registry: Registry, tree: Tree, floor
     removed one; the prefix recorded; and every row's grant day, the committer day of `base`, the default-branch
     commit the adoption reads from (UGD-17), or, while that branch has no commit, the day of the commit being made. A
     history this clone lacks refuses `E-RESOLVE-SHALLOW`, never read as one that removed nothing; a number that history
-    gave two documents refuses `E-HISTORY-NUMBER` (RUL-159.4). `undo`, the way back from a purge of the registry this
+    gave two documents refuses `E-HISTORY-NUMBER` (RUL-159.4). A registry over several folders records the reach it was
+    read under (`reach_text`). `undo`, the way back from a purge of the registry this
     clone can put back (ADR-34.2.6), is named first by a refusal of the floor."""
     adopted = scan_adoption(tree, registry, floor, undo)
     removed = [row for row in (removed_rows(git, index, registry, base, {row.number for row in adopted}, start, floor)
@@ -188,8 +193,69 @@ def initial(git: Git, index: DerivedIndex, registry: Registry, tree: Tree, floor
     counter = max([below, *(row.number for row in rows)])
     day = None if not rows else committer_day(git, base) if base is not None else next_commit_day(git)
     built = ledger.build_initial(git, registry.key, registry.prefix, counter, adopted, day, removed=removed,
-                                 start=start)
+                                 start=start, reach=reach_text(registry) if registry.any_folder else None)
     return Initial(registry, counter, tuple(sorted(rows, key=lambda row: row.number)), day, built, start, below)
+
+
+def reach_text(registry: Registry) -> str:
+    """The reach of a directory registry, what decides which paths state its numbers, as its Ledger records it: one
+    line of JSON holding its storage path, its template, `candidates`, `exclude` and `include`."""
+    return json.dumps({"path": registry.path, "file_name": registry.template.source, "candidates": registry.candidates,
+                       "exclude": list(registry.exclude), "include": list(registry.include)},
+                      ensure_ascii=False, separators=(",", ":"))
+
+
+def reach_changed(registry: Registry, head: ledger.LedgerHead) -> bool:
+    """Whether the numbers of `registry`'s places are to be read before its next grant: its Ledger records another
+    reach than the one declared, or none while the template opens with the mark `**/`."""
+    return not registry.is_file and (registry.any_folder if head.reach is None else head.reach != reach_text(registry))
+
+
+@dataclass(frozen=True)
+class Reading:
+    """What the read of a changed reach finds against the Ledger head it was read for: the rows of the numbers its
+    history stated that no file states now and no row holds; `stated`, the greatest number a file or the history states,
+    0 for none; and the counter before it."""
+
+    registry: Registry
+    rows: tuple[ledger.Row, ...]
+    stated: int
+    before: int
+
+    @property
+    def counter(self) -> int:
+        return max(self.before, self.stated)
+
+    def against(self, head: ledger.LedgerHead) -> "Reading":
+        """This reading on another head of the Ledger: a number it holds is left alone."""
+        held = head.by_number()
+        return replace(self, rows=tuple(row for row in self.rows if row.number not in held), before=head.counter)
+
+    def after(self, head: ledger.LedgerHead) -> ledger.LedgerHead:
+        """The head as a plan reads it, once this reading is recorded on it: nothing is written."""
+        return replace(head, counter=self.counter, rows=tuple(ledger.with_rows(head, list(self.rows))),
+                       reach=reach_text(self.registry))
+
+    def to_json(self) -> dict[str, Any]:
+        at = "" if self.registry.at_root else f"{self.registry.path}/"
+        return {"registry": self.registry.key, "reaches": f"{at}**" if self.registry.any_folder else self.registry.path,
+                "removed": [self.registry.entry_id(row.number) for row in self.rows],
+                "counter": {"from": self.before, "to": self.counter}}
+
+
+def read_reach(git: Git, index: DerivedIndex, registry: Registry, head: ledger.LedgerHead, base: str,
+               start: str | None = None, floor: int | None = None) -> Reading:
+    """The read of a registry's changed reach: what a Ledger's creation reads (`stated_history`, ADR-5.2), the Default
+    branch's tree at `base` and its first-parent history down to the horizon `start`, under the reach now declared. A
+    file it finds is not adopted, and its number is above no counter it raises; a number `head` holds, or one at or
+    below the prefix's `floor`, is left alone. Refused as a creation is: a history this clone lacks, a number it gave to
+    two documents that `head` does not hold."""
+    stated = stated_history(git, index, registry, base, start) if history_cut(git, base, start) is None else {}
+    known = set(head.by_number())
+    rows = removed_rows(git, index, registry, base, known | set(stated.get("present", ())), start, floor, known)
+    rows = [row for row in rows if floor is None or row.number > floor]
+    return Reading(registry, tuple(rows), max([0, *(row.number for row in rows), *stated.get("present", ())]),
+                   head.counter)
 
 
 def skipped_runs(base: int, held: Iterable[int]) -> list[tuple[int, int]]:
@@ -234,7 +300,8 @@ reads from and the storage table that numbers it."""
 
 
 def removed_rows(git: Git, index: DerivedIndex, registry: Registry, base: str, held: set[int],
-                 start: str | None = None, floor: int | None = None) -> list[ledger.Row]:
+                 start: str | None = None, floor: int | None = None,
+                 known: Collection[int] = ()) -> list[ledger.Row]:
     """The rows a directory registry's initial commit records removed (ADR-5.2): each number a file of `base`'s
     first-parent history down to the horizon `start` (`stated_history`) stated under the storage path, by the declaring
     template and `exclude`, and `held`, the numbers the adopted tree states, does not hold. Its locator is the last path
@@ -244,7 +311,7 @@ def removed_rows(git: Git, index: DerivedIndex, registry: Registry, base: str, h
     version of its file parsed. In a clone whose history down to the horizon is shallow, or cut by info/grafts or a
     replace ref, refuses `E-RESOLVE-SHALLOW`. A number above `floor` that history gave two documents across a gap
     refuses `E-HISTORY-NUMBER`, whatever the adopted tree holds (RUL-159.4); one at or below it the floor already
-    refuses."""
+    refuses, and one of `known`, the numbers a Ledger holds, keeps the Entry it has (`read_reach`)."""
     if registry.is_file:
         return []
     reason = history_cut(git, base, start)
@@ -257,7 +324,7 @@ def removed_rows(git: Git, index: DerivedIndex, registry: Registry, base: str, h
               for number, commit in sorted(stated["unwaived"].items())]
     if waived:
         raise TesseraError(waived if len(waived) > 1 else waived[0])
-    found = {number: held for number, held in sorted(stated["conflicts"].items()) if floor is None or number > floor}
+    found = {number: held for number, held in sorted(stated["conflicts"].items()) if number not in known and (floor is None or number > floor)}
     if found:
         raise history_refusal(git, registry, base, found, start)
     rows = [ledger.Row(number, ledger.REMOVED, registry.locator(path), blob, removed_by=commit)
@@ -302,6 +369,8 @@ def stated_history(git: Git, index: DerivedIndex, registry: Registry, base: str,
     key = {"base": base, "path": registry.path, "template": registry.template.source,
            "prefixes": list(registry.prefixes), "exclude": list(registry.exclude),
            **({"start": start} if start is not None else {}),
+           **({"beside": [[other.path, other.prefix, other.any_folder] for other in registry.beside]}
+              if registry.beside else {}),
            **({"reused": [[number, commit] for number, commit in registry.reused]} if registry.reused else {})}
     stored = index.get(REMOVED_KIND, key)
     if stored is not None:
@@ -941,10 +1010,12 @@ def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocato
                 return Action("init-ledger", key, detail, first.built, first)
 
             head = _ledger_actions(git, actions, refused, key, heads, local_ledgers, initialised)
+            adopting = False
             if head is not None and never_granted(git, state, registry, head):
                 first = grantless_projection(git, index, state, registry, committed, floors.get(registry.prefix),
                                              state.coordinate, cleared_counter(git, state, registry.prefix))
                 if first is not None:
+                    adopting = True
                     actions.append(Action("adopt-ledger", key, {
                         "ref": ledger.ledger_ref(key), "counter": first.counter,
                         "adopted": [{"id": registry.entry_id(row.number), "path": registry.repo_path(row.locator),
@@ -958,6 +1029,11 @@ def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocato
                           **({"counter": raised} if raised is not None else {})}
                 actions.append(Action("record-prefix", key, detail))
             _start_stamp(git, actions, key, head, state.horizon)
+            if head is not None and not adopting and state.coordinate is not None and reach_changed(registry, head):
+                reading = read_reach(git, index, registry, head, state.coordinate, state.horizon,
+                                     floors.get(registry.prefix))
+                actions.append(Action("record-reach", key, {"ref": ledger.ledger_ref(key), "read": reading.to_json()},
+                                      reading=reading))
     if state.names is not None and not blocked(state.names.key, state.names.prefix):
         names = state.names
         with converging(names.key):
@@ -1056,6 +1132,8 @@ def _apply_one(git: Git, allocator: Allocator, action: Action, heads: dict[str, 
                                heads)
     elif action.kind == "record-start":
         heads = _record_start(allocator, action.registry, action.detail["start"], heads)
+    elif action.kind == "record-reach":
+        heads = _record_reach(allocator, action, heads)
     elif action.kind == "publish-ledger":
         heads[action.registry] = allocator.publish(action.registry, action.detail["commit"], action.detail["replaces"],
                                                    action.detail["resets"])
@@ -1074,7 +1152,8 @@ def _adopt_projection(allocator: Allocator, key: str, first: Initial, heads: dic
         numbers = [row.number for row in first.rows if row.state == ledger.ACTIVE]
         built = allocator.child(head, first.counter, list(first.rows), ledger.adopt_op(numbers),
                                 f"Adopt {', '.join(first.adopted)} into {key}\n",
-                                dates={row.number: first.day for row in first.rows if first.day is not None})
+                                dates={row.number: first.day for row in first.rows if first.day is not None},
+                                reach=reach_text(first.registry) if first.registry.any_folder else None)
         return built, built.commit
 
     commit, _ = allocator.write({key: compute}, heads)[key]
@@ -1093,6 +1172,28 @@ def _record_start(allocator: Allocator, key: str, start: str, heads: dict[str, s
         return built, built.commit
 
     commit, _ = allocator.write({key: compute}, heads)[key]
+    return {**heads, key: commit}
+
+
+def _record_reach(allocator: Allocator, action: Action, heads: dict[str, str]) -> dict[str, str]:
+    """Write the read of a changed reach as the Ledger's next commit, before any grant is built on it: each number the
+    new places removed, as removed, the counter raised to the greatest number they state, and the reach. Nothing on a
+    head that already records it, as another clone's read left it; on any other, what the head then holds is left
+    alone, and the action says what was written."""
+    reading, day = action.reading, allocator.today()
+    key, reach = action.registry, reach_text(reading.registry)
+
+    def compute(head: ledger.LedgerHead) -> tuple[ledger.BuiltCommit | None, tuple[str, Reading | None]]:
+        if head.reach == reach:
+            return None, (head.commit, None)
+        found = reading.against(head)
+        built = allocator.child(head, found.counter, ledger.with_rows(head, list(found.rows)),
+                                "reach\n" + "".join(ledger.remove_op(row) for row in found.rows),
+                                f"Read the reach of {key}\n", dates={row.number: day for row in found.rows}, reach=reach)
+        return built, (built.commit, found)
+
+    (commit, found), _ = allocator.write({key: compute}, heads)[key]
+    action.detail.pop("read") if found is None else action.detail.update(read=found.to_json())
     return {**heads, key: commit}
 
 

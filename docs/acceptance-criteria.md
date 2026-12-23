@@ -15286,8 +15286,6 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
 
 ## AC-draft-7a1c9d-2 — A file-name template that opens with `**/` numbers a file at any depth, and the mark stands nowhere else
 
-Decided, not built: the mark `**/`, proved by the tests of the template and of `tessr setup validate`.
-
 With `path = "keps"`, `candidates = "named"` and `file_name = "**/{n}-{title}/README.md"`:
 
 - `keps/7-a/README.md` states 7, `keps/sig-a/8-b/README.md` 8, `keps/sig-a/addons/9-c/README.md` 9, and
@@ -15303,8 +15301,6 @@ Each of these templates is refused `E-CONFIG-SCHEMA` at `file_name`: `**`, `**/`
 `**{n}.md`, `*/{n}.md`, `{n}/**/x.md`.
 
 ## AC-draft-7a1c9d-3 — One Registry adopts a numbering spread over folders of several depths, and its next number is above every folder's
-
-Decided, not built: the adoption over folders, proved by a test through the command line.
 
 The fixture has a remote and the declaration of AC-draft-7a1c9d-2, landed. It holds `keps/sig-a/2-two/README.md`,
 `keps/sig-b/5-five/README.md` and `keps/sig-b/addons/3-three/README.md`. The document of 2 writes `KEP-3` and `KEP-5`.
@@ -15322,8 +15318,6 @@ and `ADR-7` where they stand, and the same mint then grants `ADR-8`.
 
 ## AC-draft-7a1c9d-4 — A number two folders state is never two entries, at adoption, by hand, or after two branches merge
 
-Decided, not built: one number over several folders, proved by a test through the command line.
-
 - **At adoption.** With `keps/sig-a/2-two/README.md` and `keps/sig-b/2-other/README.md`, and three files that state
   numbers of their own, `tessr setup detect keps --plan` proposes `exclude` with both files and prints the
   `duplicate:` line of AC-347 with both paths. `tessr init` then adopts neither, and no Entry holds 2. With the second
@@ -15337,8 +15331,6 @@ Decided, not built: one number over several folders, proved by a test through th
   `keps/sig-a/7-one/README.md`.
 
 ## AC-draft-7a1c9d-5 — tessr mint --in names the folder of the new Entry, and a mint without it is refused before any number is taken
-
-Decided, not built: the folder of a mint, proved by a test through the command line.
 
 On the fixture of AC-draft-7a1c9d-3, with two more documents in `keps/sig-b`, which state 1 and 4:
 
@@ -15358,8 +15350,6 @@ On the fixture of AC-draft-7a1c9d-3, with two more documents in `keps/sig-b`, wh
 
 ## AC-draft-7a1c9d-6 — A draft keeps the folder it stands in, wherever below the storage a person moves it
 
-Decided, not built: a draft below the storage path, proved by a test through the command line.
-
 On the fixture of AC-draft-7a1c9d-3, `tessr mint keps "Pod widget" --in keps/sig-a --provisional` writes
 `keps/sig-a/<Provisional id>.md`.
 
@@ -15372,8 +15362,6 @@ On the fixture of AC-draft-7a1c9d-3, `tessr mint keps "Pod widget" --in keps/sig
 - on a Registry whose template does not open with the mark, a draft is read directly under the storage path alone.
 
 ## AC-draft-7a1c9d-7 — An Entry moved to another folder of its Registry keeps its number, and never becomes another Registry's file
-
-Decided, not built: a move between folders, proved by a test through the command line.
 
 On the fixture of AC-draft-7a1c9d-3:
 
@@ -15391,8 +15379,6 @@ documentation/SA1000.md documentation/SX1000.md` leaves `SA-1000` unbound, and t
 Unregistered file of the second.
 
 ## AC-draft-7a1c9d-8 — Two registries may share a folder when no path can belong to both, and the refusal shows such a path
-
-Decided, not built: rule S3 over the paths a storage can hold, proved by a test on `tessr setup validate --worktree`.
 
 Each pair is two directory registries, `candidates = "named"` where nothing else is said. Accepted, `valid (worktree)`:
 
@@ -15423,8 +15409,6 @@ repeats in both, so none is longer. The generator's pairs hold at least 50 that 
 
 ## AC-draft-7a1c9d-9 — registry move to a template that opens with `**/` moves no file the new storage already names
 
-Decided, not built: the widening of a Registry, proved by a test through the command line.
-
 A Registry holds `KEP-1` and `KEP-4` at `path = "keps/sig-node"`, with `file_name = "{n}-{title}/README.md"`. Beside it,
 `keps/sig-a/2-two/README.md` is in no Registry.
 
@@ -15439,8 +15423,6 @@ A Registry holds `KEP-1` and `KEP-4` at `path = "keps/sig-node"`, with `file_nam
 
 ## AC-draft-7a1c9d-10 — A folder that appears later needs no change of configuration
 
-Decided, not built: a new folder, proved by a test through the command line.
-
 On the fixture of AC-draft-7a1c9d-3, a commit adds `keps/sig-new/wg/8-eight/README.md`. With no change under `.tessera/`:
 
 - `tessr check --tree staged` refuses the file `E-ENTRY-UNREGISTERED`, and its `next:`, run as printed without `--plan`,
@@ -15448,8 +15430,6 @@ On the fixture of AC-draft-7a1c9d-3, a commit adds `keps/sig-new/wg/8-eight/READ
 - the next `tessr mint keps "Nine" --in keps/sig-new/wg` gives `KEP-9`.
 
 ## AC-draft-7a1c9d-11 — More folders start no more git processes, and a configuration without the mark answers as before
-
-Decided, not built: what the mark costs, proved by a test that counts the git processes of a request.
 
 Two fixtures hold the same 200 documents, one in one folder, the other in 40 folders of two depths, each under a template
 that opens with the mark. On each, a first `tessr check` and a second one after an edit of one document start the same
@@ -15459,8 +15439,6 @@ On a fixture whose templates hold no mark, a mint, a move, a draft and a check p
 the mark did, kept as a golden output, and start as many git processes.
 
 ## AC-draft-7a1c9d-12 — When a Registry's reach grows, the numbers its new places state or removed are recorded before the next grant
-
-Decided, not built: the read of a grown reach, proved by a test through the command line.
 
 A Registry holds `KEP-1` to `KEP-4` at `path = "keps/sig-node"`, `file_name = "{n}-{title}/README.md"`. The Default branch
 holds `keps/sig-a/5-five/README.md`, and deleted `keps/sig-a/6-six/README.md` and `keps/sig-a/3-old/README.md`. The change
@@ -15482,8 +15460,6 @@ of AC-draft-7a1c9d-9 then lands.
 
 ## AC-draft-7a1c9d-13 — Two registries in one folder, or one inside the other, each adopt, mint, draft and report their own files alone
 
-Decided, not built: which Registry a path belongs to, proved by a test through the command line.
-
 `documentation` holds `SA1000.md`, `SA1001.md` and `SX1101.md`. The registries `rules`, `SA{n:04}.md`, and `alternative`,
 `SX{n:04}.md`, are declared over it, `candidates = "named"`. The test runs again with the two keys exchanged, so that key
 order decides nothing.
@@ -15504,8 +15480,6 @@ With `aouter` at `docs` and `binner` at `docs/sub`, both `{n}-{title}.md`: `tess
 With `drafts-too`, `{title}-{n}.md`, and `rules`, both at `documentation`: a draft of `rules` is no candidate of the other.
 
 ## AC-draft-7a1c9d-14 — A path proposed for a file that exists keeps the folder it stands in
-
-Decided, not built: the folder of a rendered path, proved by a test through the command line.
 
 Under a template that opens with the mark, each of these names a path in `keps/sig-a` for a file that stands there, and
 the command it holds, run as printed, leaves the file in `keps/sig-a`:

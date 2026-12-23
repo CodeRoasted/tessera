@@ -24,6 +24,7 @@ from ..foundation.runtime import leads_to_file
 from ..foundation.slug import DEFAULT_POLICY
 from ..foundation.wire import REGISTRIES_FILE
 from . import wildmatch
+from .overlap import Held, shared
 from .template import (DEFAULT_TEMPLATE, NOT_NUMBERED, NUMBERED, BoundTemplate, check as check_name_template, fold_key,
                        parse_template, unportable)
 
@@ -574,7 +575,7 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
 
     if storage:
         paths: list[tuple[str, str, str]] = []
-        naming: dict[str, BoundTemplate | None] = {}
+        held: dict[str, Held] = {}
         for key in sorted(storage):
             entry = storage[key]
             path = entry.get("path")
@@ -582,8 +583,7 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
             location = f"{REGISTRIES_FILE}#{dotted(_storage_path(key, 'path'))}"
             if isinstance(path, str) and location not in flagged:
                 paths.append((key, path, kind if kind in (DIRECTORY, FILE) else DIRECTORY))
-                naming[key] = _named_template(registries.get(key) if isinstance(registries, dict) else None, entry,
-                                              flagged, key)
+                held[key] = _held(registries.get(key) if isinstance(registries, dict) else None, entry, flagged, key)
                 if kind == FILE and not path.endswith(CANDIDATE_SUFFIX):
                     sem(REGISTRIES_FILE, _storage_path(key, "path"), "S8", "a file registry's path is not a markdown file",
                         "a relative path to one .md file", describe(path), "name the registry's .md file")
@@ -598,7 +598,9 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
         for index, (key, path, kind) in enumerate(paths):
             for (other_key, other_path, other_kind), other_folded in zip(paths[:index], keys):
                 folded = keys[index]
-                if _overlap(folded, other_folded, naming.get(key), naming.get(other_key)):
+                both = _both_hold(folded, other_folded, held[other_key], held[key])
+                if both is not None:
+                    shown = f": both would hold {both}" if both else ""
                     relation = ("equals" if path == other_path else "equals under case folding and NFC"
                                 if folded == other_folded else
                                 "is inside" if _below(folded, other_folded) else "contains")
@@ -608,18 +610,19 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
                             "a file registry's file lies inside another registry's storage path",
                             "a file registry's path outside every directory registry",
                             f"{describe(path)}, which {relation} {dotted(_storage_path(other_key, 'path'))} "
-                            f"{describe(other_path)}",
+                            f"{describe(other_path)}{shown}",
                             "move the file registry's file out of the directory registry")
                         continue
                     outer = other_key if _below(folded, other_folded) else key
                     every = folded != other_folded and storage[outer].get("candidates", CANDIDATES_ALL) != CANDIDATES_NAMED
                     sem(REGISTRIES_FILE, _storage_path(key, "path"), "S3", "storage paths overlap",
-                        "a path disjoint from every other storage path",
+                        "two storages that no path can belong to both of",
                         f"{describe(path)}, which {relation} {dotted(_storage_path(other_key, 'path'))} "
-                        f"{describe(other_path)}",
+                        f"{describe(other_path)}{shown}",
                         f"give each registry its own directory, or have {dotted(('registries', outer))} hold only the "
                         'files its template names: candidates = "named" in its storage table' if every
-                        else "give each registry its own directory, neither inside the other")
+                        else "give each registry its own directory, or file names that the other's template does not "
+                        "name")
 
     if isinstance(glob, dict) and isinstance(glob.get("files"), list):
         stored = [(key, entry.get("path"), entry.get("kind")) for key, entry in sorted(storage.items())
@@ -641,9 +644,9 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
                 seen[folded] = index
                 for key, other, kind in stored:
                     other_folded = fold_key(other)
-                    if folded == other_folded or _below(folded, other_folded) and _among(
-                            folded, other_folded, _named_template(registries.get(key) if isinstance(registries, dict)
-                                                                  else None, storage[key], flagged, key)):
+                    if _both_hold(folded, other_folded, Held(path, file=True), _held(
+                            registries.get(key) if isinstance(registries, dict) else None, storage[key], flagged,
+                            key)) is not None:
                         relation = "is" if folded == other_folded else "is inside"
                         sem(REGISTRIES_FILE, location, "S14", "a declaring file lies in a registry's storage",
                             "a declaring file outside every registry's storage path",
@@ -666,37 +669,33 @@ def _below(folded: str, outer: str) -> bool:
     return outer == ROOT and folded != ROOT or folded.startswith(outer + "/")
 
 
-def _among(folded: str, outer: str, named: BoundTemplate | None) -> bool:
-    """Whether a path under the storage `outer` lies among the files it may hold (ADR-5.2, UGD-15): any, unless the
-    storage is `"named"` (`named`, its template), whose template's first component must match the path's first
-    component below `outer`."""
-    if named is None:
-        return True
-    below = folded if outer == ROOT else folded[len(outer) + 1:]
-    return named.names_component(below.split("/", 1)[0])
-
-
-def _overlap(folded: str, other: str, named: BoundTemplate | None, other_named: BoundTemplate | None) -> bool:
-    """Rule S3 between two folded storage paths (UGD-15): equal, or one under the other where the outer one may hold
-    it (`_among`), each storage's template given when it is `"named"`."""
-    if folded == other:
-        return True
-    if _below(folded, other):
-        return _among(folded, other, other_named)
-    return _below(other, folded) and _among(other, folded, named)
-
-
-def _named_template(decl: Any, storage: dict[str, Any], flagged: set[str], key: str) -> BoundTemplate | None:
-    """The bound file-name template of a valid directory storage declaring `candidates = "named"` (ADR-5.2), None for
-    any other: S3 and S14 read such a storage by the files its template names."""
-    if storage.get("candidates") != CANDIDATES_NAMED or storage.get("kind") == FILE or not isinstance(decl, dict) \
-            or not isinstance(decl.get("prefix"), str):
+def _both_hold(folded: str, other: str, first: Held, second: Held) -> str | None:
+    """Rule S3 between two storages of folded paths `folded` and `other` (UGD-15.8): a path that both can hold
+    (`overlap.shared`), None when there is none; empty for a file that is the other storage's path, or holds it."""
+    if not (folded == other or _below(folded, other) or _below(other, folded)):
         return None
+    if folded == other and (first.file or second.file) or first.file and _below(other, folded) \
+            or second.file and _below(folded, other):
+        return ""
+    return shared(first, second)
+
+
+def _held(decl: Any, storage: dict[str, Any], flagged: set[str], key: str) -> Held:
+    """What the storage of a declaration can hold, as S3, S8 and S14 read it: a file registry's file; every markdown
+    file below its path, or, for a valid `candidates = "named"` (ADR-5.2), the files its template names; and the paths
+    its `include` lists. `exclude` is not read, so an edit of one registry's list changes no other's validity."""
+    path = storage["path"]
+    if storage.get("kind") == FILE:
+        return Held(path, file=True)
+    listed = storage.get("include")
+    include = tuple(line for line in listed if isinstance(line, str)) if isinstance(listed, list) else ()
     source = storage.get("file_name", DEFAULT_TEMPLATE)
-    if not isinstance(source, str) or f"{REGISTRIES_FILE}#{dotted(_storage_path(key, 'file_name'))}" in flagged \
+    if storage.get("candidates") != CANDIDATES_NAMED or not isinstance(decl, dict) \
+            or not isinstance(decl.get("prefix"), str) or not isinstance(source, str) \
+            or f"{REGISTRIES_FILE}#{dotted(_storage_path(key, 'file_name'))}" in flagged \
             or check_name_template(source) is not None:
-        return None
-    return parse_template(source).bind(decl["prefix"])
+        return Held(path, include=include)
+    return Held(path, source, decl["prefix"], include)
 
 
 def _storage_path(key: str, *names: str) -> tuple[str, ...]:
@@ -1150,6 +1149,9 @@ class Registry:
     reused: tuple[tuple[int, str], ...] = ()
     """The numbers declared reused (`registries.<key>.reused`, ADR-5.2, RUL-199), ascending, each with the commit that
     deleted its earlier document: the history read reads no commit at or behind that commit for that number alone."""
+    beside: tuple["Registry", ...] = field(default=(), compare=False, repr=False)
+    """The other directory registries of its configuration whose storage shares a place with this one's, equal or nested
+    (`neighbouring`): a file one of them holds is none of this registry's. No part of the declaration."""
     horizon: str | None = field(default=None, compare=False)
     """The repository's horizon (`DesiredState.horizon`, ADR-6.2), the same for every Registry of one state, carried
     here so that every read of its Entries' history starts there; no part of the declaration, so no comparison of two
@@ -1240,7 +1242,22 @@ class Registry:
         if self.is_file:
             return path == self.path
         return self.contains(path) and (not self.named or self.template_names(path) or self.draft_of(path) is not None
-                                        or self.included(path))
+                                        or self.included(path)) and not self.drafted_beside(path)
+
+    def drafted_beside(self, path: str) -> bool:
+        """Whether the file at `path` is a draft of a registry whose storage shares its place: never a candidate of this
+        one, whatever name its template reads there."""
+        return any(other.draft_of(path) is not None for other in self.beside)
+
+    def held_beside(self, path: str) -> bool:
+        """Whether another registry whose storage shares its place holds the file at `path`, a draft or a candidate:
+        rule S3 leaves one holder, so this registry gives it no finding, no notice and no name."""
+        return any(other.draft_of(path) is not None or other.is_candidate(path) for other in self.beside)
+
+    def answers(self, path: str) -> bool:
+        """Whether a file no registry holds is this one's to answer: no storage that lies deeper contains it."""
+        return self.contains(path) and not any(other.contains(path) and other.path.startswith(
+            "" if self.at_root else f"{self.path}/") and other.path != self.path for other in self.beside)
 
     def excluded(self, locator: str) -> bool:
         return any(wildmatch.matches(pattern, locator) for pattern in self.exclude)
@@ -1248,7 +1265,8 @@ class Registry:
     def is_candidate(self, path: str) -> bool:
         """A candidate document that is no draft and no file `never_entry` leaves out: an entry document,
         registered or not."""
-        return self._document(path) and self.draft_of(path) is None and not self.never_entry(path)
+        return (self._document(path) and self.draft_of(path) is None and not self.never_entry(path)
+                and not self.drafted_beside(path))
 
     def never_entry(self, path: str) -> bool:
         """Whether `path`, in a directory registry's storage, is a file named one of `NEVER_ENTRIES` at any depth that
@@ -1260,7 +1278,10 @@ class Registry:
     def follows(self, path: str) -> bool:
         """Whether an exact move of an Entry's file to `path` is followed: to a candidate, and, under
         `"named"`, to any markdown file under the storage path, its name the template's or not, since a file a Ledger
-        row resolves to is that row's Entry whatever its name (ADR-5.2), refused `E-ENTRY-NAME` off the template."""
+        row resolves to is that row's Entry whatever its name (ADR-5.2), refused `E-ENTRY-NAME` off the template; never
+        to a file another registry of the same place holds."""
+        if self.held_beside(path):
+            return False
         if self.named:
             return self._markdown(path) and self.draft_of(path) is None
         return self.is_candidate(path)
@@ -1284,11 +1305,12 @@ class Registry:
 
     def draft_of(self, path: str) -> str | None:
         """The Provisional id a draft file of this registry at `path` is named after, whichever clone minted
-        it: a file directly under the storage path named `<Provisional id>.md` with the registry's prefix, or one of
-        its former prefixes read as the declared one (ADR-1.2, ADR-2.2); else None. A draft is never a candidate: only
-        `sync` makes it an entry."""
+        it: a file directly under the storage path, or, where the template opens with the mark `**/`, in any folder
+        below it, named `<Provisional id>.md` with the registry's prefix, or one of its former prefixes read as the
+        declared one (ADR-1.2, ADR-2.2); else None. A draft is never a candidate: only `sync` makes it an entry."""
         head, _, name = path.rpartition("/")
-        match = DRAFT_NAME.fullmatch(name) if head == ("" if self.at_root else self.path) else None
+        placed = self.contains(path) if self.any_folder else head == ("" if self.at_root else self.path)
+        match = DRAFT_NAME.fullmatch(name) if placed else None
         if match is None or match.group("prefix") not in self.prefixes:
             return None
         return self.declared_form(match.group("id"))
@@ -1299,9 +1321,20 @@ class Registry:
         prefix = next((former for former in self.former if text.startswith(f"{former}-")), None)
         return text if prefix is None else self.prefix + text[len(prefix):]
 
-    def entry_path(self, number: int, title: str) -> str:
-        """The repository path of entry `number`: the file-name template rendered under the storage path."""
-        return self.repo_path(self.template.render(number, title, self.slugs))
+    @property
+    def any_folder(self) -> bool:
+        """Whether a directory registry's files lie in any folder of its storage: its template opens with `**/`."""
+        return not self.is_file and self.template.any_folder
+
+    def folder_of(self, path: str) -> str:
+        """The folder, below the storage path, that the file at `path` stands in, empty for the storage path itself;
+        empty too without the mark `**/`, where every file the registry writes has one folder."""
+        return self.locator(path).rpartition("/")[0] if self.any_folder else ""
+
+    def entry_path(self, number: int, title: str, folder: str = "") -> str:
+        """The repository path of entry `number`: the file-name template rendered under the storage path, in `folder`
+        below it, which a mint into a registry over several folders names."""
+        return self.repo_path(self.template.render(number, title, self.slugs, folder))
 
     def entry_bytes(self, number: int, title: str, granted: str | None = None) -> bytes:
         """What a mint writes into the entry file of `number`: its heading, then its shape's skeleton, a
@@ -1345,6 +1378,22 @@ def make_registry(key: str, prefix: str, title: str, counter_start: int, path: s
     template = parse_template(DEFAULT_TEMPLATE if file_name is None else file_name).bind(prefix)
     return Registry(key, prefix, title, counter_start, path, template, slugs, form, exclude, kind, rows, peers,
                     lifetime, max_age, shape, check_links, names, description, candidates, include, cite_policy)
+
+
+def neighbouring(registries: dict[str, Registry]) -> dict[str, Registry]:
+    """`registries`, each directory one with the others whose storage path equals, contains or lies in its own
+    (`Registry.beside`); the same objects where none does."""
+    plain = {key: replace(registry, beside=()) if registry.beside else registry for key, registry in registries.items()}
+
+    def near(one: Registry, other: Registry) -> bool:
+        return one.path == other.path or one.contains(other.path) or other.contains(one.path)
+
+    out = {}
+    for key, registry in plain.items():
+        beside = () if registry.is_file else tuple(other for name, other in plain.items() if name != key
+                                                   and not other.is_file and near(registry, other))
+        out[key] = replace(registry, beside=beside) if beside else registry
+    return out
 
 
 def row_form(declaration: dict[str, Any] | None) -> RowForm | None:
@@ -1550,6 +1599,8 @@ class DesiredState:
             if peers != read.peers or inert.get(key, ()) != read.inert:
                 read = replace(read, peers=peers, inert=inert.get(key, ()))
             registries[key] = read
+        if any(registries[key] is not self.registries[key] for key in registries):
+            registries = neighbouring(registries)
         if names is self.names and all(registries[key] is self.registries[key] for key in registries) \
                 and undeclared_owners == self.undeclared_owners:
             return self
@@ -1660,6 +1711,7 @@ def state_from(documents: dict[str, dict[str, Any]], coordinate: str | None, sou
     horizon = reg.get("horizon", {}).get("start")
     if horizon is not None:
         registries = {key: replace(registry, horizon=horizon) for key, registry in registries.items()}
+    registries = neighbouring(registries)
     return DesiredState(coordinate, reg["project"]["name"],
                         branch if branch is not None else reg["project"].get("default_branch", ""),
                         _checked_operand(reg["allocator"]["remote"]), registries, slugs, tuple(reg.get("citations", {}).get("exclude", ())),
@@ -2546,3 +2598,13 @@ def rewrite_prefix(pattern: str, old: str, new: str) -> str:
     if old != ROOT and pattern.startswith(old + "/"):
         return pattern[len(old) + 1:] if new == ROOT else new + pattern[len(old):]
     return pattern
+
+
+def rerooted_lists(before: Registry, target: str) -> dict[str, list[str]]:
+    """The `exclude` and `include` of a registry whose storage path widens to `target`, a folder that holds the old one:
+    each line below the old path's place in the new storage, so it names the files it named."""
+    place = before.path if target == ROOT else before.path[len(target) + 1:]
+    if before.path == target or place == ROOT:
+        return {}
+    return {name: [f"{lead}/{line}" for line in listed] for name, listed, lead in (
+        ("exclude", before.exclude, wildmatch.literal(place)), ("include", before.include, place)) if listed}
