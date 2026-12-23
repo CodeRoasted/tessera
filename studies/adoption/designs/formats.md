@@ -3,8 +3,13 @@
 Designed on 2026-12-23. Contract: ADR-draft-198223-1, with AC-draft-198223-2 to AC-draft-198223-9. No prototype yet. **V** was shown by a command, **I** is
 inferred. Projects read at `d4e9da7d` (peps), `ceab1087` (jenkins-jep), `2c955229` (riscv-isa), `25c9c63b` (moj).
 
-**The promise.** The chosen design keeps it. Today it is touched: a mint in a folder of unread files grants a number that a
-file there states (defect 10). Section 5 closes that, whatever is decided on the rest.
+**The promise.** Today it is broken: a mint grants a number that a file of another format in the same folder states (defect 10, and
+any later mint: `0001-a.md` beside `0002-b.txt` gives 2). The design closes it for every file a grant can see: the grant passes
+over the number. Three cases stay, none made by a grant that sees the file:
+- the file is on a branch this clone has not fetched. Both land, and nothing says so;
+- the file is written later, by hand, at a granted number, in another format. A built page looks the same, so `check` is silent;
+- a document adopted at the number its own name states, beside a file of another format at the same number.
+A design whose `check` refuses such a file closes the three, and refuses every tracked `0001-a.html` built from `0001-a.md`.
 
 ## 1. The need
 - Need 8: 2 projects, 816 documents, kept out by the format alone: 749 `.rst` in peps, 67 `.adoc` in jenkins-jep. Copies
@@ -61,12 +66,16 @@ A wrong read is loud: a missed heading refuses a true Citation, an invented one 
 
 **C. A number by name, the text read whole.** The template ends in `.rst` or `.adoc`; the title alone is read. On peps:
 ```
-$ tessr setup declare peps --prefix PEP
+$ tessr setup declare peps --prefix PEP --candidates named --reused PEP-837
 peps: file_name pep-{n:04}.rst
   749 numbered, PEP-1 to PEP-8108
   read as text: titles and ids; no section, link or literal block
-  ids: also cited by the role :pep:, … times for … numbers, each an Entry
+  ids: also cited by the role :pep:, ... times for ... numbers, each an Entry
 ```
+Without `--candidates named`, 20 more `.rst` files under `peps/` are listed as not numbered, and `check` then refuses each, as it does in
+Markdown (ADR-5.2). Without `--reused`, the command is refused `E-HISTORY-NUMBER`: `pep-0837.rst` was renumbered to 840, and another
+document took 837 (the review ran it).
+
 On jenkins-jep the maintainer writes `file_name = "{n}/README.adoc"` and `candidates = "named"`, as the trial did.
 
 **D. No reader, a Markdown index.** Works today on both, by hand or generated (`index-variant.toml`). `adopt peps/index.md`
@@ -92,13 +101,13 @@ nothing shows a misread. RUL-24 allows it, since it is declared. Dropped: it has
 
 The role is a separate key, `cite_roles`, and serves A, B, C and D alike.
 
-## 5. The choice: C, with the role, and the refusal for the rest
+## 5. The choice: C, with the role, and a grant that passes over what other files state
 - **Why C.** Both projects are held by their names, and their citations are ids. Sections are asked for by 101 of 3,668
   roles, and a role's fragment is the site's anchor, which B would not judge either. B can be added later and
   changes no number.
 - **Why the role is declared.** `:rfc:` (143 uses) has the same shape and names another body's documents.
-- **What the choice promises less, and prints**: no Address of a section, no link, no name, no shape, no literal block. No
-  hover in the editor. No export that withholds something beside such documents.
+- **What the choice promises less, and prints**: no Address of a section, no link, no name, no shape, no literal block. No hover in VS Code, whose extension asks for Markdown alone. No export that withholds something beside such documents. An example id that no
+  Entry holds is a finding, and its `next:` does not name the directive (RUL-206): `tessr explain` does. The two projects hold none.
 - **What it does not see.** jenkins-jep has 8 dead relative `link:` targets of 92 (V): `jep/207` line 387 is one. That is
   the best case for a reader of links, and the first thing to add if the piece grows.
 - **If C is wrong**, projects ask for sections. The cost is B, added on top. No number, id or file name changes.
@@ -109,43 +118,60 @@ that builds roles, and are not read.
 
 **Is it worth it for two projects?** The role and C together: barely, on this evidence. peps has no dangling role, and `mint`
 stays wrong there until `given-number` lands; jenkins-jep gains one proposal a year. The thirty were chosen to differ, so
-two of thirty says nothing of how common these formats are. My advice: build the refusal below now, since it protects the
-promise for everyone; build C if the owner wants Python and Jenkins kinds of projects; build neither A nor B.
+two of thirty says nothing of how common these formats are. My advice: build the passing over now (section 6), with
+`first-minute`'s refusal, since they protect the promise for everyone; build C if the owner wants Python and Jenkins kinds of projects; build neither A nor B.
 
-## 6. Defect 10: the refusal, in words shared with `first-minute`
-**Not agreed yet.** I could not reach that designer (no agent answers to the name), and its file did not exist. These are
-proposals. `first-minute` owns the first two; this piece owns the third and the list of formats.
+## 6. Defect 10, shared with `first-minute`
+Read in its clone at `45a1c252`: `first-minute` took the words proposed here, and its record rules them alone, in its section
+2.8: `E-DECLARE-FORMAT`, its condition and its list of formats, and what `init` says. This contract adds `.rst` and `.adoc` to the
+formats read, and rules no text of that refusal. Two points for that piece:
+- its `next:`, `tessr setup declare <folder>`, needs `--prefix <PREFIX>`, or a folder of an unknown name is refused again (UG-2);
+- once `.rst` and `.adoc` are read, its survey counts them as documents a Registry can hold, not as **in part**.
 
-| Where | Words |
-|---|---|
-| `init`, a folder of two or more numbered files of an unread format | `notes: 12 numbered files ending in .txt, a format tessr does not read as documents`. It counts as a folder seen, so `No folder of documents` is not printed |
-| `setup declare` on it | `error[E-DECLARE-FORMAT]: notes: the folder's numbered files are in a format tessr does not read as documents; expected numbered files ending in .md, .rst or .adoc, found 12 ending in .txt (0001-a.txt …)`; `next: if they are the documents to number, give them a name ending in .md, .rst or .adoc; if not, name the folder that holds them: tessr setup declare <folder>` |
-| The first `mint` in a storage that holds such files | `E-MINT-NUMBERING`, with the files found |
-
-If the owner refuses C, the list of formats read is `.md` alone, `.rst` and `.adoc` join the unread ones, and the words
-stand. A folder of `.rst` or `.adoc` files under C is announced as a Markdown one is.
+The first `mint` in a storage of unread files is not refused. It passes over the numbers they state, as every grant does: one rule
+in place of a refusal at the first grant, which missed the folder with one Markdown file, and needed two `next:` lines.
 
 ## 7. What would change elsewhere
 **Ruling.** RUL-15, old: "Markdown is the first and, for now, the only document kind: headings and list items are addressable
 inside an Entry, and explicit anchors are the opt-in stable upgrade. RST is a later form." New: "Markdown is the only
 document kind whose inside is addressed: headings and list items are addressable inside an Entry, and explicit anchors
 are the opt-in stable upgrade. A document in reStructuredText or AsciiDoc is numbered by its name and read as text."
-If the owner says no, section 6 and `cite_roles` stand without it: a project may cite rows of design D by a role.
+If the owner says no, the passing over and `cite_roles` stand without it: a project may cite rows of design D by a role.
 
 RUL-24 and RUL-44 need no change: the format is declared by the suffix, and RUL-44 speaks of Markdown code.
 
 **Other sentences.** ADR-4.2: "ends in `.md`", and "Markdown only for now (RUL-15); RST is a named later form, reached by a form
 migration". ADR-7.2: "One token" gains the role. UGD-16.1, rule T6: "It ends with `.md`: only markdown is read".
-AC-13, the bytes of a mint, and AC-464, the evidence before a first grant, gain a case each. UG-15.4 names the `.md` candidates.
+AC-13, the bytes of a mint, gains a case. ADR-5.2: "every `.md` file under the path", and its four names. The block for agents: "an id in
+backticks, as here, cites nothing", false in the two formats. UG-17.2: "A mint always gives the next number" gains the numbers passed over.
+
+**Guide chapters to read again**: UG-2, UG-8, UG-15.4, UG-16; UGD-2, UGD-7, UGD-8, UGD-9 (the masked form), UGD-15, UGD-16.1, UGD-20.
+
+**Places in the code, and what each does** (from the review, whole):
+| Place under `src/tessr` | Decided |
+|---|---|
+| `config/config.py`: suffix, never-entries, `_FOREIGN_ID`, `DRAFT_NAME`, untracked files | the template's suffix |
+| `config/declare.py`: `discover`, `root_records`, `root_prefix`; `detect.py`: the shapes | each read format, the most numbered one drafted; the root too |
+| `registries/adoption.py`, the renames offered; `drafts.py`, `written` | the template's suffix |
+| `engine/service.py`: a draft's lead and column | by format (AC-draft-198223-4) |
+| `registries/allocator.py`: the next numbers | pass over the stated ones, at each attempt |
+| `registries/index.py`: the key of the address table | holds the format |
+| `documents/forms.py`, and its callers in `brief`, `identity`, `navigation`, `knowledge`, `detect`, `citations` | root and title alone, by the Entry's suffix |
+| `history.py`, `converge.py`: the masked form | Markdown's alone; a move that edits a link is not proven |
+| `horizon.py`, the numbers freed; `resolution.py`, "holds no markdown file" | the Registry's format |
+| `kb/view.py`, a withheld folder | not reached: the export is refused |
+| `hints.py` | the title, no section |
 
 ## 8. What the prototype must prove
-1. peps: 749 adopted, titles equal to the `Title:` fields, 3,666 roles read (2 more in upper case), no finding from a role.
+1. peps, declared as in section 4: 749 adopted, titles equal to the `Title:` fields, 3,666 roles read (2 more in upper case), no finding from a role.
 2. jenkins-jep: 67 adopted, 257 `JEP-n` read, titles equal to Asciidoctor's, no self-citation from the 67 title lines.
 3. The replays of both trials, 30 and 14 commits: the only refusals are the new documents, and one `adopt` clears each.
 4. riscv-isa and moj-modplatform: the same answers as today, byte for byte. This repository: the same, and no slower.
-5. Defect 10's script (`defects.md`, 10): the declaration works for `.rst`, and is refused for the same files in `.txt`.
+5. Defect 10's script (`defects.md`, 10): the declaration works for `.rst`. With `.txt` files and a table written by hand, the mint gives a
+   number none of them states.
 6. Two clones and one number, in `.rst`, as in Markdown. A deleted `.txt` number is not granted again. In peps no such number
-   is lost: every number of its 7 deleted files is live (V).
+   is lost: every number of its 7 deleted files under a name `pep-<n>` is live (V). That speaks of deleted files alone: the review found 9000 to 9003 and
+   9999 stated once at the root, outside `peps/`, which no Registry at `peps` reads.
 
 ## 9. Left out, with the reason
 - Links and anchors of both formats, `<<anchor>>`, `xref:`, `include::`: one project with numbered documents, 8 dead links.
