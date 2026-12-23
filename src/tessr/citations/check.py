@@ -2080,7 +2080,8 @@ class Undecided:
     (`found`), and what decides it (AC-134, AC-135), for a registry the default branch declares (`landed`) and for
     one the judged tree declares (`branch`), whose declaration has not landed yet; None for an item only a landed
     declaration leaves undecided, a citation of a number its initialisation does not adopt: a declaration decides
-    those (ADR-8.2)."""
+    those (ADR-8.2). `bump`, what decides it while a schema bump waits, since `tessr setup converge` waits for the
+    landing (ADR-8.2); None for a refusal, whose own `next:` stands."""
 
     found: str
     landed: str
@@ -2090,6 +2091,7 @@ class Undecided:
     wrapped: tuple[Diagnostic, ...] = ()
     """The refusal's findings `found` joins, in order, when it is a refusal convergence would make (`_refusal`); none
     for a candidate or a citation left undecided (ADR-26.2.25.2)."""
+    bump: str | None = None
 
 
 def _refusal(exc: TesseraError) -> Undecided:
@@ -2123,23 +2125,31 @@ def _unadopted(registry: Registry, member: str) -> Undecided:
                          f"&& tessr adopt {path} --plan",
                          f"if it is no record of {registry.key}, land the declaration with it in {excluded}; if it is: "
                          f"land the declaration, then converge and adopt it: tessr setup converge && tessr adopt {path} "
+                         "--plan",
+                         bump=f"take {path} out of the tree and land the schema bump; then put it back: if it is no record of "
+                         f"{registry.key}, exclude it ({excluded}); if it is: tessr setup converge && tessr adopt {path} "
                          "--plan")
     if registry.is_file:
         path = operand(registry.path)
         return Undecided(found, f"tessr setup converge && tessr adopt {path} --plan",
                          f"land the declaration without the unnumbered rows of {registry.path}, or with each row "
                          f"stating its number; then converge and adopt it: tessr setup converge && tessr adopt {path} "
-                         "--plan")
+                         "--plan",
+                         bump=f"take the unnumbered rows of {path} out of the tree and land the schema bump; then put them back "
+                         f"and adopt them: tessr setup converge && tessr adopt {path} --plan")
     path = operand(member)
     return Undecided(found, f"tessr setup converge && tessr adopt {path} --plan",
                      f"land the declaration without {member}, or with a name stating its number; then converge and adopt "
-                     f"it: tessr setup converge && tessr adopt {path} --plan")
+                     f"it: tessr setup converge && tessr adopt {path} --plan",
+                     bump=f"take {path} out of the tree and land the schema bump; then put it back and adopt it: tessr setup "
+                     f"converge && tessr adopt {path} --plan")
 
 
-def _uncited(entry_id: str, location: str) -> Undecided:
+def _uncited(key: str, entry_id: str, location: str) -> Undecided:
     """A citation of a number the initialisation of a landed declaration does not adopt (RUL-99)."""
     return Undecided(f"the citation of {entry_id} at {location}, a number its initialisation does not adopt",
-                     f"{entry_id} is no number the initialisation adopts: converge, then check again: tessr setup converge && tessr check")
+                     f"{entry_id} is no number the initialisation adopts: converge, then check again: tessr setup converge && tessr check",
+                     bump=f"cite a number that the initialisation of {key} adopts, then land the schema bump")
 
 
 def reading(git: Git, state: DesiredState, refs: dict[str, str]) -> DesiredState:
@@ -2295,7 +2305,7 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
                 continue
             parsed = grammar.parse(citation.address)
             if parsed is not None and parsed.prefix == first.registry.prefix and parsed.number not in numbers:
-                undecided[key] = _uncited(parsed.entry_id, citation.location)
+                undecided[key] = _uncited(key, parsed.entry_id, citation.location)
                 break
     for key in undecided:
         if projected.pop(key, None) is not None:
@@ -2471,13 +2481,16 @@ def names_head(git: Git, state: DesiredState, refs: dict[str, str]) -> ledger.Le
     return ledger.LedgerHead("", 0, key, (), None, prefixes=(state.names.prefix,), granted=(), projected=True)
 
 
-def undecided_error(key: str, item: Undecided, declared: bool, undo: str | None = None) -> Diagnostic:
+def undecided_error(key: str, item: Undecided, declared: bool, undo: str | None = None,
+                    bumping: bool = False) -> Diagnostic:
     """`E-CHECK-LEDGER` for an absent ledger whose initialisation does not decide the judged tree; `declared`, whether
-    the judged tree's own declaration of the registry is what judges it (AC-135), not the default branch's (AC-134)."""
+    the judged tree's own declaration of the registry is what judges it (AC-135), not the default branch's (AC-134); `bumping`, whether it
+    is a schema bump that waits to land."""
+    remedy = item.branch if declared else item.bump if bumping and item.bump is not None else item.landed
     return Diagnostic("E-CHECK-LEDGER", ledger.ledger_ref(key),
                       f"the ledger of registry {key} is not in this clone, and its initialisation does not decide the "
                       "judged tree", "a fetched ledger, or a tree its initialisation decides", item.found,
-                      ledger.undo_first(key, undo, item.branch if declared else item.landed), path=NOWHERE,
+                      ledger.undo_first(key, undo, remedy), path=NOWHERE,
                       after=item.after, wrapped=item.wrapped)
 
 
@@ -2613,7 +2626,8 @@ class Reach:
         item = self.projection.undecided.get(key)
         if item is None:
             return None
-        return undecided_error(key, item, isinstance(bump, Declaration) and key in bump.declares, undo)
+        return undecided_error(key, item, isinstance(bump, Declaration) and key in bump.declares, undo,
+                               isinstance(bump, Bump))
 
 
 def shallow_refusal(git: Git, tree_label: str, overlay: dict[str, bytes] | None) -> Outcome:
@@ -4840,7 +4854,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     projection = reach.projection
     if reach.stop == STOP_UNDECIDED:
         declares = bump.declares if isinstance(bump, Declaration) else ()
-        refused = [undecided_error(key, item, key in declares, reach.ledgers.undo.get(key))
+        refused = [undecided_error(key, item, key in declares, reach.ledgers.undo.get(key), isinstance(bump, Bump))
                    for key, item in projection.undecided.items()]
         return Outcome(coordinate, ledgers, _sorted(errors + refused), arms, judged, fetched=said, snapshot=taken)
     heads = projection.heads
