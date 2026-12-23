@@ -116,8 +116,8 @@ tessr: error[E-SHAPE-SECTION]: docs/decisions/DEC-3.md:1:3: DEC-3 lacks the requ
 - **A text your Registry held when you set `"new"` is never refused while it is unchanged**, whatever its number or
   place today.
 - **An Entry is old when the Registry held it then**: a document stated its number, held a text its Ledger recorded for
-  it, or stood at a place its Ledger recorded for it. You can edit an old Entry within the shape's caps (section 4), or
-  within its size then where that is larger. No other rule judges it.
+  it, or stood where its number was granted. You can edit an old Entry within the shape's caps (section 4), or within
+  its size then where that is larger. No other rule judges it.
 - **Everything else is new**, and meets the whole shape.
 
 What was held is read on your Default branch, just before the commit that set `"new"`. No document is edited for you.
@@ -127,13 +127,14 @@ Some edits of an old document are refused as a new one's, because Tessera no lon
 - you moved or renamed a document that had no number, and edited it before its number was granted. In a draft, the number
   is granted when the draft is validated;
 - you wrote a new number in its heading or its row;
-- its file name states no number, and its Ledger holds neither that text nor that place. You moved it again before `tessr
-  sync` recorded its last move, its Ledger was begun again, or it was adopted where another document had stood;
+- its file name states no number, and you had moved it and edited it before you set `"new"`, its Ledger was begun again,
+  or it was adopted where another document had stood;
 - its file name states no number, and `tessr check` reads the files alone, as in a copy that has no Ledger.
 
-Put the text back, and it passes. If its number is not granted yet, have it granted now, then edit. Otherwise make the
-text fit the shape, or declare the shape again: remove it in one commit of your Default branch, and put it back in the
-next. Every document that stands there is then old.
+Put the text back, and it passes. To make it old, have the Ledger record that text before you
+edit: `tessr adopt` if it has no number, else land a move of its file and run `tessr sync`. Otherwise make the text fit
+the shape, or declare the shape again: remove it in one commit of your Default branch, and put it back in the next.
+Every document that stands there is then old.
 
 A cap you add later judges old entries too:
 
