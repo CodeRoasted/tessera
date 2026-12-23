@@ -4,14 +4,13 @@ listing of a plan and its fetch, for a reset and for a purge."""
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 
 import pytest
 
 from support.landed import DEC, HEAD, config, land, landed_repo, ran
 from support.recovery import diff_state, git_state
-from support.world import World, command_shim, path_first
+from support.world import World, command_shim, path_first, run_bounded
 
 ALLOC = "refs/tessera/alloc/dec"
 OTHER = DEC.split("[registries.dec.document]")[0].replace("dec", "job").replace("DEC", "JOB")
@@ -78,8 +77,8 @@ def forced_before_the_fetch(world: World, remote: Path, commit: str) -> dict[str
     """An environment whose `git` moves the remote's ref to `commit` once, between a listing of `ALLOC` and the next
     fetch that names it. The engine must start in it."""
     listed, forced = world.root / "listed", world.root / "forced"
-    program = str(Path(subprocess.run(["git", "--exec-path"], capture_output=True, encoding="utf-8",
-                                      check=True).stdout.strip()) / "git")
+    program = str(Path(run_bounded(["git", "--exec-path"], capture_output=True, encoding="utf-8",
+                                   check=True).stdout.strip()) / "git")
     shim = command_shim(world.root / "forcing", "git", f"""import os, subprocess, sys
 argv = sys.argv[1:]
 listed, forced = {str(listed)!r}, {str(forced)!r}
