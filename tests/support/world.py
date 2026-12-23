@@ -828,8 +828,15 @@ def ask_to_stop(client: Client) -> bytes | None:
 
 
 LEDGER_NOTICE = "tessr: notice[ledger]: "
-"""A Ledger created despite ADR-2.2's evidence: printed by `tessr setup converge --new-ledger` alone, after its `created
-ledger` line."""
+"""The notices of a missing Ledger (AC-2), each printed by its own commands (`LEDGER_SAID`)."""
+LEDGER_SAID = {
+    "init": re.compile(r"tessr: notice\[ledger\]: refs/tessera/alloc/\S+: "),
+    "converge": re.compile(r"tessr: notice\[ledger\]: \S+: a new ledger, though "),
+    "read": re.compile(r"tessr: notice\[ledger\]: \S+: (?:\S+ holds|this clone holds) no ledger of \S+, though \S+ landed "),
+}
+"""`tessr init` prints the refusal of a missing Ledger and goes on; `tessr setup converge --new-ledger` says that it
+created one despite ADR-2.2's evidence; `tessr check`, the commit hook and `tessr status` say that they judged without
+one (AC-460)."""
 HORIZON_NOTICE = "tessr: notice[horizon]: "
 """What a move of the horizon frees (ADR-6.2): printed by `tessr setup horizon`, and by `check` on any tree that moves
 it, the commit hook's included."""
@@ -970,7 +977,11 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
                 continue
             if line.startswith(MOVES_NOTICE) and (argv[:1] == ("check",) or _gate(argv)):
                 continue
-            if line.startswith(LEDGER_NOTICE) and argv[:2] == ("setup", "converge") and "--new-ledger" in argv:
+            if LEDGER_SAID["converge"].match(line) and argv[:2] == ("setup", "converge") and "--new-ledger" in argv:
+                continue
+            if LEDGER_SAID["init"].match(line) and argv[:1] == ("init",):
+                continue
+            if LEDGER_SAID["read"].match(line) and (argv[:1] == ("check",) or _gate(argv)):
                 continue
             if BEHIND_NOTICE.match(line) and (argv[:1] == ("check",) or _gate(argv)):
                 continue
@@ -1129,7 +1140,7 @@ class World:
                            for ref in self.git(place, "for-each-ref", "--format=%(refname)", "refs/tessera/alloc/").split()}
             return result
         result = self._ran(cwd, argv, env, stdin)
-        if result.code == 0:
+        if result.code == 0 and not self._goes_on(argv, result):
             return result
         asked = set(self.asked)
         answer = self._worded(cwd, argv, env, stdin, result)
@@ -1159,7 +1170,8 @@ class World:
         for each Ledger until a clear or a purge ends it: one lost otherwise is refused to the test, as to any user. A remote made with `started`
         false, a `git clone --bare` and a clone in Local mode are none of its own, so a test of the word is never helped.
         `setup converge` runs again with the option, `draft stop` with `y` typed at a terminal, and any other command as
-        it was typed, after a `setup converge` with the option, whose `.gitattributes` is taken back."""
+        it was typed, after a `setup converge` with the option, whose `.gitattributes` is taken back. `tessr init` is
+        refused nothing: it names the ledgers that wait and goes on (`_goes_on`), and it too runs again."""
         keys = self._may_word(cwd, refused)
         if not keys:
             return refused
@@ -1188,6 +1200,13 @@ class World:
         elif attributes.is_file():
             attributes.unlink()
         return self._ran(cwd, argv, env, stdin)
+
+    @staticmethod
+    def _goes_on(argv: tuple[str, ...], result: Result) -> bool:
+        """Whether `argv` is a `tessr init` that did the rest and says which ledgers wait for the word, in a tree that
+        does not draft: in one that does, the validation starts them, never this world."""
+        told = result.out + result.err
+        return argv[:1] == ("init",) and UNWORDED.search(told) is not None and "tessr draft stop" not in told
 
     def _place(self, cwd: Path, remote: str) -> Path:
         return Path(self.git(cwd, "remote", "get-url", remote, check=False).removeprefix("file://"))

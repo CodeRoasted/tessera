@@ -10,10 +10,11 @@ Every expected line is written out from the criteria. The `next:` lines are run 
 from __future__ import annotations
 
 import ast
+import subprocess
 from pathlib import Path
 
 from support.check import shim
-from support.world import REPO, World, run_bounded, write_lf
+from support.world import REPO, World, command_shim, path_first, run_bounded, write_lf
 
 CONFIG = ".tessera/registries.toml"
 ADR = """
@@ -82,14 +83,8 @@ def project(world: World, tmp_path: Path, remote: bool, extra: str = "", files: 
     return repo
 
 
-def run_next(world: World, repo: Path, tmp_path: Path, line: str, *, starts: str = "") -> None:
-    """`line`, a `next:`, run as printed by `sh`. Before its last command, the numbers of `starts` are started by their
-    owner, where that command grants the first one of a Registry the line has just landed."""
-    if starts:
-        line, _, last = line.rpartition(" && ")
-        run_next(world, repo, tmp_path, line)
-        world.first_ledgers(repo, starts)
-        line = last
+def run_next(world: World, repo: Path, tmp_path: Path, line: str) -> None:
+    """`line`, a `next:`, run as printed by `sh`, by the owner of the numbers at a terminal (`support.world.ANSWERING`)."""
     ran = run_bounded(["sh", "-c", line], cwd=repo, env={**world.env, **shim(tmp_path)}, capture_output=True,
                       encoding="utf-8")
     assert ran.returncode == 0, f"{line}: exit {ran.returncode}\nstdout:\n{ran.stdout}\nstderr:\n{ran.stderr}"
@@ -140,13 +135,54 @@ def test_ac414_a_registry_declared_in_the_working_tree_alone_is_refused_saying_s
         assert f"notes is declared in your working tree and not yet on {branch}" in minted.err, shown(minted)
         assert world.git(repo, "for-each-ref", "refs/tessera") == refs, "a refused mint moved a ledger ref"
         next_line = minted.err.splitlines()[-1].removeprefix("  next: ")
-        assert next_line.endswith('tessr mint notes "First"'), shown(minted)
+        assert next_line.endswith(' && tessr setup converge && tessr mint notes "First"'), shown(minted)
         if remote:
-            run_next(world, repo, tmp_path, next_line, starts="notes")
+            run_next(world, repo, tmp_path, next_line)
             assert (repo / "docs/notes/NOTE-1-first.md").is_file() or any(
                 path.name.startswith("NOTE-1") for path in (repo / "docs/notes").iterdir()), \
                 sorted(path.name for path in (repo / "docs/notes").iterdir())
         world.stop_all()
+
+
+def test_the_next_of_a_declared_registry_names_the_convergence_only_before_a_final_mint(world, tmp_path):
+    # refs: AC-414
+    """`--plan` gives the final mint's line; a draft waits for no Ledger, so its line names no convergence."""
+    repo = project(world, tmp_path, True)
+    (repo / "docs/notes").mkdir(parents=True)
+    write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8") + NOTES)
+
+    def next_of(*options: str) -> str:
+        minted = world.tessr(repo, "mint", "notes", "First", *options, env=shim(tmp_path))
+        assert minted.code == 1 and "error[E-MINT-REGISTRY]" in minted.err, shown(minted)
+        return minted.err.splitlines()[-1].removeprefix("  next: ")
+
+    final = next_of()
+    assert final.endswith(' && tessr setup converge && tessr mint notes "First"'), final
+    assert next_of("--plan") == f"{final} --plan"
+    lone = final.replace(" && tessr setup converge", "")
+    assert next_of("--provisional") == f"{lone} --provisional"
+    world.git(repo, "switch", "-q", "-c", "work")
+    started = world.tessr(repo, "draft", "start", env=shim(tmp_path))
+    assert started.code == 0, shown(started)
+    drafting = next_of()
+    assert "tessr setup converge" not in drafting and drafting.endswith('tessr mint notes "First"'), drafting
+
+
+def test_the_next_of_a_declared_registry_stops_at_the_convergence_with_no_terminal(world, tmp_path):
+    # refs: AC-414, AC-draft-ac9003-1
+    repo = project(world, tmp_path, True)
+    (repo / "docs/notes").mkdir(parents=True)
+    write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8") + NOTES)
+    line = world.tessr(repo, "mint", "notes", "First").err.splitlines()[-1].removeprefix("  next: ")
+    command_shim(tmp_path / "nobody", "tessr",
+                 "import runpy\nrunpy.run_module('tessr', run_name='__main__', alter_sys=True)\n")
+    ran = run_bounded(["sh", "-c", line], cwd=repo, capture_output=True, encoding="utf-8", stdin=subprocess.DEVNULL,
+                      env={**world.env, "PATH": path_first(tmp_path / "nobody", world.env["PATH"])})
+    assert ran.returncode == 1 and ran.stderr.count("error[") == 1 and "error[E-ALLOC-ABSENT]" in ran.stderr, \
+        f"{line}\n{ran.stdout}{ran.stderr}"
+    assert "[registries.notes]" in world.git(repo, "show", f"origin/main:{CONFIG}"), "the landing ran"
+    assert "refs/tessera/alloc/notes" not in world.git(repo, "ls-remote", "origin"), "and nothing was started"
+    assert not list((repo / "docs/notes").iterdir())
 
 
 def test_ac418_mints_help_says_its_operand_is_a_registrys_key_or_the_global_registrys(world: World,

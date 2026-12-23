@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import shlex
 import subprocess
 import sys
@@ -18,6 +19,7 @@ import pytest
 
 from support.drafted import EVERY_COMMAND, IDENTITY, cache, fingerprint_alone, moves_lines, second, untouched
 from support.mcp import Mcp, declare_mcp, engine_post
+from support.question import at_a_console
 from support.restore import SCHEMA_VERSION, land
 from support.view import ok
 from support.world import run_bounded, write_lf
@@ -712,6 +714,7 @@ def test_ac479_the_validation_is_the_one_writer_on_a_branch_and_on_main(world):
 
 
 def test_ac479_a_registry_with_no_ledger_is_created_by_the_validation_alone(world):
+    # refs: AC-479, AC-draft-ac9003-1
     remote, a = policy_repo(world)
     config = a / ".tessera/registries.toml"
     write_lf(config, config.read_text("utf-8").replace(
@@ -719,9 +722,15 @@ def test_ac479_a_registry_with_no_ledger_is_created_by_the_validation_alone(worl
         '[registries.notes.storage]\nkind = "directory"\npath = "docs/notes"\n\n[global]\n', 1))
     land(world, a, "Declare notes")
     before = untouched(world, remote, a)
-    for argv in (("setup", "converge"), ("init",)):
-        refused = world.tessr(a, *argv, "--json")
-        assert refused.code == 1 and refused.json()["error"]["code"] == "E-DRAFT-SHARED", (argv, refused.out)
+    refused = world.tessr(a, "setup", "converge", "--json")
+    assert refused.code == 1 and refused.json()["error"]["code"] == "E-DRAFT-SHARED", refused.out
+    assert untouched(world, remote, a) == before
+    hook_file = a / ".git/hooks/pre-commit"
+    hook_file.unlink(missing_ok=True)
+    for told in (at_a_console(world, a, "init", typed="y\n"), world.tessr(a, "init")):
+        said = told.out + told.err
+        assert told.code == 0 and "[y/N]" not in said and hook_file.is_file(), said
+        assert re.search(r"^tessr: notice\[ledger\]: .*holds no ledger of notes,", said, re.M), said
     assert untouched(world, remote, a) == before
     converging = ok(world.tessr(a, "setup", "converge", "--plan"), "converge --plan prints as ever").out.splitlines()
     (created,) = [line for line in converging if line.startswith("would create ledger notes ")]
@@ -879,9 +888,8 @@ def test_ac481_a_convergence_that_would_create_a_ledger_tells_its_reader_to_stop
     land(world, a, "Declare notes")
     world.git(a, "checkout", "-q", "cache")
     world.git(a, "merge", "-q", "--no-edit", "main")
-    for argv in (("setup", "converge"), ("init",)):
-        refused = world.tessr(a, *argv)
-        assert refused.code == 1 and next_of(refused) == MEANT, (argv, refused.err)
+    refused = world.tessr(a, "setup", "converge")
+    assert refused.code == 1 and next_of(refused) == MEANT, refused.err
 
 
 def test_ac481_the_line_in_a_commit_tree_tells_its_reader_to_stop(world):

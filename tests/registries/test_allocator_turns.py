@@ -427,7 +427,8 @@ def forced_back(world, remote, held):
 
 def deleted(world, remote, held):
     world.git(remote, "update-ref", "-d", REF, held)
-    return f"restore it with: git push origin {held}:{REF}"
+    return ("if origin is a fork or a copy: tessr explain E-ALLOC-ABSENT; if its ledger was deleted: git push origin "
+            f"{held}:{REF}")
 
 
 def another_history(world, remote, held):
