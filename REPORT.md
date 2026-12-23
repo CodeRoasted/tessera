@@ -4,7 +4,7 @@ Tester's report on `src/tessr` at `eac7a81` (`origin/main`), 2026-12-23. It answ
 `claude/adr-audit-tessera-5orxyi`. No product code changed; nothing was run against this repository's own registries.
 
 **Result.** I reran all 15 trials, and all 15 behaviours occur. **14 are defects**, and each has a red test. **Finding 4 is
-refuted as a divergence**: its record states a condition the audit's quotation leaves out, so it has a question and no test.
+refuted as a divergence**: its record states a condition the audit's quotation leaves out, so it has no test.
 
 The 9 test files hold 39 failing cases. Four neighbours are worse than what the audit reported:
 
@@ -27,12 +27,12 @@ green, except where the row says otherwise.
 | 1 | Reproduced | ADR-1.3 “each old token has exactly one rewrite … never a guess”; AC-282 | `citations/test_check_former_prefix_meaning.py`, `…never_sends_a_citation_into_another_registry` (`fix`, `sync`) | `citations/check.py:3731` `former_error`, called at `:4988`; **and** `engine/service.py:3763` `_former_rewrites`, for `sync`. `registries/converge.py:679` `prefix_refusals` already knows the refusal | Easy, two sites |
 | 2 | Reproduced | ADR-6.2 “restates a proof the branch already holds … never a guess”; AC-57 | `citations/test_identity_landing.py`, `test_sync_confirms_no_section_the_branch_never_proved` | `engine/service.py:5817` rewrites before `:5823` computes the landing lines: compute them first. The plan must list them too | Easy; the plan's part not tried |
 | 3 | Reproduced, worse | ADR-8.2 “No finding is hidden behind another”; ADR-6.2; AC-276 | `citations/test_check_former_prefix_meaning.py`, `…the_cited_section_was_replaced`, `…_moved` (`fix`, `sync`) | `check.py:3731`, `:4988`; `service.py:3763`: the identity judge must read a former-prefix token that names a section | **Hard**; no repair tried |
-| 4 | **Refuted** as a divergence | ADR-6.2 keeps a line's commit only when it is rewritten “from a `section` line's source to its target”; UGD-8 says the same | None: question A | None unless the owner decides otherwise (`citations/identity.py:658` `Attributor.carried`) | n/a |
-| 11 | Reproduced | ADR-8.2, `--changed`: “never a green that the merge turns red” | `citations/test_check_changed_gate.py`, `…deletion_of_a_document_an_earlier_commit_moved` | `check.py:4843` `in_scope`, used at `:4945` | Medium; question B |
-| 12 | Reproduced, wider | ADR-8.2 “the commit that changes a prefix carries the rewrite of every old token”; ADR-26.2; AC-282 | same file, `…a_configuration_change_that_breaks_untouched_files` (6 cases) | `check.py:4770-4773`, where `changed_only` is decided; `:4825` for `ignore.toml` and `moves` | Medium; AC-345 limits it, question C |
+| 4 | **Refuted** as a divergence | ADR-6.2 keeps a line's commit only when it is rewritten “from a `section` line's source to its target”; UGD-8 says the same | None: decision A | None | n/a |
+| 11 | Reproduced | ADR-8.2, `--changed`: “never a green that the merge turns red” | `citations/test_check_changed_gate.py`, `…deletion_of_a_document_an_earlier_commit_moved` | `check.py:4843` `in_scope`, used at `:4945` | Medium; decision B |
+| 12 | Reproduced, wider | ADR-8.2 “the commit that changes a prefix carries the rewrite of every old token”; ADR-26.2; AC-282 | same file, `…a_configuration_change_that_breaks_untouched_files` (6 cases) | `check.py:4770-4773`, where `changed_only` is decided; `:4825` for `ignore.toml` and `moves` | Medium; one exception, decision C |
 | 13 | Reproduced | ADR-8.2 “A Citation the change judges never passes without a verdict”; AC-74 | same file, `…a_new_citation_of_an_entry_whose_file_is_gone` | `check.py:2594` `withheld_states`, called at `:4987` | Easy to medium |
-| 14 | Reproduced, wider | ADR-8.2 “a repair never grants itself leniency”; AC-381 | `citations/test_check_repair_leniency.py`, `…its_own_untracked_links`, `test_a_repair_does_not_drop_a_key…` (2) | `check.py:1803-1807` `LENIENT_LISTS`, `LENIENT_REGISTRY_KEYS` | Easy; question D |
-| 15 | Reproduced | ADR-8.2 “a commit judged by its own configuration never loosens it”; AC-119 | same file, `test_a_schema_bump_does_not_drop_a_key…` (2) | `check.py:668` `_bump_changes` | Easy; question D |
+| 14 | Reproduced, wider | ADR-8.2 “a repair never grants itself leniency”; AC-381 | `citations/test_check_repair_leniency.py`, `…its_own_untracked_links`, `test_a_repair_does_not_drop_a_key…` (2) | `check.py:1803-1807` `LENIENT_LISTS`, `LENIENT_REGISTRY_KEYS` | Easy; decision D |
+| 15 | Reproduced | ADR-8.2 “a commit judged by its own configuration never loosens it”; AC-119 | same file, `test_a_schema_bump_does_not_drop_a_key…` (2) | `check.py:668` `_bump_changes` | Easy; decision D |
 | 16 | Reproduced, wider | ADR-33.2.2: an id after the repository's own scope is a local Citation; ADR-7.2 | `citations/test_citations_own_scope.py` (3) | `citations/citations.py:169` `padded_pattern`; `:1289-1290`, which drops the token; `FOREIGN`, which cannot read a Provisional id | Easy |
 | 17 | Reproduced | ADR-4.2; AC-339 names `"{PREFIX}.{label}.{n}"` as refused | `documents/test_forms_label_between.py` (2) | `documents/forms.py:195` `parse_syntax` | Trivial |
 | 18 | Reproduced, wider | ADR-7.2 “One table”; ADR-8.2; AC-275; AC-276; AC-212 | `citations/test_citations_rewrite_bytes.py` (5) | `citations/citations.py:1397` `rewrite_spans`; **and** `migrations/migrate.py:217` `unified`, a second strict decode that stops `fix` and `fix renumber` | Easy to medium |
@@ -172,21 +172,35 @@ It lasts after the repaired form has landed, because the walk reads the history.
   `tests/system/test_criteria_coverage.py`: `47 passed`.
 - `tessr check --tree staged`, in a throwaway clone holding this branch's files and this report: `✓ 0 findings`.
 
-## 3. Questions for the owner
+## 3. The four questions, decided
 
-**A. Finding 4.** After `tessr fix` rewrites a Citation along a proven move that no `section` line records, should the other
-Citations on that line keep their attribution? The record says no today. The price is that `fix` announces “1 left” and the next
-`check` shows nothing.
+The owner asked me to decide with the simplest rule that keeps the promise of the contract. **None is left that only the owner
+can decide.** The builder applies these; the wordings proposed for the criteria are not written into any record here.
 
-**B. Finding 11.** AC-74 speaks of findings “located in changed files”, which allows the green that ADR-8.2 forbids. The test
-follows ADR-8.2. Should the criterion be amended with the repair?
+**A. Finding 4: nothing changes.** ADR-6.2 states the condition, and UGD-8 tells the user the consequence: a line rewritten now
+means what its Addresses hold now, unless a `section` line records the move. No test, no repair.
 
-**C. Finding 12.** ADR-26.2 has `--changed` judge a declaration as the full check does, but AC-345 needs a redeclared empty
-Registry to pass the hook while older findings stand. Which findings may a configuration commit leave behind? “The full
-check for every configuration change” would break AC-345.
+**B. Finding 11: the hook refuses it.** ADR-8.2 promises that `--changed` never gives a green that the merge turns red, and a
+criterion cannot allow what its record forbids. The rule: *a finding belongs to a change when the change touches the file it is
+located in, or the file that bound the Entry it names.* The test stands. The repair should add that second case to AC-74, whose
+“located in changed files” leaves it out.
 
-**D. Findings 14 and 15.** ADR-8.2 lists the keys that a repair and a bump may not loosen. Should the lists name `links.untracked`,
-`cite_policy` and `lifetime`, or state the rule and let the code derive them?
+**C. Finding 12: a configuration change gets the full check, with one exception.** The records already decide it, which I had
+missed: ADR-26.2.24.6 says “a configuration change can affect every finding, so `--changed` judges it as the full check does”, and
+ADR-26.2.25.8 adds that findings in normal files block it and debt does not. The same goes for `ignore.toml` and `moves`, which
+also decide the verdict of files the commit does not touch. The exception is what AC-345 needs: *an `E-ENTRY-UNREGISTERED`
+in a file the commit does not touch stays out, because its own `next:` is to commit this very configuration first.* A finding
+cannot refuse the commit that repairs it. I tried this rule in the
+scratch copy: the 8 tests of `test_check_changed_gate.py` turn green and AC-345's stay green (`21 passed`, `50 passed`). The
+exception must act where `--changed` filters, in `in_scope`. My first try dropped the finding later, and 6 tests of AC-345
+failed, because the excepted files were already in the printed `next:`. Eleven more related files on
+declarations, adoption and former prefixes stay green (`83 passed`, `50 passed`, `192 passed`, `43 passed`).
+
+**D. Findings 14 and 15: the rule decides, not the list.** ADR-8.2 states it twice: “a repair never grants itself leniency” and
+“a commit judged by its own configuration never loosens it”. So *every key that can remove a finding is read from the last valid
+configuration in a repair, and refused in a bump, unless the change only tightens.* That covers `links.untracked`, which
+ADR-8.2 already calls a loosening key, and removing `cite_policy = "strict"` or `lifetime = "temporary"`. The code should hold
+one list for the repair and the bump, since two lists are how these keys were lost. The tests stand.
 
 ## 4. Inferred, not verified
 
@@ -198,6 +212,7 @@ check for every configuration change” would break AC-345.
 
 ## 5. Not covered
 
+- For decision D, I did not search the configuration for further keys that loosen, `[identity] baseline` among them.
 - Findings 5 to 10, which are in other hands, and those after 21.
 - The full suite, on this branch or over the throwaway repairs.
 - The moves file removed and the one-file Registry's prefix (12) were reproduced by hand and have no test of their own.
