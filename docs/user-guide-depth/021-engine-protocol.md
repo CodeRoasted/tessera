@@ -46,6 +46,8 @@ there the client looks for the engine every 50 ms.
 | `X-Tessera-Door` | a door | `mcp` from the MCP door, `hint` from the Prompt hint. The CLI, the LSP door and the Claude Code mod send none. |
 | `X-Tessera-Client` | the MCP door | The client name the door is admitted on (UG-6.4). |
 | `X-Tessera-Clone` | a door started above its clone | The clone's path from the door's folder, `/` between its parts, its UTF-8 percent-encoded, when that folder is no Tessera clone and the clone lies below it (UG-19.5). The engine writes every path of its answer from that folder and adds the field `clone`. A door started in the clone sends none. |
+| `X-Tessera-Program` | the native `tessr` | The path of its own file, links resolved, percent-encoded as `X-Tessera-Git-Dir` is. |
+| `X-Tessera-Package` | a client in Python | The directory of the `tessr` package it runs, links resolved, percent-encoded the same way. |
 | `X-Tessera-Proof` | the engine | The engine's proof, on every answer to a request the client's proof admitted. |
 
 ## 3. The proofs
@@ -170,6 +172,12 @@ The engine also refuses a request when its own package on disk is no longer of i
 reinstall or an edit of the package: `E-ENGINE-VERSION`, 409, before it reads the request's body, `found` naming the
 package's build. It then stops, and serves `shutdown` meanwhile. A file only touched, or rewritten with its own bytes,
 changes nothing.
+
+The native `tessr` of Linux x86-64 checks no package itself. The engine serves its request only when the installer's
+`RECORD` of a package it knows names that program, and that package is of the engine's build. The engine knows its own
+package and the last 16 others that a client in Python named. It refuses any other program with `E-ENGINE-VERSION`, 409,
+before it reads the body, and does not stop. The program then starts the Python command, which names its package, so the
+next request of that program is served.
 
 Before it stops or starts an engine, a client computes its package's digest afresh from disk. When that differs from its
 own build, the client is stale: it stops no engine, starts none, and fails `E-CLIENT-STALE`, `expected` its own
