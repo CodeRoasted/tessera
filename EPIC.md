@@ -28,7 +28,7 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 | `nested` (tenth, asked by the owner) | `defects-2.md` 7: `owning_registry` takes the innermost registry; from `main`, alone | | 31, 13 red | building | then `epic/adoption--ready-nested` |
 | `first-minute` | yes, choose or no, three bars, each printed | settled | 143, 129 red | building | will use the holdout |
 | `given-number` | the Ledger alone holds; a maintainer runs `tessr sync` after the merge (owner, answer 3) | settled, two rounds | 127, being brought to answer 3 | building | |
-| `address-citation` | declared URL templates, a link edge | settled | 105, 103 red | building | |
+| `address-citation` | declared URL templates, a link edge | settled | 105, 103 red | built (b7439c66): rust-rfcs 35 to 563 places read of 1,344, ember-rfcs 25 to 271 of 607 | judging |
 | `several-folders` | `**/` in the template; must wait for `binding` | settled | 71, 67 red | building | |
 | `row-number` | four repairs for all rows; then the key `rows.key = "number"`, resting on `given-number` | settled | 93, 79 red | repairs built (bc3fca78): slips 1,503 of 1,505 rows, main 0; the key not started, by order | judging the repairs |
 | `spelling` | the ruled forms are built, space first; the dash is left to the owner, its designer advises no | settled | 99, 98 red | building | |
@@ -109,4 +109,4 @@ The owner's side answers in `git show origin/owner/answers:ANSWERS.md` (fetch `o
 
 Finish and judge the six prototypes and `nested`; write the owner's page; set `Status: done`.
 
-Last look: 2026-12-23 22:41 UTC. Load is about 40 on 4 cores, so work is slow and no time measured now is worth much.
+Last look: 2026-12-23 23:06 UTC. Load is about 40 on 4 cores, so work is slow and no time measured now is worth much.
