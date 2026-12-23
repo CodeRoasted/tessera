@@ -275,15 +275,16 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
   A head with no Ledger commit among its ancestors gives no row, and the other parents and the witnesses decide,
   `--unknown released` included (ADR-13.2).
 - **A head that is another Registry's Ledger is no Ledger commit of this one** (AC-draft-63bdd2-2). One push that names
-  the wrong ref leaves it so. The refusal, its `next:` and the reset are those above, and the plan's line reads `not a
+  the wrong ref leaves it so. The refusal, its `next:` and the reset are those above. A clone that saw the Ledger of
+  `notes` is refused in every Registry until the reset (ADR-2.2). The plan's line reads `not a
   ledger commit of notes`. Its `counter` counts the other Registry's numbers, so the floor leaves it out. No reader of a
-  Ledger's history takes a row, a counter, an epoch or an owned prefix (ADR-1.2) from a commit whose `registry` file
-  names another Registry, before the reset or after it, though the epoch descends from that commit. **What breaks if
-  this is wrong:** on a throwaway repository, the Ledger of `adr` was pushed to the ref of `notes`. The reset that the
-  refusal named was refused `E-RESET-INCLUDE`. In a fresh clone, `tessr mint adr` was refused `E-CONVERGE-PREFIX`, its
-  `next:` telling the user to rename the sound Registry `adr` and rewrite each of its ids.
+  Ledger's history takes anything, a row, a counter, an epoch, an owned prefix (ADR-1.2) or a line of its `op`, from a
+  commit whose `registry` file names another Registry, before the reset or after it, though the epoch descends from that
+  commit. **What breaks if this is wrong:** the reset that the refusal names is refused `E-RESET-INCLUDE`. In a fresh
+  clone, `tessr mint adr` is refused `E-CONVERGE-PREFIX`, its `next:` telling the user to rename the sound Registry
+  `adr` and rewrite each of its ids. After the reset, `NOTE-1` shows the reason that `ADR-1` was retired for.
 - **Why it keeps never twice.** Every command refuses such a head, so no grant of Tessera descends from it
-  without a Ledger commit above it, and a head that is a Ledger commit holds every row its history wrote
+  without a Ledger commit above it, and a head that is a Ledger commit holds every row that its Registry's commits wrote
   (ADR-13.3). The commit stays reachable from the epoch, for whoever asks what it was.
 - **What breaks if this is wrong.** A stray push to a Ledger ref stops its Registry, and the only way out is the
   forced push this tool tells its users never to make.
@@ -407,6 +408,10 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
   - Below the Ledger's generation, a line is **inert** when the act the Ledger recorded at that generation is the
     act the line states: it was recorded, or another clone made the same act. Two branches that draft one act
     write one line.
+  - A line whose id is above this clone's Ledger view may name a number granted since the last fetch. It is a finding
+    that starts the one fetch of ADR-26.2.8. Where the run made none, the message says that the id is above the view,
+    and the `next:` is the fetch, then the check again: only after a fetch, or in Local mode, does it say that the
+    number was never granted (AC-456).
   - Any other line is **contradicted**, `E-DRAFT-CONFLICT` (below). Two lines of one generation, not below the
     Ledger's, that state two acts are `E-MOVES-CONFLICT`, and neither is read, even where the Ledger's state
     lets one of them be made and not the other: that says nothing of which one the drafter meant, so the drafter
@@ -1343,6 +1348,7 @@ they are written in plain English, outside the house wording rule (ADR-23.2.5.1)
 - AC-447 — A restore is a recorded act a later reset reads, and it never binds a number or a name to another holder
 - AC-448 — tessr ledger reset joins the histories of the Global registry by its names, and releases no Entry for stating no number
 - AC-449 — A Ledger commit that does not parse is refused as no Ledger commit, never an internal error, and a reset takes it as a parent it reads no row from
+- AC-draft-63bdd2-2 — A Ledger ref that holds another Registry's Ledger stops that Registry alone in a clone that never saw its Ledger, and its reset takes nothing of the other's
 - AC-450 — A purged or cleared Ledger that a clone still holds is put back by a push a command names
 - AC-451 — A High-water file that does not read is refused by name and rebuilt from the clone's view by one command
 - AC-452 — Every situation of the user case of a mistake in the Ledger is printed by a command, and the command its answer names runs as printed

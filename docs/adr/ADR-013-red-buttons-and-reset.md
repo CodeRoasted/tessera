@@ -246,13 +246,17 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
        branch, so the ledgers stand again before the configuration lands; then `to free these numbers when Tessera
        is installed again, once tessr init has drafted its configuration: tessr setup horizon <P>`, P the commit
        this run read.
-    - **Both runs, and a purge, ask the remote which branch is its default** (AC-draft-63bdd2-1), the plan and the apply
-      each, as convergence asks before it writes a Ledger ref (ADR-1.2). Where the remote's `HEAD` names another branch
-      than the clone records, or no branch the remote holds, they are refused `E-CONFIG-SOURCE` at
-      `refs/remotes/<remote>/HEAD`, with convergence's lines, and delete and stage nothing. In Local mode nothing is
-      asked. **What breaks if this is wrong:** a team makes `trunk` its default branch and keeps `main`, which no longer
-      declares the Registry. On a throwaway repository, in a clone that still recorded `main`, the clear and the purge
-      each deleted the live Ledger that `trunk` declares.
+    - **Both runs, a purge and a reset ask the remote which branch is its default** (AC-draft-63bdd2-1), the plan and
+      the apply each, as convergence asks before it writes a Ledger ref (ADR-1.2). Where the remote's `HEAD` names
+      another branch than the clone records, or no branch the remote holds, they are refused `E-CONFIG-SOURCE` at
+      `refs/remotes/<remote>/HEAD`, with convergence's message, and delete, stage and write nothing. Where it names
+      another branch, the `next:` is `git fetch <remote> && git remote set-head <remote> --auto`, after `git remote
+      set-branches --add <remote> '*' && ` where the clone does not fetch every branch. A remote that does not answer is
+      refused `E-ALLOC-REMOTE`, its `next:` the plan again. In Local mode nothing is asked. **What breaks if this is
+      wrong:** a team makes `trunk` its default branch and keeps `main`, which no longer declares the Registry. In a
+      clone that still records `main`, the clear and the purge each delete the live Ledger that `trunk` declares. A
+      reset reads the file names and `counter_start` that `main` states, and releases for good the numbers that the
+      names of `trunk` keep.
     - **Between the two runs** a plan prints `nothing to clear until main declares no registry: the commit that
       removes .tessera/ has not landed`, exit 0, and writes nothing. A mint, an adoption or a sync meanwhile grants
       on the Ledger that still stands; when one lands after the second run's plan read, that run's leases refuse
@@ -613,3 +617,5 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
 - AC-354 — tessr setup clear removes what Tessera installed, plan first and idempotent, and a reinstall starts from the newest horizon ever declared, reopening no number
 - AC-461 — A clear records each prefix's counter in its witness, and a reinstall grants above it
 - AC-462 — A clear deletes the ledgers only once the Default branch declares no Registry
+- AC-draft-63bdd2-1 — A purge, a clear and a reset change nothing while the remote's default branch is another than the one the clone records
+- AC-draft-63bdd2-4 — A reset never starts below counter_start, and its plan never lists as released a number that an earlier reset released

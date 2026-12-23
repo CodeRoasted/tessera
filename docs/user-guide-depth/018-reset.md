@@ -245,7 +245,8 @@ witnesses. A Reset witness is a source of evidence about the numbers the Registr
 | W5 `--floor` | the number you give with `--floor <n>`, which may only raise the floor |
 
 The floor is never below the number before the Registry's `counter_start`. When you raised that key after the first
-mint, a reset is what starts the numbers there, and the plan reads `(set by counter_start)`.
+mint, a reset is what starts the numbers there, where the remote holds the Ledger, and the plan reads `(set by
+counter_start)`.
 
 ### 9.1. Run `git fetch` before the plan
 

@@ -494,9 +494,9 @@ may filter on and what each filter leaves, with no text.
 
 - **When.** `check`, `brief` and `resolve`, run from the command line, fetch the ledgers at most once, after a first
   judgement that holds a finding whose `next:` would name the refresh: a number above its Registry's Ledger view,
-  as a Citation (`E-CITE-UNKNOWN`), as a candidate's stated number (`E-ENTRY-UNREGISTERED`) or as an Address asked
-  for (`E-RESOLVE-UNKNOWN`), or a declared Registry with no Ledger in the view (`E-CHECK-LEDGER`). They then judge
-  again, and answer the second judgement alone.
+  as a Citation (`E-CITE-UNKNOWN`), as a candidate's stated number (`E-ENTRY-UNREGISTERED`), as the id that a drafted
+  act names (`E-DRAFT-CONFLICT`, ADR-34.2.9) or as an Address asked for (`E-RESOLVE-UNKNOWN`), or a declared Registry
+  with no Ledger in the view (`E-CHECK-LEDGER`). They then judge again, and answer the second judgement alone.
   - **A fetch that moves nothing is judged once** (built on 2026-11-17; from the measurement of the second dry run
     on a private documentation repository, where every `check` judged twice). When the fetch leaves every ledger, reset witness and floor ref of the
     view where the first judgement read it, the second judgement would read the same inputs and give the same

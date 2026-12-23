@@ -439,10 +439,11 @@ guessing which file a vanished one became.
     whose configuration this build must read (ADR-6.2), and two clones write the same initial commit byte for byte.
   - **Gated.** History a clone lacks is never read as absent: in a shallow clone, or one whose first-parent chain from
     B is cut by `info/grafts`, the read refuses `E-RESOLVE-SHALLOW` (exit 2), with its usual `next:`,
-    and `check` refuses `E-CHECK-SHALLOW` before judging, as it does today. A replace ref cuts nothing: the read ignores
-    it, as every read of an object does (UGD-8.3.6), and walks the true history. The identity baseline does not bound
-    this read: it bounds where a Citation's meaning is read, and says nothing of a prefix it did not declare, so a read
-    that stopped at it would drop every number removed before it and leave that number free to be granted again.
+    and `check` refuses `E-CHECK-SHALLOW` before judging, as it does today. A replace ref cuts nothing, in a
+    shallow clone too: the read ignores it, as the judgement of a Citation does (UGD-8.3.6), and walks the true history.
+    The identity baseline does not bound this read: it bounds where a Citation's meaning is read, and says nothing of a
+    prefix it did not declare, so a read that stopped at it would drop every number removed before it and leave that
+    number free to be granted again.
   - **Bounded, and its cost.** The read is one path-limited `git log --first-parent --no-renames --diff-filter=AD
     --name-status B -- <storage path>`, then one batch read of the blob ids of the removed numbers' last paths.
     - Git walks every first-parent commit C of the chain, and compares trees under the storage path only for a commit
@@ -548,6 +549,9 @@ guessing which file a vanished one became.
   it moves as it rewrites every other link, and before writing proves that each rewritten Entry is the same Entry
   under the masked form (`E-MOVE-IDENTITY` otherwise); a cited node's title is compared under the same mask
   (ADR-6.2). Citation identity's backward reading of a move uses the same two forms.
+- **A blob that the comparison needs and the clone cannot read** is refused `E-GIT`, exit 2, naming the blob, its
+  `next:` `check the objects of this clone: git fsck` (AC-40). It is never read as no move: the Entry would read
+  unbound, and the user would be offered its retirement.
 - **Supersession is an edge the Ledger records**. `tessr retire <id> --by <address>
   [--reason <text>]` retires an Entry and names its successor in one Ledger commit. On an Entry already retired,
   the same command records its successor, the first or a correction, the one change a retired Entry admits

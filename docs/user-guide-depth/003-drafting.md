@@ -497,7 +497,8 @@ in your tree applied. A first retirement is `0`, and the restore drafted after i
   tree's Moves file.
 - Any other line is contradicted, `E-DRAFT-CONFLICT`, at its line: another act was recorded at its generation, the
   Entry or name cannot take the act there, its number was never granted, or its successor was retired meanwhile. The
-  message says which. Edit the line or delete it. A line whose id is of no declared Registry is `E-MOVES-LINE`.
+  message says which. Edit the line or delete it. Above your clone's Ledger view, fetch first: `tessr system fetch`. A
+  line whose id is of no declared Registry is `E-MOVES-LINE`.
 - Two lines of one Entry or name and one generation the Ledger has not reached, stating two acts, as two merged
   branches can leave them, are each `E-MOVES-CONFLICT`, and neither is read.
 
