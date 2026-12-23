@@ -24,7 +24,8 @@ command is refused: plan it again. One case is not covered: a run cut off betwee
 network's. After such a run, pull your Default branch. If it declares a Registry whose Ledger the command
 printed as deleted, that Ledger is lost, even where `git ls-remote origin 'refs/tessera/*'` lists a new one. Run the
 line the command printed for it, in a clone that holds the old Ledger (`tessr explain UC-6.31`). Read `released` in the
-plan first: where a new Ledger started, a document whose file states no number loses its number.
+plan first: where a new Ledger started, or where the old Ledger stood below the counter, a document whose file states no
+number loses its number.
 
 Once that terminal is closed, your remote still keeps the old head and the counter that the line holds:
 
@@ -33,6 +34,9 @@ Once that terminal is closed, your remote still keeps the old head and the count
 - After a clear, `git fetch origin refs/tessera/cleared && git show --format= FETCH_HEAD -- cleared` prints, on each
   line that begins with `+refs/`, a ref that the last clear deleted and its old head. `git show FETCH_HEAD:counters`
   then prints the counter of each prefix.
+
+If you moved the Horizon since an earlier purge or clear, that counter can be one it freed, and the plan then releases
+numbers in use. Do not apply it: ask whoever still has the printed line.
 
 ## 2. Reset: an adoption gone wrong, or a Ledger with two histories
 

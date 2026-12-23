@@ -306,10 +306,12 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
     Ledger above the witness's counter. It holds no retirement, no successor and no retired name of the old one.
   - **How it comes back.** By the line that the command printed for that Ledger, run as it is in a clone that holds the
     old head (ADR-34.2.6). It gives a reset the old head and `--floor <the recorded counter>`. The recorded counter is
-    the greatest one known: the `counter` file of the floor, or the prefix's line of the witness's `counters`. The
-    Ledger's own can be lower, where the remote was rewound before the command, and a head pushed back alone then gives
-    a number twice. The old head is in the floor's `purged` line or in the witness's `cleared` file, so the line can be
-    rebuilt.
+    the greatest one that still holds a number: that of the deleted head, of its reset refs, of this clone's mark, and
+    of each floor or witness line that the start in force reads (ADR-6.2 for a floor, above for a witness line). One
+    that the Horizon freed is left out: with it, a sound head would read as too low, and the reset would release the
+    numbers of documents in use. The Ledger's own can be lower, where the remote was rewound before the command, and a
+    head pushed back alone then gives a number twice. The old head is in the floor's `purged` line or in the witness's
+    `cleared` file, so the line can be rebuilt.
     - Where no Ledger stands and the old head is at the recorded counter, the plan releases nothing, whatever the
       documents state, and ends on the push that puts the Ledger back.
     - Where a new Ledger started, or the old head is lower, its apply writes an epoch that joins what each holds. A
