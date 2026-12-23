@@ -1071,8 +1071,9 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     run, inside a clone too, as `tessr kb import --kb` names the engine it sends a file to. Without it the restart
     could not be named for a door `--kb` started inside a clone, where `TESSR_KB_DIR` is not read.
   - **Revoking is redeploying.** A key removed from the trust file, or a later `not_before`, takes effect at the next
-    start too: replace the trust file, then stop the engine or start the agent anew. A revocation that reaches a
-    running engine needs a server its owner runs, which reads its trust on each request; none is scheduled.
+    start too: replace the trust file, then stop the engine. An agent started anew reaches the running engine and its
+    old trust. A revocation that reaches a running engine needs a server its owner runs, which reads its
+    trust on each request; none is scheduled.
   - **What breaks if this is wrong.** A refusal whose `next:` names the fix alone sends its reader to place the trust
     file and ask again, and the engine that refused answers the same refusal until it stops itself, 10 minutes idle
     by default: the fix looks wrong. A watched folder would change a session's knowledge under it, with no answer

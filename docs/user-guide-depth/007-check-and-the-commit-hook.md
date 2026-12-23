@@ -2579,8 +2579,7 @@ What the framework's hook does:
 - Its exit code is `check`'s.
 - The framework prints `check`'s output when the hook fails, and only then. A draft notice is therefore not shown: the
   commit passes, and a check of the commit refuses the draft.
-- It does not adopt. A repository whose Desired state sets `policy.adopt_on_commit = true` uses `tessr setup hooks`,
-  whose hook does.
+- When your Desired state sets `policy.adopt_on_commit = true`, it adopts, as the hook of `tessr setup hooks` does.
 
 ### 3.6. Validators never write your files
 

@@ -46,7 +46,8 @@ tessr ledger purge <registry> --plan
 
 A purge deletes the Ledger of a Registry whose tables you removed (UG-16), and frees its prefix. Its numbers stay
 taken. A purge made by mistake is put back while a clone still holds what it deleted: declare the Registry again, land
-it, and run the line the purge printed last.
+it, run the command of the line the purge printed that begins `if this purge was a mistake`, then the push that its plan
+prints. The line after it, which moves the Horizon, gives the freed numbers out again.
 
 ## 4. Restore: returning a retired document or name
 

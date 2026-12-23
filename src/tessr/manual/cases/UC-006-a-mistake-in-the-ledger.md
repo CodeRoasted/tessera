@@ -117,7 +117,7 @@ See: [when to reset](../../../../docs/user-guide/018-recovery-and-leaving.md#2-r
 
 ## 14. I purged the wrong Registry
 
-Declare the Registry again and land it, then run the line the purge printed last, in the clone that ran it or any clone that still holds the deleted head. Its plan lists every row and ends on the plain push that puts the Ledger back. Without such a clone, the rows are gone.
+Declare the Registry again and land it, then run the command of the line that begins `if this purge was a mistake`, in the clone that ran it or any clone that still holds the deleted head. Its plan lists every row and ends on the plain push that puts the Ledger back. Without such a clone, the rows are gone.
 
 ```sh
 tessr ledger reset <registry> --plan --include <deleted head>
