@@ -89,7 +89,8 @@ def near(address: str, span: str) -> tuple[str, str, str, str]:
     return address, "near", span, f'did you mean, for "{span}"'
 
 
-def test_ac551_a_word_one_edit_from_a_name_that_the_repository_never_writes(world):
+def test_a_word_one_edit_from_a_name_that_the_repository_never_writes(world):
+    # refs: AC-201, AC-551
     """AC-551: "adress" (a code point deleted) and "ledgre" (two swapped, word and name of 6 code points) are
     each offered their name as a near item, `did you mean, for "<word>"`; the notice shows it as a near miss."""
     repo = misspellings_repo(world)
@@ -99,7 +100,8 @@ def test_ac551_a_word_one_edit_from_a_name_that_the_repository_never_writes(worl
     assert items(world, repo, "adress") == [near("LEX-1", "adress")], "a prompt of one word is read too"
 
 
-def test_ac551_a_word_the_repository_writes_is_a_word(world):
+def test_a_word_the_repository_writes_is_a_word(world):
+    # refs: AC-201, AC-551
     """AC-551: "the ledges" prints nothing, since `DOC-1` writes "ledges"; through the hook too."""
     repo = misspellings_repo(world)
     assert items(world, repo, "the ledges") == []

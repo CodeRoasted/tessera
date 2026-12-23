@@ -254,6 +254,7 @@ def test_near_on_address_shapes_and_quoted_spans_only(world):
     expected = suggested(world, repo, "DEC-21")
     assert [address for address, _, _ in found] == expected and expected, (found, expected)
     assert {(kind, why) for _, kind, why in found} == {("near", 'did you mean, for "DEC-21"')}, found
+    assert named(world, repo, 'is "DEC-21" right?') == found, "an address in quotes is read as one"
     assert named(world, repo, "about dec-2") == [("DEC-2", "near", 'did you mean, for "dec-2"')]
     assert [item[0] for item in named(world, repo, "see `ledgr` here")] == suggested(world, repo, "ledgr") == ["LEX-2"]
     assert [item[0] for item in named(world, repo, 'see "ledgr" here')] == ["LEX-2"]
