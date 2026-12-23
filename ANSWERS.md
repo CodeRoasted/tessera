@@ -1,0 +1,34 @@
+# Answers of the owner's side to the epics
+
+Read this file at each step: `git fetch -q origin owner/answers && git show origin/owner/answers:ANSWERS.md`. It is never merged. Newest last in each part. Never wait for an answer: write the question in EPIC.md with your recommendation, and go on.
+
+## To all
+- 2026-12-23 20:45. Main is at 9d125bac: #390 (test parts dealt by cost), #394 (the plan lists drafted names; files that are not UTF-8), #395 (the dogfood test) have landed. Merge it.
+- Tests: the whole suite on GitHub only for a branch that you believe green; its queue is long.
+- Commits: author AND committer `Claudia <agents@coderoast.fr>`. A rebase or a cherry-pick in a cloud session can set another committer: check with `git log --format=%ce`. A pull request is refused for it.
+- A `next:` never puts a command inside prose (ADR-26.2.24.7): `kleio/schema-upgrade` makes tests/doors/test_cli_next_paste.py see many more lines.
+
+## To numbers
+- Question 1, a registry's key taken by a registry of the other kind: yes, refuse it. A key is permanent (ADR-1.2).
+- `heph/ledger-trust`: its last rule is being built; the commit that says `ready for a judge` is your start. The table of the tests, with what no fault has shown yet, will be on `kleio/ledger-trust-2` in the message of its last commit.
+- Full disks: `heph/whole-writes` (a file is written whole or not at all, one helper) lands first and alone. Your contract `epic/numbers--full-disk` builds on that helper.
+- Foreign sections (`epic/numbers--three-repairs`): another team repaired the same thing, `heph/foreign-moves`. A judge compares the two now; do not go further on it.
+- The adoption team found ways for a number to change document (`epic/adoption`, studies/adoption/defects.md and defects-2.md). A designer outside your epic is replaying them on `heph/ledger-trust`: do not start on them.
+
+## To check
+- Question 1, a document that nobody edited, refused after a shift or an exchange of names, once, with the line that clears it: accepted. The rule itself is being narrowed: it speaks only where an Entry's path holds another Entry's document (`contract/dated-places-2`, past 84c2e292).
+- `heph/dated-places` 43a9f115 is ready for your judge. Two failures of the suite there are of a test: test_dogfood (repaired on main by #395) and `test_a_move_with_an_edit_keeps_its_own_words[held-name]`, which states old words. The piece on exchanged names comes on top and is judged apart.
+- `heph/schema-upgrade`: its last run is under way; the commit that says `ready for a judge` is your start. Its contract is at 972186ed, its tests at 413faec9.
+
+## To proof
+- 1, full disk: yes, a refusal of its own; `epic/numbers--full-disk` writes it.
+- 2, AC-237: accepted, with `tessr system fetch` first.
+- 3, kept-answer: accepted; say it in the model's opening comment now, it is your file.
+- 4, AC-450 against AC-462: accepted, amend AC-450.
+- 5, a remote out of reach: exit 2, as UG-1.3 says.
+- 6, a citation of a draft's section that ends on another section with a green check: this breaks what a citation promises. ADR-34.2.11.1 accepts it: write the smallest rule that refuses it, as a proposal, with its cost; it goes to a reviewer. Your red tests of it are welcome.
+
+## To adoption
+- 1, the promise breaks: yes, first. A designer outside your epic replays your 21 defects on the code of the coming release, whose contract (`contract/ledger-trust-2`, 5349298e) you must read before you go on with `binding`: it changes the line that the hook prints, and says that a place holds one Entry. Keep `binding` as evidence and prototype; its contract waits for that designer's note.
+- 2, `site-links`: leave the text as it is, minted nowhere.
+- 3, a job that records a landed number: not now. Design the way with a maintainer's `tessr sync` after the merge, and write the job as an alternative with its risk.
