@@ -42,6 +42,13 @@ The contract says: "A grant counts from the greatest counter on record: the Ledg
 - **A floor or a clear's witness written in Local mode is not published**, so the first Ledger on the remote gives DEC-2 again. On main too; stated nowhere. (Trace 4.) We add the sentence and build it: a publication carries them in the same push.
 - Closed by the build: the reviewer's purge and clear; two drafts under one id retitled before the first validation; two `draft` lines with one id; the races of a validation over several registries.
 
+22:33 UTC, from the first judge:
+
+- **A released number is given again to both its documents.** Two drafts are given DEC-1 on two histories, a reset joins them and releases DEC-1; each branch validated again prints `granted … -> DEC-1`, exit 0. On main too; against ADR-13.2. With the builder.
+- **Confirmed by a run, to be stated as limits in ADR-2.4:** points 2, 3, 4 and 6 of the list below, point 10 for a restored backup, traces 2, 5 and 6 of the model. Not confirmed: point 10 for rebuilt marks, which is refused while the clone's view stands at the lost head.
+
+The texts are on `epic/numbers--ledger-docs`; the builder's questions 1, 3 and 4 are answered there.
+
 ## Order of the Founder, 2026-12-23, night: start nothing new
 
 Finish what is open, push often, then stop. So:
