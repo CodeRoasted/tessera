@@ -113,8 +113,8 @@ def test_a_mint_whose_row_cannot_be_written_keeps_the_file_and_names_the_row_to_
 
 @pytest.mark.parametrize("title", [COLON, QUOTED], ids=["colon", "quoted"])
 def test_a_title_that_holds_a_command_never_reaches_the_next_step(copy, title):
-    """No name holds one: the name grammar refuses `:` and `"` before any grant."""
     # refs: AC-draft-fd2ea1-3
+    """No name holds one: the name grammar refuses `:` and `"` before any grant."""
     pair = copy()
     pair.faults.arm(pair.clone, "ENOSPC", WRITE, name=("DEC-4.md", "tasks.md", "notes.md"))
     for registry, path, next_step in (("adr", "docs/adr/DEC-4.md", BY_HAND), ("tasks", "docs/tasks.md", ROW_BY_HAND),
@@ -126,8 +126,8 @@ def test_a_title_that_holds_a_command_never_reaches_the_next_step(copy, title):
 
 
 def test_of_two_mints_of_one_ledger_commit_the_second_is_answered_as_if_alone(copy, monkeypatch):
-    """The two wait in the engine's queue together, so one operation serves them; it runs in this process."""
     # refs: AC-draft-fd2ea1-3
+    """The two wait in the engine's queue together, so one operation serves them; it runs in this process."""
     pair = copy()
     held, commits = pair.shared()["refs/tessera/alloc/adr"], "refs/tessera/alloc/adr"
     refuse_writes(monkeypatch, "DEC-4.md")
