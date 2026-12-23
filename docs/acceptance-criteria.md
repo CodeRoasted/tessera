@@ -15042,7 +15042,7 @@ question and the fresh answer are those of AC-draft-feeced-1.
   | `the kept state is over <n> bytes` | `TESSR_KEPT_STATE_BYTES=1000000` on this repository |
   | `TESSR_KEPT_STATE_BYTES=0` | that variable |
   | `git could not list the clone's inputs: <first line>` | a `git` on `PATH` whose `config --list` fails |
-  | `a knowledge folder is read once, when its engine starts` | a question in a knowledge folder |
+  | `the engine reads a knowledge folder once, when it starts` | a question in a knowledge folder |
 
   The last four reasons follow `not kept:`, the others `proved by the digest:`.
 - **The same bytes.** Under each reason but the last, the tests of AC-draft-feeced-1 pass, those of the watch's limit
