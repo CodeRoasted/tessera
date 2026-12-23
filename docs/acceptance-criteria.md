@@ -15016,7 +15016,7 @@ and names every finding it gives, each a new Entry's (AC-597), with no size at t
 - **New entries, drafts and `"all"`.** `NOTE-3`, added after B with the text of `NOTE-1`, and a draft holding it, are
   each refused at Alpha and at the two `### Why`. Under `enforce = "all"`, so is `NOTE-1`, and `NOTE-2` at line 1.
 
-## AC-draft-dfc1fc-1 — No address-shaped span makes the Prompt hint fail or changes its other items
+## AC-599 — No address-shaped span makes the Prompt hint fail or changes its other items
 
 Decided, not built: every clause of this criterion.
 
@@ -15039,7 +15039,7 @@ leading zeros, up to 3 sections that are empty, long, of another script or outsi
 quotes, in a path and after a scope. For each, the hint returns without an error and `DEC-2` is an item. A span whose
 prefix no Registry declares may have no item of its own.
 
-## AC-draft-dfc1fc-2 — What a longer message adds to the Prompt hint's work does not depend on how many titles, sections or quoted spans it holds
+## AC-600 — What a longer message adds to the Prompt hint's work does not depend on how many titles, sections or quoted spans it holds
 
 Decided, not built: every clause of this criterion.
 
