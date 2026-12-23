@@ -123,3 +123,19 @@ def test_ac74_no_verdict_is_given_to_an_unchanged_citation_of_an_unchanged_node(
         "a commit gave a verdict to a Citation neither whose file nor whose node it changes"
     assert in_process(world, repo, changed=False) == []
     assert (CITING_TWO, "REC-2") in seen.citations[STAGED], "the recorder sees that verdict under the full check"
+
+
+@pytest.mark.parametrize("cited,judged_too", [("REC-1.9", True), ("REC-2.9", False)], ids=["cites-it", "cites-another"])
+def test_ac74_a_listed_file_is_judged_only_when_it_cites_an_entry_the_change_edits(world, seen, cited, judged_too):
+    """An item of the ignore list names `old.md`, whose Citation names a section that never was; the change edits
+    `REC-1.1`. No other unchanged file is judged for the item's sake."""
+    listed = {"old.md": f"See {cited}.\n", IGNORE: ignoring(item("E-CITE-SECTION", "old.md", cited)),
+              "plain.md": "See REC-1.8.\n"}
+    repo = landed(world, {**FILES, **{path: text for path, text in listed.items() if path != "plain.md"}})
+    committed(world, repo, {"plain.md": listed["plain.md"]})
+    staged(world, repo, EDITS["an-entry-edited"])
+    assert in_process(world, repo) == []
+    assert (("old.md", cited) in seen.citations[STAGED]) is judged_too, \
+        f"the file the item names, whose Citation is {cited}: {sorted(seen.citations[STAGED])}"
+    assert not {path for path, _ in seen.citations[STAGED]} & {"plain.md", CITING_TWO}, \
+        f"a file no list names is judged for the Entry the change edits: {sorted(seen.citations[STAGED])}"
