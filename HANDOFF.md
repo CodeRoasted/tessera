@@ -60,6 +60,8 @@ Written for a successor who knows nothing of the session. Each piece has its con
 
 **Ambiguities, as chosen in the tests:** `global.cite_policy` gives `E-CITE-WIDTH`, not the criterion's `E-CITE-PADDED`, as the global registry pads nothing; a pattern removed from `citations.exclude` is tested from schema 14 only, since the criterion conflicts with AC-585 at 13; `identity.vouched` alone is refused like the baseline.
 
+**A contradiction to settle first:** 5076b707 refuses `reused` beside a bump, `E-CHECK-BUMP`; piece 1's contract (5a8b1805) has it ride the bump for a registry with no Ledger, as the only way out of a loop. Add to AC-draft-9c0c28-1 and to the class table of ADR-8.2: "`reused` of a Registry with no Ledger rides the bump", and change the row of `test_check_bump_keys.py`.
+
 **Left:** the build; the whole suite on 9f40ead7 or its successor; the splits' wording in Local mode.
 
 ## Piece 5b: the commit that `setup declare` prints
