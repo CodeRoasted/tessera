@@ -73,8 +73,8 @@ class Ended(Exception):
     """The campaign was asked to stop."""
 
 
-def limit(seconds: float) -> float:
-    return round(6 + 10 * seconds, 1)
+def limit(seconds: float, patient: bool = False) -> float:
+    return round(6 + 10 * seconds + (60 + 10 * seconds if patient else 0), 1)
 
 
 class Copy:
@@ -195,7 +195,7 @@ class Worker:
         return any(m["outer"] is None or (m["file"], m["outer"][1]) in self.ran for m in mutants)
 
     def run(self, mutants: list[dict], tests: list[str], seconds, neutral: str | None = None,
-            fresh: bool = False) -> dict:
+            fresh: bool = False, patient: bool = False) -> dict:
         """The tests on the copy with the mutants planted, until the first red one."""
         for _ in range(2):
             self.hold()
@@ -207,7 +207,7 @@ class Worker:
             begun = time.time()
             try:
                 plants = self.copy.plant(mutants, neutral)
-                job = {"tests": tests, "limits": [limit(seconds(test)) for test in tests], "base": str(base),
+                job = {"tests": tests, "limits": [limit(seconds(test), patient) for test in tests], "base": str(base),
                        "first": 90 if fresh else 8, "plants": plants, "fresh": fresh}
                 os.write(self.jobs, (json.dumps(job) + "\n").encode())
                 answer = self.answer()
@@ -379,12 +379,20 @@ class Campaign:
                 if self.flaky[test] >= 2:
                     self.ban(test, "red once and green once on a mutant, twice")
                 return False
+        if answer["verdict"] == "timeout":  # a machine under load, or a fixture whose time nobody charged it with
+            control = worker.run([], [test], self.cost, neutral=mutant["file"], patient=True)
+            if control["verdict"] == "survived" and control["times"][0] > limit(self.cost(test)) / 4:
+                self.learn([test] * 4, {"times": control["times"] * 4})
+                again = worker.run([mutant], [test], self.cost, patient=True)
+                if again["verdict"] == "survived":
+                    return False
+                answer |= {key: again[key] for key in ("verdict", "by", "when", "said") if key in again}
         key = test, mutant["file"] if test.startswith(TEXTUAL) else "*"
         if key in self.trusted:
             return True
-        control = worker.run([], [test], self.cost, neutral=mutant["file"])
+        control = worker.run([], [test], self.cost, neutral=mutant["file"], patient=True)
         if control["verdict"] != "survived":
-            control = worker.run([], [test], self.cost, neutral=mutant["file"])
+            control = worker.run([], [test], self.cost, neutral=mutant["file"], patient=True)
         if control["verdict"] == "survived":
             self.trusted.add(key)
             self.write({"trusted": key[0], "in": key[1]})

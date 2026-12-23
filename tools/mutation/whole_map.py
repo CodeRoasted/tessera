@@ -185,6 +185,10 @@ def read(folders: list[Path]):
                 key, test = json.loads(row)
                 users[key].add(test)
             for key, tests in users.items():
+                held = sorted(seconds[test] for test in tests if test in seconds)
+                if key.startswith("shared:fixture:") and held:  # alone, each user pays for the fixture
+                    for test in tests & seconds.keys():
+                        seconds[test] = max(seconds[test], held[len(held) // 2] + held[-1])
                 for test in tests:
                     if test in seconds and key in reached:
                         reached[test] |= reached[key]
