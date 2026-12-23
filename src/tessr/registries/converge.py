@@ -192,17 +192,10 @@ def initial(git: Git, index: DerivedIndex, registry: Registry, tree: Tree, floor
 def skipped_runs(base: int, held: Iterable[int]) -> list[tuple[int, int]]:
     """The numbers an act moves a counter standing at `base` past with no row holding them (ADR-5.2): each number above
     `base` and below the greatest of `held` that `held` does not hold, `tessr mint` never granting it, as runs of
-    consecutive numbers, `(first, last)`, ascending."""
-    numbers = set(held)
-    runs: list[tuple[int, int]] = []
-    for number in range(base + 1, max(numbers, default=base)):
-        if number in numbers:
-            continue
-        if runs and runs[-1][1] == number - 1:
-            runs[-1] = (runs[-1][0], number)
-        else:
-            runs.append((number, number))
-    return runs
+    consecutive numbers, `(first, last)`, ascending. Read from one held number to the next, never number by number: a
+    file's name may state a time, twelve digits long."""
+    numbers = [base, *sorted({number for number in held if number > base})]
+    return [(before + 1, after - 1) for before, after in zip(numbers, numbers[1:]) if after - before > 1]
 
 
 def skipped_json(registry: Registry, runs: Iterable[tuple[int, int]]) -> list[dict[str, str]]:

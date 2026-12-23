@@ -1271,20 +1271,9 @@ class _Layout:
         """Each run of numbers above a registry's counter on record and below the counter the sync leaves that no grant takes, a
         stated number having skipped them: `{"registry", "prefix", "from", "to"}`, the prefix the desired state
         the grants were numbered in declares, registries in key order, each one's runs ascending."""
-        out: list[dict[str, Any]] = []
-        for key, finals in self.finals.items():
-            granted = {number for _, number, fresh in finals if fresh}
-            top = max(granted, default=counters[key])
-            run: list[int] = []
-            for number in range(counters[key] + 1, top + 1):
-                if number not in granted:
-                    run.append(number)
-                    continue
-                if run:
-                    out.append({"registry": key, "prefix": self.grants[key][0].registry.prefix, "from": run[0],
-                                "to": run[-1]})
-                    run = []
-        return out
+        return [{"registry": key, "prefix": self.grants[key][0].registry.prefix, "from": first, "to": last}
+                for key, finals in self.finals.items()
+                for first, last in converge.skipped_runs(counters[key], (number for _, number, fresh in finals if fresh))]
 
     def drafted(self) -> list[tuple[_Grant, str, str]]:
         """Each draft grant, its final id and its final path."""
