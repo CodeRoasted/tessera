@@ -32,8 +32,8 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 | `several-folders` | `**/` in the template; must wait for `binding` | settled | 71, 67 red | building | |
 | `row-number` | four repairs for all rows; then the key `rows.key = "number"`, resting on `given-number` | settled | 93, 79 red | repairs building | |
 | `spelling` | the ruled forms are built, space first; the dash is left to the owner, its designer advises no | settled | 99, 98 red | building | |
-| `formats` | number by name, text read whole; its designer doubts the worth | settled | running | | |
-| `site-links` | `links.sites`, C1 to C11; not minted, see question 2 | settled, one gap being closed | 101, 94 red | | |
+| `formats` | number by name, text read whole; its designer doubts the worth | settled | 166 cases, 150 red | waits for a free machine | |
+| `site-links` | `links.sites`, C1 to C11; not minted, see question 2 | settled | 101, 94 red, being brought to the last text | waits for a free machine | |
 
 **Holdout.** `holdout.json`: twelve projects outside the thirty, with what `init` should tell each, written by an agent that
 never read the rule and pushed before the rule ran on them. The builder of `first-minute` must not read it; its judge does.
@@ -85,3 +85,5 @@ The owner's side answers in `git show origin/owner/answers:ANSWERS.md` (fetch `o
 ## Next step
 
 Eight designers, then a reviewer, a tester, a builder and a judge for each; gather the accepted contracts here.
+
+Last look: 2026-12-23 21:01 UTC. Load is about 40 on 4 cores, so work is slow and no time measured now is worth much.
