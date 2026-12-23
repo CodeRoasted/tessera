@@ -15347,52 +15347,6 @@ pushed from `main`, `main` drops its declaration, and the remote's `HEAD` is set
   mode, with a remote `origin` that does not answer, the purge, both runs of the clear and the reset work as with no
   remote. The second run of the clear alone may list that remote's branches.
 
-## AC-draft-63bdd2-2 — A Ledger ref that holds another Registry's Ledger stops that Registry alone in a clone that never saw its Ledger, and its reset takes nothing of the other's
-
-A remote holds the ledgers of `adr` (`ADR-1` to `ADR-5`), `notes` (`NOTE-1`, its file stating the number) and the
-Global registry `lexicon`. The ref of `notes` is deleted, then the head of `adr`'s Ledger is pushed to it.
-
-- In the clone that minted, `tessr mint notes "x"` is refused `E-ALLOC-REGRESSION` at `refs/tessera/alloc/notes`, with
-  `next: tessr ledger reset notes --plan`, which exits 0. Its plan holds the line `parent <40 hex> not a ledger commit
-  (remote head): no row: no ledger commit among its ancestors`, the commit being the head of `adr`'s Ledger, then
-  `parent <40 hex> counter 1 (last seen)`. It keeps `NOTE-1`, lists no number of `adr`, and its floor is 1. Until that
-  reset, `tessr mint adr "x"` is refused in that clone too, with the same code at the same ref.
-- Applied, it pushes the epoch without force. `tessr mint notes "x"` then gives `NOTE-2`, `tessr mint adr "x"` gives
-  `ADR-6`, `tessr check` exits 0, and a second `tessr ledger reset notes --plan` has nothing to reset, in that clone and
-  in a fresh one. In a repeat where `ADR-1` was retired with the reason `old` before the push, and `NOTE-1` is retired
-  with none after the reset, no output shows a reason for `NOTE-1`.
-- In a fresh clone, before the reset, `tessr mint adr "x"` exits 0, no output holds `E-CONVERGE-PREFIX`, and `tessr
-  mint notes "x"` is refused as above.
-- The same holds with `lexicon` in the place of `notes`: its reset keeps every name bound to its number.
-- An `--include` that names a Ledger commit of `adr` is still refused `E-RESET-INCLUDE`.
-- **In a clone that never saw the lost Ledger**, `tessr ledger reset notes --plan` and its apply exit 1 with
-  `E-RESET-INCLUDE`, and no ref moves. The message names `NOTE-1`, the greatest number that the files state, and the
-  `next:` is `if a clone saw this ledger, run it there: tessr ledger reset notes --plan; if none did: tessr ledger reset
-  notes --plan --floor <a number above the last one given>`. So it is for `lexicon`, and where the ref of `notes` holds
-  a commit that is no Ledger at all, with none among its ancestors. With `--floor 7`, the plan reads `floor 7`, its
-  apply lands, and the next mint gives `NOTE-8`. Where the clone holds a mark, a reset ref or an `--include` of that
-  Registry's Ledger, the plan is not refused so.
-- **With `notes` no longer declared**, its ref holding `adr`'s Ledger, `tessr mint adr "x"` in a fresh clone exits 1
-  with `E-ALLOC-REGRESSION` at `refs/tessera/alloc/notes`, its message naming `adr` and `notes`. No output holds
-  `E-CONVERGE-REMOVED` or `tessr retire`. The `next:` is `declare notes again and land it; then, in a clone that saw its
-  ledger: tessr ledger reset notes --plan`. Followed, it leaves `NOTE-1` bound, and the next mint of `adr` gives
-  `ADR-6`.
-- **A key that `main` never declared**, `ghost`, its ref holding the head of `adr`'s Ledger or an ancestor of it: the
-  same code at
-  `refs/tessera/alloc/ghost`, its `next:` `delete that copy: git push
-  --force-with-lease=refs/tessera/alloc/ghost:<head> origin :refs/tessera/alloc/ghost`. Run as printed, it exits 0. The
-  next mint of `adr` gives `ADR-6`, there and in a clone that had fetched the copy. Before it, `tessr status` prints
-  `undeclared ref refs/tessera/alloc/ghost: it holds the ledger of adr`.
-- **The only holder of a grant is never deleted.** With the ref of `adr` rewound to `ADR-4` and `ghost` at the head that
-  granted `ADR-5`, no output holds a deletion, and the `next:` is `put back what adr lacks: git push origin
-  <head>:refs/tessera/alloc/adr`. With `adr` holding another history, which gave a number to another document, or no
-  ref, it is `join what it holds: tessr ledger reset adr --plan --include <head>`. Each line run as printed, the reset
-  then applied or its push run, every number that either history granted is in the Ledger of `adr`; the next run prints
-  the deletion, and after it, the next mint of `adr` gives a number that neither history granted. A number of `adr`
-  whose document states none is kept by the push.
-- **In a clone of depth 1**, where the history cannot say whether `ghost` was ever declared, the `next:` begins `declare
-  ghost again and land it`, and no output holds a deletion.
-
 ## AC-draft-63bdd2-3 — A key whose Ledger holds a number is never given to the other kind of Registry
 
 A Registry `dec` (prefix `DEC`) granted `DEC-1` and `DEC-2`, both retired and recorded. A commit removes it and

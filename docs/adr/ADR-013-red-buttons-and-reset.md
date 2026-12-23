@@ -262,8 +262,8 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
       default branch and keeps `main`, which no longer declares the Registry. In a clone that still records `main`, the
       clear and the purge each delete the live Ledger that `trunk` declares. A reset reads the file names and
       `counter_start` that `main` states, and releases for good the numbers that the names of `trunk` keep.
-        - **The window that remains, for the three.** The apply asks once. A `HEAD` changed between that answer and the
-      push, the user's `pre-push` hook included, is not seen.
+    - **The window that remains, for the three.** The apply asks once. A `HEAD` changed between that answer and the push,
+      the user's `pre-push` hook included, is not seen.
     - **Between the two runs** a plan prints `nothing to clear until main declares no registry: the commit that
       removes .tessera/ has not landed`, exit 0, and writes nothing. A mint, an adoption or a sync meanwhile grants
       on the Ledger that still stands; when one lands after the second run's plan read, that run's leases refuse

@@ -332,7 +332,6 @@ Ledger stays on your remote, at `refs/tessera/alloc/<key>`. What happens next de
 | holds an active row: an Entry minted or adopted, and not retired | refuses with `E-CONVERGE-REMOVED`, and so does every command that converges (UGD-15) | `undeclared ledger refs/tessera/alloc/decisions at counter 3` |
 | holds rows, and every one is retired, released or removed: the Registry is no longer declared | accepts it, and leaves it untouched | `ledger refs/tessera/alloc/decisions at counter 2, no longer declared (prefixes DEC)` |
 | owns no number | leaves it untouched; its prefix stays taken until you purge it | `undeclared ledger refs/tessera/alloc/design-notes at counter 0`, then `next: tessr ledger purge design-notes` |
-| is another Registry's Ledger, pushed to the wrong ref | refuses with `E-ALLOC-REGRESSION` at that ref, and so does every command that converges | `undeclared ref refs/tessera/alloc/ghost: it holds the ledger of adr` |
 | is no Ledger at all | leaves it untouched | `undeclared ref refs/tessera/alloc/junk: not a Tessera ledger, left untouched` |
 
 The refusal is located at the Ledger's ref. Its `found` lists the active ids, and its `next:` names the first of them.

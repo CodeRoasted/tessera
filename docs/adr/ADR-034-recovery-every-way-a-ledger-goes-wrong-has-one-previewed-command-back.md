@@ -273,47 +273,9 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
   ```
 
   A head with no Ledger commit among its ancestors gives no row, and the other parents and the witnesses decide,
-  `--unknown released` included (ADR-13.2). **Where none of them holds a commit of this Registry's Ledger**, no other
-  parent, no reset ref and no mark of this clone, the reset is refused `E-RESET-INCLUDE`, plan and apply, unless
-  `--floor` is given: a clone that never saw the lost Ledger knows neither its rows nor its counter. Its `next:` is `if
-  a clone saw this ledger, run it there: tessr ledger reset notes --plan; if none did: tessr ledger reset notes --plan
-  --floor <a number above the last one given>`. The message says what this clone can read of that number: the greatest
-  one that the files of its branches state, and the counter that a floor or a clear's witness holds for the prefix. A
-  number given and never landed shows in neither, nor does any number of the Global registry, whose rows state none: only
-  a clone that saw the Ledger knows it, and its own plan prints it (`W2 high-water mark`). A floor too high costs a gap;
-  one too low gives a number twice. With `--floor`, the epoch holds no row, and each document is adopted again, under
-  the number it states, or a new one.
-- **A head that is another Registry's Ledger is no Ledger commit of this one** (AC-draft-63bdd2-2). One push that names
-  the wrong ref leaves it so. The refusal, its `next:` and the reset are those above. A clone that saw the Ledger of
-  `notes` is refused in every Registry until the reset (ADR-2.2). The plan's line is the one
-  above, unchanged, ending `no row: no ledger commit among its ancestors`: none of them is a Ledger commit of `notes`.
-  Its `counter` counts the other Registry's numbers, so the floor leaves it out. No reader of a Ledger's history takes
-  anything, a row, a counter, an epoch, an owned prefix (ADR-1.2) or a line of its `op`, from a commit whose `registry`
-  file names another Registry, before the reset or after it, though the epoch descends from that commit. **What breaks
-  if this is wrong:** the reset that the refusal names is refused `E-RESET-INCLUDE`. In a fresh clone, `tessr mint adr`
-  is refused `E-CONVERGE-PREFIX`, its `next:` telling the user to rename the sound Registry `adr` and rewrite each of
-  its ids. After the reset, `NOTE-1` shows the reason that `ADR-1` was retired for.
-- **An undeclared ref that holds another Registry's Ledger** is refused by every command that converges,
-  `E-ALLOC-REGRESSION` at that ref: `it holds the ledger of adr, and main declares no registry notes`. It is never
-  `E-CONVERGE-REMOVED`, since its rows are not that Registry's, and no line names a retirement. A Registry that granted
-  numbers may have lost its Ledger there, and with it the guard of its prefix (ADR-1.2), so nothing goes on in silence.
-  The `next:` follows the Default branch's history. Where it once declared the key, `declare notes again and land it;
-  then, in a clone that saw its ledger: tessr ledger reset notes --plan`. Where it never did, the ref is a stray copy,
-  and it may be the only holder of some of `adr`'s grants. So the ref of `adr` is read in the same run:
-  - the head is that of `adr`, or an ancestor of it: a pure copy, `delete that copy: git push
-    --force-with-lease=<ref>:<head> <remote> :<ref>`, in Local mode `git update-ref -d <ref> <head>`;
-  - the head descends from that of `adr`, which was rewound or never moved on: `put back what adr lacks: git push
-    <remote> <head>:refs/tessera/alloc/adr`, a push without force. A reset would release each number of `adr` whose
-    document states none;
-  - otherwise, `adr` holds another history, or no ref: `join what it holds: tessr ledger reset adr --plan --include
-    <head>`.
-  After either of the last two, the head is an ancestor of that of `adr`, and the next run prints the deletion. A clone
-  too shallow to tell one of these cases, or whether the key was ever declared, prints the first line, `declare notes
-  again …`, and never the deletion.
-
-  A fetch takes no mark from such a head, and `tessr ledger purge notes` is refused with the same lines.
+  `--unknown released` included (ADR-13.2).
 - **Why it keeps never twice.** Every command refuses such a head, so no grant of Tessera descends from it
-  without a Ledger commit above it, and a head that is a Ledger commit holds every row that its Registry's commits wrote
+  without a Ledger commit above it, and a head that is a Ledger commit holds every row its history wrote
   (ADR-13.3). The commit stays reachable from the epoch, for whoever asks what it was.
 - **What breaks if this is wrong.** A stray push to a Ledger ref stops its Registry, and the only way out is the
   forced push this tool tells its users never to make.
@@ -1385,7 +1347,6 @@ they are written in plain English, outside the house wording rule (ADR-23.2.5.1)
 - AC-447 — A restore is a recorded act a later reset reads, and it never binds a number or a name to another holder
 - AC-448 — tessr ledger reset joins the histories of the Global registry by its names, and releases no Entry for stating no number
 - AC-449 — A Ledger commit that does not parse is refused as no Ledger commit, never an internal error, and a reset takes it as a parent it reads no row from
-- AC-draft-63bdd2-2 — A Ledger ref that holds another Registry's Ledger stops that Registry alone in a clone that never saw its Ledger, and its reset takes nothing of the other's
 - AC-450 — A purged or cleared Ledger that a clone still holds is put back by a push a command names
 - AC-451 — A High-water file that does not read is refused by name and rebuilt from the clone's view by one command
 - AC-452 — Every situation of the user case of a mistake in the Ledger is printed by a command, and the command its answer names runs as printed
