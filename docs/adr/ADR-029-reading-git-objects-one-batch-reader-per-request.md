@@ -404,7 +404,8 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
 - **What the store still lacks makes the request `E-GIT`**, as a reader that fails does (section 2.2): that answer
   replaces the request's, and nothing that outlives the request is written. So no record is made from an object that was
   not there. `found` names the id, or quotes what git says of its fetch, and `next:` is `git cat-file -t <id>`, by which
-  git tries the fetch again. AC-draft-5017b5-1 holds these three rules.
+  git tries the fetch again; for a Scope's store it is `git -C <store> cat-file -t <id>`. AC-draft-5017b5-1 holds these
+  three rules.
 
 **What the view does not cover**: the program `git` itself, replaced or found by another `PATH`; what the object stores
 hold, with their commit-graph, and what the stores that `objects/info/alternates` or `GIT_ALTERNATE_OBJECT_DIRECTORIES`

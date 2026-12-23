@@ -15370,7 +15370,7 @@ an older commit. The wanted ones come from a clone that holds every object.
   remote is gone; a `git clone --shared` of a partial clone, which has no promisor remote; and a whole clone from which
   one object was deleted, in turn a blob, a folder's tree and a commit that the check reads. `found` names the object's
   id, or quotes what git says of its fetch. `next:` is `git cat-file -t <id>`, which gives the object's type once a
-  remote gives it.
+  remote gives it. Where a blob is deleted from a Scope's store, `next:` is `git -C <store> cat-file -t <id>`.
 - **Nothing is remembered of it.** Once the object is there, the same engine gives the wanted answers, and so does a new
   engine that keeps the index.
 - **What the clone prints is dropped.** A `git` first on `PATH` changes the bytes, never the length, of what each object
