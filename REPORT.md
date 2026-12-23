@@ -105,7 +105,8 @@ are a purge, a clear and a fork, which the model leaves out, so the model does n
 
 ## 4. Verified: the traces where a promise fails with every rule kept
 
-`a` and `b` are clones. The Ledger starts empty at commit 1.
+`a` and `b` are clones. The Ledger starts empty at commit 1, but for 4.3. TLC prints the report of `a` just after the
+rewind or the deletion. I write it before, where it reads better: neither step changes what the other does.
 
 ### 4.1. A clone that is behind puts the Ledger back (`trace-stale-put-back.cfg`): stated in no record
 
