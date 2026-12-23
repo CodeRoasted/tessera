@@ -412,11 +412,7 @@ class Clear:
                 if floor is not None:
                     found[floor.prefix] = max(found.get(floor.prefix, floor.counter), floor.counter)
             elif name.startswith(ledger.REF_PREFIX):
-                key, head = name[len(ledger.REF_PREFIX):], ledger.read_head(self.git, oid)
-                if head is None or head.registry == key:
-                    heads[key] = head
-                elif head.rows:  # another Registry's Ledger (ADR-34.2.5): its counter is that Registry's alone
-                    found.update({prefix: max(found.get(prefix, 0), head.counter) for prefix in head.prefixes})
+                heads[name[len(ledger.REF_PREFIX):]] = ledger.read_head(self.git, oid)
         for key in sorted(heads.keys() | self.marks.keys()):
             head, mark = heads.get(key), self.marks.get(key)
             if head is None and (key in heads or mark is None):
@@ -454,7 +450,7 @@ class Clear:
         for key, (reached, prefixes) in sorted(own.items()):
             oid = refs.get(ledger.ledger_ref(key))
             head = ledger.read_head(self.git, oid) if oid is not None else None
-            if head is None or head.registry != key:  # a reset of `key` joins no Ledger of another Registry
+            if head is None:
                 continue
             holding = [reached]
             for prefix in prefixes:
@@ -485,7 +481,7 @@ class Clear:
         tree = CommitTree(self.git, DEFAULT, state.coordinate)
         for key in sorted(heads, key=lambda key: (key not in state.registries, key)):
             head = found[heads[key]]
-            if head is None or head.registry != key:
+            if head is None:
                 continue
             registry = state.registries.get(key)
             if registry is None:

@@ -543,7 +543,7 @@ class Allocator:
             if registry in awaiting or marks.get(registry, {}).get("ledger") == head:
                 continue
             found = ledger.read_head(self.git, head)
-            if found is not None and found.registry == registry:
+            if found is not None:
                 self.runtime.set_high_water(registry, head, found.counter)
 
     def verify(self, heads: dict[str, str]) -> list[str]:

@@ -2119,7 +2119,8 @@ class Service:
         projection leaves it undecided, its counter null and `next` the one `check` gives its `E-CHECK-LEDGER`, the
         first such Registry's in key order."""
         state, view, observed, listed = self._observed(refresh)
-        heads = self._own_heads(state, view)
+        read = ledger.read_heads(self.git, [view[key] for key in state.registries if view.get(key) is not None])
+        heads = {key: read[view[key]] if view.get(key) is not None else None for key in state.registries}
         checked_commit, checked_branch = movesfile.head_and_branch(self.git)
         tree = WorktreeTree(self.git, "worktree", checked_commit)
         pending = self._pending(state, heads, tree)
@@ -2141,7 +2142,6 @@ class Service:
         if state.names is not None:
             key = state.names.key
             head = ledger.read_head(self.git, view[key]) if view.get(key) is not None else None
-            head = head if head is not None and head.registry == key else None
             registries.append({"registry": key, "prefix": state.names.prefix, "path": ", ".join(state.names.files),
                                "title": state.names.title, "counter": head.counter if head else None,
                                "ledger": view.get(key) if head else None,
@@ -2194,7 +2194,8 @@ class Service:
         if not floors.unread:
             return floors
         view = self.allocator(state).local_view()
-        heads = self._own_heads(state, view)
+        read = ledger.read_heads(self.git, [view[key] for key in state.registries if key in view])
+        heads = {key: read.get(view[key]) if key in view else None for key in state.registries}
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         writers: list[Registry | GlobalRegistry] = [state.registries[key]
                                                     for key in dict.fromkeys(self._pending(state, heads, tree))]
@@ -4400,7 +4401,7 @@ class Service:
         view = self.allocator(state).fetched_view()
         read = ledger.read_heads(self.git, list(view.values())) if view else {}
         marks = {key: {"ledger": view[key], "counter": read[view[key]].counter}
-                 for key in sorted(view) if (found := read.get(view[key])) is not None and found.registry == key}
+                 for key in sorted(view) if read.get(view[key]) is not None}
         self.runtime.rebuild_high_water(marks)
         return {"marks": [{"registry": key, **mark} for key, mark in marks.items()],
                 "lost": MARKS_LOST}

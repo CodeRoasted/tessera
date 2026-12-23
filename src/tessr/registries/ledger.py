@@ -668,8 +668,7 @@ def parse_removals(data: bytes) -> dict[int, str]:
 def recorded_removals(git: Git, head: str) -> dict[int, str]:
     """The removing commit of each number the initial commit of the ledger at `head` records removed (ADR-5.2), read
     from the `op` of every root of its history: two processes, the roots' listing and one batch read."""
-    roots = own_commits(git, head, [line for line in git.check("rev-list", "--max-parents=0", head).text.splitlines()
-                                    if line])
+    roots = [line for line in git.check("rev-list", "--max-parents=0", head).text.splitlines() if line]
     found = git.read_objects([f"{root}:op" for root in roots])
     out: dict[int, str] = {}
     for root in roots:
@@ -910,31 +909,6 @@ def _parsed_head(commit: str, files: list[tuple[str, bytes] | None]) -> LedgerHe
                       start=start[1].decode("ascii").rstrip("\n") if start is not None else None, acts=acts)
 
 
-def named_registry(data: bytes | None) -> str | None:
-    """The key that a commit's `registry` file, `data`, states; None where it holds none."""
-    return data.decode("utf-8", "replace").strip() if data is not None else None
-
-
-def own_commits(git: Git, head: str, commits: list[str]) -> list[str]:
-    """Those of `commits`, a part of the history of the Ledger at `head`, but the ones whose `registry` file names
-    another Registry than `head`'s: a push that named the wrong ref leaves another Registry's Ledger among the parents
-    of the epoch that repaired it, and no reader takes anything from it (ADR-34.2.5). A commit that names none is
-    read, as every commit of the history was."""
-    read = git.read_paths([f"{commit}:registry" for commit in dict.fromkeys([head, *commits])])
-    key = named_registry(read[f"{head}:registry"])
-    return [commit for commit in commits if key is None or named_registry(read[f"{commit}:registry"]) in (key, None)]
-
-
-def own_chain(git: Git, head: str) -> list[str]:
-    """The first-parent chain of the Ledger at `head`, newest first; every commit of its own (`own_commits`), a child
-    before its parents, where that chain leaves the Registry's Ledger, whose commits are then behind another parent."""
-    chain = git.check("rev-list", "--first-parent", head).text.split()
-    own = own_commits(git, head, chain)
-    if len(own) == len(chain):
-        return chain
-    return own_commits(git, head, git.check("rev-list", "--topo-order", head).text.split())
-
-
 def former_of(prefix: str, recorded: tuple[str, ...], inert: tuple[str, ...] = ()) -> tuple[str, ...]:
     """The former prefixes of a ledger whose `prefixes` record is `recorded` and whose registry is declared under
     `prefix` (ADR-1.2): every recorded prefix but that one and those in `inert`, the prefixes it records and does not
@@ -955,30 +929,26 @@ def prefix_owners(git: Git, commits: dict[str, str],
             for prefix, keys in recorders.items() if len(keys) >= 2}
 
 
-_RECORDED: dict[str, tuple[str | None, tuple[str, ...]]] = {}
+_RECORDED: dict[str, tuple[str, ...]] = {}
 _RECORDED_KEPT = 4096
 
 
 def recorded_prefixes(git: Git, commits: dict[str, str]) -> dict[str, tuple[str, ...]]:
     """The `prefixes` record of the ledger head at each commit of `commits` (key -> commit), by key, read by one `git
     cat-file --batch` for the commits not read before: a commit's bytes never change, so each is read once per
-    process. A head that is another Registry's Ledger records none for its key while `commits` holds that Registry's own
-    (ADR-34.2.5); with no other left, the prefix stays recorded here, or a new registry could take it and grant its
-    numbers again."""
+    process."""
     read = {commit: _RECORDED[commit] for commit in commits.values() if commit in _RECORDED}
     missing = sorted(set(commits.values()) - set(read))
     if missing:
-        found = git.read_paths([f"{commit}:{name}" for commit in missing for name in ("prefixes", "registry")])
+        found = git.read_paths([f"{commit}:prefixes" for commit in missing])
         for commit in missing:
             data = found[f"{commit}:prefixes"]
-            read[commit] = (named_registry(found[f"{commit}:registry"]),
-                            tuple(line for line in data.decode("utf-8").splitlines() if line) if data else ())
+            read[commit] = tuple(line for line in data.decode("utf-8").splitlines() if line) if data else ()
         if not failed():
             if len(_RECORDED) + len(missing) > _RECORDED_KEPT:
                 _RECORDED.clear()
             _RECORDED.update((commit, read[commit]) for commit in missing)
-    return {key: () if read[commit][0] != key and read[commit][0] in commits else read[commit][1]
-            for key, commit in commits.items()}
+    return {key: read[commit] for key, commit in commits.items()}
 
 
 _OWNED: dict[str, frozenset[str]] = {}
@@ -991,7 +961,7 @@ def owned_prefixes(git: Git, head: str) -> frozenset[str]:
     answer never changes, so each is walked once per process."""
     if head in _OWNED:
         return _OWNED[head]
-    commits = own_chain(git, head)[::-1]
+    commits = git.check("rev-list", "--first-parent", "--reverse", head).text.split()
     found = git.read_paths([f"{commit}:{name}" for commit in commits for name in ("prefixes", "op")])
     seen: set[str] = set()
     owned: set[str] = set()
@@ -1027,7 +997,7 @@ def owned_prefixes(git: Git, head: str) -> frozenset[str]:
 def recorded_locators(git: Git, head: str, numbers: set[int]) -> dict[int, set[str]]:
     """Every locator the ledger whose head is `head` recorded for each of `numbers`, on its first-parent chain: where
     each entry was recorded at any time, its current locator included."""
-    commits = own_chain(git, head)
+    commits = git.check("rev-list", "--first-parent", head).text.split()
     found = git.read_paths([f"{commit}:entries" for commit in commits])
     out: dict[int, set[str]] = {number: set() for number in numbers}
     for commit in commits:
@@ -1059,7 +1029,7 @@ def foreign_head(registry: str, commit: str, head: LedgerHead | None) -> Tessera
     """None when `head`, read at `commit` (`read_head`), is the ledger head of `registry`; else the refusal naming its
     ref (`E-ALLOC-REGRESSION`). A commit that is no Tessera ledger commit, any of whose files does not parse
     or that holds rows and no `granted` file (ADR-1.2, ADR-34.2.5), names the reset's plan, which takes it as a parent
-    it reads no row from, so nothing is forced; so does another registry's ledger."""
+    it reads no row from, so nothing is forced; another registry's ledger names the push of this one's last commit."""
     if head is not None and head.registry == registry:
         return None
     ref = ledger_ref(registry)
@@ -1070,7 +1040,7 @@ def foreign_head(registry: str, commit: str, head: LedgerHead | None) -> Tessera
     return fail("E-ALLOC-REGRESSION", ref, "the counter ref does not hold this registry's ledger",
                 f"a ledger commit whose `registry` file names {registry}",
                 f'{commit}, the ledger of registry "{head.registry}"',
-                f"tessr ledger reset {operand(registry)} --plan")
+                f"restore {ref} to the last ledger commit of {registry}, by a push")
 
 
 def successors(head: LedgerHead | None, declared: Callable[[str], str]) -> dict[int, str]:
@@ -1082,7 +1052,7 @@ def successors(head: LedgerHead | None, declared: Callable[[str], str]) -> dict[
 
 def retirement_reasons(git: Git, head: str) -> dict[int, str]:
     """The reason recorded by each `retire` op on the chain ending at `head` (empty when none was given)."""
-    commits = own_commits(git, head, git.check("rev-list", head).text.split())
+    commits = git.check("rev-list", head).text.split()
     blobs = git.read_paths([f"{commit}:op" for commit in commits])
     reasons: dict[int, str] = {}
     for commit in commits:
@@ -1121,7 +1091,7 @@ _AUTHOR = re.compile(r"(.*) ([0-9]+) [+-][0-9]{4}")
 def last_act(git: Git, head: str, wanted: Callable[[str], bool]) -> Act | None:
     """The newest commit of the chain ending at `head`, a child before its parents, whose op holds a line `wanted`
     accepts; None when none does."""
-    commits = own_commits(git, head, git.check("rev-list", "--topo-order", head).text.split())
+    commits = git.check("rev-list", "--topo-order", head).text.split()
     blobs = git.read_paths([f"{commit}:op" for commit in commits])
     for commit in commits:
         data = blobs[f"{commit}:op"]
@@ -1140,7 +1110,7 @@ def last_act(git: Git, head: str, wanted: Callable[[str], bool]) -> Act | None:
 def release_epochs(git: Git, head: str) -> dict[int, int]:
     """The epoch of the reset that released each number, read from the `reset`/`release` ops of the history
     ending at `head` (a number released once is never released again)."""
-    commits = own_commits(git, head, git.check("rev-list", head).text.split())
+    commits = git.check("rev-list", head).text.split()
     blobs = git.read_paths([f"{commit}:op" for commit in commits])
     epochs: dict[int, int] = {}
     for commit in commits:
