@@ -15078,8 +15078,9 @@ compares the answer with the fresh one.
   4. the index alone: `git add`; and `git update-index --assume-unchanged` on a document whose text is then edited, an
      edit that git does not list and that the fresh answer shows (*differs*);
   5. `HEAD`: another commit; and another branch at the same commit, asked with a refusal whose `next:` line depends on
-     the branch checked out (*differs*, both);
-  6. a Ledger ref moved, `git pack-refs --all`, a replace ref, and `git remote set-head`; the first again in a clone
+     the branch checked out (*differs*, both), once from a detached `HEAD`;
+  6. a Ledger ref moved, `git pack-refs --all`, a replace ref over a commit that an answer reads, and `git remote
+     set-head`; the first again in a clone
      made with `git init --ref-format=reftable` (*differs*, both times the Ledger ref moves);
   7. in the git directory: a pattern that ignores an untracked document written to `info/exclude`, once with `info/`
      absent before, and once through a hard link that lies elsewhere; `core.excludesFile` set, in `config` and in
@@ -15100,13 +15101,23 @@ compares the answer with the fresh one.
   12. a Scope's store fetched for the first time, then its tip moved, then its Ledger ref moved, then the file beside
       it that names a tip this build does not read written and removed (*differs*, each);
   13. a mark raised above the Ledger's tip in the clone's `high-water.json`; and one that names a commit the clone does
-      not hold, which `git fetch` then brings by its id with no ref moved (*differs*);
+      not hold, which `git fetch` then brings by its id with no ref moved, and which `git prune` then removes
+      (*differs*, both);
   14. a file system mounted over a storage folder, where the test may use `sudo` (*differs*);
-  15. the program of a clean filter, rewritten to give other text, where the document it converts was changed before
-      (*differs*).
+  15. the program of a clean filter, rewritten to give other text, where the document it converts was changed before,
+      and where that document is untracked (*differs*, both).
 - **A write undone.** A refresh is held after it reads a document, and again before. Each time, the test writes that
   document and puts it back, times included, on either side of the reading. The next answers are equal to the fresh
-  ones. Within one answer, the text and what is judged of it come from the same bytes.
+  ones. Within one answer, the text of a document that git lists as changed or untracked, and what
+  is judged of it, come from the same bytes. So it is with one that a clean filter converts.
+- **A setting changed during a refresh**, once for each of the six that decide how git reads an object: the
+  configuration, a replace ref, `shallow`, `info/grafts`, `objects/info/alternates`, and `commondir` in a linked
+  worktree. The next answers are equal to the fresh ones, those that the engine answers from what it remembers of git's
+  objects included.
+- **Nothing else decides an answer.** A test keeps every answer that the reading module gave while a state was made,
+  from an empty Derived index. A second process makes the state again from these alone, with the working tree and the
+  git directory moved away, another hour and another `PYTHONHASHSEED`. Its three answers are the same bytes, and it asks
+  for no read that the test did not keep.
 - **The same tests in a linked worktree**, with both git directories changed. Then the folder above it is renamed, and a
   copy with one document changed put in its place (*differs*).
 - **The package**, from a wheel, from one that `uv` hard-links and from an editable checkout. A module is changed in
@@ -15132,21 +15143,25 @@ compares the answer with the fresh one.
   an engine whose watch the test silences, `check` is refused `E-ENGINE-VERSION`.
 - **The source.** A test reads the source of the modules that the three reads run. It refuses each call that reads the
   disk or starts a process outside the module that records reads, save in the functions it lists, each with its reason.
-- **The trace.** `strace` records every file that the engine, and each git it starts, opens or looks for while a state is
-  made and the three reads are answered, then while the next question proves that state. Each file of the first list is
-  in the second, or on the watch's list, or lies under a path the test declares, beside the reason why it cannot change
-  an answer. A git command that the digest does not run again opens only objects and files that the digest reads.
+- **The trace**, once under each proof. `strace` records every file that the engine, and each git it starts, opens or
+  looks for, and every program they start, while a state is made and the three reads are answered.
+  - With `TESSR_WATCH=0`, each of these files is opened or looked for again while the next question is proved.
+  - Under the watch, the same trace shows the engine watch each of these files or its folder, or the next question reads
+    it again. Being on the other proof's list is no excuse.
+  - A file that is neither lies under a path the test declares for that proof, beside the reason why it cannot change an
+    answer.
+  - The only programs are git, and those that the clone's configuration names for a clean filter or `core.fsmonitor`.
 
 ## AC-602 — Where no watch proves the kept state, find, brief and the Prompt hint give the same bytes more slowly, and the engine's status names the proof
 
 Decided, not built: the proofs of the kept state.
 
-The **digest** makes again, after the question came, each read that made the kept state, and compares the answers.
+The **reread** makes again, after the question came, each read that made the kept state, and compares the answers.
 `tessr system engine status`, on a running engine, prints after its line `log` the line `kept`. With `--json` the answer
-holds `"kept"`, an object of `proof` (`watch`, `digest`, `none`, or null before the first question) and `why`, null or
+holds `"kept"`, an object of `proof` (`watch`, `reread`, `none`, or null before the first question) and `why`, null or
 the reason. The three reads, a question and the fresh answer are those of AC-601.
 
-- **The line's texts.** `proved by the watch`; `proved by the digest: <why>`; `not kept: <why>`; and `nothing asked
+- **The line's texts.** `proved by the watch`; `proved by a reread: <why>`; `not kept: <why>`; and `nothing asked
   yet`. A test meets each reason:
 
   | Reason | Made by |
@@ -15156,8 +15171,10 @@ the reason. The three reads, a question and the fresh answer are those of AC-601
   | `<path> is a link to a directory` | `.git/refs/heads` moved away and linked; a nested repository whose `.git` is a file |
   | `<path> cannot be read: <error>` | an untracked directory of mode 0 in the working tree |
   | `a submodule is checked out at <path>` | `git submodule update --init` |
-  | `a program converts <path>` | a changed document whose `filter` attribute is set |
-  | `git does not hold <id>` | a mark in `high-water.json` that names an absent commit |
+  | `the filter of <path> is a program` | a changed document, then an untracked one, that a clean filter converts |
+  | `core.fsmonitor is a program` | that setting, naming one |
+  | `no ref leads to <id>` | a mark in `high-water.json` that names a commit no ref leads to, held, then absent |
+  | `nothing says which files git <command> reads` | a git command added by the test to the reads of a state, which no row of the reading module names |
   | `the watch needs <n> places, over a quarter of this user's limit of <m>` | `fs.inotify.max_user_watches` lowered, with `sudo` |
   | `the system refused the watch: <error>` | `fs.inotify.max_user_instances` used up by the test |
   | `TESSR_WATCH=0` | that variable set where the engine starts |
@@ -15165,18 +15182,19 @@ the reason. The three reads, a question and the fresh answer are those of AC-601
   | `the kept state is over <n> bytes` | `TESSR_KEPT_STATE_BYTES=1000000` on this repository |
   | `TESSR_KEPT_STATE_BYTES=0` | that variable |
   | `git could not list the clone's inputs: <first line>` | a `git` on `PATH` whose `config --list` fails |
+  | `the filter of <path> gives other text at each run` | a clean filter that adds the number of its runs, and three questions |
   | `the engine reads a knowledge folder once, when it starts` | a question in a knowledge folder |
 
-  The last four reasons follow `not kept:`, the others `proved by the digest:`.
-- **The same bytes.** Under each reason but the last, the tests of AC-601 pass, that of the watch's limit aside. Where
-  the line reads `not kept`, the clauses that need a kept state do not apply. On macOS and Windows its items 6 and 14
-  run where the platform has them.
-- **No noise.** No output of the three reads mentions the watch, the digest or the kept state. The engine's log gains
+  The last five reasons follow `not kept:`, the others `proved by a reread:`.
+- **The same bytes.** Under each reason but the last two, the tests of AC-601 pass, that of the watch's limit aside.
+  Where the line reads `not kept`, the clauses that need a kept state do not apply. On macOS and Windows its items 6 and
+  14 run where the platform has them.
+- **No noise.** No output of the three reads mentions the watch, the reread or the kept state. The engine's log gains
   one line each time the proof changes, with its reason. A submodule removed, the next question is `proved by the
   watch` again.
 - **The audit**, run by an engine that stops because it was idle, compares its state with a fresh one and logs one line.
   With a false state put there by the test, the line says so, and the next engine of that build in that clone answers
-  under the digest, with the reason above. A request that comes during the audit ends it and is answered by the same
+  under the reread, with the reason above. A request that comes during the audit ends it and is answered by the same
   engine. `tessr system engine stop` runs none.
 
 ## AC-603 — A narrow refresh of the kept state equals a full one, and is taken only where its conditions hold
@@ -15184,7 +15202,8 @@ the reason. The three reads, a question and the fresh answer are those of AC-601
 Decided, not built: the narrow refresh.
 
 A **full** refresh judges the tree again and reuses what did not change. A **narrow** one reads one piece of one
-document again. `GET /v1/engine` counts both since the engine's start, under `"refreshes"`: `narrow` and `full`.
+document again. `GET /v1/engine` counts both since the engine's start, under `"refreshes"`: `narrow` and `full`. The
+tests below run under the watch. With `TESSR_WATCH=0`, every refresh is `full`.
 
 - **Equal after any edit.** On this repository, 2 000 random edits of random documents, the seed printed: a word added
   or cut, a line added or dropped, a block dropped, a heading added, dropped or reworded, a list item added or dropped,

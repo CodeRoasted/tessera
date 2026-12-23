@@ -365,14 +365,15 @@ fence's test makes that probe before its audit starts. Moving the scratch under 
 it lies, not what it is: it would still be written and read back within one call, and a killed engine would leave its
 debris in the clone instead of where the system cleans.
 
-- **One slot, under a key of every input, kept only when the build changed none.** The key is a digest of every
-  input the build reads, enumerated in the table above. A request computes it first and answers from the kept graph
-  when it matches; otherwise it builds, answers from its own graph, and keeps it only when the key computed again
-  after the build equals the one computed before. An input that changes during a build can leave the build reading
-  some files before the change and some after; the second key then differs, and that graph answers its own request
-  and no other. Only a change made and undone within one build, about 130 ms on this repository, passes both keys,
-  and the next change of any input ends it. The slot lives in the engine's memory only, never written and never
-  shared. **Why:** measured on 2026-11-02 in a throwaway copy of this repository (Linux 6.6 under WSL2, AMD
+- **One slot, under a key of every input but one, kept only when the build changed none.** The key is a digest of every
+  input the build reads, enumerated in the table above, save the bytes of a file changed unseen by git. A request
+  computes it first and answers from the kept graph when it matches; otherwise it builds, answers from its own graph,
+  and keeps it only when the key computed again after the build equals the one computed before. An input that changes
+  during a build can leave the build reading some files before the change and some after; the second key then differs,
+  and that graph answers its own request and no other. Only a change made and undone within one build, about 130 ms on
+  this repository, passes both keys, and the next change of any input ends it. The slot lives in the engine's memory
+  only, never written and never shared.
+  **Why:** measured on 2026-11-02 in a throwaway copy of this repository (Linux 6.6 under WSL2, AMD
   Ryzen 7 7800X3D, CPython 3.12.3, git 2.43.0), a hover or definition built afresh took 127 to 134 ms in process,
   about 95 % of it the build; with a prototype of the slot, 14 ms on `docs/lexicon.md` and 21 ms on
   `docs/acceptance-criteria.md`, each the median of 24 requests through `tessr lsp`.
