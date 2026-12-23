@@ -3743,21 +3743,23 @@ def former_error(state: DesiredState, citation: Citation, granted: Callable[[], 
     if reading.one is not None:
         key, new = reading.rewrites[0]
         if named is not None and key == named.registry.key:
-            return name_number_error(citation, named, state)
+            return as_written(citation, name_number_error(citation, named, state))
         declared = dict(reading.owners)[key]
         message = f"{address} is written in {prefix}, a former prefix of registry {key}, whose prefix is {declared}"
         if reading.mapped:
             message += f", and tessr sync granted that draft {new.split('.', 1)[0]}"
-        return Diagnostic("E-CITE-STALE", citation.location, message, new, address, identity.STALE_NEXT,
-                          rewrites=(citation.rewritten(new),), path=citation.path)
+        return as_written(citation, Diagnostic("E-CITE-STALE", citation.location, message, new, address,
+                                               identity.STALE_NEXT, rewrites=(citation.rewritten(new),),
+                                               path=citation.path))
     choices = [f"rewrite it as {new} if it means that of registry {key}" for key, new in reading.rewrites]
     choices += [f"write it as code if it means {address} of registry {key}, no longer declared"
                 for key in reading.undeclared]
     granted_by = [ledger.ledger_ref(key) for key in sorted([*(key for key, _ in reading.owners), *reading.undeclared])]
-    return Diagnostic("E-CITE-STALE", citation.location,
-                      f"{address} is written in {prefix}, under which {count_word(len(granted_by))} ledgers granted "
-                      f"numbers, {listed(granted_by)}", " or ".join(new for _, new in reading.rewrites), address,
-                      "; or ".join(choices), path=citation.path)
+    return as_written(citation, Diagnostic(
+        "E-CITE-STALE", citation.location,
+        f"{address} is written in {prefix}, under which {count_word(len(granted_by))} ledgers granted numbers, "
+        f"{listed(granted_by)}", " or ".join(new for _, new in reading.rewrites), address, "; or ".join(choices),
+        path=citation.path))
 
 
 def scope_error(state: DesiredState, citation: ForeignCitation) -> Diagnostic:
@@ -4482,7 +4484,11 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
 
 def as_written(citation: Citation, diagnostic: Diagnostic) -> Diagnostic:
     """A finding on a padded Citation (ADR-7.2): its message, in both its forms, names the token as written and the
-    Address it reads, once: a message that opens on the Address keeps it, named as read from the token."""
+    Address it reads, once: a message that opens on the Address keeps it, named as read from the token; any other
+    finding as it is."""
+    if not citation.zeros:
+        return diagnostic
+
     def named(message: str) -> str:
         return f"{citation.written} reads as {citation.address}: {message.removeprefix(f'{citation.address}: ')}"
 
