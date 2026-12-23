@@ -2786,7 +2786,7 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
    the cap and its size at the baseline (ADR-21.2), except `section_max_bytes` (RUL-215). Which entries are old is
    RUL-draft-26e73e-4's. `enforce` accepts
    `"all"` and `"new"`, as at schema 14: no value is added and none is removed.
-2. **Why: the value means what it meant.** `"new"` still judges by the whole shape what its baseline does not hold,
+2. **Why: the value keeps its purpose.** `"new"` still judges by the whole shape what its baseline does not hold,
    and still grandfathers the debt of what it holds: a document nobody changed never has to change to pass.
    The ratchet only stops that debt from growing. A value that let it grow with no bound would go unused.
 3. **`"new"` only.** RUL-213.3.3 stands for every other value: a new meaning is a new value, added, then the old
@@ -2830,29 +2830,29 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 
 **Informs:** RUL-213; RUL-214; ADR-1.2; ADR-8.2; ADR-21.2; ADR-21.5; AC-592; AC-597; AC-598.
 
-## RUL-draft-26e73e-4 — Under enforce = "new", what a Registry held at the baseline is never refused as it was, and an Entry is old by its number or by the text it was adopted with
+## RUL-draft-26e73e-4 — Under enforce = "new", what a Registry held at the baseline is never refused as it was, and an Entry is old by its number, by a recorded text or by a recorded place
 
 **Date:** 2026-12-23.
 
-**Decision:** settles which entries are old under `enforce = "new"` at schema 15 (ADR-21.2), and what the Ledger records
-to tell them (ADR-2.2).
+**Decision:** settles which entries are old under `enforce = "new"` at schema 15 (ADR-21.2).
 
 1. **What a Registry held at the baseline is never refused while it is unchanged**, whatever its number or place today.
-2. **An Entry is old when the baseline held its number, or the text it was adopted with.** It may be edited up to the
-   larger of each cap and its size at the baseline, `section_max_bytes` aside (RUL-215).
+2. **An Entry is old when the baseline held it**: a document there states its number, holds a text the Ledger recorded
+   for it, or stands at a place the Ledger recorded for it. It may be edited up to the larger of each cap and its size at
+   the baseline, `section_max_bytes` aside (RUL-215).
 3. **Everything else is new**, and meets the whole shape.
-4. **The Ledger dates each place it records**: with it stands the commit of the Default branch it was read at, from
-   schema 15 on. A Ledger begun before keeps its older places undated, and they are served by what is left: the number
-   in the file's name, the recorded place, and the exact text.
-5. **Why.** At schema 14, an Entry was old by its number, at the place the Ledger records today. That place moves, so a
+4. **Why.** At schema 14, an Entry was old by its number, at the place the Ledger records today. That place moves, so a
    document nobody had touched could be refused, and a new one pass as old.
-6. **Taken with it:**
+5. **Taken with it:**
    - A document put back with an edit under its own number stays old.
-   - An exact copy of an old text passes.
-   - A document renumbered, then edited, is new. RUL-159.4 and RUL-199.3 treat a document known by its
-     text alone the same way: edited, it is another document.
-7. **What breaks if this is wrong.** A document edited after a renumbering, or edited before its adoption, is refused as
-   a new one, and its author puts its text back, or fits it to the shape. No untouched document is refused in any case.
+   - An exact copy of an old text passes, and is old once adopted.
+   - A document that had no number at the baseline, edited where it stands and then adopted, is old.
+   - A document whose text states its new number is new once it is edited. So is one moved and edited before its number
+     is granted: in a draft, before the validation.
+   - A branch and the default branch it lands on give one answer, a drafted adoption included.
+6. **What breaks if this is wrong.** An old document, edited, is refused as a new one. Its author puts its text back, fits
+   it to the shape, or declares the shape again, which moves the baseline. Or a document keeps the room of another one
+   whose place or number it took. No untouched document is refused in any case.
 
-**Informs:** RUL-159; RUL-199; RUL-213; RUL-214; RUL-215; ADR-1.2; ADR-2.2; ADR-5.2; ADR-21.2; ADR-21.5; AC-439;
-AC-592; AC-593; AC-594; AC-595; AC-598; AC-draft-26e73e-1; AC-draft-26e73e-2; AC-draft-26e73e-3.
+**Informs:** RUL-213; RUL-214; RUL-215; ADR-1.2; ADR-5.2; ADR-21.2; ADR-21.5; AC-439; AC-592; AC-593;
+AC-594; AC-595; AC-598; AC-draft-26e73e-2; AC-draft-26e73e-3.

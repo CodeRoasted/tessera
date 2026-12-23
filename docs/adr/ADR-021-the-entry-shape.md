@@ -145,33 +145,54 @@ reaches the agent after the bytes are written; the same rule applied before the 
   tests of AC-draft-26e73e-2 and AC-draft-26e73e-3. Three sentences, asked in this order:
   1. **What stood in the Registry in B's tree is never refused while it is unchanged**, whatever its number or place
      today: no rule of the shape on an Entry, a cap included, refuses it.
-  2. **An Entry is old when B held its number, or the text it was adopted with.** It is **grandfathered**: C6 judges it
-     by its caps alone, under the ratchet below, and by no section, field or heading rule.
+  2. **An Entry is old when B held it**: a document there states its number, holds a text the Ledger recorded for it, or
+     stands at a place the Ledger recorded for it. It is **grandfathered**: C6 judges it by its caps alone, under the
+     ratchet below, and by no section, field or heading rule.
   3. **Everything else is new** and meets the whole shape.
 
   How each is read:
-  - **Unchanged** compares a whole document, or a whole row, with each one the Registry's storage held in B's tree, an
-    Entry's or not: byte for byte, apart from line endings and what is blank at its end. It covers a draft too, and a
-    second copy. It reads B's tree and the Judged tree alone, so no state of a Ledger makes `check` refuse such a text.
-  - **B held its number** when one file name, or one row, of the Registry in B's tree states the number. Where none
-    does, or two do, it is the Ledger as it stood at B (ADR-2.2) that places the number: at the file or row it binds or
-    follows in B's tree. The moves it follows start at the Horizon, in a full clone too (ADR-6.2): the Ledger at B never
-    catches up with a move it had not recorded, so a walk from the root would give a full clone and a shallow one two
-    answers.
-  - **The text it was adopted with** answers for a number that B did not hold: the blob the Ledger recorded when it
-    granted the number, when a document or row of B's tree has that blob, the first in path or row order.
-  - **An old Entry has one document in B's tree**, the one found above. Its size there, its sections there and its own
-    texts there are that document's, for every cap below.
+  - **Unchanged** compares a whole document, or a whole row, with each one that B's tree held in the Registry's storage,
+    an Entry's or not: byte for byte, apart from line endings and what is blank at its end. It covers a draft too, and a
+    second copy. It reads two trees and no Ledger, so no state of a Ledger makes the shape refuse such a text.
+  - **The storage is the one that B's configuration declares.** A locator is read relative to it, so a Registry whose
+    storage moved since B keeps its old entries.
+  - **An old Entry has one document in B's tree**, the first that answers. Its size there, its sections there and its
+    own texts there are that document's, for every cap below.
+    1. **The one that states its number**, in its file name or its row, when it is the only one to state it.
+    2. **One that holds a text the Ledger recorded for the number**, when it granted it or recorded a move of it, the
+       newest text first. A document holds a text when its blob is the recorded one, whichever its line endings. A
+       row's blob leaves out its last line break.
+    3. **The one at the oldest place the Ledger recorded for the number** that stands in B's tree. A place belongs to
+       the number recorded there first, unless 2 finds that one's document elsewhere. A newer place is not asked.
+  - **How the Ledger's commits are ordered**: by the length of the longest path from a commit with no parent, then by
+    commit id. Each parent of a reset is read, and their order is not. A commit that is no Ledger commit records
+    nothing, and its parents are still read.
+  - **No date and no rename is read.** The rule asks nothing of the Default branch's history but B, so a full clone, a
+    shallow one and a rewritten branch give one answer.
+  - **A draft is judged as the Entry its grant would make**, a drafted adoption (ADR-34.2.9) included: by the number it
+    states, by its text, then by its place. So a branch gives before the validation the verdict it gives after it.
+  - **The Ledger's older commits are read only for an Entry the whole shape refuses**, whose text B's tree does not hold
+    and whose number it does not state.
   - **Who is old depends on B, the Desired state's commit, the Ledger and the Judged tree**, never on the steps
-    between: a branch and the default branch it lands on, however it lands, hold the same old entries.
-  - **What it does not see.** Each is refused as new text is, and passes once its text is put back, or fits the shape:
-    - An Entry renumbered, then edited: B did not hold the new number, even where the heading alone changed.
-    - A document that stood in B's tree with no number, edited before its adoption.
-    - An Entry whose file states no number, edited, when at B the Ledger had not recorded its last move and git does not
-      prove that move: made with an edit, made while the Entry was retired, or older than the Horizon.
-  - **What it lets pass.** A new text written over an old Entry's file, or adopted from a copy of an old text and then
-    edited, keeps the old size as its limit. A number that B's tree states in one file name and that names another
-    document today does too.
+    between: with one Ledger, a branch and the default branch it lands on, however it lands, hold the same old entries.
+  - **What it does not see.** Each is refused as new text is, and only once it is edited:
+    - An Entry whose own text states the new number it was given, in its heading or its row.
+    - A document that stood in B's tree with no number, moved or renamed, and edited before its number was granted. What
+      is adopted in a draft is granted its number at the validation.
+    - An Entry whose file states no number, edited since the Ledger last recorded its text, when no place recorded for it
+      stands in B's tree, or when the oldest that stands was another Entry's first. Its last move was not recorded, its
+      Ledger was begun again, or it was adopted where another Entry had stood.
+    - An Entry whose file states no number, where `check` has no Ledger and reads the files alone (ADR-8.2).
+  - **The way out**: put the text back as B held it, and it passes, or fit it to the shape. Where its number is not granted
+    yet, have it granted on the text put back: the Entry is then old, and may be edited. Or move B (section 4).
+  - **What takes another document's room**, and passes within that document's size:
+    - a new text written over an old file, or adopted at the place of a document that had no number;
+    - a text adopted from a copy of an old one, then edited;
+    - an Entry whose number one file name of B's tree states for another document;
+    - an Entry edited before B at a newer place, when another document stood at its older one, or a copy of an older text
+      of it stood anywhere;
+    - an Entry whose move before B was not recorded, moved after B to a name that another document had at B, once that
+      move is recorded.
 - **The ratchet: under `"new"`, an old Entry may shrink and never grow** (schema 15, ADR-1.2). Each cap but
   `section_max_bytes`, whose rule is below, judges a grandfathered Entry against the larger of the cap and what that
   Entry measured in B's tree, and each declared section of it against the larger of the section's cap and what the same
@@ -199,9 +220,8 @@ reaches the agent after the bytes are written; the same rule applied before the 
     that stands for a Registry's adoption commit, every Entry is old and B's tree is that tree, so its sizes there are
     its sizes now.
   - **Under `"all"` there is no ratchet**: every Entry is judged by the plain caps.
-  - **A shape that declares no cap pays nothing for the caps.** It reads no size in B's tree and counts no byte, so
-    a configuration that declares none is judged with the verdicts and the git processes it had before the byte
-    caps existed.
+  - **A shape that declares no cap pays nothing for the caps.** It reads no size in B's tree, counts no byte and starts
+    no more git processes than before the byte caps existed (AC-595). Its verdicts are the same too, but for who is old.
 - **`setup detect` proposes a shape** from the entries already there, as a diff to review: a field or section
   present in every Entry is proposed `required`, one present in at least two optional; a value kind is
   the narrowest that every observed value fits (`date`, then `addresses`, then `text`), and `cites` is
@@ -261,9 +281,12 @@ reaches the agent after the bytes are written; the same rule applied before the 
 - **What did not change is asked first, and of the two trees alone.** The harm of a staged rollout is a refusal of a
   document nobody edited. Every way to find an Entry again in B's tree fails somewhere, a move or a renumbering at a
   time, and equal bytes need none of them.
-- **The number, then the adopted text.** A number is what its file, its row and the Ledger state, and an adoption names
-  a text by its blob: each is a recorded fact at B. A guess from likeness or from the moves since would give a branch
-  and the default branch two answers.
+- **The number, then the recorded text, then the place.** Each is a fact written once, so no clone reads it another way.
+  A guess from likeness, or from the moves since, would give a branch and the default branch two answers. A text names
+  its document wherever it stands. A place names whatever stands there, so it is asked last.
+- **The oldest place, and its first number.** A move or an adoption recorded after B adds a newer place, and B's tree may
+  hold another document at that name. The oldest place that stands stays the oldest, so an old Entry has one document on
+  the branch that moves it, once that branch has landed, and once the move is recorded.
 - **Allowed while drafting, refused at commit**, as an unregistered candidate is: an agent or a person
   writing an Entry passes through states that break its shape, and only the committed state must hold it.
 - **The staged rollout is how a shape lands on a corpus that violates it**: adoption in place (ADR-5)
@@ -314,8 +337,11 @@ reaches the agent after the bytes are written; the same rule applied before the 
   meets the ratchet at the bump (ADR-1.2), at each old Entry that grew past both its cap and its size in B's tree.
 - **A renumbered Entry is edited under the whole shape.** In a heading-row or table-row Registry, or where the title
   states the number, the renumbering itself changes the text. A repository that renumbers old entries sets
-  `enforce = "new"` after it, or removes the key in one commit of the default branch and sets it again in the next,
-  which moves B.
+  `enforce = "new"` after it, or moves B.
+- **B moves in two commits of the default branch**: the first removes the Registry's shape, the second declares it again
+  under `"new"`. Neither is refused for a shape, since no shape judges the first. Every Entry that stands at the first is
+  then old, one that broke the shape included. Removing the key `enforce` alone would put the first commit under `"all"`,
+  and a full `check` of it refuses each old Entry that breaks the shape.
 - **`max_bytes` and `max_lines` count the headings a division adds.** An old Entry already at its limit loses as much
   elsewhere.
 - **`max_sections` and `headings = "closed"` can refuse a division** whose headings stand directly under the title.
@@ -350,11 +376,18 @@ reaches the agent after the bytes are written; the same rule applied before the 
 - **Grandfathering by grant date.** A day cannot order an Entry against the commit that landed the
   shape; a tree can.
 - **Old by its number at the place its Ledger row records today.** The place moves after B, so an untouched document was
-  refused once another stood at its new place in B's tree, and a new one passed as old where an old one had stood.
+  refused once another stood at its new place in B's tree, and a new one passed as old where an old one had stood. With
+  the first sentence before it, it still misjudged the edited entries of a folder that was moved after B.
+- **A date recorded with each place**, the commit of the default branch that its writer had read. It tells what the writer
+  had read, never when it wrote, a Ledger begun by an older build holds none, and it found no more old entries.
+- **The newest place first**, or the next place when the oldest is another number's. Each misjudged fewer edited entries.
+  But an Entry moved after B to a name that another document had at B took that document's size once the move was
+  recorded, and not before.
+- **The Ledger's head written in the configuration with the shape.** It misses each move recorded after B that was made
+  before it, its author must write it again each time B moves, and it found no more old entries.
 - **An old Entry followed from B, step by step, to the tree judged.** A branch and the default branch take different
   steps, so a restore, a relink or a squash gave them two verdicts.
-- **The place an Entry was adopted at, beside its text.** It keeps a document edited before its adoption old, and lets
-  in a new document adopted where a retired one stood. On generated histories it let in more than it saved.
+- **A drafted adoption judged as new.** The branch would give another verdict than its landing.
 - **Debt for the old entries over a cap**, as for citations. Debt lists the files whose old text cites badly, a
   shape's findings belong to an Entry (ADR-7.2), and the ratchet bounds the Entry where debt would only count it.
 - **Whole grandfathering under `"new"`**, as before schema 15. An old Entry was never judged, so the entries a cap
@@ -386,10 +419,10 @@ reaches the agent after the bytes are written; the same rule applied before the 
 - AC-591 — An Entry is capped in bytes and in sections, a byte counted as UTF-8 with one for each line break
 - AC-592 — Under enforce new, each cap but section_max_bytes judges an old Entry against the larger of the cap and its size at the baseline
 - AC-593 — Schema 15 is schema 14 with the ratchet and with section_max_bytes counting each heading's own text, and a repository at schema 14 bumps once no Entry exceeds what schema 15 allows
-- AC-594 — A draft is held to its Registry's caps as a new Entry, never to a size at the baseline
+- AC-594 — A draft is judged by its Registry's caps as the Entry its grant would make
 - AC-595 — A configuration that declares no cap is judged as the build before the byte caps judged it, with no more git processes
 - AC-596 — With no cap declared, each timed row of the build with the byte caps stays within 3 % of the build before them
 - AC-597 — section_max_bytes caps each heading's own text, up to the next heading of any level
 - AC-598 — Under enforce new, an old text over section_max_bytes passes only while it is unchanged
-- AC-draft-26e73e-2 — Under enforce new, a text its Registry held at the baseline is never refused, and an Entry is old when the baseline held its number or the text it was adopted with
-- AC-draft-26e73e-3 — An Entry whose file states no number is found at the baseline by the Ledger as it stood there, which each clone reads from the same dates
+- AC-draft-26e73e-2 — Under enforce new, a text its Registry held at the baseline is never refused, and an Entry is old when the baseline held its number, a text recorded for it, or a document at a place recorded for it
+- AC-draft-26e73e-3 — An Entry whose file states no number is found at the baseline by the texts its Ledger recorded, then by the oldest place, and by no date

@@ -14895,8 +14895,8 @@ With a build reading schema 15:
 - **The bump where an Entry changed place or number since the baseline** is judged by who is old under schema 15
   (AC-draft-26e73e-2). Decided, not built: this clause. With a required field `Owner` that no document holds: an
   unchanged document adopted under a new number, refused `E-SHAPE-FIELD` on the build before the bump, passes on it. A
-  new document whose file name states no number, adopted where another document stood in the baseline, passes on the
-  build before and is refused `E-SHAPE-FIELD` on it.
+  new document whose file name states no number, adopted where another Entry stood in the baseline, passes on the build
+  before and is refused `E-SHAPE-FIELD` on it.
 - **The bump over an old Entry that grew.** On a default branch at schema 14 whose history is P and B of AC-592,
   then a commit C that grows `NOTE-1` from 600 to 650 bytes, which the build before the bump passes, since a build
   of schema 14 grandfathers an old Entry whole and the ratchet lands in the bump's own commit, the bump
@@ -14906,7 +14906,7 @@ With a build reading schema 15:
   refuses a configuration of schema 15 at its `schema` key, so no build judges a configuration of 15 with its old
   entries grandfathered whole.
 
-## AC-594 — A draft is held to its Registry's caps as a new Entry, never to a size at the baseline
+## AC-594 — A draft is judged by its Registry's caps as the Entry its grant would make
 
 On a repository with `policy.draft = "all"` whose registry `notes` declares `enforce = "new"`, `max_bytes = 400`
 and `max_sections = 3` over a baseline whose tree holds `NOTE-1` of 600 bytes:
@@ -14918,6 +14918,8 @@ and `max_sections = 3` over a baseline whose tree holds `NOTE-1` of 600 bytes:
 - A draft holding an exact copy of `NOTE-1`'s 600 bytes passes: what the baseline held is never refused as it was
   (AC-draft-26e73e-2). With one byte of the copy changed, it is refused at 400, naming no size at the baseline. Decided,
   not built: this clause.
+- A drafted adoption of a document that the baseline held takes its size there as its limit, as its grant would
+  (AC-draft-26e73e-2). Decided, not built: this clause.
 - A drafted row of a heading-row registry declaring `max_bytes` is judged the same way.
 - In a repository whose root commit, staged and not landed, declares `notes` under those caps and holds a draft of
   600 bytes, the tree stands for the adoption commit (AC-439): every Entry is old, the draft included, and its
@@ -15020,8 +15022,10 @@ and names every finding it gives, each a new Entry's (AC-597), with no size at t
   bytes, or one text twice, at P passes untouched.
 - **A new text takes the cap.** `## Gamma` with an own text of 101 is refused, and of 100 passes.
 - **A larger cap refuses nothing more.** Each tree above that passes also passes at each cap from 100 to 309.
-- **New entries, drafts and `"all"`.** `NOTE-3`, added after B with the text of `NOTE-1`, and a draft holding it, are
-  each refused at Alpha and at the two `### Why`. Under `enforce = "all"`, so is `NOTE-1`, and `NOTE-2` at line 1.
+- **New entries, drafts and `"all"`.** `NOTE-3`, added after B with the text of `NOTE-1` under a title of its own, and a
+  draft holding the same, are each refused at Alpha and at the two `### Why`: a new Entry has no text in the baseline to
+  excuse its own. An exact copy of `NOTE-1`'s file, title included, passes in both (AC-draft-26e73e-2); decided, not
+  built: this sentence. Under `enforce = "all"`, `NOTE-1` is refused at the same three headings, and `NOTE-2` at line 1.
 
 ## AC-599 — No address-shaped span makes the Prompt hint fail or changes its other items
 
@@ -15328,64 +15332,41 @@ violates.
 - **It reads only.** The job has `contents: read`, and no secret.
 - **It fails on a broken model**: on a branch where `Proven` in `KeptAnswer.tla` is replaced by `kept.ok`.
 
-- **New entries, drafts and `"all"`.** `NOTE-3`, added after B with the text of `NOTE-1` under a title of its own, and a
-  draft holding the same, are each refused at Alpha and at the two `### Why`: a new Entry has no text in the baseline to
-  excuse its own. An exact copy of `NOTE-1`'s file, title included, passes in both (AC-draft-26e73e-2); decided, not
-  built: this sentence. Under `enforce = "all"`, so is `NOTE-1`, and `NOTE-2` at line 1.
-
-## AC-draft-26e73e-1 — Each Ledger commit names, in its file read, the Default branch's commit its writer read
-
-Decided, not built: the `read` file, proved by the tests of the Ledger's files.
-
-On a remote whose Default branch is at commit C1, its configuration of schema 15 declaring the registries `adr`, with
-two documents that state their numbers, and `notes`, with none:
-
-- **Its creation.** `tessr setup converge` creates the Ledger of `adr`, whose commit's tree holds a file `read`: the 40
-  hexadecimal digits of C1 and one line feed. A second clone at C1 builds the same commit. The Ledger of `notes` holds
-  no row and no `read`, and clones at C1 and at a later commit build the same commit.
-- **Every writer.** Once C2 lands, each of `tessr mint`, `adopt`, `relink`, `retire`, `sync`, `ledger restore`, `ledger
-  reset` and `draft stop` that writes a Ledger commit writes `read` holding the commit that `git rev-parse origin/main`
-  prints as it ends. The parent commit's `read` still names C1. In Local mode it is the commit of the Default branch's
-  own ref.
-- **Never a branch's commit.** A mint on a topic branch three commits ahead names the Default branch's commit. So does
-  the commit that `tessr draft stop` writes.
-- **A clone that is behind.** A clone whose `origin/main` is at C1 and that fetches nothing mints on a Ledger whose head
-  names C2: the mint lands, and its commit names C1.
-- **Two clones at once.** Of two clones at C1 and C2 that mint together, the one that loses the first push lands on its
-  next attempt a commit that names the commit it read, never the winner's.
-- **An older build.** In a clone whose Default branch declares schema 14, `tessr` 0.1.0.dev6 reads a Ledger whose head
-  holds `read`, `tessr check` exits 0, and its `mint` lands a commit with no `read`. The next mint of the build under
-  test lands on that commit and holds one. In a clone whose Default branch declares schema 15, 0.1.0.dev6 is refused
-  `E-CONFIG-SCHEMA` and writes nothing.
-- **Nothing else reads it.** With the `read` of every commit removed, then with each replaced by forty zeros, and no
-  Registry declaring `enforce = "new"`, `tessr check --json`, `status --json` and `resolve --json` print what they
-  printed, the Ledger heads they name aside.
-
-## AC-draft-26e73e-2 — Under enforce new, a text its Registry held at the baseline is never refused, and an Entry is old when the baseline held its number or the text it was adopted with
+## AC-draft-26e73e-2 — Under enforce new, a text its Registry held at the baseline is never refused, and an Entry is old when the baseline held its number, a text recorded for it, or a document at a place recorded for it
 
 Decided, not built: who is old under `enforce = "new"`, proved by the tests of this criterion.
 
 Commit P of a default branch holds, in the directory registry `notes`, `NOTE-1` in `NOTE-1.md` and `NOTE-2` in `a.md`,
-whose name states no number, and `loose.md`, which is no Entry. Each holds 600 bytes, and no two are alike. Commit B,
-after it, declares the shape: `enforce = "new"`, `max_bytes = 400`, `section_max_bytes = 100` and a required field
-`Owner` that no document holds. P is the baseline. "Refused as new" means `E-SHAPE-BYTES` naming 400, and no size at the
-baseline, and `E-SHAPE-FIELD`. Each clause starts from B, each document that a clause adds is adopted, and each edit
-keeps every heading's own text as the baseline held it or within 100 bytes.
+whose name states no number, and `loose.md`, which is no Entry. Each holds 600 bytes, no two are alike, and no heading
+states a number. Commit B, after it, declares the shape: `enforce = "new"`, `max_bytes = 400`, `section_max_bytes = 100`
+and a required field `Owner` that no document holds. P is the baseline. "Refused as new" means `E-SHAPE-BYTES` naming
+400, and no size at the baseline, and `E-SHAPE-FIELD`. Each clause starts from B, each document that a clause adds is
+adopted, and each edit keeps every heading's own text as the baseline held it or within 100 bytes.
 
-- **What the baseline held passes as it was**, with no finding of the shape: `loose.md` adopted; `NOTE-1`'s file, its
-  bytes unchanged, given a file name that states 9 and adopted as `NOTE-9`; an exact copy of it adopted beside it; a
-  draft holding its text; each with `\r\n` line endings, and with two blank lines added at its end. With one letter
-  changed before the adoption, each is refused as new.
-- **No Ledger refuses it.** The clause above holds with the `read` of every Ledger commit removed, and with each naming
-  a commit that the clone does not hold.
+- **What the baseline held passes as it was**, with no finding of the shape: `loose.md` adopted; `NOTE-1`'s file deleted
+  in one commit, then its bytes put back as `NOTE-9.md` and adopted; an exact copy of it adopted beside it; a draft
+  holding its text; `loose.md` moved to `m.md` and adopted there; each with `\r\n` line endings, and with two blank
+  lines added at its end. With one letter changed before the adoption, each is refused as new, but `loose.md` at its
+  place.
+- **No Ledger refuses it.** The clause above holds where every ref of Tessera was deleted after B and the Ledger begun
+  again.
 - **Old by its number.** `NOTE-1` and `NOTE-2`, edited to 600 bytes, pass. At 601, each is refused `E-SHAPE-BYTES`
   naming 400, 600 and 601. So it is once its file was moved with its bytes unchanged and `tessr sync` recorded the move.
   So it is for `NOTE-1` deleted in one commit and put back, edited, in a later one.
-- **Old by the text it was adopted with.** `loose.md`, adopted as it was and then edited, passes at 600 and is refused
-  at 601 naming 600. So is the exact copy of `NOTE-1`.
-- **Everything else is new.** Refused as new: `loose.md` edited before its adoption; `NOTE-1` given the number 9 in one
-  commit and edited in the next; a new document of 401 bytes at `a.md`, once `NOTE-2` moved to `z.md`. Each of the first
-  two passes once its text is put back as it was.
+- **Old by a recorded text.** `loose.md` moved to `m.md`, adopted there as it was, then edited, passes at
+  600 and is refused at 601 naming 600. So are `NOTE-9` and the exact copy of `NOTE-1`, and a copy committed with
+  `\r\n` line endings.
+- **Old by its place.** `loose.md`, edited where it stands and then adopted, passes at 600 and is
+  refused at 601 naming 600.
+- **Everything else is new.** Refused as new: `loose.md` moved to `m.md` and edited, then adopted; `NOTE-1`'s document put
+  back as `NOTE-9.md` with a heading that states 9; a new document of 401 bytes at `a.md`, once `NOTE-2` moved to `z.md`.
+  Each of the first two passes once its text is put back as it was.
+- **In a draft.** On a branch that drafts, each of the two clauses on `loose.md` at its place and at `m.md` gives before
+  the validation, under the Provisional id, the findings it gives after it. The edited one at `m.md` makes `tessr draft
+  stop --plan` refuse `E-DRAFT-FINDINGS`. With its text put back, the plan prints. Once it is validated, an edit to 600
+  bytes passes. A draft that `tessr mint` wrote, of 401 bytes, is refused at 400.
+- **The baseline moved.** From the tree where `m.md` is refused, a commit that removes the shape and the next one that
+  declares it again are each landed with no finding of the shape. `m.md` is then old at the size it has there.
 - **What it lets pass.** Another text of 600 bytes written over the file of `NOTE-1` passes, and one of 601 is refused
   naming 600.
 - **Rows.** On a heading-row Registry and on a table-row one, each row at P over the caps: a row moved in its file
@@ -15394,30 +15375,46 @@ keeps every heading's own text as the baseline held it or within 100 bytes.
 - **A branch and what it lands.** A branch that deletes `NOTE-1`, puts it back edited in its next commit and moves
   `NOTE-2` has, in `tessr check --tree staged`, the findings by code and location that `tessr check --tree default`
   gives once the branch has landed: by a merge, by a squash and by a rebase.
-- **It fails on the code before it**: there `loose.md`, adopted unchanged, is refused.
+- **It fails on the code before it**: there `loose.md` moved to `m.md` and adopted unchanged is refused.
 
-## AC-draft-26e73e-3 — An Entry whose file states no number is found at the baseline by the Ledger as it stood there, which each clone reads from the same dates
+## AC-draft-26e73e-3 — An Entry whose file states no number is found at the baseline by the texts its Ledger recorded, then by the oldest place, and by no date
 
-Decided, not built: the Ledger as it stood at the baseline, proved by the tests of this criterion.
+Decided, not built: the texts and the places at the baseline, proved by the tests of this criterion.
 
-In the directory registry `notes`, `NOTE-1` is adopted at `a.md`, edited in the next commit, then moved to `b.md`, a
-move that `tessr sync` records. The next commit, P, changes no document. Commit B, after it, declares the shape of
-AC-draft-26e73e-2, so P is the baseline. After B, `b.md` is moved to `c.md` and recorded, then a new document of 401
-bytes at `b.md` is adopted as `NOTE-2`. `NOTE-1` holds 600 bytes at P.
+In the directory registry `notes`, `NOTE-1` is adopted at `a.md`, then moved to `b.md`, a move that `tessr sync` records,
+then edited. The next commit, P, changes no document. Commit B, after it, declares the shape of AC-draft-26e73e-2, so P
+is the baseline. After B, `b.md` is moved to `c.md` and recorded, then a new document of 401 bytes at `b.md` is adopted
+as `NOTE-2`. `NOTE-1` holds 600 bytes at P, and no text the Ledger recorded for it before P stands there. "Old at 600"
+means that an Entry passes at 600 bytes and is refused at 601 naming 600. "New" means refused at 401, naming 400 and no
+size at the baseline, and passing with its text put back.
 
-- **The place it had at the baseline answers.** `NOTE-1`, edited to 600 bytes at `c.md`, passes, and at 601 it is
-  refused naming 600. `NOTE-2` is refused at 400, naming no size at the baseline.
-- **A date that goes back.** With one more Ledger commit after the move to `c.md`, written by a clone whose Default
-  branch is still at P, the findings are the same.
-- **A commit with no date.** They are the same with the `read` of each commit older than the move to `c.md` removed, as
-  a Ledger begun by an older build holds none, and with one undated commit added at its head. With no `read` at all, the
-  recorded place is the last one: `NOTE-1` unchanged at `c.md` passes, and edited it is refused at 400, naming no size
-  at the baseline.
-- **A Default branch rewritten** from P on, each commit's tree unchanged, leaves ids that are not on it: `NOTE-1`
-  unchanged at `c.md` passes, and no command fails.
-- **A Ledger begun after the baseline** holds no place at it. In a second repository, no command wrote a Ledger before B
-  landed: `NOTE-1`, then adopted at `b.md` as P holds it, and edited to 600 bytes, passes.
+- **By its place.** `NOTE-1` is old at 600. `NOTE-2` is new.
+- **By its text.** With the edit made before the move to `b.md`, `NOTE-1` is old at 600, also when that move was recorded
+  by no commit before B landed.
+- **A name that another document had.** `loose.md`, of 500 bytes and no number, stands at P. After B it is deleted, and
+  the next commit moves `b.md` to `loose.md`. `NOTE-1` is old at 600 on the branch that makes the move, once it has
+  landed, and once `tessr sync` has recorded it.
+- **A place used twice before the baseline.** Before P, once the move to `b.md` is recorded, a second document is adopted
+  at `a.md` as `NOTE-3`, then edited to 500 bytes. With `NOTE-1` unchanged since its move, `NOTE-1` is old at 600 and
+  `NOTE-3` at 500. With `NOTE-1` edited too, `NOTE-3` is new, also once moved, and `NOTE-1` is held to 500, on a branch
+  and once landed.
+- **A text recorded long ago.** With the edit made before the move to `b.md`, the first text put back after it, and the
+  file moved before P to `d.md`, a move not recorded, `NOTE-1` is old at the size it has at P.
+- **Two files that state one number.** With `NOTE-1-x.md` and `NOTE-1-y.md` beside `b.md` at P, `NOTE-1` is old at 600.
+- **A file name that states another number.** With `NOTE-1` at P in `NOTE-80.md`, a move recorded, and moved to `c.md`
+  after B, `NOTE-1` is old at 600, whether the Ledger granted 80 since or not.
+- **The storage moved.** With the Registry's storage moved to another folder after B, every file with it, `NOTE-1` is old
+  at 600.
+- **A reset that joins two histories.** After one that keeps `NOTE-1`, it is old at 600, whichever parent the reset's
+  commit names first, where one parent alone recorded `b.md`. After one that releases its number, its document adopted
+  again as P holds it is old at 600. Edited between the reset and its adoption at `c.md`, it is new.
+- **Neither text nor place.** With a move from `a.md` to `b.md` before P and one to `c.md` after B, and no record between
+  them, `NOTE-1` is new.
+- **The order of the commits.** Of two places that two parents of a reset record at one distance from the start, the one
+  whose commit id sorts first is the older. A commit that is no Ledger commit, put between two of them, changes nothing.
+- **A Default branch rewritten** from P on, each commit's tree unchanged: `NOTE-1` is old at 600, and no command fails.
+- **A Ledger begun after the baseline.** In a second repository, no command wrote a Ledger before B landed: `NOTE-1`,
+  then adopted at `b.md` as P holds it, is old at 600.
 - **One answer.** A full clone, a clone whose history ends at the Horizon, a clone whose Derived index was deleted, and
-  one whose Ledger objects came in one fetch print the same bytes for `tessr check --tree default --json`. So it is on
-  the same history with its move to `b.md` recorded by no Ledger commit before B, and the Horizon after that move: each
-  clone refuses `NOTE-1`, edited to 600 bytes, at 400. With the Horizon before the move, each passes it.
+  one whose Ledger objects came in one fetch print the same bytes for `tessr check --tree default --json`.
+- **What is read.** With every Entry within the shape or unchanged since P, `check` reads no Ledger commit but the head.
