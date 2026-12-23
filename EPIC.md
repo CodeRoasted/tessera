@@ -26,8 +26,8 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 |---|---|---|---|---|---|
 | `binding` (ninth, added) | the promise: descent, then evidence; stops 5 of 11,199 real edits, 4 rightly; evidence, not a contract | 4 points block | | | |
 | `first-minute` | yes, choose or no, three bars, each printed | settled | 143, 129 red | building | will use the holdout |
-| `given-number` | the Ledger alone holds, a landing is recorded by a job | settled, two rounds | 127, 125 red | building | |
-| `address-citation` | declared URL templates, a link edge | settled | written, report due | | |
+| `given-number` | the Ledger alone holds; a maintainer runs `tessr sync` after the merge (owner, answer 3) | settled, two rounds | 127, being brought to answer 3 | building | |
+| `address-citation` | declared URL templates, a link edge | settled | 105, 103 red | building | |
 | `several-folders` | `**/` in the template; must wait for `binding` | settled | 71, 67 red | building | |
 | `row-number` | four repairs for all rows; then the key `rows.key = "number"`, resting on `given-number` | settled | 93, 79 red | repairs building | |
 | `spelling` | the ruled forms are built, space first; the dash is left to the owner, its designer advises no | settled | 99, 98 red | building | |
