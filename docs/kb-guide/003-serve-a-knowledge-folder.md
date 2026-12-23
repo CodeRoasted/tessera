@@ -46,7 +46,8 @@ tessr system engine stop --kb kb
 `--kb` names the folder from any directory, a clone included. A refusal of the folder ends its `next:` line with this
 command, the folder's absolute path in place of `kb`.
 
-Revoking a key therefore means redeploying: replace the trust file, then stop the engine or start the agent anew.
+Revoking a key therefore means redeploying: replace the trust file, then stop the engine. An agent started
+anew reaches the engine that runs, which still trusts the old key.
 
 ## 2. One part, or several
 

@@ -205,7 +205,8 @@ Before any number is allocated, it refuses two things:
 - with `E-MINT-EXISTS`, a new Locator that equals a tracked path under full case folding and NFC, and a file, tracked
   or not, that already sits at the path of the number the mint expects.
 
-Two refusals come after the number is allocated. The number then stays owned, and is never reused (UG-17.2):
+Two refusals come after the number is allocated. The number then stays owned, and is never reused, unless the Horizon
+moves past it (UG-17.2):
 
 - the title passes for the Registry's first number, `counter_start`, but a longer number pushes a path component past
   255 bytes: `E-MINT-TITLE`. No file holds the Entry, and `tessr retire` closes it (UG-9.4);
