@@ -12278,8 +12278,8 @@ of a foreign scope:
 - a query whose hit is `ADR-2` reaches `ADR-5` through the link under `--follow citers`;
 - a query whose hit is `ADR-6` follows no Citation of a name, and one whose hit is `ADR-7` follows no foreign
   Citation; the same Citation written local is followed;
-- a followed part holds a hit's fields less `n` and `matched`, with the declared fields of its own Registry, and no
-  filter of the query is applied to it;
+- a followed part holds a hit's fields less `n`, `matched` and `missing`, with the declared fields of its own Registry,
+  and no filter of the query is applied to it;
 - a part that is already a hit is not in `followed`, and `follow.already_hits` counts it; a part reached from two
   hits stands once, with both ways in `reached`;
 - with 3 hits that each cite 10 parts and `--max-results 12`, `followed` holds 4 parts of each hit, one of each
@@ -15286,8 +15286,6 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
 
 Decided, not built: the reading and the matching of words (ADR-36.2.3).
 
-**Status:** postponed
-
 - **The words read.** On the find fixture of AC-496, the row of stage 4 of `tessr find adr --json <text>` holds in
   `per_word` exactly these words, in any order:
 
@@ -15304,32 +15302,38 @@ Decided, not built: the reading and the matching of words (ADR-36.2.3).
 
 - **One text.** `tessr find adr read cache`, `tessr find adr "read cache"`, `tessr find adr "read" "cache?"`, and the
   MCP door's `words` given as `"read cache"`, `["read", "cache"]` and `["read cache"]`, answer the same hits in the same
-  order, and so does a no-break space between the two. `tessr find adr '"read cache"'` asks for the phrase.
+  order, and so does a no-break space between the two.
+- **The shell's quotes make no phrase.** Of a passage that holds `the cache is read` and one that holds `a read cache`,
+  `tessr find adr "read cache"` answers both, and `tessr find adr '"read cache"'` the second alone.
 - **Case.** `cache`, `Cache` and `CACHE` give the same hits in the same order, and so do a phrase's spellings. `État`
   does not match `état`, nor `etat` `état`: ASCII letters alone lose their case, and an accent is never dropped. A
   pattern of `--regex` that holds an upper-case letter stays exact, as AC-503 states.
+- **Never inside a word.** Of a passage that holds `the signs` and one that holds `the design`, `tessr find adr sign`
+  answers the first alone.
 - **Where a word matches.** The test plants one passage for each text, and gets the passages of the middle column and
   none of the last:
 
   | Word | Holds it | Does not |
   |---|---|---|
-  | `sign` | `signs`, `Signing`, `re-sign`, `max_sign` | `design`, `9sign`, `maxSign` |
+  | `sign` | `Signing`, `re-sign`, `max_sign`, `—sign`, `→sign`, `2×sign`, `使用sign` | `9sign`, `maxSign`, `désign`, `бsign`, `ệsign` |
   | `ADR-3` | `ADR-3`, `adr-3.2`, `(ADR-3)` | `ADR-30`, `XADR-3`, `ADR-003` |
   | `10` | `10 ms`, `10.5`, `-10` | `100`, `210`, `v10` |
-  | `état` | `état`, `états`, `l'état` | `etat`, `État` |
+  | `état` | `état`, `états`, `l'état` | `etat`, `État`, `rétat` |
+  | `索引` | `索引`, `重建索引` | `索 引` |
   | `"read cache"` | `Read cache`, `read` and `cache` on two lines, `read caches` | `bread cache`, `read the cache` |
 
-- **Refused before any Entry is read**, `E-FIND-QUERY`, exit 1: a text that holds no word, as `?`, `a`, an empty operand
-  or `'""'`, its `next:` saying to write a word of two characters or more, or a phrase between double quotes; a text of
-  65 different words, its `next:` saying that a query reads at most 64 and to ask with one sentence of it; and a text
-  that is not UTF-8. A text of 64 different words, one of them written 100 times, is answered. `words` absent, `""` or
-  `[]` is a query with no word.
+- **Refused before any Entry is read**, `E-FIND-QUERY`, exit 1:
+  - a text that holds no word, as `?`, `a`, `'""'` or an empty operand: its `next:` says to write a word other than a
+    single letter, or a phrase between double quotes;
+  - a text of 65 different words: its `next:` says that a query reads at most 64, and to ask with one sentence of it. A
+    text of 64 different words, one of them written 100 times, is answered;
+  - a text that is not UTF-8.
+
+When this criterion is built, it replaces what AC-503 says of the case of a word.
 
 ## AC-draft-5a42b7-2 — find returns the passages that hold any word of the query, those that hold every word first, then by the rarity of the words held and the length of the passage
 
 Decided, not built: the order of ADR-36.2.7.
-
-**Status:** postponed
 
 The test holds an order of its own, written from ADR-36.2.3 and ADR-36.2.7 with no import of `tessr`. It reads the
 passages from the fixture's files.
@@ -15337,10 +15341,12 @@ passages from the fixture's files.
 - **The order.** On the find fixture of AC-496 and on this repository, for 200 queries of 1 to 20 words drawn from their
   texts, the seed printed, the hits of every page are those of the test's order, less those that the cap of 3 an Entry
   holds back. Two clones at one coordinate print the same bytes.
-- **By hand.** In a tree of 64 passages, where `alpha` stands in 2, `beta` in 32, `gamma` in 33 and `delta` in 64, their
-  weights are 6, 2, 1 and 1. For the query `alpha beta gamma delta zebra`, where nothing holds `zebra`, a passage of 20
-  bytes that holds `alpha`, `gamma` and `delta` stands before one of 120 bytes that holds `alpha`, `beta` and `delta`:
-  8² × (256 + 120) is greater than 9² × (256 + 20).
+- **By hand.** In a tree of 64 passages, `alpha` stands in 3, `beta` in 32, `gamma` in 33 and `delta` in all 64, so
+  their weights are 5, 2, 1 and 1. The query is `alpha beta gamma delta`, and no passage holds the four.
+  - **Telling words before the count of words.** Of two passages of 100 bytes, one that holds `alpha` and `delta` stands
+    before one that holds `beta`, `gamma` and `delta`: 6² is greater than 4².
+  - **The shorter passage.** One of 20 bytes that holds `alpha`, `gamma` and `delta` stands before one of 120 bytes that
+    holds `alpha`, `beta` and `delta`: 7² × (256 + 120) is greater than 8² × (256 + 20).
 - **Every word first.** A passage that holds every word stands before each one that lacks a word, whatever their lengths
   and the rarity of their words. With a word that no passage of the tree holds added to the query, the hits stand by
   their worth alone.
@@ -15350,26 +15356,28 @@ passages from the fixture's files.
   lists first comes first; in one Registry the lower number; in one Entry the earlier lines.
 - **A filter removes hits and reorders none.** AC-502's clause on filters holds, for a query of which no passage holds
   every word too: the weights and the test for every word are those of the query without the filter.
-- **`--all`** keeps the passages that hold every word, in the same order. With `--order address`, with or without
-  `--all`, the hits are the same in Address order. With no word, `--all` is refused `E-FIND-QUERY`. `--any` is no
-  option of the command and no property of the MCP tool.
+- **Any word, unless `--all` is asked.** Of a passage that holds `cache` alone and one that holds `cache` and `ledger`,
+  `tessr find adr cache ledger` answers both, the second first, and `tessr find adr --all cache ledger` the second
+  alone.
+- **`--all`** keeps the order. With `--order address`, with or without `--all`, the hits are the same in Address order.
+  With no word, `--all` is refused `E-FIND-QUERY`. `--any` is no option of the command and no property of the MCP tool.
 - **Paging.** At one coordinate, pages of 1, 5 and 12 hits read on by `next_offset` give the same list, each hit once.
 - **The cap of an Entry.** Its Truncation record counts in `left_out` every passage held back. Its `next` is `null`
-  unless one of them holds every word. It then names the first such Entry's query with `--n <number> --order address`,
-  and with `--all` where the query has several words. The text output prints a `next:` line only for a `next` that is
-  not `null`.
+  unless one of them holds every word. Of those that do, the first in rank order gives the `next`: the query on that
+  passage's Registry, named by its key in place of `--every-registry`, with `--n <the number of its Entry> --order
+  address`, and with `--all` where the query has several words. The test plants two such entries in two registries, the
+  better ranked in the Registry that `kinds` lists second, and gets that one. The text output prints a `next:` line only
+  for a `next` that is not `null`.
 - **A cut hit** shows the line on which words of the greatest summed weight begin, the first of those lines, with whole
   lines around it: in a passage of 3 000 bytes whose first line holds `the` and whose last holds `the` and `alpha`, the
   query `the alpha` shows the last line.
 
-When this criterion is built, it replaces AC-502's clause on the order of words, AC-504's on the `next` of the cap and
-what AC-503 says of a word.
+When this criterion is built, it replaces AC-502's clause on the order of words, and AC-504's clauses on the `next` of
+the cap and on the line that a cut passage holds.
 
-## AC-draft-5a42b7-3 — Each hit of find names the words it holds and those it lacks, and the answer says when no passage holds every word
+## AC-draft-5a42b7-3 — Each hit of find names the words it holds and those it lacks, and the answer says when no passage searched holds every word
 
 Decided, not built: the marks of a partial match (ADR-36.2.6).
-
-**Status:** postponed
 
 On the find fixture of AC-496, with passages that hold two of the words `cache`, `ledger` and `zebra`, one of them or
 none, and no text that holds `zebra`:
@@ -15378,23 +15386,30 @@ none, and no text that holds `zebra`:
   lacks, in the query's order, each word in one of the two. The test finds each word of `matched` in the lines of the
   passage by the rule of AC-draft-5a42b7-1, and none of `missing`.
 - **In the text output**, a hit of a query of two words or more ends its line with ` · holds all 3 words` or ` · holds 2
-  of 3, without zebra`, the words it lacks separated by a comma and a space. A phrase that holds white space is written
-  between double quotes. A hit of a query of one word ends its line as before.
+  of 3, without zebra`, the words it lacks separated by a comma and a space. A hit of a query of one word ends its line
+  as before.
 - **The row of stage 4** holds `any_word`, `every_word` and `per_word`: the passages the filters keep that hold a word,
   every word, and each word. `passages` is `any_word`, or `every_word` with `--all`. The text output prints `any word
-  9, every word 0; cache 7, ledger 4, zebra 0`. The row's `filter` is the words as read, a phrase that holds white space
-  between double quotes, then ` --all` where it is asked.
-- **`partial`** stands in the answer when words are asked and no passage the filters keep holds every one, and in no
-  other answer: `{"words": 3, "best": 2, "held_by_none": ["zebra"]}`, the count of words read, the most that one passage
-  holds, and the words that no passage holds. The text output prints it between the rows and the first hit, in one of
+  9, every word 0; cache 7, ledger 4, zebra 0`. The row's `filter` is the words as read, then ` --all` where it is
+  asked.
+- **A phrase is written between double quotes** wherever the text output, a `filter` or a `next` names it. In JSON,
+  `matched`, `missing`, `per_word` and `held_by_none` hold it without them. For the query `"C++" cache "read cache"`,
+  the text of the `filter`, asked again, reads the same three words, and so does each `next`, run by a shell as printed.
+- **`partial`** speaks of the passages searched: those of the Registry named, or of every Registry, that the filters of
+  stages 1 to 3 keep. It stands in the answer when words are asked and none of these holds every one, and in no other
+  answer: `{"words": 3, "best": 2, "held_by_none": ["zebra"]}`, the count of words read, the most that one of them
+  holds, and the words that none of them holds. The text output prints it between the rows and the first hit, in one of
   three forms:
-  - `no passage holds all 3 words: the best holds 2; held by none: zebra`, the last part left out when every word is
-    held somewhere;
-  - `no passage holds any of the 2 words: zebra, quagga`, with 0 hits;
-  - `no passage holds zebra`, for a query of one word, with 0 hits.
+  - `none of the passages searched holds all 3 words: the best holds 2; held by none: zebra`, the last part left out
+    when each word is held by one;
+  - `none of the passages searched holds any of the 2 words: zebra, quagga`, with 0 hits;
+  - `none of the passages searched holds zebra`, for a query of one word, with 0 hits.
+- **A word held elsewhere.** With `quill` in a passage of `rulings` and in none of `adr`, `tessr find adr cache quill`
+  has `quill` in `held_by_none`, and `tessr find --every-registry cache quill` does not. So it is with a word that
+  stands only outside a `--section`, and with a filter that keeps no passage, whose `best` is 0.
 - **One word at best.** `tessr find adr ledger zebra` answers the passages that hold `ledger`, exit 0, with `"best": 1`.
-- **`next`** stands only with `--all`, when no passage holds every word and one holds a word: it names the query without
-  `--all`.
+- **`next`** stands only with `--all`, when none of the passages searched holds every word and one holds a word: it
+  names the query without `--all`.
 - **With `--plan`**, the rows are those of the same query, and neither `partial` nor `next` stands.
 - **A query with no word**, by filters alone or by `--regex`, has none of `missing`, `partial` and `every_word`, and its
   answer is the same bytes as before the build of this criterion.
@@ -15405,29 +15420,34 @@ When this criterion is built, it replaces AC-498's clause on an answer of 0 hits
 
 Decided, not built: the ranked search through the MCP door and over an import (ADR-36.2.10).
 
-**Status:** postponed
-
 - **The door.** For each query of AC-draft-5a42b7-1, AC-draft-5a42b7-2 and AC-draft-5a42b7-3, the MCP door's `find`
   answers what `tessr find --json` prints, its own bounds aside. The property `all` stands in the schema in the place of
-  `any`. The description holds, in this order: that a passage that holds every word comes first, then by the rarity of
-  the words held and the length of the passage, and that each hit names the words it lacks; `all`; that a word matches
-  where a word of the text begins, so that it is best written as its stem; and that double quotes hold a phrase.
+  `any`, and the schema of `words` says that double quotes hold a phrase. The description holds, in this order: that a
+  passage that holds every word comes first, then by the rarity of the words held and the length of the passage, and
+  that each hit names the words it lacks; `all`; that a word matches where a word of the text begins, so that it is best
+  written as its stem; and that double quotes hold a phrase.
+- **No word asked, and a text with no word.** On the door, `words` absent, `""` or `[]` is a query with no word, as the
+  command's with no operand: a client may send an empty string for each input it does not use. `[""]`, `"?"` and `["?"]`
+  are refused `E-FIND-QUERY`, as the command refuses an empty operand and `?`.
 - **An apostrophe refuses nothing**: `words` given as `what doesn't the hint say` is answered.
 - **An import of a view that shows everything** gives the clone's answers to the same queries, in the clone's order,
   fields that AC-333 lists aside. A document with CR LF line ends keeps its place, since a passage's length is counted
   on the text as it is served.
 - **A view that withholds**: the count of passages, each word's count and each length are those of the text the file
   serves. A word that stands only in withheld text is in `held_by_none`, and the answer is the same bytes as for a word
-  that nobody wrote, once the two are swapped.
+  that nobody wrote, once the two are swapped. Over the file of AC-332 and over that of AC-569, `find` of `adr` with the
+  words `secret plan` answers one hit, the passage of `ADR-1.1` that says `the plan`, with `secret` in `held_by_none`.
+  With `all` it answers no hit. Both times its stages count the shown entries alone.
 - **A merged file.** Each hit's weights are counted over its own part, so the hits of one part stand as the part's file
-  alone gives them. `partial` is about all the parts: `best` is the greatest of theirs, and `held_by_none` the words
-  that none holds. A tie between two parts goes to the part `kinds` lists first.
+  alone gives them. With no Registry named, `partial` is about all the parts: `best` is the greatest of theirs, and
+  `held_by_none` the words that none holds. A tie between two parts goes to the part `kinds` lists first.
+
+When this criterion is built, it replaces AC-496's clause that the description says a word matches as a substring,
+AC-507's `any` among the schema's properties, and the clauses of AC-332 and AC-569 on the words `secret plan`.
 
 ## AC-draft-5a42b7-5 — What find keeps in memory to rank belongs to one kept state, and its answers are compared with a reference of the same rule
 
 Decided, not built: the tables of the ranked search (ADR-36.2.12).
-
-**Status:** postponed
 
 - **No weight outlives its state.** In a clone whose engine keeps a state, two passages stand in one order for the query
   `alpha beta`. A save of a third document adds `alpha` to passages of its own, so that the two change places. The next
@@ -15438,25 +15458,24 @@ Decided, not built: the tables of the ranked search (ADR-36.2.12).
   weights of their own tree, and the next question over the working tree by its own.
 - **Bounded.** 2 000 queries of ten words, each different, leave the engine within the memory AC-604 allows,
   and `find` writes no file but lines of the engine's log.
-- **The times** are those of AC-606, for the same rows and with the same bounds.
 - **The reference.** An answer to a query with words is compared with one of the same rule: the test's own order of
   AC-draft-5a42b7-2, then the same build with `TESSR_NATIVE=0` and `TESSR_KEPT_STATE_BYTES=0`. An answer recorded from a
   build that wants every word in one passage judges only the queries with no word, which stay the same bytes, and one
   relation: for a query of lower-case words of ASCII letters, two letters or more each, the passages that `--all --order
-  address` keeps are those the recorded answer to the same query in Address order kept, less each one where some word
-  stands only inside a longer word.
+  address` keeps are those the recorded answer to the same query in Address order kept, less each one where some word of
+  the query nowhere begins a word, by the rule of AC-draft-5a42b7-1. So `sign` still keeps a passage that holds
+  `signing`, and no longer one that holds `design` alone.
 
 ## AC-draft-5a42b7-6 — Asked the heading of a user case, find shows a section that answers it for at least one heading in three
 
 Decided, not built: the user cases as a standing test of the ranked search.
 
-**Status:** postponed
-
-The questions are the headings of the sections of the `cases` registry, on this repository, that hold a link to an
-Entry of another Registry, less their numbers. The answer to a question is any node such a link of its section lands on,
-or a node under it.
+The questions are the headings of the sections of the `cases` registry, on this repository, that hold a markdown link
+to a node of another Registry, less their numbers. A bare id or a declared name is no such link. The answer to a
+question is any node such a link of its section lands on, or a node under it.
 
 - Each question is asked as `tessr find --every-registry <heading> --max-results 100`. The first 12 hits of another
   Registry than `cases` are read. For at least one question in three, one of them is an answer.
 - The test prints the count, and each question whose first 12 hits hold no answer.
-- The test fails on the same questions asked with `--all`.
+- Asked with `--all`, fewer than one question in three has an answer there: the test tells a search that ranks partial
+  matches from one that wants every word.

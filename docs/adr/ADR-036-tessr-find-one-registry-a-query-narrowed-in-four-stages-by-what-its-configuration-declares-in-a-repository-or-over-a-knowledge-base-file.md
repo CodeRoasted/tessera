@@ -31,10 +31,10 @@ prototype of the read below. What they support is in section 2.1, and it is less
 
 ## 2. Decision
 
-Decided (RUL-198). Built in a clone: the read of sections 2.2 to 2.8, at the command line and through the MCP door.
-Not built: `find` over an imported Knowledge base (section 2.10) and `--follow`; and the ranked search, which is what
-this section says of the words of a query, of `--all`, of the order in rank, of the marks of a partial match and of
-section 2.12 (AC-draft-5a42b7-1 to AC-draft-5a42b7-6).
+Decided (RUL-198). Built, in a clone and over an imported Knowledge base: the read of sections 2.2 to 2.8, at the
+command line and through the MCP door. Not built: `--follow`; and the ranked search, which is what this section says of
+the words of a query, of `--all`, of the order in rank, of the marks of a partial match and of section 2.12
+(AC-draft-5a42b7-1 to AC-draft-5a42b7-6).
 
 ### 2.1. What `find` is, and what it claims
 
@@ -101,7 +101,9 @@ section 2.12 (AC-draft-5a42b7-1 to AC-draft-5a42b7-6).
   and to the MCP door, over a clone and over an imported Knowledge base alike (section 2.10). It carries a Coordinate stamp, writes
   no file, no Ledger and no ref, and never fetches.
 - **What it claims** (RUL-198):
-  - read under the same reporting rules, `find` is as accurate as grep, and no more accurate;
+  - read under the same reporting rules, `find` is as accurate as grep, and no more accurate. This was measured with a
+    search that wanted every word and found it anywhere in the text. For the ranked search the claim waits for the
+    measurement of section 4;
   - it works on any repository Tessera reads, and on a Knowledge base file with no repository behind it;
   - it filters by what the configuration declares, and by nothing else.
 
@@ -219,12 +221,17 @@ name      = a field the Registry's shape declares, spelled as declared | state |
 
   No list of common words is read: a word that most passages hold weighs little (section 2.7). A query reads at most 64
   words, so that a pasted page is refused and not searched.
-- **How a word matches.** The case of ASCII letters is ignored, always. A word that starts with an ASCII letter or digit
-  matches where a word of the text begins with it: no ASCII letter or digit stands just before. One that starts with
-  another character matches anywhere, since some scripts write no space between words. Where a word ends with a digit,
-  no digit follows. A run of white space in a phrase matches any run in the passage. So `sign` finds `signing` and not
-  `design`, and `ADR-3` finds `ADR-3.2` and not `ADR-30`. An id is a word like another. All other bytes are compared as
-  they are: an accent counts, and `É` is not `é`.
+- **How a word matches.** The case of ASCII letters is ignored, always. All other bytes are compared as they are: an
+  accent counts, and `É` is not `é`. An id is a word like another.
+  - **A word that starts with a letter is found where a word of the text begins**: no letter stands just before it. So
+    `sign` finds `signing`, and neither `design` nor `désign`. A letter, in this rule, is an ASCII letter or digit, or a
+    character from U+00C0 to U+058F or from U+1E00 to U+1FFF, `×` and `÷` aside. Those two ranges hold the Latin,
+    Greek, Cyrillic and Armenian alphabets with their accents, and spare the engine a Unicode table (section 2.7).
+  - **A word that starts with another character is found anywhere.** Some scripts write no space between words, and
+    Hebrew and Arabic join an article to its word. A dash, a quotation mark, an arrow or a Chinese character before a
+    word therefore ends nothing and hides nothing: `sign` is found in `—sign` and in `使用sign`.
+  - **Where a word ends with a digit, no digit follows**: `ADR-3` finds `ADR-3.2` and not `ADR-30`.
+  - **A run of white space in a phrase** matches any run in the passage.
 - **`--regex`** takes one pattern, and a passage matches when one of its lines does. Words and `--regex` together are
   refused.
 - **With no content stage, a hit is a part**, shown with its opening passage. `--list` prints no text.
@@ -336,15 +343,21 @@ One definition serves `--title`, `--heading`, `--regex` and the operators `~` an
   - `section` is the chain of titles from the Entry down to the part, and `path` and `lines` are the passage's file
     and lines;
   - `matched` lists the query's words the passage holds and `missing` those it lacks, and `cut` is true where the
-    text was cut. The text form says it on the hit's own line: `holds 2 of 3, without zebra`.
-- **`partial`** stands where words are asked and no passage that the filters keep holds every one (AC-draft-5a42b7-3).
-  It gives the count of words read, the most that one passage holds, and the words that no passage holds. The text form
-  prints it before the first hit. So a reader learns that the match is partial before reading a hit, and which word was
-  found nowhere. Where the best passage holds one word, the answer is the same, with `best` at 1: the rarest word asked
-  is often the one that decides, and an empty answer would hide it.
+    text was cut. The text form says it on the hit's own line: `holds 2 of 3, without zebra`. It writes a phrase
+    between double quotes, and so does every `filter` and every `next`, so that the words printed, asked again, are the
+    words read.
+- **`partial`** stands where words are asked and none of the passages searched holds every one (AC-draft-5a42b7-3). The
+  passages searched are those of the Registry named, or of every Registry, that the filters of stages 1 to 3 keep. It
+  gives the count of words read, the most that one of them holds, and the words that none of them holds. The text form
+  prints it before the first hit, and says `none of the passages searched`. So a reader learns that the match is partial
+  before reading a hit, and which word the search met nowhere.
+  - **It speaks of what was searched, never of the tree.** A word may stand in another Registry, or outside a section
+    asked. An answer that said so would report on text the query left out, and one that said `nowhere` would be false.
+  - Where the best passage holds one word, the answer is the same, with `best` at 1: the rarest word asked is often the
+    one that decides, and an empty answer would hide it.
 - **`declared`** stands in place of `hits` under `--plan`. `follow` and `followed` stand only with `--follow`.
-- **`next`** stands under `--all` alone, where no passage holds every word and one holds a word: it names the query
-  without `--all`.
+- **`next`** stands under `--all` alone, where none of the passages searched holds every word and one holds a word: it
+  names the query without `--all`.
 - **The text form** prints the rows, then each hit on a line of its place, Address, kind, depth, state, field
   values, path and lines, with its text under it. `--json` prints the answer above, as canonical JSON (UG-19.3).
 
@@ -361,8 +374,15 @@ One definition serves `--title`, `--heading`, `--regex` and the operators `~` an
     passages of every declared document of the tree and n those that hold the word. A word that more than half of them
     hold weighs 1. The weight grows by 1 each time the word is about half as common. A word that none holds weighs 0.
   - **Two worths are compared in integers**, by their cross products, so no rounding decides an order.
-  - **What a person can predict**: a passage with every word is on top; a rare word counts more than a common one; of
-    two passages that hold words of the same weight, the shorter stands first; one more word never lowers a passage.
+  - **What a person can predict.**
+    - A passage with every word is on top. Below it, nobody counts words: one rare word can stand before several common
+      ones. At equal length, a word of weight 10 (10² = 100) stands before five words of weights 1, 1, 1, 2 and 2
+      (7² = 49).
+    - **Length weighs heavily.** With the same words, a passage of 100 bytes is worth about five times one of 1 500,
+      (256 + 1 500) / (256 + 100). To stand level, the long one needs words of 2.2 times the weight. 256 keeps a title
+      of a few bytes from winning by its shortness alone.
+    - Of two passages of one length, one that holds all the words of the other and one more stands first. A longer one
+      may stand behind although it holds more.
   - `--order address` puts a word query in Address order. `--order rank` with no word is refused.
 - **A filter removes hits and never reorders them.** A weight counts passages over every declared document of the
   tree, never over the parts a query kept, and a passage holds every word or not whatever the filters. A filter added to
@@ -391,10 +411,11 @@ One definition serves `--title`, `--heading`, `--regex` and the operators `~` an
   - On the MCP door, the door's own bounds stay the outer ones (ADR-12.2).
 - **Every cut is a Truncation record** in `bounds.truncated`, in the form the MCP door gives a list (UGD-6): `field`,
   `total`, `offset`, `returned` and `next_offset`, with `field` `hits`. `--offset <next_offset>` reads the rest. The
-  cap of 3 passages an Entry adds a record of its own, `{"field": "hits", "cap": "entry", "left_out", "next"}`, whose
-  `next` names `--n <number> --order address` for the first Entry of which it held back a passage that holds every
-  word, with `--all` where the query has several words. Where it held back partial matches alone, `next` is `null`: a
-  sentence holds words of most long entries, and reading on through each would be a call for nothing.
+  cap of 3 passages an Entry adds a record of its own, `{"field": "hits", "cap": "entry", "left_out", "next"}`. Of the
+  passages it held back that hold every word, the best ranked gives the `next`: the query on that passage's Registry,
+  with `--n <the number of its Entry> --order address`, and with `--all` where the query has several words. Where the
+  cap held back partial matches alone, `next` is `null`: a sentence holds words of most long entries, and reading on
+  through each would be a call for nothing.
 - **Determinism.** The answer is a function of the tree, the configuration, the Ledger view, the query and the caps.
   It is computed over bytes and integers, with no clock, no hash table's order, no floating point and no Unicode
   table. Two clones at one coordinate print the same bytes.
@@ -454,7 +475,7 @@ the Knowledge graph holds that edge.
   included. `citers` takes the citations of the hit's node, of a part inside it, or of a part that holds it: citing
   an Entry cites each of its sections.
 - **The answer.** The parts reached stand in a list of their own, `followed`, after `hits`. Each carries a hit's
-  fields, with the declared fields of its own Registry, less `n` and `matched`, and one more:
+  fields, with the declared fields of its own Registry, less `n`, `matched` and `missing`, and one more:
   - `reached`: every way the part was reached, in order, each `cited by <the hit's Address>` or `cites <the Address
     the Citation names>`.
 
@@ -484,7 +505,9 @@ the Knowledge graph holds that edge.
   `title`, `section[]`, `heading`, `depth`, `kind[]`, `where[]`, `words`, `regex`, `all`, `follow`, `plan`, `list`,
   `order`, `offset`, `max_results`, and `tree` where the door takes it.
   - `where` takes the command's predicate strings: one grammar and one parser serve both.
-  - `words` is one string, or an array of strings read as one text, by the rule of section 2.3. No shell's rule splits
+  - `words` is one string, or an array of strings read as one text, by the rule of section 2.3. An empty string or an
+    empty array is no word asked, since a client may send one for an input it does not use; `[""]` is a text with no
+    word, refused as the command refuses an empty operand. No shell's rule splits
     it: under one, the apostrophe of `doesn't` is a quote that nothing closes, and the call is refused. In the briefing
     measurements of December 2026, a schema that took an array alone lost 31 calls that the client rejected before
     they reached the tool.
@@ -554,14 +577,16 @@ the Knowledge graph holds that edge.
   second cache, and no check of its own: a rule beside ADR-15's would be one more way to be stale. The editor's warm
   graph is another state (ADR-25.2.10), which `find` never reads.
 - **They count toward the state's bound** (ADR-15.2.6). What is kept of the words asked is the first to go.
-- **An edit changes no table of another passage.** N and each count are read when a query is asked, and a length is the
-  passage's own. A narrow refresh (ADR-15.2.5) therefore replaces the rows of the passages it read again.
+- **An edit of a document changes what the tables hold of that document, and nothing they hold of another.** A passage's
+  place is its Registry's place, its Entry's number and its first byte in the document, so a passage added moves the
+  places of its own document alone. N and each count are read when a query is asked, and a length is the passage's own.
+  A narrow refresh (ADR-15.2.5) therefore writes the rows of one document again.
 - **Where no state is kept**, on another tree than the working tree, and in an engine that keeps none, the tables are
   built for the query and dropped. Over an import they are built from the file, which the engine reads once.
-- **The time asked is ADR-3.2.1's**, 1 ms in the engine and 10 ms for the whole command, a sentence of 18 words
-  included (AC-606). In a trial on 2026-12-22, a `find` over a state in memory with a native search took 0.97 ms in the
-  engine for one word, 1.84 ms for ten and 2.69 ms for that sentence, with an order close to this one. The time for a
-  sentence is therefore a target not yet reached.
+- **The target is ADR-3.2.1's**, 1 ms in the engine and 10 ms for the whole command, a sentence of 18 words included. In
+  a trial on 2026-12-22, a `find` over a state in memory with a native search took 0.97 ms in the engine for one word,
+  1.84 ms for ten and 2.69 ms for that sentence, with an order close to this one. Ten words and a sentence are therefore
+  a target not reached. The criteria of the ranked search hold no time, and AC-606 holds the target.
 
 ## 3. Why
 
@@ -582,11 +607,23 @@ the Knowledge graph holds that edge.
   right section for 15, 9 and 66 of them. With every word wanted, read by the same rules: 14, 0 and 4. The constant 256
   and the square were chosen on these same queries, among neighbours that give nearly the same counts, so the counts say
   which order is better and do not foretell a rate elsewhere.
-- **Every word first, then the worth.** What a query that wants every word returns still stands on top, so a precise
-  query loses nothing.
+- **The weight of the words and the length of the passage, together.** Neither does the work alone. Below the passages
+  that hold every word, the same three sets give:
+
+  | Order | few words, of 48 | questions, of 24 | headings, of 149 |
+  |---|---|---|---|
+  | the count of words, then the worth | 15 | 3 | 28 |
+  | the weight of the words, then the shorter passage | 16 | 4 | 28 |
+  | the square of the count over 256 + L | 16 | 6 | 54 |
+  | the square of the weight over 256 + L, the order decided | 15 | 9 | 66 |
+
+  A passage of 4 000 characters holds most of the common words of any sentence. With no regard to length, the first hits
+  of a sentence are mostly passages of nearly that size, whatever it asks.
+- **Every word first, then the worth.** The passages that hold every word stand on top, so a precise query still opens
+  with them. What it loses is in section 4.1.
 - **A rare word counts more, so no list of common words is needed.** `the` and `does` weigh little in any language and
   any repository, by the count alone.
-- **A word matches where a word begins**, because a hit says which words it holds. Found anywhere, `age` is held by
+- **A word is found where a word begins**, because a hit says which words it holds. Found anywhere, `age` is held by
   `page` and `read` by `thread`, and the answer claims words that are not there. Matched anywhere, the same three sets
   give 12, 7 and 61. What remains is the price of finding `signing` with `sign`: a short word is held by a longer one it
   begins, as `no` by `node`. The tool's description and the guide say so.
@@ -613,9 +650,9 @@ the Knowledge graph holds that edge.
 - **What breaks if the order is wrong.** The right passage stands behind the first 12, and an agent that reads one page
   takes a worse one. The answer still says which words each hit lacks. User cases hold a standing test of it
   (AC-draft-5a42b7-6).
-- **What the ranked search does not find**: a word in the middle of another, as `name` in `rename`, which `--regex`
-  finds; another form of a word, as `stop` for `stops`; the same word with another accent. A sentence in a script
-  without spaces is one word, so its words are asked apart.
+- **What the ranked search finds no better than before**: another form of a word, as `stop` for `stops`; and the same
+  word with another accent, or with an accented capital. A sentence in a script without spaces is one word, so its words
+  are asked apart.
 - **A Registry that declares no field gets little from stage 3.** In this repository the decision records declare none,
   and AC-509 gives the criteria their first, `Status` (ADR-1.2).
 - **`find` is measured again when it is built.** The briefing measurements of December 2026 ran a prototype whose
@@ -624,15 +661,40 @@ the Knowledge graph holds that edge.
 - **The skill that tells an agent to call `find` first is not decided here.** It ships with the build that carries
   the tool, as the pointer-first habit did.
 
+### 4.1. What a user of `find` loses
+
+Beside a search that wants every word in one passage and finds a word anywhere in the text, the ranked search takes
+these away. A command of the last column is typed in a shell, whose single quotes keep the double ones.
+
+| What no longer works | What to do instead |
+|---|---|
+| No answer used to mean that no passage holds all your words. Now you get passages that hold some of them. | Add `--all`, in a script above all. Or read the line `none of the passages searched holds all …`. |
+| `--any` is refused. | Leave it out: it is what `find` does. |
+| Under `--any`, the passage with more of your words came first. Now a short passage with one rare word can come before a long one with three common words. | Read what each hit lacks, or ask for the words that matter alone. |
+| Words between the shell's quotes, `"read cache"`, were searched side by side. Now they are two words, and so are the words of one item of the door's list or between single quotes in the door's text. | Put double quotes in the text: `'"read cache"'` |
+| A piece from the middle of a word: `name` no longer finds `rename`, nor `size` `maxSize`, nor `sign` `désign`. | `--regex name`: one pattern, with no ranking |
+| A piece of a number: `10` no longer finds `100` or `210`, nor `ADR-3` `ADR-30`. | `--regex 10` |
+| A capital letter used to ask for that exact spelling. Now `Ledger` also finds `ledger`. | `--regex Ledger` |
+| Punctuation at the ends of a word: `.tessera` is searched as `tessera`, and `C++` or `?` alone is refused. | `'".tessera"'`, `'"C++"'` |
+| A single letter is not searched, and `don't` is searched as `don`. | `--regex "don't"` |
+| A text of more than 64 different words is refused. | Ask with one sentence of it. |
+| Where an Entry has more than 3 passages, the line that names the command for the rest stands only if one of the rest holds all your words. | `--n <number> --order address` |
+| A long passage is shown around the line richest in your words, and no longer around the first line that holds one. | `tessr brief <address>` shows it whole. |
+
 ## 5. Alternatives rejected
 
 - **A status on every hit, computed from prose**: marker phrases read through a profile of each Registry. Replayed on
   real findings, a status attached to the wrong sentence deleted true ones, and the phrase list was the weakest part
   of the evidence.
-- **The count of the words held as the first rule**, then the weights: easier to say, and worse on a sentence, whose
-  common words outnumber the ones that decide. On the queries of section 3 it finds 15, 3 and 28.
+- **The count of the words held as the first rule**, then the worth: easier to say, and worse on a sentence, where the
+  longest passages hold the most words. On the queries of section 3 it finds 15, 3 and 28.
+- **The weight of the words with no regard to length**: 16, 4 and 28, hardly better than the count. **The count over the
+  length**: 16, 6 and 54, better than either, and behind the two together.
 - **The worth alone, with no rule for a passage that holds every word**: 13, 9 and 72. It is as good on a sentence, and
   it can put a short passage with one word of two above the one that holds both.
+- **ASCII letters alone taken for letters**: `sign` is then found in the middle of `désign`, and the hit says that it
+  holds the word. **Every character outside ASCII taken for a letter**: `sign` is then lost after a dash, an arrow or a
+  Chinese character.
 - **A floor, such as half of the words.** A sentence whose best passage holds 3 words of 9 gets nothing again. With a
   floor of half, the three sets give 15, 5 and 59. The order puts the weak matches last, and a page ends at 12.
 - **A list of common words**: one list a language, and a rule that nobody sees.
@@ -672,7 +734,7 @@ the Knowledge graph holds that edge.
 - AC-511 — The follow option of find adds, after the hits, the parts one Citation away from them, each with how it was reached, under caps of its own
 - AC-draft-5a42b7-1 — find reads the words of a query by one rule, whatever their case and punctuation, and a word matches where a word of the text begins
 - AC-draft-5a42b7-2 — find returns the passages that hold any word of the query, those that hold every word first, then by the rarity of the words held and the length of the passage
-- AC-draft-5a42b7-3 — Each hit of find names the words it holds and those it lacks, and the answer says when no passage holds every word
+- AC-draft-5a42b7-3 — Each hit of find names the words it holds and those it lacks, and the answer says when no passage searched holds every word
 - AC-draft-5a42b7-4 — The command, the MCP door and an imported knowledge base read, rank and mark a query alike
 - AC-draft-5a42b7-5 — What find keeps in memory to rank belongs to one kept state, and its answers are compared with a reference of the same rule
 - AC-draft-5a42b7-6 — Asked the heading of a user case, find shows a section that answers it for at least one heading in three
