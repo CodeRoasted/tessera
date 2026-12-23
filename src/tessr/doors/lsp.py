@@ -47,7 +47,6 @@ import re
 import sys
 import threading
 import time
-import traceback
 from collections import deque
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -57,8 +56,9 @@ from urllib.parse import urlparse
 from urllib.request import url2pathname
 
 from .. import product_version, quantity
-from ..foundation.errors import TesseraError, fail, rendered
+from ..foundation.errors import TesseraError, fail, recorded, rendered
 from ..foundation.gitio import Git
+from ..foundation.logstamp import trace
 from ..foundation.runtime import is_terminal
 from ..foundation.wire import UNANSWERED, build_digest, canonical_json
 from .cli import UNPAINTED, brief_text
@@ -678,7 +678,7 @@ class Server:
                 self._answered(pending.method, pending.params, pending.read_at, answer, answer is CANCELLED_ANSWER)
                 self._exit_if_stale()
         except BaseException:
-            self.log.event(f"error {traceback.format_exc()}", error=True)
+            self.log.event(f"error {trace(sys.exception())}", error=True)
             self.log.end(1, UNEXPECTED)
 
     def _answered(self, method: str, params: dict[str, Any], read_at: float, answer: dict[str, Any],
@@ -888,7 +888,7 @@ class Server:
     def _failure(self, clone: Path, error: ResponseError) -> None:
         """A failure of an engine, or of the client reaching it: recorded, and an `error` event of the clone."""
         self._record(FAILED, error)
-        self.log.event(f"error {clone.as_posix()}: {error.message}", error=True)
+        self.log.event(f"error {clone.as_posix()}: {recorded(error.data)}", error=True)
 
     def _engine_seen(self, clone: Path, client: Client) -> None:
         """The log's `engine` line, when the engine that answered a clone's client is not the one it last named: the
@@ -1487,6 +1487,6 @@ def main() -> int:
         return status
     except Exception:
         failed = log if log is not None else DoorLog(LSP_DOOR, None, None, None, False)
-        failed.event(f"error {traceback.format_exc()}", error=True)
+        failed.event(f"error {trace(sys.exception())}", error=True)
         failed.exited(1, UNEXPECTED)
         return 1

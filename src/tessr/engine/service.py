@@ -54,7 +54,7 @@ from ..documents.markdown import parse as parse_markdown, split_lines
 from ..documents.forms import SAME, DocumentForm, node_table, outline, root_title, supported_pair
 from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
-from ..foundation.environment import Pauses, Unnamed, author_date, caller
+from ..foundation.environment import Pauses, Unnamed, author_date, caller, carried
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, fail, operand,
                                  from_folder, quoted, sent)
 from ..foundation import gitio, wire
@@ -1822,7 +1822,7 @@ class Service:
         until an engine serving this service names its own (`Engine.lost`). `beside`, the engine's first service, whose
         files, Derived index and pauses this one shares: it serves another environment of the same clone, and shares
         nothing else that it remembers (ADR-3.2.2)."""
-        self.git = Git(worktree)
+        self.git = Git(worktree, opened=None if beside is None else Path(beside.runtime.git_dir))
         self.lost: Callable[[], None] = nobody_told
         self.clock = clock
         self.sleep = sleep
@@ -1846,6 +1846,7 @@ class Service:
                 raise trust.unfound(worktree) or fail("E-GIT", str(worktree), "not inside a git working tree", "a git repository",
                                                        "no repository", "run the command inside a clone")
             self.runtime = Runtime(self.git.git_dir())
+            self.git = self.git.opened_at(Path(self.runtime.git_dir))
             self.index = DerivedIndex(self.runtime.dir, cache_bytes=cache_bytes, through=(self.git,))
             self.limit = capacity()
             identity.POOL.size(self.limit.workers)
@@ -1878,6 +1879,10 @@ class Service:
             except TesseraError as refusal:  # root's: the command that needs the store is refused, and says it
                 print(f"tessr engine {os.getpid()}: views not deleted: {refusal.diagnostics[0].found}", file=sys.stderr,
                       flush=True)
+        try:
+            foreign_scopes.forget_failures(git_dir)
+        except TesseraError:  # a link in root's way, which refuses the command that writes there
+            return
 
     default_tree = "worktree"
     """The tree a read names when its request names none."""
@@ -2840,6 +2845,9 @@ class Service:
             held = refusal
         if failed():
             return held
+        if isinstance(held, TesseraError):
+            # Kept with its frames, it would keep the variables of the command that met it (ADR-3.2.2, *Secrets*).
+            held.__traceback__ = held.__context__ = held.__cause__ = None
         with self._hint_lock:
             self._hint_creations.pop(slot, None)
             self._hint_creations[slot] = held
@@ -2923,7 +2931,7 @@ class Service:
                 with self._hint_lock:
                     self._hint_building = False
 
-        threading.Thread(target=run, daemon=True).start()
+        threading.Thread(target=carried(run), daemon=True).start()
 
     def _keep_titles(self, key: str, table: hints.Titles) -> None:
         """`table` kept under `key`, the oldest past `HINT_TABLES` dropped; none kept once the request's reader has
@@ -6341,6 +6349,9 @@ class Service:
         if any(grant.lines for items in grants.values() for grant in items) or consumed:
             paths.add(movesfile.MOVES_FILE)
         tree.rewritable(sorted(paths, key=lambda path: path.encode("utf-8", "surrogateescape")))
+        for path, changes in [*edits.edits.items(), *_citation_edits(stale).items()]:
+            # Computed here and thrown away: a rewrite that cannot be made fails before any number is granted.
+            rewrite((self.worktree / path).read_bytes(), changes)
         paths.update(layout.final_path(grant, number) for key, items in grants.items()
                      for grant, (_, number, _) in zip(items, finals[key])
                      if grant.kind == movesfile.DRAFT and not grant.registry.is_file)

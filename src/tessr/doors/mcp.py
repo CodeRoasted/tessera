@@ -31,15 +31,15 @@ import re
 import sys
 import threading
 import time
-import traceback
 import uuid
 from collections import deque
 from pathlib import Path
 from typing import Any, BinaryIO, Callable, Iterator, NamedTuple
 
 from .. import product_version
-from ..foundation.errors import TesseraError, fail, rendered, sent
+from ..foundation.errors import TesseraError, fail, recorded, rendered, sent
 from ..foundation.lock import exclusive
+from ..foundation.logstamp import trace
 from ..foundation.runtime import BINARY, is_terminal, write_all
 from ..foundation.wire import (BRIEF_LISTS, CLIENT_HEADER, DOOR_HEADER, FIND_KINDS, FIND_ORDERS, MCP_DOOR, build_digest,
                                canonical_json)
@@ -653,7 +653,7 @@ class Server:
     def _error(self, error: Any) -> None:
         """A failure of the engine, or of the client reaching it: an `error` event, in the log and on standard
         error."""
-        self.log.event(f"error {rendered(error)}", error=True)
+        self.log.event(f"error {recorded(error)}", error=True)
 
     def _introduce(self, verdict: str, era: str, info: Any) -> None:
         """The log's `client` line, once a session's first admission is decided: the launch name, `verdict`, the
@@ -903,7 +903,7 @@ def main(client: str | None, kb: str | None = None) -> int:
             found = survey(Path.cwd(), kb)
             call_log = open_call_log(dict(os.environ))
         except TesseraError as exc:
-            log.event(f"error {exc}", error=True)
+            log.event(f"error {recorded(exc.to_json())}", error=True)
             if terminal:
                 log.exited(exc.exit_code, LAUNCH_REFUSED)
                 return exc.exit_code
@@ -923,6 +923,6 @@ def main(client: str | None, kb: str | None = None) -> int:
         return status
     except Exception:
         failed = log if log is not None else DoorLog(MCP_DOOR, None, None, None, False)
-        failed.event(f"error {traceback.format_exc()}", error=True)
+        failed.event(f"error {trace(sys.exception())}", error=True)
         failed.exited(EXIT_REFUSED, "an exception the door did not expect")
         return EXIT_REFUSED

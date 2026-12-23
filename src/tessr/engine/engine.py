@@ -35,10 +35,10 @@ from ..config.config import REGISTRIES_FILE, McpPolicy
 from ..foundation import environment as environments
 from ..foundation import denied, gitio
 from ..foundation.environment import Caller, Environment, caller, serve_callers
-from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, TesseraError, fail, sent
+from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, TesseraError, fail, recorded, sent
 from ..foundation.wire import DEBT_ANSWERS as DECLARE_ANSWERS
 from ..foundation.lock import open_lock, try_lock, unlock
-from ..foundation.logstamp import stamp
+from ..foundation.logstamp import stamp, trace, trace_without_text
 from ..foundation.opened import is_root, read
 from ..foundation.runtime import no_room, no_room_refusal, pid_space, remove, write_private
 from ..foundation.settings import Settings, answer_seconds, engine_settings
@@ -377,6 +377,14 @@ class Engine:
             finally:
                 self.serving = []
                 progress.done()
+                self._ended()
+
+    def _ended(self) -> None:
+        """An operation ended: every request that waits behind it on the queue is told (ADR-3.4), so a client waits for
+        one operation ahead and its own, however many environments mint before it. Run on the worker's thread."""
+        for progress in self.queue.waiting():
+            if progress.pulse is not None:
+                progress.pulse.ended()
 
     def lost(self) -> None:
         """Once an attempt of a Ledger write has lost and the write goes on (ADR-2.2, *The bound*): each request the
@@ -430,6 +438,7 @@ class Engine:
             self.serving = []
             for _, _, progress in group:
                 progress.done()
+            self._ended()
         for (_, future, _), outcome in zip(group, outcomes):
             if isinstance(outcome, BaseException):
                 future.set_exception(outcome)
@@ -449,14 +458,6 @@ class Engine:
         self.threads.append(thread)
         thread.start()
 
-    def _beside(self, asker: Caller | None, job: Callable[[Engine], None]) -> None:
-        try:
-            with _as_asked(asker):
-                job(self)
-        finally:
-            if asker is not None:
-                asker.environment.let_go()
-
     def start(self) -> None:
         """The engine's own threads started: the serial queue's worker, the idle watch and the connection watch."""
         for target in (self.worker, self.idle_watch, self.watch_connections):
@@ -465,10 +466,7 @@ class Engine:
     def beside(self, job: Callable[[Engine], None]) -> None:
         """`job` run on a thread of its own beside the requests, in the environment that asks for it, whose memory stays
         until it ends; joined by `end` like the engine's own threads."""
-        asker = caller()
-        if asker is not None:
-            asker.environment.hold(asker.variables)
-        self._start(lambda: self._beside(asker, job))
+        self._start(environments.carried(lambda: job(self)))
 
     def end(self) -> None:
         """Once `serve`'s loop has returned: every thread the engine started has ended, the watches told to, the worker
@@ -967,6 +965,12 @@ def _session_queued(engine: Engine) -> str | None:
     return remote
 
 
+def _refused_unread(name: str, refused: TesseraError) -> None:
+    """The refusal of a job of the session's whose answer no request reads, on one line of the engine's log."""
+    line = " ".join(part.strip() for part in recorded(refused.diagnostics[0].to_json()).splitlines())
+    print(f"tessr engine {os.getpid()}: the session's {name}: {line}", file=sys.stderr, flush=True)
+
+
 def _cold(engine: Engine, name: str, derive: Callable[[], None]) -> None:
     """One of the session's cold derivations beside its fetch (`Service.cold_scan`, `Service.cold_rows`, ADR-3.2), on
     a thread of its own, whose answer no request reads: a refusal, or the OS refusing a resource (AC-244), is written
@@ -976,8 +980,7 @@ def _cold(engine: Engine, name: str, derive: Callable[[], None]) -> None:
         with gitio.requesting(f"the engine's {name}"):
             gitio.serve(derive)
     except TesseraError as exc:
-        line = " ".join(part.strip() for part in exc.diagnostics[0].render().splitlines())
-        print(f"tessr engine {os.getpid()}: the session's {name}: {line}", file=sys.stderr, flush=True)
+        _refused_unread(name, exc)
     except Exception as exc:
         found = limits.refusal(exc)
         if found is None:
@@ -1019,8 +1022,7 @@ def _session_fetch(engine: Engine, remote: str) -> bool:
     try:
         return engine.service.session_fetch(remote)
     except TesseraError as exc:
-        line = " ".join(part.strip() for part in exc.diagnostics[0].render().splitlines())
-        print(f"tessr engine {os.getpid()}: the session's fetch: {line}", file=sys.stderr, flush=True)
+        _refused_unread("fetch", exc)
         return False
 
 
@@ -1754,6 +1756,13 @@ class _Server(ThreadingHTTPServer):
         super().shutdown_request(request)
         connections.release(record)
 
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        """A failure that no answer tells, met while a connection is served."""
+        failure = sys.exception()
+        if failure is not None:
+            print(f"tessr engine {os.getpid()}: a connection failed:\n{trace(failure)}", end="", file=sys.stderr,
+                  flush=True)
+
     def server_close(self) -> None:
         """The head readers end, every connection whose head is still read closed unanswered, then the listening
         socket."""
@@ -1857,7 +1866,7 @@ def _settings() -> Settings | None:
     try:
         return engine_settings(os.environ)
     except TesseraError as exc:
-        print(" ".join(line.strip() for line in exc.diagnostics[0].render().splitlines()), file=sys.stderr,
+        print(" ".join(line.strip() for line in recorded(exc.diagnostics[0].to_json()).splitlines()), file=sys.stderr,
               flush=True)
         return None
 
@@ -1995,6 +2004,7 @@ def main() -> int:
     parser.add_argument("--session", action="store_true",
                         help="started by a session's start: queue its fetch once the engine serves (ADR-22.2.5)")
     args = parser.parse_args()
+    trace_without_text()
     log = _ServingLog()
     gitio.report_late_readers(LateReaders().ended)
     if args.kb is not None:

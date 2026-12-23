@@ -119,6 +119,23 @@ class Caller:
             self.environment.let_go()
 
 
+def carried(run: Callable[[], None]) -> Callable[[], None]:
+    """`run`, for another thread: in the environment that asks now, whose variables are held from now until it ends."""
+    asking = caller()
+    if asking is None:
+        return run
+    asking.environment.hold(asking.variables)
+
+    def held() -> None:
+        try:
+            with asking.asking():
+                run()
+        finally:
+            asking.environment.let_go()
+
+    return held
+
+
 _SERVING = threading.Event()
 PROCESS = _Process()
 _CALLER: contextvars.ContextVar[Caller | None] = contextvars.ContextVar("tessr_caller", default=None)

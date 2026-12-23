@@ -78,6 +78,7 @@ from typing import Any, Callable, Iterator
 
 from ..documents.forms import DocumentForm, FormError, form_key, node_table
 from ..documents.rows import FileRow, RowTable, read_rows
+from ..foundation import environment
 from ..foundation.gitio import Git, failed, remembered
 from ..foundation.runtime import read_bytes, remove, remove_tree, rename, touch, write_atomic
 from ..foundation.opened import make_folder
@@ -654,12 +655,17 @@ def address_value(data: bytes, entry_id: str, form: DocumentForm | None, slugs: 
 
 
 class InFlight:
-    """The records being derived in this process, by kind and key: a read that needs a record another derivation is
-    making waits for that one (`joined`) and never derives it a second time (ADR-3.2)."""
+    """The records being derived in this process, by environment, kind and key: a read that needs a record that another
+    derivation of its environment is making waits for that one (`joined`) and never derives it a second time (ADR-3.2).
+    One of another environment does its own work, so it waits for no git but its own (ADR-3.2.2)."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._running: dict[tuple[str, bytes], threading.Event] = {}
+        self._running: dict[tuple[bytes, str, bytes], threading.Event] = {}
+
+    @staticmethod
+    def _slot(kind: str, key: dict[str, Any]) -> tuple[bytes, str, bytes]:
+        return environment.current().identity, kind, canonical_json(key)
 
     def claim(self, kind: str, keys: list[dict[str, Any]]) -> tuple[list[int], list[threading.Event]]:
         """Of `keys`, the positions now this caller's to derive, and the ends of those another caller derives."""
@@ -667,7 +673,7 @@ class InFlight:
         others: list[threading.Event] = []
         with self._lock:
             for at, key in enumerate(keys):
-                slot = (kind, canonical_json(key))
+                slot = self._slot(kind, key)
                 running = self._running.get(slot)
                 if running is None:
                     self._running[slot] = threading.Event()
@@ -679,14 +685,14 @@ class InFlight:
     def release(self, kind: str, keys: list[dict[str, Any]]) -> None:
         """`keys`, claimed by this caller, derived or given up: whoever waits on them reads the index again."""
         with self._lock:
-            ended = [self._running.pop((kind, canonical_json(key))) for key in keys]
+            ended = [self._running.pop(self._slot(kind, key)) for key in keys]
         for event in ended:
             event.set()
 
     def joined(self, kind: str, key: dict[str, Any]) -> bool:
         """Whether the record was being derived by another caller, waited for until it ended."""
         with self._lock:
-            running = self._running.get((kind, canonical_json(key)))
+            running = self._running.get(self._slot(kind, key))
         if running is None:
             return False
         running.wait()

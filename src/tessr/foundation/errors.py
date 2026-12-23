@@ -1474,6 +1474,20 @@ def rendered(errors: dict[str, Any] | list[dict[str, Any]], command: str | None 
                      for error in (errors if isinstance(errors, list) else [errors]))
 
 
+ENGINE_S_OWN = frozenset({"E-ENGINE-UNREACHABLE", "E-ENGINE-VERSION", "E-ENGINE-LOST", "E-ENGINE-STOP",
+                          "E-CLIENT-STALE"})
+"""The codes whose whole text a client writes of its engine: no word of git's, and no value of a variable."""
+WITHHELD = "what the answer alone says"
+
+
+def recorded(errors: dict[str, Any] | list[dict[str, Any]]) -> str:
+    """The wire's errors as a log keeps them (ADR-3.2.2, *Secrets*): what a refusal found can quote git, an exception
+    or a setting, so of any code but `ENGINE_S_OWN` neither it nor a suggestion is written."""
+    shown = [Diagnostic.from_json(error) for error in (errors if isinstance(errors, list) else [errors])]
+    return "\n".join((found if found.code in ENGINE_S_OWN else replace(found, found=WITHHELD, suggestions=(), after="")
+                      ).render() for found in shown)
+
+
 RETIRED_SUGGESTION = "; retired"
 COMMAND_SUGGESTION = "command"
 """The `why` of a suggestion that is a command (ADR-26.2.24.2): its `address` is the whole command, printed on a line

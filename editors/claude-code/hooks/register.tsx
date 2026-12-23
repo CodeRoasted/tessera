@@ -356,6 +356,30 @@ async function cloneAt($: EngineInterface, cwd: string): Promise<Clone | null> {
   return (await $.fs.exists(`${root}/.tessera/registries.toml`)) ? { root, gitdir } : null
 }
 
+/**
+ * The session's environment as the engine is told it (ADR-3.2.2): what git finds its programs and its configuration by,
+ * each variable asked of the host by its own name, the one way the host gives one. One that is not set is not sent.
+ */
+async function environmentOf($: EngineInterface): Promise<Record<string, string>> {
+  const asked = {
+    PATH: await $.env.get('PATH'),
+    HOME: await $.env.get('HOME'),
+    XDG_CONFIG_HOME: await $.env.get('XDG_CONFIG_HOME'),
+    GIT_CONFIG_GLOBAL: await $.env.get('GIT_CONFIG_GLOBAL'),
+    ...(windows
+      ? {
+          USERPROFILE: await $.env.get('USERPROFILE'),
+          HOMEDRIVE: await $.env.get('HOMEDRIVE'),
+          HOMEPATH: await $.env.get('HOMEPATH'),
+          PROGRAMDATA: await $.env.get('PROGRAMDATA'),
+          SYSTEMROOT: await $.env.get('SYSTEMROOT'),
+          TEMP: await $.env.get('TEMP'),
+        }
+      : {}),
+  }
+  return Object.fromEntries(Object.entries(asked).filter((held): held is [string, string] => typeof held[1] === 'string'))
+}
+
 /** The bullet Claude Code draws on this host: its macOS glyph on macOS, else its other one. */
 async function bulletOf($: EngineInterface): Promise<string> {
   return (await $.session.info()).platform === 'macos' ? BULLET_MACOS : BULLET
@@ -600,7 +624,13 @@ async function resolve($: EngineInterface, at: Clone, keys: string[], since: num
       await unreachable($)
       return
     }
-    const answer = await call($, engine, '/v1/text-links', { text: keys.join('\n'), tree: 'worktree', units: 'utf-16' })
+    const answer = await call($, engine, '/v1/text-links', {
+      text: keys.join('\n'),
+      tree: 'worktree',
+      units: 'utf-16',
+      environment: await environmentOf($),
+      worktree: at.root,
+    })
     if (answer === null || answer.status !== 200) {
       await unreachable($)
       return
