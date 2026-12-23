@@ -7469,8 +7469,8 @@ From the view fixture's canned graph and `public.toml` with `dangling = "redact"
   `text.md`, the members' digests and the content identity, and no line of `nodes.jsonl` or `citations.jsonl`;
 - adding one line inside `ADR-1`'s text changes the lines of `nodes.jsonl` and `citations.jsonl` that describe
   `ADR-1`, its sections and their citations, and of a line describing another file only `text_at` and `line_at`,
-  its place in `text.md`; adding one line inside `JOB-1`'s row changes the lines of every node and citation of the
-  file `tasks` that stand after it, and of a line describing another file only `text_at` and `line_at`;
+  its place in `text.md`. Under a view that withholds nothing, adding one line inside `JOB-1`'s row also changes the
+  source coordinates of every node and citation of the file `tasks` that stand after it;
 - changing the view's name changes `stamp.view.name` and the content identity; changing a byte of the policy file
   that selects nothing different (a comment) changes no byte of the file;
 - `stamp` holds `commit`, `configuration`, `ledger_digest`, `tessera_version`, `exporter_version`, `scope`, `project`,
@@ -7556,12 +7556,14 @@ at the commit:
   reference definition's line is gone with its line ending, and its use is `[plan][plan]`; no line of
   `citations.jsonl` has `to` `ADR-2`; `ADR-3`'s `superseded_by` is cut before `ADR-2`; the word `Vault` stays and its
   citation is gone;
-- **`allow`**: `ADR-1`'s text equals the commit's; `citations.jsonl` keeps every citation to `ADR-2` and `WORD-2`, and
-  `nodes.jsonl` holds a card for each, with `address`, `title`, `registry`, `state`, and `path`, `lines`, `bytes` and
+- **`allow`**: `ADR-1`'s text is the one `remove` serves; `citations.jsonl` keeps every `address` and `name` citation to
+  `ADR-2`, `JOB-2` and `WORD-2`, and no `link` to `ADR-2`; a link to a file that is no Entry's document stays as
+  written and keeps its line; `nodes.jsonl` holds a card for each target kept, and for none that a link alone names,
+  with `address`, `title`, `registry`, `state`, and `path`, `lines`, `bytes` and
   `text_bytes` null or 0, and no section of either;
-- **`redact`**: each `ADR-2` and `JOB-2` Citation token is `[withheld]`; the inline link is `the plan`; the reference
-  definition is cut as under `remove`; the word `Vault` stays; no line of `citations.jsonl` has `to` `ADR-2` or
-  `WORD-2`;
+- **`redact`**: each `ADR-2` and `JOB-2` Citation token is `[withheld]`, and so is the whole inline link; an image of a
+  withheld file is `[withheld]` too, its alternative text included; the reference definition is cut as under `remove`;
+  the word `Vault` stays; no line of `citations.jsonl` has `to` `ADR-2` or `WORD-2`;
 - under every policy, the line count of `ADR-1`'s served text differs from the commit's by the lines cut alone, and
   every `within` in `nodes.jsonl` and `citations.jsonl` slices from the served text the bytes of what it names;
 - (decided, not built) under every policy, `citers` of `ADR-1`, called over the import, lists no citation from `ADR-2`.
@@ -7609,8 +7611,8 @@ detail" cited from `ADR-1` as `ADR-2.1`:
 
 - the bytes of every member of the file, unzipped, hold none of `ADR-2`, `ADR-2.1`, `WORD-2`, `Secret plan`,
   `secret-plan`, `Hidden detail` and `Vault`'s Lexicon row text, except `Vault` where `ADR-1`'s own text writes it;
-- `ADR-1` writing the words `Secret plan` in a sentence: those words stay, the one exception the check allows and the
-  one it names;
+- `ADR-1` writing the words `Secret plan` in a sentence: the export is refused, `E-KB-RESIDUE`, naming the words
+  (AC-draft-dce5e6-1); the words `secret plan` export, and stay;
 - no member holds the SHA-256 of the policy file's bytes, in hexadecimal or in base64, nor any string of its
   `include` or `exclude` that is no Registry key the view shows;
 - no line of `nodes.jsonl` holds a key `case_variants`; with `JOB-2`'s row retitled `Public decision`, the title of
@@ -13884,14 +13886,23 @@ withheld) and a view `all` (`include = ["*"]`):
   `Vault` in a group named by the Global registry's key beside the six citations AC-329 lists; under `allow`, its line
   has `to` `WORD-2` and `nodes.jsonl` holds a card for it;
 - **copies outside the text**: under `public.toml`, `ADR-3`'s card holds no `reason`, and holds it under
-  `history = true`; no node's refused `resolve` holds `suggestions`; every node of `ADR-1` holds `lines`, `bytes` and
-  each of its citations' `range` as `null`, and every node of a root with no cut holds them; every node's
-  `outside_citers` is `null` and `ADR-1`'s `resolve` holds no `followed_from`; under `all`, `ADR-1`'s `outside_citers`
-  holds 2 items, its `resolve` holds `followed_from`, and `withholds` is `false`; under `public.toml` every item of
+  `history = true`; no node's refused `resolve` holds `suggestions`; every node's `line`, `resolve.lines`,
+  `resolve.bytes`, `table_header.lines` and `declaration.lines`, and every citation's `range`, are `null`, in a root
+  with no cut as in one that holds a cut; every node's `outside_citers` is `null`, `ended` is empty, and no `resolve`
+  holds `followed_from` or `recorded_as`; under `all`, every one of them is the graph's, `ADR-1`'s `outside_citers`
+  holding 2 items, and `withholds` is `false`; under `public.toml` every item of
   `registries` holds `ledger` `null`, and under `all` its Registry's Ledger head (amended on 2026-12-14); the
   non-interference pairs include a Ledger act on an Entry the view withholds in `adr`, a Registry it
   shows, the retirement of `ADR-2`, and their files are equal outside the four coordinates above (amended on
   2026-12-14);
+- **one title**: a link to `ADR-2`'s file in the title of a shown Entry, written with `#`, over a line of `=` or in
+  front matter, is cut alike from the title of its node, of each Entry of equal title that lists it, of each retired
+  Entry it succeeds, from the index of `README.md` and from the line above its text; in the title of `ADR-3`, a retired
+  card, `block` lists it, and `remove`, `allow` and `redact` cut it; under `allow`, so is a link to another withheld
+  file in the title of the card of `ADR-2`;
+- **a withheld length**: two trees that differ by the length of a withheld section above a shown one, or of a withheld
+  row above a shown row of its file, give equal files under every policy; `find` over each answers the same hits in
+  the same order, their `lines` `null`;
 - **`whole`**: under `public.toml` with `remove`, `ADR-1` holds `whole` `false`, its link and reference definition
   to `ADR-2` being cut, and `ADR-1.2` and `WORD-1` hold `true`, `ADR-1.2`'s `ADR-2` staying as written; with `redact`,
   `ADR-1` and `ADR-1.2` hold `false`, `ADR-1.2`'s `ADR-2` being `[withheld]`, and `WORD-1` holds `true`; under
@@ -13909,10 +13920,11 @@ withheld) and a view `all` (`include = ["*"]`):
   the words `secret plan` written in a sentence of `ADR-1` export, and stay;
 - (amended on 2026-12-14) on a copy of the fixture whose Registry `adr` holds each Entry as the `README.md` of its
   folder, `ADR-2`'s folder `docs/adr/ADR-2-secret`: the words `README.md` in a sentence of `ADR-1`, a link to `ADR-1`'s
-  own `README.md`, an `href` to its own folder and a link to the repository's `README.md` export; in `ADR-1`, a link
+  own `README.md`, an `href` to its own folder and a link to the repository's `README.md` export; in `ADR-1`, the words
+  `ADR-2-secret` and `ADR-2-secret.zip` in a sentence, a link
   `[x](../ADR-2-secret/)`, a link `[x](../ADR-2-secret/README.md#y)` and a link to
   `https://example.org/acme/app/blob/main/docs/adr/ADR-2-secret/README.md` each refuse the export `E-KB-RESIDUE`, naming
-  the destination as written, and `[x](../OLD-ADR-2-secret/)` does not.
+  the file, the line and `docs/adr/ADR-2-secret`'s own name, and `[x](../OLD-ADR-2-secret/)` does not.
 
 ## AC-570 — An import refuses a file that requires what it does not understand, and an exporter writes no key it does not know
 
@@ -15283,3 +15295,82 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
   declared field.
 - A declared field of another kind, such as a `date`, stands in none of these answers.
 - Over an import of the fixture, each answer is the same. Where the view withholds the field's line, no value is.
+
+## AC-draft-dce5e6-1 — A withheld path stands nowhere in an exported file, and under redact no withheld Address, name or title does
+
+The property AC-569 states, over what cites nothing. On two committed trees of a generated repository that differ by
+the withheld things alone, each form below written at each place below gives equal files or an export refused
+`E-KB-RESIDUE`.
+
+- **The rule is computed twice.** The test holds a computation of its own, with no import of the product: a string
+  decoded, read three times (as decoded; its markup out; its markup out, with a space for each HTML tag and for each
+  backslash followed by `n`, `t` or `r`), and cut into words; the withheld things reduced by the same three readings.
+  Over every string of the generated repository, the places the export refuses are the places it finds.
+- **Under every policy, a path.** The withheld file `docs/priv/001-acquire-initech.md` written as its last name, as a
+  relative path, as the end of an `https` URL, with a percent-escape or a character reference in it, encoded twice,
+  between backslashes, `docs\priv\001-acquire-initech.md`, or in another case; and `001-acquire-initech` with no
+  extension, as a site's URL ends. The folder `ADR-002-secret-plan` of a withheld `README.md`, alone and in
+  `ADR-002-secret-plan.zip`; and `acquire-initech`, for a withheld `docs/acquire-initech.md`. As a link, a bare URL, an
+  autolink, a `srcset`, a `data-` attribute, or a word of prose.
+- **At every place**: a paragraph, a title in each of its forms, a table's cell and its header, a list, a quote, a
+  field, front matter, an HTML comment, an HTML block, a code span, a fence, a retirement's reason under
+  `history = true`, a text under `history = true` whose file the tree no longer holds, the title of a card, and a
+  shown Registry's title.
+- **A withheld file that is gone or moved**: the path its Ledger row records is read for as its path in the tree is,
+  whether the withheld Entry is removed, retired or followed; and under `redact`, the title of a withheld Entry the
+  tree no longer holds is its last text's.
+- **Under `redact`, a word too**: the withheld Address, padded or not and in any case; the withheld name `Falcon Wing`,
+  and a name it had and has no more; the title `Acquire Initech` and its slug `acquire-initech`. Each as written, and
+  as `Falcon *Wing*`, `Fal**con** Wing`, `Falcon <b>Wing</b>`, `Falcon<br>Wing`, `Falcon [Wing](https://example.org)`,
+  `[Falcon](https://example.org) Wing`, `[Falcon][r] Wing`, `Falcon&#32;Wing`, `A["Falcon\nWing"]` in a diagram's fence,
+  `PRIV-<b>1</b>`, over two lines, over two lines of a quote, and in code over two lines. A withheld title that holds
+  markup, `See [the plan](x.md)`, is found written `See the plan`, as itself, and as its anchor `#see-the-plan`.
+- **Under `redact`, a path that starts with an Address**: `ADR-002-acquisition`, the folder of a withheld `README.md`
+  titled `Acquisition`, written in a sentence and in a retired card's title, is refused, and no file holds
+  `[withheld]-acquisition`; so is `ADR-002-acquisition.md`, for a withheld file of that name.
+- **Under `block`**, an Address or a name in a table's header or in a reason is refused, as no Citation is listed there.
+- **Under `allow`**, the Address and the name export as written, each with its card; a link to a withheld file exports
+  as its text, with no destination and no line of `citations.jsonl`; the same path as a bare URL is refused.
+- **A path no tail of which is its own**: a withheld `notes.md` at the root beside a shown `docs/notes.md`: `notes.md`
+  in a sentence is refused, and `docs/notes.md` exports.
+- **What exports**:
+  - under every policy, `README.md` in a sentence, where the withheld files are their folders' `README.md`; `rulings` in
+    a sentence, where `docs/rulings.md` is withheld; `acquire initech`, where `docs/acquire-initech.md` is;
+    `feature-PRIV-1` and `fix_PRIV-1`; the base64 of `Falcon Wing` in a `data:` link; and the path of the configuration
+    file, a Registry's own names withheld;
+  - under every policy but `redact`, a last name that a shown Entry's file has too; `old-001-acquire-initech.md`,
+    `draft_001-acquire-initech.md` and `001-acquire-initech-old`, in which `redact` refuses the slug of the title
+    `Acquire Initech`; and `ADR-002` in a code span, where the withheld file is `ADR-002.md` or `ADR-002/README.md`;
+  - under `redact`, a withheld title of one word, `falcon wing` in lower case, a title that a shown node has too, the
+    shown name `Falcon Wing Team`, `lib::PRIV-1` of another repository, and the words `Address` and `Entry` in the fixed
+    paragraphs of `README.md` where a withheld Global entry has that name.
+- **The refusal says where and what to do.** Each place names its root; the file and its line, or the field, such as
+  `reason`; and the withheld thing as the repository writes it, a withheld node once a line. The places stand in four
+  groups in this order, each under its way out: a line of a file; the history; the name of a shown thing; the
+  configuration. `next:` is the way out of the first place listed. `--plan` lists the same groups, and `--json` gives
+  each place its group.
+- **Each `next:` runs as printed.** On a repository with a hit in each group, a loop makes the edit the words of the
+  `next:` ask for, runs its command in a shell as printed, finds the place gone from the plan, and commits. It ends on
+  an export that exits 0. So it does with the policy file named by `--policy`, its name holding a space.
+- **A view that withholds nothing** refuses nothing, and every source coordinate stands in its file.
+
+## AC-draft-dce5e6-3 — A value in a suggested command is one word to bash, zsh and fish, or the command is not written
+
+- **No value reaches a command unwritten.** A static check reads each command that a `next:`, an undo and a
+  `did you mean:` of the package holds, and finds each value in it passed through the one function that writes an
+  operand, or proved fixed or safe by its grammar in a table that states why.
+- **The shells read back the value.** Each value of a list, and 400 drawn from the characters shells read by a seed
+  the test prints, is written as an operand and typed at an interactive prompt on a pseudo-terminal of bash, of zsh
+  with no start-up file, of zsh with `extendedglob`, and of fish with no configuration: the program receives exactly
+  that value. Where one of the three shells is missing, the test fails in CI on Linux, and skips that shell elsewhere.
+  The list holds `=ls`, `%self`, `~`, `x=~`, `a#b`, `^a^b`, `!!`, `it's!`, `$HOME`, `a;b`, `{a,b}`, `é`, a word that
+  ends in a backslash, one that holds two, and the empty word.
+- **A path that starts with `-`** is written `./-rf`, and the command names that file.
+- **A value no line can carry** is written in no command: with a file name that holds a line feed, U+001B, U+200F,
+  U+202E or a byte that is no UTF-8, and with a value that starts with `-` and is no path, the `next:` starts with
+  prose, holds a placeholder in the value's place, stays on one line and passes the grammar of AC-467, and `found`
+  holds the value with that character as its escape. A `did you mean:` for a declared name that holds one names its
+  Address, and an undo is prose as a `next:` is.
+- **A stranger's ref runs nothing.** With a ref under the ledgers' namespace named `x;echo${IFS}INJECTED`, a remote and
+  a Default branch named likewise, the `next:` of `status`, of `check`, of `setup clear` and of a mint, pasted in each
+  shell, runs its own command alone.

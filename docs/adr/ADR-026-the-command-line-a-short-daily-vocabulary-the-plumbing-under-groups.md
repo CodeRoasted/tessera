@@ -3577,6 +3577,48 @@ Decided on 2026-12-01, built on 2026-12-02. Each was met in a run in a throwaway
   and the plan `the horizon <sha12> would free no number`; every plan ends `would write the working-tree configuration`
   (section 2.24.9). **What breaks if this is wrong:** a plan that prints nothing reads as a command that did not run.
 
+#### 2.24.14. A value in a suggested command is one word, in bash, in zsh and in fish
+
+A `next:`, an undo and a `did you mean:` are pasted as they are, by a person or an agent, and the values in them come
+from documents, from file names and from refs that anyone who may push can write. A value is therefore one operand of
+the command, exactly as it is, whichever of the three shells reads the line: never an option, never an expansion,
+never a second command, never a second line (AC-draft-dce5e6-3).
+
+- **One function writes every value**, and the static check of AC-draft-dce5e6-3 proves that none reaches a command
+  without it. It has four outcomes:
+
+  | The value | Written |
+  |---|---|
+  | only ASCII letters and digits and `_ . / : @ + , -`, and does not start with `-` | as it is |
+  | anything else without `"`, `$`, a backtick, `\` or `!` | between double quotes |
+  | holds one of those five | between single quotes, each `'` and each `\` written outside them after a backslash: `it's $5` is `'it'\''s $5'` |
+  | cannot be one word of a line: it holds a character that acts on a terminal, or starts with `-` and is no path | not written: the command is not suggested |
+
+- **A character that acts on a terminal** is a control character, U+0000 to U+001F and U+007F to U+009F; a line or
+  paragraph separator, U+2028 and U+2029; a character that reorders the text around it, U+061C, U+200E, U+200F, U+202A
+  to U+202E and U+2066 to U+2069; or a byte of a file's name that is no UTF-8. Quotes do not hide one: the shell that
+  receives the paste, and the screen that shows the line, read it first.
+
+- **A path that starts with `-` is written from its folder**, `./-rf`, then as the table says. `--` would do for some
+  commands and not for others.
+- **The list says what is safe, and the rest is quoted.** A list of what is special has to know every shell's options:
+  `=ls` is a program's path to zsh, `%self` a process id to fish, `x=~` a home directory to bash, and `a#b` and `a^b`
+  are patterns to a zsh that sets `extendedglob`.
+- **A backslash is never inside quotes.** Fish reads `\\` and `\'` inside single quotes as escapes, where bash and zsh
+  read two characters. `'a\'`, a whole word to bash, leaves fish waiting for the closing quote, and the lines pasted
+  after it become part of the word.
+- **When a value cannot be written, the `next:` is prose.** It says what to do and shows the command with a placeholder
+  in the value's place, `rename the file <path>, then run: tessr check`, as AC-39 allows of a line that starts with
+  prose. The refusal's `found` shows the value between double quotes, each character that is not printable written as
+  its escape. An undo is prose in the same way. A `did you mean:` holds a command alone, so it names the Entry by its
+  Address in place of a name that cannot be written, and a suggestion that is no Entry is left out.
+- **Proved by running it.** On 2026-12-23, 421 values, 400 of them drawn at random from the characters shells read,
+  were typed at the prompt of bash 5.2, of zsh 5.9, with and without `extendedglob`, and of fish 3.7: each program
+  received the one operand meant. Quoted by a list of what is special instead, and `'` and `\` kept inside quotes, 10
+  of 181 such values were misread by fish, 6 by zsh with `extendedglob`, and 1 by zsh and by bash alone.
+- **What breaks if this is wrong.** A ref named by a stranger puts a command of theirs in the line that `tessr status`
+  tells an agent to run.
+
 ### 2.25. Debt: what `init` and `setup declare` ask, and what `check` and `status` print
 
 Built (RUL-168, RUL-169), but for the adoption counts' cache of section 2.25.6, measured first. Whether findings older than an adoption stop a commit (RUL-167.7) is decided:
@@ -4326,6 +4368,7 @@ which change only where their output is quoted.
 - AC-377 — tessr setup agents asks before it adds its block to a file the project holds, and every answer has a written form
 - AC-385 — The wording of a refusal says one thing, and names the template, the tree, the list and the column it means
 - AC-39 — Error shape
+- AC-draft-dce5e6-3 — A value in a suggested command is one word to bash, zsh and fish, or the command is not written
 - AC-219 — The fetch for a number above the Ledger view
 - AC-248 — setup detect writes the Document form and the shape through the statement reader
 - AC-265 — tessr status prints its head, a padded registries table with titles, and short notices
