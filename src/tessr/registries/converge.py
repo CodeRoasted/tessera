@@ -547,6 +547,17 @@ def taken_over(state: DesiredState, key: str, head: ledger.LedgerHead) -> str | 
     return "[global]" if key not in state.registries else f"[registries.{key}]"
 
 
+def taken_message(key: str, head: ledger.LedgerHead) -> str:
+    """What `E-CONVERGE-REMOVED` says of a key given to the other kind of registry (`taken_over`) once no row of its
+    Ledger is active (ADR-1.2, *A key keeps its kind*)."""
+    return (f"the key {key} names the ledger of {declaring_table(key, head)}, whose numbers would read as those of "
+            "another kind of registry")
+
+
+def taken_next(taker: str) -> str:
+    return f"give {taker} another key"
+
+
 def removal_next(key: str, head: ledger.LedgerHead, active: str, taker: str | None = None) -> str:
     """The `next:` of a Registry whose declaration is removed while its Ledger holds the active Entry `active`
     (ADR-23.2.6, `E-CONVERGE-REMOVED`): the declaration restored, which keeps every Entry; else the rows ended first,
@@ -738,6 +749,9 @@ def check_unaccepted(git: Git, state: DesiredState, registry: str, commit: str) 
                    f"{table} declared, or every row retired",
                    f"{', '.join(names)} active" + (f", and the key {registry} given to {taker}" if taker else ""),
                    removal_next(registry, head, names[0], taker))
+    if taker is not None:
+        raise fail("E-CONVERGE-REMOVED", ref, taken_message(registry, head), "a key whose Ledger holds no row",
+                   f"the key {registry} given to {taker}", taken_next(taker))
     if withdrawal(git, head) == UNACCEPTED:
         raise fail("E-CONVERGE-REMOVED", ref,
                    "an undeclared registry's ledger records no prefix, so no longer declaring it could not guard it",

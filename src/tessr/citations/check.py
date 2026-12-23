@@ -84,6 +84,7 @@ from ..registries.adoption import (name_notice, numbered_off_template, off_templ
                                   renaming_next, foreign_next, states_foreign, storage_changes)
 from ..registries.converge import (Initial, adoption_base, count_word, form_name_error, initial, listed, prefix_error,
                                    prefix_guards, prefix_refusals, removal_next, cleared_counter, absent_evidence,
+                                   taken_message, taken_next, taken_over,
                                    absent_refusal, grantless_projection, never_granted)
 from ..registries import drafted, moves as moving
 from ..registries.drafted import lines_of as drafted_lines
@@ -1633,7 +1634,7 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
                 git, index, state, seen.heads, seen.refs, seen.view, desired[REGISTRIES_FILE], documents[REGISTRIES_FILE],
                 _source_text(contents[REGISTRIES_FILE]), tree, lambda: _changed_beside(git, tree),
                 lambda parts: split_next(where(), parts, documents),
-                lambda commit: _lineage_at(git, index, commit, cache, view))
+                lambda commit: lineage_at(git, index, commit, cache, view))
         except TesseraError as exc:
             return tree, None, exc.diagnostics, False, None
         if refused is not None:
@@ -1869,7 +1870,7 @@ def _changed_beside(git: Git, tree: Tree) -> set[str] | None:
     return changed_paths(git, tree, tree.commit) if tree.commit is not None else None
 
 
-def _lineage_at(git: Git, index: DerivedIndex, commit: str, cache: dict,
+def lineage_at(git: Git, index: DerivedIndex, commit: str, cache: dict,
                 view: Callable[[DesiredState], LedgerView]) -> tuple[str, str] | None:
     """The first lineage verdict (`LINEAGE_CODES`) `check --tree <commit>` gives a Citation outside the records,
     ignored or not, as its code and location; None when it gives none."""
@@ -1932,12 +1933,16 @@ def only_asks_fetch(diagnostics: list[Diagnostic]) -> bool:
     return bool(diagnostics) and all(asks_fetch([item]) for item in diagnostics)
 
 
-def removal_errors(git: Git, declaration: Declaration, refs: dict[str, str]) -> list[Diagnostic]:
+def removal_errors(git: Git, state: DesiredState, removes: tuple[str, ...], heads: dict[str, ledger.LedgerHead | None],
+                   refs: dict[str, str]) -> list[Diagnostic]:
     """C2's refusal of a tree that removes a registry whose ledger, as last fetched, still holds an active row
-    (ADR-23.2.6): `E-CONVERGE-REMOVED` at the configuration file, naming the rows, as convergence would refuse the
-    removal once landed."""
+    (ADR-23.2.6), or that gives the key of a ledger holding a row, in any state, to the other kind of registry
+    (`converge.taken_over`, ADR-1.2): `E-CONVERGE-REMOVED` at the configuration file, naming the rows, as convergence
+    would refuse either once landed. `heads` are the declared ledgers' as judged, read for their kind alone."""
     out = []
-    for key in declaration.removes:
+    taken = {key: taker for key, head in heads.items() if head is not None and key in refs
+             and (taker := taken_over(state, key, head)) is not None}
+    for key in dict.fromkeys([*removes, *sorted(taken)]):
         head = ledger.read_head(git, refs[key]) if key in refs else None
         active = ([row for row in head.rows if row.state == ledger.ACTIVE]
                   if head is not None and head.registry == key else [])
@@ -1946,8 +1951,12 @@ def removal_errors(git: Git, declaration: Declaration, refs: dict[str, str]) -> 
             out.append(Diagnostic("E-CONVERGE-REMOVED", REGISTRIES_FILE,
                                   f"the judged tree removes registry {key}, whose ledger still holds an active row",
                                   f"every row of registry {key} retired before it is removed",
-                                  f"{', '.join(names)} active", removal_next(key, head, names[0]),
+                                  f"{', '.join(names)} active", removal_next(key, head, names[0], taken.get(key)),
                                   path=REGISTRIES_FILE))
+        elif key in taken:
+            out.append(Diagnostic("E-CONVERGE-REMOVED", REGISTRIES_FILE, taken_message(key, heads[key]),
+                                  "a key whose Ledger holds no row", f"the key {key} given to {taken[key]}",
+                                  taken_next(taken[key]), path=REGISTRIES_FILE))
     return out
 
 
@@ -4921,8 +4930,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
             flown.update((location, (registry, member)) for location, member in members.items())
     errors += [error for entry_id in sorted(drafted().stated, key=lambda entry_id: entry_id.encode("utf-8"))
                for error in drafted().document(entry_id).errors]
-    if isinstance(bump, Declaration):
-        errors += removal_errors(git, bump, refs)
+    errors += removal_errors(git, state, bump.removes if isinstance(bump, Declaration) else (), heads, refs)
     errors += prefix_errors(git, state, refs)
     if named is not None:
         renames = bump.renames if isinstance(bump, Declaration) else ()
