@@ -207,9 +207,10 @@ with, including on the commits that change the configuration itself.
   `cited_from` included (RUL-115), or in any other key that loosens judging (the classes, above), unless the difference
   only tightens: a commit judged by its own configuration never loosens it. A row-form
   change is not refused (RUL-78). The comparison reads the Desired state's `registries.toml` as plain TOML, since
-  this tool cannot load it. A bump that changes a Registry's storage path, kind, template or `candidates` is a
-  relocation too, refused `E-CHECK-RELOCATE`, and one that moves the horizon is refused `E-CHECK-START` (ADR-6.2): each
-  names the bump first in its `next:`.
+  this tool cannot load it. A bump that moves the horizon is refused `E-CHECK-START` (ADR-6.2), and one that changes a
+  Registry's storage path, kind, template or `candidates` `E-CHECK-RELOCATE`, each `next:` landing the bump first. Of a
+  `storage` table, `exclude` and `include` alone are compared: a relocation lands apart and is judged as a relocation
+  is, by the tree's own configuration, where an Entry that no longer binds is refused.
   - *Amended* on 2026-12-09 (RUL-208): **what the other verbs read while a bump is
     in flight.**
     - **The fetch.** `tessr system fetch`, the lazy fetch and the fetch `tessr sync` starts locate the remote and
