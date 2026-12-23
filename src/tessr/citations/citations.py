@@ -27,10 +27,12 @@ rewriter (`migrate`, `renumber`, sync's rewrite of provisional citations), the i
 
 from __future__ import annotations
 
+import codecs
 import hashlib
 import re
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field, replace
+from os.path import commonprefix
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Collection, Mapping
 
@@ -38,8 +40,8 @@ from ..config import declare as declaring
 from ..documents.address import parse as parse_address, provisional_prefix
 from ..documents.destinations import resolve as resolve_destination
 from ..documents.forms import form_key, node_table
-from ..documents.markdown import (Block, Document, SourceLine, WrittenLink, conflicts, front_matter_end, inline, parse,
-                                  split_lines, split_row, written_links)
+from ..documents.markdown import (REPLACEMENT, Block, Document, SourceLine, WrittenLink, conflicts, front_matter_end,
+                                  inline, parse, split_lines, split_row, written_links)
 from ..documents.rows import ID_KEY, LOCATOR_MARK, TABLE as ROW_TABLE
 from ..foundation.errors import Rewrite, fail
 from ..foundation.gitio import Git
@@ -1388,6 +1390,32 @@ def _prefix_of(address: str) -> str | None:
     return parsed.prefix if parsed is not None else provisional_prefix(address.split(".", 1)[0])
 
 
+def _undecoded(error: UnicodeError) -> tuple[str, int]:
+    """The bytes `split_lines` reads as one U+FFFD, for `byte_offset`: a low surrogate for the first and a high one for
+    each other, none of which UTF-8 decodes to."""
+    first, *others = error.object[error.start:error.end]
+    return chr(0xDC00 + first) + "".join(chr(0xD800 + byte) for byte in others), error.end
+
+
+codecs.register_error("tessera-undecoded", _undecoded)
+
+
+def byte_offset(raw: bytes, character: int) -> int:
+    """The bytes of the line `raw` before its character `character`, counted as `split_lines` decodes it: a sequence
+    that is not UTF-8 is one character, and as many bytes as it holds."""
+    try:
+        return len(raw.decode("utf-8")[:character].encode("utf-8"))
+    except UnicodeDecodeError:
+        at = 0
+    for item in raw.decode("utf-8", "tessera-undecoded"):
+        continued = "\ud800" <= item <= "\udbff"
+        if character == 0 and not continued:
+            break
+        character -= not continued
+        at += 1 if "\ud800" <= item <= "\udfff" else len(item.encode("utf-8"))
+    return at
+
+
 def rewrite(data: bytes, edits: list[tuple[int, int, int, str]]) -> bytes:
     """`data` with each (line, start, end, replacement) applied; character offsets within the decoded line.
     Line terminators and every other byte are kept."""
@@ -1398,15 +1426,23 @@ def rewrite_spans(data: bytes, edits: list[tuple[int, int, int, int, str]]) -> b
     """`data` with each (line, start, end line, end, replacement) applied: the text from character `start` of `line`
     to character `end` of `end line` (1-based lines, offsets within each decoded line), the line terminators between
     them included, is replaced, so a span that crossed a line ending is written on one line (ADR-23.2.4). Every other
-    byte is kept."""
+    byte is kept, those that are not UTF-8 included, in the span too where the replacement begins or ends with them."""
     lines = {source.number: source for source in split_lines(data)}
 
     def offset(line: int, character: int) -> int:
         source = lines[line]
-        return source.start + len(data[source.start:source.end].decode("utf-8")[:character].encode("utf-8"))
+        return source.start + byte_offset(data[source.start:source.end], character)
 
-    spans = sorted((offset(line, start), offset(end_line, end), replacement)
-                   for line, start, end_line, end, replacement in edits)
+    def narrowed(line: int, start: int, end_line: int, end: int, replacement: str) -> tuple[int, int, str]:
+        if REPLACEMENT in replacement and line == end_line:
+            old = lines[line].text[start:end]
+            kept = len(commonprefix([old, replacement]))
+            start, old, replacement = start + kept, old[kept:], replacement[kept:]
+            kept = len(commonprefix([old[::-1], replacement[::-1]]))
+            end, replacement = end - kept, replacement[:len(replacement) - kept]
+        return offset(line, start), offset(end_line, end), replacement
+
+    spans = sorted(narrowed(*edit) for edit in edits)
     out = bytearray()
     position = 0
     for low, high, replacement in spans:
