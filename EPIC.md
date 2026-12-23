@@ -54,7 +54,8 @@ Found by its judge on `heph/schema-upgrade`, with commands; scripts in the conta
 | 3 | After a bump that landed with a defect, its repair is refused on a file the configuration excludes | red test being written |
 | 4 | `tessr setup clear` begun with dev6: after the upgrade, its plan leaves out in silence the deletion of the shared Ledger | red test being written |
 | 5 | `tests/fixtures/schema_upgrade/scopes.tar.gz` holds a CR byte (AC-186) | being repaired |
-| 6 | A notice offers `tessr sync --plan`, refused while the bump waits; `tessr draft stop --plan` does not wait | seen on the earlier build 72516351; being tried on f14a5a71 |
+| 6 | `tessr draft stop --plan` does not wait while the bump waits: exit 0, "holds no line drafting", over two drafts (RUL-208.4) | reproduced on f14a5a71; contract being written |
+| 7 | Findings and a notice offer `sync --plan`, `adopt`, `relink` or `retire`, each refused while the bump waits | reproduced on f14a5a71; a detour, no loop: seven red repositories landed the bump. May follow dev7 if it is not a small change |
 
 ## Piece 2: what its judge has found so far
 
