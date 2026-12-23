@@ -109,6 +109,16 @@ def test_a_dash_led_token_before_the_command_is_refused_naming_it_as_every_usage
                                          "-x."), after.err
 
 
+def test_an_unknown_option_that_carries_its_value_is_refused_as_any_unknown_option_is(world):
+    # refs: AC-284
+    """`tessr status --frob=x` names the word `--frob=x`, no option of the command, as `tessr status --frob` does."""
+    repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1 — First\n"}, adopt=("docs/dec",))
+    refused = world.tessr(repo, "status", "--frob=x")
+    assert (refused.code, refused.out) == (1, ""), (refused.code, refused.out, refused.err)
+    assert refused.err.startswith("tessr: error[E-CLI-USAGE]: tessr status: --frob=x is no option of tessr status; "), \
+        refused.err
+
+
 @pytest.mark.parametrize("written, flag", [
     (("--col=always",), "always"), (("--col", "never"), "never"), (("--color=never",), "never"),
     (("--c=always",), "always")])

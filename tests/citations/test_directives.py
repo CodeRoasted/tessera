@@ -211,6 +211,15 @@ def test_ac523_a_word_that_is_no_directive_takes_nothing_out(world):
         assert [item["line"] for item in payload["directives"]] == [2], (written, payload["directives"])
 
 
+def test_ac523_a_directive_at_the_start_of_its_line_takes_out_the_next_one(world):
+    # refs: AC-523
+    """In plain text no comment mark comes before the word: written from the line's first column, it is a directive."""
+    repo = fixture(world, {"notes.txt": f"{NEXT_LINE} a fixture\nNOTE-99\n"})
+    result, payload = checked(world, repo)
+    assert result.code == 0 and findings(payload) == [], shown(result)
+    assert [(item["line"], item["column"], item["target"]) for item in payload["directives"]] == [(1, 1, 2)], payload
+
+
 def test_ac523_a_next_line_directive_names_the_next_line_even_a_blank_one(world):
     repo = fixture(world, {"probe.py": f'# {NEXT_LINE} a blank follows\n\nb = "NOTE-098"\n'})
     _, payload = checked(world, repo)

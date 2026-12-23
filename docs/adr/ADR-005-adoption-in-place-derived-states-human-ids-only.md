@@ -491,7 +491,7 @@ guessing which file a vanished one became.
   committed starts from what `init` decided.
 - **States are derived per Judged tree** (a commit, the staged content, the working tree); the
   Ledger stores only active, retired or released (RUL-13):
-  - **bound**: the recorded locator exists in the tree, whatever its content;
+  - **bound**: the recorded locator exists in the tree, whatever its content, save where names change hands (below);
   - **bound, followed**: the locator is absent and git proves an exact move (the same Entry at
     exactly one new path, step by step along first-parent history; bytes compared with every line
     terminator written as LF, the body hash's canonical form, ADR-6.2, and, only when no new path is
@@ -524,11 +524,13 @@ guessing which file a vanished one became.
     that is not the same Entry as its file at the recorded locator on the default branch: a squash merge folds the
     branch into one step, which the move rule cannot follow, and the line lands with it. It writes one too where the
     default branch still holds a file at the new path, whatever that file is: in one step that path is changed, not
-    added, and the move rule follows a move to an added path alone.
+    added, and the move rule follows a move to an added path alone. A path the Ledger records for another Entry is
+    never such a move: names change hands there (below).
   - Two lines that relink one Entry to two paths, as a union merge of two branches can leave them, are
     `E-MOVES-CONFLICT` and neither is followed; while they stand, every finding of that Entry or of a file a line
     names gives the conflict's `next:`, keep one line, never `relink`, which would add a third; a line whose Entry
-    is bound at its recorded locator, or retired, or whose path the tree lacks, is `E-MOVES-LINE` and inert.
+    is bound at its recorded locator, or retired, or whose path the tree lacks, is `E-MOVES-LINE` and inert, save a
+    line that a change of names needs (below).
     `retire` refuses an Entry its working tree's moves file relinks.
   - A pending Entry may be relinked: since `relink` writes only a line, it can bind again an Entry an earlier
     build relinked straight into the Ledger from a branch that never landed, and `sync` records it once the line
@@ -539,6 +541,56 @@ guessing which file a vanished one became.
   - **What breaks if this is wrong.** A relink written to the Ledger at once moves the locator for every clone
     before its branch lands: every default branch reads the Entry pending, `E-CITE-PENDING` turns its citations
     red, and an abandoned branch leaves it pending for good.
+- **A number stays with its document when names change hands.** Two files shift their names when `other.md` is renamed
+  and `old.md` takes the name `other.md`. They exchange them when each takes the other's.
+  - **Where the rule speaks.** An Entry's home is the path where the default branch's commit binds it, and its document
+    is the file that commit holds there. A document has moved when its home no longer holds it, and exactly one
+    candidate path of its Registry, added or changed since, holds the same Entry under the move rule's two forms. Names
+    have changed hands when a moved document stands at another Entry's home, at the path of a retired Entry, or at a
+    path the tree binds another Entry to. Each home it leaves must be absent, or hold another moved document in its
+    turn.
+  - **Where it is silent.** At a home that holds nobody's document, a text its author filled in or rewrote, the Entry
+    stays, and its old text under another name is a new document. So a template filled in and copied again gets the
+    answers it gets without this rule.
+  - **The finding.** Each active Entry of a change of names, bound by the tree elsewhere than at its document or
+    nowhere, is `E-ENTRY-UNBOUND`, located at its home. Its message says where its document stands, and its `next:` is
+    `tessr relink <id> <that path>`. `relink` accepts that line though the recorded path stands, or is another Entry's;
+    `--now` stays refused `E-RELINK-BOUND`. Until the lines are written, `resolve` answers a bound Entry at its recorded
+    path.
+  - **The lines are read together.** A `relink` line also holds while its Entry's recorded path stands, when another
+    line that holds gives that path to another Entry. A line to a path recorded for another Entry holds only when a line
+    that holds takes that Entry elsewhere. One branch so carries a whole change of names, and lands it by any merge.
+  - **One line alone** binds nothing. It is no `E-MOVES-LINE`, and its own Entry's finding is gone, but the tree stays
+    refused by the finding of each Entry whose line is missing, and `resolve` of an unbound Entry whose line is written
+    gives a missing one.
+  - **What no line offers.** No `next:` offers an Entry a file that holds another Entry's document and not its own, nor
+    another file than the one that holds its own. While a finding above stands in a Registry, each of its unregistered
+    files gets the `next:` of its own Entry's finding, else of the first one: AC-30's choice waits. The hook, and the
+    adoption of a folder, withhold the moved document. `relink` of it typed for another Entry is refused
+    `E-RELINK-TARGET`. `adopt` of its own path still adopts it.
+  - **Where no relink can hold,** the `next:` puts the names back, and the message says why: a name that states another
+    number, a retired Entry, a Temporary Registry, or a name whose own document is not found or was adopted under
+    another number. When a home is absent, it is the `git mv` that brings that home's document back. Else it is `git
+    checkout <default branch> -- <the homes>`.
+  - **When the default branch changed the names,** and not the judged branch since it forked, the `next:` is `git merge
+    <default branch>`: a line written there would undo what landed. A branch that never merges it takes the exchanged
+    files alone, by `git checkout <default branch> -- <their paths there>`, and deletes the file a shift left behind.
+  - **A shift that landed with no check** is read from the commit before the one that made it, and gets the same lines.
+    Where a line that the default branch holds and `sync` has not recorded put an Entry at its home, the `next:` is the
+    conflict's: edit or delete that line.
+  - **The limits.** The rule compares texts with the default branch's. It can miss a change of names in these trees, and
+    each number may then name the other document:
+    - a file of it was also edited, on the branch or on the default branch since the fork. So exchange first, run the
+      lines, then edit. An exchange in which every file changed is such an edit, be it by its links or line endings. An
+      edited file renamed again in a later commit is followed as git proves it, and `tessr sync` writes that move;
+    - a new text stands at a name that a moved document left: a page rewritten in place, its old text kept under another
+      name, gives the same tree;
+    - an exchange landed with no check;
+    - an Entry that the default branch does not hold yet;
+    - two moved documents whose texts are equal there, as two empty files or two copies of a template are: neither is
+      told from the other. A document that stands at two paths has not moved either.
+  - **What breaks if this is wrong.** Each Citation of the two numbers leads to the other document, and every check
+    passes.
 - **A link destination is not part of an Entry's identity** (RUL-125). Two blobs whose
   canonical forms are equal once every markdown link destination is replaced by one NUL byte (each inline link's,
   image's and reference definition's, outside code, as the reader with the table extension reads the file, the
@@ -766,6 +818,14 @@ guessing which file a vanished one became.
 - **Similarity matching** to follow a moved and edited file. A guess presented as a fact.
 - **Following a move onto a file that the same step replaces.** It would need no line. The walk of moves and the citation
   identity's reading of them would both change, for a branch that one line already lands.
+- **Landing each move of a shift alone, `sync` between two.** It works with no new rule, but takes two landings for a
+  shift and three for an exchange.
+- **`sync` writing the lines of a shift or an exchange.** In a tree that drafts, `sync` writes nothing, so the branch
+  could not commit before its validation.
+- **Refusing an exchange where one file was also edited.** A page copied over its previous version, then rewritten,
+  reads the same, and is honest work.
+- **Following each document wherever its text stands.** A template filled in and copied again would lead its number to
+  the blank copy.
 - **The hook relinking the one candidate beside the one unbound Entry.** A guess written to the Ledger, where
   `check`'s `next:` only proposes it to the person who knows.
 - **The hook adopting, and the two ids joined by `retire --by`.** Every Citation of the old id then reads retired,

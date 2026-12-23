@@ -115,6 +115,20 @@ def test_ac45_init_drafts_the_same_file_name(world):
     assert declared["registries"]["adr"]["storage"].get("file_name") == "{n:04}-{title}.md", declared
 
 
+def test_ac43_init_refuses_a_name_the_drafted_template_refuses_at_its_path(world):
+    # refs: AC-43
+    """`DOC-012.md` under `{PREFIX}-{n}.md` is `E-FORM-NAME`: the draft that keeps that template names the file, and
+    writes nothing."""
+    repo = world.repo("padded")
+    (repo / "docs/adr").mkdir(parents=True)
+    for name in ("DOC-1", "DOC-2", "DOC-012"):
+        write_lf(repo / f"docs/adr/{name}.md", f"# {name} — A decision\n")
+    init = world.tessr(repo, "init", "--defaults", "--json")
+    error = init.error()
+    assert (init.code, error["code"], error["location"]) == (1, "E-FORM-NAME", "docs/adr/DOC-012.md"), init.out
+    assert not (repo / CONFIG).exists(), "the refused draft wrote its configuration"
+
+
 def test_detect_refuses_an_undeclared_registry(world):
     repo = local_repo(world, {})
     result = world.tessr(repo, "setup", "detect", "dec", "nope", "--plan", "--json")
@@ -154,6 +168,20 @@ def test_ac45_a_declared_template_outside_the_list_is_kept(world):
     again = world.tessr(repo, "setup", "detect", "--plan", "--json")
     assert again.code == 0 and again.json()["diff"] == "", (
         "{n:04}-{title}.md numbers 1 file and the incumbent 2: no zero-refusal challenger numbers more\n" + again.out)
+
+
+def test_a_declared_template_is_kept_when_a_challenger_numbers_as_many_files(world):
+    # refs: AC-45
+    """No file name begins with a zero, so `{n}-{title}.md` numbers both files too, and no more than the declared one."""
+    repo = world.repo("tied")
+    world.write_config(repo, EXAMPLE_REGISTRIES.replace(f"{DEC_LINE}\n", f'{DEC_LINE}\nfile_name = "{{n:04}}-{{title}}.md"\n', 1),
+                       remote="")
+    (repo / "docs/dec").mkdir(parents=True)
+    for name in ("1024-a.md", "2048-b.md"):
+        write_lf(repo / "docs/dec" / name, "# x\n")
+    world.commit_all(repo, "a declared template a challenger ties with")
+    plan = world.tessr(repo, "setup", "detect", "--plan", "--json")
+    assert plan.code == 0 and plan.json()["diff"] == "", plan.out
 
 
 def fetched_refs(world, repo: Path) -> str:
