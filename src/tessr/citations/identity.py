@@ -610,7 +610,8 @@ class Attributor:
 
     def _touched(self, last: str, tip: str) -> set[str]:
         """Files touched by any commit of the range, against any parent, both sides of a rename."""
-        out = self.git.check("log", "-m", "--name-only", "--no-renames", "-z", "--format=", f"{last}..{tip}").stdout
+        out = self.git.check("log", "--diff-merges=separate", "--name-only", "--no-renames", "-z", "--format=",
+                             f"{last}..{tip}").stdout
         return {token.lstrip(b"\n").decode("utf-8", "surrogateescape") for token in out.split(b"\0")
                 if token.strip(b"\n")}
 
