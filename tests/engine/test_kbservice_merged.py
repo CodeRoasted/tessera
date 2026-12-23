@@ -670,6 +670,11 @@ def test_a_tie_between_two_parts_goes_to_the_part_kinds_lists_first(fx, tmp_path
     assert hits == [address for address, _, _ in _merged_order(trees, "adr")]
 
 
+def partial_of(payload: dict[str, Any]) -> dict[str, Any]:
+    assert "partial" in payload, f"the answer says of no partial match: {sorted(payload)}"
+    return payload["partial"]
+
+
 def test_partial_over_several_parts_is_about_all_of_them(fx, tmp_path):
     # refs: AC-draft-5a42b7-3, AC-draft-5a42b7-4
     """`best` is the greatest of the parts', and `held_by_none` holds the words that no part holds: a word that one part
@@ -677,17 +682,17 @@ def test_partial_over_several_parts_is_about_all_of_them(fx, tmp_path):
     merged = Served(fx, tmp_path / "merged", ("app", "lib"))
     alone = {name: Served(fx, tmp_path / name, (name,)) for name in ("app", "lib")}
     one = merged.find({"words": "vault clause zebra"})
-    singles = {name: served.find({"words": "vault clause zebra"})["partial"] for name, served in alone.items()}
+    singles = {name: partial_of(served.find({"words": "vault clause zebra"})) for name, served in alone.items()}
     assert singles["app"]["held_by_none"] == ["clause", "zebra"] and singles["lib"]["held_by_none"] == ["vault", "zebra"]
-    assert one["partial"] == {"words": 3, "best": max(item["best"] for item in singles.values()),
-                              "held_by_none": ["zebra"]}, one["partial"]
+    assert partial_of(one) == {"words": 3, "best": max(item["best"] for item in singles.values()),
+                              "held_by_none": ["zebra"]}, partial_of(one)
     for text, app, lib in (("vault ledger clause zebra", 2, 1), ("vault shared rule zebra", 1, 2)):
-        bests = [alone[name].find({"words": text})["partial"]["best"] for name in ("app", "lib")]
-        assert bests == [app, lib] and merged.find({"words": text})["partial"] == {
+        bests = [partial_of(alone[name].find({"words": text}))["best"] for name in ("app", "lib")]
+        assert bests == [app, lib] and partial_of(merged.find({"words": text})) == {
             "words": 4, "best": 2, "held_by_none": ["zebra"]}, (text, bests)
     assert "partial" not in merged.find({"words": "clause shared"}), "one part holds every word"
     narrow = merged.find({"words": "vault clause", "all": True})
-    assert narrow["hits"] == [] and narrow["partial"]["best"] == 1 and "--all" not in narrow["next"], narrow
+    assert narrow["hits"] == [] and partial_of(narrow)["best"] == 1 and "--all" not in narrow["next"], narrow
     assert narrow["next"].endswith("vault clause"), narrow["next"]
 
 

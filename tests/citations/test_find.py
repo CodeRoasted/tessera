@@ -282,6 +282,8 @@ def test_ac497_a_refusal_is_printed_with_no_document_read(world, tmp_path):
         log.unlink(missing_ok=True)
         result = world.tessr(repo, "find", *argv, "--tree", "HEAD", "--json", env=env)
         world.tessr(repo, "system", "engine", "stop")
+        # changed for AC-draft-5a42b7-2: an option the command does not know is refused with no engine asked
+        assert log.exists(), f"tessr find {argv} asked no engine: {result.out}"
         asked = [spec for line in log.read_text("utf-8").splitlines() for spec in json.loads(line)["objects"]]
         assert asked, f"tessr find {argv}: the shim logged no object, so it did not run in the engine"
         return result.code, [spec for spec in asked if ":docs/" in spec]

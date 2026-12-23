@@ -303,9 +303,10 @@ def test_ac332_a_list_and_the_kinds_of_a_view_hold_only_what_it_shows(world):
 def one_word_shown(found: kbimport.Answer, every: kbimport.Answer) -> None:
     """What the words `secret plan` answer of `adr` over a file that shows `plan` and withholds `secret`: the one passage
     that says `the plan`, the other word held by none, and with `all` no hit."""
-    assert not found.refused and not every.refused, (found.value, every.value)
-    hit, = found.value["hits"]
-    assert hit["address"] == "ADR-1.1" and "the plan" in hit["text"], hit
+    assert not found.refused and not every.refused, (found.refused and found.value, every.refused and every.value)
+    assert [hit["address"] for hit in found.value["hits"]] == ["ADR-1.1"], f"one hit is shown: {found.value['stages']}"
+    hit = found.value["hits"][0]
+    assert "the plan" in hit["text"], hit
     assert (hit["matched"], hit["missing"]) == (["plan"], ["secret"]), hit
     assert found.value["partial"] == {"words": 2, "best": 1, "held_by_none": ["secret"]}, found.value["partial"]
     assert every.value["hits"] == [] and every.value["partial"] == found.value["partial"], every.value

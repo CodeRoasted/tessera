@@ -287,8 +287,9 @@ def capped(world, texts: dict[str, str]) -> Path:
 
 
 def cap_of(payload: dict) -> dict:
-    record, = [item for item in payload["bounds"]["truncated"] if item.get("cap") == "entry"]
-    return record
+    records = [item for item in payload["bounds"]["truncated"] if item.get("cap") == "entry"]
+    assert len(records) == 1, f"the cap of an entry held nothing back, of {len(payload['hits'])} hits"
+    return records[0]
 
 
 BOTH = "so quill and quagga"

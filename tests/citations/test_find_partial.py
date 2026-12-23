@@ -32,6 +32,12 @@ def test_each_hit_names_the_words_it_holds_and_those_it_lacks(world):
     assert {len(hit["matched"]) for hit in hits} == {1, 2}, "the premise: hits of one word and of two"
 
 
+def partial_of(payload: dict) -> dict:
+    """The answer's `partial`, which the test wants there."""
+    assert "partial" in payload, f"the answer says of no partial match: {sorted(payload)}"
+    return payload["partial"]
+
+
 def hit_lines(text: str) -> list[str]:
     """The line of each hit of a text output: a number, two spaces, an Address."""
     return [line for line in text.splitlines() if line.partition("  ")[0].isdigit() and " · depth " in line]
@@ -59,6 +65,7 @@ def test_the_row_of_the_words_counts_any_every_and_each(world):
             for _, _, text in part["passages"]]
     wanted = {"any_word": sum(map(bool, held)), "per_word": {word: sum(word in item for item in held) for word in THREE}}
     row = answer(world, repo, "adr", *THREE)["stages"][-1]
+    assert "every_word" in row, f"the row counts no whole match: {row}"
     assert (row["any_word"], row["every_word"], row["per_word"], row["passages"], row["filter"]) == (
         wanted["any_word"], 0, wanted["per_word"], wanted["any_word"], "cache ledger zebra"), row
     both = sum(item == ["cache", "ledger"] for item in held)
@@ -109,7 +116,8 @@ def test_each_next_run_as_printed_reads_the_same_words(world):
     repo = finding_repo(world)
     passage = "so C++ in a read cache"
     write_lf(repo / RULINGS, documents()[RULINGS].replace("The cache survives a rename.", "\n\n".join([passage] * 5)))
-    cap = next(item for item in answer(world, repo, "rulings", "--", PHRASED)["bounds"]["truncated"] if "cap" in item)
+    cap = next((item for item in answer(world, repo, "rulings", "--", PHRASED)["bounds"]["truncated"] if "cap" in item), None)
+    assert cap is not None, "five passages of one entry hold the three words, and the cap held none back"
     rest = run_as_printed(world, repo, cap["next"])
     assert sorted(rest["stages"][-1]["per_word"]) == ["C++", "cache", "read cache"], cap
     assert addresses(rest) == [f"{RULE}-2"] * 5, "every passage the cap held back is reached"
@@ -123,12 +131,12 @@ def test_each_next_run_as_printed_reads_the_same_words(world):
 def test_partial_says_that_no_passage_searched_holds_every_word(world):
     # refs: AC-draft-5a42b7-3
     repo = finding_repo(world)
-    assert answer(world, repo, "adr", *THREE)["partial"] == {"words": 3, "best": 2, "held_by_none": ["zebra"]}
+    assert partial_of(answer(world, repo, "adr", *THREE)) == {"words": 3, "best": 2, "held_by_none": ["zebra"]}
     assert "partial" not in answer(world, repo, "adr", "cache", "ledger"), "a passage holds both"
     assert "partial" not in answer(world, repo, "adr", "ledger")
     one = answer(world, repo, "adr", "ledger", "zebra")
-    assert one["partial"] == {"words": 2, "best": 1, "held_by_none": ["zebra"]} and len(one["hits"]) > 1, one
-    assert answer(world, repo, "adr", "zebra")["partial"] == {"words": 1, "best": 0, "held_by_none": ["zebra"]}
+    assert partial_of(one) == {"words": 2, "best": 1, "held_by_none": ["zebra"]} and len(one["hits"]) > 1, one
+    assert partial_of(answer(world, repo, "adr", "zebra")) == {"words": 1, "best": 0, "held_by_none": ["zebra"]}
 
 
 @pytest.mark.parametrize("operands,said,hits", [
@@ -153,19 +161,19 @@ def test_a_word_held_elsewhere_is_said_to_be_held_by_none_of_the_passages_search
     """In another Registry, outside the section asked, and under a filter that keeps no passage."""
     repo = finding_repo(world)
     write_lf(repo / RULINGS, documents()[RULINGS].replace("The cache survives a rename.", "The quill survives a rename."))
-    assert answer(world, repo, "adr", "cache", "quill")["partial"]["held_by_none"] == ["quill"]
-    assert answer(world, repo, "--every-registry", "cache", "quill")["partial"]["held_by_none"] == []
+    assert partial_of(answer(world, repo, "adr", "cache", "quill"))["held_by_none"] == ["quill"]
+    assert partial_of(answer(world, repo, "--every-registry", "cache", "quill"))["held_by_none"] == []
     outside = answer(world, repo, "adr", "--section", "Context", "cache", "expires")
-    assert outside["partial"] == {"words": 2, "best": 1, "held_by_none": ["expires"]}, outside["partial"]
+    assert partial_of(outside) == {"words": 2, "best": 1, "held_by_none": ["expires"]}, partial_of(outside)
     nothing = answer(world, repo, "adr", "--n", "400..", "cache", "ledger")
-    assert nothing["partial"] == {"words": 2, "best": 0, "held_by_none": ["cache", "ledger"]} and nothing["hits"] == []
+    assert partial_of(nothing) == {"words": 2, "best": 0, "held_by_none": ["cache", "ledger"]} and nothing["hits"] == []
 
 
 def test_a_next_stands_with_all_alone_where_a_passage_holds_one_word_and_none_every_one(world):
     # refs: AC-draft-5a42b7-3
     repo = finding_repo(world)
     narrow = answer(world, repo, "adr", "--all", "cache", "zebra")
-    assert narrow["hits"] == [] and narrow["partial"]["best"] == 1, narrow
+    assert narrow["hits"] == [] and partial_of(narrow)["best"] == 1, narrow
     command = shlex.split(narrow["next"][narrow["next"].index("tessr find"):])
     assert "--all" not in command and command[:3] == ["tessr", "find", "adr"] and command[-2:] == ["cache", "zebra"]
     assert "next: " in world.tessr(repo, "find", "adr", "--all", "cache", "zebra").out
@@ -218,5 +226,5 @@ def test_the_grown_fixture_says_how_many_words_its_best_passage_holds(world):
     """`best` is that of the passages searched, not of the page shown."""
     repo = grown_repo(world)
     found = answer(world, repo, "adr", "--max-results", "1", "--offset", "20", "cache", "ledger", "zebra")
-    assert found["partial"]["best"] == 2 and len(found["hits"][0]["matched"]) == 1, found["partial"]
+    assert partial_of(found)["best"] == 2 and len(found["hits"][0]["matched"]) == 1, partial_of(found)
     assert found["hits"][0]["entry"].startswith(ADR)
