@@ -15,6 +15,7 @@ import time
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
+from functools import partial
 from itertools import islice
 from typing import Any, Callable, TypeVar
 
@@ -1074,7 +1075,9 @@ class Allocator:
         """The refs of `writes`, written as `written` says, read back once and each judged (`_verdicts`). A read-back
         that finds a regression refuses with each ref of `writes` that landed named landed, by its `ids`, and the
         others not landed; a read-back that fails refuses naming none of them, since the clone does not know which
-        landed (`Landing.refuse`)."""
+        landed (`Landing.refuse`). A ref that landed with a number at or below a counter on record that the read-back
+        brought (`_spent`) has its commit given back (`_give_back`) and is `LOST`: the write goes on from the head after
+        that, where it counts from that counter."""
         try:
             heads = self.read_back()
         except ConvergenceRefusal as regressed:
@@ -1086,7 +1089,53 @@ class Allocator:
                 from regressed
         except TesseraError as failed:
             raise landing.refuse(failed, []) from failed
-        return Settled(self._verdicts(writes, heads, written), heads, written)
+        verdicts = self._verdicts(writes, heads, written)
+        spent = {key: writes[key] for key in in_key_order(writes) if verdicts[key] == WON and self._spent(key, *writes[key])}
+        if spent:
+            verdicts.update(dict.fromkeys(spent, LOST))
+            try:
+                heads = self._give_back(spent, heads)
+            except TesseraError as failed:
+                landing.landed.update({key: list(ids[key]) for key in writes if verdicts[key] == WON})
+                raise landing.refuse(failed, [key for key in in_key_order(writes) if verdicts[key] != WON]) from failed
+        return Settled(verdicts, heads, written)
+
+    def _spent(self, key: str, commit: str, parent: str | None) -> bool:
+        """Whether `commit`, which landed on `parent`, gave a number that a counter on record holds, as the read-back shows
+        the records (ADR-2.2, *A grant counts from the greatest counter on record*): a floor or a clear's witness may have
+        come since the view it was built on, which a mint that pushes first never fetched. A number the counter gave is
+        spent at or below either; one a document states, at or below the floor alone, as an adoption refuses it."""
+        given = self._given.get(commit)
+        registry = self.state.registries.get(key) or self.state.names
+        if given is None or parent is None or registry is None or registry.key != key:
+            return False
+        counter = self.counter(registry, self._read_head(key, parent))
+        floor = self.floors(self.listed()).get(registry.prefix) if given.claimed else None
+        return any(number <= counter if number not in given.claimed else floor is not None and number <= floor.counter
+                   for number in given.places)
+
+    def _give_back(self, spent: dict[str, tuple[str, str | None]], heads: dict[str, str]) -> dict[str, str]:
+        """Take out of the Ledger what each commit of `spent`, by key with its parent, added: its rows, its names and its
+        lines of the `map`, so that the documents it gave numbers to are free to be given others, and its numbers are held
+        by nobody. The counter stays. The heads after it, by key."""
+
+        def compute(head: ledger.LedgerHead, key: str) -> tuple[ledger.BuiltCommit | None, None]:
+            commit, parent = spent[key]
+            given, added, before = self._given[commit].places, self._read_head(key, commit), self._read_head(key, parent)
+            rows = [row for row in head.rows if given.get(row.number) != row.locator]
+            back = sorted({row.number for row in head.rows} - {row.number for row in rows})
+            if not back:
+                return None, None
+            bound, drafts = set(added.names) - set(before.names), set(added.drafts) - set(before.drafts)
+            names = ledger.with_names(tuple(name for name in head.names if name not in bound and name.number not in back),
+                                      [name for name in before.names if name not in added.names])
+            registry = self.state.registries.get(key) or self.state.names
+            return self.child(head, head.counter, rows, "".join(f"give-back {number}\n" for number in back),
+                              f"Give back {', '.join(registry.entry_id(number) for number in back)}\n", names=names,
+                              drafts=tuple(line for line in head.drafts if line not in drafts)), None
+
+        self.write({key: partial(compute, key=key) for key in spent}, heads)
+        return self._ledgers_of(self.listed())
 
     def _refusal(self, registry: str, result: Completed):
         """A refused ledger write that left its ref where it was, with git's words for that ref."""

@@ -376,7 +376,9 @@ commit that adopted nothing. Its lines:
 - `release-name <n> <name>`, a name's release, after the lines of the retirement that retires it in the same act
   (UG-12.4);
 - `relink <n>`, `retire <n>[ <reason>]`, `supersede <n> <address>`, `record-move <n>…`, `confirm <address>…`,
-  `remove <n>`, `prefix <P>`, and `reset <k>` with `release <n>` lines.
+  `remove <n>`, `prefix <P>`, and `reset <k>` with `release <n>` lines;
+- `give-back <n>`, one line per number whose grant a floor or a clear's witness, read just after it, already held. The
+  commit takes its row out and keeps the counter, and the act takes a later number.
 
 `minter` holds `<clone-id> <nonce>`. It is absent on the initial commit.
 

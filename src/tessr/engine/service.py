@@ -6970,7 +6970,6 @@ class Service:
         path it wrote, removed or created."""
         tree, heads, layout = self._act_layout(state, fetched)
         allocator = layout.allocator
-        floors = allocator.floors(allocator.listed())
         moves_bytes = (self.worktree / movesfile.MOVES_FILE).read_bytes() if (
             self.worktree / movesfile.MOVES_FILE).is_file() else None
         deleted: set[int] = set()
@@ -6982,12 +6981,13 @@ class Service:
             registry = state.registries[key]
             head = heads[key] if head.commit == heads[key].commit else self._as_drafted(state, {key: head}, tree)[key]
             items = layout.grants.get(key, [])
-            floor = floors[registry.prefix].counter if registry.prefix in floors else None
             numbered = _numbered(allocator, registry, items, head)
             candidates = [grant.candidate for grant, (_, _, fresh) in zip(items, numbered)
                           if grant.kind == movesfile.ADOPT and fresh]
             if candidates:
-                adoption.AdoptionPlan(registry, candidates).assign(head, allocator.counter(registry, head), floor,
+                held = allocator.floors(allocator.listed()).get(registry.prefix)
+                adoption.AdoptionPlan(registry, candidates).assign(head, allocator.counter(registry, head),
+                                                                   held.counter if held is not None else None,
                                                                    _draft_taken(layout, items, numbered))
             for grant, (final, number, _) in zip(items, numbered):
                 if grant.kind == movesfile.DRAFT and not registry.is_file:
@@ -7753,7 +7753,6 @@ class Service:
         ADR-5.2): those of the creation, `skipped` by registry key, then those of its assignments, above the counter
         of the head they are computed against."""
         allocator = self.allocator(state)
-        floors = allocator.floors(allocator.listed())
         created = created or {}
         skipped = skipped or {}
         reports = []
@@ -7768,8 +7767,7 @@ class Service:
             day = allocator.today()
             for key in sorted(plans, key=lambda key: key.encode("utf-8")):
                 registry = state.registries[key]
-                computes[key] = partial(self._adoption_commit, allocator, registry, plans[key],
-                                        floors[registry.prefix].counter if registry.prefix in floors else None, day,
+                computes[key] = partial(self._adoption_commit, allocator, registry, plans[key], day,
                                         self._drafted_locators(state, registry))
         if computes:
             written = allocator.write(computes, ids=lambda key, result: [state.registries[key].entry_id(row.number)
@@ -7787,8 +7785,9 @@ class Service:
             plan = plans[key]
             above: dict[int, int] = {}
             if plan_only:
-                floor = floors[registry.prefix].counter if registry.prefix in floors else None
-                rows = plan.assign(heads[key], allocator.counter(registry, heads[key]), floor)
+                held = allocator.floors(allocator.listed()).get(registry.prefix)
+                rows = plan.assign(heads[key], allocator.counter(registry, heads[key]),
+                                   held.counter if held is not None else None)
                 refused = None if self._drafting() is not None else allocator.landed_refusal(
                     key, heads[key], Given({row.number: row.locator for row in rows}, plan.claimed))
                 if refused is not None:
@@ -7813,13 +7812,14 @@ class Service:
         return reports
 
     @staticmethod
-    def _adoption_commit(allocator: Allocator, registry: Registry, plan: adoption.AdoptionPlan, floor: int | None,
-                         day: str, drafted: dict[str, str], head: ledger.LedgerHead
+    def _adoption_commit(allocator: Allocator, registry: Registry, plan: adoption.AdoptionPlan, day: str,
+                         drafted: dict[str, str], head: ledger.LedgerHead
                          ) -> tuple[ledger.BuiltCommit, tuple[list[ledger.Row], str, int]]:
         """The commit adopting `plan`'s candidates of `registry` on `head` (`_record_adoption`): their rows, assigned
         on that head, a drafted adoption's grant recorded in the `map` (`drafted`, its Provisional id by locator); and
-        the rows, the head and the counter they were counted from."""
-        rows = plan.assign(head, allocator.counter(registry, head), floor)
+        the rows, the head and the counter they were counted from. The floor is read on each attempt, as the counter is."""
+        held = allocator.floors(allocator.listed()).get(registry.prefix)
+        rows = plan.assign(head, allocator.counter(registry, head), held.counter if held is not None else None)
         numbers = [row.number for row in rows]
         granted = tuple((drafted[row.locator], registry.entry_id(row.number)) for row in rows if row.locator in drafted)
         built = allocator.child(head, max([head.counter, *numbers]), ledger.with_rows(head, rows),
