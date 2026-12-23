@@ -21,6 +21,7 @@ from ..registries.entries import (DRAFT, EntryState, FOLLOWED, OTHER_KIND, PENDI
                                   UNBOUND, Judgement, landed_clause, landed_pending, pending_next, released_error, relink_path, removed_error, shallow_error, sole_candidate, stated_numbers,
                                   unbound_error)
 from ..documents.markdown import split_lines
+from ..registries.given import UNRECORDED
 from ..registries.index import DerivedIndex
 from ..registries.names import NamesJudgement, entry_unbound, landed_global
 from ..registries.trees import WORKTREE, Tree
@@ -643,7 +644,8 @@ def resolve(state: DesiredState, tree: Tree, address_text: str, index: DerivedIn
         landed = landed_pending(tree.git, index, registry, entry.row, state.coordinate)
         raise unbound_error(registry, entry, tree.label, sole_candidate(registry, judgement, entry),
                             state.default_ref if landed else None)
-    result = _addressed(index, tree, registry, base, entry.state, entry.path, entry.key, bool(parsed.segments))
+    unrecorded = judgement.head is not None and parsed.number in judgement.head.unrecorded
+    result = _addressed(index, tree, registry, base, UNRECORDED if unrecorded else entry.state, entry.path, entry.key, bool(parsed.segments))
     if entry.state == FOLLOWED:
         result["followed_from"] = entry.followed_from
     elif entry.state == OTHER_KIND:

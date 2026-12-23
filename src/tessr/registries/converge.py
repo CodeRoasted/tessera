@@ -87,7 +87,9 @@ def _scan_files(tree: Tree, registry: Registry) -> list[ledger.Row]:
         second = sorted(duplicates.items())[0][1][1]
         errors.append(Diagnostic("E-CONVERGE-DUPLICATE", registry.key, "two files carry the same number",
                                  "one file per number", found,
-                                 "if both are records, rename one to a name stating no number: git mv "
+                                 ("if both are records, rename one to a name stating no number: git mv "
+                                  if registry.numbers_from is None else
+                                  "if both are records, rename one to the number it was given: git mv ") +
                                  f"{operand(second)} <new path>; if one is not: exclude it in "
                                  f"registries.{registry.key}.storage.exclude"))
     if errors:

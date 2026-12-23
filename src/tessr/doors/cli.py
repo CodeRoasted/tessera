@@ -4673,7 +4673,7 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
                       else landing_notice(payload["branch"], item, colour.out))
             for item in payload.get("held_shapes", []):
                 print(held_shape_notice(item, colour.out))
-            for item in payload.get("given_notices", []):
+            for item in payload.get("given_notices", []) if command == "check" else []:
                 print(f"tessr: {colour.out.notice('given')}: {item['message']}")
             for item in payload.get("name_notices", []):
                 print("tessr: " + "\n".join(name_notice_lines(item, colour.out)))
