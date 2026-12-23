@@ -15519,8 +15519,9 @@ or `RULE`.
   yet landed declares under a key the tree no longer declares; the Global registry's.
 - **An upgrade refuses nothing old.** On a default branch whose earlier commits gave `dec` the prefix `ADR` and whose
   later ones, landed, give it `DEC`, no Ledger recording `ADR`, `ADR-12` in prose gives no finding on that branch, nor
-  on one forked from it at any commit. The limit is the same rule: once a merge has landed the first clause's branch,
-  `check --tree default` gives no finding at `LAW-1`.
+  on a branch forked from it since `dec` was given `DEC`, nor on an older one once it has merged the default branch. The
+  limit is the same rule: once a merge has landed the first clause's branch, `check --tree default` gives no finding at
+  `LAW-1`.
 - **The cost.** On a branch whose own commits hold 6 versions of the configuration, the first `check` at a commit runs
   one `git log` of `.tessera/registries.toml` for it, which lists those alone however many the default branch holds, and
   a second `check` at that commit none. Where no version gives a middle prefix,
