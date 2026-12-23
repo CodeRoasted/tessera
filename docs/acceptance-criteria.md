@@ -7009,7 +7009,7 @@ second clone of it one commit behind `origin/main`, the commit it lacks adding `
   `next:` is the restore of that row alone; no `next:` of `check`, `resolve` or `brief` in either clone names a bare
   `tessr retire`, with neither `--by` nor `--force`, for an Entry `origin/main` binds.
 
-## AC-306 — A request reads each object store through at most one git cat-file --batch, started at its first read and ended with it
+## AC-306 — A request reads each object store of a clone that holds every object through at most one git cat-file --batch, started at its first read and ended with it
 
 On a fixture made by `tessr init --defaults --preset decisions` in a clone of a bare `origin` whose HEAD names its branch, the
 configuration pushed, `ADR-1` and `ADR-2` minted and pushed, and a second clone of that `origin` with its Ledgers
@@ -15363,9 +15363,16 @@ run in the clone itself, print other bytes under each of `log.follow=true`, `log
   index of a clone that has none of them, at another path, is the same bytes under the same key, and so is the answer.
   With all of them removed, a new engine that keeps that index answers the same.
 - **Text not yet committed.** With a replace ref over the commit of `HEAD` and one over its tree, `tessr check` of the
-  staged tree and of the working tree answers as with none: after an edit, after a staged rename, and during a merge.
-- **Several bases.** Where two commits have several best common ancestors with one date, `tessr check` gives the same
-  answer before and after `git commit-graph write --reachable`.
+  staged tree and of the working tree answers as with none: after an edit, after a staged rename, and during a merge. So
+  it does in a merge with unresolved files, one that both sides changed and one that `HEAD` had deleted, while a new
+  staged file holds the text of each and cites a section. A line there has the commit that `git blame --contents` gives
+  it in the clone. In a repository with no commit yet, no `git blame` starts. After each check, the clone's object store
+  holds the same files as before, and the folder of the commit is gone.
+- **Several bases.** `HEAD` and the Default branch have two best common ancestors, whose configurations differ. `tessr
+  check` gives the same answer before and after `git commit-graph write --reachable`, which is that of the base with the
+  latest committer date, then the smallest id. It is tried where every commit has one committer date, and where the
+  dates differ and one base is older than its own parent. The test fails if `git merge-base` without `--all` names the
+  same base before and after the write.
 - **The source.** A test refuses each call that runs an object command in the clone, save those it lists, each with its
   reason. It refuses each of these whose answer is used again without asking git, from memory or the Derived index. It
   refuses each other git command started without `--no-replace-objects`. A git command that the engine's table does not
@@ -15382,7 +15389,8 @@ run in the clone itself, print other bytes under each of `log.follow=true`, `log
   answer as with an empty Derived index. So they do with a line in `info/grafts` that cuts the history behind the
   Horizon, and again once the Horizon and the line are removed. No record is read under both, save of the kinds that the
   index lists as made from texts alone. The test fills each listed kind, and finds the same bytes with and without the
-  cut. The key of a kind that the test adds, and does not list, holds the view's digest.
+  cut. The key of a kind that the test adds, and does not list, holds the digest of the clone's view, that of a Scope's,
+  or both, as the record was read through each.
 - **A partial clone**, made with `--filter=blob:none` and with `--filter=tree:0`, gives the answers of a full one. So it
   does with `log.follow=true`, `log.showRoot=false` and a replace ref over a commit, a tree and a blob that it lacks.
   With its remote gone, a command that needs an object the clone lacks is refused `E-GIT`, and nothing is remembered of
