@@ -463,14 +463,12 @@ def bump_staged(world, between: tuple[str, str] | None = None, moved: bool = Fal
     return repo, p, q, tip
 
 
-def refused_bump(world, repo: Path, tip: str) -> str:
-    """The one `E-CHECK-BUMP` a bump gives, before C2, with the `next:` that declares the identity baseline at the
-    default branch's tip; its message."""
+def refused_bump(world, repo: Path, next_action: str) -> str:
+    """The one `E-CHECK-BUMP` a bump gives, before C2, with `next_action` its `next:`; its message."""
     payload = check(world, repo, "staged")
     assert (payload["exit"], [error["code"] for error in payload["errors"]], payload["arms_run"]) == (
         1, ["E-CHECK-BUMP"], ["C1"]), payload
-    assert payload["errors"][0]["next"] == (f"declare [identity] baseline = {tip} and land it alone, then stage the "
-                                            "bump on it"), payload
+    assert payload["errors"][0]["next"] == next_action, payload
     return payload["errors"][0]["message"]
 
 
@@ -490,12 +488,17 @@ def test_ac125_a_bump_after_a_commit_changing_no_judged_path_is_carried(world):
 
 def test_ac125_a_bump_the_identity_baseline_does_not_reach_is_e_check_bump(world):
     repo, _, _, tip = bump_staged(world, (SPEC, SPEC_DOC.replace("The intro.", "The intro, edited.")))
-    assert "a commit since it changes a judged path" in refused_bump(world, repo, tip)
+    # Its new words: the value quoted, and the build that can commit it named (AC-125, AC-draft-3b2d9d-1).
+    assert "a commit since it changes a judged path" in refused_bump(
+        world, repo, f'with a tessr that reads schema 8, set baseline = "{tip}" under [identity] and land it alone, '
+                     "then stage the bump on it")
 
 
 def test_ac125_a_bump_that_changes_the_identity_baseline_is_e_check_bump(world):
-    repo, _, _, tip = bump_staged(world, moved=True)
-    assert "also changes the identity baseline" in refused_bump(world, repo, tip)
+    # Its new words: the bump alone would pass, so it lands first (AC-125, AC-draft-3b2d9d-1).
+    repo, *_ = bump_staged(world, moved=True)
+    assert "also changes the identity baseline" in refused_bump(
+        world, repo, "commit the schema bump alone, then the change to identity.baseline")
 
 
 def merged_unread(world, before: str, at_c: str, appended: str = "") -> tuple[Path, str]:
