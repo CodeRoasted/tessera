@@ -1,0 +1,34 @@
+Status: running
+
+# Epic: Tessera adopts the projects that exist
+
+**Goal.** Find out, on thirty real public projects, why `tessr` fits decision records and little else; count the needs;
+design and prototype what would change it. No product code lands: evidence, contracts ready to accept, owner's choices.
+Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this file. Prototypes: `epic/adoption--<name>`.
+
+## Pieces of work
+
+| Piece | State | Branch, commit |
+|---|---|---|
+| 0. Inventory: what is already ruled, built or postponed about adoption | starting | |
+| 1. Harness: scripted trial of one project (init, findings, citation census, one-month replay) | starting | |
+| 2. Thirty projects chosen, pinned to a commit | starting | |
+| 3. Thirty trials | waits for 1 and 2 | |
+| 4. Needs, counted | waits for 3 | |
+| 5. Designs, prototypes, second trials | waits for 4 | |
+| 6. Contracts (record and criteria), reviewed | waits for 5 | |
+| 7. What the tool says when it does not fit | waits for 4 | |
+| 8. The owner's page | last | |
+
+## Decisions taken
+
+- Everything is measured with `tessr` built from main `1c8aa0b8` (build `3a7544fe983f`), so the thirty trials compare.
+- The replay runs the command the hook runs, on each commit of the project, and records its verdict. No hook is bypassed.
+
+## Questions for the owner
+
+None yet.
+
+## Next step
+
+Write the harness and choose the projects.
