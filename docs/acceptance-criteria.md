@@ -15382,8 +15382,10 @@ an older commit. The wanted ones come from a clone that holds every object.
   branch answer as before.
 - **Each `next:` repairs its case**, run as printed, and the wanted answers follow: for a blob, a tree and a commit in a
   partial clone and in a whole one, `origin` being a path and a URL; in a `--shared` clone and in one with no remote,
-  with a repository that holds the object in the place that the line says; for an empty file of an object; in a Scope's
-  store; and for each ref above. The clone's configuration is the same bytes as before.
+  with a repository that holds the object in the place that the line says; for an empty file of an object; for the only
+  pack of a clone, damaged in its middle, then in its index; for a damaged multi-pack-index; for a lost tree whose
+  failure names only its commit; in a Scope's store; and for each ref above. The clone's configuration is the same bytes
+  as before.
 - **What the clone prints is dropped.** A `git` first on `PATH` changes the bytes, never the length, of what each object
   command prints when it runs in the clone. The partial clones still give the wanted answers.
 - **An absent path is an answer.** A path that no tree holds, one below a file, a submodule's, one below a submodule's,
@@ -15398,6 +15400,12 @@ an older commit. The wanted ones come from a clone that holds every object.
   ids that no store holds. `check` answers, and in a clone that holds every object no object command runs in the clone.
 - **A failure that a command only prints.** `git blame` exits 0 where it cannot read a commit, and `git merge-base` of
   2.34.1 exits 1. With a commit taken away behind a citing line, and one on the way to the base, the request is `E-GIT`.
-  So it is where a `git` first on `PATH` adds a line that starts with `error:` or `fatal:` to what an object command
-  other than `cat-file --batch` prints on its standard error in the view.
+  So it is where a `git` first on `PATH` adds a line that starts with `error:` or `fatal:` and names an object's id to
+  what an object command other than `cat-file --batch` prints on its standard error in the view. With a line that names
+  no id, or one whose only id is in the name of a pack, the answer is the wanted one.
+- **A whole clone with a stale alternate answers as without it.** `objects/info/alternates` names a folder that is gone,
+  by its path and by one relative to the store. `check` of each tree, `brief`, `find` and `status` give the same bytes
+  as before. So they do with a commit-graph whose header is damaged, and with a second pack of the same objects whose
+  index is empty. With the alternate still stale and an object taken away, the request is `E-GIT` and its `next:`
+  repairs the clone.
 - All of it holds with git 2.34.1 and with the newest git.
