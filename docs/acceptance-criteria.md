@@ -15300,8 +15300,8 @@ Later.
 - `tessr init` creates the Ledger with four active rows, `COIN-1`, `COIN-28`, `COIN-60` and `COIN-61`, at the locators
   `#COIN-1`, `#COIN-28`, `#COIN-60` and `#COIN-61`. `tessr resolve COIN-60` answers the line of Ether. No byte of the
   file changes. The same rows in any other order give the same four numbers to the same titles.
-- It names once each the row `0` (an id's number is at least 1) and the pair `1019`, with both lines, and grants
-  neither.
+- It prints one line for the row `0`, which holds the row's line in the file and `an id's number is at least 1`, and
+  one for the pair, which begins `withheld` and holds `1019` and both lines. It grants neither.
 - `tessr check` has no finding for the rows `0` and `70`. It has one `E-FORM-ROWS` at the key cell `tbd`, which states
   no number, and one at the second `1019`. A cell `0x10`, `6.2.1`, `COIN-60`, `-1` or `1 505` gives the finding of
   `tbd`, one variant each.
@@ -15338,7 +15338,8 @@ the same place, are made from one commit. Both pass while neither has landed.
 - **`fa` lands.** After a `git fetch` alone, `tessr check` of `fb` exits 1, `E-ENTRY-TAKEN` at its row, before the
   recording and after it. The finding shows the row of the Default branch, and each Citation of `COIN-1505` that `fb`
   adds. Its `next:` is to write another number in the cell; no `next:` names `tessr relink`. Once the cell reads
-  `1506`, the check passes.
+  `1506`, and each Citation that meant this row is corrected with it, the check passes. A Citation of `COIN-1505` left
+  in `fb` is judged as any other.
 - **The merge.** `git merge` of the Default branch into `fb` stops on a conflict in `docs/coins.md`. `tessr setup
   converge` writes no `merge=union` line for the file, and removes the one that a former `key` left.
 - **Rows at two places.** With Delta at the end of the file, git merges, and `tessr check` of the merged tree exits 1,
@@ -15363,13 +15364,15 @@ On the fixture of AC-draft-4b6ca5-4, recorded:
 - **Deleted, or its name emptied**: refused, `E-ENTRY-UNBOUND`. With `tessr retire COIN-60 --force` in the same
   commit, it passes.
 - **Stated again.** Once that deletion has landed, a branch that adds `60` Zeta is refused `E-ENTRY-TAKEN`, before the
-  retirement is recorded in the Ledger and after it. So is one that adds `60` Ether as it was, until `tessr ledger
-  restore COIN-60`; it then passes, and `60` Zeta is still refused.
+  retirement is recorded in the Ledger and after it. So is one that adds `60` Ether with another Symbol.
+- **Put back after a retirement.** One that adds `60` Ether as it was, cell for cell, passes, before the recording and
+  after it, and `COIN-60` stays retired. Once that row has landed, `tessr ledger restore COIN-60`, landed and
+  recorded, makes the Entry active and bound to it.
 - **Put back.** Where the row was deleted past a red check and never retired, the Default branch's check is refused
   `E-ENTRY-UNBOUND` at that commit and at the next ones. A branch that puts it back as it was passes, and passes once
   landed. One that adds `60` Zeta is refused `E-ENTRY-TAKEN`.
-- **A branch made before the row landed**, which lacks it, passes. A Citation of `COIN-60` there is refused
-  `E-CITE-PENDING`.
+- **A branch made before a row landed.** `1505` Gamma lands and is recorded: a branch older than it, which lacks it,
+  passes. A Citation of `COIN-1505` there is refused `E-CITE-PENDING`.
 - **A branch made before the deletion**, which still holds `60` Ether, passes after a `git fetch`, before and after
   the recording of the retirement.
 - **Past a red check.** `60` Zeta pushed to the Default branch is refused `E-ENTRY-TAKEN` in the check of that commit.
@@ -15400,11 +15403,16 @@ Decided, not built: the check of each row when a declaration changes `rows.key` 
 
 - **Numbers that differ.** Rows `COIN-2` Alpha, then `COIN-1` Beta, adopted under `key = "text"` as `COIN-1` Alpha and
   `COIN-2` Beta, and landed. The commit that changes the form to `key = "id"` is refused by the hook,
-  `E-ENTRY-UNBOUND` for each id. Each finding names the number its row states, and its first `next:` is to keep the
-  declared form. In no tree does `tessr brief COIN-1` print Beta.
+  `E-ENTRY-UNBOUND` for each id. Each finding names the number its row states, and its first `next:` begins with the
+  word `keep` and names the declared form. In no tree does `tessr brief COIN-1` print Beta.
 - **Numbers that agree.** The same with the rows `COIN-1` Alpha, `COIN-2` Beta passes in one commit. Both stay bound,
   and the next `tessr sync` records their new locators.
-- The same two cases hold from `"text"` to `"number"`, the cells then `2` and `1`, where that key is built.
+- **The column alone changed**, under `key = "id"`. A table has the columns `Old` and `New`, and `column = "Old"` is
+  declared, with `COIN-1` Alpha and `COIN-2` Beta. Where `New` holds the two ids exchanged, the commit that declares
+  `column = "New"` is refused by the hook, `E-ENTRY-UNBOUND` for each id. Where `New` holds the same ids, it passes.
+  So does a commit that renames the header `Old` to `New` in the file and in the declaration.
+- Where the key `"number"` is built, the cases of the key hold from `"text"` to `"number"`, the cells then `2` and
+  `1`, and those of the column hold under `"number"`.
 
 ## AC-draft-4b6ca5-8 — One row key holds one active id: a second mint of the same row is refused, and a Ledger that holds two is told
 
@@ -15418,8 +15426,9 @@ clones A and B:
   after which `tessr check` passes with the row bound to `COIN-2`.
 - Where both clones mint Ether at the same time, one is granted a number and the other is refused, in each of 20 runs.
 - `tessr adopt 'docs/coins.md#ether'` in B, the row written by hand, says that the row is `COIN-2` and grants nothing.
-- **Drafted in B before A's grant**, the validation is refused `E-DRAFT-CONFLICT` and grants nothing, as today. The
-  way out that its `next:` prints, the drafted line deleted, passes `tessr check` with the row bound to `COIN-2`.
+- **Drafted in B before A's grant**, the validation is refused `E-DRAFT-FINDINGS`, whose `next:` is `tessr check`, and
+  grants nothing, as today. After `tessr system fetch`, that check answers `E-DRAFT-CONFLICT`. The way out that its
+  `next:` prints, the drafted line deleted, passes `tessr check` with the row bound to `COIN-2`.
 - **A Ledger that already holds two.** Where `COIN-2` and `COIN-3` are both active at `#ether`, `tessr check` exits 1
   with one finding, `E-ENTRY-SHARED`, at the row, naming both. Its `next:` is `tessr retire COIN-3 --by COIN-2`, after
   which the check passes.
@@ -15436,7 +15445,8 @@ Decided, not built: the bounds, proved by counts on the engine's own work.
 - **1,500 rows.** On a generated table of 1,500 rows, `tessr init` writes one Ledger commit whose `entries` file holds
   1,500 lines.
 - **The history of the file.** On 200 versions of that table, with a number granted on another branch that no version
-  held, the check of a tree without its row parses no version whose bytes do not hold that number's digits.
+  held, the check of a tree without its row parses, beside the judged file, no version whose bytes do not hold that
+  number's digits.
 - **Who has none of these cases.** On a fixture with a directory Registry, a heading-row Registry and table-row
   registries under `"id"` and `"text"`, with no repeated key and no key held twice, `init --plan`, `check --json`,
   `status --json`, `adopt --plan` and `mint --plan` print the bytes they print without this change, but for the

@@ -59,10 +59,13 @@ binds any row that states it elsewhere, so each grant needs a witness of its row
 
 ## 3. The rules
 
-1. A row states a number when its cell is decimal digits and its title is not empty. Zero is no number. A word, or a number on two rows, is refused for those rows alone.
-2. No mint. A free number passes; a landed row is recorded; an unrecorded one may not be dropped. All as for documents.
-3. **A branch may not add a held number.** It adds `n` when it states it and the merge base with the Default branch does not (for the tip itself, its first parent). Held:
-   by the Ledger, active or retired, or by the tip. The same row, cell for cell, passes; so does the row of an active Entry put back as it was.
+1. A row states a number when its cell is decimal digits and its title is not empty. Zero is no number. A word, or a
+   number on two rows, is refused for those rows alone.
+2. No mint. A free number passes; a landed row is recorded; an unrecorded one may not be dropped. All as for
+   documents.
+3. **A branch may not add a held number.** It adds `n` when it states it and the merge base with the Default branch
+   does not (for the tip itself, its first parent). Held: by the Ledger, active or retired, or by the tip. The same
+   row, cell for cell, passes; so does a lost row put back as it was, which stays retired if its Entry is.
 4. No union merge: git stops where two branches add a row at one place.
 5. Every cell but the number may change. A changed title gives a notice.
 

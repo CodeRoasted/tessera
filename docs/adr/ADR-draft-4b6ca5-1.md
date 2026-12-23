@@ -31,8 +31,9 @@ with no Ledger row is unrecorded. **This record depends on it.** It says only wh
   branch's tip states it. Two rows are the Entry's own and pass:
   - **The same row**: equal to the tip's, cell for cell. For the tip itself, its bytes are the blob witness that the
     Ledger recorded.
-  - **The row put back**: the Entry is active, with no retirement of it recorded or drafted on the Default branch,
-    that branch lost its row, and this one equals, cell for cell, the row that the removing commit took away.
+  - **The row put back**: the Default branch lost the Entry's row, and this one equals, cell for cell, the row that
+    the removing commit took away. A retired Entry stays retired: its row lands as its Tombstone, and `tessr ledger
+    restore` then makes it active (ADR-34.2.3).
 - **Absence.** An active Entry whose row the tree lacks is pending when the Default branch's tip states its number and
   the merge base does not: the branch is older than the row. In any other tree it is unbound. A number is granted
   after its row has landed, so the tip that lacks one has lost it. Only the row put back asks for an earlier version

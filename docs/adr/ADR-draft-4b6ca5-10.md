@@ -20,9 +20,13 @@ ADR-9 makes the rows of one file a Registry. Five things go wrong for its rows, 
 - **One Row key, one active Entry.** A mint or an adoption is refused when the Ledger, as just fetched, holds an
   active row at the same Locator. The refusal names the id, and the row written by hand binds to it. A Ledger that
   already holds two is refused by `check`, `E-ENTRY-SHARED`, whose `next:` retires the later by the earlier.
-- **A change of the Row form moves no id.** An Entry recorded under a text key stays bound only when the row that
-  bears that key, read under the former form, states the Entry's number under the new one. Otherwise it is unbound,
-  and the change is refused.
+- **A change of the Row form moves no id.** This holds for a change of `rows.key`, of `rows.column`, or of both. An
+  Entry stays bound only when the row that bears its key under the former form is the row that states its number under
+  the new one, both read in the judged file. Otherwise it is unbound, `E-ENTRY-UNBOUND`, and the change is refused.
+  - **A Locator that is a text key** is read under the former form until `tessr sync` records the new one.
+  - **A Locator that is an id** is read under the form declared at the merge base with the Default branch, or at the
+    first parent for that branch's own commit. Where that form finds no row of the Entry in the judged file, as when
+    the same commit renames the column's header, the Entry is bound by the number.
 - **The cost follows the rows.** No act iterates over the integers between two numbers, and a number absent from a
   tree costs no parse of a version of the file that does not hold its digits.
 
@@ -37,6 +41,8 @@ ADR-9 makes the rows of one file a Registry. Five things go wrong for its rows, 
 - **Three breaks stay open** under `key = "id"` and for heading rows: a row written by hand takes a number granted on
   another branch; it keeps one that landed meanwhile, by a conflict resolved for it; and a new row stands under a
   retired number. They need a witness of the row, and the same decision as the one for files.
+- **Two limits of the form's rule.** A commit that changes the declared column and also removes the former one from
+  the file leaves nothing to compare. A changed column pushed past its red check is red while that commit is the tip.
 - **A repository that holds two ids on one row turns red** until one is retired. The human decides that.
 
 ## 5. Alternatives rejected

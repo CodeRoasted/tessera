@@ -40,3 +40,17 @@ replaces the title is the merge base: who *adds* a number that is held. The reco
 - **Can a row follow the same rule?** Yes, with one difference: a file has a path beside its number and a row has none. The merge base stands for the path.
 - **What remains undetected?** Section 4 of the design. Beyond the neighbour's own cases: a row replaced in place is wider, and a number of a deleted row restated past a red check goes quiet at the next commit.
 - **Should the record depend on that one?** Yes, wholly: section 5 of the design.
+
+## Answers to the tester (`row-number-tests.md`)
+
+| # | Settled as | What changes in a test |
+|---|---|---|
+| 1 the restore | A lost row put back as it was passes even when its Entry is retired, and lands as its Tombstone; the restore follows, as for a file. `ADR-34.2.3` stands | `test_a_retired_number_is_taken_by_no_later_branch`: the branch `ether` passes, before and after the recording, and `COIN-60` stays retired. Its docstring, and the planted fault "a retired number passes when the row is as it was", go. New: Ether with another Symbol is refused `E-ENTRY-TAKEN`; the row landed, then restored, is active |
+| 2 `rows.column` | A changed column is judged as a changed key: the row that bore the id must be the row that bears it. The former form is read at the merge base | `test_a_change_of_the_column_alone_gives_no_id_the_other_row_in_silence` asks for `E-ENTRY-UNBOUND` at both ids. New: two columns that agree pass; a header renamed in the file and the declaration passes; the exchange under `"number"` (in the key's file) |
+| 3 the code | `E-DRAFT-FINDINGS`, then `E-DRAFT-CONFLICT` by `tessr check` after a fetch | none: the test takes that road |
+| 4 the judged file | Set aside in the criterion | none |
+| 5 `1506` | The citations are corrected with the cell | none |
+| 6 the older branch | The row is `1505` | none |
+| 7 the wordings | Row 0: its line and `an id's number is at least 1`. The pair: `withheld`, `1019`, both lines. The first `next:` begins with `keep` | may be tightened: `withheld` for the pair at `init`, `keep` as the first word |
+
+The mark "Decided, not built" of a criterion leaves with the change that builds it: the builder's, not mine.

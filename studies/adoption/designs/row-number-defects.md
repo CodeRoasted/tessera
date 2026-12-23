@@ -11,6 +11,8 @@ Run on 2026-12-23, build `3a7544fe983f`, local bare remotes. Defects 8 and 9 of 
 | D4 | `"text"` to `"id"` | Every id moves to the row whose cell states it; `tessr sync` then records it (the review ran it) | **broken** | `ADR-draft-4b6ca5-10` |
 | D5 | `"id"`, one large number | `tessr init` counts up to it: 30 s for 20,000,000; no answer in 90 s for 1,869,902,947 | kept | `ADR-draft-4b6ca5-10` |
 | D6 | any File registry with a long history | The first check of a tree that lacks a granted row parses every version of the file: 56 s of processor time for slips' 1,416 | kept | `ADR-draft-4b6ca5-10` |
+| D7 | `"id"` | `rows.column` changed to a column that holds the ids exchanged: every id moves (run by the tester) | **broken** | `ADR-draft-4b6ca5-10` |
+| D8 | `"id"` | `tessr ledger restore` of a row not on the Default branch: its `next:` reads `commit COIN-2's document at , land that commit`, the place left empty (run by the tester) | kept | nobody here |
 | 8 | `"text"` | One key minted twice, one row with two ids | kept to the letter | `ADR-draft-4b6ca5-10` |
 | 9 | all | One repeated key blocks every row | kept | `ADR-draft-4b6ca5-10` |
 
