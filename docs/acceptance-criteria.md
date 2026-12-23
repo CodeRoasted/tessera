@@ -15333,13 +15333,14 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
 Decided, not built: the one list of classes, and the repair and the bump that read it.
 
 The classes are structure, loosens judging, verified by itself, locates the Desired state, and gives no verdict. A key
-is a path of the schema file the build reads, down to its leaf, any Registry key and any scope read as one.
+is a path of the schema file the build reads, down to its leaf, any Registry key and any scope read as one. A table may
+be classed as one key, `shape` for instance: it is then compared and read whole.
 
 - **No key is forgotten.** Every key of the schema file but `schema` stands in exactly one class of one list, which the
   judgement of a repair and that of a bump both read. The test walks the file, `$ref` followed. It fails, naming the
   key, when the file holds a key the list lacks, when the list names a key the file lacks, and when a key that loosens
-  judging has no row of its own in the test's table of the next clause or in its short list of the keys that clause
-  leaves out, `counter_start` and `reused`. A copy of the schema file with one more key fails it.
+  judging has no row in the test's table of the next clause and is none of the three that clause leaves out,
+  `counter_start`, `reused` and `policy.draft`. A copy of the schema file with one more key fails it.
 - **A repair takes no leniency from itself.** In a clone with a remote, the tip of `main` sets a Registry's title to 7,
   and its first parent validated. A staged repair beside each defect below gives the finding, and gives the same finding
   when the repair also makes the change:
@@ -15374,7 +15375,10 @@ is a path of the schema file the build reads, down to its leaf, any Registry key
   finding, `E-CHECK-BASELINE` at `.tessera/registries.toml#identity.baseline`, and one that does so to `[horizon] start`
   with `E-CHECK-START` at `.tessera/registries.toml#horizon.start`, each against the last valid configuration. The
   `next:` lands the repair alone first, then the change, in the words of a split change where the user stands (AC-343).
-  Followed, each commit passes the hook. It fails if a `E-CITE-IDENTITY` of the tree is silenced by either key.
+  Followed, each commit passes the hook. It fails if an `E-CITE-IDENTITY` of the tree is silenced by either key.
+- **A repair ends no Registry in silence.** A repair that also removes a Registry whose Ledger holds an active row is
+  refused `E-CONVERGE-REMOVED` at `.tessera/registries.toml`, as a declaration that removes it is, and one that renames
+  that Registry's key `E-CONVERGE-PREFIX`.
 - **A bump changes no key that loosens.** A bump that also makes a change of the table, or changes `counter_start`,
   `reused`, `names` or `policy.draft`, is refused with one finding, `E-CHECK-BUMP` at `.tessera/registries.toml`, its
   message naming the key or the table that holds it, before C2. Its `next:` lands the bump first (AC-343). It is so in

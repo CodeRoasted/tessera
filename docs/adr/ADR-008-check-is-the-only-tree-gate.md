@@ -96,11 +96,11 @@ with, including on the commits that change the configuration itself.
   schema the configuration is written in. A tree is judged by the
   structure it declares, so a pull request gets the verdict the default branch will give once it lands, never a
   green that the merge turns red. A key that loosens judging (the class of every key is below; `check_links`, an Entry
-  shape and its `cited_from`, `citations.exclude`, `citations.history`, `links.untracked` among them) is read from a
-  branch only for a Registry that branch declares, and `policy.*` never is; any other such change takes effect once it
-  lands, in its own commit, and the documents it governs follow, so a branch never grants itself leniency.
-  `citations.exclude` stays such a key: it takes files out of the Citation scope, so a branch that set it would silence
-  its own findings.
+  shape and its `cited_from`,
+  `citations.exclude`, `citations.history`, `links.untracked`) is read from a branch only for a Registry that branch declares, and
+  `policy.*` never is; any other such change takes effect once it lands, in its own commit, and the documents it
+  governs follow, so a branch never grants itself leniency. `citations.exclude` stays such a key: it takes files
+  out of the Citation scope, so a branch that set it would silence its own findings.
 - **Every key of the configuration has one class** (AC-draft-9c0c28-1; decided, not built). A repair of a refused
   Desired state and a schema bump (both below) are judged by their own configuration, and either could change any key.
   A key whose change can remove a finding, in one direction or in both, **loosens judging**, unless it is structure or
@@ -119,8 +119,8 @@ with, including on the commits that change the configuration itself.
   - **What only tightens** is what the next item lists, and nothing else. The other loosening keys loosen both ways, so
     any change of one counts. `cite_policy = "strict"` refuses a padded token, and leaves `ADR-099-x.md` in prose
     uncited, which `"relaxed"` refuses. `lifetime = "temporary"` refuses a Citation from a lasting document, and reads
-    a deleted Entry as removed. A path under `check_links = false` leaves a dead link unjudged once it is the
-    Registry's, and is an unregistered candidate no more once it is not.
+    a deleted Entry as removed. Under `check_links = false`, a file added to the Registry by `include` loses the
+    findings of its links, and a file taken out by `exclude` loses its `E-ENTRY-UNREGISTERED`.
   - **What breaks if this is wrong.** With one list for the repair and another for the bump, a key is in one and not in
     the other. A repair that adds a pattern to `storage.exclude`, declares a scope or moves the horizon to the tip then
     passes the hook with the finding gone, and so does a bump that drops `cite_policy = "strict"`.
@@ -246,7 +246,8 @@ with, including on the commits that change the configuration itself.
   exact path; a moving Entry's own links are rewritten too, its move still proven, ADR-5.2; a history file and a file
   outside the Citation scope, neither judged by C5, are listed, never rewritten, and so is every other mention of an
   old path that the move leaves in place, never one it rewrites), so the commit passes C5 as it passes C2 to C4; an
-  untracked candidate (a draft) stays
+  untracked
+  candidate (a draft) stays
   where it is and is listed, never a refusal (built on 2026-10-29). It replaced `tessr relocate`, which it
   contains (`--path` alone); one verb moves a Registry, whatever moves. A locator of the other storage kind binds by
   the number it states, with no Ledger write. That number is read through the former declaration, which only the
@@ -919,16 +920,18 @@ with, including on the commits that change the configuration itself.
   and for every key when no configuration ever validated, as for the first configuration (below). A repair whose
   `[identity]` or `[horizon]` differs from the last valid configuration's is refused `E-CHECK-BASELINE` at
   `#identity.baseline` or `E-CHECK-START` at `#horizon.start`, since nothing verifies either there (ADR-6.2), its
-  `next:` the repair alone first, then that change. A tree whose own configuration is refused too is refused at its own
-  file and key, its `next:` about that file; the default branch's refusal is located
-  `<default ref>:.tessera/registries.toml#<key>`, so a `next:` never tells the user to repair a key the working tree
-  already holds right. `check --tree default` and `setup validate`, which judge the default branch's configuration
-  itself, keep its own location, `.tessera/registries.toml#<key>` (AC-1, AC-119); the `<default ref>:` location is for a
-  tree judged against it and for the side effects. The repair covers a configuration that parses and that validation
-  refuses: bytes that are not TOML stay refused `E-CONFIG-SYNTAX` before any judgement, as AC-119 states, so such bytes
-  on the default branch are repaired outside the hook, by a push that does not run it. Every side effect, `mint`,
-  `sync`, `adopt`, `retire` and convergence, still refuses until the repair lands, its `next:` naming the route:
-  `repair .tessera/registries.toml and land it: the commit hook judges a repair by its own configuration`.
+  `next:` the repair alone first, then that change. A Registry it removes or renames, against that configuration, meets
+  the refusals of a declaration, `E-CONVERGE-REMOVED` and `E-CONVERGE-PREFIX`. A tree whose
+  own configuration is refused too is refused at its own file and key, its `next:` about that file; the default
+  branch's refusal is located `<default ref>:.tessera/registries.toml#<key>`, so a `next:` never tells the user to
+  repair a key the working tree already holds right. `check --tree default` and `setup validate`, which judge the
+  default branch's configuration itself, keep its own location, `.tessera/registries.toml#<key>` (AC-1, AC-119);
+  the `<default ref>:` location is for a tree judged against it and for the side effects. The repair covers a
+  configuration that parses and that validation refuses: bytes that are not TOML stay refused `E-CONFIG-SYNTAX`
+  before any judgement, as AC-119 states, so such bytes on the default branch are repaired outside the hook, by a
+  push that does not run it. Every side effect, `mint`, `sync`, `adopt`, `retire` and
+  convergence, still refuses until the repair lands, its `next:` naming the route: `repair .tessera/registries.toml and
+  land it: the commit hook judges a repair by its own configuration`.
   Bytes that are not TOML (decided, not built: RUL-174.3) state no schema and no key: no bump is in flight, so the
   Judged tree's own configuration judges, whatever schema of this tool it states; the notice reads
   `(E-CONFIG-SYNTAX at <line>:<column>)`, and the refusal is located
