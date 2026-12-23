@@ -19,7 +19,7 @@ import pytest
 from support.environment import (base, engine_pid, environment_repo, ignoring, real_git, run, script, sent, started,
                                  stopped)
 from support.view import ok
-from support.world import WAIT_SECONDS, path_first, run_bounded, write_lf
+from support.world import WAIT_SECONDS, path_first, run_bounded, within, write_lf
 from tessr.foundation.wire import ENDPOINTS, READ
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="the lying git is a POSIX shell script")
@@ -206,7 +206,7 @@ def test_two_loops_of_fifty_commands_at_once_each_have_their_own_answers(world):
     for proc in loops.values():
         proc.stdin.write(json.dumps(asked * 10).encode())
         proc.stdin.close()
-    said = {name: json.loads(proc.stdout.read()) for name, proc in loops.items()}
+    said = {name: json.loads(within(proc.stdout.read, f"the loop of {name}")) for name, proc in loops.items()}
     for proc in loops.values():
         proc.stdout.close()
         assert proc.wait(WAIT_SECONDS) == 0

@@ -423,7 +423,7 @@ def patient(world, moved: Path | None = None) -> dict[str, str]:
                         + QUEUED.format(path=str(queued_log(world)))
                         + TOLD.format(path=str(world.root / "progress"), caller=CALLER))
     if moved is not None:
-        path = folder / "sitecustomize.py"
+        (path,) = folder.glob("*.py")  # `write_sitecustomize`'s one file
         write_lf(path, MOVED_CLOCK.format(path=str(moved)) + path.read_text("utf-8"))
     return {**base(world), "PYTHONPATH": path_first(folder, str(SRC))}
 

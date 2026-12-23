@@ -11,7 +11,7 @@ import pytest
 
 from support.accounts import ROOT, SET_ASIDE, Accounts, lines, refused, refused_at_once, set_aside
 from support.appending import APPEND
-from support.world import REPO, SRC
+from support.world import REPO, SRC, within
 
 ENDED = "run the command again once that engine has ended, by default 10 minutes after its last request"
 
@@ -141,7 +141,7 @@ def test_the_engine_of_another_account_receives_nothing_and_goes_on(two):
     two.kill_engines()
     listener = two.left_running(two.user, *two.command()[:3], "-c", LISTENER, str(endpoint.parent), str(told), cwd=clone,
                                 env=two.environment(two.user))
-    assert listener.stdout.readline() == b"ready\n", "the premise: the listener serves"
+    assert within(listener.stdout.readline, "the listener") == b"ready\n", "the premise: the listener serves"
     refused_at_once(lambda: two.tessr(ROOT, clone, "check", seconds=30), found=str(two.user))
     assert lines(told) == [], "root's command reached the engine of another account"
 

@@ -165,3 +165,21 @@ def test_a_git_that_does_not_know_a_form_sends_root_to_the_exact_path(two):
     command = told_to_trust(two, two.tessr(ROOT, clone, "check", env=env), clone)
     two.ok(ROOT, "sh", "-c", command, cwd=clone, env=env)
     assert refuses_the_document(two.tessr(ROOT, clone, "check", env=env)), "root's own answer, once it ran the command"
+
+
+def test_a_folder_named_as_every_folder_gives_no_command(two):
+    # refs: AC-draft-6aa761-1
+    """Git reads `<folder>/*` as every folder below `<folder>`: a command would grant more than it says."""
+    clone = two.clone(two.user, "*")
+    refused(two.tessr(ROOT, clone, "check"), found=(str(clone), str(two.user)), following=f"run it as {two.user}")
+    assert two.engines() == []
+
+
+@pytest.mark.parametrize("name", ["a*", "?", "[a]"])
+def test_the_command_for_a_folder_named_as_a_pattern_names_it_alone(two, name):
+    # refs: AC-draft-6aa761-1
+    clone, beside = two.clone(two.user, name), two.clone(two.user, "a")
+    command = told_to_trust(two, two.tessr(ROOT, clone, "check"), clone)
+    two.ok(ROOT, "sh", "-c", command, cwd=clone)
+    assert refuses_the_document(two.tessr(ROOT, clone, "check"))
+    told_to_trust(two, two.tessr(ROOT, beside, "check"), beside)

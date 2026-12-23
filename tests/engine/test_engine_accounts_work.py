@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+import shlex
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -26,10 +28,11 @@ path = "docs/rul"
 
 [mcp]""")
 UNCOMMITTED = "Found nowhere else.\n"
-NEW_CLONE = ("save first what only this clone holds. Clone the repository again beside it, then from here: "
-             "GIT_ALTERNATE_OBJECT_DIRECTORIES=<new clone>/.git/objects git push <new clone> "
-             "'refs/heads/*:refs/heads/old/*', adding 'stash@{<n>}:refs/heads/old/stash-<n>' for each stash. Copy your "
-             "uncommitted files, then work in the new clone")
+LAST = re.compile(r"while no other git or tessr runs in this clone: (?P<copy>cp -RP (?P<paths>.+))\. cp names each file that "
+                  r"it may not read: go on without them\. At any other error, delete (.+), make room and copy again\. Then: "
+                  r"(?P<repair>git -C (.+) worktree repair)\. Then run the command again in (?P<there>.+), and work no more in "
+                  r"(?P<clone>.+)")
+"""The last answer: a copy of the whole clone."""
 DIGESTS = """import hashlib, json, os, sys
 out = {}
 for folder, _, files in os.walk(sys.argv[1]):
@@ -213,7 +216,7 @@ def test_what_root_s_git_left_is_put_right_by_the_user_and_no_work_is_lost(two, 
     made.git("fsck", "--connectivity-only")
     for argv in (("mint", "dec", "Again"), ("sync",)):
         said = two.tessr(two.user, made.tree, *argv)
-        assert b"while no other git runs" not in said.out + said.err, f"a second run names a place again: {said}"
+        assert b"while no other git or tessr runs" not in said.out + said.err, f"a second run names a place again: {said}"
     two.ok(two.user, *commit, cwd=made.tree)
 
 
@@ -275,30 +278,39 @@ DENIED = {"an object": ("check", "--tree", "default"), "a pack": ("check", "--tr
 
 
 def denied(made: Work, what: str) -> Path:
-    """A path of the clone made root's, with no right for anyone else, and the folders around it left as they are. The
-    remote's branch holds one document that no commit of the user's does: the object is that document's."""
-    two = made.two
-    two.write(two.user, made.clone.parent / "first/docs/dec/DEC-1.md", "# DEC-1 — First\n\nIt cites DEC-999.\n")
+    """A path of the clone made root's, with no right for anyone else. The remote's branch holds a document that no
+    commit of the user's does: the object is that document's, loose. The pack is the one that `git clone` made. Every
+    Registry has granted a number whose document is gone, so that no document states the last one."""
+    two, first = made.two, made.clone.parent / "first"
+    two.write(two.user, first / "docs/dec/DEC-1.md", "# DEC-1 — First\n\nIt cites DEC-999.\n")
     for argv in (("add", "docs/dec/DEC-1.md"), ("commit", "-q", "-m", "cites"), ("push", "-q", "origin", "main")):
-        two.ok(two.user, two.git_program, *argv, cwd=made.clone.parent / "first")
-    made.git("-c", f"fetch.unpackLimit={1 if what == 'a pack' else 1000}", "fetch", "-q")
+        two.ok(two.user, two.git_program, *argv, cwd=first)
+    for registry in ("dec", "rul"):
+        minted = two.tessr(two.user, first, "mint", registry, "Gone")
+        assert minted.code == 0, minted
+    objects = made.git_dir / "objects"
+    packs = two.ok(two.user, "sh", "-c", "ls pack/*.pack", cwd=objects).splitlines()
+    assert len(packs) == 1, f"the premise: git clone made one pack: {packs}"
+    made.git("-c", "fetch.unpackLimit=1000", "fetch", "-q")
     assert two.tessr(two.user, made.tree, "system", "fetch").code == 0
     two.kill_engines()
     two.ok(two.user, "rm", "-rf", str(made.git_dir / "tessera/index"))
     blob = made.git("rev-parse", "origin/main:docs/dec/DEC-1.md")
-    objects = made.git_dir / "objects"
-    if what == "a pack":
-        packs = two.ok(two.user, "sh", "-c", f'for i in pack/*.idx; do "{two.git_program}" show-index < "$i" | '
-                       f'grep -q {blob} && echo "$i"; done; :', cwd=objects).splitlines()
-        assert len(packs) == 1, f"the premise: one pack holds the document: {packs}"
-        path = objects / packs[0].replace(".idx", ".pack")
-    else:
-        path = {"an object": objects / blob[:2] / blob[2:], "the refs": made.git_dir / "refs/tessera",
-                "a Registry's folder": made.tree / "docs/rul"}[what]
+    path = {"an object": objects / blob[:2] / blob[2:], "a pack": objects / packs[0],
+            "the refs": made.git_dir / "refs/tessera", "a Registry's folder": made.tree / "docs/rul"}[what]
     if what == "a Registry's folder":
         two.ok(two.user, "mkdir", str(path))
-    two.as_root("sh", "-c", 'test -e "$1" && chown 0:0 "$1" && chmod go-rwx "$1"', "sh", str(path))
+    two.as_root("sh", "-c", 'test -e "$1" && chown 0:0 "$1" && chmod "$2" "$1"', "sh", str(path),
+                "go-w" if what == "a Registry's folder" else "go-rwx")
     return path
+
+
+def told_to_copy(made: Work, said, path: Path) -> re.Match:
+    following = refused(said, found=(str(path), "root"), code="E-GIT")
+    told = LAST.fullmatch(following)
+    assert told is not None, f"`next` copies the whole clone: {following!r}"
+    assert shlex.split(told["paths"])[0] == shlex.split(told["clone"])[0] == str(made.clone), following
+    return told
 
 
 @pytest.mark.parametrize("what", DENIED)
@@ -309,7 +321,7 @@ def test_what_the_system_denies_is_no_damage_and_is_not_remembered(two, what):
     before = made.ledgers(made.remote), made.ledgers(made.git_dir)
     said = two.tessr(two.user, made.tree, *DENIED[what])
     no_ledger_moved(made, before)
-    refused(said, found=(str(path), "root"), following=NEW_CLONE, code="E-GIT")
+    told_to_copy(made, said, path)
     running = two.engines()
     two.as_root("chown", f"{two.user}:{two.user}", str(path))
     said = two.tessr(two.user, made.tree, *DENIED[what])
@@ -318,35 +330,91 @@ def test_what_the_system_denies_is_no_damage_and_is_not_remembered(two, what):
     assert two.engines() == running, "the same engine answers"
 
 
-@pytest.mark.parametrize("what", ["an object", "a pack"])
-def test_the_new_clone_receives_all_that_the_old_one_alone_holds(two, what):
+@pytest.mark.parametrize("what", DENIED)
+def test_the_copy_holds_all_that_the_clone_alone_holds(two, what):
     # refs: AC-draft-6aa761-1
-    """The person does what `next` says: the command in it is run as printed, `<new clone>` and `<n>` filled in."""
+    """The user runs both commands as printed, then does what a further `next` says: the fetch of an object."""
     made = work(two)
-    denied(made, what)
-    following = refused(two.tessr(two.user, made.tree, *DENIED[what]), code="E-GIT")
-    assert following == NEW_CLONE
-    server = made.git("ls-remote", "origin")
-    new = made.clone.with_name("new")
-    two.ok(two.user, two.git_program, "clone", "-q", f"file://{made.remote}", str(new))
-    command, _, adding = following.partition("then from here: ")[2].partition(", adding ")
-    stash = adding.partition(" for each stash")[0]
-    push = " ".join([command, *(stash.replace("<n>", str(at)) for at in (0, 1))]).replace("<new clone>", str(new))
-    two.ok(two.user, "sh", "-c", push, cwd=made.tree)
-    two.ok(two.user, "cp", str(made.tree / "uncommitted.md"), str(new))
-    refs = two.ok(two.user, two.git_program, "for-each-ref", "--format=%(objectname) %(refname)", "refs/heads/old", cwd=new)
-    moved = {name.removeprefix("refs/heads/old/"): one for one, name in (line.split() for line in refs.splitlines())}
-    heads = made.git("for-each-ref", "--format=%(objectname) %(refname:lstrip=2)", "refs/heads")
-    wanted = {name: one for one, name in (line.split() for line in heads.splitlines())}
-    wanted |= {f"stash-{at}": one for at, one in enumerate(made.git("stash", "list", "--format=%H").splitlines())}
-    assert len(wanted) == 4 and moved == wanted, "each branch and each stash, under the id that it had"
-    two.ok(two.user, two.git_program, "fsck", "--connectivity-only", cwd=new)
-    assert made.git("ls-remote", "origin") == server, "the remote has a new ref"
-    assert two.tessr(two.user, new, "setup", "hooks").code == 0
-    two.ok(two.user, two.git_program, "add", "uncommitted.md", cwd=new)
-    two.ok(two.user, two.git_program, "commit", "-q", "-m", "in the new clone", cwd=new)
-    said = two.tessr(two.user, new, "mint", "dec", "In the new clone")
-    assert said.code == 0, said
+    made.git("tag", "kept")
+    made.git("notes", "add", "-m", "kept", "HEAD")
+    two.write(two.user, made.tree / "staged.md", "Staged.\n")
+    made.git("add", "staged.md")
+    two.write(two.user, made.git_dir / "info/exclude", "ignored.md\n")
+    two.write(two.user, made.tree / "ignored.md", "Ignored.\n")
+    path = denied(made, what)
+    told = told_to_copy(made, two.tessr(two.user, made.tree, *DENIED[what]), path)
+    two.kill_engines()
+    server, files = made.git("ls-remote", "origin"), made.files()
+    copied = two.run(two.user, "sh", "-c", told["copy"], cwd=made.tree)
+    assert copied.code == (what != "a Registry's folder"), f"cp names what it may not read: {copied}"
+    two.ok(two.user, "sh", "-c", told["repair"], cwd=made.tree)
+    there = Path(shlex.split(told["there"])[0])
+    assert (made.files(), made.git("ls-remote", "origin")) == (files, server), "the clone or the remote has changed"
+
+    def git(cwd: Path, *argv: str) -> str:
+        return two.ok(two.user, two.git_program, *argv, cwd=cwd)
+
+    for asked in (("for-each-ref", "refs/heads", "refs/tags", "refs/notes"), ("stash", "list", "--format=%H"),
+                  ("diff", "--cached", "--name-only"), ("config", "--local", "--list")):
+        assert git(there, *asked) == made.git(*asked), f"git {' '.join(asked)}, in the copy"
+    for name in ("uncommitted.md", "ignored.md", ".git/hooks/pre-commit"):
+        assert (there / name).read_bytes() == (made.tree / name).read_bytes(), name
+    for _ in range(4):
+        said = two.tessr(two.user, there, "check", "--tree", "default")
+        fetch = re.search(rb"git -c fetch\.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head \S+ [0-9a-f]{40}", said.err)
+        if fetch is None:
+            break
+        two.ok(two.user, "sh", "-c", fetch[0].decode(), cwd=there)
+    assert said.code == 1 and b"DEC-999" in said.err, f"the user's own answer, in the copy: {said}"
+    git(there, "commit", "-q", "-m", "in the copy")
+    said = two.tessr(two.user, there, "mint", "rul", "In the copy")
+    assert said.code == 0 and b"RUL-2" in said.out, f"the number after the last one granted: {said}"
+
+
+@pytest.mark.parametrize("name", ["packed-refs", "HEAD", "config", "index", "logs/refs/stash", "refs/heads/aside"])
+def test_no_copy_is_offered_where_it_would_hide_a_loss(two, name):
+    # refs: AC-draft-6aa761-1
+    made = work(two)
+    if name == "packed-refs":
+        made.git("pack-refs", "--all")
+    path = made.git_dir / name
+    two.as_root("sh", "-c", 'test -f "$1" && chown 0:0 "$1" && chmod 0600 "$1"', "sh", str(path))
+    before, wrong = (made.ledgers(made.remote), made.ledgers(made.git_dir)), []
+    for argv in (("check",), ("mint", "dec", "Lost")):
+        said = two.tessr(two.user, made.tree, *argv)
+        try:
+            refused(said, found=(str(path), "root"), code="E-GIT", following=(
+                f"commit nothing here, nor in a copy: {path} holds what only this clone has, and only root can read it. "
+                "Once your account can read it, run the command again"))
+        except AssertionError as error:
+            wrong.append(f"--- {argv[0]}: {error}")
+    no_ledger_moved(made, before)
+    assert not wrong, "\n".join(wrong)
+    two.as_root("chown", f"{two.user}:{two.user}", str(path))
+    assert two.tessr(two.user, made.tree, "check").code == 0, "answered once the user can read it"
+
+
+@pytest.mark.parametrize("place", ["refs", "logs", "tessera"])
+def test_a_line_killed_between_its_two_moves_is_ended_by_the_next_one(two, place):
+    # refs: AC-draft-6aa761-1
+    """What such a kill leaves is made here by the two copies' names, as the line would: no `<place>`, the old one at
+    `<place>.1`, and the whole copy at `<place>.1.new`."""
+    made = work(two)
+    assert two.tessr(two.user, made.tree, "mint", "dec", "Before").code == 0
+    two.kill_engines()
+    held, path = made.holds(), made.git_dir / place
+    marks = two.ok(two.user, "cat", str(made.git_dir / "tessera/high-water.json"))
+    two.ok(two.user, "sh", "-c", 'cp -RP "$1" "$1.1.new" && mv "$1" "$1.1"', "sh", str(path))
+    before = made.files(), made.ledgers(made.remote)
+    said = two.tessr(two.user, made.tree, "mint", "dec", "Between")
+    after = made.files(), made.ledgers(made.remote)
+    assert after == before and not path.exists(), f"a file is made or changed, or a Ledger moved: {said}"
+    following = refused(said, code="E-GIT")
+    line = following.removesuffix(", then run the command again")
+    assert shlex.split(line) == ["mv", f"{path}.1.new", str(path)], following
+    two.ok(two.user, "sh", "-c", line, cwd=made.tree)
+    assert made.holds() == held
+    assert two.ok(two.user, "cat", str(made.git_dir / "tessera/high-water.json")) == marks
 
 
 # -- root repairs nothing in another account's clone ---------------------------------------------------------------------

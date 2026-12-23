@@ -13,7 +13,6 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import subprocess
 import time
 from pathlib import Path
 
@@ -25,7 +24,7 @@ from support.environment import (CALLER, COMMANDS, PROMPT, REGISTRIES, Gate, Sai
                                  started, stopped)
 from support.mcp import Mcp
 from support.scopes import scopes_fixture
-from support.world import FETCH_LEDGERS, WAIT_SECONDS, path_first, write_lf
+from support.world import FETCH_LEDGERS, WAIT_SECONDS, path_first, run_bounded, write_lf
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="the gate is a POSIX shell script")
 SESSION = ("system", "hint", "--hook", "claude-code", "--session")
@@ -104,7 +103,7 @@ def test_two_commits_of_one_shell_are_one_environment(world):
     world.git(clone, "add", "docs/notes.md")
     started(world, clone, shell)
     for date in ("2026-01-02T03:04:05+00:00", "2026-01-02T03:05:06+00:00"):
-        done = subprocess.run(["git", "commit", "-q", "-m", "notes"], cwd=clone, env={**shell, "GIT_AUTHOR_DATE": date},
+        done = run_bounded(["git", "commit", "-q", "-m", "notes"], cwd=clone, env={**shell, "GIT_AUTHOR_DATE": date},
                               capture_output=True)
         assert done.returncode != 0, "the premise: the hook refuses the commit"
     assert gate.fetches("shell") == 1, gate.calls()

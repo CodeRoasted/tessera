@@ -159,7 +159,7 @@ def test_a_python_that_cannot_rename_in_an_open_folder_serves_no_root(two):
     clone = two.clone(ROOT)
     folder = Path(two.world.root) / "no-rename"
     write_sitecustomize(folder, "import os\nos.supports_dir_fd.discard(os.rename)\n")
-    two.as_root("cp", str(folder / "sitecustomize.py"), str(two.package / "sitecustomize.py"))
+    two.as_root("cp", *map(str, folder.glob("*.py")), str(two.package))
     before = two.tree(clone / ".git")
     said = two.tessr(ROOT, clone, "check")
     refused(said, found="rename", following="run it as an account that is not root")

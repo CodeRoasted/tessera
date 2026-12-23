@@ -27,7 +27,7 @@ from pathlib import Path
 import pytest
 
 from support.environment import REGISTRIES, Said, real_git, script
-from support.world import WAIT_SECONDS, configured, package_copy, path_first, write_lf
+from support.world import WAIT_SECONDS, configured, package_copy, path_first, run_bounded, write_lf
 
 ROOT = 0
 PYTHON = os.path.realpath(sys._base_executable)
@@ -89,7 +89,7 @@ def without_privilege() -> str | None:
                 "`python3 tests/support/namespace.py python3 -m pytest <file>`")
     if os.geteuid() == ROOT:
         return None
-    if shutil.which("sudo") is None or subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode:
+    if shutil.which("sudo") is None or run_bounded(["sudo", "-n", "true"], capture_output=True).returncode:
         return "this runner gives no root: `sudo -n true` fails"
     return None
 
@@ -259,8 +259,8 @@ class Accounts:
 
     def engines(self) -> list[int]:
         """The pid of each engine that runs in this folder's build, by its command line and its environment's build."""
-        lines = subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True, encoding="utf-8",
-                               errors="replace").stdout.splitlines()
+        lines = run_bounded(["ps", "-axww", "-o", "pid=,command="], capture_output=True, encoding="utf-8",
+                            errors="replace").stdout.splitlines()
         return [int(line.split()[0]) for line in lines if "tessr.engine.engine" in line and str(self.root) in line]
 
     def kill_engines(self) -> None:
@@ -388,9 +388,10 @@ def refused(said: Said, found: str | tuple[str, ...] = "", following: str = "", 
 
 
 SET_ASIDE = re.compile(r"once no tessr engine of (\S+) runs, by default 10 minutes after its last request: "
-                       r"(mv .* && cp -RP .*), then run the command again, whatever cp could not read")
+                       r"(\( cd .+ && mkdir tessera\.(\d+)\.new && (?:cp -RP .+ tessera\.\3\.new && )?mv tessera "
+                       r"tessera\.\3 && mv tessera\.\3\.new tessera \)), then run the command again")
 """The user's way out of what root left under `$GIT_DIR/tessera/`."""
-IN_PLACE = re.compile(r'while no other git runs in this clone: (\( cd .+ && for p in .+; do \[ ! -e "\$p\.(\d+)\.new" \] && '
+IN_PLACE = re.compile(r'while no other git or tessr runs in this clone: (\( cd .+ && for p in .+; do \[ ! -e "\$p\.(\d+)\.new" \] && '
                       r'cp -RP "\$p" "\$p\.\2\.new" && mv "\$p" "\$p\.\2" && mv "\$p\.\2\.new" "\$p" \|\| exit 1; done \)), '
                       r"then run the command again")
 """The user's way out of what root's git left elsewhere in the git directory."""
@@ -405,5 +406,4 @@ def set_aside(two: Accounts, clone: Path, *argv: str) -> None:
     told = SET_ASIDE.fullmatch(following)
     assert told is not None and told[1] == "root", f"`next` is the user's own way out: {following!r}"
     moved = two.run(two.user, "sh", "-c", told[2], cwd=clone)
-    kept = two.as_root("sh", "-c", '[ -d "$1" ] && echo kept || echo gone', "sh", str(clone / ".git/tessera"))
-    assert kept == "kept", f"`cp` names what it may not read, and copies the rest: {moved}"
+    assert moved.code == 0, f"the line copies what the user may read, and exits 0: {moved}"

@@ -13,7 +13,6 @@ import re
 import secrets
 import shutil
 import socket
-import subprocess
 import threading
 import time
 from pathlib import Path
@@ -293,7 +292,7 @@ def test_no_value_is_in_a_file_a_command_line_or_another_s_answer(world, failing
         shown = shown_in(values, (said.out + said.err).decode("utf-8", "replace"))
         assert not shown, f"the other caller's {command} shows {shown}: {said}"
     if pid is not None:
-        line = subprocess.run(["ps", "-ww", "-o", "command=", "-p", str(pid)], capture_output=True, encoding="utf-8")
+        line = run_bounded(["ps", "-ww", "-o", "command=", "-p", str(pid)], capture_output=True, encoding="utf-8")
         assert not shown_in({**values, **others}, line.stdout), "the engine's command line shows a value"
     written = {path.relative_to(clone).as_posix(): shown for path in (clone / ".git/tessera").rglob("*") if path.is_file()
                and (shown := shown_in({**values, **others}, path.read_bytes().decode("utf-8", "replace")))}

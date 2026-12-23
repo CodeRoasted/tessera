@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import os
 import shutil
-import subprocess
 import sys
 from functools import partial
 from pathlib import Path
@@ -107,7 +106,7 @@ def locale_of(world, name: str) -> dict[str, str]:
     if shutil.which("localedef") is None:
         pytest.skip("no localedef on PATH to build a Latin-1 locale with")
     built = made(world.root / "locales") / "en_US.ISO-8859-1"
-    done = subprocess.run(["localedef", "-i", "en_US", "-f", "ISO-8859-1", str(built)], capture_output=True)
+    done = run_bounded(["localedef", "-i", "en_US", "-f", "ISO-8859-1", str(built)], capture_output=True)
     if not built.is_dir():
         pytest.skip(f"localedef built no Latin-1 locale: {done.stderr.decode('utf-8', 'replace')}")
     return {"LC_ALL": built.name, "LOCPATH": str(built.parent), "PYTHONUTF8": "0"}
