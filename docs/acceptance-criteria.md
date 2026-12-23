@@ -15331,8 +15331,8 @@ File registry's file renamed, and an author named `José`, and whose tree holds 
 author's commit. The reference is `tessr check --json` with none of the settings below, its exit code included.
 
 - **The settings.** With `log.showSignature = true`, `log.diffMerges` at `off`, `first-parent` and `combined`,
-  `i18n.logOutputEncoding` at `ISO-8859-1` and `UTF-16`, and `i18n.commitEncoding = ISO-8859-1`, each alone, `tessr check
-  --json` gives the reference byte for byte, from an empty Derived index and from one that an earlier commit filled.
+  `i18n.logOutputEncoding` at `ISO-8859-1` and `UTF-16`, and `i18n.commitEncoding = ISO-8859-1`, each alone, `tessr
+  check --json` gives the reference byte for byte, from an empty Derived index and from one that an earlier commit filled.
 - **However set**: in the clone's `.git/config`, in the user's `~/.gitconfig`, by `GIT_CONFIG_COUNT` with its key and
   value, beside a pair of the user's there too, and by `GIT_CONFIG_PARAMETERS`.
 - **The pathspec modes.** The same holds with `GIT_LITERAL_PATHSPECS`, `GIT_GLOB_PATHSPECS`, `GIT_NOGLOB_PATHSPECS` and
