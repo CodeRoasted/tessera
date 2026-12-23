@@ -89,7 +89,7 @@ See: [returning a retired Entry or name](../../../../docs/user-guide/009-moving-
 
 ## 10. A command refuses with `E-ALLOC-REGRESSION`
 
-The Ledger on your remote was deleted, replaced or rewound. Do what the `next:` line says. In a fork or a copy, run the command printed for that case. If the Ledger was deleted, `tessr setup converge --plan` says what each clone saw, and the owner puts it back from the one that saw the latest number. If that clone is gone, read the guide below. If you may not push, ask the repository's owner, and take a fresh clone if they leave it.
+The Ledger on your remote was deleted, replaced or rewound. Do what the `next:` line says. In a fork or a copy, run the command for that case. If it was deleted, `tessr setup converge --plan` says what each clone saw, and its owner puts it back from the one that saw the latest number. If that clone is gone, read the guide below. If you may not push, ask the repository's owner, or take a fresh clone.
 
 See: [when the Ledger on the remote moves backwards](../../../../docs/user-guide/017-the-ledger.md#5-when-the-ledger-on-the-remote-moves-backwards), [recovering a Ledger that lost its history](../../../../docs/user-guide/018-recovery-and-leaving.md#2-reset-an-adoption-gone-wrong-or-a-ledger-with-two-histories), [seeing what a reset would do](../examples/EX-026-tessr-ledger-reset.md#2-see-what-a-reset-would-do-and-its-digest-writing-nothing).
 
