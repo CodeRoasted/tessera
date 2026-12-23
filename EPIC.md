@@ -36,7 +36,14 @@ Status: running
 
 ## Defects found
 
-None yet.
+Worst for a user first. "Run" means that the real `tessr` did it in a throwaway repository; "read" means seen in the code only.
+
+1. **DATA LOSS. On a nearly full disk, `tessr fix` cuts a document short and exits 0.** (found 2026-12-23 by `search-team`)
+   - Steps: a clone on a file system with 8 to 36 KB free; a `notes.md` of 37,914 bytes with one stale citation; `tessr fix`.
+   - Expected: a refusal, and the file untouched. Found (run, 8 of 8 sizes of free space, by the worker): "wrote notes.md", "1 rewritten, 0 left", exit 0, and the file holds only as many bytes as were free. The rest is gone, uncommitted edits included.
+   - Cause (read, by the worker and by the lead): `src/tessr/foundation/runtime.py:140`, `write_atomic` ignores the count that `os.write` returns. A short write raises nothing, and the rename puts the cut file over the whole one. `src/tessr/doors/doorlog.py:155` does it right, in a loop.
+   - Same pattern, not tried: `runtime.py:185` (Windows only), `src/tessr/engine/service.py:991` (new entry files). Inferred: every command that rewrites a file through `write_atomic` does the same (`sync`, `draft stop`, `fix renumber`, `registry move`).
+   - Test: being written, a strict expected failure. **Recommendation: repair this first, it is a few lines.**
 
 ## Questions for the owner
 
