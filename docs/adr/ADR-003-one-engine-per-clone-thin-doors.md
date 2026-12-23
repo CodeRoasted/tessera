@@ -135,7 +135,7 @@ working tree), and each read must answer the same question the same way whicheve
   engine while the lock is held; past the deadline, `E-ENGINE-UNREACHABLE`, its `found` naming the
   port and how many answers did not prove the key. No token is drawn or admitted: an `engine.json` that
   names no key, no answer bound or no build, is an earlier build's, which a client treats as a peer that does not prove the
-  key (ADR-1.2, nothing kept for compatibility before the first release). A client's wait for the lock after any
+  key (ADR-1.2, nothing kept for compatibility with what no release has carried). A client's wait for the lock after any
   `shutdown`
   it sent also ends when `engine.json` names another engine than the one it sent the stop to (the
   file is there and its bytes are not those the client read before sending): that stop reached no

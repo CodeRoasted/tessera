@@ -222,17 +222,28 @@ public repository exists.
   fetching failed (<git's first line of error, credentials removed>)`, and its exit is unchanged. When an earlier
   fetch left a store, its citations are judged there, and the notice says so: `notice[scope]: <scope>: fetching
   failed (<git's first line of error, credentials removed>); judged at its last fetch, <tip, 12 hex>`.
-- **A foreign configuration of another schema is no error either.** A foreign tip whose configuration states another
-  schema than this build's, which happens whenever two repositories upgrade Tessera at different times, is not
-  judged: a fetch that brings such a tip keeps the store's previous tip, when it was readable, and its citations are
-  judged there, with `notice[scope]: <scope>: its configuration at <tip, 12 hex> is schema <n>, which this build does
-  not read; judged at its last readable fetch, <tip, 12 hex>`; with no readable tip in the store, they are unverified,
-  the notice ending `; <n> citations unverified`. A build judges a foreign tip of its own schema alone
-  (ADR-1.2). The reader of a released schema (ADR-6.2) serves a repository's own history, never a foreign tip. So a
-  citing repository that upgrades first judges no Citation of that scope until the foreign one upgrades too, not even at
-  the tip its store already holds: a stated limit. `tessr system fetch` and `tessr sync` say it too,
-  never `fetched`, for a scope whose new tip they kept out: `scope <scope>: kept at <tip, 12 hex>: its configuration at
-  <new tip, 12 hex> is schema <n>, which this build does not read`.
+- **A foreign tip is judged at this build's schema or at a released one** (AC-draft-6e5bb0-1; decided, not built). Two
+  repositories upgrade Tessera at different times. A foreign tip of an older released schema is read through the reader
+  of ADR-6.2, then fetched, held and judged as any other, for every door.
+  - **What breaks without it.** A citing repository that upgrades first judges no Citation of that scope, not even at
+    the tip its store holds. An id refused before the upgrade then passes, and `check` exits 0 with a notice.
+- **A foreign tip this build cannot read is no error either.** Its schema is newer than this build's, or older and
+  carried by no release. A fetch that brings such a tip keeps the store's previous tip, when this build reads it, and
+  the scope's citations are judged there, with `notice[scope]: <scope>: its configuration at <tip, 12 hex> is schema
+  <n>, which this build does not read; judged at its last readable fetch, <tip, 12 hex>`. With no readable tip in the
+  store, they are unverified, the notice ending `; <n> citations unverified`. `tessr system fetch` and `tessr sync` say
+  it too, never `fetched`: `scope <scope>: kept at <tip, 12 hex>: its configuration at <new tip, 12 hex> is schema <n>,
+  which this build does not read`, without `kept at <tip, 12 hex>:` when the store holds no readable tip.
+  - **The `next:` names what brings a verdict** (AC-draft-6e5bb0-1; decided, not built). A fetch alone brings the same
+    tip again. For a newer schema it is `upgrade tessr to a build that reads schema <n>, then tessr system fetch`. For
+    an older one no release carried it is `move <scope>'s configuration to schema <this build's> in its own repository,
+    then tessr system fetch`. The notice, the line of the fetch and `E-SCOPE-UNFETCHED` (section 2.9) end on it.
+  - **A tip in the store that this build cannot read counts as none**, as when another build fetched it: the notice, the
+    stamp, the line of the fetch and each refusal are those of a store with no readable tip.
+  - **The record of a tip kept out holds only while this build cannot read that schema.** Once a newer `tessr` reads it,
+    the first command-line `check`, `brief` or `resolve` that cites the scope fetches it, whatever its store holds. Else
+    the upgrade that the `next:` asks for would leave the notice in place, saying of the build's own schema that the
+    build does not read it.
 - **A failed fetch is not retried at once.** The lazy fetch of a command-line `check`, `brief` or `resolve` skips a
   scope whose last fetch failed less than ten minutes ago, as recorded beside its store
   (`$GIT_DIR/tessera/scopes/<scope>.failed`, its time and git's first line), and says so in the notice, `not fetched
@@ -291,8 +302,8 @@ public repository exists.
   - **refused**: the scope was fetched and the Address does not resolve there, with the local codes and their
     scope (`E-CITE-UNKNOWN`, `E-CITE-SECTION`, `E-CITE-PENDING`, …), the location `<file>:<line>:<column>` and the
     Address written `<scope>::<address>`; a finding as any;
-  - **unverified**: the scope was never fetched, or not since its table was added; a notice, never a finding, and
-    `check --json` lists it under `unverified` with its scope.
+  - **unverified**: the scope was never fetched, or not since its table was added, or its store holds no tip this build
+    reads (section 2.3); a notice, never a finding, and `check --json` lists it under `unverified` with its scope.
 - **What is never judged**: the foreign repository's own documents, its own citations, its section identities
   (ADR-6) and its findings. A foreign section is resolved as it stands at the tip; a move the foreign `.tessera/moves`
   records is read only to propose a fix (section 2.6). A foreign name is judged by the same three verdicts (section
@@ -600,6 +611,7 @@ Decided (RUL-173), built with the verdicts of section 2.4 (slice 3).
 - AC-427 — Each foreign Citation is verified, refused or unverified at its scope's fetched coordinate, which the stamp names
 - AC-428 — A foreign scope that cannot be fetched leaves its citations unverified, with one notice, and never an error
 - AC-429 — brief, resolve and the MCP door answer a foreign Address from its scope's store
+- AC-draft-6e5bb0-1 — A newer build judges a foreign tip of a released schema as the release does, and the notice of a tip it cannot read names what brings it
 - AC-430 — A local clone setting opens a foreign node's file, and judges nothing
 - AC-431 — A foreign rename is refused at the next fetch with its rewrite, in a full check and never in the hook for an unchanged file
 - AC-434 — A foreign name is read after a declared scope in markdown prose, and ends at the longest name of that scope, case folded, or at its head before a fetch

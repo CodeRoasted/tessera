@@ -2658,8 +2658,10 @@ of its own schema under its own gates.
    bumps the configuration with the pinned version of the Action in the same commit is refused the same way.
 3. **The bump carries no document, so a change of shape reaches the guide before its bump.** A bump that changes
    a judged path beside its configuration stops the advance: once it lands, the effective identity baseline stays
-   on a commit of the schema before it, which this build reads at no configuration. ADR-6.2's refusal of such a bump
-   is load-bearing (point 8 says why). Tessera's repository therefore never needs a document in its bump:
+   on a commit of the schema before it. When no release carried that schema, this build reads that commit at no
+   configuration, and ADR-6.2's refusal of such a bump is load-bearing (point 8 says why). When a release carried
+   it, the build reads the commit, and only this ruling keeps documents out of Tessera's own bump. Tessera's
+   repository therefore never needs a document in its bump:
    - **The guide states no schema number** (AC-586). It writes the schema the build reads as
      `<schema>`, which the replay reads as the build's number. A bump then changes no chapter, and its replayed
      examples pass with the new build unchanged.
@@ -2718,7 +2720,8 @@ of its own schema under its own gates.
 7. **What breaks if this ruling is wrong.**
    - **The bump with a document in it,** landed past its refusal: every later identity verdict of a Citation that
      the old-schema baseline holds passes unread. Measured below, it hid an `E-CITE-IDENTITY`.
-   - **The bump before step 1, or after a document landed since:** `E-CHECK-BUMP` on its pull request, loud.
+   - **The bump before step 1, or after a document landed since, from a schema that no release carried:**
+     `E-CHECK-BUMP` on its pull request, loud.
    - **The pins in a pull request of their own,** before the bump: the new build plans every drafting pull request
      against a Default branch of the old schema, a writer that waits (RUL-208.4). After it: the old build cannot
      read the Default branch, and its `tessr system fetch` refuses every validation until the pins land. Either way

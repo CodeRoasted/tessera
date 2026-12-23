@@ -161,7 +161,7 @@ stopped for editing a section nobody cites.
   remote; it is reviewed, reverted and abandoned with the change it confirms. Keyed by Address and titles, it
   survives a rebase; a merge commit or a squash keeps it covering its break with the lines `sync` writes on the
   branch (below, a branch writes the lines its landing needs). A Ledger's `confirms` record, written before this rule, is read by nothing
-  (ADR-1.2, nothing kept for compatibility before the first release).
+  (ADR-1.2, nothing kept for compatibility with what no release has carried).
   - **Why the Ledger held it.** A confirmation turns a refusal green with no rewrite in the prose, so a false one
     passes silently; on the Ledger it was at least outside the branch that benefits. But the Ledger write is
     reviewed by nobody, needs the network and has no undo, while a line in the tree is a line of the pull request:
@@ -290,8 +290,8 @@ stopped for editing a section nobody cites.
     never held: it resolves where the Judged tree holds the Address, `E-CITE-SECTION` where it does not.
   - **History this build cannot read is never judged as if it were absent** (amended on the implementation's
     findings). A build judges with a configuration of its own
-    schema alone (ADR-1.2). In history, it also reads a configuration of every released schema (AC-draft-3b2d9d-1;
-    decided, not built).
+    schema alone (ADR-1.2). In history, and at a foreign tip (ADR-33.2.3), it also reads a configuration of every
+    released schema (AC-draft-3b2d9d-1; decided, not built).
     - **A released schema** is one that a version of `tessr` on the package index has carried, a development version
       included, since a user can install it. Schema 14 is the first, in 0.1.0.dev1 to 0.1.0.dev6. A schema no release
       has carried gets no reader: only the history of Tessera's source repository holds one.
@@ -299,8 +299,8 @@ stopped for editing a section nobody cites.
       schema spells it. The build that raises the number carries it, and no later build drops it. For 14 it changes the
       number alone, since schema 15 accepts every key of 14 (AC-593). A mapped configuration is then read as any
       other: a defect in a key the arms after C1 read leaves the commit unreadable.
-    - **It reads history, never the present.** The Judged tree and the Desired state are still of this build's schema,
-      and a file of another one is refused at its `schema` key.
+    - **It never reads the tree a build judges.** The Judged tree and the Desired state are still of this build's
+      schema, and a file of another one is refused at its `schema` key.
     - **What breaks if this is wrong.** Without the reader, every Citation written before a bump has no history this
       build can judge, so the bump needs an identity baseline only the older build can verify, and a user who has only
       the new one goes round between two refusals. A mapping that changes what a key means would read an old section

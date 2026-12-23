@@ -1135,8 +1135,8 @@ with, including on the commits that change the configuration itself.
 - **Judge every tree with its own configuration.** A branch would judge itself by rules it grants
   itself.
 - **Judge with the previous schema during a bump.** A compatibility path for every key, kept correct forever. Reading
-  a released schema in history alone (ADR-6.2) is not this path: it asks where the sections of an old commit stood,
-  and judges no tree by an old rule.
+  a released schema in history (ADR-6.2) and at a foreign tip (ADR-33.2.3) is not this path: it asks where the sections
+  of that commit stand, and judges none of its documents by an old rule.
 - **A bump that declares its own identity baseline.** One commit, but no build checks it: the new one cannot read the
   history the declaration vouches for. A section rewritten on the Default branch by a commit no check judged is then
   taken as what every older Citation meant, and the finding the old build gave is gone for good.
