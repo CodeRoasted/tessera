@@ -90,6 +90,19 @@ def test_ac53_meaning_by_plain_blame(world):
     assert validate(world, repo, "HEAD").code == 0, "a rewritten citing line means its address's title at that commit"
 
 
+def test_ac53_a_citation_written_after_the_own_scope_takes_its_meaning_from_its_own_line(world):
+    # refs: AC-53, AC-424
+    """After the repository's own scope an Address is a local Citation: the line above it, edited after 4.1 was
+    rewritten, is not its line."""
+    cites = "First words.\nSee own:" + ":SPEC-1.4.1.\n"
+    repo = local_repo_with(world, {"docs/spec/SPEC-1.md": SPEC_DOC, "docs/own.md": cites},
+                           FORMS_REGISTRIES.replace('name = "forms"\n', 'name = "forms"\nscope = "own"\n'))
+    commit(world, repo, {"docs/spec/SPEC-1.md": RETITLED}, "4.1 rewritten")
+    commit(world, repo, {"docs/own.md": cites.replace("First", "Other")}, "the line above, edited")
+    result = validate(world, repo, "HEAD")
+    assert (result.code, errors(result)) == (1, [("E-CITE-IDENTITY", "docs/own.md:2:10")]), result.err
+
+
 def test_ac53_pinned_inputs_change_no_verdict(world, tmp_path):
     repo, introducing = refused_fixture(world)
     baseline = validate(world, repo, "HEAD")

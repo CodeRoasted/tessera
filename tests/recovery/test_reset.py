@@ -564,6 +564,17 @@ def test_ac107_missing_history(world):
     assert (taken.code, codes(taken)) == (1, ["E-ADOPT-NUMBER-TAKEN"]), taken.out
 
 
+def test_ac107_a_history_lost_whole_releases_every_number_from_1_to_the_floor(world):
+    # refs: AC-107
+    remote = remote_fixture(world)
+    a = converged(world, remote, "a")
+    ok(run(world, a, "system", "engine", "stop"), "stop the engine")
+    write_lf(a / ".git/tessera/high-water.json", json.dumps({"dec": {"counter": 3, "ledger": "12345678" * 5}}))
+    plan = planned(world, a, remote, "dec", "--unknown", "released")
+    landed = ok(applied(world, a, plan, "dec", "--unknown", "released"), "apply")
+    assert ledger_rows(world, a, landed["ledger"]) == [f"{n}\treleased\t\t" for n in (1, 2, 3)]
+
+
 # -- AC-108 — atomic refs ---------------------------------------------------------------------------------------
 
 UPDATE_HOOK = """#!/bin/sh
