@@ -18,7 +18,7 @@ from typing import Any
 
 from support.hint import unhurried_hint
 from support.view import ok
-from support.world import SRC, World, local_repo_with, path_first, write_lf, write_sitecustomize
+from support.world import SRC, World, index_root, local_repo_with, path_first, write_lf, write_sitecustomize
 from tessr.config.config import SCHEMA_VERSION
 from tessr.foundation import notes
 
@@ -231,6 +231,13 @@ def recording(world: World, name: str) -> tuple[dict[str, str], Path]:
 
 def recorded(log: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in log.read_text("utf-8").splitlines()]
+
+
+def kept(repo: Path, transcripts: Path) -> dict[str, bytes]:
+    """Each file under the git directory and beside the transcript, the derived index and the engine's own files aside."""
+    derived = index_root(repo).parent
+    return {str(path): path.read_bytes() for root in (repo / ".git", transcripts) for path in sorted(root.rglob("*"))
+            if path.is_file() and derived not in path.parents and not path.name.startswith("engine")}
 
 
 def subagent_json(repo: Path, transcript: Path, agent_id: str) -> bytes:

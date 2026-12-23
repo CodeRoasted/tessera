@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from support.hint_messages import (REPORT, SESSION_TAG, Transcript, agent, declare_scope, fetch_scopes, given, message_repo,
+from support.hint_messages import (REPORT, SESSION_TAG, Transcript, agent, declare_scope, fetch_scopes, given, kept, message_repo,
                                    note_of, printed, recorded, recording, scope_store)
-from support.world import index_root, write_lf
+from support.world import write_lf
 
 ONE, TWO = '- DEC-1 "Number 1"', '- DEC-2 "Number 2"'
 
@@ -208,13 +208,6 @@ def test_a_transcript_that_says_nothing_withholds_no_pointer(world, state):
 
 
 # -- what leaves the door ------------------------------------------------------------------------------------------
-
-def kept(repo: Path, transcripts: Path) -> dict[str, bytes]:
-    """Each file under the git directory and beside the transcript, the derived index and the engine's own files aside."""
-    derived = index_root(repo).parent
-    return {str(path): path.read_bytes() for root in (repo / ".git", transcripts) for path in sorted(root.rglob("*"))
-            if path.is_file() and derived not in path.parents and not path.name.startswith("engine")}
-
 
 def test_the_request_holds_the_item_lines_and_no_other_text_of_the_transcript_and_no_file_changes(world):
     # refs: AC-draft-dfc1fc-4
