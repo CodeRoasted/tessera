@@ -244,6 +244,15 @@ def scope_repository(url: str) -> Repository:
     return Repository(url)
 
 
+_CREDENTIALS = re.compile(r"(?<=://)[^/@\s'\"]+@")
+
+
+def stripped(line: str) -> str:
+    """`line` with the user and the password of every URL in it removed (ADR-33.2.3, ADR-33.2.8, ADR-2.2): nothing
+    Tessera prints holds a credential the configuration or git wrote."""
+    return _CREDENTIALS.sub("", line)
+
+
 def operands_marked(args: tuple[str, ...]) -> tuple[str, ...]:
     """`args` with `END_OF_OPTIONS` immediately before the repository operand of a `fetch`, `push` or `ls-remote`
     (ADR-29.2.4), every other invocation as given. One `Repository` after the subcommand, every argument between them

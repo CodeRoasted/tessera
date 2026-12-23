@@ -158,7 +158,8 @@ CATALOG: dict[str, Code] = {
         (
          "A Registry's Counter ref is absent, does not descend from the last head this clone saw, holds a "
          "commit that is not a Tessera Ledger commit, or holds another Registry's Ledger. Numbers already "
-         "granted could be granted again, so nothing is granted."),
+         "granted could be granted again, so nothing is granted, and nothing is read from it either, until the "
+         "Ledger this clone saw is put back or its owner resets it."),
         "docs/user-guide/017-the-ledger.md#5-when-the-ledger-on-the-remote-moves-backwards"),
     "E-ALLOC-CONTENTION": Code(
         EXIT_ENVIRONMENT,
@@ -169,13 +170,13 @@ CATALOG: dict[str, Code] = {
     "E-ALLOC-ABSENT": Code(
         EXIT_REFUSED,
         (
-         "The remote holds no Ledger of a Registry whose history shows a Ledger granted its numbers, as a fork's "
-         "remote holds none of its upstream's, so a new Ledger would grant again every number granted there and never "
-         "landed. Run the next: line, which makes the repository that holds the ledgers your configuration's remote; "
-         "in a fork, push your branches to the fork with git push fork <branch>, and without push rights draft with "
-         "tessr draft start. If another clone of this repository still holds the Ledger, tessr system fetch there "
-         "refuses E-ALLOC-REGRESSION with the push that puts it back, and tessr setup converge --new-ledger <key> "
-         "starts a new Ledger all the same."),
+         "The remote holds no Ledger, as a fork's or a copy's remote holds none of the repository it was made from, and "
+         "a new one would grant again every number granted there. If this is a fork or a copy, run the next: line, which "
+         "makes the repository that holds the ledgers your configuration's remote; then push your branches to the fork "
+         "with git push fork <branch>, and without push rights draft with tessr draft start. If nobody has numbered this "
+         "repository yet, its owner starts the first Ledger at a terminal, where Tessera asks; an agent stops and asks "
+         "its user. If another clone of this repository still holds the Ledger, tessr system fetch there refuses "
+         "E-ALLOC-REGRESSION with the push that puts it back."),
         "docs/user-guide/017-the-ledger.md#1-where-numbers-live"),
     "E-ALLOC-PUBLISH": Code(
         EXIT_REFUSED,

@@ -21,7 +21,7 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFU
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.runtime import is_terminal, pid_space
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
-                               agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, marked, shown_span,
+                               agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, level_next, marked, shown_span,
                                withheld_reason, yes_no)
 
 if TYPE_CHECKING:
@@ -1064,7 +1064,9 @@ def _parser() -> _Parser:
         "--plan", action="store_true", help="print the actions without performing them")
     commands["setup converge"].add_argument(
         "--new-ledger", dest="new_ledger", action="append", default=[], metavar="key", kind=REGISTRY,
-        help="create this registry's ledger though its history shows another ledger granted its numbers (repeatable)")
+        help="create this registry's ledger, though nothing shows that this repository takes its numbers here, or though "
+        "its history shows that another ledger granted them (repeatable): for whoever owns the numbers, who types it "
+        "once, by hand")
     agents = commands["setup agents"]
     agents.add_argument("--plan", action="store_true",
                         help="print each file it would write, and the diff and question of each it would edit; "
@@ -1682,10 +1684,10 @@ def _index_file() -> str | None:
 HOOK_NOTICES = {"tessr: notice[draft]": 2, "tessr: notice[move]": 2, "tessr: notice[shape]": 1,
                 "tessr: notice[sync]": 2, "tessr: notice[config]": 2, "tessr: notice[horizon]": 1,
                 "tessr: notice[debt]": 1, "tessr: notice[scope]": 2, "tessr: notice[name]": 2,
-                "tessr: notice[moves]": 2}
+                "tessr: notice[moves]": 2, "tessr: notice[ledger]": 2}
 """The first words of each notice `tessr system pre-commit` prints on a pass, and its lines: a draft notice,
 a move notice, a sync notice, a configuration notice, a scope notice and a name notice, two each, and a shape notice, a
-horizon notice and a debt notice, one each; a moves notice, two (ADR-26.2.24.13)."""
+horizon notice and a debt notice, one each; a moves notice, two (ADR-26.2.24.13); a ledger notice, two (ADR-2.2)."""
 
 
 def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
@@ -1821,12 +1823,15 @@ def _asked_init(client: Client, args: argparse.Namespace, colour: _Colour) -> in
     from .doorlog import INTERRUPTED, Answers
 
     answers: list[str] = []
-    body = {"preset": args.preset, "plan": False, "defaults": False}
+    asks = _asks_word(args, "init")
+    body = {"preset": args.preset, "plan": False, "defaults": False, **({"asks": True} if asks else {})}
     typed = Answers()
     try:
         while True:
             _, payload = client.request("POST", "/v1/init", {**body, "answers": answers})
             asked = payload.get("ask")
+            if asked is None and "question" in payload:
+                return _started(client, "/v1/init", {**body, "answers": answers}, payload, "init", args, colour)
             if asked is None:
                 return _print(payload, "init", False, colour, args.verbose)
             del answers[asked["answered"]:]
@@ -1846,6 +1851,44 @@ def _asked_init(client: Client, args: argparse.Namespace, colour: _Colour) -> in
     except KeyboardInterrupt:
         print()
         return INTERRUPTED
+
+
+STARTS = ("init", "setup converge")
+"""The commands that ask a terminal for the word that starts a repository's first Ledger (ADR-2.2)."""
+
+
+def _asks_word(args: argparse.Namespace, command: str) -> bool:
+    """Whether `command` may ask for the word that starts a Ledger (ADR-2.2): one of `STARTS` that writes, with standard
+    input and standard error on a terminal, since the question is printed on the second; never where the answer is read by
+    a program (`--json`) or every default is taken (`--defaults`)."""
+    return (command in STARTS and not (args.json or args.plan or getattr(args, "defaults", False))
+            and is_terminal(sys.stdin) and is_terminal(sys.stderr))
+
+
+def _started(client: Client, path: str, body: dict[str, Any], payload: dict[str, Any], command: str,
+             args: argparse.Namespace, colour: _Colour) -> int:
+    """`payload`, the refusal of a first Ledger nobody gave the word for, its `question` asked once on standard error
+    (ADR-2.2), after the steps `init` made before it: `y` alone sends the request again with the word; any other answer,
+    and the end of the input, print the refusal, and nothing is written. An interrupt ends with status 130."""
+    from .doorlog import INTERRUPTED, Answers
+
+    done = payload.get("steps", [])
+    for step in done:
+        print(_init_step(step, False, colour, args.verbose))
+    sys.stdout.flush()
+    print(f"{payload['question']} ", end="", file=sys.stderr, flush=True)
+    try:
+        line = Answers().line()
+    except KeyboardInterrupt:
+        print(file=sys.stderr)
+        return INTERRUPTED
+    if line == "":
+        print(file=sys.stderr)
+    if line.strip().lower() == "y":
+        _, payload = client.request("POST", path, {**body, "answered": True})
+    if "steps" in payload:
+        return _init_printed(payload, colour, args.verbose, printed=len(done))
+    return _print(payload, command, False, colour, args.verbose)
 
 
 def _purge_body(args: argparse.Namespace, plan: bool, confirm: str | None, digest: str | None) -> dict[str, Any]:
@@ -2964,7 +3007,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
     if command == "system fetch":
         return _fetch_text(payload)
     if command == "setup converge":
-        lines = []
+        lines = [f"would ask: {payload['asks']}"] if "asks" in payload else []
         for action in payload["actions"]:
             lines.append(f"{CONVERGED[action['action']][1 if payload['plan'] else 0]} {action['registry']}" +
                          (f" {action['path']}" if "path" in action else f" {action.get('ref', '')}") +
@@ -4012,6 +4055,17 @@ def floor_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
             for item in payload.get("floor_notices", ())]
 
 
+def behind_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
+    """The `notice[ledger]` of each Ledger `check`, the commit hook or `status` read at this clone's mark because the
+    clone's view is behind it (ADR-2.2, rule 1), its `next:` what levels the view: `check` answers it
+    (`"behind_next"`), and `status`, which answers its mode, has it derived (`level_next`)."""
+    items = payload.get("behind", [])
+    nexts = payload.get("behind_next") or [level_next(item, payload["mode"] == "local") for item in items]
+    return [f"tessr: {paint.notice('ledger')}: {item['registry']}: this clone's view of the ledger, at "
+            f"{item['view'][:12]}, is behind the newest head this clone saw, {item['mark'][:12]}, which this answer "
+            f"reads\n{paint.next(then, '  ')}" for item, then in zip(items, nexts)]
+
+
 def horizon_notice(item: dict[str, Any], paint: _Paint) -> str:
     """One `notice[horizon]` (ADR-6.2): what a move of the horizon frees, printed by `tessr setup horizon`, and by
     `check` and the commit hook on the tree that moves it."""
@@ -4501,23 +4555,30 @@ def _undeclared_line(proposal: dict[str, Any], plan: bool = False) -> str:
     return f"not declared: {proposal['registry']} at {proposal['path']} ({proposal['reason']})"
 
 
-def _init_printed(payload: dict[str, Any], colour: _Colour, verbose: bool = False) -> int:
+def _init_step(step: dict[str, Any], held: bool, colour: _Colour, verbose: bool) -> str:
+    """One step of `init`'s chain as its own command prints it, but its `next:` where it is `held` to the end."""
+    answer = step["answer"]
+    return _human(INIT_STEPS[step["step"]], {**answer, "next": None} if held else answer, colour.out, verbose)
+
+
+def _init_printed(payload: dict[str, Any], colour: _Colour, verbose: bool = False, printed: int = 0) -> int:
     """`tessr init`'s chain (ADR-26.2.3) as text: each step's answer as its own command prints it, in order, the
     convergence's and the hooks' but their `next:`; then, for a draft refused, the folders it did not declare, and the
     refusal that stopped the chain on standard error, the exit its code's; else, when the chain ran past the draft and the answer names one, its `next:` last: the commit of `.gitattributes`
     the convergence names (ADR-26.2.18), else `tessr setup agents` after its gloss. A draft that ends the chain prints
     its own `next:`. Under `--plan` (ADR-26.2.24.3), after the steps, the Global registry no step creates, under the
     line that says when the run would (`once … lands on <ref>`), with the names it would bind; then the configuration
-    line the convergence's plan prints, held to the end; and no `next:`."""
+    line the convergence's plan prints, held to the end; and no `next:`. The first `printed` steps stand already before
+    the question a terminal was asked (`_started`)."""
     steps = payload["steps"]
     landing = len(steps) == 2 and steps[1]["step"] == "hooks"
     configured = None
-    for step in steps:
+    for step in steps[printed:]:
         answer = step["answer"]
         held = step["step"] in ("converge", "hooks") or step["step"] == "draft" and landing and answer.get("drafted")
         if step["step"] == "converge" and answer.get("plan"):
             answer, configured = {key: value for key, value in answer.items() if key != "configuration"}, answer
-        print(_human(INIT_STEPS[step["step"]], {**answer, "next": None} if held else answer, colour.out, verbose))
+        print(_init_step({**step, "answer": answer}, held, colour, verbose))
     created = payload.get("creation")
     if created is not None:
         print("\n".join([f"once {REGISTRIES_FILE} lands on {created['lands_on']}, tessr init {CONVERGED['init-ledger'][1]} "
@@ -4658,6 +4719,8 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
                 print(horizon_notice(item, colour.out))
             for notice in scope_notices(payload, colour.out):
                 print(notice)
+            for notice in behind_notices(payload, colour.out) if command == "check" else []:
+                print(notice)
             how = None if command != "check" or changed or "debt" not in payload else LISTED if debt else COUNTED
             print(_human("check", payload, colour.out, verbose or command == "fix", how))
             for line in floor_notices(payload, colour.out):
@@ -4677,7 +4740,8 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
             for item in payload.get("scopes", ()):
                 if not item["fetched"]:
                     print(scope_fetch_notice(item, colour.out))
-        for line in floor_notices(payload, colour.out):
+        for line in [*(behind_notices(payload, colour.out) if command == "status" else []),
+                     *floor_notices(payload, colour.out)]:
             print(line)
         if "refusal" in payload:
             print(colour.errors(rendered(payload["refusal"], f"tessr {command}")), file=sys.stderr)
@@ -5192,7 +5256,10 @@ def _run(argv: list[str] | None) -> int:
         method, path, body = _request(args, command, client.worktree)
         if located.kb is not None and body is not None and not _names_tree(typed):
             body.pop("tree", None)  # an import holds one tree, its part's commit, which the engine reads by default
-        _, payload = client.request(method, path, body)
+        asks = _asks_word(args, command)
+        _, payload = client.request(method, path, {**body, "asks": True} if asks else body)
+        if asks and "question" in payload:
+            return _started(client, path, body, payload, command, args, colour)
         if command == "adopt":
             payload = _with_apply(payload, args)
         if command == "setup clear":

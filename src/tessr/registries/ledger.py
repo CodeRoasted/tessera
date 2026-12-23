@@ -75,11 +75,10 @@ from collections.abc import Callable, Iterable
 
 from ..config.declare import PREFIX as _PREFIX
 from ..foundation.errors import TesseraError, fail, literal, operand
-from ..foundation.gitio import END_OF_OPTIONS, Git, failed
-from ..foundation.wire import (FETCHED_CLEARED_PREFIX, FETCHED_FLOOR_PREFIX, FETCHED_IDENTITY_PREFIX, FETCHED_PREFIX,
+from ..foundation.gitio import END_OF_OPTIONS, Git, failed, remembered
+from ..foundation.wire import (FETCHED_CLEARED_PREFIX, FETCHED_FLOOR_PREFIX, FETCHED_IDENTITY_PREFIX, FETCHED_PREFIX, REF_PREFIX,
                                FETCHED_RESET_PREFIX)
 
-REF_PREFIX = "refs/tessera/alloc/"
 RESET_PREFIX = "refs/tessera/reset/"
 FLOOR_PREFIX = "refs/tessera/floor/"
 CLEARED_REF = "refs/tessera/cleared"
@@ -854,6 +853,35 @@ def first_parent(git: Git, commit: str) -> str | None:
         if line.startswith(b"parent "):
             return line[len(b"parent "):].decode("ascii")
     return None
+
+
+WALKED = 256
+"""How many commits `descends` reads through the request's object reader before it asks git."""
+
+
+def descends(git: Git, commit: str, ancestor: str) -> bool:
+    """Whether `commit`, or a commit it descends from, is `ancestor`, both held by this clone: its history read from
+    the objects, level by level, which starts no git process, up to `WALKED` commits; past them, or at a parent this
+    clone lacks, git's own answer. A view is a few commits from its mark, and the answer about two object ids never
+    changes, so a request asks it once."""
+    def walked() -> bool:
+        level, read = [commit], {commit}
+        while level:
+            if ancestor in read:
+                return True
+            if len(read) > WALKED:
+                return git.is_ancestor(ancestor, commit)
+            parents = []
+            for found in git.objects([f"{oid}^{{commit}}" for oid in level]):
+                if found is None:
+                    return git.is_ancestor(ancestor, commit)
+                parents += [line[len(b"parent "):].decode("ascii") for line in found[2].split(b"\n\n", 1)[0].split(b"\n")
+                            if line.startswith(b"parent ")]
+            level = [oid for oid in dict.fromkeys(parents) if oid not in read]
+            read.update(level)
+        return False
+
+    return remembered((git.reader_key, "descends", commit, ancestor), walked)
 
 
 def read_heads(git: Git, commits: list[str]) -> dict[str, LedgerHead | None]:

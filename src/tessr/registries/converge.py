@@ -14,7 +14,7 @@ from ..config.template import NUMBERED, REFUSED, Outcome
 from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
-from ..foundation.gitio import Git
+from ..foundation.gitio import Git, stripped
 from . import ledger
 from .adoption import floor_error, portability_error, refused_name_error
 from .allocator import Allocator, ConvergenceRefusal, converging
@@ -824,10 +824,9 @@ def absent_evidence(git: Git, index: DerivedIndex, state: DesiredState, registry
 
 def absent_refusal(git: Git, state: DesiredState, registry: Registry, evidence: Evidence) -> TesseraError:
     """`E-ALLOC-ABSENT` (ADR-2.2): no Ledger of `registry` on the remote, or in Local mode in the clone, though the
-    history shows one granted `evidence`'s number. Its `next:` brings the ledgers first: the rename of the remote that
-    holds them, read by one bounded `ls-remote` per other remote in name order (`Git.remotes`, which skips a name that fails
-    the check), a remote that does not answer passed over; else the rename of the fork and the addition of the repository forked, fetched and its HEAD recorded by git,
-    which records a remote's refs itself (ADR-26.2.3); in Local mode, the clone that holds them."""
+    history shows one granted `evidence`'s number. Its `next:` brings the ledgers first (`_holder_next`), else the rename
+    of the fork and the addition of the repository forked, fetched and its HEAD recorded by git, which records a remote's
+    refs itself (ADR-26.2.3); in Local mode, the clone that holds them."""
     entry_id = registry.entry_id(evidence.number)
     ref = ledger.ledger_ref(registry.key)
     history = (f"the default branch added {entry_id} at {evidence.added[:12]} after declaring the registry at "
@@ -838,26 +837,116 @@ def absent_refusal(git: Git, state: DesiredState, registry: Registry, evidence: 
                     f"the ledger that granted {entry_id}", f"no ref of registry {registry.key} in this clone",
                     "work in the clone that holds this repository's ledgers")
     remote = state.remote
-    holder = None
-    for other in git.remotes():
-        if other == remote:
-            continue
-        answered = git.run_within(ASK_SECONDS, "ls-remote", other, ref)
-        if answered is not None and answered.returncode == 0 and answered.text.strip():
-            holder = other
-            break
-    brought = (f"git remote rename {remote} fork && git remote rename {holder} {remote} && tessr system fetch"
-               if holder is not None else
-               f"git remote rename {remote} fork && git remote add {remote} {ABSENT_URL} && git fetch {remote} && "
-               f"git remote set-head {remote} --auto && tessr system fetch")
     return fail("E-ALLOC-ABSENT", ref, f"{remote} holds no ledger of registry {registry.key}, though {history}: a "
                 "ledger granted it on another remote, as a fork's upstream holds its ledgers, and a new ledger would "
                 "grant again every number granted there and never landed", f"the ledger that granted {entry_id}",
-                f"no ref of registry {registry.key} on {remote}", brought)
+                f"no ref of registry {registry.key} on {remote}", _holder_next(git, state, ref) or _forked_next(remote))
+
+
+def _holder_next(git: Git, state: DesiredState, ref: str) -> str | None:
+    """The `next:` that makes the remote of this clone holding the Ledger `ref` the allocator's, None when none holds it:
+    one bounded `ls-remote` per other remote in name order (`Git.remotes`, which skips a name that fails the check), a
+    remote that does not answer passed over."""
+    for other in git.remotes():
+        if other == state.remote:
+            continue
+        answered = git.run_within(ASK_SECONDS, "ls-remote", other, ref)
+        if answered is not None and answered.returncode == 0 and answered.text.strip():
+            return f"git remote rename {state.remote} fork && git remote rename {other} {state.remote} && tessr system fetch"
+    return None
+
+
+def _forked_next(remote: str) -> str:
+    return (f"git remote rename {remote} fork && git remote add {remote} {ABSENT_URL} && git fetch {remote} && "
+            f"git remote set-head {remote} --auto && tessr system fetch")
+
+
+@dataclass(frozen=True)
+class Word:
+    """What the owner of the repository's numbers said of a Ledger to start (ADR-2.2, AC-draft-ac9003-1): `answered`, `y`
+    to the question at a terminal; `keys`, the Registries `--new-ledger` names, whose Ledger is created despite the
+    evidence. Either is said of the remote, so it covers every declared Registry's first Ledger."""
+
+    answered: bool = False
+    keys: frozenset[str] = frozenset()
+
+    @property
+    def given(self) -> bool:
+        return self.answered or bool(self.keys)
+
+
+NO_WORD = Word()
+
+
+class Unworded(TesseraError):
+    """A Ledger that takes somebody's word (`Word`) and has none (ADR-2.2): the refusal of every command that would
+    start it, and `question`, which a terminal is asked in its place."""
+
+    def __init__(self, refused: TesseraError, question: str):
+        super().__init__(refused.diagnostics[0])
+        self.question = question
+
+
+def unstarted(git: Git, state: DesiredState, refs: dict[str, str]) -> bool:
+    """Whether the first Ledger is still to start where this repository takes its numbers (ADR-2.2), so that it takes
+    somebody's word: `refs`, the view this clone's last fetch left (`Allocator.fetched_refs`), holds no Ledger, reset
+    ref, floor or witness of a clear. In Local mode the clone's own refs are read, and a repository that has no remote
+    needs no word, since no `git clone` made it."""
+    return not refs and (not state.local_mode or bool(git.remotes()))
+
+
+def unworded(git: Git, state: DesiredState, key: str) -> Unworded:
+    """The refusal of the first Ledger, at the Ledger of `key`, and its question. The refusal's `next:` is the one text a
+    copy is ever given: it names the owner, never the option that gives the word."""
+    where = "this clone" if state.local_mode else state.remote
+    ref = ledger.ledger_ref(key)
+    owner = "if nobody has numbered this repository yet, its owner starts the first ledger at a terminal; "
+    if state.local_mode:
+        then = f"{owner}if this is a copy, work in the clone that holds this repository's ledgers"
+    else:
+        then = _holder_next(git, state, ref) or (f"{owner}if its numbers are taken on another remote: "
+                                                 f"{_forked_next(state.remote)}")
+    url = "" if state.local_mode else f" ({stripped(git.check('remote', 'get-url', '--', state.remote).text.strip())})"
+    return Unworded(
+        fail("E-ALLOC-ABSENT", ref, f"{where} holds no ledger, and nothing here shows whether this repository's numbers "
+             "are taken on another remote: ask the repository's owner",
+             f"a ledger on {where}, or the owner's word that none exists",
+             f"no ref of a ledger, a reset, a floor or a clear on {where}", then),
+        f"{where}{url} holds no ledger. Does this repository take its numbers there? Answer no if it is a fork or a copy. "
+        "Only the owner of its numbers answers: an agent stops and asks its user. [y/N]")
+
+
+def require_word(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocator, absent: list[str],
+                 word: Word) -> None:
+    """The one gate before a Ledger is started, for each command that converges and its plan (ADR-2.2,
+    AC-draft-ac9003-1): `absent`, the declared ledgers neither the remote nor this clone holds. Nothing to ask once the
+    word is given, once a Ledger is started there (`unstarted`), or while this clone holds one it has yet to publish.
+    Else refused `E-ALLOC-ABSENT` where the history shows that another Ledger granted a number of one
+    (`absent_evidence`), before anybody is asked, and so is a clone whose record of the remote's default branch is
+    stale (`Allocator.confirm_default_branch`); then `Unworded`."""
+    if word.given or not absent or not state.local_mode and allocator.local_ledgers():
+        return
+    refs = allocator.fetched_refs()
+    if not unstarted(git, state, refs):
+        return
+    floors = allocator.floors(refs)
+    for key in absent:
+        registry = state.registries.get(key)
+        if registry is None:
+            continue
+        floor = floors.get(registry.prefix)
+        evidence = absent_evidence(git, index, state, registry, floor.counter if floor is not None else None,
+                                   cleared_counter(git, state, registry.prefix))
+        if evidence is not None:
+            with converging(key):
+                raise absent_refusal(git, state, registry, evidence)
+    if not state.local_mode:
+        allocator.confirm_default_branch()
+    raise unworded(git, state, absent[0])
 
 
 def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocator, heads: dict[str, str],
-         create_global: Callable[[int | None], Creation] | None, new_ledgers: frozenset[str], confirm: bool = True
+         create_global: Callable[[int | None], Creation] | None, word: Word, confirm: bool = True
          ) -> tuple[list[Action], dict[str, TesseraError]]:
     """The actions convergence takes, and the refusal of each declared registry whose ref holds no ledger head
     of it (`ledger.foreign_head`, ADR-1.2): that registry is planned nothing, every other one converges, so the refusal
@@ -866,7 +955,8 @@ def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocato
     pushes first*) reads no network, and takes any action planned as a reason to fetch first. `create_global` computes
     the global ledger's creation on the default branch's commit from the prefix's floor (ADR-23.2.6); None when the
     configuration declares no global registry. A Registry a floor ref holding no floor commit of its prefix, or of a
-    prefix its Ledger records, refuses (ADR-13.2) is refused the same way, every other one converging."""
+    prefix its Ledger records, refuses (ADR-13.2) is refused the same way, every other one converging. No Ledger is
+    started without what `require_word` asks, `word` being what was said; a probe asks nobody."""
     _check_undeclared(git, state, heads)
     witness = ledger.cleared_start(git, state.remote)
     if witness is not None and witness != state.horizon and (state.horizon is None
@@ -881,6 +971,9 @@ def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocato
     held = allocator.floors(read=floor_refs)
     floors = {prefix: floor.counter for prefix, floor in held.items()}
     local_ledgers = allocator.local_ledgers() if not state.local_mode else {}
+    if confirm:
+        require_word(git, index, state, allocator, [key for key in state.ledger_keys()
+                                                    if key not in heads and key not in local_ledgers], word)
     committed = CommitTree(git, DEFAULT, state.coordinate)
     actions: list[Action] = []
     refused: dict[str, TesseraError] = {}
@@ -918,7 +1011,7 @@ def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocato
             def initialised() -> Action:
                 cleared = cleared_counter(git, state, registry.prefix)
                 evidence = absent_evidence(git, index, state, registry, floors.get(registry.prefix), cleared)
-                if evidence is not None and key not in new_ledgers:
+                if evidence is not None and key not in word.keys:
                     raise absent_refusal(git, state, registry, evidence)
                 first = initial(git, index, registry, committed, floors.get(registry.prefix), state.coordinate,
                                 state.horizon, ledger.held_purge(git, held.get(registry.prefix), key), cleared)

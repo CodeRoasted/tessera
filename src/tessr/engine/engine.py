@@ -217,22 +217,34 @@ def _door_usage(field: str, expected: str, found: Any) -> TesseraError:
 
 
 def _init(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
-    """`tessr init`'s request (ADR-26.2.23): `preset`, a name or null; `plan` and `defaults`, each true or false,
-    false when absent; `answers`, the answers a terminal gave so far, a list of strings, or absent or null where
+    """`tessr init`'s request (ADR-26.2.23): `preset`, a name or null; `plan`, `defaults`, `asks` and `answered`
+    (`_word`), each true or false, false when absent; `answers`, the answers a terminal gave so far, a list of strings, or absent or null where
     nobody is asked. Any other value is refused before anything runs: the engine never guesses a plan, a default or an
     answer."""
-    for name in ("plan", "defaults"):
-        if not isinstance(body.get(name, False), bool):
-            raise TesseraError(Diagnostic("E-CLI-USAGE", "/v1/init", f"{name}, when sent, is true or false",
-                                          f'"{name}": true or false', json.dumps(body[name], ensure_ascii=False),
-                                          f'send "{name}": true or false'))
+    _booleans("/v1/init", body, "plan", "defaults")
     answers = body.get("answers")
     if answers is not None and not (isinstance(answers, list) and all(isinstance(item, str) for item in answers)):
         raise TesseraError(Diagnostic("E-CLI-USAGE", "/v1/init", "answers, when sent, is a list of strings",
                                       '"answers": a list of strings', json.dumps(answers, ensure_ascii=False),
                                       "send each answer typed, as a string, in the order of the questions"))
+    word = _word("/v1/init", body)
     return lambda: engine.service.init(_optional(body, "preset"), body.get("plan", False),
-                                       body.get("defaults", False), answers)
+                                       body.get("defaults", False), answers, **word)
+
+
+def _booleans(route: str, body: dict[str, Any], *names: str) -> None:
+    for name in names:
+        if not isinstance(body.get(name, False), bool):
+            raise TesseraError(Diagnostic("E-CLI-USAGE", route, f"{name}, when sent, is true or false",
+                                          f'"{name}": true or false', json.dumps(body[name], ensure_ascii=False),
+                                          f'send "{name}": true or false'))
+
+
+def _word(route: str, body: dict[str, Any]) -> dict[str, bool]:
+    """What a client that has a terminal says of a Ledger to start (ADR-2.2): `asks`, that the refusal carry the question
+    it will ask, and `answered`, that a person answered it `y`; any value that is no boolean refused."""
+    _booleans(route, body, "asks", "answered")
+    return {"asks": body.get("asks", False), "answered": body.get("answered", False)}
 
 
 def _agents(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
@@ -252,13 +264,15 @@ def _agents(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
 
 
 def _converge(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
-    """`POST /v1/converge`: `new_ledger`, when sent, a list of Registry keys (ADR-2.2), else refused `E-CLI-USAGE`."""
+    """`POST /v1/converge`: `new_ledger`, when sent, a list of Registry keys (ADR-2.2), else refused `E-CLI-USAGE`; and
+    what a terminal was asked (`_word`)."""
     keys = body.get("new_ledger", [])
     if not (isinstance(keys, list) and all(isinstance(key, str) for key in keys)):
         raise TesseraError(Diagnostic("E-CLI-USAGE", "/v1/converge", "new_ledger, when sent, is a list of registry keys",
                                       '"new_ledger": a list of strings', json.dumps(keys, ensure_ascii=False),
                                       "send each key --new-ledger names, as a string"))
-    return lambda: engine.service.converge(body["plan"], keys)
+    word = _word("/v1/converge", body)
+    return lambda: engine.service.converge(body["plan"], keys, **word)
 
 
 def _optional(body: dict[str, Any], name: str) -> str | None:

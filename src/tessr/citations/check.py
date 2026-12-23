@@ -82,9 +82,10 @@ from ..registries import history, ledger
 from . import horizon
 from ..registries.adoption import (name_notice, numbered_off_template, off_template, off_template_error, portability_error, renamed,
                                   renaming_next, foreign_next, states_foreign, storage_changes)
+from ..registries.allocator import LedgerLost
 from ..registries.converge import (Initial, adoption_base, count_word, form_name_error, initial, listed, prefix_error,
                                    prefix_guards, prefix_refusals, removal_next, cleared_counter, absent_evidence,
-                                   absent_refusal, grantless_projection, never_granted)
+                                   absent_refusal, grantless_projection, never_granted, unstarted, unworded)
 from ..registries import drafted, moves as moving
 from ..registries.drafted import lines_of as drafted_lines
 from ..registries.adoption import owning_registry
@@ -1932,6 +1933,15 @@ def only_asks_fetch(diagnostics: list[Diagnostic]) -> bool:
     return bool(diagnostics) and all(asks_fetch([item]) for item in diagnostics)
 
 
+def asked_ledgers(state: DesiredState, diagnostics: Iterable[Diagnostic]) -> frozenset[str]:
+    """The keys of the Registries whose Ledger view stands below a number a finding asks the fetch for (`asks_fetch`):
+    each such finding's `found` starts with the id it asks for."""
+    asked = [grammar.parse(item.found.split(" ", 1)[0]) for item in diagnostics if asks_fetch([item])]
+    prefixes = {parsed.prefix for parsed in asked if parsed is not None}
+    declared = [*state.registries.values(), *([state.names] if state.names is not None else [])]
+    return frozenset(registry.key for registry in declared if registry.prefix in prefixes)
+
+
 def removal_errors(git: Git, declaration: Declaration, refs: dict[str, str]) -> list[Diagnostic]:
     """C2's refusal of a tree that removes a registry whose ledger, as last fetched, still holds an active row
     (ADR-23.2.6): `E-CONVERGE-REMOVED` at the configuration file, naming the rows, as convergence would refuse the
@@ -2097,6 +2107,23 @@ def _uncited(entry_id: str, location: str) -> Undecided:
                      f"{entry_id} is no number the initialisation adopts: converge, then check again: tessr setup converge && tessr check")
 
 
+CONVERGE = "tessr setup converge"
+
+
+def _unstarted(git: Git, state: DesiredState, view: LedgerView, undecided: dict[str, Undecided]) -> dict[str, Undecided]:
+    """`undecided`, no item of it advising a convergence that would start a repository's first Ledger (ADR-8.2,
+    AC-draft-ac9003-1): where that takes somebody's word (`converge.unstarted`), an item whose `next:` names the
+    convergence has the one `E-ALLOC-ABSENT` gives there (`converge.unworded`); any other keeps its own."""
+    advised = [key for key, item in undecided.items() if CONVERGE in item.landed or CONVERGE in (item.branch or "")]
+    if not advised or not unstarted(git, state, view.view):
+        return undecided
+    out = dict(undecided)
+    for key in advised:
+        then = unworded(git, state, key).diagnostics[0].next
+        out[key] = replace(out[key], landed=then, branch=None if out[key].branch is None else then)
+    return out
+
+
 def reading(git: Git, state: DesiredState, refs: dict[str, str]) -> DesiredState:
     """`state` with each declared ledger's former prefixes (ADR-1.2), read from the `prefixes` record of its head in
     `refs`, the ledgers as last fetched (or local), alone: a ledger the view lacks has none. A prefix two ledgers of
@@ -2255,6 +2282,7 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
     for key in undecided:
         if projected.pop(key, None) is not None:
             heads[key] = None
+    undecided = _unstarted(git, state, view, undecided)
     return Projection(heads, projected, undecided, judgements, table,
                       {key: members for key, members in held.items() if members and key not in undecided}, shallow,
                       overlay, shielded)
@@ -5199,7 +5227,8 @@ def debt_at(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredS
     (`Reach.observed`, ADR-8.2) and the fetch an id above the view is read against (`run`'s `fetched`): a commit's
     debt as its owner accepted it. None when `check --tree <commit>` would exit 2 there (ADR-26.2.25.6 as amended on
     2026-12-08): its configuration does not validate under this build, or its judgement stops at a refusal of exit 2,
-    `E-CHECK-LEDGER` among them; such a commit has no count, never 0."""
+    `E-CHECK-LEDGER` among them, or it reads a Ledger the view lost (`LedgerLost`); such a commit has no count, never
+    0."""
     tree = CommitTree(git, commit, commit)
     contents, errors = _tree_config(git, tree)
     documents: dict[str, dict[str, Any]] = {}
@@ -5208,7 +5237,10 @@ def debt_at(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredS
     if errors or not documents:
         return None
     own = state_from(documents, commit, contents[REGISTRIES_FILE])
-    state = reading(git, own, view(own).refs)
+    try:
+        state = reading(git, own, view(own).refs)
+    except LedgerLost:
+        return None
     judged = _debt_judgement(git, index, cache, view, None, tree, state, None, paths, observed, observed)
     if judged.findings_exit == EXIT_ENVIRONMENT:
         return None
