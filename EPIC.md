@@ -12,7 +12,7 @@ Status: running
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 1. Schema upgrade | refused at f547cd20 (`epic/check--judges`); repaired; the final candidate holds all tests, the contract and main be154a71; whole suite running on it (51457240881); the second judge has tried its last repairs by hand, all hold, and is closing the verdict | `epic/check--upgrade-build` | 56cc4db0 |
-| 2. Renamed files | refused at 43a9f115 for D1 (`epic/check--judges`, `judges/renamed-files/verdict/`); D1 has its tests (5 red, 9 controls) and is being built; then the sentence on `cited_from`, with its reviewer; then the whole suite and a short judgement | `epic/check--renamed-code`, tests on `epic/check--renamed-build` | 8a2c95ad |
+| 2. Renamed files | refused at 43a9f115 for D1; D1 and the rule on `cited_from` (ADR-21.2, AC-180; `--renamed-contract` a8c70b15, reviewed) have their tests (`--renamed-build` 67ffe265) and are built; being run together, then the whole suite and a short judgement | `epic/check--renamed-code` | 9c4dee57 |
 | 3a. A conflict across a fence; git settings that change a verdict (findings 4, 38) | refused at b8e8ab3c (`epic/check--judges`, `judges/falsified-a/`): a real conflict still lands, a nested one shown whole is refused, `git -c log.showSignature=true commit` breaks the engine. Finding 31, the section moved in a file that moved, is taken out and handed off. Tests of the three being written, then a fresh builder | `epic/check--conflicts` | 3ff90efa |
 | 3. What else falsifies a citation (1, 3, 6, the waiting line, a prefix changed twice) | contract final after two reviews; two testers (`--falsified-tests`, `--scope-tests`) | `epic/check--falsified` | 062a2115 |
 | 3b. Exchanged names | written upstream; second review at e5998882: 8 of 16 points closed, **four block** (`REVIEW-names-change-hands.md`). For its author; judged apart, after piece 2 | `contract/dated-places-2` | e5998882 |
@@ -54,6 +54,8 @@ Status: running
 - **For the release notes of dev7,** two detours that end, run by the second judge on 87c3cab1: a never-converged registry with a file at or below a floor is told twice what to do before the bump lands; on a branch forked before the horizon its default branch declares, `check --tree HEAD` ends in `E-ENGINE-INTERNAL` until the default branch is merged (dev6 does the same).
 
 - Piece 3a: finding 31 leaves the piece. With it, where two entries exchanged two sections and the entry's file moved too, `tessr fix`, a commit and `tessr fix` again leave two citations on one section with a green check, where main refuses. The same happens on main when the file is kept (`judges/falsified-a/dm3.py`). A refusal is safe, a silence is not: it needs a contract of its own.
+
+- Piece 2, two points its tests leave open: an archived file whose name states a number, excluded at the baseline, then moved **and edited**: ADR-21.2 does not say whether an excluded file states its number, and it is judged as new, as before. The count of git processes in `test_check_cite_from_unedited.py` is a fixed number: a piece that adds a process to `check` turns it red, and is then to change the number, not the rule.
 
 ## Whole suite on GitHub
 
