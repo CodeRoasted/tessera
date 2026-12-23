@@ -915,7 +915,11 @@ reverted with its commit, the break is `E-CITE-IDENTITY` again. With the working
 `fix renumber` does. Its text is `would append to .tessera/moves: <line>` under `--plan`, and `appended to .tessera/moves:
 <line>` then `wrote .tessera/moves (not committed)` when applied; its JSON is `{"plan", "registry", "address",
 "lines"}`, with `"configuration"` on a plan. A confirmation whose line would share an Address, title and body with a
-`section` or `confirm` line of the file and name another target exits 1 with `E-MOVES-CONFLICT` before any write.
+`section` or `confirm` line of the file and name another target Address exits 1 with `E-MOVES-CONFLICT` before any
+write. One section retitled twice within its Entry, `One` to `Uno` then `Uno` to `Ein`, may hold two lines from `One`
+with one body, one to each title: no conflict, and each covers only the step that gives its title. Two `section` lines
+that move one section to one Address of another Entry under two titles, read through the Ledger's `map`, are still
+`E-MOVES-CONFLICT` at both.
 A `confirm` or `section` line whose `<body>` field is empty is `E-MOVES-LINE`: an empty body has a
 hash too.
 
