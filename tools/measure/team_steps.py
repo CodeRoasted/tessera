@@ -48,7 +48,10 @@ def draw_fault(r: random.Random, op: str, disk: bool) -> dict:
         return {"kind": "disk", "kb": r.choice([0, 0, 4, 8, 12, 16, 24, 40, 80])}
     if kind == "step":
         mode = r.choices(["kill", "killall", "client", "full", "fullonce", "edit"], [6, 3, 1, 3, 2, 3])[0]
-        return {"kind": "step", "mode": mode, "k": r.randint(1, r.choice([6, 15, 30, 60]))}
+        aimed = ["@rename:.md", "@open:.md", "@remove:.md", "@rename:moves", "@open:moves", "@git:push", "@git:fetch",
+                 "@rename:high-water", "@rename:provisional", "@git:update-ref"]
+        return {"kind": "step", "mode": mode, "k": r.choice(aimed) if r.random() < 0.45
+                else r.randint(1, r.choice([6, 15, 30, 60]))}
     mode = r.choices(["fail", "lost", "liar", "stale", "mute", "moved", "slow", "hang", "stop", "stopafter"],
                      [2, 4, 3, 3, 2, 5, 2, 2, 3, 3])[0]
     word = {"liar": "push", "moved": r.choice(["push", "push", "fetch"]), "stale": "fetch", "mute": "fetch",
@@ -252,7 +255,7 @@ class Team:
         self.planned[name] += 1
         extra = {}
         if fault["kind"] == "step" and fault["mode"] == "edit":
-            r = random.Random(fault["k"])
+            r = random.Random(str(fault["k"]))
             named = sorted(path for path in before.files if path.startswith(("docs/", "notes/")))
             if named:
                 extra = {"target": r.choice(named), "line": f"typed meanwhile {self.fresh('w')}"}
@@ -387,6 +390,11 @@ class Team:
             if not ran.rc:
                 break
             said.append("/".join(sorted(set(ran.codes))))
+            if set(ran.codes) == {"E-ADOPT-FLOOR"} and "docs/tmp/" in ran.text and taken < 5:
+                self.notes["known: a purge not fetched, whose next: line does not say to fetch"] += 1
+                self.run(c, "system", "fetch")
+                taken += 5
+                continue
             _, steps, why = self.follow(c, ran, 5 - taken)
             taken += steps
             if why or taken >= 5 or not steps:

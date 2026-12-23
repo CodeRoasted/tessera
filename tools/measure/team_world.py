@@ -110,7 +110,7 @@ if "tessr.engine.engine" in _a and os.environ.get("TEAM_FAULT"):
     import errno, signal, threading
     _dir, _clone = os.environ["TEAM_FAULT"], os.environ.get("TEAM_CLONE", "")
     _p, _hit = os.path.join(_dir, _clone + ".step"), os.path.join(_dir, _clone + ".hit")
-    _n, _armed, _busy, _done = [0], [None], threading.local(), set()
+    _n, _armed, _armed_at, _busy = [0], [None], [0], threading.local()
     def _note(path, text):
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND)
         os.write(fd, text.encode("utf-8", "replace")); os.close(fd)
@@ -129,8 +129,14 @@ if "tessr.engine.engine" in _a and os.environ.get("TEAM_FAULT"):
             try:
                 with open(_p) as h: order = h.read()
             except OSError: return
-            if order != _armed[0]: _armed[0] = order; _n[0] = 0
-            mode, k = order.split()[:2]; k = int(k); _n[0] += 1
+            if order != _armed[0]: _armed[:] = [order]; _n[0] = 0
+            mode, k = order.split()[:2]; _n[0] += 1
+            if k[0] == "@":  # the first step of a kind that names a text: @rename:.md
+                if _armed[1:] == [order]: k = _armed_at[0]
+                else:
+                    if k[1:].split(":")[0] != kind or k.split(":", 1)[1] not in what: return
+                    _armed[1:], _armed_at[0], k = [order], _n[0], _n[0]
+            k = int(k)
             _note(_p + "s", f"{_n[0]} {kind} {what}"[:200].replace("\n", " ") + "\n")
             if _n[0] < k or (_n[0] > k and mode != "full"): return
             if _n[0] == k: _note(_hit, f"{mode} {kind}\n")

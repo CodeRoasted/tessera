@@ -266,6 +266,8 @@ class Oracle:
         gone = sorted(path for path in before.files if path not in after.files)
         kept = {plain(data.decode("utf-8", "replace")) for data in after.files.values()}
         for path in gone:
+            if re.search(r"(?:^|/)\.[^/]+\.\d+\.\d+\.tmp$", path):
+                continue  # a temporary file of tessr's own, left by a write that a fault ended
             if path != MOVES and plain(before.files[path].decode("utf-8", "replace")) not in kept \
                     and not path.endswith(".md"):
                 raise Broken(2, "file-gone", f"{path} {said}")
