@@ -22,6 +22,7 @@
 (* - Exact. A grant moves the ref only from the commit it was built on.     *)
 (* - Seen. A clone never grants a number that it saw granted to another     *)
 (*   holder, whatever happened to the remote.                               *)
+(* - SeenWon. Nor does it report such a number, once its read-back shows it.*)
 (* - Landed. No act reports a number that the Default branch, as its last   *)
 (*   fetch brought it, states in another document.                          *)
 (* - LandedRow. A document that was given its number and landed with it      *)
@@ -46,12 +47,14 @@
 (*   The first commit of a Ledger is the exception: two clones build the    *)
 (*   same one. ADR-2.2 (The initial commit is byte-deterministic).          *)
 (* - One clone does one thing at a time: ADR-2.2 (Local mode), RUL-4.       *)
-(* - A person answers truly, unless Limits says otherwise: who starts a     *)
-(*   Ledger, that none gave numbers; who puts one back, that no clone saw a *)
-(*   later number; who resets a deleted one, that the floor he chose is not *)
-(*   below a number that was given. The answer is about grants that were    *)
-(*   reported, since nobody knows of others. ADR-2.2 (No Ledger starts      *)
-(*   without a person's word, A Ledger is put back on the same word).       *)
+(* - A person answers truly, unless Limits says otherwise. Who starts a     *)
+(*   Ledger knows that none gave numbers and that no clone holds a lost     *)
+(*   one. Who puts one back knows that no clone saw a later number. Who     *)
+(*   resets a deleted one chooses a floor that is not below a number that   *)
+(*   was given, or that a clone saw. A grant that nobody reported or saw is *)
+(*   known to nobody. ADR-2.2                                               *)
+(*   (No Ledger starts without a person's word, A Ledger is put back on the *)
+(*   same word).                                                            *)
 (* - A number stands on the Default branch in two documents only where one  *)
 (*   was written by hand and landed past the gate: ADR-2.2 (Who is refused  *)
 (*   though nothing was lost).                                              *)
@@ -99,6 +102,7 @@ CONSTANTS Clones,       \* the clones, each with one engine
           Started,      \* whether the Ledger is there at the beginning
           SlowWord,     \* whether the push that a word allowed takes its time
           FirstOwn,     \* whether a mint pushes first only on two commits of its own clone
+          Quiet,        \* whether a purge or a clear comes only while no other act is under way
           Old,          \* the clones that run an older tessr
           Limits,       \* the limits of ADR-2.4 that may happen, see below
           Mend,         \* rules that no record holds, tried here
@@ -107,7 +111,7 @@ CONSTANTS Clones,       \* the clones, each with one engine
 ASSUME Limits \subseteq {"the older copy takes the Default branch back", "a clone behind puts a rewound Ledger back",
                          "a wrong word starts a Ledger", "a wrong word puts a Ledger back",
                          "a reset's number is too low", "the marks are rebuilt"}
-ASSUME Mend \subseteq {"the read-back compares the floor"}
+ASSUME Mend \subseteq {"the read-back compares the floor", "the read-back compares the joined histories"}
 
 (* A holder is a document that asks for a number: <<clone, k>> for a mint,  *)
 (* <<Shared, k>> for a draft, <<Hand, k>> for a file numbered by hand.      *)
@@ -220,10 +224,10 @@ Delete ==
 
 (* A purge or a clear: the Ledger goes, and its counter stays.              *)
 End(c) ==
-  /\ left.end > 0 /\ ref # 0 /\ at[c].pc = "idle"
+  /\ left.end > 0 /\ ref # 0 /\ at[c].pc = "idle" /\ (Quiet => wire = {} /\ \A d \in Clones : at[d].pc = "idle")
   /\ left' = [left EXCEPT !.end = @ - 1]
-  /\ ref' = 0 /\ floor' = Max({floor, Count(ref), Count(at[c].mark)})
-  /\ UNCHANGED <<commits, held, wire, main, told, settled, at, slips>>
+  /\ ref' = 0 /\ floor' = Max({floor, Count(ref), Count(at[c].mark)}) /\ at' = [at EXCEPT ![c].floor = floor']
+  /\ UNCHANGED <<commits, held, wire, main, told, settled, slips>>
 
 (* A document lands under the number that was reported for it. The gate     *)
 (* refuses a second document of that number.                                *)
@@ -352,6 +356,7 @@ LateAsks(c) == {<<Count(at[c].mine) + 1, h>> : h \in Waiting(c, "mint") \ at[c].
 TooLate(c, i) ==
   \/ BackCompares(c) /\ (LandedAbove(main, ref, floor) \/ Clash(commits[i].gives, main))
   \/ "the read-back compares the floor" \in Mend /\ \E p \in commits[i].gives : p[1] <= floor
+  \/ "the read-back compares the joined histories" \in Mend /\ Clash(commits[i].gives, Granted(ref))
 
 ReadBack(c) ==
   LET i == at[c].mine IN
@@ -400,14 +405,16 @@ Vanish(c) ==
 
 ---------------------------------------------------------------------------
 (* A PERSON'S WORD. The remote holds no Ledger. Its push names no commit:   *)
-(* it lands only where there is none.                                       *)
+(* it lands only where there is none. The command fetches before it asks.   *)
 
 Given == told \cup UNION {at[c].won : c \in Clones}
+Here == {d \in Clones : at[d].pc # "gone"}
 
 WordPush(c, n) ==
   /\ IF SlowWord
-     THEN wire' = wire \cup {<<c, n, 0>>} /\ at' = [at EXCEPT ![c].pc = "asked", ![c].mine = n] /\ UNCHANGED <<ref, held>>
-     ELSE ref' = n /\ held' = held \cup commits'[n].line /\ UNCHANGED <<wire, at>>
+     THEN /\ wire' = wire \cup {<<c, n, 0>>} /\ UNCHANGED <<ref, held>>
+          /\ at' = [at EXCEPT ![c].pc = "asked", ![c].mine = n, ![c].floor = floor]
+     ELSE ref' = n /\ held' = held \cup commits'[n].line /\ at' = [at EXCEPT ![c].floor = floor] /\ UNCHANGED wire
   /\ UNCHANGED <<floor, main, told, settled, left>>
 
 WordReadBack(c) ==                                     \* another clone's Ledger does as well
@@ -420,7 +427,7 @@ WordReadBack(c) ==                                     \* another clone's Ledger
 (* Ledger starts. Two clones that start one build the same commit.          *)
 Start(c) ==
   LET shown == Max(Numbers(main)) > floor
-      yes   == \A p \in Given : p[1] <= floor
+      yes   == (\A p \in Given : p[1] <= floor) /\ \A d \in Here : at[d].mark = 0 \/ Covered(at[d].mark)
       f     == IF Broken = "a new Ledger does not read the floor" THEN 0 ELSE floor
       first == [kind |-> "first", on |-> 0, line |-> {}, count |-> Max(Numbers(main) \cup {f}), gives |-> {},
                 map |-> {}, rows |-> main]
@@ -438,7 +445,6 @@ Start(c) ==
 (* What the question shows of a clone: the last number it saw given.        *)
 SawUpTo(c) == IF Broken = "the put-back names the last row" THEN Max(Numbers(Granted(at[c].mark)))
                                                             ELSE Count(at[c].mark)
-Here == {d \in Clones : at[d].pc # "gone"}
 Newest(c) == \A d \in Here : SawUpTo(d) <= SawUpTo(c)
 
 (* A Ledger that was deleted by hand is put back on a word, by the clone    *)
@@ -492,7 +498,7 @@ ResetPush(c, releases) ==
       kept  == IF releases THEN {} ELSE {p \in both : ~Clash({p}, both)}
       typed == CASE i # 0 \/ Broken = "a reset of a deleted Ledger needs no number" -> 0
                  [] "a reset's number is too low" \in Limits -> Count(m) + 1
-                 [] OTHER -> Max(Numbers(Given))
+                 [] OTHER -> Max(Numbers(Given) \cup {Count(at[d].mark) : d \in Here})
   IN
   /\ at[c].pc = "planned" /\ n <= MaxCommits /\ ~Hopeless(i, ref)
   /\ commits' = Append(commits,
@@ -500,9 +506,11 @@ ResetPush(c, releases) ==
         count |-> IF Broken = "a reset frees the numbers it releases" THEN Max(Numbers(kept))
                   ELSE Max({Count(i), Count(m), typed} \cup Numbers(at[c].branch)),
         gives |-> {}, map |-> IF Broken = "a reset drops the maps" THEN {} ELSE Map(i) \cup Map(m), rows |-> kept])
-  /\ wire' = wire \cup {<<c, n, i>>}
   /\ at' = [at EXCEPT ![c].pc = "resent", ![c].mine = n]
-  /\ UNCHANGED <<ref, floor, held, main, told, settled, left, slips>>
+  /\ IF i = 0 /\ ~SlowWord                             \* a word allowed this one too
+     THEN ref = 0 /\ ref' = n /\ held' = held \cup commits'[n].line /\ UNCHANGED wire
+     ELSE wire' = wire \cup {<<c, n, i>>} /\ UNCHANGED <<ref, held>>
+  /\ UNCHANGED <<floor, main, told, settled, left, slips>>
 
 ResetReadBack(c) ==
   /\ at[c].pc = "resent" /\ Arrived(c, at[c].mine)
@@ -543,6 +551,7 @@ DraftTold == OneEach(told)
 TrueLoss == "TrueLoss" \notin slips
 Exact == "Exact" \notin slips
 Seen == "Seen" \notin slips
+SeenWon == \A c \in Clones : at[c].pc = "won" => ~Clash(at[c].won, at[c].knows)
 Landed == \A c \in Clones : at[c].pc = "won" => ~Clash(at[c].won, at[c].branch)
 LandedRow == \A p \in told \cap main : ~Clash({p}, Rows(ref))
 

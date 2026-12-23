@@ -43,11 +43,13 @@ run takes ten minutes at most.
 | `number-grants/trace-stale-put-back` | a clone that was behind runs the printed push | ADR-2.4 |
 | `number-grants/trace-wrong-start`, `trace-wrong-put-back` | a wrong word | ADR-2.4 |
 | `number-grants/trace-late-start`, `trace-late-put-back` | a word that was true when it was given | ADR-2.4 |
+| `number-grants/trace-late-reset` | the same, for the reset of a deleted Ledger | **no record** names a reset |
 | `number-grants/trace-older-tessr` | one clone runs an older `tessr` | ADR-2.4 |
 | `number-grants/trace-rebuilt-marks` | the file of the marks is rebuilt | ADR-2.4, ADR-34.2.7 |
 | `number-grants/trace-draft-again` | a draft's number lands in a file numbered by hand | ADR-2.2, as a rule |
 | `number-grants/trace-low-reset` | a deleted Ledger is reset with a number that is too low | **no record** |
-| `number-grants/trace-floor-unread` | a mint that pushes first has not read a purge's floor | **no record** |
+| `number-grants/trace-floor-in-flight`, `trace-floor-unread` | a Ledger is purged and put back while a mint is under way, or before a clone that did not fetch since pushes first | **no record** |
+| `number-grants/trace-joined-reset` | a reset joins two histories while a mint of each waits for its read-back | **no record** |
 | `number-drafts/trace-one-title`, `trace-one-place` | two drafts share an id, and a title or a place | ADR-2.4 |
 | `number-drafts/trace-one-path` | one path is adopted on two branches | ADR-2.4 |
 | `number-drafts/trace-wrong-relink`, `trace-relink-one-title` | a relink is given to another document | ADR-2.4 |
@@ -58,8 +60,8 @@ run takes ten minutes at most.
 | `number-homes/trace-mirror`, `trace-fork-word` | a copy or a fork grants numbers | ADR-2.4 |
 | `number-homes/trace-floor-stays` | a floor is not published with the ledgers | **no record** |
 
-`number-grants/pass-floor-read` and `number-homes/pass-floor-published` try a rule that would close a trace. No record
-holds that rule.
+`number-grants/pass-floor-read`, `number-grants/pass-joined-reset` and `number-homes/pass-floor-published` each try a rule
+that closes one of these traces. No record holds those rules.
 
 ## The model of a Ledger's end
 

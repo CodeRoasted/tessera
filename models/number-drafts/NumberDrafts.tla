@@ -213,7 +213,7 @@ Alone(c, d, r) == \/ r.by = c /\ r.title = Now(c, d)
 Relink(c, d) ==
   /\ doc[d].id = None /\ has[c][d] > 0 /\ ~Known(d)
   /\ \E r \in ledger.rows :
-       /\ has[c][r.for] = 0
+       /\ has[c][r.for] = 0 \/ r.by = c                   \* not in this clone, or on another of its branches
        /\ \/ Alone(c, d, r) /\ (r.title = Now(c, d) => "one title in the clone that gave the number" \in Limits)
           \/ "a relink is given to another document" \in Limits
        /\ means' = means \cup {<<r.n, d>>}
