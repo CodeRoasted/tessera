@@ -15354,7 +15354,9 @@ between them and end each transcript, but where a clause says otherwise. The mes
 - the request to the engine holds, in `given`, a list of the item lines of the notes, each as its note holds it, `- `
   included, and once. With no such line the list is empty, and a typed message's request holds no `given`. The request
   holds no other text of the transcript, a marker planted in its other rows being absent from it. After the hook no file
-  under the git directory or beside the transcript has changed, the Derived index aside.
+  under the git directory or beside the transcript has changed, the Derived index aside;
+- a request that holds `given`, `[]` included, gets over an import of the fixture the answer it gets in the clone, as
+  AC-333 defines equal.
 
 At the validated Claude Code version, a real session is recorded: two messages of a subagent naming `DEC-1`, a
 compaction, then a third. The hook names `DEC-1` on the first and the third, and nothing on the second.
