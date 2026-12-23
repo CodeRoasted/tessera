@@ -14891,10 +14891,12 @@ With a build reading schema 15:
 - **A configuration of schema 14 is refused at one key.** `tessr setup validate --worktree` and `tessr check`'s C1
   each report one error, `E-CONFIG-SCHEMA` at `.tessera/registries.toml#schema`, expecting 15, its `next:` `set
   schema = 15`. The same configuration with `schema = 15` validates, and every key schema 14 accepts is accepted.
-- **The bump with no cap under `"new"`.** On a default branch at schema 14 whose shapes declare no cap under
-  `enforce = "new"` and no `section_max_bytes`, and where each Entry of the Registry stands at the place it had in the
-  baseline or is absent there, place and number, the bump of AC-119, the `schema` line alone changed to 15, passes, and
-  `tessr check --tree default --json` lists the same findings, by code and location, before and after it lands.
+- **The bump with no cap under `"new"`.** The shapes of a default branch at schema 14 declare no cap under
+  `enforce = "new"` and no `section_max_bytes`. Each Entry of the Registry is one of two kinds. It stands where the
+  Ledger records it, and was the same Entry there in the baseline. Or the baseline holds no document with its number, its
+  text or a text recorded for it, and none at a place recorded for it. The bump of AC-119, the `schema` line alone
+  changed to 15, then passes, and `tessr check --tree default --json` lists the same findings, by code and location,
+  before and after it lands.
 - **The bump where an Entry changed place or number since the baseline** is judged by who is old under schema 15
   (AC-draft-26e73e-2). With a required field `Owner` that no document holds, an unchanged document adopted under a new
   number, refused `E-SHAPE-FIELD` on the build before the bump, passes on it.
@@ -15360,12 +15362,16 @@ adopted, and each edit keeps every heading's own text as the baseline held it or
   place.
 - **No Ledger refuses it.** The clause above holds where every ref of Tessera was deleted after B and the Ledger begun
   again.
+- **Its number alone makes it old.** Where every ref of Tessera was deleted after B and no Ledger begun, `NOTE-1.md`
+  edited to 600 bytes passes `tessr check --tree default`, and at 601 is refused naming 600.
 - **Old by its number.** `NOTE-1` and `NOTE-2`, edited to 600 bytes, pass. At 601, each is refused `E-SHAPE-BYTES`
   naming 400, 600 and 601. So it is once its file was moved with its bytes unchanged and `tessr sync` recorded the move.
   So it is for `NOTE-1` deleted in one commit and put back, edited, in a later one.
 - **Old by a recorded text.** `loose.md` moved to `m.md`, adopted there as it was, then edited, passes at
   600 and is refused at 601 naming 600. So are `NOTE-9` and the exact copy of `NOTE-1`, and a copy committed with
   `\r\n` line endings. A copy adopted with two blank lines added at its end is refused as new once edited.
+  Not edited, it passes, and `tessr status` counts it in the notice of `notes`, among the entries that `"all"` would
+  refuse.
 - **Old by its place.** `loose.md`, edited where it stands and then adopted, passes at 600 and is
   refused at 601 naming 600.
 - **Everything else is new.** Refused as new: `loose.md` moved to `m.md` and edited, then adopted; `NOTE-1`'s document put
@@ -15382,9 +15388,9 @@ adopted, and each edit keeps every heading's own text as the baseline held it or
 - **Rows.** On a heading-row Registry and on a table-row one, each row at P over the caps: a row moved in its file
   passes; edited within its size it passes, and past it, it is refused naming that size; a row whose id changed is
   refused as new, its text holding its id.
-- **A branch and what it lands.** A branch that deletes `NOTE-1`, puts it back edited in its next commit and moves
-  `NOTE-2` has, in `tessr check --tree staged`, the findings by code and location that `tessr check --tree default`
-  gives once the branch has landed: by a merge, by a squash and by a rebase.
+- **A branch and what it lands.** A branch that deletes `NOTE-1`, puts it back edited to 601 bytes in its next commit
+  and moves `NOTE-2` is refused naming 600, and has, in `tessr check --tree staged`, the findings by code and location
+  that `tessr check --tree default` gives once the branch has landed: by a merge, by a squash and by a rebase.
 - **It fails on the code before it**: there `loose.md` moved to `m.md` and adopted unchanged is refused.
 
 ## AC-draft-26e73e-3 — An Entry whose file states no number is found at the baseline by the texts and places recorded for it, the oldest first, and no record takes room away
@@ -15414,17 +15420,20 @@ and no size at the baseline, and passing with its text put back.
   600 and `NOTE-3` at 500.
 - **A draft that waits.** On a branch, `loose.md` is edited and drafted. It is old at 500, before the validation and
   after it. So it is when another clone has adopted, on the Default branch, a copy of the text that P holds there.
-- **Two files that state one number.** With `NOTE-1-x.md` and `NOTE-1-y.md` beside `a.md` at P, `NOTE-1` is old at 600.
+- **Two files that state one number.** With `NOTE-1-x.md` of 450 bytes and `NOTE-1-y.md` of 550 beside `a.md` at P,
+  `NOTE-1` is old at 600.
 - **A file name that states another number.** Never edited, in `NOTE-80.md` at P by a recorded move, and moved to `c.md`
   after B, `NOTE-1` is old at 600, whether the Ledger granted 80 since or not.
 - **The storage moved.** With the Registry's storage moved to another folder after B, every file with it, `NOTE-1` is old
   at 600.
-- **A reset that joins two histories.** After one that keeps `NOTE-1`, it is old at 600, whichever parent the reset's
-  commit names first, where one parent alone recorded a move of it. After one that releases its number, its document
-  adopted again as P holds it is old at 600. Edited between the reset and its adoption at `c.md`, it is new.
-- **The order of the commits.** Of two texts that two parents of a reset record for one Entry at one distance from the
-  start, each held by P, the one whose commit id sorts first answers. A commit that is no Ledger commit, put
-  between two of them, changes nothing.
+- **A reset that joins two histories.** Before P, `NOTE-1` is moved to `b.md` after its edit, and one parent alone of
+  the reset recorded that move. After a reset that keeps `NOTE-1`, it is old at 600, whichever parent its commit names
+  first, and new on the other parent's Ledger. After one that releases its number, its document adopted again as P holds
+  it is old at 600. Edited between the reset and its adoption at `c.md`, it is new.
+- **The order of the commits.** P holds no document at `a.md`, and two others, of 450 and 550 bytes. Each of the two
+  parents of a reset records a move of `NOTE-1` with the text of one of them, at one distance from the start. `NOTE-1`
+  is old at the size of the one whose record's commit id sorts first. In a Ledger with no reset, a commit that is no
+  Ledger commit, put between two others, changes no answer.
 - **No record takes room away.** In drawn sequences of up to eight acts that adopt, move, edit, delete, copy, relink,
   retire or draft up to three documents, with the baseline after any act, each Entry and each draft that is old before a
   `tessr sync`, an adoption, a retirement or a validation has the same limit after it. A draft is left out when another
