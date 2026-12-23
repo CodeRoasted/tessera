@@ -11,9 +11,9 @@ Status: running
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 1. Schema upgrade, judge | interim: to be sent back. Its three `next:` lines are repaired upstream (f14a5a71); open: two readers of history that know this build's schema alone (a repair refused after the upgrade; `setup clear` that leaves out the deletion of the Ledger in silence), and the points of the list below. Red tests being written, then a builder of this epic | `heph/schema-upgrade`, `epic/check--upgrade-tests` | 4ae50a67 |
+| 1. Schema upgrade | f547cd20, marked ready upstream, is refused by its judge (interim; the full verdict is being closed). A builder of this epic repairs it on top of f547cd20 and main; a fresh judge then takes that branch | `epic/check--upgrade-build` | 2aaf7ea4 |
 | 2. Renamed files, judge | the judge is ending the verdict on the commit marked ready; it holds the same files as 5dad3b1e, which was judged so far. Exchanged names are judged apart | `heph/dated-places` | 43a9f115 |
-| 3. What falsifies a citation | contract corrected after its review, being reread; two testers (`--falsified-tests`: prefixes, waiting lines; `--scope-tests`: the scope's URL); the builder of findings 4, 31, 38 reworks one commit | `epic/check--falsified`, `epic/check--falsified-build-a` | 9ec58f51, e17c70eb |
+| 3. What falsifies a citation | contract corrected after its review, being reread; two testers (`--falsified-tests`: prefixes, waiting lines; `--scope-tests`: the scope's URL); the builder of findings 4, 31, 38 reworks one commit (whole suite on GitHub at e17c70eb, run 51413230740: one test red, AC-225's, every other part green) | `epic/check--falsified`, `epic/check--falsified-build-a` | 9ec58f51, e17c70eb |
 | 3b. Exchanged names | written and narrowed upstream (`contract/dated-places-2`, past 84c2e292); this epic's review is in `REVIEW-names-change-hands.md`; judged apart, after piece 2 | | |
 | 4. The hook's one verdict | red tests being written from `contract/hook-one-verdict` | `epic/check--hook-tests` | c6888580 |
 | 5. The rest of the audits | contract accepted by its reviewer and corrected; a tester on ten findings; a tester on the key classes (r2675g 14, 15); then the build | `epic/check--audits`, `epic/check--audits-tests`, `epic/check--keys-tests` | 5076b707 |
@@ -51,8 +51,8 @@ Found by its judge on `heph/schema-upgrade`, with commands; scripts in the conta
 |---|---|---|
 | 1 | Three `next:` lines held a command in prose | repaired upstream, f14a5a71 |
 | 2 | **Blocking.** Under `enforce = "new"`, an old entry that grew over a cap: `check` offers "raise max_lines", refused `E-CHECK-BUMP`, whose `next:` leads back: a loop | contract being written |
-| 3 | After a bump that landed with a defect, its repair is refused on a file the configuration excludes | red test being written |
-| 4 | `tessr setup clear` begun with dev6: after the upgrade, its plan leaves out in silence the deletion of the shared Ledger | red test being written |
+| 3 | After a bump that landed with a defect, its repair is refused on a file the configuration excludes | red tests written; being built |
+| 4 | `tessr setup clear` begun with dev6: after the upgrade, its plan leaves out in silence the deletion of the shared Ledger | red tests written; being built |
 | 5 | `tests/fixtures/schema_upgrade/scopes.tar.gz` holds a CR byte (AC-186) | repaired upstream, 748d3439: the archive is base64 text, with no CR byte in the directory |
 | 6 | `tessr draft stop --plan` does not wait while the bump waits: exit 0, "holds no line drafting", over two drafts (RUL-208.4) | reproduced on f14a5a71; contract being written |
 | 7 | Findings and a notice offer `sync --plan`, `adopt`, `relink` or `retire`, each refused while the bump waits | reproduced on f14a5a71; a detour, no loop: seven red repositories landed the bump. May follow dev7 if it is not a small change |
@@ -71,7 +71,7 @@ On `heph/dated-places` 5dad3b1e; the verdict is not given yet. **Its builder may
 
 A question is written here with its recommendation and never waited for.
 
-1. **`heph/schema-upgrade` cannot be marked ready as it stands** (4ae50a67). Its judge holds one defect as blocking: under `enforce = "new"`, `check` offers "raise max_lines" while the bump waits, and the way loops; and `tessr draft stop --plan` answers "nothing" where it must wait. The table "Piece 1: what the judge refuses" has all seven points. This epic writes their contract (`epic/check--upgrade-contract`), tests (`epic/check--upgrade-tests`) and then their build, on top of 4ae50a67. Recommendation: let this epic finish them, and hold dev7 for points 2, 3, 4 and 6; point 7 may follow. If the owner's side prefers to repair them itself, say so in `owner/answers`, and the branches here stop.
+1. **`heph/schema-upgrade` f547cd20, marked ready, is refused**. Its judge holds one defect as blocking: under `enforce = "new"`, `check` offers "raise max_lines" while the bump waits, and the way loops; and `tessr draft stop --plan` answers "nothing" where it must wait. The table "Piece 1: what the judge refuses" has all seven points. This epic writes their contract (`epic/check--upgrade-contract`), tests (`epic/check--upgrade-tests`) and then their build (`epic/check--upgrade-build`), on top of f547cd20 with main merged. Recommendation: let this epic finish them, and hold dev7 for points 2, 3, 4 and 6; point 7 may follow. If the owner's side prefers to repair them itself, say so in `owner/answers`, and the branches here stop.
 
 The owner's side answers in `origin/owner/answers:ANSWERS.md`, read at each step.
 
