@@ -373,9 +373,10 @@ tessr setup converge [--plan] [--new-ledger <key>]… [--json]
 - `--plan` prints, in order, each action the run would take, as `would` and the verb's base form (`would create ledger
   <key> <target>`), then the `configuration:` line. It writes no file, no index, no Ledger and no branch. It still
   fetches the ledgers into your clone's view (UG-17.1).
-- `--new-ledger <key>` creates that Registry's Ledger where convergence refuses `E-ALLOC-ABSENT`. It is for whoever owns
-  the repository's numbers, once, by hand (UGD-17.7). On a remote that holds no trace of a Ledger, one key is enough for
-  every Registry, and at a terminal the command asks instead. Repeat the option for each other key it refuses.
+- At a terminal, it asks before it creates a missing Ledger, one question for them all. Elsewhere it refuses
+  `E-ALLOC-ABSENT` (UGD-17.7).
+- `--new-ledger <key>` is that answer, typed, for one Registry, and repeats for each. It is refused `E-CLI-USAGE` for a
+  Registry that has its Ledger.
 
 Convergence visits each declared Registry in key order, then the Global registry (UG-12) when one is declared. It
 takes these actions where they are needed:
@@ -383,7 +384,7 @@ takes these actions where they are needed:
 | Action | When | What it does | Its line |
 |---|---|---|---|
 | `create-directory` | a directory Registry's storage folder is missing | creates the folder in your working tree. Git does not track an empty folder, so nothing is staged, and a fresh clone lacks the folder until one of its commands converges, `tessr mint` included. | `created directory` |
-| `init-ledger` | the Registry has no Ledger | creates its Ledger, adopting the numbered files already there (UGD-2) | `created ledger` |
+| `init-ledger` | the Registry has no Ledger, and you answered `y` | creates its Ledger, adopting the numbered files already there (UGD-2) | `created ledger` |
 | `publish-ledger` | a Ledger made in Local mode, with no remote (UG-17.4), and a remote now declared | pushes the Ledger to the remote unchanged | `published ledger` |
 | `record-prefix` | the Ledger's head does not record the declared prefix, as after you change a Registry's prefix | records the prefix, in one Ledger commit | `recorded prefix` |
 | `adopt-ledger` | the Registry's Ledger has granted no number, and your Default branch holds numbered files it does not record | adopts those files under their numbers, in one Ledger commit (UGD-2) | `adopted into ledger` |
@@ -421,11 +422,6 @@ printf '# Risks\n\n| Risk | Owner |\n|---|---|\n' > docs/risks.md
 printf '# Tasks\n' > docs/tasks.md
 printf '# Names\n\n| Name | Meaning |\n|---|---|\n' > docs/names.md
 git add . && git commit -q -m "Declare Tessera registries"
-awk '/^remote = /{ $0 = "remote = \"\"" } { print } /^\[project\]$/{ print "default_branch = \"main\"" }' .tessera/registries.toml > ../local.toml
-cp ../local.toml .tessera/registries.toml && git commit -q -a -m "Start the ledgers with no remote"
-tessr setup converge > /dev/null
-git reset -q --hard HEAD~1
-rm .gitattributes
 git remote add origin ../rows.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup hooks > /dev/null
 tessr mint tasks "Cache reads" > /dev/null

@@ -36,10 +36,6 @@ mkdir "$1" && cd "$1" && git init -q -b main
 mkdir -p .tessera && cp "../$1.toml" .tessera/registries.toml
 if [ -d "../$1.files" ]; then cp -R "../$1.files/." .; fi
 git add . && git commit -q -m "Declare Tessera registries"
-awk '/^remote = /{ $0 = "remote = \"\"" } { print } /^\[project\]$/{ print "default_branch = \"main\"" }' .tessera/registries.toml > ../local.toml
-cp ../local.toml .tessera/registries.toml && git commit -q -a -m "Start the ledgers with no remote"
-tessr setup converge > /dev/null
-git reset -q --hard HEAD~1
 git remote add origin "../$1.git" && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup converge > /dev/null
 if [ -n "$(git status --porcelain)" ]; then git add . && git commit -q -m "Converge" && git push -q origin main; fi
@@ -1247,10 +1243,8 @@ make. Its `next:` decides that item.
 For a Registry the Default branch declares:
 
 - an unnumbered file (the Registry's file, for unnumbered rows): `tessr setup converge && tessr adopt <file>`;
-- a Citation of a number up to the projection's counter: `<id> is no number the initialisation adopts: converge, then
-  check again: tessr setup converge && tessr check`;
-- a Citation of a number above it: `if <id> was never taken, correct the id and land it; if it was: tessr explain
-  E-ALLOC-ABSENT`.
+- a Citation: `<id> is no number the initialisation adopts: converge, then check again: tessr setup converge && tessr
+  check`.
 
 For a Registry the Judged tree declares:
 
@@ -1262,9 +1256,6 @@ For a Registry the Judged tree declares:
 In both cases, a file at or below a floor ref's counter gets `rename <file> to a name stating no number and land it,
 then converge and adopt the renamed file: tessr setup converge && tessr adopt <renamed file>`, and any other refusal
 gets its own `next:`.
-
-On a remote that holds no trace of a Ledger (UGD-17.7), none of these lines names `tessr setup converge`: the remote may
-be a copy, and the `next:` is the one of `E-ALLOC-ABSENT` (UGD-17).
 
 #### 1.19.5. What a stale fetch can do
 
@@ -1775,10 +1766,6 @@ mkdir -p .tessera docs
 printf '%s\n' 'schema = <schema>' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' '' '[global]' 'key = "lexicon"' 'prefix = "TERM"' 'title = "Lexicon"' 'files = ["docs/glossary.md"]' '' '[global.rows]' 'on = "table"' 'column = "Name"' 'aliases = "Aliases"' > .tessera/registries.toml
 printf '# Glossary\n\n| Name | Aliases | Meaning |\n|---|---|---|\n' > docs/glossary.md
 git add . && git commit -q -m "Declare Tessera registries"
-awk '/^remote = /{ $0 = "remote = \"\"" } { print } /^\[project\]$/{ print "default_branch = \"main\"" }' .tessera/registries.toml > ../local.toml
-cp ../local.toml .tessera/registries.toml && git commit -q -a -m "Start the ledgers with no remote"
-tessr setup converge > /dev/null
-git reset -q --hard HEAD~1
 git remote add origin "../$1.git" && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup converge > /dev/null
 git add .gitattributes && git commit -q -m "Merge registry rows by union" && git push -q origin main

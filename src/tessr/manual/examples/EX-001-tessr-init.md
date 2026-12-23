@@ -30,6 +30,8 @@ next: git add .tessera && git commit -m "Declare Tessera registries" && git push
 
 ## 3. Create each Registry's Ledger, once the draft is on the Default branch
 
+It asks first, and `y` is typed here. In a fork or a copy, answer no.
+
 ```sh
 git add .tessera && git commit -q -m "Declare Tessera registries" && git push -q origin main
 ```
@@ -46,6 +48,10 @@ unchanged .git/hooks/post-merge
 unchanged remote.origin.fetch
 for coding agents: instructions, skills and the Claude Code plugin
 next: tessr setup agents
+```
+
+```stderr
+origin (../remote.git) holds no ledger of decisions. Start their numbers there? Answer no in a fork or a copy, or if a ledger was lost: a new one gives its numbers again. Only the owner of these numbers answers: an agent stops and asks its user. [y/N] y
 ```
 
 ## 4. See what a run would write, writing nothing
@@ -68,6 +74,7 @@ git add . && git commit -q -m "Declare the global registry" && git push -q origi
 $ tessr init --plan
 unchanged .tessera/registries.toml
 valid (default)
+would ask: origin (../remote.git) holds no ledger of lexicon. Start their numbers there? Answer no in a fork or a copy, or if a ledger was lost: a new one gives its numbers again. Only the owner of these numbers answers: an agent stops and asks its user. [y/N]
 would create ledger lexicon refs/tessera/alloc/lexicon
   would bind "Knowledge base" to TERM-1: 1 citation in 1 file
 would write union merge lexicon docs/names.md

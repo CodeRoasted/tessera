@@ -18,10 +18,16 @@ git push -q origin main
 
 ## 2. Create each declared Registry's Ledger and folder
 
+It asks first, and `y` is typed here. In a fork or a copy, answer no.
+
 ```console
 $ tessr setup converge
 created ledger decisions refs/tessera/alloc/decisions
 adopted 1 in decisions
+```
+
+```stderr
+origin (../remote.git) holds no ledger of decisions. Start their numbers there? Answer no in a fork or a copy, or if a ledger was lost: a new one gives its numbers again. Only the owner of these numbers answers: an agent stops and asks its user. [y/N] y
 ```
 
 ## 3. See what a newly declared Registry needs created, creating nothing
@@ -35,6 +41,7 @@ git add . && git commit -q -m "Declare the notes" && git push -q origin main
 
 ```console
 $ tessr setup converge --plan
+would ask: origin (../remote.git) holds no ledger of notes. Start their numbers there? Answer no in a fork or a copy, or if a ledger was lost: a new one gives its numbers again. Only the owner of these numbers answers: an agent stops and asks its user. [y/N]
 would create ledger notes refs/tessera/alloc/notes
 would adopt 1 in notes
 configuration: default branch at 5fda6fa006ea

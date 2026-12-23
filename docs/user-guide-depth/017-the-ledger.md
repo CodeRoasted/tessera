@@ -75,10 +75,6 @@ cat > land.sh <<'SCRIPT'
 git init -q --bare -b main "$1.git"
 cd "$1" && git init -q -b main
 git add . && git commit -q -m "Declare Tessera registries"
-awk '/^remote = /{ $0 = "remote = \"\"" } { print } /^\[project\]$/{ print "default_branch = \"main\"" }' .tessera/registries.toml > ../local.toml
-cp ../local.toml .tessera/registries.toml && git commit -q -a -m "Start the ledgers with no remote"
-tessr setup converge > /dev/null
-git reset -q --hard HEAD~1
 git remote add origin "../$1.git" && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup converge > /dev/null
 SCRIPT
@@ -229,44 +225,30 @@ A fork copies no ref under refs/tessera/, so the ledgers stay on the repository 
 remote your configuration names, and push your branches to the fork: `git remote rename origin fork && git remote add
 origin <the URL of the repository you forked>`, then `git push fork <branch>`.
 
-## 7. A clone that finds no Ledger where one granted numbers: `E-ALLOC-ABSENT`
+## 7. A Registry with no Ledger: `E-ALLOC-ABSENT`
 
-A command that would create a missing Ledger decides by the first row that applies:
+Tessera never starts a Registry's numbers without the word of whoever owns them. A missing Ledger may be one nobody
+started, one that a fork or a copy did not take along, or one that was deleted. In the last two, a new Ledger gives
+again the numbers that the lost one gave and no file holds. Nothing in your clone tells the three apart.
 
 | What your clone finds | What the command does |
 |---|---|
 | it saw a head of that Ledger before | refuses `E-ALLOC-REGRESSION` (UG-17.5) |
-| a number that another Ledger gave: landed after the Registry's declaration, or cited above the counter the new Ledger would start at in a file that no list below covers | refuses `E-ALLOC-ABSENT`, and names the number |
-| no trace of a Ledger on the remote | `tessr init` and `tessr setup converge` ask at a terminal; everywhere else, refuses `E-ALLOC-ABSENT` |
-| a trace of one, and a number of this Registry cited only in files that `citations.debt`, `citations.history` or `citations.exclude` covers | the same two commands ask whether the Registry is new; everywhere else, refuses `E-ALLOC-ABSENT`, and names the number |
-| none of these | creates the Ledger |
+| another of its remotes holds the Ledger, or your Default branch holds a number added after the Registry's declaration | refuses `E-ALLOC-ABSENT`; its `next:` brings the ledgers |
+| neither | `tessr init` and `tessr setup converge` ask at a terminal, one question for every such Registry, and so does `tessr draft stop` for those it writes in; everywhere else, refuses `E-ALLOC-ABSENT` |
 
-A trace is another Registry's Ledger, a reset ref, a floor ref or a clear's witness. The fingerprint that `tessr system
-identity` writes is none, since a copy can have one of its own.
+Local mode asks too. You are asked once for each Registry: when you install Tessera, then when a new declaration lands.
+Until the answer, `tessr mint`, `tessr sync` and `tessr adopt` are refused in that Registry, and work in the others.
+`tessr mint --provisional`, `tessr draft start`, `tessr check` and the commit hook work.
 
-The third row is a first installation, or a copy of a repository that has its ledgers elsewhere. Nothing in the
-branches tells which, so the person who knows says it. A repository with no remote is not asked. No Citation stops it
-either: no other Ledger gave the number, so the Ledger is created and `tessr check` refuses the Citation.
+In the second row, a number at or below the counter of a floor ref or of a clear's witness does not count. In a fork,
+the Ledger that granted the number is the upstream's.
 
-For the second row, your clone reads your Default branch's history. It looks for a number of the Registry that a
-commit added after the Registry's declaration, and that is above every counter a floor ref or a clear's witness
-records. Such a number was granted by a Ledger this clone cannot read. In a fork, that is the upstream's Ledger.
-
-You meet the fourth row when you declare a Registry whose numbers an old file already cites, such as a changelog or
-your debt. Run `tessr setup converge` at a terminal, and answer `y` if no Ledger ever gave those numbers. You are asked
-once, and one question names every such Registry. If a Ledger did give them, answer no and run `tessr explain
-E-ALLOC-ABSENT`: a new Ledger would give them again. In your first installation, the third row's question is the only
-one.
-
-A new Ledger would give again every number granted there and never landed. So every command that would create it
-refuses and writes nothing, and its `next:` brings the ledgers first. `tessr mint --provisional` and `tessr draft
-start` are not refused.
-
-`tessr setup converge --new-ledger <registry>` starts a new Ledger all the same. It is for whoever owns the
-repository's numbers, typed once, by hand: never in a script, in CI, or by an agent that was not told to. Its cases are
-a fork that numbers on its own, a first install whose numbers you wrote by hand before its first convergence, and a
-Ledger that no clone holds any more. Where a landed or cited number shows another Ledger, it prints `notice[ledger]`,
-since a number granted elsewhere may be granted again.
+`tessr setup converge --new-ledger <registry>` gives the answer in the command line, and starts a Ledger in the second
+row too. It is for whoever owns the numbers: an agent, a script or CI types it only when told to. It serves a fork that
+numbers on its own, a first install whose numbers you wrote by hand before its first convergence, and a Ledger that no
+clone holds any more. In the second row it prints `notice[ledger]`, since a number granted elsewhere may be granted
+again. For a Registry that has its Ledger, it is refused `E-CLI-USAGE`.
 
 ## 8. Which number an Entry gets
 
