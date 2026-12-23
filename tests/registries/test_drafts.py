@@ -737,7 +737,11 @@ def test_ac277_a_text_keyed_row_an_adopt_line_names_is_a_draft_in_every_clone(wo
     built = drafted(world)
     world, a, remote = built.world, built.a, built.remote
     with offline(remote):
-        assert world.tessr(a, "mint", "notes", "Quokka", "--provisional").code == 0
+        minted = world.tessr(a, "mint", "notes", "Quokka", "--provisional", "--json")
+        assert minted.code == 0, minted.out
+    resolved = world.tessr(a, "resolve", minted.json()["id"], "--json")
+    assert resolved.code == 0 and (resolved.json()["state"], resolved.json()["path"]) == ("draft", "docs/notes.md"), \
+        f"the id mint printed, which the row does not write, answers the row: {resolved.out}"
 
     def notes_findings(repo: Path, tree: str) -> list[str]:
         """Each finding located in `docs/notes.md`: its error line, then its `next:` line."""
@@ -1201,6 +1205,22 @@ def test_ac277_after_a_prefix_change_sync_rewrites_and_grants_the_draft_in_the_f
     assert moves_of(a) == SECTION_LINE, "sync consumed the draft line and left the section line as written"
     later = world.tessr(a, "mint", "adr", "Later", "--provisional", "--json")
     assert later.json()["id"].startswith("REC-draft-"), later.out
+
+
+def test_ac277_a_retirement_drafted_in_the_former_prefix_is_recorded_after_the_prefix_change(world):
+    # refs: AC-277
+    remote = world.seeded_remote(DRAFTS_REGISTRIES, {**FILES, "docs/adr/DEC-1.md": "# DEC-1 — One\n\nBody.\n"})
+    a = world.clone(remote, "a")
+    assert world.tessr(a, "setup", "converge").code == 0
+    assert world.tessr(a, "retire", "DEC-1", "--force").code == 0
+    assert moves_of(a) == "retire\tDEC-1\t0\n"
+    world.write_config(a, DRAFTS_REGISTRIES.replace('prefix = "DEC"', 'prefix = "REC"'))
+    world.commit_all(a, "adr takes REC, a retirement drafted in DEC")
+    world.git(a, "push", "-q", "origin", "main")
+    for verb in (("setup", "converge"), ("sync",)):
+        ran = world.tessr(a, *verb)
+        assert ran.code == 0, ran.out + ran.err
+    assert [row[:2] for row in entries(world, remote, ADR)] == [["1", "retired"]]
 
 
 def drafts_two_owners(world) -> tuple[Path, Path, str]:
