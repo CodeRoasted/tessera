@@ -11,11 +11,11 @@ Status: running
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 1. Schema upgrade, judge | judge's material being prepared; `heph/schema-upgrade` pushed at 18:03 UTC | | d2a1c153 |
+| 1. Schema upgrade, judge | the judge is at work since the owner's word; whole suite on GitHub: run 51401693718, not started by this epic | `heph/schema-upgrade` | d2a1c153 |
 | 2. Renamed files, judge | judge's material being prepared; `heph/dated-places` pushed at 17:51 UTC, still moving | | 47f5d40b |
 | 3. What falsifies a citation | contract written (`epic/check--falsified`, 81279967), with its reviewer; a builder on findings 4, 31, 38 (`epic/check--falsified-build-a`); then the missing tests, then 1, 3 and 6 | `epic/check--falsified` | 81279967 |
 | 4. The hook's one verdict | red tests being written from `contract/hook-one-verdict` | `epic/check--hook-tests` | |
-| 5. The rest of the audits | contract accepted with corrections by its reviewer; its designer corrects it (r2675g 14, 15); a tester on the ten findings the review left alone; b9rubb 8 waits for the owner (question 1) | `epic/check--audits`, `epic/check--audits-tests` | 98189fe9 |
+| 5. The rest of the audits | contract accepted with corrections by its reviewer; its designer corrects it (r2675g 14, 15); a tester on the ten findings the review left alone; b9rubb 8 is a piece of its own, after `contract/ledger-trust-2`, not for dev7 | `epic/check--audits`, `epic/check--audits-tests` | 98189fe9 |
 | 6. Many registries | red tests being written; the build waits for piece 2 | `epic/check--many-tests` | |
 | 7. Search for a tree judged two ways | waits for 3 and 4 | | |
 
@@ -28,8 +28,14 @@ Status: running
 
 ## Questions for the owner
 
-1. **RUL-109, with RUL-13 and RUL-38 (piece 5): may the commit that declares a registry hold documents without a number?** Today the hook refuses the command line that `setup declare` prints (b9rubb 8). RUL-109 accepts a declaration only "when that projection decides everything the Judged tree gives the Ledger, and `E-CHECK-LEDGER` (exit 2) otherwise"; RUL-13 and RUL-38 refuse an unregistered file at commit. New sentence proposed by the reviewer: "In a tree that declares a Registry the Default branch does not, a document the declaration does not number is unregistered, and leaves the projection decided until the declaration lands. From then on it is undecided until it is adopted." Cost: from the landing to the adoption, `check --tree default` exits 2. Recommendation: yes. Nothing of it is built before the answer; its text goes on a branch of its own.
-2. **A prefix changed twice before it lands (piece 3), if the review finds that no record decides it.** `DEC` to `LAW`, `tessr fix`, then `RULE`: `LAW-1` stays as plain text and `check` is green (verified by the designer). Recommendation to follow the review.
+None open. A question is written here with its recommendation and never waited for.
+
+**Answered on 2026-12-23:**
+
+1. RUL-109, RUL-13 and RUL-38 stand: a declaration's commit holds no document it does not number. In place of the change, `setup declare` prints a commit that leaves those documents out, names them, and says to adopt them once the declaration has landed. It must run as printed. It builds on `contract/ledger-trust-2`, which lands first; it is not for dev7. Branch: `epic/check--declaration`.
+2. A prefix changed twice before it lands: if no record decides it, the simplest rule that never leaves a citation as plain text in silence. A finding is enough, no rewrite is needed. With the reviewer of piece 3's contract.
+
+The whole suite runs on GitHub: `gh api -X POST repos/CodeRoasted/tessera/actions/workflows/tests.yml/dispatches -f ref=<branch>` works from this session (`gh workflow run` is refused, being no REST call). Look first for a run already on the same commit.
 
 ## Changes outside the files owned
 
@@ -41,4 +47,4 @@ None yet.
 
 ## Next step
 
-At work, as of 18:13 UTC: two reviewers (contracts of 3 and 5), testers (4, 6), a builder (3: findings 4, 31, 38), the instruments of the judges (1, 2; in the container only, `/home/user/lab/judge1` and `judge2`). After each review: corrections by the designer, testers for the clauses with no test, builders, a judge. The judge of piece 1 starts on `heph/schema-upgrade` when his instruments are proved; the judge of piece 2 when `heph/dated-places` holds the last tests (`kleio/dated-places` 9d8e3382) and is still. Piece 4 is built on top of piece 1.
+At work, as of 18:13 UTC: two reviewers (contracts of 3 and 5), testers (4, 6), a builder (3: findings 4, 31, 38), the instruments of the judges (1, 2; in the container only, `/home/user/lab/judge1` and `judge2`). After each review: corrections by the designer, testers for the clauses with no test, builders, a judge. The judge of piece 1 is at work (report in the container, `/home/user/lab/verdict1/REPORT.md`); the judge of piece 2 when `heph/dated-places` holds the last tests (`kleio/dated-places` 9d8e3382) and is still. Piece 4 is built on top of piece 1.
