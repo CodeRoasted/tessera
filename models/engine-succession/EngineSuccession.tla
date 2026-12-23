@@ -21,24 +21,39 @@
 (* - Once. A write takes effect once at most, whatever is sent again        *)
 (*   (ADR-3.3.3, AC-237).                                                   *)
 (* - Told. A write that is reported done has taken effect. One that is      *)
-(*   refused has not, and never will.                                       *)
+(*   refused has not, and never will. Nor has one whose client gave up      *)
+(*   before it sent the request itself: it says "the request was not        *)
+(*   served".                                                               *)
 (* - NoLoss. When no engine is killed and no client gives up, no write is   *)
 (*   reported lost, however many engines end (ADR-3.3.1, ADR-3.3.2, AC-240).*)
 (* - Settled. After a lost write, the client is told which command reads    *)
 (*   the state. What that command shows no longer changes by that write.    *)
 (*   The real tool does not keep this one: see TWO FINDINGS.                *)
 (* - Stopped. "engine stopped" is said once that engine has ended (AC-238). *)
+(* - NoneRan. "no engine running" is said only while the lock is free, so   *)
+(*   not of an engine that has the lock and no engine.json yet (AC-270).    *)
 (* - Found. An engine that serves is the one engine.json names (ADR-3.2).   *)
 (* - SameBuild. A request is served by an engine of the client's build      *)
 (*   (ADR-3.2). Current: and never by one whose package changed on disk     *)
 (*   before the request came (ADR-3.3.15).                                  *)
-(* - Ends. Every request ends, and needs no deadline for it.                *)
+(* - Retires. An engine that refuses a request because its package changed  *)
+(*   also stops itself (ADR-3.3.15).                                        *)
+(* - StaleIdle. A client whose own package changed starts no engine, and    *)
+(*   stops none for a request of its own (ADR-3.3.5).                       *)
+(* - Ends. Every request ends, and needs no deadline for it, as long as all *)
+(*   the clients run one install of tessr. With two installs it does not    *)
+(*   hold: see TWO INSTALLS.                                                *)
 (*                                                                          *)
 (* WHAT IT TAKES FOR GRANTED. If one of these is false, a promise may fail. *)
 (* - The operating system frees the lock of a program that dies, and never  *)
 (*   gives it to two (ADR-3.2 relies on it; AC-188 and AC-236 try it).      *)
 (* - Nobody deletes the lock file while an engine runs. Stated in no        *)
-(*   record.                                                                *)
+(*   record, and tessr itself can break it: "tessr setup clear" stops the   *)
+(*   engine, and then deletes the whole folder that holds the lock file     *)
+(*   (_cleared in src/tessr/doors/cli.py). An engine that another command   *)
+(*   starts between the two keeps a lock that no later client can see.      *)
+(* - All the clients of a clone run one install of tessr. ADR-3.4 allows    *)
+(*   two: see TWO INSTALLS.                                                 *)
 (* - No client takes an answer from a program that is not the engine that   *)
 (*   engine.json names, even one that got its port (ADR-3.2, AC-241).       *)
 (* - A git program that the engine started ends with it. Stated in no       *)
@@ -69,8 +84,27 @@
 (*   long as something can still happen.                                    *)
 (* - The instant for which a client that looks at the lock holds it. An     *)
 (*   engine that starts then tries again (AC-236).                          *)
-(* - Doors that wait for nothing (the hint and the completion).             *)
+(* - Doors that wait for nothing (the hint and the completion), and the one *)
+(*   that waits until a set instant and no longer (within, in client.py).   *)
+(* - Several mints that the engine serves in one operation. Here each write *)
+(*   is done alone.                                                         *)
+(* - An engine that stops because its clone was moved, and one that cannot  *)
+(*   start.                                                                 *)
+(* - A write that the remote refuses. Here every push lands.                *)
+(* - A read, or a stop, whose client gives up. Here only a write's client   *)
+(*   does.                                                                  *)
+(* - The command that a person runs again after "the request was not        *)
+(*   served".                                                               *)
+(* - A change of the package between a client's look at its own package and *)
+(*   its start of an engine. Here the two are one step.                     *)
 (* - What the engine keeps in memory: models/kept-answer.                   *)
+(*                                                                          *)
+(* TWO INSTALLS. Two installs of tessr used on one clone restart each       *)
+(* other's engine: ADR-3.4 says so, and calls it correct. When both are     *)
+(* used at the same time, each can stop the engine that the other started   *)
+(* before it answers, again and again: broken-two-installs.cfg shows it.    *)
+(* Only the clients' own deadlines end that. The other promises hold there, *)
+(* as far as pass-two-installs.cfg tries them.                              *)
 (*                                                                          *)
 (* TWO FINDINGS. The real tool breaks Settled in two ways.                  *)
 (* tests/doors/test_client_lost_mint.py does both with the real tessr.      *)
@@ -93,7 +127,10 @@
 (* error that says "violated". A control-*.cfg has the bounds of a broken   *)
 (* one and every rule, and must pass.                                       *)
 (* TLC 1.7.4 can miss a fault (tlaplus/tlaplus issue 1515), so run a        *)
-(* changed model on a 1.8.0 build too. The two must agree.                  *)
+(* changed model on a 1.8.0 build too. The two must agree. Every .cfg file  *)
+(* here was run whole on both on 2026-12-23: each passed, or broke the      *)
+(* promise that it names, on both, and each passing one counted the same    *)
+(* states on both.                                                          *)
 (*                                                                          *)
 (* HOW TO READ THE REST. Each block below is one step: first the lines that *)
 (* say when it can happen, then what it changes. x' is x after the step.    *)
@@ -154,7 +191,8 @@ VARIABLES
 (*   began  the engine it started last, or 0                                *)
 (*   build  the build it runs                                               *)
 (*   out    how its first request ended: ok, none (nothing to stop), stale  *)
-(*          (its package changed), lost, late (it gave up)                  *)
+(*          (its package changed), lost, late (it gave up after it sent the *)
+(*          request itself), unsent (it gave up before)                     *)
 (*   saw    what it read after a lost write, or Unread                      *)
 
 vars == <<lock, file, disk, eng, conn, client, landed, known, left, kills, idles>>
@@ -164,6 +202,8 @@ Unread == 9
 NoJob == [who |-> None, landed |-> FALSE]
 NoEngine == [at |-> "gone", build |-> 0, stop |-> "no", queue |-> <<>>, job |-> NoJob]
 NoConn == [to |-> 0, what |-> "none", at |-> "none", saw |-> 0]
+TwoInstalls == Broken = "two installs"
+Package(c) == IF ~TwoInstalls THEN disk ELSE IF c \in Writers THEN 1 ELSE 2   \* the build of c's package on disk
 Goal(c) == IF c \in Writers THEN "write" ELSE IF c \in Readers THEN "read" ELSE "stop"
 
 Alive == {"holds", "serves", "drained", "cleaned"}
@@ -293,7 +333,7 @@ Judge(r) ==
   LET e == conn[r].to
       e_build == eng[e].build
       other == Broken # "builds not compared" /\ client[r[1]].build # e_build
-      outdated == Broken # "an old engine serves on" /\ disk # e_build
+      outdated == Broken # "an old engine serves on" /\ ~TwoInstalls /\ disk # e_build
       asked == \E i \in 1..Len(eng[e].queue) : eng[e].queue[i] = Own
   IN
   /\ conn[r].at = "head" /\ eng[e].at = "serves"
@@ -303,7 +343,7 @@ Judge(r) ==
           ELSE /\ conn' = [conn EXCEPT ![r].at = "busy"] /\ eng' = eng
      ELSE IF other \/ outdated
           THEN /\ conn' = [conn EXCEPT ![r].at = "other"]
-               /\ eng' = IF outdated /\ eng[e].stop = "no" /\ ~asked
+               /\ eng' = IF outdated /\ eng[e].stop = "no" /\ ~asked /\ Broken # "an old engine only refuses"
                          THEN [eng EXCEPT ![e].queue = Append(@, Own)] ELSE eng
           ELSE /\ conn' = [conn EXCEPT ![r].at = IF eng[e].stop = "no" THEN "go" ELSE "busy"] /\ eng' = eng
   /\ UNCHANGED <<lock, file, disk, client, landed, known, left, kills, idles>>
@@ -332,7 +372,7 @@ Same == UNCHANGED <<lock, file, disk, landed, known, left, kills, idles>>
 Asks(c) == client[c].pc \notin {"idle", "done"}
 
 Ask(c) ==   \* the command starts, from the package on disk
-  /\ client[c].pc = "idle" /\ client' = [client EXCEPT ![c].pc = "lock", ![c].build = disk]
+  /\ client[c].pc = "idle" /\ client' = [client EXCEPT ![c].pc = "lock", ![c].build = Package(c)]
   /\ Same /\ UNCHANGED <<eng, conn>>
 
 LookLock(c) ==
@@ -350,7 +390,7 @@ Again(c) == client' = [client EXCEPT ![c].pc = "lock", ![c].to = 0]
 
 (* A client whose own package is no longer the one on disk starts and stops *)
 (* no engine: any engine it could start would be of another build.          *)
-Stale(c) == client[c].build # disk /\ Broken # "a stale client goes on"
+Stale(c) == client[c].build # Package(c) /\ Broken # "a stale client goes on"
 
 (* The number of a dead engine is used again once nothing names it.         *)
 Free == {e \in Engines : /\ eng[e].at = "gone" /\ file # e
@@ -364,11 +404,11 @@ NobodyThere(c) ==   \* it found the lock free
   /\ client[c].pc = "file" /\ ~client[c].held
   /\ IF client[c].goal = "stop"
      THEN (IF lock = 0 THEN Done(c, "none") ELSE Again(c)) /\ eng' = eng
-     ELSE IF Stale(c) THEN Done(c, "stale") /\ eng' = eng
+     ELSE IF Stale(c) /\ Broken # "a stale client starts one" THEN Done(c, "stale") /\ eng' = eng
      ELSE IF client[c].began # 0 /\ eng[client[c].began].at = "boot" THEN Again(c) /\ eng' = eng
      ELSE /\ Free # {}
           /\ LET e == CHOOSE e \in Free : \A f \in Free : e <= f IN
-             /\ eng' = [eng EXCEPT ![e] = [NoEngine EXCEPT !.at = "boot", !.build = disk]]
+             /\ eng' = [eng EXCEPT ![e] = [NoEngine EXCEPT !.at = "boot", !.build = Package(c)]]
              /\ client' = [client EXCEPT ![c].pc = "lock", ![c].began = e, ![c].to = 0]
   /\ Same /\ UNCHANGED conn
 
@@ -378,7 +418,8 @@ SomebodyThere(c) ==   \* it found the lock taken
       what == IF other THEN "stop" ELSE client[c].goal
   IN
   /\ client[c].pc = "file" /\ client[c].held
-  /\ IF file = 0 THEN Again(c) /\ conn' = conn
+  /\ IF file = 0
+     THEN (IF what = "stop" /\ Broken = "no file, no engine" THEN Done(c, "none") ELSE Again(c)) /\ conn' = conn
      ELSE IF ~Listens(file) THEN Again(c) /\ conn' = conn          \* the connection is refused
      ELSE IF other /\ Stale(c) THEN Done(c, "stale") /\ conn' = conn
      ELSE /\ Send(c, what, file)
@@ -420,18 +461,23 @@ FoundAnother(c) ==
   /\ Again(c) /\ Same /\ UNCHANGED <<eng, conn>>
 
 (* The client's wait has a bound (ADR-3.3.4). The engine goes on with what  *)
-(* it has. If the request was not sent yet, it never will be.               *)
+(* it has. If the request itself was not sent yet, it never will be, and    *)
+(* the client says that it was not served.                                  *)
 GiveUp(c) ==
   /\ MayGiveUp /\ client[c].pc = "answer"
   /\ conn[Req(c)].what = "write" /\ conn[Req(c)].at \in Unanswered \cup {"head"}
-  /\ conn' = IF conn[Req(c)].at \in {"head", "go"} THEN [conn EXCEPT ![Req(c)] = NoConn] ELSE conn
-  /\ Done(c, "late") /\ Same /\ UNCHANGED eng
+  /\ IF conn[Req(c)].at \in {"head", "go"}
+     THEN /\ conn' = [conn EXCEPT ![Req(c)] = IF Broken = "an unsent write is served" THEN [@ EXCEPT !.at = "body"]
+                                                                                    ELSE NoConn]
+          /\ Done(c, "unsent")
+     ELSE conn' = conn /\ Done(c, "late")
+  /\ Same /\ UNCHANGED eng
 
 (* The person does what the refusal says. After "lost": read the state.     *)
 (* After "late": stop the engine, and then read the state.                  *)
 Follow(c) ==
   /\ c \in Writers /\ client[c].pc = "done" /\ client[c].n = 1 /\ client[c].out \in {"lost", "late"}
-  /\ client' = [client EXCEPT ![c].pc = "lock", ![c].n = 2, ![c].build = disk, ![c].began = 0, ![c].to = 0,
+  /\ client' = [client EXCEPT ![c].pc = "lock", ![c].n = 2, ![c].build = Package(c), ![c].began = 0, ![c].to = 0,
                   ![c].goal = IF client[c].out = "late" /\ Broken # "read without a stop" THEN "stop" ELSE "read"]
   /\ Same /\ UNCHANGED <<eng, conn>>
 
@@ -461,7 +507,7 @@ OneEngine == \A e \in Engines : eng[e].at \in {"holds", "serves", "drained"} \/ 
 Once == \A c \in Writers : landed[c] <= 1
 
 Told == \A c \in Writers : /\ client[c].out = "ok" => landed[c] >= 1
-                           /\ client[c].out = "stale" => landed[c] = 0
+                           /\ client[c].out \in {"stale", "unsent"} => landed[c] = 0
 
 NoLoss == \A c \in Writers : client[c].out # "lost"
 
@@ -469,12 +515,23 @@ Settled == \A c \in Writers : client[c].saw # Unread => client[c].saw = landed[c
 
 Stopped == \A c \in Stoppers : client[c].out = "ok" => eng[client[c].to].at = "gone"
 
+NoneRan == [][\A c \in Stoppers : client[c].out # "none" /\ client'[c].out = "none" => lock = 0]_vars
+
 Found == \A e \in Engines : eng[e].at = "serves" => file = e
 
 SameBuild == \A r \in Requests : conn[r].at \in Unanswered /\ conn[r].what # "stop" /\ client[r[1]].n = r[2]
                => eng[conn[r].to].build = client[r[1]].build
 
 Current == [][\A r \in Requests : conn[r].at = "head" /\ conn'[r].at = "go" => eng[conn[r].to].build = disk]_vars
+
+Retires == [][\A r \in Requests :
+  conn[r].at = "head" /\ conn'[r].at = "other" /\ eng[conn[r].to].build # disk
+    => LET e == eng'[conn[r].to] IN e.stop # "no" \/ \E i \in 1..Len(e.queue) : e.queue[i] = Own]_vars
+
+StaleIdle == [][\A c \in Clients :
+  client[c].build # Package(c) /\ client'[c] # client[c]
+    => /\ \A e \in Engines : ~(eng[e].at = "gone" /\ eng'[e].at = "boot")
+       /\ client[c].goal # "stop" => ~(conn[Req(c)].what # "stop" /\ conn'[Req(c)].what = "stop")]_vars
 
 (* Not a promise: the bound MaxEngines never stops a client from starting   *)
 (* an engine.                                                               *)
