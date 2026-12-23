@@ -260,6 +260,12 @@ working tree), and each read must answer the same question the same way whicheve
   engine out of descriptors is. A write that fails for another reason stays `E-ENGINE-INTERNAL`, naming the file. A
   file written for a number already granted has a refusal that names the grant instead: `E-SYNC-CONFLICT` for a sync,
   `E-MINT-WRITE` for a mint (ADR-2.2).
+  - **A record of the Derived index is a cache**, so one that cannot be written, for any reason, is left out and the
+    read answers as it would have. Refused instead, `tessr check` and `tessr status` would answer nothing on a full
+    disk, where their reader most needs them.
+  - **An engine that has no room for `engine.json` cannot start**, and the client that starts it says so,
+    `E-ENGINE-EXHAUSTED` naming that file, without waiting out the start deadline. An `E-ENGINE-UNREACHABLE` 15 s later
+    would send its reader to a log that the full disk may have kept empty.
   - **Not chosen: a code for the full disk alone.** What the reader does is the same as for the other limits: free
     what is short, then read the state and send the request again.
 - **Platforms** (RUL-116): Linux, macOS and Windows as a Python package, Windows by its own
