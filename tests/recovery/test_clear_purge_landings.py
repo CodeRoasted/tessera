@@ -87,7 +87,8 @@ def test_a_configuration_landed_between_the_plan_and_the_apply_keeps_its_ledger(
     refused = confirmed(world, repo, button, plan)
     kept(world, remote, head, refused)
     assert (world.remote_refs(remote, "refs/"), world.remote_refs(repo, "refs/")) == before, "a ref moved"
-    assert refused.code == 1 and refused.error()["code"] == MOVED[button], refused.out
+    code = "E-CLEAR-MOVED" if button == CLEAR else "E-PURGE-DECLARED"  # the purge says what the landing did
+    assert refused.code == 1 and refused.error()["code"] == code, refused.out
 
 
 @pytest.mark.parametrize("button", BUTTONS)
