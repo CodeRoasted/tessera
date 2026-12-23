@@ -12,7 +12,7 @@ from collections.abc import Callable
 
 import pytest
 
-from support.oldnotes import REGISTRIES, SHAPE, Notes, doc
+from support.oldnotes import LEDGER, REGISTRIES, SHAPE, Notes, doc
 from support.world import write_lf
 
 GRANT, EDITED, LOOSE = doc("grant", 600), doc("edited", 600), doc("loose", 500)
@@ -288,6 +288,25 @@ def test_a_file_name_that_states_another_number_is_no_document_of_that_entry_alo
         assert notes.adopt("NOTE-80") == 80
     assert notes.number("c") == 1
     notes.is_old("c", GRANT, "grant")
+
+
+def test_a_file_name_in_a_former_prefix_states_its_number(world):
+    # refs: AC-draft-26e73e-3
+    """The prefix changes before P and the file keeps its name in the former one, which reads as the Registry's where
+    the tool numbers (ADR-1.2). Its move and its edit before P are not recorded, so only its name finds NOTE-1."""
+    registries = REGISTRIES.replace('path = "docs/notes"\n', 'path = "docs/notes"\n' + TITLED)
+    notes = Notes(world, {"NOTE-1-first": GRANT}, registries=registries)
+    assert notes.number("NOTE-1-first") == 1
+    notes.registries = registries.replace('prefix = "NOTE"', 'prefix = "MEMO"')
+    notes.declare("", "the prefix is MEMO")
+    notes.service.converge(False, ["notes"])
+    assert notes.git("show", f"{LEDGER}:prefixes").split() == ["NOTE", "MEMO"]
+    notes.move("NOTE-1-first", "NOTE-1-second")
+    notes.land("NOTE-1-second", EDITED)
+    notes.commit("P")
+    notes.declare()
+    assert not notes.recorded(1, "NOTE-1-second")
+    notes.is_old("NOTE-1-second", EDITED, "edited")
 
 
 # -- The storage moved, the branch rewritten, the Ledger begun late --------------------------------------------------
