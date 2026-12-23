@@ -1,7 +1,8 @@
 """Records this directory from a published `tessr`: `python3 record.py <the release's tessr> <its schema> <the next>`.
 
 Run by hand, never by the suite, with the `tessr` of a virtual environment holding `tessr==0.1.0.dev6` from the package
-index. It writes `recorded.tar.gz` and `recorded.json` beside itself. Every repository is built by the release alone:
+index. It writes `recorded.tar.gz.b64`, text because no
+tracked test file may hold a CR byte, and `recorded.json` beside itself. Every repository is built by the release alone:
 the scopes fixture of `tests/support/scopes.py`, `pub` and `priv` at the release's schema N, `priv` naming `pub` at
 `URL`, which git rewrites to the bare repository. The archive holds:
 
@@ -14,6 +15,8 @@ the scopes fixture of `tests/support/scopes.py`, `pub` and `priv` at the release
 `recorded.json` holds the release's version, and what its `tessr check --fetched --json` and text gave in `priv` over
 `held.git`, `held-kept-out.git` and `empty-kept-out.git`."""
 
+import base64
+import io
 import json
 import os
 import re
@@ -49,7 +52,8 @@ def main(tessr: str, schema: int, following: int) -> None:
            "XDG_CACHE_HOME": str(root / "home/.cache")}
 
     def run(cwd: Path, *argv: str, exits: tuple[int, ...] = (0,)) -> str:
-        done = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, encoding="utf-8")
+        done = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, encoding="utf-8",
+                              timeout=60)
         if done.returncode not in exits:
             raise SystemExit(f"{argv} in {cwd}: exit {done.returncode}\n{done.stdout}\n{done.stderr}")
         return done.stdout
@@ -149,9 +153,11 @@ def main(tessr: str, schema: int, following: int) -> None:
         item.uname = item.gname = ""
         return item
 
-    with tarfile.open(HERE / "recorded.tar.gz", "w:gz", compresslevel=9) as archive:
+    packed = io.BytesIO()
+    with tarfile.open(fileobj=packed, mode="w:gz", compresslevel=9) as archive:
         for part in ("remotes", "stores"):
             archive.add(root / part, part, filter=plain)
+    (HERE / "recorded.tar.gz.b64").write_bytes(base64.encodebytes(packed.getvalue()))
     text = json.dumps(out, indent=1, ensure_ascii=False).replace(str(root), "<root>")
     (HERE / "recorded.json").write_bytes((text + "\n").encode())
     shutil.rmtree(root)

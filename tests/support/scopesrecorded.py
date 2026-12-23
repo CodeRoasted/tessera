@@ -6,6 +6,8 @@ to the bare repository the test unpacked."""
 
 from __future__ import annotations
 
+import base64
+import io
 import json
 import shutil
 import tarfile
@@ -47,7 +49,8 @@ class Recorded:
 
 def recorded_scopes(world) -> Recorded:
     root = world.root / "recorded"
-    with tarfile.open(RECORDED / "recorded.tar.gz") as archive:
+    packed = base64.decodebytes((RECORDED / "recorded.tar.gz.b64").read_bytes())
+    with tarfile.open(fileobj=io.BytesIO(packed)) as archive:
         archive.extractall(root, filter="data")
     pub = root / "remotes/pub.git"
     world.git(world.root, "config", "--global", f"url.{pub.as_posix()}.insteadOf", URL)
