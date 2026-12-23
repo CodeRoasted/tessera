@@ -586,6 +586,23 @@ def test_ac574_find_with_words_and_no_registry_answers_both_parts_each_hit_scope
         f"{LIB}::{hit['address']}" for hit in alone["hits"]], (found["hits"], alone["hits"])
 
 
+def test_find_with_words_and_no_registry_prints_its_text_over_a_folder_of_two_parts(fx, tmp_path):
+    # refs: AC-574, AC-496
+    """`tessr find --every-registry <word>` as a user types it, without `--json`, over a folder of two parts: it exits 0
+    and prints the Address of each hit its `--json` answer holds."""
+    folder = fx.folder(tmp_path / "kb", ("app", "lib"))
+    try:
+        asked = ("find", "--every-registry", "ledger")
+        answered = kbimport.cli(fx.box, tmp_path, *asked, "--json", env={"TESSR_KB_DIR": str(folder)})
+        assert answered.returncode == 0, answered.stdout + answered.stderr
+        hits = [hit["address"] for hit in json.loads(answered.stdout)["hits"]]
+        printed = kbimport.cli(fx.box, tmp_path, *asked, env={"TESSR_KB_DIR": str(folder)})
+        assert printed.returncode == 0, printed.stdout + printed.stderr
+        assert hits and [address for address in hits if address not in printed.stdout] == [], printed.stdout
+    finally:
+        kbimport.stop(fx.box, folder)
+
+
 def test_ac574_find_with_no_registry_counts_every_part_and_lists_the_parts_in_address_order(fx, tmp_path):
     """The first row counts every part's entries, as each part's file served alone counts its own; in Address order
     the hits stand part by part in the order `kinds` lists the parts, then by Registry and number within one."""
