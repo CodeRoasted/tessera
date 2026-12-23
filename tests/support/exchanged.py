@@ -1,0 +1,326 @@
+"""The world of the tests on names that change hands (ADR-5.2): documents that shift or exchange their file names, and
+the reading of what a `next:` offers and of where each number ends.
+
+Each document has a title and a text of its own. A path alone looks right when it is wrong, so every end is read as id,
+path and title (`Names.ends`)."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import shlex
+import shutil
+from collections.abc import Iterable
+from pathlib import Path
+
+from support.scratch import VIEW
+from support.world import World, local_repo_with, write_lf
+from tessr.engine.service import Service
+from tessr.foundation.errors import TesseraError
+
+FOLDER = "docs/adr"
+MOVES = ".tessera/moves"
+REGISTRIES = """\
+schema = 15
+
+[project]
+name = "names"
+
+[registries.adr]
+prefix = "DEC"
+title = "Decisions"
+counter_start = 5
+
+[registries.adr.storage]
+kind = "directory"
+path = "docs/adr"
+"""
+SUBJECTS = {5: "Cold store", 6: "Night shift", 7: "Harbour gate"}
+HOMES = {5: "old", 6: "other", 7: "last"}
+BODIES = {5: "The cold store keeps its doors shut from dusk, and the porter alone holds the key.",
+          6: "A night shift is two people, one of whom has worked the week before it.",
+          7: "The harbour gate opens at high water, whatever the hour the pilots would like."}
+
+
+def at(name: str) -> str:
+    """The path of `name`, a bare name of the folder `docs/adr` or a path already."""
+    return name if "/" in name or name.startswith(".") else f"{FOLDER}/{name}.md"
+
+
+def document(number: int) -> str:
+    return f"# {SUBJECTS[number]}\n\n{BODIES[number]}\n"
+
+
+def new_text(subject: str) -> str:
+    return f"# {subject}\n\nWritten today about {subject.lower()}, with no line of any other page.\n"
+
+
+def title_of(text: str) -> str:
+    return text.split("\n", 1)[0].removeprefix("# ")
+
+
+def relink(number: int, name: str) -> str:
+    return f"tessr relink DEC-{number} {at(name)}"
+
+
+# -- what a `next:` offers -------------------------------------------------------------------------------------------
+
+_RELINK = re.compile(r"tessr relink (<its id>|[A-Z]+-\d+) ([^\s;,]+)")
+_AMONG = re.compile(r"one of the unbound entries ([A-Z]+-\d+(?:, [A-Z]+-\d+)*)")
+
+
+def offers(line: str) -> set[tuple[str, str]]:
+    """Each (id, path) a `next:` offers to relink, whatever condition stands before it. `<its id>` offers each Entry
+    the line lists; `<its file>` names no file, and offers none."""
+    found = set()
+    for named, path in _RELINK.findall(line):
+        among = _AMONG.search(line)
+        assert named != "<its id>" or among, f"a relink of no named entry: {line}"
+        found |= {(entry, path) for entry in (among[1].split(", ") if named == "<its id>" else [named])}
+    return {(entry, path) for entry, path in found if not path.startswith("<")}
+
+
+def outright(line: str) -> str | None:
+    """The one command a `next:` gives to run as it stands, with no condition and no blank to fill; of the choice for a
+    document put over another's, the action that puts the name back. None of any other line."""
+    back = re.match(r"to put the name back: (git mv [^;<>]+); if the text is [A-Z]+-\d+'s new version: ", line)
+    if back:
+        return back[1]
+    return line if re.fullmatch(r"(tessr relink|git mv|git checkout|git merge) [^;<>]+", line) else None
+
+
+# -- one repository --------------------------------------------------------------------------------------------------
+
+def _built(builder: World, name: str, remote: bool, registries: str, files: dict[str, str], adopted: list[str]) -> Path:
+    """`<root>/<name>/clone`, on `main`, each file of `adopted` numbered in turn; with `remote`, its `origin` is
+    `<root>/<name>/remote.git`."""
+    root = builder.root / name
+    if remote:
+        bare = builder.seeded_remote(registries, files)
+        repo = builder.clone(bare, "clone")
+        converged = builder.tessr(repo, "setup", "converge")
+        assert converged.code == 0, converged.err
+    else:
+        bare, repo = None, local_repo_with(builder, files, registries=registries, name="clone")
+    for path in adopted:
+        service = Service(repo)
+        service.begin_operation()
+        service.adopt([path], False)
+    assert builder.git(repo, "status", "--porcelain") == "", "the numbers are in the Ledger alone"
+    builder.stop_all()
+    root.mkdir()
+    shutil.move(repo, root / "clone")
+    builder.clones.remove(repo)
+    if bare is not None:
+        builder.git(root / "clone", "fetch", "-q", "origin", *VIEW)
+        shutil.move(bare, root / "remote.git")
+    return root
+
+
+class Names:
+    """A repository whose `main` binds DEC-5 at `old.md`, DEC-6 at `other.md` and, when asked, DEC-7 at `last.md`, and
+    its branch `work`. With `remote`, a clone of a bare `origin` that holds them. Each request is asked of a `Service`
+    built for it, so nothing one keeps in memory reaches the next."""
+
+    def __init__(self, world, numbers: Iterable[int] = (5, 6), remote: bool = False, registries: str = REGISTRIES,
+                 texts: dict[str, str] | None = None, extra: dict[str, str] | None = None, drafting: bool = False,
+                 at_root: str = "names"):
+        self.world, self.remote = world, remote
+        texts = texts if texts is not None else {HOMES[number]: document(number) for number in numbers}
+        files = {at(name): text for name, text in {**texts, **(extra or {})}.items()}
+        adopted = [at(name) for name in texts]
+        key = hashlib.sha256(json.dumps([at_root, remote, registries, files, adopted]).encode()).hexdigest()[:16]
+        self.root = world.from_template(at_root, f"names-{key}",
+                                        lambda builder, name: _built(builder, name, remote, registries, files, adopted))
+        world.clones.remove(self.root)
+        self.repo: Path = self.root / "clone"
+        world.clones.append(self.repo)
+        if remote:
+            self.git("remote", "set-url", "origin", str(self.root / "remote.git"))
+        self.branch("work")
+        if drafting:
+            self.service.draft_start()
+            self.commit("Draft every act")
+
+    # -- acts --------------------------------------------------------------------------------------------------------
+
+    @property
+    def service(self) -> Service:
+        service = Service(self.repo)
+        service.begin_operation()
+        return service
+
+    @property
+    def main(self) -> str:
+        """The default branch as a `next:` names it."""
+        return "origin/main" if self.remote else "main"
+
+    def git(self, *args: str) -> str:
+        return self.world.git(self.repo, *args)
+
+    def branch(self, name: str, start: str | None = None) -> None:
+        self.git("checkout", "-q", "-b", name, *([start] if start else []))
+
+    def fetch(self) -> None:
+        if self.remote:
+            self.git("fetch", "-q", "origin", "+refs/heads/*:refs/remotes/origin/*", *VIEW)
+
+    def commit(self, message: str = "an act") -> None:
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", message)
+
+    def write(self, name: str, text: str) -> None:
+        write_lf(self.repo / at(name), text)
+
+    def text(self, name: str) -> str:
+        return (self.repo / at(name)).read_bytes().decode("utf-8")
+
+    def append(self, name: str, line: str = "\nOne more line of this document alone.\n") -> None:
+        self.write(name, self.text(name) + line)
+
+    def holds(self, files: dict[str, str | None]) -> None:
+        """Each name written with its text, or deleted (None), and all staged: the act as one step."""
+        for name, text in files.items():
+            if text is None:
+                (self.repo / at(name)).unlink()
+            else:
+                self.write(name, text)
+        self.git("add", "-A")
+
+    def renamed(self, pairs: list[tuple[str, str]], commits: int = 1) -> None:
+        """Every rename of `pairs`, in order and staged. With two commits, the last rename is a commit of its own and
+        both are made; with one, nothing is committed."""
+        for index, (name, to) in enumerate(pairs):
+            if commits == 2 and index == len(pairs) - 1:
+                self.commit("the first renames")
+            self.git("mv", at(name), at(to))
+        if commits == 2:
+            self.commit("the last rename")
+
+    def run(self, line: str) -> None:
+        """One `next:` run as printed."""
+        words = shlex.split(line)
+        if words[:2] == ["tessr", "relink"]:
+            assert len(words) == 4, line
+            self.service.relink(words[2], words[3])
+        elif words[:2] == ["tessr", "retire"]:
+            assert len(words) == 5 and words[3] == "--by", line
+            self.service.retire(words[2], "", by=words[4])
+        else:
+            assert words[0] == "git", f"no command this world runs: {line}"
+            self.git(*words[1:])
+        self.git("add", "-A")
+
+    def land(self, how: str) -> None:
+        """`work`, committed, landed on `main`; by a rebase, a merge or a squash, after a commit of `main`'s own."""
+        self.git("checkout", "-q", "main")
+        if how != "fast-forward":
+            self.write("docs/beside.md", "# Beside\n")
+            self.commit("a commit of main's own")
+        if how == "rebase":
+            self.git("checkout", "-q", "work")
+            self.git("rebase", "-q", "main")
+            self.git("checkout", "-q", "main")
+        if how == "squash":
+            self.git("merge", "-q", "--squash", "work")
+            self.commit("work, squashed")
+        else:
+            self.git("merge", "-q", *(["--no-ff", "-m", "Merge work"] if how == "merge" else ["--ff-only"]), "work")
+        self.push()
+
+    # -- readings ----------------------------------------------------------------------------------------------------
+
+    def answer(self, tree: str = "staged", changed: bool = False) -> dict:
+        return self.service.check(tree, changed, None)
+
+    def errors(self, tree: str = "staged", changed: bool = False) -> list[dict]:
+        return self.answer(tree, changed)["errors"]
+
+    def lines(self, tree: str = "staged", changed: bool = False) -> dict[tuple[str, str], str]:
+        """The `next:` of each finding, by its code and its location."""
+        errors = self.errors(tree, changed)
+        found = {(error["code"], error["location"]): error["next"] for error in errors}
+        assert len(found) == len(errors), f"two findings of one code at one place: {errors}"
+        return found
+
+    def refusal(self, act) -> dict:
+        """The one refusal of `act`, a call that must be refused."""
+        try:
+            answered = act()
+        except TesseraError as refused:
+            assert len(refused.diagnostics) == 1, refused
+            return refused.diagnostics[0].to_json()
+        raise AssertionError(f"not refused: {answered}")
+
+    def push(self) -> None:
+        """`main` pushed and fetched, in a repository with a remote."""
+        if self.remote:
+            self.git("push", "-q", "origin", "main")
+            self.fetch()
+
+    def retired_on_main(self, number: int, recorded: bool) -> None:
+        """`number` retired on `main`, as a line that no sync has recorded or in the Ledger, `work` restarted there."""
+        self.git("checkout", "-q", "main")
+        self.service.retire(f"DEC-{number}", "", force=True, now=recorded)
+        self.commit(f"DEC-{number} retired")
+        self.push()
+        self.git("checkout", "-q", "-B", "work")
+
+    def moves(self) -> list[str]:
+        path = self.repo / MOVES
+        return path.read_text("utf-8").splitlines() if path.exists() else []
+
+    def held(self, path: str, tree: str) -> str:
+        if tree == "worktree":
+            return self.text(path)
+        revision = {"HEAD": "HEAD:", "default": f"{self.main}:", "staged": ":"}[tree]
+        return self.git("show", f"{revision}{path}")
+
+    def ends(self, *numbers: int, tree: str = "staged") -> dict[str, tuple[str, str]]:
+        """Each id of `numbers` with the path `tessr resolve` answers and the title the file holds there; for an id it
+        refuses, the refusal's code and `next:`."""
+        found = {}
+        for number in numbers:
+            try:
+                path = self.service.resolve(f"DEC-{number}", tree)["path"]
+            except TesseraError as refused:
+                found[f"DEC-{number}"] = (refused.diagnostics[0].code, refused.diagnostics[0].next)
+            else:
+                found[f"DEC-{number}"] = (path, title_of(self.held(path, tree)))
+        return found
+
+
+def own(**names: str) -> dict[str, tuple[str, str]]:
+    """What `Names.ends` reads when each document stands where it is said to: `own(_5="other", _6="third")`."""
+    return {f"DEC-{key[1:]}": (at(name), SUBJECTS[int(key[1:])]) for key, name in names.items()}
+
+
+SHIFT = [("other", "third"), ("old", "other")]
+EXCHANGE = [("old", "between"), ("other", "old"), ("between", "other")]
+TURN = [("old", "between"), ("last", "old"), ("other", "last"), ("between", "other")]
+"""The renames of a shift, of an exchange through a third name, and of three names that turn."""
+ENDS = {"shift": own(_5="other", _6="third"), "exchange": own(_5="other", _6="old"),
+        "turn": own(_5="other", _6="last", _7="old")}
+ACTS = {"shift": SHIFT, "exchange": EXCHANGE, "turn": TURN}
+
+
+def exchanged(world, act: str, commits: int = 1, **options) -> Names:
+    """A repository whose branch `work` holds `act`, one of `ACTS`, staged, or in two commits."""
+    names = Names(world, numbers=sorted(int(entry[4:]) for entry in ENDS[act]), **options)
+    names.renamed(ACTS[act], commits)
+    return names
+
+
+def relinks(act: str) -> list[str]:
+    """The line of each number `act` moved, in the numbers' order."""
+    return [f"tessr relink {entry} {path}" for entry, (path, _) in ENDS[act].items()]
+
+
+def with_its_lines(world, act: str, commits: int = 1, **options) -> Names:
+    """`exchanged`, its lines run as printed and committed with it."""
+    names = exchanged(world, act, commits, **options)
+    for line in relinks(act):
+        names.run(line)
+    names.commit("the lines")
+    return names
