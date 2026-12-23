@@ -3,6 +3,8 @@ put back on the same word*): the view stood on another history, and the refusal 
 from __future__ import annotations
 
 import json
+import re
+import shlex
 
 import pytest
 
@@ -31,13 +33,32 @@ def test_a_mark_whose_commit_git_pruned_puts_nothing_back_and_asks_nothing(world
         said = at_a_console(world, a, "setup", "converge", *(["--plan"] if plan else []), typed="y\n")
         text = said.err + said.out
         assert said.code == 1 and "E-ALLOC-REGRESSION" in text and "[y/N]" not in text, text
-        assert "tessr ledger reset adr --floor " in text, text
+        assert "tessr ledger reset adr --plan --floor <a number above the last one given>" in text, text
         assert ADR not in world.remote_refs(remote)
-    argv = ["ledger", "reset", "adr", "--floor", "9"]
-    first = world.tessr(a, *argv, "--plan")
-    if first.code:  # the history of the mark is lost: this refusal names the option that says so
-        assert "E-RESET-HISTORY" in first.err and "--unknown released" in first.err, first.err
-        argv += ["--unknown", "released"]
-    planned = ok(world.tessr(a, *argv, "--plan", "--json"), "the way out").json()
-    ok(world.tessr(a, *argv, "--confirm", "adr", "--digest", planned["digest"]), "the reset")
+    assert led_out(world, a, text) and ADR in world.remote_refs(remote)
     assert mint(world, a, "Ten") == ["DOC-10"]
+
+
+def led_out(world, repo, printed: str) -> bool:
+    """The reset that `printed` names, and each `next:` printed after it, followed by an owner who knows that 9 is above
+    every number given and that the history is lost, until a reset is written."""
+    argv: list[str] = []
+    said = printed
+    for _ in range(6):
+        line = [one for one in re.findall(r"^\s*next: (.+)$", said, re.M) if "ledger reset" in one or "--unknown" in one]
+        assert line, said
+        named = re.findall(r"tessr (ledger reset adr(?: --floor <[^>]+>| --floor \d+| --unknown released| --plan)*)", line[-1])
+        assert named or argv, line
+        argv = argv or shlex.split(re.sub(r"<[^>]+>", "9", named[-1]))
+        if "--floor" not in argv:
+            argv += ["--floor", "9"]
+        if "--unknown released" in line[-1] and "--unknown" not in argv:
+            argv += ["--unknown", "released"]
+        argv = [one for one in argv if one != "--plan"]
+        planned = world.tessr(repo, *argv, "--plan")
+        said = planned.out + planned.err
+        digest = re.search(r"^digest:? ([0-9a-f]{16})$", planned.out, re.M)
+        if planned.code == 0 and digest and "nothing to reset" not in said:
+            ok(world.tessr(repo, *argv, "--confirm", "adr", "--digest", digest[1]), "the reset")
+            return True
+    raise AssertionError(f"six lines followed, and no reset: {said}")
