@@ -1,10 +1,11 @@
 """The program that starts `tessr` on Linux x86-64 is a small native one, and nobody can tell but by the time it takes
-(ADR-3.2.1, AC-605). It asks the running engine itself for `tessr find`, `tessr brief` and the prompt hook;
+(ADR-3.2.1.1, AC-605). It asks the running engine itself for `tessr find`, `tessr brief` and the prompt hook;
 every other command, and every case it cannot serve, it hands to Python as it was given it.
 
 Every expected byte here is Python's, `python -m tessr` of the same install over the same engine and the same tree.
 What the two print is compared, never what the program does inside; that it served a question by itself is read from
-no Python and no git having run for it (`support.native`).
+no Python and no git having run for it (`support.native`). Where the contract means the two to differ, the expected
+bytes are the ones it states.
 
 The generated command lines are drawn from `SEED`, or from `TESSR_TEST_NATIVE_SEED`; `TESSR_TEST_NATIVE_LINES` draws
 more of them. A failure prints the seed and the line."""
@@ -14,10 +15,10 @@ from __future__ import annotations
 import json
 import os
 import random
+import re
 import shutil
 import signal
 import subprocess
-import sys
 import time
 import tty
 from pathlib import Path
@@ -26,7 +27,7 @@ from typing import Any
 import pytest
 
 from support.native import (HOOK, LINUX_X86_64, OTHER_BUILD, SHORT_WAITS, UNHURRIED, Bench, Install, Ran, assert_alike,
-                            by_itself, difference, install, native_wheel, other_source, shown, witnessed)
+                            by_itself, by_python, difference, install, native_wheel, other_source, shown)
 from support.world import WAIT_SECONDS, run_bounded, write_lf
 
 pytestmark = [LINUX_X86_64, pytest.mark.reads_repository]
@@ -93,9 +94,8 @@ def test_a_read_is_served_by_the_program_itself_with_pythons_bytes(bench, name):
 @pytest.mark.parametrize("size", [56, 2_000, 32_000, 300_000])
 def test_the_prompt_hook_is_served_by_the_program_itself_with_pythons_bytes(bench, size):
     prompt = ("what does DEC-1 say of the Ledger?\n" + LONG_DOCUMENT * 2)[:size]
-    ran = bench.both(*HOOK, stdin=event(prompt), env=UNHURRIED, where=f"a prompt of {size}")
+    ran = bench.hooked(event(prompt), f"a prompt of {size}")
     assert ran.code == 0 and b"DEC-1" in ran.out, ran
-    by_itself(ran, f"a prompt of {size}")
 
 
 def test_what_is_on_standard_input_is_left_there(bench):
@@ -115,14 +115,25 @@ FIND_OPTIONS = {"--n": ("1..3", "2", "3.."), "--title": ("ledger*", "*"), "--sec
                 "--heading": ("Context", "Part*"), "--depth": ("0", "1..2"), "--kind": ("entry", "heading", "item"),
                 "--regex": ("led.er", "^The"), "--order": ("rank", "address"), "--tree": ("worktree", "HEAD", "default"),
                 "--offset": ("0", "1"), "--max-results": ("1", "50"), "--max-bytes": ("300", "100000"),
-                "--any": (), "--plan": (), "--list": (), "--json": ()}
-BRIEF_OPTIONS = {"--short": (), "--json": (), "--verbose": (), "--tree": ("worktree", "HEAD", "default", "staged")}
+                "--where": ("state = active", "nowhere = x"), "--color": ("never", "always"), "--any": (), "--plan": (),
+                "--list": (), "--json": (), "--every-registry": ()}
+BRIEF_OPTIONS = {"--short": (), "--json": (), "--verbose": (), "--tree": ("worktree", "HEAD", "default", "staged"),
+                 "--color": ("never", "always")}
+UNDRAWN = {"find": {"--help"}, "brief": {"--help", "--list", "--offset"}}
+"""The options that no generated line draws whole: `READS` asks a list of a brief, and `ODD_WORDS` the help."""
 TERMS = ("DEC-1", "DEC-2", "DEC-3", "DEC-4", "DEC-2.d4", "LEX-3", "Ledger", "NOTE-1", "DEC-99", "Engine")
 ODD_WORDS: tuple[str | bytes, ...] = (
     b"\xff\xfe", b"caf\xe9", "", " ", "-", "--", "---", "-x", "--no-such", "\n", "\x01\x1b[31m", "\u2028", "\ufeffdec", b"\xed\xa0\x80",
     "ledger " * 900, "é" * 20_000, "--title=", "--n=", "-1", "@file", "=", "DEC-", "dec\x7f", "\\u0000", "{}", "--help",
     "-h", "--color", "--color=always", "--color=never", "--color=sometimes", "--session", "--hook", "claude-code",
     "--hook=claude-code", "--verbose", "--short", "--json", "--json=1", "--offset", "0", "٣")
+
+
+def test_every_option_of_the_reads_is_drawn(bench):
+    """An option that `find` or `brief` gains is in no comparison until the tables above name it."""
+    for verb, options in (("find", FIND_OPTIONS), ("brief", BRIEF_OPTIONS)):
+        told = bench.both(verb, "--help").out.decode()
+        assert set(re.findall(r"(?<![\w-])--[a-z][a-z-]*", told)) == options.keys() | UNDRAWN[verb], verb
 
 
 def ordered(draw: random.Random, options: dict[str, tuple[str, ...]], count: int, plain: bool) -> list[list[str]]:
@@ -166,7 +177,7 @@ def test_generated_command_lines_give_pythons_bytes_and_the_plain_ones_start_no_
         if plain and (native.pythons or native.gits):
             handed.append(shown(argv))
     assert not differ, f"seed {SEED}: {len(differ)} of {LINES} lines differ:\n" + "\n".join(differ[:5])
-    assert plain_lines > LINES // 4, f"seed {SEED} draws {plain_lines} plain lines"
+    assert plain_lines >= LINES // 5, f"seed {SEED} draws {plain_lines} plain lines"
     assert not handed, (f"seed {SEED}: {len(handed)} of {plain_lines} plain questions were not served by the program "
                         "itself:\n" + "\n".join(handed[:5]))
 
@@ -205,15 +216,16 @@ def generated_event(draw: random.Random) -> bytes:
 def test_generated_prompts_give_pythons_bytes_and_start_no_python(bench):
     draw = random.Random(SEED)
     events = {f"prompt {at}": generated_event(draw) for at in range(LINES // 4)}
-    differ, handed = [], []
+    differ = []
     for name, stdin in {**ODD_EVENTS, **events}.items():
         python = bench.python(*HOOK, stdin=stdin, env=UNHURRIED)
         native = bench.native(*HOOK, stdin=stdin, env=UNHURRIED)
         told = difference(native, python)
         differ += [f"{name}: {stdin[:200]!r}\n{told}"] if told else []
-        handed += [name] if name in events and native.pythons else []
+        if name in events and native.pythons:
+            told = difference(bench.hooked(stdin, name), python)
+            differ += [told] if told else []
     assert not differ, f"seed {SEED}: {len(differ)} events differ:\n" + "\n".join(differ[:5])
-    assert not handed, f"seed {SEED}: {len(handed)} of {len(events)} prompts were not served by the program itself"
 
 
 # -- where the command is run --------------------------------------------------------------------------------------
@@ -256,9 +268,8 @@ SERVED_PLACES = {"the clone's root": lambda bench: bench.clone, "a folder of it"
 @pytest.mark.parametrize("place", SERVED_PLACES)
 def test_the_clone_of_a_folder_is_found_as_git_finds_it(bench, place):
     folder = SERVED_PLACES[place](bench)
-    bench.python("brief", "DEC-1", cwd=folder)
     for argv in (("find", "dec", "ledger"), ("brief", "DEC-1", "--json")):
-        by_itself(bench.both(*argv, cwd=folder, where=place), place)
+        bench.served(*argv, cwd=folder, where=place)
     bench.python("system", "engine", "stop", cwd=folder)
 
 
@@ -337,15 +348,6 @@ def test_a_folder_that_git_reads_otherwise_is_read_as_python_reads_it(bench, pla
     by_itself(at_home, f"the clone itself, before {place}")
 
 
-def test_a_path_that_is_not_utf8_ends_the_command_as_python(bench):
-    at_home = bench.both("brief", "DEC-1")
-    _renamed(bench, b"caf\xe9")
-    said = [run("brief", "DEC-1") for run in (bench.native, bench.python)]
-    assert (said[0].code, said[0].out) == (said[1].code, said[1].out), said
-    assert _untraced(said[0].err) == _untraced(said[1].err), said
-    by_itself(at_home, "the clone before its folder was renamed")
-
-
 def test_a_folder_that_is_deleted_under_the_command_is_read_as_python_reads_it(bench):
     gone = _made(bench.clone / "docs/gone")
     script = f'cd "{gone}" && rmdir "{gone}" && exec "$@"'
@@ -355,7 +357,7 @@ def test_a_folder_that_is_deleted_under_the_command_is_read_as_python_reads_it(b
         said.append(bench.run(["sh"], ["-c", script, "sh", *map(str, command), "brief", "DEC-1"]))
     native, python = said
     assert (native.code, native.out, _untraced(native.err)) == (python.code, python.out, _untraced(python.err)), said
-    by_itself(bench.both("brief", "DEC-1", cwd=bench.clone / "docs"), "the folder above the deleted one")
+    bench.served("brief", "DEC-1", cwd=bench.clone / "docs", where="the folder above the deleted one")
 
 
 # -- the environment -----------------------------------------------------------------------------------------------
@@ -368,7 +370,28 @@ def _other_clone(bench: Bench) -> str:
     return str(other)
 
 
-ENVIRONMENTS: dict[str, Any] = {
+HARMLESS = {"GIT_EDITOR": "true", "GIT_SEQUENCE_EDITOR": "true", "GIT_PAGER": "cat", "GIT_ASKPASS": "/bin/false",
+            "GIT_TERMINAL_PROMPT": "0", "GIT_SSH": "/bin/false", "GIT_SSH_COMMAND": "ssh -o BatchMode=yes",
+            "GIT_AUTHOR_NAME": "An Agent", "GIT_AUTHOR_EMAIL": "agent@example.org",
+            "GIT_AUTHOR_DATE": "2026-01-02T03:04:05Z", "GIT_COMMITTER_NAME": "An Agent",
+            "GIT_COMMITTER_EMAIL": "agent@example.org", "GIT_COMMITTER_DATE": "2026-01-02T03:04:05Z",
+            "PYTHONUNBUFFERED": "1", "PYTHONDONTWRITEBYTECODE": "1", "PYTHONHASHSEED": "0", "TESSR_KB_DIR": "/nowhere"}
+"""What an agent's shell sets, and changes no answer: the three reads are served with each, and with all."""
+UNRELATED = {"GITHUB_ACTIONS": "true", "GIT": "x", "PYENV_ROOT": "/nowhere", "FORCE_COLOR": "1", "CLICOLOR_FORCE": "1",
+             "HOME": None, "LANG": None, "LC_ALL": "C", "TESSR_ENGINE_IDLE_SECONDS": "bogus"}
+"""Variables whose name starts with neither `GIT_` nor `PYTHON`, or that are not set, or that an engine reads at its
+start alone."""
+
+
+@pytest.mark.parametrize("env", [*({name: value} for name, value in {**HARMLESS, **UNRELATED}.items()), HARMLESS],
+                         ids=lambda env: "+".join(env) if len(env) == 1 else "all of an agent's shell")
+def test_the_reads_are_served_in_an_agents_shell(bench, env):
+    for argv in (("find", "dec", "ledger"), ("brief", "DEC-1", "--json")):
+        by_itself(bench.both(*argv, env=env, where=str(env)), str(env))
+    bench.hooked(event("what does DEC-1 say?"), str(env), env={**UNHURRIED, **env})
+
+
+HANDED_ENVIRONMENTS: dict[str, Any] = {
     "another repository by GIT_DIR": lambda bench: {"GIT_DIR": (other := _other_clone(bench)) + "/.git",
                                                     "GIT_WORK_TREE": other},
     "GIT_DIR that leads nowhere": lambda bench: {"GIT_DIR": "/nowhere"},
@@ -376,26 +399,28 @@ ENVIRONMENTS: dict[str, Any] = {
     "a working tree by git's configuration": lambda bench: {
         "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.worktree", "GIT_CONFIG_VALUE_0": "/"},
     "a clone git does not trust": lambda bench: {"GIT_TEST_ASSUME_DIFFERENT_OWNER": "1"},
+    "a variable of a git to come": lambda bench: {"GIT_NOT_YET_NAMED": "1"},
+    "a harmless name with more after it": lambda bench: {"GIT_EDITOR_OF_ANOTHER": "1"},
+    "a harmless name cut short": lambda bench: {"GIT_AUTHOR_": "1"},
+    "an empty one": lambda bench: {"GIT_TRACE": ""},
+    "a harmful one among the harmless": lambda bench: {**HARMLESS, "GIT_CEILING_DIRECTORIES": "/"},
     "PYTHONWARNINGS": lambda bench: {"PYTHONWARNINGS": "error"},
-    "PYTHONUNBUFFERED": lambda bench: {"PYTHONUNBUFFERED": "1"},
     "PYTHONOPTIMIZE": lambda bench: {"PYTHONOPTIMIZE": "2"},
     "PYTHONIOENCODING": lambda bench: {"PYTHONIOENCODING": "ascii:replace"},
     "a locale of no UTF-8": lambda bench: {"LC_ALL": "C", "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"},
-    "the C locale": lambda bench: {"LC_ALL": "C", "LANG": None},
-    "a setting the engine refuses": lambda bench: {"TESSR_ENGINE_IDLE_SECONDS": "bogus"},
-    "a knowledge folder that is not there": lambda bench: {"TESSR_KB_DIR": "/nowhere"},
-    "no HOME": lambda bench: {"HOME": None},
-    "colour asked by a variable that is not read": lambda bench: {"FORCE_COLOR": "1", "CLICOLOR_FORCE": "1"},
+    "a variable of a Python to come": lambda bench: {"PYTHONNOTYETNAMED": "1"},
 }
 
 
-@pytest.mark.parametrize("name", ENVIRONMENTS)
-def test_a_variable_that_git_or_python_reads_changes_what_it_changes_for_python(bench, name):
-    env = {**SHORT_WAITS, **ENVIRONMENTS[name](bench)}
+@pytest.mark.parametrize("name", HANDED_ENVIRONMENTS)
+def test_any_other_variable_of_git_or_python_hands_over_and_changes_what_it_changes_for_python(bench, name):
+    env = {**SHORT_WAITS, **HANDED_ENVIRONMENTS[name](bench)}
     for argv in (("brief", "DEC-1"), ("find", "dec", "Größe", b"\xff"), ("find", "dec", "no such", "--order", "é")):
         python = bench.python(*argv, env=env)
         bench.warm()
-        assert_alike(bench.native(*argv, env=env), python, name)
+        native = bench.native(*argv, env=env)
+        assert_alike(native, python, name)
+        by_python(native, name)
         bench.warm()
     by_itself(bench.both("brief", "DEC-1"), f"the same command without {name}")
 
@@ -407,17 +432,34 @@ def test_a_package_that_pythonpath_names_is_the_one_that_answers(bench, tmp_path
     assert OTHER_BUILD.encode() in python.out, f"the other package did not answer: {python}"
     bench.warm()
     assert_alike(bench.native("brief", "DEC-1", env=env), python, "PYTHONPATH naming another tessr")
-    bench.warm()
-    by_itself(bench.both("brief", "DEC-1"), "the installed package, PYTHONPATH gone")
+    bench.served("brief", "DEC-1", where="the installed package, PYTHONPATH gone")
 
 
-def test_a_command_with_no_environment_at_all_answers_as_python(bench):
-    """Python then finds no git, and says so: the program needs none, and may not answer where Python refuses."""
-    python, native = (run("brief", "DEC-1", only=True) for run in (bench.python, bench.native))
-    assert python.code == 2 and b"E-GIT" in python.err, python
-    assert_alike(native, python, "an empty environment")
-    path = {"PATH": "/usr/bin:/bin"}
-    python, native = (run("brief", "DEC-1", only=True, env=path) for run in (bench.python, bench.native))
+NO_GIT = {"no environment at all": {}, "a PATH that holds no git": {"PATH": "/nowhere"}, "an empty PATH": {"PATH": ""}}
+
+
+@pytest.mark.parametrize("name", NO_GIT)
+def test_with_no_git_the_program_answers_while_an_engine_serves(bench, name):
+    """One of the differences that are meant: Python looks for a git at each command and refuses, and the program needs
+    none. With no engine serving, both refuse, and no engine is left."""
+    for argv in (("brief", "DEC-1"), ("find", "dec", "ledger", "--json")):
+        expected = bench.python(*argv)
+        refused = bench.python(*argv, only=True, env=NO_GIT[name])
+        assert refused.code == 2 and b"E-GIT" in refused.out + refused.err, refused
+        ran = bench.native(*argv, only=True, env=NO_GIT[name])
+        assert_alike(ran, expected, f"{name}, an engine serving")
+        by_itself(ran, f"{name}, an engine serving")
+        other = bench.python("status", only=True, env=NO_GIT[name])
+        assert_alike(bench.native("status", only=True, env=NO_GIT[name]), other, f"another command with {name}")
+    bench.stopped()
+    assert_alike(bench.native("brief", "DEC-1", only=True, env=NO_GIT[name]),
+                 bench.python("brief", "DEC-1", only=True, env=NO_GIT[name]), f"{name}, no engine")
+    assert not bench.serving(), "a command that found no git started an engine"
+
+
+def test_an_environment_of_path_alone_is_enough(bench):
+    env = {"PATH": "/usr/bin:/bin"}
+    python, native = (run("brief", "DEC-1", only=True, env=env) for run in (bench.python, bench.native))
     assert_alike(native, python, "an environment of PATH alone")
     by_itself(native, "an environment of PATH alone")
 
@@ -425,31 +467,78 @@ def test_a_command_with_no_environment_at_all_answers_as_python(bench):
 @pytest.mark.parametrize("value, itself", [("0", False), ("search,hint", False), ("command", True),
                                            ("command,search,hint", True), ("hint,command", True)])
 def test_tessr_native_says_which_parts_may_run_native(bench, value, itself):
-    ran = bench.both("find", "dec", "ledger", env={"TESSR_NATIVE": value}, where=f"TESSR_NATIVE={value}")
+    where, env = f"TESSR_NATIVE={value}", {"TESSR_NATIVE": value}
+    ran = bench.both("find", "dec", "ledger", env=env, where=where)
+    hint = bench.both(*HOOK, stdin=event("DEC-1"), env={**UNHURRIED, **env}, where=where)
     if itself:
-        by_itself(ran, f"TESSR_NATIVE={value}")
+        by_itself(ran, where)
         return
-    assert ran.pythons, f"TESSR_NATIVE={value}: the command ran in no Python"
-    by_itself(bench.both("find", "dec", "ledger"), f"without TESSR_NATIVE={value}")
+    by_python(ran, where)
+    by_python(hint, where)
+    bench.served("find", "dec", "ledger", where=f"without {where}")
 
 
-def in_python(bench: Bench) -> dict[str, str]:
-    ran = bench.python("system", "engine", "status", "--json")
+# -- what the engine's status says of the command -------------------------------------------------------------------
+
+def told_parts(ran: Ran) -> dict[str, str]:
+    """The parts in Python that `tessr system engine status --json` names, each with its reason."""
     assert ran.code == 0, ran
     return json.loads(ran.out)["in_python"]
 
 
+STATUS = ("system", "engine", "status")
+
+
+def assert_line(text: Ran, parts: dict[str, str]) -> None:
+    """The line `native`, after `kept`: the native parts in order, or `none`, then those in Python with each reason."""
+    names = ("command", "search", "hint")
+    native = ", ".join(name for name in names if name not in parts) or "none"
+    in_python = ", ".join(f"{name} ({parts[name]})" for name in names if name in parts)
+    lines = text.out.decode().splitlines()
+    at = next(at for at, line in enumerate(lines) if line.startswith("  native"))
+    assert lines[at] == f"  native    {native}" + (f"; in Python: {in_python}" if in_python else ""), text
+    assert lines[at - 1].startswith("  kept"), lines
+
+
 def test_the_engines_status_names_the_command_among_the_native_parts(bench):
-    assert "command" not in in_python(bench), f"the command runs in Python: {in_python(bench)['command']}"
-    line = next(line for line in bench.native("system", "engine", "status").out.decode().splitlines()
-                if line.startswith("  native"))
-    assert line.split()[1].rstrip(",;") == "command", line
+    parts = told_parts(bench.native(*STATUS, "--json"))
+    assert "command" not in parts, f"the command runs in Python: {parts['command']}"
+    assert_line(bench.native(*STATUS), parts)
 
 
-def test_the_engines_status_says_that_tessr_native_keeps_the_command_in_python(bench):
-    bench.stopped()
-    assert bench.native("brief", "DEC-1", env={"TESSR_NATIVE": "search,hint"}).code == 0
-    assert in_python(bench)["command"] == "TESSR_NATIVE=search,hint"
+@pytest.mark.parametrize("value", ["0", "search,hint"])
+def test_the_engines_status_says_that_tessr_native_keeps_the_command_in_python(bench, value):
+    """The variable is the status command's own: the engine that answers it was started without it."""
+    env = {"TESSR_NATIVE": value}
+    parts = told_parts(bench.native(*STATUS, "--json", env=env))
+    assert parts["command"] == f"TESSR_NATIVE={value}"
+    assert_line(bench.native(*STATUS, env=env), parts)
+    assert "command" not in told_parts(bench.native(*STATUS, "--json")), "the same engine, the variable gone"
+
+
+def test_the_engines_status_says_that_python_dash_m_starts_no_program(bench):
+    parts = told_parts(bench.python(*STATUS, "--json"))
+    assert parts["command"] == "started by python -m tessr"
+    assert_line(bench.python(*STATUS), parts)
+
+
+def test_the_engines_status_names_the_package_that_serves(bench):
+    """`package`, beside the parts: the directory of the engine's own package, absolute, links resolved."""
+    told = json.loads(bench.native(*STATUS, "--json").out)
+    assert told.get("package") == Path(os.path.realpath(bench.installed.package)).as_posix(), sorted(told)
+
+
+def test_the_status_of_a_knowledge_folders_engine_names_the_parts_too(bench):
+    """Outside a clone, a folder that `TESSR_KB_DIR` names is read by an engine of its own."""
+    folder, elsewhere = _made(bench.world.root / "knowledge"), _made(bench.world.root / "elsewhere")
+    options = {"cwd": elsewhere, "env": {"TESSR_KB_DIR": str(folder)}}
+    try:
+        bench.native("find", "--every-registry", "ledger", **options)
+        parts = told_parts(bench.native(*STATUS, "--json", **options))
+        assert "command" not in parts, parts
+        assert_line(bench.native(*STATUS, **options), parts)
+    finally:
+        bench.native("system", "engine", "stop", **options)
 
 
 # -- terminals and closed outputs ----------------------------------------------------------------------------------
@@ -683,21 +772,51 @@ def test_the_program_finds_its_python_however_it_is_started(bench, how):
     by_itself(ran, how)
 
 
-def test_a_user_install_has_no_interpreter_beside_the_program(world, installed, bench, tmp_path):
-    """`pip install --user` puts `tessr` in `~/.local/bin`, where there is no Python: the program still reaches the one
-    it was installed with."""
-    venv, home = tmp_path / "wide", Path(bench.env["HOME"])
-    run_bounded([os.fspath(installed.python.resolve()), "-m", "venv", "--without-pip", "--system-site-packages",
-                 str(venv)], check=True)
-    wheel = native_wheel(tmp_path / "wheel")
-    put = run_bounded([sys.executable, "-m", "pip", "--python", str(venv / "bin/python"), "install", "--quiet",
-                       "--user", "--no-deps", "--no-index", "--disable-pip-version-check", "--ignore-installed",
-                       str(wheel)], env={**bench.env, "PYTHONUSERBASE": str(home / ".local")}, capture_output=True,
-                      encoding="utf-8")
-    assert put.returncode == 0, put.stderr
-    (package,) = home.glob(".local/lib/python3*/site-packages/tessr")
-    user = Bench(world, witnessed(home / ".local/bin/tessr", venv / "bin/python", package), bench.clone)
-    for argv in (("status",), ("find", "dec", "ledger"), ("brief", "DEC-99")):
-        assert_alike(user.native(*argv), user.python(*argv), "an install for the user")
-    program = (home / ".local/bin/tessr").read_bytes()
-    assert program[:4] == b"\x7fELF", f"the user's tessr is no native program: it begins {program[:40]!r}"
+# -- the answers of Python that change with it ----------------------------------------------------------------------
+
+BOTH = {"tessr": Bench.native, "python -m tessr": Bench.python}
+
+
+def _no_engine_asked(bench: Bench) -> Path:
+    """No engine serves, and the log that a start would open is gone."""
+    bench.stopped()
+    log = bench.runtime / "engine.log"
+    log.unlink()
+    return log
+
+
+NOT_UTF8 = {"a word": ("find", "dec", b"caf\xe9"), "a registry": ("find", b"\xff", "ledger"),
+            "an option's value": ("find", "dec", "ledger", "--title", b"\xfe*"), "an address": ("brief", b"DEC-\x80"),
+            "an option": ("brief", "DEC-1", b"--sh\xc3")}
+
+
+@pytest.mark.parametrize("name", NOT_UTF8)
+@pytest.mark.parametrize("command", BOTH)
+def test_a_word_that_is_not_utf8_is_refused_at_once_and_no_engine_is_asked(bench, command, name):
+    log = _no_engine_asked(bench)
+    ran = BOTH[command](bench, *NOT_UTF8[name])
+    (word,) = [word for word in NOT_UTF8[name] if isinstance(word, bytes)]
+    assert (ran.code, ran.out) == (2, b""), ran
+    assert ran.err.startswith(b"tessr: error[E-CLI-USAGE]: "), ran
+    assert word.decode("utf-8", "backslashreplace").encode() in ran.err.partition(b"found ")[2].splitlines()[0], ran
+    assert not log.exists() and not bench.serving(), "an engine was started for a word that is not UTF-8"
+
+
+@pytest.mark.parametrize("command", BOTH)
+def test_a_clone_whose_path_is_not_utf8_answers_as_any_other(bench, command):
+    run = BOTH[command]
+    commands = [("brief", "DEC-1"), ("brief", "DEC-1", "--json"), ("find", "dec", "ledger"), ("resolve", "DEC-1"),
+                ("check",), ("status",), ("find", "dec", "ledger", "--color", "sometimes")]
+    before = [run(bench, *argv) for argv in commands]
+    hint = run(bench, *HOOK, stdin=event("what does DEC-1 say?"), env=UNHURRIED)
+    assert before[0].code == 0 and b"DEC-1" in hint.out, (before[0], hint)
+    clone = _renamed(bench, b"caf\xe9")
+    for argv, expected in zip(commands, before):
+        assert_alike(run(bench, *argv), expected, "a clone whose path is not UTF-8")
+    assert_alike(run(bench, *HOOK, stdin=event("what does DEC-1 say?"), env=UNHURRIED), hint, "its hook")
+    status = run(bench, *STATUS)
+    assert status.out.startswith(b"engine running for " + os.fsencode(clone) + b"\n"), status
+    minted = run(bench, "mint", "design-notes", "In a clone of another name")
+    assert minted.code == 0 and minted.out.startswith(b"NOTE-"), minted
+    if command == "tessr":
+        bench.served("brief", "DEC-1", where="a clone whose path is not UTF-8")

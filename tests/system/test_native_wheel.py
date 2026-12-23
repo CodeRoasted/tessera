@@ -1,6 +1,7 @@
-"""The package that carries the native command (ADR-3.2.1, AC-605): the wheel of Linux x86-64 is the pure
+"""The package that carries the native command (ADR-3.2.1.1, AC-605): the wheel of Linux x86-64 is the pure
 one plus one program, `tessr`, which holds the code of no library, names nothing of the machine that built it, and is
-the same bytes wherever it is built. An install from source compiles nothing and runs in Python.
+the same bytes wherever it is built. An install from source compiles nothing and runs in Python. Every installer gives
+the program to the machines it runs on, and a release holds the two wheels and the source package.
 
 The build digest covers every file of the package directory (ADR-3.2), so the program lies outside it: a machine with
 the program and one without are of one build, and their commands share an engine."""
@@ -19,15 +20,18 @@ import stat
 import struct
 import subprocess
 import sys
+import tarfile
+import tomllib
 import zipfile
 from dataclasses import dataclass
 from email.parser import BytesParser
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from support.builds import built_wheel
-from support.native import (LINUX_X86_64, Bench, Install, assert_alike, by_itself, install, native_wheel, source_tree,
+from support.native import (LINUX_X86_64, Bench, Install, assert_alike, by_itself, by_python, install, native_wheel, source_tree,
                             witnessed)
 from support.world import REPO, executable, run_bounded, windows_environment, write_lf
 
@@ -80,14 +84,15 @@ def program_of(wheel: Wheel) -> bytes:
 
 # -- what the wheel holds ------------------------------------------------------------------------------------------------
 
-def test_the_native_wheel_is_named_for_linux_x86_64_and_for_every_python(native):
-    """An installer gives it to this platform alone, and to each CPython the package supports."""
+TAGS = {"py3-none-manylinux_2_17_x86_64", "py3-none-musllinux_1_1_x86_64"}
+
+
+def test_the_native_wheel_is_tagged_for_linux_x86_64_and_for_every_python(native):
+    """The two tags PyPI accepts for a program that needs no C library, in the file's name and in `WHEEL`."""
     tags = BytesParser().parsebytes(native.info("WHEEL")).get_all("Tag")
-    assert tags, native.info("WHEEL")
-    for tag in tags:
-        python, abi, on = tag.split("-")
-        assert (python, abi) == ("py3", "none") and re.fullmatch(r"(many|musl)?linux(_\w+)?_x86_64", on), tag
-    assert native.path.name.rpartition("-")[2] != "any.whl", native.path.name
+    assert sorted(tags) == sorted(TAGS), tags
+    python, abi, platforms = native.path.name.removesuffix(".whl").split("-")[-3:]
+    assert {f"{python}-{abi}-{platform}" for platform in platforms.split(".")} == TAGS, native.path.name
 
 
 def test_the_program_is_installed_as_tessr_and_can_be_run(native, tmp_path):
@@ -218,7 +223,8 @@ def test_the_native_wheel_is_the_same_bytes_wherever_and_whenever_it_is_built(tm
 # -- the pure wheel, and what an installer does with the two -----------------------------------------------------------
 
 def test_an_install_from_source_compiles_nothing_and_answers_as_the_native_one(world, tmp_path, native, monkeypatch):
-    """With a compiler on the `PATH`, which a build that wanted one would find: none is run."""
+    """With a compiler on the `PATH`, which a build that wanted one would find: none is run. The two installs are of one
+    build, so either one's engine answers both."""
     called = tmp_path / "compilers.log"
     shims = tmp_path / "shims"
     shims.mkdir()
@@ -230,16 +236,37 @@ def test_an_install_from_source_compiles_nothing_and_answers_as_the_native_one(w
     assert made.path.name.endswith("-py3-none-any.whl") and not made.programs and not called.exists(), made.path.name
     in_python = Bench(world, install(made.path, tmp_path / "pure-venv"))
     beside = Bench(world, install(native.path, tmp_path / "native-venv"), in_python.clone)
-    for argv in (("find", "dec", "ledger"), ("brief", "DEC-1", "--json"), ("brief", "DEC-99"), ("status",)):
-        assert_alike(beside.native(*argv), in_python.native(*argv), "the two installs, one engine")
-    status = json.loads(in_python.python("system", "engine", "status", "--json").out)["in_python"]
+    in_python.stopped()
     told = in_python.native("status")
     assert b"notice[native]" not in told.out + told.err, told
-    in_python.stopped()
-    in_python.warm()
-    status = json.loads(in_python.python("system", "engine", "status", "--json").out)["in_python"]
-    assert status["command"] == NO_BUILD, status
-    by_itself(beside.native("find", "dec", "ledger"), "the native install, an engine the pure one started")
+    for argv in (("find", "dec", "ledger"), ("brief", "DEC-1", "--json"), ("brief", "DEC-99")):
+        assert_alike(beside.native(*argv), in_python.native(*argv), "the two installs, one engine")
+    for run in (in_python.native, in_python.python):
+        parts = json.loads(run("system", "engine", "status", "--json").out)["in_python"]
+        assert parts == dict.fromkeys(("command", "search", "hint"), NO_BUILD), parts
+    beside.stopped()
+    beside.served("find", "dec", "ledger", where="the native install, its own engine serving")
+
+
+SOURCE_OF_A_PROGRAM = re.compile(r"\.(c|h|s|S|o|a|so|cc|cpp|hpp|zig|rs)$")
+
+
+def test_the_source_package_holds_no_c_and_builds_the_pure_wheel(tmp_path):
+    """The tree holds the program's source, and the source package leaves it out: what `pip` builds from it is the pure
+    wheel, on any machine."""
+    listed = run_bounded(["git", "ls-files", "-z"], cwd=REPO, capture_output=True, check=True).stdout.decode().split("\0")
+    assert [name for name in listed if SOURCE_OF_A_PROGRAM.search(name)], "the tree holds no source of a program"
+    uv = needed(UV, "uv")
+    run_bounded([str(uv), "build", "--sdist", "--no-config", "--out-dir", str(tmp_path / "out"),
+                 str(source_tree(tmp_path / "tree"))], capture_output=True, check=True)
+    (sdist,) = (tmp_path / "out").glob("*.tar.gz")
+    with tarfile.open(sdist) as archive:
+        names = archive.getnames()
+        held = [name for name in names if SOURCE_OF_A_PROGRAM.search(name) or
+                ((member := archive.extractfile(name)) is not None and member.read(4) == ELF)]
+    assert not held, f"the source package holds {held}"
+    built = Wheel.read(built_wheel(tmp_path / "built", sdist))
+    assert built.path.name.endswith("-py3-none-any.whl") and not built.programs, built.path.name
 
 
 def pip(python: Path, *argv: str) -> None:
@@ -259,27 +286,209 @@ def test_one_wheel_replaces_the_other_and_an_uninstall_leaves_no_command(world, 
         assert_alike(bench.native("brief", "DEC-1"), expected, f"{wheel.path.name} installed over the other")
         seen.append(installed.program.read_bytes()[:4] == ELF)
     assert seen == [True, False, True], f"a native tessr after each of the native, pure and native wheels: {seen}"
+    bench.served("brief", "DEC-1", where="the native wheel over the pure one")
     bench.stopped()
     pip(installed.python, "uninstall", "--quiet", "--yes", "tessr")
     left = sorted(path.name for path in installed.program.parent.iterdir() if "tessr" in path.name)
     assert not left, f"the uninstall left {left} in {installed.program.parent}"
 
 
+# -- what each installer gives a user -------------------------------------------------------------------------------------
+
 UV = executable(Path(sys.executable).parent, "uv")
+PIPX = executable(Path(sys.executable).parent, "pipx")
 
 
-@pytest.mark.skipif(not UV.exists(), reason="uv is not installed")
+def needed(tool: Path, name: str) -> Path:
+    if not tool.exists():
+        pytest.skip(f"{name} is not installed")
+    return tool
+
+
+def assert_works(bench: Bench, where: str, **options: Any) -> None:
+    """A read is served by the program, and another command reaches the Python the install came with: only that one
+    writes its starts down (`witnessed`)."""
+    bench.served("find", "dec", "ledger", where=where, **options)
+    other = bench.both("resolve", "DEC-1", where=where, **options)
+    assert other.code == 0
+    by_python(other, where)
+
+
+def ran_by(command: list[str], env: dict[str, str]) -> None:
+    ran = subprocess.run(command, env=env, capture_output=True, encoding="utf-8", timeout=600)
+    assert ran.returncode == 0, f"{' '.join(command)}: {ran.stdout}{ran.stderr}"
+
+
+def installer_environment(world, tmp_path: Path) -> dict[str, str]:
+    """An environment whose every installer directory lies under the test's own."""
+    return {**windows_environment(), "HOME": str(world.root / "home"), "PATH": "/usr/bin:/bin",
+            "UV_TOOL_DIR": str(tmp_path / "tools"), "UV_TOOL_BIN_DIR": str(tmp_path / "bin"),
+            "UV_CACHE_DIR": str(tmp_path / "cache"), "PIPX_HOME": str(tmp_path / "pipx"),
+            "PIPX_BIN_DIR": str(tmp_path / "bin"), "PIPX_MAN_DIR": str(tmp_path / "man"),
+            "PIPX_DEFAULT_PYTHON": sys.executable, "PIP_CACHE_DIR": str(tmp_path / "pip-cache")}
+
+
+def test_a_virtual_environment_of_pip_runs_the_program(world, tmp_path, native):
+    assert_works(Bench(world, install(native.path, tmp_path / "venv")), "pip in a virtual environment")
+
+
+def test_a_user_install_has_no_interpreter_beside_the_program(world, tmp_path, native):
+    """`pip install --user` puts `tessr` in `~/.local/bin`, where there is no Python: the program still reaches the one
+    it was installed with."""
+    wide, home = tmp_path / "wide", world.root / "home"
+    run_bounded([os.path.realpath(sys.executable), "-m", "venv", "--without-pip", "--system-site-packages", str(wide)],
+                check=True)
+    put = run_bounded([sys.executable, "-m", "pip", "--python", str(wide / "bin/python"), "install", "--quiet",
+                       "--user", "--no-deps", "--no-index", "--disable-pip-version-check", "--ignore-installed",
+                       str(native.path)], env={**installer_environment(world, tmp_path),
+                                               "PYTHONUSERBASE": str(home / ".local")}, capture_output=True, encoding="utf-8")
+    assert put.returncode == 0, put.stderr
+    (package,) = home.glob(".local/lib/python3*/site-packages/tessr")
+    assert_works(Bench(world, witnessed(home / ".local/bin/tessr", wide / "bin/python", package)), "pip install --user")
+
+
 def test_uv_installs_the_native_program_as_the_one_command(world, tmp_path, native):
     """`uv tool install tessr`, the guide's line, with this wheel in the index's place: `tessr` is a
     link to the program."""
-    env = {**windows_environment(), "HOME": str(world.root / "home"), "PATH": "/usr/bin:/bin", "UV_TOOL_DIR": str(tmp_path / "tools"),
-           "UV_TOOL_BIN_DIR": str(tmp_path / "bin"), "UV_CACHE_DIR": str(tmp_path / "cache")}
-    put = subprocess.run([str(UV), "tool", "install", "--offline", "--no-config", "--python", sys.executable,
-                          str(native.path)], env=env, capture_output=True, encoding="utf-8", timeout=600)
-    assert put.returncode == 0, put.stderr
-    program = tmp_path / "bin/tessr"
+    env = installer_environment(world, tmp_path)
+    ran_by([str(needed(UV, "uv")), "tool", "install", "--offline", "--no-config", "--python", sys.executable,
+            str(native.path)], env)
     (package,) = (tmp_path / "tools").glob("tessr/lib/python3*/site-packages/tessr")
-    placed: Install = witnessed(program, tmp_path / "tools/tessr/bin/python", package)
-    bench = Bench(world, placed)
+    assert [path.name for path in (tmp_path / "bin").iterdir() if not path.name.startswith(".")] == ["tessr"]
+    assert_works(Bench(world, witnessed(tmp_path / "bin/tessr", tmp_path / "tools/tessr/bin/python", package)),
+                 "uv tool install")
+
+
+def test_pipx_installs_the_native_program_as_the_one_command(world, tmp_path, native):
+    env = installer_environment(world, tmp_path)
+    ran_by([str(needed(PIPX, "pipx")), "install", "--pip-args=--no-index --no-deps", str(native.path)], env)
+    (package,) = (tmp_path / "pipx").glob("venvs/tessr/lib/python3*/site-packages/tessr")
+    assert [path.name for path in (tmp_path / "bin").iterdir() if not path.name.startswith(".")] == ["tessr"]
+    assert_works(Bench(world, witnessed(tmp_path / "bin/tessr", tmp_path / "pipx/venvs/tessr/bin/python", package)),
+                 "pipx install")
+
+
+def test_uvx_runs_the_native_program_from_its_cache(world, tmp_path, native):
+    """`uvx` keeps the install in its cache and starts the program itself."""
+    env = installer_environment(world, tmp_path)
+    uvx = [str(needed(UV, "uv")), "tool", "run", "--offline", "--no-config", "--python", sys.executable, "--from",
+           str(native.path), "tessr"]
+    ran_by([*uvx, "--version"], env)
+    (package,) = (tmp_path / "cache").glob("archive-v0/*/lib/python3*/site-packages/tessr")
+    environment = package.parents[3]
+    bench = Bench(world, witnessed(environment / "bin/tessr", environment / "bin/python", package))
+    told = {name: value for name, value in env.items() if name.startswith("UV_")}
+    assert bench.run(uvx, ("status",), env=told).code == 0
+    ran = bench.run(uvx, ("find", "dec", "ledger"), env=told)
+    assert_alike(ran, bench.python("find", "dec", "ledger"), "uvx")
+    by_itself(ran, "uvx")
+    by_python(bench.run(uvx, ("resolve", "DEC-1"), env=told), "uvx")
+
+
+def _moved(installed: Install, tmp_path: Path) -> Path:
+    os.rename(tmp_path / "venv", tmp_path / "moved")
+    return tmp_path / "moved/bin/tessr"
+
+
+def _script_gone(installed: Install, tmp_path: Path) -> Path:
+    (installed.program.parent / ".tessr-python").unlink()
+    return installed.program
+
+
+@pytest.mark.parametrize("change", [_moved, _script_gone], ids=["a virtual environment that was moved", "its script gone"])
+def test_a_program_whose_python_is_gone_says_how_to_install_it_again(world, tmp_path, native, change):
+    installed = install(native.path, tmp_path / "venv")
+    bench = Bench(world, installed)
     bench.warm()
-    by_itself(bench.both("find", "dec", "ledger"), "installed by uv")
+    bench.stopped()
+    program = change(installed, tmp_path)
+    script = program.parent / ".tessr-python"
+    for argv in (("status",), ("find", "dec", "ledger"), ("--version",)):
+        ran = bench.run([program], argv)
+        assert (ran.code, ran.out) == (2, b""), ran
+        first, last = ran.err.decode().splitlines()
+        assert first.startswith(f"tessr: error[E-INSTALL]: {script}: "), ran
+        assert "; expected the Python that tessr was installed with, found " in first, ran
+        assert "No such file or directory" in first.partition(", found ")[2], ran
+        assert last == "  next: install this version of tessr again, with the installer that put it here", ran
+
+
+# -- what an index gives each platform ------------------------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def index(tmp_path_factory, native, pure) -> Path:
+    """A local folder that holds both wheels, as PyPI does after a release."""
+    folder = tmp_path_factory.mktemp("index")
+    for wheel in (native, pure):
+        shutil.copy(wheel.path, folder)
+    return folder
+
+
+def assert_picked(name: str, platform: str | None, itself: bool, native: Wheel, pure: Wheel) -> None:
+    assert name == (native if itself else pure).path.name, f"{platform or 'this machine'} was given {name}"
+
+
+@pytest.mark.parametrize("platform, itself", [
+    (None, True), ("manylinux_2_17_x86_64", True), ("musllinux_1_1_x86_64", True), ("manylinux_2_17_aarch64", False),
+    ("musllinux_1_1_aarch64", False), ("macosx_11_0_arm64", False), ("macosx_10_13_x86_64", False), ("win_amd64", False)])
+def test_pip_picks_the_native_wheel_for_linux_x86_64_alone(index, tmp_path, native, pure, platform, itself):
+    pip(Path(sys.executable), "download", "--quiet", "--no-deps", "--no-index", "--pre", "--find-links", str(index),
+        "--dest", str(tmp_path), *(["--platform", platform, "--only-binary=:all:"] if platform else []), "tessr")
+    (picked,) = tmp_path.iterdir()
+    assert_picked(picked.name, platform, itself, native, pure)
+
+
+@pytest.mark.parametrize("platform, itself", [
+    (None, True), ("x86_64-manylinux_2_17", True), ("x86_64-unknown-linux-gnu", True), ("x86_64-unknown-linux-musl", True),
+    ("aarch64-unknown-linux-gnu", False), ("aarch64-unknown-linux-musl", False), ("aarch64-apple-darwin", False),
+    ("x86_64-apple-darwin", False), ("x86_64-pc-windows-msvc", False)])
+def test_uv_picks_the_native_wheel_for_linux_x86_64_alone(index, tmp_path, native, pure, platform, itself):
+    ran_by([str(needed(UV, "uv")), "pip", "install", "--quiet", "--no-config", "--no-deps", "--no-index",
+            "--prerelease=allow", "--cache-dir", str(tmp_path / "cache"), "--python", sys.executable, "--find-links",
+            str(index), "--target", str(tmp_path / "put"), *(["--python-platform", platform] if platform else []),
+            "tessr"], {**os.environ})
+    (stated,) = (tmp_path / "put").glob("tessr-*.dist-info/WHEEL")
+    tags = set(BytesParser().parsebytes(stated.read_bytes()).get_all("Tag"))
+    assert tags == (TAGS if itself else {"py3-none-any"}), f"{platform or 'this machine'} was given {sorted(tags)}"
+
+
+# -- what a release publishes ----------------------------------------------------------------------------------------------
+
+def _script(step: dict[str, Any], env: dict[str, str], cwd: Path) -> subprocess.CompletedProcess:
+    return run_bounded(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step["run"]], cwd=cwd, env=env,
+                       capture_output=True, encoding="utf-8")
+
+
+@pytest.mark.slow
+def test_a_release_holds_the_two_wheels_and_the_source_package_and_no_other_file(world, tmp_path, native):
+    """The release workflow's own steps, run here: `build` writes the files that every later job publishes, and each
+    later job refuses any other number of them before it uploads one. Nothing is uploaded: the steps run are the ones
+    that build, and that check the files they were given."""
+    import yaml
+    jobs = yaml.safe_load((REPO / ".github/workflows/release.yml").read_text("utf-8"))["jobs"]
+    tree = source_tree(tmp_path / "tree")
+    for argv in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "a release"]):
+        world.git(tree, *argv)
+    version = tomllib.loads((tree / "pyproject.toml").read_text("utf-8"))["project"]["version"]
+    output = tmp_path / "output"
+    output.touch()
+    env = {**world.env, "PATH": f"{Path(sys.executable).parent}{os.pathsep}/usr/bin:/bin", "RUNNER_TEMP": str(tmp_path),
+           "GITHUB_OUTPUT": str(output), "VERSION": version, "GITHUB_WORKSPACE": str(tree)}
+    env = {name: value for name, value in env.items() if not name.startswith("PYTHON")}
+    for step in jobs["build"]["steps"]:
+        if "run" in step:
+            ran = _script(step, env, tree)
+            assert ran.returncode == 0, f"build, {step.get('name')}: {ran.stdout}{ran.stderr}"
+    files = sorted(path.name for path in (tree / "dist").iterdir())
+    assert files == sorted([native.path.name, f"tessr-{version}-py3-none-any.whl", f"tessr-{version}.tar.gz"]), files
+    sums = re.search(r"^sums<<(\S+)\n(.*?)\n\1$", output.read_text("utf-8"), re.M | re.S)
+    assert sums is not None and len(sums[2].splitlines()) == 3, output.read_text("utf-8")
+    checks = [(name, step) for name, job in jobs.items() if name != "build" for step in job["steps"]
+              if "sha256sum --check" in step.get("run", "")]
+    assert {name for name, _ in checks} >= {"publish", "release"}, "a job uploads files it does not check"
+    for name, step in checks:
+        ran = _script(step, {**env, "SUMS": sums[2]}, tree)
+        assert ran.returncode == 0, f"{name}, {step.get('name')}, given the release's three files: {ran.stdout}{ran.stderr}"
+    (tree / "dist/a-fourth-file").write_bytes(b"")
+    for name, step in checks:
+        assert _script(step, {**env, "SUMS": sums[2]}, tree).returncode != 0, f"{name} accepts a fourth file"

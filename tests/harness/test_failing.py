@@ -1,4 +1,5 @@
-"""`support/failing.py` refuses the one call it is told to, with the error it is told, and changes nothing else."""
+"""`support/failing.py` refuses the one call it is told to, with the error it is told, changes nothing else, and
+records each call and each path named in one."""
 
 from __future__ import annotations
 
@@ -26,7 +27,9 @@ def test_one_call_is_refused_with_the_error_and_the_rest_are_made(tmp_path):
         return ran.returncode, ran.stdout, ran.stderr
 
     assert cat(-1) == (0, "the text\n", "")
-    calls = json.loads(record.read_bytes())
+    told = json.loads(record.read_bytes())
+    calls = told["calls"]
+    assert str(tmp_path / "text") in told["paths"], told["paths"]
     last = len(calls) - 1 - calls[::-1].index(READ)
     code, out, err = cat(last)
     assert (code, out) == (1, "the text\n") and "Input/output error" in err, (code, out, err)

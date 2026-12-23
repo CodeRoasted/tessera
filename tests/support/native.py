@@ -3,11 +3,12 @@ Python command it must equal, `python -m tessr` of the same install (AC-605).
 
 Nothing here reads how the program is made. What a run did is read from outside it: its bytes and its exit; every
 Python that it, or a process it started, became, which a module that the install's own site directory loads at each
-start (a `.pth` line) writes down with the command line, the environment, the folder and the descriptors it was given; every git it started, by a
-shim first on the `PATH`; and what it sent its engine, by a relay whose port `engine.json` names (`Relay`).
+start (a `.pth` line) writes down with the command line, the environment, the folder and the descriptors it was given;
+every git it started, by a shim first on the `PATH`; and what it sent its engine, by a relay whose port `engine.json`
+names (`Relay`).
 
-One name here is no decision of the records: `NATIVE_WHEEL`, the script that builds the wheel of this platform. While
-it does not exist the wheel is the one `pip wheel` builds, whose `tessr` is a Python script."""
+While the script that builds the wheel of this platform, `NATIVE_WHEEL`, does not exist, the wheel is the one
+`pip wheel` builds, whose `tessr` is a Python script: every test of the program then fails on the Python that ran."""
 
 from __future__ import annotations
 
@@ -52,6 +53,23 @@ def _witness():
     import json, os, sys
     waits, unhurried = os.environ.get("TESSR_TEST_CLIENT_WAITS"), os.environ.get("TESSR_TEST_HINT_SECONDS")
     engine = "tessr.engine.engine" in sys.orig_argv
+    late = os.environ.get("TESSR_TEST_LATE_START")
+    if late and not engine:
+        import time
+        time.sleep(float(late))
+    read = os.environ.get("TESSR_TEST_STDIN")
+    if read and not engine:
+        # What this Python is given to read, kept in the file named, then given to it from its first byte.
+        parts = []
+        while part := os.read(0, 1 << 20):
+            parts.append(part)
+        given = os.memfd_create("given")
+        os.write(given, b"".join(parts))
+        os.lseek(given, 0, 0)
+        os.dup2(given, 0)
+        os.close(given)
+        with open(read, "wb") as kept:
+            kept.write(b"".join(parts))
     chain, pid = [], os.getpid()
     while pid > 1:
         chain.append(pid)
@@ -83,6 +101,15 @@ def _witness():
     if unhurried and not engine:
         import tessr.doors.hint as hint
         hint.DEADLINE_SECONDS = float(unhurried)
+    held = os.environ.get("TESSR_TEST_HOLD")
+    if held and not engine:
+        # The package is imported, and nothing is asked before the file named exists.
+        import time
+        import tessr.doors.client
+        with open(held + ".reached", "w"):
+            pass
+        while not os.path.exists(held):
+            time.sleep(0.01)
 
 
 _witness()
@@ -90,7 +117,10 @@ _witness()
 """The module each Python of the install loads as it starts: by a `.pth` file and not as `sitecustomize`, a name the
 interpreter of a Linux distribution already gives to a module of its own. `TESSR_TEST_CLIENT_WAITS` gives a client the start deadline and the lock
 wait it names, and `TESSR_TEST_HINT_SECONDS` the hook door its deadline, as `support.hint` does by `PYTHONPATH`, which
-no run here may set: Python reads it, so it is one of the cases."""
+no run here may set: Python reads it, so it is one of the cases. `TESSR_TEST_LATE_START` makes each Python lose the
+seconds it names before its first line, as a loaded machine does; `TESSR_TEST_STDIN` names the file that keeps what
+Python was given on its standard input; `TESSR_TEST_HOLD` names a file that a Python waits for once it has imported the
+package, having made the file of that name and `.reached`."""
 
 UNHURRIED = {"TESSR_TEST_HINT_SECONDS": str(WAIT_SECONDS)}
 """The hook's Python door given a minute, so that a loaded machine changes how long it takes, never what it prints."""
@@ -174,6 +204,29 @@ def witnessed(program: Path, python: Path, package: Path) -> Install:
     return made
 
 
+class Cover:
+    """Another `tessr` package that takes the installed one's place in the install's own Python while it is `on`, as
+    `pip install --user` does over a system's: a copy of the installed one, its metadata included, in a directory that
+    a `.pth` line puts first. It is of the same build until it is `edited`."""
+
+    def __init__(self, installed: Install, root: Path):
+        self.site = root / "covering"
+        self.package = self.site / "tessr"
+        for part in (installed.package, *installed.package.parent.glob("tessr-*.dist-info")):
+            shutil.copytree(part, self.site / part.name, ignore=shutil.ignore_patterns("__pycache__"))
+        self._line = installed.package.parent / "tessr-cover.pth"
+
+    def on(self) -> None:
+        write_lf(self._line, f"import sys; sys.path.insert(0, {str(self.site)!r})\n")
+
+    def off(self) -> None:
+        self._line.unlink()
+
+    def edited(self) -> None:
+        cli = self.package / "doors/cli.py"
+        write_lf(cli, of_another_build(cli.read_text("utf-8")))
+
+
 @dataclass
 class Ran:
     """What one command did. `pythons`: the record of each Python that it or a process it started became, an engine it
@@ -185,6 +238,8 @@ class Ran:
     err: bytes
     pythons: list[dict[str, Any]] = field(default_factory=list)
     gits: list[str] = field(default_factory=list)
+    seconds: float = 0.0
+    """From just before the process was created to its end, its outputs closed."""
 
     @property
     def said(self) -> tuple[int, bytes, bytes]:
@@ -218,6 +273,11 @@ def _cut(value: Any, other: Any) -> str:
 def assert_alike(native: Ran, python: Ran, where: str = "") -> None:
     told = difference(native, python)
     assert told is None, f"{where}: {told}" if where else told
+
+
+def by_python(ran: Ran, where: str) -> None:
+    """The program handed `ran` over."""
+    assert ran.pythons, f"{where}: tessr {shown(ran.argv)} was served by the program, and not by its Python"
 
 
 def by_itself(ran: Ran, where: str) -> None:
@@ -266,10 +326,34 @@ class Bench:
         assert_alike(native, python, where)
         return native
 
+    def named(self, **options: Any) -> None:
+        """The clone's engine serves this install's program: one command that Python runs for the program was answered
+        by an engine of its own package (AC-605), whichever engine served before it."""
+        ran = self.native("status", **options)
+        assert ran.code == 0, ran
+
     def warm(self) -> Ran:
-        """The clone's engine of this install's build serving, and the bytes of a brief asked of it by Python."""
+        """The clone's engine serving this install's program, and the bytes of a brief asked of it by Python."""
+        self.named()
         ran = self.python("brief", "DEC-1")
         assert ran.code == 0, ran
+        return ran
+
+    def served(self, *argv: str | bytes, where: str, **options: Any) -> Ran:
+        """The program, once named to the engine, serves `argv` itself with Python's bytes."""
+        self.named(cwd=options.get("cwd"))
+        ran = self.both(*argv, where=where, **options)
+        by_itself(ran, where)
+        return ran
+
+    def hooked(self, stdin: bytes, where: str, **options: Any) -> Ran:
+        """The program serves the hook's event `stdin` itself with Python's bytes. It hands over an answer that takes it
+        600 ms, which a loaded machine may bring: each run says what Python says, and one of ten is the program's."""
+        for _ in range(10):
+            ran = self.both(*HOOK, stdin=stdin, where=where, **{"env": UNHURRIED, **options})
+            if not ran.pythons:
+                break
+        by_itself(ran, where)
         return ran
 
     def run(self, command: Sequence[str | Path], argv: Sequence[str | bytes], cwd: Path | bytes | None = None,
@@ -288,6 +372,7 @@ class Bench:
         options: dict[str, Any] = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE,
                                    "stdin": subprocess.PIPE if isinstance(stdin, bytes) else
                                    subprocess.DEVNULL if stdin is None else stdin, **popen}
+        began = time.monotonic()
         process = subprocess.Popen([*before, *map(os.fspath, command), *argv], cwd=folder, env=given, **options)
         try:
             if started is not None:
@@ -297,7 +382,8 @@ class Bench:
             process.kill()
             process.communicate()
             raise
-        ran = Ran([os.fsdecode(word) for word in argv], process.returncode, out or b"", err or b"")
+        ran = Ran([os.fsdecode(word) for word in argv], process.returncode, out or b"", err or b"",
+                  seconds=time.monotonic() - began)
         ran.pythons = [record for record in self.records(starts) if process.pid in record["chain"]
                        and not record["engine"]]
         ran.gits = [line.partition(" ")[2] for line in self._since(self.gits, gits).splitlines()
@@ -384,15 +470,21 @@ class Relay:
     connection of a Python client is relayed as it is. One that the program itself opened, the process `watch` was
     given while it is no Python yet, is relayed up to the engine's final answer, which `answer` replaces: it is given
     the whole answer and says what is written, after which the connection is closed. `ahead` does it to the go-ahead,
-    after which nothing is relayed. `hold` leaves every connection unanswered, a Python client's included."""
+    after which nothing is relayed. `hold` leaves every connection unanswered, a Python client's included, and `every`
+    gives a Python client's connection what `answer` and `ahead` give the program's. `heads` holds the head of each
+    request that a Python client sent."""
 
     def __init__(self, bench: Bench, answer: Callable[[bytes], Sequence[Told]] | None = None,
                  ahead: Callable[[bytes], Sequence[Told]] | None = None, hold: bool = False,
-                 met: Callable[[], None] | None = None, bound: float | None = None):
+                 met: Callable[[], None] | None = None, bound: float | None = None, every: bool = False):
         self.bench, self.answer, self.ahead, self.hold, self.met = bench, answer, ahead, hold, met
-        self.bound = bound
+        self.bound, self.every = bound, every
+        self.heads: list[bytes] = []
         self.asked: list[Asked] = []
         self.arrived = threading.Event()
+        self.silent = threading.Event()
+        """Set once a client has been left with no answer: from its request under `hold`, else at the first wait that
+        `answer` or `ahead` asks for."""
         self.errors: list[BaseException] = []
         self._pid: int | None = None
         self._known = threading.Event()
@@ -474,14 +566,18 @@ class Relay:
                 self.arrived.set()
                 if self.met is not None:
                     self.met()
+            else:
+                self.heads.append(head)
             if self.hold:
                 self.arrived.set()
+                self.silent.set()
                 self._ended.wait(WAIT_SECONDS)
                 return
             answered = threading.Event()
+            kept = self.asked[-1] if program else Asked(head)
             with socket.create_connection(("127.0.0.1", self.held["port"]), timeout=WAIT_SECONDS) as engine:
                 engine.sendall(head.replace(b"127.0.0.1:%d" % self.port, b"127.0.0.1:%d" % self.held["port"]))
-                forward = self._spawn(self._forward, client, engine, self.asked[-1] if program else None, answered)
+                forward = self._spawn(self._forward, client, engine, kept, answered)
                 while True:
                     answer = _head(engine)
                     if not answer:
@@ -490,14 +586,14 @@ class Relay:
                     if not interim:
                         length = re.search(rb"(?i)\r\ncontent-length: *(\d+)", answer)
                         answer += _body(engine, int(length[1]) if length else None)
-                    change = (self.ahead if interim else self.answer) if program else None
+                    change = (self.ahead if interim else self.answer) if program or self.every else None
                     if change is None:
                         client.sendall(answer)
                     else:
                         told = change(answer)
                         answered.set()  # the only reader of the client from here on is `_write`
                         joined(forward, "a request's relay")
-                        self._write(client, told, self.asked[-1])
+                        self._write(client, told, kept)
                         break
                     if not interim:
                         break
@@ -525,12 +621,16 @@ class Relay:
             elif isinstance(part, bytes):
                 client.sendall(part)
             else:
+                self.silent.set()
                 listened(part)
         if told and told[-1] is not None:
-            client.shutdown(socket.SHUT_WR)
+            try:
+                client.shutdown(socket.SHUT_WR)
+            except OSError:
+                return  # the client has left
             listened(0.2)
 
-    def _forward(self, client: socket.socket, engine: socket.socket, asked: Asked | None,
+    def _forward(self, client: socket.socket, engine: socket.socket, asked: Asked,
                  answered: threading.Event) -> None:
         while not answered.is_set():
             if not select.select([client], [], [], 0.02)[0]:
@@ -541,8 +641,7 @@ class Relay:
                 return
             if not sent:
                 return
-            if asked is not None:
-                asked.after += sent
+            asked.after += sent
             try:
                 engine.sendall(sent)
             except OSError:

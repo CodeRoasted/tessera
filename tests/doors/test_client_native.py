@@ -1,10 +1,11 @@
-"""The native command and its engine when something is wrong between them (ADR-3.2.1, AC-605): a reply cut
+"""The native command and its engine when something is wrong between them (ADR-3.2.1.1, AC-605): a reply cut
 short, a peer that does not prove its key, an `engine.json` that is not one, an engine that is gone, dies, is silent or
 is of another build, a copied clone, and a system that refuses the program what it asks.
 
 One rule holds them all: the program prints only an answer its engine gave whole, and otherwise hands over before it
 has written a byte. So whatever goes wrong with the program's own request, the user reads what Python's command prints
-over the same clone with nothing wrong. In each test the fault meets the program's own connection alone (`Relay`), or
+over the same clone with nothing wrong; an engine that falls silent once it has the question is the one fault that
+the user is told of, after one answer bound. In each test the fault meets the program's own connection alone (`Relay`), or
 its own system calls alone (`support/failing.py`); a program that asked nothing itself proves nothing, and fails."""
 
 from __future__ import annotations
@@ -17,7 +18,6 @@ import socket
 import subprocess
 import sys
 import threading
-import time
 from collections import defaultdict
 from collections.abc import Callable
 from pathlib import Path
@@ -105,7 +105,6 @@ BROKEN: dict[str, Callable[[bytes], list[Told]]] = {
     "cut in the middle of its body": lambda answer: [_split(answer)[0] + _split(answer)[1][:len(_split(answer)[1]) // 2]],
     "cut before its last byte": lambda answer: [answer[:-1]],
     "reset before its last byte": lambda answer: [answer[:-1], None],
-    "silent before its last byte": lambda answer: [answer[:-1], BOUND_SECONDS + 5.0],
     "longer than its bytes": lambda answer: _header(b"Content-Length", _more(answer))(answer),
     "of a length no memory holds": _header(b"Content-Length", b"100000000000000000"),
     "of its length and 2 to the 64th": lambda answer: _header(b"Content-Length", b"%d" % (
@@ -150,6 +149,48 @@ def test_a_prompt_whose_reply_is_not_whole_is_read_again_by_python(bench, fault)
     assert relay.asked, f"a hint {fault}: the program did not ask its engine itself, so nothing was broken"
 
 
+SILENCES: dict[str, dict[str, Any]] = {
+    "after its go-ahead": {"ahead": lambda ahead: [ahead, 60.0]},
+    "after an interim answer": {"answer": lambda answer: [_after_interims(answer)[0], 60.0]},
+    "within its answer's head": {"answer": lambda answer: [answer[:40], 60.0]},
+    "before its answer's last byte": {"answer": lambda answer: [answer[:-1], 60.0]},
+}
+"""Where an engine that has given its go-ahead falls silent."""
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("silence", SILENCES)
+def test_an_engine_that_falls_silent_once_asked_is_waited_for_one_answer_bound(bench, silence):
+    """The user reads the loss after the one bound that `engine.json` names: the Python that says it asks nothing
+    again, or it would wait the bound a second time."""
+    bound = 6
+    said = []
+    for run in (bench.python, bench.native):
+        with Relay(bench, bound=bound, every=True, **SILENCES[silence]) as relay:
+            said.append(run(*QUESTION, started=relay.watch))
+    python, native = said
+    assert python.code == 2 and b"error[E-ENGINE-LOST]" in python.err, python
+    assert (native.code, native.out) == (2, b"") and b"error[E-ENGINE-LOST]" in native.err, native
+    assert native.err.splitlines()[-1] == python.err.splitlines()[-1], (native.err, python.err)
+    assert len(relay.asked) == 1, f"the program asked its engine {len(relay.asked)} times"
+    assert bound <= native.seconds < 2 * bound, f"the loss was told after {native.seconds:.1f} s for a bound of {bound}"
+
+
+def _slowly(answer: bytes) -> list[Told]:
+    """An interim answer every 2 s, longer in all than the answer bound of a test."""
+    interim = _after_interims(answer)[0]
+    return [interim, 2.0, interim, 2.0, interim, 2.0, answer]
+
+
+def test_an_engine_that_says_it_still_works_is_waited_for_past_the_answer_bound(bench):
+    """Each interim answer starts the wait again."""
+    expected = bench.python(*QUESTION)
+    with Relay(bench, answer=_slowly, bound=4) as relay:
+        ran = bench.native(*QUESTION, started=relay.watch)
+    assert_alike(ran, expected, "an engine that works for longer than its bound")
+    by_itself(ran, "an engine that works for longer than its bound")
+
+
 def _in_pieces(answer: bytes) -> list[Told]:
     return [answer[at:at + 1] for at in range(400)] + [answer[400:-3], answer[-3:-1], answer[-1:]]
 
@@ -183,8 +224,10 @@ UNPROVED: dict[str, Callable[[bytes], list[Told]]] = {
 @pytest.mark.parametrize("argv, stdin", [(QUESTION, None), (HOOK, EVENT)], ids=["find", "hook"])
 def test_a_peer_that_does_not_prove_the_key_is_sent_no_question_and_believed_in_nothing(bench, fault, argv, stdin):
     """The go-ahead proves the key before the question is sent: until then the peer is given the request's head, which
-    holds a proof, never the key, and no word of the question."""
-    options: dict[str, Any] = {"stdin": stdin, "env": UNHURRIED} if stdin is not None else {}
+    holds a proof, never the key, no word of the question and not the folder it is asked from."""
+    folder = bench.clone / "docs/secretfolder"
+    folder.mkdir()
+    options: dict[str, Any] = {"cwd": folder, **({"stdin": stdin, "env": UNHURRIED} if stdin is not None else {})}
     expected = bench.python(*argv, **options)
     with Relay(bench, ahead=UNPROVED[fault], bound=BOUND_SECONDS) as relay:
         key = relay.held["key"]
@@ -193,6 +236,7 @@ def test_a_peer_that_does_not_prove_the_key_is_sent_no_question_and_believed_in_
     assert relay.asked, f"a go-ahead {fault}: the program did not ask its engine itself"
     for asked in relay.asked:
         sent = asked.head + bytes(asked.after)
+        assert b"secretfolder" not in sent, f"a go-ahead {fault}: the peer was told the folder asked from: {sent!r}"
         assert not asked.after and SECRET not in sent, f"a go-ahead {fault}: the peer was sent {bytes(asked.after)!r}"
         assert key.encode() not in sent and bytes.fromhex(key) not in sent, f"the peer was sent the key: {sent!r}"
 
@@ -293,7 +337,7 @@ def test_an_engine_file_written_otherwise_names_the_same_engine(bench, name):
     ran = bench.both(*QUESTION, where=f"an engine.json {name}")
     write_endpoint(bench.runtime / "engine.json", json.dumps(held))
     assert_alike(ran, expected, f"an engine.json {name}")
-    by_itself(bench.native(*QUESTION), f"the engine's own file, after one {name}")
+    bench.served(*QUESTION, where=f"the engine's own file, after one {name}")
 
 
 @pytest.mark.parametrize("name", BAD_FILES)
@@ -316,7 +360,7 @@ def test_an_engine_file_that_proves_nothing_is_refused_as_python_refuses_it(benc
     # How many answers did not prove the key is a count of tries within a time: not compared.
     told = [one.err.split(b"; ")[0].splitlines()[0] for one in ran]
     assert told[0] == told[1] and b"E-ENGINE-UNREACHABLE" in told[0], (name, told)
-    by_itself(bench.both(*QUESTION), f"the engine's own file, after {name}")
+    bench.served(*QUESTION, where=f"the engine's own file, after {name}")
 
 
 PORTS = {"another program's port": 1, "port 0": 0, "a port past the last": 70_000, "a port below zero": -1,
@@ -332,7 +376,7 @@ def test_an_engine_file_whose_port_is_wrong_ends_the_command_as_python(bench, na
     last = [one.err.splitlines()[-1:] for one in ran]
     assert (ran[0].code, ran[0].out, last[0]) == (ran[1].code, ran[1].out, last[1]), (name, ran)
     assert ran[0].code != 0, (name, ran)
-    by_itself(bench.both(*QUESTION), f"the engine's own file, after {name}")
+    bench.served(*QUESTION, where=f"the engine's own file, after {name}")
 
 
 CLONE_IDS = {"no clone id": None, "an empty one": b"", "one line": b"0" * 32 + b"\n", "not hexadecimal": b"z" * 32 + b"\n1 1\n",
@@ -356,7 +400,7 @@ def test_a_clone_id_that_is_not_the_clones_is_drawn_again_by_python(bench, name)
         bench.warm()
     assert (said[1].code, said[1].out) == (said[0].code, said[0].out), (name, said)
     assert said[1].code != 0 or said[1].out == expected.out, (name, said)
-    by_itself(bench.both(*QUESTION), f"the clone's own id, after {name}")
+    bench.served(*QUESTION, where=f"the clone's own id, after {name}")
 
 
 @pytest.mark.parametrize("name", ["engine.json", "engine.lock", "clone-id"])
@@ -378,7 +422,7 @@ def test_a_directory_in_place_of_a_file_ends_the_command_as_python(bench, name):
     assert [line for line in native.err.splitlines() if line.startswith(b"tessr")] == [
         line for line in python.err.splitlines() if line.startswith(b"tessr")], said
     assert_alike(bench.python(*QUESTION), expected, f"the file {name} again")
-    by_itself(bench.both(*QUESTION), f"the file {name} again")
+    bench.served(*QUESTION, where=f"the file {name} again")
 
 
 # -- no engine, a dead one, a silent one ----------------------------------------------------------------------------
@@ -411,61 +455,53 @@ def test_an_engine_that_dies_during_its_answer_is_replaced(bench, argv, stdin):
         ran = bench.native(*argv, started=relay.watch, **options)
     assert relay.asked, "the program did not ask its engine itself, so the engine did not die under it"
     assert_alike(ran, expected, "an engine that died during its answer")
-    by_itself(bench.both(*argv, **options), "the engine started in its place")
+    if stdin is None:
+        by_itself(bench.both(*argv), "the engine started in its place")
+    else:
+        bench.hooked(stdin, "the engine started in its place")
 
 
-def test_an_engine_that_never_answers_ends_the_command_as_python(bench):
-    """At the bound its `engine.json` names, never later than twice it: the program does not wait for ever."""
-    said = []
-    for run in (bench.python, bench.native):
-        with Relay(bench, hold=True, bound=1) as relay:
-            began = time.monotonic()
-            said.append(run(*QUESTION, started=relay.watch, env=SHORT_WAITS))
-            assert time.monotonic() - began < WAIT_SECONDS
-    assert said[0].code == said[1].code != 0, said
-    assert_alike(said[1], said[0], "an engine that never answers")
-    assert relay.asked, "the program did not ask its engine itself"
+def _connected(bench: Bench, **options: Any) -> tuple[Ran, Ran, Relay]:
+    """`QUESTION` asked by Python, then by the program, of an engine that gives no go-ahead."""
+    with Relay(bench, hold=True, **options) as relay:
+        python = bench.python(*QUESTION)
+    with Relay(bench, hold=True, **options) as relay:
+        native = bench.native(*QUESTION, started=relay.watch)
+    return python, native, relay
 
 
 @pytest.mark.slow
-def test_a_hook_whose_engine_is_silent_says_so_within_its_deadline(bench):
-    """The hook's one second counts from its process's creation, whoever serves it: the line it prints is the late
-    engine's (`LATE`), not the slow start's that a Python started after the deadline prints. Python's own hook is run
-    first until it is in time, so a machine too loaded for either judges neither."""
-    for _ in range(10):
-        with Relay(bench, hold=True):
-            expected = bench.python(*HOOK, stdin=EVENT)
-        with Relay(bench, hold=True) as relay:
-            began = time.monotonic()
-            ran = bench.native(*HOOK, stdin=EVENT, started=relay.watch)
-            took = time.monotonic() - began
-        if b"did not answer" in expected.out and ran.said == expected.said and took < 1.5:
-            break
-    assert b"did not answer" in expected.out, f"Python's own hook was never in time: {expected}"
-    assert_alike(ran, expected, "a hook whose engine is silent")
-    assert took < 1.5, f"the hook took {took:.2f} s"
+def test_an_engine_that_gives_no_go_ahead_ends_the_command_as_python_2_s_later_at_most(bench):
+    """Python waits its answer bound, 8 s here. The program looks for 2 s and hands over: a program that waited the
+    bound itself would end the command after 16 s."""
+    python, native, relay = _connected(bench, bound=8)
+    assert python.code == 2 and b"error[E-ENGINE-LOST]" in python.err, python
+    assert_alike(native, python, "an engine that gives no go-ahead")
     assert relay.asked, "the program did not ask its engine itself"
+    late = native.seconds - python.seconds
+    assert late < 2 + 2, f"{late:.1f} s later than Python, a loaded machine's 2 s for its start included"
 
 
-@pytest.mark.parametrize("argv, stdin, code", [(QUESTION, None, -signal.SIGINT), (HOOK, EVENT, 0)], ids=["find", "hook"])
-def test_an_interrupt_ends_the_command_with_pythons_exit_and_no_byte_of_an_answer(bench, tmp_path, argv, stdin, code):
-    """Ctrl-C while the engine works: `find` ends by the signal, as a shell reads it; the hook, which never blocks a
-    prompt, exits 0 and prints nothing."""
+@pytest.mark.parametrize("silent", [{"hold": True}, {"ahead": lambda ahead: [ahead, 30.0], "every": True}],
+                         ids=["before the go-ahead", "after it"])
+@pytest.mark.parametrize("argv, stdin, code", [(QUESTION, None, -signal.SIGINT), (("brief", "DEC-1"), None, -signal.SIGINT),
+                                               (HOOK, EVENT, 0)], ids=["find", "brief", "hook"])
+def test_an_interrupt_ends_the_command_by_the_signal_and_prints_nothing(bench, tmp_path, argv, stdin, code, silent):
+    """Ctrl-C while the engine works: `find` ends by the signal, as a shell reads it, and nothing is printed; the hook,
+    which never blocks a prompt, exits 0 and prints nothing."""
     (tmp_path / "event.json").write_bytes(stdin or b"")
     before = ("sh", "-c", f'exec env --default-signal=INT "$@" < "{tmp_path}/event.json"', "sh")
     for run in (bench.python, bench.native):
-        with Relay(bench, hold=True) as relay:
+        with Relay(bench, **silent) as relay:
             def interrupt(process: subprocess.Popen) -> None:
                 relay.watch(process)
-                assert relay.arrived.wait(WAIT_SECONDS), "no request reached the engine"
+                assert relay.silent.wait(WAIT_SECONDS), "no request reached the engine"
                 process.send_signal(signal.SIGINT)
 
             ran = run(*argv, started=interrupt, before=before, env=UNHURRIED)
-        assert (ran.code, ran.out) == (code, b""), ran
-        if stdin is not None:
-            assert ran.err == b"", ran
+        assert ran.said == (code, b"", b""), ran
     assert relay.asked, "the program did not ask its engine itself, so it was not interrupted there"
-    by_itself(bench.both(*QUESTION), "a question after the interrupt")
+    bench.served(*QUESTION, where="a question after the interrupt")
 
 
 # -- another build, another clone -------------------------------------------------------------------------------------
@@ -498,8 +534,8 @@ def test_a_program_of_another_build_in_this_install_never_asks_that_builds_engin
     bench.stopped()  # it is of the mixed package's build too, and would serve it, from an install that is whole
     expected = here.python("brief", "DEC-1")
     assert_alike(here.native("brief", "DEC-1"), expected, "its own build's engine serving")
-    status = json.loads(here.python("system", "engine", "status", "--json").out)["in_python"]
-    theirs.python("brief", "DEC-1")
+    status = json.loads(here.native("system", "engine", "status", "--json").out)["in_python"]
+    theirs.named()
     assert_alike(here.native("brief", "DEC-1"), expected, "the program's build serving, not the package's")
     assert status.get("command") == "built for another tessr", f"the status names the command: {status.get('command')}"
 
@@ -516,7 +552,25 @@ def test_a_package_changed_on_disk_answers_with_its_new_text(world, bench, tmp_p
     assert_alike(ran, own.python("brief", "DEC-1"), "a package changed on disk")
     write_lf(cli, text)
     assert_alike(own.native("brief", "DEC-1"), before, "the package as it was")
-    by_itself(own.native("brief", "DEC-1"), "the package as it was, its engine serving")
+    own.served("brief", "DEC-1", where="the package as it was, its engine serving")
+
+
+@pytest.mark.parametrize("argv, stdin", [(QUESTION, None), (HOOK, EVENT)], ids=["find", "hook"])
+def test_a_served_read_opens_no_file_of_the_package(bench, tmp_path, argv, stdin):
+    """What the program names in its calls: the engine proves its package, so the program needs no file of it."""
+    record = tmp_path / "calls.json"
+    options: dict[str, Any] = {"stdin": stdin, "env": UNHURRIED} if stdin is not None else {}
+    for _ in range(10):  # the hook hands over an answer that takes a loaded machine 600 ms
+        ran = bench.run([sys.executable, "-I", failing.__file__, str(record), "-1", "0", bench.installed.program], argv,
+                        **options)
+        if not ran.pythons:
+            break
+    by_itself(ran, "a read whose calls are recorded")
+    paths = json.loads(record.read_bytes())["paths"]
+    assert any(path.endswith("engine.json") for path in paths), f"the record misses the engine's file: {paths}"
+    package = bench.installed.package
+    named = [path for path in paths if "site-packages" in path or path.startswith(str(package))]
+    assert not named, f"the program named {named}"
 
 
 def test_a_copied_clone_is_answered_by_an_engine_of_its_own(world, bench):
@@ -563,6 +617,7 @@ def test_a_brief_that_fetches_answers_as_python_and_fetches_once(world, installe
     said = []
     for clone, command in zip(clones, (Bench.python, Bench.native)):
         bench = Bench(world, installed, clone)
+        bench.stopped()  # the engine that converged the clone is of the tree under test, another install
         with remote.count() as fetched:
             said.append(command(bench, "brief", "DEC-3"))
         assert fetched == [1], (clone.name, fetched, said[-1])
@@ -579,8 +634,8 @@ REFUSALS = {0: errno.EIO, 1: errno.EIO, 2: errno.EMFILE, 9: errno.ENOMEM, 10: er
             319: errno.EMFILE}
 """The error each call is refused with, by its number on x86-64: the one a full process or a broken peer brings. Any
 other call is refused `ENOMEM`."""
-NEVER_REFUSED = {3, 11, 15, 59, 60, 231, 322}
-"""`close`, `munmap`, a handler's return, the exits, whose refusal the system never gives a sound program; and `exec`,
+NEVER_REFUSED = {3, 11, 15, 59, 60, 201, 228, 231, 322}
+"""`close`, `munmap`, a handler's return, the exits and the clocks, whose refusal the system never gives a sound program; and `exec`,
 whose refusal leaves no Python to hand over to."""
 WRITES = {1, 20}
 
@@ -607,9 +662,12 @@ def test_a_call_the_system_refuses_changes_no_byte_of_the_answer(bench, tmp_path
     def run(index: int, error: int) -> tuple[Ran, list[int]]:
         ran = bench.run([sys.executable, "-I", failing.__file__, str(record), str(index), str(error),
                          bench.installed.program], argv, **options)
-        return ran, json.loads(record.read_bytes())
+        return ran, json.loads(record.read_bytes())["calls"]
 
-    whole, calls = run(-1, 0)
+    for _ in range(10):  # the hook hands over an answer that takes a loaded machine 600 ms
+        whole, calls = run(-1, 0)
+        if not whole.pythons:
+            break
     assert_alike(whole, expected, "with nothing refused")
     assert not whole.pythons, (
         f"the program made {len(calls)} calls and handed over with nothing refused")

@@ -244,8 +244,8 @@ def test_ac269_json_prints_the_engines_answer(world, clone):
     assert (answer.code, answer.err) == (0, ""), (answer.code, answer.err)
     body = answer.json()
     assert answer.out == compact(body), f"one line of compact JSON, keys sorted: {answer.out!r}"
-    fields = {"engine", "worktree", "log", "pid", "pid_space", "api", "build", "started", "up_seconds", "idle_seconds",
-              "kept", "in_python"}
+    fields = {"engine", "worktree", "log", "pid", "pid_space", "api", "build", "package", "started", "up_seconds",
+              "idle_seconds", "kept", "in_python"}
     assert fields <= set(body), sorted(fields - set(body))
     log = (git_dir(world, clone) / "tessera/engine.log").resolve().as_posix()
     assert {key: body[key] for key in ("engine", "worktree", "log", "pid", "api", "idle_seconds")} == {
@@ -254,6 +254,7 @@ def test_ac269_json_prints_the_engines_answer(world, clone):
     assert re.fullmatch(r"[0-9a-f]{64}", body["build"]) and body["build"] == engine_json(world, clone)["build"] \
         == build_of(world, {}), body["build"]
     assert re.fullmatch(STAMP, body["started"]), body["started"]
+    assert body["package"] == (SRC / "tessr").resolve().as_posix(), body["package"]
     assert body["kept"] == {"proof": None, "why": None}, body["kept"]
     assert text.out.endswith(f"\n  native    {native_text(body['in_python'])}\n"), (text.out, body["in_python"])
     assert isinstance(body["up_seconds"], int) and body["up_seconds"] >= 0, body["up_seconds"]
