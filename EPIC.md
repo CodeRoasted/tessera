@@ -16,10 +16,28 @@ Status: running
 | 2. Three repairs of what falsifies | the plan's names and the files that are not UTF-8 have landed (#394). The foreign sections are repaired by `heph/foreign-moves` and judged outside this epic: nothing more to do here | | |
 | 3. A granted draft survives a full disk | contract accepted (`a5d72a5a`); red tests of the five criteria committed; the builder starts next, on top of the helper of `heph/whole-writes` (not pushed yet) | `epic/numbers--full-disk-tests` | `966066b0` |
 | 4. Sync: 2, 19, 20 | built; merging main (#394 touches the same lines), then its wide run, then a judge | `epic/numbers--sync-landing` | |
-| 5. Who starts a numbering: the judge's tools | harness and model being prepared from the contract at `b6fd2223` | `epic/numbers--trust-search`, `epic/numbers--trust-model` | |
+| 5. Who starts a numbering: the judge's tools | **the search is ready** (`python trials/uniqueness/run.py --src <worktree>/src`; faults to plant in `FAULTS.md`); on main it breaks all six rules. The model is still running its configurations. The verdict waits for `ready for a judge` on `heph/ledger-trust` | `epic/numbers--trust-search`, `epic/numbers--trust-model` | `23308bdd` |
 | 6. The rest of the audits, and group A of the questions | contract accepted (`4c8cb549`); 110 tests (58 red before the code); all items have code, the renamed default branch included (`c3b1df26`); the builder verifies, then a judge. Built on piece 1, lands after it | `epic/numbers--audits-build` | |
 | 7. The guide and the refusals say the same as the code | after 1 to 6 | | |
 | 8. Search further | after 5 | | |
+
+## For the ledger contract, before its judge starts
+
+Found while the judge's search was built from `contract/ledger-trust-2` at `5349298e`, without reading its code. "Seen": reproduced with the real `tessr` of main; the others are read in the text. **The first five can give a number, or a draft, twice.** Please settle them, or state them as limits.
+
+1. "A Ledger that waits is published with no question: it got its word when it started." Nothing says that a published Ledger stops waiting. Seen: a clone that published from Local mode publishes its old head again after a deletion, and DEC-2 is given twice. Proposal: one whose ref the remote ever held needs the word that puts it back.
+2. "the title or the place its number was given under is that draft's … now or in an earlier state". Two drafts under one id, both first titled `Decision`, then retitled apart: the second takes the first one's number. The limits name only a shared title.
+3. "at or below the greatest of them and above the counter". Below the counter nothing guards an adoption. Seen: after `reset --floor 3`, a file written by hand as DEC-2 takes a DEC-2 already given.
+4. "The head put back is the newest this clone holds, its mark or the head its view of the remote stood at". Undefined when the two are on different histories: either choice drops grants.
+5. "A `map` line whose number C states in another document is no draft's". A draft validated, retitled and landed, then validated late from its old branch, may read as another document and get a second number.
+6. "the greatest is the one to put back": two clones can print the same last number while one lacks a later retirement, or an adoption in a gap.
+7. "Each new row's place is compared": moves and relinks are not new rows. Seen: a file moved onto a path held by NOT-2 reads as NOT-2, with nothing recorded.
+8. `E-DRAFT-FINDINGS`, `next: tessr check`: the validation judges the remote's Ledgers and the check a stale view. Seen: 2 findings against 0, for ever. `tessr system fetch && tessr check` leads out.
+9. "`git merge --ff-only origin/main && ` … where the checkout is behind" fails on a branch with a commit of its own.
+10. "A clone that saw a lost grant refuses": not one restored from a backup, nor after `--rebuild-marks`. The list of double grants omits both.
+11. "A mint that would write that path … is refused `E-ALLOC-LANDED`": the claim it prints has nothing to adopt, the file being bound already.
+
+Also seen on main: DEC-3 granted, the remote rewound to counter 2, a purge (its floor at 3), the purged Ledger pushed back as ADR-34.2.6 allows, then `tessr mint dec` gives DEC-3 again, exit 0; the same with a clear. "A grant counts from the greatest counter on record" must close both.
 
 ## Ready
 
@@ -61,7 +79,6 @@ Answered 2026-12-23 (`owner/answers`): a registry's key is never taken by a regi
 
 ## Notes for the other epics
 
-- **The ledger contract:** the undo by hand of ADR-34.2.6 (a purged Ledger pushed back beside its floor) gives a number twice on today's code. "A grant counts from the greatest counter on record" closes it: its judge must try exactly this.
 
 - Not ours (owner's answers): the ways for a number to change document found by `epic/adoption`; foreign sections.
 
