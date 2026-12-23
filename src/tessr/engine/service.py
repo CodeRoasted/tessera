@@ -5300,7 +5300,8 @@ class Service:
         hold; it writes nothing and grants nothing, so another clone may take that number first. A registry with no
         Ledger is read as the convergence the mint runs first would create it. With `--also` (RUL-193.4), each title
         is refused as the batch's mint refuses it, the first refusal refusing the plan, and each `--also` title's id,
-        path and bytes, at the numbers after the first, are listed under `also`, in order."""
+        path and bytes, at the numbers after the first, are listed under `also`, in order. In a tree that drafts, whose mint
+        gives no number, no number that landed and no place an Entry holds refuses it (AC-draft-65e3d9-2)."""
         misnamed = _misnamed(state, request)
         if misnamed is not None:
             raise misnamed
@@ -5330,7 +5331,8 @@ class Service:
             if head is None:
                 self._planned_start(state, [reg.key])
                 head = self._simulated_initial(state, reg)
-            above = allocator.next_landed(reg.key, head)
+            drafting = self._drafts_every_act(state)
+            above = None if drafting else allocator.next_landed(reg.key, head)
             if above is not None:
                 raise above
             numbering = self._other_numbering(state, reg, head, request.command(reg.key))
@@ -5346,7 +5348,7 @@ class Service:
             rows = [ledger.Row(number, ledger.ACTIVE, render(number, unit.title, day)[0] if reg.is_file
                                else reg.locator(reg.entry_path(number, unit.title)), "")
                     for number, unit in zip(allocator.numbers(reg, head), units)]
-            occupied = allocator.taken_refusal(head, rows, partial(mint_taken, reg))
+            occupied = None if drafting else allocator.taken_refusal(head, rows, partial(mint_taken, reg))
             if occupied is not None:
                 raise occupied
             for number, unit in zip(allocator.numbers(reg, head), units):
@@ -5358,7 +5360,7 @@ class Service:
                                 "bytes": data.decode("utf-8", "surrogateescape")})
             return {"plan": True, **planned[0], **({"also": planned[1:]} if request.also else {}), "fetch": fetch,
                     "configuration": self._configuration(state),
-                    **({"drafting": True} if self._drafts_every_act(state) else {}), **ledger.floor_notices(floors)}
+                    **({"drafting": True} if drafting else {}), **ledger.floor_notices(floors)}
 
     def declare(self, request: MintRequest, plan_only: bool) -> dict[str, Any] | TesseraError:
         """`tessr mint <global> "<name>" [--alias <name>]… [--in <file>] [--plan]`: refuse every name the
@@ -7731,8 +7733,8 @@ class Service:
             if plan_only:
                 floor = floors[registry.prefix].counter if registry.prefix in floors else None
                 rows = plan.assign(heads[key], allocator.counter(registry, heads[key]), floor)
-                refused = allocator.landed_refusal(key, heads[key], Given({row.number: row.locator for row in rows},
-                                                                          plan.claimed))
+                refused = None if self._drafting() is not None else allocator.landed_refusal(
+                    key, heads[key], Given({row.number: row.locator for row in rows}, plan.claimed))
                 if refused is not None:
                     raise refused
                 ledger_at, counter_at = heads[key].commit or None, allocator.counter(registry, heads[key])
