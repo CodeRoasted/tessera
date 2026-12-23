@@ -339,7 +339,11 @@ def read_tree(git: Git, index: DerivedIndex, registry: Registry | None, key: str
     mine = theirs if own else own_registries(git, tree).get(key)
     horizon = judged.horizon if judged is not None else None
     found = landings(git, index, key, head.landed, coordinate, horizon).against(git, head, floor)
-    declared = [item for item in dict.fromkeys((registry, mine, theirs)) if item is not None and not item.is_file]
+    shapes: dict[Any, Registry] = {}
+    for item in (registry, mine, theirs):
+        if item is not None and not item.is_file:
+            shapes.setdefault(_shape(item), item)  # one declaration read twice makes the same candidates
+    declared = list(shapes.values())
     given = any(_given(item) for item in (registry, mine, theirs) if item is not None)
     reading = Reading(key, judged, head, coordinate, own, given, found, floor=floor)
     held = {path for item in declared for path in tree.files(item.path)}
