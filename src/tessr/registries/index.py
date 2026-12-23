@@ -553,7 +553,7 @@ class DerivedIndex:
 
     def row_history_key(self, commit: str, path: str, registry, cut: str) -> dict[str, Any]:
         """The key of the `row-history` record of `commit`'s first-parent history of the file at `path`."""
-        return {**self._rows_key(registry), "commit": commit, "path": path, "view": cut}
+        return {**self._rows_key(registry), "commit": commit, "path": path, "cut": cut}
 
     def row_history(self, commit: str, path: str, registry, cut: str) -> list[str] | None:
         """Every row key the file at `path` held on the first-parent history of `commit`, `commit` itself included,

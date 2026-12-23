@@ -634,13 +634,6 @@ def _git_failed(args: tuple[str, ...], done: Completed) -> TesseraError:
                 "run the command by hand in this clone to see why git refuses it")
 
 
-class _Shared:
-    """What every `Git` of one repository shares: where it lies, asked of git once."""
-
-    def __init__(self) -> None:
-        self.store: objectview.Store | None = None
-
-
 class Git:
     """A git repository, driven through the git executable. A command that answers about objects runs in the
     repository's object view (`COMMANDS`, `view`), every other in the clone. The index git reads is the clone's own unless
@@ -649,7 +642,7 @@ class Git:
     hook that may have started it."""
 
     def __init__(self, worktree: Path, options: tuple[str, ...] = (), index_file: str | None = None,
-                 extra_env: dict[str, str] | None = None, shared: _Shared | None = None, beside_view: bool = False):
+                 extra_env: dict[str, str] | None = None, places: tuple | None = None, beside_view: bool = False):
         self.worktree = worktree
         self.options = options
         self.index_file = index_file
@@ -661,7 +654,8 @@ class Git:
             env[INDEX_FILE_ENV] = index_file
         env.update(self.extra_env)
         self._env = env
-        self._shared = shared if shared is not None else _Shared()
+        self._places = places
+        """Where this repository and its objects lie, the fields of an `objectview.Store`, once git was asked."""
         self._beside_view = beside_view
         self._key = str(worktree)
 
@@ -669,16 +663,14 @@ class Git:
     def bare(path: Path, object_format: str | None = None) -> "Git":
         """The bare repository at `path`, its own git directory named, whatever the environment says. Given its
         `object_format`, no git is asked where it lies."""
-        shared = _Shared()
-        if object_format is not None:
-            shared.store = objectview.Store(path, path / "objects", path / objectview.SHALLOW,
-                                            path / objectview.GRAFTS, object_format)
-        return Git(path, extra_env={"GIT_DIR": str(path)}, shared=shared)
+        places = None if object_format is None else (path, path / "objects", path / objectview.SHALLOW,
+                                                     path / objectview.GRAFTS, object_format)
+        return Git(path, extra_env={"GIT_DIR": str(path)}, places=places)
 
     def _derived(self, **changed: Any) -> "Git":
         """The same repository, run otherwise."""
         given = {"options": self.options, "index_file": self.index_file, "extra_env": self.extra_env,
-                 "shared": self._shared, "beside_view": self._beside_view, **changed}
+                 "places": self._places, "beside_view": self._beside_view, **changed}
         return Git(self.worktree, **given)
 
     def history(self) -> "Git":
@@ -692,17 +684,17 @@ class Git:
 
     def store(self) -> objectview.Store:
         """Where this repository and its objects lie, asked of git once: neither moves under its engine."""
-        found = self._shared.store
-        if found is None:
+        places = self._places
+        if places is None:
             names = ("objects", objectview.SHALLOW, objectview.GRAFTS)
             answer = self.check("rev-parse", "--show-object-format", *(arg for name in names for arg in ("--git-path", name)),
                                 "--absolute-git-dir").text.removesuffix("\n")
             object_format, objects, shallow, grafts, git_dir = answer.split("\n", 4)
             root = Path(os.path.abspath(self.worktree))
-            found = objectview.Store(Path(git_dir), root / objects, root / shallow, root / grafts, object_format)
+            places = (Path(git_dir), root / objects, root / shallow, root / grafts, object_format)
             if not failed():
-                self._shared.store = found
-        return found
+                self._places = places
+        return objectview.Store(*places)
 
     def view(self) -> objectview.View:
         """The object view this repository's objects are read through, one per request (`remembered`), chosen again

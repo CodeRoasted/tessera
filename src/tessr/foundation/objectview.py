@@ -51,10 +51,6 @@ class View(NamedTuple):
     grafts: bytes | None
 
 
-_WRITTEN: set[Path] = set()
-"""The views this process wrote, or found equal to what it would have written."""
-_MAKING = threading.Lock()
-
 
 def _files(object_format: str, shallow: bytes | None, grafts: bytes | None) -> dict[str, bytes]:
     """Every file of a view, by its path in it."""
@@ -77,24 +73,9 @@ def _cut(path: Path) -> bytes | None:
     return read_bytes(path) if path.is_file() else None
 
 
-def _holds(path: Path, files: dict[str, bytes]) -> bool:
-    """Whether `path` is a view of exactly `files`, with `refs/` empty and no link in it."""
-    held, folders = set(), set()
-    for directory, below, names in os.walk(path):
-        for name, found in [*((name, folders) for name in below), *((name, held) for name in names)]:
-            item = Path(directory) / name
-            if item.is_symlink():
-                return False
-            found.add(item.relative_to(path).as_posix())
-    return (not path.is_symlink() and held == set(files) and "refs" in folders
-            and all(read_bytes(path / name) == data for name, data in files.items()))
-
-
 def _write(path: Path, files: dict[str, bytes]) -> None:
-    """The view written beside `path`, then renamed into place; one another process put there meanwhile is kept."""
+    """The view written beside `path`, then renamed into place; one written there meanwhile is kept."""
     made = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}")
-    if made.exists():
-        remove_tree(made)
     for directory in (made, made / "refs"):
         directory.mkdir()
     for name, data in files.items():
@@ -104,46 +85,37 @@ def _write(path: Path, files: dict[str, bytes]) -> None:
         rename(made, path)
     except OSError:
         remove_tree(made)
-        if not _holds(path, files):
+        if not path.is_dir():
             raise
 
 
 def current(store: Store) -> View:
-    """The view of `store` as its repository's `shallow` and `info/grafts` stand, written at its first use in this
-    process, which trusts none it finds: one that is not exactly what it would write is replaced."""
+    """The view of `store` as its repository's `shallow` and `info/grafts` stand, written at its first use. The engine
+    deletes at its start every view it finds (`clear`), so one that is there is its own."""
     shallow, grafts = _cut(store.shallow), _cut(store.grafts)
     files = _files(store.object_format, shallow, grafts)
     digest = _digest(files)
     folder = store.git_dir.joinpath(*FOLDER)
     view = View(folder / digest, digest, shallow, grafts)
-    if view.path in _WRITTEN and view.path.is_dir():
+    if view.path.is_dir():
         return view
-    with _MAKING:
-        if not _holds(view.path, files):
-            try:
-                for parent in (folder.parent, folder):
-                    parent.mkdir(exist_ok=True)
-            except FileNotFoundError as exc:
-                raise fail("E-GIT", str(store.git_dir), "the git directory of this repository is gone",
-                           "a git directory", "nothing", "run the command inside the clone, where it is now") from exc
-            if view.path.is_symlink() or view.path.is_file():
-                remove(view.path)
-            elif view.path.is_dir():
-                remove_tree(view.path)
-            _write(view.path, files)
-        _WRITTEN.add(view.path)
+    try:
+        for parent in (folder.parent, folder):
+            parent.mkdir(exist_ok=True)
+    except FileNotFoundError as exc:
+        raise fail("E-GIT", str(store.git_dir), "the git directory of this repository is gone",
+                   "a git directory", "nothing", "run the command inside the clone, where it is now") from exc
+    _write(view.path, files)
     return view
 
 
 def clear(git_dir: Path) -> None:
     """Delete every view of the repository at `git_dir`, for the engine at its start, which holds the clone's lock."""
     folder = git_dir.joinpath(*FOLDER)
-    with _MAKING:
-        _WRITTEN.difference_update([path for path in _WRITTEN if path.parent == folder])
-        if folder.is_symlink() or folder.is_file():
-            remove(folder)
-        elif folder.is_dir():
-            remove_tree(folder)
+    if folder.is_symlink() or folder.is_file():
+        remove(folder)
+    elif folder.is_dir():
+        remove_tree(folder)
 
 
 def environment(inherited: Mapping[str, str], view: View, objects: str) -> dict[str, str]:
