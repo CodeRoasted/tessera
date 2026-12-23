@@ -62,7 +62,7 @@ from ..foundation import objectview
 from ..foundation.gitio import Git, Memo, failed
 from ..foundation import denied, trust
 from ..foundation.opened import is_root, make_folder, reach, refuse_linked
-from ..foundation.runtime import Runtime, Unwritten, leads_to_file, remove, remove_folder, said, write_atomic
+from ..foundation.runtime import Runtime, Unwritten, leads_to_file, read_bytes, remove, remove_folder, said, write_atomic
 from ..foundation.runtime import rewrite as rewrite_file
 from ..foundation.runtime import write_new as _write_new
 from ..foundation.slug import DEFAULT_POLICY, casefold
@@ -6641,7 +6641,7 @@ class Service:
         for source, target in edits.targets.items():
             full = self.worktree / source
             try:
-                created = _write_new(self.worktree / target, rewrite(full.read_bytes(), edits.edits.get(source, [])))
+                created = _write_new(self.worktree / target, rewrite(read_bytes(full), edits.edits.get(source, [])))
                 if created:
                     remove(full)
             except OSError as exc:

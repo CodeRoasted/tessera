@@ -19,7 +19,7 @@ from ..documents.markdown import line_texts
 from ..foundation.environment import Remembered
 from ..foundation.errors import fail
 from ..foundation.gitio import Git, Memo, failed
-from ..foundation.runtime import leads_to_file
+from ..foundation.runtime import leads_to_file, read_bytes
 
 if TYPE_CHECKING:
     from ..config.config import Registry
@@ -467,7 +467,7 @@ class WorktreeTree(Tree):
         the disk once per tree, for what it judges and what it shows alike; None when `shown` found no regular file."""
         if path in self._shown:
             return self._shown[path]
-        return self._shown.setdefault(path, (Path(self.git.worktree) / path).read_bytes())
+        return self._shown.setdefault(path, read_bytes(Path(self.git.worktree) / path))
 
     def followed(self, path: str) -> bytes | None:
         """The bytes opening `path` reads, a symbolic link followed, or the editor buffer overlaying that file; None
