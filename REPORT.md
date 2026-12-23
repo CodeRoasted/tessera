@@ -1,70 +1,58 @@
 # Red tests for the prompt hint that says less
 
-Branch `claude/hint-contract-red-tests-jgcf3d`, from `contract/hint-less-noise-2` at `3a3fa8d`, the author's text
-corrections included. It changes tests and this file only: no product code, no document, no registry.
+Branch `claude/hint-contract-red-tests-jgcf3d`, with `contract/hint-less-noise-2` merged at `fd9ecde`, which answers the
+six questions of this report's first version. My own commits change tests and this file only: no product code, no
+document, no registry.
 
-**Every clause that can be tested without a real Claude Code session has a test.** On the branch, 105 tests fail because
-the behaviour is not built, and 307 pass. Against a throwaway prototype all of them pass but one: the comparison with the
-native hint, which needs the native build.
+**Every clause that can be tested without a real Claude Code session has a test.** On the branch, 112 tests fail because
+the behaviour is not built, and 306 pass. Against a throwaway prototype all of them pass but one: the comparison with the
+native hint, which needs the native build. The repository's own gates pass.
 
-## Needs a decision
+## One question for the owner
 
-1. **The tests bind to criteria the repository does not let a test name yet.** RUL-213, in `docs/rulings.md`
-   ("While a criterion is marked decided, not built, no test states it") and
-   `tests/system/test_criteria_coverage.py::test_no_criterion_marked_not_built_has_a_test` refuse the `# refs:` lines you
-   asked for. I followed your instruction, so that gate is red for AC-605 and the four draft criteria until the builder
-   removes the marks.
-2. **AC-333 cites a decision record, which another gate refuses.** `docs/acceptance-criteria.md:7775` cites ADR-22.2.7,
-   and `tests/system/test_dogfood.py::test_ac88_criteria_live_in_their_entries_and_are_cited` fails on it. The fault is in
-   the contract, not in a test, so I left it.
+**When does the native hint's test turn green?** AC-605 keeps its mark, "Decided, not built: the native parts", so its test
+stays red after the hint is built, until the native build lands. I recommend that `tests/citations/test_hints_native.py`
+leave the hint's change and land with the native build. I left the file in place.
 
-## Questions on the contract
+## Decided
 
-I chose none of these. Each line says what the tests do meanwhile.
-
-1. **`DEC-90` in the trial (draft 6).** The criterion wants one item from a brief naming `DEC-<k>` and `DEC-90` over
-   `DEC-1` to `DEC-64`. `DEC-90` has near items there (`DEC-60`, `DEC-50`…), and ADR-22.2.6 counts a near item as a
-   pointer. The tests use `DEC-900`, which has none.
-2. **How are "two words that are not common" counted when a title repeats a word?** Once, or each time? The two
-   generated comparisons accept both.
-3. **An id in another case.** AC-334 (`adr-2`) and AC-599 (`dec-` and 20 000 digits) still name such an id when it does not
-   resolve, while the new rule is silent on a prefix nothing declares. The tests keep both, so a prefix declared in another
-   case counts as declared. Is `rul-3` or `RUL-003` looked up in the scopes? No test says.
-4. **The title of a scope's document over an import.** The clone now gives `pub::RUL-3` its title. AC-334 wants the import
-   to answer "as the clone does", and no text says whether the file holds that title. The test sets the title aside.
-5. **The notice for `RUL-90`** when only a scope declares its prefix: does the user's line name it, as it names a span of a
-   declared prefix? No test says.
-6. **The form of `given`** in `POST /v1/hint`. The test accepts a list of lines or one text, with or without `- `.
+- **`# refs:` lines.** Kept for the four drafted criteria, whose marks the contract has removed. Taken off the AC-605
+  test alone, since RUL-213 lets no test state a marked criterion. The build that removes the mark adds the line.
+- **The six questions.** The contract answers them, and the tests now hold each answer:
+  1. The trial's briefs name `DEC-900`, as the tests did.
+  2. A word that a title repeats counts once. The two generated comparisons accept that reading alone.
+  3. A prefix is declared in its own case: `dec-0777` and `adr-2` get no item, and `rul-3` prints nothing. `RUL-003` and
+     `pub::RUL-003` print what `RUL-3` prints, under both cite policies.
+  4. Over an import, a foreign Address has no title.
+  5. The notice names `RUL-90` and `pub::RUL-90`.
+  6. `given` is a list of item lines, `- ` included, each once, and is left out when there is none.
 
 ## Verified
 
+The 18 test files this branch adds or changes, in parts run side by side:
+
 ```
-$ pytest -n 4 <the 18 test files this branch adds or changes>                on the branch, at the end
-105 failed, 307 passed in 235.01s (0:03:55)
+on the branch       24 failed, 226 passed in 257.30s
+                    88 failed, 80 passed in 216.27s
 
-$ pytest -n 4 <the same files but test_mcp.py>                               on the prototype
-1 failed, 316 passed in 174.39s (0:02:54)
-FAILED tests/citations/test_hints_native.py::test_the_native_hint_answers_500_prompts_as_the_python_one
-E   AssertionError: the hint runs in Python: there is no native part to compare
+on the prototype    87 passed in 73.45s
+                    334 passed in 262.41s
+                    2 failed, 36 passed in 36.30s
+  test_hints_native.py    E  AssertionError: the hint runs in Python: there is no native part to compare
+  test_hint_messages.py   a race in the test itself, corrected: its 5 cases then passed in 3 runs side by side
 
-$ pytest tests/doors/test_mcp.py -k "hint or text_of_400000 or ac321"        on the prototype
-11 passed in 42.81s
-
-$ ruff check src tests tools ci
-All checks passed!
+ruff check src tests tools ci                      All checks passed!
+test_layout.py and test_criteria_coverage.py       82 passed
+test_dogfood.py -k criteria_live                   1 passed
+tessr check                                        0 findings, exit 0
 ```
 
-After the prototype's long run I changed three files: `test_hints_sections.py`, `test_hints_scopes.py` and
-`test_hint_given.py`. I ran them again on it: 2 passed, then 35 passed. The last commit changes how one string of
-`test_hints_native.py` is written, after the 105 were counted.
+The last two ran on the pushed branch in a throwaway full clone that cannot push, because this session's clone is shallow.
+The prototype's parts hold a few more import tests than the branch's.
 
-`tessr check` refuses this session's shallow clone, so I ran it on the pushed branch in a throwaway full clone that cannot
-push: `✓ 0 findings`, exit 0. `tests/system/test_layout.py` passes, and `tests/system/test_criteria_coverage.py` has the
-one failure of decision 1.
-
-Failures by file: `test_hint_given` 23, `test_hint_messages` 20, `test_hints_long_prompt` 12, `test_hints_common_words` 10,
-`test_hints_scopes` 8, `test_hint_subagent` 7, `test_hints` 5, `test_hints_unresolved` 4, `test_kbservice_hint` 4,
-`test_kbservice_import` 3, `test_hints_anchor` 2, `test_hints_any_prompt` 2, `test_kbservice_equality` 2, and one each in
+Failures by file: `test_hint_given` 23, `test_hint_messages` 20, `test_hints_long_prompt` 12, `test_hints_common_words` 11,
+`test_hints_scopes` 11, `test_hint_subagent` 7, `test_hints` 5, `test_hints_unresolved` 4, `test_kbservice_hint` 4,
+`test_kbservice_import` 4, `test_hints_any_prompt` 4, `test_hints_anchor` 2, `test_kbservice_equality` 2, and one each in
 `test_hints_native`, `test_hints_sections` and `test_mcp`. Some of the errors:
 
 ```
@@ -91,8 +79,10 @@ test_hint_subagent.py      assert {1: [], 2: []...], 4: [], ...} == {1: ['- DEC-
 | draft 4, privacy | `test_the_request_holds_the_item_lines…` | the request holds no `given` |
 | draft 5, other tools' ids | `test_hints_scopes.py`: `…id_of_another_tool…` (with and without a scope) | each id is named unresolved |
 | draft 5, none, one, two scopes | `…one_scope_holds…`, `…no_scope_holds…`, `…second_scope…`, `…two_scopes_hold…`, `…one_letter_away…` | `RUL-3` gives `PRUL-3` or `no registry here has the prefix RUL` |
+| draft 5, leading zeros, another case | `…leading_zeros…` (2 policies), `…another_case…` | `RUL-003` finds nothing; `rul-3` gives `PRUL-3` |
+| AC-599, a prefix's own case | `test_hints_any_prompt.py` | `dec-0777` is named unresolved |
 | draft 6, draw, five at once, timing, later message, no file | `test_hint_subagent.py` | `--subagent` is unknown, and the hook prints nothing |
-| AC-201, common words | `test_hints_common_words.py` (10 of 11), `test_hints_anchor.py` (2), `test_hints.py` (1), `test_hints_long_prompt.py` (12) | a common word names a title |
+| AC-201, common words | `test_hints_common_words.py` (11 of 12), `test_hints_anchor.py` (2), `test_hints.py` (1), `test_hints_long_prompt.py` (12) | a common word names a title |
 | AC-201, stretch | `…within_twice_its_words…`, `…far_apart…`, `…shortest_stretch…`, `test_hints_sections.py` | a section is named from any distance |
 | AC-202, AC-380 | `test_hints_unresolved.py` (4) | `CR-5` and `UTF-8` are named |
 | AC-204, AC-321, AC-334 | `test_hints.py` (3 forms, and the hook under its own deadline), `test_mcp.py`, `test_kbservice_import.py` | an Address at the end of 400 000 bytes is not read |
@@ -105,6 +95,7 @@ test_hint_subagent.py      assert {1: [], 2: []...], 4: [], ...} == {1: ['- DEC-
 - The MCP tool and `--json` ignore a tag.
 - A new pointer in a `<result>` report is given.
 - A typed message names `DEC-1` again.
+- A request with nothing given holds no `given`.
 - `DEC-1`, removed `DEC-4` and released `DEC-5` are read here, never in the scope.
 - `DEC-90` reads as with no scope.
 - A scope never fetched: near item `PRUL-3`, and no process reaches the network.
@@ -117,14 +108,14 @@ test_hint_subagent.py      assert {1: [], 2: []...], 4: [], ...} == {1: ['- DEC-
 
 ### The tests can pass, and each fine clause can fail
 
-I wrote a throwaway prototype in a local copy, never on the branch: 407 lines of patch over five files of `src/`. It
+I wrote a throwaway prototype in a local copy, never on the branch: 428 lines of patch over five files of `src/`. It
 is too long to quote. It reads the message's first tag, follows the transcript back by `parentUuid`, sends `given`, looks
 ids up in the fetched scopes, adds the common-word rule and the stretch, lifts the cut for the hint alone, and adds
 `--subagent`.
 
 Against that prototype I broke 22 rules one at a time, among them each sign of a compaction, the rewound branch, the
 other clone, the quoted note, exactly half of the documents, 2n + 1 words, the parity and the later message. 21 were caught
-at once. The other, a line that is no item sent in the request, led me to strengthen the privacy test, which now catches it.
+at once. The other, a line that is no item sent in the request, led me to strengthen the privacy test, which now catches it. I then broke 5 rules the new contract text adds, and each was caught.
 
 The comparison half of the AC-605 test ran green locally with its first assertion skipped, Python against Python, in 40 s.
 
@@ -135,13 +126,14 @@ The comparison half of the AC-605 test ran green locally with its first assertio
 | `test_hints.py`, section before a partial title | `Export a view` is no longer named on `export a`; three filler entries keep its other words from being common |
 | `test_hints.py`, first 32 768 bytes | the cut is lifted: 400 000 bytes are read |
 | `test_hints_anchor.py`, 3 tests | `minting and` and `revue de la` hold one word that is not common; new titles with two |
-| `test_hints_any_prompt.py`, `UTF-` cases | no Registry declares `UTF`: no item |
+| `test_hints_any_prompt.py`, `UTF-` cases | no Registry declares `UTF`, nor `dec` in that case: no item |
 | `test_hints_sections.py`, generated comparison | sections need the stretch, and some prompts now hold a title's words apart |
 | `test_hints_unresolved.py` | `CR-5` and `UTF-8` are no longer named |
 | `test_hints_long_prompt.py` | compares with the matcher below; one cost test holds its sections close together, since words apart no longer name one |
 | `test_mcp.py`, `test_kbservice_import.py`, first 32 768 bytes | the cut is lifted |
 | `test_kbservice_import.py`, withheld address | `JOB-1` gives no item |
-| `test_kbservice_import.py`, foreign address | the clone now names the title, and an id its scope lacks |
+| `test_kbservice_import.py`, `adr-2` withheld | another case than the prefix's own: no item |
+| `test_kbservice_import.py`, foreign address | the clone now names the title and the import none; the clone names an id its scope lacks |
 | `test_kbservice_hint.py`, 5 tests | a prefix the file does not know gives no item; one prompt brought within the stretch |
 | `test_kbservice_equality.py`, `XYZ-1` | no item on either side |
 | `test_kbservice_merged.py`, `XYZ-1` | replaced by an id of a declared prefix, so an unresolved item is still compared |
@@ -160,6 +152,10 @@ the text alone.
 - A note whose row's folder lies below the clone counts for that clone: ADR-22 says "leads to the clone".
 - An id whose former prefix two Registries held stays named, since ADR-22.2.7 says "now or formerly".
 
+- **For the builder:** with no `given`, the request alone does not tell the engine that the message is an agent's. The
+  line of unresolved ids then takes room in the note's bounds before the hook can drop it, so a pointer could be lost. My
+  prototype sends one more field. No test holds this.
+
 ## Not covered
 
 - **Clauses that need a real Claude Code session**: the five recorded messages (draft 3), the third message after a
@@ -167,5 +163,5 @@ the text alone.
 - **AC-605's sanitizer runs**, and its other clauses: they need the native build.
 - **The whole suite against the prototype.** It was too slow for the time given. I ran every hint test, the import and MCP
   tests, and 172 other tests that touch the hint. Of those, 6 failed: five because this clone is shallow and has no ledgers,
-  and the one of decision 2.
+  and one on a citation of AC-333, which the contract has since removed. I did not repeat those 172 after the merge.
 - **Windows and macOS.** Everything ran on Linux.
