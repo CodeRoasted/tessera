@@ -16,7 +16,7 @@ import pytest
 from support.hint import unhurried_hint
 from support.hint_messages import (Transcript, configuration, ended_door, entries, kept, lines_of, started_subagent)
 from support.view import ok
-from support.world import local_repo_with
+from support.world import SRC, local_repo_with, path_first, write_sitecustomize
 
 IDS = {k: "a" + hashlib.sha256(str(k).encode("ascii")).hexdigest()[:16] for k in range(1, 65)}
 AT_ONCE = 8
@@ -92,13 +92,30 @@ def test_five_subagents_started_at_once_each_get_their_own_brief(world):
     assert notes({k: ended_door(door) for k, door in doors.items()}) == {k: expected(k) for k in numbers}
 
 
+WATCHED = """import os, sys
+def _opened(event, args):
+    if event == "open" and str(args[0]).endswith("parent.jsonl"):
+        os.close(os.open({mark!r}, os.O_CREAT | os.O_WRONLY))
+sys.addaudithook(_opened)
+import tessr.doors.hint
+tessr.doors.hint.DEADLINE_SECONDS = 60.0
+"""
+"""A `sitecustomize` that creates the file `mark` once the hook opens the parent's transcript, and lifts its deadline."""
+
+
 def test_a_brief_written_after_the_hook_started_is_read(world):
     # refs: AC-draft-dfc1fc-6
-    """The deadline is lifted, so that a loaded machine's slow start of the hook changes nothing: the row comes 300 ms
-    after the start, or later."""
+    """The row comes 300 ms after the hook first opened the transcript, so that a hook that reads it once and gives up
+    fails here however slowly it started."""
     repo, transcript = trial(world)
     k = DRAWN[0]
-    door = started_subagent(world, repo, transcript.path, IDS[k], unhurried_hint(world))
+    mark = world.root / "opened"
+    write_sitecustomize(world.root / "watched", WATCHED.format(mark=str(mark)))
+    door = started_subagent(world, repo, transcript.path, IDS[k],
+                            {"PYTHONPATH": path_first(world.root / "watched", str(SRC))})
+    limit = time.monotonic() + 20
+    while not mark.exists() and door.poll() is None and time.monotonic() < limit:
+        time.sleep(0.01)
     time.sleep(0.3)
     transcript.launched(IDS[k], brief(k))
     assert notes({k: ended_door(door)}) == {k: expected(k)}

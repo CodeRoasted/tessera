@@ -13,6 +13,7 @@ from support.hint_messages import (REPORT, SESSION_TAG, Transcript, agent, decla
                                    note_of, printed, recorded, recording, scope_store)
 from support.kbrepos import foreign
 from support.mcp import engine_post
+from support.view import ok
 from support.world import write_lf
 
 ONE, TWO = '- DEC-1 "Number 1"', '- DEC-2 "Number 2"'
@@ -276,6 +277,8 @@ def test_the_request_holds_the_item_lines_and_no_other_text_of_the_transcript_an
     """The earlier note ends with its `not shown` line, which is no item's: it is not sent, and what it leaves out is
     still new."""
     repo = message_repo(world)
+    ok(world.tessr(repo, "system", "hint", "warm the DEC-1 tables"), "warm the index")
+    unhooked = kept(repo, world.root / "no transcript")
     marker = "PLANTED-c0ffee-MARKER"
     env, log = recording(world, "privacy")
     transcript = session(world, repo)
@@ -289,12 +292,12 @@ def test_the_request_holds_the_item_lines_and_no_other_text_of_the_transcript_an
     transcript.note(note)
     transcript.answered(f"{marker} answered")
     transcript.loose("last-prompt", lastPrompt=f"{marker} last")
-    given(world, repo, agent("read DEC-7"), transcript.path)
     before = kept(repo, transcript.path.parent)
     log.write_bytes(b"")
     out = printed(world, repo, agent("read DEC-1 and DEC-6"), transcript.path, env=env)
     sent = [text for said in recorded(log) if said["event"] == "http.client.send" for text in said["args"]]
     assert sent and marker not in "".join(sent), sent
-    assert kept(repo, transcript.path.parent) == before
+    assert kept(repo, transcript.path.parent) == before, "the hook changed a file on the message that sends given"
+    assert kept(repo, world.root / "no transcript") == unhooked, "a hook changed a file under the git directory"
     assert [body.get("given") for body in hint_requests(log)] == [note.split("\n")[1:6]], sent
     assert note_of(out).split("\n")[1:] == ['- DEC-6 "Number 6"'], out
