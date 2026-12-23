@@ -312,7 +312,10 @@ public repository exists.
   - **verified**: it resolves; the Citation passes, and its coordinate is the stamp's line for that scope;
   - **refused**: the scope was fetched and the Address does not resolve there, with the local codes and their
     scope (`E-CITE-UNKNOWN`, `E-CITE-SECTION`, `E-CITE-PENDING`, …), the location `<file>:<line>:<column>` and the
-    Address written `<scope>::<address>`; a finding as any;
+    Address written `<scope>::<address>`; a finding as any. Where this run did not fetch the scope, the `next:` offers
+    the fetch first, since the Address may be newer than the store: `if <scope>::<address> was written in <scope> after
+    this clone's fetch at <tip, 12 hex>: tessr system fetch; if it was not: <the correction>`. After a fetch, it is the
+    correction alone;
   - **unverified**: the scope was never fetched, or not since its table was added, or its store holds no tip this build
     reads (section 2.3); a notice, never a finding, and `check --json` lists it under `unverified` with its scope.
 - **What is never judged**: the foreign repository's own documents, its own citations, its section identities
@@ -349,7 +352,7 @@ public repository exists.
 - **It is opened, never judged.** Verdicts, briefs, `resolve` and the MCP door read the fetched store alone, so two
   members of a team, whatever their clones hold, judge alike. A refusal of an Address that the named clone holds
   unlanded says so in its `found`: `ADR-12 is in /home/me/logcraft's working tree, not at the fetched tip`, and its
-  `next:` is to land it there and fetch.
+  `next:` is `land it in logcraft, then fetch it: tessr system fetch`.
 
 ### 2.6. A foreign rename or retirement
 
@@ -401,6 +404,9 @@ public repository exists.
   repository's. A foreign node's neighbours are those its own graph gives it, what it cites, and this repository's
   citers of it, never the foreign repository's own citers: what a citing repository answers is its relation to the
   foreign node, and the foreign repository briefs its own.
+- **A read of a scope no table declares** is refused `E-CITE-SCOPE`, its `next:` `to read <scope>, declare
+  [scopes.<scope>] with its url in .tessera/registries.toml on the default branch, then fetch it: tessr system fetch`. A
+  fetch reads the tables the default branch declares, so one run before the declaration lands brings nothing.
 - **A foreign brief's coverage follows the same line.** Its counts of what the neighbours cite, of equal titles and of
   files outside the Citation scope are read from the foreign graph at the fetched tip; its count of the neighbours'
   citers, `coverage.beyond.citers`, counts this repository's citations of those neighbours, as its citers are, never the
@@ -538,7 +544,8 @@ Decided (RUL-173), built with the verdicts of section 2.4 (slice 3).
     the head, its `did you mean:` the candidates within an edit distance of 2 of the head after folding, or the two
     that tie;
   - **refused `E-CITE-PENDING`**, with its scope: a name declared at the tip that the foreign Ledger binds to no
-    Entry yet, as a foreign Address its Ledger has not granted;
+    Entry yet, as a foreign Address its Ledger has not granted. Its `next:` is `cite it once <scope> binds it to an
+    Entry, then fetch it: tessr system fetch`;
   - **unverified**: the scope never fetched, as for a foreign Address; the head is listed.
 - **A name's number, written with its scope, is refused as a local one is** (RUL-172). `<scope>::<P>-<n>`, P the
   prefix, or a former prefix, of the scope's Global registry at its fetched tip, is refused `E-CITE-NAME-NUMBER` in
@@ -547,10 +554,12 @@ Decided (RUL-173), built with the verdicts of section 2.4 (slice 3).
   successor's for a retired Entry that has one, else `write the words you mean: a name is never cited by a number`.
   Not fetched, the token is an unverified foreign Address, since the foreign prefix is not known until then.
 - **Reads.** `tessr brief <scope>::<name>`, `tessr resolve` and the MCP door's tools take a foreign name, its whole
-  argument read as the token and matched as above; `cites` lists a foreign name Citation as `<scope>::<primary
-  name>`; the language server colours it by its verdict, as a foreign Address. A bare argument of `brief` that no
-  local name holds and a fetched scope declares is refused `E-BRIEF-TERM` as before, its `did you mean:` naming
-  `tessr brief <scope>::<name>` for each such scope, so the friction of the scope is met once, at the refusal.
+  argument read as the token and matched as above. One that matches no name of the scope is refused `E-RESOLVE-UNKNOWN`,
+  its `next:` `if "<name>" was declared in <scope> after this clone's fetch at <tip, 12 hex>: tessr system fetch; if it
+  was not: ask for a name or an address of <scope>`. `cites` lists a foreign name Citation as `<scope>::<primary name>`;
+  the language server colours it by its verdict, as a foreign Address. A bare argument of `brief` that no local name
+  holds and a fetched scope declares is refused `E-BRIEF-TERM` as before, its `did you mean:` naming `tessr brief
+  <scope>::<name>` for each such scope, so the friction of the scope is met once, at the refusal.
 - **Cost.** One table of names per fetched scope, read from its store when the scope's tip or its Global registry's
   Ledger head moves, kept in the Derived index under those two: the scope's declaring files at the tip and one Ledger
   walk. The scan runs only at a declared scope's `::` in prose.
