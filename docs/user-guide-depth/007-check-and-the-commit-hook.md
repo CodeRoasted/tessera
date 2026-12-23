@@ -880,7 +880,8 @@ needs no identity baseline: each Citation is judged through the history written 
 
 - An identity baseline you declared before the bump stays valid, wherever it stands.
 - A document may change beside the bump, and is judged as in any commit. Use it to repair an Entry the new schema
-  refuses.
+  refuses. If the Entry must stay that long, shorten it in the bump's commit. Once the bump has landed, raise the cap
+  in a commit of its own, land it, then put the text back.
 - A change to `[identity] baseline` is refused `E-CHECK-BUMP`. Its `next:` lands the bump first, in the words of where
   you stand: `commit the schema bump alone and push it to origin main, then commit the change to identity.baseline and
   push it` in Remote mode, `land the schema bump, already committed: git push origin main; commit the change to
