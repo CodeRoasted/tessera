@@ -238,8 +238,8 @@ def test_a_high_water_file_that_fails_to_be_written_is_read_by_the_next_command(
 @pytest.mark.parametrize("name", ["clone-id", "engine.json"])
 def test_a_file_the_engine_s_start_writes_is_whole_or_absent_and_the_next_command_reads_it(world, faults, copies, name,
                                                                                          fault, step):
-    """The command that meets a lasting fault waits 3 s for an engine, not the client's 15 s: it is to be refused."""
     # refs: AC-draft-fd2ea1-1
+    """The command that meets a lasting fault waits 3 s for an engine, not the client's 15 s: it is to be refused."""
     repo = copies()
     (repo / ".git/tessera" / name).unlink(missing_ok=True)
     faults.arm(repo, fault, step, name=name, lasting=fault != SHORT)

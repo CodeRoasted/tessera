@@ -280,8 +280,8 @@ def test_a_file_edited_after_a_stop_is_refused_and_both_files_keep_their_bytes(s
 
 @pytest.mark.parametrize("left", ["nothing", "one-draft", "empty-final"])
 def test_a_dead_link_still_refuses_the_validation_of_a_stopped_run(sites, left):
-    """`nothing` is the control: no run was stopped, and the dead link alone refuses the validation."""
     # refs: AC-draft-fd2ea1-2
+    """`nothing` is the control: no run was stopped, and the dead link alone refuses the validation."""
     expected = undisturbed(sites, "stop")
     linked = "notes.md"
     if left == "one-draft":
