@@ -23,7 +23,8 @@ one Ledger commit of its own, then the act grants. So a relink or a retirement m
 
 ## 2. The tests
 
-Run on the code of this commit, `pytest <files> -p no:cacheprovider -n 2`, load 20 to 45.
+`pytest <files> -p no:cacheprovider -n 2`, load 20 to 45. The new tests ran on the final code (`65aa92b8bd32`), and so did the
+older ones but for the configuration, layout and coverage files, which ran before its last change, the order of two arguments in S3.
 
 **The new ones: 67 of 71 pass**, no test changed.
 
@@ -47,7 +48,9 @@ Not run: the rest of the suite. `ruff check src tests`: all checks passed.
 ## 3. The trials, before and after
 
 Before: `trials/<id>/result.json`. After: the harness, with the configurations of the design, section 4. For k8s-keps
-and mastg, `citations.debt` lists the files a first check named. Load 20 to 50 on 4 cores, so the times are not comparable.
+and mastg, `citations.debt` lists the files a first check named. Load 20 to 50 on 4 cores, so the times are not comparable. They ran
+on build `31598ae8c965`. Four small changes came after: a widening reads no link, a move is never followed into a neighbour's file,
+S8's order, and the `next:` of S3 for an `include` line. The widening of k8s-keps ran after the first two.
 
 | | Documents | Adopted | Findings | False | Citations read | The window |
 |---|---|---|---|---|---|---|
