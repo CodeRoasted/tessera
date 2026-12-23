@@ -797,9 +797,14 @@ with, including on the commits that change the configuration itself.
     fetch of the ledgers (ADR-26.2.8) found absent on the remote, the fetch of a validation and of its plan included. In
     a repository of one Registry no other Ledger can show a fetch, and a refusal whose `next:` is the fetch would lead
     back to itself. That fetch brings the floors too, so the prefix's floor is known.
-    - **`--fetched` does not show it.** It is the caller's statement and no observation: a CI clone that skipped the
-      ledgers' fetch and states it keeps exit 2. The language server and the MCP door, whose reads observe no fetch,
-      keep the precondition as written above.
+    - **`--fetched` shows it where Tessera has fetched in this clone**, so a repository's first Registry is judged in CI
+      too. Each fetch of the ledgers that succeeds leaves the clone's High-water file, `{}` where the remote holds none,
+      and `check --fetched` reads that the file is there. Without the file, no command ever looked for the ledgers: the
+      statement is not taken, the run exits 2 with `next: tessr system fetch`, and its stamp does not say `stated
+      fetched`. The language server and the MCP door state nothing, and keep the precondition as written above.
+    - **What that lets pass.** After the fetch, what a run from the command line lets pass: a tree judged from the files
+      alone, where a sole Ledger was deleted. In a clone kept between jobs, also a `--fetched` that is false, when the
+      first Ledger started since the last fetch.
     - **The `next:`** of `E-CHECK-LEDGER` is `tessr system fetch` only where no fetch ran, or the fetch failed. Else it
       is that of the item the projection does not decide, and in a tree that drafts it names no `tessr setup converge`,
       refused there: a candidate's is `tessr adopt <file> --plan`, and a Citation's is to cite a number that the
@@ -815,9 +820,9 @@ with, including on the commits that change the configuration itself.
       projection as debt (RUL-168): `E-CITE-UNKNOWN` under `--debt` for a number it does not adopt, never blocking. A
       candidate stays among the conditions even when `citations.debt` lists it, since convergence writes candidates.
     - **What breaks if this is wrong.** Without the first rule, every check of such a repository exits 2 until its
-      Ledger starts, and its validation is refused by a gate that `tessr check` does not show. With `--fetched` counted
-      too, a CI job judges green against numbers it never read. With a debt Citation kept in, a repository adopted with
-      debt can read no id until its Ledger starts.
+      Ledger starts, and its validation is refused by a gate that `tessr check` does not show. With `--fetched` taken on
+      its word alone, a CI job that skips the fetch judges green against ledgers it never looked for. With a debt
+      Citation kept in, a repository adopted with debt can read no id until its Ledger starts.
 
 - **No finding is hidden behind another** (built on 2026-11-18; RUL-167.3). Every arm still reports every defect, and
   where one finding changes what another can know, the second is reported with that cause in its message, never
@@ -1073,7 +1078,7 @@ with, including on the commits that change the configuration itself.
 - **The hook is bypassable**; CI runs the same `check` where it cannot be skipped.
 - **A declaration no longer reds the default branch**: an empty Registry is judged as its initialisation with nothing
   adopted, and a declaration over numbered files as its initialisation adopting them; its Ledger is written once a
-  person gives the word (ADR-2.2). Stated limits: in a door that never fetches, and under `--fetched`, a repository's
+  person gives the word (ADR-2.2). Stated limits: in a door that never fetches, a repository's
   first declaration exits 2 until its Ledger is started, no other Ledger showing the fetch; the projection of the
   default branch's commit is exactly the first Ledger commit convergence writes, since that adoption reads the same
   commit (ADR-5); a clone whose last fetch predates the convergence that created the Ledger can read green where the
