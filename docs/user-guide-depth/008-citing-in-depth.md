@@ -755,6 +755,8 @@ Each Citation of a declared Scope is then one of three things:
   `tessr system fetch` first, since the Address may be newer than the fetch. A section the Scope's `.tessera/moves`
   records as moved is `E-CITE-STALE`. Its `next:` names the rewrite with the Scope kept, then `tessr fix`, which writes it
   in your text alone.
+  - The rewrite is offered only where those lines lead to one section that still has the title they record.
+    Otherwise the refusal is `E-CITE-SECTION`: it says where the lines stop, and `tessr fix` leaves the citation.
 - Unverified, when the Scope was never fetched, or its configuration at the tip is one this build does not read.
   There is no finding and one notice per Scope, and `check --json` lists each under `unverified`.
 
