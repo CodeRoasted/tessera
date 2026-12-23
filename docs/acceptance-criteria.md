@@ -1126,6 +1126,13 @@ name and the fetch state of the judged tree, on the same branch and against the 
 outcome lists and the ignore items that judge the judged tree, and with each entry or item that judged the base and that
 the change removes, or whose count it lowers.
 
+Two errors of the full check are not old, and `--changed` leaves them out where the change touches no file under
+`.tessera/`:
+- a Citation in an unchanged file, which the base already refuses, changes its refusal by an edit of another node: at a
+  Citation of `REC-1.1`, moved to `REC-1.2`, the base gives `E-CITE-STALE`, and the change rewrites `REC-1.2`, so the
+  full check gives `E-CITE-IDENTITY`;
+- a link in an unchanged file, dead in the base too, changes its message by an edit of a `.gitignore` alone.
+
 **What the change causes is refused.** From a `HEAD` the full check passes, with each of these changes staged alone,
 `check --tree staged --changed` gives the full check's errors, byte for byte, and `tessr system pre-commit` exits 1:
 - the file of an Entry that an earlier commit moved is removed, or is moved again and rewritten: `E-ENTRY-UNBOUND` at
