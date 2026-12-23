@@ -6,7 +6,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from support.hint import hook_answer, hook_printed
+from support.hint_messages import note_of, printed
 from support.refused import refused_repo
 from support.world import local_repo_with, write_lf
 from tessr.citations import brief
@@ -170,16 +173,16 @@ def section_repo(world) -> Path:
     return repo
 
 
-def test_ac201_a_section_whose_whole_title_the_prompt_holds_is_named_before_a_partial_title(world):
+def test_a_section_whose_title_the_prompt_holds_close_together_is_named_and_a_title_of_one_rare_word_is_not(world):
+    # refs: AC-201
     """AC-201: `Can the team export a bundle without a key?` names the section `DEC-4.2`, its `entry`
-    `DEC-4`, titled by its own title, before `DEC-5`, whose title the prompt holds in part; `export a key` names no
+    `DEC-4`, titled by its own title, and not `DEC-5`, of whose title it holds one word that is not common; `export a key` names no
     section; every token of `The hint`, 2 tokens, or of a section title two entries share names no section."""
     repo = section_repo(world)
     items = hinted(world, repo, "Can the team export a bundle without a key?")["items"]
     found = [(item["address"], item["entry"], item["class"], item["title"], item["why"]) for item in items]
-    assert found[:2] == [
-        ("DEC-4.2", "DEC-4", "title", "Export without a key", 'section title "Export without a key"'),
-        ("DEC-5", "DEC-5", "title", "Export a view", 'title words "export a"')], found
+    assert found == [
+        ("DEC-4.2", "DEC-4", "title", "Export without a key", 'section title "Export without a key"')], found
     assert not any(address.startswith("DEC-4.") for address, *_ in named(world, repo, "export a key")), \
         "a prompt that leaves a token of the section's title out named it"
     assert named(world, repo, "what does the hint cost?") == [], "a section title of 2 tokens named its section"
@@ -419,15 +422,30 @@ def test_ac204_byte_identical_in_two_clones_and_after_an_index_rebuild(world):
         assert hook_printed(world, second, prompt) == one, f"{prompt!r} changed after an index rebuild"
 
 
-def test_ac204_a_long_prompt_is_judged_on_its_first_32768_bytes(world):
-    repo = hint_repo(world)
-    filler = "x " * ((hinting.INPUT_BYTES - 1) // 2) + "x"
-    head = filler + "é"
-    assert len(head.encode("utf-8")) == hinting.INPUT_BYTES + 1
-    assert hinting.judged_text(head + " DEC-2") == filler, "the cut is not back at a code-point boundary"
-    assert named(world, repo, head + " DEC-2") == [], "an address past the first 32768 bytes was judged"
-    assert named(world, repo, filler[:-7] + " DEC-2 " + "é") == [("DEC-2", "address", None)]
-    assert hinting.judged_text("\ud800 DEC-2") is None
+WORDY = "Nothing here names a thing, whatever its length may be. "
+"""Prose that names nothing in the fixture, for a prompt of any length."""
+
+
+@pytest.mark.parametrize("filler", [WORDY, "x ", "é "], ids=["prose", "letters", "two-byte letters"])
+def test_a_prompt_is_judged_whole_whatever_its_length(world, filler):
+    # refs: AC-204
+    """400 000 bytes whose only Address ends them: `--json` answers it, and so does the hook with no deadline."""
+    repo, end = hint_repo(world), "\nDEC-2"
+    size = 400_000 - len(end)
+    head = filler * (size // len(filler.encode("utf-8")))
+    prompt = head + "x" * (size - len(head.encode("utf-8"))) + end
+    assert len(prompt.encode("utf-8")) == 400_000
+    assert named(world, repo, prompt) == [("DEC-2", "address", None)]
+    assert "\n- DEC-2 " in hook_answer(world, repo, prompt)["hookSpecificOutput"]["additionalContext"]
+
+
+def test_the_hook_never_answers_a_long_prompt_that_ends_with_an_address_with_nothing(world):
+    # refs: AC-204
+    """The hook keeps its own deadline: it prints the Address, or the line that says no answer came by it."""
+    repo, end = hint_repo(world), "\nDEC-2"
+    prompt = (WORDY * 8_000)[:400_000 - len(end)] + end
+    said = note_of(printed(world, repo, prompt, env={}))
+    assert "\n- DEC-2 " in said or "no hint for this prompt" in said, said
 
 
 def test_the_title_table_follows_the_tree(world):

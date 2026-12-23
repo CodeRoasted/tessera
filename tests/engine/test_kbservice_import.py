@@ -564,15 +564,15 @@ def test_ac334_the_hint_answers_addresses_names_and_titles_as_the_clone_never_a_
             assert not any(line in json.dumps(item, ensure_ascii=False) for line in lines), item
 
 
-def test_ac334_the_hint_bounds_its_items_and_reads_the_first_32768_bytes_over_an_import(world):
+def test_the_hint_bounds_its_items_and_reads_a_text_to_its_end_over_an_import(world):
+    # refs: AC-334
     folder = world.folder("hint-bounds", [world.whole], world.trusting())
     seven = "ADR-1, ADR-2, ADR-3, JOB-1, JOB-2, WORD-1 and WORD-2"
-    late = "x " * 16400 + "ADR-1 "
-    late += "y" * (40000 - len(late))
-    assert len(late.encode("utf-8")) == 40000 and late.encode("utf-8").index(b"ADR-1") > 32768
-    bounded, cut = hinted(world.ask(folder, ("hint", {"text": seven}), ("hint", {"text": late})))
+    late = "x " * 199_997 + "\nADR-1"
+    assert len(late.encode("utf-8")) == 400_000
+    bounded, whole = hinted(world.ask(folder, ("hint", {"text": seven}), ("hint", {"text": late})))
     assert len(bounded["items"]) == 5 and bounded["not_shown"] == 2, bounded
-    assert cut["items"] == [] and cut["not_shown"] == 0, cut
+    assert summary(whole) == [("ADR-1", "address", "ADR-1")] and whole["not_shown"] == 0, whole
 
 
 def test_ac334_a_withheld_node_is_no_hint_item_by_its_address_its_title_or_a_near_match(world):
@@ -593,16 +593,19 @@ def test_ac334_the_tools_listed_over_a_knowledge_folder_hold_no_lookup(world):
     assert "hint" in names and "lookup" not in names, names
 
 
+def test_the_hint_over_an_import_names_no_id_whose_registry_it_does_not_show(world):
+    # refs: AC-332
+    """`JOB-1`, its Registry withheld, and `CR-5`, whose prefix no Registry of the repository has, answer alike."""
+    folder = world.folder("hint-undeclared", [world.view], world.trusting())
+    withheld, undeclared = hinted(world.ask(folder, ("hint", {"text": "about JOB-1"}), ("hint", {"text": "about CR-5"})))
+    assert (withheld["items"], undeclared["items"]) == ([], []), (withheld, undeclared)
+
+
 def test_ac332_the_hint_answers_a_withheld_address_as_one_never_allocated(world):
     folder = world.folder("hint-view", [world.view], world.trusting())
     never = "ADR-" + "7"
-    withheld, allocated, registry = hinted(world.ask(folder, ("hint", {"text": "about Vault and ADR-2"}),
-                                                     ("hint", {"text": f"about Nothing and {never}"}),
-                                                     ("hint", {"text": "about JOB-1"})))
-    assert [(item["address"], item["class"], item["why"], item["highest"], item["entry"])
-            for item in registry["items"]] == [("JOB-1", "unresolved", NOT_HERE, None, None)], (
-        "a span of a Registry the view shows nothing of is told as an Address never allocated, less the highest "
-        "clause, its highest null", registry)
+    withheld, allocated = hinted(world.ask(folder, ("hint", {"text": "about Vault and ADR-2"}),
+                                           ("hint", {"text": f"about Nothing and {never}"})))
     assert [(item["address"], item["class"], item["why"], item["highest"], item["entry"])
             for item in withheld["items"]] == [("ADR-2", "unresolved", NOT_HERE + HIGHEST, "ADR-3", None)], withheld
     assert not any(character.isdigit() for character in NOT_HERE)

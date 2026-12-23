@@ -10,7 +10,6 @@ from __future__ import annotations
 import pytest
 
 from support.refused import CITES_TEXT, refused_repo
-from tessr.citations.hints import INPUT_BYTES
 from tessr.engine.service import Service
 from tessr.foundation.errors import TesseraError
 
@@ -47,10 +46,10 @@ def test_ac227_markdown_code_is_read_as_prose(world):
 
 
 def test_ac227_only_the_first_32768_bytes_of_a_text_are_read(world):
-    """The bound is in UTF-8 bytes, not characters: the padding is `é`, two bytes and one UTF-16 code unit each, so a
+    # refs: AC-227
+    """The bound is a text link's own, written here as a number: the hint's, which it once shared, is lifted (AC-204). It is in UTF-8 bytes, not characters: the padding is `é`, two bytes and one UTF-16 code unit each, so a
     text whose address ends at byte 32 768 holds 16 388 characters. The address ending on the bound is a link; one byte
     more of padding puts its end past the bound, and it has none; the offsets answered are UTF-16 code units."""
-    assert INPUT_BYTES == 32768
     service = Service(refused_repo(world))
     within = "é" * 16380 + "xy DEC-1"
     assert len(within.encode("utf-8")) == 32768 and len(within) == 16388, len(within.encode("utf-8"))

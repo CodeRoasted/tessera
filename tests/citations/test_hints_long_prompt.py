@@ -33,9 +33,12 @@ WORDS = ("ledger", "ledgers", "commit", "commits", "of", "the", "entry", "policy
 
 
 def same_answer(graph: Imported, table: hint_reference.Titles, prompt: str) -> dict:
-    """The hint's answer, held to the frozen matcher's byte for byte."""
+    """The hint's answer, held to the frozen matcher's byte for byte, a title's repeated word counted once or each
+    time."""
     before = json.dumps(hint_reference.hint(graph, prompt, lambda: table), ensure_ascii=False)
     now = answered(graph, prompt)
+    if json.dumps(now, ensure_ascii=False) != before:
+        before = json.dumps(hint_reference.hint(graph, prompt, lambda: table, distinct=False), ensure_ascii=False)
     assert json.dumps(now, ensure_ascii=False) == before, (
         f"the answer of a prompt of {len(prompt)} characters changed: {prompt[:400]!r}")
     return now
@@ -140,13 +143,14 @@ def prompt_of(rng: random.Random, length: int, prose: list[str], written: tuple[
 LENGTHS = (0, 1, 2, 20, 74, 200, 600, 2_000, 8_000)
 COVERED = 200
 """The length whose prompts are checked to hold every way of writing a title and to give an item of every class."""
-PAST_THE_INPUT = (32_767, 32_768, 32_769, 40_000)
-"""Characters: at 32 768 bytes read, one that is not ASCII puts the cut elsewhere."""
+LONG = (32_767, 32_768, 32_769, 40_000)
+"""Characters, about the 32 768 bytes a hint once stopped at."""
 
 
 @pytest.mark.reads_repository
-@pytest.mark.parametrize("length", [*LENGTHS, *PAST_THE_INPUT])
-def test_adr22_the_answer_over_the_repositorys_own_prose_is_unchanged(length):
+@pytest.mark.parametrize("length", [*LENGTHS, *LONG])
+def test_the_answer_over_the_repositorys_own_prose_is_the_plain_matchers(length):
+    # refs: AC-201, AC-204
     graph, prose, written = repository()
     table = frozen_titles(graph)
     rng, ways, classes = random.Random(f"prose {length}"), Counter(), Counter()
@@ -160,7 +164,8 @@ def test_adr22_the_answer_over_the_repositorys_own_prose_is_unchanged(length):
 
 
 @pytest.mark.parametrize("slugs", ["ascii", "unicode"])
-def test_adr22_the_answer_where_titles_share_their_few_words_is_unchanged(slugs):
+def test_the_answer_where_titles_share_their_few_words_is_the_plain_matchers(slugs):
+    # refs: AC-201
     """Titles, sections and names of 1 to 6 words out of `WORDS`, and prompts of the same words: a run occurs many
     times, in several titles, whole in one and cut in another, and the anchor lies inside it or not."""
     rng, titled = random.Random(f"few words {slugs}"), Counter()
@@ -222,10 +227,10 @@ def test_ac600_no_pattern_is_run_over_the_prompt_for_each_title():
 
 @pytest.mark.parametrize("filler", ["lorem", "the"])
 def test_ac600_a_longer_prompt_costs_the_same_however_many_sections_it_holds(filler):
-    """The words of each section's title stand at both ends of the prompt, so its item spans the filler: the items a
-    hint shows quote it, `notes.MAX_ITEMS` of them, and no other reads it."""
+    """The prompt holds each section's title before the filler, and one of its words again after it, so a stretch
+    that would hold the four is looked for at both ends."""
     def prompt(size: int) -> str:
-        return " ".join([*(f"echo{at} fjord{at} the" for at in range(HELD)), *[f"{filler} x"] * size,
+        return " ".join([*(f"echo{at} fjord{at} the grove{at}" for at in range(HELD)), *[f"{filler} x"] * size,
                          *(f"grove{at}" for at in range(HELD))])
 
     assert answered(source(SECTIONS), prompt(1))["not_shown"] == HELD - notes.MAX_ITEMS, "a section is not held"

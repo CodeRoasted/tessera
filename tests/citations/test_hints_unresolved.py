@@ -2,9 +2,8 @@
 is, and never drops one.
 
 An address-shaped span the four classes leave with no item is named on one line of the note, after the items, in
-prompt order: `- not resolved here: <span> (<what it is>), …`. The notice adds `; not resolved: <span>, …` for the
-spans of a declared prefix; a span of a prefix no Registry declares is named in the note alone, and when such spans are
-all the hint has, the door prints the note with no `systemMessage`."""
+prompt order: `- not resolved here: <span> (<what it is>), …`. The notice adds `; not resolved: <span>, …`. A span of a
+prefix that neither a Registry nor a declared scope declares is another tool's id: nothing names it (ADR-22.2)."""
 
 from __future__ import annotations
 
@@ -37,8 +36,7 @@ file_name = "{PREFIX}-{n:03}.md"
 PROMPT = "read DN-2, DN-1, DN-50, DN-003 and CR-5"
 """AC-380's prompt less `DN-5`: a released number is the reset's, which a Local mode fixture cannot make, so it is
 judged on the reset's own world (`test_ac380_a_released_number_is_named_released`)."""
-LINE = ("- not resolved here: DN-1 (removed by {c12}), DN-50 (never granted in dn, counter 41), CR-5 (no registry here "
-        "has the prefix CR)")
+LINE = ("- not resolved here: DN-1 (removed by {c12}), DN-50 (never granted in dn, counter 41)")
 
 
 def fixture(world) -> tuple[Path, str]:
@@ -78,22 +76,19 @@ def test_ac380_the_note_names_each_unresolved_span_with_what_it_is(world):
                          LINE.format(c12=removing[:12])], lines
     items = hinted(world, repo, PROMPT)["items"]
     assert [(item["address"], item["class"]) for item in items] == [
-        ("DN-2", "address"), ("DN-3", "near"), ("DN-1", "unresolved"), ("DN-50", "unresolved"),
-        ("CR-5", "unresolved")], items
+        ("DN-2", "address"), ("DN-3", "near"), ("DN-1", "unresolved"), ("DN-50", "unresolved")], items
     assert [item["why"] for item in items if item["class"] == "unresolved"] == [
-        f"removed by {removing[:12]}", "never granted in dn, counter 41", "no registry here has the prefix CR"], items
+        f"removed by {removing[:12]}", "never granted in dn, counter 41"], items
 
 
 def test_adr30_2_6_every_unresolved_item_of_a_clone_carries_highest_and_every_item_its_entry(world):
     """ADR-30.2.6 and ADR-12.2, in a clone as over an import: each `unresolved` item names no Entry and carries
-    `highest`, the last Address `list` gives of the Registry of its prefix, `null` for a prefix no Registry has; any
-    other item names the Entry of its node."""
+    `highest`, the last Address `list` gives of the Registry of its prefix; any other item names the Entry of its node."""
     repo, _ = fixture(world)
     items = hinted(world, repo, PROMPT)["items"]
     assert [(item["address"], item["class"], item["entry"], item.get("highest", "absent")) for item in items] == [
         ("DN-2", "address", "DN-2", "absent"), ("DN-3", "near", "DN-3", "absent"),
-        ("DN-1", "unresolved", None, "DN-41"), ("DN-50", "unresolved", None, "DN-41"),
-        ("CR-5", "unresolved", None, None)], items
+        ("DN-1", "unresolved", None, "DN-41"), ("DN-50", "unresolved", None, "DN-41")], items
 
 
 def test_ac380_the_hook_holds_the_line_and_the_notice_names_the_declared_spans(world):
@@ -103,12 +98,12 @@ def test_ac380_the_hook_holds_the_line_and_the_notice_names_the_declared_spans(w
     assert answer["systemMessage"].endswith("; not resolved: DN-1, DN-50"), answer
 
 
-def test_ac380_undeclared_spans_alone_print_the_note_and_no_system_message(world):
+def test_undeclared_spans_alone_print_nothing(world):
+    # refs: AC-380, AC-202
     repo, _ = fixture(world)
-    answer = hook_answer(world, repo, "use CR-5 and UTF-8")
-    assert "- not resolved here: CR-5 (no registry here has the prefix CR), UTF-8 (no registry here has the prefix " \
-           "UTF)" in answer["hookSpecificOutput"]["additionalContext"].splitlines(), answer
-    assert "systemMessage" not in answer, answer
+    assert hook_printed(world, repo, "use CR-5 and UTF-8") == ""
+    assert note(world, repo, "use CR-5 and UTF-8") == []
+    assert hinted(world, repo, "use CR-5 and UTF-8")["items"] == []
 
 
 def test_ac380_a_prompt_with_no_address_shaped_span_prints_nothing(world):

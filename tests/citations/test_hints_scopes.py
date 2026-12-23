@@ -12,8 +12,9 @@ import pytest
 
 from support.hint_messages import (configuration, declare_scope, entries, fetch_scopes, given, note_of, printed,
                                    recorded, recording, scope_store)
+from support.kbimport import EVERYTHING, trust
 from support.view import ok
-from support.world import write_lf
+from support.world import local_repo_with, write_lf
 
 TITLES = {1: "One", 2: "Two", 3: "Three", 4: "Four"}
 NEAR = '- PRUL-3 "Third rule" (did you mean, for "RUL-3")'
@@ -159,3 +160,36 @@ def test_a_scope_never_fetched_is_not_read_and_nothing_reaches_the_network(world
     assert connected and all("127.0.0.1" in place for place in connected), connected
     reaching = [text for text in processes if any(f"'{word}'" in text for word in ("fetch", "ls-remote", "clone", "pull"))]
     assert reaching == [], reaching
+
+
+# -- over an import ------------------------------------------------------------------------------------------------
+
+def test_a_bare_id_over_an_import_is_answered_as_in_a_clone_that_fetched_no_scope(world):
+    # refs: AC-333
+    """The import never gives a near item, so the clone's are set aside, as AC-333 says. The same clone, its scope
+    fetched, answers otherwise."""
+    text = "see RUL-3, RUL-90 and DEC-2"
+    repo = local_repo_with(world, {**entries("dec", "DEC", TITLES), **entries("prul", "PRUL", {3: "Third rule"})},
+                           registries=configuration("scopes", ("dec", "DEC"), ("prul", "PRUL")),
+                           adopt=("docs/dec", "docs/prul"))
+    declare_scope(world, repo, "pub", scope_store(world, "pub", PUB))
+
+    def answer(cwd: Path, env: dict[str, str]) -> list[tuple[str, str]]:
+        out = ok(world.tessr(cwd, "system", "hint", "--json", "-", stdin=text.encode("utf-8"), env=env), text)
+        return [(item["address"], item["class"]) for item in out.json()["items"] if item["class"] != "near"]
+
+    unfetched = answer(repo, {})
+    folder = world.root / "elsewhere" / "kb"
+    folder.mkdir(parents=True)
+    write_lf(world.root / "views.toml", EVERYTHING)
+    ok(world.tessr(repo, "kb", "export", "all", "--policy", str(world.root / "views.toml"), "--out",
+                   str(folder / "all.kb.zip")), "export")
+    write_lf(folder / "trust.toml", trust(trusted=("all.kb.zip",)))
+    away = {"TESSR_KB_DIR": str(folder)}
+    try:
+        imported = answer(folder.parent, away)
+    finally:
+        world.tessr(folder.parent, "system", "engine", "stop", env=away)
+    assert unfetched == imported == [("DEC-2", "address")], (unfetched, imported)
+    fetch_scopes(world, repo)
+    assert answer(repo, {}) == [("DEC-2", "address"), ("pub::RUL-3", "address"), ("RUL-90", "unresolved")]

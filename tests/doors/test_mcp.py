@@ -1933,15 +1933,17 @@ def test_ac321_the_hint_tool_answers_the_prompt_hints_json(world, era):
         assert session.close() == 0
 
 
-def test_ac321_only_the_first_32768_bytes_are_read_and_a_text_off_the_schema_is_refused(world):
-    """AC-321: a text of 40 000 bytes whose only Address stands after byte 32 768 answers no item; a text that is not
+def test_a_hint_reads_a_text_of_400000_bytes_to_its_end_and_a_text_off_the_schema_is_refused(world):
+    # refs: AC-321
+    """AC-321: a text of 400 000 bytes whose only Address ends it answers that Address; a text that is not
     valid for the schema is refused `E-CLI-USAGE` at `hint.text`, and a property other than `text` at its own name."""
     repo = hint_tool_repo(world)
     session = Mcp(world, repo)
     try:
-        long = "x " * 16_400 + "see DEC-1 " + "y" * (40_000 - 32_800 - 10)
-        assert len(long.encode("utf-8")) == 40_000 and long.encode("utf-8").index(b"DEC-1") > 32_768
-        assert session.data("hint", {"text": long})["items"] == [], "an Address after byte 32 768 was read"
+        long = "x " * 199_997 + "\nDEC-1"
+        assert len(long.encode("utf-8")) == 400_000
+        items = session.data("hint", {"text": long})["items"]
+        assert [(item["address"], item["class"]) for item in items] == [("DEC-1", "address")], items
         for arguments, location in (({}, "hint.text"), ({"text": ""}, "hint.text"), ({"text": 7}, "hint.text"),
                                     ({"text": None}, "hint.text"), ({"text": "DEC-1", "tree": "default"}, "hint.tree")):
             result = session.tool("hint", arguments)

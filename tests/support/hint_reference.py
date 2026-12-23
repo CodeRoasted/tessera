@@ -4,11 +4,16 @@ answers as, byte for byte (`tests/citations/test_hints_long_prompt.py`).
 A copy of `tessr.citations.hints` at commit 1262fec3, its docstrings left out: the matcher, its title table, and what
 they read the prompt with (`slug.words`, `spelling.distance`, `in_path`, `citations.scan_line`). It imports from
 the product only what a prompt's length does not touch: the slug of one word, the markdown parse, the note's bounds, and
-the words of an answer. Never edit it with the code: it changes only when ADR-22 changes what a hint answers."""
+the words of an answer. Never edit it with the code: it changes only when ADR-22 changes what a hint answers. It did
+so once, from the contract alone and written the plain way, a position at a time: a prompt is judged whole, a run that is
+not a whole title needs words that are not common, a section's title a stretch, and an id of a prefix nothing declares is
+named nowhere (ADR-22.2, ADR-22.2.1). `distinct` says how the two words that are not common are counted, which
+the contract leaves open for a title that repeats one."""
 
 from __future__ import annotations
 
 import re
+from collections import Counter
 from functools import lru_cache
 from typing import Any, Callable
 
@@ -22,7 +27,6 @@ from tessr.foundation.notes import ADDRESS, NAME, NEAR, TITLE, UNRESOLVED
 from tessr.foundation.slug import casefold, category_class, nfc, nfkd, slug, word_character
 from tessr.registries.entries import RETIRED
 
-INPUT_BYTES = 32768
 NEAR_SPAN_BYTES = 64
 TITLE_MIN_TOKENS = 2
 SECTION_MIN_TOKENS = 3
@@ -193,12 +197,7 @@ def judged_text(text: str) -> str | None:
         data = text.encode("utf-8")
     except UnicodeEncodeError:
         return None
-    if len(data) <= INPUT_BYTES:
-        return text
-    end = INPUT_BYTES
-    while end > 0 and data[end] & 0xC0 == 0x80:
-        end -= 1
-    return data[:end].decode("utf-8")
+    return data.decode("utf-8")
 
 
 def _quoted(text: str) -> str:
@@ -237,8 +236,9 @@ def removal_words(removal: Any) -> str:
 
 
 class _Matcher:
-    def __init__(self, graph: Any, text: str, scope: str | None):
+    def __init__(self, graph: Any, text: str, scope: str | None, distinct: bool = True):
         self.graph = graph
+        self.distinct = distinct
         self.text = text
         self.scope = scope
         self.own = own_entries(graph)
@@ -296,7 +296,6 @@ class _Matcher:
                 rewritten = graph.rewrite(token)
                 if rewritten is None:
                     misses.append((start, written, UNDECLARED, span))
-                    self.unresolved[start] = (written, span, graph.undeclared_why(prefix))
                     continue
                 try:
                     graph.resolve(rewritten)
@@ -387,7 +386,8 @@ class _Matcher:
         for index in candidates:
             entry_id, title, tokens = table.entries[index]
             anchor = table.anchors[index]
-            run, position = _anchored_run(prompt, tokens, {token for token, _, _ in anchor})
+            run, position = _anchored_run(prompt, tokens, {token for token, _, _ in anchor},
+                                          lambda held: table.rare(held, self.distinct))
             if run < max(TITLE_MIN_TOKENS, -(-len(tokens) // 2)):
                 continue
             text, start, end = self.span(position, position + run - 1)
@@ -403,18 +403,34 @@ class _Matcher:
         out = []
         for index in sorted({index for token in held for index in table.by_least.get(token, ())}):
             address, title, tokens = table.sections[index]
-            positions = []
-            for token in dict.fromkeys(tokens):
-                found = [at for written in (token, *plurals(token)) for at in self.starts.get(written, ())]
-                if not found:
-                    break
-                positions.append(min(found))
-            else:
-                text, start, end = self.span(min(positions), max(positions))
-                self.matched.append((start, end))
-                out.append(((False, -len(tokens), min(positions), address.encode("utf-8")),
-                             _item(address, title, TITLE, text, f'section title "{_quoted(title)}"')))
+            stretch = self._stretch(tokens, table.rare(tokens, self.distinct), prompt)
+            if stretch is None:
+                continue
+            first, last = stretch
+            text, start, end = self.span(first, last)
+            self.matched.append((start, end))
+            out.append(((False, -len(tokens), first, address.encode("utf-8")),
+                        _item(address, title, TITLE, text, f'section title "{_quoted(title)}"')))
         return out
+
+    def _stretch(self, tokens: list[str], rare: int, prompt: list[str]) -> tuple[int, int] | None:
+        """The shortest stretch of at most 2n words that holds the title's n, then the earliest: its words in sequence
+        when one of them is not common, in any order when two are."""
+        width, found = len(tokens), []
+        for first in sorted({at for token in tokens for written in (token, *plurals(token))
+                             for at in self.starts.get(written, ())}):
+            window = prompt[first:first + 2 * width]
+            if rare >= 1 and len(window) >= width and all(map(_written_as, window, tokens)):
+                found.append((width, first))
+            if rare >= 2:
+                ends = [next((at for at, word in enumerate(window) if _written_as(word, token)), None)
+                        for token in tokens]
+                if None not in ends:
+                    found.append((max(ends) + 1, first))
+        if not found:
+            return None
+        length, first = min(found)
+        return first, first + length - 1
 
     def _quoted_spans(self) -> list[tuple[str, int, int]]:
         out = []
@@ -538,6 +554,8 @@ class Titles:
                  sections: list[tuple[str, str]] = ()):
         self.written: frozenset[str] = frozenset().union(*(document.prose for document in documents))
         sets = [document.words for document in documents]
+        self.common = {token for token, held in Counter(token for held in sets for token in held).items()
+                       if 2 * held > len(sets)}
         found = [(entry_id, title, slug(title, policy).split("-")) for entry_id, title in titled]
         owners: dict[str, int] = {}
         for _, _, tokens in found:
@@ -564,6 +582,10 @@ class Titles:
         indexed = _section_index(policy, found, sections, sets)
         self.sections: list[tuple[str, str, list[str]]] = indexed[0]
         self.by_least: dict[str, list[int]] = indexed[1]
+
+    def rare(self, tokens: list[str], distinct: bool) -> int:
+        """How many of `tokens` are not common, a repeated one counted once or each time."""
+        return len([token for token in (set(tokens) if distinct else tokens) if token not in self.common])
 
 
 def _section_index(policy: str, found: list[tuple[str, str, list[str]]], sections: list[tuple[str, str]],
@@ -592,7 +614,8 @@ def _section_index(policy: str, found: list[tuple[str, str, list[str]]], section
     return kept, by_least
 
 
-def _anchored_run(prompt: list[str], title: list[str], anchor: set[str]) -> tuple[int, int]:
+def _anchored_run(prompt: list[str], title: list[str], anchor: set[str], rare: Callable[[list[str]], int]
+                  ) -> tuple[int, int]:
     best, where = 0, 0
     for start, token in enumerate(prompt):
         for column, other in enumerate(title):
@@ -602,7 +625,8 @@ def _anchored_run(prompt: list[str], title: list[str], anchor: set[str]) -> tupl
             while (start + length < len(prompt) and column + length < len(title)
                    and prompt[start + length] == title[column + length]):
                 length += 1
-            if length > best and anchor <= set(title[column:column + length]):
+            held = title[column:column + length]
+            if length > best and anchor <= set(held) and (length == len(title) or rare(held) >= 2):
                 best, where = length, start
     return best, where
 
@@ -613,11 +637,11 @@ def _answer(items: list[dict[str, Any]], not_shown: int, reason: str | None, mis
 
 
 def hint(graph: Any, text: str, titles: Callable[[], Titles | None], named: bool = True,
-         scope: str | None = None) -> dict[str, Any]:
+         scope: str | None = None, distinct: bool = True) -> dict[str, Any]:
     judged = judged_text(text)
     if judged is None:
         return _answer([], 0, None, [])
-    matcher = _Matcher(graph, judged, scope)
+    matcher = _Matcher(graph, judged, scope, distinct)
     addressed, misses = matcher.addresses()
     classes = [addressed]
     missing: list[str] = []

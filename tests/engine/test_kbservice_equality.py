@@ -40,7 +40,7 @@ TEXTS = (
     ("ADR-3 was retired", ()),
     ("JOB-01 and ADR-002", ()),
     ("the Vault and the Ledger", ()),
-    ("XYZ-1 is no prefix", ("XYZ-1",)),
+    ("XYZ-1 is no prefix", ()),  # a prefix nothing declares: no item on either side
     ("job-2, job-01 and Adr-1.1", ()),  # an Address in lower case and padded
     (f"Is {NO_SECTION} a section?", (NO_SECTION,)),
     ("WORD-1 and WORD-7", ("WORD-7",)),
