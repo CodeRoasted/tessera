@@ -417,6 +417,55 @@ def test_ac245_past_what_one_selector_watches_head_readers_of_their_own_read_hea
     assert open_places == 0, f"{open_places} places among the N still held once every connection was closed unanswered"
 
 
+class AtMostSix(selectors.DefaultSelector):
+    """A selector that refuses to wait on more than six sockets, as Windows' `select` refuses more than 512: with
+    `WATCHED` made 4, a head reader fits (its wake socket and four connections), and so does the serving thread (its
+    listening socket, its wake socket and four)."""
+
+    def select(self, timeout=None):
+        if len(self.get_map()) > 6:
+            raise ValueError("too many file descriptors in select()")
+        return super().select(timeout)
+
+
+def test_ac245_a_connection_opened_in_the_place_of_a_closed_one_is_read_by_a_head_reader_with_room(world, monkeypatch):
+    # refs: AC-245
+    """Three head readers watch four connections each. Once those of two of them have left, eight new connections fill
+    the two, never the full one, so the end of each new head is read and its request answered."""
+    monkeypatch.setattr(connections_module, "WATCHED", 4)
+    monkeypatch.setattr(connections_module, "WATCHING", AtMostSix)
+    monkeypatch.setattr(service_module, "capacity", lambda: Capacity(16, 1024, 1, 1))
+    engine = serve_in_thread(world, monkeypatch, local_clone(world)).engine
+    assert len(engine.server.readers) == 3, "the fixture's engine runs three head readers"
+
+    def opened() -> socket.socket:
+        connection = socket.create_connection(("127.0.0.1", engine.port), timeout=5)
+        connection.sendall(b"GET /v1/status HTTP/1.1\r\n")
+        time.sleep(0.03)
+        return connection
+
+    held = [opened() for _ in range(16)]
+    for index, connection in enumerate(held[4:]):
+        if index % 3 != 1:
+            connection.close()
+    time.sleep(0.3)
+    newer = [opened() for _ in range(8)]
+    head = {"Host": f"127.0.0.1:{engine.port}", **credential(engine.key, engine.clone, "GET", "/v1/status"),
+            "X-Tessera-API": "1", "X-Tessera-Build": engine.build, "Connection": "close"}
+    ending = "".join(f"{name}: {value}\r\n" for name, value in head.items()).encode("ascii") + b"\r\n"
+    unanswered = []
+    for index, connection in enumerate(newer):
+        connection.sendall(ending)
+        try:
+            if not connection.recv(12).startswith(b"HTTP/1.1 200"):
+                unanswered.append(index)
+        except OSError:
+            unanswered.append(index)
+    for connection in held + newer:
+        connection.close()
+    assert not unanswered, f"new connections whose request was never answered: {unanswered}"
+
+
 DOORS = {
     "cli and lsp": {},
     "hint": {"X-Tessera-Door": "hint"},

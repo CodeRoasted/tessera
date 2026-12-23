@@ -194,6 +194,27 @@ def test_an_alias_added_is_bound_alone_by_adopt_and_the_counter_does_not_move(wo
     ok(judged(world, repo, "main"))
 
 
+def test_a_name_is_located_at_its_line_below_a_title_that_holds_an_escaped_backslash_and_quote(world):
+    # refs: AC-259
+    repo = named_fixture(world)
+    edit(repo, 'title = "Decisions"', r'title = "The \\\"log\\\", kept"')
+    edit(repo, 'names = ["Decisions", "DR"]', 'names = ["Decisions", "DR", "DX"]')
+    refused = staged(world, repo)
+    column = 'names = ["Decisions", "DR", "DX"]'.index("DX") + 1
+    assert (refused.code, [error[:2] for error in errors(refused)]) == (
+        1, [("E-NAME-UNREGISTERED", at(repo, '"DX"', column))]), refused.out
+
+
+def test_a_name_is_located_at_its_line_in_an_array_that_writes_a_blank_before_its_commas(world):
+    # refs: AC-259
+    repo = named_fixture(world)
+    written = 'names = ["Decisions" , "DR" , "DX"]'
+    edit(repo, 'names = ["Decisions", "DR"]', written)
+    refused = staged(world, repo)
+    assert (refused.code, [error[:2] for error in errors(refused)]) == (
+        1, [("E-NAME-UNREGISTERED", at(repo, written, written.index("DX") + 1))]), refused.out
+
+
 def test_an_alias_removed_is_unbound_until_retired_then_its_prose_is_refused(world):
     repo = written(world)
     edit(repo, 'names = ["Decisions", "DR"]', 'names = ["Decisions"]')
