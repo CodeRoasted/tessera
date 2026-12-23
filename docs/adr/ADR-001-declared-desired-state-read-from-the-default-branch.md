@@ -105,8 +105,8 @@ about which registries exist, and so about which numbers they own.
     Such a change lands alone, as today, so a branch never grants itself leniency.
   - *A Registry the tree declares and the default branch does not* has no Ledger until a grant needs one. It
     is judged as its initialisation, as ADR-8.2 judges a declaration today, never `E-CHECK-LEDGER`, whatever
-    else the tree changes. `sync` creates its Ledger, adopting the numbered files of the working tree as convergence adopts those
-    of the default branch, then grants its drafts and `adopt` lines. When the default branch holds no
+    else the tree changes. `sync` creates its Ledger, where ADR-2.2 asks nothing first,
+    adopting the numbered files of the working tree as convergence adopts those of the default branch, then grants its drafts and `adopt` lines. When the default branch holds no
     configuration at all, every declared Registry is such a Registry: `status`, `check`, `mint
     --provisional` and `sync` read the working tree's configuration instead of refusing `E-CONFIG-SOURCE`,
     and every other side effect, a final mint, `adopt` or `setup converge`, still refuses until it lands. A user

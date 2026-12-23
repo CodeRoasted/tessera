@@ -485,8 +485,8 @@ guessing which file a vanished one became.
   folder that already holds markdown files is declared with `check_links = false`, so its old links do not
   red the declaring commit, and `tessr status` names it until the judging is turned on (ADR-8.2). The first convergence, the one `tessr setup converge` or any
   side effect runs once the declaring commit is on the default branch, creates the storage directories
-  and the ledgers, adopting from that commit. The first adoption therefore has one rule and no
-  exception: there is never a convergence whose Desired state is not a commit. It prints one line per
+  and, where ADR-2.2 asks nothing first, the ledgers, adopting from that commit. The first adoption therefore has
+  one rule and no exception: there is never a convergence whose Desired state is not a commit. It prints one line per
   recognised folder, saying what it decided there, so the review of the drafted file before it is
   committed starts from what `init` decided.
 - **States are derived per Judged tree** (a commit, the staged content, the working tree); the

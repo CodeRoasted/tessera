@@ -789,16 +789,16 @@ with, including on the commits that change the configuration itself.
     judged, so neither `tessr init` nor `tessr setup declare` can ask about it, nor the hook accept it as debt.
   - **No `next:` creates a Ledger that convergence would not create with no question** (decided, not built;
     AC-draft-ac9003-1). The item that a projection does not decide names `tessr setup converge` only where the table of
-    ADR-2.2 creates the Ledger. Where the remote holds no ref under `refs/tessera/`, the `next:` of an unnumbered
-    file, of unnumbered rows and of a Citation is that table's question, in the words of `E-ALLOC-ABSENT`. Where it
-    holds one, a Citation of a number above the projection's counter takes the `next:` that table gives a Citation. An
-    item whose `next:` names no convergence, such as a number found twice, keeps it. `tessr status`, `resolve` and
-    `brief` give the same line. A projection that decides everything is still used: each of its verdicts is one the
-    files alone support, and it writes nothing. **What breaks if this is wrong:** a reader of a copy runs the `next:`
-    of a check as printed, and the copy starts to grant the numbers that its upstream grants.
-  - **A mark is never projected over** (decided, not built; AC-draft-ac9003-2). A Registry whose Ledger is absent and
-    whose head this clone saw is no Registry before its first convergence: the read is refused `E-ALLOC-REGRESSION`
-    (ADR-2.2). Projected, a retired Entry reads as bound, since no file says that it was retired.
+    ADR-2.2 creates the Ledger. Elsewhere its `next:` is the one `E-ALLOC-ABSENT` has in that state, and `tessr status`,
+    `resolve` and `brief` give the same line. An item whose `next:` names no convergence, such as a number found
+    twice, keeps it. A projection that decides everything is still used, and writes nothing; ADR-2.4 states what it
+    lets pass on a copy. **What breaks if this is wrong:** a reader of a copy runs the `next:` of a check as printed,
+    and the copy starts to grant the numbers that its upstream grants.
+  - **A mark is never projected over** (decided, not built; AC-draft-ac9003-2). Where this clone saw a head of the
+    Registry, an absent Ledger is no Ledger before its first convergence, whether or not the view holds another one: the
+    read is refused `E-ALLOC-REGRESSION` (ADR-2.2). Projected, a retired Entry reads as bound, since no file says that
+    it was retired. RUL-99 and RUL-109 judge an absent Ledger once the ledgers were fetched; this is the one case they
+    leave out.
   - *Amended* on 2026-12-07 (to sign; not built): **a run's own fetch shows the ledgers were fetched.** From the
     adoption of a public proposals repository on 2026-12-07, whose one Registry was declared and landed before any
     Ledger existed: `tessr check` fetched the ledgers itself (its stamp `ledgers <12 hex> (fetched by this run)`),
