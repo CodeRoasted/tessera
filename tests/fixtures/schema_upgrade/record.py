@@ -174,7 +174,8 @@ def main() -> None:
             user(Recorder(tessr, Path(scratch), "user", mode))
             found[mode] = verdicts(Recorder(tessr, Path(scratch), "verdicts", mode))
         (HERE / "verdicts.json").write_bytes((json.dumps(found, indent=1) + "\n").encode())
-        (HERE / "release.txt").write_bytes(subprocess.run([tessr, "--version"], capture_output=True, timeout=120).stdout)
+        version = subprocess.run([tessr, "--version"], capture_output=True, timeout=120)
+        (HERE / "release.txt").write_bytes(version.stdout)
 
 
 if __name__ == "__main__":

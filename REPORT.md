@@ -3,8 +3,8 @@
 ## 1. Where it stands
 
 The contract of `contract/schema-upgrade` (5c101309) has its tests, on `claude/schema-upgrade-tests-fm1zir`. No product
-file is changed. On the code as it stands @BASE@. On a prototype kept off the branch, all of them pass, so none asks
-for the impossible.
+file is changed. On the code as it stands, 98 of the 108 new cases are red and 10 are green controls. On a prototype
+kept off the branch, all 108 pass, so none asks for the impossible.
 
 **Three questions are yours before the build** (section 5). None blocks the tests: each is a case the contract leaves
 open, and no test decides it.
@@ -20,7 +20,7 @@ turns green when the builder removes the two marks. I did not touch the criteria
 | `tests/citations/test_check_schema_upgrade.py` | AC-draft-3b2d9d-1, one section per clause |
 | `tests/config/test_config_schema_newer.py` | AC-draft-3b2d9d-2, one section per clause |
 | `tests/support/upgrade.py` | the criterion's repository at any schema and mode, its bump, its landing, the follower of `next:` lines |
-| `tests/fixtures/schema_upgrade/` | what 0.1.0.dev6 left: two repositories in each mode as text streams, its hook, its list of findings, and `record.py`, which records them again (23 kB in all) |
+| `tests/fixtures/schema_upgrade/` | what 0.1.0.dev6 left: two repositories in each mode as text streams, its hook, its list of findings, and `record.py`, which records them again (23 kB in all). Recorded a second time, it gave the same list of findings |
 
 Every test runs in Remote mode and in Local mode, but three kinds: a fetch that brings a newer schema has no meaning
 without a remote; the wrong-reader test and the release-tag tests run in one mode. The `# refs:` lines carry the draft ids.
@@ -50,7 +50,9 @@ released schemas equal to the tags'; and the tag reader failing without tags.
 **The two runs**
 
 ```
-@RUNS@
+base        the two new files                     98 failed, 10 passed in 32.91s
+base        the four files of the six tests       4 failed, 44 passed in 23.93s
+prototype   both together                         156 passed in 69.46s
 ```
 
 **The circle, from the user's-path test on `base`** (the same in both modes):
@@ -119,11 +121,24 @@ A clone that lacks a single one of the six tags fails too.
 files: `base` refuses the bump's commit (exit 1). With the prototype, `set schema = 15`, then `✓ 0 findings`, the commit
 passes, `tessr check --tree default` gives `✓ 0 findings`, and `tessr mint` grants SPEC-2.
 
-**The prototype**, about 30 lines in `config.py` and `check.py`. It reads history of schema 14 with the number alone
+**The prototype**, 36 lines added and 14 removed in `config.py` and `check.py`. It reads history of schema 14 with the number alone
 changed, and nothing else reads that schema. It stops asking a released schema for a baseline, but still refuses a bump
 that changes one. It treats a newer Default branch as neither a bump nor something to repair.
 
-**The rest of the suite on the prototype.** @FULL@
+**The rest of the suite on the prototype.** I ran the 77 test files that touch bumps, baselines, schemas or history, the
+four that the earlier report could not run included: `4 failed, 1357 passed, 2 skipped, 2 xfailed, 7 errors`. No
+seventh existing test needs the new contract. The failures:
+
+- `test_dogfood.py`, 1 failed and 7 errors: "the validation of the draft: exit 1". The two I ran again on the contract's
+  own commit, without my tests or the prototype, fail with the same message. I did not look for the cause.
+- `test_criteria_coverage.py`: the marks of section 1.
+- `test_engine_package_changed.py`: `No module named pip`, on this machine alone.
+- `test_check_reads.py::test_configuration_validations_do_not_grow_with_the_introducing_commits`: green on `base`. By my
+  reading, its shim replaces `declared_registries` with a function of three arguments, and the prototype passes a
+  fourth. A builder who changes that signature meets the same failure.
+
+The whole suite was stopped after 459 tests, too slow for this machine. It also failed AC-245's flood test, whose limit
+is 2 s and which answered in 2.05 s under load, and it caught two unbounded waits in my recorder, since fixed.
 
 **Checks on this branch.** `ruff check src tests tools ci`: `All checks passed!`. `tessr check --tree HEAD`, in a
 throwaway clone with a local remote: 50 findings, all `E-CITE-PROVISIONAL`, the two draft ids. The layout, locality and
@@ -162,6 +177,6 @@ the second forbids that phrase, for a newer Default branch.
 - **The guides** of `contract/schema-upgrade-guides`: I read them against the tests and wrote none.
 - **The text of `E-CHECK-BUMP` in `errors.py`**, which still speaks of an identity baseline, and the message beside the
   new `next:` lines: the contract gives no words for them.
+- **The rest of the suite** beyond those 77 files and 459 tests, on the prototype.
 - **Windows and macOS**, foreign scopes at another schema, large histories, a pull request merged by squash, and the
   `slow` half of the suite.
-@MORE@
