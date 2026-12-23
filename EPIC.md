@@ -47,6 +47,7 @@ Nothing yet.
 
 - The session's own instructions name the branch `claude/epic-the-numbers-brpi0m`; the owner's brief names `epic/numbers`. The brief decides, and nothing is pushed on the other one.
 - Heavy runs take a machine-wide queue, one at a time, first come first served, model checkers last (4 cores). Workers commit in their own worktree; only the lead pushes.
+- 2026-12-23 20:56 UTC: a worker's trial script lost its folder and ran in the lead's worktree: seven commits on the local `epic/numbers`, `origin` pointed elsewhere for about a minute, and attempts to push the local `main` to the real remote, all rejected or failed. Read on the remote right after: `main`, `epic/numbers` and the ten `refs/tessera` refs unchanged. Undone. Since then a push through `origin` fails in every worktree of the container; only the lead's script (`/opt/numbers/push`, this epic's branches, never forced) reaches the remote.
 - 2026-12-23 18:02 UTC: a reviewer deleted another worker's scratch clone. Nothing was lost (a clean clone of main; trials run again, same results). Each worker now has a private scratch directory.
 - The reviewers' and judges' full reports stay in the container, `/opt/numbers/reports/`; what matters is copied here.
 
@@ -72,7 +73,7 @@ Nothing yet.
 
 ## Defects known and not repaired yet
 
-- **NUMBERS IN USE RELEASED, severe, easy to reach.** `tessr ledger reset` judges by the clone's last fetch: after the team changed a prefix and moved its files, a clone that did not fetch plans both live numbers as `unnumbered`, and its apply releases them for good, exit 0. Run by the judge of piece 6 at `6af0e69e`. A rule, a test and a repair are under way in piece 6.
+- **NUMBERS IN USE RELEASED, severe, easy to reach.** `tessr ledger reset` judges by the clone's last fetch: after the team changed a prefix and moved its files, a clone that did not fetch plans both live numbers as `unnumbered`, and its apply releases them for good, exit 0. Run by the judge of piece 6 at `6af0e69e`. The same loss meets an up-to-date clone between a landing that moves files and the next `tessr sync`. Rule: a reset reads the remote's branch, and keeps a number at the place where `check` finds its document. Tests and repair under way in piece 6.
 - `remote.origin.pushurl` naming another server than `url`: a purge deletes the ledger on the one and says "nothing landed", reading the other. Rare; older than this work.
 
 - **A number given twice.** (Run on piece 1a, `27581f23`; not tried on main.) The line that a purge prints, `if this purge was a mistake: …`, has no `--floor`: on a remote whose Ledger had been rewound, following it puts back an older head, and the next mint gives a number again. To be repaired in piece 1a.
