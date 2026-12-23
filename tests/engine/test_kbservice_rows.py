@@ -26,6 +26,7 @@ from tessr.engine.kbservice import SERVED, KnowledgeService
 from tessr.foundation.errors import TesseraError, operand
 from tessr.kb import trust as trusting
 from tessr.foundation.wire import ENDPOINTS
+from tessr import stated_version
 
 ADR_30_SERVES = {("GET", "/v1/status"), ("GET", "/v1/kinds"), ("POST", "/v1/list"), ("POST", "/v1/registry"),
                  ("POST", "/v1/resolve"), ("POST", "/v1/cites"), ("POST", "/v1/citers"), ("POST", "/v1/brief"),
@@ -182,6 +183,14 @@ def test_a_key_the_reader_does_not_know_is_read_past_and_changes_no_answer(folde
 
     assert [less(answer) for answer in again] == [less(answer) for answer in answers]
     assert again[0]["knowledge_base"]["parts"][0]["identity"] != answers[0]["knowledge_base"]["parts"][0]["identity"]
+
+
+def test_ac570_a_file_of_the_engine_s_own_version_is_not_said_to_be_newer(folder, tmp_path):
+    # refs: AC-570
+    rewritten(folder, tessera_version=stated_version())
+    own = service(folder, tmp_path / "own")
+    for answer in (own.kinds(), own.brief("ADR-1", "default")):
+        assert [part["newer_tessera"] for part in answer["knowledge_base"]["parts"]] == [False], answer
 
 
 def test_ac570_a_file_of_a_newer_tessera_is_served_and_said_to_be_newer(folder, tmp_path):

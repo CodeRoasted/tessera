@@ -1076,6 +1076,17 @@ def test_ac199_each_list_line_pages_its_block_by_100_citers(world):
     assert brief(world, repo, "PROP-6").out == long, "the long brief is unchanged by the pages"
 
 
+def test_ac199_a_block_of_exactly_one_page_names_no_next_page(world):
+    # refs: AC-199
+    """100 citers fill one page, whose end is the block's: no `next:` line sends the reader to an empty page."""
+    repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1 — Cited\n\nThe text.\n",
+                                   "src/uses.py": "# see DEC-1\n" * 100}, adopt=("docs/dec",))
+    page = brief(world, repo, "DEC-1", "--list", "cited-by")
+    assert page.code == 0, page.err
+    assert "== cited by (100) ==" in page.out and page.out.count("src/uses.py") == 100, page.out
+    assert "next: " not in page.out, page.out[-300:]
+
+
 def test_ac199_the_mcp_brief_tool_pages_the_same_citers(world):
     """AC-199: the MCP `brief` tool with `"list": "cited_by", "offset": 100` answers the same 100 citers the second
     page prints, each carrying its cited Address and its Registry, under a Truncation record whose `next_offset` is

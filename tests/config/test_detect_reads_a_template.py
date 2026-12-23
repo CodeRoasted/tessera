@@ -100,6 +100,14 @@ def test_ac347_a_date_is_never_read_as_a_number_and_no_plan_maps_two_files_to_on
     assert (adopted.code, lines) == (0, expected), shown(adopted)
 
 
+def test_a_folder_of_dated_files_alone_reads_each_as_a_date_under_the_template_kept(world):
+    # refs: AC-347
+    repo = repo_with(world, AUDITS, DATED)
+    planned = report(run(world, repo, "setup", "declare", AUDITS, "--key", "audits", "--prefix", "REV", "--plan",
+                         "--json"), "audits")
+    assert [row["outcome"] for row in planned["files"]] == ["date"] * len(DATED), planned["files"]
+
+
 def test_ac347_two_files_stating_one_number_are_proposed_no_template_numbering_both(world):
     repo = repo_with(world, "technical_docs/three", ["3-a.md", "3-b.md"])
     planned = report(run(world, repo, "setup", "declare", "technical_docs/three", "--key", "three", "--prefix", "THR",
