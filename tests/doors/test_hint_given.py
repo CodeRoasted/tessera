@@ -11,6 +11,7 @@ import pytest
 
 from support.hint_messages import (REPORT, SESSION_TAG, Transcript, agent, declare_scope, fetch_scopes, given, kept, message_repo,
                                    note_of, printed, recorded, recording, scope_store)
+from support.kbrepos import foreign
 from support.world import write_lf
 
 ONE, TWO = '- DEC-1 "Number 1"', '- DEC-2 "Number 2"'
@@ -83,7 +84,7 @@ def test_an_ambiguous_item_is_given_once(world):
     fetch_scopes(world, repo)
     out = printed(world, repo, agent("read RUL-3"), session(world, repo).path)
     [line] = note_of(out).split("\n")[1:]
-    assert line == "- RUL-3, one of alt::RUL-3, pub::RUL-3", out
+    assert line == f"- RUL-3, one of {foreign('alt', 'RUL-3')}, {foreign('pub', 'RUL-3')}", out
     earlier = session(world, repo, "after")
     earlier.said(agent("read RUL-3"))
     earlier.note(note_of(out))

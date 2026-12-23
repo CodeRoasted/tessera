@@ -13,12 +13,16 @@ import pytest
 from support.hint_messages import (configuration, declare_scope, entries, fetch_scopes, given, note_of, printed,
                                    recorded, recording, scope_store)
 from support.kbimport import EVERYTHING, trust
+from support.kbrepos import foreign
 from support.view import ok
 from support.world import local_repo_with, write_lf
 
 TITLES = {1: "One", 2: "Two", 3: "Three", 4: "Four"}
 NEAR = '- PRUL-3 "Third rule" (did you mean, for "RUL-3")'
-THIRD = '- pub::RUL-3 "Third"'
+PUB_THREE, ALT_THREE, PUB_NINE, PUB_NINETY = (
+    foreign("pub", "RUL-3"), foreign("alt", "RUL-3"), foreign("pub", "DEC-9"), foreign("pub", "RUL-90"))
+"""Addresses in the test's own scopes, built so this file cites none of them."""
+THIRD = f'- {PUB_THREE} "Third"'
 OTHER_TOOLS = ["/tmp/claude-1000/x", "UTF-8", "SHA-256", "layer-3", "PR-375", "CR-5"]
 PUB = {("rul", "RUL"): {1: "First", 2: "Second", 3: "Third"},
        ("dec", "DEC"): {1: "Pub one", 4: "Pub four", 5: "Pub five", 9: "Pub nine"}}
@@ -88,10 +92,10 @@ def test_an_undeclared_prefix_one_letter_away_gives_a_near_item_or_nothing(world
 def test_a_bare_id_one_scope_holds_gives_the_scopes_document(world):
     # refs: AC-draft-dfc1fc-5
     repo = scoped(world)
-    assert [given(world, repo, text) for text in ("see RUL-3", "see pub::RUL-3", "see DEC-9")] == [
-        [THIRD], [THIRD], ['- pub::DEC-9 "Pub nine"']]
+    assert [given(world, repo, text) for text in ("see RUL-3", f"see {PUB_THREE}", "see DEC-9")] == [
+        [THIRD], [THIRD], [f'- {PUB_NINE} "Pub nine"']]
     [item] = items(world, repo, "see RUL-3")
-    assert (item["address"], item["class"], item["span"], item["title"]) == ("pub::RUL-3", "address", "RUL-3", "Third")
+    assert (item["address"], item["class"], item["span"], item["title"]) == (PUB_THREE, "address", "RUL-3", "Third")
 
 
 def test_a_number_granted_here_once_is_never_looked_up_in_a_scope(world):
@@ -109,8 +113,8 @@ def test_a_number_granted_here_once_is_never_looked_up_in_a_scope(world):
 def test_an_id_no_scope_holds_is_named_with_the_scope_that_declares_its_prefix(world):
     # refs: AC-draft-dfc1fc-5
     repo = scoped(world)
-    assert [given(world, repo, text) for text in ("see RUL-90", "see pub::RUL-90")] == [
-        ["- not resolved here: RUL-90 (not in the scope pub)"], ["- not resolved here: pub::RUL-90 (not in the scope pub)"]]
+    assert [given(world, repo, text) for text in ("see RUL-90", f"see {PUB_NINETY}")] == [
+        ["- not resolved here: RUL-90 (not in the scope pub)"], [f"- not resolved here: {PUB_NINETY} (not in the scope pub)"]]
     assert [item["class"] for item in items(world, repo, "see RUL-90")] == ["unresolved"]
 
 
@@ -138,8 +142,8 @@ def test_an_id_two_scopes_hold_gives_one_ambiguous_item_with_both(world):
     # refs: AC-draft-dfc1fc-5
     repo = scoped(world, alt={1: "One", 2: "Two", 3: "Alt third"})
     [item] = items(world, repo, "see RUL-3")
-    assert (item["class"], item.get("candidates")) == ("ambiguous", ["alt::RUL-3", "pub::RUL-3"]), item
-    assert given(world, repo, "see RUL-3") == ["- RUL-3, one of alt::RUL-3, pub::RUL-3"]
+    assert (item["class"], item.get("candidates")) == ("ambiguous", [ALT_THREE, PUB_THREE]), item
+    assert given(world, repo, "see RUL-3") == [f"- RUL-3, one of {ALT_THREE}, {PUB_THREE}"]
 
 
 # -- a scope never fetched -----------------------------------------------------------------------------------------
@@ -193,4 +197,4 @@ def test_a_bare_id_over_an_import_is_answered_as_in_a_clone_that_fetched_no_scop
         world.tessr(folder.parent, "system", "engine", "stop", env=away)
     assert unfetched == imported == [("DEC-2", "address")], (unfetched, imported)
     fetch_scopes(world, repo)
-    assert answer(repo, {}) == [("pub::RUL-3", "address"), ("DEC-2", "address"), ("RUL-90", "unresolved")]
+    assert answer(repo, {}) == [(PUB_THREE, "address"), ("DEC-2", "address"), ("RUL-90", "unresolved")]
