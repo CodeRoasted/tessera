@@ -15283,3 +15283,138 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
   declared field.
 - A declared field of another kind, such as a `date`, stands in none of these answers.
 - Over an import of the fixture, each answer is the same. Where the view withholds the field's line, no value is.
+
+## AC-draft-198223-2 — A Registry whose template ends in .rst or .adoc is adopted, minted and checked by its file names
+
+Decided, not built: storage in reStructuredText and AsciiDoc.
+
+On a remote whose `main` holds `peps/pep-0001.rst`, `peps/pep-0008.rst`, `peps/notes.rst` and `peps/logo.png`, and
+`jep/1/README.adoc` and `jep/200/README.adoc`:
+
+- `tessr setup declare peps --prefix PEP` writes `file_name = "pep-{n:04}.rst"` and prints `2 numbered, PEP-1 to PEP-8`;
+- with `file_name = "{n}/README.adoc"` and `candidates = "named"` written by hand for `jep`, `tessr setup validate
+  --worktree` prints `valid (worktree)`; a template that ends in `.txt` is refused by rule T6, which names `.md`, `.rst`
+  and `.adoc`;
+- once both land, `tessr init` adopts `PEP-1`, `PEP-8`, `JEP-1` and `JEP-200`, and changes no byte of a document;
+- a file `peps/pep-0009.rst` then added is refused `E-ENTRY-UNREGISTERED`, `tessr adopt peps/pep-0009.rst` gives it
+  `PEP-9`, and a second clone that adopts another file at 9 is refused `E-ADOPT-NUMBER-TAKEN`;
+- a file `peps/pep-0010.md` is no candidate of `peps`: no finding names it;
+- a deleted `peps/pep-0012.txt` that the history holds is recorded removed when the Ledger is created, and no mint
+  grants 12;
+- `git mv` of an unchanged document inside its folder is a proven move, as a Markdown document's is; `git rm` of
+  `peps/pep-0008.rst` is refused `E-ENTRY-UNBOUND`.
+
+## AC-draft-198223-3 — A document in reStructuredText or AsciiDoc has the title its header or its first title line states, and its own id there cites nothing
+
+Decided, not built: the title of a document outside Markdown.
+
+On a Registry `peps` of `.rst` files and a Registry `jep` of `.adoc` files, `tessr brief` and `tessr status` print as an
+Entry's title:
+
+- for a file whose first line is `PEP: 8` and whose third is `Title: Style Guide`, before its first blank line, `Style
+  Guide`, though its first section title is `Introduction`;
+- for a file that opens with `Queues` over a line of six `=`, or with `Queues` between two lines of six `=`, `Queues`;
+- for a file whose first line is `= JEP-200: Switch the list`, `JEP-200: Switch the list`; where a `[NOTE]` or an
+  attribute line stands before it, the same;
+- for a file with none of these, no title: the answer is the one a Markdown document with no title gives;
+- a title is printed as written, its roles and markup included.
+
+The token `JEP-200` on the title line of the document of `JEP-200` declares it and is no Citation: `tessr brief JEP-200`
+lists no citer. The same token on another line of that document is a Citation, and `JEP-1` on the title line is one.
+
+## AC-draft-198223-4 — A mint into a Registry of another format writes that format's title line and nothing else
+
+Decided, not built: a mint in reStructuredText and AsciiDoc.
+
+- With the counter of `peps` at 8 and `file_name = "pep-{n:04}.rst"`, `tessr mint peps "Use queues"` writes
+  `peps/pep-0009.rst`, byte-identical to `PEP-9 — Use queues`, a line of `=`, and one newline after each. The line of `=`
+  holds one character for each character of the title line, and two for each character from U+1100 up.
+- With the counter of `jep` at 200 and `file_name = "{n}/README.adoc"`, `tessr mint jep "Use queues"` writes
+  `jep/201/README.adoc`, byte-identical to `= JEP-201 — Use queues` and one newline.
+- A mint that drafts names its file with the template's suffix, and `tessr draft stop --plan` prints the rename to the
+  template's name. The title line then holds the final id, and the line of `=` is no shorter than it.
+- `tessr check` of each tree finds nothing.
+
+## AC-draft-198223-5 — A document outside Markdown is read as text: no section, no link and no literal block, and the declaration says so
+
+Decided, not built: a document read as text.
+
+On a Registry `jep` of `.adoc` files where the document of `JEP-1` holds a section `== Context`, a listing block with
+`JEP-200` in it, `link:../200/README.adoc[x]` and `link:../999/README.adoc[y]`, and on a Registry `peps` of `.rst` files:
+
+- `tessr check` finds nothing for either link; `JEP-200` in the listing block is a Citation, and `JEP-999` written there
+  is `E-CITE-UNKNOWN`, its `next:` naming the directive `tessr:ignore`; a line `// tessr:ignore-next-line <reason>`, or
+  `.. tessr:ignore-next-line <reason>` in `.rst`, takes the line after it out;
+- `JEP-1.context` is refused `E-CITE-SECTION`, its message saying that no section of a `.adoc` document is read;
+- `tessr brief JEP-1` prints the whole document and lists no section;
+- a table `document` or `shape` on either Registry is refused `E-CONFIG-SEMANTIC`, and so is a File registry or a
+  declaring file that ends in `.rst` or `.adoc`;
+- `tessr setup declare`, and `tessr status peps`, print `read as text: titles and ids; no section, link or literal block`;
+- a rename of `jep/200` beside the link above gives no finding for the link, and `tessr registry move` leaves that
+  line byte for byte and prints `links written in .adoc or .rst files are not rewritten`;
+- `tessr kb export` under a view that shows a document of either format and withholds any Entry is refused
+  `E-KB-POLICY`, naming the Registry of that format.
+
+## AC-draft-198223-6 — A declared role cites the Entry of its number in .rst files alone, on one line
+
+Decided, not built: a role as a Citation.
+
+On a Registry `peps` holding `PEP-1`, `PEP-8` and `PEP-484`, with `cite_roles = ["pep"]`, where a file `a.rst` writes:
+
+- `` :pep:`8` ``, `` :pep:`0008` ``, `` :PEP:`8` ``, `` :pep:`the guide <8>` ``, `` :pep:`8#naming` `` and `` :pep:`names <8#naming>` ``:
+  each cites `PEP-8`, `tessr brief PEP-8` lists six citers, and no finding names a fragment;
+- `` :pep:`9` ``: `E-CITE-UNKNOWN`, its location the role's first character, naming the token as written and `PEP-9`;
+- `` :pep:`0` ``, `` :pep:`N` ``, `` :rfc:`8` ``, `` x:pep:`8` `` and a role whose number stands on the next line cite nothing, and no
+  finding names them;
+- the same text in `a.md`, `a.py` and `a.adoc` cites nothing;
+- a role of a retired Entry gives the finding that its dashed token gives;
+- a Registry of Markdown documents may declare the key, and the roles of the `.rst` files beside it are read.
+
+`tessr fix`, `tessr registry migrate` to another prefix and `tessr registry move` leave each of these lines byte for
+byte, and each role cites the same Entry after them.
+
+## AC-draft-198223-7 — A role is declared by hand or drafted on counted evidence, and belongs to one Registry
+
+Decided, not built: the declaration of a role.
+
+- `cite_roles` takes a list of names, each a letter then letters, digits, `-`, `_`, `.`, `+` or `:`; any other value is
+  `E-CONFIG-SCHEMA`. One name in the lists of two registries, ASCII case ignored, is `E-CONFIG-SEMANTIC`, and the Global
+  registry takes no such key.
+- On a tree whose `.rst` files write `` :pep:`1` ``, `` :pep:`8` `` and `` :pep:`484` ``, each an Entry of the draft,
+  `tessr setup declare peps --prefix PEP` writes `cite_roles = ["pep"]` and prints `ids: also cited by the role :pep:,
+  3 times for 3 numbers, each an Entry`.
+- With `` :pep:`9999` `` beside them, or with two numbers alone, it writes no key and prints the count, the numbers, and
+  how many name no Entry. `` :pep:`0` `` counts nowhere.
+- `` :rfc:`2119` `` is never counted for the prefix `PEP`: the role's name must be the prefix, ASCII case ignored.
+- A branch that adds the key is judged with it; a branch that removes it is judged with it until the removal lands.
+
+## AC-draft-198223-8 — A folder numbered in a format tessr does not read is refused at its declaration and at its first grant
+
+Decided, not built: the refusal of a format that tessr does not read.
+
+The formats counted are `.txt`, `.org`, `.asciidoc`, `.textile` and `.html`. On a tree holding `notes/0001-a.txt` and
+`notes/0002-b.txt` and no other file in `notes`:
+
+- `tessr setup declare notes --prefix NOTE`, with and without `--plan`, exits 1, writes nothing, and prints
+  `tessr: error[E-DECLARE-FORMAT]: notes: the folder's numbered files are in a format tessr does not read as documents;
+  expected numbered files ending in .md, .rst or .adoc, found 2 ending in .txt (0001-a.txt …)` and `next: if they are the
+  documents to number, give them a name ending in .md, .rst or .adoc; if not, name the folder that holds them: tessr setup
+  declare <folder>`;
+- after `git mv` of both files to names ending in `.rst`, the same command exits 0;
+- with `notes` declared by hand and landed, `tessr mint notes "New"`, with and without `--plan`, exits 1 with
+  `E-MINT-NUMBERING`, `found 2 numbered files (notes/0001-a.txt …)`, and no ref of the remote moves; with
+  `citations.history = ["notes/*.txt"]` it grants `NOTE-1`;
+- the same mint is refused where `notes` is declared with a `.md` template and its two files end in `.rst`;
+- a folder whose numbered files are `0001-a.png` and `0002-b.png`, or that holds one numbered `.txt` file, or a numbered
+  `.md` file beside the two, is declared as before.
+
+## AC-draft-198223-9 — A repository that declares no other format and no role keeps every answer and pays nothing
+
+Decided, not built: the cost for who uses neither key.
+
+On this repository at one commit, and on a fixture with a Markdown Registry of 50 documents beside 200 `.rst` files,
+neither declaring a `.rst` or `.adoc` template or `cite_roles`:
+
+- `tessr check --json`, `tessr status --json`, `tessr brief <id> --json` for each Entry and `tessr init --plan` give, less
+  the build's name, the bytes the build before gives;
+- `tessr check` opens no file and starts no process that the build before does not.
