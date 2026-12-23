@@ -25,13 +25,13 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 | Piece | Design | Review | Tests | Prototype | Judge |
 |---|---|---|---|---|---|
 | `first-minute` | done: survey, verdict, then questions | running | | | |
-| `given-number` | sent back | 8 points block | | | |
-| `address-citation` | running | | | | |
+| `given-number` | second version being written | 8 points block | | | |
+| `address-citation` | done: declared URL templates, a link edge | running | | | |
 | `several-folders` | done: `**/` in the template | running | | | |
-| `row-number` | running | | | | |
+| `row-number` | done: `rows.key = "number"` | running | | | |
 | `spelling` | done: one dash in a prefix; ruled forms hold | running | | | |
-| `formats` | done: number by name, text read whole; its designer doubts the worth | running | | | |
-| `site-links` | running | | | | |
+| `formats` | done: number by name, text read whole; its designer doubts the worth; second version being written | 6 points block | | | |
+| `site-links` | done: `links.sites`; not minted, see question 2 | running | | | |
 
 A successor: read `designs/README.md`, then the files of a piece on its branch say where it stopped. Clones and trial
 sources live in this session's container only: rebuild them from `projects.json` with `git clone --bare`, remote removed.
@@ -57,6 +57,10 @@ Twelve defects are judged in that file: 10 hold, 1 is conditional, 1 is mostly r
 
 1. **The relink defect above: who repairs it?** It is product code, which this epic does not land. Recommendation: a piece
    of its own, before any adoption work: the hook never proposes `relink` for a file whose text is not the entry's.
+
+2. **The drafts of `site-links` are not minted.** The session's permission check refused the command that minted its record and
+   eight criteria. Nothing was minted and nobody tried another way. The text is in `designs/site-links-contract.md` on
+   `epic/adoption--site-links`, with the commands. Recommendation: allow them, or run them, if you want that contract.
 
 ## Next step
 
