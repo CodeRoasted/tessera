@@ -182,12 +182,12 @@ reaches the agent after the bytes are written; the same rule applied before the 
     - A document that stood in B's tree with no number, moved or renamed, and edited before its number was granted. What
       is adopted in a draft is granted its number at the validation.
     - An Entry whose file states no number, when B's tree holds none of its recorded texts and no document at its
-      recorded places. It was moved and edited before B, and `tessr sync` has not recorded that move, or its Ledger was
+      recorded places. It was moved and edited before B, and the Ledger has not recorded that move, or its Ledger was
       begun again or lost those records (ADR-2.4).
     - An Entry whose file states no number, where `check` has no Ledger and reads the files alone (ADR-8.2).
-  - **The way out**: put the text back as B held it, and it passes, or fit it to the shape. It may
-    be edited as an old Entry once the Ledger has recorded that text: have its number granted, or land a move of its
-    file without the edit and run `tessr sync`. Or move B (section 4).
+  - **The way out**: put the text back as B held it, and it passes, or fit it to the shape. It may be
+    edited as an old Entry once the Ledger has recorded that text: have its number granted, or land a move of its file
+    without the edit and run `tessr sync`. Or move B (section 4).
   - **What takes another document's room**, and passes within that document's size:
     - a new text written over an old file, or a document adopted at the name of an old one;
     - a new Entry moved to the name of an old document, once `tessr sync` has recorded the move, and refused until then;
@@ -195,7 +195,7 @@ reaches the agent after the bytes are written; the same rule applied before the 
     - an Entry whose number one file name of B's tree states for another document;
     - an Entry edited before B, when another document stood at a place recorded for it, or a copy of its recorded text
       stood anywhere;
-    - an Entry not found in B's tree, relinked after B to another old document, once `tessr sync` has recorded it.
+    - an Entry not found in B's tree, relinked after B to another old document, once the Ledger has recorded it.
 - **The ratchet: under `"new"`, an old Entry may shrink and never grow** (schema 15, ADR-1.2). Each cap but
   `section_max_bytes`, whose rule is below, judges a grandfathered Entry against the larger of the cap and what that
   Entry measured in B's tree, and each declared section of it against the larger of the section's cap and what the same
