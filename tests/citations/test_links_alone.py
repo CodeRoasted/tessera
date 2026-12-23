@@ -7,7 +7,8 @@ from __future__ import annotations
 import tomllib
 from pathlib import Path
 
-from support.firstminute import CONFIG, clone_of, last_next, pasted, session, shown, values
+from support.firstminute import (CONFIG, LINKS_ALONE, clone_of, last_next, links_alone_landed, pasted, session, shown,
+                                 values)
 from support.scopes import LEXICON
 from support.terminal import POSIX_ONLY
 from support.world import World, write_lf
@@ -35,16 +36,6 @@ def written(world: World, repo: Path) -> bytes:
     assert done.code == 0, shown(done)
     assert DEBT in done.out.splitlines(), shown(done)
     return (repo / CONFIG).read_bytes()
-
-
-def landed(world: World, name: str = "corpus") -> Path:
-    """The fixture, its links-alone configuration landed by the draft's own `next:`, hooks installed."""
-    repo = clone_of(world, FILES, name)
-    done = world.tessr(repo, "init", "--links")
-    assert done.code == 0, shown(done)
-    pasted(world, repo, last_next(done.out))
-    assert world.git(repo, "show", f"origin/main:{CONFIG}"), "the configuration landed"
-    return repo
 
 
 @POSIX_ONLY
@@ -89,7 +80,7 @@ REFUSED = {
 
 def test_a_commit_is_judged_for_its_links_and_its_conflicts_and_for_no_id(world):
     # refs: AC-draft-77aa66-7
-    repo = landed(world)
+    repo = links_alone_landed(world, FILES)
     clean = world.tessr(repo, "check")
     assert clean.code == 0 and clean.out.splitlines()[0].endswith(ALONE), shown(clean)
     whole = (repo / "docs/b.md").read_text("utf-8")
@@ -112,7 +103,11 @@ def without(text: str, line: str) -> str:
 def test_neither_a_registry_nor_the_key_is_refused_and_so_are_both(world):
     # refs: AC-draft-77aa66-7
     repo = clone_of(world, FILES)
-    text = written(world, repo).decode("utf-8")
+    (repo / ".tessera").mkdir()
+    text = LINKS_ALONE
+    write_lf(repo / CONFIG, text)
+    valid = world.tessr(repo, "setup", "validate", "--worktree")
+    assert valid.code == 0, shown(valid)
     cases = [(without(text, "alone = true"), "E-CONFIG-SCHEMA"),
              (without(without(text, "alone = true"), "[links]"), "E-CONFIG-SCHEMA"),
              (text.replace("alone = true", "alone = false"), "E-CONFIG-SCHEMA"),
@@ -130,6 +125,7 @@ def test_a_policy_may_stand_beside_the_key(world):
     # refs: AC-draft-77aa66-7
     """The key excludes a Registry, a Global registry and a Scope, and no other table."""
     repo = clone_of(world, FILES)
-    write_lf(repo / CONFIG, written(world, repo).decode("utf-8") + "\n[policy]\nadopt_on_commit = false\n")
+    (repo / ".tessera").mkdir()
+    write_lf(repo / CONFIG, LINKS_ALONE + "\n[policy]\nadopt_on_commit = false\n")
     valid = world.tessr(repo, "setup", "validate", "--worktree")
     assert valid.code == 0, shown(valid)

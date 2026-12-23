@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import re
 import select
+import subprocess
 import time
 from collections.abc import Iterable, Iterator
 from pathlib import Path
@@ -147,6 +148,34 @@ def session(world: World, repo: Path, answers: Iterable[tuple[str, str]] = (), *
     return made
 
 
+LINKS_ALONE = """\
+schema = 15
+
+[project]
+name = "corpus"
+
+[allocator]
+remote = "origin"
+
+[links]
+alone = true
+
+[citations]
+debt = ["docs/a.md"]
+"""
+"""A configuration that checks links alone, written by hand (section 2.6), for a clone whose `docs/a.md` holds a dead
+link."""
+
+
+def links_alone_landed(world: World, files: dict[str, str]) -> Path:
+    """A clone whose `main` holds `files` and `LINKS_ALONE`, the hooks installed: no option of `init` made it, so a test
+    of what the key means fails for the key."""
+    repo = clone_of(world, {**files, CONFIG: LINKS_ALONE})
+    hooked = world.tessr(repo, "setup", "hooks")
+    assert hooked.code == 0, shown(hooked)
+    return repo
+
+
 def shown(result: Any) -> str:
     return f"exit {result.code}\nstdout:\n{result.out}\nstderr:\n{result.err}"
 
@@ -188,7 +217,8 @@ def pasted(world: World, repo: Path, line: str, code: int | None = 0):
     if not shim.exists():
         command_shim(shim, "tessr", TESSR_SHIM)
     env = {**world.env, "PATH": path_first(shim, world.env["PATH"])}
-    ran = run_bounded([git_shell("sh"), "-c", line], cwd=repo, env=env, capture_output=True, encoding="utf-8", input="")
+    ran = run_bounded([git_shell("sh"), "-c", line], cwd=repo, env=env, capture_output=True, encoding="utf-8",
+                      stdin=subprocess.DEVNULL)
     if repo not in world.clones:
         world.clones.append(repo)
     assert code is None or ran.returncode == code, \

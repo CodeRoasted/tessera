@@ -30,6 +30,11 @@ GONE = [("hold 40", {f"{D}/0040-gone.md": titled(40, "gone")}, ()), ("delete 40"
         ("hold 831", {f"{D}/0831-x.md": titled(831, "far")}, ()), ("delete 831", {}, (f"{D}/0831-x.md",))]
 
 
+OTHER = [("other", {"docs/adr/0001-a.md": titled(1, "alpha")}, ()),
+         ("hold 7", {"docs/adr/0007-b.md": titled(7, "beta")}, ()), ("delete 7", {}, ("docs/adr/0007-b.md",))]
+"""A second folder, whose number 7 is long gone too."""
+
+
 def drafted(repo: Path) -> dict:
     return tomllib.loads((repo / CONFIG).read_text("utf-8"))
 
@@ -104,9 +109,7 @@ def test_the_command_it_names_lists_every_number_a_move_would_free_in_every_fold
     # refs: AC-draft-77aa66-11
     """The Horizon is one for the repository: the move past 831 frees 40 of the same folder and 7 of another, so the
     line leads to a plan that names all three, and the plan writes nothing."""
-    steps = [("other", {"docs/adr/0001-a.md": titled(1, "alpha")}, ()),
-             ("hold 7", {"docs/adr/0007-b.md": titled(7, "beta")}, ()), ("delete 7", {}, ("docs/adr/0007-b.md",))]
-    repo, commits = clone_of_steps(world, [*PLAIN, *steps, *GONE])
+    repo, _ = clone_of_steps(world, [*PLAIN, *OTHER, *GONE])
     done = world.tessr(repo, "init", "--defaults")
     assert done.code == 0, shown(done)
     lines = history_lines(done.out)
@@ -119,13 +122,22 @@ def test_the_command_it_names_lists_every_number_a_move_would_free_in_every_fold
     assert state(world, repo) == before, "the plan wrote something"
     for freed in ("DEC-40", "DEC-831", f"{A}-{7}"):
         assert re.search(rf"\b{freed}\b", planned.stdout), f"{freed} is freed and not named:\n{planned.stdout}"
+
+
+def test_the_commit_that_declares_with_the_move_prints_what_the_move_said(world):
+    # refs: AC-draft-77aa66-11
+    """The first landing is no exception: the hook names the numbers freed, in the words of `setup horizon`."""
+    repo, commits = clone_of_steps(world, [*PLAIN, *OTHER, *GONE])
+    done = world.tessr(repo, "init", "--defaults")
+    assert done.code == 0, shown(done)
     moved = world.tessr(repo, "setup", "horizon", commits["delete 831"])
     assert moved.code == 0, shown(moved)
     notices = [line for line in moved.out.splitlines() if "notice[horizon]" in line]
     assert notices, shown(moved)
     world.git(repo, "add", "-A")
     committed = pasted(world, repo, 'git commit -m "Declare Tessera registries"')
-    assert [line for line in (committed.stdout + committed.stderr).splitlines() if "notice[horizon]" in line] == notices
+    assert [line for line in (committed.stdout + committed.stderr).splitlines() if "notice[horizon]" in line] == notices, \
+        f"{committed.stdout}{committed.stderr}"
 
 
 def test_a_shallow_clone_is_told_and_drafts(world):

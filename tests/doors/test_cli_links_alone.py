@@ -8,7 +8,7 @@ import re
 import tomllib
 from pathlib import Path
 
-from support.firstminute import CONFIG, clone_of, last_next, pasted, shown, state
+from support.firstminute import CONFIG, clone_of, last_next, links_alone_landed, pasted, shown, state
 from support.world import World, write_lf
 
 P = "DOC"
@@ -44,7 +44,7 @@ def test_the_second_init_ends_the_chain_and_no_command_writes_a_ref(world):
 
 def test_nothing_is_granted_and_the_way_named_is_the_declaration(world):
     # refs: AC-draft-77aa66-8
-    repo = landed(world)
+    repo = links_alone_landed(world, FILES)
     for argv in (("mint", "adr", "A"), ("adopt", "docs/a.md")):
         before = state(world, repo)
         refused = world.tessr(repo, *argv)
@@ -54,7 +54,7 @@ def test_nothing_is_granted_and_the_way_named_is_the_declaration(world):
 
 def test_a_declaration_removes_the_key_in_its_own_diff_and_lands_through_the_hook(world):
     # refs: AC-draft-77aa66-8
-    repo = landed(world)
+    repo = links_alone_landed(world, FILES)
     before = tomllib.loads((repo / CONFIG).read_text("utf-8"))
     declared = world.tessr(repo, "setup", "declare", "docs", "--prefix", P)
     assert declared.code == 0, shown(declared)
@@ -71,7 +71,7 @@ def test_a_declaration_removes_the_key_in_its_own_diff_and_lands_through_the_hoo
 
 def test_the_removal_is_the_one_change_of_links_that_a_declaration_carries(world):
     # refs: AC-draft-77aa66-8
-    repo = landed(world)
+    repo = links_alone_landed(world, FILES)
     declared = world.tessr(repo, "setup", "declare", "docs", "--prefix", P)
     assert declared.code == 0, shown(declared)
     text = re.sub(r"^\[links\]\n+", "", (repo / CONFIG).read_text("utf-8"), flags=re.M)

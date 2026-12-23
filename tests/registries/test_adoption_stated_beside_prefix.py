@@ -110,6 +110,7 @@ def test_an_id_of_another_numbering_keeps_its_rule(world):
 def test_a_draft_refuses_it_too(world):
     # refs: AC-draft-77aa66-9
     repo = converged(world, (*MASTG, "overview.md"))
+    world.git(repo, "switch", "-q", "-c", "work")
     started = world.tessr(repo, "draft", "start")
     assert started.code == 0, shown(started)
     for target in ("t", "t/MASTG-TECH-0058.md"):

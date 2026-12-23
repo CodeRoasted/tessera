@@ -125,8 +125,11 @@ def test_links_beside_another_option_or_a_configuration_is_refused_and_writes_no
         assert refused.code == 1 and "error[E-CLI-USAGE]" in refused.err, shown(refused)
         assert "--links" in refused.err and "unrecognized" not in refused.err, shown(refused)
         assert not (repo / CONFIG).exists()
+    held = ('schema = 15\n\n[project]\nname = "corpus"\n\n[allocator]\nremote = "origin"\n\n[registries.adr]\n'
+            'prefix = "ADR"\ntitle = "Decisions"\ncounter_start = 1\n\n[registries.adr.storage]\nkind = "directory"\n'
+            'path = "docs/adr"\n')
     (repo / ".tessera").mkdir()
-    write_lf(repo / CONFIG, "schema = 15\n")
+    write_lf(repo / CONFIG, held)
     refused = world.tessr(repo, "init", "--links")
     assert refused.code == 1 and "error[E-INIT-EXISTS]" in refused.err, shown(refused)
-    assert (repo / CONFIG).read_text("utf-8") == "schema = 15\n"
+    assert (repo / CONFIG).read_text("utf-8") == held

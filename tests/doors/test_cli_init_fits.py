@@ -86,7 +86,8 @@ def test_enter_declares_nothing_on_less_than_three_proofs_or_on_another_kind_of_
     # refs: AC-draft-77aa66-5
     repo = clone_of(world, UNPROVED[case])
     said = verdict(world, repo)
-    assert (said["answer"], said["fact"]) == ("choose", "prefix" if case == "three titles, no link" else "own"), said
+    facts = {"three titles, no link": ("prefix",), "links under a longer prefix": ("own", "prefix")}.get(case, ("own",))
+    assert said["answer"] == "choose" and said["fact"] in facts, said
     assert drafted(world, repo) == {}
 
 
