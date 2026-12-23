@@ -4031,8 +4031,8 @@ def unfollowed(git: Git, state: DesiredState, judgements: dict[str, Judgement]) 
     line endings or rewrites link destinations is the same entry; or to a path that commit holds a file at, whatever the
     file, since the move rule follows a move to an added path alone; and that no `relink` line covers (such an entry is
     relinked, never followed): a merge commit or a squash folds the branch into one step, which the move rule cannot
-    follow, so it would leave the entry unbound (ADR-5.2). `{"id", "path"}` each, with `"held": true` where the
-    held path is the one reason, in id order (prefix, then number)."""
+    follow, so it would leave the entry unbound (ADR-5.2). `{"id", "path"}` each, with `"held": true` where that commit
+    holds the path, in id order (prefix, then number)."""
     default = CommitTree(git, DEFAULT, state.coordinate) if state.coordinate is not None else None
     out = []
     for key in sorted(judgements, key=lambda key: key.encode("utf-8")):
@@ -4060,9 +4060,8 @@ def unfollowed(git: Git, state: DesiredState, judgements: dict[str, Judgement]) 
                 continue
             same = history.follow_targets({entry.entry_id: (recorded, held[recorded])},
                                           {entry.path: mine[entry.path]}, forms)
-            edited = same[entry.entry_id] != entry.path
-            if edited or entry.path in held:
-                out.append({"id": entry.entry_id, "path": entry.path, **({} if edited else {"held": True})})
+            if entry.path in held or same[entry.entry_id] != entry.path:
+                out.append({"id": entry.entry_id, "path": entry.path, **({"held": True} if entry.path in held else {})})
     return sorted(out, key=lambda item: (grammar.parse(item["id"]).prefix.encode("utf-8"),
                                          grammar.parse(item["id"]).number))
 
