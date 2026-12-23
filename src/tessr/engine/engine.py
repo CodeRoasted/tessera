@@ -230,7 +230,7 @@ def _init(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
                                       "send each answer typed, as a string, in the order of the questions"))
     asked = _asked("/v1/init", body)
     return lambda: engine.service.init(_optional(body, "preset"), body.get("plan", False),
-                                       body.get("defaults", False), answers, **asked)
+                                       body.get("defaults", False), answers, asked["asks"], asked["answered"])
 
 
 def _booleans(route: str, body: dict[str, Any], *names: str) -> None:
@@ -242,16 +242,20 @@ def _booleans(route: str, body: dict[str, Any], *names: str) -> None:
 
 
 def _asked(route: str, body: dict[str, Any]) -> dict[str, Any]:
-    """What a client says of the missing ledgers a command starts (ADR-2.2): `asks`, true where it has a terminal to put
-    the question to, false when absent, and `answered`, the ledgers named by one answered `y`, a list of Registry keys,
-    empty when absent; any other value refused `E-CLI-USAGE`."""
+    """What a client says of the missing ledgers a command starts or puts back (ADR-2.2): `asks`, true where it has a
+    terminal to put the question to, false when absent; `answered`, the `ledgers` of each question answered `y`, a list of
+    Registry keys; and `returned`, the `returned` of each one answered `y`, a list of `<key>@<head>`. Each list is empty
+    when absent; any other value is refused `E-CLI-USAGE`."""
     _booleans(route, body, "asks")
-    keys = body.get("answered", [])
-    if not isinstance(keys, list) or not all(isinstance(key, str) for key in keys):
-        raise TesseraError(Diagnostic("E-CLI-USAGE", route, "answered, when sent, is a list of registry keys",
-                                      "answered: a list of strings", json.dumps(keys, ensure_ascii=False),
-                                      "send each key the question names, as a string"))
-    return {"asks": body.get("asks", False), "answered": frozenset(keys)}
+    words = {}
+    for name, holds in (("answered", "registry keys"), ("returned", "ledger heads, each <key>@<head>")):
+        said = body.get(name, [])
+        if not isinstance(said, list) or not all(isinstance(item, str) for item in said):
+            raise TesseraError(Diagnostic("E-CLI-USAGE", route, f"{name}, when sent, is a list of {holds}",
+                                          f"{name}: a list of strings", json.dumps(said, ensure_ascii=False),
+                                          "send each one the question's answer holds, as a string"))
+        words[name] = frozenset(said)
+    return {"asks": body.get("asks", False), **words}
 
 
 def _agents(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:

@@ -926,10 +926,12 @@ def absent_refusal(git: Git, state: DesiredState, registry: Registry, evidence: 
 class Word:
     """What whoever owns the numbers said (ADR-2.2, AC-draft-ac9003-1), each word of the Ledger it names alone:
     `answered`, the ledgers named by the question somebody answered `y`; `typed`, those `--new-ledger` names, which alone
-    starts one where the clone sees that its numbers are taken."""
+    starts one where the clone sees that its numbers are taken; `returned`, the ledgers that are gone and that somebody
+    answered `y` to put back, each with the head the question spoke of (`returning.Absent.word`), which starts none."""
 
     answered: frozenset[str] = frozenset()
     typed: frozenset[str] = frozenset()
+    returned: frozenset[str] = frozenset()
 
 
 NO_WORD = Word()
@@ -954,6 +956,12 @@ class Waiting(TesseraError):
     def __init__(self, refused: TesseraError, keys: list[str], question: str | None = None):
         super().__init__(refused.diagnostics)
         self.keys, self.question = keys, question
+
+    def asked(self) -> dict[str, list[str]]:
+        return {"ledgers": self.keys}
+
+    def answered(self, word: Word) -> Word:
+        return replace(word, answered=word.answered | set(self.keys))
 
 
 def _unworded(git: Git, state: DesiredState, keys: list[str], asks: str) -> Waiting:

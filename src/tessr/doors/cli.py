@@ -1866,16 +1866,17 @@ def _asks_word(args: argparse.Namespace, command: str) -> bool:
 def _started(client: Client, path: str, body: dict[str, Any], payload: dict[str, Any], command: str,
              args: argparse.Namespace, colour: _Colour) -> int:
     """`payload`, the answer to `body` where it holds a `question`, asked on standard error (ADR-2.2) after the steps
-    `init` made before it: `y` alone sends the request again, `answered` naming the `ledgers` of the question; any other
-    answer, and the end of the input, send it with nobody to ask and no Ledger to start, which is refused, or by `init`
-    goes on without them. A Ledger declared since is asked of apart. An interrupt ends with status 130."""
+    `init` made before it: `y` alone sends the request again with what the question speaks for, the `ledgers` to start as
+    `answered`, those to put back as `returned`; any other answer, and the end of the input, send it with nobody to ask
+    and the words given so far, which is refused, or by `init` goes on without them. A Ledger declared since is asked of
+    apart. An interrupt ends with status 130."""
     from .doorlog import INTERRUPTED, Answers
 
     done = payload.get("steps", [])
     for step in done:
         print(_init_step(step, False, colour, args.verbose))
     sys.stdout.flush()
-    typed, answered = Answers(), []
+    typed, said = Answers(), {"answered": [], "returned": []}
     while "question" in payload:
         print(f"{payload['question']} ", end="", file=sys.stderr, flush=True)
         try:
@@ -1886,10 +1887,11 @@ def _started(client: Client, path: str, body: dict[str, Any], payload: dict[str,
         if line == "":
             print(file=sys.stderr)
         if line.strip().lower() == "y":
-            answered += payload["ledgers"]
-            _, payload = client.request("POST", path, {**body, "answered": answered})
+            said["answered"] += payload.get("ledgers", [])
+            said["returned"] += payload.get("returned", [])
+            _, payload = client.request("POST", path, {**body, **said})
         else:
-            _, payload = client.request("POST", path, {**body, "asks": False})
+            _, payload = client.request("POST", path, {**body, **said, "asks": False})
     if "steps" in payload:
         return _init_printed(payload, colour, args.verbose, printed=len(done))
     return _print(payload, command, False, colour, getattr(args, "verbose", False))
@@ -2319,6 +2321,11 @@ def _reset_text(payload: dict[str, Any], paint: _Paint) -> str:
         lines.append(f"already released, unchanged: {', '.join(payload['already_released'])}")
     lines.append(f"citations of released ids on the default branch: {len(payload['citations'])}")
     lines += [f"  {item['path']}:{item['line']}:{item['column']}\t{item['address']}" for item in payload["citations"]]
+    if "unseen" in payload:
+        lines += [f"not listed: any entry given after {payload['last']}, the last number this reset knows; one whose "
+                  "document states no number loses it",
+                  f"citations on the default branch of numbers with no row: {len(payload['unseen'])}"]
+        lines += [f"  {item['path']}:{item['line']}:{item['column']}\t{item['address']}" for item in payload["unseen"]]
     if payload["empty"]:
         lines.append("nothing to reset: applying this plan is refused")
     lines += [_reset_step(item) for item in payload["steps"]]
@@ -3011,8 +3018,11 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
     if command == "system fetch":
         return _fetch_text(payload)
     if command == "setup converge":
-        lines = [f"would ask: {payload['asks']}"] if "asks" in payload else []
+        lines = _would_ask_lines(payload)
         for action in payload["actions"]:
+            if action["action"] == "put-back-ledger":
+                lines.append(_put_back_line(action, payload["plan"]))
+                continue
             lines.append(f"{CONVERGED[action['action']][1 if payload['plan'] else 0]} {action['registry']}" +
                          (f" {action['path']}" if "path" in action else f" {action.get('ref', '')}") +
                          (f", counter {action['counter']} from {action['cleared']}" if "cleared" in action else ""))
@@ -3738,12 +3748,21 @@ def brief_page_text(payload: dict[str, Any], paint: _Paint, verbose: bool) -> st
 
 
 
+def _would_ask_lines(payload: dict[str, Any]) -> list[str]:
+    """Each question a plan's command would ask, `asks` holding one a line."""
+    return [f"would ask: {question}" for question in payload["asks"].splitlines()] if "asks" in payload else []
+
+
+def _put_back_line(item: dict[str, Any], plan: bool) -> str:
+    return f"{'would put back' if plan else 'put back'} ledger {item['registry']} at {item['ledger'][:12]}"
+
+
 def _synced_text(payload: dict[str, Any]) -> str:
     """`tessr sync`'s lines after its fetch: each grant and what it rewrote, the stale rewrites, the relink
     lines, the drafted acts recorded and each finding that kept a Registry's acts unrecorded, as `--plan` names it
     (`_sync_plan_text`), the moves and removals recorded, the relink lines deleted; `nothing to sync` when it did and
     named none."""
-    lines: list[str] = []
+    lines = [_put_back_line(item, False) for item in payload.get("put_back", ())]
     for mapping in payload["mappings"]:
         named = mapping["provisional"] if mapping["adopt"] is None else f"adopt {mapping['adopt']}"
         lines.append(f"granted {named} -> {mapping['id']} {mapping['path']}")
@@ -3831,7 +3850,8 @@ def _sync_plan_text(payload: dict[str, Any]) -> str:
     applies. With none of those, `nothing to sync`, followed, while the default
     branch states numbers above the ledgers, by their count and `claim`, the engine's command that claims them
     (ADR-26.2.21)."""
-    lines = [f"would ask: {payload['asks']}"] if "asks" in payload else []
+    lines = _would_ask_lines(payload)
+    lines += [_put_back_line(item, True) for item in payload.get("put_back", ())]
     lines += [f"{CONVERGED['init-ledger'][1]} {action['registry']} {action['ref']}" for action in payload.get("ledgers", ())]
     lines += [f"would grant {grant['draft'] if 'draft' in grant else 'adopt ' + grant['adopt']} -> {grant['id']} "
               f"{grant['path']}"
