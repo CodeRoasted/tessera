@@ -2926,6 +2926,20 @@ prints the notice with `"baseline"` that commit. A `README.md` line of P citing 
 of another Registry, `decisions`, whose heading and text a change then rewrites, stays grandfathered once `tessr fix
 renumber DEC-1.decision=DEC-1.outcome` has rewritten that line: `check --tree staged` then exits 0.
 
+**An unedited text is never refused for `cited_from`.** P also holds, each citing `NOTE-1` on one line:
+`docs/pages/a.md`, an Entry of another Registry; `docs/free.md`, in no Registry; and `JOB-1`, a row of the heading-row
+registry `jobs`, shorter than the row `JOB-2` below it. `docs/pages/held.md` and `docs/held.md` cite nothing. Each case
+starts from B, and `check --tree default` gives no `E-CITE-FROM` once it has landed: `held.md` of `docs/pages` deleted
+in one commit and `a.md` moved to its name in the next, with the line `tessr sync` writes, landed by a merge, a squash
+or a rebase; `a.md` deleted, then its bytes put back in a later commit; `JOB-1` moved below `JOB-2`; `docs/free.md`
+moved onto `docs/held.md` in one commit; an exact copy of `docs/free.md` at `docs/copy.md`; and the squashed move and
+the copy again, with `\r\n` line endings or two blank lines added at the end. `tessr status` counts each such Citation
+in the notice of `notes`, and `enforce = "all"` refuses it. Refused `E-CITE-FROM`: the squashed move, the file put
+back, the moved row, the page moved onto `docs/held.md` and the copy, each with one word changed on the line that
+cites; the line alone copied into `docs/held.md`; and a page first written after B, then deleted and put back. `JOB-1`
+copied within its file is refused `E-FORM-ROWS`. Where blame leaves no Citation refused, `check` starts as many git
+processes as without this rule.
+
 ## AC-181 — detect proposes an Entry shape
 
 On a File registry of heading rows `notes` declaring no shape, whose 4 rows each hold `**Date:** 2026-10-0<n>.`
