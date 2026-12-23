@@ -144,7 +144,7 @@ working tree), and each read must answer the same question the same way whicheve
   request sent in two steps waits for no delayed acknowledgement.
 - **One build per engine** (RUL-68). The engine computes at start a build digest over its own
   package files and writes it to `engine.json`; every client sends its own digest. A client of
-  another build stops the engine and starts its own instead of being refused; `shutdown` is
+  another build, the native command aside (section 2.1.1: it hands over to Python), stops the engine and starts its own instead of being refused; `shutdown` is
   accepted from a client of any build. Only an engine that will not stop makes the client fail,
   `E-ENGINE-VERSION`, its `next` the step that finds the lock's holder, never a pid (AC-242, section 3.6). An
   engine whose package on disk is no longer of its build serves no request and stops (section 3.15). The
@@ -427,16 +427,20 @@ edit, what is left of the refresh comes on top (ADR-15.2.6). Each part is one me
   environment, `pip install --user`, `pipx`, `uv tool` and `uvx` each reach their own Python. An editable checkout has no
   program. A moved virtual environment breaks that first line, as for every command in it: the program then prints
   `E-INSTALL`, with `next:` to install again, and exits 2.
-- **The engine vouches for the program**, which hashes no file. At each request an engine already proves that its own
-  package on disk is of its build (section 3.15), and the installer's `RECORD`, beside the package, names the program
-  that came with it.
-  - The program sends its path in `X-Tessera-Program`, and the build compiled into it. A Python client names its
-    package's directory in `X-Tessera-Package`. The engine keeps its own package and the last 16 others.
-  - It serves the program only when the `RECORD` of a kept package names that path and that package is, at that request,
-    of the engine's build, by the witness and the digest of section 3.15. Otherwise it answers `E-ENGINE-VERSION` before
-    the body, and stops only if its own package changed.
-  - So the program of a second install, such as `uv tool` beside an MCP door run by `uvx`, hands over once in an engine's
-    life. The Python it starts names its package, and the next command is served.
+- **The engine serves the program of its own package, and no other.** The program hashes no file: an engine already
+  proves at each request that its package on disk is of its build (section 3.15). What is left to prove is that the
+  program's own Python imports that package, and that Python says so itself.
+  - The program sends its path in `X-Tessera-Program`, and the build compiled into it. A Python that `.tessr-python`
+    started, `tessr system mcp` and `tessr system lsp` aside, sends the same path, and its package's directory in
+    `X-Tessera-Package`. It sends neither when a variable that makes the program hand over is set (AC-605).
+  - When that directory is the engine's own package, the engine keeps the path, one at a time, with the `stat` of the
+    script beside it. It serves the program that sends this path while the script's `stat` is the same. It refuses any
+    other `E-ENGINE-VERSION` before the body, and goes on running.
+  - So the first command that Python runs, most often the one that starts the engine, opens the way for the next.
+  - **A second install is always answered by Python** while the first one's engine serves, such as `uv tool` beside an
+    MCP door run by `uvx`. The engine would have to prove a second package at each request: 0.8 ms by its witness, out
+    of the 1 ms, or a wider watch. The status says so, and `tessr system engine stop` lets the next command's install
+    start the engine.
 - **Static, with no C library**: the program makes its system calls itself. It needs no loader and puts nobody else's
   code in the wheel.
 - **One wheel more.** `tools/native_wheel.py --out <dir>` builds the pure wheel, takes its build digest, compiles
@@ -445,21 +449,35 @@ edit, what is left of the refresh comes on top (ADR-15.2.6). Each part is one me
   `linux_x86_64`. A release publishes both wheels and the source package, which holds no C and builds the pure one. `pip`
   and `uv` rank a platform's wheel above `any`, and skip one that is not for their platform.
 - **No engine is waited for twice.**
-  - The hook's program hands over 600 ms after its start. Python counts its second from the process's creation, which an
-    `exec` does not change, so about 400 ms are left to ask again or to say that the engine is late.
-  - `find` and `brief` hand over when 2 s bring no go-ahead, which the engine sends before it works. Python then waits
-    its answer bound.
-  - After the go-ahead, the program waits as Python does, and hands over at the answer bound. The first argument of
-    `.tessr-python` is the seconds so waited, or `0`. Above `0`, Python asks nothing and fails `E-ENGINE-LOST` at once.
-- **The status speaks of the command asked.** `tessr system engine status` finds `command` itself, from the program that
-  its own package's `RECORD` names and from its own `TESSR_NATIVE`. The engine tells `search` and `hint`. `command` is
-  never named `it does not load`: when the program does not start, no `tessr` runs, and the user reads the system's error.
-- **Three differences from `python -m tessr` are meant.** The program never runs a `json.py` of the current folder, which
-  `-m` puts first: no installed `tessr` did. Ctrl-C ends it with no traceback, and Python follows. It answers where
-  `PATH` holds no `git`, since it needs none.
-- **The clone's path goes out before the peer proves the key**, in `X-Tessera-Git-Dir`, from every client. The engine
-  needs it to know its clone, and every account of the machine can read it already in the engine's command line
-  (`--repo <path>`). The question, and the folder it is asked from, wait for the proof.
+  - **The hook** hands over 600 ms after its start in every state, after a go-ahead included. Python counts its second
+    from the process's creation, which an `exec` does not change, so about 400 ms are left to ask again or to say that
+    the engine is late. The program copies the event into a `memfd` as it reads it, and that file, from its first byte,
+    is Python's standard input. An event that has not ended by 600 ms is read on until 1 s: ended by then, it goes to
+    Python whole; if not, the hook exits 0 and prints nothing, and Python's hook does the same.
+  - **`find` and `brief`** hand over when 2 s bring no go-ahead, which the engine sends before it works. Python then
+    waits its answer bound. After the go-ahead, the program waits as Python does, and hands over at the answer bound.
+  - The first argument of `.tessr-python` is the seconds that `find` or `brief` waited after a go-ahead, when they
+    reached the answer bound, and `0` in every other case. Above `0`, Python asks nothing and fails `E-ENGINE-LOST` at
+    once.
+- **The status speaks of the command asked.** `tessr system engine status` finds `command` itself, from the way it was
+  started, the program beside its script and its own `TESSR_NATIVE`. The engine tells it whether another install's
+  package serves, and tells `search` and `hint`. `command` is never named `it does not load`: when the program does not
+  start, no `tessr` runs, and the user reads the system's error.
+- **Three differences from Python are meant.**
+  - With an engine serving and no `git` on `PATH`, the program answers and Python refuses `E-GIT`. The program needs no
+    `git`, and a search for one at each command would only withhold a right answer.
+  - The program never runs a `json.py` of the current folder. `python -m tessr` does, since `-m` puts that folder first.
+    No installed `tessr` ever did.
+  - Another `tessr` package may come to hide the installed one from its own Python while an engine serves, as
+    `pip install --user` does over a system's install. The program answers by the package it came with, until the engine
+    ends or that Python runs any command.
+- **Python changes with it** in four answers, which AC-605 states: Ctrl-C, a word that is not UTF-8, a clone whose path
+  is not UTF-8, and a hook's event that does not end.
+- **Paths go out before the peer proves the key**, the clone's in `X-Tessera-Git-Dir` from every client, the program's
+  and the package's from those that send them. The engine needs them to know its clone and its program before it admits a
+  request. Every account of the machine can read the clone's path already in the engine's command line
+  (`--repo <path>`), whose first word is the path of the Python that the other two lie beside. The program sends its
+  question, and the folder it is asked from, only after the proof.
 
 **Why no C library.** Measured on 2026-12-23, on an AMD Ryzen 7 7800X3D under WSL2, 4 000 runs of each in turn, under a
 load near 24. The sizes are those of trial programs.
@@ -473,13 +491,17 @@ load near 24. The sizes are those of trial programs.
 
 **Why these waits, and no hash.** On the same day, under loads of 27 to 34, a hash of the package's 5.2 MB took 5.9 ms at
 best, and the rest of the program's work before its request 0.2 ms. A go-ahead took 56 ms at worst in 600 requests, and
-Python's hook was ready to ask 332 ms after its creation at worst in 120 runs.
+Python's hook was ready to ask 332 ms after its creation at worst in 120 runs. In a prototype, the engine's check of the
+program took 8 µs at the median and 14 µs at the 95th percentile of 1 000 requests, and one pause in them 2.4 ms.
 
 **Not chosen.** A second command by an entry point: a shell offers it at each completion. A folder under `bin`: `uv`
-refuses such a wheel. The `python` beside the program: `pip install --user` has none, or another one.
+refuses such a wheel. The `python` beside the program: `pip install --user` has none, or another one. The installer's
+`RECORD` as the proof that a program belongs to a package: it is as fast, but two Pythons' user installs name one path in
+`~/.local/bin`, `pipx` rewrites the script after `RECORD` is written, and an install may have none.
 
-**What breaks if this is wrong.** Where an installer writes no `RECORD`, every command is Python's: right, and slow.
-Where another `tessr` hides the package from its own Python, the program answers by the package it came with.
+**What breaks if this is wrong.** A program served against a package that is not its own answers with the text of the
+engine's package, of the same build when the engine started. A naming that never comes leaves every command to Python:
+right, and slow.
 
 ## 3. Why
 
