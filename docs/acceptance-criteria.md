@@ -15355,7 +15355,7 @@ released schema N, in Remote mode and in Local mode.
   `next:` says is refused `E-CHECK-BUMP` again.
 - **No released schema is forgotten.** For each release tag `v*` of Tessera's source repository, the schema that its
   build reads is the tool's own or one whose reader the tool holds. It fails when a build raises its schema and holds no
-  reader of one that a release carried.
+  reader of one that a release carried. It also fails when it finds no release tag, as in a clone fetched without tags.
 - **It fails on the build before it.** On that build, the first clause's commit is refused `E-CHECK-BUMP`, and the
   commit that its `next:` asks for is refused `E-CONFIG-SCHEMA`.
 

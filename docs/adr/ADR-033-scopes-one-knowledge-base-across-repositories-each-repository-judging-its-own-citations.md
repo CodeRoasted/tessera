@@ -222,14 +222,15 @@ public repository exists.
   fetching failed (<git's first line of error, credentials removed>)`, and its exit is unchanged. When an earlier
   fetch left a store, its citations are judged there, and the notice says so: `notice[scope]: <scope>: fetching
   failed (<git's first line of error, credentials removed>); judged at its last fetch, <tip, 12 hex>`.
-- **A foreign configuration this build cannot read is no error either.** A foreign tip whose configuration states a
-  schema this build does not read, which happens whenever two repositories upgrade Tessera at different times, is not
+- **A foreign configuration of another schema is no error either.** A foreign tip whose configuration states another
+  schema than this build's, which happens whenever two repositories upgrade Tessera at different times, is not
   judged: a fetch that brings such a tip keeps the store's previous tip, when it was readable, and its citations are
   judged there, with `notice[scope]: <scope>: its configuration at <tip, 12 hex> is schema <n>, which this build does
   not read; judged at its last readable fetch, <tip, 12 hex>`; with no readable tip in the store, they are unverified,
-  the notice ending `; <n> citations unverified`. A build reads exactly one schema and keeps no compatibility path
-  before the first release (ADR-1.2), so a citing repository that upgrades first reads no foreign tip until the foreign
-  one upgrades too: a stated limit, which the first release revisits. `tessr system fetch` and `tessr sync` say it too,
+  the notice ending `; <n> citations unverified`. A build judges a foreign tip of its own schema alone
+  (ADR-1.2). The reader of a released schema (ADR-6.2) serves a repository's own history, never a foreign tip. So a
+  citing repository that upgrades first judges no Citation of that scope until the foreign one upgrades too, not even at
+  the tip its store already holds: a stated limit. `tessr system fetch` and `tessr sync` say it too,
   never `fetched`, for a scope whose new tip they kept out: `scope <scope>: kept at <tip, 12 hex>: its configuration at
   <new tip, 12 hex> is schema <n>, which this build does not read`.
 - **A failed fetch is not retried at once.** The lazy fetch of a command-line `check`, `brief` or `resolve` skips a

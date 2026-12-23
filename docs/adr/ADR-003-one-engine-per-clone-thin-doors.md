@@ -53,8 +53,8 @@ working tree), and each read must answer the same question the same way whicheve
     marks are kept: the copy saw the heads the original saw. A copy whose remote URL still names the original's
     remote still writes there: that is the copy's configuration, which `git remote -v` shows, and no check of the
     engine can change it.
-  - *The upgrade, before the first release.* Tessera has no release and no user but this repository, so this rule
-    keeps no earlier proof form (ADR-1.2): an engine of the build before it
+  - *The upgrade from an unreleased build.* No release carries the earlier proof form: the first one, 0.1.0.dev1,
+    carries this rule's. So this rule keeps no earlier form (ADR-1.2): an engine of the build before it
     answers a client of this rule with a proof the client does not take, and is stopped once by hand, `tessr
     engine stop` run with the build that started it, or left to its idle exit, 10 minutes after its last request.
   - **What breaks if this is wrong.** A copy, a common move when a user experiments, writes numbers into another
