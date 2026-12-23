@@ -15,8 +15,9 @@ Status: running
 | 1a. Map of the promises, AC-1 to AC-102 | running | `epic/proof--map-ac-1` | |
 | 1b. AC-103 to AC-221 | running | `epic/proof--map-ac-2` | |
 | 1c. AC-222 to AC-321 | running | `epic/proof--map-ac-3` | |
-| 1d. README, user guide, cases | running | `epic/proof--map-guide` | |
-| 1e. AC-322 to AC-609, guide in depth, knowledge base guide | to start when a worker ends | | |
+| 1d. README, user guide, cases: 250 promises, 11 new tests, 12 false sentences | done by its author, being judged | `epic/proof--map-guide` | `7c6b8bce` |
+| 1e. AC-322 to AC-418 | running | `epic/proof--map-ac-4` | |
+| 1f. AC-419 to AC-609, guide in depth, knowledge base guide | to start when a worker ends | | |
 | 2. Mutation of every file: the campaign | first pass started 18:28 UTC, 36,220 mutants of `1c8aa0b`, results in the container (`/opt/proof/mutation`) | `epic/proof--mutation-tool` | |
 | 2b. Judging the survivors, by domain | waits for 2 | | |
 | 3a. Generated search over clones, git and faults | first form merged, the search runs since 17:20 UTC | `epic/proof--search-team` | `30581e8a` |
@@ -67,12 +68,18 @@ Each has a strict expected failure on its branch. A fresh judge replays each bef
 - `epic/proof--model-numbers`, eleven tests: a number is granted again, or a wrong Ledger is deleted, after a purge or a clear by a clone that is behind, by a push that starts a Ledger late, by a reset planned behind a purge, and by a number purged in Local mode once a remote is declared. All need a red button.
 - `epic/proof--model-validation`, three tests: `draft stop --digest` writes although the remote moved after its digest was judged; a validation refused between two files does not resume with the same command; a validated branch that merges a late draft passes the commit hook.
 
+- `epic/proof--map-guide`, sentences that are false of today's tool, run in throwaway repositories by the author:
+  UC-7.10 (a number "may be given again" after a clear; the counter was kept); UC-6.15 (one push puts every Ledger back); UG-3.2 (no command writes a ref of the remote while drafting; `system identity` does); UG-7, UG-1.2, UC-3.7 (every merge is checked before it is made; a clean merge is reported after); UC-3.4 (`fix confirm` for a renamed section; it is refused, the command is `fix renumber`); UC-4.7 (`git pull` never brings the numbers; after `setup hooks` it does); UC-6.1 (`sync --plan` alone reads the remote; `check` does too); UG-17.1 (the MCP door never fetches; its first read does); UG-19.4 (list without `--json` omits three commands); README (three examples in every help page; one has one).
+
 ## Questions for the owner
 
 1. A full disk that is noticed answers `E-ENGINE-INTERNAL`, "report this defect", exit 2. No record speaks of a full disk. **Recommendation:** a refusal of its own that names the file and says that nothing was changed.
 
 2. AC-237 fixes the `next:` of a lost mint as `tessr status <registry>` and `git status`, which cannot show the lost number (defect 2). **Recommendation:** old text "its `next` naming `tessr status <registry>` and `git status`"; new text "its `next` naming `tessr system fetch`, `tessr status <registry>` and `git status`".
 3. `models/kept-answer` describes a design that is not built: `src/tessr` holds no watcher. What the engine keeps today rests on other rules. **Recommendation:** say so in the model's opening comment when ADR-15 is next touched, so that nobody takes it for a proof of today's engine.
+
+4. AC-450 (one push restores the ledgers before the clearing commit) contradicts AC-462. **Recommendation:** amend AC-450.
+5. With `origin` out of reach and no recorded HEAD, `E-CONFIG-SOURCE` exits 1, and UG-1.3 says that a remote out of reach is exit 2. **Recommendation:** exit 2.
 
 ## Changes outside the files owned
 
