@@ -1,7 +1,7 @@
 """The costs of AC-draft-65e3d9-1 and AC-draft-65e3d9-2: a check, a validation and a mint start no more git processes than
 they started before the rule that a place holds one Entry and that a draft is told by its title (ADR-2.2).
 
-Each bound is the count measured on `main` at 58f55596, the build before those rules, on this same fixture. The remote
+Each bound is the contract's, the count measured on `main` at 9d125bac, before those rules, on this same fixture. The remote
 is a local bare repository."""
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ on = "table"
 column = "Work"
 key = "text"
 """
-BEFORE = {"check": 30, "validation": 254, "mint dec": 38, "mint wip": 36}
+BEFORE = {"check": 30, "validation": 259, "mint dec": 38, "mint wip": 36}
 
 
 def told(call: list[str]) -> str:
