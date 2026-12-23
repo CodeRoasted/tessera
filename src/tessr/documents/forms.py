@@ -878,8 +878,8 @@ class OutlineHeading:
 @dataclass(frozen=True)
 class Outline:
     """An entry read for its shape: the document, its root title heading's line, column and last line (0 when it
-    has none: the root then starts at line 1), the entry's last non-blank line (0 for an empty document), and every
-    top-level heading other than the title, in document order."""
+    has none: the root then starts at line 1), the entry's last non-blank line (0 for an empty document), every
+    top-level heading other than the title, in document order, and the bytes read."""
 
     document: Document
     root_line: int
@@ -887,6 +887,7 @@ class Outline:
     root_end_line: int
     last_line: int
     headings: tuple[OutlineHeading, ...]
+    data: bytes
 
     @property
     def lead_end(self) -> int:
@@ -914,6 +915,6 @@ def outline(data: bytes, form: DocumentForm | None, row: bool = False) -> Outlin
     if last == 1 and document.source and document.source[0].blank:
         last = 0
     if title is None:
-        return Outline(document, 0, 0, 0, last, tuple(headings))
+        return Outline(document, 0, 0, 0, last, tuple(headings), data)
     return Outline(document, title.line, title.column + 1, max(title.block.end_line, title.block.start_line), last,
-                   tuple(headings))
+                   tuple(headings), data)
