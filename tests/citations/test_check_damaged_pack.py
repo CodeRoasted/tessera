@@ -366,6 +366,11 @@ def test_an_object_that_nothing_else_holds_leaves_the_clone_as_it_was_and_the_gu
         done = run_bounded(["sh", "-c", text.replace("<name>", pack.stem)], cwd=repo, env=env, capture_output=True)
         return done.stdout.decode("utf-8", "replace")
 
+    def saved(name: str) -> str:
+        """`name` saved, with the type that git gives after the same variable: "" for one that it cannot read."""
+        kind = run(f"GIT_ALTERNATE_OBJECT_DIRECTORIES=.git/repair git cat-file -t {name}").strip()
+        return run(one.replace("<type>", kind).replace("<id>", name)) if kind else ""
+
     aside, fetched, unpacked, one, unnamed, again = blocks()
     run(aside)
     if (repo / ".git/repair/objects/pack").exists():
@@ -375,8 +380,10 @@ def test_an_object_that_nothing_else_holds_leaves_the_clone_as_it_was_and_the_gu
            if run(one.replace("<type>", kind).replace("<id>", oid)).strip() == oid]:
         pass
     assert missing(world, repo), "nothing was lost: the steps after it are not followed"
-    left = [row.split()[0] for row in run(unnamed).splitlines()]
+    listed = [row.split()[0] for row in run(unnamed).splitlines()]
+    left = [name for name in listed if name not in saved(name)]
     assert left == [oid], f"the pack held {left} that the store lacks, and git cannot read {oid} alone"
+    assert [row.split()[0] for row in run(unnamed).splitlines()] == [oid]
     run(again)
     is_whole(world, repo)
     assert {path: path.read_bytes() for path in (repo / "docs").rglob("*") if path.is_file()} == files
