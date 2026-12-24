@@ -54,3 +54,31 @@ def test_sync_rewrites_a_granted_draft_after_the_own_scope_and_keeps_the_scope(w
     land(world, repo, {CITING: f"See {OWN}{draft} and {draft}.\n"})
     ran(world.tessr(repo, "sync"))
     assert (repo / CITING).read_text("utf-8") == f"See {OWN}DEC-2 and DEC-2.\n"
+
+
+ADDRESS = "http://e.com/"
+READ_AS_A_CITATION = pytest.mark.xfail(
+    strict=True, raises=AssertionError,
+    reason="an id after the own scope is read as a Citation in a web address, after any `/`, where the bare id is not")
+
+
+@pytest.mark.parametrize("command, scope", [
+    ("check", ""), pytest.param("check", OWN, marks=READ_AS_A_CITATION),
+    ("fix", ""), pytest.param("fix", OWN, marks=READ_AS_A_CITATION),
+    ("sync", ""), ("sync", OWN)], ids=["check-bare", "check-own", "fix-bare", "fix-own", "sync-bare", "sync-own"])
+def test_a_web_address_that_ends_in_an_id_gets_no_finding_and_is_not_rewritten_with_the_own_scope_or_without(
+        world, command, scope):
+    # refs: AC-424, ADR-33.2.2
+    """The document's last line is a Citation in prose: `check` gives its finding and `fix` rewrites it, in every case;
+    `sync` rewrites no padded id. The mark is strict: once the web address is left alone, the test fails until the mark
+    is removed."""
+    repo = landed_repo(world, STRICT, FILES)
+    line = f"Read {ADDRESS}{scope}DEC-001 first.\n\n"
+    land(world, repo, {CITING: f"{line}See {OWN}DEC-001.\n"})
+    if command == "check":
+        judged = world.tessr(repo, "check", "--json")
+        assert findings(judged) == [("E-CITE-PADDED", f"{CITING}:3:{5 + len(OWN)}")], judged.out
+    else:
+        ran(world.tessr(repo, command))
+        cited = "DEC-1" if command == "fix" else "DEC-001"
+        assert (repo / CITING).read_text("utf-8") == f"{line}See {OWN}{cited}.\n"
