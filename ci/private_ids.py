@@ -3,11 +3,11 @@
     python3 ci/private_ids.py
 
 The private repository keeps registries this one never declares (AC-422). Their prefixes are `PRIVATE_PREFIXES`, and
-`TOKEN` reads one of them written as an id, followed by `-` and a digit, with or without a scope, wherever it stands
-in a line, a markdown code span included. The files of a commit are judged by AC-422's test of the cut,
-tests/system/test_cut.py, which reads both from here. This script judges what that test never reads: the pull
-request's title, its body, its head branch's name and the message of every commit it brings, `base..head`. The
-branch's name is read in any case (`BRANCH_TOKEN`): it lands in the public merge commit's message.
+`TOKEN` reads one of them written as an id, followed by `-` and a digit, with or without a scope, wherever it stands in
+a line, a markdown code span included. The files of a commit are judged by `ci/own_documents.py`, which reads both from
+here, as AC-422's test of the cut does. This script judges what no file holds: the pull request's title, its body, its
+head branch's name and the message of every commit it brings, `base..head`. The branch's name is read in any case
+(`BRANCH_TOKEN`): it lands in the public merge commit's message.
 
 It runs as a step of the `tessera` job, the check branch protection requires, on every pull request event, an edit of
 the title or the body included, so a body changed after its commits is judged again. It reads the event from

@@ -1,8 +1,8 @@
 # Tessera's own gate: the CI entry point at this commit (`uses: ./`), the release train's version gate, the agent files
-# as this commit's build writes them, the guard against a private registry's id in a pull request's own words, then the
-# two linters, ruff and shellcheck, on every pull request and on every push to the default branch. A pull request is
-# judged again when its title or body is edited (`edited`), so the guard reads the words it will merge with; the other
-# three types are the default ones.
+# as this commit's build writes them, the guard against a private registry's id in a pull request's own words, the rules
+# on this repository's own documents (ci/own_documents.py), then the two linters, ruff and shellcheck, on every pull
+# request and on every push to the default branch. A pull request is judged again when its title or body is edited
+# (`edited`), so the guard reads the words it will merge with; the other three types are the default ones.
 name: tessera
 on:
   pull_request:
@@ -62,14 +62,20 @@ jobs:
             echo "  next: PYTHONPATH=src python3 -m tessr setup agents && git add ${stale[*]} && git commit -m 'Write the agent files again'"
             exit 1
           fi
-      # AC-422's guard, over what the files of a commit do not hold: a pull request's title, body, head branch and
-      # the message of each commit it brings may not hold a private registry's id, which the public history would
-      # keep. tests/system/test_cut.py judges the files with the same token, read from the same script. The
-      # full-history checkout above holds both ends of `base..head`.
+      # AC-422's guard, over what the files of a commit do not hold: a pull request's title, body, head branch and the
+      # message of each commit it brings may not hold a private registry's id, which the public history would keep. The
+      # next step judges the files with the same token, read from the same script. The full-history checkout above holds
+      # both ends of `base..head`.
       - name: private ids
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         shell: bash
         run: python3 ci/private_ids.py
+      # What this repository asks of its own files and `tessr check` does not judge: no private registry's id in a file,
+      # rows in order, no ended entry kept, one home for each criterion. It reads the commit alone.
+      - name: own documents
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: python3 ci/own_documents.py
       # The one linter (its rules in pyproject.toml) at the version and hash .github/test-requirements.txt pins, over
       # src/, tests/, tools/ and ci/: any finding fails the job. It runs whatever the check above found, so a red run
       # names both.

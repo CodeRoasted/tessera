@@ -31,12 +31,11 @@ ROOT_FILES = frozenset({"__init__.py", "__main__.py"})
 MANUAL = "manual"
 """The package's one directory of shipped text (ADR-19.2, AC-136): no domain, and no Python file at any depth."""
 TEST_DIRECTORIES = frozenset({"system", "measure", "harness", "support", "fixtures"})
-SYSTEM_TESTS = frozenset({"test_action.py", "test_adoption_docs_repo_shape.py", "test_agent_drafting_docs.py",
-                          "test_criteria_coverage.py", "test_cut.py", "test_dogfood.py", "test_drafts_use_cases.py",
-                          "test_guide_pointers.py", "test_guide_replay.py", "test_guide_replay_tool.py",
-                          "test_install.py", "test_kb_templates.py",
-                          "test_layout.py", "test_locality.py", "test_next_grammar.py", "test_readme_cast.py",
-                          "test_validator.py", "test_validator_attack.py"})
+SYSTEM_TESTS = frozenset({"test_action.py", "test_adoption_docs_repo_shape.py", "test_criteria_coverage.py",
+                          "test_cut.py", "test_dogfood.py", "test_drafts_use_cases.py", "test_guide_pointers.py",
+                          "test_guide_replay.py", "test_guide_replay_tool.py", "test_install.py", "test_kb_templates.py",
+                          "test_layout.py", "test_locality.py", "test_next_grammar.py", "test_own_documents.py",
+                          "test_readme_cast.py", "test_validator.py", "test_validator_attack.py"})
 CONFTEST = "conftest"
 """What a file of `tests/harness/` may be named after besides a module of `tests/support/`: `tests/conftest.py`."""
 SCHEMA_NAME = re.compile(r"^tessera-config-\d+\.json$")
