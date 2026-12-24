@@ -205,7 +205,7 @@ For the pull request:
 
 ## Joins, in landing order
 
-`epic/numbers--ready-5` and `--ready-6` conflict (`citations/check.py`, the criteria): whichever lands second needs the join. Three branches, each on the one before: `epic/numbers--join-5-6` `fd8b4634`; **`--join-sync` `a0cadd67`, with piece 4: the one that the owner's side lands** (`039a77a9`, on which the suite runs, plus three test files of the replace refs, 16 passed here, 9 red without the setting), whole suite: run 51488827424, since 02:09 UTC; `--join-disk` `824d8b69`, with piece 3, which still lacks the repairs of `--join-disk-fix`.
+`epic/numbers--ready-5` and `--ready-6` conflict (`citations/check.py`, the criteria): whichever lands second needs the join. Three branches, each on the one before: `epic/numbers--join-5-6` `fd8b4634`; **`--join-sync` `a0cadd67`, with piece 4: the one that the owner's side lands** (`039a77a9`, on which the suite runs, plus three test files of the replace refs, 16 passed here, 9 red without the setting), whole suite of the join of 5 and 6 (`98a4b464`, run 51486429372): 10349 passed, 1 failed, `AGENTS.md`; of `--join-sync`: run 51488827424, since 02:09 UTC; `--join-disk` `824d8b69`, with piece 3, which still lacks the repairs of `--join-disk-fix`.
 
 With the check epic's pull request `epic/check--ready-audits` (`849941db`), tried with `git merge-tree` at 01:09 UTC: the ledger contract conflicts in `citations/check.py`, sync in `tests/support/landed.py`; 1a, 6 and full disk merge without conflict.
 
@@ -218,6 +218,11 @@ With the check epic's pull request `epic/check--ready-audits` (`849941db`), trie
 **The join with full disk (`aa6bf284`) is refused by the judge of full disk** for one promise that pieces 3 and 5 break together (`judges/piece-3.md`, third part): a draft never committed, granted by a run that a full disk stopped, then retitled, becomes a second document under a second number, exit 0. No text is lost. Red test `df53d873`; a builder repairs it on `epic/numbers--join-disk-fix`, with a refusal that names no number. Everything else of the piece held in the join. Piece 5 and the join of 5 and 6 are not concerned.
 
 **All the pieces together, `aa6bf284`:** whole suite, run 51483021094: **10758 passed, 2 failed**: `AGENTS.md`, and the order of three drafted criteria, corrected since. The first ledger judge accepted that join (`judges/ledger-first-judge.md`, last part): 153 random trials and the 87 cases, no number given twice that `977a3b90` did not give. He asked for one line more, for git's `info/grafts`, which hides history as a replace ref does: tried, and left out tonight (below, Follow-ups). Three old limits are now stated in ADR-2.4.
+
+**Found in the join with `claudia/dev7-train`** (`epic/numbers--train`; git shows none of them):
+- Four reads of refs that a remote lists, in `service.py`, `reset.py`, `forks.py`, `allocator.py`: with a ref whose name is not UTF-8, `E-ENGINE-INTERNAL` on `ledger reset --plan`, `mint`, `mint --plan`, `adopt --plan`. Run before the repair, repaired in `5519db50`. `forks.py` also took a ref that only ends like a Ledger's for that Ledger, and its `next:` pointed `origin` to the wrong remote.
+- With `adopt_on_commit`, `tessr check` said that all was well where the commit was refused `E-ALLOC-LANDED`: repaired in `9d96786f`. The same with a Ledger that waits for a word: being repaired; `--join-sync` alone has it too.
+- **For whoever merges the two sides: `src/tessr/manual/words.md` merges by union, so git keeps a row twice with no conflict (`E-NAME-DUPLICATE`). Run `tessr check` after the merge.**
 
 **What is left of the full join (piece 3):** the repair its judge asked for, decided at 02:10 UTC: a retitled draft that no commit holds, beside its final file, is refused `E-SYNC-CONFLICT`, since nothing on disk tells it from a second document (`epic/numbers--join-disk-docs`; being built on `--join-disk-fix`); tests of three rules that the joiner added; then the join on `epic/numbers--train`, its whole suite, and its judge.
 
