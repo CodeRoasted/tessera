@@ -15,17 +15,18 @@ Status: running
 3. **An unresolved merge conflict no longer lands** because it crosses a code block.
 4. **A user's own git settings no longer change what `check` answers,** or break the commit hook.
 5. **What `check` prints matches what the next command does:** it counts no file as adopted that the hook would refuse for its number, its diffs are taken by `git apply`, and a refused fetch no longer hides the real findings.
-6. **(Being judged.)** The commit hook says what the full check says about your own commit, no less and no more.
+6. **The commit hook says what the full check says about your own commit,** no less and no more (after dev7). A commit that breaks a citation in another file is told at once, not by CI; an old problem elsewhere no longer stops your commit.
 
 ### What was proved
 
-Points 1 to 5 were each accepted by a judge who wrote none of the work, and each branch's whole suite is green on GitHub. They are joined with the pieces of the other epics on `claudia/dev7-train`, whose suite is green too (ecd8f7fe, run 51493939759).
+Each of the six points was accepted by a judge who wrote none of the work, and each branch's whole suite is green on GitHub. Points 1 to 5 are joined with the pieces of the other epics on `claudia/dev7-train`, whose suite is green too (ecd8f7fe, run 51493939759).
 
 ### What was not proved
 
 - Nothing ran on Windows or macOS, nor through the MCP door.
 - No judge read the ten tests added for the renamed files; each was seen to fail with its fault planted.
 - Of the faults the judges planted, the tests miss some: the lists are under `## Ready` and in `HANDOFF.md`.
+- **One cost.** With point 6, a commit that changes a file under `.tessera/` takes the time of a full check: 5.3 s in this repository, against 0.7 s.
 - **Two known flaws.** In a guide that shows an example of a merge conflict, a real one can still pass in one shape, as on main. And `tessr fix` can rewrite a web address that ends in the project's own scope and an id: rare, and new with point 5.
 - What was not built at all: citations under a changed prefix, the line that `setup declare` prints, the rules for each configuration key in an upgrade, the speed with many registries, and the general search for a tree that two readers judge differently. The goal is therefore not reached in full.
 
@@ -42,7 +43,7 @@ Points 1 to 5 were each accepted by a judge who wrote none of the work, and each
 | 3a. A conflict across a fence; git settings that change a verdict (findings 4, 38) | **a pull request of the owner's side since 2026-12-24 02:45 (its clock)**; nothing more is pushed on its branch | `epic/check--ready-conflicts` | 622848c1 |
 | 3. What else falsifies a citation (1, 3, 6, the waiting line, a prefix changed twice) | contract final after two reviews; red tests written; not built: hand-off (`HANDOFF.md`) | `epic/check--falsified` | 062a2115 |
 | 3b. Exchanged names | written upstream; second review at e5998882: 8 of 16 points closed, **four block** (`REVIEW-names-change-hands.md`). For its author; judged apart, after piece 2 | `contract/dated-places-2` | e5998882 |
-| 4. The hook's one verdict | **built again: 1589a227, whole suite green (run 51502669423: 10271 + 24), and green on the owner's join ecd8f7fe (`epic/check--hook-on-train` 4181341a, run 51503180749: 10925 + 24), which it enters without a conflict**. On the second join, `claudia/dev7-group2` 7cbc4866: `epic/check--hook-on-group2` 3c5bc1b7, four mechanical conflicts in `citations/check.py` and `engine/service.py`, solved; its 161 hook tests pass, whole suite running (51514346915). A new judge, who has read none of the earlier work, judges it now; if refused, it is handed off. Not for dev7. To know: `--changed --debt` and the JSON `debt` hold the debt of the changed files alone, after a change of the configuration too | `epic/check--hook-build-2` | 1589a227 |
+| 4. The hook's one verdict | **ready**: accepted, whole suite green (run 51502669423), tried on both joins; not for dev7 | `epic/check--ready-hook` | 1589a227 |
 | 5a. The rest of the audits, nine findings | **a pull request of the owner's side since 2026-12-24 02:15 (its clock)**; nothing more is pushed on its branch. Its flaw on web addresses is in `HANDOFF.md`; its red test is on `epic/check--url-own-scope-test` 72f46f5b | `epic/check--ready-audits` | 849941db |
 | 5c. The class of each configuration key, in a repair and a bump (r2675g 14, 15) | contract and red tests written, no build: hand-off (`HANDOFF.md`) | `epic/check--audits`, `epic/check--keys-tests` | 5076b707, 9f40ead7 |
 | 5b. The line of `setup declare` | contract written, not reviewed; not for dev7: hand-off | `epic/check--declaration` | 8ffb30a7 |
@@ -175,6 +176,32 @@ The join's one red test at 21c3b1cb (a page of #405's test that #401 rightly spa
 
 **On question 0b of `epic/numbers`** (their ledger contract against `test_a_drafted_adoption_whose_name_states_a_number_is_old_by_the_document_that_stated_it`, of our #401): this epic agrees with their recommendation. Our contract (ADR-21.2, AC-594) promises what is *old*, not who receives the number, so the refusal breaks nothing of ours. The test keeps its point up to the first `is_old`, on the drafted adoption; its last four lines, from `draft_stop` on, expect their refusal `E-ALLOC-LANDED` instead. It is theirs to change, with their rule.
 
+### 6. The commit hook and the full check give one verdict
+
+- **Branch and commit:** `epic/check--ready-hook` 1589a227, which holds main be154a71. **Before it:** the upgrade (#398), on which it is built. **Not for dev7 nor its two groups.**
+- **On the joins:** `epic/check--hook-on-train` 4181341a on `claudia/dev7-train` ecd8f7fe: no conflict, whole suite green (run 51503180749: 10925 and 24). `epic/check--hook-on-group2` 3c5bc1b7 on `claudia/dev7-group2` 7cbc4866: four mechanical conflicts in `citations/check.py` (the signature and docstring of `run`) and `engine/service.py` (its two calls), solved by the lead, whole suite: running (51514346915). No judge read that merge. One thing to settle in it: under `--changed --fetched` over a missing Ledger the base counts as one that no check can judge, so nothing is left out; `base_reach` takes `refreshed` where the tree takes `fetched and looked`. The hook never passes `--fetched`.
+- **Verdict:** accepted by a third judge, who wrote none of it and wrote their own oracle from the contract (`epic/check--judges`, `judges/hook/second/REPORT.md`). An earlier build had been refused with nine cases. 1,510 generated commits, 822 from a green `HEAD`: no new finding passed and no innocent commit was refused; main's hook missed a finding in 32 of the 507 that were compared. 308 more commits on the first join: no difference.
+- **Tests:** the whole suite on GitHub, run 51502669423: 10271 passed in the six parallel parts, 24 in the slow part, 26 skipped, 2 expected failures, none failed.
+- **What it costs:** an ordinary commit costs what it did. **A commit that touches a file under `.tessera/` takes the time of a full check: in this repository 5.3 s, against 0.7 s.** With 500 files listed as debt, 0.47 s against 0.26 s; over an old unbound entry in this repository, 1.1 s against 0.7 s.
+- **Not proved:** the generated search ran `check --changed`, not the hook itself, which ran in the hand cases; `status` and `tessr fix` were not compared with main; accepted findings on a branch were covered by hand only; shallow clones; the 800-entry cost by the judge. Of 39 planted faults, 31 ran and 21 were caught; the ten others were tried on a few files only (`HANDOFF.md`).
+- **Small deviations, none blocks:** `HANDOFF.md`, "Left by the hook".
+- **Two of its merges,** 2fff7edc and 196259af, lack the attribution lines; left, since history is not rewritten.
+- **It holds no drafted criterion of its own** and no ruling. It amends ADR-8.2, ADR-11, AC-74, AC-122, AC-294, AC-345, AC-390, AC-392 and AC-393.
+
+For the pull request:
+
+> The commit hook refuses what the full check refuses, less what was there before your commit: no more and no less.
+> 1. An old finding is known by what it is about, never by its words: an edit elsewhere that rewords it no longer refuses your commit.
+> 2. A commit that breaks a citation in another file is told so by the hook, no longer by CI alone; so is one that makes an accepted finding stale.
+> 3. A change under `.tessera/` judges the whole tree, and so does a commit over a `HEAD` that no check can judge.
+> 4. Every file that an ignore item or a debt entry names is judged at each commit.
+> 5. A clean merge is not refused for an accepted citation that the merge hook cannot judge; the `post-merge` hook judges it.
+> 6. To accept a finding of your own commit, write `tessr:ignore` and a reason on its line, in the same commit. The guide says so.
+> 7. `check --changed --debt` lists the debt of the changed files alone.
+> 8. Judged on 1,510 generated commits against an independent oracle: no difference that lets something pass or refuses an innocent commit.
+> 9. An ordinary commit costs the same; one that changes `.tessera/` costs a full check.
+> 10. It lands after the upgrade.
+
 ## For `epic/numbers`
 
 From piece 3's contract (`epic/check--falsified`, 062a2115: ADR-6.2, ADR-2.2, ADR-5.2, AC-276, the drafts AC-draft-afeeb4-1 to -6). A line that holds a refused citation *waits*: `fix` and `sync` write nothing on it.
@@ -197,8 +224,6 @@ Taken from `epic/numbers`, not begun and handed off (`HANDOFF.md`): finding 27 (
 
 ## Next step
 
-1. The new judge ends on the hook, `epic/check--hook-build-2` 1589a227.
-2. Accepted: a `--ready` branch, and its entry above. Refused: it is handed off.
-3. `Status: done`.
+1. The whole suite of the hook on the second join ends: run 51514346915. Then `Status: done`.
 
 Nothing new is started: the Founder's order of 2026-12-23, night.

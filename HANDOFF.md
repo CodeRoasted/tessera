@@ -98,6 +98,16 @@ From its judge (`judges/ten-findings/` on `epic/check--judges`), none a loss, in
 - A setting given by `git -c` does not reach the fetch of an engine already running: a credential helper, `core.sshCommand`, `url.insteadOf`, `http.proxy`. The same on main.
 - With a malformed `GIT_CONFIG_PARAMETERS`, or a value git rejects, the refusal says "not inside a git working tree". The same on main.
 
+## Left by the hook (piece 4)
+
+From its last judge (`judges/hook/second/` on `epic/check--judges`), none blocks:
+- **One `next:` leads in a circle.** Add an ignore item for a finding that `citations.debt` already accepts: the hook refuses `E-DEBT-STALE`, `next: tessr fix`; followed, it refuses `E-CITE-UNKNOWN`, whose `next:` offers "land the item alone", where the user began. The same line offers "fix … at its line", which works, and so does dropping the item.
+- The hook says one finding too many, in a commit that is refused anyway: an item accepts `E-CITE-SECTION`, and the commit adds a second item whose code cannot be ignored; the first finding is shown though its item stands.
+- The editor: when a change to ignore.toml is read as a tightening, its `E-IGNORE-STALE` is no longer shown (3 of 507); and once a finding was published at a closed, unchanged file, against ADR-8.2.
+- **Ten planted faults not seen by the few test files they were run on;** to be run on the whole piece before a test is written: a citation known by its code; an unbound entry known by its path; drafts among rebound files; the Desired state's debt files; an entry whose state changes not taken whole; a moved file compared at its new path alone; in the merge hook, citations behind `E-CITE-FROM`, and a base judged with history; a base that keeps its own lists; an unjudgeable base trusted.
+- On the second join, `--changed --fetched` over a missing Ledger: see its entry under `## Ready` in EPIC.md.
+- Older, the same on main: `E-CITE-IDENTITY` of a section moved then retitled offers `tessr fix confirm --plan`, which answers `E-CONFIRM-STATE`; its other clause, `renumber`, leads out.
+
 ## A finding cannot move from one list of accepted findings to the other
 
 Found by the designer of the hook (`judges/hook/t3.py` on `epic/check--judges`), in the full check too: a finding accepted in `ignore.toml` cannot be moved to `citations.debt`, `history` or `exclude`, nor back. The new acceptance alone is refused as stale; with the old one removed in the same commit, the finding itself is refused. The stale finding's `next:` so leads to a second refusal. UGD-7.3.2 says "Keep a finding in one list" on `epic/check--hook-contract`. **Recommended:** a change to `.tessera/registries.toml`'s outcome lists and `.tessera/ignore.toml` alone is judged with its own lists. No contract yet.
