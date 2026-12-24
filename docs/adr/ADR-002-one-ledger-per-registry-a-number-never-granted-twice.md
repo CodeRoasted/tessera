@@ -548,8 +548,15 @@ discover it at merge.
        `tessr status` waited 37 s behind one (2026-12-24). Under that lock, a read writes a mark only where the file
        still holds the one it judged by, and else leaves it. A fetch judges its heads by the marks that stood when it
        began. Where one moved while it ran, and the head it brought is not at or after the new mark, the command fetches
-       again, before it grants or refuses: the first answer may be older than the mark, on a remote that lost nothing. A
-       command that fetches before it reads moves the marks so first, to the heads that its view holds: git's own fetch
+       again, before it grants or refuses: the first answer may be older than the mark, on a remote that lost nothing.
+       It compares once more under the lock before it writes a mark, and fetches again where one moved by then.
+       - **No count ends these fetches**, since each needs a mark that moved during the one before. The command's own
+         deadline does. Past the 5 s of a lazy fetch or of a session's, a read answers as after any fetch that ran out
+         of time (ADR-26.2.8, ADR-22.2.5). Any other command waits as long as its client does (ADR-3.4), and a fetch
+         that begins again is no progress to that client: the user reads `E-ENGINE-LOST`, whose `next` stops the engine,
+         then names the state to read before the command is run again.
+
+       A command that fetches before it reads moves the marks so first, to the heads that its view holds: git's own fetch
        brought them, and the command's may prune or replace them. They stay there where that fetch is then refused,
        since the clone saw those heads and must never grant their numbers again. A plan moves none (ADR-26.2.24.3). Nor
        does a command, while a line of Tessera's stands under another remote or names another remote's view: the view
