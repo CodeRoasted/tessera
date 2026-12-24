@@ -226,8 +226,9 @@ def test_ac287_the_commit_hook_says_a_typo_in_one_round_and_fails_soft_offline(w
 
 def test_ac287_fetched_never_fetches_even_with_no_ledger_in_the_view(world):
     """`--fetched` states the ledgers were just fetched: a clone holding none is then refused `E-CHECK-LEDGER`, whose
-    `next:` names the refresh, and still no fetch is made, by the command line or by a request from the CLI door that
-    asks for a lazy fetch beside `fetched` (the engine's own guard)."""
+    `next:` names the refresh, its stamp giving no credit to the statement (AC-134), and still no fetch is made, by the
+    command line or by a request from the CLI door that asks for a lazy fetch beside `fetched` (the engine's own
+    guard)."""
     remote, _, _ = stale_pair(world)
     fresh = remote.counting(world.clone(remote.path, "fresh"))
     with remote.count() as served:
@@ -236,7 +237,8 @@ def test_ac287_fetched_never_fetches_even_with_no_ledger_in_the_view(world):
                                   {"tree": "worktree", "fetched": True, "lazy_fetch": True}, door=False)
     assert served == [0], f"--fetched served {served[0]} fetches:\n{stated.out}{stated.err}"
     assert located(stated) == [("E-CHECK-LEDGER", "refs/tessera/alloc/dec")], stated.err
-    assert status == 200 and b'"E-CHECK-LEDGER"' in raw and b'"fetched":"stated"' in raw, raw
+    assert "stated fetched" not in stated.out + stated.err, stated.out + stated.err
+    assert status == 200 and b'"E-CHECK-LEDGER"' in raw and b'"fetched":null' in raw, raw
 
 
 def test_ac287_local_mode_attempts_none(world):

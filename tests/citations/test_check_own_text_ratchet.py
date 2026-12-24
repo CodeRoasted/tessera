@@ -281,6 +281,18 @@ AS_NEW = [(AT_ALPHA, 4, 309), (6, 5, 158), (10, 5, 258)]
 """Alpha and the two `### Why` of NOTE-1's text, over the plain cap."""
 
 
+def shaped(result) -> list[tuple[str, str]]:
+    return [(error["code"], error["location"]) for error in errors_of(result) if error["code"].startswith("E-SHAPE-")]
+
+
+def test_a_new_entry_holding_an_exact_copy_of_an_old_file_passes(world):
+    # refs: AC-598, AC-612
+    repo = notes_at_p(world)
+    minted = ok(world.tessr(repo, "mint", "notes", "Three", "--json"), "mint NOTE-3").json()
+    assert minted["path"] == note(3)
+    assert shaped(staged(world, repo, {3: ONE})) == []
+
+
 def test_ac598_a_new_entry_holding_the_text_of_an_old_one_is_refused_at_each_text_over_the_cap(world):
     repo = notes_at_p(world)
     minted = ok(world.tessr(repo, "mint", "notes", "Three", "--json"), "mint NOTE-3").json()
@@ -288,7 +300,8 @@ def test_ac598_a_new_entry_holding_the_text_of_an_old_one_is_refused_at_each_tex
     assert read(staged(world, repo, {3: ONE.replace("NOTE-1", "NOTE-3")}), CAP) == {3: AS_NEW}
 
 
-def test_ac598_a_draft_holding_the_text_of_an_old_entry_is_refused_at_each_text_over_the_cap(world):
+def drafting(world) -> tuple[Path, dict]:
+    """A clone on the branch `work`, where every act is drafted, over P and B; and a draft that `tessr mint` wrote."""
     _, a = drafted_fixture(world)
     config = a / ".tessera/registries.toml"
     notes = REGISTRIES[REGISTRIES.index("[registries.notes]"):]
@@ -309,6 +322,19 @@ def test_ac598_a_draft_holding_the_text_of_an_old_entry_is_refused_at_each_text_
     world.git(a, "checkout", "-q", "-b", "work")
     draft = ok(world.tessr(a, "mint", "notes", "Draft", "--json"), "mint a draft").json()
     assert draft["provisional"] is True, draft
+    return a, draft
+
+
+def test_a_draft_holding_an_exact_copy_of_an_old_file_passes(world):
+    # refs: AC-598, AC-594, AC-612
+    a, draft = drafting(world)
+    write_lf(a / draft["path"], ONE)
+    world.git(a, "add", "-A")
+    assert shaped(world.tessr(a, "check", "--tree", "staged", "--json")) == []
+
+
+def test_ac598_a_draft_holding_the_text_of_an_old_entry_is_refused_at_each_text_over_the_cap(world):
+    a, draft = drafting(world)
     write_lf(a / draft["path"], ONE.replace(TITLE, f"# {draft['id']} — Draft"))
     world.git(a, "add", "-A")
     result = world.tessr(a, "check", "--tree", "staged", "--json")

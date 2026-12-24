@@ -16,7 +16,7 @@
 - **The anchor** (`E-LINK-ANCHOR`): a non-empty fragment, percent-decoded, on a markdown target must be one of its
   anchors (`anchors.markdown_anchors`); on any other text file `#L<n>` and `#L<n>-L<m>` must name lines it has; any
   other fragment, and every fragment on a directory, a binary file or a path that is no regular file, is not judged.
-- **`--changed`** keeps a link written in a changed file, or whose target is a changed path or a directory holding
+- **`--changed`** judges a link written in a changed file, or whose target is a changed path or a directory holding
   one, so its findings are exactly the full run's in that set.
 - **The links notice** of `tessr status` (`links_notices`): for each registry declaring `check_links = false`, C5
   over its files in the default branch's commit as if the key were absent."""

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import http.client
 import io
 import json
@@ -27,8 +28,8 @@ from ..foundation.lock import held
 from ..foundation.clonefiles import leads_to_file
 from ..foundation.opened import is_root, open_private, read
 from ..foundation import denied, trust
-from ..foundation.runtime import (Runtime, Unwritten, lock_holder_step, log_holder_step, no_room,
-                                  no_room_refusal)
+from ..foundation.runtime import (CLONE_ID_FILE, Runtime, lock_holder_step, log_holder_step, nameless, no_room, no_room_refusal,
+                                  remove, said, unwritten, write_whole)
 from ..foundation.settings import RETRY_ENV, answer_seconds, engine_settings, mint_retry_seconds
 from ..kb import kbfolder as folders
 from ..foundation.wire import (OF_NO_ENVIRONMENT, BUILD_HEADER, CLONE_HEADER, GIT_DIR_HEADER, KEY_BYTES, NAMED_CLONES, NONCE_BYTES,
@@ -44,6 +45,8 @@ bound."""
 POLL_SECONDS = 0.05
 """The longest pause between two looks at the engine lock and `engine.json`; a pause ends sooner once what it waits on
 says the look would find a change (`_Waker.pause`)."""
+ROOM_BYTES = 64 * 1024
+"""What a client writes beside `engine.json`, and deletes, before it starts an engine (ADR-3.2, `_room`)."""
 SHUTDOWN_PATH = "/v1/shutdown"
 STARTING = "starting"
 """Why `Client.within` got no answer: no engine of this build served before its deadline (ADR-22.2.4)."""
@@ -467,7 +470,7 @@ def _toplevel(cwd: Path) -> tuple[Path, Path] | None:
     if is_root():
         return trust.found(cwd)
     result = Git(cwd).run("rev-parse", "--show-toplevel", "--absolute-git-dir")
-    lines = result.text.splitlines() if result.returncode == 0 else []
+    lines = result.lines if result.returncode == 0 else []
     return (Path(lines[0]), Path(lines[1])) if len(lines) == 2 else None
 
 
@@ -580,13 +583,13 @@ class Client:
         self.headers = dict(headers or {})
         trust.refuse_sudo(os.environ)
         if kb is not None:
-            self.runtime = Runtime.at(folders.opened_cache(kb, dict(os.environ)), folders.resolved(kb))
+            directory = folders.opened_cache(kb, dict(os.environ))
+        elif is_root():
+            directory = _entered(worktree)
         else:
-            if is_root():
-                git_dir = _entered(worktree)
-            git_dir = git_dir if git_dir is not None else Git(worktree).git_dir()
-            with self._told(git_dir / "tessera"):
-                self.runtime = Runtime(git_dir)
+            directory = git_dir if git_dir is not None else Git(worktree).git_dir()
+        with self._written(directory, directory / "tessera"):
+            self.runtime = Runtime(directory) if kb is None else Runtime.at(directory, folders.resolved(kb))
         # The engines this client started (`_start`), and the pid of the engine whose answer it last returned
         # (`request`): what a door's log reads to say which engine serves it (UGD-5, the log's `engine` line).
         self.engines_started = 0
@@ -595,8 +598,8 @@ class Client:
         self._overlay: tuple[tuple[tuple[str, str], ...], bytes] | None = None
         # The account whose file `engine.json` was when it was last read, or refused (`_own`).
         self._whose: int | None = None
-        # This clone's id and its `$GIT_DIR` as `X-Tessera-Git-Dir` names it, which every proof carries (`_send`,
-        # ADR-3.2): read at the first request, which draws a copied clone's id.
+        # This clone's id and its `$GIT_DIR` as `X-Tessera-Git-Dir` names it, which every proof carries (`_identity`,
+        # ADR-3.2): read at the first request or engine start, which draws a copied clone's id.
         self._clone: tuple[str, str] | None = None
 
     @contextmanager
@@ -615,6 +618,16 @@ class Client:
             if another is None:
                 raise
             raise another from None
+
+    @contextmanager
+    def _written(self, path: Path, runtime: Path | None = None) -> Iterator[None]:
+        """What this client cannot write or open at `path`, a file of the clone's `.git/tessera/`: another account's refused as
+        `_told` says, any other as `_unwritable` says."""
+        try:
+            with self._told(runtime):
+                yield
+        except OSError as refused:
+            raise self._unwritable(path, refused) from refused
 
     def _own(self, found: tuple[dict[str, Any] | None, bytes | None], running: bool) -> tuple[dict[str, Any] | None, bytes | None]:
         """`found`, what `_endpoint_read` has just read, `running` telling whether the lock is held. An engine of another account's is sent nothing, and
@@ -676,6 +689,43 @@ class Client:
             self._whose = None
             return None
 
+    def _unwritable(self, path: Path, refusal: OSError) -> TesseraError:
+        """The refusal of a file of the clone's `.git/tessera/` this client cannot write, met before any request
+        (ADR-3.2): `E-ENGINE-EXHAUSTED` when the disk has no room for it, else `E-ENGINE-UNREACHABLE` at that file. It is
+        the file `refusal` names, `path` when it names none, written from the working tree's root, or whole outside."""
+        refusal = unwritten(Path(refusal.filename or path), refusal)
+        path = Path(refusal.filename)
+        shown = next((path.relative_to(root) for root in (self.worktree, self.worktree.resolve())
+                      if path.is_relative_to(root)), path).as_posix()
+        if no_room(refusal):
+            return no_room_refusal(shown, refusal, "before the request was sent, which changed nothing", resend=True)
+        step = f"repair the disk that holds {shown}" if refusal.errno == errno.EIO else f"let this command write {shown}"
+        return fail("E-ENGINE-UNREACHABLE", shown, "a file tessr needs to reach its engine cannot be written",
+                    "the file written whole", said(refusal), f"{step}, then run the command again")
+
+    def _identity(self) -> tuple[str, str]:
+        """This clone's id and its `X-Tessera-Git-Dir` value (`_clone`); a `clone-id` that cannot be read or drawn is
+        refused as `_unwritable` says."""
+        if self._clone is None:
+            with self._written(self.runtime.dir / CLONE_ID_FILE):
+                clone_id = self.runtime.clone_id()
+            self._clone = (clone_id, git_dir_header(self.runtime.git_dir))
+        return self._clone
+
+    def _room(self) -> None:
+        """The clone's folder of the engine's files takes `ROOM_BYTES`, or the start is refused at once (`_unwritable`):
+        an engine a full disk stops cannot say so in its log. The bytes are written beside `engine.json`, to a file that
+        has lost its name before it holds any (`nameless`), so a process killed here leaves none of them. A limit on one
+        file's size (`EFBIG`) says nothing of the disk's room, and an engine's `engine.json` is far shorter: it refuses
+        no start."""
+        path = self.runtime.endpoint_path
+        try:
+            write_whole(path, bytes(ROOM_BYTES), nameless, sync=False, place=lambda written, _: remove(written))
+        except OSError as refused:
+            if refused.errno == errno.EFBIG:
+                return
+            raise self._unwritable(path, refused) from refused
+
     def _send(self, endpoint: dict[str, Any], method: str, path: str, body: dict[str, Any] | None,
               door: bool = True, timeout: float | None = None,
               ending: _Waker | None = None, deadline: float | None = None) -> tuple[int, dict[str, Any]]:
@@ -712,17 +762,7 @@ class Client:
         data = self._encoded(body or {}) if method == "POST" or body is not None else None
         two_steps = data is not None and path != SHUTDOWN_PATH
         key, port = endpoint["key"], endpoint["port"]
-        if self._clone is None:
-            try:
-                with self._told():
-                    clone_id = self.runtime.clone_id()
-            except Unwritten as refused:
-                if not no_room(refused):
-                    raise
-                raise no_room_refusal(Path(refused.filename).as_posix(), refused, "before the request was sent, which "
-                                      "changed nothing", resend=True) from refused
-            self._clone = (clone_id, git_dir_header(self.runtime.git_dir))
-        clone_id, git_dir = self._clone
+        clone_id, git_dir = self._identity()
         nonce = secrets.token_hex(NONCE_BYTES)
         proof = engine_proof(key, nonce, clone_id, git_dir)
         headers = {
@@ -802,9 +842,10 @@ class Client:
         there, read in CPython 3.12's `subprocess`), in a process
         group of its own, so the client's Ctrl+C never reaches it, with no console window, and out of the client's job
         object, so a host that closes the job keeps the engine; a job that forbids breaking away keeps it inside. A stale client starts none (`_current`).
-        The OS refusing the start, the engine log not opened for appending or the process not created, fails
-        `E-ENGINE-UNREACHABLE` at once, `found` naming the refusal, for every caller: no later start could succeed
-        where this one could not even begin, and the refusal reaches each door in the one message shape. A setting the
+        The OS refusing the process fails `E-ENGINE-UNREACHABLE` at once, `found` naming the refusal, for every caller:
+        no later start could succeed where this one could not even begin, and the refusal reaches each door in the one
+        message shape. So does a file the engine needs that cannot be written, looked at first: the room beside
+        `engine.json` (`_room`), `clone-id`, drawn here when there is none, and the log (`_unwritable`). A setting the
         engine would read that is not of its kind is refused `E-CONFIG-ENV` first, and no engine is started (ADR-3.2):
         it inherits the client's environment.
 
@@ -818,6 +859,10 @@ class Client:
         if self.kb is None:
             denied.before_start(self.runtime.dir)
         engine_settings(os.environ)
+        self._room()
+        self._identity()
+        with self._written(self.runtime.log_path):
+            log = _appending(self.runtime.log_path)
         env = {key: value for key, value in os.environ.items() if key not in (INDEX_FILE_ENV, environments.AUTHOR_DATE)}
         if self.kb is None:
             env.update(environments.sent(os.environ, os.path.abspath(self.worktree), self.runtime.git_dir)["environment"])
@@ -826,7 +871,7 @@ class Client:
                 "--repo" if self.kb is None else "--kb", str(self.worktree), *(["--session"] if session else [])]
         ready: tuple[int, int] | None = None
         try:
-            with _appending(self.runtime.log_path) as log:
+            with log:
                 options = {"stdin": subprocess.DEVNULL, "stdout": log, "stderr": log, "close_fds": True,
                            "cwd": str(self.worktree), "env": env}
                 if os.name != "nt":
@@ -870,8 +915,9 @@ class Client:
                        "start the command again")
 
     def engine_running(self) -> bool:
-        """The engine lock is the liveness truth: held means an engine serves this clone."""
-        with self._told():
+        """The engine lock is the liveness truth: held means an engine serves this clone. A lock file that cannot be
+        opened, or created where there is none, is refused as `_unwritable` says."""
+        with self._written(self.runtime.lock_path):
             return held(self.runtime.lock_path)
 
     def refuse_directory(self, running: bool | None = None) -> None:
@@ -1017,7 +1063,7 @@ class Client:
         lost, is `LATE`; no engine of this build served by it, `STARTING`, an answer `E-ENGINE-VERSION` or `the engine is
         stopping` read after it included, since neither was served by an engine of this build. `UNREACHABLE` when no
         request can reach an engine: no socket can be created, a directory stands in place of
-        `engine.json`, the OS refuses the start (`E-ENGINE-UNREACHABLE`), or,
+        `engine.json`, the OS refuses the start or a file it needs (`E-ENGINE-UNREACHABLE`, `E-ENGINE-EXHAUSTED`), or,
         at the deadline, the engine `engine.json` names did not prove its key at the last look, by its answer
         (`Unproven`) or by a record that names no key (`keyed`). `session`: the start it requests carries the session
         start's request (`_start`)."""
@@ -1034,8 +1080,7 @@ class Client:
                 if not self.engine_running():
                     if not started:
                         started = True
-                        if not self._started(waker, session):
-                            return UNREACHABLE
+                        self._start(waker, session)
                     waker.pause()
                     continue
                 endpoint, _ = self._own((self.endpoint(), None), True)
@@ -1078,19 +1123,12 @@ class Client:
             return absent
         except Uncreated:
             return UNREACHABLE
+        except TesseraError as error:
+            if error.diagnostics[0].code in ("E-ENGINE-UNREACHABLE", "E-ENGINE-EXHAUSTED"):
+                return UNREACHABLE
+            raise
         finally:
             waker.close()
-
-    def _started(self, waker: _Waker, session: bool = False) -> bool:
-        """The engine start `within` requests, the engine given `waker`'s pipe (`_start`): False when the OS refuses it
-        (`E-ENGINE-UNREACHABLE`); any other refusal propagates."""
-        try:
-            self._start(waker, session)
-        except TesseraError as error:
-            if [diagnostic.code for diagnostic in error.diagnostics] == ["E-ENGINE-UNREACHABLE"]:
-                return False
-            raise
-        return True
 
     def _stop_once(self, endpoint: dict[str, Any], waker: _Waker, deadline: float) -> bool:
         """`shutdown` sent to an engine of another build, not waited for past `deadline`, its connection's end watched
@@ -1307,7 +1345,7 @@ def keyed(endpoint: dict[str, Any]) -> bool:
     """Whether `engine.json` names a key, 64 lowercase hexadecimal characters, an answer bound, a positive number, and
     a build, as every engine of this build writes them. One that names any of them not is an earlier build's,
     which the client treats as a peer that does not prove the key (ADR-3.2, ADR-1.2: nothing is kept for
-    compatibility before the first release)."""
+    compatibility with what no release has carried)."""
     bound = endpoint.get("answer_seconds")
     return (is_hex(endpoint.get("key"), 2 * KEY_BYTES) and isinstance(bound, (int, float))
             and not isinstance(bound, bool) and bound > 0 and isinstance(endpoint.get("build"), str))

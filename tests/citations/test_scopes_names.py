@@ -261,7 +261,7 @@ def test_ac435_a_name_declared_before_its_ledger_act_is_pending_until_bound_and_
     answer = judged(world, scopes.priv)
     assert located(answer) == [("E-CITE-PENDING", f"{NOTES}:3:5")]
     (pending,) = [error for error in answer["errors"] if error["location"].startswith(NOTES)]
-    assert pending["next"] == "cite it once pub binds it, then tessr system fetch", pending
+    assert pending["next"] == "cite it once pub binds it to an Entry, then fetch it: tessr system fetch", pending
 
 
 def test_ac435_a_rename_in_pub_stays_verified_until_priv_fetches_then_is_refused_and_never_blocks_the_hook(world, scopes):

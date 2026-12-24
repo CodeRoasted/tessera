@@ -373,9 +373,10 @@ tessr setup converge [--plan] [--new-ledger <key>]… [--json]
 - `--plan` prints, in order, each action the run would take, as `would` and the verb's base form (`would create ledger
   <key> <target>`), then the `configuration:` line. It writes no file, no index, no Ledger and no branch. It still
   fetches the ledgers into your clone's view (UG-17.1).
-- `--new-ledger <key>` creates that Registry's Ledger even when its history shows that another Ledger granted its
-  numbers. Without the option, convergence refuses that case `E-ALLOC-ABSENT` (UG-18.2). Repeat the option for each
-  key.
+- At a terminal, it asks before it creates a missing Ledger, one question for them all. Elsewhere it refuses
+  `E-ALLOC-ABSENT` (UGD-17.7). So it asks before it puts back one that was deleted, else `E-ALLOC-REGRESSION`.
+- `--new-ledger <key>` is that answer, typed, for one Registry, and repeats for each. It is refused `E-CLI-USAGE` for a
+  Registry that has its Ledger.
 
 Convergence visits each declared Registry in key order, then the Global registry (UG-12) when one is declared. It
 takes these actions where they are needed:
@@ -383,8 +384,9 @@ takes these actions where they are needed:
 | Action | When | What it does | Its line |
 |---|---|---|---|
 | `create-directory` | a directory Registry's storage folder is missing | creates the folder in your working tree. Git does not track an empty folder, so nothing is staged, and a fresh clone lacks the folder until one of its commands converges, `tessr mint` included. | `created directory` |
-| `init-ledger` | the Registry has no Ledger | creates its Ledger, adopting the numbered files already there (UGD-2) | `created ledger` |
+| `init-ledger` | the Registry has no Ledger, and you answered `y` | creates its Ledger, adopting the numbered files already there (UGD-2) | `created ledger` |
 | `publish-ledger` | a Ledger made in Local mode, with no remote (UG-17.4), and a remote now declared | pushes the Ledger to the remote unchanged | `published ledger` |
+| `publish-floors` | your clone holds floors or a clear's witness of Local mode, and a remote is now declared | pushes them, the greatest counter of each prefix standing | `published floor`, `published the clear's witness` |
 | `record-prefix` | the Ledger's head does not record the declared prefix, as after you change a Registry's prefix | records the prefix, in one Ledger commit | `recorded prefix` |
 | `adopt-ledger` | the Registry's Ledger has granted no number, and your Default branch holds numbered files it does not record | adopts those files under their numbers, in one Ledger commit (UGD-2) | `adopted into ledger` |
 | `record-start` | the Ledger's head records another Horizon than `[horizon] start` declares, an older one | records the declared start, in one Ledger commit (UG-18.5) | `recorded start` |
@@ -423,6 +425,7 @@ printf '# Names\n\n| Name | Meaning |\n|---|---|\n' > docs/names.md
 git add . && git commit -q -m "Declare Tessera registries"
 git remote add origin ../rows.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup hooks > /dev/null
+tessr setup converge > /dev/null && rm .gitattributes
 tessr mint tasks "Cache reads" > /dev/null
 git add docs/tasks.md && git commit -q -m "Add TK-1" && git push -q origin main
 -->
@@ -476,13 +479,13 @@ lands it.
 
 It runs before every write to a Ledger. After the first time, you rarely run `tessr setup converge` yourself. `tessr
 mint`, `adopt`, `sync`, `relink`, `retire` and `fix confirm` each converge every declared Registry first, and so does
-the commit hook when it adopts (UG-7.5). A Registry you declare later gets its folder and its Ledger from the next of
-these commands, whichever Registry it names. `tessr mint --provisional` is the exception: it reads the ledgers and
-creates none (UGD-3).
+the commit hook when it adopts (UG-7.5). A Registry you declare later gets its folder from the next of these commands,
+whichever Registry it names, and its Ledger once you answer `y` (UGD-17.7). `tessr mint --provisional` is the exception:
+it reads the ledgers and creates none (UGD-3).
 
-A command converges every Registry, including the ones it does not name, and stops when one of them is refused. Its
-error then starts `while converging registry <key> (not among your arguments)`. `tessr setup converge` and `tessr
-sync` name no Registry, so their errors carry no such words.
+A command converges every Registry, including the ones it does not name, and stops when one of them is refused, save for
+a missing Ledger, which holds up that one. The error then starts `while converging registry <key> (not among
+your arguments)`. `tessr setup converge` and `tessr sync` name no Registry, so their errors carry no such words.
 
 Before it creates or publishes a Ledger, or records a start in it, convergence asks your remote which branch its HEAD
 names. In two cases it refuses with `E-CONFIG-SOURCE`, located at `refs/remotes/<remote>/HEAD`, and writes nothing.

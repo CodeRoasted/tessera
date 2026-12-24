@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import posixpath
 from dataclasses import dataclass
-from typing import Any, Iterable
+from functools import partial
+from typing import Any, Callable, Iterable
 
 from ..config.config import NEVER_ENTRIES, ROOT, DesiredState, Registry, states_foreign
 from ..config.declare import declaring_next, undeclarable
@@ -18,7 +19,8 @@ from ..documents.rows import LOCATOR_MARK
 from ..foundation import clonefiles
 from ..foundation.errors import Diagnostic, TesseraError, fail, operand
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
-from .ledger import ACTIVE, RELEASED, RETIRED, VACATED, LedgerHead, Row, undo_first
+from .granting import Places, Taken, following
+from .ledger import ACTIVE, RELEASED, REMOVED, RETIRED, LedgerHead, Row, undo_first
 from .trees import Tree, WorktreeTree, symlink
 
 
@@ -44,21 +46,26 @@ class AdoptionPlan:
     candidates: list[Candidate]
     unbound: frozenset[int] = frozenset()
 
-    def assign(self, head: LedgerHead | None, counter_start: int, floor: int | None = None) -> list[Row]:
+    @property
+    def claimed(self) -> frozenset[int]:
+        """The numbers its candidates state."""
+        return frozenset(candidate.number for candidate in self.candidates if candidate.number is not None)
+
+    def assign(self, head: LedgerHead | None, counter: int, floor: int | None = None,
+               taken: Callable[[Taken], TesseraError] | None = None) -> list[Row]:
         """The rows this adoption records against `head`: numbered files under their number, ascending,
-        then unnumbered files from `counter + 1` in ascending locator order (UTF-8 bytes); a file registry's
-        unnumbered rows in file order. A number at or below the prefix's `floor` is refused."""
+        then unnumbered files above `counter`, the greatest on record (`Allocator.counter`), in ascending locator order (UTF-8 bytes); a file registry's
+        unnumbered rows in file order. A number at or below the prefix's `floor` is refused, and so is a candidate whose
+        place another Entry holds (`Places`), by `taken`, an adoption's own refusal (`refused_place`) when None."""
         rows_by_number = head.by_number() if head is not None else {}
-        counter = max([head.counter if head is not None else counter_start - 1, *([floor] if floor is not None else [])])
-        known = {row.locator for row in rows_by_number.values() if row.state not in VACATED}
+        places = Places(rows_by_number.values())
+        taken = taken or partial(self.refused_place, head)
         errors = []
         for candidate in self.candidates:
-            if candidate.locator in known:
-                row = next(row for row in rows_by_number.values() if row.locator == candidate.locator)
-                errors.append(_error("E-ADOPT-KNOWN", candidate.path, "a ledger row already records this file",
-                                     "an unregistered file", f"the locator {candidate.locator} in the ledger",
-                                     known_next(self.registry, candidate.path, row.number, row.state == RETIRED, candidate.tracked,
-                                                head.successor(row.number), " at its recorded path")))
+            holder = places.holder(candidate.locator)
+            if holder is not None:
+                errors += taken(Taken(Row(candidate.number or 0, ACTIVE, candidate.locator, candidate.blob), holder,
+                                      False)).diagnostics
             elif candidate.number is not None and candidate.number in rows_by_number:
                 row = rows_by_number[candidate.number]
                 errors.append(_error("E-ADOPT-NUMBER-TAKEN", candidate.path,
@@ -76,11 +83,45 @@ class AdoptionPlan:
         unnumbered = sorted((c for c in self.candidates if c.number is None),
                             key=lambda c: (c.order, c.locator.encode("utf-8", "surrogateescape")))
         rows = [Row(c.number, ACTIVE, c.locator, c.blob) for c in numbered]
-        counter = max([counter, *(c.number for c in numbered)])
-        for candidate in unnumbered:
-            counter += 1
-            rows.append(Row(counter, ACTIVE, candidate.locator, candidate.blob))
+        numbers = following(max([counter, *(c.number for c in numbered)]), self.registry.reused_numbers)
+        rows += [Row(number, ACTIVE, candidate.locator, candidate.blob) for candidate, number in zip(unnumbered, numbers)]
+        found = Places(()).taken(rows)
+        if found is not None:
+            raise taken(found)
         return rows
+
+    def refused_place(self, head: LedgerHead | None, found: Taken) -> TesseraError:
+        """`E-ADOPT-KNOWN` of a candidate whose place another Entry holds (ADR-2.2, *A place holds one Entry*): the very
+        file or row the Ledger records, or another one, equal to it under case folding, removed, or adopted with it."""
+        registry, holder = self.registry, found.holder
+        path = registry.repo_path(found.row.locator)
+        entry_id = registry.entry_id(holder.number)
+        tracked = all(candidate.tracked for candidate in self.candidates if candidate.locator == found.row.locator)
+        if holder.locator == found.row.locator and holder.state != REMOVED and not found.beside:
+            return fail("E-ADOPT-KNOWN", path, "a ledger row already records this file", "an unregistered file",
+                        f"the locator {holder.locator} in the ledger",
+                        known_next(registry, path, holder.number, holder.state == RETIRED, tracked,
+                                   head.successor(holder.number), " at its recorded path"))
+        where = registry.repo_path(holder.locator)
+        if found.beside:
+            return place_twice(registry, path, where)
+        return fail("E-ADOPT-KNOWN", path,
+                    f"{entry_id} holds this place in the ledger", f"a place no entry of {registry.key} holds",
+                    f"{entry_id} at {where}, {holder.state}",
+                    f"give the row another title, then adopt it under its new key: tessr adopt {operand(registry.path)}#<its "
+                    "new key> --plan" if registry.is_file else
+                    f"rename it and adopt it there: {'git mv' if tracked else 'mv'} {operand(path)} <new name> && tessr adopt "
+                    "<new name> --plan")
+
+
+def place_twice(registry: Registry, path: str, other: str) -> TesseraError:
+    """Two equal places that one adoption or one validation would add (ADR-2.2): `E-ADOPT-DUPLICATE` for rows,
+    `E-ADOPT-CASE` for files."""
+    if registry.is_file:
+        return fail("E-ADOPT-DUPLICATE", path, "two rows have one key under case folding and NFC", "one row per key", other,
+                    "change the key of one of the rows (its heading or its key cell)")
+    return fail("E-ADOPT-CASE", path, "another candidate equals this path under case folding or NFC normalisation",
+                "paths that differ on a case-insensitive filesystem", f"{path}, {other}", "rename one of the files")
 
 
 def _error(code: str, location: str, message: str, expected: str, found: str, next_action: str,
@@ -189,9 +230,14 @@ def floor_error(registry: Registry, location: str, number: int, floor: int, undo
 
 
 def owning_registry(state: DesiredState, path: str) -> Registry | None:
+    """The registry a file, a row member or a folder belongs to (ADR-5.2, rule S3): the innermost whose storage holds
+    it, whatever the order of the keys. A registry the path is a candidate of comes before one it is none of, so a file
+    only an outer registry's `include` lists is the outer's (ADR-26.2.26.3)."""
     file_path = path.split(LOCATOR_MARK, 1)[0]
-    return next((reg for reg in state.registries.values()
-                 if (reg.path == file_path if reg.is_file else (reg.contains(path) or reg.path == path))), None)
+    holding = [reg for reg in state.registries.values()
+               if (reg.path == file_path if reg.is_file else (reg.contains(path) or reg.path == path))]
+    return max(holding, key=lambda reg: (reg.is_file or reg.is_candidate(path), not reg.at_root, len(reg.path)),
+               default=None)
 
 
 def storage_changes(desired: dict[str, Any], worktree: dict[str, Any], keys: list[str]) -> list[str]:
@@ -307,8 +353,8 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
 @dataclass(frozen=True)
 class Withheld:
     """A candidate the hook's adoption leaves to a person (ADR-5.2, AC-30): every candidate of a registry holding an
-    unbound entry (`unbound`, those entries' ids), a candidate git proves to be an exact move of a retired entry's file
-    (`retired`, moved from `moved_from`), and, where the clone lacks the history that proof reads, every candidate of
+    unbound entry (`unbound`, those entries' ids), a candidate git proves to be an exact move of the file of a retired
+    entry (`retired`) or of another registry's entry (`moved`), either moved from `moved_from`, and, where the clone lacks the history that proof reads, every candidate of
     the registry (`unproven`, why: `shallow` or `grafts`), a candidate at a path the ledger once recorded for an
     entry pending in the tree (`pending`, that entry's id): its earlier file, which a relink binds again; a candidate
     whose name or first line states a pending entry's id (`states`, that id, listed as `"pending": [<id>]`,
@@ -323,6 +369,7 @@ class Withheld:
     path: str
     unbound: tuple[str, ...] = ()
     retired: str | None = None
+    moved: str | None = None
     moved_from: str | None = None
     unproven: str | None = None
     pending: str | None = None
@@ -344,6 +391,8 @@ class Withheld:
             out["unbound"] = list(self.unbound)
         elif self.retired is not None:
             out.update({"retired": self.retired, "from": self.moved_from})
+        elif self.moved is not None:
+            out.update({"moved": self.moved, "from": self.moved_from})
         else:
             out["unproven"] = self.unproven
         return out
@@ -368,11 +417,38 @@ def plan_unregistered(state: DesiredState, tree: Tree, judgements: dict[str, Jud
                       in_flight: dict[str, list[str]] | None = None) -> tuple[dict[str, AdoptionPlan], list[Withheld]]:
     """Every candidate `check`'s C3 refuses in `tree` (`unregistered_candidates`): what the commit hook's adoption
     adopts, less every candidate an existing entry may own, withheld (ADR-5.2): the whole registry while it
-    holds an unbound entry, or while the clone lacks the history that judges it, and each exact move of a retired
-    entry's file; less every candidate whose name states an id of another numbering (`states_foreign`), withheld; and less every candidate of a registry of `in_flight`, whose `storage` table the committed
+    holds an unbound entry, or while the clone lacks the history that judges it, and each exact move of
+    the file of an entry that does not follow it (`Judgement.moved_files`); less every candidate whose name states an id of another numbering (`states_foreign`), withheld; and less every candidate of a registry of `in_flight`, whose `storage` table the committed
     configuration changes, withheld with the candidates that configuration gives it, its value (ADR-8.2), each once
     per registry. The withheld candidates come back in path order."""
-    in_flight = in_flight or {}
+    chosen, withheld = _chosen_unregistered(state, judgements, in_flight or {})
+    return _plans(state, tree, judgements, chosen, []), withheld
+
+
+def adoptable_unregistered(state: DesiredState, tree: Tree, judgements: dict[str, Judgement],
+                           in_flight: Iterable[str]) -> frozenset[str]:
+    """The candidates `plan_unregistered` would adopt in `tree`: neither withheld, those of the registries `in_flight`
+    among them, nor refused where they stand; no row of a file refused elsewhere."""
+    out: set[str] = set()
+    for key, members in _chosen_unregistered(state, judgements, {key: [] for key in in_flight})[0].items():
+        registry, judgement = state.registries[key], judgements[key]
+        errors: list[Diagnostic] = []
+        placed = {member: member for member in members}
+        if registry.is_file:
+            _row_plan(tree, registry, judgement, list(members), errors)
+            rows = {member: judgement.rows.find(registry.locator(member)[len(LOCATOR_MARK):]) for member in members}
+            placed = {member: f"{registry.path}:{row.key_line}:{row.key_column}" for member, row in rows.items()}
+        else:
+            errors = _check_names(registry, judgement, list(members))
+        refused = {error.location for error in errors}
+        if refused <= set(placed.values()):
+            out.update(member for member, place in placed.items() if place not in refused)
+    return frozenset(out)
+
+
+def _chosen_unregistered(state: DesiredState, judgements: dict[str, Judgement], in_flight: dict[str, list[str]]
+                         ) -> tuple[dict[str, dict[str, None]], list[Withheld]]:
+    """`plan_unregistered`'s candidates by registry, those it withholds apart."""
     chosen: dict[str, dict[str, None]] = {}
     withheld: list[Withheld] = []
     for key, members in unregistered_candidates(state, judgements).items():
@@ -385,7 +461,7 @@ def plan_unregistered(state: DesiredState, tree: Tree, judgements: dict[str, Jud
                         if entry.state == UNBOUND)
         unproven = judgement.shallow_reason or judgement.unproven
         for member in members:
-            moved = judgement.retired_moves.get(member)
+            moved = judgement.moved_files.get(member)
             earlier = judgement.earlier_files.get(member)
             stating = judgement.stated_pending.get(member)
             foreign = states_foreign(registry, member)
@@ -400,12 +476,13 @@ def plan_unregistered(state: DesiredState, tree: Tree, judgements: dict[str, Jud
             elif unproven is not None:
                 withheld.append(Withheld(key, member, unproven=unproven))
             elif moved is not None:
-                withheld.append(Withheld(key, member, retired=moved.entry_id,
-                                         moved_from=registry.repo_path(moved.row.locator)))
+                withheld.append(Withheld(key, member, retired=moved.entry.entry_id if moved.retired else None,
+                                         moved=None if moved.retired else moved.entry.entry_id,
+                                         moved_from=moved.recorded))
             else:
                 chosen.setdefault(key, {})[member] = None
     withheld.sort(key=lambda item: item.path.encode("utf-8", "surrogateescape"))
-    return _plans(state, tree, judgements, chosen, []), withheld
+    return chosen, withheld
 
 
 def _plans(state: DesiredState, tree: Tree, judgements: dict[str, Judgement], chosen: dict[str, dict[str, None]],
@@ -844,16 +921,17 @@ def _check_names(registry: Registry, judgement: Judgement, paths: list[str]) -> 
 
 # -- relink, retire, record-move --------------------------------------------------------------------------
 
-def relink_check(registry: Registry, judgement: Judgement, number: int, path: str) -> None:
-    """Check `relink <id> <path>` against the working tree: an unbound or pending entry, and the path an
-    unregistered candidate of the same registry, a file or a row; `E-RELINK-STATE` or `E-RELINK-TARGET` otherwise."""
+def relink_check(registry: Registry, judgement: Judgement, number: int, path: str, given_back: bool = False) -> None:
+    """Check `relink <id> <path>` against the working tree: an unbound or pending entry, or one the tree binds whose number
+    is `given_back` to the document that landed under it (`converge.landed_instead`), and the path an unregistered
+    candidate of the same registry, a file or a row; `E-RELINK-STATE` or `E-RELINK-TARGET` otherwise."""
     entry_id = registry.entry_id(number)
     entry = judgement.entries.get(number)
     if entry is not None and entry.state == RELEASED:
         raise fail("E-RELINK-STATE", entry_id, "a released entry never binds again", "an unbound or pending entry",
                    f"{entry_id} released",
                    f"adopt the document, which receives a new id: tessr adopt {operand(path)} --plan")
-    if entry is None or entry.state not in (UNBOUND, PENDING):
+    if entry is None or not (entry.state in (UNBOUND, PENDING) or given_back and entry.resolves):
         state = "unknown" if entry is None else entry.state
         raise fail("E-RELINK-STATE", entry_id, "only an unbound or pending entry can be relinked",
                    "an unbound or pending entry", f"{entry_id} {state}",

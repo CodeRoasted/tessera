@@ -1,0 +1,75 @@
+{
+ "remote": {
+  "phase": "ledgers",
+  "mode": "remote",
+  "remote": "origin",
+  "branch": "main",
+  "read": "95515332f1d434926b4e2324713d763e62477db7",
+  "nothing": false,
+  "refs": [
+   {
+    "head": "4311ad54ad4d97fa1cbc77bfd09f662cae9ff315",
+    "ref": "refs/tessera/fetched/origin/spec"
+   }
+  ],
+  "remote_refs": [
+   {
+    "head": "4311ad54ad4d97fa1cbc77bfd09f662cae9ff315",
+    "ref": "refs/tessera/alloc/spec"
+   }
+  ],
+  "witness": {
+   "commit": "b4e735d517291f88b38f8ef194f6b8a61cb781c1",
+   "counters": [
+    {
+     "counter": 2,
+     "prefix": "SPEC"
+    }
+   ],
+   "parent": null,
+   "ref": "refs/tessera/cleared",
+   "start": "18ad020ce00b8c582e5df3b1e65a7f5f32d9a215"
+  },
+  "not_rebuilt": [
+   {
+    "after": "its file stands: adopted active again",
+    "id": "SPEC-2",
+    "state": "retired"
+   }
+  ]
+ },
+ "local": {
+  "phase": "ledgers",
+  "mode": "local",
+  "remote": "",
+  "branch": "main",
+  "read": "6e070eb3dce9e2ea28b1b47c8dc9a9c2a9c98040",
+  "nothing": false,
+  "refs": [],
+  "remote_refs": [
+   {
+    "head": "ed52c23367c8f9bdfc256d418af4b97538df9f70",
+    "ref": "refs/tessera/alloc/spec"
+   }
+  ],
+  "witness": {
+   "commit": "34c33e10fa41f5ac56bd8fe657e5a00a318f8e12",
+   "counters": [
+    {
+     "counter": 2,
+     "prefix": "SPEC"
+    }
+   ],
+   "parent": null,
+   "ref": "refs/tessera/cleared",
+   "start": "544dc3929ff8d6cb1839766694d36b18398846ed"
+  },
+  "not_rebuilt": [
+   {
+    "after": "its file stands: adopted active again",
+    "id": "SPEC-2",
+    "state": "retired"
+   }
+  ]
+ }
+}

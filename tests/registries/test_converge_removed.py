@@ -678,29 +678,29 @@ def test_ac338_a_branch_forked_before_the_adoption_enters_at_its_merge(world):
 
 # -- AC-386: the plan lists what the creation records -----------------------------------------------------------------
 
-def test_ac386_adopt_and_converge_plans_list_each_removed_number_the_creation_records(world):
-    """On AC-338's fixture, `notes` declared and landed with no Ledger: `adopt --plan docs/notes` prints its adoptions,
+def test_ac386_the_plan_of_a_convergence_lists_each_removed_number_the_creation_records(world):
+    """On AC-338's fixture, `notes` declared and landed with no Ledger: `setup converge --plan` prints its adoptions,
     then one `would record` line per number the creation records removed, ascending, the fields separated by tabs; its
-    `--json` lists them under `removed`, the commits at 40 hexadecimal digits; `setup converge --plan` lists the same;
-    the Ledger `adopt` then writes records exactly those numbers."""
+    `--json` lists them under `removed`, the commits at 40 hexadecimal digits; `adopt --plan` is refused; the Ledger
+    the convergence then writes, on the word, records exactly those numbers."""
     fixture = history(world)
     clone, commits = fixture.clone, fixture.commits
     landed(world, fixture)
-    planned = world.tessr(clone, "adopt", "--plan", "docs/notes")
+    world.owned.discard(fixture.remote)  # the word is given below, by the test
+    planned = world.tessr(clone, "setup", "converge", "--plan")
     assert planned.code == 0, planned.out + planned.err
     lines = planned.out.splitlines()
     records = [f"would record NOTE-13\tdocs/notes/NOTE-13.md\t(removed by {commits[2][:12]}, at ledger creation)",
                f"would record NOTE-108\tdocs/notes/NOTE-108.md\t(removed by {commits[4][:12]}, at ledger creation)"]
-    adopted = [index for index, line in enumerate(lines) if line.startswith("would adopt NOTE-")]
-    assert [lines[index].split("\t")[0] for index in adopted] == ["would adopt NOTE-1", "would adopt NOTE-2"], lines
-    assert lines[adopted[-1] + 1:adopted[-1] + 3] == records, planned.out
+    assert "would adopt 2 in notes" in lines, planned.out
+    after = lines.index("would adopt 2 in notes") + 1
+    assert lines[after:after + 2] == records, planned.out
     removed = [{"id": "NOTE-13", "commit": commits[2], "path": "docs/notes/NOTE-13.md"},
                {"id": "NOTE-108", "commit": commits[4], "path": "docs/notes/NOTE-108.md"}]
-    assert world.tessr(clone, "adopt", "--plan", "docs/notes", "--json").json()["removed"] == removed
-    converging = world.tessr(clone, "setup", "converge", "--plan")
-    assert all(line in converging.out.splitlines() for line in records), converging.out
+    refused = world.tessr(clone, "adopt", "--plan", "docs/notes", "--json")
+    assert refused.code == 1 and refused.error()["code"] == "E-ALLOC-ABSENT", refused.out
     assert world.tessr(clone, "setup", "converge", "--plan", "--json").json()["removed"] == removed
-    assert world.tessr(clone, "adopt", "docs/notes").code == 0
+    world.first_ledgers(clone, "notes")
     ledger = world.remote_refs(fixture.remote)["refs/tessera/alloc/notes"]
     recorded = [line.split("\t")[0] for line in world.ledger_file(clone, ledger, "entries").splitlines()
                 if line.split("\t")[1] == "removed"]

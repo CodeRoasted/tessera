@@ -37,8 +37,8 @@ def append(path: Path, text: str) -> None:
 def test_uc1_drafts_shaped_on_a_branch_before_any_grant_sync_once_into_ledgers_clean_from_the_start(world, tmp_path):
     """A fresh repository: the default branch declares `adr`, `tasks` and `notes`, the remote holds no Ledger. The
     author drafts three decisions, a chore and a note on `design`, cross-cites them, abandons one decision and orders
-    the rest in the moves file. The commit is refused `E-CHECK-LEDGER` until `tessr setup converge` creates the Ledgers
-    empty; then it passes through the hook with the draft notice, and one `sync --plan`, then `sync`, which grants what the plan
+    the rest in the moves file. The commit passes through the hook with the draft notice before any Ledger exists, every
+    candidate of the tree drafted (ADR-8.2); `tessr setup converge` then creates the Ledgers empty, and one `sync --plan`, then `sync`, which grants what the plan
     listed (ADR-26.2.7: sync prints each grant it makes)."""
     remote = world.seeded_remote(DRAFTS_REGISTRIES, FILES)
     author = world.clone(remote, "author")
@@ -66,24 +66,20 @@ def test_uc1_drafts_shaped_on_a_branch_before_any_grant_sync_once_into_ledgers_c
 
     world.git(author, "add", "-A")
 
-    def commit(message: str):
-        return run_bounded(["git", "commit", "-q", "-m", message], cwd=author, env=env, capture_output=True,
-                           encoding="utf-8")
-
-    unconverged = commit("the design, drafted")
-    assert unconverged.returncode != 0 and "error[E-CHECK-LEDGER]" in unconverged.stdout + unconverged.stderr, \
-        unconverged.stdout + unconverged.stderr
     staged_check = world.tessr(author, "check", "--tree", "staged")
-    assert staged_check.code == 2, f"before convergence the hook's check exits 2: {staged_check.err}"
-    assert world.tessr(author, "setup", "converge").code == 0
-    converged = world.remote_refs(remote)
-    assert all(world.ledger_file(remote, ref, "entries") in (None, "") for ref in converged), "convergence granted"
-    before = world.remote_refs(remote, "refs/")
-    committed = commit("the design, drafted")
+    assert staged_check.code == 0, f"before convergence the hook's check passes: {staged_check.err}"
+    committed = run_bounded(["git", "commit", "-q", "-m", "the design, drafted"], cwd=author, env=env,
+                            capture_output=True, encoding="utf-8")
     assert committed.returncode == 0, committed.stdout + committed.stderr
     assert (committed.stdout + committed.stderr).splitlines() == [
         "tessr: notice[draft]: branch design holds 4 drafts; a draft lands only through tessr sync",
         "  next: tessr sync --plan"], committed.stdout + committed.stderr
+    assert world.remote_refs(remote, "refs/") == before, "the commit and its check wrote a ref of the remote"
+    assert world.tessr(author, "setup", "converge").code == 0
+    converged = world.remote_refs(remote)
+    assert set(converged) == {ADR, NOTES_REF, TASKS_REF}, converged
+    assert all(world.ledger_file(remote, ref, "entries") in (None, "") for ref in converged), "convergence granted"
+    before = world.remote_refs(remote, "refs/")
     world.git(author, "push", "-q", "origin", "design")
     pushed = world.remote_refs(remote, "refs/")
     assert {name: sha for name, sha in pushed.items() if name != "refs/heads/design"} == before, \

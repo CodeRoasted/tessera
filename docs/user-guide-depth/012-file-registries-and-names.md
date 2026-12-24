@@ -265,8 +265,8 @@ binds them once the declaration lands. `tessr adopt <declaring file>[#<name>] --
 binds the same way, `would bind the row <file>:<line> to <id> (at ledger creation)`. Its apply is refused
 `E-MINT-REGISTRY` while the Default branch declares no Global registry.
 
-Where the Ledger is declared but not yet created in this clone, the apply converges first. The creation then binds
-the Desired state's registries before the act binds the new one, and the plan lists the creation's bindings first.
+Where the Global registry's Ledger is not started, the act and its plan are refused `E-ALLOC-ABSENT` (UGD-17.7). Its
+creation binds the Desired state's registries, then the act binds the new one.
 
 ### 5.5. The Default branch does not change
 
@@ -403,13 +403,14 @@ A name the tree declares and no Ledger row binds is no Citation and no finding o
 
 A name Citation's verdict depends on its name's state in the Ledger, on whether the tree declares the name and on
 where it stands. So a commit that changes no declaring row changes no verdict outside its own files.
-`check --changed`, which the commit hook runs (UGD-7.3), then matches names in the changed files alone and reads no
-other file's names record, so a commit pays for the bytes it changes.
+`check --changed`, which the commit hook runs (UGD-7.3), then matches names in the files it judges whole, and reads no
+other file's names record. They are the changed files, each file that an ignore item or a debt item names, and each that
+becomes a document's or stops being one.
 
 A commit that adds, removes or edits a declaring row changes its Global entry's node. `check --changed` then matches
 names in every in-scope markdown file and judges every Citation of that Entry, by name and by Address, wherever it
 stands. The commit that removes a retired name from its row is therefore refused at the prose it left unchanged
-elsewhere, as the full check refuses it. The errors are exactly the full check's (UG-7.5).
+elsewhere, as the full check refuses it. A finding that was there before stays out (UGD-7.3.2).
 
 No name Citation is refused `E-CITE-FROM`. The Global registry declares no Cite-from policy, and a `[global.shape]`
 table is refused `E-CONFIG-SCHEMA`, so a name is never refused for where it is written.

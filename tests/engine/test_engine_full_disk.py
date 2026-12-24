@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from support.smalldisk import BLOCK, mounts, small_disk
-from support.world import Result, local_repo_with, padded_storage, run_bounded
+from support.world import Result, local_repo_with, padded_storage, run_bounded, write_lf
 
 on_a_small_disk = pytest.mark.skipif(not mounts(), reason="this machine mounts no file system without a privilege")
 limits_a_file = pytest.mark.skipif(os.name == "nt", reason="Windows sets no limit on a file's size")
@@ -46,6 +46,28 @@ path = "docs/log.md"
 on = "heading"
 level = 2
 """, "docs/dec", 3)
+WIP = """\
+schema = 15
+
+[project]
+name = "full"
+
+[registries.wip]
+prefix = "WIP"
+title = "Work"
+counter_start = 1
+
+[registries.wip.storage]
+kind = "file"
+path = "docs/wip.md"
+
+[registries.wip.rows]
+on = "table"
+{form}
+"""
+TABLES = {"id": ("ID | Work", "WIP-1 | Hello", 'column = "ID"\nkey = "id"\ntitle_column = "Work"'),
+          "text": ("Work | State", "Hello | ", 'column = "Work"\nkey = "text"')}
+"""By the key of a table's rows: its columns, the row a mint of "Hello" writes, and its form in the configuration."""
 WORDS = "".join(f"Line {number} of the user's own words, which no command may lose.\n" for number in range(600))
 STALE = f"# Notes\n\nSee DEC-001.\n\n{WORDS}"
 LOG = f"# Log\n\n{WORDS}"
@@ -133,6 +155,25 @@ def test_a_mint_into_a_file_registry_keeps_the_file_and_says_what_is_granted(dis
 
 
 @on_a_small_disk
+@pytest.mark.parametrize("key", TABLES)
+def test_a_mint_into_a_table_keeps_the_file_and_gives_the_row_to_write(world, key):
+    columns, cells, form = TABLES[key]
+    table = f"# Work\n\n| {columns} |\n|---|---|\n\n{WORDS}"
+    built = local_repo_with(world, {"docs/wip.md": table}, WIP.format(form=form))
+    world.tessr(built, "system", "engine", "stop")
+    with small_disk(world, DISK) as disk:
+        disk.hold(built)
+        before = files(disk.tree)
+        disk.leave(5 * BLOCK)
+        error = refusal(disk.tessr("mint", "wip", "Hello", "--json"))
+        assert files(disk.tree) == before
+        assert (error["location"], error["found"]) == ("docs/wip.md", NO_ROOM), error
+        assert error["message"] == "WIP-1 is granted, and docs/wip.md could not be written", error
+        assert error["expected"] == f'in docs/wip.md, the row "| {cells} |"', error
+        assert error["next"] == "fix the cause, then write the row expected above in docs/wip.md by hand", error
+
+
+@on_a_small_disk
 def test_a_mint_whose_entry_does_not_fit_leaves_no_file_and_its_next_finishes_it(disk):
     before = files(disk.tree)
     disk.leave(0)
@@ -143,7 +184,7 @@ def test_a_mint_whose_entry_does_not_fit_leaves_no_file_and_its_next_finishes_it
     assert error["next"] == f"fix the cause, then write {path} by hand with the first line expected above", error
     line = re.fullmatch(f'a file at {path} whose first line is "(.+)"', error["expected"])[1]
     disk.empty()
-    (disk.tree / path).write_text(f"{line}\n", "utf-8")
+    write_lf(disk.tree / path, f"{line}\n")
     disk.git("add", path)
     judged = disk.tessr("check", "--json")
     assert [found for found in judged.json()["errors"] if "DEC-2" in json.dumps(found)] == [], judged.out
@@ -214,7 +255,7 @@ def test_a_validation_never_loses_a_draft_and_is_finished_as_its_next_says(disk)
     disk.leave(5 * BLOCK)
     error = refusal(disk.tessr("draft", "stop", "--digest", plan["digest"], "--json"))
     assert files(disk.tree) == before
-    assert path in error["message"] and NO_ROOM in error["found"] and error["next"].endswith(": tessr sync"), error
+    assert path in error["message"] and NO_ROOM in error["found"] and error["next"].endswith(": tessr draft stop --plan"), error
     disk.empty()
     again = disk.tessr("sync", "--json").json()
     assert "tessr draft stop --digest" in again["next"], again

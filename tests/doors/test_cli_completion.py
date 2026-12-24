@@ -908,3 +908,15 @@ def test_ac365_zsh_inserts_what_the_callback_answered(world: World, tmp_path: Pa
     bare = run_bounded([zsh, "-f", "-c", f"source {script}"], cwd=repo, env=world.env, capture_output=True, encoding="utf-8")
     assert bare.stderr == "tessr: completion needs compinit: autoload -U compinit && compinit\n", bare
 
+
+def test_a_tag_whose_name_holds_a_line_separator_or_no_utf8_hides_no_revision(world):
+    """ADR-29.2.4: the list of tags git prints is cut at its line feeds alone, so each name stays one candidate."""
+    repo = ids_world(world)
+    names = ["cut\u2028here", *(["cut\udcff"] if sys.platform == "linux" else [])]
+    for name in names:
+        world.git(repo, "tag", name)
+    done = complete(world, repo, "check", "--tree", "", env=unhurried(world))
+    assert (done.returncode, done.stderr) == (0, b"")
+    offered = [line.split(b"\t")[0] for line in done.stdout.split(b"\n")]
+    assert b"v1" in offered and b"topic" in offered, offered
+    assert b"here" not in offered, offered

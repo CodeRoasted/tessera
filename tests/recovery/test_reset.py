@@ -297,12 +297,14 @@ def test_ac106_never_twice_across_clones_after_a_lost_history(world):
     old_rows = {line.split("\t")[0]: line for line in ledger_rows(world, a, seen)}
 
     world.git(remote, "update-ref", "-d", REF)
-    d = converged(world, remote, "d")
+    d = world.clone(remote, "d")
+    world.first_ledgers(d, "dec")  # a lost Ledger, started again on the word of a person (ADR-2.2)
     for index in range(2):
         ok(mint(world, d, f"d {index}"), f"D's mint {index}")
     third = world.git(d, "rev-parse", "refs/tessera/fetched/origin/dec")
     world.git(remote, "update-ref", "-d", REF)
-    c = converged(world, remote, "c")
+    c = world.clone(remote, "c")
+    world.first_ledgers(c, "dec")
     for index in range(3):
         ok(mint(world, c, f"c {index}"), f"C's mint {index}")
     c_head = world.git(c, "rev-parse", "refs/tessera/fetched/origin/dec")

@@ -971,14 +971,12 @@ order:
   - **A declaration that never lands** leaves its Entry pending on the default branch, as an abandoned mint does,
     and its names bound (section 2.4). A later Registry or row holding one of them joins that Entry, and `adopt`
     binds nothing new.
-  - **A global ledger this clone has not created yet**: `adopt` converges first, as every side effect does (UG-15.1),
-    so the creation below binds the Desired state's registries before this act binds the new one. `--plan` lists
-    the creation's bindings first, each marked `(at ledger creation)`, as a plan lists a creation's adoptions
-    (UG-2.1). Until a clone writes that creation, a declaring tree is judged against its projection on that tree
-    (UG-7.1), which binds the new Registry too; a creation written from the default branch before the declaration
-    lands does not, and the next check after a fetch reports `E-NAME-UNREGISTERED`, its `next:` this act. That is
-    the window UG-7.1 already accepts for an absent Ledger, whose projection can read green once where the Ledger,
-    once written, disagrees.
+  - **A Global registry whose Ledger is not started**: `adopt` is refused until it is (ADR-2.2), so the creation below
+    binds the Desired state's registries before this act binds the new one. Until a clone writes that creation, a
+    declaring tree is judged against its projection on that tree (UG-7.1), which binds the new Registry too; a creation
+    written from the default branch before the declaration lands does not, and the next check after a fetch reports
+    `E-NAME-UNREGISTERED`, its `next:` this act. That is the window UG-7.1 already accepts for an absent Ledger, whose
+    projection can read green once where the Ledger, once written, disagrees.
 - **Where the declaring commit declares the Global registry itself: its Ledger's creation binds every Registry.**
   The Desired state has no Global registry, so no Ledger exists to bind on before the commit lands, and none may be
   created before its declaration lands (UG-2.1, ADR-8.3).
@@ -1179,14 +1177,14 @@ order:
     word-run lookup cannot reach; and 8 shorter matches that a longer match across a line ending replaces (N7).
 - **Judging.** One dictionary lookup per name Citation, and **no blame** (section 2.4). Blame dominates the commit
   hook's cold cost (UG-19.2); names add none.
-- **Per commit (the hook, `--changed`).** `--changed` keeps exactly the full check's errors located in the changed
-  files or citing a node whose bytes changed (UG-7.5). A Global entry's node is its declaring row, so the rule
-  reads:
+- **Per commit (the hook, `--changed`).** `--changed` gives the full check's errors less the old ones
+  (ADR-8.2), so it judges each Citation of a node the change edits. A Global entry's node is its declaring row, so for
+  names the rule reads:
   - **No declaring row changed.** A name Citation's verdict depends on its name's state in the Ledger, on whether
     the Judged tree declares the name, and on where the Citation stands. A commit that changes no declaring row
-    changes none of these outside the files it changes, so the hook matches names in the changed markdown files
-    alone and reads no other file's names record. Their scope records come from the Address scan's parse of the same
-    blobs in the same request.
+    changes none of these outside the files it changes, so the hook matches names in the markdown files it judges
+    whole, the changed ones and those that ADR-8.2 adds to them, and reads no other file's names record. Their scope
+    records come from the Address scan's parse of the same blobs in the same request.
   - **A declaring row changed.** A row added, removed or edited changes its Global entry's node, as an edited section
     is a changed node of its Registry. The hook then judges, beside the changed files' name citations, every Citation of
     that Entry in any file, by name and by Address. It reads every in-scope markdown file's names record: a hit

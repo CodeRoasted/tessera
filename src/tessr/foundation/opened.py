@@ -420,6 +420,16 @@ def replaced(at: Spot, before: bytes | None) -> os.stat_result | None:
     return found
 
 
+def flush(folder: str | os.PathLike[str]) -> None:
+    """The names in `folder` on the disk when this returns."""
+    with spot(os.path.join(folder, "any")) as at:
+        fd = os.open(folder, os.O_RDONLY) if at.folder is None else os.dup(at.folder)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
 def open_private(path: str | os.PathLike[str], flags: int) -> int:
     """The log or the lock at `path` open, made of mode 0600 where it is not there. For root, only a regular file with one
     name: another name can lie outside the clone. Anything else there is refused, and not waited on."""
