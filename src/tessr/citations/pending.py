@@ -122,8 +122,8 @@ def read_rows(old: Sequence[Line], new: Sequence[Line], leads: Leads, version: s
     have = Counter(new[at].addresses for at in rest)
     was, repairs = Counter(row.addresses for row, _ in moved), Counter(to for _, to in moved)
     unread = [at for at in rest if new[at].addresses in was]
-    as_were, as_repaired = was <= have, repairs <= have
-    if as_were and not as_repaired and len(unread) == len(moved):
+    as_were, as_repaired = was == Counter(new[at].addresses for at in unread), repairs <= have
+    if as_were and not as_repaired:
         for row, _ in moved:
             stands(row)
         return out
