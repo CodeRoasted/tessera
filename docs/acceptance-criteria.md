@@ -16784,7 +16784,9 @@ until the one each clause names. Each clause holds where B's last grant wrote it
   joins them: tessr ledger reset adr --include <S> --plan; if some were taken back on purpose, its owner joins the last
   commit before those, which this lists: git log --oneline <S>; if all were, nothing is left to do`. That list says
   `Mint DEC-4`, and the reset that joins this commit with `--unknown released` keeps `DEC-4` and `DEC-5`, and no
-  `DEC-9000`. Where `S` records no greater number, the item holds no `"beyond"`.
+  `DEC-9000`. Where `S` records `DEC-9001` too, the notice says `records it and DEC-9000 to DEC-9001, and`, and with
+  `DEC-9003` besides, `records it and DEC-9000 to DEC-9001, DEC-9003, and`: `"beyond"` then holds two items. Where `S`
+  records no greater number, `"passed_over"` holds no `"beyond"`.
 - **Several numbers.** Where `S` records `DEC-4` to `DEC-6`, the mint in B gives `DEC-7`, and the notice reads `DEC-4
   to DEC-6 are passed over: <12 hex of S>, a ledger head this clone holds, records them, and origin's ledger does not`.
 - **A draft keeps its number.** `S` is the validation of a draft of `adr` in A, on a branch that B holds. The Ledger is
@@ -16840,8 +16842,9 @@ until the one each clause names. Each clause holds where B's last grant wrote it
 - **A file lost.** With `$GIT_DIR/tessera/held.json` deleted, or the file of marks, the mint of the first clause gives
   `DEC-5`, and so it does in a B whose view git alone ever wrote. A number found by a mint that the remote then refused
   stays passed over once git has thrown `S` away.
-- **A log whose entries expired.** Every line of that log is more than 30 days old, B's entry too, and git has dropped
-  the line that names `S`, whose commit is still among the objects: the mint of the first clause gives `DEC-5`.
+- **A log whose entries expired.** Every line of that log is more than 30 days old, and git has dropped the one that
+  names `S`, whose commit is still among the objects. Whether or not git kept B's entry, the mint of the first clause
+  gives `DEC-5`.
 - **A shallow Ledger.** So it does where B's git fetched each head of `adr` with `--depth 1`.
 - **A partial clone.** B is made with `--filter=blob:none`, or `tree:0`, and its log names `S`. While the remote still
   gives the files of `S`, the mint gives `DEC-5`, and so it does where the log names another head whose files the

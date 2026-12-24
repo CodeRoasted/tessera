@@ -1046,13 +1046,14 @@ discover it at merge.
       `next:` is `if the ledger lost it, its owner joins it: tessr ledger reset adr --include <sha> --plan; if it was
       taken back on purpose, nothing is left to do`, and for a run of numbers `lost them`, `joins them` and `if they
       were`. **It names the greater numbers that the head records too**, since `--include` joins them all: `records it
-      and DEC-9000, and origin's ledger does not`. Its `next:` is then `if the ledger lost them all, its owner joins
-      them: tessr ledger reset adr --include <sha> --plan; if some were taken back on purpose, its owner joins the last
-      commit before those, which this lists: git log --oneline <sha>; if all were, nothing is left to do`. The subject
-      of a Ledger's commit tells a mint by its number, and an adoption by its count of files. `--json` holds
-      `"passed_over"`, one `{"registry", "remote", "first", "last", "head"}` for each notice: `first` and `last` are
-      ids, and `head` is the whole commit id. Where the head records greater numbers, `"beyond"` lists their runs, each
-      `{"first", "last"}`. The command line writes the notice from it.
+      and DEC-9000, and origin's ledger does not`. Numbers that follow each other are one run, and a comma parts the
+      runs: `records it and DEC-9000 to DEC-9001, DEC-9003, and origin's ledger does not`. Its `next:` is then `if the
+      ledger lost them all, its owner joins them: tessr ledger reset adr --include <sha> --plan; if some were taken
+      back on purpose, its owner joins the last commit before those, which this lists: git log --oneline <sha>; if all
+      were, nothing is left to do`. The subject of a Ledger's commit tells a mint by its number, and an adoption by its
+      count of files. `--json` holds `"passed_over"`, one `{"registry", "remote", "first", "last", "head"}` for each
+      notice: `first` and `last` are ids, and `head` is the whole commit id. Where the head records greater numbers,
+      `"beyond"` lists their runs, each `{"first", "last"}`. The command line writes the notice from it.
     - **A draft that such a head granted keeps its number** (AC-625): its line in that head's `map` is obeyed, below the
       Ledger's counter too. Where the Ledger gave that number to another document since, or a floor covers it, the draft
       takes a new one.
@@ -1092,15 +1093,15 @@ discover it at merge.
       2: the view may then hold what that remote served. In Local mode, git's own fetch writes no Ledger, and nothing is
       looked for.
     - **A log that exists proves nothing about what came before it.** git deletes it with a ref it prunes, and starts
-      it when it is asked, or by a setting of the user's. It also drops an entry that nothing leads to after 30 days,
-      and keeps the others 90. So the log is read alone only where it holds the entry that Tessera wrote in it before
-      its last search of the objects, and for 30 days after that search: until then, git has dropped no head that came
-      later. The run that searches writes that entry first: it moves the view to its head's parent and back, by two
-      compare-and-swap updates with `--create-reflog`, and a read between them answers from the mark (rule 1). It then
-      searches, and saves in `$GIT_DIR/tessera/held.json` that entry's name, the date, and each head found with the
-      numbers that the Ledger does not record. From then on git adds to the log at every update, the user's own fetches
-      included, and no setting changes. Where the entry, the log or the file is gone, the next run searches again, and
-      what the file says still counts.
+      it when it is asked, or by a setting of the user's. By default, it can drop an entry once it is 30 days old. So
+      the log is read alone only where it holds the entry that Tessera wrote in it before its last search of the
+      objects, and for 30 days after that search, whatever git keeps longer: until then, git has dropped no head that
+      came later. The run that searches writes that entry first: it moves the view to its head's parent and back, by
+      two compare-and-swap updates with `--create-reflog`, and a read between them answers from the mark (rule 1). It
+      then searches, and saves in `$GIT_DIR/tessera/held.json` that entry's name, the date, and each head found with
+      the numbers that the Ledger does not record. From then on git adds to the log at every update, the user's own
+      fetches included, and no setting changes. Where the entry, the log or the file is gone, the next run searches
+      again, and what the file says still counts.
     - **Which runs look.** One that gives a number, in the Ledger it gives it in, as it counts: `tessr mint`, `tessr
       adopt`, and `tessr sync` or `tessr draft stop` that grants a draft. One that asks whether to put a Ledger back.
       And a reset. A plan of theirs looks, and writes no entry and no file. The engine keeps what its search found for
