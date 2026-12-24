@@ -85,10 +85,11 @@ working tree), and each read must answer the same question the same way whicheve
     says what to do.
   - **What breaks if this is wrong.** Two numbers for one build: a bug report naming `0.4.0` matches no release,
     and an agent's `serverInfo` names a version no one can install.
-- **Every side effect runs on one serial queue**, one at a time; reads do not wait behind side
-  effects longer than one operation. A side effect is judged against the clone as it stands when its turn comes,
-  never as it stood when it was sent: the tree, whether it drafts (ADR-34.2.11.3) and the Ledgers are read then
-  (amended on 2026-12-14).
+- **Every side effect runs on one serial queue**, one at a time. A read waits there only for a fetch that it needs
+  itself: 5 s at most for a command's (ADR-26.2.8), and the first fetch of the ledgers for the MCP door (ADR-22.2.5).
+  For anything else it never waits there, the move of a High-water mark included (ADR-2.2). A side effect is judged
+  against the clone as it stands when its turn comes, never as it stood when it was sent: the tree, whether it drafts
+  (ADR-34.2.11.3) and the Ledgers are read then (amended on 2026-12-14).
 - **The engine defends its availability against connections that have not proved the key** *(decided on 2026-11-05, on the
   connection-flood audit of that day; UG-21.1, AC-245)*, another account of the machine included. A
   connection's whole head has one deadline, 5 s from its acceptance, and one size, 8 192 bytes, before its credential is
@@ -747,9 +748,9 @@ setuid program of root's runs root's commands, whichever account started it.
   - in a git directory of the caller's own, where the lock is held: `run the command again once that engine has ended,
     by default 10 minutes after its last request`;
   - there, where a file or a folder may not be opened or written: `once no tessr engine of <account> runs, by default 10
-    minutes after its last request: ( cd <git dir> && mkdir tessera.1.new && cp -RP <names> tessera.1.new && mv tessera
-    tessera.1 && mv tessera.1.new tessera ), then run the command again`. The owner of the git directory needs no other
-    right for it.
+    minutes after its last request, put a copy of your own in its place, then run the command again: ( cd <git dir> &&
+    mkdir tessera.1.new && cp -RP <names> tessera.1.new && mv tessera tessera.1 && mv tessera.1.new tessera )`. The
+    owner of the git directory needs no other right for it.
     - `<names>` are those directly under `tessera/` that the account may read whole, such as `tessera/high-water.json`.
       Where there is none, the line has no `cp`. `1` stands for the first number that is free, and each path is quoted
       for a POSIX shell.
@@ -772,29 +773,30 @@ setuid program of root's runs root's commands, whichever account started it.
     since git reads as refs what is left beside a folder of refs. Elsewhere, it is the topmost folder that is not the
     account's, or the file.
   - **The first answer is a copy.** Where there is a place, the command is `E-GIT`, `found` naming the first one and its
-    owner. `next` is: `while no other git or tessr runs in this clone: ( cd <git dir> && for p in <places>; do [ ! -e
-    "$p.1.new" ] && cp -RP "$p" "$p.1.new" && mv "$p" "$p.1" && mv "$p.1.new" "$p" || exit 1; done ), then run the
-    command again`. `<git dir>` is the one that the worktrees share, and each place is a path from it. `1` stands for
-    the first number that is free beside every place.
+    owner. `next` is: `while no other git or tessr runs in this clone, put a copy of your own in their place, then run
+    the command again: ( cd <git dir> && for p in <places>; do [ ! -e "$p.1.new" ] && cp -RP "$p" "$p.1.new" && mv "$p"
+    "$p.1" && mv "$p.1.new" "$p" || exit 1; done )`. `<git dir>` is the one that the worktrees share, and each place is
+    a path from it. `1` stands for the first number that is free beside every place.
   - **Why the copy comes first.** A disk that is full stops the line before a folder has moved, and each path holds
     what it held. Nothing is deleted: each object, branch and stash is in the copy, and in what stands aside. What another git
     writes in `refs` between its copy and its move, or a `tessr` that grants a number there, would be left aside. So
     neither may run.
   - **A line that is killed between its two moves** leaves no `<place>`, but `<place>.1` and the whole copy,
-    `<place>.1.new`. Without `refs`, git says that there is no repository, and a `git init` would then show a clone
-    with no commit. Without `logs`, the stashes are gone from `git stash list`. So a command that finds the two names
-    and no `<place>` is `E-GIT`, `next` being `mv <place>.1.new <place>, then run the command again`, both by their
-    whole path. It looks for them where it looks for places. It also does before it makes a new `tessera/`, and before
-    it says that there is no repository, in the nearest folder above that holds a `.git`.
+    `<place>.1.new`. Without `refs`, git says that there is no repository, and a `git init` would then show a clone with
+    no commit. Without `logs`, the stashes are gone from `git stash list`. So a command that finds the two names and no
+    `<place>` is `E-GIT`, `next` being `end the copy that was stopped between its two moves, then run the command again:
+    mv <place>.1.new <place>`, both by their whole path. It looks for them where it looks for places. It also does
+    before it makes a new `tessera/`, and before it says that there is no repository, in the nearest folder above that
+    holds a `.git`.
   - **The last answer is a copy of the whole clone**, where a copy of the places is not enough: the account may not read
     a file or a folder that the command needs or that the line would copy, as after a `git gc` of root's own under a
     umask of 077. It is also the answer where the command must write in a folder of the working tree that belongs to
     another account and that it may not write. A mint looks there too before it takes a number. The command is `E-GIT`,
-    `found` naming the path and its owner. `next` is `while no other git or tessr runs in this clone: ( cp -RP <clone>
-    <copy> ). cp names each file that it may not read: go on without them. At any other error, delete <copy>, make room
-    and copy again. Then: ( printf 'gitdir: %s\n' <dir> > <each>/.git; git -C <copy> worktree repair <each>; printf
-    '%s\n' <copy> > <git dir>/tessera/left ). Then run the command again in <there>, and work no more in <clone>`. Each
-    path is quoted for a POSIX shell.
+    `found` naming the path and its owner. `next` is `while no other git or tessr runs in this clone, copy it whole: (
+    cp -RP <clone> <copy> ); go on without each file that the copy names as one you may not read; at any other error,
+    delete <copy>, make room and copy again; then tie to the copy what names the old clone: ( printf 'gitdir: %s\n'
+    <dir> > <each>/.git; git -C <copy> worktree repair <each>; printf '%s\n' <copy> > <git dir>/tessera/left ); run the
+    command again in <there>, and work no more in <clone>`. Each path is quoted for a POSIX shell.
     - `<clone>` is the folder whose `.git` is the git directory that the worktrees share, or that directory itself where
       it has another name. For a submodule, it is the working tree of the outermost repository. For a folder of a linked
       worktree, it is that worktree.
@@ -816,12 +818,13 @@ setuid program of root's runs root's commands, whichever account started it.
   - **In Local mode, the old clone is marked, and grants no more numbers.** The two would hold the same Ledgers, so each
     would grant the next number. Where `tessera/left` is in the shared git directory, each command that would write a
     Ledger is `E-ALLOC-ABSENT`, from each worktree of that clone, before it takes a number or writes a file. `found` is
-    the path that the mark holds. `next` is `run it in <copy>, which took the place of this clone; or, if that copy was
-    abandoned, delete <git dir>/tessera/left, run git -C <clone> worktree repair, then run the command again`. The mark
-    counts by its presence, so an empty one, as a full disk leaves it, refuses too: `found` is then `<git
-    dir>/tessera/left, which names no copy`, and `next` starts with `run it in the copy that took the place of this
-    clone`. Reads are served, and so is `tessr mint --provisional`. A marked clone is offered no second copy: `next` is
-    then this one. The `repair` takes back the linked worktrees that lie outside the clone.
+    the path that the mark holds. `next` is `if <copy> took the place of this clone: run it there; if that copy was
+    abandoned: delete <git dir>/tessera/left, then take the worktrees back, then run the command again: git -C <clone>
+    worktree repair`. The mark counts by its presence, so an empty one, as a full disk leaves it, refuses too: `found`
+    is then `<git dir>/tessera/left, which names no copy`, and `next` starts with
+    `if a copy took the place of this clone: run it there`. Reads are served, and so is `tessr mint --provisional`. A
+    marked clone is offered no second copy: `next` is then this one. The `repair` takes back the linked worktrees that
+    lie outside the clone.
     - **Where the account may not write in that `tessera/`,** the command first gives the refusal and the line of
       `.git/tessera/`, above. The copy is offered once that is done, so the mark can be written. Where the folder does
       not exist, `tessr` makes it before it prints the line.
@@ -1125,11 +1128,11 @@ Once connected, a client waits at most the engine's **answer bound** for each op
 of the mint retry budget the engine was started with and 15 s, 90 s at the default budget, written to `engine.json`. A
 client whose own environment names a larger budget waits by that one.
 - **Why twice.** Where one environment mints, a side effect waits on the serial queue for at most the operation running
-  ahead of it, the mints that arrive meanwhile being served together by the next one (UG-10.2), then for its own; a read
-  waits behind at most one operation too. Where several do, it can wait for more, and progress keeps its client waiting
-  (*An operation that ends is progress too*, below). Each operation is counted as one Ledger write that waits out the
-  budget, plus 15 s for what the budget does not count: the cycle that crosses it, the yield wait of at most one cycle,
-  and the Entry's write, about four cycles of the 3.3 s one takes on GitHub (ADR-2.4).
+  ahead of it, the mints that arrive meanwhile being served together by the next one (UG-10.2), then for its own. Where
+  several do, it can wait for more, and progress keeps its client waiting (*An operation that ends is progress too*,
+  below). Each operation is counted as one Ledger write that waits out the budget, plus 15 s for what the budget does
+  not count: the cycle that crosses it, the yield wait of at most one cycle, and the Entry's write, about four cycles of
+  the 3.3 s one takes on GitHub (ADR-2.4).
 - **Why the larger of two.** Each mint retries by the budget of its own command (section 2.2). A client that waits behind
   another's mint needs no longer bound: each lost attempt sends it an interim answer, which starts its wait again.
 - **Why a bound and not a liveness signal.** An engine whose `git push` hangs and one whose push is slow send the same

@@ -540,14 +540,20 @@ discover it at merge.
        - **What is no mark here.** A mark that a floor or the clear's witness covers (ADR-13.2) is dropped, as a fetch of
          Tessera's drops it. A Ledger this clone has yet to publish is judged by its publication.
     2. **A head a command read is a head the clone saw.** A command that reads a view head descending from its mark, or
-       the head of a Ledger with no mark, moves the mark to it, on the engine's queue as every mark moves; a mark never
-       moves to a head that does not descend from it, so a move that arrives after a fetch took the mark further changes
-       nothing. A command that fetches before it reads moves the marks so first, to the heads that its view holds: git's
-       own fetch brought them, and the command's may prune or replace them. They stay there where that fetch is then
-       refused, since the clone saw those heads and must never grant their numbers again. A plan moves none
-       (ADR-26.2.24.3). Nor does a command, while a line of Tessera's stands under another remote or names another
-       remote's view: the view may then hold what that remote served, and a mark set from it would make
-       `E-ALLOC-REGRESSION` name a push of that remote's head.
+       the head of a Ledger with no mark, moves the mark to it before it answers; a mark never moves to a head that does
+       not descend from it, so a move that arrives after a fetch took the mark further changes nothing. **A mark moves
+       under a lock of its own, never on the serial queue**: the lock is held to read the High-water file and to write
+       it, and never while a git runs. So no read waits for a fetch that a dead remote holds: on the queue, a
+       `tessr status` waited 37 s behind one (2026-12-24). Under that lock, a read writes a mark only where the file
+       still holds the one it judged by, and else leaves it. A fetch judges its heads by the marks that stood when it
+       began. Where one moved while it ran, and the head it brought is not at or after the new mark, the command fetches
+       again, before it grants or refuses: the first answer may be older than the mark, on a remote that lost nothing. A
+       command that fetches before it reads moves the marks so first, to the heads that its view holds: git's own fetch
+       brought them, and the command's may prune or replace them. They stay there where that fetch is then refused,
+       since the clone saw those heads and must never grant their numbers again. A plan moves none (ADR-26.2.24.3). Nor
+       does a command, while a line of Tessera's stands under another remote or names another remote's view: the view
+       may then hold what that remote served, and a mark set from it would make `E-ALLOC-REGRESSION` name a push of that
+       remote's head.
 
     The check a fetch of Tessera's makes is unchanged. It reads the refs as fetched, never by rule 1: a remote head
     behind the mark is `E-ALLOC-REGRESSION`. The commands that repair a Ledger or a mark read the refs as they stand
