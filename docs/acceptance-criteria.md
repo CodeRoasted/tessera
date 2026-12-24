@@ -690,7 +690,7 @@ code: exit 1 for `E-ADOPT-OUTSIDE`,
 Decided, not built: a `next:` is one action. Over every `next:` text the collector of this criterion's test reads from
 the package's source, none holds `, or `, `; or `, `; else`, `, else `, `; if `, `; to `, `either` or `; otherwise`,
 except a text of a named choice, `E-CITE-IDENTITY`, `E-CITE-STALE` and `E-CITE-DROPPED` of a line that a rebase, an
-amend or a squash rewrote (ADR-6.2), `E-RETIRE-STATE` for an Entry the Moves file relinks, `E-INIT-ASK`,
+amend or a squash rewrote (AC-draft-0b0003-1), `E-RETIRE-STATE` for an Entry the Moves file relinks, `E-INIT-ASK`,
 `E-AGENTS-ASK`, `E-RETIRE-BY` for a successor that a `retire` line ends, `E-ENTRY-UNREGISTERED` of a candidate listed in
 `citations.debt`, `E-ALLOC-ABSENT` where nothing shows that the numbers are taken (AC-627), `E-ALLOC-LANDED`, `E-ALLOC-REGRESSION` where the remote holds no Ledger
 (AC-628), and `E-ENTRY-UNREGISTERED` of a candidate that states a pending Entry's id under another title or
@@ -17004,6 +17004,9 @@ On the fixture of AC-draft-0b0003-1, on `main` after `git merge --squash topic`,
 - where the reflog holds no step back, the hook starts no git process for it, whatever the number of commits, but in a
   clone whose refs are a `reftable`;
 - nothing is told where nothing was inserted, where the line was corrected, where `git reset --soft <O sha12>` undid the
-  reset; after `git reset`, then `git switch main`, `main` being an ancestor of O; after `git reset`, then an amend;
-  after a rebase; on a detached `HEAD`; with `core.logAllRefUpdates` `false` from the start. `tessr check --tree staged`
-  prints no such notice.
+  reset; after `git reset`, then `git switch main`, `main` being older than the commit reset to; after a rebase; on a
+  detached `HEAD`; with `core.logAllRefUpdates` `false` from the start. `tessr check --tree staged` prints no such
+  notice;
+- the same is told, and stops nothing, where git's ids are those of a plain commit after the reset: after `git reset`,
+  then `git switch main`, `main` being the very commit reset to; and where an amend of that commit writes the line. A
+  later amend that does not write it prints nothing.

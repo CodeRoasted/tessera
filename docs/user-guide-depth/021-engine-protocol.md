@@ -350,7 +350,7 @@ Sections 13 to 15 give each endpoint's request and answer.
 | `POST /v1/citers` | read | MCP | |
 | `POST /v1/brief` | read | MCP | `tessr brief [--short] [--list <list>] [--offset n]` |
 | `POST /v1/check` | read | MCP | `tessr check` |
-| `POST /v1/rewritten` | read | | `tessr system post-rewrite` |
+| `POST /v1/rewritten` | read | | `tessr system post-rewrite`, `tessr system post-merge` |
 | `POST /v1/graph` | read | | `tessr system graph [--tree <tree>]`, `worktree` by default |
 | `POST /v1/hint` | read | MCP, Prompt hint | `tessr system hint`, the MCP door's `hint` |
 | `POST /v1/session` | read | Prompt hint | `tessr system hint --session` |
@@ -1008,10 +1008,11 @@ only when it applies:
 | `"positions": [<address>…]` | the Addresses that hold by a position in a list, named by a finding or cited by lines alike not judged |
 | `"unproved": [<address>…]` | those of `positions` that the lines alike cite |
 
-`POST /v1/rewritten` takes `{"was": [<commit>…], "rewrite"}`, `rewrite` being `"rebase"` or `"amend"`, and judges
-`HEAD`. The answer is `{"judged", "errors", "exit", "once"?, "rewritten"?}`:
+`POST /v1/rewritten` takes `{"was": [<commit>…], "rewrite"}`, `rewrite` being `"rebase"`, `"amend"` or
+`"squash"`. It judges `HEAD`, or for `"squash"` the staged tree. The answer is `{"judged", "errors", "exit", "once"?,
+"rewritten"?}`:
 
-- `errors` holds the findings that `/v1/check` does not give for `HEAD` when it is told nothing. When `judged` is
+- `errors` holds the findings that `/v1/check` does not give for that tree when it is told nothing. When `judged` is
   `false`, it holds what stopped the judgement.
 - `once` is `true` when one of them stands where no later check finds anything.
 - An empty `was`, a commit the clone does not hold, or one that shares no history with `HEAD`, is refused `E-CLI-USAGE`.
