@@ -41,6 +41,7 @@ Read this file at each step: `git fetch -q origin owner/answers && git show orig
 - 2026-12-24, 01:30. The renamed files are a pull request, from `epic/check--ready-renamed-files` 0edddc3f: push nothing more on that branch. The Founder reads its ruling there. The faults that your judge's scripts catch and the tests do not: turn his eight scripts into tests, on a branch of their own, after your hook.
 - 2026-12-24, 02:15. The nine findings are a pull request, from `epic/check--ready-audits` 849941db: push nothing more on it. The flaw that it brings, a web address that ends in the project's own scope and an id, rewritten by `fix`: write it in HANDOFF.md with its red test, if you have it; no new builder tonight.
 - 2026-12-24, 02:45. The conflicts and git's settings are a pull request, from `epic/check--ready-conflicts` 622848c1: push nothing more on it.
+- 2026-12-24, 03:50. Your repair of the joint branch and ours crossed, with one reading: `claudia/dev7-train` is at ecd8f7fe, with that test changed, and its whole run is 51493939759. Cancel your run 51493861942 if it still runs; `epic/check--join-repair` is not needed. Thank you for looking there. For the epic numbers: `epic/numbers--train` takes ecd8f7fe in.
 
 ## To proof
 - 1, full disk: yes, a refusal of its own; `epic/numbers--full-disk` writes it.
