@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from support.caused import (CONFIGURATION, ENGINE, HEADER, IGNORE, NAMES_1, NAMES_2, NAMING, ONE, OTHER, README, REC_1,
+from support.caused import (CONFIGURATION, ENGINE, HEADER, IGNORE, NAMES_1, NAMES_2, NAMING, README, REC_1,
                             REC_2, REGISTRIES, TWO, assert_left_out, assert_refused_alike, committed, configure, ignoring,
                             item, judged, landed, listed_debt, path_of, placed, small, staged, write)
 from support.world import write_lf
