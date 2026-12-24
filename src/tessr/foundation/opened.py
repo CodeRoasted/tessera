@@ -101,6 +101,10 @@ class Misplaced(TesseraError):
     file that the clone's account may not read, or, where it writes, a file that changed since it was read."""
 
 
+class Foldered(Misplaced):
+    """A folder in the place of a file, which a reader that asks whether a file stands there reads as none."""
+
+
 def linked(path: str, kind: str) -> Misplaced:
     refused = fail(UNREACHABLE, path, f"a link stands in the place of a {kind} that root's command reads or writes",
                    f"a {kind} of the clone", f"{path} is a symbolic link",
@@ -129,11 +133,11 @@ def _readable_by_owner(root: Folder, found: os.stat_result) -> bool:
             or found.st_gid == root.group and bool(found.st_mode & stat.S_IRGRP))
 
 
-def no_file(path: str, mode: int) -> Misplaced:
+def _no_file(path: str, mode: int) -> Misplaced:
     kind = _KINDS.get(stat.S_IFMT(mode), "no file")
     refused = fail(UNREACHABLE, path, "root's command reads only a regular file", "a file of the clone", f"{path} is {kind}",
                    repair(f"move {operand(path)} out of the way, then run the command again"))
-    return Misplaced(refused.diagnostics[0])
+    return (Foldered if stat.S_ISDIR(mode) else Misplaced)(refused.diagnostics[0])
 
 
 def _moved(path: str, left: str = "holds other text") -> Misplaced:
@@ -290,7 +294,7 @@ def refuse_misplaced(paths: Iterable[Path]) -> None:
             with spot(path) as at:
                 if at.folder is not None:
                     stream_at(at).close()
-        except (FileNotFoundError, NotADirectoryError, IsADirectoryError):
+        except (FileNotFoundError, NotADirectoryError, Foldered):
             continue
 
 
@@ -395,9 +399,7 @@ def _unread(path: str, mode: int, anew: bool) -> Exception:
     """Why root's command does not read what stands at `path`, which is no regular file."""
     if anew:
         return FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), path)
-    if stat.S_ISDIR(mode):
-        return IsADirectoryError(errno.EISDIR, os.strerror(errno.EISDIR), path)
-    return linked(path, "file") if stat.S_ISLNK(mode) else no_file(path, mode)
+    return linked(path, "file") if stat.S_ISLNK(mode) else _no_file(path, mode)
 
 
 def replaced(at: Spot, before: bytes | None) -> os.stat_result | None:
