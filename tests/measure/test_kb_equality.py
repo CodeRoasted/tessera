@@ -73,7 +73,7 @@ LISTS_FILE = {"alpha": "tools/measure/kb_sessions_lists.md", "beta": "tools/kb_s
 
 
 # -- the lists and the scoping, in this process ---------------------------------------------------------------------
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_lists_are_read_from_the_files_text_each_filter_typed_and_the_commentary_left_out():
     finds, texts = kb_equality.lists(LISTS)
     assert finds == [
@@ -89,7 +89,7 @@ def test_the_lists_are_read_from_the_files_text_each_filter_typed_and_the_commen
         "order": "address", "max_results": 5}
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("text, refused", [
     (LISTS.replace("`n` `1..20`", "`near` `1..20`"), "a find filter the grammar does not read: '`near` `1..20`'"),
     (LISTS.replace("1. `adr`, words", "1. adr, words"), "a find item that does not start with its Registry"),
@@ -114,7 +114,7 @@ def committed(root: Path, files: dict[str, str]) -> str:
                           check=True, timeout=60).stdout.strip()
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("files, held", [({}, 0), (dict.fromkeys(LISTS_FILE.values(), LISTS), 2)],
                          ids=["none", "both"])
 def test_a_commit_holding_no_lists_file_or_both_stops_the_recording(tmp_path, files, held):
@@ -129,7 +129,7 @@ KINDS = [{"registry": "adr", "prefix": "ADR", "declared": {"former": ["DN"]}},
          {"registry": "lexicon", "prefix": "WORD", "global": True, "declared": {"former": []}}]
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_hits_registry_is_scoped_in_the_clones_answer_and_no_other_registry():
     """AC-574: step 4 scopes each `find` hit's `registry` in the clone's answer before it compares, as the door scopes
     it over the merged folder; a `registry` outside a hit, such as a `list` answer's, is kept as written."""
@@ -139,7 +139,7 @@ def test_a_hits_registry_is_scoped_in_the_clones_answer_and_no_other_registry():
                                                   "address": f"alpha{SEP}{address('ADR', '1')}"}]}, found
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_each_address_the_text_writes_in_the_parts_prefixes_is_scoped_in_any_case_and_no_other_word():
     part = kb_equality.Part("alpha", KINDS)
     text = (f"{address('ADR', '30')}.2.7 and {address('adr', '012')}, {address('DN', '4')}, {address('WORD', '1')}; "
@@ -150,7 +150,7 @@ def test_each_address_the_text_writes_in_the_parts_prefixes_is_scoped_in_any_cas
         f"X{address('ADR', '1')}")
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_fields_ac333_and_ac574_set_aside_differ_freely_and_any_other_is_named_by_its_path():
     part = kb_equality.Part("alpha", KINDS)
     clone = {"refused": False, "value": {
@@ -175,7 +175,7 @@ def test_the_fields_ac333_and_ac574_set_aside_differ_freely_and_any_other_is_nam
         '  node.title\n    clone: "Public decision"\n    door:  "Another title"']
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_every_address_field_of_a_find_hit_is_scoped_in_the_clones_answer_and_a_bare_one_at_the_door_differs():
     """AC-576 step 4, amended on 2026-12-19: a hit's `entry` and `superseded_by` are Address fields, scoped in the
     clone's answer as `address` is, so the door's hit equals the clone's only when it scopes them too."""
@@ -195,7 +195,7 @@ def test_every_address_field_of_a_find_hit_is_scoped_in_the_clones_answer_and_a_
         f'  hits[0].superseded_by\n    clone: "alpha{SEP}{successor}"\n    door:  "{successor}"']
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_foreign_citations_cited_node_fields_differ_freely_and_its_verdict_is_compared():
     """AC-333's third stated difference: in an item of `cites` for a foreign Citation, the one carrying its `scope`,
     the cited node's `path`, `line`, `title`, `state` and `registry`, which the import answers `null`, and the
@@ -224,7 +224,7 @@ def test_a_foreign_citations_cited_node_fields_differ_freely_and_its_verdict_is_
         '  cites[1].verdict\n    clone: "verified"\n    door:  "unverified"']
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_refusal_equals_the_clones_as_written_and_an_answer_never_equals_a_refusal():
     part = kb_equality.Part("alpha", KINDS)
     clone = {"refused": True, "value": f"error[E-X]: {address('ADR', '9')} is not here"}
@@ -235,7 +235,7 @@ def test_a_refusal_equals_the_clones_as_written_and_an_answer_never_equals_a_ref
     assert lines[0] == "brief a: clone refused, door answered", lines
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_hint_span_naming_an_address_no_node_names_is_answered_not_here_by_the_door_and_set_aside():
     part = kb_equality.Part("alpha", KINDS, [ADDRESS, address("ADR", "2")])
     above = f"alpha{SEP}{address('ADR', '9')}"
@@ -309,7 +309,7 @@ def recordings(merged, tmp_path_factory: pytest.TempPathFactory):
     return out
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_record_holds_every_address_of_the_graph_and_each_list_answered_by_the_clone(merged, recordings):
     recording = json.loads(recordings["alpha"].read_text("utf-8"))
     assert recording["format"] == kb_equality.FORMAT and len(recording["commit"]) == 40, recording["commit"]
@@ -325,7 +325,7 @@ def test_record_holds_every_address_of_the_graph_and_each_list_answered_by_the_c
     assert (beta["path"], beta["text"]) == (LISTS_FILE["beta"], LISTS), beta
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_check_prints_0_differences_and_the_refusals_of_the_global_registry_both_parts_declare(merged, recordings,
                                                                                                 tmp_path):
     box, _, folder = merged
@@ -338,7 +338,7 @@ def test_check_prints_0_differences_and_the_refusals_of_the_global_registry_both
     assert [line for line in lines if line.startswith("start, ")], done.stdout
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_changed_answer_is_one_difference_named_by_its_tool_argument_and_path(merged, recordings, tmp_path):
     box, _, folder = merged
     recording = json.loads(recordings["beta"].read_text("utf-8"))

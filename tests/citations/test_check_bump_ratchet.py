@@ -31,7 +31,6 @@ GROWN = ONE.replace("p p", "p p" + "g" * 50, 1)
 
 # -- The bump with no cap under "new" ---------------------------------------------------------------------------------
 
-@pytest.mark.reads_repository
 def test_ac593_with_no_cap_under_new_the_bump_passes_and_the_default_tree_lists_the_same_findings(world, tmp_path):
     before = {"PYTHONPATH": str(package_at(build_before(NEW), tmp_path / "before"))}
     repo = history(world, "uncapped", NO_CAPS, {NOTE_1: "# NOTE-1 — One\n\nOld.\n", NOTE_2: TWO})
@@ -48,7 +47,6 @@ def test_ac593_with_no_cap_under_new_the_bump_passes_and_the_default_tree_lists_
     assert located(landed) == old, f"before the bump {old}, after it {landed.out}"
 
 
-@pytest.mark.reads_repository
 def test_an_entry_no_trace_of_which_is_at_the_baseline_is_refused_the_same_before_and_after_the_bump(world, tmp_path):
     # refs: AC-593
     """The two kinds of Entry the criterion lets through beside each other: two that stand where they stood, and one
@@ -77,7 +75,6 @@ name = "Owner"
 """
 
 
-@pytest.mark.reads_repository
 def test_an_unchanged_document_adopted_under_a_new_number_is_refused_before_the_bump_and_passes_on_it(world, tmp_path):
     # refs: AC-593, AC-612
     before = {"PYTHONPATH": str(package_at(build_before(NEW), tmp_path / "before"))}
@@ -112,7 +109,6 @@ def listed(result) -> dict[str, list[tuple[str, str]]]:
             "debt": sorted((item["code"], item["location"]) for item in result.json()["debt"])}
 
 
-@pytest.mark.reads_repository
 def test_ac593_a_default_branch_that_holds_debt_lists_the_same_findings_before_and_after_the_bump(world, tmp_path):
     before = {"PYTHONPATH": str(package_at(build_before(NEW), tmp_path / "before"))}
     repo = history(world, "owing", DEBT, {NOTE_1: "# NOTE-1 — One\n\nOld.\n", NOTE_2: TWO,
@@ -156,7 +152,6 @@ def test_ac593_once_a_commit_of_schema_14_shrinks_the_entry_back_to_600_bytes_th
     assert (passed.code, errors_of(passed)) == (0, []), passed.out
 
 
-@pytest.mark.reads_repository
 @pytest.mark.parametrize("size", [601, 650])
 def test_ac592_ac593_the_build_before_passes_the_commit_that_grows_an_old_entry_over_the_cap(world, tmp_path, size):
     """NOTE-1 grown from 600 bytes at schema 14: by one byte, which this build refuses under schema 15, and to C's 650."""

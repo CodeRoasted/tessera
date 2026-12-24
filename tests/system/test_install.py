@@ -38,7 +38,7 @@ import pytest
 from support.builds import built_wheel, installed_from, loaded_modules
 from support.lsp import Session
 from support.required import REQUIRE, TOOLS, absent
-from support.world import (EXAMPLE_REGISTRIES, REPO, clone_under_test, executable, path_first, run_bounded,
+from support.world import (EXAMPLE_REGISTRIES, REPO, clone_under_test, executable, local_repo_with, path_first, run_bounded,
                            venv_executable, write_lf)
 from tessr.citations.citations import scan_bytes, token_pattern
 
@@ -193,20 +193,8 @@ def test_ac16_uv_tool_install(world, tmp_path, launcher_environment):
         subprocess.run([str(tessr), "system", "engine", "stop"], cwd=clone, env=run_env, capture_output=True, timeout=60)
 
 
-GIT_BUILD_LINE = "uv tool install git+https://github.com/CodeRoasted/tessera"
-SWITCHING = re.compile(r"is `" + re.escape(GIT_BUILD_LINE) + r"`, and moving from it to the releases is `([^`]+)`")
-"""ADR-26.2.18: the one sentence of UG-1.1 and the README that names main's build, and the command it gives to move
-from that build to the releases."""
-GUIDES = ("README.md", "docs/user-guide/001-start-here.md")
-
-
-def switching_command(path: str) -> str:
-    """The command the guide at `path` gives to move from main's build to the releases, read from its one sentence
-    naming the `git+` line (its line breaks read as spaces)."""
-    text = " ".join((REPO / path).read_text("utf-8").split())
-    found = SWITCHING.findall(text)
-    assert len(found) == 1, f"{path}: {len(found)} sentences name {GIT_BUILD_LINE} and the move to the releases"
-    return found[0]
+REINSTALL_LINE = "uv tool install --reinstall tessr"
+"""The move from main's build to the releases (ADR-26.2.18)."""
 
 
 def release_source(root: Path) -> Path:
@@ -224,39 +212,59 @@ def release_source(root: Path) -> Path:
     return root
 
 
-@pytest.mark.reads_repository
-@pytest.mark.skipif(find_uv() is None, reason="uv is not installed")
-@pytest.mark.parametrize("guide", GUIDES)
-def test_ac463_the_guides_switching_command_replaces_mains_build_with_the_release(world, tmp_path, guide):
-    """AC-463: over a `tessr` uv installed from main's build, whose version carries the local label `+unreleased`,
-    the command the guide gives to move to the releases leaves `tessr --version` printing the release, with no local
-    label. The index is a folder holding the release's wheel, so no test reads the real one."""
-    command = shlex.split(switching_command(guide))
-    assert command[:3] == ["uv", "tool", "install"] and command[-1] == "tessr", f"{guide}: {command}"
-    git_build = built_wheel(tmp_path / "git-build")
-    release = built_wheel(tmp_path / "index", release_source(tmp_path / "release"))
-    env = {key: value for key, value in world.env.items() if key != "PYTHONPATH"}
-    env.update({"UV_TOOL_DIR": str(tmp_path / "tools"), "UV_TOOL_BIN_DIR": str(tmp_path / "bin"),
-                "UV_CACHE_DIR": str(tmp_path / "uv-cache"), "UV_PYTHON": sys.executable, "UV_NO_INDEX": "1",
-                "UV_FIND_LINKS": str(release.parent)})
-    tessr = executable(tmp_path / "bin", "tessr")
+class Uv:
+    """uv with a tool folder of its own and an index, a folder, that serves the release of the tree under test, so no
+    test reads the real one."""
 
-    def version() -> str:
-        printed = run_bounded([str(tessr), "--version"], env=env, capture_output=True, encoding="utf-8")
+    def __init__(self, world, tmp_path: Path):
+        release = built_wheel(tmp_path / "index", release_source(tmp_path / "release"))
+        self.release = release.name.split("-")[1]
+        self.tessr = executable(tmp_path / "bin", "tessr")
+        self.env = {**{key: value for key, value in world.env.items() if key != "PYTHONPATH"},
+                    "UV_TOOL_DIR": str(tmp_path / "tools"), "UV_TOOL_BIN_DIR": str(tmp_path / "bin"),
+                    "UV_CACHE_DIR": str(tmp_path / "uv-cache"), "UV_PYTHON": sys.executable, "UV_NO_INDEX": "1",
+                    "UV_FIND_LINKS": str(release.parent)}
+
+    def run(self, line: str) -> None:
+        program, *argv = shlex.split(line)
+        assert program == "uv", line
+        done = run_bounded([find_uv(), *argv], env=self.env, capture_output=True, encoding="utf-8")
+        assert done.returncode == 0, f"{line}: exit {done.returncode}: {done.stderr}"
+
+    def version(self) -> str:
+        printed = run_bounded([str(self.tessr), "--version"], env=self.env, capture_output=True, encoding="utf-8")
         assert printed.returncode == 0, printed.stderr
         return printed.stdout.split(" ", 1)[1].split(",", 1)[0]
 
-    installed = run_bounded([find_uv(), "tool", "install", str(git_build)], env=env, capture_output=True,
-                            encoding="utf-8")
-    assert installed.returncode == 0, installed.stderr
-    before = version()
-    assert before.endswith("+unreleased"), f"main's build installed as {before}"
-    switched = run_bounded([find_uv(), *command[1:]], env=env, capture_output=True, encoding="utf-8")
-    assert switched.returncode == 0, switched.stderr
-    after = version()
-    assert after == before.removesuffix("+unreleased"), (
-        f"{guide}'s `{' '.join(command)}` left tessr --version at {after}, not the release "
-        f"{before.removesuffix('+unreleased')}:\n{switched.stderr}")
+
+@pytest.mark.reads_repository
+@pytest.mark.skipif(find_uv() is None, reason="uv is not installed")
+def test_ac463_the_reinstall_line_replaces_mains_build_with_the_release(world, tmp_path):
+    """Main's build states a version with the local label `+unreleased`; the release's has none."""
+    uv = Uv(world, tmp_path)
+    uv.run(f"uv tool install {shlex.quote(str(built_wheel(tmp_path / 'git-build')))}")
+    assert uv.version() == f"{uv.release}+unreleased"
+    uv.run(REINSTALL_LINE)
+    assert uv.version() == uv.release
+
+
+@pytest.mark.reads_repository
+@pytest.mark.skipif(find_uv() is None, reason="uv is not installed")
+@pytest.mark.skipif(os.name == "nt", reason="the hook is run by its own #!/bin/sh")
+def test_ac463_the_line_a_hook_that_finds_no_tessr_prints_installs_the_release(world, tmp_path):
+    repo = local_repo_with(world, {"docs/readme.md": "# Readme\n"}, name="hooked")
+    assert world.tessr(repo, "setup", "hooks").code == 0
+    bare = tmp_path / "no-tessr"
+    bare.mkdir()
+    refused = run_bounded([str(repo / ".git/hooks/pre-commit")], cwd=repo, env={**world.env, "PATH": str(bare)},
+                          capture_output=True, encoding="utf-8")
+    told = [line.removeprefix("  next: ") for line in (refused.stdout + refused.stderr).splitlines()
+            if line.startswith("  next: ")]
+    assert refused.returncode != 0 and len(told) == 1, (refused.returncode, refused.stdout, refused.stderr)
+    uv = Uv(world, tmp_path)
+    assert not uv.tessr.exists()
+    uv.run(told[0])
+    assert uv.version() == uv.release
 
 
 @pytest.mark.reads_repository
@@ -1010,12 +1018,18 @@ const store = { kept: null, spansFor: (src) => (store.kept && store.kept.text ==
 const vanilla = engine([]);
 const ours = engine([(md) => md.use(previewPlugin(store))]);
 const answers = JSON.parse(fs.readFileSync(spansFile, "utf8"));
-const report = { files: 0, plain: 0, coloured: 0, spans: 0, placed: 0, kinds: {}, links: 0, anchors: 0, differ: [], missing: [], hrefs: [] };
+const report = { files: 0, plain: 0, coloured: 0, spans: 0, placed: 0, kinds: {}, links: 0, anchors: 0, differ: [], missing: [], hrefs: [], types: [], perFile: {} };
+const types = new Set();
 for (const [rel, answer] of Object.entries(answers)) {
   const file = path.join(root, rel);
   const text = fs.readFileSync(file, "utf8");
   report.files += 1;
-  const base = render(vanilla, text).html;
+  const own = render(vanilla, text);
+  const base = own.html;
+  for (const token of own.tokens) {
+    types.add(token.type === "heading_open" ? `heading ${token.markup[0]}` : token.type);
+    for (const child of token.children || []) types.add(child.type === "link_open" && child.markup === "" ? "link_open written" : child.type === "link_open" ? `link_open ${child.markup}` : child.type);
+  }
   store.kept = null;
   const unanswered = render(ours, text).html;
   if (bare(unanswered) === base) report.plain += 1; else report.differ.push(["plain", rel]);
@@ -1027,6 +1041,7 @@ for (const [rel, answer] of Object.entries(answers)) {
   report.spans += spans.length;
   const placed = placedIn(coloured.tokens);
   report.placed += placed.length;
+  report.perFile[rel] = [spans.length, placed.length];
   for (const token of placed) {
     report.kinds[token.meta.span.kind] = (report.kinds[token.meta.span.kind] || 0) + 1;
     if (token.tag === "a") report.links += 1;
@@ -1035,51 +1050,125 @@ for (const [rel, answer] of Object.entries(answers)) {
   for (const span of spans) if (!shown.has(span)) report.missing.push([rel, JSON.stringify(text.slice(span.start - 20, span.end + 10))]);
   for (const found of coloured.html.matchAll(SPAN)) if (found[3] !== undefined && report.hrefs.length < 3) report.hrefs.push([rel, found[5], found[3]]);
 }
+report.types = [...types].sort();
 process.stdout.write(JSON.stringify(report));
 """
 
 
+PREVIEWED = """\
+schema = 15
+
+[project]
+name = "previewed"
+
+[registries.doc]
+prefix = "DOC"
+title = "Documents"
+counter_start = 1
+
+[registries.doc.storage]
+kind = "directory"
+path = "docs/doc"
+
+[registries.word]
+prefix = "WORD"
+title = "Words"
+counter_start = 1
+
+[registries.word.storage]
+kind = "file"
+path = "docs/words.md"
+
+[registries.word.rows]
+on = "table"
+column = "Word"
+key = "text"
+
+[global]
+key = "names"
+files = ["docs/names.md"]
+prefix = "NAME"
+title = "Names"
+
+[global.rows]
+on = "table"
+column = "Name"
+"""
+CONSTRUCTS = {
+    "headings": "# On DOC-1\n\nOver DOC-1\n==========\n\nUnder DOC-1\n-----------\n\n### Deeper, DOC-1 ###\n",
+    "emphasis": "See *DOC-1*, **DOC-1**, ***DOC-1***, _DOC-1_ and ~~DOC-1~~.\n",
+    "lists": "- DOC-1\n  - nested, DOC-1\n    1. ordered, DOC-1\n    2. two\n- [ ] a task on DOC-1\n- [x] done, DOC-1\n\n"
+             "3) loose, DOC-1\n\n   its second paragraph, DOC-1\n",
+    "table": "| Left | Right |\n|:-----|------:|\n| DOC-1 | `a \\| b` |\n| *DOC-1* | |\n",
+    "blockquote": "> See DOC-1.\n>\n> > Deeper, DOC-1.\nlazy, DOC-1\n\n> - a list, DOC-1\n",
+    "code": "```text\nDOC-1 in a fence\n```\n\n~~~\nDOC-1\n~~~\n\n    DOC-1 indented\n\nBeside `DOC-1` and ``a ` DOC-1``, DOC-1.\n",
+    "links": "A [link to DOC-1](https://example.com), a [reference on DOC-1][there], [there] and [there][], beside DOC-1.\n\n"
+             "[there]: https://example.com/a \"A title\"\n",
+    "automatic": "At <https://example.com/a>, https://example.com/b?c=1&d=2 and <ada@example.com>, beside DOC-1.\n\n"
+                 "At <https://example.com/DOC-1>, beside DOC-1.\n",
+    "images": "![an image](a.png \"A title\") and ![another][pic], beside DOC-1.\n\n![of DOC-1](a.png)\n\n[pic]: b.png\n",
+    "html": "<div class=\"note\">\n\nIn a block, DOC-1.\n\n</div>\n\n<!-- DOC-1 in a comment -->\n\n"
+            "Press <kbd>K</kbd><br> beside <b>DOC-1</b>.\n\nSee <b title=\"DOC-1\">it</b>.\n",
+    "breaks": "A line, DOC-1  \nbroken by spaces\\\nand by a backslash, DOC-1\nand a soft one.\n\n***\n\n---\n\nAfter DOC-1.\n",
+    "entities": "&copy; &amp; &#35; &quot;DOC-1&quot; \\*not emphasis\\* < DOC-1 > &nosuch;\n",
+    "crlf": "# On DOC-1\r\n\r\nSee DOC-1  \r\nand *DOC-1*.\r\n\r\n- DOC-1\r\n\r\n| A | B |\r\n|---|---|\r\n| DOC-1 | b |\r\n",
+    "nested": "- a list, DOC-1\n\n  | A | B |\n  |---|---|\n  | DOC-1 | `b` |\n\n  ```text\n  DOC-1\n  ```\n\n  <div>DOC-1</div>\n\n"
+              "  - deeper\n    - and deeper, DOC-1\n\n      | A |\n      |---|\n      | DOC-1 |\n\n> ## Quoted, DOC-1\n>\n"
+              "> > - DOC-1\n>\n> 1. one\n>    2. two, DOC-1\n\n**A `code` in it, [`code`](a.md)\nand DOC-1**.\n",
+    "names": "Text of the Gate, and of a *Gate*.\n",
+}
+"""A file for each construct, holding a citation in each part of it whose text takes one. A paragraph that cites where
+no link can stand, in a URL, an image's text or an HTML attribute, shows none, and stands apart."""
+TOKENS = {"heading #", "heading =", "heading -", "em_open", "strong_open", "s_open", "bullet_list_open",
+          "ordered_list_open", "table_open", "blockquote_open", "fence", "code_block", "code_inline", "link_open written",
+          "link_open autolink", "link_open linkify", "image", "html_block", "html_inline", "hardbreak", "softbreak", "hr",
+          "text"}
+"""What markdown-it reads them as, each found in the set's own tokens, so a file that loses its construct is seen."""
+
+
 @pytest.mark.reads_repository
-def test_ac232_the_preview_html_less_the_plugin_s_elements_is_vs_code_s_own_on_every_tracked_markdown_file(
-        world, tmp_path):
-    """Each tracked file rendered three ways: without the plugin, with it and no answer kept, and with it and the
-    spans `tessr system lsp` answers for the file at `HEAD` (a clone, so no engine of this working tree is touched)."""
+def test_ac232_the_preview_html_less_the_plugin_s_elements_is_vs_code_s_own_on_every_markdown_construct(world, tmp_path):
+    """Each file rendered three ways: without the plugin, with it and no answer kept, and with it and the spans `tessr
+    system lsp` answers for the file."""
     if not (MARKDOWN_IT / "package.json").is_file():
         pytest.skip(f"the invariant needs markdown-it, a devDependency: run `npm ci` in {VSCODE}")
     locked = json.loads((VSCODE / "package-lock.json").read_text("utf-8"))["packages"]["node_modules/markdown-it"]
     installed = json.loads((MARKDOWN_IT / "package.json").read_text("utf-8"))["version"]
     assert installed == locked["version"] == "14.3.2", (installed, locked["version"])
     node_program()
-    clone = tmp_path / "clone"
-    clone_under_test(clone)
-    # The engine classifies only with the registries' ledgers: this working tree's last fetch of them, copied from its
-    # own refs, so nothing reaches the network or the allocator's refs.
-    fetched = "refs/tessera/fetched/origin"
-    if not world.git(REPO, "for-each-ref", "--format=%(refname)", f"{fetched}/").strip():
-        pytest.skip(f"the invariant needs the registries' ledgers, and this working tree holds no {fetched}/*")
-    world.git(clone, "fetch", "-q", str(REPO), f"+{fetched}/*:{fetched}/*")
-    tracked = world.git(clone, "ls-files", "*.md").split()
-    session = Session(world, clone, encodings=["utf-32"])
+    files = {f"docs/{name}.md": text for name, text in CONSTRUCTS.items() if name != "names"}
+    files["docs/uses.md"] = CONSTRUCTS["names"]
+    files["docs/names.md"] = "# Names\n\n| Name | Meaning |\n|---|---|\n"
+    files["docs/words.md"] = "# Words\n\n| Word | Meaning |\n|---|---|\n"
+    repo = local_repo_with(world, files, PREVIEWED, "previewed")
+    for argv in (("doc", "One"), ("word", "Fence"), ("names", "Gate")):
+        minted = world.tessr(repo, "mint", *argv)
+        assert minted.code == 0, minted.err
+    world.commit_all(repo, "an entry and a name")
+    rendered = sorted([*files, *world.git(repo, "ls-files", "docs/doc").split()])
+    session = Session(world, repo, encodings=["utf-32"])
     answers = {}
-    for rel in tracked:
-        uri = (clone / rel).as_uri()
+    for rel in rendered:
+        uri = (repo / rel).as_uri()
         answer = session.request("tessr/previewSpans", {"textDocument": {"uri": uri}})
-        shown = [json.loads(body)["params"]["message"] for body in session.transcript
-                 if json.loads(body).get("method") == "window/showMessage"]
-        assert answer is not None and answer["version"] is None, (rel, answer, shown)
+        assert answer is not None and answer["version"] is None, (rel, answer)
         answers[rel] = {"uri": uri, "ranges": answer["ranges"]}
     session.close()
     spans = tmp_path / "spans.json"
     write_lf(spans, json.dumps(answers))
-    report = run_harness(tmp_path, ENGINE, str(VSCODE / "preview.js"), str(MARKDOWN_IT), str(clone), str(spans))
-    print(f"files {report['files']}; identical without an answer {report['plain']}/{report['files']}, with the "
-          f"server's spans {report['coloured']}/{report['files']}; spans placed {report['placed']}/{report['spans']} "
+    report = run_harness(tmp_path, ENGINE, str(VSCODE / "preview.js"), str(MARKDOWN_IT), str(repo), str(spans))
+    print(f"files {report['files']}; spans placed {report['placed']}/{report['spans']} "
           f"{json.dumps(report['kinds'], sort_keys=True)}; links {report['links']}; line anchors {report['anchors']}")
     shown = json.dumps(report, indent=1)
-    assert report["files"] == len(tracked) > 0, shown
+    assert report["files"] == len(rendered) and sorted(TOKENS - set(report["types"])) == [], shown
     assert report["differ"] == [] and report["plain"] == report["coloured"] == report["files"], shown
-    assert report["spans"] > 0 and report["placed"] > 0 and report["links"] > 0 and report["anchors"] > 0, shown
-    assert all(href.split("#")[1].startswith("L") for _, _, href in report["hrefs"]), shown
+    unplaced = [rel.split("/")[-1] for rel, _ in report["missing"]]
+    assert unplaced == ["automatic.md", "automatic.md", "html.md", "images.md"], shown
+    bare = [rel for rel, (_, placed) in report["perFile"].items() if placed == 0 and rel != "docs/names.md"]
+    assert bare == [], shown
+    assert report["spans"] > 0 and report["links"] > 0 and report["anchors"] > 0, shown
+    assert {"cite", "declaration"} <= set(report["kinds"]), shown
+    assert report["hrefs"] and all(href.split("#")[1].startswith("L") for _, _, href in report["hrefs"]), shown
 
 
 EDGES = r"""
@@ -2370,7 +2459,7 @@ select.select([sys.stdin], [], [], 20)
 """
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_published_check_reports_an_error_the_door_answers_with_its_code_and_message(tmp_path):
     """A door that answers `initialize` with an error and stays up (as a refused start does, until its input closes or
     20 s pass) fails the step at that answer, naming its JSON-RPC code and the engine's code, message and `next:`
@@ -2383,7 +2472,7 @@ def test_the_published_check_reports_an_error_the_door_answers_with_its_code_and
                                  "with error -32000, E-CONFIG-SOURCE: no default branch; next: set it")
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_published_check_waits_for_the_index_to_serve_a_new_upload_and_says_so(capsys):
     """pip's and uv's words for a version the index does not serve yet are a lag: the step is tried again, each wait
     printed, until it passes or the wait is spent, and then it fails naming the wait and the last refusal."""

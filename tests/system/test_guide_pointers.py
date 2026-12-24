@@ -11,7 +11,7 @@ import pytest
 
 from support.world import REPO
 
-pytestmark = pytest.mark.reads_repository
+pytestmark = pytest.mark.runs_scripts
 
 CHECK = REPO / "tools" / "guide_pointers.py"
 

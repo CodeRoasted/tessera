@@ -35,7 +35,7 @@ def result(label, rows, head="a" * 40):
     return {"label": label, "head": head, "load_before": "1.00", "load_after": "2.00", "rows": rows}
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("samples, expected", [
     ([5.0], 5.0),
     ([float(k) for k in range(1, 21)], 19.0),
@@ -48,13 +48,13 @@ def test_p95_is_the_nearest_rank(samples, expected):
     assert perf_rows.p95(samples) == expected, f"p95 of {samples} is {perf_rows.p95(samples)}, expected {expected}"
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_p95_of_no_sample_refuses():
     with pytest.raises(ValueError):
         perf_rows.p95([])
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("name, timings, timed_out, verdict", [
     ("W", [1000.0] * 19 + [2500.0], None, "within"),
     ("W", [1000.0] * 18 + [2500.0] * 2, None, "over"),
@@ -74,14 +74,14 @@ def test_summary_verdict(name, timings, timed_out, verdict):
     assert found["verdict"] == verdict, f"{name} {timings[:3]}... timed out {timed_out}: {found}"
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_summary_figures():
     found = perf_rows.summary("W", row([300.0, 100.0, 200.0], exits=[0, 1, 0], errors=2))
     assert (found["runs"], found["median_ms"], found["p95_ms"], found["exits"], found["errors"]) == \
         (3, 200.0, 300.0, [0, 1], [2]), found
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_table_before_and_after():
     before = result("before", {"W": row([2100.0] * 20), "I": row([4000.0] * 5)})
     after = result("after", {"W": row([1050.0] * 20), "I": row([1000.0] * 5), "D": row([500.0] * 20)}, head="b" * 40)
@@ -95,13 +95,13 @@ def test_table_before_and_after():
     ], "\n".join(body)
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_table_of_one_file():
     lines = perf_rows.table(result("only", {"V": row([600.0] * 20)})).splitlines()
     assert lines[-1] == "| V | 600 | 600 | 20 | 0 | 0 | within |", lines
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("end", ["\n", "\r\n"], ids=["lf", "crlf"])
 def test_no_edit_repeats_bytes_an_earlier_run_or_measurement_wrote(tmp_path, end):
     """Two measurements of one clone, each editing the anchor line three times from the same original: every one of

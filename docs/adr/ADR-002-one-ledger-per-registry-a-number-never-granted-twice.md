@@ -437,8 +437,9 @@ discover it at merge.
   Tessera makes, and the commit hook makes none (ADR-26.2.8). A number lands on the Default branch only after its Ledger
   granted it, so one fetch that brings both is never behind itself.
   - **The lines.** `tessr setup hooks`, and so `tessr init`, add four values of `remote.<R>.fetch` to the clone's own
-    git configuration, `<R>` being the remote the working tree's `allocator.remote` names. They are the refspecs every
-    fetch of Tessera's passes, byte for byte, in this order:
+    git configuration, `<R>` being the remote the working tree's `allocator.remote` names. Every fetch of the ledgers
+    passes these four, byte for byte, in this order. `tessr system fetch` passes one more after them, for
+    the remote's fingerprint, which no line of the configuration brings (ADR-30.2.1):
 
     ```
     +refs/tessera/alloc/*:refs/tessera/fetched/<R>/*
