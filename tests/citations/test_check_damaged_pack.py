@@ -335,9 +335,11 @@ def test_a_pack_that_the_remote_gave_a_partial_clone_is_moved_and_its_own_is_lef
     readable(world, repo, line)
     named = {path.name for path in given.parent.glob(f"{given.stem}.*") if path.suffix in (".pack", ".idx", ".promisor")}
     assert set(re.findall(rf"pack-{ID}\.[a-z]+", line)) >= named and own.stem not in line, line
+    spoilt = given.read_bytes()
     ran = repaired(world, repo, line)
     assert ask(world, repo, CHECKS) == wanted, ran
-    assert own.exists() and not given.exists(), ran
+    assert (repo / ".git/repair/pack" / given.name).read_bytes() == spoilt, ran
+    assert own.exists() and not (given.exists() and given.read_bytes() == spoilt), ran  # git can fetch the same pack again
 
 
 def steps(line: str) -> list[str]:
