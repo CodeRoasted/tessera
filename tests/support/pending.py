@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from support.world import local_repo_with, write_lf
@@ -91,8 +91,21 @@ class Found:
 
     @property
     def asks(self) -> bool:
-        """Whether it is a question: stale, and `tessr fix` is not what it says to do."""
-        return self.code == "E-CITE-STALE" and self.next != FIX
+        """Whether it is a question: stale, and neither `tessr fix` nor another line is what it says to do."""
+        return self.code == "E-CITE-STALE" and self.next != FIX and not self.waits
+
+    @property
+    def waits(self) -> bool:
+        """Whether its repair waits for another line, whose section is gone."""
+        return self.code == "E-CITE-STALE" and re.fullmatch(r"answer line \d+ first", self.next) is not None
+
+    @property
+    def verdict(self) -> object:
+        """What it says of its row, in the words of `Reading.owed`."""
+        if self.asks or self.code != "E-CITE-STALE":
+            return "asked" if self.asks else "refused"
+        number = int(self.expected.rsplit(".", 1)[1])
+        return f"waits for {number}" if self.waits else number
 
 
 class Scene:
@@ -178,17 +191,19 @@ def worded(line: str, word: int) -> str:
 
 @dataclass(frozen=True)
 class Reading:
-    """What `check` owes each row, by its place: the number `tessr fix` writes, a question, or the refusal of a row
-    whose item is gone."""
+    """What `check` owes each row, by its place: the number `tessr fix` writes, a question, the refusal of a row whose
+    item is gone, or the number that `tessr fix` writes once such a row is answered."""
 
     rewrites: dict[int, int]
     asked: frozenset[int]
     refused: frozenset[int] = frozenset()
+    waiting: dict[int, int] = field(default_factory=dict)
 
     def owed(self, rows: tuple[int, ...]) -> Counter[tuple[int, object]]:
         """How many rows of each number are owed what: of two rows with the same bytes, nothing tells which is which."""
         return Counter([(rows[row], number) for row, number in self.rewrites.items()] +
-                       [(rows[row], "asked") for row in self.asked] + [(rows[row], "refused") for row in self.refused])
+                       [(rows[row], "asked") for row in self.asked] + [(rows[row], "refused") for row in self.refused] +
+                       [(rows[row], f"waits for {number}") for row, number in self.waiting.items()])
 
 
 def read(before: tuple[str, ...], old_rows: tuple[int, ...], now: tuple[str, ...], rows: tuple[int, ...]) -> Reading:
@@ -215,12 +230,16 @@ def read(before: tuple[str, ...], old_rows: tuple[int, ...], now: tuple[str, ...
     held = Counter(rows[row] for row in beside)
     as_it_was = all(held[number] == count for number, count in was.items())
     repaired = all(held[number] >= count for number, count in written.items())
-    if as_it_was and not repaired:
-        return Reading({row: goes[rows[row]] for row in beside if rows[row] in was}, frozenset(), frozenset(refused))
-    if repaired and not as_it_was:
+    taken = {rows[row] for row in refused} & set(written)
+    same = any(rows[row] in taken for row in beside)
+    if as_it_was and not repaired and not same:
+        rewrites = {row: goes[rows[row]] for row in beside if rows[row] in was}
+        return Reading({} if taken else rewrites, frozenset(), frozenset(refused), rewrites if taken else {})
+    if repaired and not as_it_was and not same:
         return Reading({}, frozenset(), frozenset(refused))
     still = first_of(rows, beside, Counter(number for number in old_rows if goes[number] == number))
-    return Reading({}, frozenset(beside) - set(still), frozenset(refused))
+    asked = frozenset(range(len(rows)) if same else beside) - set(still)
+    return Reading({}, asked, frozenset(refused) - asked)
 
 
 def first_of(rows: tuple[int, ...], places, wanted: Counter[int]) -> list[int]:

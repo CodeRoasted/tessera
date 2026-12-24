@@ -20,7 +20,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from support.pending import DOCUMENTS, FIX, ROWS, Reading, Scene, at, numbers_of, read, rules, worded
+from support.pending import DOCUMENTS, ROWS, Reading, Scene, at, numbers_of, read, rules, worded
 
 ITEMS = ("Alpha.", "Beta.", "Gamma.")
 FIRST = 3
@@ -153,15 +153,11 @@ class History:
 
     def answer(self, places: set[int]) -> None:
         """One edit that answers every row of `places`: the address of the item it means and a word of its own, or the
-        row out where its item is. Of two rows with the same bytes, `check` can refuse either for the item that is gone:
-        the author takes out the one that he wrote for it."""
-        told = [self.rows[place] for place in places]
-        for row in told:
-            gone = [other for other in self.rows if other.number == row.number and other.word == row.word and
-                    self.place(other.means) is None]
-            if gone:
-                self.rows = [other for other in self.rows if other is not gone[0]]
-            elif (number := self.place(row.means)) is not None and any(other is row for other in self.rows):
+        row out where its item is."""
+        for row in [self.rows[place] for place in places]:
+            if (number := self.place(row.means)) is None:
+                self.rows = [other for other in self.rows if other is not row]
+            else:
                 self.fresh += 1
                 row.number, row.word = number, self.fresh
         if places:
@@ -175,7 +171,7 @@ class History:
 
     def reading(self) -> Reading:
         """`read` for the rows with no word, and for each answered row, which is alike to none."""
-        rewrites, asked, refused = {}, set(), set()
+        rewrites, asked, refused, waiting = {}, set(), set(), {}
         for word in {row.word for row in self.rows}:
             places = [place for place, row in enumerate(self.rows) if row.word == word]
             one = read(self.head_items, tuple(number for number, other in self.head_rows if other == word),
@@ -183,7 +179,8 @@ class History:
             rewrites |= {places[row]: number for row, number in one.rewrites.items()}
             asked |= {places[row] for row in one.asked}
             refused |= {places[row] for row in one.refused}
-        return Reading(rewrites, frozenset(asked), frozenset(refused))
+            waiting |= {places[row]: number for row, number in one.waiting.items()}
+        return Reading(rewrites, frozenset(asked), frozenset(refused), waiting)
 
     def wrong(self, said: set[int]) -> dict[str, str]:
         """The case of each row on another item than its own of which nothing is said, by the item it means."""
@@ -288,15 +285,15 @@ class Campaign:
 
     def answer(self, histories: list[History]) -> None:
         """`tessr fix`, then every row still refused in `histories` answered in one edit; once more where
-        something is refused after it."""
-        self.fix(histories)
+        something is refused after it. A row that waits for another is left to the next `tessr fix`."""
         for turn in range(ANSWERS):
+            self.fix(histories)
             said = self.findings() if histories else {}
             histories = [history for history in histories if said[history.entry]]
             self.told.asked_again += [str(history) for history in histories if turn and
                                       any(found.asks for found in said[history.entry].values())]
             for history in histories:
-                history.answer(set(said[history.entry]))
+                history.answer({place for place, found in said[history.entry].items() if not found.waits})
             self.told.answered += len(histories)
             self.write(histories)
 
@@ -338,8 +335,7 @@ class Campaign:
                 if one.code == "E-CITE-SECTION" and history.cites(history.rows[place]) is None and \
                         history.numbers[place] not in gone:
                     continue  # the row cites no item: refused by another rule
-                number = int(one.expected.rsplit(".", 1)[1]) if one.next == FIX else "asked" if one.asks else "refused"
-                got[history.numbers[place], number] += 1
+                got[history.numbers[place], one.verdict] += 1
             if got != (owed := reading.owed(history.numbers)):
                 self.told.unread.append(f"owed {dict(owed)}, said {dict(got)}; {history}")
         self.fix(self.all)
@@ -352,22 +348,22 @@ class Campaign:
 def refused(history: History) -> set[int]:
     """The rows that `check` refuses, by the rule alone."""
     reading = history.reading()
-    return set(reading.rewrites) | reading.asked | reading.refused | {place for place, row in enumerate(history.rows)
+    return set(reading.rewrites) | reading.asked | reading.refused | set(reading.waiting) | {place for place, row in enumerate(history.rows)
                                                     if history.cites(row) is None}
 
 
 def command(history: History, name: str, told: Told) -> None:
     """What a command does to `history`, by the rule alone."""
-    rewrites = history.reading().rewrites
-    history.fixed(tuple(rewrites.get(place, number) for place, number in enumerate(history.numbers)))
-    if name == "fix":
-        return
     for turn in range(ANSWERS):
+        rewrites = history.reading().rewrites
+        history.fixed(tuple(rewrites.get(place, number) for place, number in enumerate(history.numbers)))
+        if name == "fix":
+            return
         if not (places := refused(history)):
             break
         if turn and history.reading().asked:
             told.asked_again.append(str(history))
-        history.answer(places)
+        history.answer(places - set(history.reading().waiting))
         told.answered += 1
     if name == "commit" and not refused(history):
         history.committed()

@@ -352,31 +352,54 @@ def test_a_merge_in_progress_that_does_not_touch_the_file_reads_its_lone_row_as_
     assert not scene.fix(), f"the row of {ALPHA} was moved"
 
 
-TAKEN_OUT = ["before the fix", "after the fix"]
-
-
-@pytest.mark.parametrize("when", TAKEN_OUT)
-def test_an_item_taken_out_with_its_row_leaves_the_other_row_repaired(world, when):
+@pytest.mark.parametrize("rows", [(1, 2), (2, 1)], ids=["in order", "the other way"])
+def test_beside_the_row_of_an_item_taken_out_the_other_one_waits(world, rows):
     # refs: AC-draft-e3d8c0-1, ADR-6.2
-    scene = Scene(world, {"list.md": bare(1, 2)})
+    """`Alpha.` is taken out: the repair of `Beta.`'s row would write the bytes of `Alpha.`'s."""
+    scene = Scene(world, {"list.md": bare(*rows)})
     scene.items(BETA, GAMMA)
-    first, second = scene.found()
-    assert (first.code, first.line) == ("E-CITE-IDENTITY", 3)
-    assert (second.code, second.line, second.expected, second.next) == ("E-CITE-STALE", 4, at(1), FIX)
-    if when == "after the fix":
-        scene.fix()
-        assert scene.text("list.md") == bare(1, 1)
-        (left,) = scene.found()
-        assert (left.code, left.line) == ("E-CITE-IDENTITY", 3)
-        scene.write("list.md", bare(1))
-    else:
-        scene.write("list.md", bare(2))
-        scene.fix()
+    (gone,), (waits,) = lines_of(bare(*rows), 1), lines_of(bare(*rows), 2)
+
+    def refused(tree: str) -> None:
+        found = {one.line: one for one in scene.found(tree)}
+        assert set(found) == {gone, waits}
+        assert found[gone].code == "E-CITE-IDENTITY" and f'cites "{ALPHA}"' in found[gone].message
+        assert found[waits].message == (f"{at(2)} cites a section that is at {at(1)} now, and line {gone}, alike to it, "
+                                        "cites one that Tessera cannot follow")
+        assert (found[waits].code, found[waits].expected, found[waits].found, found[waits].next) == (
+            "E-CITE-STALE", at(1), at(2), f"answer line {gone} first")
+
+    refused("worktree")
+    assert not scene.fix()
+    scene.commit("Alpha out, past the hook")
+    refused("HEAD")
+
+
+@pytest.mark.parametrize("rows", [(1, 2), (2, 1)], ids=["in order", "the other way"])
+def test_an_item_taken_out_with_its_row_leaves_the_other_row_repaired(world, rows):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    scene = Scene(world, {"list.md": bare(*rows)})
+    scene.items(BETA, GAMMA)
+    scene.write("list.md", bare(2))
+    scene.fix()
     assert scene.text("list.md") == bare(1)
     assert scene.found() == []
     assert not scene.fix()
     scene.commit("Alpha and its row out")
     assert scene.found("HEAD") == []
+
+
+def test_a_repair_by_hand_to_the_bytes_of_a_row_whose_item_is_out_is_asked_about_with_it(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    scene = Scene(world, {"list.md": bare(1, 2)})
+    scene.items(BETA, GAMMA)
+    scene.write("list.md", bare(1, 1))
+    asked = scene.asked()
+    assert [(one.line, one.next) for one in asked] == [(line, (
+        "on each of these 2 lines, write the address you mean and a word that no such line holds")) for line in (3, 4)]
+    assert not scene.fix()
+    scene.write("list.md", bare(1))
+    assert scene.found() == []
 
 
 def test_the_row_of_an_item_taken_out_is_refused_beside_a_row_added(world):

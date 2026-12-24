@@ -355,7 +355,7 @@ def test_every_small_list_is_read_as_the_decision_says_and_one_edit_answers_it(w
             owed[file, row, f"DEC-{number}.{verdict}" if isinstance(verdict, int) else verdict] = times
     found = scene.found()
     said = Counter((one.file, int(text[one.file].splitlines()[one.line - 1].rsplit(".", 1)[1]),
-                    one.expected if one.next == FIX else "asked" if one.asks else "refused") for one in found)
+                    f"DEC-{one.file[6:-3]}.{one.verdict}" if one.next == FIX else one.verdict) for one in found)
     by_state = {f"lists/{number}.md": state for number, state in zip(numbers, states)}
     wrong = [(by_state[key[0]], *key[1:], owed[key], said[key]) for key in sorted(owed.keys() | said.keys())
              if owed[key] != said[key]]
@@ -366,4 +366,4 @@ def test_every_small_list_is_read_as_the_decision_says_and_one_edit_answers_it(w
         first_action(scene, question)
     assert not any(one.asks for one in scene.found()), "a list is asked about after every row of it was answered"
     scene.fix()
-    assert "E-CITE-STALE" not in {one.code for one in scene.found()}
+    assert all(one.waits or one.verdict == "refused" for one in scene.found())
