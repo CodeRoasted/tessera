@@ -942,6 +942,10 @@ commit and edits its body in the next:
   `git merge --no-ff` makes of the validated branch on `main` then exits 0, with no `fix confirm` run anywhere; when
   the new title cites that id too, the line's `<to-title>` holds the Provisional id, never the final one, whatever
   number the grant gives, and the same merge commit exits 0;
+- (amended on 2026-12-24) a branch that renames a cited section, writes its line with `tessr sync` or `tessr fix
+  confirm`, then moves the section to another Address: `tessr sync` exits 0, rewrites the Citation, writes no
+  `section` line, and the merge commit is clean; a Citation of the old Address that `main` added meanwhile is refused
+  `E-CITE-IDENTITY` there;
 - a branch that renames no cited section, or edits one without renaming it, gets no notice and no line from `sync`;
   `sync --plan` prints the lines and writes none.
 

@@ -197,6 +197,10 @@ stopped for editing a section nobody cites.
     so a validated branch carries these lines as it carries its `relink` lines. A Provisional id in a line's `<to>` or
     titles stays as written, though the same `sync` grants it: a line never holds a final id before its grant, and
     every reader reads it through the Ledger's `map` (below).
+  - A `section` line that a line of the tree contradicts (above: one section, two targets) is left out where `sync`
+    itself rewrites the Citation to the new Address: the branch needs no line, and lands. A Citation of the old
+    Address that the Default branch adds meanwhile then has none: `check` refuses it `E-CITE-IDENTITY` after the
+    merge.
   - `tessr fix confirm` on a branch appends, after its own lines, the lines `sync` would write for the Addresses it
     confirms: a confirmation made once covers the branch and its landing.
   - On a branch, `check --tree staged` and the hook print a notice for each such Citation, `next: tessr sync`, and
