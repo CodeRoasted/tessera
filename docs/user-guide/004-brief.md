@@ -236,8 +236,9 @@ tessr: error[E-FIND-REGISTRY]: tessr find: src is a path, and a query reads a re
   next: search code and undeclared files with grep; for a registry, name one registry: decisions (DEC), lexicon (TERM)
 ```
 
-An answer holds 12 hits unless you ask otherwise, best match first. `--list` prints each hit on one line, without its
-text, `--order address` sorts by Address, and the line under a cut answer says which `--offset` reads on.
+An answer holds 12 hits unless you ask otherwise, best match first, and at most 3 of one Entry. `--list` prints up to
+100 hits, each on one line without its text. `--order address` sorts by Address and leaves out no hit of an Entry. The
+lines under a cut answer say how to read on.
 
 An agent reads the same brief and runs the same search through the MCP door (UG-6), and your editor shows the brief
 for the id under the cursor (UG-5). `--json` prints either as one object for a script.

@@ -130,6 +130,6 @@ See: [what drafting protects](../../../../docs/user-guide/003-drafts-and-agents.
 
 ## 18. My agent switched branch, or I have several agents: how do I make every branch draft?
 
-Set `policy.draft = "all"` in `.tessera/registries.toml` and land that commit on your Default branch. From then on every branch of every clone drafts, with no line to delete, and only `tessr draft stop` writes what others share. To repair a Ledger, or to use `--now`, land the commit that sets it back to `"endings"` first.
+Set `policy.draft = "all"` in `.tessera/registries.toml` and land that commit on your Default branch. From then on every branch of every clone drafts, with no line to delete, and only `tessr draft stop` writes a Ledger. To repair a Ledger, or to use `--now`, land the commit that sets it back to `"endings"` first.
 
 See: [drafting every act of a branch](../../../../docs/user-guide/003-drafts-and-agents.md#1-the-route-of-a-drafting-branch), [the configuration keys](../../../../docs/user-guide/015-configuration.md#3-the-keys-you-set-most).
