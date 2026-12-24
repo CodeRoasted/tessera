@@ -9,7 +9,7 @@ import re
 
 import pytest
 
-from support.accounts import ROOT, SET_ASIDE, Accounts, lines, refused, refused_at_once, set_aside
+from support.accounts import IN_PLACE, ROOT, SET_ASIDE, Accounts, lines, refused, refused_at_once, set_aside
 from support.appending import APPEND
 from support.world import REPO, SRC, within
 
@@ -183,6 +183,34 @@ def test_a_user_who_may_not_open_root_s_lock_is_given_the_way_out(two, engine):
 
 
 # -- the way out -------------------------------------------------------------------------------------------------------
+
+def test_the_locks_that_root_s_fetch_makes_stop_no_mint_of_the_user_s(two):
+    # refs: AC-draft-6aa761-1
+    """The user's `tessera/` is whole but for its locks, as a build that had fewer of them leaves it. Root's fetch moves a
+    High-water mark there, and makes the locks it needs. The user's mint passes once each line of `next` is run as printed."""
+    clone = two.clone(two.user)
+    other, runtime = clone.with_name("other"), clone / ".git/tessera"
+    two.ok(two.user, two.git_program, "clone", "-q", f"file://{clone}.git", str(other))
+    landed = two.tessr(two.user, other, "mint", "dec", "Landed")
+    assert landed.code == 0 and b"DEC-2" in landed.out, landed
+    two.stop(two.user, other)
+    two.ok(two.user, "find", str(runtime), "-name", "*.lock", "-delete")
+    marks = two.ok(two.user, "cat", str(runtime / "high-water.json"))
+    two.trusts(clone)
+    fetched = two.tessr(ROOT, clone, "system", "fetch")
+    assert fetched.code == 0, fetched
+    two.kill_engines()
+    assert two.ok(two.user, "cat", str(runtime / "high-water.json")) != marks, "the premise: root's fetch moves the mark"
+    for _ in range(4):
+        said = two.tessr(two.user, clone, "mint", "dec", "The user's", seconds=30)
+        if said.code == 0:
+            break
+        following = re.search(r"^  next: (.*)$", said.err.decode("utf-8", "replace"), re.M)
+        told = following and (SET_ASIDE.fullmatch(following[1]) or IN_PLACE.fullmatch(following[1]))
+        assert told, f"`next` is one of the user's own ways out: {said}"
+        two.ok(two.user, "sh", "-c", told[2] if told.re is SET_ASIDE else told[1], cwd=clone)
+    assert said.code == 0 and b"DEC-3" in said.out, f"the user's mint, once each line is run: {said}"
+
 
 @pytest.mark.parametrize("left", ["the folder", "the log"])
 def test_what_root_left_is_put_right_with_the_user_s_rights_alone(two, left):
