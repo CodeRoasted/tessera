@@ -81,6 +81,9 @@ every other check still runs.
 Choose before you run `git reset`, `git stash` or `git switch`, and before you commit a part of the squash. Git then
 forgets the squash, and the rest is committed with no question.
 
+After a `git reset`, the hook tells you the same when you commit your lines again beside an item you have just inserted.
+It does not stop that commit. If the message names the wrong item, run its command and commit what it writes.
+
 No message reaches some of the ways to write a line again. The check is then green, and the line can have a wrong
 meaning. The command asks the question, while your clone holds the old commits:
 
@@ -88,7 +91,6 @@ meaning. The command asks the question, while your clone holds the old commits:
 |---|---|
 | the squash or rebase button of your git host | pull, then `tessr check --was <branch>`, with your own branch as it was |
 | a cherry-pick, or `git am` | `tessr check --was <commit>`, with the last commit you took. A patch gives you no such commit when your clone never held it |
-| `git reset --soft`, then a new commit | `tessr check --was ORIG_HEAD` |
 | a squash you reset, stashed, or moved to another branch, without its message | `tessr check --tree staged --was <branch>`, with the branch you squashed |
 | a refused squash committed with `--no-verify` | `tessr check --was <branch>` |
 | a rebase in a clone without the hook, or in a tool that hides what hooks print | `tessr check --was ORIG_HEAD` |

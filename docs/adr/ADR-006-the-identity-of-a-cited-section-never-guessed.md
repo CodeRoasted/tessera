@@ -147,9 +147,10 @@ stopped for editing a section nobody cites.
     the author put back. One changed line is asked about: a committed line that has again the bytes that an earlier
     commit of O's own gave it (above). Git, bringing an old line back, and an author, writing it again, leave the same
     tree. He is asked which section he meant, and to leave the line keeps it.
-  - **O is told, never guessed.** Two things tell it: `--was <commit>`, which a person or the `post-rewrite` hook gives
-    (ADR-26.2.18), and the file `SQUASH_MSG`, which `git merge --squash` writes in the worktree's git directory. Told
-    nothing, `check` reads N as it stands.
+  - **O is told, never guessed.** Three things tell it: `--was <commit>`, which a person or the `post-rewrite` hook
+    gives (ADR-26.2.18), the file `SQUASH_MSG`, which `git merge --squash` writes in the worktree's git directory, and,
+    for the commit hook alone, the step back that a `git reset` leaves in the branch's reflog (below). Told nothing,
+    `check` reads N as it stands.
     - **`SQUASH_MSG`** counts when its first line is `Squashed commit of the following:`, since `git rebase -i` leaves
       another text under that name. The heads of the commits its `commit <id>` lines name are each an O. It is read for
       the staged tree and the working tree, and not while a merge is in progress, nor by the `pre-merge-commit` hook,
@@ -163,6 +164,35 @@ stopped for editing a section nobody cites.
       of a shape in one file, each written by the same commit, they hold one work: the lines are judged, and the finding
       names the first in the order of their ids. Any other shape that two of them hold in one file is told by neither,
       so no order of the tips changes an answer; the notice above says so.
+  - **A commit after a `git reset` is told, never refused.** `git reset --soft HEAD~3`, a new item, a commit: the lines
+    of the old commits and the item now enter together, and no history says that the line came first. The commit hook
+    tells each line that this commit writes, that is one of O's unchanged, and that a check told nothing passes:
+
+    ```
+    tessr: notice[rewrite]: notes.md:1:10: DEC-1.1 cited "Alpha." in 3b39d9071108, which you left, and cites "New." in this commit
+      next: if you meant "Alpha.": tessr fix --was 3b39d9071108; if you meant "New.": nothing to do
+    tessr: the commit is not stopped, and no later check repeats this: settle it before you push
+    ```
+
+    - **It never stops the commit.** A squash has a file under which its author says "I meant the new one". A reset
+      leaves none, so a refusal would lock in the author who did. The last line is left out where another finding
+      refuses the commit.
+    - **The proof is a step back, read in the reflog by its ids alone.** In the reflog of `HEAD`, from its last entry
+      back, a step is passed over when it changes nothing, adds one commit, or replaces the last one. A step from O to
+      an ancestor X of O counts when the reflog of the branch checked out, or of a branch that points at X, holds the
+      same step, and the reading goes on. Any other step ends it. Each head of the commits so left, and that `HEAD` does
+      not hold, is an O.
+      - A `git switch` from O to X writes the same step in the reflog of `HEAD`, and in that of no branch.
+      - An amend, a pull, a merge or a rebase onto other commits is never such a step, since it does not go back.
+      - The words of an entry are not read. They are no interface (ADR-26.2.18).
+    - **`ORIG_HEAD` is no proof.** After `git reset`, then `git switch main`, it names the commit left, though nothing
+      was reset to `main`. After `git reset --soft HEAD~2`, then `git reset` to unstage, it names X and the old tip is
+      lost.
+    - **No proof, no word**: a detached `HEAD`, a clone that keeps no reflog, a rebase, a merge, a squash, a cherry-pick
+      or a revert in progress.
+    - **What it can say too much.** A branch moved by hand with `git branch -f` leaves the same ids as a reset followed
+      by `git switch -c`. The notice stays true there: the line is O's, unchanged.
+    - **Each line is told once**, by the commit that writes it, so work cut into several commits is told part by part.
   - **No trace is kept.** O is not pushed, no ref names it, and no Ledger, Moves file or clone state records it. Git
     keeps it for as long as the clone's reflog does.
   - **The step has a name.** It is `your rebase of <O sha12>`, `your amend of`, `your squash of`, or `your rewrite of`
@@ -234,7 +264,6 @@ stopped for editing a section nobody cites.
     | a branch squashed or rebased by its host, whose commits CI does not see as they were | `tessr check --was <branch>`, once the Default branch is pulled |
     | a squash whose message was missed, then put aside by `git stash`, `git reset`, `git switch` or a commit of a part of it | `tessr check --tree staged --was <branch>` |
     | a squash committed with `--no-verify` | `tessr check --was <branch>` |
-    | `git reset --soft`, then a commit | `tessr check --was ORIG_HEAD` |
     | a cherry-pick, `git am` | `tessr check --was <the last commit taken>`; for a patch, only where the clone holds that commit |
     | a rebase in a clone with no `post-rewrite` hook | `tessr check --was ORIG_HEAD` |
   - **What no `--was` reaches.** A revert writes lines that a commit of N's own history had removed: no commit is
