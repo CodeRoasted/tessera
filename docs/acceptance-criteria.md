@@ -16810,10 +16810,10 @@ an older commit. The wanted ones come from a clone that holds every object.
   - **A variable that leads git elsewhere neither stops the line nor harms.** Each of
     `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_COMMON_DIR`, `GIT_NAMESPACE`, `GIT_OBJECT_DIRECTORY`,
     `GIT_QUARANTINE_PATH`, `GIT_REFERENCE_BACKEND` and `GIT_WORK_TREE` is exported in turn, with `GIT_DIR` and, but for
-    the last, without it. The engine was started with them, then without. The line starts with `unset` of those that are
-    set. Run where they are exported, it repairs the clone: the wanted answers follow in a shell without them, each
-    object is kept, and the clone's `config` and refs hold the same bytes. So it does for the line that fetches one
-    object where a ref names another that the store lacks. With none exported, no line holds `unset`.
+    the last, without it, to the command that starts the engine. The line starts with `unset` of those that are set. Run
+    where they are exported, it repairs the clone: the wanted answers follow in a shell without them, each object is
+    kept, and the clone's `config` and refs hold the same bytes. So it does for the line that fetches one object where a
+    ref names another that the store lacks. With none exported, no line holds `unset`.
     - Where `GIT_COMMON_DIR` names another clone, whose pack is damaged, the line repairs that one, which keeps a commit
       that it alone holds.
     - It is so in bash and zsh. In fish, the line as printed changes no file, and repairs with `set -e` in the place of

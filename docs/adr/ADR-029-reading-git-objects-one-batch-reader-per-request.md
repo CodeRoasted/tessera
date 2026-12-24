@@ -531,15 +531,17 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
     - **What is printed.** Where one is set, the line starts with `unset <each that is set> && `. `GIT_DIR` is among
       them if it is set too: left alone, it would tie the shell to the wrong working tree. Where none is set, the line
       has no `unset`.
-    - **Who knows.** A variable counts where it is set for the command or for the engine. An engine has the variables of
-      the command that started it, not those of a later one. So each door sends, with its request, the names of those
-      that are set.
-    - **Nothing in the line depends on them.** Such a variable can name another clone, whose store is then the one that
+    - **What the engine knows.** It names the variables that it holds, those of the command that started it. One that
+      was set since is not known: the line then has no `unset`.
+    - **Nothing in the line depends on them.** `GIT_COMMON_DIR` can name another clone, whose store is then the one that
       `next:` repairs. So each git of the line runs from the top of that clone or names its git directory. Else, once
       the variable is gone, `git pack-objects` would pack the objects of the folder that the shell is in, and the moves
       take the other clone's packs away.
     - **In fish**, `unset` is an unknown command, so the line stops there and has changed nothing. After its commands,
       it says `; in fish, set -e stands for unset`.
+    - **What it leaves.** The line that writes a broken ref again (above) has no `git init`, so no `unset`. Where
+      `GIT_REFERENCE_BACKEND` names another clone, a command in a linked worktree calls a healthy branch broken. The
+      line then moves that branch's file aside, and writes the branch in the other clone.
   - **In the clone**,
     `git -c core.commitGraph=false -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head --no-auto-maintenance <remote> <id>`.
     It brings the object in a partial clone and in a whole one, there with all that lies below it, and changes no ref
