@@ -2912,6 +2912,8 @@ class Service:
             raise fail("E-CLI-USAGE", "GIT_INDEX_FILE", "an index file names the staged tree only, by absolute path",
                        "--tree staged with an absolute index path", f"--tree {tree_label}, {index_file}",
                        "run it from the commit hook, which names the index: tessr check --tree staged")
+        if left:
+            gitio.remember_histories()
         git = self.history_git.with_index(index_file)
         told = told_by_hand(git, was)
 

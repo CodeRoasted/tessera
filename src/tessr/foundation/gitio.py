@@ -694,7 +694,20 @@ class Git:
 
     def run(self, *args: str, input_bytes: bytes | None = None) -> Completed:
         """Run git; with no `input_bytes` its standard input is the null device, never the caller's: on Windows a door
-        whose reader thread waits on its standard input pipe would hold a git that inherited the pipe at its start."""
+        whose reader thread waits on its standard input pipe would hold a git that inherited the pipe at its start. In a
+        request that remembers them (`remember_histories`), a question on commits named by their ids is asked once."""
+        memory = _memory() if input_bytes is None else None
+        if memory is None or memory.histories is None or not _of_commits_alone(args):
+            return self._run(args, input_bytes)
+        key = (self.reader_key, args)
+        found = memory.histories.get(key)
+        if found is None:
+            found = self._run(args, None)
+            if found.returncode == 0 or found.returncode == 1 and args[0] == "merge-base":
+                memory.histories[key] = found
+        return found
+
+    def _run(self, args: tuple[str, ...], input_bytes: bytes | None) -> Completed:
         proc = self._spawn(args, subprocess.DEVNULL if input_bytes is None else subprocess.PIPE)
         with proc:
             try:
@@ -1492,6 +1505,8 @@ class Memory:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._facts: dict[tuple, Any] = {}
+        self.histories: dict[tuple, Completed] | None = None
+        """What git answered of commits named by their ids, None where the request does not remember it."""
 
     def remembered(self, key: tuple, compute: Callable[[], T]) -> T:
         with self._lock:
@@ -1579,6 +1594,34 @@ def failed() -> bool:
     holds: the write is not buffered, it is not made. Outside a request, False."""
     scope = _SCOPE.get()
     return scope is not None and scope.failed() is not None
+
+
+_FIXED = re.compile(r"\^?(?:[0-9a-f]{40}|[0-9a-f]{64})(?:\.\.\.?(?:[0-9a-f]{40}|[0-9a-f]{64}))?|[0-9]{1,9}")
+_FIXED_COMMANDS = frozenset({"diff-tree", "log", "ls-tree", "merge-base", "rev-list"})
+_MOVING = ("--stdin", "--all", "--branches", "--tags", "--remotes", "--glob", "--not", "-g", "--walk-reflogs", "--reflog")
+
+
+def _of_commits_alone(args: tuple[str, ...]) -> bool:
+    """Whether git's answer to `args` depends on the commits they name by full ids and on nothing that moves: no ref, no
+    index, no file of the disk."""
+    if args[0] not in _FIXED_COMMANDS:
+        return False
+    asked = args[1:args.index("--")] if "--" in args else args[1:]
+    return all(not arg.startswith(_MOVING) if arg.startswith("-") else _FIXED.fullmatch(arg) is not None for arg in asked)
+
+
+def _memory() -> Memory | None:
+    """The memory of the request this thread serves, None outside one."""
+    scope = _SCOPE.get()
+    return _MEMORY.get() if scope is None else scope.memory()
+
+
+def remember_histories() -> None:
+    """From now on this request asks git each question on commits named by their ids once (`Git.run`): it judges one
+    tree more than once."""
+    memory = _memory()
+    if memory is not None and memory.histories is None:
+        memory.histories = {}
 
 
 def remembered(key: tuple, compute: Callable[[], T]) -> T:

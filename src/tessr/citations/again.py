@@ -59,7 +59,6 @@ class WrittenAgain:
         tips = [tip for tip in tips if held[tip] or tip in renamed]
         if not tips:
             return {}
-        own = self._own(tips)
         settled: set[Place] = set()
         left: list[dict[str, Any]] = []
         alike: list[tuple[dict[str, Any], list[str]]] = []
@@ -72,12 +71,13 @@ class WrittenAgain:
                    if place not in noted or self._as_many(place, tip, held[tip][place])}
             if not due:
                 continue
-            work = self._work(own[tip])
+            own = self._own(tip)
+            work = self._work(own)
             if self._unmoved(tip, work):
                 settled |= due
                 continue
             files = frozenset(path for path, _ in due)
-            alike_to = (work, self._ids(own[tip], {held[tip][place] for place in due}), files)
+            alike_to = (work, self._ids(own, {held[tip][place] for place in due}), files)
             if alike_to in judged:
                 continue
             judged.add(alike_to)
@@ -207,20 +207,10 @@ class WrittenAgain:
                         for text in (self._texts_of[(tip, name)], now))
         return theirs == mine
 
-    def _own(self, tips: list[str]) -> dict[str, list[str]]:
-        """By tip, the commits of its own: those that `HEAD` does not hold."""
-        read = self.git.check("rev-list", "--parents", *tips, f"^{self.tree.commit}").lines
-        parents = {commit: before for commit, *before in (line.split() for line in read)}
-        out = {}
-        for tip in tips:
-            seen, asked = {tip}, [tip]
-            for commit in asked:
-                for parent in parents.get(commit, ()):
-                    if parent in parents and parent not in seen:
-                        seen.add(parent)
-                        asked.append(parent)
-            out[tip] = [commit for commit in asked if commit in parents]
-        return out
+    def _own(self, tip: str) -> list[str]:
+        """The commits of the tip's own: those that `HEAD` does not hold."""
+        read = self.git.check("rev-list", "--parents", tip, f"^{self.tree.commit}").lines
+        return [line.split()[0] for line in read]
 
     def _ids(self, commits: list[str], paths: Iterable[str]) -> tuple:
         """What each of `commits` holds at each of `paths`: two works of the same answer moved the same sections."""
