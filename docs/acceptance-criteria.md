@@ -6271,8 +6271,10 @@ tracked `NOTES.md` cites `SPEC-1.1-frames`:
   the labels and rewording `Errors` as `## 2. Failures`, `check --tree staged` refuses the first `E-CITE-IDENTITY` and
   the second `E-CITE-STALE`. `tessr fix renumber SPEC-1.errors=SPEC-1.2` rewrites that line, and the second is still
   `E-CITE-STALE`, expecting `SPEC-1.1`, never `E-CITE-SECTION`; `tessr fix --plan` plans its rewrite, and after `tessr
-  fix` the change passes `check --tree staged`. With that line written twice in `SPEC-2.md`, no line of `HEAD` is
-  proven to be either one, and after the renumber each `SPEC-1.frames` is refused `E-CITE-SECTION`.
+  fix` the change passes `check --tree staged`. With that line written twice in `SPEC-2.md`, the renumber leaves two
+  lines alike, neither as they were nor repaired: each of their four Citations is asked about, `E-CITE-STALE`, its
+  `next:` opening `on each of these 2 lines, write the address you mean`, and `tessr fix` changes no file. With both
+  addresses and a word written on each line, the change passes `check --tree staged`.
 - A branch `other` forked before it, holding a Citation of `SPEC-1.2-errors` introduced there, resolves before it
   merges the change; after the merge, that Citation is `E-CITE-STALE`, expecting `SPEC-1.2`, its message `SPEC-1.2-errors
   cites "2. Errors", which the form declared by commit <sha12> (<author>) gives the address SPEC-1.2, brought by merge
@@ -16791,6 +16793,11 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
   `tessr check --tree HEAD` exits 1 with three `E-CITE-STALE`, each `nothing tells whether commit <sha12> (<author>)
   repaired these 3 lines` of that commit, and its `next:` the one above ending `, in a new commit`. It does the same
   from a later commit that changes another file. A new commit that adds a word to the three rows gives exit 0.
+- **A list of one again.** From the row 1, one commit made past the hook inserts `New.` and leaves rows 1, 2. A later
+  commit takes the row 2 out. `tessr check --tree HEAD` asks about the row 1 and names the first of the two commits, on
+  the working tree before the second commit too, and `tessr fix` changes no file. With the repair and the added row in
+  two commits, nothing is asked. From a list of the row 1, a commit past the hook that inserts `New.` and writes 3 in
+  its place is never asked about, nor once a row is added and an item inserted above.
 - **What stays silent.** From rows 1, 2, 3 and one insertion, rows 2, 3, 4 give exit 0, whoever wrote them.
 - **Two authors.** One branch adds the row 3, and another inserts `New.` and repairs rows 1, 2. With the rows written 2,
   3, 3 in the merge, made from either side, `tessr fix` writes 2, 3, 4. `tessr check --tree staged` during the merge and

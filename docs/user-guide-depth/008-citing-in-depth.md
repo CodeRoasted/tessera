@@ -1337,7 +1337,8 @@ In a data file, where a word changes a value, take the added row out, commit the
 
 A commit is read by blame. Lines alike that blame refuses are read by this rule, each commit against its parent, and the
 message then names the commit. Answer in a new commit. A squash that folds a repair and an added row into one commit is
-asked about so. A line that no other is alike to is not asked about there.
+asked about so, and stays so when the list is one row again. A line that never had another alike is not asked about
+there.
 
 `tessr check` compares your files with your last commit, and sees nothing of what you did in between. Two changes in one
 commit can read as another change, and it then says nothing. So make one change, run `tessr fix`, answer what is asked,
