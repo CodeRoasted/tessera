@@ -46,6 +46,28 @@ path = "docs/log.md"
 on = "heading"
 level = 2
 """, "docs/dec", 3)
+WIP = """\
+schema = 15
+
+[project]
+name = "full"
+
+[registries.wip]
+prefix = "WIP"
+title = "Work"
+counter_start = 1
+
+[registries.wip.storage]
+kind = "file"
+path = "docs/wip.md"
+
+[registries.wip.rows]
+on = "table"
+{form}
+"""
+TABLES = {"id": ("ID | Work", "WIP-1 | Hello", 'column = "ID"\nkey = "id"\ntitle_column = "Work"'),
+          "text": ("Work | State", "Hello | ", 'column = "Work"\nkey = "text"')}
+"""By the key of a table's rows: its columns, the row a mint of "Hello" writes, and its form in the configuration."""
 WORDS = "".join(f"Line {number} of the user's own words, which no command may lose.\n" for number in range(600))
 STALE = f"# Notes\n\nSee DEC-001.\n\n{WORDS}"
 LOG = f"# Log\n\n{WORDS}"
@@ -130,6 +152,25 @@ def test_a_mint_into_a_file_registry_keeps_the_file_and_says_what_is_granted(dis
     assert error["message"] == "LOG-1 is granted, and docs/log.md could not be written", error
     assert error["expected"] == 'in docs/log.md, the row "## LOG-1 — Hello"', error
     assert error["next"] == "fix the cause, then write the row expected above in docs/log.md by hand", error
+
+
+@on_a_small_disk
+@pytest.mark.parametrize("key", TABLES)
+def test_a_mint_into_a_table_keeps_the_file_and_gives_the_row_to_write(world, key):
+    columns, cells, form = TABLES[key]
+    table = f"# Work\n\n| {columns} |\n|---|---|\n\n{WORDS}"
+    built = local_repo_with(world, {"docs/wip.md": table}, WIP.format(form=form))
+    world.tessr(built, "system", "engine", "stop")
+    with small_disk(world, DISK) as disk:
+        disk.hold(built)
+        before = files(disk.tree)
+        disk.leave(5 * BLOCK)
+        error = refusal(disk.tessr("mint", "wip", "Hello", "--json"))
+        assert files(disk.tree) == before
+        assert (error["location"], error["found"]) == ("docs/wip.md", NO_ROOM), error
+        assert error["message"] == "WIP-1 is granted, and docs/wip.md could not be written", error
+        assert error["expected"] == f'in docs/wip.md, the row "| {cells} |"', error
+        assert error["next"] == "fix the cause, then write the row expected above in docs/wip.md by hand", error
 
 
 @on_a_small_disk

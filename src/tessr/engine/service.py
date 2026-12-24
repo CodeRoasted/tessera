@@ -6004,7 +6004,7 @@ class Service:
         entry_id = reg.entry_id(max([reg.counter_start - 1, *(row.number or 0 for row in before.rows)]) + 1)
 
         def reads(title: str) -> bool:
-            after, key = self._with_row(reg, data, entry_id, title, "", None)
+            after, key, _ = self._with_row(reg, data, entry_id, title, "", None)
             table = read(after)
             return key != "" and table.find(key) is not None and len(table.errors) <= len(before.errors)
 
@@ -6061,7 +6061,7 @@ class Service:
         shape's skeleton, a `granted` field filled with `granted` (None for a provisional row)."""
         full = self.worktree / reg.path
         keys = set(self.index.rows(data, reg).keys())
-        after, key = self._with_row(reg, data, entry_id, title, owned, granted)
+        after, key, row = self._with_row(reg, data, entry_id, title, owned, granted)
         if key in keys:
             raise fail("E-MINT-EXISTS", f"{reg.path}#{key}", f"a row with this key already exists{owned}",
                        "a key no row of the file has", f"the row {key}", "remove or rename the existing row")
@@ -6076,12 +6076,13 @@ class Service:
         return key
 
     def _with_row(self, reg: Registry, data: bytes | None, entry_id: str, title: str, owned: str,
-                  granted: str | None) -> tuple[bytes, str]:
-        """The file's bytes `data` with the row of `entry_id` in place, as a mint writes it, and that row's key."""
+                  granted: str | None) -> tuple[bytes, str, bytes]:
+        """The file's bytes `data` with the row of `entry_id` in place, as a mint writes it, that row's key, and the
+        row."""
         form = reg.rows
         if form.on == rowform.HEADING:
             row = self._heading_row(reg, entry_id, title, granted)
-            return row if data is None else data + b"\n" + row, entry_id
+            return row if data is None else data + b"\n" + row, entry_id, row
         header = rowform.table_header(data, form) if data is not None else None
         if header is None:
             raise fail("E-MINT-NO-TABLE", reg.path, f"the registry's file holds no row table{owned}",
@@ -6090,7 +6091,7 @@ class Service:
         names, line = header
         key = entry_id if form.key == rowform.ID_KEY else rowform.row_text_key(title, reg.slugs)
         row = rowform.table_row_bytes(form, names, entry_id, title, rowform.line_terminator(data, line))
-        return rowform.insert_after_line(data, line, row), key
+        return rowform.insert_after_line(data, line, row), key, row
 
     def _provisional_outcome(self, reg: Registry, title: str) -> dict[str, Any] | TesseraError:
         try:
