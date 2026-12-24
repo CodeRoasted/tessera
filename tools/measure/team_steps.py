@@ -365,6 +365,11 @@ class Team:
             steps += 1
             self.oracle.counts["next: lines followed"] += 1
             ran = self.run(c, shell=offer)
+            pushes = [push[1] for line in ran.nexts if "--plan" in ran.argv and not ran.rc
+                      and (push := re.search(r"(git push origin [0-9a-f]{40}:refs/tessera/\S+)$", line))]
+            if pushes:  # the plan of a purge or a rewind undone ends on the push that puts the Ledger back (AC-450)
+                ran = self.run(c, shell=pushes[0])
+                steps += 1
         return ran, steps, ""
 
     def recover(self, c: str, faulted: Ran, fault: dict) -> None:
@@ -391,7 +396,7 @@ class Team:
             if not ran.rc:
                 break
             said.append("/".join(sorted(set(ran.codes))))
-            if set(ran.codes) == {"E-ADOPT-FLOOR"} and "docs/tmp/" in ran.text and taken < 5:
+            if set(ran.codes) == {"E-ADOPT-FLOOR"} and "tmp" not in self.tables and taken < 5:
                 self.notes["known: a purge not fetched, whose next: line does not say to fetch"] += 1
                 self.run(c, "system", "fetch")
                 taken += 5
