@@ -116,6 +116,16 @@ Taken from that branch into the contract: the form of a batch that fits in part 
 
 ## Ready
 
+**The second join: pieces 5, 6 and 4 together.** Branch `epic/numbers--join-sync`, commit `a0cadd67`, on piece 1a and main `be154a71`. Whole suite on GitHub, run 51488827424, on `039a77a9`: **10378 passed, 1 failed (`AGENTS.md`), 26 skipped, 2 xfailed**; the tip adds three test files only, 16 passed here. `tessr check`: provisional ids only (295). Judges: each piece accepted; the ledger contract's first judge accepted the join of everything (`judges/ledger-first-judge.md`, last part). **Before it: `claudia/dev7-train`, which holds 1a; the join with that is `epic/numbers--train`. Before it lands: the Founder's yes on `AGENTS.md` and on the rulings listed under piece 5.**
+
+For the pull request: the lines of pieces 5, 6 and 4 below, and these, which none of the three has:
+
+1. **No git that Tessera starts reads a replace ref any more** (`git replace`). Before, one could hide a number that landed: a mint gave DOC-5 twice, and `tessr ledger purge adr --plan` planned to delete a live ledger. The user guide already promised it.
+2. One line in `foundation/gitio.py`, which is not this epic's file; no git process more.
+3. For users: when `HEAD` itself is replaced, `git status` and `tessr` may differ; a user's own pre-push hook, started by Tessera's push, inherits the setting.
+4. **Stated limits, old:** a non-empty `.git/info/grafts` with a rewound ledger can still have a number given again; so can a default branch renamed on the remote while the old one is kept. ADR-2.4 has both, with the way out.
+5. The pull requests of `--ready-5`, `--ready-6` and `--ready-4` are all in this branch, and `--ready-5` alone lacks point 1.
+
 **4. A sync finds every sentence that it must fix (findings 2, 19, 20).** Branch `epic/numbers--ready-4`, commit `69f9d2fe`: three commits on main `be154a71`. Its tree is, file for file, that of `epic/numbers--sync-landing` `d93643b4`, on which the whole suite ran on GitHub, run 51482563678: **9811 passed, 0 failed, 26 skipped, 2 xfailed**. `tessr check`: 0 findings. Judge: accepted (`judges/piece-4.md`), with the last small commit that he chose. **It needs no other piece**, but conflicts with pieces 5 and 6 (`engine/service.py`, UGD-20, `tests/support/landed.py`): `epic/numbers--join-sync` holds that join.
 
 For the pull request:
@@ -205,7 +215,7 @@ For the pull request:
 
 ## Joins, in landing order
 
-`epic/numbers--ready-5` and `--ready-6` conflict (`citations/check.py`, the criteria): whichever lands second needs the join. Three branches, each on the one before: `epic/numbers--join-5-6` `fd8b4634`; **`--join-sync` `a0cadd67`, with piece 4: the one that the owner's side lands** (`039a77a9`, on which the suite runs, plus three test files of the replace refs, 16 passed here, 9 red without the setting), whole suite of the join of 5 and 6 (`98a4b464`, run 51486429372): 10349 passed, 1 failed, `AGENTS.md`; of `--join-sync`: run 51488827424, since 02:09 UTC; `--join-disk` `c2657cba`, with piece 3.
+`epic/numbers--ready-5` and `--ready-6` conflict (`citations/check.py`, the criteria): whichever lands second needs the join. Three branches, each on the one before: `epic/numbers--join-5-6` `fd8b4634`; **`--join-sync` `a0cadd67`, with piece 4: the one that the owner's side lands** (`039a77a9`, on which the suite runs, plus three test files of the replace refs, 16 passed here, 9 red without the setting), whole suite of the join of 5 and 6 (`98a4b464`, run 51486429372): 10349 passed, 1 failed, `AGENTS.md`; of `--join-sync` (run 51488827424): 10378 passed, 1 failed, `AGENTS.md`: see `## Ready`; `--join-disk` `c2657cba`, with piece 3.
 
 With the check epic's pull request `epic/check--ready-audits` (`849941db`), tried with `git merge-tree` at 01:09 UTC: the ledger contract conflicts in `citations/check.py`, sync in `tests/support/landed.py`; 1a, 6 and full disk merge without conflict.
 
