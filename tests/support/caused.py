@@ -3,9 +3,10 @@ over a `HEAD`, judged three ways. `REGISTRIES` declares one directory Registry, 
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
-from support.world import local_repo_with, write_lf
+from support.world import local_repo_with, run_bounded, write_lf
 
 CONFIGURATION, MOVES, IGNORE = ".tessera/registries.toml", ".tessera/moves", ".tessera/ignore.toml"
 REC_1, REC_2, README, OTHER = "docs/adr/REC-1.md", "docs/adr/REC-2.md", "README.md", "notes.txt"
@@ -162,3 +163,16 @@ def assert_left_out(world, repo: Path, old: list[tuple[str, str]], kept: list[tu
         f"--changed is not the full check less the old findings {old}: {changed}"
     assert [error for error in full if error in changed] == changed, "a finding kept is the full check's own"
     assert_hook(world, repo, code, changed)
+
+
+def assert_passes_as_debt(world, repo: Path) -> None:
+    """The full check, `--changed` and the hook pass what is staged, and each says alike whether the debt grew (AC-389)."""
+    assert judged(world, repo) == judged(world, repo, "--changed") == (0, [])
+    said = []
+    for argv in (("check", "--tree", "staged"), ("check", "--tree", "staged", "--changed"), ("system", "pre-commit")):
+        run = run_bounded([sys.executable, "-m", "tessr", *argv], cwd=repo, env=world.env, capture_output=True,
+                          encoding="utf-8")
+        printed = run.stdout + run.stderr
+        assert run.returncode == 0 and "error[" not in printed, f"{argv} exits {run.returncode}:\n{printed}"
+        said.append([line for line in printed.splitlines() if "notice[debt]" in line])
+    assert said[0] == said[1] == said[2], f"the full check, --changed and the hook say of the debt: {said}"

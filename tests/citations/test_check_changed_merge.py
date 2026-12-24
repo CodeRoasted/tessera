@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from support.caused import (IGNORE, ONE, OTHER, README, REC_1, REGISTRIES, committed, configure, ignoring, item, judged,
-                            landed, listed_debt, placed, write)
+                            landed, listed_debt, placed)
 from support.union import git_run, merge_head
 
 MOVED = "# REC-1 — One\n\n## 1. Before\n\nPut first.\n\n## 2. First\n\nText.\n"
