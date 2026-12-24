@@ -2170,7 +2170,8 @@ class CitationJudge:
         under, its storage and its Document form (`_reader`); (None, None) when the tree holds no such entry."""
         declared = self._declared(tree, registry)
         judged = (self.judge_tree(registry, tree) if declared is registry
-                  else judge(self.git, declared, self.heads[registry.key], tree, self.index))
+                  else judge(self.git, declared, self.heads[registry.key], tree, self.index,
+                             self.state.coordinate))
         entry = judged.entries.get(number)
         if entry is None or not entry.resolves:
             return None, None

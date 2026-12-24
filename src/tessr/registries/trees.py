@@ -243,7 +243,7 @@ class CommitTree(StoredTree):
             for (folder, _), held in zip(level, read):
                 if held is None or held[1] != "tree":
                     continue
-                for mode, name, oid in _tree_records(held[2], len(held[0]) // 2):
+                for mode, name, oid in tree_records(held[2], len(held[0]) // 2):
                     if mode == "40000":
                         beneath.append((f"{folder}{name}/", oid))
                     elif mode in _REGULAR_MODES:
@@ -256,7 +256,7 @@ class CommitTree(StoredTree):
         return f"{self.commit}:{path}"
 
 
-def _tree_records(data: bytes, width: int) -> Iterator[tuple[str, str, str]]:
+def tree_records(data: bytes, width: int) -> Iterator[tuple[str, str, str]]:
     """The records of a git tree object, whose object ids are `width` bytes long: each mode, name and object id."""
     at = 0
     while at < len(data):

@@ -22,7 +22,7 @@ from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.runtime import is_terminal, pid_space
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
                                agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, level_next, marked, shown_span,
-                               withheld_reason, yes_no)
+                               STILL_THAT_DOCUMENT, withheld_reason, yes_no)
 
 if TYPE_CHECKING:
     from .client import Client, Located
@@ -1683,10 +1683,12 @@ def _index_file() -> str | None:
 HOOK_NOTICES = {"tessr: notice[draft]": 2, "tessr: notice[move]": 2, "tessr: notice[shape]": 1,
                 "tessr: notice[sync]": 2, "tessr: notice[config]": 2, "tessr: notice[horizon]": 1,
                 "tessr: notice[debt]": 1, "tessr: notice[scope]": 2, "tessr: notice[name]": 2,
-                "tessr: notice[moves]": 2, "tessr: notice[ledger]": 2}
+                "tessr: notice[moves]": 2, "tessr: notice[ledger]": 2, "tessr: notice[title]": 1,
+                f"  next: {STILL_THAT_DOCUMENT}": 1}
 """The first words of each notice `tessr system pre-commit` prints on a pass, and its lines: a draft notice,
 a move notice, a sync notice, a configuration notice, a scope notice and a name notice, two each, and a shape notice, a
-horizon notice and a debt notice, one each; a moves notice, two (ADR-26.2.24.13); a ledger notice, two (ADR-2.2)."""
+horizon notice and a debt notice, one each; a moves notice, two (ADR-26.2.24.13); a ledger notice, two (ADR-2.2); a
+title notice, one, and its `next:` where it has one (ADR-5.2)."""
 
 
 def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
@@ -1700,7 +1702,7 @@ def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
     printed as `tessr adopt` prints, a refusal ending the run with its code; then `tessr check --tree staged
     --changed`, its whole output, its verdict, its refusals then the rest of its standard output, as the hook's capture
     read it: printed on standard output when it exits other than 0, its trailing newlines become one; on a pass, only
-    the lines of each `notice[draft]`, `notice[move]` and `notice[shape]`, a line's notice read with its colour
+    the lines of each notice of `HOOK_NOTICES`, a line's notice read with its colour
     removed. The exit code is `check`'s."""
     index_file = _index_file()
     _, adopted = client.request("POST", "/v1/adopt", {**HOOK_ADOPT, "index_file": index_file})
@@ -2798,6 +2800,17 @@ def name_notice_lines(notice: dict[str, Any], paint: _Paint) -> list[str]:
     return [f'{paint.notice("name")}: ' + NAME_NOTICE.format(path=notice["path"], template=notice["template"],
                                                              held=name_holder(notice["holder"])),
             paint.next(notice["next"], "  ")]
+
+
+def title_notice_lines(notice: dict[str, str], paint: _Paint) -> list[str]:
+    """A title notice (ADR-5.2), of `check` and the hook after `tessr: `: an Entry that keeps its document under a title
+    the branch changed. One line, and its `next:` where a squash or an amend would make `check` ask whose document it is;
+    advisory, never a finding."""
+    was = f"was {quoted(notice['was'])} on {notice['on']}" if "on" in notice else f"was given to {quoted(notice['was'])}"
+    then = ": once a squash or an amend of yours erases the first title, check asks whose document it is" \
+        if "next" in notice else "; if this is another document, it needs a number of its own"
+    return [f'{paint.notice("title")}: {notice["id"]} {was} and is {quoted(notice["title"])} here{then}',
+            *([paint.next(notice["next"], "  ")] if "next" in notice else [])]
 
 
 def _view_notice_lines(notice: dict[str, Any], paint: _Paint) -> list[str]:
@@ -4798,6 +4811,8 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
                 print(held_shape_notice(item, colour.out))
             for item in payload.get("name_notices", []):
                 print("tessr: " + "\n".join(name_notice_lines(item, colour.out)))
+            for item in payload.get("retitled", []):
+                print("tessr: " + "\n".join(title_notice_lines(item, colour.out)))
             if "sync" in payload:
                 print(sync_notice(payload["sync"]["count"], colour.out))
             if "adopt" in payload:

@@ -169,7 +169,8 @@ class Graph:
         self.fetched = fetched
         tree.prepare(state.registries.values())
         self.judgements: dict[str, Judgement] = {
-            key: judge(git, registry, heads[key], tree, index) for key, registry in state.registries.items()}
+            key: judge(git, registry, heads[key], tree, index, state.coordinate)
+            for key, registry in state.registries.items()}
         self.prefixes = {registry.prefix: registry for registry in state.registries.values()}
         self._spans: Memo[tuple[str, str], list[Span]] = Memo()
         self._reasons: Memo[str, dict[int, str]] = Memo()
@@ -451,7 +452,8 @@ class Graph:
                 return self.judgements[registry.key]
             slot = (registry.key, id(judged))
             if slot not in memo:
-                memo[slot] = judge(self.git, registry, self.heads[registry.key], judged, self.index)
+                memo[slot] = judge(self.git, registry, self.heads[registry.key], judged, self.index,
+                                   self.state.coordinate)
             return memo[slot]
 
         return self._routed.keep(routed, check.routed_verdicts(self.git, self.index, self.state, self.heads, self.tree,

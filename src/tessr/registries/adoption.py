@@ -6,7 +6,7 @@ on, so a concurrent writer can only shift unnumbered ids, never make two rows of
 from __future__ import annotations
 
 import posixpath
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any, Callable, Iterable
 
@@ -16,7 +16,7 @@ from ..config.detect import Stated, stated_number
 from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, Outcome, is_year, parse_template,
                                unportable)
 from ..documents.rows import LOCATOR_MARK
-from ..foundation.errors import Diagnostic, TesseraError, fail, operand
+from ..foundation.errors import Diagnostic, TesseraError, fail, operand, quoted
 from .changed_names import ChangedNames
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
 from .granting import Places, Taken, following
@@ -57,7 +57,7 @@ class AdoptionPlan:
     def titles(self, rows: Iterable[Row]) -> dict[int, str]:
         """The title each of `rows`, assigned to the candidates, records of its document, by number."""
         titles = {candidate.locator: candidate.title for candidate in self.candidates}
-        return {row.number: entry_title(self.registry, row.number, titles[row.locator]) for row in rows}
+        return {row.number: entry_title(self.registry, titles[row.locator]) for row in rows}
 
     def assign(self, head: LedgerHead | None, counter: int, floor: int | None = None,
                taken: Callable[[Taken], TesseraError] | None = None) -> list[Row]:
@@ -379,7 +379,8 @@ class Withheld:
     the adoption of its folder; the document of an active entry that moved where names changed hands (`document`,
     that entry's id, listed as `"moved"`, from `moved_from`, `moved_documents`), which too only its own path adopts, as only its own adopts
     a file that holds the text of an entry (`text`) whose own file (`file`) holds another, and one the branch did not
-    create, which the default branch (`behind`) changed since it forked; and every
+    create, which the default branch (`behind`) changed since it forked; another document at the place of an entry
+    (`place`, that entry's id, `Judgement.seconds`), which needs a number of its own or a relink; and every
     candidate of a registry whose `storage` table the committed configuration changes (`storage`, ADR-8.2), as the
     default branch or that configuration declares it: an adoption grants for good, so it waits for that change to
     land, as `tessr adopt` waits (`E-ADOPT-CONFIG`)."""
@@ -400,6 +401,7 @@ class Withheld:
     behind: str | None = None
     storage: bool = False
     foreign: str | None = None
+    place: str | None = None
 
     def to_json(self) -> dict[str, Any]:
         out: dict[str, Any] = {"registry": self.registry, "path": self.path}
@@ -411,6 +413,8 @@ class Withheld:
             out["pending"] = self.pending
         elif self.states is not None:
             out["pending"] = [self.states]
+        elif self.place is not None:
+            out["place"] = self.place
         elif self.behind is not None:
             out["behind"] = self.behind
         elif self.text is not None:
@@ -468,7 +472,7 @@ def plan_unregistered(state: DesiredState, tree: Tree, judgements: dict[str, Jud
     adopts, less every candidate an existing entry may own, withheld (ADR-5.2): the whole registry while it
     holds an unbound entry, or while the clone lacks the history that judges it, and each exact move of
     the file of an entry that does not follow it (`Judgement.moved_files`); less every candidate whose name states an id of another numbering (`states_foreign`), withheld; less each of `documents`, those that moved where names
-    changed hands (`moved_documents`), withheld; and less every candidate of a registry of `in_flight`, whose `storage` table the committed
+    changed hands (`moved_documents`), withheld; less each second document at an entry's place (`Judgement.seconds`), withheld; and less every candidate of a registry of `in_flight`, whose `storage` table the committed
     configuration changes, withheld with the candidates that configuration gives it, its value (ADR-8.2), each once
     per registry. The withheld candidates come back in path order."""
     chosen, withheld = _chosen_unregistered(state, judgements, in_flight or {}, documents or {})
@@ -485,11 +489,11 @@ def adoptable_unregistered(state: DesiredState, tree: Tree, judgements: dict[str
         errors: list[Diagnostic] = []
         placed = {member: member for member in members}
         if registry.is_file:
-            _row_plan(tree, registry, judgement, list(members), errors)
+            _row_plan(tree, registry, judgement, list(members), errors, state.default_ref)
             rows = {member: judgement.rows.find(registry.locator(member)[len(LOCATOR_MARK):]) for member in members}
             placed = {member: f"{registry.path}:{row.key_line}:{row.key_column}" for member, row in rows.items()}
         else:
-            errors = _check_names(registry, judgement, list(members))
+            errors = _check_names(registry, judgement, list(members), state.default_ref)
         refused = {error.location for error in errors}
         if refused <= set(placed.values()):
             out.update(member for member, place in placed.items() if place not in refused)
@@ -523,6 +527,8 @@ def _chosen_unregistered(state: DesiredState, judgements: dict[str, Judgement], 
                 withheld.append(Withheld(key, member, foreign=foreign))
             elif member in documents:
                 withheld.append(documents[member])
+            elif member in judgement.seconds:
+                withheld.append(Withheld(key, member, place=judgement.seconds[member].entry_id))
             elif unbound:
                 withheld.append(Withheld(key, member, unbound=unbound))
             elif unproven is not None:
@@ -545,9 +551,9 @@ def _plans(state: DesiredState, tree: Tree, judgements: dict[str, Judgement], ch
         registry = state.registries[key]
         paths = list(chosen[key])
         if registry.is_file:
-            plans[key] = _row_plan(tree, registry, judgements[key], paths, errors)
+            plans[key] = _row_plan(tree, registry, judgements[key], paths, errors, state.default_ref)
             continue
-        errors.extend(_check_names(registry, judgements[key], paths))
+        errors.extend(_check_names(registry, judgements[key], paths, state.default_ref))
         blobs = tree.blobs(paths) if paths else {}
         texts = tree.read_many(paths) if paths else {}
         candidates = []
@@ -594,9 +600,10 @@ def _choose_rows(registry: Registry, judgement: Judgement, argument: str, chosen
 
 
 def _row_plan(tree: Tree, registry: Registry, judgement: Judgement, members: list[str],
-              errors: list[Diagnostic]) -> AdoptionPlan:
+              errors: list[Diagnostic], default_ref: str) -> AdoptionPlan:
     """The rows to adopt, after the file's own refusals: a row form defect (`E-FORM-ROWS`), two rows with one
-    key (`E-ADOPT-DUPLICATE`, every row of the key), a number with a ledger row (`E-ADOPT-NUMBER-TAKEN`)."""
+    key (`E-ADOPT-DUPLICATE`, every row of the key, or the ones that are not the Entry's, `Judgement.twins`), a number
+    with a ledger row (`E-ADOPT-NUMBER-TAKEN`), whose place a second document has as `check` says it."""
     table = judgement.rows
     duplicated = {row.key for row in table.duplicates}
     repeated_at = {(row.key_line, row.key_column) for row in table.duplicates}
@@ -608,7 +615,9 @@ def _row_plan(tree: Tree, registry: Registry, judgement: Judgement, members: lis
         if (error.line, error.column) not in repeated_at:
             errors.append(_error(error.code, located(error.line, error.column), error.message, error.expected,
                                  error.found, error.next))
-    for row in sorted([*[row for row in table.rows if row.key in duplicated], *table.duplicates],
+    errors += [replace(error, code="E-ADOPT-DUPLICATE") for twins in judgement.twins.values() for error in twins]
+    duplicated -= judgement.twins.keys()
+    for row in sorted([row for row in (*table.rows, *table.duplicates) if row.key in duplicated],
                       key=lambda row: row.line):
         errors.append(_error("E-ADOPT-DUPLICATE", located(row.key_line, row.key_column), "two rows have one key",
                              "one row per key", f"key {row.key} at lines " + ", ".join(
@@ -621,7 +630,10 @@ def _row_plan(tree: Tree, registry: Registry, judgement: Judgement, members: lis
     for member in sorted(members, key=lambda name: order[name]):
         row = table.find(registry.locator(member)[len(LOCATOR_MARK):])
         taken = head.row(row.number) if head is not None and row.number is not None else None
-        if taken is not None:
+        second = judgement.seconds.get(member)
+        if second is not None:
+            errors.append(second.error("E-ADOPT-NUMBER-TAKEN", located(row.key_line, row.key_column), default_ref))
+        elif taken is not None:
             errors.append(_error("E-ADOPT-NUMBER-TAKEN", located(row.key_line, row.key_column),
                                  "the number its row states already has a ledger row",
                                  f"a number without a row in registry {registry.key}",
@@ -930,7 +942,7 @@ def _declarable(registry: Registry, stated: Stated, candidates: list[str], head:
     return True
 
 
-def _check_names(registry: Registry, judgement: Judgement, paths: list[str]) -> list[Diagnostic]:
+def _check_names(registry: Registry, judgement: Judgement, paths: list[str], default_ref: str) -> list[Diagnostic]:
     errors: list[Diagnostic] = []
     numbers: dict[int, list[str]] = {}
     head = judgement.head
@@ -945,7 +957,9 @@ def _check_names(registry: Registry, judgement: Judgement, paths: list[str]) -> 
         elif outcome.kind == NUMBERED:
             numbers.setdefault(outcome.number, []).append(path)
             row = head.row(outcome.number) if head is not None else None
-            if row is not None:
+            if path in judgement.seconds:
+                errors.append(judgement.seconds[path].error("E-ADOPT-NUMBER-TAKEN", path, default_ref))
+            elif row is not None:
                 entry = judgement.entries.get(outcome.number)
                 errors.append(_error("E-ADOPT-NUMBER-TAKEN", path, "the number its name states already has a ledger row",
                                      f"a number without a row in registry {registry.key}",
@@ -981,7 +995,8 @@ def relink_check(registry: Registry, judgement: Judgement, number: int, path: st
     """Check `relink <id> <path>` against the working tree: an unbound or pending entry, or one the tree binds whose number
     is `given_back` to the document that landed under it (`converge.landed_instead`), and the path an unregistered
     candidate of the same registry, a file or a row, which `names`, the registry's change of names, says is no other
-    entry's document, no text left beside another's home and no file the branch did not create (ADR-5.2); `E-RELINK-STATE` or `E-RELINK-TARGET` otherwise."""
+    entry's document, no text left beside another's home and no file the branch did not create, nor a second document at
+    the place of an entry that landed or is retired (ADR-5.2); `E-RELINK-STATE` or `E-RELINK-TARGET` otherwise."""
     entry_id = registry.entry_id(number)
     owner = names.documents.get(path, number) if names is not None else number
     if owner != number and names.next_of(path) is not None:
@@ -994,6 +1009,10 @@ def relink_check(registry: Registry, judgement: Judgement, number: int, path: st
     if names is not None and names.beside.get(path, number) != number:
         raise fail("E-RELINK-TARGET", path, f"the target cannot become {entry_id}", f"{entry_id}'s own document",
                    f"the text of {registry.entry_id(names.beside[path])}", names.beside_next(path))
+    second = judgement.seconds.get(path)
+    if second is not None and second.number == number and not second.relinks:
+        raise fail("E-RELINK-TARGET", path, f"the target cannot become {entry_id}", f"{entry_id}'s document",
+                   quoted(second.title), second.next)
     entry = judgement.entries.get(number)
     if entry is not None and entry.state == RELEASED:
         raise fail("E-RELINK-STATE", entry_id, "a released entry never binds again", "an unbound or pending entry",

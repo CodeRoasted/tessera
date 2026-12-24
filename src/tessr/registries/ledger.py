@@ -1183,6 +1183,21 @@ def granted_under(git: Git, head: str, numbers: set[int]) -> dict[int, list[Gran
     return out
 
 
+def granted_titles(git: Git, head: str) -> dict[int, list[str]]:
+    """The titles each number was given under in the history of the Ledger at `head` (`GrantedUnder.named`), newest
+    first; a number given under none is left out."""
+    commits = git.check("rev-list", head).text.split()
+    ops = git.read_paths([f"{commit}:op" for commit in commits])
+    out: dict[int, list[str]] = {}
+    for commit in commits:
+        for line in (ops[f"{commit}:op"] or b"").decode("utf-8", "replace").split("\n"):
+            verb, _, rest = line.partition(" ")
+            number, _, title = rest.partition(" ")
+            if verb in ("mint", "title") and number.isdigit() and title:
+                out.setdefault(int(number), []).append(title)
+    return out
+
+
 def retirement_reasons(git: Git, head: str) -> dict[int, str]:
     """The reason recorded by each `retire` op on the chain ending at `head` (empty when none was given)."""
     commits = git.check("rev-list", head).text.split()

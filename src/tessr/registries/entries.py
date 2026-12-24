@@ -40,23 +40,12 @@ from .ledger import recorded_removals as ledger_removals
 from .ledger import RELEASED as RELEASED  # re-exported: the citations package reads every entry state from here
 from . import moves as moving
 from .drafts import row_draft
+from .kept_places import Retitled, SecondDocument, keep
 from .shown import History, drafted_places
+from .states import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, RESOLVING, SHALLOW, UNBOUND
+from .states import DRAFT as DRAFT  # re-exported, as RELEASED is
 from .trees import (DEFAULT, CommitTree, IndexTree, Tree, WorktreeTree, history_cut, index_beneath,
                     parse_raw)
-
-BOUND = "bound"
-FOLLOWED = "followed"
-RELINKED = "relinked"
-OTHER_KIND = "other-kind"
-RESOLVING = (BOUND, FOLLOWED, RELINKED, OTHER_KIND)
-"""The states of an Entry that resolves: its file or row is in the judged tree and declares its id."""
-PENDING = "pending"
-UNBOUND = "unbound"
-DRAFT = "draft"
-"""The state `resolve` and `brief` answer for a Provisional id a draft of the judged tree states: no ledger
-row records it."""
-SHALLOW = "shallow"
-
 
 @dataclass(frozen=True)
 class EntryState:
@@ -136,9 +125,30 @@ class Judgement:
     move lands on: the commit of the index alone binds it (ADR-8.2), which its `E-ENTRY-UNBOUND` names."""
     lines: dict[int, str] = field(default_factory=dict)
     """The path each `relink` line of the tree names, by its entry's number (`relinks`), whether it holds or not."""
+    seconds: dict[str, SecondDocument] = field(default_factory=dict)
+    """Each second document at a place that says only the number of its Entry, by member (ADR-5.2, *A place keeps its
+    Entry's document*, `kept_places.keep`): unregistered, and its Entry has the state of an empty place."""
+    retitled: list[Retitled] = field(default_factory=list)
+    """Each Entry that keeps its document under a title the branch changed, by number (`kept_places.keep`)."""
+    twins: dict[str, list[Diagnostic]] = field(default_factory=dict)
+    """The refusal of the rows of one key, by key, where one of them alone has the title of the Entry's document
+    (`kept_places.keep`, ADR-9.2)."""
     unproven: str | None = None
     """Why those moves cannot be proven (`shallow` or `grafts`), when the registry holds an unregistered candidate and
     a retired entry whose recorded file the judged tree lacks."""
+
+    def second_at(self, number: int) -> SecondDocument | None:
+        """The second document at the place of entry `number`, None where none stands."""
+        return next((second for second in self.seconds.values() if second.number == number), None)
+
+    def row_errors(self) -> list[Diagnostic]:
+        """The refusals of a File registry's file, in its order: those of `twins` in place of the ones that two rows of
+        one key get where nothing says which is the Entry's."""
+        told = {(row.key_line, row.key_column) for row in self.rows.duplicates if row.key in self.twins}
+        path = self.registry.path
+        return [Diagnostic(error.code, f"{path}:{error.line}:{error.column}", error.message, error.expected, error.found,
+                           error.next, path=path) for error in self.rows.errors if (error.line, error.column) not in told] \
+            + [error for errors in self.twins.values() for error in errors]
 
     def owner_of(self, member: str) -> EntryState | None:
         """The entry a member resolves to in this tree: a bound or followed entry, or a retired entry's file
@@ -196,13 +206,16 @@ def _untracked_bytes(tree: WorktreeTree, step: history.Step) -> Callable[[list[s
     return read
 
 
-def judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, index: DerivedIndex) -> Judgement:
+def judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, index: DerivedIndex,
+          default: str | None = None) -> Judgement:
     """The registry judged in `tree` against `head`, its former prefixes read from that head's `prefixes` record
-    but for those it is inert for (ADR-1.2, `Registry.inert`): the judgement's registry reads them as it numbers."""
+    but for those it is inert for (ADR-1.2, `Registry.inert`): the judgement's registry reads them as it numbers. Told
+    the `default` branch's commit, it asks whose document stands at each place (`kept_places.keep`); a judge of a tree
+    that nobody writes in, that commit's own or an older one's, tells none."""
     if head is not None:
         registry = registry.reading(former_of(registry.prefix, head.prefixes, registry.inert))
     if registry.is_file:
-        return _judge_file(git, registry, head, tree, index)
+        return _judge_file(git, registry, head, tree, index, default)
     files = tree.files(registry.path)
     judgement = Judgement(registry, head, tree)
     judgement.candidates = sorted((path for path in files if registry.is_candidate(path)),
@@ -245,6 +258,7 @@ def judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, ind
                 judgement.entries[row.number] = EntryState(row, registry.entry_id(row.number), SHALLOW, None)
         else:
             _follow(git, registry, rows, absent, tree, index, judgement)
+    keep(git, index, judgement, default, _keys_reader(git, index))
     resolved = {entry.path for entry in judgement.entries.values() if entry.path is not None}
     judgement.unregistered = [path for path in judgement.candidates if path not in resolved]
     if judgement.unregistered and retired:
@@ -252,6 +266,11 @@ def judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, ind
     _earlier_files(git, registry, head, judgement)
     _stated_pending(registry, judgement)
     return judgement
+
+
+def _keys_reader(git: Git, index: DerivedIndex) -> Callable[[Registry, str], list[str]]:
+    """`keys_seen` of a registry and a commit, for the rule of places."""
+    return lambda registry, tip: keys_seen(git, registry, tip, index)
 
 
 def _earlier_files(git: Git, registry: Registry, head: LedgerHead | None, judgement: Judgement) -> None:
@@ -278,6 +297,8 @@ def _stated_pending(registry: Registry, judgement: Judgement) -> None:
     if not pending or not judgement.unregistered:
         return
     for member in judgement.unregistered:
+        if member in judgement.seconds:
+            continue
         outcome = registry.template.parse(registry.locator(member))
         number = outcome.number if outcome.kind == NUMBERED else None
         if number not in pending and not registry.is_file:
@@ -554,11 +575,11 @@ def _retired_moves(git: Git, registry: Registry, rows: tuple[Row, ...], retired:
 
 
 def judge_all(git: Git, registries: dict[str, Registry], heads: dict[str, LedgerHead | None], tree: Tree,
-              index: DerivedIndex) -> dict[str, Judgement]:
-    """Every registry judged in `tree` (`judge`), then each unregistered candidate of one named as the file of another's
+              index: DerivedIndex, default: str | None = None) -> dict[str, Judgement]:
+    """Every registry judged in `tree` (`judge`), against the `default` branch's commit, then each unregistered candidate of one named as the file of another's
     Entry where git proves the exact move (ADR-5.2). History is read for that only where one registry of documents holds
     an Entry whose file is gone and another holds a candidate."""
-    judgements = {key: judge(git, registry, heads[key], tree, index) for key, registry in registries.items()}
+    judgements = {key: judge(git, registry, heads[key], tree, index, default) for key, registry in registries.items()}
     for key, registry in registries.items():
         judgement = judgements[key]
         others = {member: other for other in judgements.values()
@@ -660,7 +681,8 @@ def history_gap(git: Git, tip: str | None = None, start: str | None = None) -> s
     return history_cut(git, tip, start)
 
 
-def _judge_file(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, index: DerivedIndex) -> Judgement:
+def _judge_file(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, index: DerivedIndex,
+                default: str | None) -> Judgement:
     """A file registry judged in `tree`. A locator of the other storage kind binds by the number the former directory
     declaration's template reads in it (bound, other kind); a clone whose history does not reach that
     declaration cannot read it, and the Entry is `shallow`, never unbound (ADR-8.2, AC-40)."""
@@ -739,6 +761,7 @@ def _judge_file(git: Git, registry: Registry, head: LedgerHead | None, tree: Tre
             else:
                 was = key in seen or key in reformed or any(alias in seen for alias in _id_forms(registry, key))
                 judgement.entries[row.number] = EntryState(row, entry_id, gone if was else PENDING, None, key)
+    keep(git, index, judgement, default, _keys_reader(git, index))
     resolved = {entry.member for entry in judgement.entries.values() if entry.member is not None}
     judgement.unregistered = [member for member in judgement.candidates if member not in resolved]
     return judgement
@@ -1356,19 +1379,21 @@ def removed_error(code: str, location: str, registry: Registry, entry: EntryStat
 
 
 def sole_candidate(registry: Registry, judgement: Judgement, entry: EntryState,
-                   offers: Callable[[int, str], bool] = lambda number, path: True) -> str | None:
+                   offers: Callable[[int, str], bool] = lambda number, path: True,
+                   titled: Callable[[int, str], bool] = lambda number, path: True) -> str | None:
     """The one unregistered candidate of the judged tree that could be the unbound `entry`, by the rule
     `E-ENTRY-UNREGISTERED`'s `next:` names an entry with (AC-30): its name or row states the entry's number, or states
     none while the entry is its registry's only unbound one; None when no candidate or several could be. A candidate
     the tree names as another entry's file (`moved_files`, a pending entry's earlier file) is none, and so is
     one `offers` refuses the entry (`changed_names.ChangedNames.offers`); a file it refuses the entry of this registry
-    that `moved_files` names is not that entry's."""
+    that `moved_files` names is not that entry's. Nor is a second document at a place (`Judgement.seconds`), nor one that
+    `titled` says has not the entry's last title (`kept_places.LastTitles`)."""
     moved = {member: found for member, found in judgement.moved_files.items()
              if found.registry != registry.key or offers(found.entry.row.number, member)}
     alone = sum(1 for other in judgement.entries.values() if other.state == UNBOUND) == 1
     found = []
     for member in judgement.unregistered:
-        if member in moved or member in judgement.earlier_files \
+        if member in moved or member in judgement.earlier_files or member in judgement.seconds \
                 or not offers(entry.row.number, member):
             continue
         if registry.is_file:
@@ -1381,7 +1406,7 @@ def sole_candidate(registry: Registry, judgement: Judgement, entry: EntryState,
             stated = outcome.number if outcome.kind == NUMBERED else None
         if stated == entry.row.number or (stated is None and alone):
             found.append(member)
-    return found[0] if len(found) == 1 else None
+    return found[0] if len(found) == 1 and titled(entry.row.number, found[0]) else None
 
 
 def _ending(entry_id: str) -> str:

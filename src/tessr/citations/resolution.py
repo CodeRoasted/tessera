@@ -23,6 +23,7 @@ from ..registries.entries import (DRAFT, EntryState, FOLLOWED, OTHER_KIND, PENDI
                                   unbound_error)
 from ..documents.markdown import split_lines
 from ..registries.index import DerivedIndex
+from ..registries.kept_places import LastTitles
 from ..registries.names import NamesJudgement, entry_unbound, landed_global
 from ..registries.trees import WORKTREE, Tree
 
@@ -634,6 +635,9 @@ def resolve(state: DesiredState, tree: Tree, address_text: str, index: DerivedIn
                                          removal(registry, entry), tree.label))
     if entry.state == SHALLOW:
         raise TesseraError(shallow_error(parsed.entry_id, f"the state of {parsed.entry_id}", judgement.shallow_reason))
+    second = judgement.second_at(parsed.number)
+    if entry.state == PENDING and second is not None:
+        raise TesseraError(second.error("E-RESOLVE-PENDING", parsed.entry_id, state.default_ref))
     if entry.state == PENDING:
         held = "row" if registry.is_file else "file"
         landed = landed_pending(tree.git, index, registry, entry.row, state.coordinate)
@@ -646,9 +650,13 @@ def resolve(state: DesiredState, tree: Tree, address_text: str, index: DerivedIn
         changed = changed_names(tree.git, index, judgement, state.coordinate, state.default_ref)
         if parsed.number in changed.misplaced:
             raise TesseraError(changed.error(parsed.number))
+    if entry.state == UNBOUND and second is not None:
+        raise TesseraError(second.error("E-ENTRY-UNBOUND", second.member, state.default_ref))
     if entry.state == UNBOUND:
+        titles = LastTitles(tree.git, index, judgement, state.coordinate)
         landed = restorable(tree.git, index, judgement, entry, state.coordinate)
-        raise unbound_error(registry, entry, tree.label, sole_candidate(registry, judgement, entry, changed.offers),
+        raise unbound_error(registry, entry, tree.label, sole_candidate(registry, judgement, entry, changed.offers,
+                                                                              titles.admit),
                             state.default_ref if landed else None)
     result = _addressed(index, tree, registry, base, entry.state, entry.path, entry.key, bool(parsed.segments))
     if entry.state == FOLLOWED:
