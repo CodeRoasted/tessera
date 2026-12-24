@@ -1,0 +1,40 @@
+diff -ru /home/user/wt/verdict8/src/tessr/documents/markdown.py proto2/src/tessr/documents/markdown.py
+--- /home/user/wt/verdict8/src/tessr/documents/markdown.py	2026-12-24 00:29:19.640124034 +0000
++++ proto2/src/tessr/documents/markdown.py	2026-12-24 01:07:08.447238325 +0000
+@@ -897,7 +897,35 @@
+     shown: set[int] = set()
+     for first, last in _code_blocks(root):
+         shown |= _shown(markers[bisect_left(numbers, first):bisect_right(numbers, last)])
+-    return conflicts([marker for marker in markers if marker[0] not in shown])
++    found = conflicts([marker for marker in markers if marker[0] not in shown])
++    return found or _left_over(markers, shown, _code_blocks(root))
++
++
++def _left_over(markers, shown, blocks):
++    """Where none is found: git's conflict of which a block holds two markers, set aside with those of an example."""
++    kinds = {n: "O" if OPENING.match(t) else "I" if MIDDLE.match(t) else "X" for n, t in markers}
++    mixed = []
++    for first, last in blocks:
++        inner = [n for n in kinds if first <= n <= last]
++        rest = "".join(kinds[n] for n in inner)
++        while "OIX" in rest:
++            rest = rest.replace("OIX", "")
++        if shown.intersection(inner) and rest.strip("I"):
++            mixed.append((first, last))
++    for number, kind in kinds.items():
++        if number in shown or kind == "I" or any(a <= number <= z for a, z in blocks):
++            continue
++        if kind == "O" and any(first > number for first, _ in mixed):
++            middle = next((n for n in kinds if n > number and kinds[n] == "I"), None)
++            closed = next((n for n in kinds if middle and n > middle and kinds[n] == "X"), None)
++            if closed:
++                return [(number, middle, closed)]
++        if kind == "X" and any(last < number for _, last in mixed):
++            middle = next((n for n in reversed(kinds) if n < number and kinds[n] == "I"), None)
++            opened = next((n for n in reversed(kinds) if middle and n < middle and kinds[n] == "O"), None)
++            if opened:
++                return [(opened, middle, number)]
++    return []
+ 
+ 
+ def parse(data: bytes, tables: bool = False) -> Document:
