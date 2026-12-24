@@ -39,7 +39,7 @@ def covered(world):
     return repo, world.commit_all(repo, "declare the identity baseline")
 
 
-def test_a_proposed_document_that_changes_what_a_section_says_is_judged_against_the_baseline_not_against_itself(world):
+def test_a_proposed_change_of_a_document_keeps_the_baseline_read_at_its_commit_and_is_judged_against_it(world):
     repo, landed = covered(world)
     rewritten = SPEC_DOC.replace("## 2 Errors\n\nThe errors it raises.", "## 2 Limits\n\nThe sizes it accepts.")
     answer = world.tessr(repo, "check", "--propose", SPEC, "--json", stdin=rewritten.encode("utf-8")).json()
