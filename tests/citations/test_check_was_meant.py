@@ -15,7 +15,7 @@ from support.rewritten import desk
 QUICK, MANY = range(2, 5), range(100, 125)
 SEEDS = [pytest.param(QUICK, id="quick"), pytest.param(MANY, id="many", marks=pytest.mark.slow)]
 NEIGHBOUR = "limit: blame names the commit of a line alike"
-ROW_OF_MAIN = "NOT STATED: blame names the default branch's commit of a row alike"
+ROW_OF_MAIN = "limit: a row alike of the default branch, the two sides holding as many, or the work bringing none"
 EVERY_CHECK = "a repair that every check gives, told or not: rows alike"
 
 
@@ -65,7 +65,7 @@ def judged(twins: Twins, history: History) -> Counter:
             continue
         else:
             what = "wrong, and nothing is said"
-        if twins.credited_to_main(line, history.tree):
+        if twins.credited_to_main(line, history.tree) and twins.rows_as_many(line, history.tree):
             seen[ROW_OF_MAIN] += 1
             continue
         alone_in_its_shape = line.path == FILES["said"]

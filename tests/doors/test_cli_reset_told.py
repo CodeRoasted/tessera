@@ -9,7 +9,7 @@ import shutil
 
 import pytest
 
-from support.rewritten import (BEFORE, CITING, DEC_1, NOTES, SHIFTED, STALE, UNHOOKED, Desk, desk, either, listing)
+from support.rewritten import (BEFORE, CITING, DEC_1, NOTES, SHIFTED, STALE, UNHOOKED, Desk, desk, listing)
 
 NOT_STOPPED = "tessr: the commit is not stopped, and no later check repeats this: settle it before you push"
 LEFT = "which you left"
@@ -21,9 +21,14 @@ def left(old: str, at: str = "notes.md:1:10", address: str = "DEC-1.1", meaning:
             "commit")
 
 
+def choice(meaning: str = "Alpha.", repair: str = "write DEC-1.2", now: str = "New.") -> str:
+    """The `next:` of one line: what to write in it, never a command, which would take the lines of the other parts too."""
+    return f'  next: if you meant "{meaning}": {repair}; if you meant "{now}": nothing to do'
+
+
 def assert_told(lines: list[str], old: str) -> None:
     """The hook says the first fixture's line, its choice, one Anchor's line, and that the commit is made."""
-    assert lines[:2] == [left(old), either(old)], lines
+    assert lines[:2] == [left(old), choice()], lines
     assert len(lines) == 4 and re.match(r"tessr: notice\[anchor\]: DEC-1\.[12] is a position in a list, ", lines[2]) \
         and lines[3] == NOT_STOPPED, lines
 
@@ -43,7 +48,8 @@ def written_again(here: Desk, files: dict[str, str | None] | None = None, code: 
 
 # -- told, and never stopped ----------------------------------------------------------------------------------------------------
 
-def test_the_commit_after_a_reset_is_made_and_told_once_with_its_repair(world):
+@pytest.mark.parametrize("then", [{NOTES: "Alpha is DEC-1.2.\n"}, {"more.md": "More.\n"}], ids=["repaired", "kept"])
+def test_the_commit_after_a_reset_is_made_and_told_once_with_its_repair(world, then):
     # refs: AC-draft-0b0003-3, ADR-6.2, UG-10.2
     here, old = on_topic(world)
     here.must("reset", "-q", "--soft", "HEAD~")
@@ -55,18 +61,8 @@ def test_the_commit_after_a_reset_is_made_and_told_once_with_its_repair(world):
     assert here.must("rev-parse", "HEAD^{tree}") == staged and here.at("HEAD~1") == here.at("main"), "made in one attempt"
     assert_told(lines, old)
     assert here.verdict("--tree", "HEAD") == [] and here.told(old) == [STALE]
-    done = here.sh(lines[1].split('if you meant "Alpha.": ')[1].split("; ")[0])
-    assert done.returncode == 0 and here.read() == "Alpha is DEC-1.2.\n", done.stdout + done.stderr
-    here.must("add", "-A")
-    assert here.said("commit", "-m", "the repair") == []
-
-
-def test_left_as_it_is_the_next_commit_says_nothing_of_it(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
-    here, old = on_topic(world)
-    here.must("reset", "-q", "HEAD~")
-    assert_told(written_again(here), old)
-    assert written_again(here, {"more.md": "More.\n"}) == []
+    assert written_again(here, then) == []
+    assert here.told(old) == ([] if NOTES in then else [STALE])
 
 
 def test_work_cut_into_two_commits_is_told_by_the_commit_that_writes_each_line(world):
@@ -79,9 +75,33 @@ def test_work_cut_into_two_commits_is_told_by_the_commit_that_writes_each_line(w
     assert_told(here.said("commit", "-m", "the first part"), old)
     here.must("add", "beta.md")
     lines = here.said("commit", "-m", "the second part")
-    assert lines[:1] == [left(old, "beta.md:1:9", "DEC-1.2", "Beta.", "Alpha.")] and f"tessr fix --was {old[:12]}" in lines[1], lines
-    assert not any(NOTES in line for line in lines), "a line is told once"
+    assert lines == [left(old, "beta.md:1:9", "DEC-1.2", "Beta.", "Alpha."), choice("Beta.", "write DEC-1.3", "Alpha."),
+                     lines[2], NOT_STOPPED] and "notice[anchor]" in lines[2], "the line of this part, and it alone"
     assert written_again(here, {"more.md": "More.\n"}) == []
+
+
+def test_two_lines_of_one_commit_are_each_told_with_a_choice_of_their_own(world):
+    # refs: AC-draft-0b0003-3, ADR-6.2
+    """Each is written or kept by itself: no word says that a choice takes both."""
+    here = desk(world)
+    old = here.topic({NOTES: CITING, "beta.md": BETA})
+    here.must("reset", "-q", "HEAD~")
+    lines = written_again(here, {DEC_1: SHIFTED})
+    assert sorted(zip(lines[:4:2], lines[1:4:2])) == [
+        (left(old, "beta.md:1:9", "DEC-1.2", "Beta.", "Alpha."), choice("Beta.", "write DEC-1.3", "Alpha.")),
+        (left(old), choice())], lines
+    assert lines[4:] == [lines[4], NOT_STOPPED] and "notice[anchor]" in lines[4], lines
+
+
+def test_a_line_whose_section_was_dropped_is_told_to_be_corrected_or_removed(world):
+    # refs: ADR-6.2, ADR-26.2.24.7
+    here, old = on_topic(world, {"use.md": CITING})
+    here.must("reset", "-q", "--hard", "HEAD~")
+    here.write({DEC_1: listing("New.", "Beta.")})
+    ended = here.tessr("fix", "renumber", "DEC-1.1=-")
+    assert ended.code == 0, ended.out + ended.err
+    lines = written_again(here, {NOTES: CITING, "use.md": "Nothing is cited.\n"})
+    assert lines[:2] == [left(old), choice(repair="correct or remove the citation")] and lines[-1] == NOT_STOPPED, lines
 
 
 @pytest.mark.parametrize("acts", [
@@ -287,12 +307,10 @@ def test_a_reset_inside_an_interactive_rebase_is_told_by_no_commit_of_it(world):
     assert sum("E-CITE-STALE" in line for line in lines) == 1 and f"your rebase of {old[:12]}" in lines[0], lines
 
 
-def test_an_item_reworded_beside_the_line_is_told_with_the_command_that_takes_an_address(world):
+def test_an_item_reworded_beside_the_line_is_told_to_be_given_its_new_address(world):
     # refs: ADR-6.2, ADR-26.2.24.7
     here, old = on_topic(world)
     here.must("reset", "-q", "HEAD~")
     lines = written_again(here, {NOTES: CITING, DEC_1: listing("Alpha, at last.", "Beta.")})
-    assert lines[:2] == [
-        left(old, now="Alpha, at last."),
-        f'  next: if you meant "Alpha.": tessr fix renumber --was {old[:12]} --plan DEC-1.1=<its new address>; if you meant '
-        '"Alpha, at last.": nothing to do'], lines
+    assert lines[:2] == [left(old, now="Alpha, at last."),
+                         choice(repair="write its new address", now="Alpha, at last.")], lines
