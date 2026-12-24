@@ -1,4 +1,4 @@
-Status: running
+Status: done
 
 # Epic: the check
 
@@ -19,11 +19,12 @@ Status: running
 
 ### What was proved
 
-Each of the six points was accepted by a judge who wrote none of the work, and each branch's whole suite is green on GitHub. Points 1 to 5 are on main since 05:27 UTC, joined with the pieces of the other epics (#408); that join's suite was green too (ecd8f7fe, run 51493939759). Point 6 waits on its own branch.
+Each of the six points was accepted by a judge who wrote none of the work, and each branch's whole suite is green on GitHub. Points 1 to 5 are on main since 05:27 UTC, joined with the pieces of the other epics (#408); that join's suite was green too (ecd8f7fe, run 51493939759). Point 6 waits on its own branch, `epic/check--ready-hook`, until #409 has landed.
 
 ### What was not proved
 
 - Nothing ran on Windows or macOS, nor through the MCP door.
+- The hook's judge read its build before main was merged into it; that merge changed no code of the hook, and its suite is green.
 - No judge read the ten tests added for the renamed files; each was seen to fail with its fault planted.
 - Of the faults the judges planted, the tests miss some: the lists are under `## Ready` and in `HANDOFF.md`.
 - **One cost.** With point 6, a commit that changes a file under `.tessera/` takes the time of a full check: 5.3 s in this repository, against 0.7 s.
@@ -43,7 +44,7 @@ Each of the six points was accepted by a judge who wrote none of the work, and e
 | 3a. A conflict across a fence; git settings that change a verdict (findings 4, 38) | **on main** since 2026-12-24 05:27 UTC, by #408 | `epic/check--ready-conflicts` | 622848c1 |
 | 3. What else falsifies a citation (1, 3, 6, the waiting line, a prefix changed twice) | contract final after two reviews; red tests written; not built: hand-off (`HANDOFF.md`) | `epic/check--falsified` | 062a2115 |
 | 3b. Exchanged names | written upstream; second review at e5998882: 8 of 16 points closed, **four block** (`REVIEW-names-change-hands.md`). For its author; judged apart, after piece 2 | `contract/dated-places-2` | e5998882 |
-| 4. The hook's one verdict | **ready**: accepted at 1589a227; brought up to main 14b9ff5f, one intermittent engine test red in its whole suite, which runs again (51523730748); not for dev7 | `epic/check--ready-hook` | 7364f953 |
+| 4. The hook's one verdict | **ready**: accepted at 1589a227, brought up to main 14b9ff5f, whole suite green (run 51523730748); opens after #409 | `epic/check--ready-hook` | 7364f953 |
 | 5a. The rest of the audits, nine findings | **on main** since 2026-12-24 05:27 UTC, by #408; its flaw on web addresses: `HANDOFF.md`, red test on `epic/check--url-own-scope-test` 72f46f5b | `epic/check--ready-audits` | 849941db |
 | 5c. The class of each configuration key, in a repair and a bump (r2675g 14, 15) | contract and red tests written, no build: hand-off (`HANDOFF.md`) | `epic/check--audits`, `epic/check--keys-tests` | 5076b707, 9f40ead7 |
 | 5b. The line of `setup declare` | contract written, not reviewed; not for dev7: hand-off | `epic/check--declaration` | 8ffb30a7 |
@@ -178,8 +179,8 @@ The join's one red test at 21c3b1cb (a page of #405's test that #401 rightly spa
 
 ### 6. The commit hook and the full check give one verdict
 
-- **Branch and commit:** `epic/check--ready-hook` 7364f953, which holds main 14b9ff5f, with the first group landed and validated. **Before it:** nothing more. **Not for dev7 nor its second group.** The judge read 1589a227; since then one merge of main, whose one conflict was a sentence of ADR-8.2 (the criterion's final number). On 7364f953: `tessr check` in a full clone, 0 findings; the 161 hook tests pass. Whole suite, run 51519679010: 10924 passed and 24 slow, **1 failed**: `test_ac238_a_peer_that_reads_no_answer…`, not the hook's (next lines). The same commit runs again, unchanged: 51523730748.
-- **A test that fails now and then, for the owner's side:** `tests/engine/test_engine_silent_connection.py::test_ac238_a_peer_that_reads_no_answer_holds_the_stop_no_longer_than_the_5_s_write_bound`, "the engine never began to answer the peer's request" within 15 s. Three runs since the first group was joined: 51514346915 and 51519679010 here, and 51518103672 on `claudia/dev7-group2` d3e181c2, which does not hold the hook and passed in the run started four seconds later. No failure was seen in the runs before that group. Not reproduced: 24 of 24 pass in the container at twice its load, on 7364f953 and on the older main be154a71. The cause is not known; a slow runner is likely, a race in the engine is not excluded.
+- **Branch and commit:** `epic/check--ready-hook` 7364f953, which holds main 14b9ff5f, with the first group landed and validated. **Before it:** nothing more. **It opens after #409,** whose main the owner's side brings in. The judge read 1589a227; since then one merge of main, whose one conflict was a sentence of ADR-8.2 (the criterion's final number). On 7364f953: `tessr check` in a full clone, 0 findings; the 161 hook tests pass. Whole suite, run 51519679010: 10924 passed and 24 slow, **1 failed**: `test_ac238_a_peer_that_reads_no_answer…`, not the hook's (next lines). The same commit again, unchanged, run 51523730748: 10925 passed and 24 slow, 26 skipped, 2 expected failures, none failed.
+- **A test that fails now and then, for the owner's side:** `tests/engine/test_engine_silent_connection.py::test_ac238_a_peer_that_reads_no_answer_holds_the_stop_no_longer_than_the_5_s_write_bound`, "the engine never began to answer the peer's request" within 15 s. Three runs since the first group was joined: 51514346915 and 51519679010 here, and 51518103672 on `claudia/dev7-group2` d3e181c2, which does not hold the hook and passed in the run started four seconds later. **Its cause, found by the owner's side:** no race. Since #400, `literal` in `foundation/errors.py` calls `escaped` for each character, so that quoting a refused text of 16 MiB takes 3.8 s in place of 0.65 s. The repair comes with #409 (`heph/fast-escape`). This lead had not reproduced it (24 of 24 pass in the container).
 - **With the second group,** `claudia/dev7-group2`: conflicts in `citations/check.py` (signature and docstring of `run`), `engine/service.py` (its two calls) and that sentence of ADR-8.2. `epic/check--hook-on-group2` 3c5bc1b7 shows how the code's four hunks are solved, on the group's older tip 7cbc4866; no judge read it. Its whole suite (run 51514346915): 11713 passed and 24 slow, 2 failed, neither by the hook: `test_ac17_dogfooding`, since #408 landed during the run and gave final numbers to drafts of that branch; and `test_ac238_a_peer_that_reads_no_answer…` (above). One thing to settle there: under `--changed --fetched` over a missing Ledger the base counts as one that no check can judge, so nothing is left out; `base_reach` takes `refreshed` where the tree takes `fetched and looked`. The hook never passes `--fetched`.
 - **Verdict:** accepted by a third judge, who wrote none of it and wrote their own oracle from the contract (`epic/check--judges`, `judges/hook/second/REPORT.md`). An earlier build had been refused with nine cases. 1,510 generated commits, 822 from a green `HEAD`: no new finding passed and no innocent commit was refused; main's hook missed a finding in 32 of the 507 that were compared. 308 more commits on the first join (`epic/check--hook-on-train` 4181341a, whole suite green, run 51503180749): no difference.
 - **Tests:** the whole suite on GitHub, run 51502669423 on 1589a227: 10271 passed in the six parallel parts, 24 in the slow part, 26 skipped, 2 expected failures, none failed.
@@ -225,4 +226,4 @@ Taken from `epic/numbers`, not begun and handed off (`HANDOFF.md`): finding 27 (
 
 ## Next step
 
-The second whole suite of the hook on main ends: run 51523730748. Then `Status: done`.
+**This session has stopped.** Nothing runs, everything is pushed. Next, by the owner's side: the hook after #409; then the first open risk above, from `HANDOFF.md`.
