@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from support.installed import decision, installed, land, ok
+from support.installed import configured, decision, installed, land, ok
 from support.ledgerstates import set_ref
 from support.scene import scene
 from support.stale import ALLOC, cloned
@@ -17,6 +17,18 @@ from support.world import Result, World, write_lf
 
 VIEW = "refs/tessera/fetched/origin/adr"
 DIGEST = re.compile(r"^digest:? ([0-9a-f]{16})$", re.M)
+
+
+NOTES = '''
+[registries.notes]
+prefix = "NOTE"
+title = "Notes"
+counter_start = 1
+
+[registries.notes.storage]
+kind = "directory"
+path = "docs/notes"
+'''
 
 
 @dataclass
@@ -78,11 +90,15 @@ def claimed(number: int) -> Callable[[Held], None]:
     return give
 
 
-def three(world: World, *, granted: bool) -> Held:
-    """The remote at `DEC-3`, landed, A and B; B gave `DEC-3` itself where `granted`, and never gave a number otherwise. B
+def three(world: World, *, granted: bool, notes: bool = False) -> Held:
+    """With `notes`, a second Registry, of no number, is declared beside `adr`. The remote at `DEC-3`, landed, A and B; B gave `DEC-3` itself where `granted`, and never gave a number otherwise. B
     holds the lines by which git fetches the ledgers, and its mark is at `DEC-3`."""
     def build(built: World) -> tuple[Path, Path, Path]:
         a, remote = installed(built, "a")
+        if notes:
+            configured(a, NOTES)
+            land(built, a, "Declare the notes")
+            ok(built, a, "init")
         for title in ("One", "Two") if granted else ("One", "Two", "Three"):
             decision(built, a, title, f"The text of {title}.")
         land(built, a, "The first decisions")
@@ -97,7 +113,7 @@ def three(world: World, *, granted: bool) -> Held:
             built.git(repo, "fetch", "-q", "origin")
         return remote, a, b
 
-    remote, a, b = scene(world, f"three-{granted}", build)
+    remote, a, b = scene(world, f"three-{granted}-{notes}", build)
     held = Held(world, remote, a, b, "")
     held.base = held.head()
     return held
