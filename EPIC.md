@@ -205,7 +205,7 @@ For the pull request:
 
 ## Joins, in landing order
 
-`epic/numbers--ready-5` and `--ready-6` conflict (`citations/check.py`, the criteria): whichever lands second needs the join. Three branches, each on the one before: `epic/numbers--join-5-6` `fd8b4634`; **`--join-sync` `a0cadd67`, with piece 4: the one that the owner's side lands** (`039a77a9`, on which the suite runs, plus three test files of the replace refs, 16 passed here, 9 red without the setting), whole suite of the join of 5 and 6 (`98a4b464`, run 51486429372): 10349 passed, 1 failed, `AGENTS.md`; of `--join-sync`: run 51488827424, since 02:09 UTC; `--join-disk` `824d8b69`, with piece 3, which still lacks the repairs of `--join-disk-fix`.
+`epic/numbers--ready-5` and `--ready-6` conflict (`citations/check.py`, the criteria): whichever lands second needs the join. Three branches, each on the one before: `epic/numbers--join-5-6` `fd8b4634`; **`--join-sync` `a0cadd67`, with piece 4: the one that the owner's side lands** (`039a77a9`, on which the suite runs, plus three test files of the replace refs, 16 passed here, 9 red without the setting), whole suite of the join of 5 and 6 (`98a4b464`, run 51486429372): 10349 passed, 1 failed, `AGENTS.md`; of `--join-sync`: run 51488827424, since 02:09 UTC; `--join-disk` `c2657cba`, with piece 3.
 
 With the check epic's pull request `epic/check--ready-audits` (`849941db`), tried with `git merge-tree` at 01:09 UTC: the ledger contract conflicts in `citations/check.py`, sync in `tests/support/landed.py`; 1a, 6 and full disk merge without conflict.
 
@@ -224,7 +224,7 @@ With the check epic's pull request `epic/check--ready-audits` (`849941db`), trie
 - With `adopt_on_commit`, `tessr check` said that all was well where the commit was refused `E-ALLOC-LANDED`: repaired in `9d96786f`. The same with a Ledger that waits for a word: being repaired; `--join-sync` alone has it too.
 - **For whoever merges the two sides: `src/tessr/manual/words.md` merges by union, so git keeps a row twice with no conflict (`E-NAME-DUPLICATE`). Run `tessr check` after the merge.**
 
-**What is left of the full join (piece 3):** the repair its judge asked for, decided at 02:10 UTC: a retitled draft that no commit holds, beside its final file, is refused `E-SYNC-CONFLICT`, since nothing on disk tells it from a second document (`epic/numbers--join-disk-docs`; being built on `--join-disk-fix`); tests of three rules that the joiner added; then the join on `epic/numbers--train`, its whole suite, and its judge.
+**What is left of the full join (piece 3):** both repairs that its judge asked for are in `epic/numbers--join-disk` `c2657cba` with everything else of the epic (a retitled draft that no commit holds, beside its final file, is refused `E-SYNC-CONFLICT`, since nothing on disk tells it from a second document). Whole suite: run 51490436773, since 02:20 UTC; its judge looks at the repairs; tests of four small rules are being written (`--join-tests-3`). Then the join with `epic/numbers--train`: one conflict, in `service.py`.
 
 **The second join, asked for by the owner's side:** `epic/numbers--join-sync` takes `claudia/dev7-train` in (`cf6eb3e6` at 01:58 UTC: 1a, whole-writes and six pieces of the other epics). Conflicts in ten files (criteria, `check.py`, `horizon.py`, `scopes.py`, `cli.py`, `service.py`, `gitio.py`, `reset.py`, `allocator.py`, `ledger.py`). A worker makes it on `epic/numbers--train`, and looks for breaks that git does not show, as `_write_file_row` was. The full join with full disk then goes on top.
 
