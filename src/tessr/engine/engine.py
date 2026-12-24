@@ -633,9 +633,9 @@ class Engine:
         return True
 
     def advancing(self, seen: list[Any]) -> None:
-        """Move the marks `seen`, to heads a read read (ADR-2.2, rule 2), on the disk once this returns, and never behind the
-        serial queue. A mark that cannot be written fails no read: the next command that fetches moves it first, or is
-        refused."""
+        """Move the marks to the heads `seen` that a read read (ADR-2.2, rule 2), on the disk once this returns, and never
+        behind the serial queue; the read is refused where a mark moved meanwhile to another history (`Service.advance`).
+        A mark that cannot be written fails no read: the next command that fetches moves it first, or is refused."""
         with suppress(OSError):
             self.service.advance(seen)
 

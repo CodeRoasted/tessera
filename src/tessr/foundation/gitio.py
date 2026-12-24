@@ -791,7 +791,8 @@ class Git:
     def _env(self) -> dict[str, str]:
         """What git starts in: the variables of the command it serves (ADR-3.2.2), less the author's date, which one git
         alone is given (`signer`), and those Tessera sets for every git."""
-        env = dict(self.environment.variables)
+        asking = self.environment
+        env = dict(asking.variables) if asking.git_dir is None else environments.tied(asking.variables, asking.worktree, asking.git_dir)
         led = (*ELSEWHERE, SETTINGS_ENV, SETTINGS_COUNT_ENV) if self._own else (INDEX_FILE_ENV,)
         for name in (*led, environments.AUTHOR_DATE, *_PATHSPEC_MODES):
             env.pop(name, None)
@@ -807,10 +808,14 @@ class Git:
         """Whether this is a repository of Tessera's own, whose git directory it names."""
         return "GIT_DIR" in self.extra_env
 
-    def _settings(self) -> dict[str, str]:
-        """The settings that the command brings, for a fetch into a repository of Tessera's own alone: its login can be one."""
+    def _with_settings(self) -> dict[str, str]:
+        """What a fetch starts in: `_env`, with the settings that the command brings for a repository of Tessera's own too,
+        since a login can be one (ADR-29.2.5), Tessera's after them."""
         given = self.environment.variables if self._own else {}
-        return {name: given[name] for name in (SETTINGS_ENV, SETTINGS_COUNT_ENV) if name in given}
+        settings = {name: given[name] for name in (SETTINGS_ENV, SETTINGS_COUNT_ENV) if name in given}
+        if not settings:
+            return self._env
+        return {**self._env, **settings, SETTINGS_ENV: f"{settings.get(SETTINGS_ENV, '')} {_SETTINGS}".lstrip()}
 
     def signer(self, author_date: str | None) -> Completed:
         """The author that git names for a signed Ledger act, at `author_date`, its command's."""
@@ -1206,14 +1211,12 @@ class Git:
             from . import objectview  # the engine's alone: a CLI process, which reads no object, does not load it
 
             if self._apart is not None:
-                return list(args), objectview.fetch_environment(self._env, self._apart), self._apart
+                return list(args), objectview.fetch_environment(self._with_settings(), self._apart), self._apart
             view = self.view()
             return list(args), objectview.environment(self._env, view, self._objects()), view.path
         subcommand = _subcommand(args)
         after = args.index(subcommand) + 1
-        env = self._env
-        if subcommand in REPOSITORY_SUBCOMMANDS and (settings := self._settings()):
-            env = {**env, **settings, SETTINGS_ENV: f"{settings.get(SETTINGS_ENV, '')} {_SETTINGS}".lstrip()}
+        env = self._with_settings() if subcommand in REPOSITORY_SUBCOMMANDS else self._env
         return [*self.options, *args[:after], *CLONE_ARGUMENTS.get(subcommand, ()), *args[after:]], env, None
 
     @staticmethod

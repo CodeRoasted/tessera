@@ -79,7 +79,8 @@ class Environments:
         identity = digest(variables, worktree)
         with self._lock:
             found = self._kept.get(identity)
-            environment = found.service.git.environment if found is not None else Environment(identity, worktree)
+            environment = found.service.git.environment if found is not None else \
+                Environment(identity, worktree, str(self._git_dir))
         return Caller(environment, variables, author_date)
 
     def _own(self, named: str) -> bool:

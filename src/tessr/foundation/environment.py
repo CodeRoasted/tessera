@@ -42,9 +42,11 @@ class Environment:
     """One command's environment. Its variables are held while a request of it is at work (`held`) and dropped with the
     last one; `kept`, what the engine remembers for it, stays."""
 
-    def __init__(self, identity: bytes, worktree: str):
+    def __init__(self, identity: bytes, worktree: str, git_dir: str | None = None):
         self.identity = identity
         self.worktree = worktree
+        self.git_dir = git_dir
+        """The git directory of the engine that serves the command; None in a process that serves none."""
         self.kept: dict[Any, Any] = {}
         self._variables: dict[str, str] | None = None
         self._uses = 0
@@ -207,12 +209,20 @@ def system_temporary_folder() -> str:
 
 
 def sent(own: Mapping[str, str], worktree: str, git_dir: str) -> dict[str, Any]:
-    """The two fields a request brings (UGD-21.4.3): the variables `own` of this process and its working tree. Where the caller
-    sets `GIT_DIR` or `GIT_WORK_TREE`, both name the folders that git found."""
+    """The two fields a request brings (UGD-21.4.3): the variables `own` of this process and its working tree. `GIT_DIR` and
+    `GIT_WORK_TREE` name the folders that git found, each only where the caller sets it: a repair line names what the
+    caller's shell holds (ADR-29.2.5)."""
     variables = {name: value for name, value in own.items() if name not in LEFT_OUT}
-    if "GIT_DIR" in variables or "GIT_WORK_TREE" in variables:
-        variables.update(GIT_DIR=git_dir, GIT_WORK_TREE=worktree)
+    found = {"GIT_DIR": git_dir, "GIT_WORK_TREE": worktree}
+    variables.update({name: folder for name, folder in found.items() if name in variables})
     return {"environment": variables, "worktree": worktree}
+
+
+def tied(variables: Mapping[str, str], worktree: str, git_dir: str) -> dict[str, str]:
+    """`variables` for a git or an engine: both of `GIT_DIR` and `GIT_WORK_TREE` where one is set, since a git that starts in
+    the folder of the second alone finds no git directory (ADR-3.2.2)."""
+    both = {"GIT_DIR": git_dir, "GIT_WORK_TREE": worktree}
+    return {**variables, **both} if any(name in variables for name in both) else dict(variables)
 
 
 def in_utf8() -> None:

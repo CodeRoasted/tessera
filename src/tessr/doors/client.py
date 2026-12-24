@@ -878,8 +878,7 @@ class Client:
             log = _appending(self.runtime.log_path)
         env = {key: value for key, value in os.environ.items() if key not in (INDEX_FILE_ENV, environments.AUTHOR_DATE)}
         if self.kb is None:
-            env.update(environments.sent(os.environ, os.path.abspath(self.worktree), self.runtime.git_dir)["environment"])
-            env.pop(environments.AUTHOR_DATE, None)
+            env = environments.tied(env, os.path.abspath(self.worktree), self.runtime.git_dir)
         argv = [_engine_interpreter(env), *ENGINE_FLAGS, "-m", "tessr.engine.engine",
                 "--repo" if self.kb is None else "--kb", str(self.worktree), *(["--session"] if session else [])]
         ready: tuple[int, int] | None = None

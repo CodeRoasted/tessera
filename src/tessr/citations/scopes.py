@@ -57,6 +57,8 @@ UNREAD = ".unread"
 configuration states, which the build that fetched it did not read; deleted by the next fetch that brings a readable
 tip. It holds only while this build does not read that schema (`last_unread`); after that it is a reason to fetch
 (`outlived`)."""
+UNREAD_RECORD = re.compile(rb"([0-9a-f]{40}|[0-9a-f]{64}) (-?[0-9]{1,4300})\n")
+"""The one form of a record `UNREAD`: the id of the tip and the schema it states."""
 RETRY_SECONDS = 600
 """How long after a failed fetch of a scope the lazy fetch attempts none (ADR-33.2.3): ten minutes. `tessr system fetch`
 and `tessr sync` always try."""
@@ -608,12 +610,14 @@ def outlived(git: Git, scope: str) -> bool:
 
 
 def _unread_record(git: Git, scope: str) -> Unread | None:
-    """The record `UNREAD` of `scope` as it was written; None when there is none, or none this build can parse."""
+    """The record `UNREAD` of `scope` as it was written; None when there is none, or a file in any other form. An answer
+    shows what it holds, so for root it is read as any file of the clone, never as one whose text stays inside."""
     try:
-        tip, schema = read_bytes(beside(git, scope, UNREAD), anew=True).decode("utf-8").split()
-        return Unread(tip, int(schema))
-    except (FileNotFoundError, ValueError):
+        data = read_bytes(beside(git, scope, UNREAD))
+    except FileNotFoundError:
         return None
+    record = UNREAD_RECORD.fullmatch(data)
+    return None if record is None else Unread(record[1].decode("ascii"), int(record[2]))
 
 
 def fetch_all(git: Git, declared: dict[str, str], lazy: bool = False, pulse: Pulse | None = None) -> list[Fetch]:

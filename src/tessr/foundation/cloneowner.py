@@ -213,7 +213,7 @@ def found(cwd: Path) -> tuple[Path, Path] | None:
     if placed and not _tied(cwd, tree, near, variables):
         raise fail(UNREACHABLE, str(tree), "GIT_DIR or GIT_WORK_TREE ties a working tree to another git directory than the "
                    "one that git finds from it", "the git directory of the working tree", "another one, or none",
-                   "unset GIT_DIR and GIT_WORK_TREE, and run it in the clone's working tree")
+                   "run it in the clone's working tree, with GIT_DIR and GIT_WORK_TREE unset")
     done = Git(tree, finding=True).run("rev-parse", "--show-toplevel", "--absolute-git-dir")
     lines = os.fsdecode(done.stdout).splitlines() if done.returncode == 0 else []
     if len(lines) != 2:
