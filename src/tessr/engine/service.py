@@ -3868,11 +3868,9 @@ class Service:
         foreign: list[str] = []
         lost: list[dict[str, Any]] = []
         crlf: list[str] = []
-        paths = [(hook, self._hook_path(hook)) for hook in HOOKS]
-        ownfiles.allow(self.worktree, REGISTRIES_FILE)
-        for _, path in paths:
-            ownfiles.allow(self.worktree, *ownfiles.below(self.worktree, self.git.git_dir(), path))
-        for hook, path in paths:
+        self._allow_hooks()
+        for hook in HOOKS:
+            path = self._hook_path(hook)
             before = ownfiles.configured(self.worktree, self.git.git_dir(), path)
             shown = path.relative_to(self.worktree).as_posix() if path.is_relative_to(self.worktree) else path.as_posix()
             if before is not None and not before.startswith(_hook_marker(hook)):
@@ -3896,6 +3894,12 @@ class Service:
                 **({"lost": lost} if lost else {}), **({"crlf": crlf} if crlf else {}),
                 **({"fetch": fetch} if fetch is not None else {}),
                 **({"next": FETCH_NEXT} if unfetched and not plan else {})}
+
+    def _allow_hooks(self) -> None:
+        """What `hooks_install` refuses, for it and for each act that writes a file before it."""
+        ownfiles.allow(self.worktree, REGISTRIES_FILE)
+        for hook in HOOKS:
+            ownfiles.allow(self.worktree, *ownfiles.below(self.worktree, self.git.git_dir(), self._hook_path(hook)))
 
     def _fetch_lines(self, plan: bool) -> tuple[dict[str, Any] | None, bool]:
         """`tessr setup hooks`' lines of Tessera's in git's own fetch configuration (ADR-2.2): the clone left holding
@@ -3981,6 +3985,8 @@ class Service:
             tree.rewritable(list(edits))
             touched, _, _, diff = _planned(lambda path: (self.worktree / path).read_bytes(), edits)
         else:
+            if lines:
+                self._allow_moves()
             touched, diff = self._write_rewrites(tree, edits)
             if lines:
                 touched += [movesfile.MOVES_FILE, *self._append_moves(lines)]
@@ -5545,6 +5551,7 @@ class Service:
             return {"plan": True, "registry": registry.key, "path": target, "names": [item.to_json() for item in previews],
                     "configuration": checking.selected_configuration(self.git, state, reading.form)}
         if request.provisional:
+            self._allow_moves()
             try:
                 self._write_declaring_row(registry, target, naming_rows.row_bytes(
                     registry, header[0], request.title, list(request.aliases)), "; no name was bound")
@@ -6176,8 +6183,11 @@ class Service:
         `draft<TAB><Provisional id><TAB><file>#<key>`, a drafted adoption (ADR-34.2.9), which sync adopts in its turn,
         recording the id in the Ledger's `map`. The tree is the draft's whole state; the clone records only its
         sequence of `k`."""
+        text_keyed = reg.is_file and reg.rows.on == rowform.TABLE and reg.rows.key == rowform.TEXT_KEY
+        if text_keyed:
+            self._allow_moves()
         entry_id = f"{reg.prefix}-draft-{self.runtime.clone_id()[:6]}-{self.runtime.next_provisional()}"
-        if reg.is_file and reg.rows.on == rowform.TABLE and reg.rows.key == rowform.TEXT_KEY:
+        if text_keyed:
             key = self._write_file_row(reg, self._file_bytes(reg), "", title, "")
             member = f"{reg.path}{rowform.LOCATOR_MARK}{key}"
             self._append_moves([movesfile.named_draft_line(entry_id, member)])
@@ -6213,10 +6223,21 @@ class Service:
         file when this call created it, else none."""
         data = ownfiles.held(self.worktree, movesfile.MOVES_FILE)
         after = movesfile.appended(data, lines)
-        if after != data:
-            ownfiles.write(self.worktree, movesfile.MOVES_FILE, after, mode=None)
-            if data is None and ownfiles.create(self.worktree, movesfile.ATTRIBUTES_FILE, movesfile.ATTRIBUTES):
-                return [movesfile.ATTRIBUTES_FILE]
+        return self._write_moves(data, after) if after != data else []
+
+    def _allow_moves(self) -> None:
+        """Refuse an act that will write the moves file before it writes anything: for that file, and for the attributes
+        file that is created with it."""
+        if not ownfiles.is_file(self.worktree, movesfile.MOVES_FILE):
+            ownfiles.allow(self.worktree, movesfile.ATTRIBUTES_FILE)
+
+    def _write_moves(self, data: bytes | None, after: bytes) -> list[str]:
+        """The moves file that held `data` left holding `after`, `.tessera/.gitattributes` created with it (`_append_moves`),
+        both refused before either is written. Answers the attributes file when this call created it, else none."""
+        self._allow_moves()
+        ownfiles.write(self.worktree, movesfile.MOVES_FILE, after, mode=None)
+        if data is None and ownfiles.create(self.worktree, movesfile.ATTRIBUTES_FILE, movesfile.ATTRIBUTES):
+            return [movesfile.ATTRIBUTES_FILE]
         return []
 
     def _act_heads(self, state: DesiredState, refs: dict[str, str]) -> dict[str, ledger.LedgerHead | None]:
@@ -6480,6 +6501,8 @@ class Service:
         tree, heads, layout = self._act_layout(state, refs)
         relinks, landing = self._branch_lines(
             state, heads if refs is fetched else self._granting_heads(state, fetched, tree), tree, layout)
+        if relinks or landing:
+            self._allow_moves()
         if state.names is not None and self._planned_names(state, self.allocator(state).local_view()):
             # What a name or a grant after it is refused for is found before the first of them is pushed.
             self._signer()
@@ -8011,10 +8034,7 @@ class Service:
         after = movesfile.drafting_head(data)
         if after == (data or b""):
             return {"written": [], "drafting": True, "already": True, "next": self._start_next()}
-        ownfiles.write(self.worktree, movesfile.MOVES_FILE, after, mode=None)
-        written = [movesfile.MOVES_FILE]
-        if data is None and ownfiles.create(self.worktree, movesfile.ATTRIBUTES_FILE, movesfile.ATTRIBUTES):
-            written.append(movesfile.ATTRIBUTES_FILE)
+        written = [movesfile.MOVES_FILE, *self._write_moves(data, after)]
         return {"written": written, "drafting": True, "already": False, "next": self._start_next()}
 
     def _start_next(self) -> str | None:
@@ -8155,7 +8175,12 @@ class Service:
             return True
         except TesseraError:
             return False
-        return self.git.read_paths([f"{commit}:{REGISTRIES_FILE}"])[f"{commit}:{REGISTRIES_FILE}"] is None
+        return self._unconfigured(commit)
+
+    def _unconfigured(self, commit: str | None) -> bool:
+        """Whether `commit`, None for no commit yet, holds no configuration."""
+        label = f"{commit}:{REGISTRIES_FILE}"
+        return commit is None or self.git.read_paths([label])[label] is None
 
     def _unjudged(self, index_file: str | None) -> bool:
         """Whether a commit gives the hook nothing to judge (ADR-8.2): the staged tree, the index `index_file` names,
@@ -8815,10 +8840,12 @@ class Service:
                                  guard)
         author = self._signer()
         if not now:
-            if binding and self._drafting() is None:
-                self._bind_successor(state, registry, number, by, previews[1:], coordinate, author, heads)
             acts = [(movesfile.RETIRE_NAME, name, by or "", "")] if retiring else []
             acts += [(movesfile.RELEASE_NAME, name, "", "")] if release else []
+            if acts:
+                self._allow_moves()
+            if binding and self._drafting() is None:
+                self._bind_successor(state, registry, number, by, previews[1:], coordinate, author, heads)
             return {**result, "drafted": self._draft_acts(state, self.allocator(state).local_view(), acts),
                     **({"next": row_next} if row_next is not None else {})}
 
@@ -9321,6 +9348,8 @@ class Service:
                                    MIGRATE_DIRTY.format(key=operand(key)), plan_only)
         diff = "".join(migration.unified(path, before[path], after[path]) for path in touched)
         if not plan_only:
+            if moves:
+                self._allow_moves()
             for path in touched:
                 full = self.worktree / path
                 write_atomic(full, after[path], mode=stat.S_IMODE(full.stat().st_mode))
@@ -9729,10 +9758,15 @@ class Service:
         and their refusal, `notice`, whose `next` is the chain's where it has none."""
         from ..registries import agents
 
+        def converged() -> dict[str, Any]:
+            if not plan:
+                self._allow_hooks()
+            return self.converge(plan, [], "tessr init", asks, answered, waits=True)
+
         steps: list[dict[str, Any]] = []
         chain: tuple[tuple[str, Callable[[], dict[str, Any]]], ...] = (
             ("draft", lambda: self._draft(preset, plan, defaults, answers)), ("validate", self._validate_landed),
-            ("converge", lambda: self.converge(plan, [], "tessr init", asks, answered, waits=True)),
+            ("converge", converged),
             ("hooks", lambda: self.hooks_install(plan)))
         for step, run in chain:
             try:
@@ -9848,6 +9882,8 @@ class Service:
             if tomllib.loads(text).get("registries"):
                 self._worktree_state(text)
             return {"drafted": False, "plan": True, **told, "questions": questions, "draft": text, "next": None}
+        if self._unconfigured(self.git.resolve(source_ref(decided.branch, decided.remote))):
+            self._allow_hooks()
         ownfiles.write(self.worktree, REGISTRIES_FILE, text.encode("utf-8"))
         validate_worktree(self.git)
         landing = landing_next(decided.remote, decided.branch, decided.checked_out, self._tessera_to_commit(),
@@ -11107,6 +11143,7 @@ class Service:
             if present:
                 self._write_configuration(detect.with_ending(text, ending))
             else:
+                self._allow_hooks()
                 ownfiles.write(self.worktree, REGISTRIES_FILE, text.encode("utf-8"))
         hooks = self.hooks_install() if not (plan_only or present) else None
         renamed = any(report.get("renames") for report in reports)
