@@ -17,11 +17,11 @@ without it a shim stands in. The search is no part of the test suite.
 
 `--plant` proves that each assertion can fail. The option after each name keeps the proof short:
 
-    1 --plant twice                                2 --plant lost-line --seed 9 --only mint_draft,sync,shift_fix,cite
+    1 --plant twice --seed 7                       2 --plant lost-line --seed 9 --only mint_draft,sync,shift_fix,cite
     3 --plant silent-citation --seed 8 --faults 0 --only section_insert=20,commit=20,cite=20,check=15,land
     4 --plant stuck --seed 8 --faults 0.7 --only mint=10,sync,check,commit,cite,adopt
     5 --plant warm --seed 8 --length 4 6 --faults 0 --only compare=6,section_insert=10,cite=10
-    6 --plant crash
+    6 --plant crash --seed 7
 
 A seed names one case only while the generator stands: a change to `team_steps.py` draws other cases. The replays above
 are for the commit that printed them."""
