@@ -14,7 +14,6 @@ import stat
 import subprocess
 import sys
 import time
-from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, BinaryIO, Callable
@@ -23,8 +22,8 @@ from .. import API_VERSION, product_version, quantity
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.lock import held
-from ..foundation.runtime import (BINARY, CLONE_ID_FILE, Runtime, leads_to_file, lock_holder_step, log_holder_step,
-                                  no_room, no_room_refusal, remove, said, unwritten, write_whole)
+from ..foundation.runtime import (CLONE_ID_FILE, Runtime, leads_to_file, lock_holder_step, log_holder_step,
+                                  nameless, no_room, no_room_refusal, remove, said, unwritten, write_whole)
 from ..foundation.settings import engine_settings
 from ..kb import kbfolder as folders
 from ..foundation.wire import (BUILD_HEADER, CLONE_HEADER, GIT_DIR_HEADER, KEY_BYTES, NAMED_CLONES, NONCE_BYTES,
@@ -643,11 +642,12 @@ class Client:
     def _room(self) -> None:
         """The clone's folder of the engine's files takes `ROOM_BYTES`, or the start is refused at once (`_unwritable`):
         an engine a full disk stops cannot say so in its log. The bytes are written beside `engine.json`, to a file that
-        has lost its name before it holds any (`_nameless`), so a process killed here leaves none of them. A limit on one file's size (`EFBIG`)
-        says nothing of the disk's room, and an engine's `engine.json` is far shorter: it refuses no start."""
+        has lost its name before it holds any (`nameless`), so a process killed here leaves none of them. A limit on one
+        file's size (`EFBIG`) says nothing of the disk's room, and an engine's `engine.json` is far shorter: it refuses
+        no start."""
         path = self.runtime.endpoint_path
         try:
-            write_whole(path, bytes(ROOM_BYTES), _nameless, sync=False, place=lambda written, _: remove(written))
+            write_whole(path, bytes(ROOM_BYTES), nameless, sync=False, place=lambda written, _: remove(written))
         except OSError as refused:
             if refused.errno == errno.EFBIG:
                 return
@@ -1205,17 +1205,6 @@ ENGINE_FLAGS = ("-P",)
 """The interpreter's options of every engine start: `-P` leaves the current directory, the clone's root, off
 `sys.path`, where `-m` would put it first, so a `tessr` package a clone holds is never imported in the installed
 one's place. `-I` would also drop the user's site directory, where `pip install --user` puts Tessera."""
-
-
-def _nameless(path: Path) -> int:
-    """A new file at `path` opened for writing, which the OS frees once this process ends, however it ends: its name is
-    deleted at once on POSIX, and by Windows with its last handle (`O_TEMPORARY`). A name that cannot be deleted while
-    the file is open is left to the caller."""
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY | getattr(os, "O_TEMPORARY", 0), 0o600)
-    if os.name != "nt":
-        with suppress(OSError):
-            os.unlink(path)
-    return fd
 
 
 def _appending(path: Path) -> BinaryIO:
