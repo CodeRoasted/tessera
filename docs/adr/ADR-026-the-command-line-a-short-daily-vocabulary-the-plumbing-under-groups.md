@@ -275,7 +275,8 @@ may filter on and what each filter leaves, with no text.
   names what is left to adopt.**
   - **One order before the first landing.** While the Default branch, as last fetched, holds no configuration, the
     `next:` of `tessr setup declare` is the row of the table above for the branch checked out, with the `git add`
-    operands of section 2.21: `.tessera/registries.toml`, then each declared folder that holds an untracked document.
+    operands of section 2.21: `.tessera/registries.toml`, then each declared folder that holds an untracked document,
+    documents with no number landed first (section 2.19).
     On `main` with a remote it is `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" &&
     git push origin main && tessr init`. It names no adoption. The declaration, the commit hook's `notice[config]`,
     the draft and every refusal then end on one command.
@@ -1563,14 +1564,26 @@ a file.
   |---|---|
   | on the default branch, with a remote | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push <remote> <branch> && tessr setup converge && tessr adopt <path>… --plan` |
   | on the default branch, in Local mode | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && tessr setup converge && tessr adopt <path>… --plan` |
-  | on another branch or a detached `HEAD`, with a remote | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries"; then land that commit on <branch> (merge or pull request), and adopt its documents: tessr setup converge && tessr adopt <path>… --plan` |
+  | on another branch or a detached `HEAD`, with a remote | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries"; then land that commit on <branch> (merge or pull request), and adopt its documents: git fetch <remote> && tessr setup converge && tessr adopt <path>… --plan` |
   | on another branch or a detached `HEAD`, in Local mode | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries"; then land that commit on <branch> (merge or cherry-pick), and adopt its documents: tessr setup converge && tessr adopt <path>… --plan` |
 
   `<path>…` is the storage path of each Registry the working tree declares and the default branch, as last fetched,
   does not, in key order. Committed but not landed, the line is the landing, then the adoption. When the proposal
   prints a `rename:` line, the `next:` starts `run each rename: line above, then `. `tessr setup converge` asks for the
   word that starts the Ledger (ADR-2.2) and adopts the numbered files under the numbers they state, then `tessr adopt`
-  plans the others (UG-2.1).
+  plans the others (UG-2.1). `git fetch` comes first off the default branch: a pull request merged on the remote is not
+  in the clone, and `tessr setup converge` would find nothing to converge.
+  - **Documents with no number land before the declaration.** The commit hook refuses a commit that declares a Registry
+    and brings it an unnumbered document (AC-135). So when a declared folder holds an unnumbered document that the
+    default branch, as last fetched, does not hold, the line lands the folder first. On the default branch it starts
+    `git add <folder>… && git commit -m "Add the documents" && git push <remote> <branch> && `, then the row above,
+    whose `git add` no longer names that folder. On another branch, the declaration waits: `git add <folder>… && git commit -m
+    "Add the documents"; then land that commit on <branch> (merge or pull request), and run it again: git fetch <remote>
+    && tessr setup declare <path>`, whose refusal, `E-DECLARE-KNOWN`, gives the row above. In Local mode there is no
+    push and no fetch. Once the documents are committed, the line starts at their landing. The first landing's lines
+    (section 2.12) start the same way. A branch with no commit keeps its one commit (ADR-8.2). **Rejected:** the
+    configuration committed alone and the documents left untracked. The adoption then publishes `NOTE-1` for a file no
+    other clone holds, what section 2.21 closed.
   Both shapes on the default branch were run pasted whole after the write this section describes, made by hand and
   by `tessr setup detect specs`: each ended with `adopted SPEC-1` and `adopted SPEC-2`, and `tessr check` then
   printed `✓ 0 findings`.
@@ -1837,7 +1850,8 @@ marked decided, not built.
     installed, the line is section 2.19's, unchanged. The other rows of section 2.19's table gain the same tail.
     - *Amended* (built on 2026-11-24; AC-299): **the commit a declaration names holds the documents it adopts.**
       Its `git add` names, after `.tessera/registries.toml`, each declared folder that holds an untracked document,
-      as the draft's does before a first commit (above), whatever the history: `git add .tessera/registries.toml
+      as the draft's does before a first commit (above), whatever the history, one with an unnumbered document landing
+      first where a commit exists (section 2.19): `git add .tessera/registries.toml
       notes && git commit -m "Declare Tessera registries" && … && tessr adopt notes`. **What breaks if this is
       wrong:** the adoption at the end of the line numbers an untracked document, `NOTE-1`, and publishes that
       number, while the commit before it holds the configuration alone: every other clone holds `NOTE-1` with no
@@ -3152,7 +3166,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     | | Code, and where its text is written | Before | Ruled |
     |---|---|---|---|
     | 1 | `notice[view]` of `status`, `claim_next` in engine/service.py, its command from `claim` in citations/resolution.py | `fetch the ledgers: tessr system fetch; if this notice stays, claim the number: git merge --ff-only origin/main && tessr adopt docs/decisions` | `fetch the ledgers: tessr system fetch; if this notice stays, claim the number: git merge --ff-only origin/main && tessr adopt docs/decisions --plan`; with no merge, the same, from `tessr adopt` |
-    | 2 | a declaration's `next`, `_declared_next` and the global declaration in engine/service.py, through `_landing_then` and `INIT_TAIL` | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr adopt docs/adr && tessr init` | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr setup converge && tessr adopt docs/adr --plan; then, once adopted: tessr init`; with no `INIT_TAIL`, the line ends on the plan; after detection's renames, `run each rename: line above; then: ` before it, as built; on another branch, `…; then land that commit on main (merge or pull request), and adopt its documents: tessr setup converge && tessr adopt docs/adr --plan`, and the same last clause |
+    | 2 | a declaration's `next`, `_declared_next` and the global declaration in engine/service.py, through `_landing_then` and `INIT_TAIL` | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr adopt docs/adr && tessr init` | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr setup converge && tessr adopt docs/adr --plan; then, once adopted: tessr init`; with no `INIT_TAIL`, the line ends on the plan; after detection's renames, `run each rename: line above; then: ` before it, as built; on another branch, `…; then land that commit on main (merge or pull request), and adopt its documents: git fetch origin && tessr setup converge && tessr adopt docs/adr --plan`, and the same last clause |
     | 3 | `E-MINT-EXISTS`, engine/service.py's mint | `move the file away, or adopt it: tessr adopt docs/notes/plan.md` | `move the file away, or adopt it: tessr adopt docs/notes/plan.md --plan`; it stays in the list of texts not reduced |
     | 4 | `E-ADOPT-KNOWN`, a retired Entry's file, registries/adoption.py | `the file is SPEC-2, retired: to give the document a new number, rename it and adopt it under its new name: git mv <file> <new name> && tessr adopt <new name>; then land the move, and name its successor: tessr retire SPEC-2 --by <its new id>` | the same, `tessr adopt <new name> --plan`; with a successor recorded, `rename it, adopt it under its new name and land the move: git mv <file> <new name> && tessr adopt <new name> --plan` |
     | 5 | `E-ADOPT-KNOWN`, the file at its Entry's recorded path, registries/adoption.py | `nothing to adopt: the file is SPEC-1 at its recorded path; if it is another document, git mv it to a name of its own and adopt it there` | `nothing to adopt: the file is SPEC-1 at its recorded path; if it is another document, rename it and adopt it there: git mv <file> <new name> && tessr adopt <new name> --plan`, `mv` for a file the git index does not hold |
