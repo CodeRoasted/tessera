@@ -21,7 +21,7 @@ TABLE = re.compile(r"^\[registries\.([a-z]+)\]", re.M)
 WEIGHTS = {
     # documents
     "write": 9, "section_add": 8, "section_insert": 9, "section_remove": 3, "section_swap": 4, "section_rename": 7,
-    "section_body": 5, "section_rewrite": 3, "item_add": 3, "item_shift": 4, "cite": 14, "cite_move": 3, "cite_drop": 1,
+    "section_body": 5, "section_rewrite": 3, "item_add": 3, "item_shift": 4, "cite": 14, "cite_move": 3, "cite_drop": 1, "twins": 3,
     "loose_file": 3, "file_move": 5, "file_move_edit": 3, "file_delete": 2,
     # git
     "commit": 14, "commit_part": 3, "amend": 3, "branch": 7, "switch": 6, "merge_main": 6, "merge_branch": 4,
@@ -317,6 +317,7 @@ class Team:
             self.oracle.retired.add(ident)
         for ident in re.findall(rf"^recorded restore\t({IDENT})", ran.out, re.M):
             self.oracle.retired.discard(ident)
+            self.oracle.returned.add(ident)
         if words[1:2] == ["retire"] and "--now" in words and ran.rc == 0 and "--plan" not in words:
             self.oracle.retired |= set(re.findall(rf"^({IDENT})\tretired", ran.out, re.M))
 
@@ -532,6 +533,21 @@ class Team:
             mark = "# " if where.endswith(".py") else ""
             self.save(c, where, self.read(c, where) + "".join(f"{mark}{line}\n" for line in lines))
 
+    def do_twins(self, c, r):
+        """Citing lines that differ by the number alone, a block of 2 or 3, in a file of their own."""
+        found = {}
+        for token, (_, _, held) in self.tree(c).docs.items():
+            ident = self.oracle.ids.get(token, "")
+            places = [(ident + rest, marker) for rest, marker in held.items() if marker and marker[0] == "s"]
+            if ident.startswith("SPC") and ident not in self.oracle.freed and len(places) > 1:
+                found[ident] = places
+        if found:
+            places = found[r.choice(sorted(found))]
+            chosen = sorted(r.sample(range(len(places)), min(len(places), r.choice([2, 2, 3]))))
+            head = " ".join(f"{self.fresh('c')}={places[at][1]}" for at in chosen)
+            block = "\n".join([f"twins {head}:", *(f"It is as {places[at][0]} says." for at in chosen)])
+            self.save(c, f"notes/{self.fresh('w')}.md", block + "\n")
+
     def cite_lines(self, c: str) -> list[tuple[str, str]]:
         return [(path, line) for path, text in self.tree(c).files.items() for line in text.split("\n")
                 if CITES.search(line)]
@@ -577,6 +593,9 @@ class Team:
         if self.conflicted(c):
             self.settle(c, r)
         self.git(c, "add", "-A")
+        if r.random() < 0.2 and not self.merging(c) and self.ask(c, "diff", "--cached", "--name-only"):
+            self.commit_judged(c)
+            return
         done = self.git(c, "commit", "-qm", f"Work {self.serial['w']}")
         if done and self.ask(c, "status", "--porcelain"):
             self.done["commits a hook refused"] += 1
@@ -857,7 +876,6 @@ class Team:
 
     def do_retire(self, c, r, *more: str):
         if ident := self.known(c, r):
-            self.oracle.ending.add(ident)
             ran = self.run(c, "retire", ident, "--force", "--reason", "No longer true", *more)
             if ran.rc == 0 and r.random() < 0.3:
                 for doc in self.docs(c):
@@ -870,7 +888,6 @@ class Team:
     def do_supersede(self, c, r):
         old, new = self.known(c, r, landed=True), self.known(c, r, landed=True)
         if old and new and old != new:
-            self.oracle.ending.add(old)
             self.run(c, "retire", old, "--by", new, "--reason", "Replaced", *(["--now"] if r.random() < 0.4 else []))
 
     def do_restore(self, c, r):
@@ -889,7 +906,7 @@ class Team:
     def do_restore_now(self, c, r):
         if ident := self.known(c, r, retired=True):
             self.oracle.retired.discard(ident)
-            self.oracle.ending.add(ident)
+            self.oracle.returned.add(ident)
             self.button(c, "ledger", "restore", ident, "--now", key=ident.split("-")[0].lower())
 
     def do_relink(self, c, r):
@@ -1067,7 +1084,6 @@ class Team:
             return
         for token, ident in sorted(self.oracle.ids.items()):
             if ident.startswith("TMP-") and ident not in self.oracle.retired | self.oracle.freed:
-                self.oracle.ending.add(ident)
                 fault, self.fault = self.fault, None
                 self.run(c, "retire", ident, "--force", "--now", "--reason", "The registry ends")
                 self.fault = fault
@@ -1136,7 +1152,7 @@ class Team:
                   and "-draft-" not in ident and int(ident.split("-")[1]) in held[1]}
         self.oracle.given.update({ident: token for ident, token in before.items() if ident in landed})
         self.oracle.freed |= set(before) - landed
-        self.oracle.ending |= self.oracle.retired
+        self.oracle.returned |= self.oracle.retired  # a reinstall rebuilds no retirement (UG-18.6)
         self.oracle.retired.clear()
         self.oracle.purged = True
 
@@ -1164,6 +1180,41 @@ class Team:
             self.oracle.rewritten(name, before[name].files, after[name].files, ran)
         self.done["races in one clone" if c == other else "races of two clones"] += 1
 
+    def found(self, c: str, *words: str) -> tuple[int, set[tuple[str, str]]] | None:
+        """(exit, the (code, place) of each error) of one `check --json`; None when it could not judge."""
+        ran = self.world.t(c, "check", "--json", *words)
+        self.oracle.sound(ran)
+        if ran.rc not in (0, 1) or not ran.out.startswith("{"):
+            return None
+        return ran.rc, {(finding["code"], finding["location"]) for finding in json.loads(ran.out).get("errors", [])}
+
+    def commit_judged(self, c: str) -> None:
+        """The staged tree judged, judged by `--changed`, then committed as it stands and judged as that commit."""
+        changed = set(self.ask(c, "diff", "--cached", "--name-only", "--no-renames").splitlines())
+        moved = re.findall(r"^relink\t(\S+)", self.ask(c, "show", f":{MOVES}"), re.M)
+        was = re.findall(r"^relink\t(\S+)", self.ask(c, "show", f"HEAD:{MOVES}"), re.M)
+        staged, part = self.found(c, "--tree", "staged"), self.found(c, "--tree", "staged", "--changed")
+        self.git(c, "commit", "-qm", f"Work {self.serial['w']}", "--no-verify")
+        landed = self.found(c, "--tree", "HEAD")
+        if None in (staged, part, landed):
+            return
+        self.oracle.counts["staged trees judged again once committed"] += 1
+        if more := part[1] - staged[1]:
+            raise Broken(5, "changed-adds", f"--changed finds {sorted(more)[:4]}, which the full check does not")
+        if less := {one for one in staged[1] - part[1] if one[1].split(":")[0] in changed}:
+            raise Broken(5, "changed-misses", f"--changed leaves out {sorted(less)[:4]}, in files that are staged")
+        if staged[0] and not part[0]:
+            self.oracle.limits["known: D1 to D6 of kleio/search-main, --changed passes what check refuses"] += 1
+        drafts = {place for code, place in landed[1] if code == "E-CITE-PROVISIONAL"}  # admitted until the commit
+        one, two = ({(code, place) for code, place in held if place not in drafts and code != "E-MOVES-DRAFTING"}
+                    for held in (staged[1], landed[1]))
+        if one != two:
+            if set(moved) - set(was):
+                self.oracle.limits["known: defect 7 of EPIC.md, a relink not committed hides a broken citation"] += 1
+                return
+            raise Broken(5, "commit-differs", f"only staged: {sorted(one - two)[:4]}; only committed: "
+                                              f"{sorted(two - one)[:4]}")
+
     # -- assertion 5 ------------------------------------------------------------------------------------------------
     def verdict(self, c: str, tree: str) -> tuple:
         ran = self.world.t(c, "check", "--json", *([] if tree == "worktree" else ["--tree", tree]))
@@ -1177,6 +1228,8 @@ class Team:
 
     def do_compare(self, c, r):
         """One tree, one verdict: in every clone, in a clone made now, and in a copy whose engine starts cold."""
+        if r.random() < 0.6 and not self.conflicted(c):
+            self.do_section_insert(c, r)  # a tree with a finding is one two engines can disagree on
         world, fresh = self.world, "fresh"
         world.git(world.root, "clone", "-q", str(world.remote), fresh)
         judged = [*world.names, fresh]
@@ -1194,15 +1247,17 @@ class Team:
                 self.oracle.counts["trees judged by every clone"] += 1
                 if len(set(said.values())) > 1:
                     raise Broken(5, "clones-differ", f"{tip[:12]}: " + differing(said))
+            warm = {tree: self.verdict(c, tree) for tree in ("worktree", "staged")}  # its engine has answered above
             world.stop_engine(c)
             cold = world.root / "cold"
-            if world.names and not self.path(c, ".git/index.lock").exists():
+            if not self.path(c, ".git/index.lock").exists():
                 shutil.copytree(world.root / c, cold, symlinks=True)
                 shutil.rmtree(cold / ".git/tessera/index", ignore_errors=True)
                 for name in ("engine.json", "engine.lock"):
                     (cold / ".git/tessera" / name).unlink(missing_ok=True)
-                for tree in ("worktree", "staged"):
-                    said = {c: self.verdict(c, tree), "cold": self.verdict("cold", tree)}
+                for tree, answer in warm.items():
+                    world.stop_engine("cold")
+                    said = {c: answer, "cold": self.verdict("cold", tree)}
                     self.oracle.counts["trees judged warm and cold"] += 1
                     if len(set(said.values())) > 1:
                         raise Broken(5, "warm-differs", f"{tree}: " + differing(said))
