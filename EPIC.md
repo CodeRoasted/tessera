@@ -13,7 +13,7 @@ Status: running
 |---|---|---|---|
 | 1. Schema upgrade | **a pull request of the owner's side since 2026-12-24 00:30**; nothing more is pushed on its branch | `epic/check--ready-schema-upgrade` | 7c4bf796 |
 | 2. Renamed files | **a pull request of the owner's side since 2026-12-24 01:30 (its clock)**; nothing more is pushed on its branch. Asked for, after the hook: the judge's eight scripts turned into tests, on a branch of their own | `epic/check--ready-renamed-files` | 0edddc3f |
-| 3a. A conflict across a fence; git settings that change a verdict (findings 4, 38) | **accepted by its second judge, the judge's words on the limit taken as written (622848c1), if the whole suite on it ends green** (51480424449) | `epic/check--ready-conflicts` | 622848c1 |
+| 3a. A conflict across a fence; git settings that change a verdict (findings 4, 38) | **ready**: accepted, whole suite green (run 51480424449) | `epic/check--ready-conflicts` | 622848c1 |
 | 3. What else falsifies a citation (1, 3, 6, the waiting line, a prefix changed twice) | contract final after two reviews; two testers (`--falsified-tests`, `--scope-tests`) | `epic/check--falsified` | 062a2115 |
 | 3b. Exchanged names | written upstream; second review at e5998882: 8 of 16 points closed, **four block** (`REVIEW-names-change-hands.md`). For its author; judged apart, after piece 2 | `contract/dated-places-2` | e5998882 |
 | 4. The hook's one verdict | **refused at 3bf29fd2**: nine cases, two inventories (`epic/check--judges`, `judges/hook/verdict/REPORT.md`). Its last round: a fresh designer writes one rule for each of the two roots, a reviewer reads it before any test, then tests, one repair, one more judge; if that judge refuses, it is handed off. Not for dev7; lands after piece 1 | `epic/check--hook-contract` | 99ed9fa9 |
@@ -213,12 +213,35 @@ For the pull request:
 > 9. `registries/adoption.py` and `engine/service.py`, of the epic of the numbers, change by 31 and 40 lines.
 > 10. For the release notes: a padded id after the project's own scope is now reported; `tessr fix` corrects the common case.
 
+### 4. A merge conflict across a code fence, and git settings that changed a verdict
+
+- **Branch and commit:** `epic/check--ready-conflicts` 622848c1, which holds main be154a71. **Before it:** nothing. Trial merges, text only: clean with the nine findings; with the upgrade, the renamed files and `epic/numbers--ready-1a`, one conflict in docs/acceptance-criteria.md, where each adds drafts at the end: keep all, in the order of their provisional ids.
+- **Verdict:** accepted by a second judge who wrote none of it, once the judge's own words on the limit were taken as written (`epic/check--judges`, `judges/falsified-a/second/REPORT.md`). The first had refused b8e8ab3c. Since the code that was judged, e16774d2, docs alone changed.
+- **Tests:** the whole suite on GitHub, run 51480424449: 9807 passed in the six parallel parts, 24 in the slow part, 26 skipped, 2 expected failures, none failed. Of 23 planted faults, 17 are caught; three more ask for a test, three change nothing that was seen (`HANDOFF.md`).
+- **Not proved:** Windows; an http fetch on git 2.34.1; a real gpg.
+- **A stated limit:** in a guide that shows an example of a conflict, a conflict of git's over the fence's opening line can still pass (main too). A rule that closes it is written and tried, and handed off: it is intricate, and refused 8 honest documents of 26,354.
+- **It holds** the drafts AC-draft-7099c5-1 and AC-draft-afeeb4-3, and no ruling. It changes `foundation/gitio.py` and one line of `foundation/errors.py`, which every domain shares.
+
+For the pull request:
+
+> An unresolved merge conflict no longer lands because it opens or closes a code fence, and no setting of the user's git changes what `check` answers.
+> 1. A conflict is text only where one fenced block, or one raw HTML block, holds all of it. Otherwise `check` and the commit hook refuse it, whatever code its sides hold.
+> 2. A guide may show a conflict, or one inside another, in one code block.
+> 3. Where the markers stand in code, the message says how to show them as text.
+> 4. `log.showSignature`, `log.diffMerges`, `i18n.logOutputEncoding` and `i18n.commitEncoding`, however they are set, and git's pathspec modes no longer reach the git processes that Tessera starts.
+> 5. `git -c log.showSignature=true commit` over signed commits, or `git --literal-pathspecs commit`, no longer break the hook, nor the engine for the next command.
+> 6. No argument is added to a git process: the way is the environment. A credential helper given by `git -c` still serves the engine that the command starts.
+> 7. Judged on 64,185 generated merges, and on 37 ways of setting git under 2.43 and 2.34.1: main differs on 25, this build on none.
+> 8. The cost of a check and of a commit is main's.
+> 9. The limit is in the guide: after a merge that stops on a page that shows markers, look for the markers yourself.
+> 10. Left out: a section moved in a file that itself moved, handed off with its code.
+
 ## Next step
 
 **The Founder's order of 2026-12-23, night: start nothing new; finish what is open; hand off the rest; then stop.** As of 2026-12-24 00:29 UTC:
 
 1. Piece 5a: ready since 2026-12-24.
-2. Piece 3a: whole suite and second judge on `epic/check--ready-conflicts` e16774d2; ready.
+2. Piece 3a: ready since 2026-12-24.
 3. Piece 4: its judge closes with two inventories; the designer writes one general rule for each root; the tester ends (`epic/check--hook-tests` 47fb562e holds the first three points); one repair on `epic/check--ready-hook`; one more judge. If that judge refuses, it is handed off.
 4. Then, asked by the owner's side: the eight scripts of the renamed files' judge (`epic/check--judges`, `judges/renamed-files/second/hand7/`) turned into tests, on `epic/check--renamed-more-tests`, from main once the pull request has landed, or from 0edddc3f.
 5. `Status: done`, and the page for the owner.
