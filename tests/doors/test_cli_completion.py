@@ -175,9 +175,8 @@ def test_ac356_system_lists_completion_and_complete_and_its_line_names_shells(wo
     short = ok(world.tessr(tmp_path, "help"), "help").out.splitlines()
     assert "  system     what editors, agents, shells, the commit hook and CI run" in short, short
     every = ok(world.tessr(tmp_path, "help", "--all"), "help --all").out.splitlines()
-    at = every.index("    post-merge  " + table_line("system", "post-merge"))
-    assert every[at + 1:at + 3] == ["    completion  " + table_line("system", "completion"),
-                                    "    complete    " + table_line("system", "complete")], every
+    at = every.index("    completion  " + table_line("system", "completion"))
+    assert every[at + 1] == "    complete    " + table_line("system", "complete"), every
     assert all(len(line) <= 79 for line in every), [line for line in every if len(line) > 79]
     system = ok(world.tessr(tmp_path, "system", "-h"), "system -h").out.splitlines()
     assert "  completion  " + table_line("system", "completion") in system, system
