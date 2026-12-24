@@ -2,8 +2,8 @@
 the hint gave before it was made so.
 
 - **The same answer**: over generated prompts, the hint's answer is byte for byte the frozen matcher's
-  (`support.hint_reference`). Two sources: this repository's own user guide, decision records and lexicon, whose prose
-  the prompts are cut from; and titles over a vocabulary of a few words, where runs repeat, overlap and tie.
+  (`support.hint_reference`). Two sources: a generated set of documents and names, whose prose the prompts are cut
+  from; and titles over a vocabulary of a few words, where runs repeat, overlap and tie.
 - **The cost**, counted and never timed (`support.hint_source.work`): what a longer prompt adds is the same whatever the
   titles, and twice the length adds twice the work whatever the spans in it."""
 
@@ -19,14 +19,9 @@ import pytest
 
 from support import hint_reference
 from support.hint_source import Entry, Work, answered, frozen_titles, source, work
-from support.reads import REPO
 from tessr.engine.imported import Imported
 from tessr.foundation import notes
 
-DOCUMENTS = ("docs/user-guide", "docs/adr")
-LEXICON = ("docs/lexicon.md", "src/tessr/manual/words.md")
-LARGEST_DOCUMENT = 60_000
-"""Bytes above which a decision record is left out: its text adds time, not a shape."""
 ACCENTS = {"a": "\u00e0", "e": "\u00e9", "i": "\u0131", "o": "o\u0308", "s": "\u017f", "f": "\uff46", "c": "\u00e7"}
 """A letter written otherwise: precomposed, dotless, with a combining mark, long, full width."""
 WORDS = ("ledger", "ledgers", "commit", "commits", "of", "the", "entry", "policy")
@@ -41,27 +36,45 @@ def same_answer(graph: Imported, table: hint_reference.Titles, prompt: str) -> d
     return now
 
 
+VOCABULARY = tuple("""anchor archive author baseline branch cache canal charter citation clause clone column commit counter
+cursor declare digest document draft editor engine entry epoch failure fence floor folder ghost guide harbor heading history
+identity journal kernel lantern ledger line mark merge message mirror moves notice number option order owner path pending
+policy prefix prompt quota reader record refusal registry release remote reset review revision row ruling schema scope
+section shape stamp status storage table template title token tree tunnel validate verdict version warning window witness
+résumé naïve ﬁle Straße""".split())
+"""The words of the generated documents, some of them written with letters a slug folds or drops."""
+JOINING = ("a", "and", "by", "for", "in", "is", "it", "its", "no", "of", "on", "one", "or", "the", "to", "what", "when", "with")
+
+
 @functools.cache
-def repository() -> tuple[Imported, list[str], tuple[list[str], list[str]]]:
-    """The source read from this repository's documents, their paragraphs, and what a prompt writes of it: its titles,
-    then its names."""
-    entries, prose = [], []
-    for folder in DOCUMENTS:
-        for path in sorted((REPO / folder).glob("*.md")):
-            text = path.read_text("utf-8")
-            if len(text.encode("utf-8")) > LARGEST_DOCUMENT:
-                continue
-            [title, *sections] = [heading.strip() for heading in re.findall(r"^##? (.+)$", text, re.MULTILINE)]
-            entries.append(Entry(title.partition(" \u2014 ")[2],
-                                 tuple(re.sub(r"^[0-9.]+ ", "", held) for held in sections), text))
-            prose += [paragraph for paragraph in text.split("\n\n") if paragraph.strip()]
-    rows = [row for path in LEXICON
-            for row in re.findall(r"^\| ([^|]+?) \|([^|]*)\|", (REPO / path).read_text("utf-8"), re.MULTILINE)]
-    names = [(name, *(alias.strip() for alias in aliases.split(",") if alias.strip()))
-             for name, aliases in rows if name != "Name" and set(name) != {"-"}]
-    graph = source(entries, names)
-    titles = [title for entry in entries for title in (entry.title, *entry.sections)]
-    return graph, prose, (titles, [name for held in names for name in held])
+def documents() -> tuple[Imported, list[str], tuple[list[str], list[str]]]:
+    """A source of generated documents and names, the documents' paragraphs, and what a prompt writes of it: its
+    titles, then its names. A paragraph holds what prose does: a line's break, a list, code, a quote, a link, an
+    address, a title of another document whole or in part."""
+    rng = random.Random("documents")
+
+    def phrase(least: int, most: int) -> str:
+        words = [rng.choice(VOCABULARY if at % 2 == 0 or rng.random() < 0.5 else JOINING)
+                 for at in range(rng.randint(least, most))]
+        return " ".join(words)
+
+    titles = [phrase(1, 9).capitalize() for _ in range(48)]
+    sections = [tuple(phrase(1, 7).capitalize() for _ in range(rng.randint(0, 5))) for _ in titles]
+    names = [(phrase(1, 3).capitalize(), *(phrase(1, 2) for _ in range(rng.randint(0, 2)))) for _ in range(30)]
+    written = [*titles, *(title for held in sections for title in held), *(name for held in names for name in held)]
+    pieces = [lambda: phrase(3, 12), lambda: phrase(3, 12), lambda: rng.choice(written),
+              lambda: cut(rng, rng.choice(written)), lambda: f"`{rng.choice(written)}`", lambda: f'"{phrase(1, 5)}"',
+              lambda: f"[{phrase(1, 4)}](../docs/{rng.choice(VOCABULARY)}.md#{rng.choice(VOCABULARY)})", lambda: address(rng),
+              lambda: f"**{phrase(1, 3)}** \u2014 {phrase(1, 4)}", lambda: f"```\n$ {phrase(2, 5)}\n```", lambda: f"\n- {phrase(2, 8)}"]
+
+    def paragraph() -> str:
+        return rng.choice([" ", ", ", ". ", "\n"]).join(rng.choice(pieces)() for _ in range(rng.randint(2, 14)))
+
+    texts = [[paragraph() for _ in range(rng.randint(1, 8))] for _ in titles]
+    graph = source([Entry(title, held, "\n\n".join(text)) for title, held, text in zip(titles, sections, texts)], names)
+    return (graph, [each for text in texts for each in text],
+            ([title for one, held in zip(titles, sections) for title in (one, *held)],
+             [name for held in names for name in held]))
 
 
 def misspelt(rng: random.Random, text: str) -> str:
@@ -144,10 +157,9 @@ PAST_THE_INPUT = (32_767, 32_768, 32_769, 40_000)
 """Characters: at 32 768 bytes read, one that is not ASCII puts the cut elsewhere."""
 
 
-@pytest.mark.reads_repository
 @pytest.mark.parametrize("length", [*LENGTHS, *PAST_THE_INPUT])
-def test_adr22_the_answer_over_the_repositorys_own_prose_is_unchanged(length):
-    graph, prose, written = repository()
+def test_adr22_the_answer_over_prose_that_writes_titles_names_and_addresses_is_unchanged(length):
+    graph, prose, written = documents()
     table = frozen_titles(graph)
     rng, ways, classes = random.Random(f"prose {length}"), Counter(), Counter()
     for _ in range(72 if length <= COVERED else 24 if length in LENGTHS else 2):

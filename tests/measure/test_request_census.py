@@ -25,7 +25,7 @@ def census(world, repo):
     return by_subcommand, answers(out.with_suffix(".answers.json"), world.root)
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_with_no_cap_declared_the_census_starts_no_more_git_processes_than_the_build_before(world):
     # refs: AC-595
     """But one: a request proves the trees of its commits by one `git ls-tree`, a rule younger than that build
@@ -39,7 +39,7 @@ def test_with_no_cap_declared_the_census_starts_no_more_git_processes_than_the_b
     assert more == {}, f"processes started, against the build before's: {more}"
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_ac595_with_no_cap_declared_the_census_answers_hold_the_bytes_of_the_build_before(world):
     _, written = census(world, nocaps_repo(world))
     assert written == recorded("census.answers.json"), written

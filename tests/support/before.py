@@ -1,6 +1,7 @@
 """The build before a schema (AC-593): the parent of the first commit of this repository's history that sets the
 schema constant to that number, laid out as a runnable package, and the configuration schema file it shipped. Read
-from git, so the tests that use it read the repository's history."""
+out of `src/` in the repository's history, which no landing changes, so the tests that use it carry no mark
+(`reads.of_past_sources`)."""
 
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ import json
 import tarfile
 from pathlib import Path
 
+from support.reads import of_past_sources
 from support.world import REPO, run_bounded
 
 CONFIG = "src/tessr/config/config.py"
@@ -16,7 +18,8 @@ CONFIG = "src/tessr/config/config.py"
 
 def _git(*argv: str, absent: bool = False) -> bytes:
     """git's output in this repository; with `absent`, empty where git answers that the object does not exist."""
-    done = run_bounded(["git", *argv], cwd=REPO, capture_output=True)
+    with of_past_sources():
+        done = run_bounded(["git", *argv], cwd=REPO, capture_output=True)
     if absent and done.returncode != 0:
         return b""
     assert done.returncode == 0, f"git {' '.join(argv)}: {done.stderr.decode('utf-8', 'replace')}"

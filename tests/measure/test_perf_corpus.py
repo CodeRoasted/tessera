@@ -32,7 +32,7 @@ def head(repo) -> str:
                        env=perf_corpus.ENV, check=True).stdout.strip()
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_seed_gives_one_history(tmp_path):
     corpora = [perf_corpus.fast_import(tmp_path / name, 40, 60, seed) for name, seed in
                (("first", 2), ("again", 2), ("other", 3))]
@@ -45,7 +45,7 @@ def test_a_seed_gives_one_history(tmp_path):
     assert (count, len(corpora[0].order)) == ("60", 40), (count, len(corpora[0].order))
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_every_citation_names_an_existing_document_and_section(tmp_path):
     corpus = perf_corpus.fast_import(tmp_path / "corpus", 30, 45, 1)
     numbers = {}
@@ -62,7 +62,7 @@ def test_every_citation_names_an_existing_document_and_section(tmp_path):
     assert corpus.citations > 0 and 0 < corpus.sectioned < corpus.citations, (corpus.citations, corpus.sectioned)
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_script_converges_its_corpus_with_the_package(tmp_path):
     """The whole script, its convergence included, on a small corpus with this repository's package: the
     configuration it writes is one the package accepts (its schema the package's), and `check` is green at the tip."""
