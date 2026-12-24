@@ -120,7 +120,8 @@ def test_the_next_line_repairs_a_clone_whose_only_pack_is_damaged(world, how):
     assert any("fetch" in command for command in ran) is (not how.startswith("the index")), ran
 
 
-@pytest.mark.parametrize("shape", ["a path", "a URL", "origin a relative path", "no remote", "shallow", "shared"])
+@pytest.mark.parametrize("shape", ["a path", "a URL", "origin a relative path", "no remote", "no promisor", "shallow",
+                                   "shared"])
 def test_the_line_of_a_damaged_pack_holds_in_each_kind_of_clone(world, shape):
     # refs: AC-draft-5017b5-1
     """A shallow clone stays shallow, and the lender of a shared one does not change."""
@@ -129,6 +130,8 @@ def test_the_line_of_a_damaged_pack_holds_in_each_kind_of_clone(world, shape):
     lent = {"a path": str(source), "a URL": source.as_uri(), "no remote": str(source)}.get(shape)
     if shape == "origin a relative path":
         world.git(repo, "remote", "set-url", "origin", os.path.relpath(source, repo))
+    if shape == "no promisor":  # as `git config` leaves a clone that was partial
+        world.git(repo, "config", "remote.origin.promisor", "false")
     if shape in ("a path", "a URL"):
         world.git(repo, "remote", "set-url", "origin", str(world.root / "nowhere"))
     if shape == "shared":

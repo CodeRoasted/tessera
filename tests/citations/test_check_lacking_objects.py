@@ -246,6 +246,22 @@ def test_a_partial_clone_asks_each_remote_that_its_configuration_calls_a_promiso
     assert ask(world, repo, PARTIAL) == wanted
 
 
+@pytest.mark.parametrize("filtered", ["blob:none", "tree:0"])
+def test_an_old_version_that_the_remote_has_lost_and_no_answer_needs_changes_no_answer(world, filtered):
+    # refs: AC-draft-5017b5-1
+    """Every line of the document was written again, twice. Its first version is only listed, to save turns."""
+    source = hiding_fixture(world)
+    cited = (source / "docs/bad.md").read_text("utf-8")
+    for text in ("# First\n\nNothing of it is left.\n", "# Second\n\nNor of this one.\n", cited, f"{cited}\nOne line more.\n"):
+        write_lf(source / "docs/old.md", text)
+        world.git(source, "add", "docs/old.md")
+        world.git(source, "commit", "-q", "--no-verify", "-m", "a version")
+    wanted = wanted_of(world, source)
+    repo = partial_clone(world, source, "partial", filtered)
+    loose(world, source / ".git")[world.git(source, "rev-parse", "HEAD~3:docs/old.md")].unlink()
+    assert ask(world, repo, PARTIAL) == wanted
+
+
 VERSIONS = 200
 FAILING = """import os, subprocess, sys
 argv = sys.argv[1:]
