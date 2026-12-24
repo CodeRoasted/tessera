@@ -1816,22 +1816,92 @@ def _prompted_reset(client: Client, args: argparse.Namespace, colour: _Colour) -
     return _print(payload, "ledger reset", False, colour)
 
 
+class _InputEnded(Exception):
+    """The end of a terminal's input at a question asked by the command line: its `prompt`."""
+
+    def __init__(self, prompt: str):
+        super().__init__(prompt)
+        self.prompt = prompt
+
+
+def _asked_here(typed: Any, prompt: str, default: str, problem: Callable[[str], str | None],
+                after: tuple[str, ...] = ()) -> str:
+    """The answer typed to `prompt`, trimmed, `default` for Enter, asked again after the reason of `problem` for one it
+    refuses; `after`, the lines printed once it is answered the first time."""
+    while True:
+        print(f"{prompt} ", end="", flush=True)
+        line = typed.line()
+        if line == "":
+            raise _InputEnded(prompt)
+        for shown in after:
+            print(shown)
+        after = ()
+        written = line.rstrip("\r\n")
+        value = written.strip() if written != "" else default
+        why = problem(value)
+        if why is None:
+            return value
+        print(f"refused: {why}")
+
+
+def _late_answers(client: Client, asked: dict[str, Any], given: dict[str, Any] | None, typed: Any) -> dict[str, Any]:
+    """The answers to the questions of `init` that follow the last title (ADR-draft-77aa66-1.2.9), asked in order from the one
+    answer that holds them, added to those `given` before: history's; then, unless a no leaves a folder out, so that the draft
+    is judged again, the debt's, a unit an earlier pattern covers whole not asked. The engine judges a pattern, and builds no
+    draft for it (`Service.debt_pattern`)."""
+    late: dict[str, Any] = {"history": [*(given["history"] if given is not None else [])], "debt": None}
+    declined = False
+    for item in asked["history"]:
+        word = _asked_here(typed, item["prompt"], "y", yes_no)
+        late["history"].append([item["registry"], item["numbers"], word])
+        declined = declined or not answered_yes(word)
+    if declined:
+        return late
+    late["debt"] = []
+    if asked["debt"]:
+        print(asked["stake"])
+    patterns: list[str] = []
+    covered: set[str] = set()
+    for at, unit in enumerate(asked["debt"]):
+        if unit["unit"] in covered:
+            continue
+        word = _asked_here(typed, wire.debt_question(unit), wire.DEBT_ANSWER, wire.debt_answer_problem,
+                           wire.debt_candidate_lines(unit)).lower()
+        pattern = None
+        if word in (wire.HISTORY_ANSWER, wire.EXCLUDE_ANSWER):
+            def refused(value: str, units: list[dict[str, Any]] = asked["debt"][at:]) -> str | None:
+                _, judged = client.request("POST", "/v1/init", {"patterns": [*patterns, value], "units": units})
+                covered.update(judged["covered"])
+                return judged["refused"]
+
+            pattern = _asked_here(typed, wire.debt_pattern_prompt(unit, word), wire.debt_default_pattern(unit), refused)
+            patterns.append(pattern)
+        late["debt"].append([unit["unit"], unit["paths"], word, pattern])
+    return late
+
+
 def _asked_init(client: Client, args: argparse.Namespace, colour: _Colour) -> int:
     """`tessr init` on a terminal (ADR-26.2.23): each question the engine asks, its default in brackets, answered on a
     line, Enter for the default; a refused answer's reason on its own line, then the question again. The answers so
     far go with each request, and the last one writes the draft, or runs the chain over a draft already there, which
-    asks nothing. An end of input refuses `E-INIT-ASK`, naming the question it ended at, an interrupt ends with status 130; neither writes anything."""
+    asks nothing; the questions after the last title come in one answer (`_late_answers`), since each request there builds the
+    whole draft. An end of input refuses `E-INIT-ASK`, naming the question it ended at, an interrupt ends with status 130; neither writes anything."""
     from .doorlog import INTERRUPTED, Answers
 
     answers: list[str] = []
+    late: dict[str, Any] | None = None
     body = {"preset": args.preset, "plan": False, "defaults": False}
     typed = Answers()
     try:
         while True:
-            _, payload = client.request("POST", "/v1/init", {**body, "answers": answers})
+            _, payload = client.request("POST", "/v1/init", {**body, "answers": answers, **(
+                {"late": late} if late is not None else {})})
             asked = payload.get("ask")
             if asked is None:
                 return _print(payload, "init", False, colour, args.verbose)
+            if "late" in asked:
+                late = _late_answers(client, asked["late"], late, typed)
+                continue
             del answers[asked["answered"]:]
             if asked["refused"] is not None:
                 print(f"refused: {asked['refused']}")
@@ -1840,12 +1910,14 @@ def _asked_init(client: Client, args: argparse.Namespace, colour: _Colour) -> in
             print(f"{asked['prompt']} ", end="", flush=True)
             line = typed.line()
             if line == "":
-                print()
-                refusal = init_ask_refusal(args.preset, _question(asked["prompt"]))
-                print(colour.errors(str(refusal)), file=sys.stderr)
-                return refusal.exit_code
+                raise _InputEnded(asked["prompt"])
             _after_answer(asked)
             answers.append(line.rstrip("\r\n"))
+    except _InputEnded as ended:
+        print()
+        refusal = init_ask_refusal(args.preset, _question(ended.prompt))
+        print(colour.errors(str(refusal)), file=sys.stderr)
+        return refusal.exit_code
     except KeyboardInterrupt:
         print()
         return INTERRUPTED
@@ -2894,6 +2966,11 @@ def _recorded_line(item: dict[str, Any]) -> str:
     return f"would record {item['id']}\t{item['path']}\t(removed by {item['commit'][:12]}, at ledger creation)"
 
 
+def _passed_lines(granted: dict[str, Any]) -> list[str]:
+    """Each number a grant passed over (ADR-draft-77aa66-1.2.7), with the file of another format whose name states it."""
+    return [f"passed over {item['id']}: {item['path']} states it" for item in granted.get("passed_over", ())]
+
+
 def _skipped_line(plan: bool, item: dict[str, str]) -> str:
     """A run of numbers an adoption moves its Registry's counter past (ADR-5.2): `would skip`, or `skipped` once
     applied, its first id, `to` its last for several, then why the run matters, since the skip cannot be undone."""
@@ -2994,10 +3071,12 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         return "\n".join(lines + _preview_lines(payload["names"], payload.get("plan", False)))
     if command == "mint" and payload.get("plan"):
         return "\n".join(line for entry in (payload, *payload.get("also", ()))
-                         for line in (f"would mint {entry['id']}\t{entry['path']}", entry["bytes"].removesuffix("\n")))
+                         for line in (f"would mint {entry['id']}\t{entry['path']}", *_passed_lines(entry),
+                                      entry["bytes"].removesuffix("\n")))
     if command == "mint":
-        return "\n".join(f"{entry['id']}\t{entry['path']}" + ("\t(provisional)" if entry["provisional"] else "")
-                         for entry in (payload, *payload.get("also", ())))
+        return "\n".join(line for entry in (payload, *payload.get("also", ())) for line in (
+            f"{entry['id']}\t{entry['path']}" + ("\t(provisional)" if entry["provisional"] else ""),
+            *_passed_lines(entry)))
     if command == "sync":
         fetched = [_fetch_text(payload["fetch"])] if payload["fetch"] is not None else []
         fetched += [f"configuration: {_configured(payload)}"] if payload["fetch"] is not None or _in_flight(payload) \
@@ -3082,6 +3161,8 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         lines.extend(item["line"] for item in payload.get("held", ()))
         if payload.get("debt") is not None and not payload["debt"]["computed"]:
             lines.extend(_debt_questions(payload["debt"], wire.DEBT_INIT_SUBJECT))
+        if (payload.get("debt") or {}).get("unasked"):
+            lines.append(rendered(payload["debt"]["unasked"], CHECK_SUGGESTS))
         lines.extend(_numbering_line(item) for item in payload.get("numbering", ()))
         lines.extend(payload.get("history", ()))
         if "links_debt" in payload:
@@ -3177,6 +3258,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
                     qualified = len(lines)
             lines.extend(_recorded_line(item) for item in report.get("removed", ()))
             lines.extend(_skipped_line(payload["plan"], item) for item in report.get("skipped", ()))
+            lines.extend(_passed_lines(report))
             if payload["plan"]:
                 lines.append(f"{report['registry']}: computed against ledger {report['ledger'] or '(not created yet)'}")
         lines.extend(f"withheld\t{item['path']}\t({withheld_reason(item)})"
@@ -3713,6 +3795,7 @@ def _synced_text(payload: dict[str, Any]) -> str:
     for mapping in payload["mappings"]:
         named = mapping["provisional"] if mapping["adopt"] is None else f"adopt {mapping['adopt']}"
         lines.append(f"granted {named} -> {mapping['id']} {mapping['path']}")
+        lines.extend(_passed_lines(mapping))
         lines.extend(f"  rewritten in {path}" for path in mapping["rewritten"])
         lines.extend(f"  wrote {item['name']}: {item['day']} in {item['path']}" for item in mapping["days"])
         lines.extend(f"  link rewritten in {path}" for path in sorted(
@@ -3798,9 +3881,9 @@ def _sync_plan_text(payload: dict[str, Any]) -> str:
     branch states numbers above the ledgers, by their count and `claim`, the engine's command that claims them
     (ADR-26.2.21)."""
     lines = [f"{CONVERGED['init-ledger'][1]} {action['registry']} {action['ref']}" for action in payload.get("ledgers", ())]
-    lines += [f"would grant {grant['draft'] if 'draft' in grant else 'adopt ' + grant['adopt']} -> {grant['id']} "
-              f"{grant['path']}"
-              for grant in payload["grants"]]
+    lines += [line for grant in payload["grants"] for line in (
+        f"would grant {grant['draft'] if 'draft' in grant else 'adopt ' + grant['adopt']} -> {grant['id']} "
+        f"{grant['path']}", *_passed_lines(grant))]
     for gap in payload["gaps"]:
         prefix = gap["prefix"]
         lines.append(f"would leave {prefix}-{gap['from']} ungranted (a stated number skips it)" if gap["from"] == gap["to"]
@@ -4443,9 +4526,9 @@ LINKS_ALONE = "links alone: no registry is declared"
 
 def _links_debt_line(debt: dict[str, int]) -> str:
     """The debt a draft that checks links alone writes (ADR-draft-77aa66-1.2.6): its findings, and the files that hold them out
-    of the Markdown files tracked."""
+    of the `.md` files tracked."""
     return (f"debt: {quantity(debt['findings'], 'finding', 'findings')} in {debt['files']} of "
-            f"{quantity(debt['documents'], 'file', 'files')}")
+            f"{quantity(debt['documents'], '.md file', '.md files')}")
 
 
 AGENTS_GLOSS = "for coding agents: instructions, skills and the Claude Code plugin"

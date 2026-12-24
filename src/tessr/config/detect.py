@@ -17,7 +17,7 @@ import posixpath
 import re
 import tomllib
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -30,8 +30,8 @@ from ..documents.shapes import (ADDRESS_SEPARATOR, ADDRESSES, DATE, ENFORCE_NEW,
                                 section_name)
 from ..foundation.errors import TesseraError, fail
 from . import wildmatch
-from .config import NEVER_ENTRIES, REGISTRIES_FILE, Registry, make_registry, rewrite_prefix, states_foreign
-from .template import (DEFAULT_TEMPLATE, NOT_NUMBERED, NUMBERED, REFUSED, BoundTemplate, Field, Outcome, TemplateError, is_year,
+from .config import NEVER_ENTRIES, REGISTRIES_FILE, ROOT, Registry, make_registry, rewrite_prefix, states_foreign
+from .template import (DEFAULT_TEMPLATE, ENDINGS, NOT_NUMBERED, NUMBERED, REFUSED, BoundTemplate, Field, Outcome, TemplateError, is_year,
                        name_title, oversized_component, parse_template, unportable)
 
 STORAGE_TABLE = "storage"
@@ -169,6 +169,30 @@ def stated_beside(prefix: str, locator: str) -> Stated | None:
     template = next((source for source in text_candidates(own.group(1), [locator]) if parse_template(source).bind(
         prefix).parse(locator).number == number), None) if own is not None else None
     return Stated(template, number, digits, match.group(2))
+
+
+UNHELD = (".rst", ".adoc", ".asciidoc", ".org", ".txt", ".textile", ".html")
+"""The endings, beside those a Registry may hold, whose names state numbers no grant gives (`stated_unread`)."""
+
+
+def stated_unread(registry: Registry, paths: Iterable[str]) -> dict[int, str]:
+    """Each number that a file of `paths` under the storage of `registry`, a directory Registry, states in a format the
+    Registry does not hold (ADR-draft-77aa66-1.2.7), with the first such file in byte order: the number its name states under
+    the Registry's template, or under a candidate shape, read with the file's own ending; none for a dated name."""
+    own = "." + registry.template.source.rpartition(".")[2]
+    under = "" if registry.path == ROOT else registry.path + "/"
+    out: dict[int, str] = {}
+    for path in sorted(paths, key=lambda path: path.encode("utf-8", "surrogateescape")):
+        stem, dot, ending = path.rpartition(".")
+        if dot + ending == own or dot + ending not in (*ENDINGS, *UNHELD) or not path.startswith(under) \
+                or not re.search(r"[0-9]", stem[len(under):]):
+            continue
+        locator = registry.locator(stem + own)
+        outcome = registry.template.parse(locator)
+        stated = outcome if outcome.kind == NUMBERED else statement(registry.template, locator)
+        if stated is not None and stated.number >= 1:
+            out.setdefault(stated.number, path)
+    return out
 
 
 SHALLOW = "shallow"

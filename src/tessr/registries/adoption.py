@@ -6,7 +6,7 @@ on, so a concurrent writer can only shift unnumbered ids, never make two rows of
 from __future__ import annotations
 
 import posixpath
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Iterable
 
 from ..config.config import NEVER_ENTRIES, ROOT, DesiredState, Registry, states_foreign
@@ -16,6 +16,7 @@ from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, O
                                unportable)
 from ..documents.rows import LOCATOR_MARK
 from ..foundation.errors import Diagnostic, TesseraError, fail, operand
+from .allocator import free_numbers
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
 from .ledger import ACTIVE, RELEASED, RETIRED, VACATED, LedgerHead, Row, undo_first
 from .trees import Tree, WorktreeTree, symlink
@@ -42,6 +43,9 @@ class AdoptionPlan:
     registry: Registry
     candidates: list[Candidate]
     unbound: frozenset[int] = frozenset()
+    unread: dict[int, str] = field(default_factory=dict)
+    """Each number a file of a format the Registry does not hold states, which no unnumbered file is given
+    (`detect.stated_unread`)."""
 
     def assign(self, head: LedgerHead | None, counter_start: int, floor: int | None = None) -> list[Row]:
         """The rows this adoption records against `head`: numbered files under their number, ascending,
@@ -76,8 +80,7 @@ class AdoptionPlan:
                             key=lambda c: (c.order, c.locator.encode("utf-8", "surrogateescape")))
         rows = [Row(c.number, ACTIVE, c.locator, c.blob) for c in numbered]
         counter = max([counter, *(c.number for c in numbered)])
-        for candidate in unnumbered:
-            counter += 1
+        for candidate, counter in zip(unnumbered, free_numbers(counter, self.unread)):
             rows.append(Row(counter, ACTIVE, candidate.locator, candidate.blob))
         return rows
 

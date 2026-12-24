@@ -9,10 +9,11 @@ One mint cycle grants every number of a group in one ledger commit per Registry.
 
 from __future__ import annotations
 
+import itertools
 import random
 import secrets
 import time
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Container, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from typing import Callable, TypeVar
@@ -169,6 +170,8 @@ class Minted:
     commit: str
     attempts: int
     day: str
+    passed: tuple[dict[str, str], ...] = ()
+    """What the grant passed over just below its number (`passed_over`)."""
 
 
 @dataclass(frozen=True)
@@ -182,6 +185,21 @@ class Wanting:
     render: Callable[[int, str, str], tuple[str, bytes]] | None = None
     refuse: Callable[[int, str], TesseraError | None] | None = None
     batches: list[int] | None = None
+    unread: dict[int, str] = field(default_factory=dict)
+    """Each number that a file of a format the Registry does not hold states, with that file (`detect.stated_unread`)."""
+
+
+def free_numbers(counter: int, unread: Container[int]) -> Iterator[int]:
+    """The numbers a grant takes above `counter`, in order: each one no file of `unread` states
+    (ADR-draft-77aa66-1.2.7)."""
+    return (number for number in itertools.count(counter + 1) if number not in unread)
+
+
+def passed_over(registry: Registry, after: int, number: int, unread: dict[int, str]) -> tuple[dict[str, str], ...]:
+    """What a grant of `number` passed over above `after`, the number granted before it or the counter: each id that a
+    file of `unread` states, `{"id", "path"}`, in order."""
+    return tuple({"id": registry.entry_id(skipped), "path": unread[skipped]} for skipped in range(after + 1, number)
+                 if skipped in unread)
 
 
 @dataclass(frozen=True)
@@ -1000,7 +1018,7 @@ class Allocator:
 
         def build(head: ledger.LedgerHead, positions: list[int]) -> tuple[ledger.BuiltCommit, list[Minted]]:
             titles = [want.titles[position] for position in positions]
-            numbers = range(head.counter + 1, head.counter + 1 + len(titles))
+            numbers = list(itertools.islice(free_numbers(head.counter, want.unread), len(titles)))
             for at, (number, title) in enumerate(zip(numbers, titles)):
                 refusal = want.refuse(number, title) if want.refuse is not None else None
                 if refusal is not None:
@@ -1011,9 +1029,11 @@ class Allocator:
             op = "".join(f"mint {number} {title}\n" for number, title in zip(numbers, titles))
             first, last = registry.entry_id(numbers[0]), registry.entry_id(numbers[-1])
             message = f"Mint {first}\n" if len(titles) == 1 else f"Mint {first} to {last}\n"
-            built = self.child(head, head.counter + len(titles), ledger.with_rows(head, rows), op, message,
+            built = self.child(head, numbers[-1], ledger.with_rows(head, rows), op, message,
                                dates={number: day for number in numbers})
-            return built, [Minted(number, registry.entry_id(number), built.commit, 1, day) for number in numbers]
+            return built, [Minted(number, registry.entry_id(number), built.commit, 1, day,
+                                  passed_over(registry, after, number, want.unread))
+                           for after, number in zip([head.counter, *numbers], numbers)]
 
         def compute(head: ledger.LedgerHead) -> tuple[ledger.BuiltCommit | None, Granted]:
             positions = list(range(len(want.titles)))

@@ -495,6 +495,10 @@ class PrefixReading:
     prefix: str | None
     evidence: Evidence | None
     held: tuple[Evidence, ...]
+    bound: tuple[str, ...] = ()
+    """Each prefix a link binds to the folder, barred or not, in order."""
+    disagree: str | None = None
+    """Why the prefixes that links bind to the folder are barred (ADR-draft-77aa66-1.2.4), None when one is not."""
 
 
 @dataclass
@@ -559,10 +563,11 @@ def read_prefixes(folders: list[Folder], dashed: list[Written], links: list[Link
     the one prefix an anchored link binds, a link of the Citation scope whose destination is a file of the folder and
     whose text holds exactly one token of it reading that file's number; else the one prefix whose dashed tokens
     (`dashed`) name at least `DISTINCT_LEAST` distinct numbers, every one a number of the folder and of no other
-    numbered folder of `folders`; else the default. A value of a later rank never overrides an earlier one, and gets a
+    numbered folder of `folders`; else the default. A link of a file to itself is no evidence, for a prefix or against
+    one. A value of a later rank never overrides an earlier one, and gets a
     `held:` line where it differs. An anchored binding is held, at every rank, when a link writes the prefix with a
     number other than its file's, when a link binds it to another folder, or when a link binds another prefix to the
-    folder; two values of one rank are both held, and the default stands. Tokens naming two distinct numbers of the
+    folder, unless its file names state one, which comes first; two values of one rank are both held, and the default stands. Tokens naming two distinct numbers of the
     folder are held; one names no number. The default itself is never held: it stands without evidence; and the
     dashed tokens of a prefix another folder of `folders` states in its names, or is recognised by, are that folder's
     evidence, never this one's. Pure: the same inputs give the same reading, byte for byte."""
@@ -571,7 +576,7 @@ def read_prefixes(folders: list[Folder], dashed: list[Written], links: list[Link
     anchored: dict[str, dict[str, _Bound]] = {}
     owners = {found.file(name): (found.path, name) for found in folders for name in numbered.get(found.path, ())}
     for link in links:
-        if link.target not in owners:
+        if link.target not in owners or link.target == link.path:
             continue
         folder, name = owners[link.target]
         for prefix, read in link_tokens(link.text).items():
@@ -619,7 +624,9 @@ def _read_folder(found: Folder, numbered: dict[str, dict[str, int]], anchored: d
         if elsewhere and bound.links:
             held.append(_held(prefix, folder, f"links bind it to {folder} and to {', '.join(elsewhere)}", counts))
             barred.add(prefix)
-    if len(bound_links) > 1:
+    disagree = _disagreement(mine, {*bound_links, *({found.prefix} & set(mine))}, anchored)
+    named = found.prefix if found.prefix is not None and found.prefix not in barred else None
+    if len(bound_links) > 1 and named is None:
         for prefix in sorted(set(bound_links) - barred):
             others = ", ".join(sorted(set(bound_links) - {prefix}))
             held.append(_held(prefix, folder, f"{_links_phrase(prefix, folder, bound_links[prefix].links or [])}; "
@@ -650,7 +657,6 @@ def _read_folder(found: Folder, numbered: dict[str, dict[str, int]], anchored: d
             held.append(_held(prefix, folder, f"{_tokens_phrase(prefix, tokens, numbers)}, and "
                                               f"{quantity(len(outside), 'token names', 'tokens name')} no file of "
                                               f"it ({outside[0].text}{more})", counts))
-    named = found.prefix if found.prefix is not None and found.prefix not in barred else None
     anchored_free = {prefix: bound for prefix, bound in bound_links.items() if prefix not in barred}
     ranks = [{named: "names"} if named is not None else {}, {prefix: "links" for prefix in anchored_free},
              {prefix: "tokens" for prefix in unanchored}]
@@ -677,7 +683,7 @@ def _read_folder(found: Folder, numbered: dict[str, dict[str, int]], anchored: d
                                       unanchored.get(prefix, []), numbers)))
     held = [item for item in held if item.value != default]
     if proposed is None:
-        return PrefixReading(None, None, tuple(held))
+        return PrefixReading(None, None, tuple(held), tuple(sorted(bound_links)), disagree)
     names = sum(1 for name in numbered[folder] if _stated(name)[1] == proposed)
     links = anchored_free.get(proposed, _Bound(links=[])).links or []
     tokens = by_prefix.get(proposed, [])
@@ -687,7 +693,25 @@ def _read_folder(found: Folder, numbered: dict[str, dict[str, int]], anchored: d
     given = f" (the folder's name gives {default})" if default is not None and default != proposed else ""
     line = f"prefix [{proposed}]: {'; '.join(parts)}{given}"
     return PrefixReading(proposed, Evidence(PREFIX_KEY, proposed, line, _counts(names, len(links), tokens, numbers)),
-                         tuple(held))
+                         tuple(held), tuple(sorted(bound_links)))
+
+
+def _disagreement(mine: dict[str, _Bound], given: set[str], anchored: dict[str, dict[str, _Bound]]) -> str | None:
+    """Why no prefix of `given`, those that links or file names give a folder, `mine` its bindings, is proposed: the first
+    link in byte order of its file that writes one with another file's number; several prefixes; or one bound to several
+    folders."""
+    wrong = [(link, prefix) for prefix in given for link in mine[prefix].contradicting or []]
+    if wrong:
+        link, prefix = min(wrong, key=lambda item: (item[0].path.encode("utf-8", "surrogateescape"), item[0].line))
+        return f"{link.path}:{link.line} names a file of another number as {prefix}"
+    if len(given) > 1:
+        first, last = ", ".join(sorted(given)[:-1]), sorted(given)[-1]
+        return f"they give {first} and {last}"
+    for prefix in given:
+        folders = sum(1 for bound in anchored.values() if (bound.get(prefix) or _Bound()).links)
+        if folders > 1:
+            return f"they give {prefix} to {folders} folders"
+    return None
 
 
 def _source(proposed: str, ranks: list[dict[str, str]], folder: str) -> str:

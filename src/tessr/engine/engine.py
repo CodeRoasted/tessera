@@ -51,7 +51,7 @@ from . import limits
 from .folder import written_from
 from .kbservice import KnowledgeService
 from .connections import Connection, Connections, HeadReaders, Prefixed
-from .service import LAZY_FETCH_SECONDS, MintRequest, Service
+from .service import LAZY_FETCH_SECONDS, LateAnswers, MintRequest, Service
 
 LOCK_ATTEMPTS = 11
 LOCK_RETRY_SECONDS = 0.010
@@ -219,7 +219,9 @@ def _door_usage(field: str, expected: str, found: Any) -> TesseraError:
 def _init(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
     """`tessr init`'s request (ADR-26.2.23): `preset`, a name or null; `plan`, `defaults` and `links`, each true or false,
     false when absent; `answers`, the answers a terminal gave so far, a list of strings, or absent or null where
-    nobody is asked. Any other value is refused before anything runs: the engine never guesses a plan, a default or an
+    nobody is asked; `late`, those to the questions asked together (`LateAnswers`): `history`, each `[registry, numbers,
+    word]`, the last of a registry standing, and `debt`, each `[unit, paths, word, pattern or null]`, or null. With `patterns`
+    and `units`, it judges a pattern alone (`Service.debt_pattern`). Any other value is refused before anything runs: the engine never guesses a plan, a default or an
     answer."""
     for name in ("plan", "defaults", "links"):
         if not isinstance(body.get(name, False), bool):
@@ -231,8 +233,27 @@ def _init(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
         raise TesseraError(Diagnostic("E-CLI-USAGE", "/v1/init", "answers, when sent, is a list of strings",
                                       '"answers": a list of strings', json.dumps(answers, ensure_ascii=False),
                                       "send each answer typed, as a string, in the order of the questions"))
+    if "patterns" in body:
+        patterns, units = body["patterns"], body.get("units")
+        if not (isinstance(patterns, list) and patterns and all(isinstance(item, str) for item in patterns)
+                and isinstance(units, list) and units and all(isinstance(unit, dict) and {"unit", "codes", "counts"} <= set(unit)
+                                                              for unit in units)):
+            raise TesseraError(Diagnostic("E-CLI-USAGE", "/v1/init", "patterns goes with the units it is judged for",
+                                          '"patterns": strings, "units": units as init asked them', sent(patterns),
+                                          "send both as the question gave them"))
+        return lambda: engine.service.debt_pattern(patterns, units)
+    sent_late = body.get("late")
+    try:
+        late = None if sent_late is None else LateAnswers(
+            {str(key): (tuple(map(int, numbers)), str(word)) for key, numbers, word in sent_late["history"]},
+            None if sent_late["debt"] is None else {str(unit): (frozenset(paths), str(word), pattern)
+                                                    for unit, paths, word, pattern in sent_late["debt"]})
+    except (KeyError, TypeError, ValueError):
+        raise TesseraError(Diagnostic("E-CLI-USAGE", "/v1/init", "late, when sent, holds the answers asked together",
+                                      '"late": {"history": [[registry, numbers, word]], "debt": [[unit, paths, word, pattern]]}',
+                                      sent(sent_late), "send each answer as its question named it")) from None
     return lambda: engine.service.init(_optional(body, "preset"), body.get("plan", False),
-                                       body.get("defaults", False), answers, body.get("links", False))
+                                       body.get("defaults", False), answers, body.get("links", False), late)
 
 
 def _agents(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:

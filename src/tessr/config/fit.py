@@ -24,7 +24,7 @@ TREE_SHARE = 10
 
 DOCUMENT = re.compile(r"(.+)(\.(?:md|markdown|rst|adoc|asciidoc|org|txt))\Z")
 """A document's file name: its stem and its ending (section 2.1)."""
-UNHELD = (".rst", ".adoc", ".asciidoc", ".org", ".txt", ".textile", ".html")
+UNHELD = detect.UNHELD
 """The formats whose numbered files a declaration refuses while no Registry may hold them (section 2.7)."""
 FOLDER_NAMED = frozenset({"readme", "index", "spec"})
 """The stems that leave a document its folder's name."""
@@ -37,17 +37,41 @@ YES, NO, CHOOSE = "yes", "no", "choose"
 FEW, FORMAT, NAME, REPEAT = "few", "format", "name", "repeat"
 RANGE, OWN, PREFIX, FOLDERS = "range", "own", "prefix", "folders"
 
-DOORS = ("Two parts of tessr work here all the same:",
-         "  adr     begin decision records in docs/adr: each gets a number that no other branch can take",
-         "  links   refuse a commit that adds a dead relative link or a merge conflict to a Markdown file, and number "
-         "nothing.",
-         "          A link that starts with / is judged as a path of the repository. A file that holds a dead link today "
-         "is kept",
-         "          as debt: its dead links are counted and never refuse a commit.")
-QUESTION = "Type adr, links, or a folder to declare; Enter writes nothing [nothing]"
+DOORS = {
+    "adr": ("  adr     begin decision records in docs/adr: each gets a number that no other branch can take",),
+    "links": ("  links   refuse a commit that adds a dead relative link or a merge conflict to a .md file, and number "
+              "nothing.",
+              "          A link that starts with / is judged as a path of the repository. A file that holds a dead link "
+              "today is kept",
+              "          as debt: its dead links are counted and never refuse a commit.")}
+"""What each word that the question of a no takes offers (section 2.3), by the word."""
 NOTHING, ADR, LINKS = "nothing", "adr", "links"
-DOORS_NEXT = ("to begin decision records: mkdir -p docs/adr && tessr setup declare docs/adr; to check links alone: tessr init "
-              "--links; to declare a folder, with a prefix such as ADR: tessr setup declare <folder> --prefix <PREFIX>")
+ADR_PREFIX = "ADR"
+RECORDS = frozenset({ADR, "decisions"})
+"""The keys of the recognised folders that hold decision records."""
+STATES_ADR = re.compile(r"ADR[-_ ]?[0-9]", re.IGNORECASE)
+"""The start of a name that states the prefix of decision records."""
+
+
+def doors(offered: tuple[str, ...]) -> tuple[str, ...]:
+    """The lines before the question, for the words `offered`."""
+    if not offered:
+        return ()
+    head = "Two parts of tessr work" if len(offered) > 1 else "One part of tessr works"
+    return (f"{head} here all the same:", *(line for word in offered for line in DOORS[word]))
+
+
+def question(offered: tuple[str, ...]) -> str:
+    words = "".join(f"{word}, " for word in offered)
+    return f"Type {words}{'or ' if offered else ''}a folder to declare; Enter writes nothing [nothing]"
+
+
+def doors_next(offered: tuple[str, ...]) -> str:
+    """The `next:` of a no and of a choice: the written form of each answer. That of `links` is an option, which no folder
+    can take the place of."""
+    begin = "to begin decision records: mkdir -p docs/adr && tessr setup declare docs/adr; " if ADR in offered else ""
+    return (f"{begin}to check links alone: tessr init --links; to declare a folder, with a prefix such as ADR: tessr setup "
+            "declare <folder> --prefix <PREFIX>")
 
 
 def document_name(path: str) -> tuple[str, str] | None:
@@ -81,6 +105,26 @@ class Survey:
     pages: tuple[str, ...]
     named: tuple[str, ...]
     """The documents named like a recognised folder, such as `docs/roadmap.md` (ADR-26.2.26.3)."""
+    beside: dict[str, int]
+    """For each folder of a recognised name, how many documents of any format it holds directly but its `README.md`."""
+
+    def unnumbered(self) -> list[tuple[str, int]]:
+        """Each recognised folder whose documents beside its `README.md` show no number, with their count: no yes."""
+        read = {found.path for found in self.folders if found.read}
+        return [(path, count) for path, count in self.beside.items() if count and path not in read]
+
+    @property
+    def records(self) -> bool:
+        """Whether the names show decision records already, numbered or not (section 2.3)."""
+        keys = {path: recognised(path)[0] for path in self.beside}
+        held = {found.path for found in self.folders if found.read} | {path for path, count in self.beside.items() if count}
+        return any(key in RECORDS and path in held for path, key in keys.items()) or any(
+            STATES_ADR.match(document_name(path)[0]) for path in self.numbered)
+
+    @property
+    def roots(self) -> set[str]:
+        """The folders of the root, each a word that names it and no part of tessr."""
+        return {path.partition("/")[0] for path in self.paths if "/" in path}
 
     @property
     def read(self) -> int:
@@ -119,6 +163,7 @@ def survey(paths: Iterable[str]) -> Survey:
     held: dict[str, list[str]] = {}
     wanted: dict[str, list[tuple[str, str]]] = {}
     named: list[str] = []
+    directly: dict[str, list[str]] = {}
     for path in paths:
         found = document_name(path)
         if found is None:
@@ -126,6 +171,7 @@ def survey(paths: Iterable[str]) -> Survey:
         documents += 1
         name, ending = found
         folder, _, file = path.rpartition("/")
+        directly.setdefault(folder, []).append(file)
         holds = ending in template.ENDINGS
         if holds:
             held.setdefault(folder, []).append(file)
@@ -164,8 +210,11 @@ def survey(paths: Iterable[str]) -> Survey:
         prefixes = {item.prefix for item in items}
         prefix = prefixes.pop() if len(prefixes) == 1 else None
         folders.append(Folder(path, len(files), len(items), prefix, known, files, items))
+    beside = {path: sum(1 for file in files if file != "README.md") for path, files in sorted(
+        directly.items(), key=lambda item: _bytes(item[0])) if path and recognised(path) is not None
+        and tuple(files) not in PAGES}
     return Survey(paths, documents, tuple(numbered), tuple(formats), tuple(sorted(unread, key=_bytes)), tuple(folders), tuple(pages),
-                  tuple(named))
+                  tuple(named), beside)
 
 
 @dataclass(frozen=True)
@@ -178,6 +227,8 @@ class Points:
     prefix: str | None
     titled: int | None
     linked: int | None
+    disagree: str | None = None
+    """Why links that give a prefix give none here (`declare.PrefixReading.disagree`)."""
 
     @property
     def numbers(self) -> set[int]:
@@ -219,6 +270,8 @@ class Points:
             return self.used("are used (half is needed)")
         if fact == OWN:
             return self.proofs()
+        if self.disagree is not None:
+            return f"links disagree on their prefix: {self.disagree}"
         return "no folder name, file name or link gives their prefix" if self.titled is not None else \
             "no folder name or file name gives their prefix"
 
@@ -265,9 +318,9 @@ def _titled(title: str | None, item: Read, prefix: str | None) -> bool:
 
 
 def points(found: Folder, prefix: str | None, titles: Callable[[Folder], list[tuple[str, str | None]]] | None,
-           links: dict[str, list[Linked]]) -> Points:
+           links: dict[str, list[Linked]], disagree: str | None = None) -> Points:
     """What `found` shows, `prefix` the one its file names state or its links bind, None for neither; `titles`, the reader
-    of its documents' root titles, None when no document is read; `links`, each link of the documents by its target. A document is linked by its number when a link to it holds
+    of its documents' root titles, None when no document is read; `links`, each link of the documents by its target. A document is linked by its number when a link to it from another file holds
     the number under the prefix, or under any when the folder has none."""
     known = prefix or (found.recognised[1] if found.recognised is not None else None)
     if titles is None:
@@ -275,16 +328,16 @@ def points(found: Folder, prefix: str | None, titles: Callable[[Folder], list[tu
     by_path = {found.file(item.locator): item for item in found.read}
     linked = sum(1 for path, item in by_path.items() if any(
         item.number in numbers and known in (None, token)
-        for link in links.get(path, ()) for token, numbers in link_tokens(link.text).items()))
+        for link in links.get(path, ()) if link.path != path for token, numbers in link_tokens(link.text).items()))
     read = dict(titles(replace(found, files=tuple(item.locator for item in found.read)))) if found.read else {}
     titled = sum(1 for item in found.read if _titled(read.get(item.locator), item, known))
-    return Points(found, known, titled, linked)
+    return Points(found, known, titled, linked, disagree)
 
 
 @dataclass(frozen=True)
 class Verdict:
-    """The one answer (section 2.1): `lines`, what the terminal prints before its question, and `passing`, the points of
-    each folder a yes declares."""
+    """The one answer (section 2.1): `lines`, what the terminal prints before its question; `passing`, the points of
+    each folder a yes declares; and `offered`, the words that the one question of any other answer takes beside a folder."""
 
     answer: str
     fact: str | None
@@ -292,6 +345,7 @@ class Verdict:
     counts: dict[str, int | None]
     lines: tuple[str, ...]
     passing: tuple[Points, ...] = ()
+    offered: tuple[str, ...] = ()
 
     def to_json(self) -> dict[str, Any]:
         return {"answer": self.answer, "fact": self.fact, "folder": self.folder, "counts": self.counts,
@@ -331,24 +385,32 @@ def _no(seen: Survey) -> tuple[str, str] | None:
 
 
 def passing(seen: Survey, every: list[Points]) -> list[Points]:
-    """The folders of `every` that pass the three points, and that a declaration would not refuse for their format."""
+    """The folders of `every` that pass the three points, that hold no document without one read, and that a declaration
+    would not refuse for their format."""
+    unnumbered = {path for path, _ in seen.unnumbered()}
     return [item for item in every if not item.lacks and (numbered_folder(item.found) or item.found.recognised is not None)
-            and (item.found.read or format_refusal(item.found.path, seen.paths) is None)]
+            and item.found.path not in unnumbered and (item.found.read or format_refusal(item.found.path, seen.paths) is None)]
 
 
-def judge(seen: Survey, every: list[Points], singles: list[tuple[str, str]]) -> Verdict:
+def judge(seen: Survey, every: list[Points], singles: list[tuple[str, str]], linked_adr: bool = False) -> Verdict:
     """The one answer for the tree `seen`: `every`, the points of each folder that is numbered or recognised, and of the
-    `largest`; `singles`, each document of its own that passes (ADR-26.2.26.3), with its line."""
+    `largest`; `singles`, each document of its own that passes (ADR-26.2.26.3), with its line; `linked_adr`, whether links give a
+    folder the prefix of decision records."""
     fitting = passing(seen, every)
     most = largest(seen)
     about = next((item for item in every if item.found is most), None)
-    pages = tuple(f"  {page}" for page in seen.pages)
+    unnumbered = tuple(f"  {path} has a name tessr knows and holds {quantity(count, 'document', 'documents')}, none numbered "
+                       "in a way tessr reads" for path, count in seen.unnumbered())
+    pages = (*(f"  {page}" for page in seen.pages), *unnumbered)
+    offered = tuple(word for word, taken in ((ADR, seen.records or linked_adr), (LINKS, False))
+                    if not taken and word not in seen.roots)
     if fitting or singles:
         lines = sorted([*((item.found.path or ROOT, item.fits()) for item in fitting), *singles],
                        key=lambda pair: _bytes(pair[0]))
         first = lines[0][0]
         named = next((item for item in fitting if (item.found.path or ROOT) == first), None)
-        return Verdict(YES, None, first, _counts(seen, named), tuple(line for _, line in lines), tuple(fitting))
+        return Verdict(YES, None, first, _counts(seen, named), (*(line for _, line in lines), *unnumbered),
+                       tuple(fitting))
     no = _no(seen)
     if no is None:
         lines = [f"tessr can hold {shown(about.found.path)}, and Enter does not declare it:", *about.lines()]
@@ -356,14 +418,15 @@ def judge(seen: Survey, every: list[Points], singles: list[tuple[str, str]]) -> 
             lines.append(f"  it holds {len(about.found.read)} of the {seen.read} numbered documents read. A registry holds one "
                          "folder: tessr would call every other number unknown.")
         return Verdict(CHOOSE, next(iter(about.lacks), FOLDERS), about.found.path or ROOT, _counts(seen, about),
-                       (*lines, *pages, *DOORS))
+                       (*lines, *pages, *doors(offered)), offered=offered)
     fact, words = no
     nearest = about if about is not None and numbered_folder(about.found) else None
     near = "none" if nearest is None else (f"{shown(nearest.found.path)}, {len(nearest.found.read)} numbered documents: "
                                            + "; ".join(nearest.lack(item) for item in nearest.lacks))
     return Verdict(NO, fact, None if nearest is None else nearest.found.path or ROOT, _counts(seen, nearest),
                    (f"tessr is not for these documents as they stand: {words}", f"  nearest: {near}", *pages,
-                    "  not read: the inside of a data file or of a table, so not a number that stands there", *DOORS))
+                    "  not read: the inside of a data file or of a table, so not a number that stands there",
+                    *doors(offered)), offered=offered)
 
 
 def _counts(seen: Survey, about: Points | None) -> dict[str, int | None]:

@@ -70,7 +70,7 @@ from ..registries import (adoption, converge, drafted, drafts, fetchlines, ledge
                           names as naming_rows)
 from ..registries.granted import committer_day, committer_instant
 from ..registries.allocator import (Allocator, ConvergenceRefusal, Fetched, First, Granted, Minted, Pace,
-                                    Wanting, nobody_told)
+                                    Wanting, free_numbers, nobody_told, passed_over)
 from ..registries.allocator import advance as allocator_advance, advances as allocator_advances
 from ..registries.entries import (BOUND, FOLLOWED, OTHER_KIND, RELINKED, SHALLOW, UNBOUND, EntryState, Judgement,
                                   final_removals, judge, keys_seen, relink_path, removing_commit, shallow_error,
@@ -411,6 +411,20 @@ def _spread(found: dict[int, TesseraError], owners: list[int], pending: list[int
     return refused, False
 
 
+@dataclass(frozen=True)
+class _Stored:
+    """What a directory Registry's storage holds that a grant reads: the paths the index holds, `tracked`, and each number
+    a file of a format the Registry does not hold states, `unread` (`detect.stated_unread`)."""
+
+    tracked: list[str]
+    unread: dict[int, str]
+
+
+def _passed(passed: tuple[dict[str, str], ...]) -> dict[str, Any]:
+    """`"passed_over"` of a granted Entry: each id its grant passed over (`allocator.passed_over`), absent for none."""
+    return {"passed_over": list(passed)} if passed else {}
+
+
 def _folded(requests: list[MintRequest], owners: list[int],
             outcomes: list[dict[str, Any] | TesseraError | None]) -> list[dict[str, Any] | TesseraError]:
     """One outcome per request from its units' outcomes (`_batches`): the first refusal among them; else, without
@@ -588,6 +602,43 @@ class _Asking(Exception):
                 **({"after": list(self.after)} if self.after else {})}
 
 
+@dataclass(frozen=True)
+class LateAnswers:
+    """The answers to the questions that follow the last title (ADR-draft-77aa66-1.2.9), which a terminal gives together:
+    `history`, by registry, the numbers asked about and the word; `debt`, by unit (`owed.Unit`), the paths its question
+    counted, the word and the pattern given with it, None while those questions were not asked."""
+
+    history: dict[str, tuple[tuple[int, ...], str]]
+    debt: dict[str, tuple[frozenset[str], str, str | None]] | None
+
+    def __post_init__(self) -> None:
+        for _, word in self.history.values():
+            _late_word(yes_no(word))
+        for _, word, pattern in (self.debt or {}).values():
+            _late_word(wire.debt_answer_problem(word))
+            if word in (wire.HISTORY_ANSWER, wire.EXCLUDE_ANSWER):
+                _late_word(wildmatch.check(pattern or ""))
+
+
+def _late_word(why: str | None) -> None:
+    if why is not None:
+        raise fail("E-CLI-USAGE", "/v1/init", "late holds a word its question does not take", "a word of the question", why,
+                   "ask the question again, then send its answer")
+
+
+class _AskingLate(_Asking):
+    """The questions that follow the last title, in one answer (ADR-draft-77aa66-1.2.9): `history`, each a registry, its
+    numbers given twice and its `prompt`; `debt`, each unit with findings, in the words of a draft that takes every number of
+    `history`, and `stake`, the line before the first of them."""
+
+    def __init__(self, history: list[dict[str, Any]], debt: list[dict[str, Any]], stake: str | None):
+        super().__init__("", 0, None)
+        self.history, self.debt, self.stake = history, debt, stake
+
+    def to_json(self) -> dict[str, Any]:
+        return {"late": {"history": self.history, "debt": self.debt, "stake": self.stake}}
+
+
 EVIDENCE_RECORD = "evidence"
 """The derived index's record of what a draft reads of one file (`_Readings.corpus`)."""
 
@@ -695,8 +746,14 @@ class _Answers:
     walk of the questions reads them one by one, so the same answers, typed, given by Enter or taken by default,
     reach the same decisions, which one writer renders."""
 
-    def __init__(self, given: list[str] | None, opening: str | None = None):
+    def __init__(self, given: list[str] | None, opening: str | None = None, late: LateAnswers | None = None):
         self.given = given
+        self.late = late
+        """The answers to the questions after the last title, None while they were not asked."""
+        self.open_history: list[dict[str, Any]] = []
+        self.open_debt: list[dict[str, Any]] = []
+        self.stake: str | None = None
+        """What is asked together once the draft was judged (`_AskingLate`)."""
         self.opening = opening
         """The lines a terminal prints before the first question, whichever it is: the first answer of `init`."""
         self.used = 0
@@ -721,6 +778,17 @@ class _Answers:
             raise _Asking(prompt, self.used, why, after=after)
         self.used += 1
         return value
+
+    def history(self, key: str, numbers: tuple[int, ...], prompt: str) -> bool:
+        """Whether the numbers history gave twice in the registry `key` name today's documents: its default under every
+        default; the word a terminal gave for these very numbers; else yes for this draft, the question left open."""
+        if self.given is None:
+            return answered_yes(self.ask(prompt, "y", yes_no))
+        asked, word = self.late.history.get(key, ((), "")) if self.late is not None else ((), "")
+        if asked == numbers:
+            return answered_yes(word)
+        self.open_history.append({"registry": key, "numbers": list(numbers), "prompt": prompt})
+        return True
 
 
 ADDED, MOVED, OWNED, TAKEN = "added", "moved", "owned", "taken"
@@ -1212,6 +1280,8 @@ class _Layout:
     grants: dict[str, list[_Grant]]
     consumed: dict[str, set[int]]
     finals: dict[str, list[tuple[str, int, bool]]]
+    unread: dict[str, dict[int, str]]
+    """What no grant of each registry may give (`_Stored.unread`)."""
     edits: _Edits = field(default_factory=_Edits)
     stale: list[tuple[Citation, str]] = field(default_factory=list)
 
@@ -1368,11 +1438,13 @@ def _day_edits(registry: Registry, draft: drafts.Draft, piece: bytes, day: str
     return out
 
 
-def _numbered(registry: Registry, grants: list[_Grant], head: ledger.LedgerHead) -> list[tuple[str, int, bool]]:
+def _numbered(registry: Registry, grants: list[_Grant], head: ledger.LedgerHead, unread: dict[int, str]
+              ) -> list[tuple[str, int, bool]]:
     """Each grant's final id and number against `head`, in grant order, and whether this sync grants it: a draft the
     head's map records keeps its id; a candidate whose name or row states a number keeps it wherever its line sits, as
     `adopt` gives it; every other grant takes the next number above the head's counter, consecutive around the
-    numbers candidates state."""
+    numbers candidates state and those a file of a format the Registry does not hold states, `unread`
+    (`detect.stated_unread`)."""
     stated = {grant.candidate.number for grant in grants
               if grant.candidate is not None and grant.candidate.number is not None}
     counter = head.counter
@@ -1386,10 +1458,23 @@ def _numbered(registry: Registry, grants: list[_Grant], head: ledger.LedgerHead)
             number = grant.candidate.number
         else:
             counter += 1
-            while counter in stated:
+            while counter in stated or counter in unread:
                 counter += 1
             number = counter
         out.append((registry.entry_id(number), number, True))
+    return out
+
+
+def _grants_passed(registry: Registry, grants: list[_Grant], numbered: list[tuple[str, int, bool]], counter: int,
+                   unread: dict[int, str]) -> dict[str, tuple[dict[str, str], ...]]:
+    """What each grant that `_numbered` gave the next number passed over above `counter`, by its final id."""
+    stated = {grant.candidate.number for grant in grants if grant.candidate is not None}
+    left = {number: path for number, path in unread.items() if number not in stated}
+    out, after = {}, counter
+    for final, number, granted in numbered:
+        if granted and number not in stated:
+            out[final] = passed_over(registry, after, number, left)
+            after = number
     return out
 
 
@@ -4657,11 +4742,12 @@ class Service:
                 for index in indices:
                     outcomes[index] = blocked
                 continue
-            refuse = None if reg.is_file else self._locator_refusal(reg)
+            stored = self._stored(state, reg)
+            refuse = None if reg.is_file else self._locator_refusal(reg, stored)
             left = list(indices)
             again = not reg.is_file
             while again and left:
-                found = self._grant_refusals(state, reg, allocator.head(key, heads), requests, owners, left, refuse)
+                found = self._grant_refusals(state, reg, allocator.head(key, heads), requests, owners, left, refuse, stored)
                 spread, again = _spread(found, owners, left)
                 for index, refusal in spread.items():
                     outcomes[index] = refusal
@@ -4669,7 +4755,7 @@ class Service:
             if left:
                 pending[key] = left
                 wanted[key] = Wanting(reg, [requests[index].title for index in left], renders.get(key), refuse,
-                                      [owners[index] for index in left])
+                                      [owners[index] for index in left], stored.unread)
 
         def landed(key: str, granted: Granted) -> None:
             for position, refusal in granted.refused.items():
@@ -4683,7 +4769,8 @@ class Service:
 
     def _grant_refusals(self, state: DesiredState, reg: Registry, head: ledger.LedgerHead | None,
                         requests: list[MintRequest], owners: list[int], pending: list[int],
-                        refuse: Callable[[int, str], TesseraError | None] | None) -> dict[int, TesseraError]:
+                        refuse: Callable[[int, str], TesseraError | None] | None, stored: _Stored
+                        ) -> dict[int, TesseraError]:
         """The refusal of each unit of `pending`, all of one directory registry `reg`, judged on `head` before any
         number is granted: `E-MINT-NUMBERING` for every one of them (`_other_numbering`), its `next:` ending in the
         whole command of the first one's request, else each file already at the path its number would take
@@ -4693,7 +4780,7 @@ class Service:
         numbering = self._other_numbering(state, reg, head, again)
         if numbering is not None:
             return {index: numbering for index in pending}
-        return self._existing_refusals(reg, head, requests, pending, refuse)
+        return self._existing_refusals(reg, head, requests, pending, refuse, stored.unread)
 
     def _write_granted(self, reg: Registry, pending: list[int], granted: list[Minted], requests: list[MintRequest],
                        outcomes: list[dict[str, Any] | TesseraError | None]) -> None:
@@ -4710,9 +4797,10 @@ class Service:
         each Registry's Entries written once its commit won. None where a condition fails in one of them, the push
         never sent: the mint then fetches first, as every other command that writes a Ledger does. Else what the push
         did (`First`): a lost Registry wrote nothing, and the read-back is the fetch the mint goes on from."""
-        refuses = {key: None if state.registries[key].is_file else self._locator_refusal(state.registries[key])
+        stored = {key: self._stored(state, state.registries[key]) for key in groups}
+        refuses = {key: None if state.registries[key].is_file else self._locator_refusal(state.registries[key], stored[key])
                    for key in groups}
-        view = self._held(state, allocator, groups, requests, owners, refuses)
+        view = self._held(state, allocator, groups, requests, owners, refuses, stored)
         if view is None:
             return None
 
@@ -4720,12 +4808,14 @@ class Service:
             self._write_granted(state.registries[key], groups[key], granted.minted, requests, outcomes)
 
         return allocator.mint_first({key: Wanting(state.registries[key], [requests[index].title for index in indices],
-                                                  renders.get(key), refuses[key]) for key, indices in groups.items()},
+                                                  renders.get(key), refuses[key], unread=stored[key].unread)
+                                     for key, indices in groups.items()},
                                     view, landed=landed)
 
     def _held(self, state: DesiredState, allocator: Allocator, groups: dict[str, list[int]],
               requests: list[MintRequest], owners: list[int],
-              refuses: dict[str, Callable[[int, str], TesseraError | None] | None]) -> dict[str, str] | None:
+              refuses: dict[str, Callable[[int, str], TesseraError | None] | None],
+              stored: dict[str, _Stored]) -> dict[str, str] | None:
         """The Ledger view a mint of the registries of `groups` pushes first on (ADR-2.2, *When a mint pushes first*),
         read in the clone, never on the network: None unless every condition holds, for each of them, each read where
         it is cheapest first.
@@ -4768,7 +4858,7 @@ class Service:
             for key, pending in groups.items():
                 reg = state.registries[key]
                 if not reg.is_file and self._grant_refusals(state, reg, allocator.head(key, view), requests, owners,
-                                                            pending, refuses[key]):
+                                                            pending, refuses[key], stored[key]):
                     return None
         except TesseraError:
             return None
@@ -4932,19 +5022,23 @@ class Service:
             if numbering is not None:
                 raise numbering
             day = allocator.today()
+            stored = self._stored(state, reg)
             if not reg.is_file:
                 refused = self._existing_refusals(reg, head, units, list(range(len(units))),
-                                                  self._locator_refusal(reg))
+                                                  self._locator_refusal(reg, stored), stored.unread)
                 if refused:
                     raise refused[min(refused)]
             planned = []
-            for number, unit in enumerate(units, head.counter + 1):
+            after = head.counter
+            for number, unit in zip(free_numbers(head.counter, stored.unread), units):
                 if reg.is_file:
                     path, data = reg.path, render(number, unit.title, day)[1]
                 else:
                     path, data = reg.entry_path(number, unit.title), reg.entry_bytes(number, unit.title, day)
                 planned.append({"id": reg.entry_id(number), "number": number, "path": path,
-                                "bytes": data.decode("utf-8", "surrogateescape")})
+                                "bytes": data.decode("utf-8", "surrogateescape"),
+                                **_passed(passed_over(reg, after, number, stored.unread))})
+                after = number
             return {"plan": True, **planned[0], **({"also": planned[1:]} if request.also else {}), "fetch": fetch,
                     "configuration": self._configuration(state),
                     **({"drafting": True} if self._drafts_every_act(state) else {}), **ledger.floor_notices(floors)}
@@ -5378,12 +5472,22 @@ class Service:
                        'user.email "<email>"')
         return found.stdout.strip()
 
-    def _locator_refusal(self, reg: Registry):
+    def _stored(self, state: DesiredState, reg: Registry) -> _Stored:
+        """What the storage of `reg` holds that a grant reads (`_Stored`), the working tree's names listed by one git
+        process, those of the default branch's commit as last fetched by one per commit (`CommitTree`)."""
+        if reg.is_file:
+            return _Stored([], {})
+        listed = [(record[:1], record[2:].decode("utf-8", "surrogateescape")) for record in self.git.check(
+            "ls-files", "-t", "-z", "--cached", "--others", "--exclude-standard", "--", reg.path).stdout.split(b"\0") if record]
+        landed = CommitTree(self.git, DEFAULT, state.coordinate).files(reg.path) if state.coordinate is not None else {}
+        return _Stored([path for tag, path in listed if tag != b"?"],
+                       detect.stated_unread(reg, {*(path for _, path in listed), *landed}))
+
+    def _locator_refusal(self, reg: Registry, stored: _Stored):
         """What refuses a directory registry's title against the number it would be granted, before the ledger moves: a
         rendered locator that is not portable, `E-MINT-TITLE`; an entry path equal to a tracked path of the
         storage under full case folding and NFC, `E-MINT-EXISTS`."""
-        tracked = Folded(record.decode("utf-8", "surrogateescape")
-                         for record in self.git.check("ls-files", "-z", "--", reg.path).stdout.split(b"\0") if record)
+        tracked = Folded(stored.tracked)
 
         def refuse(number: int, title: str) -> TesseraError | None:
             path = reg.entry_path(number, title)
@@ -5399,8 +5503,8 @@ class Service:
         return refuse
 
     def _existing_refusals(self, reg: Registry, head: ledger.LedgerHead | None, requests: list[MintRequest],
-                           pending: list[int], refuse: Callable[[int, str], TesseraError | None]
-                           ) -> dict[int, TesseraError]:
+                           pending: list[int], refuse: Callable[[int, str], TesseraError | None],
+                           unread: dict[int, str]) -> dict[int, TesseraError]:
         """Each pending request refused before any number is taken, for the number it expects at `head` (the ledger as
         just fetched): first by `refuse`, the locator's refusal (`_locator_refusal`); then `E-MINT-EXISTS` (AC-13) when
         its entry path already holds a file, tracked or not. Nothing is granted for a refused request, and
@@ -5408,7 +5512,8 @@ class Service:
         tracked file equal to the entry path under case folding is named as such on every disk (AC-187): a
         case-folding disk also finds that file at the entry path itself."""
         refused: dict[int, TesseraError] = {}
-        number = head.counter + 1 if head is not None else reg.counter_start
+        numbers = free_numbers(head.counter if head is not None else reg.counter_start - 1, unread)
+        number = next(numbers)
         for index in pending:
             path = reg.entry_path(number, requests[index].title)
             full = self.worktree / path
@@ -5423,7 +5528,7 @@ class Service:
                                       f"if it is a document of yours: tessr adopt {operand(path)} --plan; if it is not: "
                                       "move it away, then mint again")
                 continue
-            number += 1
+            number = next(numbers)
         return refused
 
     def _write_entry(self, reg: Registry, minted: Minted, title: str) -> dict[str, Any] | TesseraError:
@@ -5436,7 +5541,7 @@ class Service:
                         f"its document", "no file at the entry path", "an existing file",
                         f"keep it as {minted.entry_id}, or move it away and retire {minted.entry_id}")
         return {"id": minted.entry_id, "number": minted.number, "address": minted.entry_id,
-                "path": path, "provisional": False}
+                "path": path, "provisional": False, **_passed(minted.passed)}
 
     def _file_bytes(self, reg: Registry) -> bytes | None:
         path = self.worktree / reg.path
@@ -6221,8 +6326,9 @@ class Service:
                 adoption.AdoptionPlan(registry, candidates).assign(
                     heads[key], registry.counter_start,
                     floors[registry.prefix].counter if registry.prefix in floors else None)
-        finals = {key: _numbered(state.registries[key], items, heads[key]) for key, items in grants.items()}
-        layout = _Layout(grants, consumed, finals)
+        unread = {key: self._stored(state, state.registries[key]).unread for key in grants}
+        finals = {key: _numbered(state.registries[key], items, heads[key], unread[key]) for key, items in grants.items()}
+        layout = _Layout(grants, consumed, finals, unread)
         today = self.allocator(state).today()
         days = {grant.name: day for key, items in grants.items()
                 for grant, (_, number, fresh) in zip(items, finals[key])
@@ -6299,8 +6405,11 @@ class Service:
         layout = self._sync_layout(state, tree, judged)
         grants = []
         for key, items in layout.grants.items():
+            passed = _grants_passed(state.registries[key], items, layout.finals[key], judged[key].counter,
+                                    layout.unread[key])
             for grant, (final, number, _) in zip(items, layout.finals[key]):
-                grants.append({grant.kind: grant.name, "id": final, "path": layout.final_path(grant, number)})
+                grants.append({grant.kind: grant.name, "id": final, "path": layout.final_path(grant, number),
+                               **_passed(passed.get(final, ()))})
         default = CommitTree(self.git, "default", state.coordinate)
         moves: list[dict[str, Any]] = []
         removed: list[dict[str, Any]] = []
@@ -6400,6 +6509,7 @@ class Service:
             self.worktree / movesfile.MOVES_FILE).is_file() else None
         deleted: set[int] = set()
         mappings: dict[str, list[dict[str, Any]]] = {}
+        passed: dict[str, dict[str, tuple[dict[str, str], ...]]] = {}
         written: set[str] = set()
         day = allocator.today()
 
@@ -6407,7 +6517,9 @@ class Service:
             registry = state.registries[key]
             items = layout.grants.get(key, [])
             floor = floors[registry.prefix].counter if registry.prefix in floors else None
-            numbered = _numbered(registry, items, head)
+            unread = layout.unread.get(key, {})
+            numbered = _numbered(registry, items, head, unread)
+            passed[key] = _grants_passed(registry, items, numbered, head.counter, unread)
             candidates = [grant.candidate for grant, (_, _, fresh) in zip(items, numbered)
                           if grant.kind == movesfile.ADOPT and fresh]
             if candidates:
@@ -6442,6 +6554,8 @@ class Service:
             items = layout.grants.get(key, [])
             mappings[key], paths = self._write_grants(state, layout, state.registries[key], items, numbered,
                                                       {name: day for name, day in days.items() if day is not None})
+            for mapping in mappings[key]:
+                mapping.update(_passed(passed[key].get(mapping["id"], ())))
             written.update(paths)
             deleted |= layout.consumed.get(key, set()) | {line for grant in items for line in grant.lines}
             if moves_bytes is not None and deleted:
@@ -7116,6 +7230,9 @@ class Service:
         of the head they are computed against."""
         allocator = self.allocator(state)
         floors = allocator.floors()
+        for key, plan in plans.items():
+            if any(candidate.number is None for candidate in plan.candidates):
+                plan.unread = self._stored(state, state.registries[key]).unread
         created = created or {}
         skipped = skipped or {}
         reports = []
@@ -7158,7 +7275,12 @@ class Service:
                         above[candidate.number] = counter
             else:
                 rows, ledger_at, counter_at = landed[key]
+            unnumbered = {candidate.locator for candidate in plan.candidates if candidate.number is None}
+            stated = {row.number for row in rows if row.locator not in unnumbered}
+            after = max([counter_at, *stated])
             reports.append({"registry": key, "ledger": ledger_at,
+                            **_passed(passed_over(registry, after, max((row.number for row in rows), default=after),
+                                                  plan.unread)),
                             "adopted": creation + [{"id": registry.entry_id(row.number), "number": row.number,
                                                     "path": registry.repo_path(row.locator),
                                                     **({"above_view": above[row.number]} if row.number in above else {}),
@@ -8425,7 +8547,7 @@ class Service:
     # -- configuration drafting ----------------------------------------------------------------
 
     def init(self, preset: str | None, plan: bool = False, defaults: bool = False,
-             answers: list[str] | None = None, links: bool = False) -> dict[str, Any]:
+             answers: list[str] | None = None, links: bool = False, late: LateAnswers | None = None) -> dict[str, Any]:
         """`tessr init [--preset <name>] [--plan] [--defaults] [--links]` (ADR-26.2.3, ADR-26.2.23): the set-up chain, its steps
         in order, each answered as its own command answers it, `steps`; the first step that refuses stops it, the
         chain's answer then carrying that step's name, `refused`, its refusal and its exit code. Otherwise `next` is
@@ -8442,12 +8564,13 @@ class Service:
         chain grants no number to a file whose name states none (ADR-26.2.3). A draft refused `E-INIT-EMPTY` carries the folders it did not
         declare, `proposals`, as its answer would have. `answers`, the answers a terminal gave so far (`_Answers`):
         while the draft needs one more, or refuses the last one given, the chain stops before its first step and
-        carries the question, `ask`."""
+        carries the question, `ask`; then `late`, those to the questions after the last title, which it carries
+        together."""
         from ..registries import agents
 
         steps: list[dict[str, Any]] = []
         chain: tuple[tuple[str, Callable[[], dict[str, Any]]], ...] = (
-            ("draft", lambda: self._draft(preset, plan, defaults, answers, links)), ("validate", self._validate_landed),
+            ("draft", lambda: self._draft(preset, plan, defaults, answers, links, late)), ("validate", self._validate_landed),
             ("converge", lambda: self.converge(plan, [], "tessr init")), ("hooks", lambda: self.hooks_install(plan)))
         for step, run in chain:
             try:
@@ -8517,7 +8640,7 @@ class Service:
                 if state.registries[key].template.parse(state.registries[key].locator(member)).kind != REFUSED]
 
     def _draft(self, preset: str | None, plan: bool, defaults: bool, answers: list[str] | None,
-               links: bool = False) -> dict[str, Any]:
+               links: bool = False, late: LateAnswers | None = None) -> dict[str, Any]:
         """The chain's first step (ADR-26.2.3, ADR-26.2.14, ADR-26.2.21, ADR-26.2.23): with no configuration file in
         the working tree, the draft its owner decides (`_decide`), rendered by its one writer (`_drafted`) and
         written; under `plan`, every default taken and nothing written, the bytes it would write carried as `draft`,
@@ -8554,24 +8677,26 @@ class Service:
         self._opened = first if answers is not None else None
         said = first.verdict
         undecided = preset is None and said.answer != fit.YES
+        doors = fit.doors_next(said.offered)
         if answers is None and not plan and not defaults:
-            raise init_ask_refusal(preset, answer=said.lines[0] if undecided else None, doors=fit.DOORS_NEXT)
+            raise init_ask_refusal(preset, answer=said.lines[0] if undecided else None, doors=doors)
         if undecided and defaults:
             raise _Undrafted(fail("E-INIT-EMPTY", REGISTRIES_FILE, said.lines[0], "a folder that fits", "none",
-                                  fit.DOORS_NEXT).diagnostics[0], [])
-        given = _Answers(None if plan or defaults else answers, "\n".join(said.lines) if preset is None else None)
+                                  doors).diagnostics[0], [])
+        given = _Answers(None if plan or defaults else answers, "\n".join(said.lines) if preset is None else None, late)
         verdict = {"verdict": said.to_json()} if preset is None else {}
-        picked = None
+        picked = word = None
         if undecided:
-            typed = given.ask(fit.QUESTION, fit.NOTHING, self._door_problem)
-            if typed.lower() == fit.NOTHING:
+            typed = given.ask(fit.question(said.offered), fit.NOTHING, partial(self._door_problem, first))
+            word = self._door(first, typed)
+            if word == fit.NOTHING:
                 return {"drafted": False, **verdict, "files": [], "proposals": [], "nothing_written": True, "draft": None,
                         "held": [reading.evidence.to_json() for _, reading in first.singles if reading.held],
-                        **({"plan": True, "questions": list(given.taken)} if plan else {}), "next": fit.DOORS_NEXT}
-            if typed.lower() == fit.LINKS:
+                        **({"plan": True, "questions": list(given.taken)} if plan else {}), "next": doors}
+            if word == fit.LINKS:
                 return {**self._draft_links(given, plan), **verdict}
-            picked = declaring.FALLBACK_FOLDER[0] if typed.lower() == fit.ADR else _typed_path(typed)
-        decided = self._decide(preset, given, first, picked, asking=picked is None or typed.lower() != fit.ADR)
+            picked = declaring.FALLBACK_FOLDER[0] if word == fit.ADR else _typed_path(typed)
+        decided = self._decide(preset, given, first, picked, asking=word != fit.ADR)
         text, proposals = self._drafted(preset, decided)
         history: list[str] = []
         if text is not None:
@@ -8589,6 +8714,8 @@ class Service:
         debt = None
         if text is not None and tomllib.loads(text).get("registries"):
             text, debt = self._draft_debt(text, decided.branch, given, plan)
+        if given.open_history or given.open_debt:
+            raise _AskingLate(given.open_history, given.open_debt, given.stake)
         numbering = self._draft_numbering(text) if text is not None and tomllib.loads(text).get("registries") else []
         told = {"files": [], "preset": preset, "remote": decided.remote, "default_branch": decided.branch,
                 "proposals": proposals, "horizon": decided.horizon, "numbering": numbering,
@@ -8636,17 +8763,27 @@ class Service:
         for link in links:
             targets.setdefault(link.target, []).append(link)
         judged = [found for found in folders if found is most or found.recognised is not None or fit.numbered_folder(found)]
-        prefixes = declaring.read_prefixes(folders, [], links, {found.path: None for found in judged})
-        every = [fit.points(found, prefixes[found.path].prefix, readings.titles, targets) for found in judged]
+        prefixes = declaring.read_prefixes(folders, [], links, {found.path: None for found in folders
+                                                                if found.read or found in judged})
+        every = [fit.points(found, prefixes[found.path].prefix, readings.titles, targets, prefixes[found.path].disagree)
+                 for found in judged]
         held = [item.found.path for item in fit.passing(seen, every)]
         singles = tuple((path, reading) for path, reading in self._single_documents(tracked, held, links))
         fitting = [(path, f"tessr fits {path}: a document cited by section; {reading.seen}.")
                    for path, reading in singles if not reading.held]
-        return _First(seen, fit.judge(seen, every, fitting), readings, singles)
+        linked_adr = any(fit.ADR_PREFIX in reading.bound for reading in prefixes.values())
+        return _First(seen, fit.judge(seen, every, fitting, linked_adr), readings, singles)
 
-    def _door_problem(self, value: str) -> str | None:
-        """Why `value` answers neither `nothing`, `adr`, `links` nor a path (`_path_problem`)."""
-        return None if value.lower() in (fit.NOTHING, fit.ADR, fit.LINKS) else self._path_problem(value)
+    @staticmethod
+    def _door(first: _First, value: str) -> str | None:
+        """The word `value` answers the one question with: `nothing`, or a word that `first` offered; None for a path, a
+        word that names a folder of the root among them (ADR-draft-77aa66-1.2.3)."""
+        word = value.lower()
+        return word if word in (fit.NOTHING, *first.verdict.offered) and value not in first.survey.roots else None
+
+    def _door_problem(self, first: _First, value: str) -> str | None:
+        """Why `value` answers neither a word of the question (`_door`) nor a path (`_path_problem`)."""
+        return None if self._door(first, value) is not None else self._path_problem(value)
 
     def _path_problem(self, value: str) -> str | None:
         """Why `tessr setup declare` takes no path typed as `value`, in the words of its refusal (ADR-draft-77aa66-1.2.5)."""
@@ -8721,8 +8858,8 @@ class Service:
                 named = [registry.entry_id(number) for number in twice]
                 listed = " and ".join(named) if len(named) <= 2 else f"{', '.join(named[:2])} and {len(named) - 2} more"
                 asked = "it name" if len(named) == 1 else "each name"
-                if not answered_yes(given.ask(f"{listed} named another document in the past. Let {asked} the document that "
-                                              "holds it today? [Y/n]", "y", yes_no)):
+                if not given.history(key, tuple(twice), f"{listed} named another document in the past. Let {asked} the "
+                                     "document that holds it today? [Y/n]"):
                     declined.add(key)
                     lines.append(converge.history_report(self.git, registry, commit, read["conflicts"]).line())
                     continue
@@ -9031,44 +9168,60 @@ class Service:
         return reports
 
     def _draft_debt(self, text: str, branch: str, given: _Answers, plan: bool) -> tuple[str, dict[str, Any]]:
-        """The draft's fifth question (ADR-26.2.25.2 to .4): the debt its registries give (`_draft_findings`), asked per
-        unit of `given` in byte order, the debt line before the first, a unit an earlier answer's pattern covers whole
-        not asked; `text` with each answer written (`detect.add_citation_entries`), under `plan` every default taken
+        """The draft's fifth question (ADR-26.2.25.2 to .4): the debt its registries give (`_draft_findings`), one per unit in
+        byte order, the debt line before the first, a unit an earlier answer's pattern covers whole not asked: left open
+        in `given`, for a terminal to ask together, until `given.late` answers them. A finding in a file no question
+        counted, gained since, is not asked about: `unasked` lists it. `text` with each answer written (`detect.add_citation_entries`), under `plan` every default taken
         and a comment above each unit's paths. Also `{"computed", "reason", "units"}`, every unit, in the order asked;
         `computed` false, with the stop's cause (`wire.debt_unjudged`), when that check cannot judge, and then
         nothing asked and no list written."""
         found = self._draft_findings(text, branch)
         if isinstance(found, Diagnostic):
             return text, wire.debt_unjudged(found, wire.INIT_COMMAND)
-        findings, unregistered = found
+        findings, unregistered, errors = found
         units = owed.units(findings)
         shown = [_with_unregistered(unit, unregistered) for unit in units]
         answered = owed.Answered()
-        stake = wire.debt_stake_line(wire.DEBT_INIT_SUBJECT, shown)
-        for unit, words in zip(units, shown):
-            if owed.covered(unit, answered.patterns()):
-                continue
-            answer = given.ask(wire.debt_question(words), wire.DEBT_ANSWER, wire.debt_answer_problem,
-                               stake if unit is units[0] else None, wire.debt_candidate_lines(words)).lower()
-            pattern = None
-            if answer in (wire.HISTORY_ANSWER, wire.EXCLUDE_ANSWER):
-                pattern = given.ask(wire.debt_pattern_prompt(words, answer), wire.debt_default_pattern(words),
-                                    lambda value, unit=unit: owed.pattern_problem(value, unit))
-            answered.take(unit, answer, pattern)
+        late = given.late.debt if given.late is not None and not given.open_history else None
+        if given.given is not None and late is None:
+            given.open_debt = [{**words, "counts": unit.counts} for unit, words in zip(units, shown)]
+            given.stake = wire.debt_stake_line(wire.DEBT_INIT_SUBJECT, shown) if units else None
+            return text, {"computed": True, "reason": None, "units": shown}
+        asked: set[str] = set()
+        for unit in units:
+            paths, answer, pattern = late.get(unit.unit, (frozenset(), None, None)) if late is not None else \
+                (frozenset(unit.paths), wire.DEBT_ANSWER, None)
+            asked |= paths
+            if answer is not None:
+                answered.take(replace(unit, counts={path: count for path, count in unit.counts.items() if path in paths}),
+                              answer, pattern)
+        unasked = [error.to_json() for error in errors if error.path not in asked and not any(
+            wildmatch.matches(pattern, error.path) for pattern in answered.patterns())]
         comments = {unit.paths[0]: wire.debt_plan_comment(words) for unit, words in zip(units, shown)} if plan else None
         return detect.add_citation_entries(text, answered.lists(), comments), \
-            {"computed": True, "reason": None, "units": shown}
+            {"computed": True, "reason": None, "units": shown, **({"unasked": unasked} if unasked else {})}
 
-    def _draft_findings(self, text: str, branch: str) -> tuple[list[tuple[str, str]], dict[str, str]] | Diagnostic:
+    @staticmethod
+    def debt_pattern(patterns: list[str], units: list[dict[str, Any]]) -> dict[str, Any]:
+        """What a terminal asks of a pattern typed for the first of `units`, those not asked yet, each as `_AskingLate`
+        gives it: why it is none, `refused` (`owed.pattern_problem`); and the units that `patterns`, the ones given so
+        far and it, the last, cover whole, `covered`. It reads nothing of the tree."""
+        listed = [owed.Unit(unit["unit"], unit["codes"], unit["counts"]) for unit in units]
+        refused = owed.pattern_problem(patterns[-1], listed[0])
+        return {"refused": refused, "covered": [] if refused is not None else [
+            unit.unit for unit in listed if owed.covered(unit, patterns)]}
+
+    def _draft_findings(self, text: str, branch: str
+                        ) -> tuple[list[tuple[str, str]], dict[str, str], list[Diagnostic]] | Diagnostic:
         """The check the draft `text` would give (ADR-26.2.25.2, `_judged_draft`): each finding debt takes, as
         `(path, code)`, and each unregistered candidate of a Registry it declares, with that Registry's key
-        (`_unregistered`); the first finding that stops the run when it cannot judge."""
+        (`_unregistered`), then those findings whole; the first finding that stops the run when it cannot judge."""
         judged = self._judged_draft(text, branch, None)
         if isinstance(judged, Diagnostic):
             return judged
         outcome, state = judged
-        return [(error.path, error.code) for error in outcome.errors if error.path is not None
-                and checking.debt_code(error)], self._unregistered(outcome, state, state.registries)
+        errors = [error for error in outcome.errors if error.path is not None and checking.debt_code(error)]
+        return [(error.path, error.code) for error in errors], self._unregistered(outcome, state, state.registries), errors
 
     def _unregistered(self, outcome: checking.Outcome, state: DesiredState, keys: Iterable[str]) -> dict[str, str]:
         """Each file of the working tree that the initialisation `outcome` projects for a directory Registry of `keys`
