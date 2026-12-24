@@ -995,8 +995,11 @@ hosted agent session clones afresh every time, and a door its plugin starts by `
     `next:`. Read as an initialisation, `SPEC-2` was `never allocated` though its Ledger granted it, and `Keel` was
     `WORD-1` though it is `WORD-2`. Once the run's own fetch has brought no ref of that Ledger, the read answers from
     the files, as in a fork.
+    - **The limit.** The door makes no such fetch, so in a fork that holds one Registry's Ledger and lacks another's, it
+      refuses the reads that need the missing one, for as long as it is missing. Their `next:`, run in a shell, answers.
   - **Three reads answer.** `check` gives the same code as a finding, `hint` says `unfetched` (section 2.4), and `kinds`
-    lists what the configuration declares, with each `counter` `null`.
+    lists what the configuration declares, with `counter` and `highest` `null` for each Ledger this clone never fetched.
+    `hint` decides it before it reads the Global registry's creation, so no prompt waits on that reading.
   - **On the command line**, `tessr find` is refused the same, since it never fetches (ADR-36.2). `tessr status <key>`
     prints `counter unknown (ledgers not fetched)` and its `next:` names the fetch.
 - **A door already running** follows a fetch made by anything else, a command line or another door, at its next

@@ -8332,8 +8332,9 @@ to a missing file:
   and `tessr resolve DEC-1` answers the renamed file;
 - a File registry `rules`, whose storage changes from `docs/rules.md` to `docs/more.md`, which holds its rows and one
   more, `RL-2`, is refused at that row, its `next:` on another branch `land this change without the row RL-2 of
-  docs/more.md on main (merge or pull request), then write it back and adopt it: tessr adopt docs/more.md#RL-2 --plan`,
-  which, followed, passes the hook at each commit.
+  docs/more.md on main (merge or pull request), then write it back and adopt it: git fetch origin && tessr adopt
+  docs/more.md#RL-2 --plan`, which, followed, passes the hook at each commit; in Local mode, the same with `(merge or
+  cherry-pick)` and no `git fetch`.
 - (amended on 2026-12-08, to sign) the route unstages only what the staged tree brings. In Local mode, on `main`, with
   `dec` declared at `docs/dec` and converged, `docs/dec/DEC-1.md` its Entry and `docs/dec/notes.md` committed on
   `main` and unregistered, and only `exclude = ["draft.md"]` added to `registries.dec.storage` and staged, `tessr
@@ -10077,7 +10078,9 @@ In a clone of a remote whose configuration declares no Global registry:
   as printed, it ends with the configuration landed. `tessr mint lexicon "Ledger"` is then refused `E-ALLOC-ABSENT`, and
   binds `TERM-1` once the Ledger is started (AC-627);
 - where it holds one, the `next:` lands the configuration, then ends on `tessr setup converge`, which binds the rows and
-  leaves nothing to adopt: run as printed, on the word given, it exits 0, and `tessr check` finds nothing. In a tree that
+  leaves nothing to adopt: run as printed, on the word given, it exits 0, and `tessr check` finds nothing. On a file git
+  shows as untracked, its `git add` names `.tessera/registries.toml docs/lexicon.md`, and the same holds, no file left
+  untracked; on one the default branch holds, edited since, it names `.tessera/registries.toml` alone. In a tree that
   drafts, it ends on the landing, as for a table with no row (AC-479). In a clone with no hook, both lines end on
   `tessr init`, and name no `tessr setup converge`.
 
@@ -14079,7 +14082,9 @@ hook with "see DOC-1".
   refused `E-CHECK-LEDGER` with the `next:` of the offline bullet; `brief` of `DOC-1` answers. In a shell, `tessr brief
   Keel` fetches, and `tessr brief SPEC-2` answers `E-RESOLVE-PENDING`. The same holds in a clone set up by `tessr setup
   hooks` after `git pull origin main`. With a Citation of `SPEC-2` in the tree, no `next:` of the door or of `tessr
-  status` names `git remote rename`.
+  status` names `git remote rename`. `hint` of a text that names `Keel` and `DOC-1`, the door's first request included,
+  is answered `"partial_reason": "unfetched"` with no item, and `kinds` gives `specs` and `aaa` `counter` and `highest`
+  `null`. After `tessr system fetch`, `hint` names `WORD-2` for `Keel`.
 - **A running door follows a fetch made elsewhere.** With the fetch failed as above and the remote restored, `tessr
   system fetch` run in a shell makes the same door's next `brief` answer the entry, with no restart of the door or the
   engine.
