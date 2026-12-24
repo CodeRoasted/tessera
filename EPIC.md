@@ -90,7 +90,7 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
    - For its builder: the commit of DEC-3 is still in the clone until git collects it (`git fsck --unreachable` lists it), so a descendant of the mark could be looked for before asking. The least change is a sentence in the question (`src/tessr/registries/returning.py`): a later number may exist that this clone no longer shows, and `y` would give it again.
    - It is the class of trace 4.1 of `claude/tlaplus-number-grants-hl62wr`, met with an ordinary `git fetch --prune`. Test, merged: `tests/registries/test_allocator_put_back.py`. A judge's trial repair turned it green on both trees: look with `git fsck --unreachable` for the newest descendant of the mark, and put that one back.
 
-6. **LIVE LEDGERS DELETED by a colleague whose clone is behind.** (cause B of `model-numbers`; confirmed by its judge, by hand, on our branch and on `heph/ledger-trust` `e7be3d7d`)
+6. **LIVE LEDGERS DELETED by a colleague whose clone is behind.** **Repaired on `claudia/dev7-train`:** our tests of it pass there. (cause B of `model-numbers`; confirmed by its judge, by hand, on our branch and on `heph/ledger-trust` `e7be3d7d`)
    - Steps, documented commands only: alice clears Tessera from the repository, both runs, landed; bob's clone has read that state. Alice declares the Registry again, converges and mints. Bob, who has not fetched since, runs `tessr setup clear --plan`, then `--confirm` with its digest, the command that UG-18.6 gives to each colleague after a pull; bob's pull is an old one.
    - Expected: nothing is deleted while the Default branch declares a Registry (ADR-13.2, AC-462). Found: exit 0, both live ledgers deleted on the remote. `tessr ledger purge` has the same fault, where `E-PURGE-DECLARED` should refuse.
    - Damage: the rows go (retirements, names, the drafts' map). The way back is printed while a clone holds the head. No number was given twice in these replays; with the Horizon moved past the clear too, and no document landed, one is (run by the judge, on both trees).
@@ -116,7 +116,7 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
    - **A. Closed by `heph/ledger-trust`.** A colleague who is behind a purge and a clear is told to put an old Ledger back.
    - **C.** The server is set back from a backup after a Registry was purged and started again: the purge's line drops the mark that would have refused it (`src/tessr/registries/allocator.py:578`, `:587`). ADR-2.4 promises the refusal, ADR-13.2 rule 1 orders the drop: two records disagree. **Recommendation:** ADR-2.4 decides: refuse while the remote holds an ancestor of the mark's head.
    - **D.** Numbers purged while the repository had no remote can be granted again once it has one, if their documents were never committed (`allocator.py:776`). Ordinary commands alone.
-   - **E.** After a ref was set back by hand, a clear prints "PLN-2 pending … the number stays taken", and the next mint gives PLN-2.
+   - **E. Repaired on `claudia/dev7-train`.** After a ref was set back by hand, a clear prints "PLN-2 pending … the number stays taken", and the next mint gives PLN-2.
    - **Recommendation:** C, D and E after the release.
 
 10. **`tessr status --json` dates a debt from a commit older than the horizon.** (found by `map-ac-4`; replayed by hand by its judge) AC-391 and ADR-26.2.25.6 say that it is the horizon's commit. A wrong statement, nothing lost. Cause: `debt_adoptions`, `src/tessr/citations/check.py:5228`, takes no horizon. Test: `tests/registries/test_adoption_debt_horizon_promises.py`. **Recommendation:** after the release.
@@ -169,7 +169,7 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 10. `test_index_history.py` takes 2.8 % of the suite's time and grows with each commit of the repository. **Recommendation:** recent versions and a sample, decided after `facts.diff`, since a bound weakens it.
 11. AC-249's test tries every limit above 1,024. **Recommendation:** one in ten, once the criterion says so.
 
-12. Defect 6 before the release: a purge and a clear fetch the Default branch first. Defect 9, C, D and E, after it: a purge's line drops no mark while the remote holds an ancestor of it (and ADR-13.2 rule 1 says so), a publication pushes the floors and the witness too, a clear keeps a mark that nothing covers. **Recommendation:** as said.
+12. (Defect 6 and defect 9, E, are repaired on `claudia/dev7-train`.) Defect 6 before the release: a purge and a clear fetch the Default branch first. Defect 9, C, D and E, after it: a purge's line drops no mark while the remote holds an ancestor of it (and ADR-13.2 rule 1 says so), a publication pushes the floors and the witness too, a clear keeps a mark that nothing covers. **Recommendation:** as said.
 13. AC-119 refuses a schema bump that adds any shape table; ADR-8.2, the tool and `test_check.py` let a shape that only tightens ride the bump. **Recommendation:** amend AC-119 to refuse only a shape that loosens. The new test holds either way.
 
 14. Answer 5, the sentences to change with the code. AC-272, init: "each of the three runs exits 1 with `E-CONFIG-SOURCE`" becomes "exits 2 with"; AC-272, no HEAD recorded: "each exits 1 with" becomes "each exits 2 with"; UGD-20, the row `E-CONFIG-SOURCE`: "1" becomes "1; 2 when the remote, asked, does not answer". `tests/config/test_config_remote_head.py:205` asserts 1 and changes too. **And** `fix`, `fix renumber`, `fix confirm` and `relink` exit 1 when the ledgers were never fetched and the remote is out of reach. **Recommendation:** 2 there too.
@@ -217,7 +217,10 @@ Each says what is done, what is left, and how to go on.
 ## Marks to remove when another branch lands
 
 Each is a strict expected failure: the suite turns red as soon as the repair is in and the mark is still there.
-- `kleio/whole-writes`: the 3 of `tests/foundation/test_runtime_short_write.py`.
+- **`claudia/dev7-train`** (tried at `cf6eb3e6`, 02:19 UTC: it merges with `epic/proof--ready` without a conflict, our 81 test files run on the joined tree, 346 pass, 39 are expected failures, and these 7 pass where a mark expects them to fail; nothing else changed):
+  - the 3 of `tests/foundation/test_runtime_short_write.py` (defect 1);
+  - in `tests/recovery/test_clear_numbers.py`: `test_a_clear_from_a_clone_that_is_behind_deletes_no_declared_ledger` (defect 6) and `test_a_number_that_a_clear_says_stays_taken_is_not_granted_again` (defect 9, E);
+  - in `tests/recovery/test_purge_numbers.py`: `test_a_purge_from_a_clone_that_is_behind_leaves_no_number_to_grant_again` and `test_a_purge_that_a_move_of_the_horizon_overtakes_leaves_no_number_to_grant_again` (defect 6).
 - `heph/ledger-trust`: the 2 of `tests/recovery/test_purge_stale_clone.py`, and four of the numbers tests, named at the head of `tests/support/endings.py`: three must first run `setup converge`, as a person starts the first Ledger there, and the case `undone` only loses its mark.
 
 ## A merge that went wrong, and what it asks
