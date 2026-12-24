@@ -28,7 +28,7 @@ def run(tmp_path, body: str, *args: str) -> tuple[int, str, str, float]:
     write_lf(tmp_path / "test_it.py", f"import subprocess, time, pytest\n\n{body}")
     began = time.monotonic()
     done = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *args, "test_it.py"],
-                          cwd=tmp_path, capture_output=True, text=True, timeout=120,
+                          cwd=tmp_path, capture_output=True, encoding="utf-8", timeout=120,
                           env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
     return done.returncode, done.stdout, done.stderr, time.monotonic() - began
 
