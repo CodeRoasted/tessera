@@ -215,8 +215,8 @@ def adoption_base(git: Git, coordinate: str | None, commit: str | None) -> str |
     own, or an unrelated history) reads `coordinate`'s, the history convergence reads once the declaration lands."""
     if coordinate is None or commit is None or commit == coordinate:
         return coordinate
-    out = git.check("--no-replace-objects", "rev-list", "--first-parent", "--boundary", coordinate, f"^{commit}").text
-    lines = [line for line in out.splitlines() if line]
+    out = git.check("--no-replace-objects", "rev-list", "--first-parent", "--boundary", coordinate, f"^{commit}").lines
+    lines = [line for line in out if line]
     if not lines:
         return coordinate
     return next((line[1:] for line in lines if line.startswith("-")), coordinate)

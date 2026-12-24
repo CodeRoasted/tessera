@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any, NoReturn
 
 from .. import Uninstalled, product_version, quantity
 from ..foundation import wire
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, fail, operand, quoted,
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, escaped, fail, operand, quoted,
                                  rendered)
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.runtime import is_terminal, pid_space
@@ -2029,7 +2029,7 @@ def _purge_text(payload: dict[str, Any], paint: _Paint) -> str:
     name = payload["registry"]
     if not payload["plan"]:
         lines = [f"purge {name}: landed", *(f"deleted {ref}" for ref in payload["deleted"])]
-        lines += [f"floor {item['prefix']} at {item['counter']}: {item['ref']} at {item['commit']}"
+        lines += [f"floor {item['prefix']} at {item['counter']}: {escaped(item['ref'])} at {item['commit']}"
                   for item in payload["floors"]]
         if payload.get("undo") is not None:
             lines.append(_purge_mistaken(payload))
@@ -2040,16 +2040,16 @@ def _purge_text(payload: dict[str, Any], paint: _Paint) -> str:
     lines = [f"purge {name} ({where})", f"reads {payload['read']} on the default branch"]
     item, raised = payload["ledger"], payload["raises"]
     if item is not None:
-        lines.append(f"delete {item['ref']} at {item['head']} (counter {item['counter']})")
+        lines.append(f"delete {escaped(item['ref'])} at {item['head']} (counter {item['counter']})")
     else:
         lines.append(f"no ledger held: raise the floor to this clone's mark, {raised['head']} at counter "
                      f"{raised['counter']}")
-    lines += [f"delete {item['ref']} at {item['commit']} (counter {item['counter']})" for item in payload["resets"]]
+    lines += [f"delete {escaped(item['ref'])} at {item['commit']} (counter {item['counter']})" for item in payload["resets"]]
     if payload["granted"] is False:
         lines.append("no number granted: no floor written")
     for item in payload["floors"]:
         held = f"child of {item['parent']} (at {item['was']})" if item["parent"] else "created"
-        lines.append(f"floor {item['prefix']} at {item['counter']}: {item['ref']}, {held}")
+        lines.append(f"floor {item['prefix']} at {item['counter']}: {escaped(item['ref'])}, {held}")
     lines.append(f"forgets {quantity(len(payload['forgotten']), 'row', 'rows')}"
                  + (":" if payload["forgotten"] else ""))
     lines += [f"  {item['id']}\t{item['state']}\t{item['locator']}" for item in payload["forgotten"]]
@@ -2167,7 +2167,7 @@ def _clear_text(payload: dict[str, Any], paint: _Paint) -> str:
         lines += [f"deleted {ref}" for ref in payload["deleted"]]
         if payload["witness"] is not None:
             lines.append(f"{payload['witness']['ref']} at {payload['witness']['commit']}")
-        lines += [f"deleted {ref}" for ref in payload["refs"]]
+        lines += [f"deleted {escaped(ref)}" for ref in payload["refs"]]
         lines += [f"deleted {path} (staged)" for path in payload["files"]]
         lines += [f"removed the block of {path}" for path in payload["blocks"]]
         lines += [f"deleted {path}" for path in payload["whole"]]
@@ -2197,9 +2197,9 @@ def _clear_text(payload: dict[str, Any], paint: _Paint) -> str:
               for item in payload["fetch"]]
     if payload["runtime"] is not None:
         lines.append(f"delete {payload['runtime']}, once the engine stops")
-    lines += [f"delete {item['ref']} at {item['head']}" for item in payload["refs"]]
+    lines += [f"delete {escaped(item['ref'])} at {item['head']}" for item in payload["refs"]]
     on = f" on {payload['remote']}" if payload["mode"] == "remote" else ""
-    lines += [f"delete {item['ref']} at {item['head']}{on}" for item in payload["remote_refs"]]
+    lines += [f"delete {escaped(item['ref'])} at {item['head']}{on}" for item in payload["remote_refs"]]
     witness = payload["witness"]
     if witness is not None:
         made = f"advance {witness['ref']} from {witness['parent']}" if witness["parent"] else f"create {witness['ref']}"
@@ -2217,7 +2217,7 @@ def _clear_text(payload: dict[str, Any], paint: _Paint) -> str:
     lines += _declared_again(payload)
     lines.append(f"digest {payload['digest']}")
     after = f"after {payload['branch']} declares no registry: delete"
-    lines += [f"{after} {item['ref']} at {item['head']}{on}" for item in payload.get("waiting", ())]
+    lines += [f"{after} {escaped(item['ref'])} at {item['head']}{on}" for item in payload.get("waiting", ())]
     return "\n".join(lines)
 
 
@@ -2263,7 +2263,7 @@ def _reset_text(payload: dict[str, Any], paint: _Paint) -> str:
     reset."""
     if not payload["plan"]:
         lines = [f"reset {payload['registry']}: epoch {payload['epoch']} landed at {payload['ledger']}, counter "
-                 f"{payload['counter']}", *(f"moved {ref}" for ref in payload["refs"])]
+                 f"{payload['counter']}", *(f"moved {escaped(ref)}" for ref in payload["refs"])]
         lines.extend(f"released {item}" for item in payload["released"])
         return "\n".join(lines + [paint.next(command) for command in payload["next"]])
     where = f"remote {payload['remote']}" if payload["mode"] == "remote" else "local mode"
@@ -2476,8 +2476,8 @@ def _fetch_text(payload: dict[str, Any], paint: _Paint) -> str:
     moved = (f"default branch {branch['branch']} {_ref_move(branch['before'], branch['after'])}" if branch is not None
              else "no default branch held, the ledgers alone")
     lines = [*rebuilt, *repaired, f"{how}: {moved}"]
-    width = max((len(item["registry"]) for item in payload["ledgers"]), default=0) + 2
-    lines += [f"  {item['registry']:<{width}}ledger {_ref_move(item['before'], item['after'])}"
+    width = max((len(escaped(item["registry"])) for item in payload["ledgers"]), default=0) + 2
+    lines += [f"  {escaped(item['registry']):<{width}}ledger {_ref_move(item['before'], item['after'])}"
               for item in payload["ledgers"]]
     return "\n".join([*lines, *fetched])
 
@@ -2856,12 +2856,12 @@ def _status_text(payload: dict[str, Any], paint: _Paint) -> str:
         lines += ["global registry:", *named]
     for ref in payload["undeclared"]:
         if not ref["is_ledger"]:
-            lines.append(f"undeclared ref {ref['ref']}: not a Tessera ledger, left untouched")
+            lines.append(f"undeclared ref {escaped(ref['ref'])}: not a Tessera ledger, left untouched")
         elif ref["status"] == "undeclared":
-            lines.append(f"ledger {ref['ref']} at counter {ref['counter']}, no longer declared "
+            lines.append(f"ledger {escaped(ref['ref'])} at counter {ref['counter']}, no longer declared "
                          f"(prefixes {', '.join(ref['prefixes'])})")
         else:
-            lines.append(f"undeclared ledger {ref['ref']} at counter {ref['counter']}")
+            lines.append(f"undeclared ledger {escaped(ref['ref'])} at counter {ref['counter']}")
         if ref["next"] is not None:
             lines.append(paint.next(ref["next"], "  "))
     if "debt" in payload:
@@ -4035,7 +4035,7 @@ def floor_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
     """The `notice[floor]` of each floor ref holding no floor commit of its prefix that `payload`'s command read
     (ADR-13.2), one line each, printed on standard output after its answer: such a ref refuses every write under its
     prefix, and this command wrote none."""
-    return [f"tessr: {paint.notice('floor')}: {item['ref']} holds {item['commit']}, which is no floor commit of "
+    return [f"tessr: {paint.notice('floor')}: {escaped(item['ref'])} holds {item['commit']}, which is no floor commit of "
             f"{item['prefix']}: every write under {item['prefix']} is refused until it is restored"
             for item in payload.get("floor_notices", ())]
 

@@ -536,6 +536,12 @@ def _reaped(proc: subprocess.Popen) -> None:
     proc.wait()
 
 
+def named_lines(data: bytes) -> list[str]:
+    """The lines of `data`, which name refs, remotes or paths, parted at a line feed alone: such a name may hold any
+    other character that parts lines, and bytes that are no UTF-8, which stand as surrogates."""
+    return data.decode("utf-8", "surrogateescape").removesuffix("\n").split("\n") if data else []
+
+
 @dataclass(frozen=True)
 class Completed:
     returncode: int
@@ -545,6 +551,10 @@ class Completed:
     @property
     def text(self) -> str:
         return self.stdout.decode("utf-8")
+
+    @property
+    def lines(self) -> list[str]:
+        return named_lines(self.stdout)
 
 
 NO_OUTPUT = "no output from git"
@@ -812,7 +822,7 @@ class Git:
 
     def _remotes(self) -> list[Repository]:
         named = []
-        for line in self.check("remote").text.splitlines():
+        for line in self.check("remote").lines:
             if line and remote_fault(line):
                 _skipped_remote(line)
             elif line:
@@ -848,8 +858,8 @@ class Git:
     def refs(self, prefix: str, *more: str) -> dict[str, str]:
         """Every ref under `prefix` and each of `more`, by full name, in one `git for-each-ref`; within a plan that
         reads the remote (`overlaid`), each ref it read in place of the clone's."""
-        out = self.check("for-each-ref", "--format=%(refname) %(objectname)", prefix, *more).text
-        pairs = (line.split(" ", 1) for line in out.splitlines() if line)
+        out = self.check("for-each-ref", "--format=%(refname) %(objectname)", prefix, *more).lines
+        pairs = (line.split(" ", 1) for line in out if line)
         found = {name: oid for name, oid in pairs}
         read = _OVERLAY.get()
         if read is None:

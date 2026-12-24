@@ -75,7 +75,7 @@ from collections.abc import Callable, Iterable
 
 from ..config.declare import PREFIX as _PREFIX
 from ..foundation.errors import TesseraError, fail, literal, operand
-from ..foundation.gitio import END_OF_OPTIONS, Git, failed
+from ..foundation.gitio import END_OF_OPTIONS, Git, failed, named_lines
 from ..foundation.wire import (FETCHED_CLEARED_PREFIX, FETCHED_FLOOR_PREFIX, FETCHED_IDENTITY_PREFIX, FETCHED_PREFIX,
                                FETCHED_RESET_PREFIX)
 
@@ -1309,7 +1309,7 @@ def build_cleared(git: Git, deleted: tuple[tuple[str, str], ...], start: str | N
     head, in byte order of the ref, its `start` file the horizon in force, present only when one is declared, and its
     `counters` file each prefix's line, `<PREFIX>\\t<counter>\\t<commit>`, in byte order of the prefix, present only
     when it records one (ADR-13.2). Byte-deterministic."""
-    files = {"cleared": "".join(f"{ref}\t{head}\n" for ref, head in sorted(set(deleted))).encode("utf-8")}
+    files = {"cleared": "".join(f"{ref}\t{head}\n" for ref, head in sorted(set(deleted))).encode("utf-8", "surrogateescape")}
     if start is not None:
         files["start"] = f"{start}\n".encode("ascii")
     if counters:
@@ -1337,7 +1337,7 @@ def read_cleared(git: Git, commit: str) -> Cleared | None:
     if listed is None:
         return None
     deleted = []
-    for line in listed[1].decode("utf-8", "replace").splitlines():
+    for line in named_lines(listed[1]):
         ref, tab, head = line.partition("\t")
         if not tab or not ref.startswith("refs/tessera/") or not _COMMIT.fullmatch(head):
             return None
