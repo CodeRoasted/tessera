@@ -12,8 +12,6 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-import pytest
-
 from support.world import local_repo_with, write_lf
 
 RULES = "docs/dec/DEC-1.md"
@@ -21,9 +19,6 @@ NEW, ALPHA, BETA = "A new rule comes first.", "Alpha is the first rule.", "Beta 
 TWIN = "See {} for it."
 ROUNDS = 5
 """Far above the two that the defect takes and the one that a right repair takes."""
-REASON = ("`git blame` credits the line `tessr fix` wrote to the committed twin that held the same bytes, so the next "
-          "`check` refuses a right citation and `tessr fix` makes it wrong")
-twins_are_confused = pytest.mark.xfail(strict=True, raises=AssertionError, reason=REASON)
 
 
 @contextmanager
@@ -77,7 +72,6 @@ def told_until_green(world, repo: Path, commit: bool = False) -> str:
         raise AssertionError(f"check is not green after {ROUNDS} rounds: {checked.err}")
 
 
-@twins_are_confused
 def test_twin_lines_each_keep_their_item_when_one_is_added_before_both(world):
     # refs: AC-55
     repo = committed(world, rules(ALPHA, BETA), notes(TWIN.format(cited(1)), TWIN.format(cited(2))))
@@ -86,7 +80,6 @@ def test_twin_lines_each_keep_their_item_when_one_is_added_before_both(world):
     assert told_until_green(world, repo) == notes(TWIN.format(cited(2)), TWIN.format(cited(3)))
 
 
-@twins_are_confused
 def test_twin_lines_each_keep_their_item_when_every_fix_is_committed_at_once(world):
     # refs: AC-55
     repo = committed(world, rules(ALPHA, BETA), notes(TWIN.format(cited(1)), TWIN.format(cited(2))))
@@ -95,7 +88,6 @@ def test_twin_lines_each_keep_their_item_when_every_fix_is_committed_at_once(wor
     assert told_until_green(world, repo, commit=True) == notes(TWIN.format(cited(2)), TWIN.format(cited(3)))
 
 
-@twins_are_confused
 def test_table_rows_that_are_twins_each_keep_their_item_when_one_is_removed_before_both(world):
     # refs: AC-55
     repo = committed(world, rules(NEW, ALPHA, BETA), table(cited(2), cited(3)))
