@@ -39,7 +39,7 @@ from support.refused import CITES, CITES_TEXT, RECORD, refused_repo
 from support.scopes import CITING, names_fixture, scopes_fixture, spelled
 from support.view import ok
 from support.leaks import threads_started_since
-from support.serving import bringing, credential, local_clone, run_engine, stop_engine
+from support.serving import answering, bringing, credential, local_clone, run_engine, stop_engine
 from support.words import NOTES as WORD_NOTES, words_fixture
 from support.world import SYMLINKS, World, clone_of, run_bounded, write_lf
 from tessr import API_VERSION
@@ -162,8 +162,8 @@ class Door:
 
     def __init__(self, clone: Path):
         self.clone = clone
-        self.service = Service(clone)
-        self.engine = Engine(self.service, KEY, clone_of(clone), 600.0, OPEN)
+        self.engine = Engine(Service(clone), KEY, clone_of(clone), 600.0, OPEN)
+        self.service = answering(self.engine)
         self.builds = 0
         self._count = threading.Lock()
         built = self.service._build_lenient_graph
@@ -177,6 +177,10 @@ class Door:
         self.service._build_lenient_graph = counted
         self.serving = run_engine(self.engine)
         self.open = True
+
+    def asking(self):
+        """Within it, what a test calls of `service` runs in the environment that `post` brings (ADR-3.2.2)."""
+        return self.engine.asked_by("GET", "/v1/status", bringing(self.clone))
 
     def post(self, path: str, body: dict, mcp: bool = False) -> bytes:
         """One request; its answer as the status, a space and the response's bytes."""
@@ -1186,8 +1190,9 @@ def concurrently_on_a_kept_graph(doors: Callable[[Path], Door], clone: Path, bat
     serial = fresh(doors, clone, batch)
     for round_ in range(ROUNDS):
         door = doors(clone)
-        door.service.begin_operation()
-        graph, _ = door.service._lenient_graph(overlay)
+        with door.asking():
+            door.service.begin_operation()
+            graph, _ = door.service._lenient_graph(overlay)
         assert door.service._warm is not None and door.service._warm.graph is graph
         assert "table" not in vars(graph), "the citation table was computed before the round"
         assert graph._classifications == {}, "a classification was computed before the round"
@@ -1248,7 +1253,8 @@ def test_ac225_scope_a_wrong_graph_kept_answers_locate_only(world, doors):
     as_a = [door.post(path, body, mcp) for path, body, mcp in asked]
     assert door.service._warm is not None
     write_lf(clone.path / "README.md", README_B)
-    key = door.service._warm_key(_buffers(BASE_OVERLAY))
+    with door.asking():
+        key = door.service._warm_key(_buffers(BASE_OVERLAY))
     assert key is not None and key != door.service._warm.key
     door.service._warm = door.service._warm._replace(key=key)
     builds = door.builds
@@ -1764,8 +1770,9 @@ def refused_engine(world) -> Path:
 
 def kept(door: Door, overlay: dict[str, str]):
     """A graph built by `_lenient_graph` alone over `overlay` and kept, so none of its classifications was computed."""
-    door.service.begin_operation()
-    graph, _ = door.service._lenient_graph(overlay)
+    with door.asking():
+        door.service.begin_operation()
+        graph, _ = door.service._lenient_graph(overlay)
     assert door.service._warm is not None and door.service._warm.graph is graph
     assert graph._classifications == {}, "a classification was computed by the build"
     return graph

@@ -20,6 +20,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -457,7 +458,9 @@ def _head_sent(door: dict[str, str], method: str, path: str) -> bytes:
     reader.start()
     client = Client.__new__(Client)
     client.headers = dict(door)
-    client._clone = STUB_CLONE
+    client._clone, client._overlay, client.kb = STUB_CLONE, None, None
+    client.worktree = Path.cwd()
+    client.runtime = SimpleNamespace(git_dir=str(client.worktree / ".git"))
     endpoint = {"port": listener.getsockname()[1], "key": "6b" * 32, "answer_seconds": 5}
     try:
         client._send(endpoint, method, path, {} if method == "POST" else None)

@@ -236,6 +236,9 @@ class Accounts:
         git(seed, "commit", "-q", "-m", "configuration")
         git(seed, "push", "-q", str(remote), "main")
         git(home, "clone", "-q", f"file://{remote}", str(clone))
+        keys = [part for key in re.findall(r"^\[registries\.(\w+)\]$", registries, re.M) for part in ("--new-ledger", key)]
+        begun = self.tessr(uid, clone, "setup", "converge", *keys, umask=umask)
+        assert begun.code == 0, f"the clone's first Ledger: {begun}"
         said = self.tessr(uid, clone, "mint", "dec", "First", umask=umask)
         assert said.code == 0, f"the clone's first mint: {said}"
         git(clone, "add", "-A")
@@ -300,10 +303,11 @@ class Accounts:
         return clone
 
     def stores(self, clone: Path) -> list[str]:
-        """Each git directory below the clone's own: a Scope's store, an object view."""
+        """Each git directory below the clone's own: a Scope's store, and an object view, which has no store of its own
+        (ADR-29.2.5)."""
         below = self.tree(clone / ".git/tessera")
-        return sorted(path.rpartition("/")[0] for path in below if path.endswith("/HEAD") and "/logs/" not in path
-                      and f"{path.rpartition('/')[0]}/objects" in below)
+        found = {path.rpartition("/")[0] for path in below if path.endswith("/HEAD")}
+        return sorted(folder for folder in found if f"{folder}/objects" in below or folder.split("/")[-2:-1] == ["view"])
 
     # -- programs ----------------------------------------------------------------------------------------------------
 

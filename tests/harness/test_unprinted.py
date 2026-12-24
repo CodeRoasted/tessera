@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from support.unprinted import Received, own_fields
-from support.world import INTERPRETER, REPO, run_bounded
+from support.world import INTERPRETER, REPO, run_bounded, windows_environment, write_lf
 
 VALUE = "6f1c-made-up-value"
 VARIABLES = {"PATH": "/usr/bin", "BASH_FUNC_f%%": "() {  echo '}'\n}", "TOKEN": VALUE}
@@ -27,13 +27,13 @@ SHOWS = {
 @pytest.mark.parametrize("shows", sorted(SHOWS))
 def test_a_failing_test_prints_no_environment(tmp_path: Path, shows: str):
     """The failing test runs in a pytest of its own, at the verbosity and with the untruncated comparisons of a CI."""
-    (tmp_path / "test_shown.py").write_text(
-        "import json\nfrom support.unprinted import Received\n"
+    write_lf(
+        tmp_path / "test_shown.py", "import json\nfrom support.unprinted import Received\n"
         f"def test_shown():\n    request = {{'plan': True, 'environment': dict({VARIABLES!r}), 'worktree': '/w'}}\n"
-        f"    {SHOWS[shows]}\n".replace(VALUE, VALUE[:4] + "' + '" + VALUE[4:]), "utf-8")
+        f"    {SHOWS[shows]}\n".replace(VALUE, VALUE[:4] + "' + '" + VALUE[4:]))
     done = run_bounded([INTERPRETER, "-m", "pytest", "-vv", "-p", "no:cacheprovider", "-p", "support.unprinted",
                         "test_shown.py"], cwd=tmp_path, capture_output=True, encoding="utf-8",
-                       env={"PATH": "/usr/bin:/bin", "CI": "true", "PYTHONPATH": str(REPO / "tests")})
+                       env={**windows_environment(), "PATH": "/usr/bin:/bin", "CI": "true", "PYTHONPATH": str(REPO / "tests")})
     said = done.stdout + done.stderr
     assert "1 failed" in said, said
     assert VALUE not in said, "the environment's value is printed"

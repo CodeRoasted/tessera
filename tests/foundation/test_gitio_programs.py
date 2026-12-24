@@ -380,6 +380,7 @@ SPAWNS |= {("asyncio", "create_subprocess_exec"), ("asyncio", "create_subprocess
 
 STARTS = {
     ("tessr/doors/client.py", "Client._start"): "the engine: this interpreter, `-P`, by the client's absolute path",
+    ("tessr/foundation/environment.py", "in_utf8"): "this command again, by `sys.executable` (ADR-3.2.2)",
     ("tessr/foundation/gitio.py", "Git.popen"): "git, by `started_by`'s absolute path: `git_program`'s, or the binary "
                                                 "`real_binary` found behind it",
     ("tessr/foundation/gitio.py", "_exec_path.asked"): "git asked `--exec-path`: `git_program`'s absolute path, or the "

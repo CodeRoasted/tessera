@@ -227,13 +227,15 @@ def test_ac561_each_remote_command_marks_the_end_of_its_options(world):
 def test_ac561_a_remote_the_clone_lists_and_cannot_name_is_skipped(world):
     """With `origin` committed and a second remote `-y` added by `git remote add -- -y`: `check` and `system
     pre-commit` answer as they do without it; no recorded argument holds `-y` but one that begins with `remote.` or
-    `refs/`; the engine's log holds one line naming the remote `"-y"` as skipped."""
+    `refs/`; the engine's log holds one line that says that a remote was skipped, and not its name, which a caller's
+    variable can give (ADR-3.2.2)."""
     remote, clone = fetched_clone(world)
     argvs = (("check",), ("system", "pre-commit"))
     before, without = runs(world, clone, "without", argvs)
     world.git(clone, "remote", "add", "--", "-y", str(remote))
     log_file = clone / ".git/tessera/engine.log"
-    lines_before = log_file.read_text("utf-8").count('"-y"') if log_file.exists() else 0
+    said = "skipped a remote"
+    lines_before = log_file.read_text("utf-8").count(said) if log_file.exists() else 0
     after, log = runs(world, clone, "with", argvs)
     for argv in argvs:
         assert (after[argv].code, after[argv].out, after[argv].err) == \
@@ -242,5 +244,7 @@ def test_ac561_a_remote_the_clone_lists_and_cannot_name_is_skipped(world):
     stray = [argv for argv in recorded(log)
              if any("-y" in arg and arg not in incidental and not arg.startswith(("remote.", "refs/")) for arg in argv)]
     assert stray == [], stray
-    skipped = [line for line in log_file.read_text("utf-8").splitlines() if '"-y"' in line]
-    assert len(skipped) - lines_before == 1 and "skipped" in skipped[-1], skipped
+    log_lines = log_file.read_text("utf-8").splitlines()
+    skipped = [line for line in log_lines if said in line]
+    assert len(skipped) - lines_before == 1, skipped
+    assert [line for line in log_lines if '"-y"' in line or " -y" in line] == [], "the log names the remote"

@@ -125,11 +125,13 @@ def _socket_timeouts(monkeypatch) -> list[float | None]:
     return given
 
 
-def test_ac238_the_client_waits_the_bound_its_engine_names_not_its_own(world, monkeypatch):
-    """The client's own environment names another budget (500 s, whose bound would be 1030 s): the engine's bound,
-    7 s, is the one waited."""
-    named = 7
-    monkeypatch.setenv(RETRY_ENV, "500")
+@pytest.mark.parametrize("budget, named, waited", [(None, 7, 7), ("1", 100, 100), ("500", 7, 1030)])
+def test_ac238_the_client_waits_the_larger_of_its_engine_s_bound_and_its_own_budget_s(world, monkeypatch, budget, named, waited):
+    """The engine names its bound, and a client whose own environment names a larger budget waits by that one: twice the sum
+    of the budget and 15 s (ADR-3.4). A client that names none waits the engine's, however short."""
+    monkeypatch.delenv(RETRY_ENV, raising=False)
+    if budget is not None:
+        monkeypatch.setenv(RETRY_ENV, budget)
     repo = world.repo("repo")
     engine = Scripted(repo, build_digest(), [WHOLE], answer_seconds=named)
     given = _socket_timeouts(monkeypatch)
@@ -138,9 +140,9 @@ def test_ac238_the_client_waits_the_bound_its_engine_names_not_its_own(world, mo
     finally:
         engine.stop()
     assert answer == (200, {"answered": True}), answer
-    assert given and all(value == named for value in given), (
-        f"the client gave its socket the timeouts {given}; the engine names answer_seconds {named}, so each "
-        f"operation waits at most {named} s")
+    assert given and all(value == waited for value in given), (
+        f"the client gave its socket the timeouts {given}; the engine names answer_seconds {named} and the client the "
+        f"budget {budget}, so each operation waits at most {waited} s")
 
 
 @pytest.mark.parametrize("request_", [MINT, STATUS], ids=("mint", "status"))

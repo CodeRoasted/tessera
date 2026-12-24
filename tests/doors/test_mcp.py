@@ -24,7 +24,7 @@ from support.builds import DOOR_MODULES, build_of, build_environments
 from support.check import shim, token_repo
 from support.endpoints import MCP_ROWS, UNSERVED, WRONG_METHOD
 from support.lsp import Session as LspSession, citations_of
-from support.serving import stop_served
+from support.serving import serve_in_thread, stop_served
 from support.mcp import (CAPABILITIES_KEY, CLIENT, CURRENT, LEGACY, MODERN, MODERN_META, Mcp, TIMEOUT, VERSION_KEY,
                          declare_mcp, engine_post)
 from support.world import (FIXTURES as FIXTURE_ROOT, FORMS_REGISTRIES, INTERPRETER, INTERPRETER_ENV, SRC, WAIT_SECONDS,
@@ -225,9 +225,9 @@ class _Recording:
         recorder = self
 
         class Recording(engine_module.Engine):
-            def gate(self, method, path, door, client):
+            def gate(self, method, path, door):
                 recorder.seen.append((method, path))
-                return super().gate(method, path, door, client)
+                return super().gate(method, path, door)
 
             def dispatch(self, method, path, body, progress, door, client_build):
                 if path == "/v1/hint" and recorder.refusal is not None:
@@ -240,25 +240,7 @@ class _Recording:
                     assert recorder.release.wait(TIMEOUT), "the held request was never released"
                 return result
 
-        monkeypatch.setattr(engine_module, "Engine", Recording)
-        self.thread = threading.Thread(target=engine_module.serve, args=(repo,), daemon=True)
-        self.thread.start()
-        deadline = time.monotonic() + TIMEOUT
-        endpoint = repo / ".git/tessera/engine.json"
-        while not self._named(endpoint):
-            assert time.monotonic() < deadline, "the in-process engine did not start"
-            time.sleep(0.02)
-        if repo not in world.clones:
-            world.clones.append(repo)
-
-    @staticmethod
-    def _named(endpoint: Path) -> bool:
-        """Whether the endpoint file names this process; absent, half written, or held on Windows by the rename that
-        replaces it, it does not yet."""
-        try:
-            return json.loads(endpoint.read_text("utf-8")).get("pid") == os.getpid()
-        except (FileNotFoundError, PermissionError, json.JSONDecodeError):
-            return False
+        self.thread = serve_in_thread(world, monkeypatch, repo, Recording).thread
 
     def stop(self, world, repo: Path) -> None:
         """The in-process engine ended as the suite's teardown ends one, by its stop request and its lock's release,

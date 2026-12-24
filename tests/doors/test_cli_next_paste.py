@@ -72,6 +72,12 @@ HELP_WORDS = frozenset({"-h", "--help"})
 """A command line that asks for a help: accepted whatever its other words, and printing, so never parsed here."""
 BASH = shutil.which("bash")
 ZSH = shutil.which("zsh")
+OF_ANOTHER_ACCOUNT = "tessr/foundation/denied.py:"
+"""Where the package writes the lines of ADR-3.2.2 for what another account owns."""
+AGAIN = ", then run the command again"
+"""What the lines of ADR-3.2.2 end by, once their own command is run."""
+GROUP = re.compile(r"\( cd .+ \)")
+"""The one command that a line of ADR-3.2.2 holds between parentheses, which bash, zsh and fish run whole."""
 
 
 def literal(node: ast.AST) -> str | None:
@@ -109,6 +115,9 @@ class _Package:
     def __init__(self, source: Path):
         self.source = source
         self.modules = {path: ast.parse(path.read_text("utf-8"), str(path)) for path in sorted(source.rglob("*.py"))}
+        self.imported = {(path, item.asname or item.name): (node.module or "").rpartition(".")[2]
+                         for path, tree in self.modules.items() for node in ast.walk(tree)
+                         if isinstance(node, ast.ImportFrom) for item in node.names}
         self.takers: dict[str, list[tuple[int, int]]] = {}
         self.bound: dict[str, list[tuple[Path, ast.AST, int | None]]] = {}
         self.returns: dict[str, list[tuple[Path, ast.AST]]] = {}
@@ -271,8 +280,18 @@ class _Package:
             name = _name(node.func)
             if name in ("format", "join") and isinstance(node.func, ast.Attribute):
                 return [(module, node.func.value), *((module, argument) for argument in node.args)]
-            return self.returns.get(name, [])
+            return self._returned(module, node.func, name)
         return []
+
+    def _returned(self, module: Path, called: ast.AST, name: str | None) -> list[tuple[Path, ast.AST]]:
+        """What the function `called` in `module` returns: that of the module which `called` names, or which `module`
+        imports it from, else its own; where the text tells none of these, each function of that name."""
+        found = self.returns.get(name, [])
+        if isinstance(called, ast.Attribute):
+            homes = {_name(called.value)}
+        else:
+            homes = {self.imported.get((module, name), module.stem)}
+        return [(path, value) for path, value in found if path.stem in homes] or found
 
     def _binding(self, module: Path, node: ast.AST) -> list[tuple[Path, ast.AST]]:
         """What a name is bound to: in the function it is read in, else at its module's top level, else at the top
@@ -358,10 +377,26 @@ def _refused(words: list[str]) -> str | None:
     return None
 
 
+def of_another_account(template: Template) -> tuple[str, list[str]]:
+    """The text of `template`, less what ADR-3.2.2 words for its own lines, and what keeps the command of such a line, between parentheses,
+    from pasting. The tests of two accounts run each of these lines as it is printed (`support.accountwork`)."""
+    text = template.text.split("\n", 1)[0]
+    if not template.where.startswith(OF_ANOTHER_ACCOUNT):
+        return text, []
+    group, defects = GROUP.search(text), []
+    for shell in (shell for shell in (BASH, ZSH) if shell is not None and group is not None):
+        parsed = run_bounded([shell, "-n", "-c", PLACEHOLDER.sub(FILLED, group[0])], capture_output=True, encoding="utf-8")
+        if parsed.returncode != 0:
+            defects.append(f"{Path(shell).name} -n refuses it ({parsed.stderr.strip()}): {group[0]!r}")
+    text = text.removesuffix(AGAIN)
+    return (text if group is None else text.replace(group[0], "").rstrip(": ")), defects
+
+
 def paste_defects(template: Template) -> list[str]:
     """What keeps one template's commands from pasting, by the rules of this module's docstring."""
-    text = template.text.split("\n", 1)[0]
-    defects = [f"a gloss after its command: {text!r}"] if GLOSSED.search(template.text) else []
+    text, defects = of_another_account(template)
+    if GLOSSED.search(template.text):
+        defects.append(f"a gloss after its command: {text!r}")
     whole, commands = _commands(text)
     for command in commands:
         stated = command if whole else command.rstrip(".")
@@ -920,7 +955,7 @@ def test_every_clause_of_a_next_carries_a_command_or_none_and_its_text_says_whic
     line; one whose text after its last `: ` starts with a command word ends with a command line, its prose naming no
     command and offering no alternative, `, or ` outside quotes or a clause opening with `or `; any other names no
     command (ADR-26.2.24.7: no text is exempt)."""
-    texts = sorted({template.text.split("\n", 1)[0] for template in next_templates()})
+    texts = sorted({of_another_account(template)[0] for template in next_templates()})
     found = [f"{text!r}: {'; '.join(defects)}" for text in texts for defects in [line_defects(text)] if defects]
     assert found == [], "\n".join(found)
 

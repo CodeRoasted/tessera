@@ -31,14 +31,15 @@ pytestmark = pytest.mark.skipif(os.name == "nt", reason="the programs are POSIX 
 
 # -- the names a git is given ------------------------------------------------------------------------------------------
 
-SHELL_S_OWN = {"PWD", "OLDPWD", "SHLVL", "_"}
+SHELL_S_OWN = {"PWD", "OLDPWD", "SHLVL", "_", "AWKPATH", "AWKLIBPATH"}
+"""What the program that lists the names adds itself: its shell, then GNU awk."""
 ENGINE_SETS = {"LC_ALL", "GIT_OPTIONAL_LOCKS", "GIT_TERMINAL_PROMPT", "GIT_ASKPASS", "SSH_ASKPASS", "GCM_INTERACTIVE",
                "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
                "GIT_CEILING_DIRECTORIES", "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL", "GIT_ATTR_NOSYSTEM",
                "GIT_NO_REPLACE_OBJECTS", "GIT_TRACE_PACKET", "GIT_TRACE_PACKFILE", "GIT_AUTHOR_DATE",
                "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL",
-               "GIT_COMMITTER_DATE", "GIT_FLUSH"}
-"""The names that the engine may give git of itself (ADR-29.2.3, ADR-29.2.5, ADR-33.2.3): one more is a name leaked, or a
+               "GIT_COMMITTER_DATE", "GIT_FLUSH", "GIT_CONFIG_PARAMETERS"}
+"""The names that the engine may give git of itself (ADR-6.2, ADR-29.2.3, ADR-29.2.5, ADR-33.2.3): one more is a name leaked, or a
 line to add here."""
 
 
@@ -297,6 +298,22 @@ def test_no_value_is_in_a_file_a_command_line_or_another_s_answer(world, failing
     written = {path.relative_to(clone).as_posix(): shown for path in (clone / ".git/tessera").rglob("*") if path.is_file()
                and (shown := shown_in({**values, **others}, path.read_bytes().decode("utf-8", "replace")))}
     assert not written, f"values written under .git/tessera/: {written}"
+
+
+def test_the_log_holds_neither_the_folder_of_the_git_it_starts_nor_a_remote_s_name(world):
+    # refs: AC-draft-6aa761-1
+    """The caller that starts the engine gives both by its variables. The log says that a remote was skipped, so the test
+    is not passed by a log that says nothing."""
+    clone, here = environment_repo(world), base(world)
+    git = script(world.root / "folder-of-one-caller/git", f'exec "{real_git(world)}" "$@"')
+    env = {**here, "PATH": path_first(git.parent, here["PATH"]), "GIT_CONFIG_COUNT": "1",
+           "GIT_CONFIG_KEY_0": "remote.-named-by-a-caller.url", "GIT_CONFIG_VALUE_0": str(world.root)}
+    for command in ("status", "check", "find"):
+        asked(world, clone, env, command)
+    log = (clone / ".git/tessera/engine.log").read_text("utf-8")
+    assert log.count("skipped a remote") == 1, "the premise: one line says that a remote was skipped"
+    for value in ("folder-of-one-caller", "named-by-a-caller"):
+        assert value not in log, [line for line in log.splitlines() if value in line]
 
 
 def test_a_peer_that_does_not_prove_the_key_receives_no_value(world):

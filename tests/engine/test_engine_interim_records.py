@@ -264,9 +264,10 @@ def test_ac587_a_side_effect_tells_the_request_it_serves_of_its_new_records_and_
     queued.gate.set()
     write.result(timeout=WAIT_SECONDS)
     behind.result(timeout=WAIT_SECONDS)
-    assert queued.told == ["write", "behind", "write", "behind"], (
-        f"each new record tells the request whose side effect wrote it, then the request waiting behind it on the "
-        f"queue, and a record the index held tells nobody: {queued.told}")
+    assert queued.told == ["write", "behind"] + ["write", "behind"] * 2 + ["behind"], (
+        "the gate that ended tells both, each new record tells the request whose side effect wrote it, then the request "
+        "waiting behind it on the queue, a record the index held tells nobody, and the write that ended tells the one "
+        f"behind: {queued.told}")
 
 
 # -- over the socket --------------------------------------------------------------------------------------------------

@@ -27,6 +27,7 @@ from tessr.engine import connections
 from tessr.engine import engine as engine_module
 from tessr.engine.connections import Connection
 from tessr.foundation import environment
+from tessr.foundation.environment import Caller
 from tessr.foundation.settings import IDLE_ENV
 from tessr.foundation.wire import (GIT_DIR_HEADER, NONCE_BYTES, NONCE_HEADER, PROOF_SCHEME, build_digest, client_proof,
                                    engine_proof, git_dir_header)
@@ -79,12 +80,29 @@ def bringing(worktree: Path, body: dict[str, Any] | None = None, env: Mapping[st
     return {**(body or {}), "environment": variables, "worktree": os.path.abspath(worktree)}
 
 
+def as_a_command(worktree: Path, env: Mapping[str, str] | None = None) -> Caller:
+    """What the engine makes of a request that brings `env`, this process's variables where it is not given, and
+    `worktree`: with its `asking()`, a `Service` of the test's own is made, and serves, for a command of those variables
+    (ADR-3.2.2)."""
+    sent = bringing(worktree, None, env)
+    variables, tree = sent["environment"], sent["worktree"]
+    return Caller(environment.Environment(environment.digest(variables, tree), tree), variables)
+
+
 def asked_of(engine: Any, method: str, path: str, body: dict[str, Any] | None = None) -> dict[str, Any] | None:
     """`body` as a client of the clone's working tree sends it to `engine`: with what `bringing` adds, save to an endpoint
     or an engine that runs no git."""
     if (method, path) in RUNS_NO_GIT or engine.environments is None:
         return body
     return bringing(engine.service.worktree, body)
+
+
+def answering(engine: Any) -> Any:
+    """The `Service` of `engine` that answers what this process asks in its working tree: the engine keeps one for each
+    environment, and none answers for the one it started with (ADR-3.2.2). A test that times or counts its work reaches
+    it here."""
+    with engine.asked_by("GET", "/v1/status", bringing(engine.service.worktree)):
+        return engine.service
 
 
 def serving_endpoint(world, repo: Path) -> dict[str, Any]:

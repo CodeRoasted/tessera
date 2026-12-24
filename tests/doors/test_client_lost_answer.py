@@ -449,7 +449,8 @@ def test_ac240_a_mint_whose_socket_fails_before_the_go_ahead_is_sent_again(world
 def test_ac238_a_read_whose_socket_fails_is_sent_again(world, monkeypatch, failure):
     operation, error = FAILURES[failure]
     repo = world.repo("repo")
-    engine = Scripted(repo, build_digest(), [WHOLE, WHOLE])
+    # Its body waits for the go-ahead too, whose failed read is a hang-up, as above.
+    engine = Scripted(repo, build_digest(), [WHOLE, WHOLE], hang_ups=[0] if operation == "recv_into" else [])
     injected = Injected(monkeypatch, engine.port, operation, error)
     try:
         outcome = _outcome(Client(repo), *STATUS)

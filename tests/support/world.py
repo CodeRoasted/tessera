@@ -507,7 +507,7 @@ if "tessr.engine.engine" in _sys.orig_argv and _os.environ.get("TESSR_TEST_ENGIN
     _start = [_lock.open_lock(_os.path.join(_os.environ["TESSR_TEST_ENGINE_STARTS"], f"{_os.getpid()}.lock"))]
     _lock.try_lock(_start[0])
     if _os.environ.get("TESSR_TEST_ENGINE_SPAWN"):
-        _os.remove(_os.path.join(_os.environ["TESSR_TEST_ENGINE_STARTS"], _os.environ["TESSR_TEST_ENGINE_SPAWN"]))
+        _os.remove(_os.path.join(_os.environ["TESSR_TEST_ENGINE_STARTS"], _os.environ.pop("TESSR_TEST_ENGINE_SPAWN")))
     if "--kb" in _sys.orig_argv:
         import pathlib as _pathlib
         import tessr.kb.kbfolder as _kbfolder

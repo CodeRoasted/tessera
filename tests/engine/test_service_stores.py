@@ -383,6 +383,9 @@ NOT_STORES = {
     "tessr.citations.scopes._SLOTS": "each foreign scope store's lock and the instant its fetch last received bytes "
                                      "(ADR-33.2.3): process state that orders fetches and paces interim answers, "
                                      "nothing a request computed from git",
+    "tessr.foundation.environment.PAUSES": "until when one environment tries a remote again no more (ADR-3.2.2): a fact "
+                                           "of the remote, not of a git object read",
+    "tessr.foundation.opened.CLONE": "the folders that root's process opened (ADR-3.2.2), never an answer",
     "tessr.foundation.gitio._GIT_PROGRAMS": "the file each PATH value names as git, found in the file system's "
                                             "directories; nothing a request computed from git",
     "tessr.foundation.gitio._REAL_BINARIES": "the binary behind each git launcher, found in the file system and asked "
@@ -420,6 +423,8 @@ LIFETIME = {
     # The engine's own: a request's writes reach them whatever it serves.
     "tessr.engine.service.Service", "tessr.engine.service.Warm", "tessr.engine.connections.Capacity",
     "tessr.foundation.gitio.Git", "tessr.foundation.runtime.Runtime",
+    "tessr.foundation.environment.Environment", "tessr.foundation.environment._Process",
+    "tessr.foundation.environment.Pauses",
     "tessr.registries.index.DerivedIndex", "tessr.registries.index.RecordCache",
     "tessr.citations.hints.TokenSets", "tessr.citations.hints.Sets", "tessr.citations.hints.Titles",
     # The warm graph and what it holds.
@@ -440,6 +445,10 @@ LIFETIME = {
 graph holds, which every request served from that graph reads and computes lazily into."""
 
 EXEMPT_WRITES = {
+    ("tessr.foundation.environment.Environment", "hold"): "the variables of the requests at work, no answer",
+    ("tessr.foundation.environment.Environment", "let_go"): "drops the variables",
+    ("tessr.foundation.environment.Pauses", "begin"): "until when a remote is not tried again: a fact of the remote, not "
+                                                      "of a git object read",
     ("tessr.engine.service.Service", "begin_operation"): "starts a request: the operation's record on its thread, and "
                                                          "the warm graph dropped with a deleted index",
     ("tessr.engine.service.Service", "desired"): "the operation's record on its thread, rewritten by each request",

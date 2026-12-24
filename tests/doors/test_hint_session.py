@@ -11,12 +11,16 @@ Code runs it."""
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+from unittest import mock
+
+import pytest
 
 from support.appending import APPEND
 from support.doorengine import RecordingServer, held_engine
@@ -77,6 +81,26 @@ given, and gives no credential."""
 PROMPT = "see DOC-1"
 
 
+@pytest.fixture(autouse=True)
+def one_shell(world):
+    """The session's hook, the commands and the doors of a test run in one environment, as from one shell: what an engine
+    remembers of a fetch is its own environment's (ADR-3.2.2)."""
+    world.env.update(unhurried_hint(world))
+
+
+class HintDoor(Client):
+    """The hint's door, in this process, whose requests bring the environment of the test's commands."""
+
+    def __init__(self, world, clone: Path):
+        self._shell = world.variables()
+        with mock.patch.dict(os.environ, self._shell, clear=True):
+            super().__init__(clone, {DOOR_HEADER: HINT_DOOR})
+
+    def request(self, *args, **kwargs):
+        with mock.patch.dict(os.environ, self._shell, clear=True):
+            return super().request(*args, **kwargs)
+
+
 def session_remote(world, registries: str = REGISTRIES) -> Path:
     """The fixture's remote: the configuration (`registries`) and `DOC-1` on its main branch, `DOC-1` granted on its
     Ledger by a first clone's convergence, whose engine is then stopped."""
@@ -123,10 +147,10 @@ def fetched(world, clone: Path) -> float:
     return time.monotonic() - start
 
 
-def ended(clone: Path) -> None:
+def ended(world, clone: Path) -> None:
     """Until the engine has ended the session's fetch, for `WAIT_SECONDS` at most: the ledger refs land when git
     exits, before the fetch's job ends and marks it done, so a clone holding them may still have it running."""
-    door = Client(clone, {DOOR_HEADER: HINT_DOOR})
+    door = HintDoor(world, clone)
     start = time.monotonic()
     while door.request("POST", "/v1/session", {})[1].get("fetch") is not None:
         assert time.monotonic() - start < WAIT_SECONDS, "the session's fetch never ended"
@@ -140,7 +164,7 @@ def session(world, folder: Path, env: dict[str, str] | None = None) -> tuple[sub
     start = time.monotonic()
     try:
         proc = subprocess.run([sys.executable, "-m", "tessr", "system", "hint", "--hook", "claude-code", "--session"],
-                              cwd=folder, env={**world.env, **(unhurried_hint(world) if env is None else env)},
+                              cwd=folder, env={**world.env, **(env or {})},
                               input=b"", capture_output=True,
                               timeout=HOOK_SECONDS)
     except subprocess.TimeoutExpired:
@@ -218,7 +242,7 @@ def test_ac560_a_start_the_session_requested_fetches_anyway(world, tmp_path):
     assert took < START_TIMEOUT_SECONDS, f"the hook took {took:.2f} s while its engine was held: it waited past its deadline"
     took_fetching = fetched(world, clone)
     assert fetches(log) == 1, f"{fetches(log)} fetches"
-    ended(clone)
+    ended(world, clone)
     assert answer(world, clone).get("partial_reason") != "unfetched", (took, took_fetching)
 
 
@@ -271,7 +295,7 @@ def test_ac560_never_twice_never_in_local_mode(world):
     clone, log = fresh(world, session_remote(world))
     assert printed(session(world, clone)[0], "the first session") == notes.fetching_output("origin")
     fetched(world, clone)
-    ended(clone)
+    ended(world, clone)
     assert printed(session(world, clone)[0], "the second session") is None
     assert world.tessr(clone, "system", "engine", "stop").code == 0
     assert printed(session(world, clone)[0], "a session on a new engine") is None
@@ -348,7 +372,7 @@ def test_ac560_a_read_row_sent_again_queues_one_fetch(world):
     same when sent again, the remote asked for one fetch alone; with the MCP door's header it is refused
     `E-MCP-READONLY`; and the hint's door is still refused every row that is not a read."""
     clone, log = fresh(world, session_remote(world), mode="slow")
-    door = Client(clone, {DOOR_HEADER: HINT_DOOR})
+    door = HintDoor(world, clone)
     queued = (200, {"fetch": "queued", "remote": "origin"})
     first = door.request("POST", "/v1/session", {})
     second = door.request("POST", "/v1/session", {})
@@ -372,7 +396,7 @@ def test_ac560_a_resent_request_queues_no_second_fetch_of_a_failing_remote(world
     """Sent again while a fetch the remote holds, then fails, is running, `POST /v1/session` answers `queued` and
     queues no second fetch: the remote is asked once, and the failure's pause answers `null` after it."""
     clone, log = fresh(world, session_remote(world), mode="slow-fail")
-    door = Client(clone, {DOOR_HEADER: HINT_DOOR})
+    door = HintDoor(world, clone)
     assert door.request("POST", "/v1/session", {})[1].get("fetch") == "queued"
     assert door.request("POST", "/v1/session", {})[1].get("fetch") == "queued"
     start = time.monotonic()
@@ -391,7 +415,7 @@ def test_ac560_a_remote_serving_no_ledger_is_asked_once_per_engine(world):
         world.git(mirror, "update-ref", "-d", ref)
     clone, log = fresh(world, mirror)
     assert printed(session(world, clone)[0], "a remote with no ledger") == notes.fetching_output("origin")
-    door = Client(clone, {DOOR_HEADER: HINT_DOOR})
+    door = HintDoor(world, clone)
     start = time.monotonic()
     while fetches(log) == 0 or door.request("POST", "/v1/session", {})[1].get("fetch") is not None:
         assert time.monotonic() - start < WAIT_SECONDS, "the fetch never ended"
@@ -416,7 +440,7 @@ def test_ac560_a_fetch_queued_behind_a_commands_fetch_fetches_nothing(world):
         while fetches(log) == 0:
             assert time.monotonic() - start < WAIT_SECONDS, "tessr system fetch never reached the remote"
             time.sleep(0.05)
-        door = Client(clone, {DOOR_HEADER: HINT_DOOR})
+        door = HintDoor(world, clone)
         assert door.request("POST", "/v1/session", {})[1].get("fetch") == "queued"
     finally:
         assert command.wait(HOOK_SECONDS) == 0
@@ -439,7 +463,7 @@ def test_ac560_a_pause_started_while_the_fetch_is_queued_answers_queued(world):
         while fetches(log) == 0:
             assert time.monotonic() - start < WAIT_SECONDS, "tessr check never reached the remote"
             time.sleep(0.05)
-        door = Client(clone, {DOOR_HEADER: HINT_DOOR})
+        door = HintDoor(world, clone)
         assert door.request("POST", "/v1/session", {})[1].get("fetch") == "queued"
     finally:
         command.wait(HOOK_SECONDS)
