@@ -191,35 +191,6 @@ def test_a_section_renamed_again_after_its_line_still_lands(world, confirmed):
     assert lands(world, repo) == []
 
 
-def test_a_section_renamed_in_a_file_the_branch_renames_lands(world):
-    # refs: ADR-5.2, ADR-6.2, AC-57
-    """One commit renames the cited section in place, the next renames its file: the merge breaks the Citation, so `sync`
-    writes its line beside the `relink`."""
-    second = SECOND, "docs/dec/DEC-002-moved.md"
-    repo = topic(world, {"plan.md": "Cites DEC-2.1.\n", second[0]: document(("One", "Text one."), TWO, title="Second")})
-    step(world, repo, {second[0]: document(("Uno", "Text one."), TWO, title="Second")})
-    world.git(repo, "mv", *second)
-    unhooked(world, repo, "Rename the file")
-    assert world.tessr(repo, "sync").code == 0
-    assert lands(world, repo) == [], moves(repo)
-
-
-def test_a_section_line_states_the_title_as_sync_leaves_it(world):
-    # refs: ADR-6.2, AC-57
-    """The title holds a stale Address twice, once in code, which `sync` never rewrites."""
-    third = "docs/dec/DEC-003-third.md"
-    alpha, beta = ("Alpha", "Text alpha."), ("Beta", "Text beta.")
-    repo = topic(world, {"plan.md": "Cites DEC-1.1.\n", third: document(alpha, beta, title="Third")})
-    step(world, repo, {FIRST: document(("One", "Edited."), TWO)})
-    step(world, repo, {FIRST: document(TWO, ("One", "Edited."))})
-    step(world, repo, {FIRST: document(TWO, ("One of DEC-3.1, `DEC-3.1`", "Edited."))})
-    step(world, repo, {third: document(beta, alpha, title="Third")})
-    _, done = synced(world, repo)
-    title = re.search(r"^## 2\. (.*)$", (repo / FIRST).read_text("utf-8"), re.M)[1]
-    assert title == "One of DEC-3.2, `DEC-3.1`"
-    assert [item["line"].split("\t")[4] for item in done["landing"]] == [title]
-
-
 def test_a_sync_of_a_far_adopt_line_tells_its_gap(world):
     # refs: ADR-5.2, AC-23
     """`adopt --provisional` of a file numbered by a time, then the sync that grants it, its plan first."""

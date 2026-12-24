@@ -74,7 +74,7 @@ class Fz:
     def docs(s, read=None):
         out = {}
         for p in sorted((s.repo / "docs/dec").glob("DEC-*.md")):
-            x = p.read_text()
+            x = p.read_text("utf-8")
             m = re.match(r"# (DEC-draft-[0-9a-z]+-[0-9]+)", x)
             if m is None and "draft" in p.name:
                 continue
@@ -152,7 +152,7 @@ class Fz:
         i = r.randrange(min(n, 3) if s.hot else n) if n else 0
         if o in ("cite", "prefixline"):
             f = s.repo / r.choice(["a.md", "b.md"])
-            L = f.read_text().splitlines()
+            L = f.read_text("utf-8").splitlines()
             tag = s.fresh()
             new = f"L{tag}: see {' and '.join(s.somecite()) if o == 'cite' else 'nothing'}."
             L.insert(0 if o == "prefixline" else r.randint(0, len(L)), new)
@@ -203,7 +203,7 @@ class Fz:
                 return
             x = secs.pop(i)
             s.put(p, h, secs)
-            T = q[0].read_text()
+            T = q[0].read_text("utf-8")
             h2, S2 = s.parse(T)
             s.put(q[0], h2 if h2.endswith("\n\n") else h2.rstrip("\n") + "\n\n", S2 + [x])
         elif o == "tidy":
@@ -221,7 +221,7 @@ class Fz:
             )
             assert q.code == 0, q.out + q.err
         elif o == "citedraft":
-            ids = [re.match(r"# (\S+?)[:\s]", x.read_text() + " ") for x in s.repo.glob("docs/*/*draft*.md")]
+            ids = [re.match(r"# (\S+?)[:\s]", x.read_text("utf-8") + " ") for x in s.repo.glob("docs/*/*draft*.md")]
             ids = [m[1] for m in ids if m]
             if not ids:
                 return
@@ -230,7 +230,7 @@ class Fz:
                 secs[i] = (f"Title t{s.fresh()} about {x}", secs[i][1])
                 s.put(p, h, secs)
             else:
-                write(s.repo, {"a.md": (s.repo / "a.md").read_text() + f"L{s.fresh()}: draft {x}.\n"})
+                write(s.repo, {"a.md": (s.repo / "a.md").read_text("utf-8") + f"L{s.fresh()}: draft {x}.\n"})
         else:
             return
         s.log.append(f"{o} {k}.{i + 1}")
@@ -238,7 +238,7 @@ class Fz:
     def lines(s):
         out = {}
         for p in [s.repo / "a.md", s.repo / "b.md", *(s.repo / "docs/dec").glob("*.md")]:
-            for l in p.read_text().splitlines():
+            for l in p.read_text("utf-8").splitlines():
                 m = re.match(r"(L\d+):", l)
                 if m and p.exists():
                     out.setdefault(m[1], set()).add((l))
@@ -302,7 +302,7 @@ class Fz:
 
     def syncjudge(s, label):
         pre = s.errs()
-        before = (s.repo / MOVES).read_text() if (s.repo / MOVES).exists() else ""
+        before = (s.repo / MOVES).read_text("utf-8") if (s.repo / MOVES).exists() else ""
         refs = s.remote()
         snap = {
             p: p.read_bytes() for p in s.repo.rglob("*") if p.is_file() and ".git" not in p.relative_to(s.repo).parts
@@ -325,7 +325,7 @@ class Fz:
             s.refused = (e.get("code"), e)
             return pre, False
         s.refused = None
-        after = (s.repo / MOVES).read_text() if (s.repo / MOVES).exists() else ""
+        after = (s.repo / MOVES).read_text("utf-8") if (s.repo / MOVES).exists() else ""
         added = [l for l in after.splitlines() if l not in before.splitlines()]
         {g.get("draft"): g["id"] for g in plan["grants"]}
         want = list(
@@ -405,7 +405,7 @@ class Fz:
             done = False
             for e in f:
                 path, ln, col = e["location"].rsplit(":", 2)
-                l = (s.repo / path).read_text().splitlines()[int(ln) - 1]
+                l = (s.repo / path).read_text("utf-8").splitlines()[int(ln) - 1]
                 m = re.match(r"L\d+", l)
                 hit = ADDR.match(l, int(col) - 1)
                 if not m or not hit or s.mean.get(m[0], ("dup",))[0] != l:
@@ -600,10 +600,10 @@ def template(root):
         F["docs/lexicon.md"] = "# Names\n\n| ID | Name | Aliases |\n|---|---|---|\n"
         f.repo = landed(wd, F, CFG)
         f.settle()
-        (T / "state.json").write_text(json.dumps([f.n, f.mean]))
+        w.write_lf(T / "state.json", json.dumps([f.n, f.mean]))
     finally:
         wd.stop_all()
-    (T / "done").write_text("ok")
+    w.write_lf(T / "done", "ok")
     return T
 
 
@@ -630,7 +630,7 @@ def one(root, seed, tail=None):
         f.repo = wd.root / "landed"
         wd.clones.append(f.repo)
         f.g("remote", "set-url", "origin", str(wd.root / "remote.git"))
-        f.n, m = json.loads((T / "state.json").read_text())
+        f.n, m = json.loads((T / "state.json").read_text("utf-8"))
         f.mean = {k: tuple(v) for k, v in m.items()}
         res = f.run(lambda s: None)
         if tail:
