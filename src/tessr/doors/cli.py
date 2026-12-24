@@ -20,6 +20,7 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFU
                                  rendered)
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.runtime import is_terminal, pid_space
+from ..kb.kbfolder import POLICY_FILE
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
                                agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, level_next, marked, shown_span,
                                withheld_reason, yes_no)
@@ -1199,8 +1200,8 @@ def _parser() -> _Parser:
     purge.add_argument("--digest", metavar="hex", help="the digest of the plan being confirmed", kind=NONE)
     exported = commands["kb export"]
     exported.add_argument("view", help="the view's name, a table [views.<name>] of the policy file", kind=NONE)
-    exported.add_argument("--policy", default="views.toml", metavar="file",
-                          help="the view policy file (default: views.toml)", kind=FILES)
+    exported.add_argument("--policy", default=POLICY_FILE, metavar="file",
+                          help=f"the view policy file (default: {POLICY_FILE})", kind=FILES)
     exported.add_argument("--tree", default="default", kind=TREE,
                           help="default (default), or a revision; --plan also reads worktree and staged")
     exported.add_argument("--out", metavar="file", help="the file to write (default: <view>.kb.zip)", kind=FILES)
@@ -5343,7 +5344,7 @@ def _run(argv: list[str] | None) -> int:
             return _post_merge(client, colour)
         if command == "kb export":
             from ..kb.export import export
-            return export(args, _graph_read(client))
+            return export(args, _graph_read(client), client.worktree)
         if command == "init" and not (args.json or args.plan or args.defaults) and is_terminal(sys.stdin) \
                 and is_terminal(sys.stdout):
             return _asked_init(client, args, colour)
