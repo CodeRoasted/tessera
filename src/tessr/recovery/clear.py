@@ -702,8 +702,9 @@ class Clear:
         for a ref that arrived meanwhile, then the commit that removed the configuration reverted and pushed, so the
         ledgers stand again before the configuration lands; in Local mode each deleted ref is created again by `git
         update-ref`, which refuses a ref that exists, then the revert. A Ledger that stands below its recorded counter
-        is in neither: the line ends on its reset (`Return`), once the configuration has landed. None when the run
-        deleted no ref and staged nothing."""
+        is in neither: the line ends on its reset (`Return`), once the configuration has landed. A ref whose name
+        holds a character that is not printable is in none of them, since no command would name it as printed; what
+        prints the line says so. None when the run deleted no ref and staged nothing, or leaves nothing to run."""
         if plan.phase == TREE:
             return "git restore --staged --worktree . && tessr setup hooks"
         if not plan.remote_refs:
@@ -712,14 +713,14 @@ class Clear:
         assert state is not None
         revert = f"git revert --no-edit {self.removed}" if self.removed is not None else None
         low = {ledger.ledger_ref(item.key): item.command for item in plan.returns if item.low}
-        whole = [(name, oid) for name, oid in plan.remote_refs if name not in low]
+        whole = [(name, oid) for name, oid in plan.remote_refs if name not in low and name.isprintable()]
         if state.local_mode:
-            steps = [f"git update-ref {name} {oid} ''" for name, oid in whole]
+            steps = [f"git update-ref {operand(name)} {oid} ''" for name, oid in whole]
         else:
-            steps = [" ".join([f"git push {state.remote}", *(f"{oid}:{name}" for name, oid in whole)])] if whole else []
+            steps = [" ".join([f"git push {state.remote}", *(operand(f"{oid}:{name}") for name, oid in whole)])] if whole else []
         if revert:
             steps += [revert, *([] if state.local_mode else [f"git push {state.remote} {state.default_branch}"])]
-        return " && ".join([*steps, *low.values()])
+        return " && ".join([*steps, *(command for command in low.values() if command.isprintable())]) or None
 
     def _remote_part(self, plan: Plan) -> None:
         """Every Ledger, reset ref and floor deleted, each leased to the head the plan read, and the witness written,
