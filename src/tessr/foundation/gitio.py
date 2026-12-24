@@ -38,6 +38,16 @@ _GIT_ENV_OVERRIDES = {
     "GIT_ASKPASS": "",
     "SSH_ASKPASS": "",
 }
+SETTINGS_ENV = "GIT_CONFIG_PARAMETERS"
+"""What `git -c` hands the processes it starts, a commit hook among them: git reads it after every file and after
+`GIT_CONFIG_COUNT`, and its last value wins."""
+_SETTINGS = ("'log.showSignature'='false' 'log.diffMerges'='separate' 'i18n.logOutputEncoding'='UTF-8' "
+             "'i18n.commitEncoding'='UTF-8'")
+"""The settings that would change what git answers about a tree, each at git's default (ADR-6.2), written after those
+`SETTINGS_ENV` holds, which reach git as the user wrote them."""
+_PATHSPEC_MODES = ("GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS")
+"""What `git --literal-pathspecs` and its like hand a commit hook: each changes which files a pathspec names, so none
+reaches a git Tessera starts (ADR-6.2)."""
 
 
 def _subcommand_at(args: tuple[str, ...]) -> int:
@@ -625,8 +635,10 @@ class Git:
         self.index_file = index_file
         self.extra_env = dict(extra_env or {})
         env = dict(os.environ)
-        env.pop(INDEX_FILE_ENV, None)
+        for name in (INDEX_FILE_ENV, *_PATHSPEC_MODES):
+            env.pop(name, None)
         env.update(_GIT_ENV_OVERRIDES)
+        env[SETTINGS_ENV] = f"{env.get(SETTINGS_ENV, '')} {_SETTINGS}".lstrip()
         if index_file is not None:
             env[INDEX_FILE_ENV] = index_file
         env.update(self.extra_env)

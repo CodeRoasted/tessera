@@ -852,7 +852,7 @@ CATALOG: dict[str, Code] = {
     "E-CHECK-CONFLICT": Code(
         EXIT_REFUSED,
         (
-         "A markdown file holds an unresolved git conflict, its markers outside code. Resolve the "
+         "A markdown file holds an unresolved git conflict, which no one code block shows whole. Resolve the "
          "conflict. Before the first edit, git checkout --conflict=diff3 -- <file> shows each side whole; "
          "after one, it would lose the resolution begun."),
         "docs/user-guide-depth/007-check-and-the-commit-hook.md#1-check-arms-verdicts-and-the-configuration-that-judges"),

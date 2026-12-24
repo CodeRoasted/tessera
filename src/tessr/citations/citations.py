@@ -40,8 +40,8 @@ from ..config import declare as declaring
 from ..documents.address import parse as parse_address, provisional_prefix
 from ..documents.destinations import resolve as resolve_destination
 from ..documents.forms import form_key, node_table
-from ..documents.markdown import (REPLACEMENT, Block, Document, SourceLine, WrittenLink, conflicts, front_matter_end,
-                                  inline, parse, split_lines, split_row, written_links)
+from ..documents.markdown import (REPLACEMENT, Block, Document, SourceLine, WrittenLink, front_matter_end, inline,
+                                  parse, split_lines, split_row, written_links)
 from ..documents.rows import ID_KEY, LOCATOR_MARK, TABLE as ROW_TABLE
 from ..foundation.errors import Rewrite, fail
 from ..foundation.gitio import Git
@@ -278,7 +278,7 @@ def _runs(lines: set[int]) -> list[list[int]]:
 
 
 def _parsed(data: bytes) -> tuple[set[int], dict[int, list[tuple[int, int]]], list[WrittenLink], dict[str, Any],
-                                   set[int]]:
+                                   set[int], list[tuple[int, int, int, bool]]]:
     """A markdown file's one parse (ADR-23.2.8): the lines of code and HTML blocks; per line the character ranges of
     its code spans and of its link destinations, which leave the scope as code does; its links (`written_links`);
     and its scope record (`scope_key`), the name scope that parse yields: the first body line, after the front
@@ -287,13 +287,16 @@ def _parsed(data: bytes) -> tuple[set[int], dict[int, list[tuple[int, int]]], li
     may cross, every line of a paragraph or heading but its last (`joined`); the runs of heading lines
     (`headings`); and the runs of lines of code blocks and HTML blocks alone (`code`), where no Citation of any kind
     is read, as the editor's completion reads them (`navigation.Citable`); and the lines of code blocks alone, fenced
-    and indented, where no directive is read either (`directives`), as it is in an HTML block."""
+    and indented, where no directive is read either (`directives`), as it is in an HTML block; and its unresolved
+    merge conflicts (`Document.conflicts`)."""
     return read_parse(parse(data, tables=True))
 
 
-ParseReading = tuple[set[int], dict[int, list[tuple[int, int]]], list[WrittenLink], dict[str, Any], set[int]]
+ParseReading = tuple[set[int], dict[int, list[tuple[int, int]]], list[WrittenLink], dict[str, Any], set[int],
+                     list[tuple[int, int, int, bool]]]
 """A markdown file's one parse as a scan reads it (`_parsed`): its code lines, its excluded spans by line, its links,
-its scope record and its fenced lines. No reader mutates one, so a draft's evidence and its citation table share it."""
+its scope record, its fenced lines and its unresolved conflicts. No reader mutates one, so a draft's evidence and its
+citation table share it."""
 
 
 @dataclass(frozen=True)
@@ -344,7 +347,7 @@ def read_parse(document: Document) -> ParseReading:
     scope = {"body": front_matter_end(document.source) + 1, "out": _runs(out), "code": _runs(lines),
              "excluded": [[line, start, end] for line in sorted(spans) for start, end in spans[line]],
              "joined": _runs(joined), "headings": _runs(headings)}
-    return lines, spans, links, scope, fenced
+    return lines, spans, links, scope, fenced, document.conflicts
 
 
 _WORD_BYTES = directing.IGNORE.encode("ascii")
@@ -424,12 +427,14 @@ def padded_line(text: str, pattern: re.Pattern[str], excluded: list[tuple[int, i
 @dataclass(frozen=True)
 class Conflict:
     """An unresolved git conflict of a markdown file (ADR-26.2.18): the lines of its `<<<<<<<`, `=======` and
-    `>>>>>>>` markers. It cites nothing (`address` None), so a table's restriction keeps it by its path alone."""
+    `>>>>>>>` markers, and whether one of them stands in a code block of the file as written (`coded`). It cites
+    nothing (`address` None), so a table's restriction keeps it by its path alone."""
 
     path: str
     line: int
     middle: int
     closed: int
+    coded: bool
 
     address = None
 
@@ -515,15 +520,15 @@ UNMATCHED = "unknown"
 class Scan:
     """One file's scan: its citations, its zero-padded lookalikes reported and exempt (as `Citation`s whose address is
     the token as written), its links, for a markdown file the scope record its one parse yields (`_parsed`), its
-    unresolved conflicts (`conflicts`), and its foreign tokens (`foreign`, ADR-33.2.2), each one span no local Citation
-    and no lookalike starts inside."""
+    unresolved conflicts (`Document.conflicts`), and its foreign tokens (`foreign`, ADR-33.2.2), each one span no
+    local Citation and no lookalike starts inside."""
 
     citations: list[Citation]
     lookalikes: list[Citation]
     exempt: list[Citation]
     links: list[Link]
     scope: dict[str, Any] | None
-    conflicts: list[tuple[int, int, int]] = field(default_factory=list)
+    conflicts: list[tuple[int, int, int, bool]] = field(default_factory=list)
     foreign: list[ForeignCitation] = field(default_factory=list)
     heads: list[tuple[int, int, int, str]] = field(default_factory=list)
     """In a markdown file's prose of the name scope, each foreign head, `(line, start, end, scope)`: the span from a
@@ -552,8 +557,9 @@ def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[st
     spans: dict[int, list[tuple[int, int]]] = {}
     written: list[WrittenLink] = []
     scope = None
+    conflicts: list[tuple[int, int, int, bool]] = []
     if path.endswith(".md"):
-        code_lines, spans, written, scope, fenced = reading if reading is not None else _parsed(data)
+        code_lines, spans, written, scope, fenced, conflicts = reading if reading is not None else _parsed(data)
     lines = split_lines(data)
     directed = _directives(data, lines, fenced, spans)
     reasons = _reasons(directed)
@@ -565,7 +571,6 @@ def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[st
     exempt: list[Citation] = []
     foreign: list[ForeignCitation] = []
     heads: list[tuple[int, int, int, str]] = []
-    prose: list[tuple[int, str]] = []
     destinations: dict[int, set[tuple[int, int]]] = {}
     for link in written:
         destinations.setdefault(link.destination_line, set()).add((link.destination_start, link.destination_end))
@@ -573,8 +578,6 @@ def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[st
     for source in lines:
         if source.number in code_lines:
             continue
-        if not any(start == 0 for start, _ in spans.get(source.number, [])):
-            prose.append((source.number, source.text))
         held = destinations.get(source.number, set())
         unread = reasons.get(source.number, [])
         tokens = foreign_line(source.text, [span for span in spans.get(source.number, []) if span not in held] + unread)
@@ -599,8 +602,7 @@ def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[st
     texts = {(link.line, link.start): lines[link.line - 1].text[link.start:link.end if link.end_line == link.line
                                                                     else None]
              for link in links if link.line in named}
-    return Scan(citations, lookalikes, exempt, links, scope, conflicts(prose) if scope is not None else [], foreign,
-                heads, directed, texts)
+    return Scan(citations, lookalikes, exempt, links, scope, conflicts, foreign, heads, directed, texts)
 
 
 def scan_bytes(path: str, data: bytes, pattern: re.Pattern[str]) -> list[Citation]:
@@ -638,7 +640,7 @@ def evidence_of(path: str, data: bytes, reading: ParseReading | None, lines: lis
     spans: dict[int, list[tuple[int, int]]] = {}
     written_links_: list[WrittenLink] = []
     if reading is not None:
-        code_lines, spans, written_links_, _, fenced = reading
+        code_lines, spans, written_links_, _, fenced, _ = reading
     directed = _directives(data, lines, fenced, spans)
     reasons = _reasons(directed)
     unread = {target for _, _, target in directed if target is not None}
@@ -688,7 +690,7 @@ def scan_read(path: str, data: bytes, pattern: re.Pattern[str]) -> list[Citation
 def markdown_links(data: bytes) -> list[WrittenLink]:
     """The links of a markdown blob its scope reads (ADR-7.2): none whose first character stands on a line a directive
     names or in a directive's word or reason, so no rewriter changes one."""
-    _, spans, written, _, fenced = _parsed(data)
+    _, spans, written, _, fenced, _ = _parsed(data)
     directed = _directives(data, split_lines(data), fenced, spans)
     unread = {target for _, _, target in directed if target is not None}
     return [link for link in _read_links(written, _reasons(directed)) if link.line not in unread]
@@ -697,7 +699,7 @@ def markdown_links(data: bytes) -> list[WrittenLink]:
 def markdown_scope(data: bytes) -> dict[str, Any]:
     """The scope record of a markdown blob (`_parsed`, its directives read), for a name scan that found none
     recorded."""
-    _, spans, _, scope, fenced = _parsed(data)
+    _, spans, _, scope, fenced, _ = _parsed(data)
     return _scoped(scope, _directives(data, split_lines(data), fenced, spans))
 
 

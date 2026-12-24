@@ -16,7 +16,7 @@ with, including on the commits that change the configuration itself.
   - **C3 unregistered**: every candidate no row resolves to, refused in `staged` and in a commit,
     allowed in the working tree (drafting);
   - **C4 citations**: every Citation of the scope, exactly one verdict each, and every unresolved git conflict of a
-    markdown file of the scope, read outside code (`E-CHECK-CONFLICT`, in every tree, ADR-26.2.18);
+    markdown file of the scope, but one shown whole in a code block (`E-CHECK-CONFLICT`, in every tree, ADR-26.2.18);
   - **C5 links** (RUL-113): every relative markdown link and its `#anchor`,
     below;
   - **C6 shapes** (RUL-115): every Entry of a

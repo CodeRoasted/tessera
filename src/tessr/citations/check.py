@@ -3431,12 +3431,16 @@ def conflict_error(state: DesiredState, conflict: Conflict) -> Diagnostic:
     at its first marker, column 1. Its `next:` ends on the staging of the file, and never names `git checkout
     --conflict=diff3`: that command rewrites the file in place and loses a resolution already begun, so no clause ends
     on it (ADR-26.2.24.7); the code's meaning names it, for before the first edit. In the file of a File registry of
-    heading rows, where each side's rows are many lines, the words say to keep both sides' rows."""
+    heading rows, where each side's rows are many lines, the words say to keep both sides' rows. Where a marker stands
+    in a code block of the file as written, they say first how to show markers as text."""
     path = conflict.path
     heading = any(registry.is_file and registry.rows is not None and registry.rows.on == HEADING_ROWS
                   and registry.path == path for registry in state.registries.values())
     resolve = ("keep both sides' rows, each heading with its own lines, delete the marker lines" if heading
                else "keep what each side means between the markers, delete the marker lines")
+    if conflict.coded:
+        resolve = ("if the markers are text, show all three in one code block, or indent each by one space; "
+                   f"else {resolve}")
     return Diagnostic("E-CHECK-CONFLICT", f"{path}:{conflict.line}:1", "the file holds an unresolved merge conflict",
                       "no conflict marker", f"<<<<<<< at line {conflict.line}, ======= at line {conflict.middle}, "
                       f">>>>>>> at line {conflict.closed}", f"{resolve}, then stage the file: git add {operand(path)}", path=path)
