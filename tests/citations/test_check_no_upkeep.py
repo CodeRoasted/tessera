@@ -1,5 +1,5 @@
-"""No fetch that Tessera starts or prints lets git maintain the clone (AC-draft-5017b5-1): a clone of more than 50 packs,
-which git would gather after a fetch."""
+"""No fetch that Tessera starts, and no line that fetches one object, lets git maintain the clone (AC-draft-5017b5-1): a
+clone of more than 50 packs, which git would gather after a fetch."""
 
 from __future__ import annotations
 

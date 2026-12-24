@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from support.damage import is_whole, object_damaged, one_pack, rewritten
+from support.damage import fetches, is_whole, object_damaged, one_pack, rewritten
 from support.hiding import hiding_fixture, partial_clone, whole_clone
 from support.lacking import ASKS, CHECKS, ID, PATHS, PATH_IDS, ask, commands, egit, ended, forgotten, git_first, repaired
 from support.world import REPO, World, run_bounded, write_lf
@@ -88,6 +88,7 @@ def mended(world: World, repo: Path, wanted: dict, lent: str | None = None, wher
     if where is None:
         readable(world, repo, line)
     ran = repaired(world, repo, line, lent, where=where, shell=shell)
+    assert "maintenance" not in line, f"git's upkeep is left to this fetch, whose refs name all that came: {line}"
     assert ask(world, where or repo, asks) == wanted, ran
     if whole:
         is_whole(world, repo)
@@ -273,9 +274,11 @@ def test_a_git_that_stops_without_a_word_at_a_damaged_pack_gets_the_same_line(wo
     object_damaged(world, repo, pack, world.git(repo, "rev-parse", lost))
     said = refusal(world, repo)["next"]
     forgotten(world, repo)
-    env = git_first(world, KLEIO_MUTE="1")
+    trace = world.root / "trace.txt"
+    env = git_first(world, KLEIO_MUTE="1", GIT_TRACE=str(trace))
     errors = [error for answer in ask(world, repo, CHECKS, env).values() if (error := egit(answer))]
     assert Path(env["KLEIO_MARK"]).exists(), "no git that Tessera started stopped at the damaged pack"
+    assert trace.exists() and fetches(trace) == 0, "a fetch, where no object is lacking"
     assert errors and {error["next"] for error in errors} == {said}, errors
     ended(world, repo)
     repaired(world, repo, said)
