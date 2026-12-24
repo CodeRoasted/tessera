@@ -65,10 +65,10 @@ class Places:
                  if os.path.lexists(self.git_dir / "objects/pack" / name)]
         return " && ".join([*first, *moves, *commands])
 
-    def beside(self) -> str:
-        """The git of a fetch through a repository made in the git directory, run from anywhere: a relative URL of the
+    def from_top(self) -> str:
+        """The option of a fetch through a repository made in the git directory, run from anywhere: a relative URL of the
         clone's remote counts from the top of its working tree (ADR-29.2.5)."""
-        return f"git -C {operand(str(self.top))}"
+        return f"-C {operand(str(self.top))}"
 
     def folder(self) -> str:
         """The first of `repair`, `repair-2` and so on that does not exist or is empty."""
@@ -199,10 +199,10 @@ def pack_line(git: Git, places: Places, name: str) -> str:
     configuration = operand(str(places.git_dir / "config"))
     both = (f"GIT_OBJECT_DIRECTORY={places.path(f'{name_of_folder}/objects')} "
             f"GIT_ALTERNATE_OBJECT_DIRECTORIES={operand(alternate(places.written('objects')))}")
-    fetching = "git" if places.within else places.beside()
+    stands = "" if places.within else f"{places.from_top()} "
     line = places.line(
         f"git init -q --bare {form}{folder}",
-        f"{fetching} --git-dir={folder} -c include.path={configuration} fetch -q {source} '+refs/*:refs/all/*'",
+        f"git {stands}--git-dir={folder} -c include.path={configuration} fetch -q {source} '+refs/*:refs/all/*'",
         *(f"{both} git update-ref refs/repair/{oid} {oid}" for oid in merging(places.git_dir)),
         f"{both} git {UNGRAPHED} repack -a",
         f"mv {places.path('objects/pack')} {folder}/",
@@ -241,7 +241,7 @@ def object_line(git: Git, places: Places, lacked: list[str]) -> str:
     if refs_lack(git, places.git_dir):
         apart = operand(str(places.git_dir / "no-refs"))
         form = "" if git.object_format() == "sha1" else f"--object-format={git.object_format()} "
-        fetch = (f"git init -q --bare {form}{apart} && GIT_OBJECT_DIRECTORY={operand(str(folder))} {places.beside()} "
+        fetch = (f"git init -q --bare {form}{apart} && GIT_OBJECT_DIRECTORY={operand(str(folder))} git {places.from_top()} "
                  f"--git-dir={apart} -c include.path={operand(str(places.git_dir / 'config'))} fetch -q --no-tags "
                  f"{UNMAINTAINED} {source}")
     other = ("<repository> the path or URL of a repository that holds the object" if remote is None else
