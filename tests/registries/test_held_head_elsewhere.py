@@ -8,11 +8,11 @@ import re
 
 import pytest
 
-from support.held import (Held, drafting, files, joining, notice, numbers, passed, said, three, validated,
+from support.held import (Held, drafting, files, given, joining, notice, numbers, passed, said, three, validated,
                           withdraw)
 from support.installed import LEXICON, configured, installed, land, ok, with_names
 from support.paste import printed_nexts
-from support.stale import cloned
+from support.stale import applied, cloned, recorded
 from support.world import Result, run_bounded, write_lf
 
 logs = pytest.mark.parametrize("granted", [True, False], ids=["B gave a number", "B never gave one"])
@@ -77,11 +77,12 @@ def purged_and_declared_again(held: Held) -> None:
     ok(held.world, owner, "setup", "converge")
 
 
+@pytest.mark.parametrize("joined", [False, True], ids=["started again", "joined to what it was"])
 @pytest.mark.parametrize("later", [(), ("DEC-5", "DEC-6", "DEC-7")], ids=["below the floor", "past the floor"])
-def test_a_draft_takes_a_new_number_where_a_floor_covers_the_one_the_head_gave_it(world, later):
+def test_a_draft_takes_a_new_number_where_a_floor_covers_the_one_the_head_gave_it(world, later, joined):
     # refs: AC-draft-592518-1, ADR-2.2, ADR-13.2, AC-625
     """The floor stands at 5, and so covers DEC-4, whether the head that gave it to the draft ends below the floor or past
-    it."""
+    it, and whether the new Ledger stands alone or a reset joined to it the head before `S`, whose grants `S` shares."""
     held = three(world, granted=True, notes=True)
     drafting(held, held.a)
     world.git(held.a, "push", "-q", "origin", "work")
@@ -89,15 +90,25 @@ def test_a_draft_takes_a_new_number_where_a_floor_covers_the_one_the_head_gave_i
 
     def granting(at: Held) -> None:
         validated(at, at.a)
-        for one in later:
-            assert ok(world, at.a, "mint", "adr", f"Of A, {one}", "--now", "--json").json()["id"] == one
+        assert files(at.a) == ["DEC-4"], "the premise: S gave the draft DEC-4"
+        world.git(at.a, "add", "-A")
+        world.git(at.a, "commit", "-q", "--no-verify", "-m", "Validated")
+        world.git(at.a, "switch", "-q", "main")
+        given(*later)(at)
 
     held.lost(granting)
-    assert files(held.a)[0] == "DEC-4", "the premise: S gave the draft DEC-4"
+    keeper = cloned(world, held.remote, "keeper")
     assert numbers(held, 2, cloned(world, held.remote, "c")) == ["DEC-4", "DEC-5"]
     purged_and_declared_again(held)
     floor = world.ledger_file(held.remote, "refs/tessera/floor/DEC", "counter")
     assert floor.strip() == "5", "the premise"
+    if joined:
+        world.git(keeper, "pull", "-q", "--ff-only", "origin", "main")
+        ok(world, keeper, "system", "fetch")
+        applied(world, keeper, "--include", held.base, "--floor", "5")
+        world.git(keeper, "checkout", "-q", "HEAD~3", "--", "docs/adr")
+        land(world, keeper, "The three decisions are back")
+        assert "DEC-4" not in str(recorded(world, held.remote)), "the premise: only the floor covers DEC-4"
     world.git(held.b, "switch", "-q", "work")
     world.git(held.b, "fetch", "-q", "origin")
     world.git(held.b, "merge", "-q", "--no-edit", "--no-verify", "origin/main")

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from support.held import DIGEST, VIEW, Held, three
+from support.held import VIEW, Held, stop_digest, three
 from support.installed import installed, ok
 from support.recording_git import recorded, recording, subcommand_at
 from support.stale import cloned
@@ -128,5 +128,4 @@ def test_a_validation_reads_the_log_once_for_each_ledger_and_lists_no_object(wor
     world.git(held.b, "commit", "-q", "--no-verify", "-m", "Drafts")
     count = Counted(world)
     assert count(held.b, "draft", "stop", "--plan") == (0, len(keys))
-    digest = DIGEST.search(ok(world, held.b, "draft", "stop", "--plan").out)[1]
-    assert count(held.b, "draft", "stop", "--digest", digest) == (0, len(keys))
+    assert count(held.b, "draft", "stop", "--digest", stop_digest(held, held.b)) == (0, len(keys))

@@ -178,6 +178,11 @@ def drafting(held: Held, repo: Path, title: str = "Drafted", branch: str = "work
     world.git(repo, "commit", "-q", "--no-verify", "-m", "A draft")
 
 
+def stop_digest(held: Held, repo: Path) -> str:
+    """The digest of the validation's plan."""
+    return DIGEST.search(ok(held.world, repo, "draft", "stop", "--plan").out)[1]
+
+
 def validated(held: Held, repo: Path) -> tuple[Result, Result]:
     """The validation's plan, and the validation."""
     plan = ok(held.world, repo, "draft", "stop", "--plan")

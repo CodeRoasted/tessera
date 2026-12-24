@@ -10,7 +10,7 @@ import shutil
 import pytest
 
 from support.held import (VIEW, Held, claimed, drafting, files, four, given, joining, mint, notice, number, numbers, passed,
-                          said, three, validated)
+                          said, stop_digest, three, validated)
 from support.installed import CONFIGURATION, decision, edit, installed, land, ok
 from support.paste import grammar_defects, paste_defects, printed_nexts
 from support.recovery import shell
@@ -89,14 +89,19 @@ def test_several_numbers_of_one_head_are_one_run(world):
     assert paste_defects(line) == [] and grammar_defects(line, None) == [], line
 
 
-def test_the_json_of_a_validation_and_of_its_plan_hold_what_they_pass_over(world):
+@pytest.mark.parametrize("door", ["sync", "draft stop"])
+def test_the_json_of_a_validation_and_of_its_plan_hold_what_they_pass_over(world, door):
     # refs: AC-draft-592518-1, ADR-2.2
     held = three(world, granted=True)
-    drafting(held, held.b)
+    if door == "sync":
+        ok(world, held.b, "mint", "adr", "Drafted", "--provisional")
+    else:
+        drafting(held, held.b)
     s = held.lost()
-    for argv in (("sync", "--plan"), ("sync",)):
-        answer = ok(world, held.b, *argv, "--json").json()
-        assert answer["passed_over"] == [passed(s, "DEC-4")], (argv, answer)
+    plan = ok(world, held.b, *door.split(), "--plan", "--json").json()
+    options = ("--digest", stop_digest(held, held.b)) if door == "draft stop" else ()
+    for answer in (plan, ok(world, held.b, *door.split(), *options, "--json").json()):
+        assert answer.get("sync", answer)["passed_over"] == [passed(s, "DEC-4")], answer
     assert files(held.b) == ["DEC-5"]
 
 
