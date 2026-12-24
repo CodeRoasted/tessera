@@ -76,7 +76,7 @@ def test_ac465_the_rename_of_an_unnamed_file_keeps_the_number_its_name_states_wh
 
 ROWS = HEAD + """
 [registries.rul]
-prefix = "RUL"
+prefix = "LAW"
 title = "Rulings"
 counter_start = 1
 
@@ -88,7 +88,7 @@ path = "docs/rul.md"
 on = "heading"
 level = 2
 """
-RULINGS = "# Rulings\n\n## RUL-1 — First\n\nText.\n\n## Second\n\nText.\n"
+RULINGS = "# Rulings\n\n## LAW-1 — First\n\nText.\n\n## Second\n\nText.\n"
 KEEP = "change the row's id, or adopt it without one"
 
 
@@ -102,12 +102,12 @@ def row_refusals(world, repo, argument: str) -> list[tuple[str, str, str, str]]:
 def test_ac25_a_refused_row_is_named_once_at_its_line_with_the_act_a_row_takes(world):
     # refs: AC-25
     repo = local_repo_with(world, {"docs/rul.md": RULINGS}, ROWS, adopt=("docs/rul.md",))
-    assert row_refusals(world, repo, "docs/rul.md#RUL-1") == [
-        ("E-ADOPT-KNOWN", "docs/rul.md#RUL-1", "RUL-1 (bound)", "nothing to adopt: the row is RUL-1; if it is another "
+    assert row_refusals(world, repo, "docs/rul.md#LAW-1") == [
+        ("E-ADOPT-KNOWN", "docs/rul.md#LAW-1", "LAW-1 (bound)", "nothing to adopt: the row is LAW-1; if it is another "
          "entry, change its key and adopt the row under its new key")]
-    write_lf(repo / "docs/rul.md", RULINGS + "\n## RUL-2 — Third\n\nIt states the number of Second.\n")
+    write_lf(repo / "docs/rul.md", RULINGS + "\n## LAW-2 — Third\n\nIt states the number of Second.\n")
     assert row_refusals(world, repo, "docs/rul.md") == [
-        ("E-ADOPT-NUMBER-TAKEN", "docs/rul.md:11:4", "RUL-2 recorded at #second (active)", KEEP)]
+        ("E-ADOPT-NUMBER-TAKEN", "docs/rul.md:11:4", "LAW-2 recorded at #second (active)", KEEP)]
     write_lf(repo / "docs/rul.md", RULINGS + "\n## Twin\n\n## Pair\n\n## Twin\n\n## Pair\n")
     twin, pair = "key twin at lines 11, 15", "key pair at lines 13, 17"
     act = "change the key of one of the rows (its heading or its key cell)"
