@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from support.drafts import FILES, MOVES, TITLED
-from support.failingwrites import DELETE, EXIT, files
+from support.failingwrites import DELETE, EXIT, FailingWrites, files
 from support.pairs import Pair, pairs
 from support.world import write_lf
 
@@ -98,3 +98,25 @@ def test_the_next_line_of_the_run_that_finishes_commits_what_both_runs_wrote(sto
     assert left == "", f"{told[1]}\nleaves out:\n{left}"
     checked = site.run("check", "--tree", "HEAD")
     assert checked.code == 0, checked.out + checked.err
+
+
+@each_command
+def test_a_draft_no_commit_holds_whose_title_was_edited_beside_its_final_file_takes_no_second_number(world, command):
+    # refs: AC-draft-fd2ea1-2
+    """The draft was never committed, so no earlier state gives its first title back. The final file the stopped run left,
+    which no commit holds either, still says whose number it is."""
+    clone, faults = world.clone(world.seeded_remote(TITLED, FILES), "clone"), FailingWrites(world)
+    assert world.tessr(clone, "setup", "converge", env=faults.env).code == 0
+    world.git(clone, "checkout", "-q", "-b", "work")
+    if command == "stop":
+        assert world.tessr(clone, "draft", "start").code == 0
+    draft = clone / world.tessr(clone, "mint", "adr", "Cache reads", "--provisional", "--json").json()["path"]
+    faults.arm(clone, "ENOSPC", DELETE, name=draft.name, after_push=True, lasting=False)
+    assert world.tessr(clone, *COMMANDS[command]).code == 1 and faults.fired() and (clone / FINAL).is_file()
+    faults.disarm()
+    write_lf(draft, draft.read_text("utf-8").replace("Cache reads", "Cache every read", 1))
+    before, granted = files(clone), world.remote_refs(clone, "refs/tessera/fetched/")
+    refused = world.tessr(clone, *COMMANDS[command], "--json")
+    assert files(clone) == before, sorted(path for path in files(clone) if path.startswith("docs/adr/"))
+    assert refused.code == 1 and refused.error()["code"] == "E-SYNC-CONFLICT", refused.out
+    assert world.remote_refs(clone, "refs/tessera/fetched/") == granted, "a second number was given"
