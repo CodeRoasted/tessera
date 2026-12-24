@@ -7399,7 +7399,7 @@ class Service:
                                                                             "path": path})
                   for line, entry_id, path in moves.relink_lines]
         found = sorted(item for item in found if item[1] not in inert)
-        titles = self._default_titles(state, heads, [item["key"] if item["act"] in (movesfile.RETIRE, movesfile.RESTORE)
+        titles = self._default_titles(self._here(state), heads, [item["key"] if item["act"] in (movesfile.RETIRE, movesfile.RESTORE)
                                                      else None for _, _, item in found], tree)
         return [{"line": text, **item, "title": title} for (_, text, item), title in zip(found, titles)]
 
