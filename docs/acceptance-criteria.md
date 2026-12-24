@@ -658,6 +658,10 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
     `next:` names its adoption. In the merge, with `third.md` kept and `fourth.md` deleted, it gets `next: tessr relink
     ADR-5 docs/adr/third.md`, after which `check` finds nothing. It is the same where that branch also retired another
     Entry and gave its name to a third document.
+  - `main` renamed `ADR-7`'s file `last.md` to `fourth.md`. A branch that forked before put `last.md` over `other.md`,
+    committed it, and ran the `git mv` of its finding, `git mv docs/adr/other.md docs/adr/fourth.md`. `ADR-7` gets
+    `next: tessr relink ADR-7 docs/adr/fourth.md`. After it, `ADR-6` is unbound with the restore of its file, no file is
+    bound to two entries, and `check` then finds nothing on the branch, nor on `main` once it has landed.
   - After the shift, `main` also edited the two documents: on that branch `docs/adr/old.md`, edited there or not, is
     refused `E-ENTRY-UNREGISTERED` with `next: git merge main`. `tessr adopt docs/adr` and the hook with
     `policy.adopt_on_commit` withhold it, its reason `(main changed it since this branch forked)`, and `--json` lists it
