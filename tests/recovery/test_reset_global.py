@@ -410,16 +410,17 @@ def test_ac448_a_name_and_an_entry_the_histories_differ_on_take_one_generation_a
         "written again against the epoch, the restore applies"
 
 
-def test_ac273_the_plan_of_a_global_ledger_the_remote_lost_prints_the_push_that_restores_it(world):
+def test_ac273_the_plan_of_a_global_ledger_the_remote_lost_prints_the_next_of_its_refusal(world):
     # refs: AC-273
-    """AC-273 states it of a Registry `tasks`; the Global registry's Ledger, lost the same way, is restored by the same
-    push, which the plan prints as the refusal does."""
+    """AC-273 states it of a Registry `tasks`; the Global registry's Ledger, lost the same way, has the same `next:`,
+    which the plan prints as the refusal does: the two actions, and no push (AC-628)."""
     remote = world.seeded_remote(REGISTRIES, {LEXICON: HEADER, "docs/decisions/.keep": ""})
     a = world.clone(remote, "a")
     mint(world, a, "One")
-    head = world.git(remote, "rev-parse", REF)
     world.git(remote, "update-ref", "-d", REF)
     refused = world.tessr(a, "mint", "lexicon", "Two", "--json").error()
-    assert refused["code"] == "E-ALLOC-REGRESSION" and f"git push origin {head}:{REF}" in refused["next"], refused
+    assert (refused["code"], refused["next"]) == (
+        "E-ALLOC-REGRESSION", "if origin is a fork or a copy: tessr explain E-ALLOC-ABSENT; if its ledger was deleted, the "
+        "owner of these numbers puts it back at a terminal: tessr setup converge"), refused
     planned = plan(world, a)
     assert (planned["empty"], planned["next"]) == (True, [refused["next"]]), planned

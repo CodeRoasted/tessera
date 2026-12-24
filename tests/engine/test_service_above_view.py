@@ -553,7 +553,7 @@ def test_ac219_a_registry_with_no_ledger_in_the_view_is_left_to_its_absence(worl
     `would adopt` for NOTE-7, written on the clone's branch above that projection, and names no fetch. `chores`, behind
     in the same run, is told."""
     remote, _, reader, fetch = pulled(world)
-    world.git(reader, "update-ref", "-d", "refs/tessera/fetched/origin/notes")
+    world.unseen(reader, "notes")
     write_lf(reader / "docs/notes/NOTE-7.md", "# NOTE-7 — Local\n")
     world.commit_all(reader, "above any projection of the default branch")
     unreachable(world, remote)

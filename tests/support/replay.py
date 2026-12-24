@@ -38,7 +38,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from support.world import (ENGINE_STARTS_ENV, SRC, engines_left, knowledge_engines_left, path_first, run_bounded,
+from support.question import TYPED
+from support.world import (ANSWERING, ENGINE_STARTS_ENV, SRC, engines_left, knowledge_engines_left, path_first, run_bounded,
                            starts_in_flight, windows_environment, write_lf, write_sitecustomize)
 from tessr import product_version
 from tessr.doors.client import START_TIMEOUT_SECONDS
@@ -182,14 +183,14 @@ def environment(root: Path) -> dict[str, str]:
     which passes it on, could reach no engine. The build's `tessr`, and every engine it starts, which inherits its
     `PYTHONPATH`, load `ENGINE_STARTS_SHIM` (`write_sitecustomize`): each engine process records its start in
     `<root>/engine-starts` (`ENGINE_STARTS`) until it takes its clone's engine lock, so `replay` sees an engine
-    still starting."""
+    still starting. The question a new Ledger asks is answered `y` (`ANSWERING`)."""
     bin_ = root / "bin"
     bin_.mkdir()
     interpreter = shlex.quote(Path(sys.executable).as_posix())  # quoted, and with `/`: the shell reads `\\` as an escape
     site = root / "python3-site"
     write_sitecustomize(site, 'for _stream in (_sys.stdout, _sys.stderr):\n    _stream.reconfigure(newline="\\n")\n')
     shim = root / "engine-starts-shim"
-    write_sitecustomize(shim)
+    write_sitecustomize(shim, ANSWERING)
     (root / ENGINE_STARTS).mkdir()
     tessr_path = shlex.quote(path_first(Path(shim.as_posix()), SRC.as_posix()))
     for name, command in (("tessr", f'PYTHONPATH={tessr_path} exec {interpreter} -m tessr "$@"'),
@@ -226,8 +227,8 @@ def lines(data: bytes, root: Path) -> tuple[str, ...]:
     """`data` as the lines a block holds: `<root>`, `<build>` and `<version>` written in place of their values, `root`
     under the name given and under its resolved one, which the engine prints (a temporary folder has both), the
     build digest whole (a `--json` answer's) as its 12 digits are, and a running engine's pid and start time as
-    `<pid>` and `<started>` (`marked`)."""
-    text = data.decode("utf-8")
+    `<pid>` and `<started>` (`marked`), and the `y` that answered a question after it (`TYPED`)."""
+    text = TYPED[0].sub(TYPED[1], data).decode("utf-8")
     names = {name for path in (root, root.resolve()) for name in (str(path), path.as_posix())}  # `/` on Windows too
     for name in sorted(names, key=len, reverse=True):  # the longest first: macOS's `/private/var/…` holds `/var/…`
         text = text.replace(name, "<root>")

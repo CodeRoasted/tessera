@@ -67,7 +67,7 @@ whatever part of it stays true, and its row leaves this file (RUL-139).
 
 **Date:** 2026-10-25.
 
-**Decision:** All three are built: Local mode (a repository with no remote works from the first command, its counter history published unchanged when a remote appears); `tessr init` (both configuration files drafted from a preset, a Registry declared for every folder it recognises, the next command printed, nothing converged and nothing committed: narrowed by RUL-111, so the first convergence after the declaring commit creates the ledgers from that commit); and `tessr init --agents` (instructions for agent hosts, so agents mint through Tessera from their first session).
+**Decision:** All three are built: Local mode (a repository with no remote works from the first command once its owner has answered `y` to the one question that starts its numbers, its counter history published unchanged when a remote appears); `tessr init` (both configuration files drafted from a preset, a Registry declared for every folder it recognises, the next command printed, nothing converged and nothing committed: narrowed by RUL-111, so the first convergence after the declaring commit creates the ledgers from that commit); and `tessr init --agents` (instructions for agent hosts, so agents mint through Tessera from their first session).
 
 **Informs:** ADR-2 (one Ledger per Registry; never twice; Local mode; group commit).
 
@@ -1289,9 +1289,11 @@ label is the first yellow span).
    in the tree, in a moves file that is reviewed, reverted and abandoned with the change that makes it, as
    Terraform's `moved` blocks and Antora's page aliases are.
 5. **`tessr sync` is the merge.** It grants each Provisional id the working tree states the next number, renames
-   its file, rewrites every Citation of it, and records the pair. A pair already recorded keeps its number, so a
-   draft is granted once whichever clone syncs it. Sync also rewrites every Citation that a move of the tree's
-   moves file covers. It never changes what a granted id means. This replaces `RUL-35`.
+   its file, rewrites every Citation of it, and records the pair. A recorded draft keeps its number if it has,
+   or had in an earlier commit of its branch that this clone holds, the title it was granted under, or, for a
+   file drafted for adoption, its path or row, unless the Ledger released that number. Any other draft under that
+   id gets a new number. Sync also rewrites every Citation that a move of the tree's moves file covers. It never
+   changes what a granted id means. This replaces `RUL-35`.
 6. **`tessr renumber <from>=<to>` records a section move in the moves file.** A User guide section may be
    renumbered, emptied or split, provided the restructure lands with its `tessr renumber`. This replaces decision
    17 of RUL-151 for renumbering; its retitle rule stands.
@@ -1854,6 +1856,7 @@ section "Two towers".
 2. **The budget holds at any number of registries,** not at one alone: a criterion measures it with several registries declared. The first slice reads every Ledger of `refs/tessera/` in one listing per ref state, the whole namespace and never a list of prefixes.
 3. **One operation that writes several ledgers pushes them in one push,** each ref with its own lease, without an all-or-nothing atomic push, then reads them back once and judges each ref from the read-back, never from git's exit status. This amends ADR-2.2 and RUL-67's order of landing.
 4. **Batch mint:** `tessr mint <registry> "<title>" --also "<title>"…` grants several numbers in one Registry, in the order typed, whole or not at all.
+   Where a purge or a clear, found once the numbers are given, already recorded some of them, those titles alone take later numbers, and the others keep theirs.
 5. **A draft mint makes no fetch,** since it grants nothing until the draft is validated.
 6. **The read-back after every push stays on every path.** Dropping it would save about 0.6 s and let two clones own one number.
 
@@ -2321,7 +2324,7 @@ AC-535; AC-536.
    head against its High-water mark, before any configuration is validated. Nothing in that fetch depends on a
    schema. In Local mode it has nothing to fetch.
 2. **After the fetch, while a bump is in flight, the fetch reads the configuration that `check` judges the bump
-   with.** The fetch then reads the Desired state as just fetched. When it is still of another schema (UGD-7.1.14),
+   with.** The fetch then reads the Desired state as just fetched. When it is still of an older schema (UGD-7.1.14),
    the working tree's own configuration takes its place, if this tool validates it. From it the fetch reads the
    foreign scopes it fetches and its configuration line: `configuration: worktree (default branch at schema <n>,
    this tool reads schema <m>)`, and under `--json` `{"source": "tree", "tree": "worktree", "default_schema",
@@ -2338,10 +2341,10 @@ AC-535; AC-536.
    `tessr ledger` verbs. The staged adoption keeps its silent no-op (UGD-7.3.3.2). A Ledger write made under a
    configuration that has not landed would change what every clone reads before that configuration lands, so a
    writer reads only a Desired state that this tool validates, as the consent of ADR-5.2 is read.
-5. **A Desired state of another integer schema is no defect to repair.** Its refusal names both schemas and two
-   routes: the bump landed alone and judged by its own configuration (`tessr check --tree staged`), or the verb run
-   with a tool of the Default branch's schema until the bump lands. It never says "repair
-   `.tessera/registries.toml`", which today sends the owner of a correct bump to edit a correct file.
+5. **A Desired state of an older integer schema is no defect to repair.** Its refusal names both schemas and one
+   route: the bump landed alone and judged by its own configuration (`tessr check --tree staged`). It never says
+   "repair `.tessera/registries.toml`", which today sends the owner of a correct bump to edit a correct file. On a
+   newer one, every command that reads it refuses, its `next:` to upgrade `tessr` and leave the number as it is.
 6. **A bump that changes `[allocator]`, `[project]` or `[scopes]` is refused `E-CHECK-BUMP`.** The tables are
    compared as plain TOML, as written, after the bump's own renames (as `citations.record` is read as
    `citations.history`). A bump that `check` accepts then locates the same Default branch and declares the same
@@ -2657,8 +2660,10 @@ of its own schema under its own gates.
    bumps the configuration with the pinned version of the Action in the same commit is refused the same way.
 3. **The bump carries no document, so a change of shape reaches the guide before its bump.** A bump that changes
    a judged path beside its configuration stops the advance: once it lands, the effective identity baseline stays
-   on a commit of the schema before it, which this build reads at no configuration. ADR-6.2's refusal of such a bump
-   is load-bearing (point 8 says why). Tessera's repository therefore never needs a document in its bump:
+   on a commit of the schema before it. When no release carried that schema, this build reads that commit at no
+   configuration, and ADR-6.2's refusal of such a bump is load-bearing (point 8 says why). When a release carried
+   it, the build reads the commit, and only this ruling keeps documents out of Tessera's own bump. Tessera's
+   repository therefore never needs a document in its bump:
    - **The guide states no schema number** (AC-586). It writes the schema the build reads as
      `<schema>`, which the replay reads as the build's number. A bump then changes no chapter, and its replayed
      examples pass with the new build unchanged.
@@ -2703,10 +2708,11 @@ of its own schema under its own gates.
    1. **The identity baseline at the tip.** A change that declares `[identity] baseline = <the Default branch's
       tip>`, alone, judged by the old build (`E-CHECK-BASELINE` verifies it), lands.
    2. **No judged path lands between 1 and 3.** A change of a document stops the advance before the bump's base, and
-      the bump is refused `E-CHECK-BUMP` until step 1 is made again at the new tip. A change outside the judged
-      paths may land: the advance crosses it. A change of the configuration that changes the node keys, a Registry
-      declared or dropped, a storage moved, `[global]` or `citations.exclude` edited, stops the advance as a
-      document's change does: it lands before step 1 or after step 4, never between them.
+      the bump, from a schema that no release carried, is refused `E-CHECK-BUMP` until step 1 is made again at the
+      new tip. A change outside the judged paths may land: the advance crosses it. A change of the configuration that
+      changes the node keys, a Registry declared or dropped, a storage moved, `[global]` or `citations.exclude`
+      edited, stops the advance as a document's change does: it lands before step 1 or after step 4, never between
+      them.
    3. **The bump's pull request,** two commits on the tip after step 1: the bump of point 1, then the pins of point
       5. It is rebased onto the tip if the tip moves, never updated by a merge of the Default branch into it, so each
       of its commits is a commit of the new schema made on a commit the advance reaches. Its gates: `tessera`, whose
@@ -2717,21 +2723,22 @@ of its own schema under its own gates.
 7. **What breaks if this ruling is wrong.**
    - **The bump with a document in it,** landed past its refusal: every later identity verdict of a Citation that
      the old-schema baseline holds passes unread. Measured below, it hid an `E-CITE-IDENTITY`.
-   - **The bump before step 1, or after a document landed since:** `E-CHECK-BUMP` on its pull request, loud.
+   - **The bump before step 1, or after a document landed since, from a schema that no release carried:**
+     `E-CHECK-BUMP` on its pull request, loud.
    - **The pins in a pull request of their own,** before the bump: the new build plans every drafting pull request
      against a Default branch of the old schema, a writer that waits (RUL-208.4). After it: the old build cannot
      read the Default branch, and its `tessr system fetch` refuses every validation until the pins land. Either way
      no drafted pull request is validated for the time between the two merges.
    - **The bump squashed or rebased on merge:** the pinned commit is in no history of the Default branch, and every
      validation stops at `fetch_build` until a new pin lands.
-   - **A Registry declared between step 1 and the bump:** the advance stops at its merge, and the bump is refused
-     `E-CHECK-BUMP` until step 1 is made again at the new tip, loud. Declared at any other time, it is an ordinary
-     change of the configuration: the schema is unchanged, every build of that schema reads it, no pin moves and no
-     writer waits.
+   - **A Registry declared between step 1 and the bump, from a schema that no release carried:** the advance stops
+     at its merge, and the bump is refused `E-CHECK-BUMP` until step 1 is made again at the new tip, loud. Declared
+     at any other time, it is an ordinary change of the configuration: the schema is unchanged, every build of that
+     schema reads it, no pin moves and no writer waits.
    - **The build first, or the configuration first, in two pull requests:** the Default branch holds a commit whose
      own build cannot read its configuration, and its own Action refuses it, `E-CONFIG-SCHEMA`.
 8. **A read point whose configuration this build cannot read covers nothing** (ADR-6.2). When the effective
-   identity baseline C is a commit whose configuration is of another schema and is not carried to a read point this
+   identity baseline C is a commit whose configuration is of another, unreleased schema and is not carried to a read point this
    build reads, every Citation with segments that C holds is `E-CITE-HISTORY`, as a line older than its readable
    boundary is, and is never resolved unread. AC-585 states it. Without this rule, such a C gives those citations no
    lineage verdict at all.
@@ -2793,7 +2800,7 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 
 1. **`"new"` keeps its spelling at schema 15 and gains the ratchet.** A cap judges an old Entry against the larger of
    the cap and its size at the baseline (ADR-21.2), except `section_max_bytes` (RUL-215). Which entries are old is
-   RUL-draft-26e73e-4's. `enforce` accepts
+   RUL-216's. `enforce` accepts
    `"all"` and `"new"`, as at schema 14: no value is added and none is removed.
 2. **Why: the value keeps its purpose.** `"new"` still judges by the whole shape what its baseline does not hold,
    and still grandfathers the debt of what it holds: a document nobody changed never has to change to pass.
@@ -2818,7 +2825,7 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
      in its bump, for a meaning its readers already give the word.
    - **A third value, `"frozen"`, beside `"new"` and `"all"`.** It would go unused.
 
-**Informs:** RUL-213; RUL-draft-26e73e-4; ADR-1.2; ADR-21.2; AC-586; AC-592; AC-593.
+**Informs:** RUL-213; RUL-216; ADR-1.2; ADR-21.2; AC-586; AC-592; AC-593.
 
 ## RUL-215 — section_max_bytes counts each heading's own text, and an old text over it passes only while it is unchanged
 
@@ -2839,7 +2846,7 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 
 **Informs:** RUL-213; RUL-214; ADR-1.2; ADR-8.2; ADR-21.2; ADR-21.5; AC-592; AC-597; AC-598.
 
-## RUL-draft-26e73e-4 — Under enforce = "new", a document that stood when the shape was set passes until it is edited, and an Entry that stood then may be edited up to its size then
+## RUL-216 — Under enforce = "new", a document that stood when the shape was set passes until it is edited, and an Entry that stood then may be edited up to its size then
 
 **Date:** 2026-12-23.
 
@@ -2893,4 +2900,4 @@ The words used here:
    - The shape refuses no document that nobody edited, in any case.
 
 **Informs:** RUL-213; RUL-214; RUL-215; ADR-1.2; ADR-5.2; ADR-21.2; ADR-21.5; AC-439; AC-592; AC-593;
-AC-594; AC-595; AC-598; AC-draft-26e73e-2; AC-draft-26e73e-3.
+AC-594; AC-595; AC-598; AC-612; AC-613.

@@ -12,7 +12,7 @@ from collections.abc import Callable
 
 import pytest
 
-from support.oldnotes import REGISTRIES, SHAPE, Notes, doc
+from support.oldnotes import LEDGER, REGISTRIES, SHAPE, Notes, doc
 from support.world import write_lf
 
 GRANT, EDITED, LOOSE = doc("grant", 600), doc("edited", 600), doc("loose", 500)
@@ -45,12 +45,12 @@ def to_b_recorded(notes: Notes) -> None:
 # -- By a place, by a text -------------------------------------------------------------------------------------------
 
 def test_an_entry_edited_before_the_baseline_is_found_at_the_place_of_its_grant(world):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     history(world).is_old("a", EDITED, "edited")
 
 
 def test_it_is_found_there_once_it_has_moved_and_its_move_is_recorded(world):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     notes = history(world)
     notes.move("a", "c")
     notes.sync()
@@ -59,7 +59,7 @@ def test_it_is_found_there_once_it_has_moved_and_its_move_is_recorded(world):
 
 
 def test_an_entry_never_edited_is_found_by_the_text_of_its_grant(world):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     notes = history(world, to_b, edited=False)
     assert not notes.recorded(1, "b")
     notes.is_old("b", GRANT, "grant")
@@ -67,7 +67,7 @@ def test_an_entry_never_edited_is_found_by_the_text_of_its_grant(world):
 
 @pytest.mark.parametrize("when", ["before-p", "after-b", "a-later-move"])
 def test_an_entry_edited_then_moved_before_the_baseline_is_found_by_the_text_of_a_recorded_move(world, when):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     notes = history(world, to_b_recorded if when == "before-p" else to_b)
     name = "b"
     if when == "a-later-move":
@@ -80,7 +80,7 @@ def test_an_entry_edited_then_moved_before_the_baseline_is_found_by_the_text_of_
 
 
 def test_before_any_record_of_its_move_it_is_new(world):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     notes = history(world, to_b)
     notes.passes("b", "default")
     assert not notes.recorded(1, "b")
@@ -91,7 +91,7 @@ AGAIN = doc("again", 600)
 
 
 def test_an_entry_moved_recorded_then_edited_before_the_baseline_is_found_at_the_place_of_the_move(world):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     def acts(notes: Notes) -> None:
         to_b_recorded(notes)
         notes.land("b", AGAIN)
@@ -100,7 +100,7 @@ def test_an_entry_moved_recorded_then_edited_before_the_baseline_is_found_at_the
 
 
 def test_with_that_move_never_recorded_and_the_file_moved_and_edited_again_it_is_new(world):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     def acts(notes: Notes) -> None:
         to_b(notes)
         notes.land("b", AGAIN)
@@ -128,7 +128,7 @@ def landed(notes: Notes, how: str = "--no-ff") -> None:
 
 @pytest.mark.parametrize("when", ["on-the-branch", "landed", "recorded"])
 def test_an_entry_relinked_to_another_document_keeps_its_own_room(world, when):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     notes = history(world)
     on_a_branch(notes)
     notes.delete("a")
@@ -164,7 +164,7 @@ LANDINGS = {"fast-forward": lambda notes: landed(notes, "--ff-only"), "merge": l
     ("validation", "squash")])
 @pytest.mark.parametrize("when", ["on-the-branch", "landed", "recorded"])
 def test_an_entry_moved_to_the_name_of_a_deleted_document_keeps_its_own_room(world, when, line, how):
-    # refs: AC-draft-26e73e-3, AC-28
+    # refs: AC-613, AC-28
     """A merge commit or a squash holds the deletion and the move in one step, where git shows `loose.md` changed and
     `a.md` deleted, no move: each needs the relink line that `tessr sync`, or the validation of a branch that drafts,
     writes on the branch. A fast-forward needs none."""
@@ -189,7 +189,7 @@ def test_an_entry_moved_to_the_name_of_a_deleted_document_keeps_its_own_room(wor
 
 
 def test_a_new_entry_moved_to_the_name_of_an_old_document_is_new_until_the_move_is_recorded(world):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     notes = history(world)
     notes.land("n", doc("n", 400, kept=False, owner=True))
     number = notes.adopt("n")
@@ -205,7 +205,7 @@ def test_a_new_entry_moved_to_the_name_of_an_old_document_is_new_until_the_move_
 
 @pytest.mark.parametrize("adopted", ["before-p", "after-b", "never"])
 def test_an_entry_whose_place_another_document_took_before_the_baseline_is_held_to_that_document(world, adopted):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     def acts(notes: Notes) -> None:
         to_b_recorded(notes)
         notes.land("a", SECOND)
@@ -224,7 +224,7 @@ def test_an_entry_whose_place_another_document_took_before_the_baseline_is_held_
 
 
 def test_an_entry_never_edited_is_found_by_its_text_and_not_at_the_place_another_document_took(world):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     def acts(notes: Notes) -> None:
         to_b_recorded(notes)
         notes.land("a", SECOND)
@@ -239,7 +239,7 @@ def test_an_entry_never_edited_is_found_by_its_text_and_not_at_the_place_another
 
 @pytest.mark.parametrize("beside", ["alone", "a-copy-adopted-on-the-default-branch"])
 def test_a_draft_that_waits_keeps_the_room_of_the_document_at_its_place(world, beside):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     notes = history(world)
     on_a_branch(notes)
     notes.service.draft_start()
@@ -262,7 +262,7 @@ def test_a_draft_that_waits_keeps_the_room_of_the_document_at_its_place(world, b
 # -- File names that state a number ----------------------------------------------------------------------------------
 
 def test_a_number_two_files_state_names_no_document(world):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     def acts(notes: Notes) -> None:
         notes.land("NOTE-1-x", doc("x", 450))
         notes.land("NOTE-1-y", doc("y", 550))
@@ -274,7 +274,7 @@ def test_a_number_two_files_state_names_no_document(world):
 
 @pytest.mark.parametrize("granted", [False, True], ids=["80-free", "80-granted-since"])
 def test_a_file_name_that_states_another_number_is_no_document_of_that_entry_alone(world, granted):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     def acts(notes: Notes) -> None:
         notes.move("a", "NOTE-80")
         notes.sync()
@@ -290,10 +290,29 @@ def test_a_file_name_that_states_another_number_is_no_document_of_that_entry_alo
     notes.is_old("c", GRANT, "grant")
 
 
+def test_a_file_name_in_a_former_prefix_states_its_number(world):
+    # refs: AC-613
+    """The prefix changes before P and the file keeps its name in the former one, which reads as the Registry's where
+    the tool numbers (ADR-1.2). Its move and its edit before P are not recorded, so only its name finds NOTE-1."""
+    registries = REGISTRIES.replace('path = "docs/notes"\n', 'path = "docs/notes"\n' + TITLED)
+    notes = Notes(world, {"NOTE-1-first": GRANT}, registries=registries)
+    assert notes.number("NOTE-1-first") == 1
+    notes.registries = registries.replace('prefix = "NOTE"', 'prefix = "MEMO"')
+    notes.declare("", "the prefix is MEMO")
+    notes.service.converge(False, [])
+    assert notes.git("show", f"{LEDGER}:prefixes").split() == ["NOTE", "MEMO"]
+    notes.move("NOTE-1-first", "NOTE-1-second")
+    notes.land("NOTE-1-second", EDITED)
+    notes.commit("P")
+    notes.declare()
+    assert not notes.recorded(1, "NOTE-1-second")
+    notes.is_old("NOTE-1-second", EDITED, "edited")
+
+
 # -- The storage moved, the branch rewritten, the Ledger begun late --------------------------------------------------
 
 def test_an_entry_whose_storage_moved_after_the_baseline_is_found_where_the_baseline_placed_it(world):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     notes = history(world)
     notes.git("mv", "docs/notes", "docs/records")
     notes.registries, notes.folder = notes.registries.replace("docs/notes", "docs/records"), "docs/records"
@@ -302,7 +321,7 @@ def test_an_entry_whose_storage_moved_after_the_baseline_is_found_where_the_base
 
 
 def test_a_default_branch_rewritten_from_the_baseline_on_gives_the_same_answer_and_no_command_fails(world):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     notes = history(world)
     p = notes.git("rev-parse", "HEAD~1").strip()
     notes.move("a", "c")
@@ -322,7 +341,7 @@ def test_a_default_branch_rewritten_from_the_baseline_on_gives_the_same_answer_a
 
 
 def test_an_entry_whose_ledger_began_after_the_baseline_is_found_by_the_text_of_its_grant(world):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     repo = world.repo("late")
     notes = Notes.__new__(Notes)
     notes.world, notes.repo, notes.folder = world, repo, "docs/notes"
@@ -333,6 +352,6 @@ def test_an_entry_whose_ledger_began_after_the_baseline_is_found_by_the_text_of_
     notes.declare("", "P")
     notes.declare(SHAPE)
     assert notes.git("for-each-ref", "refs/tessera/") == ""
-    notes.service.converge(False, [])
+    notes.service.converge(False, ["notes"])
     assert notes.adopt("a") == 1
     notes.is_old("a", EDITED, "edited")

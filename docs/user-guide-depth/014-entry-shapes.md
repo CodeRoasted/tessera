@@ -72,7 +72,7 @@ Each `[[shape.fields]]` declares one field.
 | `date` | `YYYY-MM-DD`, a calendar date that exists |
 | `granted` | the Entry's grant day, `YYYY-MM-DD`, exactly as its Ledger records it (UGD-17) |
 | `enum` | exactly one of `values`, compared byte for byte |
-| `addresses` | one or more addresses separated by `, `, each a Citation (UGD-8.2), and nothing else |
+| `addresses` | one or more addresses separated by `, `, each a Citation (UGD-8.2), and nothing else; a number written with leading zeros is read under the cited Registry's `cite_policy` |
 
 ### 2.1. Where a value ends
 
@@ -143,6 +143,7 @@ printf '# Tasks\n' > docs/tasks.md
 git add . && git commit -q -m "Declare Tessera registries"
 git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup hooks > /dev/null
+tessr setup converge > /dev/null
 tessr mint tasks "Cache reads" > /dev/null
 printf 'Half a day.\n' >> docs/tasks.md
 git add docs/tasks.md
@@ -228,6 +229,7 @@ over records that do not fit it. It never edits a document.
 | a document or a row whose text the Registry held in the baseline, the commit before the one that set `enforce = "new"`, or that commit when it declares the Registry | no, while the text is unchanged: whatever its number or place, a draft or a second copy included. Line endings and blank lines at its end do not count |
 | an Entry the Registry held in the baseline, by its number, by a text or by a place that the Ledger recorded for it | by the shape's caps alone (sections 5.3 and 5.4): grandfathered, so an edit within them, a move or a relocation keeps it so |
 | a Citation of the Registry whose line was written in the baseline or before, when the Registry declares `cited_from` | no: grandfathered |
+| a Citation of the Registry in a file that the baseline held at any path, in a Registry or not, or in a row that the same File registry held there, when the Registry declares `cited_from` | no, while that file or row is unchanged, wherever it stands, an exact copy included. Line endings and blank lines at its end do not count |
 | every other Entry and Citation | yes, against the shape your Default branch declares |
 | the Registry's Entry count, `E-SHAPE-COUNT` | always: it counts a tree, not an Entry |
 
@@ -285,6 +287,8 @@ entries.
   commit: those entries are grandfathered, and the ones the commit adds are judged.
 - To move the baseline, remove the shape in one commit of your Default branch and declare it again in the next. No shape
   judges the first. Do not remove `enforce` alone: that commit is judged under `"all"`.
+- Once your Horizon (`[horizon] start`) stands after that commit, it is the baseline, of the entries and of the
+  citations alike.
 - A shape tightened later keeps the baseline. What the baseline held stays grandfathered, and the entries added
   since it meet the tighter shape at the next full `check`.
 - A Temporary registry's default policy, rooting, is never grandfathered. A line not yet committed is never

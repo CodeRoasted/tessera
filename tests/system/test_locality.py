@@ -9,10 +9,11 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 
 import pytest
 
-from support.world import write_lf
+from support.world import EXAMPLE_REGISTRIES, write_lf
 
 CONNECT = re.compile(r"connect\(\d+, \{sa_family=(AF_\w+)(.*?)\}, \d+\)")
 
@@ -24,11 +25,12 @@ def test_ac15_only_loopback_engine_connections(world, tmp_path):
     remote = world.seeded_remote()
     clone = world.clone(remote, "clone")
     tessr = f"{sys.executable} -m tessr"
+    word = " ".join(f"--new-ledger {key}" for key in tomllib.loads(EXAMPLE_REGISTRIES)["registries"])
     script = tmp_path / "flow.sh"
     write_lf(script, "\n".join([
         "set -e",
         f"cd {clone}",
-        f"{tessr} setup converge",
+        f"{tessr} setup converge {word}",
         f"{tessr} mint dec One",
         f"{tessr} mint wip Two",
         f"{tessr} status --json",

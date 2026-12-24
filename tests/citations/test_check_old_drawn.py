@@ -163,7 +163,7 @@ def run(world, seed: int) -> tuple[int, int]:
 
 @pytest.mark.parametrize("seeds", SEEDS, ids=lambda seeds: "-".join(map(str, seeds)))
 def test_no_record_takes_room_away(world, seeds):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     compared = roomy = 0
     for seed in seeds:
         world.root.joinpath(f"seed-{seed}").mkdir()

@@ -15,7 +15,9 @@ from pathlib import Path
 import pytest
 
 from support.granting import mint_in
-from support.world import COMMAND_SECONDS, WAIT_SECONDS, Result, check_only_errors, joined, run_bounded, write_lf
+from support.question import CONSOLE, QUESTION
+from support.world import (COMMAND_SECONDS, SRC, WAIT_SECONDS, Result, check_only_errors, joined, path_first, run_bounded,
+                           write_lf, write_sitecustomize)
 from tessr.engine.service import Service
 from tessr.registries.allocator import Allocator
 
@@ -132,6 +134,8 @@ def test_ac165_an_initial_commit_adopting_nothing_holds_an_empty_granted_file(wo
 
 
 def test_ac165_two_clones_creating_one_ledger_build_the_same_object(world):
+    """Each owner answers `y` at a terminal, the word that starts a Ledger (ADR-2.2): the clone that comes second finds
+    the ledgers started and uses them as they stand, asked or not."""
     remote = world.bare()
     first = world.repo("seed")
     seed(world, first, "origin", "2026-09-01T22:30:00-0300")
@@ -143,12 +147,15 @@ def test_ac165_two_clones_creating_one_ledger_build_the_same_object(world):
                for plan in plans]
     assert commits[0] == commits[1] and sorted(commits[0]) == ["chores", "notes"], commits
     results: dict[str, Result] = {}
+    shim = world.root / "console-shim"
+    write_sitecustomize(shim, CONSOLE)
+    env = {**world.env, "PYTHONPATH": path_first(shim, str(SRC)), "TESSR_TEST_CONSOLE": "stdin,stderr", "NO_COLOR": "1"}
 
     def converge(clone: Path) -> None:
-        argv = ("setup", "converge", "--json")
-        proc = run_bounded([sys.executable, "-m", "tessr", *argv], cwd=clone, env=world.env, capture_output=True,
-                           encoding="utf-8")
-        results[clone.name] = Result(proc.returncode, proc.stdout, proc.stderr)
+        argv = ("setup", "converge")  # `--json` asks nothing
+        proc = run_bounded([sys.executable, "-m", "tessr", *argv], cwd=clone, env=env, capture_output=True, input=b"y\n")
+        results[clone.name] = Result(proc.returncode, proc.stdout.decode("utf-8"),
+                                     QUESTION.sub("", proc.stderr.decode("utf-8"), count=1))
         check_only_errors(results[clone.name], argv)
 
     threads = [threading.Thread(target=converge, args=(clone,)) for clone in clones]

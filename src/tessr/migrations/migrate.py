@@ -23,12 +23,12 @@ configuration lands is empty."""
 
 from __future__ import annotations
 
-import difflib
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
 from ..citations.citations import Citation, rewrite
+from ..config.detect import unified_diff
 from ..config.template import name_title
 from ..documents.forms import (ANCHOR_GRAMMAR, ANCHOR_PAIR, SHAPES, DocumentForm, LabelRule, Node, NodeTable,
                                compile_rule, declared_table, default_table, match_rule, render_label)
@@ -217,9 +217,7 @@ def migrate_document(path: str, entry_id: str, data: bytes, slugs: str, source: 
 def unified(path: str, before: bytes, after: bytes) -> str:
     """The unified diff of the file `path`, a text an answer holds: bytes that are not UTF-8 read U+FFFD in it, so the
     diff of a file holding some is read, and does not apply."""
-    return "".join(difflib.unified_diff(before.decode("utf-8", "replace").splitlines(keepends=True),
-                                        after.decode("utf-8", "replace").splitlines(keepends=True),
-                                        f"a/{path}", f"b/{path}"))
+    return unified_diff(path, before.decode("utf-8", "replace"), after.decode("utf-8", "replace"))
 
 
 @dataclass(frozen=True)

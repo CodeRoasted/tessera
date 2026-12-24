@@ -318,8 +318,28 @@ def clone_of(repo: Path) -> tuple[str, str]:
     return runtime.clone_id(), runtime.git_dir
 
 
-TESSR_SHIM = "import runpy\nrunpy.run_module('tessr', run_name='__main__', alter_sys=True)\n"
-"""A shim's source that runs `python -m tessr` with the shim's arguments, the package found on `PYTHONPATH`."""
+ANSWERING = """
+import os as _os, sys as _sys
+_at = [_os.path.splitext(_os.path.basename(_arg))[0] == "tessr" for _arg in _sys.orig_argv]
+_typed = _sys.orig_argv[_at.index(True) + 1:] if True in _at else []
+if (_typed[:1] == ["init"] and _os.path.exists(".tessera/registries.toml")
+        or _typed[:2] in (["setup", "converge"], ["draft", "stop"])) \\
+        and not {"--plan", "--json", "--defaults"} & set(_typed) and not _sys.stdin.isatty():
+    _out, _in = _os.pipe()
+    _os.write(_in, b"y\\n")
+    _os.close(_in)
+    _os.dup2(_out, 0)
+    _os.close(_out)
+    import tessr.foundation.runtime as _runtime
+    _runtime.is_terminal = lambda stream: stream is _sys.stdin or stream is _sys.stderr
+"""
+"""Python that makes a `tessr` command find the owner of the numbers at its terminal, who answers `y` to the one question
+a new Ledger asks: the three commands that ask it, with a declared configuration, find standard input and standard error
+on a terminal and `y` typed. At a real terminal the test or the page answers."""
+
+TESSR_SHIM = ANSWERING + "import runpy\nrunpy.run_module('tessr', run_name='__main__', alter_sys=True)\n"
+"""A shim's source that runs `python -m tessr` with the shim's arguments, the package found on `PYTHONPATH`: the `tessr`
+of every shell line a test runs, a `next:` line as printed among them, typed by the owner of the numbers (`ANSWERING`)."""
 
 
 OLD_GIT = APPEND + """import subprocess, sys
@@ -808,8 +828,15 @@ def ask_to_stop(client: Client) -> bytes | None:
 
 
 LEDGER_NOTICE = "tessr: notice[ledger]: "
-"""A Ledger created despite ADR-2.2's evidence: printed by `tessr setup converge --new-ledger` alone, after its `created
-ledger` line."""
+"""The notices of a missing Ledger (AC-2), each printed by its own commands (`LEDGER_SAID`)."""
+LEDGER_SAID = {
+    "init": re.compile(r"tessr: notice\[ledger\]: refs/tessera/alloc/\S+: "),
+    "converge": re.compile(r"tessr: notice\[ledger\]: \S+: a new ledger, though "),
+    "read": re.compile(r"tessr: notice\[ledger\]: \S+: (?:\S+ holds|this clone holds) no ledger of \S+, though \S+ landed "),
+}
+"""`tessr init` prints the refusal of a missing Ledger and goes on; `tessr setup converge --new-ledger` says that it
+created one despite ADR-2.2's evidence; `tessr check`, the commit hook and `tessr status` say that they judged without
+one (AC-460)."""
 HORIZON_NOTICE = "tessr: notice[horizon]: "
 """What a move of the horizon frees (ADR-6.2): printed by `tessr setup horizon`, and by `check` on any tree that moves
 it, the commit hook's included."""
@@ -820,6 +847,9 @@ among its notices."""
 ADOPT_NOTICE = "tessr: notice[adopt]: "
 """`tessr check`'s line for the candidates of the working tree the commit hook adopts under `policy.adopt_on_commit`
 (ADR-26.2.13), on standard output as every notice."""
+BEHIND_NOTICE = re.compile(r"tessr: notice\[ledger\]: \S+: this clone's view of the ledger, at [0-9a-f]{12}, is behind ")
+"""The notice of a Ledger read at the mark (AC-2, AC-628): `tessr check` in every tree, the commit hook and
+`tessr status` print it, and no other command."""
 CHECK_NOTICES = ("tessr: notice[draft]: ", "tessr: notice[move]: ", "tessr: notice[shape]: this change edits ",
                  "tessr: notice[sync]: ", HORIZON_NOTICE)
 """The notices `tessr check --tree staged` and the commit hook print (AC-2): the draft, move, held-shape and sync
@@ -868,8 +898,8 @@ FLOOR_NOTICE_COMMANDS = (("check",), ("status",), ("mint",), ("adopt",), ("sync"
 """The commands that print `FLOOR_NOTICE`, each by its command words."""
 SCOPE_NOTICE = "tessr: notice[scope]: "
 """A foreign scope's notice (ADR-33.2.3): its Citations unverified, or its fetch failed. Printed on standard output by
-`check` on any tree and the commit hook, and by `tessr system fetch` and `tessr sync` for a scope they could not
-fetch."""
+`check` on any tree and the commit hook, by `tessr system fetch` and `tessr sync` for a scope they could not fetch, and
+by `tessr resolve` and `tessr brief` for one they answer at its last fetch, a later one having failed."""
 
 
 CONFIG_NOTICE = "tessr: notice[config]: "
@@ -947,13 +977,20 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
                 continue
             if line.startswith(MOVES_NOTICE) and (argv[:1] == ("check",) or _gate(argv)):
                 continue
-            if line.startswith(LEDGER_NOTICE) and argv[:2] == ("setup", "converge") and "--new-ledger" in argv:
+            if LEDGER_SAID["converge"].match(line) and argv[:2] == ("setup", "converge") and "--new-ledger" in argv:
+                continue
+            if LEDGER_SAID["init"].match(line) and argv[:1] == ("init",):
+                continue
+            if LEDGER_SAID["read"].match(line) and (argv[:1] == ("check",) or _gate(argv)):
+                continue
+            if BEHIND_NOTICE.match(line) and (argv[:1] == ("check",) or _gate(argv)):
                 continue
             if line.startswith(NAME_NOTICE) and (argv[:1] == ("check",) or _gate(argv)):
                 continue
             if line.startswith(FLOOR_NOTICE) and any(argv[:len(words)] == words for words in FLOOR_NOTICE_COMMANDS):
                 continue
-            if line.startswith(SCOPE_NOTICE) and (argv[:1] in (("check",), ("sync",)) or _gate(argv)
+            if line.startswith(SCOPE_NOTICE) and (argv[:1] in (("check",), ("sync",), ("resolve",), ("brief",))
+                                                  or _gate(argv)
                                                   or argv[:2] == ("system", "fetch")):
                 continue
             assert not line.startswith(CHECK_NOTICES), f"{told}: a notice of the staged tree's check: {line!r}"
@@ -971,6 +1008,16 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
                                               for word in argv[1:])
     if result.code != 0 and "--json" not in argv and not fixed and not selected:
         assert result.err, f"{told}: exit {result.code} without an error on stderr"
+
+
+UNWORDED = re.compile(r"(this clone|[^\s\"]+) holds no ledger of ([a-z0-9, -]+), and nothing here shows that these numbers "
+                      r"are new: ask the repository's owner")
+"""The refusal of a Ledger nobody gave the word for (ADR-2.2, AC-627): where the numbers are taken, and the
+keys of the registries that wait."""
+
+
+def worded(keys: list[str]) -> list[str]:
+    return [part for key in keys for part in ("--new-ledger", key)]
 
 
 class World:
@@ -1001,6 +1048,11 @@ class World:
             **windows_environment(),
         }
         self.clones: list[Path] = []
+        # The repositories whose numbers this world owns: each bare remote and each repository it made, but those made
+        # with `started` false. Then each Ledger it gave the word for, once (`_worded`).
+        self.owned: set[Path] = set()
+        self.words: set[tuple[Path, str, str]] = set()
+        self.asked: set[tuple[Path, str, str]] = set()
         # The door processes (`tessr system lsp`, `tessr system mcp`) this world's sessions started, each ended at
         # teardown if its test left it running (`_end_doors`).
         self.doors: list[subprocess.Popen] = []
@@ -1078,7 +1130,28 @@ class World:
     def tessr(self, cwd: Path, *argv: str, env: dict[str, str] | None = None, stdin: bytes | None = None) -> Result:
         """`tessr <argv>` in `cwd`, `stdin` its standard input when given (none read otherwise). `env` goes over
         this world's; a `PYTHONPATH` it names keeps its order, behind the world's shim when nothing on it records engine
-        starts (`_recording`)."""
+        starts (`_recording`). Where the command is refused for a first Ledger of a repository this world owns, the
+        world gives the word and the command runs again (`_worded`)."""
+        if argv == ("init",) and stdin is None and self._answers_init(cwd):
+            from support.question import answered
+
+            result = answered(self, cwd, *argv, env=env)
+            place = self._place(cwd, "origin") if self._place(cwd, "origin") in self.owned else cwd
+            self.words |= {(place, ref.rpartition("/")[2], self._ended(place))
+                           for ref in self.git(place, "for-each-ref", "--format=%(refname)", "refs/tessera/alloc/").split()}
+            return result
+        result = self._ran(cwd, argv, env, stdin)
+        if result.code == 0 and not self._goes_on(argv, result):
+            return result
+        asked = set(self.asked)
+        answer = self._worded(cwd, argv, env, stdin, result)
+        for place, key, ended in self.asked - asked:  # given: the Ledger stands now, so its loss is refused from here on
+            if self.git(place, "for-each-ref", f"refs/tessera/alloc/{key}"):
+                self.words.add((place, key, ended))
+        self.asked -= {*self.asked} - asked
+        return answer
+
+    def _ran(self, cwd: Path, argv: tuple[str, ...], env: dict[str, str] | None, stdin: bytes | None) -> Result:
         proc = run_bounded([sys.executable, "-m", "tessr", *argv], cwd=cwd,
                            env=self._recording({**self.env, **(env or {})}),
                            capture_output=True, input=stdin if stdin is not None else b"")
@@ -1087,6 +1160,90 @@ class World:
         if cwd not in self.clones:
             self.clones.append(cwd)
         return result
+
+    def _worded(self, cwd: Path, argv: tuple[str, ...], env: dict[str, str] | None, stdin: bytes | None,
+                refused: Result) -> Result:
+        """What `argv` answers once the owner of the numbers has given the word (ADR-2.2), `refused` when this world may
+        not give it: "in every other criterion, each Ledger that a step creates is started on the word, given by the
+        harness, though the criterion does not say it" (AC-627).
+
+        It is given only after the product asked for it by its whole refusal, in a repository this world owns, and once
+        for each Ledger until a clear or a purge ends it: one lost otherwise is refused to the test, as to any user. A remote made with `started`
+        false, a `git clone --bare` and a clone in Local mode are none of its own, so a test of the word is never helped.
+        `setup converge` runs again with the option, `draft stop` with `y` typed at a terminal, and any other command as
+        it was typed, after a `setup converge` with the option, whose `.gitattributes` is taken back. `tessr init` is
+        refused nothing: it names the ledgers that wait and goes on (`_goes_on`), and it too runs again."""
+        keys = self._may_word(cwd, refused)
+        if not keys:
+            return refused
+        if argv[:2] == ("draft", "stop"):
+            from support.question import answered
+
+            return answered(self, cwd, *argv, env=env)
+        if argv[:2] == ("setup", "converge"):
+            return self._ran(cwd, (*argv, *worded(keys)), env, stdin)
+        attributes = cwd / ".gitattributes"
+        before = attributes.read_bytes() if attributes.is_file() else None
+        started = self._ran(cwd, ("setup", "converge", *worded(keys)), None, None)
+        if more := self._may_word(cwd, started):  # `argv` named the Registry it writes in; a convergence starts them all
+            started = self._ran(cwd, ("setup", "converge", *worded([*keys, *more])), None, None)
+        elif "E-DRAFT-SHARED" in started.err:  # a tree that drafts starts nothing: the owner's own clone does
+            owner = self.clone(Path(self.git(cwd, "remote", "get-url", "origin")), f"owner-{len(self.words)}")
+            started = self._ran(owner, ("setup", "converge", *worded(keys)), None, None)
+            if more := self._may_word(owner, started):
+                started = self._ran(owner, ("setup", "converge", *worded([*keys, *more])), None, None)
+        where = UNWORDED.search(refused.out + refused.err)[1]
+        held = self.git(cwd, "for-each-ref", "--format=%(refname)") if where == "this clone" else \
+            self.git(cwd, "ls-remote", where)
+        assert all(f"refs/tessera/alloc/{key}" in held for key in keys), \
+            f"the word of {keys} in {cwd}: {started.out}{started.err}"
+        if before is not None:
+            attributes.write_bytes(before)
+        elif attributes.is_file():
+            attributes.unlink()
+        return self._ran(cwd, argv, env, stdin)
+
+    @staticmethod
+    def _goes_on(argv: tuple[str, ...], result: Result) -> bool:
+        """Whether `argv` is a `tessr init` that did the rest and says which ledgers wait for the word, in a tree that
+        does not draft: in one that does, the validation starts them, never this world."""
+        told = result.out + result.err
+        return argv[:1] == ("init",) and UNWORDED.search(told) is not None and "tessr draft stop" not in told
+
+    def _place(self, cwd: Path, remote: str) -> Path:
+        return Path(self.git(cwd, "remote", "get-url", remote, check=False).removeprefix("file://"))
+
+    def _ended(self, place: Path) -> str:
+        """What records that a Ledger of `place` ended on purpose: its clear and its purges."""
+        return self.git(place, "for-each-ref", "refs/tessera/cleared", "refs/tessera/floor/")
+
+    def _answers_init(self, cwd: Path) -> bool:
+        """Whether a plain `tessr init` in `cwd` meets the owner, at a terminal, who answers `y` to its question if it
+        asks one: a declared configuration, which leaves it no other question, in a repository this world owns none of
+        whose worded Ledgers was lost since. `init` starts its ledgers and writes the rest in one run, so the word
+        cannot be given beside it."""
+        place = self._place(cwd, "origin")
+        place = place if place in self.owned else cwd
+        if place not in self.owned or not (cwd / ".tessera/registries.toml").is_file():
+            return False
+        ended, held = self._ended(place), self.git(place, "for-each-ref", "--format=%(refname)").split()
+        return all(f"refs/tessera/alloc/{key}" in held for at, key, when in self.words if (at, when) == (place, ended))
+
+    def _may_word(self, cwd: Path, refused: Result) -> list[str]:
+        """The registries `refused` waits for the word of, where this world may give it (`_worded`), none
+        otherwise."""
+        told = UNWORDED.search(refused.out + refused.err)
+        if "E-ALLOC-ABSENT" not in refused.out + refused.err or told is None:
+            return []
+        place = cwd if told[1] == "this clone" else self._place(cwd, told[1])
+        if place not in self.owned:
+            return []
+        ended = self._ended(place)
+        given = {(place, key, ended) for key in told[2].split(", ")}
+        if given & (self.words | self.asked):
+            return []
+        self.asked |= given
+        return told[2].split(", ")
 
     def _recording(self, env: dict[str, str]) -> dict[str, str]:
         """`env` with a `sitecustomize` on its `PYTHONPATH`: its own, which `write_sitecustomize` wrote, or this world's.
@@ -1099,18 +1256,24 @@ class World:
             return env
         return {**env, "PYTHONPATH": path_first(self.root / "engine-starts-shim", path)}
 
-    def bare(self, name: str = "remote.git") -> Path:
+    def bare(self, name: str = "remote.git", started: bool = True) -> Path:
+        """An empty bare remote, whose ledgers this world gives the word for as they are first needed (`_worded`). With
+        `started` false it gives none: what a test of the word needs."""
         path = self.root / name
         self.git(self.root, "init", "--bare", "-q", str(path))
+        if started:
+            self.owned.add(path)
         return path
 
-    def repo(self, name: str) -> Path:
+    def repo(self, name: str, started: bool = True) -> Path:
         """A new repository, one of this world's clones (`stop_all`) from its creation: an in-process client may start
-        its engine though no `tessr` this world runs ever names it."""
+        its engine though no `tessr` this world runs ever names it. `started` as `bare` reads it, for Local mode."""
         path = self.root / name
         path.mkdir(parents=True)
         self.git(path, "init", "-q")
         self.clones.append(path)
+        if started:
+            self.owned.add(path)
         return path
 
     def write_config(self, repo: Path, registries: str = EXAMPLE_REGISTRIES, remote: str | None = "origin") -> None:
@@ -1125,10 +1288,10 @@ class World:
         return self.git(repo, "rev-parse", "HEAD")
 
     def seeded_remote(self, registries: str = EXAMPLE_REGISTRIES, extra: dict[str, str] | None = None,
-                      remote: str = "origin") -> Path:
+                      remote: str = "origin", started: bool = True) -> Path:
         """A bare remote whose main branch holds the configuration, its allocator naming `remote` (and optional extra
-        files)."""
-        bare = self.bare()
+        files); `started` as `bare` reads it."""
+        bare = self.bare(started=started)
         seed = self.repo("seed")
         self.write_config(seed, registries, remote)
         for rel, text in (extra or {}).items():
@@ -1156,6 +1319,29 @@ class World:
     def remote_refs(self, remote: Path, prefix: str = "refs/tessera/") -> dict[str, str]:
         out = self.git(remote, "for-each-ref", "--format=%(refname) %(objectname)", prefix)
         return dict(line.split(" ", 1) for line in out.splitlines() if line)
+
+    def first_ledgers(self, repo: Path, *keys: str) -> None:
+        """The ledgers of `keys`, every one `main` declares and no Ledger holds, created from `repo` by an owner
+        who answers `y` (ADR-2.2): for a fixture that then runs `tessr` by another way than `World.tessr`, whose remote
+        this world gives no word for, or that starts a lost Ledger again."""
+        from support.question import answered
+
+        created = answered(self, repo, "setup", "converge")
+        place = self._place(repo, "origin")
+        held = self.git(place if place != Path() else repo, "for-each-ref", "--format=%(refname)").split()
+        assert created.code == 0 and {f"refs/tessera/alloc/{key}" for key in keys} <= set(held), \
+            created.out + created.err
+
+    def unseen(self, repo: Path, *keys: str, remote: str = "origin") -> None:
+        """`repo` as a clone whose fetches never found the ledgers of `keys`: no ref in its view, and no mark in its
+        High-water file. With the mark left, a Ledger is a lost one, refused `E-ALLOC-REGRESSION`
+        (AC-628)."""
+        marks = repo / ".git/tessera/high-water.json"
+        held = json.loads(marks.read_text(encoding="utf-8"))
+        for key in keys:
+            self.git(repo, "update-ref", "-d", f"refs/tessera/fetched/{remote}/{key}")
+            assert held.pop(key, None) is not None, f"{key} has no mark in {marks}"
+        write_lf(marks, json.dumps(held))
 
     def ledger_file(self, repo: Path, ref: str, name: str) -> str | None:
         proc = run_bounded(["git", "cat-file", "-p", f"{ref}:{name}"], cwd=repo, env=self.env,

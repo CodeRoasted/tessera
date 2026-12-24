@@ -288,7 +288,7 @@ class Classes:
         first such Citation only; none where `check` stops before C4 (`check.Reach.stop`), since no
         citation is refused there (`settled`) and the ledgers may be unreadable."""
         if self.stop is not None:
-            return check.Drafts({}, frozenset(), frozenset(), {}.__getitem__)
+            return check.Drafts({}, {}, str, frozenset(), frozenset(), {}.__getitem__)
         graph = self.graph
         return check.draft_facts(graph.state, graph.heads, graph.tree, graph.index)
 

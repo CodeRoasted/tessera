@@ -265,8 +265,8 @@ binds them once the declaration lands. `tessr adopt <declaring file>[#<name>] --
 binds the same way, `would bind the row <file>:<line> to <id> (at ledger creation)`. Its apply is refused
 `E-MINT-REGISTRY` while the Default branch declares no Global registry.
 
-Where the Ledger is declared but not yet created in this clone, the apply converges first. The creation then binds
-the Desired state's registries before the act binds the new one, and the plan lists the creation's bindings first.
+Where the Global registry's Ledger is not started, the act and its plan are refused `E-ALLOC-ABSENT` (UGD-17.7). Its
+creation binds the Desired state's registries, then the act binds the new one.
 
 ### 5.5. The Default branch does not change
 

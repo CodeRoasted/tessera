@@ -1021,11 +1021,13 @@ before it.
 The answer is `{"mappings": [{"provisional", "adopt", "id", "number", "path", "rewritten", "links", "days"}], "stale":
 [{"path", "line", "column", "from", "to"}], "relinks": [{"id", "path"}], "landing": [{"address", "location", "kind",
 "line"}], "moves", "removed", "acts": [{"registry",
-"line"}], "refused", "deleted_lines": [{"id", "path"} | {"line"}], "next", "fetch", "configuration"}`.
+"line"}], "refused", "deleted_lines": [{"id", "path"} | {"line"}], "next", "fetch", "configuration"}`. It adds `"known":
+[{"adopt", "id", "path"}]` when the tree drafts an adoption that a clone validated before.
 
 | Field | Holds |
 |---|---|
 | `"mappings"` | each draft (`"adopt"` null) and each `adopt` line (`"provisional"` null) granted, registries in key order, each in grant order, with the files whose citations it rewrote and the links it rewrote |
+| `"known"` | each drafted adoption whose document was given its number before, with that number; its line is deleted and nothing is granted |
 | `"stale"` | each stale Citation rewritten, after the mappings |
 | `"relinks"` | the `relink` lines sync writes on a branch (UGD-9) |
 | `"landing"` | the `confirm` and `section` lines sync writes on a branch for its landing, one per Citation that needs one, `"location"` its citing line and `"kind"` `confirm` or `section` (UGD-8.3.4) |
@@ -1043,7 +1045,7 @@ With `"plan": true`, nothing is written. The answer lists every write of the app
 "id", "path"}], "gaps": [{"registry", "prefix", "from", "to"}], "relinks", "landing", "acts", "refused", "moves", "removed",
 "deleted_lines", "rewrites", "days": [{"draft", "name", "day", "path", "line"}], "links", "stale", "heads", "above":
 [{"registry", "path", "count"}], "claim", "digest", "fetch", "configuration"}`. It adds `"bound": [{"path", "row",
-"id", "number", "names": [{"name"}]}]` when it would bind a name.
+"id", "number", "names": [{"name"}]}]` when it would bind a name, and `"known"`, as an applied sync does.
 
 | Field | Holds |
 |---|---|

@@ -2,8 +2,9 @@
 are unchanged, and the one document there that each old Entry was.
 
 - **The documents** (`Held`) are read where B's configuration places the registry: every markdown file of its storage,
-  an Entry's or not, or every row of its file. A locator is relative to that storage, so a storage moved since B hides
-  none.
+  an Entry's or not, or every row of its file. One that B's configuration left out, under an `exclude` pattern or off a
+  `"named"` template, is compared with as well, and is no Entry's document. A locator is relative to that storage, so a
+  storage moved since B hides none.
 - **Unchanged** (`Held.unchanged`) compares whole texts, apart from line endings and what is blank at their end. It
   reads no Ledger.
 - **An Entry's document** (`Held.document`) is the one that alone states its number; else the one its own records give,
@@ -18,7 +19,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from ..config.config import CANDIDATE_SUFFIX, Registry
+from ..config.config import CANDIDATE_SUFFIX, ROOT, Registry
 from ..config.template import NUMBERED
 from ..documents.forms import form_key, outline
 from ..documents.markdown import canonical_body
@@ -36,8 +37,12 @@ SIZES = "sizes"
 heading row, and the form that reads it."""
 TEXTS = "baseline-texts"
 """The derived index's record of what each file of a storage in one commit compares by (`Text`)."""
+EVERY_TEXT = "baseline-every-text"
+"""The derived index's record of what every file of one commit compares by (`every_text`)."""
 RECORDS = "ledger-records"
 """The derived index's record of every row a Ledger recorded, by number, oldest first, up to the head it names."""
+FILES_READ = 256
+"""How many files of a commit are held in memory at once while every one is read."""
 HEADS_READ = 64
 """How many commits of a Ledger are held in memory at once while its records are read."""
 
@@ -64,6 +69,19 @@ def unchanged(data: bytes) -> str:
     return hashlib.sha256(canonical_body(data).rstrip(b" \t\n")).hexdigest()
 
 
+def every_text(git: Git, index: DerivedIndex, tree: Tree) -> frozenset[str]:
+    """What each regular file of `tree`, a commit's, compares by (`unchanged`), at any path, whether a registry or the
+    citation scope reads it or not. Every file is read once per commit, and only the answer is kept."""
+    key = {"commit": tree.commit}
+    found = index.get(EVERY_TEXT, key, frozenset)
+    if found is None:
+        blobs = sorted(set(tree.files(ROOT).values()))
+        found = frozenset(unchanged(held[2]) for start in range(0, len(blobs), FILES_READ)
+                          for held in git.objects(blobs[start:start + FILES_READ]))
+        index.put(EVERY_TEXT, key, sorted(found), found)
+    return found
+
+
 class Held:
     """The documents `registry`, placed and read as B's configuration declares it, held in `tree`, B's, each named by
     its locator, in path or row order. `judging` is the registry as the judged tree's shape reads it."""
@@ -76,15 +94,22 @@ class Held:
                                                                                    tree)
 
     @kept_property
-    def files(self) -> dict[str, str]:
-        """The blob of each markdown file of a directory registry's storage, by locator."""
+    def stood(self) -> dict[str, str]:
+        """The blob of each markdown file under a directory registry's storage path, by locator, one its configuration
+        leaves out there included: what a text is compared with, and never what an Entry was (`files`)."""
         registry = self.registry
         if registry.is_file:
             return {}
         paths = sorted((path for path in self.tree.files(registry.path) if path.endswith(CANDIDATE_SUFFIX)
-                        and (registry.holds(path) or registry.follows(path))),
-                       key=lambda path: path.encode("utf-8", "surrogateescape"))
+                        and registry.contains(path)), key=lambda path: path.encode("utf-8", "surrogateescape"))
         return {registry.locator(path): blob for path, blob in self.tree.blobs(paths).items()}
+
+    @kept_property
+    def files(self) -> dict[str, str]:
+        """Those of `stood` that the registry's configuration reads: the documents an Entry can have been."""
+        registry = self.registry
+        return {locator: blob for locator, blob in self.stood.items()
+                if registry.holds(path := registry.repo_path(locator)) or registry.follows(path)}
 
     @kept_property
     def rows(self) -> list[tuple[str, int | None, bytes]]:
@@ -121,13 +146,13 @@ class Held:
             return [(locator, Text.of(self.git, piece)) for locator, _, piece in self.rows]
         key = {"commit": self.tree.commit, "storage": self.registry.path}
         kept = self.index.get(TEXTS, key) or {}
-        missing = {locator: self.registry.repo_path(locator) for locator in self.files if locator not in kept}
+        missing = {locator: self.registry.repo_path(locator) for locator in self.stood if locator not in kept}
         if missing:
             read = self.tree.read_many(sorted(missing.values()))
             texts = {locator: Text.of(self.git, read[path]) for locator, path in missing.items()}
             kept = {**kept, **{locator: [text.unchanged, *text.blobs] for locator, text in texts.items()}}
             self.index.put(TEXTS, key, kept)
-        return [(locator, Text(kept[locator][0], tuple(kept[locator][1:]))) for locator in self.files]
+        return [(locator, Text(kept[locator][0], tuple(kept[locator][1:]))) for locator in self.stood]
 
     @kept_property
     def _unchanged(self) -> frozenset[str]:
@@ -137,6 +162,8 @@ class Held:
     def _by_blob(self) -> dict[str, list[str]]:
         found: dict[str, list[str]] = {}
         for locator, text in self.texts:
+            if locator not in self._places:
+                continue
             for blob in dict.fromkeys(text.blobs):
                 found.setdefault(blob, []).append(locator)
         return found

@@ -19,6 +19,7 @@ from support.fixing import offered
 from support.check import (FIXTURE, NEXT_FETCH, TOKENS_REGISTRIES, located, offline, shim, stale_clone, stamp_block,
                            token_repo)
 from support.identity import DEC_DOC, PLAN, RETITLED, SPEC_DOC, fixture
+from support.upgrade import RELEASED, UNRELEASED
 from support.world import (FORMS_REGISTRIES, git_shell, local_repo_with, padded_storage, removed, run_bounded,
                            strict_policy, write_lf)
 from tessr.config.config import SCHEMA_VERSION
@@ -1566,6 +1567,15 @@ CHORES_NEXT = ("land the declaration without the unnumbered rows of docs/chores.
                "number; then converge and adopt it: tessr setup converge && tessr adopt docs/chores.md --plan")
 
 
+def forget(clone: Path, key: str) -> None:
+    """The High-water mark a judgement left of the planted Ledger `key`, removed with it: a Ledger this clone saw and that
+    is gone refuses every read (AC-628)."""
+    path = clone / ".git/tessera/high-water.json"
+    held = json.loads(path.read_text("utf-8"))
+    assert held.pop(key, None) is not None, held
+    write_lf(path, json.dumps(held))
+
+
 def test_ac135_the_hook_refuses_a_declaration_its_initialisation_does_not_decide(world, tmp_path):
     """AC-135 through the commit hook, on a branch: a File registry `chores` declared with two unnumbered rows, and
     `notes` declared with an unnumbered file, each refused `E-CHECK-LEDGER` naming the landing of the declaration
@@ -1619,6 +1629,8 @@ def test_ac135_the_hook_refuses_a_declaration_its_initialisation_does_not_decide
         world.git(clone, "clean", "-q", "-fd", "docs")
         if what in planted:
             world.git(clone, "update-ref", "-d", planted[what][0])
+        if planted.get(what) is UNDECIDED_PREFIX:  # the next judgement is that of a clone that never saw it (ADR-2.2)
+            forget(clone, "old")
     world.write_config(clone, ABSENT_REGISTRIES + NOTES_DECLARATION)
     for rel, text in {**note, "docs/dec/DEC-1.md": "# DEC-1 — First\n\nBody, after NOTE-2.\n"}.items():
         (clone / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -2195,19 +2207,19 @@ def test_ac119_the_default_tree_is_unchanged(world):
     assert "configuration" not in payload, payload
 
 
-def hooked_bump_repo(world, tmp_path: Path, name: str, registries_at_default: str | None = None
-                     ) -> tuple[Path, dict[str, str]]:
-    """`bump_repo`'s schema bump in flight on the identity baseline, its default branch consenting to adoption on
-    commit (`policy.adopt_on_commit = true` in the old-schema file), or holding `registries_at_default` as its
-    registries file instead, with `tessr setup hooks` run; and the environment its hook finds tessr in."""
+def hooked_bump_repo(world, tmp_path: Path, name: str, registries_at_default: str | None = None,
+                     older: int = SCHEMA_VERSION - 1) -> tuple[Path, dict[str, str]]:
+    """`bump_repo`'s schema bump in flight, from the schema `older`, on the identity baseline, its default branch consenting
+    to adoption on commit (`policy.adopt_on_commit = true` in the old-schema file), or holding `registries_at_default`
+    as its registries file instead, with `tessr setup hooks` run; and the environment its hook finds tessr in."""
     repo = fixture(world, name)
     registries = repo / ".tessera/registries.toml"
     write_lf(registries, registries.read_text("utf-8") + "\n[policy]\nadopt_on_commit = true\n")
     staged = registries.read_text("utf-8")
-    at_schema(repo, SCHEMA_VERSION - 1)
+    at_schema(repo, older)
     if registries_at_default is not None:
         write_lf(registries, registries_at_default)
-    world.commit_all(repo, f"the default branch at schema {SCHEMA_VERSION - 1}, consenting to adoption on commit")
+    world.commit_all(repo, f"the default branch at schema {older}, consenting to adoption on commit")
     identity = on_baseline(world, repo)
     write_lf(registries, staged + identity)
     at_schema(repo, SCHEMA_VERSION)
@@ -2225,14 +2237,21 @@ def hooked_commit(repo: Path, env: dict[str, str]) -> subprocess.CompletedProces
                        encoding="utf-8")
 
 
-def test_ac119_the_hook_adopts_nothing_during_a_bump(world, tmp_path):
+@pytest.mark.parametrize("older, refusal", [
+    *((released, ("error[E-ENTRY-UNREGISTERED]: docs/dec/later.md",)) for released in RELEASED),
+    (UNRELEASED, ("error[E-CHECK-BUMP]: .tessera/registries.toml#identity.baseline",
+                  "a commit since it changes a judged path")),
+])
+def test_ac119_the_hook_adopts_nothing_during_a_bump(world, tmp_path, older, refusal):
+    # From a released schema the file is judged as in any commit; from one no release carried it is still refused
+    # `E-CHECK-BUMP` (AC-119, AC-614).
     """AC-119's hook clause: while the default branch is of another schema, the hook's adoption writes
     nothing, prints nothing and exits 0, whatever the old-schema file consents to; an unregistered file staged with
-    the bump, a change to a judged path, is refused `E-CHECK-BUMP` before C2, so a bump lands alone; a default branch
+    the bump is refused, whatever the schema before it, and never adopted; a default branch
     this tool cannot parse still refuses from the adopt line."""
     from support.mcp import engine_post
 
-    repo, env = hooked_bump_repo(world, tmp_path, "hooked")
+    repo, env = hooked_bump_repo(world, tmp_path, "hooked", older=older)
     before = ledger_heads(world, repo)
     status, direct = engine_post(world, repo, "POST", "/v1/adopt", {"staged_if_policy": True, "plan": False},
                                  door=False)
@@ -2244,8 +2263,8 @@ def test_ac119_the_hook_adopts_nothing_during_a_bump(world, tmp_path):
     world.git(repo, "add", "docs/dec/later.md")
     before = ledger_heads(world, repo)
     refused = hooked_commit(repo, env)
-    assert refused.returncode != 0 and "error[E-CHECK-BUMP]: .tessera/registries.toml#identity.baseline" \
-        in refused.stderr and "a commit since it changes a judged path" in refused.stderr, \
+    assert refused.returncode != 0 and refused.stderr.count("tessr: error[") == 1 \
+        and all(text in refused.stderr for text in refusal), \
         f"exit {refused.returncode}; stderr {refused.stderr!r}"
     assert ledger_heads(world, repo) == before, "the hook's adoption moved a ledger head during a bump"
 
