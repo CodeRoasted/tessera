@@ -1248,10 +1248,31 @@ A tree judged during a merge is judged as the merge commit it becomes.
 - Blame may attribute a line to a commit I that is an ancestor of a `MERGE_HEAD` commit (I itself included), and not
   of `HEAD`. That line was written on the merged branch. It means its Address's title at I, as on any merged branch.
 - A line attributed to a commit that is an ancestor of neither is answered `E-ENGINE-INTERNAL`, never a verdict.
-- A squash merge, a cherry-pick, a revert and a rebase write no `MERGE_HEAD`. The lines they bring are uncommitted,
-  and mean what their Address holds in the Judged tree, as they will at the commit they become.
 
 So the commit hook and the check of the committed merge give one verdict.
+
+##### 3.2.2.1. After a rebase, an amend or a squash
+
+Each of these writes your lines again, in commits whose history no longer holds the old ones. Told the old tip O,
+`check` judges the new commits as the merge of the same work:
+
+- a line that a rewritten commit N brings, and that O held with the same bytes, is introduced by the commit that wrote
+  it in O. That commit and N are compared as one step, labelled `your rebase of <12 hex>`, `your amend of`, `your squash
+  of`, or `your rewrite of` under `--was`;
+- a line whose bytes differ from O's is your new writing. It means what its Address holds in N;
+- the rewritten commits are those of the Judged tree's history that neither O nor the Default branch holds.
+
+O is told in one of three ways:
+
+| What tells it | Which trees |
+|---|---|
+| `--was <commit>`, on `tessr check`, `tessr fix` and `tessr fix renumber`, once for each old tip | the tree the command judges |
+| the `post-rewrite` hook, from the list git gives it (UGD-7.3) | `HEAD`, once, when the rebase or the amend is made |
+| `SQUASH_MSG`, which `git merge --squash` writes, its first line `Squashed commit of the following:` | the staged tree and the working tree, until the commit or a `git reset` |
+
+Told nothing, `check` reads the commits as they stand: a line means what its Address held in the commit that now brings
+it. CI reads them so, and so does your clone after a cherry-pick, a revert, `git am` or a `git reset --soft` and a new
+commit. A Citation of a draft that has no number yet keeps its own verdict.
 
 #### 3.2.3. Where the cited document is read
 

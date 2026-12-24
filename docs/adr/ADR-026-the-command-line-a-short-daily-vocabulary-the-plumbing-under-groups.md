@@ -216,7 +216,7 @@ may filter on and what each filter leaves, with no text.
   3. **Converge** (`tessr setup converge`), its `next:` held back to the end of the chain. Where a Ledger is
      missing, it asks at a terminal. On any answer but `y`, or with no terminal, the Registry waits: the step converges
      the others, prints ADR-2.2's refusal as `notice[ledger]`, and the chain goes on and exits 0 (AC-627).
-  4. **Hooks** (`tessr setup hooks`): the `pre-commit` and the `pre-merge-commit` hook (section 2.18).
+  4. **Hooks** (`tessr setup hooks`): the four hooks of section 2.18.
 
   A step already satisfied does nothing and says so, so `tessr init` run twice is harmless. After the last step,
   when the files `tessr setup agents` writes are absent or differ from what this build writes, the last two lines
@@ -647,7 +647,7 @@ may filter on and what each filter leaves, with no text.
 | Claude Code plugin manifest, `mcpServers` (the same two files) | `tessr mcp --client claude-code` | `tessr system mcp --client claude-code` |
 | Claude Code plugin hooks, `UserPromptSubmit` and `SessionStart` (`agents.py`; `.claude/plugins/tessera/hooks/hooks.json`) | `tessr hint --hook claude-code [--session]` | `tessr system hint --hook claude-code [--session]` |
 | VS Code extension: the server's `args` in `editors/vscode/extension.js`, the `tessera.command` setting's description and the extension's description in `package.json` | `tessr lsp` | `tessr system lsp` |
-| The `pre-commit` and `pre-merge-commit` hooks `tessr setup hooks` writes (section 2.18) | `exec tessr hooks run`, the `pre-commit` hook alone | `exec tessr system pre-commit`, in each |
+| The hooks `tessr setup hooks` writes (section 2.18) | `exec tessr hooks run`, the `pre-commit` hook alone | `exec tessr system <hook>`, each its own, `post-rewrite` with `$1` |
 | The pre-commit framework's manifest, `.pre-commit-hooks.yaml` | `tessr check --tree staged --changed` | unchanged, its stages `pre-commit` and `pre-merge-commit`; its comment names `tessr setup hooks` ; *amended* (built on 2026-11-24; section 2.18): `tessr system pre-commit` |
 | GitHub Action, `ci/action.sh`, step `ledgers` | `tessr fetch` | `tessr system fetch` |
 | GitHub Action, `ci/action.sh`, step `judge` | `tessr check --tree <tree> --fetched` | unchanged |
@@ -665,8 +665,8 @@ command does take. No refusal names where a word went: a table of former names w
 installed base that does not exist.
 
 **A marker is recognised by a part that names no command.** A later build recognises each hook it wrote by its
-first two lines beginning `#!/bin/sh` and that hook's own marker, `# Tessera pre-commit hook` or `# Tessera
-pre-merge-commit hook`, neither beginning with the other; the block it wrote into `AGENTS.md`, `CLAUDE.md` and
+first two lines beginning `#!/bin/sh` and that hook's own marker, one of the four of section 2.18, none beginning with
+another; the block it wrote into `AGENTS.md`, `CLAUDE.md` and
 `llms.txt` by a line beginning `<!-- tessera:begin`; and the block of `.gitattributes` by a line beginning `#
 tessera:begin` and a later one beginning `# tessera:end`. The rest of each marker line is a note for a reader, never
 matched, and names no command: `# Tessera pre-commit hook (tessr <version>); edits are replaced.`, `<!--
@@ -941,7 +941,8 @@ Built on 2026-11-14.
   lines on standard error after their output when `git rev-parse --git-path hooks/pre-commit` names no file:
   `tessr: notice[hook]: this clone has no pre-commit hook: its commits are not checked`, then `  next: tessr init`.
   It is the CLI door's line, no part of any answer: no engine request carries it, and standard output stays a
-  function of the stamp. A hook of any content at that path, a hook manager's included, silences it.
+  function of the stamp. A hook of any content at that path, a hook manager's included, silences it, but for a clone
+  whose hooks an earlier build wrote (section 2.18).
   *Amended* (built on 2026-11-18; RUL-167.2): after a command that writes what a commit carries it prints whether or
   not standard error is a terminal, and its `next:` is `tessr setup hooks` (section 2.24.5).
 - **Why.** The lazy user's first command was `--version`, and it was refused; the prefix is the word a user sees
@@ -1148,8 +1149,8 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
   completes without a conflict: it runs `pre-merge-commit` before the merge commit, and `post-merge` after it.
   Without a hook there, a row union that keeps a number twice lands in the merge commit unjudged, and a later
   commit's hook, judging with `--changed`, sees it only when that commit changes the file. So `tessr setup hooks`
-  writes three hooks, under `git rev-parse --git-path hooks`, so that `core.hooksPath` is honoured, each with mode
-  0755, and each runs its own command:
+  writes these three hooks, and a fourth for a rebase (below), under `git rev-parse --git-path hooks`, so that
+  `core.hooksPath` is honoured, each with mode 0755, and each runs its own command:
 
   ```sh
   #!/bin/sh
@@ -1158,7 +1159,8 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
   ```
 
   beside `# Tessera pre-commit hook`, whose gate line is `exec tessr system pre-commit`, and `# Tessera post-merge
-  hook`, whose gate line is `exec tessr system post-merge`; each holds its guard line before the gate line (below).
+  hook`, whose gate line is `exec tessr system post-merge`, and `# Tessera post-rewrite hook`, whose gate line is `exec
+  tessr system post-rewrite $1`; each holds its guard line before the gate line (below).
   - **Each hook names itself by its command.** Git tells a hook nothing about which hook it is. `AUTO_MERGE`,
     `ORIG_HEAD` equal to `HEAD` and `GIT_REFLOG_ACTION` are what git leaves behind, not an interface, and this
     section does not read them. **What breaks otherwise:** one command for two hooks would have to guess, and a wrong
@@ -1194,18 +1196,58 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     nothing: no Tessera hook judges a push, and CI is the gate that refuses the merge commit if it is pushed as it
     is. What the hook guarantees is that the user hears CI's verdict on their own machine before pushing, never
     first from CI.
-  - **What no hook judges.** `git rebase` and a cherry-pick run none of these hooks; `git merge --no-verify` skips
+  - **`post-rewrite` says what a rebase or an amend moved** (AC-draft-0b0003-2). Git runs this hook once a rebase or an
+    amend is made, and gives it the word `rebase` or `amend` and one line `<old commit> <new commit>` for each commit
+    rewritten. It is the one moment git names the old commits. `tessr system post-rewrite` judges `HEAD` with the
+    rule of ADR-6.2, O being the heads of the old commits listed.
+    - **What it prints.** The findings that `tessr check --tree HEAD` does not give, and those alone, then one line:
+
+      ```
+      tessr: error[E-CITE-STALE]: notes.md:1:10: DEC-1.1 cites "Alpha.", which your rebase of 27c950ae529a moved unchanged to DEC-1.2; expected DEC-1.2, found DEC-1.1.
+        next: if you meant "Alpha.": tessr fix --was 27c950ae529a; if you meant "New.": nothing to do
+      tessr: the rebase is made, and no later check repeats this: settle it before you push
+      ```
+
+      `the amend is made` for an amend. Git shows the output to whoever ran the rebase, and ignores the exit, 1.
+    - **Where `check` refuses the place too.** An Address that holds nothing in the rebased tree is refused by every
+      later `check`, as `E-CITE-SECTION`, whose `next:` can only say to correct it. The hook still prints its own
+      finding there, which names the section and its repair. Where every finding printed is of that kind, the last line
+      is `tessr: the rebase is made: settle this before you push`.
+    - **It says it once.** The next `check`, commit, amend or rebase reads the lines as they stand, and does not repeat
+      it. `tessr check --was <old tip>` asks again for as long as the clone holds that commit.
+    - **When it says nothing.** No finding differs from `check`'s; the rebase was aborted, or rewrote nothing, for which
+      git runs no hook; the amend is a step of a rebase still in progress, since the hook runs again at its end; `HEAD`
+      holds no configuration, or shares no history with the old commits.
+    - **When it cannot judge**, in a shallow clone, with a broken configuration or an absent Ledger, silence would read
+      as a pass. It prints the refusal and its `next:`, then `tessr: the rebase is made, and what it moved is not
+      checked: once the above is settled, run: tessr check --was <old tip>`, with one `--was` for each head. A tool that
+      runs the command and does not pass git's lines on is refused `E-CLI-USAGE`: `git gives this hook one line per
+      rewritten commit, and none came: what the rebase or the amend moved is not checked`, its `next:` `have the tool
+      that runs this hook pass its standard input to the command`.
+    - **An Anchor is offered where a list position moved.** When the item a finding names holds its Address by its
+      position in a list, one line follows the findings of the `post-rewrite` hook, and of the commit hook that refuses
+      a squash: `tessr: notice[anchor]: DEC-1.2 is a position in a list, so an item inserted above moves it: an Anchor,
+      written {#<name>} before the item's text, keeps its citations on it`. For several items it opens `DEC-1.2 and 1
+      more are positions in lists`, still one line. No other check prints it: it answers a surprise, and is no rule on
+      how a list is written.
+    - **What it costs.** It compares the old tip and `HEAD` with git first, and asks the engine nothing when no path
+      that ADR-6.2 judges differs between them or changed on the way. Otherwise it reads the files the rewritten commits
+      change, never the whole tree. The number of commits rebased adds no request.
+    - **What breaks if this is wrong.** With the findings `check` gives anyway repeated, every rebase of a branch in
+      repair prints a list, and the one line that no later check gives is lost in it. With silence where it cannot
+      judge, a shallow clone reads as a clean rebase.
+  - **What no hook judges.** A cherry-pick runs none of these hooks; `git merge --no-verify` skips
     `pre-merge-commit`, as `git commit --no-verify` skips `pre-commit`, and still runs `post-merge`. CI judges each
-    of these on the pull request (UG-11.1).
-  - **What `setup hooks` prints** is three lines, in the order `pre-commit`, `pre-merge-commit`, `post-merge`, each
-    `wrote <path>` or `unchanged <path>`, and `--json` lists three items in that order. A `pre-merge-commit` hook
-    carrying Tessera's marker and running `tessr system pre-commit` is Tessera's by its marker, so it is rewritten
-    and prints `wrote`, and so is an absent `post-merge` hook. `setup clear` and the uninstall recipe remove a hook of
-    any of the three markers, in each form a build wrote.
+    of these on the pull request (UG-11.1), from the commits as they stand.
+  - **What `setup hooks` prints** is four lines, in the order `pre-commit`, `pre-merge-commit`, `post-merge`,
+    `post-rewrite`, each `wrote <path>` or `unchanged <path>`, and `--json` lists four items in that order. A
+    `pre-merge-commit` hook carrying Tessera's marker and running `tessr system pre-commit` is Tessera's by its marker,
+    so it is rewritten and prints `wrote`, and so is an absent `post-merge` or `post-rewrite` hook. `setup clear` and
+    the uninstall recipe remove a hook of any of the four markers, in each form a build wrote.
   - **Not chosen.**
     - **A `pre-push` hook that judges the pushed commits again.** It would block a push that CI already refuses, so
-      it adds no protection, and it would add a fourth hook and a check on every push of every branch for a case
-      that one warning already covers.
+      it adds no protection, and it would add a check on every push of every branch for a case that one warning
+      already covers. For a rebase it would have to find the old tip in the reflog, by a guess.
     - **Reading the merged commits from `GIT_REFLOG_ACTION` or the parent process's arguments.** The first is a
       reflog message, not an interface. Both would need a second parser of git's options and revisions, and a `git
       pull` names `FETCH_HEAD`.
@@ -1218,28 +1260,31 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
       the code decides the fix. The `post-merge` hook names it with CI's code at once, and `git reset --merge
       ORIG_HEAD` undoes the merge.
   - **Each hook is recognised by its own marker**, by section 2.11's rule: its first line `#!/bin/sh`, its second
-    beginning `# Tessera pre-commit hook`, `# Tessera pre-merge-commit hook` or `# Tessera post-merge hook`; the rest
-    of the line is a note, never matched. No marker begins with another, so no hook is taken for another.
-  - **What `setup hooks` writes.** It reads the three paths before it writes any. It writes each hook whose bytes
+    beginning `# Tessera pre-commit hook`, `# Tessera pre-merge-commit hook`, `# Tessera post-merge hook` or `# Tessera
+    post-rewrite hook`; the rest of the line is a note, never matched. No marker begins with another, so no hook is
+    taken for another.
+  - **What `setup hooks` writes.** It reads the four paths before it writes any. It writes each hook whose bytes
     differ from this build's, a path that holds a hook Tessera did not write aside (below), and prints one line per
-    hook, in the order `pre-commit`, `pre-merge-commit`, `post-merge`, `wrote <path>` or `unchanged <path>`:
+    hook, in the order above, `wrote <path>` or `unchanged <path>`:
 
     ```
     $ tessr setup hooks
     wrote .git/hooks/pre-commit
     wrote .git/hooks/pre-merge-commit
     wrote .git/hooks/post-merge
+    wrote .git/hooks/post-rewrite
     $ tessr setup hooks
     unchanged .git/hooks/pre-commit
     unchanged .git/hooks/pre-merge-commit
     unchanged .git/hooks/post-merge
+    unchanged .git/hooks/post-rewrite
     ```
 
     In a clone holding the `pre-commit` hook alone, `tessr init`'s hooks step, or `tessr setup hooks`, prints
-    `unchanged .git/hooks/pre-commit`, then `wrote` for the other two. `--json` answers `"hooks"`, one `{"path",
+    `unchanged .git/hooks/pre-commit`, then `wrote` for the other three. `--json` answers `"hooks"`, one `{"path",
     "changed"}` per hook in that order, and no `path` or `changed` at the top level.
   - **A hook Tessera did not write is kept, and never refused** (built on 2026-11-24; AC-421). Each path is
-    judged alone, in the order `pre-commit`, `pre-merge-commit`, `post-merge`. A path that is free, or holds Tessera's hook, is
+    judged alone, in the order above. A path that is free, or holds Tessera's hook, is
     written as above. A path that holds another hook is never written.
 
     *Amended* (built on 2026-11-24; AC-421): **the gate line must be the hook's first command.** A reader of
@@ -1256,7 +1301,7 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
       `set +e` are not in it;
     - the gate line's words, its indentation aside, are exactly `exec tessr system <hook>` or exactly `tessr system
       <hook> || exit $?`, `<hook>` the hook's own name, then nothing, or a comment, a word beginning with `#` and
-      the rest of the line.
+      the rest of the line. For `post-rewrite`, `<hook>` is followed by `$1` or `"$1"`, the word git gives that hook.
 
     The first command of a script the named shell runs is reached, and either form carries its verdict to the
     hook's exit, whatever follows: `exec` replaces the shell, and `|| exit $?` leaves with the gate's code when it
@@ -1279,9 +1324,9 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
       and its `next:` the merge's command: that gate would read the merge as a squash, which this section rules out;
     - otherwise, an interpreter other than `sh`, `bash` or `zsh` or no `#!` line included: `tessr: notice[hook]:
       <path>: a <hook> hook Tessera did not write, and tessr cannot see whether it runs tessr system <hook>: <what>
-      checked here only if it does`, `<what>` being `commits are`, `merges are` or `merge commits are`, with `  next:
-      make this line the first command of that hook, or add it to the configuration of the tool that runs it:
-      "tessr system <hook> || exit $?"`. The line to write stands between double quotes in both `next:` lines, as a
+      checked here only if it does`, `<what>` being `commits are`, `merges are`, `merge commits are` or `rebases are`,
+      with `  next: make this line the first command of that hook, or add it to the configuration of the tool that runs
+      it: "tessr system <hook> || exit $?"`. The line to write stands between double quotes in both `next:` lines, as a
       value does (section 2.24.7).
 
     No notice names a line that ends the script. **A hook a tool generates** (the pre-commit
@@ -1305,17 +1350,20 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
   - **The pre-commit framework runs the gate** (AC-421). The `tessr-check` entry of `.pre-commit-hooks.yaml` is
     `tessr system pre-commit`, at the `pre-commit` stage alone, and the `tessr-check-merge` entry is `tessr system
     pre-merge-commit`, at the `pre-merge-commit` stage, so a commit or a merge through the framework is judged by the
-    program the hook `setup hooks` writes for it runs. The framework runs no `post-merge` stage for this check, and a
-    clone using it gets the post-merge warning only from `tessr setup hooks`. A commit through the framework keeps the
-    commit hook's adoption, and its rule for a commit that holds no configuration before the first landing
-    (ADR-8.2). Section 2.10's row follows. **What breaks if
+    program the hook `setup hooks` writes for it runs. The framework runs no `post-merge` or `post-rewrite` stage for
+    this check, and a clone using it gets those two warnings only from `tessr setup hooks`. A commit through the
+    framework keeps the commit hook's adoption, and its rule for a commit that holds no configuration before the first
+    landing (ADR-8.2). Section 2.10's row follows. **What breaks if
     this is wrong:** `tessr check --tree staged --changed` keeps refusing a tree with no configuration, so, in a
     repository whose hooks the framework runs, every unrelated commit before the first landing is refused.
   - **The rest follows.** The `hooks` action's help line becomes `install the hooks: tessr check on what you commit
     or merge` (74 characters under `help --all`). `notice[hook]` keeps its test, the `pre-commit` hook alone: any
-    file there silences it, a hook manager's included. A hook manager runs `tessr system pre-merge-commit` from its
+    file there silences it, a hook manager's included. One case is added: where that file is Tessera's own `pre-commit`
+    hook and no `post-rewrite` hook stands, an earlier build wrote the hooks, and the same commands print `tessr:
+    notice[hook]: this clone has no post-rewrite hook: what a rebase moves is not checked`, `  next: tessr setup hooks`.
+    A hook manager runs `tessr system pre-merge-commit` from its
     `pre-merge-commit` list. `pre-commit install --hook-type pre-merge-commit` installs `tessr-check-merge`. The
-    uninstall recipe deletes a hook whose second line begins with any of the three markers.
+    uninstall recipe deletes a hook whose second line begins with any of the four markers.
   - **A hook that finds no `tessr` refuses with a `next:`** (built on 2026-11-28; AC-463). Without it, in a clone
     whose PATH holds no `tessr`, a teammate who never installed it or a git client started with another PATH, the
     shell prints `exec: tessr: not found` and exits 127, and the commit stops with no word of why or of what to do.
@@ -1333,7 +1381,8 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     merge commit exists, so it cannot refuse, and its guard says what is true then: `tessr: error[E-HOOK-TESSR]:
     post-merge: this hook runs tessr, which is not on the PATH git gave it, so the merge it made is not checked;
     expected tessr on PATH, or no Tessera hook in this clone, found the hook and no tessr.`, then `  next: uv tool
-    install tessr`.
+    install tessr`. The `post-rewrite` hook's guard is the same, `post-rewrite:` as the location and `so what a rebase
+    or an amend moved is not checked` in place of `so the merge it made is not checked`.
     - **What a commit then prints**, on standard error, the commit refused, exit 1, as a refusal of the gate is:
 
       ```
@@ -2737,6 +2786,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   | `E-ENTRY-UNREGISTERED`, a candidate that states a pending Entry's id, under another title than its number was given under, or in a clone that did not give the number | `tessr relink <id> <path>`, the id taken out and `tessr adopt <its path> --plan` | whether it is that Entry's document is the writer's knowledge; a wrong relink gives another clone's number to this file |
   | `E-ENTRY-UNREGISTERED`, a landed candidate that states the number of an Entry bound to another landed file that does not state it | `tessr relink <id> <path> --now`, the id taken out and `tessr adopt <its path> --plan` | whether the number was written by hand before the other file was given it, or after, is the knowledge of who landed it (ADR-2.2) |
   | `E-CITE-STALE`, a Provisional id that has two final ids | the rewrite to one, the rewrite to the other | which document the Citation means is the writer's knowledge; a wrong rewrite names another document and passes every check (ADR-2.2) |
+  | `E-CITE-STALE` and `E-CITE-IDENTITY`, of a line that a rebase, an amend or a squash rewrote (ADR-6.2) | the repair, `tessr fix` or `tessr fix renumber --plan <address>=<its new address>`, with `--was <O sha12>` but in a squash; what keeps the line, `nothing to do`, or in a squash `git reset --soft HEAD && git commit` | the old commit held one section there and the new one holds another, and the author saw both: which he meant is his knowledge, and a wrong repair moves a Citation he placed. The conditions name the two titles, `if you meant "<old title>"` and `if you meant "<new title>"`. Where the Address holds nothing now, the first action stands alone |
   | `E-ENTRY-UNREGISTERED`, a candidate listed in `citations.debt` | `tessr adopt <path> --plan`, the exclusion in `registries.<key>.storage.exclude` | the owner declared the file older material, kept as it is, and whether it is a record is his knowledge; each wrong answer is recorded: a page numbered for good, one retired row; or a record excluded, one line of the configuration's diff (the amendment below) |
 
 - *Amended* (decided and built on 2026-12-01): **`E-ENTRY-UNREGISTERED` of a file listed in
@@ -4345,7 +4395,8 @@ which change only where their output is quoted.
 - AC-618 — A conflict is text only where one code block holds it whole
 - AC-318 — tessr setup declare declares a registry over a folder of existing documents, and its next line commits, lands and adopts them
 - AC-319 — check, brief, resolve and status of one registry print their stamp as one line, and the full block under --verbose
-- AC-320 — tessr setup hooks installs the pre-commit, pre-merge-commit and post-merge hooks, and a merge git completes on its own is refused when its tree holds a finding
+- AC-draft-0b0003-2 — The post-rewrite hook says once what a rebase or an amend moved, and nothing otherwise
+- AC-320 — tessr setup hooks installs four hooks, and a merge git completes on its own is refused when its tree holds a finding
 - AC-341 — A Citation of a Registry that holds no Entry names the Registry's place, never a correction of the id
 - AC-342 — registry move --plan prints the configuration diff it would stage, and nothing to move only when nothing would change
 - AC-344 — setup detect refuses a write that would make the working tree's configuration a change the gate refuses

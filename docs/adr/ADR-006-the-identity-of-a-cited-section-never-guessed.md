@@ -25,8 +25,7 @@ stopped for editing a section nobody cites.
   `MERGE_HEAD` names the commits that committing the staged tree will make its further parents, after `HEAD`; the
   staged and working trees are judged as that commit, with those parents, as git's own blame of them already does.
   A line blame attributes to a commit I on a merged branch, an ancestor of a `MERGE_HEAD` commit and not of `HEAD`,
-  means its Address's title at I, as on any merged branch; a squash, a cherry-pick, a revert and a rebase write no
-  `MERGE_HEAD`, and the lines they bring are the Judged tree's own, as they will be at the commit they become. Why
+  means its Address's title at I, as on any merged branch. Why
   the merged branch's commit and not the Judged tree: the committed merge attributes the line to I, so a staged tree
   that took the line as its own would read its meaning from the Judged tree, and a Citation whose section was
   retitled on `HEAD`'s side after the fork would pass the pre-commit hook and fail `E-CITE-IDENTITY` once
@@ -57,6 +56,54 @@ stopped for editing a section nobody cites.
   - **During a merge, a step is named for the merge.** A step of a tree judged during a merge (AC-243) that the
     merge itself makes, a node the merged branch or `HEAD`'s side removed, is named `your merge of <MERGE_HEAD sha12>`,
     never `your change`, which tells the author of the merge that they removed what the other side removed.
+- **A rebase, an amend and a squash are judged as the merge that git did not write down**
+  (AC-draft-0b0003-1). Each writes the author's lines again in a commit N whose history no longer holds the old
+  commits. Read from N alone, a line written when `ADR-3.2` was one section means whatever `ADR-3.2` holds in N, and
+  `check` passes a Citation that the merge of the same work refuses.
+  - **The rule.** Let O be the tip of the work before it was rewritten. A line that a rewritten commit N brings, and
+    that O already held with the same bytes, was written by the commit W that wrote it in O. W enters the history at N:
+    W and N are compared as one step, as a commit off the first-parent chain and its entry point are (above), and the
+    steps after N follow. W is found by the same plain blame, read from O, so a citing file renamed since is followed as
+    blame follows it.
+  - **The rewritten commits** are the commits of the Judged tree's history that neither O nor the Default branch holds.
+    Where the Default branch holds the Judged tree's own commit, they are those that O does not hold. For a squash not
+    yet committed, N is the Judged tree itself.
+  - **A changed line is the author's writing** (RUL-27). A line whose bytes differ from O's, by a conflict solved, a
+    rewording or `tessr fix`, means what its Address holds in N. So does a line that the other side wrote with the
+    same bytes: N does not bring it.
+  - **O is told, never guessed.** Two things tell it: `--was <commit>`, which a person or the `post-rewrite` hook gives
+    (ADR-26.2.18), and the file `SQUASH_MSG`, which `git merge --squash` writes in the worktree's git directory. O is
+    then the heads of the commits its `commit <id>` lines name, several for a squash of several branches. The file
+    counts only when its first line is `Squashed commit of the following:`, since `git rebase -i` leaves another text
+    under that name. It is read for the staged tree and the working tree alone, until the commit or a `git reset`
+    removes it. Told nothing, `check` reads N as it stands.
+  - **No trace is kept.** O is not pushed, no ref names it, and no Ledger, Moves file or clone state records it. Git
+    keeps it for as long as the clone's reflog does.
+  - **The step has a name.** It is `your rebase of <O sha12>`, `your amend of`, `your squash of`, or `your rewrite of`
+    where `--was` was given by hand.
+  - **The author may have meant the new section.** N is a tree he saw, and a list position or a number is often
+    written on purpose. No input says which he meant, so the `next:` is a named choice (ADR-26.2.24.7): the repair, or
+    what keeps the line. After a rebase or an amend, nothing keeps it but leaving it. In a squash,
+    `git reset --soft HEAD && git commit` keeps it: git removes `SQUASH_MSG` and keeps the index, so the staged lines
+    become the author's own writing under RUL-27, and every other verdict stands. Where the Address holds nothing in N,
+    no reading keeps the line, and the `next:` is the repair alone.
+  - **A squash is refused, a rebase is told.** Git asks a hook before it commits a squash, and none before it moves a
+    branch at the end of a rebase. The commit hook therefore refuses the squash, and the `post-rewrite` hook speaks once
+    the rebase is made.
+  - **What it does not reach.** `check` is told nothing in CI, so a branch that a host squashes or rebases, and a
+    rewritten branch that is pushed, are read from N as it stands. So are the lines of a cherry-pick, a revert, `git
+    am`, `git filter-repo`, a `git reset --soft` followed by a commit, and a rebase in a clone with no
+    `post-rewrite` hook, until someone gives `--was`. A line that O no longer held, brought back by dropping the commit
+    that removed it, needs the `--was` of a commit that held it. The first commit of a repository, amended, shares no
+    history with O and is not judged. A Citation of a draft that has no number yet keeps its own verdict.
+  - **It is not the landing step.** The rule walks from N, commit by commit, as the rebased history stands. A section
+    that the branch edits and then renames is followed there, and breaks in the one step of a merge: the line
+    `tessr sync` writes for the landing covers that (below).
+  - **A rule that judges a number's document by the commit that brought it reads a rewritten commit the same way**: N
+    counts as the merge of its parent and O.
+  - **What breaks if this is wrong.** With no rule, a rebase over an item inserted above a cited one turns every such
+    Citation of the branch to its neighbour, in a tree where every check is green. With the old meaning imposed, an
+    author who meant the new section is locked out of his own commit, and learns `--no-verify`.
 - **Exact proofs are followed, as an exact file move is.** Along first-parent history, a cited node
   is followed when it is unchanged, moved with identical title and body, edited in place under the
   same title, or renamed in place with an unchanged, non-empty body, every body compared in its rooted form (below).
@@ -979,6 +1026,8 @@ stopped for editing a section nobody cites.
 - AC-53.a — Incremental equals full
 - AC-617 — No git setting or pathspec mode of the user changes what check answers
 - AC-243 — A tree judged during a merge gets the verdict of the merge commit it becomes
+- AC-draft-0b0003-1 — A commit that a rebase, an amend or a squash rewrote is judged as the merge git did not write down
+- AC-draft-0b0003-3 — A squash that moves a citation is refused, and its author has one line for each of the two meanings
 - AC-54 — Renamed in place, Address kept
 - AC-55 — Followed to a new Address
 - AC-56 — Unprovable change, named choice

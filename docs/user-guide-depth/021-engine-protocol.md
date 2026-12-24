@@ -872,8 +872,8 @@ The request is `{"rebuild": true}`. The answer is `{"rebuilt": true}`.
 ### 15.6. `POST /v1/hooks`
 
 The request is `{}`. The answer is `{"hooks": [{"path", "changed"}, …], "foreign"?}`: the `pre-commit` hook, then the
-`pre-merge-commit` hook, then the `post-merge` hook. A hook Tessera did not write that runs its own command is listed
-`"changed": false`.
+`pre-merge-commit` hook, the `post-merge` hook, then the `post-rewrite` hook. A hook Tessera did not write that runs its
+own command is listed `"changed": false`.
 
 Three more fields are each present only when there is one such hook (UGD-7.3):
 
@@ -933,6 +933,7 @@ Each field is refused `E-CLI-USAGE` where the table says.
 | `"overlay"` | open buffers judged in place of their files; `/v1/brief` takes it too. Of the working tree with `"changed": true`, each overlaid path is judged as a changed path, whether or not it differs from the base (the LSP door's diagnostics, UGD-5) | |
 | `"units"` | `ranges`, one per error in `errors` order, `{"path", "line", "start", "end"}` in the unit, or null for an error located in no file: the whole Citation or zero-padded lookalike an error is located at, else a zero-width range at its location | `bounds` |
 | `"propose": {"path", "text"}` | judges the working tree with that one file's proposed text in place, as `check --propose` does (UGD-14) | `overlay`, a `tree` other than `worktree`, `changed` false |
+| `"was": [<commit>…]` | judges the commits of the tree that a rebase, an amend or a squash rewrote with what those old tips held, as `check --was` does (UGD-8.3); `/v1/fix` and `/v1/renumber` take it too | a commit the clone does not hold, or that shares no history with `HEAD`; `changed` true; `propose` |
 
 Ranges are `{"line"` (1-based)`, "start", "end"}` in `units`: `utf-16`, the default, or `utf-32`.
 

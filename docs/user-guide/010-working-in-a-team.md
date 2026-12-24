@@ -29,11 +29,40 @@ It follows that:
   When the document will never come, retire the number (UG-9);
 - `git pull` brings the numbers with your documents once `tessr setup hooks` has run in your clone. When `tessr
   status` says your view of the Ledger is behind, run `tessr system fetch`;
-- a rebase, a squash or a cherry-pick breaks no number. A rebase runs no hook, so CI is what judges it.
+- a rebase, a squash or a cherry-pick breaks no number. It can move what a Citation means: see below.
 
 Whoever may push to your remote may take a number. Tessera has no setting that names who may mint: you restrict it
 with your git host's rules. Someone who cannot push writes a draft with `tessr mint --provisional` and pushes it on a
 branch, and someone who can push runs `tessr sync` there (UG-3).
+
+### 2.1. After a rebase, an amend or a squash
+
+You cite the first item of a list, a colleague inserts an item above it, and you rebase. Your line is unchanged, and now
+names the new item. The hook tells you once the rebase is made:
+
+<!-- replay: not run: the output of a hook git runs at the end of a rebase -->
+
+```
+tessr: error[E-CITE-STALE]: notes.md:1:10: DEC-1.1 cites "Alpha.", which your rebase of 27c950ae529a moved unchanged to DEC-1.2; expected DEC-1.2, found DEC-1.1.
+  next: if you meant "Alpha.": tessr fix --was 27c950ae529a; if you meant "New.": nothing to do
+tessr: the rebase is made, and no later check repeats this: settle it before you push
+```
+
+Only you know which item you meant:
+
+- the one you cited before the rebase: run the first command, and commit the line it rewrites;
+- the one the line names now: do nothing.
+
+The hook says it once, and CI cannot say it: CI never sees the commits you had before. To ask again, run `tessr check
+--was <commit>`, with the tip your branch had. `git reflog` lists it.
+
+A `git merge --squash` is refused before its commit, with the same choice. If you meant what the line names now, `git
+reset --soft HEAD && git commit` commits the staged files as your own writing. Every other check still runs.
+
+A cherry-pick runs none of these hooks. Run `tessr check --was <commit>` after it, with the commit you picked.
+
+To avoid the question, give a list item you cite an Anchor (UG-8.3): its Address then stays on it wherever the item
+goes.
 
 ## 3. The Default branch decides
 

@@ -281,7 +281,8 @@ file:
   your `tessr`, and never lower the number.
 
 To uninstall, remove the hooks from each clone first, because a hook that no longer finds `tessr` refuses every
-commit: `cd "$(git rev-parse --git-path hooks)" && rm pre-commit pre-merge-commit post-merge`. Remove the lines `init` added to
+commit: `cd "$(git rev-parse --git-path hooks)" && rm -f pre-commit pre-merge-commit post-merge post-rewrite`.
+Remove the lines `init` added to
 your clone's git, so that `git fetch` stops asking for the Ledger: `git config --unset-all remote.origin.fetch
 '^\+refs/tessera/'`. Then `uv tool uninstall tessr`, or delete the virtual environment.
 To remove Tessera from the repository itself, see UG-18.

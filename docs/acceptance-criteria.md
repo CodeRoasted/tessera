@@ -242,7 +242,7 @@ the one that sets `allocator.remote` and removes `project.default_branch` includ
 From an empty repository, `tessr init --defaults --preset decisions` followed by one
 `tessr mint adr "<title>"` produces a valid configuration and one Entry, with no file
 written by hand and no commit made by Tessera. `init`
-writes only `.tessera/registries.toml` and the three hooks (AC-421): after it, `git
+writes only `.tessera/registries.toml` and the four hooks (AC-421): after it, `git
 for-each-ref refs/tessera` is empty in the repository (and, with a remote, `git ls-remote <remote> 'refs/tessera/*'`
 is empty), no storage directory exists that did not exist before, its `--json` response has no
 `actions`, and its `next` is `git add .tessera && git commit -m "Declare Tessera registries" && tessr
@@ -4764,11 +4764,11 @@ code is the staged check's: (a) `main` leaves the cited section unchanged: both 
 section after the fork: both fail `E-CITE-IDENTITY` at the branch's line; (c) `main` changes, after the fork, a citing
 line older than the fork, and the resolution keeps that line as the branch holds it, unchanged since the fork; (d) an octopus merge of two such branches, each adding a
 citing line, `MERGE_HEAD` naming both. `tessr check --tree worktree` in each case, nothing unstaged, gives the
-staged check's verdicts. A `git merge --squash` of the same branch, which writes no `MERGE_HEAD`, gives the staged
-and the committed check the same verdicts too.
+staged check's verdicts. A `git merge --squash` of the same branch gives the staged check the same exit codes and
+addresses as the merge (AC-draft-0b0003-3).
 
 **A clean merge.** Take case (b) with the merge completing without a conflict, `git merge --no-ff` of the branch
-on `main`, the three hooks `tessr setup hooks` writes in place. The `pre-merge-commit` hook gives no verdict of a
+on `main`, the hooks `tessr setup hooks` writes in place. The `pre-merge-commit` hook gives no verdict of a
 section's identity, `E-CITE-IDENTITY` among them, and the merge is made. The `post-merge` hook then prints
 `E-CITE-IDENTITY` at the branch's line, the codes and addresses `tessr check --tree HEAD` gives Citation by Citation,
 the line `tessr: CI will refuse this merge commit; undo or repair it before you push` and `next: undo the merge: git
@@ -6478,7 +6478,7 @@ In a clone of a repository with a remote `origin` whose default branch `main` th
 `.tessera/` folder:
 - `tessr init --defaults --preset decisions` writes `.tessera/registries.toml`, exits 0, creates no ref on the remote,
   and its last line is a `next:` naming the commit of `.tessera`, its push to `main` and `tessr init`; it writes the
-  three hooks before that `next:` (AC-421);
+  four hooks before that `next:` (AC-421);
 - with that file in the working tree and on no commit of `main`, `tessr init` exits 1, writes nothing, prints the line
   `unchanged .tessera/registries.toml`, and the same `next:`;
 - with that file committed on `main` and not pushed, `tessr init` exits 1, and its `next:` is `git push origin main &&
@@ -7063,7 +7063,7 @@ amended on 2026-12-24, a Ledger that waits for a person's word (AC-627). On the 
   declaration's `next:` reads `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git
   push origin main && tessr init` (amended on 2026-12-07); run as one shell command, it exits 0,
   `.git/hooks/pre-commit` and `.git/hooks/pre-merge-commit` hold Tessera's scripts, and its last line is `next: tessr
-  setup agents`. That declaration, which creates the configuration file, writes the three hooks, and its `next:` still
+  setup agents`. That declaration, which creates the configuration file, writes the four hooks, and its `next:` still
   ends `&& tessr init`, since the default branch holds no configuration (AC-421); once the configuration has landed, a
   further declaration's `next:` ends `&& tessr setup converge && tessr adopt <path> --plan` in a clone whose hook
   Tessera wrote, and `&& tessr setup converge && tessr adopt <path> --plan; then, once adopted: tessr init` in a clone
@@ -7153,7 +7153,8 @@ On a fresh clone of an initialised repository, its configuration and ledgers on 
 - their standard output is byte-identical to the same command's in a clone with the hook;
 - none prints it under `--json`, for `check --tree staged`, or for a refused command;
 - `tessr setup hooks`, run as the `next:` prints it, installs the hooks, after which no command prints it; with any
-  file at `git rev-parse --git-path hooks/pre-commit`, a hook manager's included, none prints it.
+  file at `git rev-parse --git-path hooks/pre-commit`, a hook manager's included, none prints it, but for the clone of
+  AC-320 whose hooks an earlier build wrote.
 
 ## AC-304 — In remote mode the configuration names no default branch and every verb reads the remote's HEAD, and in Local mode it names one
 
@@ -7509,25 +7510,31 @@ On a fixture with two File registries and a Global registry, the ledgers fetched
 - each of the four commands' `-h` lists `--verbose` with the text `print the stamp in full: the coordinate, the
   configuration and each ledger head`.
 
-## AC-320 — tessr setup hooks installs the pre-commit, pre-merge-commit and post-merge hooks, and a merge git completes on its own is refused when its tree holds a finding
+## AC-320 — tessr setup hooks installs four hooks, and a merge git completes on its own is refused when its tree holds a finding
 
 On a fixture with a File registry `risk` of table rows at `docs/risks.md` (`key = "id"`, `title_column = "Risk"`, a
 column `Owner`), merged by union through the block of `.gitattributes`, holding `RISK-1` with an empty `Owner` cell,
 the configuration and the block on the default branch:
 - in a clone holding no hook, `tessr setup hooks` exits 0, prints `wrote .git/hooks/pre-commit`, `wrote
-  .git/hooks/pre-merge-commit` and `wrote .git/hooks/post-merge`, in that order, and writes the three with mode 0755,
+  .git/hooks/pre-merge-commit`, `wrote .git/hooks/post-merge` and `wrote .git/hooks/post-rewrite`, in that order, and
+  writes the four with mode 0755,
   each holding exactly four lines: `#!/bin/sh`, `# Tessera <hook> hook (tessr <version>); edits are replaced.`, the
   guard AC-463 states for that hook's name, and its gate line, `exec tessr system pre-commit`, `exec tessr system
-  pre-merge-commit` and `exec tessr system post-merge`, `<hook>` the hook's name and `<version>` the version `tessr
+  pre-merge-commit`, `exec tessr system post-merge` and `exec tessr system post-rewrite $1`, `<hook>` the hook's name
+  and `<version>` the version `tessr
   --version` prints;
-- run again, it prints the three `unchanged` lines in that order, and no file's bytes or modification time changes;
-  its `--json` holds `"hooks"`, three `{"path", "changed": false}` items in that order, and no top-level `path` or
+- run again, it prints the four `unchanged` lines in that order, and no file's bytes or modification time changes;
+  its `--json` holds `"hooks"`, four `{"path", "changed": false}` items in that order, and no top-level `path` or
   `changed`;
 - in a clone holding the `pre-commit` hook alone, it prints `unchanged .git/hooks/pre-commit`, then `wrote` for the
-  other two, and `tessr init`'s hooks step prints the same three lines; in a clone whose `pre-merge-commit` hook
+  other three, and `tessr init`'s hooks step prints the same four lines; in a clone whose `pre-merge-commit` hook
   carries Tessera's marker and the gate line `exec tessr system pre-commit`, it prints `unchanged` for the first, then
-  `wrote` for the other two;
-- with `core.hooksPath` set to a folder, the three hooks are written there;
+  `wrote` for the other three;
+- in a clone holding the first three hooks alone, as an earlier build wrote them, it prints `unchanged` for each and
+  `wrote .git/hooks/post-rewrite`; until then, the commands of AC-303, where each would print its notice, print `tessr:
+  notice[hook]: this clone has no post-rewrite hook: what a rebase moves is not checked` and `  next: tessr setup
+  hooks`;
+- with `core.hooksPath` set to a folder, the four hooks are written there;
 - a hook Tessera wrote under another version is replaced; a `pre-merge-commit` hook the user wrote, whose second line
   is not the marker and that runs no gate line, is kept byte-unchanged, listed under `foreign`, and named by `tessr:
   notice[hook]: .git/hooks/pre-merge-commit: a pre-merge-commit hook Tessera did not write, and tessr cannot see
@@ -7541,6 +7548,11 @@ the configuration and the block on the default branch:
   .git/hooks/post-merge: a post-merge hook Tessera did not write, and tessr cannot see whether it runs tessr system
   post-merge: merge commits are checked here only if it does`; one whose first command is `tessr system post-merge ||
   exit $?` is reported `unchanged` with no notice;
+- a `post-rewrite` hook the user wrote with no gate line is kept, and named by the same notice, `rebases are checked
+  here only if it does`, its `next:` ending `"tessr system post-rewrite $1 || exit $?"`; one whose first command is that
+  line, with `$1` or `"$1"`, is reported `unchanged` with no notice. A husky 9 layout whose `.husky/post-rewrite` holds
+  `tessr system post-rewrite $1` prints the findings of AC-draft-0b0003-2 after a rebase;
+- `tessr setup clear --plan` lists the `post-rewrite` hook Tessera wrote for deletion, as it lists the other three;
 - two branches each set `RISK-1`'s `Owner` cell to another value: `git merge` of one into the other exits 1, prints
   `E-FORM-ROWS` located in `docs/risks.md`, then git's line `Not committing merge; use 'git commit' to complete the
   merge.`, makes no commit, and leaves `MERGE_HEAD` and the merged `docs/risks.md` staged; after one of the two rows is
@@ -7549,7 +7561,8 @@ the configuration and the block on the default branch:
 - two branches each minting one `risk` row: `git merge` completes, exit 0, a merge commit with two parents whose
   `docs/risks.md` holds both rows;
 - `git merge --no-verify` of the first case completes the merge;
-- with the `pre-commit` hook present and no `pre-merge-commit` hook, the daily commands print no `notice[hook]`;
+- with the `pre-commit` and `post-rewrite` hooks present and no `pre-merge-commit` hook, the daily commands print no
+  `notice[hook]`;
 - `tessr setup -h` describes `hooks` as `install the hooks: tessr check on what you commit or merge`.
 
 `tessr setup hooks` also makes git's own fetch bring the ledgers. In a clone of a bare remote
@@ -8652,7 +8665,7 @@ agents` and `tessr setup hooks` run and committed, and a user's own line appende
 block:
 - `tessr setup clear --plan` exits 0 and prints, each on its line, every tracked file under `.tessera/` to delete, the
   `.gitattributes` block, the blocks of `AGENTS.md`, `CLAUDE.md` and `llms.txt`, every file `tessr setup agents` wrote
-  whole, the three hooks, `$GIT_DIR/tessera/`, every ref under `refs/tessera/` of the clone and of the remote with its
+  whole, the four hooks, `$GIT_DIR/tessera/`, every ref under `refs/tessera/` of the clone and of the remote with its
   head, the witness `refs/tessera/cleared` it would create, the rows a reinstall cannot rebuild (`ADR-3 retired, its
   file stands: adopted active again`), the kept user line of `CLAUDE.md` as kept, and a digest; it writes nothing: the
   working tree, the git index, every ref and the runtime state are byte-unchanged;
@@ -10205,7 +10218,7 @@ hook reads `legacy` as every command does: a commit on `old` passes, and `git re
 as printed, makes it refused as above.
 
 In a repository with no remote and three commits on `main`, holding the same two documents:
-- `tessr init --defaults` writes the three hooks; before the commit, `tessr mint adr "X"` is refused, its `next:` `git
+- `tessr init --defaults` writes the four hooks; before the commit, `tessr mint adr "X"` is refused, its `next:` `git
   add .tessera && git commit -m "Declare Tessera registries" && tessr init`;
 - with a branch `feature` checked out and `.tessera` not committed, its `next:` is `git add .tessera && git commit -m
   "Declare Tessera registries"; then land that commit on main (merge or cherry-pick), and set up this clone: tessr
@@ -10215,14 +10228,14 @@ In a repository with no remote and three commits on `main`, holding the same two
 
 In an unborn Local-mode repository, the first commit keeps the judgement AC-19 proves: its own configuration, its
 absent Ledger projected with the day of the commit. In such a repository holding untracked `docs/adr/0001-a.md` and
-`docs/adr/notes.md`, `tessr init --defaults` writes the three hooks and prints `next: git add .tessera docs/adr && git
+`docs/adr/notes.md`, `tessr init --defaults` writes the four hooks and prints `next: git add .tessera docs/adr && git
 commit -m "Declare Tessera registries" && tessr init`; run as printed, it exits 0, the hook refusing nothing, `adr`
 holds `ADR-1` bound, and `docs/adr/notes.md` is unregistered until `tessr adopt docs/adr/notes.md` numbers it
 `ADR-2`.
 
 A clone of a remote created empty. With a bare remote whose `HEAD` names `refs/heads/main` and
 which holds no commit, cloned, then `docs/adr/0001-a.md` and `docs/adr/notes.md` written in the clone:
-- `tessr init --defaults` exits 0, writes the draft and the three hooks, and its last line is `next: git add .tessera
+- `tessr init --defaults` exits 0, writes the draft and the four hooks, and its last line is `next: git add .tessera
   docs/adr && git commit -m "Declare Tessera registries" && git push origin main && git remote set-head origin
   --auto && tessr init`; run as printed, it exits 0, the hook refusing nothing, `adr` holds `ADR-1` bound on the
   remote's Ledger, and `docs/adr/notes.md` is unregistered;
@@ -11250,7 +11263,7 @@ On the fixture of AC-354, with a clone B that minted `ADR-6` and never committed
 - in the clearing clone A, the first `tessr setup clear --plan` lists the tree part as AC-354 does, then one line per
   ref of the remote, `after main declares no registry: delete <ref> at <head> on origin`, outside its digest, and no
   `to also free the numbers behind this commit` line;
-- confirmed, it stages every removal and removes the three hooks; `git ls-remote origin 'refs/tessera/*'`, A's refs
+- confirmed, it stages every removal and removes the four hooks; `git ls-remote origin 'refs/tessera/*'`, A's refs
   under `refs/tessera/` and A's `$GIT_DIR/tessera/` are byte-unchanged; its first line is `clear: staged`, since nothing
   has landed, and its last lines are `if this clear was a mistake: git
   restore --staged --worktree . && tessr setup hooks` and `next: git commit -m "Clear Tessera" && git push origin main
@@ -11278,9 +11291,9 @@ On the fixture of AC-354, with a clone B that minted `ADR-6` and never committed
 
 ## AC-463 — A commit hook that finds no tessr on PATH refuses the commit with a next: that installs it, and every form a build wrote is still recognised
 
-- In a clone holding no hook, `tessr setup hooks` writes each of its three hooks as exactly four lines: `#!/bin/sh`,
+- In a clone holding no hook, `tessr setup hooks` writes each of its four hooks as exactly four lines: `#!/bin/sh`,
   its marker line with the version `tessr --version` prints, the guard line written for that hook's name, and its
-  gate line, `exec tessr system <hook>`;
+  gate line, `exec tessr system <hook>`, with `$1` after it for `post-rewrite`;
 - with a PATH that holds `git` and `sh` and no `tessr`, `git commit` of a staged change exits 1, makes no commit, and
   prints on standard error exactly `tessr: error[E-HOOK-TESSR]: pre-commit: this hook runs tessr, which is not on the
   PATH git gave it, so the commit is not checked and is refused; expected tessr on PATH, or no Tessera hook in this
@@ -11292,6 +11305,8 @@ On the fixture of AC-354, with a clone B that minted `ADR-6` and never committed
   error[E-HOOK-TESSR]: post-merge: this hook runs tessr, which is not on the PATH git gave it, so the merge it made is
   not checked; expected tessr on PATH, or no Tessera hook in this clone, found the hook and no tessr.` then `  next:
   uv tool install tessr`;
+- under that PATH, `git rebase` of a branch completes, exits 0, and prints the same two lines for `post-rewrite`, `so
+  what a rebase or an amend moved is not checked` in place of `so the merge it made is not checked`;
 - the command of that `next:` is byte for byte the install line of the first hour's chapter of the guide;
 - with `tessr` on the PATH, every commit and merge the hooks judge prints and exits byte for byte as through the
   three-line hook;
@@ -16769,3 +16784,99 @@ then `EIO`, inside the engine, from the push on.
   `tessr mint` and `tessr system fetch` each exit 1 with `E-ALLOC-REGRESSION`: no number is given, and `ADR-4` is not
   given twice.
 - Local mode gives the first clause, the head read from the clone's own ref.
+
+## AC-draft-0b0003-1 — A commit that a rebase, an amend or a squash rewrote is judged as the merge git did not write down
+
+The fixture of this criterion and of the two that follow: `main` holds `DEC-1`, whose list is `- Alpha.` and `- Beta.`.
+A branch `topic` forked from it adds `notes.md`, whose line 1 is `Alpha is DEC-1.1.`. `main` then inserts `- New.`
+above `- Alpha.` and is pushed. O is the tip of `topic`, and `git rebase main` on `topic` makes its new tip N.
+
+- **One verdict.** On N, `tessr check --tree HEAD` exits 0, and `tessr check --tree HEAD --was <O>` exits 1 with
+  `E-CITE-STALE` at `notes.md:1:10`, expected `DEC-1.2`. Citation by Citation, its codes and expected values are those
+  that `tessr check --tree HEAD` gives on the commit `git merge --no-ff` makes of O and the same `main`.
+- **Over random histories**, `main` and the branch each insert, delete, swap and reword items of two lists, and the
+  branch cites them, each time by the Address its own tree gives. The branch is landed by a merge, and by a rebase of
+  its commits or of one squashed commit. Wherever the two trees are equal, the told check of the rebase and the check of
+  the merge give the same codes and expected values.
+  - A branch that edits a section in one commit and renames it in a later one is the exception: the rebase follows it,
+    and the merge is refused until `tessr sync` has written its line.
+- **The author's own line.** The Citation is not refused when its line was reworded in N, when the conflict's solution
+  wrote it, or when `main` holds the same line itself.
+- **Followed.** The same finding is given when `main` renamed or moved the file that `topic` cites from, unchanged or
+  edited; for a Citation in a row of a File registry of heading rows; in a linked worktree; in Local mode, before the
+  branch lands and after; after a rebase with `--onto`; and in a tree that drafts.
+- **The repair.** `tessr fix --was <O>` writes `DEC-1.2` at that line and changes nothing else, and `tessr check --was
+  <O>` then exits 0. `tessr fix --plan --was <O>` prints that rewrite and writes nothing.
+- With the Address holding nothing in N, the `next:` is `tessr fix renumber --was <O sha12> --plan
+  DEC-1.3=<its new address>` alone.
+- **What `--was` takes.** `--was main`, `--was HEAD` and `--was` of an ancestor give the plain verdict. `--was nosuch`,
+  and a commit of an unrelated history, exit 1 with `E-CLI-USAGE` and `next: find it in the branch's reflog: git
+  reflog`. With `--changed`, and with `--propose`, `--was` exits 1 with `E-CLI-USAGE`. Two `--was` options judge the
+  lines of both. The stamp of each answer holds `, was <sha12>` for each commit given.
+- **No trace.** After any of these commands, the refs of the clone and of the remote, `.tessera/` and the git
+  configuration are byte-unchanged.
+
+## AC-draft-0b0003-2 — The post-rewrite hook says once what a rebase or an amend moved, and nothing otherwise
+
+On the fixture of AC-draft-0b0003-1, the four hooks installed:
+
+- `git rebase main` on `topic` completes, exit 0, and prints exactly these three lines beside git's own, then the line
+  of the Anchor below before the last of them:
+
+  ```
+  tessr: error[E-CITE-STALE]: notes.md:1:10: DEC-1.1 cites "Alpha.", which your rebase of <O sha12> moved unchanged to DEC-1.2; expected DEC-1.2, found DEC-1.1.
+    next: if you meant "Alpha.": tessr fix --was <O sha12>; if you meant "New.": nothing to do
+  tessr: the rebase is made, and no later check repeats this: settle it before you push
+  ```
+
+- that line is `tessr: notice[anchor]: DEC-1.2 is a position in a list, so an item inserted above moves it: an Anchor,
+  written {#<name>} before the item's text, keeps its citations on it`. With two items moved it opens `DEC-1.2 and 1
+  more are positions in lists`, printed once. It is not printed for a heading or for an item that has an Anchor;
+- `git pull --rebase` prints the same. A rebase of several commits that stops on a conflict prints it once, when `git
+  rebase --continue` ends it. `git rebase --abort` prints nothing;
+- an amend made with `--no-verify` that inserts the item in the author's own commit prints the same finding, `your amend
+  of` and `the amend is made`. An amend or a reword inside `git rebase -i` prints nothing until the rebase ends;
+- with `main` rewording `- Alpha.` to `- Alpha, at last.` in place of the insertion, the finding is `E-CITE-IDENTITY`,
+  its `next:` `if you meant "Alpha.": tessr fix renumber --was <O sha12> --plan DEC-1.1=<its new address>; if you meant
+  "Alpha, at last.": nothing to do`;
+- with `main` renaming a heading that `topic` cites by its slug, the rebase prints `E-CITE-STALE` with `next: tessr fix
+  --was <O sha12>`, and its last line is `tessr: the rebase is made: settle this before you push`;
+- nothing is printed by a rebase or an amend that moves no Citation, by one whose only findings `tessr check --tree
+  HEAD` gives too, by an amend of the first commit, and in a repository whose `HEAD` holds no configuration;
+- **said once**: ignored, it is repeated neither by `tessr check`, nor by the commit and the amend that follow, nor by a
+  second rebase; `tessr check --was <O>` prints the finding again, `your rewrite of <O sha12>`;
+- **cannot judge**: in a shallow clone, the hook prints the refusal `tessr check` gives and its `next:`, then `tessr:
+  the rebase is made, and what it moved is not checked: once the above is settled, run: tessr check --was <O sha12>`;
+  after `git fetch --unshallow`, that command gives the finding;
+- `tessr system post-rewrite rebase` with an empty standard input exits 1 with `E-CLI-USAGE`, and its message says that
+  what the rebase or the amend moved is not checked;
+- **cost**: a rebase or an amend after which no judged path differs from O's, nor changed on the way, sends the engine
+  no request. Any other sends the same number of requests for 200 commits as for one, and reads no file but those the
+  rewritten commits change and the entries they cite.
+
+## AC-draft-0b0003-3 — A squash that moves a citation is refused, and its author has one line for each of the two meanings
+
+On the fixture of AC-draft-0b0003-1, on `main` after `git merge --squash topic`, the hooks installed:
+
+- `git commit` exits 1, makes no commit, and prints `check`'s output, which holds:
+
+  ```
+  tessr: error[E-CITE-STALE]: notes.md:1:10: DEC-1.1 cites "Alpha.", which your squash of <O sha12> moves unchanged to DEC-1.2; expected DEC-1.2, found DEC-1.1.
+    next: if you meant "Alpha.": tessr fix; if you meant "New.": git reset --soft HEAD && git commit
+  ```
+
+  then the Anchor's line of AC-draft-0b0003-2. `tessr check --tree staged` and `tessr check` give the same finding;
+- **the old section meant**: `tessr fix`, `git add notes.md`, `git commit` makes the commit, its line `Alpha is
+  DEC-1.2.`;
+- **the new section meant**: `git reset --soft HEAD && git commit` makes the commit in one attempt, its line `Alpha is
+  DEC-1.1.`, the staged files byte-unchanged. `tessr check --tree HEAD` exits 0 on it. With a dangling Citation staged
+  too, that commit is still refused, `E-CITE-UNKNOWN`;
+- **both, in one squash**: with a second line citing `Beta.`, `tessr fix notes.md` and `git add notes.md` repair the
+  first, and `git reset --soft HEAD && git commit` keeps the second as written. A line the author rewords passes
+  with no other command;
+- a squash of two branches, each with such a line, names in each finding the head it came from. A squash that stopped
+  on a conflict in another file gives the same finding once it is solved;
+- a squash that moves no Citation commits in one attempt and prints nothing;
+- a `SQUASH_MSG` whose first line is not `Squashed commit of the following:`, such as the one `git rebase -i` writes for
+  a `squash` step, changes no verdict. After `git reset --hard`, or `git switch` to another branch, no verdict reads the
+  squash.
