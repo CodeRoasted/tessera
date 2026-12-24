@@ -3,8 +3,6 @@ holds it, and leaves every other byte of the document."""
 
 from __future__ import annotations
 
-import pytest
-from support.arranging import arranging
 from support.world import local_repo_with
 
 STORAGE = """\
@@ -130,16 +128,25 @@ def test_a_first_label_form_keeps_the_labels_already_written_and_takes_no_name_f
     assert (repo / "docs/dec/DEC-1.md").read_text("utf-8") == FORMED
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="a paragraph a label rule addresses, whose own syntax "
-                   "cannot change, ends `tessr registry migrate` on E-ENGINE-INTERNAL when another rule's syntax does")
 def test_a_form_that_labels_paragraphs_migrates_its_headings(world):
     para = rule("paragraph", "code", "{label}. ", "start")
-    with arranging("the set-up"):
-        repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1\n\n## Context {#context}\n\nP1. A paragraph.\n"},
-                               registries=STORAGE + FORM + rule("heading", "token", " {{#{label}}}", "end") + para,
-                               adopt=("docs/dec",))
-        world.write_config(repo, STORAGE + FORM + rule("heading", "token", "{label}: ", "start") + para, remote="")
+    repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1\n\n## Context {#context}\n\nP1. A paragraph.\n"},
+                           registries=STORAGE + FORM + rule("heading", "token", " {{#{label}}}", "end") + para,
+                           adopt=("docs/dec",))
+    world.write_config(repo, STORAGE + FORM + rule("heading", "token", "{label}: ", "start") + para, remote="")
     result = world.tessr(repo, "registry", "migrate", "dec")
     assert result.code == 0, result.out + result.err
     text = (repo / "docs/dec/DEC-1.md").read_text("utf-8")
     assert text == "# DEC-1\n\n## context: Context\n\nP1. A paragraph.\n"
+
+
+def test_a_labelled_paragraph_of_several_lines_keeps_every_byte_when_the_headings_migrate(world):
+    # refs: AC-36
+    """Its label is on its first line; no later line is read for one, whether it looks like a label or like none."""
+    para = rule("paragraph", "code", "{label}. ", "start")
+    body = "P1. A first line {#context}\nP2. a second line, no label\nand a last one.\n"
+    repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1\n\n## Context {#context}\n\n" + body},
+                           registries=STORAGE + FORM + rule("heading", "token", " {{#{label}}}", "end") + para,
+                           adopt=("docs/dec",))
+    world.write_config(repo, STORAGE + FORM + rule("heading", "token", "{label}: ", "start") + para, remote="")
+    assert migrated(world, repo) == "# DEC-1\n\n## context: Context\n\n" + body
