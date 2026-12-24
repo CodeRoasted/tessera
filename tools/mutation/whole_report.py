@@ -6,13 +6,23 @@ usage: python3 tools/mutation/whole_report.py --mutants mutants.jsonl --results 
 With no view named it prints the counts and the table. `--watch` prints one line: how many mutants are done, the rate of
 the last hour, and the hours left of the first pass at that rate.
 
-The table by file: `drawn` (fallbacks included), `killed`, `survived` (`all`: every reaching test met; `part`: the tests
-of its budget), `timed out`, `unreached` (no passing test of the parallel suite runs the line), `not mapped yet` (whole_run.py), `later` (put off to the second pass), `implied` (a fallback
+The table by file: `drawn` (fallbacks included), `killed`, `survived, all` (every reaching test met by the mutant alone),
+`together` (every reaching test met, some only in a group, where another mutant can stop this one's line from running: a
+kill may hide there, so it is not a survivor), `survived, part` (some reaching test not met: the budget of its pass
+ended, or the test was dropped), `timed out` (a test passed its limit: often a loop, sometimes a machine under load), `unreached` (no passing test of the parallel suite runs the line), `not mapped yet` (whole_run.py), `later` (put off to the second pass), `implied` (a fallback
 that had no need to run), `unsound`, `left` (not run yet).
 
 `--survivors` groups them by function, with the source line, the edit, and the share of the reaching tests met: a
-survivor of `3/800` says little, one of `800/800` says that no test of the parallel suite sees the fault. A `negate`
+survivor of `3/800` says little, one of `800/800` says that no test of the map sees the fault; `+40` after it counts the
+tests met only in a group. A `negate`
 that survives beside its line's other mutants says more than they do: nothing that a test asserts reads that decision.
+
+What "met" and "reach" leave out: a test that skips counts as met; the tests marked `slow` and the 11 that failed when
+the coverage was measured are not in the map, so a survivor may be one that they kill, and an `unreached` one that they
+reach.
+
+`--against` compares with the verdicts of earlier campaigns (`replay` in whole_draw.py); a `timeout` is counted apart,
+neither a kill nor a survivor.
 
 `--keep tools/mutation` writes the compact form that the repository holds, under 2 MB: `whole-results.tsv.gz`, a row for
 each mutant that was judged (its strings escaped as in JSON, `start` and `end` its bytes in the file at the campaign's
@@ -36,7 +46,7 @@ import sys
 import time
 from pathlib import Path
 
-SURVIVED = ("survived", "budget")
+SURVIVED = ("survived", "together", "budget")
 
 
 def rows_of(path: Path) -> list[dict]:
@@ -46,6 +56,8 @@ def rows_of(path: Path) -> list[dict]:
             found.append(json.loads(line))
         except ValueError:
             continue  # the line a kill cut short
+        if found[-1].get("pass") == 2 and "together" in found[-1]:  # whole_run.py: a group's green, credited to each
+            found[-1]["verdict"] = "budget"
     return found
 
 
@@ -81,11 +93,11 @@ def table(mutants: list[dict], last: dict[str, dict]) -> None:
         for name in (m["file"], "All"):
             by[name]["drawn"] += 1
             by[name][last[m["id"]]["verdict"] if m["id"] in last else "left"] += 1
-    print("| File | drawn | killed | survived, all | survived, part | timed out | unreached | not mapped yet | later | implied | unsound | left |")
-    print("|---|" + "--:|" * 11)
+    print("| File | drawn | killed | survived, all | together | survived, part | timed out | unreached | not mapped yet | later | implied | unsound | left |")
+    print("|---|" + "--:|" * 12)
     for name in [*order, "All"]:
         row = by[name]
-        cells = [row[key] for key in ("drawn", "killed", "survived", "budget", "timeout", "unreached", "unmapped", "later",
+        cells = [row[key] for key in ("drawn", "killed", "survived", "together", "budget", "timeout", "unreached", "unmapped", "later",
                                       "implied", "unsound", "left")]
         print(f"| `{name}` | " + " | ".join(map(str, cells)) + " |")
 
@@ -103,7 +115,8 @@ def survivors(mutants: list[dict], last: dict[str, dict], tree: Path, verdicts=S
         for m in sorted(group, key=lambda m: m["line"]):
             row = last[m["id"]]
             old, new = " ".join(m["old"].split())[:90], " ".join(m["new"].split())[:90]
-            met = f"{row.get('met', 0)}/{row.get('reach', 0)}" if "by" not in row else row["by"]
+            beside = f"+{row['company']}" if row.get("company") else ""
+            met = f"{row['verdict']} {row.get('met', 0)}{beside}/{row.get('reach', 0)}" if "by" not in row else row["by"]
             print(f"  {m['line']}: {texts[name][m['line'] - 1].strip()[:110]}")
             print(f"      {m['id']} {m['kind']}{' (fallback)' if m['after'] else ''}, {met}: {old} -> {new}")
 
@@ -152,7 +165,7 @@ def against(mutants: list[dict], last: dict[str, dict]) -> None:
     counts = collections.Counter()
     for m in mutants:
         row = last.get(m["id"], {"verdict": "not run"})
-        now = {"budget": "survived", "timeout": "killed"}.get(row["verdict"], row["verdict"])
+        now = {"budget": "survived", "together": "survived"}.get(row["verdict"], row["verdict"])
         counts[m["known"], row["verdict"]] += 1
         if now != {"equivalent": "survived"}.get(m["known"], m["known"]):
             print(f"{m['id']} {m['from']} {m['file']}:{m['line']} {m['kind']}: known {m['known']} ({m['said'][:80]}), now "
@@ -163,7 +176,7 @@ def against(mutants: list[dict], last: dict[str, dict]) -> None:
 
 def keep(mutants: list[dict], last: dict[str, dict], unreached: Path, folder: Path) -> int:
     """The compact form for the repository: what is needed to read a verdict or to run the mutant again."""
-    columns = ("id", "file", "line", "function", "kind", "start", "end", "new", "verdict", "met", "reach", "by")
+    columns = ("id", "file", "line", "function", "kind", "start", "end", "new", "verdict", "met", "company", "reach", "by")
     rows = ["\t".join(columns)]
     for m in mutants:
         row = last.get(m["id"])

@@ -25,21 +25,44 @@ First pass: the most telling mutant of each statement, then the others; file by 
 budget in seconds of tests. The budget is set again at every function from what is left of `--hours`, between 3 and 60
 s, so that the pass ends over all files. A fallback (`after`) runs only when none of what it waits for was killed.
 
-Second pass, until `--until` hours: the survivors, in the order of the first pass, over
-the rest of their reaching tests. Up to 24 of them, each in a function of its own, are planted in one copy together: a
-green test lets each of them through, a red one is run again on halves until one mutant alone turns it red.
+Second pass, until `--until` hours or `--ends`: what the first left open, the files whose fault loses data, a number or a
+citation first (HARM), a fallback after the others. Two acts, and the cheaper takes the next turn:
+- a mutant alone, over every reaching test that it has not met alone, the cheapest mutant first. This alone writes
+  `survived`. Before it does, the ten most telling tests run twice more: a mutant that opens a race is red only often;
+- a turn of a group, which only finds kills fast: up to 24 mutants, each in a function of its own, planted together, over
+  90 s of the tests that most of them have still to meet. A red test is run on halves, then alone on the mutant
+  found, and that last run is the kill. What is green says little of each, since one mutant can stop another's line
+  from running: it is noted `beside`, and never counts as met. A group's turn comes when its last kills cost fewer
+  seconds each than the cheapest mutant alone would.
+A test red in a group and green alone goes to no group again: the mutants must meet it alone.
 
 What a kill is worth. The first time a test kills in a function after others were green, it is run a second time on the
 mutant; the first time it kills at all (for a test that reads the repository: in this file), it is run on the same file
 with only a comment added at its end. A test red there is `banned` for the rest, and the mutant goes on without it.
 
-Verdicts, one JSON row each: `killed` (`by`, `when`, `said`), `timeout` (a test passed its limit, then its control was
-green), `budget` (survived the tests run; `met` of `reach` tests, `cost` seconds of them; `ran` holds their numbers in
-the map), `survived` (all the reaching tests met), `unreached`, `unmapped` (no test of a map made before the suite had
-ended reaches it: judged again with the next map), `later` (its cheapest test takes over 20 s: none was run, and the
-second pass shares that test among many mutants), `implied` (a fallback, and one it waits for was killed), `unsound`
-(could not be judged: `said`). `wall` and `cpu` are the seconds the mutant took, its controls included. A later row of
-the same id replaces an earlier one.
+Verdicts, one JSON row each. `reach` is always the tests that the map gives, the dropped ones too, and `met` those the
+mutant was green under, alone.
+- `killed` (`by`, `when`, `said`);
+- `timeout`: a test passed its limit, and its control was green. Often a loop, but a machine under load can do it too:
+  read them apart from the kills;
+- `survived`: every reaching test met, alone;
+- `together`: every reaching test met, but some of them (`company`) only in a group: a kill may hide there;
+- `budget`: some reaching test not met, for want of time, or because the test was dropped (banned, or red once and green
+  once): such a mutant is never settled. `cost`: the seconds of the tests run;
+- `unreached`; `unmapped` (no test of a map made before the suite had ended reaches it: judged again with the next map);
+  `later` (its cheapest test takes over 20 s: none was run in the first pass);
+- `implied` (a fallback, and one it waits for was killed); `unsound` (could not be judged: `said`).
+`ran` and `beside` hold numbers of tests in the map `map`, whose names are in `<results>.maps/<map>.json`. `wall` and
+`cpu` are the seconds the mutant took, its controls included. A later row of the same id replaces an earlier one, but
+the tests met add up. A row of `"pass": 2` with the key `together` was written by a second pass that credited a group's
+green to each mutant: it is read as `budget`, and its tests as not met.
+
+What the verdicts do not say. A test that skips counts as met. The tests marked `slow`, and the 11 that failed when the
+coverage was measured, are not in the map: a mutant that only they would kill is `survived` or `unreached`.
+
+`slot` is a command of the machine the campaign ran on: `slot --mutation CMD` runs CMD while it holds one of the few
+file locks that share the processors among the workers, and waits for one first; elsewhere, a script `slot` on the
+PATH that drops its first argument and runs the rest does as well. WHOLE_LANE names another first argument.
 """
 
 from __future__ import annotations
@@ -49,6 +72,7 @@ import calendar
 import collections
 import fcntl
 import hashlib
+import heapq
 import importlib.util
 import json
 import os
@@ -67,12 +91,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from whole_draw import TELLING
 from whole_map import Map
 
+HARM = ("registries/", "recovery/", "citations/", "migrations/")
 HERE = Path(__file__).resolve().parent
 LANE = os.environ.get("WHOLE_LANE", "--mutation")
 SLOT_SECONDS = 1800
 DEAR = 20
 TOGETHER = 24
 CHUNK_SECONDS = 90
+AGAIN_SECONDS = 5
 TEXTUAL = ("tests/system/", "tests/harness/", "tests/measure/")
 
 
@@ -288,18 +314,24 @@ class Campaign:
         self.seconds = dict(self.map.seconds)
         self.verdict: dict[str, dict] = {}
         self.ran: dict[str, int] = collections.defaultdict(int)
+        self.beside: dict[str, int] = collections.defaultdict(int)
         self.near: dict[tuple, collections.Counter] = collections.defaultdict(collections.Counter)
         self.killers: collections.Counter = collections.Counter()
         self.trusted: set[tuple[str, str]] = set()
         self.banned: set[str] = set(self.map.failed)
         self.flaky: collections.Counter = collections.Counter()
         self.spent = 0.0
-        self.tally = collections.Counter()
         self.walls = {"killed": [60.0, 20], "budget": [60.0, 10]}
         self.texts: dict[str, str] = {}
         self.named: dict[tuple[str, str], bool] = {}
         self.numbers: dict[str, list[int | None]] = {}
         self.early: set[tuple[str, int]] = set()
+        self.dropped = 0
+        self.singles: list[tuple] = []
+        self.crowds: list[tuple] = []
+        self.busy: set[str] = set()
+        self.lost: set[tuple[str, str]] = set()
+        self.hunt = [60.0, 3.0]
         self.resume()
 
     # ------------------------------------------------------------------------------------------------------- the rows
@@ -330,17 +362,26 @@ class Campaign:
             elif row.get("id") in known and row["verdict"] != "implied":  # it costs nothing to say again
                 self.noted(known[row["id"]], row)
 
+    @staticmethod
+    def credulous(row: dict) -> bool:
+        """A row of the second pass as it was first written: what a group met was credited to each of its mutants."""
+        return row.get("pass") == 2 and ("together" in row or row["verdict"] == "survived" and "ran" not in row)
+
     def noted(self, mutant: dict, row: dict) -> None:
         numbers = self.numbers.get(row.get("map"), [])
-        if row["verdict"] in ("unmapped", "unreached", "survived") and row.get("map") != self.stamp:
-            if row["verdict"] != "survived":
+        if row["verdict"] in ("unmapped", "unreached", "survived", "together") and row.get("map") != self.stamp:
+            if row["verdict"] in ("unmapped", "unreached"):
                 return  # another map may know a test for it
             row = row | {"verdict": "budget"}
+        if self.credulous(row):
+            row = {key: value for key, value in row.items() if key != "ran"} | {"verdict": "budget"}
+        for name, bits in (("ran", self.ran), ("beside", self.beside)):
+            for at in row.get(name, ()):
+                if at < len(numbers) and numbers[at] is not None:
+                    bits[row["id"]] |= 1 << numbers[at]
+        if row["verdict"] == "survived" and self.reach(mutant) & ~self.ran[row["id"]]:
+            row = row | {"verdict": "budget"}  # a test of its reach was dropped, and the row did not say so
         self.verdict[row["id"]] = row
-        self.tally[row["verdict"]] += 1
-        for at in row.get("ran", ()):
-            if at < len(numbers) and numbers[at] is not None:
-                self.ran[row["id"]] |= 1 << numbers[at]
         if row["verdict"] == "killed" and row.get("by") in self.at:
             self.near[self.place(mutant)][row["by"]] += 1
             self.killers[row["by"]] += 1
@@ -459,36 +500,11 @@ class Campaign:
             for test, took in zip(tests, answer.get("times", ())):
                 self.seconds[test] = 0.5 * self.seconds.get(test, took) + 0.5 * took
 
-    def judge(self, worker: Worker, mutant: dict) -> None:
-        after = [self.verdict.get(mark, {}).get("verdict") for mark in mutant["after"]]
-        if any(verdict in ("killed", "timeout", "implied") for verdict in after):
-            return self.write({"verdict": "implied", "wall": 0}, mutant)
-        worker.ready()
-        self.banned |= self.at.keys() - worker.items  # the map knows a test that this copy does not collect
-        bits = self.reach(mutant)
-        reaching = [test for test in self.map.tests(bits) if test not in self.banned]
-        if not reaching:
-            return self.write({"verdict": "unmapped" if self.map.waiting else "unreached", "reach": bits.bit_count(), "map": self.stamp, "wall": 0},
-                              mutant)
-        budget = self.budget()
-        if self.args.thin and mutant["file"].startswith(tuple(self.args.thin.split(","))):
-            budget = max(2.0, budget / 2)
-        if not self.args.budget and self.cost(min(reaching, key=self.cost)) > DEAR:
-            return self.write({"verdict": "later", "reach": len(reaching), "met": 0, "wall": 0}, mutant)
-        begun, used = time.time() - worker.waited, worker.cpu
-        if mutant["after"]:
-            budget = min(budget, 10.0)
-        order, chosen, cost = self.ordered(mutant, reaching), [], 0.0
-        for test in order:
-            if chosen and cost + self.cost(test) > budget:
-                if len(chosen) >= 3 or cost > budget:
-                    break
-                continue
-            chosen.append(test)
-            cost += self.cost(test)
+    def tried(self, worker: Worker, mutant: dict, chosen: list[str], fresh: bool = False) -> tuple[dict, list[str]]:
+        """The mutant alone over the tests: the last answer, and the tests it met. A red one that says nothing is not met."""
         known, met, answer = self.near[self.place(mutant)], [], {}
         while chosen:
-            answer = worker.run([mutant], chosen, self.cost, fresh=self.args.fresh)
+            answer = worker.run([mutant], chosen, self.cost, fresh=fresh)
             self.learn(chosen, answer)
             if answer["verdict"] == "died" and answer.get("by") in self.at:
                 answer |= {"verdict": "killed", "when": "end of the process"}
@@ -501,13 +517,47 @@ class Campaign:
             met += chosen[:at]
             chosen = chosen[at + 1:]
             answer |= {"verdict": "survived"}
-        row = {"verdict": answer.get("verdict", "unsound"), "reach": len(reaching), "met": len(met) + answer.get("met", 0) * (answer.get("verdict") in ("killed", "timeout"))}
+        return answer, met
+
+    def judge(self, worker: Worker, mutant: dict) -> None:
+        after = [self.verdict.get(mark, {}).get("verdict") for mark in mutant["after"]]
+        if any(verdict in ("killed", "timeout", "implied") for verdict in after):
+            return self.write({"verdict": "implied", "wall": 0}, mutant)
+        worker.ready()
+        self.banned |= self.at.keys() - worker.items  # the map knows a test that this copy does not collect
+        bits = self.reach(mutant)
+        reaching = [test for test in self.map.tests(bits) if test not in self.banned]
+        if not bits:
+            return self.write({"verdict": "unmapped" if self.map.waiting else "unreached", "reach": 0, "map": self.stamp,
+                               "wall": 0}, mutant)
+        if not reaching:  # only dropped tests reach it
+            return self.write({"verdict": "budget", "reach": bits.bit_count(), "met": 0, "map": self.stamp, "ran": [],
+                               "wall": 0}, mutant)
+        budget = self.budget()
+        if self.args.thin and mutant["file"].startswith(tuple(self.args.thin.split(","))):
+            budget = max(2.0, budget / 2)
+        if not self.args.budget and self.cost(min(reaching, key=self.cost)) > DEAR:
+            return self.write({"verdict": "later", "reach": bits.bit_count(), "met": 0, "wall": 0}, mutant)
+        begun, used = time.time() - worker.waited, worker.cpu
+        if mutant["after"]:
+            budget = min(budget, 10.0)
+        order, chosen, cost = self.ordered(mutant, reaching), [], 0.0
+        for test in order:
+            if chosen and cost + self.cost(test) > budget:
+                if len(chosen) >= 3 or cost > budget:
+                    break
+                continue
+            chosen.append(test)
+            cost += self.cost(test)
+        answer, met = self.tried(worker, mutant, chosen, fresh=self.args.fresh)
+        row = {"verdict": answer.get("verdict", "unsound"), "reach": bits.bit_count(),
+               "met": len(met) + answer.get("met", 0) * (answer.get("verdict") in ("killed", "timeout"))}
         if row["verdict"] in ("killed", "timeout"):
             row |= {key: answer[key] for key in ("by", "when", "said") if key in answer}
         elif row["verdict"] == "survived":
             row |= {"met": len(met), "cost": round(sum(map(self.cost, met)), 1), "map": self.stamp,
                     "ran": sorted(self.at[test] for test in met),
-                    "verdict": "survived" if len(met) == len(reaching) and not self.map.waiting else "budget"}
+                    "verdict": "survived" if len(met) == bits.bit_count() and not self.map.waiting else "budget"}
         else:
             row["said"] = answer.get("said", "no test left to run")
         row |= {"fresh": answer.get("fresh", False), "pass": 1, "wall": round(time.time() - worker.waited - begun, 2),
@@ -523,14 +573,9 @@ class Campaign:
     def stopped(self) -> bool:
         return Path(f"{self.args.out}.stop").exists() or time.time() > self.ends
 
-    def work(self, worker: Worker, queue: collections.deque, call) -> None:
+    def work(self, worker: Worker, call) -> None:
         try:
-            while not self.stopped():
-                with self.lock:
-                    if not queue:
-                        return
-                    group = queue.popleft()
-                call(worker, group)
+            call(worker)
         except Ended:
             pass
         except Exception as broken:  # a worker that breaks must say so, and leave the queue to the other
@@ -539,7 +584,15 @@ class Campaign:
         finally:
             worker.copy.restore()
 
-    def first(self, worker: Worker, group: list[dict]) -> None:
+    def first(self, worker: Worker) -> None:
+        while not self.stopped():
+            with self.lock:
+                if not self.queue:
+                    return
+                group = self.queue.popleft()
+            self.function(worker, group)
+
+    def function(self, worker: Worker, group: list[dict]) -> None:
         for mutant in group:
             if self.stopped():
                 raise Ended
@@ -559,97 +612,230 @@ class Campaign:
     def over(self) -> bool:
         return self.stopped() or self.spent > self.args.until * 3600 * len(self.args.copies)
 
-    def left(self, mutant: dict) -> int:
-        bits = self.reach(mutant) & ~self.ran[mutant["id"]]
-        for test in self.banned:
-            if test in self.at:
-                bits &= ~(1 << self.at[test])
-        return bits
+    # ----------------------------------------------------------------------------------------------- the second pass
 
-    def second(self, worker: Worker, group: list[dict]) -> None:
-        """The group's mutants together, over all their reaching tests that none has met."""
-        worker.ready()
-        self.banned |= self.at.keys() - worker.items
-        rest = {m["id"]: self.left(m) for m in group}
-        alive = {m["id"]: m for m in group}
-        while alive and not self.over():
-            for mark in [mark for mark in alive if not rest[mark]]:
-                self.write({"verdict": "survived", "reach": self.ran[mark].bit_count(), "map": self.stamp,
-                            "met": self.ran[mark].bit_count(), "pass": 2}, alive.pop(mark))
-            if not alive:
-                return
-            weight = collections.Counter(test for mark in alive for test in self.map.tests(rest[mark]))
-            order = sorted(weight, key=lambda test: (self.cost(test) + 0.1) / (weight[test] + min(5, self.killers[test])))
-            chunk, cost = [], 0.0
-            for test in order:
-                chunk.append(test)
-                cost += self.cost(test)
-                if cost > CHUNK_SECONDS:
-                    break
-            answer = worker.run(list(alive.values()), chunk, self.cost)
-            self.learn(chunk, answer)
-            red = answer.get("by") if answer["verdict"] != "survived" else None
-            green = chunk[:chunk.index(red)] if red in chunk else chunk[:answer["met"]] if answer["verdict"] == "survived" else []
-            for mark, mutant in alive.items():
-                met = [self.at[test] for test in green if rest[mark] >> self.at[test] & 1]
-                for at in met:
-                    rest[mark] &= ~(1 << at)
-                if met:
-                    self.write({"verdict": "budget", "map": self.stamp, "ran": met, "pass": 2, "together": len(alive),
-                                "met": self.ran[mark].bit_count() + len(met),
-                                "reach": (self.ran[mark] | rest[mark]).bit_count() + len(met),
-                                "wall": round(answer["wall"] / len(alive), 2)}, mutant)
-            if red not in chunk:
-                if answer["verdict"] != "survived":  # nothing says which of them: each goes back alone
-                    self.write({"note": "a group ended without a test's name", "said": answer.get("said", ""),
-                                "wall": answer["wall"]})
-                    if len(alive) > 1:
-                        for mutant in alive.values():
-                            self.second(worker, [mutant])
-                    return
-                continue
-            bit = 1 << self.at[red]
-            suspects = [mutant for mark, mutant in alive.items() if rest[mark] & bit] or list(alive.values())
-            wall = 0.0
-            while len(suspects) > 1:
-                half = suspects[:len(suspects) // 2]
-                tried = worker.run(half, [red], self.cost)
-                wall += tried["wall"]
-                suspects = half if tried["verdict"] != "survived" else suspects[len(suspects) // 2:]
-            alone = worker.run(suspects, [red], self.cost)
-            wall += alone["wall"]
-            mutant = suspects[0]
-            if alone["verdict"] in ("killed", "timeout", "died") and self.credible(
-                    worker, mutant, alone | {"by": red, "met": 1}, False):
-                verdict = "killed" if alone["verdict"] == "died" else alone["verdict"]
-                self.write({"verdict": verdict, "by": red, "when": alone.get("when", ""), "said": alone.get("said", ""),
-                            "met": self.ran[mutant["id"]].bit_count() + 1, "pass": 2, "wall": round(wall, 2),
-                            "reach": (self.ran[mutant["id"]] | rest[mutant["id"]]).bit_count()}, mutant)
-                del alive[mutant["id"]]
-            else:  # red together, green alone: it is not counted as met by any
-                self.write({"note": "red together, green alone", "test": red, "wall": round(wall, 2)})
-                for mark in alive:
-                    rest[mark] &= ~bit
+    def unsettled(self, mutant: dict) -> bool:
+        return self.verdict.get(mutant["id"], {}).get("verdict") in ("budget", "later", "together")
 
-    def groups(self) -> collections.deque:
-        """The survivors, in groups of one file or its neighbours, no two in one function."""
-        ready = [m for m in self.mutants if self.verdict.get(m["id"], {}).get("verdict") in ("budget", "later") and m["outer"]
-                 and (m["file"], m["outer"][1]) not in self.early]
-        among = {m["id"] for m in ready}
-        ready.sort(key=lambda m: bool(m["after"]))  # else in the first pass's order
-        found: list[tuple[set, str, bool, list]] = []
+    def left(self, mutant: dict, beside: bool = False) -> int:
+        """The reaching tests, but the dropped, that the mutant has not met alone; with `beside`, nor in a group."""
+        bits = self.reach(mutant) & ~self.ran[mutant["id"]] & ~self.dropped
+        return bits & ~self.beside[mutant["id"]] if beside else bits
+
+    @staticmethod
+    def rank(mutant: dict) -> int:
+        """The files whose fault loses data first; a fallback waits for the others of its rank."""
+        return 2 * (not mutant["file"].startswith(HARM)) + bool(mutant["after"])
+
+    def drop(self) -> None:
+        self.dropped = sum(1 << self.at[test] for test in list(self.banned) if test in self.at)
+
+    def plan(self) -> None:
+        """What the second pass may do: each unsettled mutant alone, with its price in seconds, and the groups."""
+        self.drop()
+        table = [[0.0] * 256 for _ in range(len(self.map.nodes) // 8 + 1)]
+        for at, node in enumerate(self.map.nodes):
+            for byte in range(256):
+                if byte >> at % 8 & 1:
+                    table[at // 8][byte] += self.cost(node)
+        ready = [m for m in self.mutants if self.unsettled(m)]
+        self.singles, self.crowds = [], []
+        for number, mutant in enumerate(ready):
+            bits = self.left(mutant)
+            if bits:  # else a test of its reach was dropped: it stays unsettled
+                price = sum(row[byte] for row, byte in zip(table, bits.to_bytes(len(table), "little")))
+                self.singles.append((self.rank(mutant), price, number, mutant))
+        found: dict[tuple, list[tuple[set, list]]] = collections.defaultdict(list)
         for mutant in ready:
-            key, domain = (mutant["file"], tuple(mutant["outer"])), mutant["file"].split("/")[0]
-            for places, held, after, group in found:
-                if held == domain and len(group) < TOGETHER and key not in places and after == bool(mutant["after"]):
-                    places.add(key)
-                    group.append(mutant)
-                    break
-            else:
-                found.append(({key}, domain, bool(mutant["after"]), [mutant]))
-        alone = [[m] for m in self.mutants if self.verdict.get(m["id"], {}).get("verdict") in ("budget", "later")
-                 and m["id"] not in among]
-        return collections.deque([group for *_, group in found] + alone)
+            if mutant["outer"] and (mutant["file"], mutant["outer"][1]) not in self.early and self.left(mutant, True):
+                place = mutant["file"], tuple(mutant["outer"])
+                held = found[self.rank(mutant), mutant["file"].split("/")[0]]
+                for places, group in held:
+                    if len(group) < TOGETHER and place not in places:
+                        places.add(place)
+                        group.append(mutant)
+                        break
+                else:
+                    held.append(({place}, [mutant]))
+        for (rank, _), held in found.items():
+            for _, group in held:
+                self.crowds.append((rank, 0.0, len(self.crowds), group))
+        heapq.heapify(self.singles)
+        heapq.heapify(self.crowds)
+
+    def kill_price(self) -> float:
+        """The seconds that a kill has cost in the groups, the late ones counting for more."""
+        return self.hunt[0] / max(self.hunt[1], 0.01)
+
+    def second(self, worker: Worker) -> None:
+        """One act after another: the cheapest mutant alone, or a turn of a group when a kill costs less there."""
+        while not self.over():
+            with self.lock:
+                if not self.crowds and not self.singles:
+                    return
+                crowd = bool(self.crowds) and (not self.singles or (self.crowds[0][0], self.kill_price()) < self.singles[0][:2])
+                rank, price, number, what = heapq.heappop(self.crowds if crowd else self.singles)
+            mutants = what if crowd else [what]
+            for mutant in mutants:
+                if self.unsettled(mutant) and any(self.verdict.get(mark, {}).get("verdict") in
+                                                  ("killed", "timeout", "implied") for mark in mutant["after"]):
+                    self.write({"verdict": "implied", "wall": 0}, mutant)
+            mutants = [m for m in mutants if self.unsettled(m) and m["id"] not in self.busy]
+            if len(mutants) < 1 + crowd:
+                continue
+            begun = time.time()
+            try:
+                worker.ready()
+                if not crowd:
+                    self.busy.add(what["id"])
+                    self.settle(worker, what)
+                elif self.crowded(worker, mutants):
+                    with self.lock:
+                        heapq.heappush(self.crowds, (rank, price + time.time() - begun, number, mutants))
+                worker.failures = 0
+            except (AssertionError, OSError, RuntimeError, ValueError) as broken:
+                worker.failures += 1
+                if worker.failures > 5:
+                    raise
+                worker.copy.restore()
+                worker.end()
+                self.write({"note": "an act of the second pass broke", "said": repr(broken)[:200],
+                            "of": [m["id"] for m in mutants], "wall": 0})
+            finally:
+                if not crowd:
+                    self.busy.discard(what["id"])
+
+    def chunk(self, order: list[str]) -> list[str]:
+        chunk, cost = [], 0.0
+        for test in order:
+            chunk.append(test)
+            cost += self.cost(test)
+            if cost > CHUNK_SECONDS:
+                break
+        return chunk
+
+    def standing(self, mutant: dict, answer: dict, wall: float, ran: list[str], beside: list[str], others: int,
+                 doubt: bool = False) -> None:
+        """The row of a mutant still green: what it met, alone or beside others, of all the tests that reach it."""
+        mark, reach = mutant["id"], self.reach(mutant)
+        alone = (self.ran[mark] | sum(1 << self.at[test] for test in ran)) & reach
+        both = (alone | self.beside[mark] | sum(1 << self.at[test] for test in beside)) & reach
+        row = {"verdict": "budget" if doubt else "survived" if alone == reach else "together" if both == reach else "budget",
+               "reach": reach.bit_count(), "met": alone.bit_count(), "company": (both & ~alone).bit_count(),
+               "map": self.stamp, "ran": sorted(self.at[test] for test in ran)}
+        if beside:
+            row |= {"beside": sorted(self.at[test] for test in beside), "others": others}
+        self.write(row | {"fresh": answer.get("fresh", False), "pass": 2, "wall": round(wall, 2)}, mutant)
+
+    def fell(self, mutant: dict, answer: dict, wall: float, met: int) -> None:
+        reach = self.reach(mutant)
+        self.write({key: answer[key] for key in ("verdict", "by", "when", "said") if key in answer} | {
+            "reach": reach.bit_count(), "met": min(reach.bit_count(), (self.ran[mutant["id"]] & reach).bit_count() + met),
+            "fresh": answer.get("fresh", False), "pass": 2, "wall": round(wall, 2)}, mutant)
+
+    def settle(self, worker: Worker, mutant: dict) -> None:
+        """The mutant alone, over every reaching test that it has not met alone: the one way to `survived`."""
+        order = self.ordered(mutant, self.map.tests(self.left(mutant)))
+        while order and not self.over():
+            begun, waited = time.time(), worker.waited
+            chunk = self.chunk(order)
+            answer, met = self.tried(worker, mutant, chunk)
+            doubt = False
+            if answer["verdict"] == "survived" and not self.lacks(mutant, met):
+                answer, doubt = self.again(worker, mutant, answer)
+            self.drop()
+            wall = time.time() - begun - (worker.waited - waited)
+            if answer["verdict"] in ("killed", "timeout"):
+                return self.fell(mutant, answer, wall, len(met) + answer.get("met", 1))
+            if met:
+                self.standing(mutant, answer, wall, met, [], 0, doubt)
+            if answer["verdict"] != "survived":
+                return self.write({"note": "a mutant alone ended without a test's name", "said": answer.get("said", ""),
+                                   "of": [mutant["id"]], "wall": 0 if met else round(wall, 2)})
+            past = set(met) if answer.get("cut") else set(chunk)  # a test that says nothing here is not tried again
+            if not past:
+                return
+            order = [test for test in order if test not in past]
+
+    def lacks(self, mutant: dict, met: list[str]) -> int:
+        """The reaching tests, dropped ones too, that the mutant has not met alone."""
+        return self.reach(mutant) & ~self.ran[mutant["id"]] & ~sum(1 << self.at[test] for test in met)
+
+    def again(self, worker: Worker, mutant: dict, answer: dict) -> tuple[dict, bool]:
+        """Before `survived`: the most telling tests twice more, since a mutant that opens a race is red only often.
+
+        The last answer, and whether a test was red once and green once: such a mutant stays unsettled.
+        """
+        telling, cost = [], 0.0
+        for test in self.ordered(mutant, [test for test in self.map.tests(self.reach(mutant)) if test not in self.banned]):
+            if telling and (cost + self.cost(test) > AGAIN_SECONDS or len(telling) == 10):
+                break
+            telling.append(test)
+            cost += self.cost(test)
+        if cost > 2 * AGAIN_SECONDS:
+            return answer, False
+        for _ in range(2):
+            answer, met = self.tried(worker, mutant, telling)
+            if answer["verdict"] != "survived" or len(met) < len(telling) and not answer.get("cut"):
+                return answer, True
+        return answer | {"cut": False}, False
+
+    def crowded(self, worker: Worker, mutants: list[dict]) -> bool:
+        """One turn of a group, over a chunk of the tests that most of them have still to meet; whether to come back.
+
+        A mutant may stop another's line from running: what is green here is noted `beside`, and settles nobody. What is
+        red is looked for among them by halves, and counts once a mutant is red with it alone.
+        """
+        begun, waited = time.time(), worker.waited
+        rest = {m["id"]: self.left(m, True) for m in mutants}
+        mutants = [m for m in mutants if rest[m["id"]]]
+        weight = collections.Counter(test for m in mutants for test in self.map.tests(rest[m["id"]])
+                                     if (m["id"], test) not in self.lost)
+        if len(mutants) < 2 or not weight:
+            return False
+        chunk = self.chunk(sorted(weight, key=lambda test: (self.cost(test) + 0.1)
+                                  / (weight[test] + min(5, self.killers[test]))))
+        answer = worker.run(mutants, chunk, self.cost)
+        self.learn(chunk, answer)
+        red = answer.get("by") if answer["verdict"] != "survived" else None
+        green = chunk[:chunk.index(red)] if red in chunk else chunk[:answer["met"]] if red is None else []
+        if answer["verdict"] == "unsound":
+            green = []
+        for mutant in mutants:
+            met = [test for test in green if rest[mutant["id"]] >> self.at[test] & 1]
+            if met and self.unsettled(mutant):
+                self.standing(mutant, answer, answer["wall"] / len(mutants), [], met, len(mutants) - 1)
+        killed = 0
+        if red in chunk:
+            killed = self.blamed(worker, mutants, red, rest)
+        elif answer["verdict"] != "survived":  # nothing says which of them: they are left to be run alone
+            self.write({"note": "a group ended without a test's name", "said": answer.get("said", ""),
+                        "of": [m["id"] for m in mutants], "wall": answer["wall"]})
+        with self.lock:
+            took = time.time() - begun - (worker.waited - waited)
+            self.hunt = [self.hunt[0] * 0.98 + took, self.hunt[1] * 0.98 + killed]
+        return bool(green) or red in chunk
+
+    def blamed(self, worker: Worker, mutants: list[dict], red: str, rest: dict[str, int]) -> int:
+        """Finds the mutant that a red test of a group kills alone: 1, or 0 when there is none."""
+        begun, waited = time.time(), worker.waited
+        suspects = [m for m in mutants if rest[m["id"]] >> self.at[red] & 1]
+        while len(suspects) > 1:
+            half = suspects[:len(suspects) // 2]
+            green = worker.run(half, [red], self.cost)["verdict"] == "survived"
+            suspects = suspects[len(half):] if green else half
+        answer, met = self.tried(worker, suspects[0], [red])
+        wall = time.time() - begun - (worker.waited - waited)
+        if answer["verdict"] in ("killed", "timeout"):
+            self.fell(suspects[0], answer, wall, 1)
+            return 1
+        self.drop()
+        if met:
+            self.standing(suspects[0], answer, wall, met, [], 0)
+        self.write({"note": "red together, green alone", "test": red, "of": [m["id"] for m in mutants],
+                    "wall": 0 if met else round(wall, 2)})
+        self.lost |= {(m["id"], red) for m in mutants}  # no group tries it on them again: they meet it alone, or never
+        return 0
 
     def run(self) -> int:
         Path(f"{self.args.out}.stop").unlink(missing_ok=True)
@@ -660,20 +846,22 @@ class Campaign:
                 if mutant["id"] not in self.verdict:
                     by.setdefault((at, mutant["file"], str(mutant["outer"])), []).append(mutant)
         try:
-            for name, queue, call in (("first", lambda: collections.deque(by.values()), self.first),
-                                      ("second", self.groups, self.second)):
+            for name, call in (("first", self.first), ("second", self.second)):
                 if name == "second":
                     self.ends = moment(self.args.ends)
-                if name == "second" and (self.args.no_second or self.map.waiting or self.over()):
-                    break
-                if name == "second":
+                    if self.args.no_second or self.map.waiting or self.over():
+                        break
                     workers[0].ready()
                     self.early = workers[0].ran
-                filled = queue()
-                print(f"{time.strftime('%d %H:%M', time.gmtime())} {name} pass: {sum(map(len, filled))} mutants in "
-                      f"{len(filled)} groups; {self.spent / 3600:.1f} worker-hours spent; budget {self.budget():.1f} s",
-                      flush=True)
-                threads = [threading.Thread(target=self.work, args=(worker, filled, call)) for worker in workers]
+                    self.banned |= self.at.keys() - workers[0].items
+                    self.plan()
+                    size = f"{len(self.singles)} mutants to settle, {len(self.crowds)} groups"
+                else:
+                    self.queue = collections.deque(by.values())
+                    size = f"{sum(map(len, self.queue))} mutants in {len(self.queue)} groups; budget {self.budget():.1f} s"
+                print(f"{time.strftime('%d %H:%M', time.gmtime())} {name} pass: {size}; {self.spent / 3600:.1f} "
+                      "worker-hours spent", flush=True)
+                threads = [threading.Thread(target=self.work, args=(worker, call)) for worker in workers]
                 for thread in threads:
                     thread.start()
                 for thread in threads:
@@ -684,7 +872,8 @@ class Campaign:
             for worker in workers:
                 worker.end()
                 worker.free()
-        print(f"{time.strftime('%d %H:%M', time.gmtime())} ended: {dict(self.tally)}", flush=True)
+        ended = collections.Counter(row["verdict"] for row in self.verdict.values())
+        print(f"{time.strftime('%d %H:%M', time.gmtime())} ended: {dict(ended)}", flush=True)
         return 0
 
 
