@@ -640,9 +640,10 @@ with, including on the commits that change the configuration itself.
         candidate, a line of the Moves file, an item of a list.
       - **A name or a file that only had to wait for its number.** Refused as a duplicate (`E-NAME-DUPLICATE`) or as a
         name that is not portable (`E-FORM-PORTABLE`), it is still one finding once the other row or file goes and
-        leaves it unregistered, if the change does not touch the Moves file. The first refusal hid the second. The
-        other way round is new: a row added elsewhere makes a duplicate of a name that was only unregistered. And a line
-        of the Moves file taken back can be what leaves the name or the file unregistered.
+        leaves it unregistered, if the change does not touch the Moves file and the file was no Entry's in the base. The
+        first refusal hid the second. The other way round is new: a row added elsewhere makes a duplicate of a name that
+        was only unregistered. And a line of the Moves file taken back, or an Entry's file put back where it was, can be
+        what leaves the name or the file unregistered.
       - **An Entry that no file holds**, `E-ENTRY-UNBOUND`: its Registry and its number, at the path its Ledger row
         records.
       - **A rule of an Entry shape**: the Entry's place, the code, and the key of the shape that the Entry breaks. Two
@@ -674,7 +675,8 @@ with, including on the commits that change the configuration itself.
       section (ADR-26.2.18), so it cannot say that such a finding is gone. There an ignore item for `E-CITE-SECTION`,
       `E-CITE-STALE`, `E-CITE-IDENTITY`, `E-CITE-DROPPED` or `E-CITE-HISTORY` is not stale while its file still cites
       its Address and that identity is left unjudged, nor is an entry of `citations.debt` while its file cites any such
-      section. The `post-merge` hook judges both.
+      section. A file that `citations.exclude` or `citations.history` matches holds no such Citation. The `post-merge`
+      hook judges both.
       **What breaks if this is wrong:** a clean merge that brings a key of the configuration is stopped. Its `next:`
       removes an entry that is needed: the merge then passes, and the full check refuses the finding.
     - **How the base is judged**: by this build's rules, on the Judged tree's branch, against the same Default branch
