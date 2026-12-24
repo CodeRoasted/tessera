@@ -383,12 +383,12 @@ A file copied to two new paths with its original deleted, and a file at
 
 ## AC-28 — Relink
 
-After a move-and-edit, `relink ADR-5 new.md` makes `ADR-5` bound at `new.md`, and
-`resolve ADR-5` returns it; relinking a bound or retired Entry, or onto a bound target,
-is refused, save where names change hands (below); an Entry that git follows is relinked only to the file git follows it
-to, or to the one that holds its text. A target another Entry holds is refused `E-RELINK-TARGET` with `found` naming that Entry and its state:
-`a file of ADR-3 (retired)` for a retired Entry's file at its recorded path, `a file of ADR-4 (bound)` for a bound
-one, and `a row of <id> (<state>)` for a row, never `bound to` a retired Entry.
+After a move-and-edit, `relink ADR-5 new.md` makes `ADR-5` bound at `new.md`, and `resolve ADR-5` returns it; relinking
+a bound or retired Entry, or onto a bound target, is refused, save where names change hands (below); an Entry that git
+follows is relinked only to the file git follows it to, or to the one that holds its text. A target another Entry holds
+is refused `E-RELINK-TARGET` with `found` naming that Entry and its state: `a file of ADR-3 (retired)` for a retired
+Entry's file at its recorded path, `a file of ADR-4 (bound)` for a bound one, and `a row of <id> (<state>)` for a row,
+never `bound to` a retired Entry.
 
 On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cited from `docs/plan.md`, a branch
 `refactor` moves and edits it in one commit to `docs/adr/new.md`:
@@ -494,6 +494,10 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
     follows `ADR-6` to that text, `ADR-6` is first refused with `next: tessr relink ADR-6 docs/adr/third.md`. Had the
     two lines been written, that of `ADR-5` is then an `E-MOVES-LINE` to delete.
   - Each ends so before the landing, after a merge or a squash, and after `tessr sync`.
+  - The shift of three names that ends on a lost page: `last.md` holds `ADR-5`'s document, `old.md` that of `ADR-6`,
+    `other.md` a new text, and no file `ADR-7`'s. Committed, then the second action, then the `tessr retire ADR-5 --by
+    ADR-7` that the next finding offers: the renamed file gets the choice below for `ADR-6`, no finding names a `git mv`
+    back to `docs/adr/old.md`, and `tessr adopt` of it exits 0.
 - **A landing that `sync` has not recorded.** In each case the lines, run as printed, land by a squash, and each id
   resolves to its own document before `tessr sync` and after it.
   - `main` moved `other.md` to `third.md`, and may have edited it since. A branch moves `old.md` to `other.md`: `ADR-5`
@@ -709,9 +713,9 @@ it. On AC-25's `spec`, with `SPEC-2` at `docs/spec/SPEC-2-two.md` and `SPEC-3` a
 - `--json` carries, beside `registries`, `withheld`: one `{"registry", "path", "unbound": [<id>…]}` or `{"registry",
   "path", "retired": <id>, "from": <path>}` per file, in path order, present only when one is withheld. The moved
   document of an active Entry has `"moved"` in place of `"retired"`. A file that holds the text of an Entry whose own
-  file holds another has `"text": <id>` there, and one that the branch did not create `"behind": <default branch>`,
-  each with no `"from"`. Their reasons are `(the text of <id>, whose file <its file> holds another)` and `(<default
-  branch> changed it since this branch forked)` (AC-28).
+  file holds another has `"text": <id>` and `"file": <its file>` there, and one that the branch did not create
+  `"behind": <default branch>`, each with no `"from"`. Their reasons are `(the text of <id>, whose file <its file> holds
+  another)` and `(<default branch> changed it since this branch forked)` (AC-28).
 
 A file that holds the text the default branch holds at an Entry's home, and a file the branch did not create, have the
 `next:` of AC-28, with an unbound Entry beside them or with none. Any other candidate in a Registry that holds no

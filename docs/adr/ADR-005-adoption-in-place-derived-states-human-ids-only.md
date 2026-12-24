@@ -594,7 +594,8 @@ guessing which file a vanished one became.
     alone. The name is free once `sync` has recorded the lines.
   - **A move that git follows onto another Entry's document,** while the Entry's own stands elsewhere, is no move of
     that Entry. It is unbound, with the relink to its own document: so the second action above, run after a commit, ends
-    as it does before one.
+    as it does before one. Nor is it a retired Entry's file, moved: the file gets the choice of a text left beside its
+    home, never the move back to the retired Entry's name. `adopt` of that file is accepted.
   - **The lines are read together.** A `relink` line also holds while its Entry's recorded path stands, when another
     line that holds gives that path to another Entry. A line to a path recorded for another Entry holds only when a line
     that holds takes that Entry elsewhere. One branch so carries a whole change of names, and lands it by any merge.
@@ -624,6 +625,10 @@ guessing which file a vanished one became.
     where the default branch holds there the text of a file that the tree binds to another Entry, at a path that branch
     lacks. It then says to put the file back, as where the default branch holds no file: the old text is in the commit
     before the rename.
+  - **One file, one answer,** the first of these that applies: the act its branch drafted; the finding of a change of
+    names; `git merge` for a file the branch did not create; the relink or the choice of a pending Entry, and of a
+    number whose document landed at another place (ADR-2.2); the choice of a text left beside its home; the number its
+    name states; AC-30's choice; its adoption. `relink` accepts what that answer names, and no other file of these.
   - **When the default branch changed the names,** and the judged branch left one of the moved documents where their
     fork held it, the `next:` is `git merge <default branch>`: a line written there would undo what landed. An edit that
     the default branch alone made to one of these files changes no `next:`. A branch that never merges it takes the
