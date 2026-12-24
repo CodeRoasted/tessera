@@ -14,6 +14,7 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from support.appending import APPEND
 from support.landedrepo import REGISTRIES, landed
 from support.world import Result, World, git_shell, run_bounded, write_lf, write_sitecustomize
 
@@ -22,7 +23,7 @@ SECRET = "zqxsecretqzx"
 OUTSIDE, GIT_CONFIG = "outside", "git-config"
 TARGETS = (OUTSIDE, GIT_CONFIG)
 
-READS = """
+READS = APPEND + """
 import os as _os, sys as _sys
 def _audit(event, args, _watched=_os.environ.get("TESSR_TEST_WATCHED"), _busy=[]):
     if event != "open" or not _watched or _busy or not isinstance(args[0], (str, bytes, _os.PathLike)):
@@ -32,9 +33,8 @@ def _audit(event, args, _watched=_os.environ.get("TESSR_TEST_WATCHED"), _busy=[]
     _busy.append(1)
     try:
         if _os.path.realpath(_os.fsdecode(args[0])) == _watched:
-            _fd = _os.open(_os.environ["TESSR_TEST_OPENED"], _os.O_WRONLY | _os.O_CREAT | _os.O_APPEND, 0o600)
-            _os.write(_fd, ("the engine\\n" if "tessr.engine.engine" in _sys.orig_argv else "the command\\n").encode())
-            _os.close(_fd)
+            _append(_os.environ["TESSR_TEST_OPENED"],
+                    "the engine\\n" if "tessr.engine.engine" in _sys.orig_argv else "the command\\n")
     finally:
         _busy.clear()
 _sys.addaudithook(_audit)
