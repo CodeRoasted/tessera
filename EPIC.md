@@ -17,7 +17,7 @@ Status: running
 | 3. A granted draft survives a full disk | criteria 2, 3 and 5 built on the accepted helper (`kleio/whole-writes` `e05ceffe`, lands first); whole suite at `6ef366d1` (run 51463968416): 8514 passed in the parts counted, **9 failed**: an instruction that names the validation where AC-481 forbids it, a store outside the guards (AC-312), two marks that the ledger contract decides in the same way, three of criterion 4, one test to change, one on timing. A judge at work; two small repairs of the client with a builder | `epic/numbers--full-disk-build-2` | `6ef366d1` |
 | 4. Sync: 2, 19, 20 | **judged, refused for one regression**: a branch that renames a section with a title citing a draft, then confirms it, can no longer be validated (`E-MOVES-CONFLICT`); main does it right. Findings 2, 19 and 20 are repaired; 340 random histories: what the plan says is what is written. A fresh builder has the regression and one dead end; then the judge and the suite | `epic/numbers--sync-landing`, `epic/numbers--sync-landing-judge` | `3e7e6fca` |
 | 5. The ledger contract, first piece of the release | final tree `de405b29`: the build, piece 1a, the texts, both testers' repairs, the judges' tests. **Last whole suite since 00:04 UTC** (run 51469446493); only the test of `AGENTS.md` may be red. The run before it (`04a46322`): 16 red, each repaired since but that one. The judges close their verdicts. **RUL-153 and RUL-193 wait for the owner** | `epic/numbers--ready-ledger` | `de405b29` |
-| 6. The rest of the audits, and group A of the questions | **accepted by its judge** (`921ad707`), one follow-up; its last whole suite runs (run 51468929479). After 1a | `epic/numbers--ready-6` | `921ad707` |
+| 6. The rest of the audits, and group A of the questions | **ready**, see `## Ready`; after 1a | `epic/numbers--ready-6` | `921ad707` |
 | 6c. A ref that holds another registry's Ledger | **handed off**: judged, refused (a fresh clone's reset gives WORD-1 twice); its new contract was reviewed and five changes are asked. All is in `HANDOFF.md` on its branch. **Beware:** piece 6 took this code out by one revert, `55005b7b`; after merging piece 6 there, revert that commit, or the code goes in silence | `epic/numbers--wrong-ref` | `6e484d2e` |
 | 6b. A reset judges by the remote's branch, and by where each document stands today | **handed off, no code.** Its one rule is accepted, three findings are left on its text; 35 tests, 26 red. All is in `HANDOFF.md` on its branch. Severe: take it first. Piece 6 lands without it: its contract ends at `4c8cb549`, its tests at `8484931c` | `epic/numbers--reset`, `epic/numbers--reset-tests` | |
 | 7. The guide and the refusals say the same as the code | after 1 to 6 | | |
@@ -116,6 +116,21 @@ Taken from that branch into the contract: the form of a batch that fits in part 
 
 ## Ready
 
+**6. The rest of the audits.** Branch `epic/numbers--ready-6`, commit `921ad707`, on piece 1a (`69987c49`) and main `be154a71`. Whole suite on GitHub, run 51468929479: 9961 passed, 0 failed, 26 skipped, 2 xfailed. `tessr check`: provisional ids only. Judge: accepted (`judges/piece-6.md`), one follow-up. **Before it: 1a.** With the ledger contract: conflicts in `citations/check.py` and the criteria; read "Merging piece 6 with `heph/ledger-trust`" below, for what git does not show. (Its first commit's message says four new criteria: there are three.)
+
+For the pull request:
+
+1. When a team renamed its default branch and kept the old one, a purge, a clear or a reset no longer works from the old one: it asks the remote. Before, a purge or a clear deleted the live ledger.
+2. A registry's key stays with its kind, even once every entry is retired: `DEC-1` never comes to name something else. **A changed promise**, confirmed by the owner.
+3. `A by B` followed by `B by A`, and longer circles, are refused where they are typed, with a way out. **A changed promise**: the command accepted it, and `check` refused the result.
+4. A retirement of a number that this clone has not fetched yet is no longer called "never allocated"; one fetch settles it.
+5. The plans of a sync, of a horizon and of a name's retirement refuse or list exactly what the command then does.
+6. A git replace ref no longer reads as a cut in the history.
+7. Fifteen questions of the owner's list on resets, purges and retirements are answered in the records, with tests.
+8. Cost: `sync` 148 git processes for 142; `check` and `mint` unchanged; `tessr setup horizon --plan` runs a whole check (14.6 s for 0.6 s on this repository).
+9. **Left for later:** after a rare reset that voids every name of a project, every mint is refused until two printed steps are followed (main mints there). And a reset still judges documents by the clone's last fetch: piece 6b, handed off, to be taken first.
+10. **Not proved:** a hosted remote, Windows, macOS. A default branch renamed on the remote during the push itself is not seen; the record says so.
+
 **1a. Nine repairs of what deletes or loses.** Branch `epic/numbers--ready-1a`, commit `69987c49`, on main `be154a71`. Whole suite on GitHub, run 51453737298: 9862 passed, 0 failed, 26 skipped, 2 xfailed. `tessr check`: 19 findings, all provisional ids of its two drafted criteria's citations. Judge: accepted (his report is summed up under Verdicts; he wrote none of it). Before it: nothing. With the ledger contract: seven files conflict (`recovery/reset.py`, `registries/converge.py`, `ledger.py`, `names.py`, ADR-34, the criteria, UGD-20). Whichever lands second is merged by us, and its suite runs again.
 
 For the pull request:
@@ -141,7 +156,7 @@ For the pull request:
 
 ## Verdicts
 
-- **The ledger contract, first judge**, 2026-12-24, 00:14 UTC: **accepted** (`7c3c0381`), with the limits of ADR-2.4; the publication of what Local mode recorded stays. He refused `e7be3d7d`, `98174fff` and `2f9096d7`: twelve ways found, each repaired and held by a test. Search on `ce286e18`: 129 trials, 6 broken, transcripts read: one a stated limit, two faults of the harness, three small findings that give no number twice (below); on `7c3c0381`, another seed, 89 trials, 0 broken. By hand: 18 orders of the release outside a reset, 12 of the publication. Not tried: 255 of 294 kill points, a hosted remote, a shallow clone that fetches a deleted head. Report `judges/ledger-first-judge.md`, scripts `judges/ledger-trials/`, harness `epic/numbers--trust-search`.
+- **The ledger contract, first judge**, 2026-12-24, 00:14 UTC: **accepted** (`7c3c0381`), with the limits of ADR-2.4; the publication of what Local mode recorded stays. He refused `e7be3d7d`, `98174fff` and `2f9096d7`: twelve defects found, each repaired and held by a test. Search on `ce286e18`: 129 trials, 6 broken, transcripts read: one a stated limit, two faults of the harness, three small findings that give no number twice (below); on `7c3c0381`, another seed, 89 trials, 0 broken. By hand: 18 orders of the release outside a reset, 12 of the publication. Not tried: 255 of 294 kill points, a hosted remote, a shallow clone that fetches a deleted head. Report `judges/ledger-first-judge.md`, scripts `judges/ledger-trials/`, harness `epic/numbers--trust-search`.
 
 - **The ledger contract, second judge**, 2026-12-24, 00:10 UTC: **accepted** (code `7c3c0381`, which is the code of the final tree `de405b29`), on condition of a green whole run but for `AGENTS.md`. Ordinary work holds: upgrade from main's build, both builds on one remote, fork, read mirror, shallow clone, Local mode and back, first install, a deleted Ledger put back. Git processes, main / new: check 46 / 46, mint 33 / 30, sync 118 / 121, adopt 39 / 34, validation's plan 846 / 855; `adopt --plan` 16 / 29. 12 of his 13 faults planted against the repaired tests were caught. Report: `judges/ledger-second-judge.md`.
 
