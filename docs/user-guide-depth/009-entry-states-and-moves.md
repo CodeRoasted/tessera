@@ -76,8 +76,9 @@ The first state that applies, in this order, is the Entry's: `retired`, `release
 ### 1.1. Files that are no Entry yet
 
 An Unregistered file is a file in a Registry's folder that no Ledger row resolves to. Your working tree may hold one
-while you write: `tessr check` counts it as an unfinished finding, exit 1 (UGD-7.2.2.1). The staged tree and every
-commit refuse it, `E-ENTRY-UNREGISTERED`, and so does the commit hook (UGD-7.3).
+while you write: `tessr check` counts it as an unfinished finding, exit 1 (UGD-7.2.2.1), unless
+`policy.adopt_on_commit` lets the commit adopt it (UGD-7.3). The staged tree and every commit refuse it,
+`E-ENTRY-UNREGISTERED`, and so does the commit hook.
 
 Keep a document you are still writing outside every Registry's folder. There it is no candidate, no number is spent,
 and nothing is refused, on any branch. When it is ready, move it into the folder and adopt it. Inside the folder,

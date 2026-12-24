@@ -125,7 +125,7 @@ root when it starts with `/`.
 
 The path must name a tracked path of the Judged tree, or a directory holding one. Otherwise the link is refused
 `E-LINK-TARGET`, which names the resolved path. A path above the root is refused the same way. A `/` at the end of the
-destination changes nothing: `notes.md/` resolves to the tracked file `notes.md`.
+destination of a tracked file changes nothing: `notes.md/` resolves to `notes.md`.
 
 The fragment, on a markdown target, or on the file itself for `#x` alone, must be one of that file's anchors.
 Otherwise the link is refused `E-LINK-ANCHOR`. A file's anchors are:
@@ -262,8 +262,8 @@ alone prints it.
 ### 1.4. When an arm does not run
 
 A C1 defect that leaves the configuration unreadable stops the run after C1, and the output says which arms did not run.
-A syntax error does this, and so does any schema defect of `registries.toml`. A defect of the ignore list stops no arm:
-every arm runs and every defect is reported.
+A syntax error does this, and so does a schema defect in a key the other arms need. Otherwise every arm runs and every
+defect is reported: a defect of the `[mcp]` table or of the ignore list stops no arm.
 
 One defect gives one error. A candidate that C2 refuses `E-FORM-NAME` is not also reported `E-ENTRY-UNREGISTERED` by
 C3, because renaming the file is the one action either finding would ask for.
