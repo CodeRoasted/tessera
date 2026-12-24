@@ -16860,10 +16860,11 @@ an older commit. The wanted ones come from a clone that holds every object.
   - **A variable that leads git elsewhere neither stops the line nor harms.** Each of
     `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_COMMON_DIR`, `GIT_NAMESPACE`, `GIT_OBJECT_DIRECTORY`,
     `GIT_QUARANTINE_PATH`, `GIT_REFERENCE_BACKEND` and `GIT_WORK_TREE` is exported in turn, with `GIT_DIR` and, but for
-    the last, without it, to the command that starts the engine. The line starts with `unset` of those that are set. Run
-    where they are exported, it repairs the clone: the wanted answers follow in a shell without them, each object is
-    kept, and the clone's `config` and refs hold the same bytes. So it does for the line that fetches one object where a
-    ref names another that the store lacks. With none exported, no line holds `unset`.
+    the last, without it, to a command whose engine was started without them. The line starts with `unset` of those that
+    are set. Run where they are exported, it repairs the clone: the wanted answers follow in a shell without them, each
+    object is kept, and the clone's `config` and refs hold the same bytes. So it does for the line that fetches one
+    object where a ref names another that the store lacks. With none exported, or `GIT_DIR` alone, no line holds
+    `unset`.
     - Where `GIT_COMMON_DIR` names another clone, whose pack is damaged, the line repairs that one, which keeps a commit
       that it alone holds.
     - The lines for a broken branch and for a broken `HEAD` start with the same `unset`. Two clones have a branch of one
@@ -16921,6 +16922,9 @@ an older commit. The wanted ones come from a clone that holds every object.
   directory. In the partial clones above, for the engine and for the client, no object command has the clone's, and
   neither has the `git fetch` of a lacking object, with `GIT_OBJECT_DIRECTORY` or `GIT_COMMON_DIR` of the clone's in the
   environment too. Once the request has ended, no folder made for a fetch is left.
+- **A login in the command's settings is used.** The remote asks for a login, which `GIT_CONFIG_COUNT` alone gives, then
+  `git -c` alone. The first partial clone above gives the wanted answers. A Scope's store that is given a promisor remote
+  and lacks an object fetches it.
 - **A long history takes few fetches.** The cited document has 200 versions, in a clone made with `--filter=blob:none`
   and in one with `tree:0`. The first `check` starts at most 4 `git fetch` for each object command that fails.
 - **An absent path is an answer.** A path that no tree holds, one below a file, a submodule's, one below a submodule's,
@@ -17019,6 +17023,11 @@ number that was never allocated.
   before the newer one, as one that had begun earlier. The command then fetches again: `tessr system fetch` exits 0, and
   the mint takes the number after the newer Ledger's last. So it is where ten fetches in a row each bring such a head.
   Where the remote was rewound meanwhile, each is refused `E-ALLOC-REGRESSION`, no number is granted, and the mark stays.
+- **What a read told is never given again.** Git itself brings a newer Ledger while a mint's fetch is held. A `tessr
+  status` reads it, and is held in its turn. The mint's fetch then brings the head from before the newer one, and moves
+  the mark there. Once the read has answered, the mark is at the newer head, and a mint on a remote rewound to the older
+  one is refused `E-ALLOC-REGRESSION`, granting no number. Where the first mint also granted a number meanwhile, on that
+  rewound remote, the read is refused as one that finds its Ledger rewound.
 - **A deadline ends the fetches that begin again.** Each fetch of a command brings such a head, with no end. A `tessr
   check` of a number above every Ledger gives, less than 10 s after it starts, the answer of one whose fetch ran out of
   time. On an engine whose answer bound is 30 s, `tessr system fetch` is `E-ENGINE-LOST` once that time has passed,

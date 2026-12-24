@@ -498,7 +498,8 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
     which git's own upkeep deletes.
   - A clone with no promisor remote starts no fetch.
   - It is a git of the command's environment, as one that runs in the clone is (ADR-3.2.2): the command's `git`, its
-    access to the remote, and for root the owner checked. For a Scope's store, all of it is that store's.
+    access to the remote, and for root the owner checked. A login can be in the settings that the command's variables
+    hold, so this fetch keeps them (above), for a Scope's store too.
   - **For root, git starts in that repository and finds it there**, with no `GIT_DIR`, as in a view (ADR-3.2.2). Its own
     `config` names the clone's by a path from its folder (`include.path = ../../../config` in a main working tree),
     since a path from the root of the disk could lead to the settings of a clone put there since, and they can name a
@@ -560,8 +561,8 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
     - **What is printed.** Where one is set, the line starts with `unset <each that is set> && `. `GIT_DIR` is among
       them if it is set too: left alone, it would tie the shell to the wrong working tree. Where none is set, the line
       has no `unset`.
-    - **What the engine knows.** It names the variables that it holds, those of the command that started it. One that
-      was set since is not known: the line then has no `unset`.
+    - **What the engine knows.** It names the variables that the request's `environment` holds (ADR-3.2.2), never its
+      own.
     - **Nothing in the line depends on them.** `GIT_COMMON_DIR` can name another clone, whose store is then the one that
       `next:` repairs. So each git of the line runs from the top of that clone or names its git directory. Else, once
       the variable is gone, `git pack-objects` would pack the objects of the folder that the shell is in, and the moves

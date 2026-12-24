@@ -171,8 +171,9 @@ two fields more. Without one of them it is refused `E-CLI-USAGE`.
 - `environment` leaves out `PWD`, `OLDPWD`, `SHLVL`, `_`, `GIT_COMMITTER_DATE` and `GIT_INDEX_FILE`: `index_file` names
   the index (UGD-7.3).
 - `GIT_AUTHOR_DATE` dates a signed Ledger act (UGD-17.9.1), and reaches no other git.
-- `GIT_DIR` and `GIT_WORK_TREE` hold the absolute folders that git found. Where the caller sets one of them, both are
-  sent. A `GIT_DIR` that is not the directory `X-Tessera-Git-Dir` names is refused `E-CLI-USAGE`.
+- `GIT_DIR` and `GIT_WORK_TREE` hold the absolute folders that git found. Each is sent only where the caller sets it.
+  Where a request holds one, the engine gives git both. A `GIT_DIR` that is not the directory `X-Tessera-Git-Dir`
+  names is refused `E-CLI-USAGE`.
 - An engine of root's refuses a `SUDO_UID` other than `0`, `E-ENGINE-UNREACHABLE` (UG-19.1).
 - `shutdown`, `GET /v1/engine`, `/v1/door` and a knowledge folder's engine run no git. `/v1/door/admit` does.
 

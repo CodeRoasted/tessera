@@ -473,9 +473,11 @@ wrong.
 **What travels.** The body of a request holds `environment`, the client's variables, and `worktree`, its working tree.
 
 - The client leaves out `PWD`, `OLDPWD`, `SHLVL` and `_`, which a shell changes at each step; `GIT_COMMITTER_DATE`,
-  since Tessera's commits have a date of their own; and `GIT_INDEX_FILE`, which `index_file` stands for. Where `GIT_DIR`
-  or `GIT_WORK_TREE` is set, it writes both, as the absolute folders that git found: with the second alone, a git that
-  starts in that folder finds no git directory.
+  since Tessera's commits have a date of their own; and `GIT_INDEX_FILE`, which `index_file` stands for. It writes
+  `GIT_DIR` and `GIT_WORK_TREE` as the absolute folders that git found, each only where its caller sets it. So a repair
+  line names what the caller's shell holds, and no more (ADR-29.2.5).
+- Where a request holds one of the two, the engine gives git both: with the second alone, a git that starts in that
+  folder finds no git directory. The client starts an engine with both.
 - **A `GIT_DIR` that is not the engine's own is refused.** No client sends one, since it asks the engine of the git
   directory that git found. A `worktree` is not compared with anything: `GIT_WORK_TREE` ties any folder to a clone, and
   git keeps no list of them.
@@ -613,8 +615,8 @@ setuid program of root's runs root's commands, whichever account started it.
     `E-ENGINE-UNREACHABLE` before it writes a file, `found` naming the path. `next` is `run it as <owner>` or, where the
     owner is root, `move the clone to a path that holds no ":", then run the command again`.
   - Where root's command holds `GIT_DIR`, `GIT_WORK_TREE` or both, they must tie the working tree to the git directory
-    that git finds from it. Otherwise it fails `E-ENGINE-UNREACHABLE`, `next` being `unset GIT_DIR and GIT_WORK_TREE,
-    and run it in the clone's working tree`.
+    that git finds from it. Otherwise it fails `E-ENGINE-UNREACHABLE`, `next` being `run it in the clone's
+    working tree, with GIT_DIR and GIT_WORK_TREE unset`.
   - **What it costs.** Root's `safe.directory` must also name each Scope's store that another account made. Where the
     file system gives root's files to another account, git refuses the views, and `tessr` does not serve root.
 - **In a clone of another account, that account can read what git and the clone need of what root's `tessr` leaves, and
