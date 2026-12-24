@@ -330,10 +330,12 @@ class _Search:
     """By tip, name and shape, every line of the shape there, those older than O's own commits included."""
 
     def credit_rows(self, names: dict[str, set[str]]) -> None:
-        """Credits each of O's rows alike to the commit that wrote it at its place (`_Works`), where blame gives them
-        several: rows that one commit wrote have no neighbour to be taken for."""
+        """Credits to a merge of O's own the rows alike it wrote at their place (`_Works`), where blame gives them several
+        commits. A rebase drops that merge, so no commit of the judged tree's says what they meant. A row another commit
+        wrote keeps the commit blame names, as in the check of the merge, whose verdict this one is (ADR-6.2)."""
+        merges = {commit for commit, before in self.parents.items() if len(before) > 1}
         due = [(place, at) for place, held in self.held.items() for at, item in enumerate(held)
-               if len({line.credited for line in item.lines}) > 1]
+               if len({line.credited for line in item.lines}) > 1] if merges else []
         if not due:
             return
         paths = {path for (path, _), _ in due}
@@ -352,8 +354,10 @@ class _Search:
                 **{state: shaped.get(state, {}).get(shape, []) for state, found in states.items() if found[2] == path},
                 item.state: [replace(line, credited=credited.get(line.number, ""))
                              for line in self.whole[(item.tip, item.name, shape)]]})
-            self.held[(path, shape)][at] = replace(item, lines=[line for line in works.written(item.state)
-                                                                if line.number in credited])
+            wrote = {line.number: line.credited for line in works.written(item.state)}
+            self.held[(path, shape)][at] = replace(item, lines=[
+                replace(line, credited=wrote[line.number]) if wrote[line.number] in merges else line
+                for line in item.lines])
 
     def _named_before(self) -> None:
         """Adds the name each file has in each commit where O's own history leaves the judged tree's."""
