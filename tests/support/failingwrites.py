@@ -35,7 +35,7 @@ FOREIGN = "Another program's text.\n"
 SHIM = APPEND + f'''
 import os as _os, sys as _sys
 if _os.environ.get("{CONTROL_ENV}"):
-    import errno as _errno, functools as _functools, json as _json, threading as _threading
+    import builtins as _builtins, errno as _errno, functools as _functools, json as _json, threading as _threading
 
     class _Writes:
         def __init__(self):
@@ -110,11 +110,24 @@ if _os.environ.get("{CONTROL_ENV}"):
             return OSError(number, _os.strerror(number), *(_os.fspath(path) for path in paths[:1]))
 
     _writes = _Writes()
+    _file = open
+
+    @_functools.wraps(_file)
+    def _filed(path, mode="r", *rest, **options):
+        if set(mode) & set("wax") and not isinstance(path, int) and not _os.path.lexists(path):
+            with _writes.lock:
+                fault = _writes.fault("{CREATE}", path)
+            if fault is not None:
+                raise _writes.error(fault, path)
+        return _file(path, mode, *rest, **options)
+
+    _builtins.open = _filed
     _open, _close, _write, _fsync = _os.open, _os.close, _os.write, _os.fsync
 
     @_functools.wraps(_open)
     def _opened(path, flags, *rest, **options):
-        if flags & (_os.O_CREAT | _os.O_TRUNC) and not isinstance(path, int):
+        made = flags & _os.O_CREAT and not _os.path.lexists(path) or flags & _os.O_TRUNC
+        if made:
             with _writes.lock:
                 fault = _writes.fault("{CREATE}", path)
             if fault is not None:
