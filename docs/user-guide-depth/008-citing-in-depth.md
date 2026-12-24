@@ -1329,16 +1329,18 @@ they are read together. Take the rows of `HEAD` whose section moved:
 - When each is there as `tessr fix` writes it, they are repaired.
 - When neither is true, or both are, `tessr check` asks about every row, and `tessr fix` leaves them. So it is when you
   add a row for the new item, take a row out beside an insertion, or exchange two items.
+- When the section of one row is gone, that row is refused, and `tessr fix` leaves the rows that would take its bytes.
+  Take that row out or correct it, then run `tessr fix`.
 
 Any row beyond these is one you added.
 
 To answer, write on each line the Address you mean and a word that no such line holds. Answer all the rows in one edit.
 In a data file, where a word changes a value, take the added row out, commit the repair, then add the row again.
 
-A commit is read by blame. Lines alike that blame refuses are read by this rule, each commit against its parent, and the
-message then names the commit. Answer in a new commit. A squash that folds a repair and an added row into one commit is
-asked about so, and stays so when the list is one row again. A line that never had another alike is not asked about
-there.
+A commit is read by blame. Lines alike that blame refuses, or that may have taken the bytes of another row since, are
+read by this rule, each commit against its parent, and the message then names the commit. Answer in a new commit. A
+squash that folds a repair and an added row into one commit is asked about so, and stays so when the list is one row
+again. A line that never had another alike is not asked about there.
 
 `tessr check` compares your files with your last commit, and sees nothing of what you did in between. Two changes in one
 commit can read as another change, and it then says nothing. So make one change, run `tessr fix`, answer what is asked,

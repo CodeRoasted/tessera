@@ -16803,9 +16803,11 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
   and `tessr fix` writes 1; with `Alpha.` taken out instead, one `E-CITE-IDENTITY` that says `cites "Alpha."`. So it is
   on the working tree and in a commit; with the three commits on a branch that a merge brings; and with `notes.md`
   renamed in a commit of its own before the last one.
-- **An item taken out with its row.** From rows 1, 2, `Alpha.` is taken out. Rows 1, 2 are both refused, and `tessr fix`
-  writes 1, 1, the first still refused. The row of `Alpha.` taken out, before or after `tessr fix`, leaves the row 1:
-  `tessr check` exits 0, then and once committed. With the row 2 added to rows 1, 2, the row 1 is still refused.
+- **An item taken out with its row.** From rows 1, 2, and from rows 2, 1, `Alpha.` is taken out. The row 1 is refused
+  with `E-CITE-IDENTITY`, and the row 2 with `E-CITE-STALE`, whose `next:` is `answer line <n> first` with the line of
+  the row 1; `tessr fix` changes no file. The row 1 taken out, `tessr fix` writes 1 for the row 2, and `tessr check`
+  exits 0, then and once committed. Rows 1, 1 written by hand are both asked about, in the words of a list, and either
+  one taken out leaves exit 0. With a row 2 added to rows 1, 2, the row 1 is still refused.
 - **What stays silent.** From rows 1, 2, 3 and one insertion, rows 2, 3, 4 give exit 0, whoever wrote them.
 - **Two authors.** One branch adds the row 3, and another inserts `New.` and repairs rows 1, 2. With the rows written 2,
   3, 3 in the merge, made from either side, `tessr fix` writes 2, 3, 4. `tessr check --tree staged` during the merge and

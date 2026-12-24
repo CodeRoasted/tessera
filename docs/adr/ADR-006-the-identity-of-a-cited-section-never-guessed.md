@@ -48,11 +48,15 @@ stopped for editing a section nobody cites.
     - otherwise, or where both hold, nothing tells, and every row that cites the same Entry is asked about.
 
     A row whose section has not moved is there as it was, and is not asked about; a second copy of it counts as one more
-    row. A row whose section is gone has no repair. While it is there it keeps its own refusal, and the others are read
-    beside it. Its author answers by taking it out, so the bytes it had go to another row whose repair writes them,
-    where every row that moved then reads as repaired and none is left at an Address they had. The rows beyond `HEAD`'s,
-    where nothing is asked, were added, and mean what their Address holds now. A repair that would leave a list to ask
-    about is not written: its rows are asked about at once.
+    row. The rows beyond `HEAD`'s, where nothing is asked, were added, and mean what their Address holds now. A repair
+    that would leave a list to ask about is not written: its rows are asked about at once.
+
+    **A row whose section is gone comes first.** It has no repair, and is refused while it is there. Written beside it,
+    the repair of another row could give two rows the same bytes, and the refusal could name the wrong one. So where a
+    repair would write its bytes, the rows of the list that moved wait for it: `tessr fix` leaves them, and `check` says
+    which line to answer first. Once that row is out, its bytes are the repaired row's, where every row that moved then
+    reads as repaired and none is left at an Address they had. Where both have the same bytes, written by hand, nothing
+    tells, and every row that cites the same Entry is asked about.
   - **An example.** `DEC-1` lists Alpha and Beta, and `HEAD` holds the rows 1.1 and 1.2. New is inserted above Alpha.
 
     | The rows now | How they are read | `tessr fix` |
@@ -68,9 +72,10 @@ stopped for editing a section nobody cites.
 
     | The rows now | How they are read | `tessr fix` |
     |---|---|---|
-    | 1.1, 1.2 | as they were | writes 1.1 for Beta; the row of Alpha is refused |
-    | 1.1, 1.1 | Beta's repaired | nothing to do; the row of Alpha is refused |
+    | 1.1, 1.2 | as they were: Alpha's is refused, and Beta's waits for it | leaves both |
+    | 1.2 | as it was, Alpha's taken out | writes 1.1 |
     | 1.1 | Beta's repaired, Alpha's taken out | nothing to do |
+    | 1.1, 1.1 | nothing tells which one is Beta's | asks about both |
 
   - **The question** is `E-CITE-STALE`, exit 1, in the same words for the same state. On a pending change, for a line
     with no other alike, then for a row:
@@ -80,6 +85,13 @@ stopped for editing a section nobody cites.
       next: if you meant "Alpha.": write DEC-1.3; if you meant "Two.": add to this line a word that no such line holds
     tessr: error[E-CITE-STALE]: list.md:3:3: DEC-1.1 is "New." now, and nothing tells whether these 3 lines were repaired since HEAD; expected a line that tells, found DEC-1.1.
       next: on each of these 3 lines, write the address you mean and a word that no such line holds
+    ```
+
+    For a row that waits, on a pending change and on a commit:
+
+    ```
+    tessr: error[E-CITE-STALE]: list.md:4:3: DEC-1.2 cites a section that is at DEC-1.1 now, and line 3, alike to it, cites one that Tessera cannot follow; expected DEC-1.1, found DEC-1.2.
+      next: answer line 3 first
     ```
 
     On a commit, for three rows, then for one. The message names the commit, and the answer is a new commit, by anyone
@@ -117,7 +129,7 @@ stopped for editing a section nobody cites.
     - A list of one gains a row, and the question is left there past the hook. Once that list is one row again, blame
       gives the row to its old neighbour, and `tessr fix` would move a right row. Its history holds the question.
     - A question that a commit made past the hook left on lines alike lasts until these lines are answered in a new
-      commit.
+      commit. Once the only rows left are ones that blame gives to that commit, they are its author's word.
     - A squash folds a repair and a row added later into one commit. That commit can then be asked about on the Default
       branch, where neither of the two was, and where the pull request's own check was green.
     - In a merge, committed or in progress, a line with no other alike that a parent holds is that parent's, read by the
@@ -163,6 +175,9 @@ stopped for editing a section nobody cites.
     - **A question at each line whose Address alone changed.** An author who corrects a Citation would always be asked.
     - **Blame's answer wherever it refuses nothing.** One change per commit then ended on a wrong item with nothing
       asked, in 2 of 240 histories drawn on the build of 2026-12-24.
+    - **The repair written beside a row whose section is gone.** From 1.2, 1.1 with Alpha taken out, it gives 1.1, 1.1.
+      The refusal can name Beta's row as Alpha's, and a word added there leaves Alpha's row wrong and green: 1,547 of
+      59,174 histories of the tester's model.
     - **Rows taken out beside an insertion, the others repaired, with nothing asked.** After two insertions, the first
       of two rows answered alone left the second at the Address of the first, green and wrong. The author who takes a
       row out beside an insertion is asked: he commits one, then the other.
