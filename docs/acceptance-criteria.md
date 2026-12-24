@@ -16758,8 +16758,9 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
 
 - **One sentence, in one sitting.** From `See DEC-1.1 for the cache.`: insert, `tessr fix`, insert, `tessr fix`. The
   second `tessr fix` changes nothing and exits 1. `tessr check` exits 1 with one `E-CITE-STALE` that names `Alpha.`,
-  `Two.` and `DEC-1.3`, and its `next:` holds the two actions of ADR-6.2. So it is with the first repair made by hand,
-  on the staged tree with each step staged, and in the commit hook, which refuses the commit.
+  `Two.` and `DEC-1.3`, and its `next:` is `if you meant "Alpha.": write DEC-1.3; if you meant "Two.": add to this line
+  a word that no such line holds`. So it is with the first repair made by hand, on the staged tree with each step
+  staged, and in the commit hook, which refuses the commit.
 - **Each answer settles it.** `DEC-1.3` in the sentence gives exit 0, and so does `DEC-1.2` with a word added. With a
   commit after the first `tessr fix`, the second writes `DEC-1.3`, and nothing is asked.
 - **An author's choice.** With no item moved, `DEC-1.1` rewritten `DEC-1.2` by hand gives exit 0. With `Alpha.` moved by
@@ -16776,25 +16777,26 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
   3, 4; the repair committed, then the insertion taken back, 1, 2; the repair committed, then the row 1 added on top, 1,
   2, 3. From rows 1, 2, 3, two rows exchanged end 3, 2, 4, repaired before or not.
 - **Rows asked about together.** After one insertion, rows 1, 2, 3 are asked about at the first two, and so are rows 3,
-  1,
-  2. Row 2 alone is asked about, and so are rows 2, 2, and rows 1, 1, 2. With `Alpha.` and `Beta.` exchanged and nothing
-  inserted, rows 1, 2 are both asked about. After two insertions with a `tessr fix` after each, rows 2, 3 are too. The
-  exit is 1, `tessr fix` changes no file, and each `next:` is the one action of ADR-6.2 with the number of lines.
+  1, 2. Row 2 alone is asked about, and so are rows 2, 2, and rows 1, 1, 2. With `Alpha.` and `Beta.` exchanged and
+  nothing inserted, rows 1, 2 are both asked about. After two insertions with a `tessr fix` after each, rows 2, 3 are
+  too. The exit is 1, `tessr fix` changes no file, and each `next:` is `on each of these 2 lines, write the address you
+  mean and a word that no such line holds`, with the number of lines asked about.
 - **An answer in part.** From rows 1, 2, 3, a word on the second alone leaves the first asked about, and `tessr fix`
   changes no file. A word on the first alone leaves two repaired rows, and a word on both leaves the added one: `tessr
   check` exits 0.
 - **A squash.** On a branch, one commit inserts `New.` and repairs rows 1, 2 to 2, 3, and the next adds the row 1 on
   top. `tessr check --tree HEAD` exits 0 there. The two squashed into one commit on `main`, with the hook passed over,
-  `tessr check --tree HEAD` exits 1 with two `E-CITE-STALE`, each with the message of a commit in ADR-6.2, which names
-  that commit. It does the same from a later commit that changes another file. A new commit that adds a word to both
-  rows gives exit 0.
+  `tessr check --tree HEAD` exits 1 with two `E-CITE-STALE`, each `since commit`, with that commit's first 12 digits,
+  and its `next:` the one above ending `, in a new commit`. It does the same from a later commit that changes another
+  file. A new commit that adds a word to both rows gives exit 0.
 - **What stays silent.** From rows 1, 2, 3 and one insertion, rows 2, 3, 4 give exit 0, whoever wrote them.
 - **Two authors.** One branch adds the row 3, and another inserts `New.` and repairs rows 1, 2. With the rows written 2,
   3, 3 in the merge, made from either side, `tessr fix` writes 2, 3, 4. `tessr check --tree staged` during the merge and
   `tessr check --tree HEAD` after it give the same verdicts.
 - **Every history.** Over every sequence of four edits of a list of one row or of two (an item inserted, removed or
   exchanged; a row added, taken out, exchanged or repaired by hand; `tessr fix`; a commit), a second `tessr fix` changes
-  no file. The list ends right, or asked about, but for what ADR-6.2 says stays silent.
+  no file. The list ends right, or asked about, but where an item was taken out or exchanged after a repair, where a row
+  was taken out, or where a row holds the Address that another one had in `HEAD`.
 - **One state, one answer.** Two clones brought to the same `HEAD`, index and working tree by different edits print the
   same bytes, and so does one clone whose Derived index is deleted before each command.
 - **Cost.** On a commit with no finding, `tessr check --tree HEAD` runs as many git processes as before this rule.
