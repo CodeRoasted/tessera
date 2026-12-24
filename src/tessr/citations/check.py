@@ -348,7 +348,8 @@ class Outcome:
     debt: list[Diagnostic] | None = None
     """The findings counted as debt (ADR-7.2, ADR-8.2): a finding of C4 or C5 located in a file `citations.debt` lists,
     `DEBT_EXCEPT` aside, after the ignore list, in the order of `errors`; never among `errors`, so they change no exit
-    code. Under `--changed`, those of the changed files alone, though every listed file is judged (AC-390). None when the configuration lists no debt; on the wire whenever it lists one."""
+    code. Under `--changed`, those of the changed files alone, though every listed file is judged (AC-390). None when
+    the configuration lists no debt; on the wire whenever it lists one."""
     debt_grown: dict[str, Any] | None = None
     unobserved: bool = False
     """Whether the run stopped at `E-CHECK-LEDGER` because no declared Ledger of the view showed the ledgers were
@@ -4485,8 +4486,9 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
     `E-CITE-FROM` is judged by the identity of cited sections too, in the working tree and wherever an ignore list
     applies (`ignoring`): its `E-CITE-FROM` carries the verdicts after it (`Diagnostic.then`) and the `E-CITE-STALE`
     rewrite among them (ADR-8.2). With `skipped`, the merge hook's judgement (ADR-26.2.18), the `ROUTED` citations
-    get no verdict and are added to it, each its path and its Address: every verdict the identity of cited sections gives reads the commit that wrote a line, a Citation
-    naming no node of the tree among them, whose code depends on when its line was written."""
+    get no verdict and are added to it, each its path and its Address: every verdict the identity of cited sections gives
+    reads the commit that wrote a line, a Citation naming no node of the tree among them, whose code depends on when its
+    line was written."""
     prefixes = {registry.prefix: registry for registry in state.registries.values()}
     out: list[Diagnostic] = []
     routed: list[Citation] = []
@@ -5472,7 +5474,8 @@ def debt_growth(git: Git, index: DerivedIndex, cache: dict, view: Callable[[Desi
                 tokens: dict[str, Any], fetched: bool, coordinate: dict[str, Any],
                 history: bool) -> dict[str, Any] | None:
     """Debt that grows (ADR-8.2): with a base (`base_commit`), each debt file holding a debt finding `debt`,
-    judged whole in the judged tree, as `run` judges every file a list names, and at the base, both with the state and Ledger view that judge the judged tree,
+    judged whole in the judged tree, as `run` judges every file a list names, and at the base, both with the state and
+    Ledger view that judge the judged tree,
     a file moved whole read at its old path there; the findings it adds are the multiset difference of their
     identities (`debt_identity`), the judged tree's less the base's. `{"base", "files"}`, `files` one `{"path",
     "added", "before", "after"}` per file that adds one, in path order; None with no base. Read from the trees on
@@ -5694,7 +5697,8 @@ def stale_debt(state: DesiredState, tree: Tree, listed: list[tuple[str, int, int
     renamed = moved_whole(tree.git, [path for path in absent if path not in folders])
     out = []
     for path, line, column in listed:
-        if path in holding or path in skipped or changed is not None and REGISTRIES_FILE not in changed and path not in changed:
+        if path in holding or path in skipped \
+                or changed is not None and REGISTRIES_FILE not in changed and path not in changed:
             continue
         if path in folders:
             found, next_action = "a folder", folder_debt_next(path, folders[path], holding, listed)
