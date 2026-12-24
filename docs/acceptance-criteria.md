@@ -27,7 +27,7 @@ code: `notice[unfinished]` names, by its code, the finding a commit of the same 
 
 ## AC-3 — One configuration file
 
-On a fixture whose `.tessera/` holds `registries.toml` alone, at `schema = 11`, declaring `[allocator]`, a directory
+On a fixture whose `.tessera/` holds `registries.toml` alone, at the schema the build reads, declaring `[allocator]`, a directory
 registry `adr` whose `[registries.adr.storage]` holds `kind = "directory"`, `path`, `file_name` and `exclude`, a File
 registry `notes` whose `storage` table holds `kind = "file"` and `path`, and a `[global]` table with `files`,
 `tessr setup validate --worktree` exits 0. Each of these, made alone on that fixture, makes it exit 1 with one error:
@@ -1343,14 +1343,149 @@ and after deleting `$GIT_DIR/tessera/index/`.
 
 ## AC-74 — `--changed` is the full verdict, restricted
 
-Over a scripted sequence of 30 edits on the
-AC-71 fixture, after each edit the errors of `check --changed` equal the full check's errors
-located in changed files or citing a node whose bytes changed, byte for byte.
+Over a scripted sequence of 30 edits on the AC-71 fixture, after each edit the errors of `check --changed` equal, byte
+for byte, the full check's errors less the old ones. An old error is in a file the edit does not change, and the check
+of the base, the commit the change is measured against, gives it there too. Two errors are one:
+- of two Citations, of two links, or of two directives, at the same line and column of the same file, whatever their
+  codes;
+- of a name `E-NAME-DUPLICATE` in the base, or a file `E-FORM-PORTABLE` there, that is `E-NAME-UNREGISTERED`, or
+  `E-ENTRY-UNREGISTERED`, at the same place after a change that does not touch `.tessera/moves`, where the file was no
+  Entry's in the base; never the reverse;
+- of two `E-ENTRY-UNBOUND`, for the same number of the same Registry; of two `E-SHAPE-COUNT`, for the same Registry,
+  wherever each is located;
+- of two findings of an Entry shape, for the same code, place and key of the shape;
+- of any others, for the same code at the same place.
 
-In a clone holding a non-empty `info/grafts`, where an Entry minted with its file never committed is pending: with a
-staged file citing that Entry, `check --tree staged --changed` exits 2 with the full check's `E-RESOLVE-SHALLOW` of
-the Entry, located at its file, which no staged change touches; with a staged file citing nothing, it exits 0 with no
-error.
+The words are never compared. An `E-SHAPE-COUNT` is old only where the Registry holds no more entries than in the base,
+and an `E-IGNORE-STALE` only where its item matches no fewer findings. The base is judged on the branch of the judged
+tree, against the same ledgers, with the outcome lists and the ignore items that judge the judged tree, and with each
+entry or item that judged the base and that the change removes, or whose count it lowers.
+
+**What the change causes is refused.** From a `HEAD` the full check passes, with each of these changes staged alone,
+`check --tree staged --changed` gives the full check's errors, byte for byte, and `tessr system pre-commit` exits 1:
+- the file of an Entry that an earlier commit moved is removed, or is moved again and rewritten: `E-ENTRY-UNBOUND` at
+  the path the Ledger records;
+- a `relink` line or a `confirm` line of `.tessera/moves` is taken back: `E-ENTRY-UNBOUND`, or `E-CITE-IDENTITY` at the
+  citing file;
+- an item of `.tessera/ignore.toml` is removed, or its count lowered, while its finding stands: the finding;
+- a Registry's `prefix` changes, or a Registry is declared whose prefix a file already uses: `E-CITE-STALE`, or
+  `E-CITE-UNKNOWN`, at the citing file;
+- a Registry's `storage.path` changes and its files stay: `E-ENTRY-UNBOUND` for each Entry;
+- a Registry's `storage.path` changes to a folder that also holds a file with no number: `E-ENTRY-UNREGISTERED` at that
+  file;
+- a file is added whose name differs from an Entry file's by case alone: `E-FORM-PORTABLE` at the Entry file;
+- a row is added that declares a name a later declaring file already declares: `E-NAME-DUPLICATE` at the later file;
+- a row that declares a name is removed, while another file holds a directive on a line whose one Citation is that
+  name: `E-IGNORE-UNUSED` at the directive, beside `E-ENTRY-UNBOUND` and `E-NAME-UNBOUND` at the declaring file;
+- on a branch, a Draft is removed, or a section of it, while an unchanged file cites it: `E-CITE-PROVISIONAL`, or
+  `E-CITE-SECTION`, at the citing file;
+- on a branch, a section is removed of a drafted adoption that an unchanged file cites by the number that the adopted
+  file's name states: `REC-9.2`, `E-CITE-SECTION` at the citing file. So it is of an adopted row of a File registry,
+  `RUL-7.2`;
+- an item of `.tessera/ignore.toml` accepts the `E-CITE-STALE` of a Citation of `REC-1.1`, moved to `REC-1.2`, and the
+  change rewrites or removes `REC-1.2` alone: `E-CITE-IDENTITY` at the citing file, and `E-IGNORE-STALE`. With an entry
+  of `citations.debt` in place of the item, both checks exit 0, the new finding being debt. Both exit 0 too where a
+  `section` line of `.tessera/moves` moved `REC-1.1` to `REC-2.2`, and the change rewrites or removes `REC-2.2`;
+- one list accepts a finding, and the change, to another list alone, takes it over: an item of `.tessera/ignore.toml`
+  is added for the finding of a file that `citations.debt` lists, `E-DEBT-STALE`; or a pattern of `citations.exclude`,
+  or of `citations.history`, is added for a file that an item of `.tessera/ignore.toml` names, `E-IGNORE-STALE`;
+- an item of `.tessera/ignore.toml`, or an entry of `citations.debt`, accepts a finding, and the change clears it from
+  the file it names, or from another file, by adding the section it cites: `E-IGNORE-STALE`, or `E-DEBT-STALE`. The
+  entry of `citations.debt` is stale too when the change adds the file its file links to;
+- a `released` line says that the document of `DEC-2` was adopted again as `DEC-3`, an item of `.tessera/ignore.toml`
+  accepts the `E-CITE-STALE` of a Citation of `DEC-2.decision`, and the change retitles that section of `DEC-3`:
+  `E-CITE-RELEASED` at the citing file, and `E-IGNORE-STALE`. So it is the other way round, when the item accepts
+  `E-CITE-RELEASED` and the change puts the title back. With an entry of `citations.debt` instead, both checks exit 0.
+
+From a `HEAD` where two files state the one number of a Registry, so that neither is its Entry's, a change that removes
+one of them is refused with the `E-SHAPE-LINES` of the other, unchanged and over its cap, by both checks.
+
+**What was there before is left out.** From a `HEAD` whose `README.md` holds an `E-CITE-UNKNOWN`, `check --tree staged
+--changed` leaves that finding out:
+- of a commit that edits another file, which exits 0;
+- of a commit that adds a key to the configuration, which exits 0;
+- of a commit that adds a required field to a Registry's shape, which exits 1 with the findings of that field alone,
+  those of a field its entries already lacked left out too;
+- of a commit that adds any other file on a branch whose one earlier commit, not landed, is an item of
+  `.tessera/ignore.toml`, or an entry of `citations.debt`, `citations.history` or `citations.exclude`, that accepts that
+  finding: the commit exits 0, and the full check refuses it with the finding. It exits 0 too where the earlier commit
+  narrows a landed pattern of `citations.exclude` and lists as debt the file it no longer matches: the full check then
+  gives the `E-DEBT-STALE` of that entry, since the landed pattern judges again. A commit there that removes the item or
+  the entry beside the other file is refused with the finding.
+
+So it is, each in a commit that edits another file and exits 0, of an `E-LINK-TARGET` in an untouched file, of an
+`E-ENTRY-UNBOUND`, of an `E-MOVES-LINE` of an untouched `.tessera/moves`, of an `E-ENTRY-UNREGISTERED`, of an
+`E-SHAPE-COUNT`, and of an `E-IGNORE-STALE` and an `E-DEBT-STALE` that `HEAD` gives, whether or not that commit edits
+the file the item or the entry names. An item that `HEAD` gives as stale is refused in a commit that edits
+`.tessera/ignore.toml` or `.tessera/registries.toml` and leaves it, and in a commit that clears one more of its
+findings. A Registry already over its `max_entries` is refused in a commit that adds an entry to it, and passes in one
+that closes an entry and leaves it over.
+
+**An edit elsewhere that only changes an old finding leaves it old.** From a `HEAD` that gives the finding, accepted by
+no list, `--changed` leaves it out of each of these changes, though the full check gives it in other words, at another
+path or by another code:
+- a line of prose added above the row of `docs/n1.md` that declares first the name of an `E-NAME-DUPLICATE` in
+  `docs/n2.md`;
+- `REC-1.2` rewritten, or another section put before it, where a Citation of `REC-1.1`, moved to `REC-1.2`, is
+  `E-CITE-STALE`: it becomes `E-CITE-IDENTITY`, or names `REC-1.3`;
+- `target.md` added without the heading, where a link to `target.md#part` is `E-LINK-TARGET`: it becomes
+  `E-LINK-ANCHOR`;
+- a `.gitignore` that excludes the missing target of a dead link;
+- the first file of a Registry over its `max_entries` renamed, so that `E-SHAPE-COUNT` moves to another file;
+- the file of an unbound Entry put back, where another file that states its number is `E-ENTRY-UNREGISTERED`;
+- the `prefix` of a Registry changed, where an Entry of it is `E-ENTRY-UNBOUND`;
+- the one name on a line declared and adopted, where the directive on that line states no reason and is
+  `E-IGNORE-UNUSED`: it becomes `E-IGNORE-REASON`;
+- the row of `docs/n1.md` removed that declares first, unregistered, the name of an `E-NAME-DUPLICATE` in `docs/n2.md`:
+  it becomes `E-NAME-UNREGISTERED`; or one of two unregistered files removed whose names differ by case alone, each
+  `E-FORM-PORTABLE`: the other becomes `E-ENTRY-UNREGISTERED`.
+
+Each of these is refused, though `HEAD` gives a finding at the same place: on a branch, a row that declares the name of
+an `E-NAME-UNREGISTERED` in a later file is added with its `draft` line, `E-NAME-DUPLICATE` at the later file; of two
+files whose names differ by case alone, the first drafted, the second is removed with the `draft` line of the first,
+`E-ENTRY-UNREGISTERED` at the first; and, of two files whose names differ by case alone, the first an Entry's that an
+exact move brought there, the second is removed and the Entry's file put back at its recorded path:
+`E-ENTRY-UNREGISTERED` at the first.
+
+A line added above the place where a cited Entry's form is refused leaves out the `E-CITE-SECTION` whose message says
+where that place is, and not the form's own finding, which is in the changed file.
+
+**A run that could not judge everything never passes.** With a staged file that cites nothing, and the same defect
+already in `HEAD`, `check --tree staged --changed` gives the full check's errors and its exit code:
+- in a clone where a Registry's Ledger ref is absent and the remote cannot be reached, `E-CHECK-LEDGER`, exit 2;
+- in a clone holding a non-empty `info/grafts`, where an Entry minted with its file never committed is pending,
+  `E-RESOLVE-SHALLOW` of the Entry, located at its file, exit 2;
+- where the configuration `HEAD` holds is refused before C2, that refusal, exit 1.
+
+Where no check can judge `HEAD`, and the change ends that, nothing is old: `HEAD` declares `plans`, whose absent Ledger
+its initialisation does not decide for one file with no number, and `README.md`, untouched, holds an `E-CITE-UNKNOWN`. A
+commit that removes that file and touches nothing under `.tessera/` is refused with the finding of `README.md`.
+
+**A clean merge is not stopped for an entry the merge hook cannot judge.** An item of `.tessera/ignore.toml` accepts the
+`E-CITE-STALE` of an untouched file, `tessr check --tree HEAD` exits 0, and the merged branch brings a key of the
+configuration. With the hooks installed, `git merge` completes, and `tessr check --tree HEAD` exits 0 after it. So it
+does with an entry of `citations.debt` in place of the item, for an `E-CITE-STALE`, an `E-CITE-IDENTITY` and an
+`E-CITE-SECTION`, and where the merged branch brings the item or the entry itself. A merge that also removes that
+Citation, the only one its file holds, is stopped with the `E-IGNORE-STALE`, or the `E-DEBT-STALE`.
+
+**In a schema bump, no finding of a rule the new schema changes is left out.** The default branch is at a schema that a
+release of `tessr` has carried, older than the tool's, and `README.md` holds an `E-CITE-UNKNOWN`. The one-line bump
+passes the hook. From schema 14 to 15, the hook refuses the bump with each `E-SHAPE-*` finding of the full check, and
+not with the finding of `README.md`:
+- under `enforce = "new"`, the `E-SHAPE-LINES` of an old Entry that grew past its cap since the shape's baseline;
+- the `E-SHAPE-FIELD` of an Entry that lacks a required field, which a release of schema 14 gives too.
+
+Once the bump has landed over that `E-SHAPE-FIELD`, committed with `--no-verify`, a commit that edits another file
+passes the hook. From a schema no release has carried, the bump is refused with every finding of the full check.
+
+**What it costs.** Counted through the calls, a staged commit that edits or adds documents and touches no file under
+`.tessera/`, on a branch whose configuration and ignore list are the default branch's:
+- gives a verdict to no Citation of its base where the full check of the staged tree gives no finding outside the
+  changed files;
+- judges its base at the files of those findings alone, where it gives some;
+- gives a verdict to no Citation written in an unchanged file whose cited node is unchanged, unless an item of
+  `.tessera/ignore.toml` or an entry of `citations.debt` names that file, or the file becomes an Entry's, another's or
+  nobody's.
 
 ## AC-75 — The hook judges what the commit records
 
@@ -1949,11 +2084,10 @@ its tip, reached from it by configuration-only commits (AC-125), so no Citation 
 - `check --tree default` with that tool exits as C1 does today for an unreadable Desired state.
 - With a tool reading schema 7 over a default branch at schema
   6, a staged tree at schema 7 that also declares `citations.history`, a `citations.debt` entry, a `check_links =
-  false`, or any
-  `[registries.<key>.shape]` table (one holding only `cited_from` included), or a `links.untracked` holding a pattern
+  false`, or a `[registries.<key>.shape]` table that does more than tighten the Desired state's, or a `links.untracked` holding a pattern
   the Desired state's does not, is refused `E-CHECK-BUMP` the same way; `check_links = true`, `citations.history =
   []`, `citations.debt = []` and `links.untracked = []` written out pass, being the defaults, and so does a
-  `links.untracked` that only removes patterns, a tightening, and so does a
+  `links.untracked` that only removes patterns, a tightening, and so does a shape that only tightens, one added where none was included, and so does a
   `max_age` on a Temporary registry, which changes no verdict of `check`.
 - A bump that renames a key, as schema 14 renamed `citations.record` to `citations.history`: the fixture's schema N
   is the build's schema file with `citations.history` named `citations.record`, and the tool reads schema N + 1, the
@@ -2023,8 +2157,8 @@ On a fixture whose default branch holds `.tessera/ignore.toml` with one entry ig
 - a second Citation of the same Address added in the same file makes `check` exit 1 with one
   `E-CITE-UNKNOWN`, the one beyond the count;
 - a branch commit that fixes the Citation and removes the entry exits 0 under `check --tree <rev>`; one
-  that fixes it and keeps the entry exits 1 with `E-IGNORE-STALE` at the entry's line in its own list, and
-  `check --changed` reports no staleness;
+  that fixes it and keeps the entry exits 1 with `E-IGNORE-STALE` at the entry's line in its own list, and so it does
+  under `check --tree <rev> --changed`, and under the commit hook with the fix staged alone;
 - a branch commit that removes the entry and keeps the Citation exits 1 with that `E-CITE-UNKNOWN`;
 - on a default branch holding a second unknown Citation and no entry for it: a branch commit whose tree
   differs from the default branch only at `.tessera/ignore.toml`, adding an entry for it, exits 0 and
@@ -2038,6 +2172,9 @@ On a fixture whose default branch holds `.tessera/ignore.toml` with one entry ig
   without `reason` are each refused (`E-IGNORE-CODE`, or `E-CONFIG-SCHEMA` at the key); two entries with one
   code, path and Address are refused `E-IGNORE-DUPLICATE`, and a branch whose list holds a defect is refused
   with it;
+- a file added with an unknown Citation and its entry in one commit exits 1 under `check --tree staged` and under the
+  commit hook. With no entry, and the directive `tessr:ignore <reason>` on the line, the same commit exits 0 under both,
+  and `check --tree staged` counts the directive;
 - no flag, environment variable or hook option makes `check` exit 0 on a finding no entry ignores.
 A staged tree equal to the default branch's commit (`0 paths differ`) is no list-only change: its stamp's configuration
 line carries no `; ignore list:` clause, and `--json`'s `ignore_list` is `"intersection"`.
@@ -2312,7 +2449,7 @@ On a fixture whose default branch declares a registry `plan` (prefix `PLN`, entr
   is written. After `tessr ledger purge idle`, the same commit converges with one `record-prefix adr` action, and no
   `refs/tessera/floor/IDL` ref exists. The words `granted no number` are given exactly when the undeclared Ledger
   holds no commit beyond its first, no row and no `refs/tessera/reset/<key>/*` ref, the facts held in refs by which
-  `tessr ledger purge` leaves no floor; any other undeclared Ledger's message reads `the withdrawn registry <key>, whose
+  `tessr ledger purge` leaves no floor; any other undeclared Ledger's message reads `the registry <key>, no longer declared, whose
   ledger refs/tessera/alloc/<key> granted its ids`;
 - **One prefix, one owner.** A Ledger owns a prefix when a commit of its first-parent chain first records a number,
   minted or adopted, while that prefix is the last line of its `prefixes` file (for a number recorded before the
@@ -2346,8 +2483,8 @@ On a fixture whose default branch declares a registry `plan` (prefix `PLN`, entr
     `E-RESOLVE-ADDRESS` message shares, its `next:` `tessr resolve ADN-1 if it means that of
     registry adr; or tessr resolve IDX-1 if it means that of registry idle`, each verb naming itself;
   - with `idle` withdrawn instead of declared, each `IDL-<n>` token's `next:` names the rewrite `ADN-<n>` and
-    `write it as code if it means IDL-<n> of the withdrawn registry idle`, and `resolve`'s names `none if it means
-    IDL-<n> of the withdrawn registry idle`.
+    `write it as code if it means IDL-<n> of registry idle, no longer declared`, and `resolve`'s names `none if it means
+    IDL-<n> of registry idle, no longer declared`.
   No message of these clauses names `tessr ledger purge`.
 - **check and convergence agree.** For every configuration of the two clauses above, `check --tree staged` refuses
   `E-CONVERGE-PREFIX` at a key, with a message, exactly when `tessr setup converge` refuses it at that key, with that
@@ -4663,14 +4800,14 @@ that holds the lock still serves the clone.
 
 A request whose answer is lost after it was sent is sent again only if it is a read. A mint whose answer is cut off
 after its status `200` is sent once: the client fails `E-ENGINE-LOST`, exit 2, its `found` naming status 200 and its
-`next` naming `tessr status <registry>` and `git status`, and the Registry's Ledger grants one number to it, not two. A
-read whose answer is cut off is sent again within the start deadline and answered, and a request whose connection is
-refused, or whose answer says the engine is stopping, is sent again whatever it is. No endpoint the engine runs on its
+`next` naming `tessr system fetch`, `tessr status <registry>` and `git status`, and the Registry's Ledger grants one
+number to it, not two. A read whose answer is cut off is sent again within the start deadline and answered, and a
+request whose connection is refused, or whose answer says the engine is stopping, is sent again whatever it is. No endpoint the engine runs on its
 serial queue, nor the door switch, is declared a read, and an endpoint the declaration does not name is not sent
 again. On `adopt`, `migrate`, `move`, `renumber`, `readdress`, `confirm`, `fix`, `reset`, `purge`, `restore`,
 `clear`, `detect`, `declare`, `horizon`, `mint`, `retire` and `fetch`, a body without `plan`, or whose `plan` is
 neither `true` nor `false`, or whose `staged_if_policy` is present, not `null`, and neither `true` nor `false`, is
-refused `E-CLI-USAGE` located at the field, `plan` or `staged_if_policy`, its `found` the JSON type sent or `missing`,
+refused `E-CLI-USAGE` located at the field, `plan` or `staged_if_policy`, its `found` the JSON type sent or `missing` (that place and that `found` decided, not built),
 as is a body of `converge` with no `plan` or a `plan` of another value;
 on every endpoint, sent without a door header, a body that is not a JSON object (`[]`, `1`, `null`, bytes that are not UTF-8, text that is not JSON, JSON
 nested 100 000 levels deep, or a JSON integer of 5 000 digits) is refused
@@ -4686,9 +4823,9 @@ period passes while it is open exits.
 A client waits at most the answer bound its engine names in `engine.json`, `answer_seconds`, twice the sum of the
 engine's mint retry budget and 15 s, for each byte of an answer, the first included. An engine that accepts a
 connection and never answers fails a mint once that bound has passed, and within it plus a stated margin, with
-`E-ENGINE-LOST`, exit 2, its `found` naming the seconds waited and its `next` naming `tessr system engine stop` before `tessr
-status <registry>` and `git status`; the mint is not sent again, and a read meeting the same engine fails the same way,
-not sent again. While an engine serves a mint that waits out its whole retry budget, a client of another build that
+`E-ENGINE-LOST`, exit 2, its `found` naming the seconds waited and its `next` naming `tessr system engine stop` before
+`tessr system fetch`, `tessr status <registry>` and `git status`; the mint is not sent again, and a read
+meeting the same engine fails the same way, not sent again. While an engine serves a mint that waits out its whole retry budget, a client of another build that
 replaces it reports neither `E-ENGINE-VERSION` nor `E-ENGINE-UNREACHABLE`: the Ledger grants that mint one number, and
 the client's own request is answered by an engine of its build. A connection reset, aborted or broken under a request
 is a lost answer as AC-237 states, never an unhandled error, and so is an answer that ends before its
@@ -6779,7 +6916,7 @@ docs/decisions`, `tessr registry migrate adr`, `tessr adopt <path>`, `tessr mint
 - `-h` of every command and subcommand names no `--apply` and no `--digest`, except `tessr ledger reset -h`, `tessr
   ledger purge -h`, `tessr ledger restore -h` and `tessr setup clear -h`, the only ones that name `--confirm` and
   `--digest`, and `tessr sync -h`, which names `--digest` and no `--confirm` (AC-454);
-- `tessr ledger reset adr` with standard input a pipe is refused `E-RESET-CONFIRM`, `found no name`, writing nothing;
+- `tessr ledger reset adr` with standard input a pipe is refused `E-RESET-CONFIRM`, `found no key`, writing nothing;
   `tessr ledger reset adr --plan` prints the plan and its digest; `tessr ledger reset adr --confirm adr --digest
   <that digest>` applies it; `tessr ledger purge` does the same with `E-PURGE-CONFIRM`;
 - `tessr registry migrate adr` with a document of `adr` modified and unstaged, and again with it staged, is refused
@@ -6911,11 +7048,11 @@ commit:
 - with a shape held on a branch (an edit that loosens it), `notice[shape]` lists the same entries whatever the
   commit changes;
 - a staged commit that only adds a required field to `adr`'s shape, the tightening read from the tree: `check --tree
-  staged --changed` exits 1 with the shape findings of every Entry of `adr` that lacks the field, byte for byte the
-  full check's, and its stamp's `configuration:` line under `--verbose` ends `; tightened by the staged tree:
-  registries.adr.shape`;
+  staged --changed` exits 1 with the shape findings of that field at every Entry of `adr` that lacks it, byte for byte
+  the full check's, without the findings `HEAD` already gives, and its stamp's `configuration:` line under `--verbose`
+  ends `; tightened by the staged tree: registries.adr.shape`;
   the same holds for `check_links = false` removed and for a pattern removed from `citations.history`, each with the
-  full check's findings;
+  full check's findings that `HEAD` does not already give;
 - a staged commit adding `docs/adr/a:b.md`: `check --tree staged --changed` reports its `E-FORM-PORTABLE`, located at
   `docs/adr/a:b.md`, as the full check does;
 - over AC-74's scripted sequence of 30 edits, `check --changed`'s errors equal the full check's restricted, byte for
@@ -7188,7 +7325,7 @@ On a fresh clone of an initialised repository, its configuration and ledgers on 
 
 ## AC-304 — In remote mode the configuration names no default branch and every verb reads the remote's HEAD, and in Local mode it names one
 
-On a fixture cloned from a remote `origin` whose HEAD is `main`, its configuration at schema 11:
+On a fixture cloned from a remote `origin` whose HEAD is `main`, its configuration at the schema the build reads:
 - a working tree whose configuration adds `default_branch = "main"` under `[project]`: `tessr setup validate
   --worktree` exits 1 with one `E-CONFIG-SCHEMA` located at `project.default_branch`, its `next:` `remove
   project.default_branch from [project]: in remote mode the default branch is the branch refs/remotes/origin/HEAD
@@ -8318,24 +8455,44 @@ to a missing file:
   `technical_docs/adr/003-c.md` adopts nothing: the hook prints `withheld<TAB>technical_docs/adr/003-c.md<TAB>(the
   commit changes registries.adr.storage; adopt it once the change lands)`, and no Ledger ref moves;
 - with `technical_docs/adr/notes.md` also on the default branch, a name the template does not number, so that the
-  projection decides nothing and the Ledger is read as it stands, that commit, with or without the policy,
-  is refused `E-ENTRY-UNREGISTERED` at `technical_docs/adr/003-c.md`, its
-  `next:` `git restore --staged -- technical_docs/adr/003-c.md && git commit -m "Change the storage of adr" && git push
-  origin main && tessr adopt technical_docs/adr/003-c.md`, which, run as printed, passes the commit hook, lands the
-  redeclaration and adopts the file, no command of the route refused; in Local mode the same line holds no push; on
-  another branch in Local mode it reads `(merge or cherry-pick)`; `tessr check --tree <that commit>`, the commit made
-  with `--no-verify`, gives the same finding with `next: land the change to registries.adr.storage without
-  technical_docs/adr/003-c.md first, then adopt again: tessr adopt technical_docs/adr/003-c.md --plan`.
+  projection decides nothing and the Ledger is read as it stands, that commit, with or without the policy, is refused
+  `E-ENTRY-UNREGISTERED` at `001-a.md`, `002-b.md`, `003-c.md` and `notes.md`, by the full check and by the hook alike.
+  The `next:` of each is `commit the patterns "notes.md" added to registries.adr.storage.exclude alone and push it to
+  origin main, then commit this change and push it`; in Local mode `commit the patterns "notes.md" added to
+  registries.adr.storage.exclude alone, then this change`; on another branch `land the patterns "notes.md" added to
+  registries.adr.storage.exclude alone on main (merge or pull request), then this change`, and in Local mode `(merge or
+  cherry-pick)`. Followed on another branch, each of the two commits passes the hook, and the merge commit of each
+  passes `tessr check --tree HEAD` before it lands; the convergence then adopts `ADR-1` to `ADR-3`;
+- a storage change that the tree alone makes too wide. On a default branch that declares `dec` at `docs/dec`, whose
+  Ledger holds `DEC-1` at `docs/dec/a.md`, with `exclude = ["notes.md"]`, and that holds `docs/dec/notes.md` and
+  `docs/other/guide.md`, a commit on another branch that sets `path = "docs"` is refused `E-ENTRY-UNREGISTERED` at the
+  two files, by the full check and by the hook alike, each with the `next:` `land the patterns "dec/notes.md",
+  "other/guide.md" added to registries.dec.storage.exclude alone on main (merge or pull request), then this change`;
+  `tessr check --tree <that commit>`, made with `--no-verify`, gives the same findings and
+  the same `next:`. Followed, both commits pass the hook, and both merge commits pass `tessr check --tree HEAD` before
+  they land, `DEC-1` bound throughout. A new `docs/dec/new.md` staged in the same change is refused with the same
+  `next:`, and, once the patterns have landed, with the route that unstages it. A pattern later removed, landed alone,
+  passes the hook, and `tessr adopt` then numbers its file;
+- the same change, on a default branch that also holds `docs/a.md`, which the new path gives the place of `DEC-1`, is
+  refused `E-ENTRY-UNREGISTERED` at `docs/dec/a.md` too, and the `next:` of each finding is `land the rename of
+  docs/dec/a.md, whose place docs/a.md takes, alone on main (merge or pull request), run tessr sync, then make this
+  change again`. It fails if a `next:` names `dec/a.md` as a pattern. Followed to the end, each commit passes the hook,
+  and `tessr resolve DEC-1` answers the renamed file;
+- a File registry `rules`, whose storage changes from `docs/rules.md` to `docs/more.md`, which holds its rows and one
+  more, `RL-2`, is refused at that row, its `next:` on another branch `land this change without the row RL-2 of
+  docs/more.md on main (merge or pull request), then write it back and adopt it: tessr adopt docs/more.md#RL-2 --plan`,
+  which, followed, passes the hook at each commit.
 - (amended on 2026-12-08, to sign) the route unstages only what the staged tree brings. In Local mode, on `main`, with
   `dec` declared at `docs/dec` and converged, `docs/dec/DEC-1.md` its Entry and `docs/dec/notes.md` committed on
   `main` and unregistered, and only `exclude = ["draft.md"]` added to `registries.dec.storage` and staged, `tessr
   check --tree staged` refuses `E-ENTRY-UNREGISTERED` at `docs/dec/notes.md` with `next: git commit -m "Change the
-  storage of dec" && tessr adopt docs/dec/notes.md --plan`, which, run as printed, passes the commit hook and plans
-  the adoption; with a remote, `git push origin main` comes before the adoption. With `docs/dec/notes.md` also edited
+  storage of dec" && tessr adopt docs/dec/notes.md --plan`, which, run as printed, passes the commit hook, since `HEAD`
+  already gives that finding, and plans the adoption; with a remote, `git push origin main` comes before the adoption. With `docs/dec/notes.md` also edited
   and staged, the `next:` is `git restore --staged -- docs/dec/notes.md && git commit -m "Change the storage of dec"
   && tessr adopt docs/dec/notes.md --plan`, which unstages the edit, so that the commit hook does not judge that file.
   With `exclude = ["notes.md"]` instead, the `next:` is `git commit -m "Change the storage of dec"` and the message
-  says nothing of an adoption. With a new `docs/dec/draft2.md` staged beside the first change, both findings give `git
+  says nothing of an adoption. Run as printed, it passes the commit hook, though the message `HEAD` gives for that file
+  names one. With a new `docs/dec/draft2.md` staged beside the first change, both findings give `git
   restore --staged -- docs/dec/draft2.md && git commit -m "Change the storage of dec" && tessr adopt
   docs/dec/draft2.md docs/dec/notes.md --plan`. On a branch `topic` holding `docs/dec/new.md` from a commit made with
   `--no-verify`, the first change staged gives `docs/dec/new.md` and `docs/dec/notes.md` `next: git commit -m "Change
@@ -9528,7 +9685,7 @@ and `b.md` each citing `NOTE-9` once; commit 2, `citations.debt = ["a.md"]`; com
   `"judged": false`, `findings` null, `since_adoption` null and each file's `findings` null. No `status` in any of
   these prints a signed count or a count of findings it did not judge.
 
-## AC-392 — A debt entry naming a file that holds no debt is E-DEBT-STALE, judged on the full check and under --changed when either file changed, and a debt file moved whole keeps its debt
+## AC-392 — A debt entry naming a file that holds no debt is E-DEBT-STALE, on the full check and under --changed alike, and a debt file moved whole keeps its debt
 
 On a fixture whose default branch lists `citations.debt = ["a.md", "b.md"]`, `a.md` holding one `E-CITE-UNKNOWN` and
 `b.md` one `E-LINK-TARGET`, its link to an absent `target.md`:
@@ -9546,9 +9703,9 @@ On a fixture whose default branch lists `citations.debt = ["a.md", "b.md"]`, `a.
   the finding, an error;
 - `citations.history = ["b.md"]` added on the default branch makes the `b.md` entry stale with `found a file
   citations.history matches.`;
-- a commit that adds `target.md` alone passes the hook, and the full check of that tree reports `E-DEBT-STALE` for
-  `b.md`, located at the configuration, which `--changed` does not report since neither the configuration nor `b.md`
-  changed;
+- a commit that adds `target.md` alone is refused by the hook with the full check's `E-DEBT-STALE` for `b.md`, located
+  at the configuration, and passes once the entry `"b.md"` is removed in it; from a `HEAD` that holds `target.md` and
+  the stale entry, a commit that edits `target.md`, or `b.md`, passes the hook;
 - an ignore entry for `E-DEBT-STALE` is refused `E-IGNORE-CODE`;
 - an entry `"docs"`, a folder holding `docs/c.md` with one `E-CITE-UNKNOWN` and `docs/d.md` with none, is refused
   with `found a folder.` and `  next: replace "docs" in citations.debt in .tessera/registries.toml with the path of
@@ -9581,27 +9738,32 @@ On a fixture whose default branch lists `citations.debt = ["a.md", "b.md"]`, `a.
 ## AC-393 — A change to the outcome lists alone is judged with its own lists, and a declaration carries the outcomes of the findings it brings, never of findings already there
 
 On a fixture with a remote, the commit hook installed, whose default branch declares `notes` and holds `old.md`
-citing a never-allocated `NOTE-9`, so `tessr check --tree default` exits 1:
+citing a never-allocated `NOTE-9`, so `tessr check --tree default` exits 1. Each verdict below is that of the full
+check, `tessr check --tree staged`, but where the hook is named; the hook leaves out a finding that `HEAD` already
+gives in a file the commit does not change (AC-74):
 - a staged commit changing only `.tessera/registries.toml`, by `citations.debt = ["old.md"]`, passes the hook and
-  `tessr check --tree staged` exits 0 with its `debt:` line counting 1; the same commit that also edits any other file
-  is judged with the default branch's lists and exits 1 on `old.md`'s finding;
+  `tessr check --tree staged` exits 0 with its `debt:` line counting 1; the same change staged beside an edit of
+  `clean.md` is judged with the default branch's lists: `tessr check --tree staged` exits 1 on `old.md`'s finding, and
+  the hook passes the commit, since `HEAD` gives that finding too;
 - the same holds for a pattern added to `citations.history` or `citations.exclude` alone;
 - a staged commit adding only `"clean.md"`, a file holding no finding, to `citations.debt` is refused `E-DEBT-STALE`;
 - a staged commit that declares `specs` (prefix `SPEC`) over `docs/specs`, where `new.md` cites a never-allocated
   `SPEC-7` and `old.md` also cites `SPEC-8`, with `citations.debt = ["new.md", "old.md"]` added in the same commit, is
   not refused `E-CHECK-DECLARE`; `new.md`'s and `old.md`'s `SPEC` findings, `E-CITE-UNKNOWN`, decided by the
   declaration and never `E-CHECK-LEDGER`, are debt; `old.md`'s `NOTE-9` stays an
-  error, so the commit exits 1, and passes once `old.md`'s `NOTE-9` is accepted as debt by an earlier landed commit;
+  error, so the check exits 1, and passes once `old.md`'s `NOTE-9` is accepted as debt by an earlier landed commit;
 - a declaring commit that adds `"other.md"`, which holds only a `NOTE` finding, to `citations.debt` gets the `NOTE`
   finding as an error and no `E-DEBT-STALE`: the entry counts that finding once it lands (amended on 2026-11-30);
-- a staged commit adding `"old.md"` to `citations.debt` beside an edit of another file, and the same entry committed
-  alone on a branch one commit ahead of the default branch, are each refused for `old.md`'s finding alone, with no
-  `E-DEBT-STALE`;
-- the commit hook, refusing `"old.md"` added to `citations.debt` beside an edit of `clean.md`, prints before the
-  findings `tessr: notice[config]: this change edits citations.debt beside other files, so the default branch's lists
-  judge it until .tessera/registries.toml lands alone` and `  next: commit .tessera/registries.toml alone and push it
-  to origin main, then commit the other files and push it`, and `--json` carries it as `"outcome_held"`; followed,
-  each of its commits passes; an outcome-only change, and a mixed one that refuses nothing, print no such notice;
+- a staged change adding `"old.md"` to `citations.debt` beside an edit of `clean.md`, and the same entry staged alone on
+  a branch one commit ahead of the default branch, are each refused for `old.md`'s finding alone, with no
+  `E-DEBT-STALE`; the hook passes each commit and prints nothing;
+- `tessr check --tree staged`, refusing `"old.md"` added to `citations.debt` beside an edit of `clean.md`, prints before
+  the findings `tessr: notice[config]: this change edits citations.debt beside other files, so the default branch's
+  lists judge it until .tessera/registries.toml lands alone` and `  next: commit .tessera/registries.toml alone and push
+  it to origin main, then commit the other files and push it`, and `--json` carries it as `"outcome_held"`; followed,
+  each of its commits passes the hook; the hook prints the same two lines before the finding when it refuses the commit,
+  as where `"old.md"` is added beside an edit of `old.md` itself that keeps `NOTE-9`; an outcome-only change, and a
+  mixed one that refuses nothing, print no such notice;
 - a staged commit that relocates `notes` and adds a debt entry is refused `E-CHECK-RELOCATE`, its `next:` landing the
   change to `citations.debt` first.
 
@@ -10942,11 +11104,13 @@ epoch, was withdrawn and purged by mistake, in the clone that ran the purge:
   the purge, `tessr check --tree default` exits 0, the floor's ref is unchanged, and the next mint takes the
   counter plus one;
 - in a clone that does not hold the deleted commit, the `next:` lines do not name the command;
-- **a clear**: after a confirmed `tessr setup clear` of a repository with two ledgers, one of them the Global
-  registry's, its output prints, before its `next:`, one `git restore` and one `git push` without force that names
-  each deleted ref with the head its witness records. Run as printed before the clearing commit, they leave
-  `tessr status`, `tessr status <each registry>` and `tessr check --tree default` printing what they printed
-  before the clear, below their stamps, and the next mint takes the counter plus one.
+- **a clear**: in a repository with two ledgers, one of them the Global registry's, each confirmed run of `tessr setup
+  clear` prints its own way back, as AC-462 gives it. The first run, which deletes no ref, prints the restore of the
+  tree and of the hooks. The second prints one `git push` without force that names each deleted ref with the head its
+  witness records, then the revert of the clearing commit and its push. The first way back, run as printed before the
+  clearing commit, leaves `tessr status`, `tessr status <each registry>` and `tessr check --tree default` printing what
+  they printed before the clear, below their stamps. The second, run as printed, puts each deleted ref back at its
+  head, and the next mint takes the counter plus one.
 
 ## AC-451 — A High-water file that does not read is refused by name and rebuilt from the clone's view by one command
 

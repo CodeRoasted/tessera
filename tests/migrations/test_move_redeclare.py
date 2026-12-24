@@ -205,34 +205,29 @@ def test_ac345_adopt_waits_for_the_configuration_in_flight(world):
 
 
 NEW_DOCUMENT = "technical_docs/adr/003-c.md"
-IN_FLIGHT_ROUTE = ("git restore --staged -- technical_docs/adr/003-c.md && git commit -m \"Change the storage of adr\" && "
-                   "git push origin main && tessr adopt technical_docs/adr/003-c.md --plan")
-"""The `next:` of the new document's `E-ENTRY-UNREGISTERED` while the redeclaration of `adr` is staged with it (AC-345,
-ADR-8.2): the change lands without the file, then the file's adoption is planned, the plan ending on its apply
-(ADR-26.2.24.7)."""
-APPLY = f"tessr adopt {NEW_DOCUMENT}"
-"""The `next:` the route's adoption plan ends on."""
-
-
-def applied(world, clone: Path, env: dict[str, str], route) -> str:
-    """The route's output ends on the plan's apply line; that line, run as printed, adopts the document: its output."""
-    assert route.stdout.splitlines()[-1] == f"next: {APPLY}", route.stdout
-    ran = run_bounded(["sh", "-c", APPLY], cwd=clone, env=env, capture_output=True, encoding="utf-8")
-    assert ran.returncode == 0, ran.stdout + ran.stderr
-    return ran.stdout
-
-
 UNDECIDED = {"technical_docs/adr/notes.md": "# Notes\n"}
 """A document the new template does not number, which the default branch holds: the projection of `adr`'s Ledger, which
-has granted no number, then decides nothing, so the Ledger is read as it stands and a new numbered document staged
-beside the redeclaration is refused with the route (ADR-8.2); without it the commit passes, and the first convergence
-after the landing adopts every document (tests/registries/test_converge_first_grant_numbering.py)."""
+has granted no number, then decides nothing, so the Ledger is read as it stands and every document of the redeclared
+storage is refused, its `next:` the pattern that keeps this one out (ADR-8.2); without it the commit passes, and the
+first convergence after the landing adopts every document (tests/registries/test_converge_first_grant_numbering.py)."""
+KEPT_OUT = 'the patterns "notes.md" added to registries.adr.storage.exclude alone'
+"""What the `next:` lands first, whatever the mode and the branch."""
+UNNUMBERED = ["technical_docs/adr/001-a.md", "technical_docs/adr/002-b.md", NEW_DOCUMENT, *UNDECIDED]
 
 
 def hooked_check(world, clone: Path):
-    """`check` as the commit hook runs it: the staged tree, `--changed`, so the documents the default branch already
-    held under the old storage, which the commit does not touch, are out of its scope."""
+    """`check` as the commit hook runs it: the staged tree, `--changed`."""
     return world.tessr(clone, "check", "--tree", "staged", "--changed", "--json")
+
+
+def assert_kept_out(world, clone: Path, next_: str, *more: str) -> None:
+    """The staged change is refused at each document of the new storage, `more` among them, by the full check and by the
+    hook's alike, each finding's `next:` being `next_`."""
+    full = world.tessr(clone, "check", "--tree", "staged", "--json").json()["errors"]
+    assert [(error["code"], error["location"], error["next"]) for error in full] == [
+        ("E-ENTRY-UNREGISTERED", path, next_) for path in sorted([*UNNUMBERED, *more])], full
+    changed = hooked_check(world, clone).json()["errors"]
+    assert changed == full, f"--changed drops what the change causes:\n--changed: {changed}\nfull: {full}"
 
 
 def staged_with_a_new_document(world, clone: Path, policy: bool) -> None:
@@ -250,28 +245,42 @@ def staged_with_a_new_document(world, clone: Path, policy: bool) -> None:
 
 @pytest.mark.parametrize("policy", [False, True], ids=["policy-absent", "adopt-on-commit"])
 def test_ac345_a_new_document_beside_the_redeclaration_names_the_order_that_passes(world, tmp_path, policy):
-    """That commit is refused `E-ENTRY-UNREGISTERED` at the new document, its `next:` the route that lands the
-    redeclaration without it and then adopts it; run as printed, through the commit hook, every command of it passes,
-    the redeclaration lands on the remote and the document is adopted."""
+    """That commit is refused `E-ENTRY-UNREGISTERED` at each document, its `next:` the pattern that keeps the unnumbered
+    one out, landed alone, then the change; followed, each commit passes the hook, and the convergence adopts the three
+    numbered documents."""
     remote, clone = remote_fixture(world, UNDECIDED)
     staged_with_a_new_document(world, clone, policy)
     env = {**world.env, **shim(tmp_path)}
     assert world.tessr(clone, "setup", "hooks").code == 0
-    refused = run_bounded(["git", "commit", "-m", "Move adr with a new document"], cwd=clone, env=env,
-                          capture_output=True, encoding="utf-8")
-    assert refused.returncode == 1, refused.stdout + refused.stderr
-    findings = hooked_check(world, clone).json()["errors"]
-    assert [(error["code"], error["location"], error["next"]) for error in findings] == [
-        ("E-ENTRY-UNREGISTERED", NEW_DOCUMENT, IN_FLIGHT_ROUTE)], findings
-    assert f"  next: {IN_FLIGHT_ROUTE}\n" in refused.stdout + refused.stderr, refused.stdout + refused.stderr
 
-    route = run_bounded(["sh", "-c", IN_FLIGHT_ROUTE], cwd=clone, env=env, capture_output=True, encoding="utf-8")
-    assert route.returncode == 0, route.stdout + route.stderr
-    assert world.git(clone, "rev-parse", "HEAD") == world.git(remote, "rev-parse", "main"), "the redeclaration landed"
-    landed = tomllib.loads(world.git(remote, "show", "main:.tessera/registries.toml"))["registries"]["adr"]
-    assert landed["storage"]["path"] == "technical_docs/adr", landed
-    adopted = applied(world, clone, env, route)
-    assert "adopted ADR-" in adopted and NEW_DOCUMENT in adopted, adopted
+    def commit(message: str):
+        return run_bounded(["git", "commit", "-m", message], cwd=clone, env=env, capture_output=True, encoding="utf-8")
+
+    def passes(message: str) -> None:
+        done = commit(message)
+        assert done.returncode == 0, f"{message}:\n{done.stdout}{done.stderr}"
+        world.git(clone, "push", "-q", "origin", "main")
+
+    next_ = f"commit {KEPT_OUT} and push it to origin main, then commit this change and push it"
+    assert_kept_out(world, clone, next_)
+    refused = commit("Move adr with a new document")
+    printed = refused.stdout + refused.stderr
+    assert refused.returncode == 1 and printed.count(f"  next: {next_}\n") == len(UNNUMBERED), printed
+
+    path = clone / ".tessera/registries.toml"
+    change = path.read_text("utf-8")
+    world.git(clone, "reset", "-q")
+    (clone / NEW_DOCUMENT).unlink()
+    world.git(clone, "checkout", "-q", "--", ".")
+    write_lf(path, path.read_text("utf-8").replace('path = "docs/adr"\n', 'path = "docs/adr"\nexclude = ["notes.md"]\n'))
+    world.git(clone, "add", "-A")
+    passes("Keep the notes out")
+    write_lf(path, change.replace('exclude = ["README.md"]', 'exclude = ["README.md", "notes.md"]'))
+    write_lf(clone / NEW_DOCUMENT, "# C\n\nText.\n")
+    world.git(clone, "add", "-A")
+    passes("Move adr with a new document")
+    converged = world.tessr(clone, "setup", "converge")
+    assert converged.code == 0, converged.out + converged.err
     resolved = world.tessr(clone, "resolve", "ADR-3", "--json")
     assert resolved.code == 0 and resolved.json()["path"] == NEW_DOCUMENT, resolved.out + resolved.err
 
@@ -301,69 +310,53 @@ def test_a_document_an_exclude_in_flight_leaves_out_is_landed_out_and_never_adop
     assert (staged.code, staged.json()["errors"]) == (0, []), staged.out
 
 
-def test_ac345_in_local_mode_the_route_holds_no_push(world, tmp_path):
-    repo = local_repo_with(world, {**ADR_FILES, **UNDECIDED}, ADR_REGISTRIES, "local")
+def local_fixture(world, name: str) -> Path:
+    repo = local_repo_with(world, {**ADR_FILES, **UNDECIDED}, ADR_REGISTRIES, name)
     (repo / "docs/adr").mkdir(parents=True, exist_ok=True)
+    return repo
+
+
+def test_ac345_in_local_mode_the_route_holds_no_push(world):
+    repo = local_fixture(world, "local")
     staged_with_a_new_document(world, repo, False)
-    route = IN_FLIGHT_ROUTE.replace("git push origin main && ", "")
-    findings = hooked_check(world, repo).json()["errors"]
-    assert [(error["location"], error["next"]) for error in findings] == [(NEW_DOCUMENT, route)], findings
-    env = {**world.env, **shim(tmp_path)}
-    assert world.tessr(repo, "setup", "hooks").code == 0
-    ran = run_bounded(["sh", "-c", route], cwd=repo, env=env, capture_output=True, encoding="utf-8")
-    assert ran.returncode == 0, ran.stdout + ran.stderr
-    applied(world, repo, env, ran)
-    assert world.tessr(repo, "resolve", "ADR-3", "--json").json()["path"] == NEW_DOCUMENT
+    assert_kept_out(world, repo, f"commit {KEPT_OUT}, then this change")
 
 
-def test_ac345_on_another_branch_the_route_lands_the_commit_on_the_default_branch(world):
+def test_ac345_on_another_branch_the_route_lands_the_patterns_on_the_default_branch(world):
     remote, clone = remote_fixture(world, UNDECIDED)
     world.git(clone, "checkout", "-q", "-b", "topic")
     staged_with_a_new_document(world, clone, False)
-    findings = hooked_check(world, clone).json()["errors"]
-    assert [(error["location"], error["next"]) for error in findings] == [(NEW_DOCUMENT, (
-        "git restore --staged -- technical_docs/adr/003-c.md && git commit -m \"Change the storage of adr\"; then land "
-        "that commit on main (merge or pull request), and adopt again: tessr adopt technical_docs/adr/003-c.md --plan"))], findings
+    assert_kept_out(world, clone, f"land {KEPT_OUT} on main (merge or pull request), then this change")
 
 
-def test_ac345_a_commit_names_the_landing_without_the_document_first(world):
-    """The same commit, made with `--no-verify`, judged as CI judges a commit: nothing to unstage, so its `next:` lands
-    the storage change without the document first, then adopts it."""
+def test_ac345_a_commit_names_the_patterns_as_the_staged_tree_does(world):
+    """The same commit, made with `--no-verify`, judged as CI judges a commit: its first parent stands for `HEAD`."""
     remote, clone = remote_fixture(world, UNDECIDED)
+    world.git(clone, "checkout", "-q", "-b", "topic")
     staged_with_a_new_document(world, clone, False)
     world.git(clone, "commit", "-q", "--no-verify", "-m", "Move adr with a new document")
     commit = world.git(clone, "rev-parse", "HEAD")
     findings = world.tessr(clone, "check", "--tree", commit, "--json").json()["errors"]
-    assert [(error["code"], error["next"]) for error in findings if error["location"] == NEW_DOCUMENT] == [
-        ("E-ENTRY-UNREGISTERED", "land the change to registries.adr.storage without technical_docs/adr/003-c.md first, "
-                                 "then adopt again: tessr adopt technical_docs/adr/003-c.md --plan")], findings
-    held = [error["next"] for error in findings if error["location"] == "technical_docs/adr/001-a.md"]
-    assert held and "land the change" not in held[0], \
-        f"a document the default branch already holds cannot be left out of the change: {findings}"
+    assert [(error["code"], error["location"], error["next"]) for error in findings] == [
+        ("E-ENTRY-UNREGISTERED", path, f"land {KEPT_OUT} on main (merge or pull request), then this change")
+        for path in UNNUMBERED], findings
 
 
 def test_ac345_in_local_mode_on_another_branch_the_route_merges_or_cherry_picks(world):
-    repo = local_repo_with(world, {**ADR_FILES, **UNDECIDED}, ADR_REGISTRIES, "local-branch")
-    (repo / "docs/adr").mkdir(parents=True, exist_ok=True)
+    repo = local_fixture(world, "local-branch")
     world.git(repo, "checkout", "-q", "-b", "topic")
     staged_with_a_new_document(world, repo, False)
-    findings = hooked_check(world, repo).json()["errors"]
-    assert [(error["location"], error["next"]) for error in findings] == [(NEW_DOCUMENT, (
-        "git restore --staged -- technical_docs/adr/003-c.md && git commit -m \"Change the storage of adr\"; then land "
-        "that commit on main (merge or cherry-pick), and adopt again: tessr adopt technical_docs/adr/003-c.md --plan"))], findings
+    assert_kept_out(world, repo, f"land {KEPT_OUT} on main (merge or cherry-pick), then this change")
 
 
-def test_ac345_several_new_documents_go_into_one_restore_and_one_adoption(world):
+def test_ac345_several_new_documents_share_the_one_next(world):
     remote, clone = remote_fixture(world, UNDECIDED)
     staged_with_a_new_document(world, clone, False)
-    write_lf(clone / "technical_docs/adr/004-d.md", "# D\n\nText.\n")
+    fourth = "technical_docs/adr/004-d.md"
+    write_lf(clone / fourth, "# D\n\nText.\n")
     world.git(clone, "add", "-A")
-    findings = hooked_check(world, clone).json()["errors"]
-    route = ("git restore --staged -- technical_docs/adr/003-c.md technical_docs/adr/004-d.md && git commit -m "
-             "\"Change the storage of adr\" && git push origin main && tessr adopt technical_docs/adr/003-c.md "
-             "technical_docs/adr/004-d.md --plan")
-    assert [(error["location"], error["next"]) for error in findings] == [
-        (NEW_DOCUMENT, route), ("technical_docs/adr/004-d.md", route)], findings
+    assert_kept_out(world, clone, f"commit {KEPT_OUT} and push it to origin main, then commit this change and push it",
+                    fourth)
 
 
 def test_ac345_a_redeclaration_with_an_exclusion_is_named_a_redeclaration(world):

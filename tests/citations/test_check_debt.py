@@ -177,9 +177,11 @@ def test_ac390_check_counts_debt_apart_and_lists_it_under_debt(world):
     assert not any(line.startswith("debt:") for line in changed.out.splitlines()), changed.out
     unchanged = world.tessr(clone, "check", "--changed", "--debt")
     assert "debt[" not in unchanged.err, unchanged.err
+    assert world.tessr(clone, "check", "--changed", "--json").json()["debt"] == [], "debt.md is unchanged"
     write_lf(clone / "debt.md", LINE + "More.\n")
     touched = world.tessr(clone, "check", "--changed", "--debt")
     assert touched.err.count("tessr: debt[") == 2, touched.err
+    assert len(world.tessr(clone, "check", "--changed", "--json").json()["debt"]) == 2, "debt.md is changed"
     assert not any(line.startswith("debt:") for line in touched.out.splitlines()), touched.out
 
 

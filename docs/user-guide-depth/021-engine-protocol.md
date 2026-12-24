@@ -264,8 +264,10 @@ A connection that failed to open (`ECONNREFUSED`, `WSAECONNREFUSED`, or any othe
 | Cut off at the bound | `status 200, then no next byte within 90 seconds` |
 | No go-ahead within the bound | `no go-ahead within 90 seconds; the body was not sent` |
 
-Its `next` names the state to read before you send the request again. For a mint that is `tessr status <registry>`,
-which names every number granted, and `git status`, which shows the Entry the mint wrote.
+Its `next` names the state to read before you send the request again. For a mint that is `tessr system fetch`, then
+`tessr status <registry>`, which names every number granted, and `git status`, which shows the Entry the mint wrote. The
+fetch comes first because `tessr status` reads the Ledger as last fetched. Another request that may have written a
+Ledger, such as an adoption or a retirement, names the fetch too, then `tessr status` and `git status`.
 
 At the answer bound, `next` names `tessr system engine stop` first. After it comes the state to read, for a side effect,
 or the command again, for a read. The stop comes first because a mint still being served is not yet in `tessr status
@@ -368,7 +370,7 @@ Sections 13 to 15 give each endpoint's request and answer.
 | `POST /v1/purge` | plan | | `tessr ledger purge` |
 | `POST /v1/restore` | plan | | `tessr ledger restore` |
 | `POST /v1/clear` | plan | | `tessr setup clear` |
-| `POST /v1/detect` | plan | | `tessr setup detect [<registry>…] [--plan]` |
+| `POST /v1/detect` | plan | | `tessr setup detect [<registry>…] [--shape] [--plan] [--verbose]` |
 | `POST /v1/declare` | plan | | `tessr setup declare <path> [--key <key>] [--prefix <PREFIX>] [--title <title>] [--plan] [--debt <folder>]… [--fix <folder>]… [--history <pattern>]… [--exclude <pattern>]…`, or `tessr setup declare <file> --global […] [--column <header>]` (UG-12.1) |
 | `POST /v1/horizon` | plan | | `tessr setup horizon` |
 | `POST /v1/mint` | plan | | `tessr mint <registry> <title> [--also <title>]… [--provisional] [--alias <name>]… [--in <file>] [--plan]` |
@@ -776,7 +778,7 @@ refs each part removes, the digest), or the applied clear (what it removed, `und
 
 ### 14.7. `POST /v1/detect` and `POST /v1/declare`
 
-`/v1/detect` takes `{"registries": [..], "plan": bool}`. It answers the declaration diff and the per-registry coverage
+`/v1/detect` takes `{"registries": [..], "plan": bool, "shape": bool}`, `shape` optional, as `--shape`. It answers the declaration diff and the per-registry coverage
 (UGD-2), shaped in section 20.
 
 `/v1/declare` takes `{"path", "key", "prefix", "title", "plan": bool, "debt", "fix", "history", "exclude", "answers"}`:

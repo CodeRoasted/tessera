@@ -23,6 +23,7 @@ import os
 import re
 import signal
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -36,6 +37,21 @@ from tessr.doors import doorlog
 from tessr.doors.doorlog import ANSWERED, REFUSED, DoorLog
 
 POSIX_ONLY = pytest.mark.skipif(os.name == "nt", reason="no pseudo-terminal and no SIGINT to send on Windows")
+MODE_BITS = pytest.mark.skipif(os.name != "nt" and os.geteuid() == 0 and sys.platform != "linux",
+                               reason="root writes whatever the mode bits say, and only Linux lets it give that up")
+BOUND = ("-m", "tessr") if os.name == "nt" or os.geteuid() != 0 else ("-c", """import ctypes, os, sys
+PR_CAPBSET_DROP, CAP_DAC_OVERRIDE = 24, 1
+def held():
+    with open("/proc/self/status") as status:
+        effective = next(line.split()[1] for line in status if line.startswith("CapEff:"))
+    return int(effective, 16) >> CAP_DAC_OVERRIDE & 1
+if ctypes.CDLL(None, use_errno=True).prctl(PR_CAPBSET_DROP, CAP_DAC_OVERRIDE, 0, 0, 0) != 0 and held():
+    sys.exit(f"CAP_DAC_OVERRIDE not dropped: {os.strerror(ctypes.get_errno())}")
+os.execv(sys.executable, [sys.executable, "-m", "tessr", *sys.argv[1:]])
+""")
+"""The interpreter's arguments that launch a door the mode bits bind. Root writes in a read-only directory by the
+capability `CAP_DAC_OVERRIDE` alone: under root, the process gives it up, then becomes the door, its pid kept. A root that may not give it up and does not
+hold it, as in a container that drops every capability, is bound already."""
 DOORS = ("lsp", "mcp")
 LAUNCH = {"lsp": ("system", "lsp"), "mcp": ("system", "mcp", "--client", CLIENT)}
 """Each door as an editor or an agent's host launches it."""
@@ -327,11 +343,12 @@ def kinds(read: list[tuple[int, str]], judged: tuple[str, ...] = ()) -> list[str
             if not (slow(event) and not event.startswith(tuple(f"request {method}" for method in judged)))]
 
 
-def probe_session(world: World, repo: Path, door: str, name: str = "probe") -> tuple[int, bytes, bytes, int]:
+def probe_session(world: World, repo: Path, door: str, name: str = "probe",
+                  launcher: tuple[str, ...] = ("-m", "tessr")) -> tuple[int, bytes, bytes, int]:
     """The session a test client sends (AC-271): for `lsp`, `initialize` with `clientInfo` named `name` and one
     workspace folder, `repo`, then `shutdown` and `exit`; for `mcp`, `initialize` with that `clientInfo`, then the end
     of input. Its exit status, standard output, standard error and pid."""
-    with Door(world, repo, door) as served:
+    with Door(world, repo, door, launcher=launcher) as served:
         answered = served.initialize(repo, name)
         assert "result" in answered, answered
         code, out, err = served.end()
@@ -401,6 +418,7 @@ def test_ac271_a_piped_session_logs_its_start_client_folder_and_exit(world, clon
 
 
 @POSIX_ONLY
+@MODE_BITS
 @pytest.mark.parametrize("door", DOORS)
 def test_ac271_standard_output_is_the_same_bytes_with_the_logs_directory_unwritable(world, clone, door):
     """The same session twice in one clone: first with `<git dir>/tessera/` made unwritable and no log in it, so no log
@@ -408,13 +426,12 @@ def test_ac271_standard_output_is_the_same_bytes_with_the_logs_directory_unwrita
     so once on standard error, naming the log, and serves with exit 0. The engine, whose runtime is that directory
     too, is started before it is made unwritable, so that the `mcp` door's admission is answered in both sessions.
     POSIX: a directory's mode bits are what make it unwritable."""
-    assert os.geteuid() != 0, "root writes in any directory: this test needs an account the mode bits bind"
     runtime = log_of(world, clone, door).parent
     assert world.tessr(clone, "status").code == 0, "the engine, started while its runtime directory is writable"
     assert not log_of(world, clone, door).exists()
     runtime.chmod(0o555)
     try:
-        refused = probe_session(world, clone, door)
+        refused = probe_session(world, clone, door, launcher=BOUND)
     finally:
         runtime.chmod(0o755)
     assert not log_of(world, clone, door).exists(), "a log was written in an unwritable directory"
@@ -529,14 +546,14 @@ def test_ac271_a_refused_lsp_request_at_a_documents_first_character_is_logged_at
 
 
 @POSIX_ONLY
+@MODE_BITS
 @pytest.mark.parametrize("door", DOORS)
 def test_ac271_a_log_that_fails_mid_session_is_told_once_and_written_no_more(world, clone, door):
     """The log made read-only once the session serves: the next line it would take is told on standard error, once,
     ending `, from now on`, and only once that is told is the log made writable again; the door serves the rest of
     the session, and the log gains no line, its exit line included. POSIX: a file's mode bits are what make it unwritable."""
-    assert os.geteuid() != 0, "root writes any file: this test needs an account the mode bits bind"
     log = log_of(world, clone, door)
-    with Door(world, clone, door) as served:
+    with Door(world, clone, door, launcher=BOUND) as served:
         served.initialize(clone)
         served.reply(served.refused_request(clone))
         before = within(lambda: logged(log, b": request "), "the refusal before the failure, logged")

@@ -213,6 +213,32 @@ def test_a_side_effect_whose_answer_is_cut_is_not_sent_again(world, key):
     assert error.diagnostics[0].location == path, error.to_json()
 
 
+LEDGER_WRITERS = frozenset({
+    "/v1/mint", "/v1/adopt", "/v1/retire", "/v1/relink", "/v1/restore", "/v1/sync", "/v1/draft/stop", "/v1/init",
+    "/v1/converge", "/v1/reset", "/v1/purge"})
+"""The side effects that may write a Ledger on the remote while the repository keeps its configuration: those that grant,
+end, bind or return a number, those that record what a branch drafted, those that start a Ledger, and the two red buttons
+that rewrite one or delete it. `setup clear` is none of them: it deletes the Ledgers of a repository whose
+configuration is gone, where `tessr system fetch` refuses `E-CONFIG-SOURCE`."""
+
+
+@pytest.mark.parametrize("key", [key for key in SIDE_EFFECTS if json.loads(key[2]) != BODIES[2]], ids=_case)
+def test_a_lost_side_effect_names_the_fetch_before_the_status_only_where_it_may_have_written_a_ledger(world, key):
+    """`tessr status` reads each Ledger as last fetched, so what a lost request wrote there shows after a fetch alone; a
+    request that writes none sends nobody to the network."""
+    method, path, body = key
+    repo = world.repo("repo")
+    engine = Scripted(repo, build_digest(), [CUT, WHOLE])
+    try:
+        said = _lost(engine, Client(repo), method, path, _body(method, body)).diagnostics[0].next
+    finally:
+        engine.stop()
+    commands = [command.strip() for command in said.rpartition(": ")[2].split(" && ")]
+    status = 'tessr status ""' if path == "/v1/mint" else "tessr status"
+    fetch = ["tessr system fetch"] if path in LEDGER_WRITERS else []
+    assert commands == [*fetch, status, "git status"], said
+
+
 @pytest.mark.parametrize("key", READS, ids=_case)
 def test_a_read_whose_answer_is_cut_is_sent_again_and_answered(world, key):
     method, path, body = key

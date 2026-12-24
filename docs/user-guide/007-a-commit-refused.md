@@ -2,7 +2,8 @@
 
 `tessr check` tells you what is broken in a tree of your repository: a file with no number, a Citation that leads
 nowhere, a section a Citation no longer names, a link to a missing file. It reads and never writes. The commit hook
-runs it on every commit and every merge, on exactly what the commit records.
+runs it on every commit and every merge, on exactly what the commit records. When a merge with no conflict breaks the
+Citation of a section, git makes the merge, then the hook prints the finding and how to undo the merge.
 
 In depth: UGD-7 (the arms and verdicts of `check`, every line it prints and the stamp, the hook and ignored findings).
 
@@ -90,8 +91,9 @@ judgement stays yours.
 
 From the narrowest way to the widest:
 
-1. In markdown, write the id as code, between backticks. An id in code is an example. In any other file, take its
-   line out with a directive, `tessr:ignore <reason>`, in a comment on that line (UG-8.7).
+1. In markdown, write the id as code, between backticks. An id in code is an example. Or take its line out with a
+   directive that says why, `tessr:ignore <reason>`, in a comment on that line, in any file (UG-8.7). Both work in the
+   commit that writes the line.
 2. Name that one finding in the ignore list, `.tessera/ignore.toml`, with a reason, when your Default branch already
    holds the finding. The item applies once that branch holds it too:
 
@@ -100,8 +102,8 @@ From the narrowest way to the widest:
    mkdir -p docs/history
    printf '# 2019 notes\n\nThe old project tracked this as DEC-41.\n' > docs/history/2019-notes.md
    printf 'schema = 1\n\n[[ignore]]\ncode = "E-CITE-UNKNOWN"\npath = "docs/history/2019-notes.md"\naddress = "DEC-41"\ncount = 1\nreason = "A quotation of a former project'"'"'s numbering, kept verbatim."\n' > .tessera/ignore.toml
+   git add docs/history && git commit -q --no-verify -m "2019 notes" && git push -q origin main
    git add .tessera/ignore.toml && git commit -q -m "Ignore a quoted id" && git push -q origin main
-   git add docs/history && git commit -q -m "2019 notes" && git push -q origin main
    -->
    <!-- replay: shows cat .tessera/ignore.toml -->
 
@@ -172,8 +174,16 @@ tessr: notice[hook]: this clone has no pre-commit hook: its commits are not chec
 When a hook manager such as husky or lefthook owns your pre-commit hook, `tessr setup hooks` leaves it alone and names
 the one line to add to it.
 
-The hook judges only what your commit can affect. Findings in files you did not touch mean your
-change altered a section those files cite, or a merge brought a move or a number your clone has not fetched.
+The hook refuses what your commit breaks, in whatever file the finding is. A finding in a file you did not touch does
+not stop your commit when it was there before. When the hook names such a file, look for the cause here:
+
+- Your commit changed something the file depends on: a section it cites, a file it links to, a name it writes, the
+  configuration, a line of `.tessera/moves` or an item of the ignore list.
+- Your commit cleared a finding that an ignore item or a debt item accepted, or changed a list that held a stale item.
+  Remove the item.
+- Your commit removed an ignore item or a debt item whose finding still stands.
+- A merge brought a move or a number your clone has not fetched.
+- `check` could not judge everything. The `next:` line says what your clone lacks.
 
 To remove the hooks from a clone: `cd "$(git rev-parse --git-path hooks)" && rm pre-commit pre-merge-commit post-merge`. Your
 commits are then unchecked there, and CI still judges your pull requests (UG-11).

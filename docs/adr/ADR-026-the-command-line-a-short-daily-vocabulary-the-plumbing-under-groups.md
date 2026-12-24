@@ -2510,9 +2510,9 @@ section 2.25.8 settles each place below, for a repository adopted through debt's
   `llms.txt`; when that file holds an older finding, the commit hook refuses the commit of what Tessera itself wrote.
 - Section 2.24.5: a teammate who follows `next: tessr setup hooks` meets the hook, and every older finding in a file
   they touch.
-- ADR-8.2's way out for a refused configuration, and its judging of a move to a remote: a configuration change can
-  affect every finding, so `--changed` judges it as the full check does, and every older finding of the tree stops the
-  repair while older findings stop a commit. If they are made not to, the repair is the first commit to need it.
+- ADR-8.2's way out for a refused configuration: no check can judge a base whose configuration is refused, so nothing
+  is old there, and every older finding of the tree stops the repair, in the hook as in CI. Its judging of a move to a
+  remote is stopped by no older finding of a file the commit does not touch.
 - ADR-8.2's no-hidden-finding rule and ADR-22.2's unresolved items show findings, and spans, that were silent: more
   older findings on an adopted repository, never fewer.
 
@@ -3847,12 +3847,13 @@ Every answer has a written form (RUL-164.4).
 - **`tessr check --debt`** lists every debt finding of the run on standard error, after the findings and the unfinished
   notices and before the `notice[debt]` lines, each in the shape of a finding with `debt[<CODE>]` for `error[<CODE>]`,
   its `next:` below it, so the owner pays it down from the list; its `debt:` line then ends `not counted in the
-  verdict`. With `--changed`, it lists those the run judges. The help line reads `--debt  list each finding counted as
-  debt, which never blocks a commit`.
-- **`--json`** adds `"debt"`, every debt finding the run judges, each an item of `errors`' shape, in `check`'s order,
-  present whenever `citations.debt` lists a file, with or without `--debt`; and `"debt_grown"`, `{"base", "files"}`,
-  `base` the base commit's 40 hex digits and `files` one `{"path", "added", "before", "after"}` per notice line,
-  present whenever there is a base and `citations.debt` lists a file.
+  verdict`. With `--changed`, it lists those in the files the change holds, though the run reads every file that
+  `citations.debt` names (ADR-8.2). The help line reads `--debt  list each finding counted as debt, which never blocks a
+  commit`.
+- **`--json`** adds `"debt"`, every debt finding of the run, under `--changed` those in the files the change holds, each
+  an item of `errors`' shape, in `check`'s order, present whenever `citations.debt` lists a file, with or without
+  `--debt`; and `"debt_grown"`, `{"base", "files"}`, `base` the base commit's 40 hex digits and `files` one `{"path",
+  "added", "before", "after"}` per notice line, present whenever there is a base and `citations.debt` lists a file.
 - **History, renamed.** The `record:` line becomes `history: <n> citations in <m> files, <k> do not resolve (tessr check
   --json lists them)`; `--json`'s `records` becomes `history`, its items unchanged; `brief`'s `· record` becomes `·
   history`, and its JSON `"record"` field `"history"`. Two more outputs name the same thing, a Citation in a file
@@ -3925,8 +3926,8 @@ Every answer has a written form (RUL-164.4).
 
 - **`tessr fix` rewrites inside debt files** as anywhere, each finding with exactly one rewrite, and never inside
   history: the owner pays debt down with it. A rewrite it withholds onto a removed or retired Entry stays withheld in
-  a debt file too. It never writes the configuration, so a file it pays off is `E-DEBT-STALE` at the next full check,
-  whose `next:` removes the entry.
+  a debt file too. It never writes the configuration, so a file it pays off is `E-DEBT-STALE` at the next check,
+  the commit hook's included, whose `next:` removes the entry.
   - *Amended* (built on 2026-12-07; AC-392): **before the first landing, `fix` judges the tree by its
     own first configuration**, as `check --tree worktree` does (ADR-8.2), so a `next: tessr fix` printed before the
     landing does what it says. Its judgement stopped at C1, `E-CONFIG-SOURCE`, and a tree `check` passed got `fix:
