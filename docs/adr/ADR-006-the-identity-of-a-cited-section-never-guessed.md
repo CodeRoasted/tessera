@@ -73,10 +73,12 @@ stopped for editing a section nobody cites.
       in their order with the lines of that shape that O's own commits wrote. O's own commits are those the Judged
       tree's history does not hold. The file is found under its earlier name where git's blame would follow it.
     - The match holds only where the two are as many. A line whose bytes are those of its match is O's line. Any other
-      is the author's writing.
+      is the author's writing. So are all of them, and no notice is due, where O's own commits wrote none.
     - Where they are not as many, because a line alike was added, dropped or put in another file, the rule judges
       no line of that shape in that file. A sentence is mostly alone in its shape, so this reaches lists and tables of
       bare ids.
+    - W is the commit that blame names in O, as in the merge. Where the branch itself repaired lines alike before it was
+      rewritten, blame can give one the commit of its neighbour, and a wrong line then passes, in the merge too.
     - One line alike dropped and another added in the same work leave as many. The match can then be wrong, and `check`
       asks about a line just written.
   - **Lines alike that are not judged are said, where one of them can be wrong.** An Address that such lines hold in N,
@@ -123,7 +125,8 @@ stopped for editing a section nobody cites.
   - **No trace is kept.** O is not pushed, no ref names it, and no Ledger, Moves file or clone state records it. Git
     keeps it for as long as the clone's reflog does.
   - **The step has a name.** It is `your rebase of <O sha12>`, `your amend of`, `your squash of`, or `your rewrite of`
-    where `--was` was given by hand.
+    where `--was` was given by hand. The rewrite is made, so the finding says `moved`, on the staged tree and the
+    working tree too. A squash that is not committed `moves`.
   - **The author may have meant the new section.** N is a tree he saw, and a list position or a number is often
     written on purpose. No input says which he meant, so the `next:` is a named choice (ADR-26.2.24.7): the repair, or
     what keeps the line. After a rebase or an amend, nothing keeps it but leaving it. In a squash, this keeps it:
@@ -146,8 +149,9 @@ stopped for editing a section nobody cites.
   - **Each half of the choice takes every line it can.** `tessr fix` rewrites every line it has a rewrite for, and the
     commit keeps every line left. With one line moved, the choice names the two titles. With several, each half says how
     many lines it takes, and one notice follows the findings: `each choice above takes all of these lines: to repair
-    some and keep the others, first write the expected address in each line to repair, and stage it`. A line so written
-    is the author's, and the next check asks about the others alone.
+    some and keep the others, first write the expected address in each line to repair, and stage it`, or `and commit it`
+    for all but a squash not yet committed. A line so written is the author's, and the next check asks about the others
+    alone.
   - **A squash is refused, a rebase is told.** Git asks a hook before it commits a squash, and none before it moves a
     branch at the end of a rebase. The commit hook therefore refuses the squash, and the `post-rewrite` hook speaks once
     the rebase is made.
@@ -155,6 +159,9 @@ stopped for editing a section nobody cites.
     back, is his writing in N, so the rule gives no finding where the merge, which knows the line's own commit, refuses
     it (AC-243, case (c)). A line put in another file since O, alone and not with its whole file, is also read as his
     writing there, and no notice says so.
+  - **What a finding found can differ.** The rebase meets each commit of N alone, the merge all at once, so the `found`
+    of a finding can differ from the merge's. Its code and its expected value are the same, but
+    for a section edited, then renamed (below).
   - **What it does not reach.** `check` is told nothing in CI, so a branch that a host squashes or rebases, and a
     rewritten branch that is pushed, are read from N as it stands: the default branch can hold such a line, green.
     So are the lines of a cherry-pick, a revert, `git am`, `git filter-repo`, a `git reset --soft` followed by a commit,

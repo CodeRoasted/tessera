@@ -1269,7 +1269,8 @@ writes the bytes of the row `- DEC-1.2`. Two lines are alike when they differ on
 hold. In one file, the lines alike that the rewritten commits brought are matched in order with those that O's own
 commits wrote, and a line is O's when its bytes are its match's. When the two are not as many, because you added or
 dropped a line alike, no line of that shape is matched there, and each is read as your new writing. One dropped and one
-added leave as many: the question can then come for a line you have just written.
+added leave as many: the question can then come for a line you have just written. When your branch itself repaired lines
+alike before the rebase, blame can give one the meaning of its neighbour, and a wrong line can pass, as in the merge.
 
 Lines alike that are not matched are named by a `notice[rewrite]` when an Address they hold has another title, or none,
 in the Judged tree than in O. It gives the file, how many lines, and the `git diff` that shows the file and the

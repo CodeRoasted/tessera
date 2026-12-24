@@ -6437,11 +6437,11 @@ In a repository with no engine running, on whichever Python version runs the tes
   characters, two spaces and the description that subcommand's `-h` prints: `declare`, `detect`, `validate`,
   `converge`, `hooks`, `agents`, `horizon`, `clear`; `renumber`, `confirm`, `name`; `start`, `stop`; `move`,
   `migrate`; `reset`, `purge`, `restore`; `export`, `text`; `mcp`, `lsp`, `hint`, `graph`, `identity`, `engine`,
-  `index`, `fetch`, `pre-commit`, `completion`, `complete`; under each of `system mcp`, `system engine` and `system
-  index`, one line per action, six spaces, the name padded to the longest of them, two spaces and the line its
-  `-h` prints under `actions:`, so that every command with an entry in the examples registry is a line of it; no
-  line of it is longer than 79 characters;
-- each of the 19 commands and 31 subcommands listed runs `-h` with exit 0, and the description its `-h` prints is
+  `index`, `fetch`, `pre-commit`, `pre-merge-commit`, `post-merge`, `post-rewrite`, `completion`, `complete`; under each
+  of `system mcp`, `system engine` and `system index`, one line per action, six spaces, the name padded to the longest
+  of them, two spaces and the line its `-h` prints under `actions:`, so that every command with an entry in the examples
+  registry is a line of it; no line of it is longer than 79 characters;
+- each of the 19 commands and 34 subcommands listed runs `-h` with exit 0, and the description its `-h` prints is
   the line `tessr help --all` lists for it;
 - `tessr setup`, `tessr registry`, `tessr ledger`, `tessr kb`, `tessr system`, `tessr system engine` and `tessr system
   index`, each alone, print on standard output the bytes the same words followed by `-h` print, exit 0, and start no
@@ -16801,7 +16801,7 @@ second fixture is the same with a `notes.md` of two rows, `- DEC-1.1` and `- DEC
 - **Over random histories**, `main` and the branch each insert, delete, swap and reword items of two lists, and the
   branch cites them, each time by the Address its own tree gives. The branch is landed by a merge, and by a rebase of
   its commits or of one squashed commit. Wherever the two trees are equal, the told check of the rebase and the check of
-  the merge give the same codes and expected values.
+  the merge give the same codes and expected values; `found` can differ.
   - A branch that edits a section in one commit and renames it in a later one is the exception: the rebase follows it,
     and the merge is refused until `tessr sync` has written its line.
   - So is a line older than the fork, that `main` changed and the author put back: the merge refuses it, and the told
@@ -16812,9 +16812,9 @@ second fixture is the same with a `notes.md` of two rows, `- DEC-1.1` and `- DEC
   `DEC-1.2` and `DEC-1.3`. `tessr fix --was <O>` writes `- DEC-1.2` and `- DEC-1.3`; run again, and once more after the
   commit of that file, it writes nothing, and `tessr check --was <O>` exits 0. With the first row corrected by hand and
   the second left, both rows read `- DEC-1.2`, and only line 2 is refused.
-  - Over random histories whose branch adds such rows to a list, to a table and as sentences, among rows alike that
-    `main` adds, and whose author then adds, drops or corrects a row by hand: no second run of the repair changes the
-    file, and no row that names what its author meant is moved by it.
+  - Over random histories whose branch changes neither list and adds such rows to a list, to a table and as sentences,
+    among rows alike that `main` adds, and whose author then adds, drops or corrects a row by hand: no second run of the
+    repair changes the file, and no row that names what its author meant is moved by it.
   - With a row alike added to the file after the rebase, or one dropped, no row of that shape is refused; a sentence in
     the same file that cites the moved item still is.
 - **Rows alike that are not checked.** On the second fixture, with a third row `- DEC-1.1` committed after the rebase,
@@ -16823,7 +16823,8 @@ second fixture is the same with a `notes.md` of two rows, `- DEC-1.1` and `- DEC
   The command, run as printed, shows the added row and the inserted item. With one row left of the two, the notice opens
   `1 line alike is not checked: the number of such lines differs from`.
   - With `main` unchanged, or changed in a document that no such row cites, no notice is printed. Nor is one where the
-    rows added hold an Address that O does not hold, and each other Address of the rows keeps its title.
+    rows added hold an Address that O does not hold, and each other Address of the rows keeps its title, nor where O
+    wrote no row of that shape.
   - Where `main` renamed the citing file, the command names it by both names; a name with a space is quoted.
 - **Followed.** The same finding is given when `main` renamed or moved the file that `topic` cites from, unchanged or
   edited; for a Citation in a row of a File registry of heading rows; in a linked worktree; in Local mode, before the
@@ -16836,7 +16837,7 @@ second fixture is the same with a `notes.md` of two rows, `- DEC-1.1` and `- DEC
   and a commit of an unrelated history, exit 1 with `E-CLI-USAGE` and `next: find it in the branch's reflog: git
   reflog`. With `--changed`, with `--propose`, and given twice, `--was` exits 1 with `E-CLI-USAGE`. The stamp of the
   answer holds `, was <sha12>`. On the working tree and the staged tree, the lines not yet committed are read with O
-  too.
+  too, and a finding says `moved` there as on `HEAD`.
 - **No trace.** After any of these commands, the refs of the clone and of the remote, `.tessera/` and the git
   configuration are byte-unchanged.
 
@@ -16856,6 +16857,9 @@ On the fixture of AC-draft-0b0003-1, the four hooks installed:
 - that line is `tessr: notice[anchor]: DEC-1.2 is a position in a list, so an item inserted above moves it: an Anchor,
   written {#<name>} before the item's text, keeps its citations on it`. With two items moved it opens `DEC-1.2 and 1
   more are positions in lists`, printed once. It is not printed for a heading or for an item that has an Anchor;
+- on the second fixture it prints the two findings, then `tessr: notice[rewrite]: each choice above takes all of these
+  lines: to repair some and keep the others, first write the expected address in each line to repair, and commit it`,
+  then the Anchor's line, then the last line;
 - `git pull --rebase` prints the same. A rebase of several commits that stops on a conflict prints it once, when `git
   rebase --continue` ends it. `git rebase --abort` prints nothing;
 - an amend made with `--no-verify` that inserts the item in the author's own commit prints the same finding, `your amend
@@ -16893,7 +16897,8 @@ On the fixture of AC-draft-0b0003-1, on `main` after `git merge --squash topic`,
     next: if you meant "Alpha.": tessr fix; if you meant "New.": mv "$(git rev-parse --git-path SQUASH_MSG)" "$(git rev-parse --git-path MERGE_MSG)" && git commit --no-edit
   ```
 
-  then the Anchor's line of AC-draft-0b0003-2. `tessr check --tree staged` and `tessr check` give the same finding;
+  then the Anchor's line of AC-draft-0b0003-2, after any other notice. `tessr check --tree staged` and `tessr check`
+  give the same finding;
 - **the old section meant**: `tessr fix`, `git add notes.md`, `git commit --no-edit` makes the commit, its line `Alpha
   is DEC-1.2.`. On the second fixture the rows are then `- DEC-1.2` and `- DEC-1.3`, and a second `tessr fix`, before
   the commit or after it, writes nothing;
@@ -16911,7 +16916,7 @@ On the fixture of AC-draft-0b0003-1, on `main` after `git merge --squash topic`,
   notice[rewrite]: each choice above takes all of these lines: to repair some and keep the others, first write the
   expected address in each line to repair, and stage it`. With the first row corrected so and staged, the next `git
   commit` names the second alone, in the words for one line, and the pasted line then commits `- DEC-1.2` twice;
-- **a number's finding beside it** (ADR-5.2): where the squash also holds a second document of `<id>`, no `next:` holds
+- **a number's finding beside it**: where the squash also holds a second document of `<id>`, no `next:` holds
   the `mv`, and its second half is `settle the finding of <id> first, then commit again`. With the lines kept already,
   that finding is still given;
 - a squash of two branches, each with such a line, names in each finding the head it came from. Where both add rows
@@ -16924,7 +16929,8 @@ On the fixture of AC-draft-0b0003-1, on `main` after `git merge --squash topic`,
 - a squash of the second fixture to which a row `- DEC-1.1` is added before the commit commits in one attempt. The hook
   prints the `notice[rewrite]` of AC-draft-0b0003-1 for 3 lines;
 - a `SQUASH_MSG` that names a commit the clone does not hold changes no exit code, and the hook and `tessr check` print
-  the `notice[squash]` of ADR-6.2 that says what is not checked;
+  `tessr: notice[squash]: this squash lists <sha12>, which this clone does not hold: what it moved in the citations of
+  that work is not checked`;
 - a `SQUASH_MSG` whose first line is not `Squashed commit of the following:`, such as the one `git rebase -i` writes for
   a `squash` step, changes no verdict, nor does any `SQUASH_MSG` while a merge is in progress. After `git reset --hard`,
   or `git switch` to another branch, no verdict reads the squash.
