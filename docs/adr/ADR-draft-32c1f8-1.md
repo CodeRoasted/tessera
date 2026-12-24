@@ -31,6 +31,8 @@ that is read there.
 - **The refusal** is `E-ENGINE-UNREACHABLE`, `found` naming the path, the link on it and the text of that link, which the
   tree itself holds. Its `next` is `make <link> a file of the clone, not a link, then run the command again`, or `a folder
   of the clone`. It comes before a file is written and before a number is taken.
+- **For root, every link counts as one that leads out**, and `tessr` looks at nothing that it names (ADR-3.2.2). The
+  rules of this section hold for root with that reading.
 - **`tessr status` does not need the files of `setup agents`.** Where one of them leads out and the command manages
   another, `notice[agents]` names it, unread.
 - **A link inside the clone is followed** when its file is read. When the file is written, the link is replaced and never

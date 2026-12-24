@@ -17049,13 +17049,13 @@ that was never allocated.
 - **A hook outside the clone.** With `core.hooksPath` naming a folder outside, which holds no hook, then a link in the
   place of each, root's `tessr setup hooks` exits 0 and lists the three under `foreign`. It makes, reads and changes
   nothing there, nor does root's `tessr setup clear`. With `.husky`, the three hooks are written there.
-- **A file that changes under root's command.** A `git` on `PATH` changes, then deletes, a document that root's `tessr
-  fix` has read and is about to rewrite. The command is refused `E-ENGINE-UNREACHABLE`, `the file changed after this
-  command read it`, `found` being `<path>, which holds other text`, then `<path>, which is gone`, and `next` `run the
-  command again`. The user's text is there as they left it. Where the change comes after the push of a `tessr mint` into
-  a file of rows, the refusal is `E-ENGINE-EXHAUSTED`, and `next` says what to write by hand. After the push of a `tessr
-  sync`, it is `E-SYNC-CONFLICT`, and the next `tessr sync` writes what is left. So it is for a link put there at that
-  moment.
+- **A file that changes under root's command.** A `git` on `PATH` changes, then deletes, a document that root's
+  `tessr fix` has read and is about to rewrite. The command is refused `E-ENGINE-UNREACHABLE`,
+  `the file changed after this command read it`, `found` being `<path>, which holds other text`, then
+  `<path>, which is gone`, and `next` `run the command again`. The user's text is there as they left it. Where the
+  change comes after the push of a `tessr mint` into a file of rows, the refusal is `E-MINT-WRITE`, and `next` says what
+  to write by hand. After the push of a `tessr sync`, it is `E-SYNC-CONFLICT`, and the next `tessr sync` writes what is
+  left. So it is for a link put there at that moment.
 - **A clone put in the place of root's runs nothing.** Root's clone, which cites a fetched Scope, lies in a folder of
   the user's. Root's `tessr check` and `tessr find` are served there, with `SUDO_UID` unset, once with `GIT_DIR` unset
   and once with it naming the clone. The user then puts a clone of their own at the same path. In its configuration, and
@@ -17114,6 +17114,11 @@ that was never allocated.
   engine runs in this clone, by default 10 minutes after its last request: move <path> out of the way, then run the
   command again`, the command is answered. With each at the place of `mcp.log`, root's MCP door answers, and says once
   that it has no log.
+- **A file of Tessera's own that is a link, under root.** In a clone of root's, `.tessera/registries.toml` is a link to
+  another file of the working tree: root's `tessr check` is refused as where the link leads out (AC-draft-32c1f8-12).
+  With `CLAUDE.md` a link to `AGENTS.md`, root's `tessr setup agents` writes its block into `AGENTS.md` and leaves the
+  link. With `CLAUDE.md` a link to any other file beside that `AGENTS.md`, `tessr status` is answered, and
+  `notice[agents]` names `CLAUDE.md`.
 - **A Python that cannot name a file from an open folder.** With `rename` taken out of `os.supports_dir_fd`, root's
   command is refused `E-ENGINE-UNREACHABLE`, `found` naming `rename`, `next` being `run it as an account that is not
   root`. It writes no file and starts no engine.

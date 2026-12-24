@@ -656,9 +656,14 @@ setuid program of root's runs root's commands, whichever account started it.
     the git directory and of a Scope's store, such as `shallow`, whose text goes into a view. An account can put a link
     there for a moment, and a commit can hold one. Read by its path, it would lead to a file that root alone may read.
     - **A link is a link, and `tessr` looks at nothing that it names**, not even whether it exists. Where root's command
-      needs the text of a file and meets a link, it is refused as above, `next` being `make <path> a file of the clone,
-      not a link, then run the command again`. So it is for `.tessera/registries.toml`, where any other account's
-      `tessr` follows a link.
+      needs the text of a file and meets a link, it is refused as above, `next` being
+      `make <path> a file of the clone, not a link, then run the command again`. So it is for
+      `.tessera/registries.toml`. Any other account's `tessr` follows a link there that stays in the clone, and refuses
+      one that leads out with the same code and the same `next` (ADR-draft-32c1f8-1.2.1). For root, every link counts as
+      one that leads out.
+    - **One link needs no reading.** Where a file that `tessr setup agents` manages is a link whose text names another
+      such file, as `CLAUDE.md` naming `AGENTS.md`, root's `tessr` reads that text alone and leaves the link, as any
+      account's does.
     - **In the clone of another account, root reads only what that account can read.** `tessr` asks the open file,
       before it reads a byte: the owner of the folder that `tessr` opened must own it, or its mode must let everyone
       read it, or let its group read it where that group is the folder's. Otherwise root's command fails
@@ -682,8 +687,8 @@ setuid program of root's runs root's commands, whichever account started it.
       `<path>, which is gone`, `next` being `run the command again`.
     - **Once a number is granted, no refusal of a write says to run a mint again**, since that takes a second number. A
       link, or a file that has changed, is then told as any file that `tessr` could not write: `tessr mint` is
-      `E-ENGINE-EXHAUSTED`, and `next` says what to write by hand. `tessr sync` is `E-SYNC-CONFLICT`, and the next sync
-      writes what is left. `found` says what stands there, in the words above.
+      `E-MINT-WRITE`, and `next` says what to write by hand (AC-631). `tessr sync` is `E-SYNC-CONFLICT`, and the next
+      sync writes what is left. `found` says what stands there, in the words above.
   - **Root's `tessr` reads, writes and deletes no hook outside those folders.** `core.hooksPath` can name any folder,
     such as `/etc/git-hooks`, and a link at its last name can lead anywhere. Where that folder is not below one that `tessr`
     opened, root's `tessr setup hooks` treats each hook there as one that Tessera did not write: it is listed under
@@ -713,9 +718,12 @@ setuid program of root's runs root's commands, whichever account started it.
     `refs/tessera/` there and prunes objects that no ref reaches. The `git add` of a `tessr registry move` or of a
     `tessr setup clear` reads by path. It runs in the folder whose owner git checked, so a link can mislead it only
     where someone else can write in that clone, and git gives them root's rights there already. A `next` that root runs
-    goes by path, as does each command that root types there.
-    And with a git that checks no owner, such as 2.34.1 as it was released, a clone that is put in the place of root's
-    while a command runs can have its own programs run with root's rights.
+    goes by path, as does each command that root types there. Git waits for ever on a named pipe that stands in the
+    place of a file that it reads, such as `HEAD`, `config` or `commondir`, and on a link to `/dev/zero` in some of
+    these places. So does `git status`, and `tessr` waits with it until it is stopped, under any account. No commit can
+    put one there: it takes the right to write in the git directory. To look before git starts would not hold, since a
+    pipe can be put there after. And with a git that checks no owner, such as 2.34.1 as it was released, a clone that is
+    put in the place of root's while a command runs can have its own programs run with root's rights.
 - **A knowledge folder has no git, and the same rules.** Its engine's files lie in the cache folder that the command's
   environment names (ADR-30.2.7), which is the account's where root holds the account's `HOME`. So for root,
   `tessera/kb/<id>/` in that cache folder stands for `.git/tessera/` in the rules above. The knowledge folder is one
