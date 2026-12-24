@@ -35,12 +35,12 @@ FIRST = (".pack", ".idx", ".promisor")
 """The files of a pack, in the order that a line names them; any other follows."""
 LEADING = ("GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_OBJECT_DIRECTORY",
            "GIT_QUARANTINE_PATH", "GIT_REFERENCE_BACKEND", "GIT_WORK_TREE")
-"""The variables that lead the `git init` of a line, or a git after it, to another repository (ADR-29.2.5)."""
+"""The variables that lead a git of a line to another repository (ADR-29.2.5)."""
 
 
 class Unset(NamedTuple):
-    """What a line that runs `git init` says where the reader's shell can hold a variable of `LEADING`: `first`, before
-    every command, and `last`, after them all. Both are empty where none is set."""
+    """What a line that makes a repository, moves a file or writes a ref says where the reader's shell can hold a
+    variable of `LEADING`: `first`, before every command, and `last`, after them all. Both are empty where none is set."""
 
     first: str
     last: str
@@ -54,6 +54,12 @@ class Unset(NamedTuple):
         if "GIT_DIR" in os.environ:
             names.append("GIT_DIR")
         return cls(f"unset {' '.join(sorted(names))} && ", "; in fish, set -e stands for unset")
+
+
+def at_git_dir(git_dir: Path) -> str:
+    """The option that leads a git to `git_dir`, whatever folder the shell is in: once a line has unset the variables,
+    git would look for a repository there."""
+    return f"--git-dir={operand(str(git_dir))} "
 
 
 class Packs(NamedTuple):
@@ -78,11 +84,14 @@ class Places:
     def path(self, name: str) -> str:
         return operand(self.written(name))
 
+    def listings(self) -> list[str]:
+        """The names of the multi-pack-index files that the store has."""
+        return [name for name in LISTINGS if os.path.lexists(self.git_dir / "objects/pack" / name)]
+
     def line(self, *commands: str) -> str:
         """`commands` as one line, each run once the one before it succeeded; a multi-pack-index is moved first."""
         first = [f"cd {operand(str(self.top))}"] if self.within else []
-        moves = [f"mv {self.path(f'objects/pack/{name}')} {self.path(free(self.git_dir, name))}" for name in LISTINGS
-                 if os.path.lexists(self.git_dir / "objects/pack" / name)]
+        moves = [f"mv {self.path(f'objects/pack/{name}')} {self.path(free(self.git_dir, name))}" for name in self.listings()]
         return " && ".join([*first, *moves, *commands])
 
     def from_top(self) -> str:
@@ -132,9 +141,9 @@ def store_line(git: Git, said: str, lacked: list[str]) -> str:
     places = Places(git)
     stopped = places.half_moved()
     if stopped is not None:
-        store = places.git_dir / "objects"
-        return ("end the repair that was stopped before its last move: "
-                f"mv {operand(str(store / stopped))} {operand(str(store / 'pack'))}")
+        store, unset = places.git_dir / "objects", Unset.here()
+        return (f"end the repair that was stopped before its last move: {unset.first}"
+                f"mv {operand(str(store / stopped))} {operand(str(store / 'pack'))}{unset.last}")
     named = NAMED_PACK.search(said)
     packs = damaged_packs(git, places.git_dir / "objects/pack", None if named is None else f"pack-{named.group(1)}",
                           named is None and not lacked)
@@ -195,15 +204,17 @@ def index_line(places: Places, name: str) -> str:
     the damaged index leads to."""
     folder = places.path(places.folder())
     pack = places.path(f"objects/pack/{name}.pack")
-    line = places.line(f"mkdir -p {folder}", f"GIT_OBJECT_DIRECTORY={folder} git index-pack {pack}")
-    return f"write the index of a pack again: {line}"
+    unset = Unset.here() if places.listings() else Unset("", "")
+    leads = at_git_dir(places.git_dir) if unset.first and not places.within else ""
+    line = places.line(f"mkdir -p {folder}", f"GIT_OBJECT_DIRECTORY={folder} git {leads}index-pack {pack}")
+    return f"write the index of a pack again: {unset.first}{line}{unset.last}"
 
 
 def pack_line(git: Git, places: Places, damaged: list[str]) -> str:
     """The history taken again from a remote, with every object of the clone's own packs; in a partial clone, the first
     of the `damaged` packs moved aside where all that it holds came from the remote, which gives it again. Post: a line
     that moves the packs away has first written each object that git finds in them, or has stopped."""
-    guide = page(PACK_GUIDE)
+    guide, unset = page(PACK_GUIDE), Unset.here()
     name_of_folder = places.folder()
     packs = places.git_dir / "objects/pack"
     if git.promisors():
@@ -215,7 +226,7 @@ def pack_line(git: Git, places: Places, damaged: list[str]) -> str:
                          for suffix in sorted(held, key=lambda one: (FIRST.index(one) if one in FIRST else len(FIRST), one)))
         kept = places.path(f"{name_of_folder}/pack")
         line = places.line(f"mkdir -p {kept}", f"mv {files} {kept}/")
-        return f"move the damaged pack aside, which git fetches again: {line}"
+        return f"move the damaged pack aside, which git fetches again: {unset.first}{line}{unset.last}"
     remote = bringing(git)
     source = "<repository>" if remote is None else operand(remote)
     folder = places.path(name_of_folder)
@@ -227,14 +238,13 @@ def pack_line(git: Git, places: Places, damaged: list[str]) -> str:
     hiding = [*(path.name for path in sorted(packs.glob("pack-*.keep"))),
               *(f"{name}.idx" for name in unlisted if os.path.lexists(packs / f"{name}.idx"))]
     made = f"objects/{name_of_folder}"
-    stands, named = ("", "") if places.within else (f"{places.from_top()} ", f"--git-dir={operand(str(places.git_dir))} ")
-    unset = Unset.here()
+    stands, leads = ("", "") if places.within else (f"{places.from_top()} ", at_git_dir(places.git_dir))
     line = places.line(
         f"git init -q --bare {form}{folder}",
         f"git {stands}--git-dir={folder} -c include.path={configuration} fetch -q {source} '+refs/*:refs/all/*'",
         *(f"mv {places.path(f'objects/pack/{name}')} {folder}/" for name in hiding),
         f"mkdir -p {places.path(made)}",
-        f"GIT_ALTERNATE_OBJECT_DIRECTORIES={fetched} git {named}{UNGRAPHED} pack-objects --all --keep-unreachable "
+        f"GIT_ALTERNATE_OBJECT_DIRECTORIES={fetched} git {leads}{UNGRAPHED} pack-objects --all --keep-unreachable "
         f"{places.path(f'{made}/pack')} < /dev/null",
         f"mv {places.path('objects/pack')} {folder}/",
         f"mv {places.path(made)} {places.path('objects/pack')}")
@@ -252,17 +262,20 @@ def object_line(git: Git, places: Places, lacked: list[str]) -> str:
     """The object in `lacked` fetched, or, where git names none, each that `git fsck` lists; first, what keeps git from
     reading or writing it moved aside."""
     folder = places.git_dir / "objects"
-    moves = [aside(git, folder / "pack" / name, name) for name in LISTINGS if os.path.lexists(folder / "pack" / name)]
+    moves = [aside(git, folder / "pack" / name, name) for name in places.listings()]
     if lacked:
         stands = git.objects_dir() / lacked[0][:2] / lacked[0][2:]
         if os.path.lexists(stands):
             moves.append(aside(git, stands, lacked[0]))
     first = "".join(f"{move} && " for move in moves)
-    unset = Unset("", "")
+    unset = first_unset = Unset.here() if moves else Unset("", "")
+    leads = at_git_dir(places.git_dir) if unset.first else ""
+    goes = f"{places.from_top()} {leads}" if leads else ""
     why = "move aside what can keep git from reading its objects, then " if moves else ""
     remote = bringing(git)
     source = "<repository>" if remote is None else operand(remote)
-    fetch = f"git {UNGRAPHED} -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head {UNMAINTAINED} {source}"
+    fetch = (f"git {goes}{UNGRAPHED} -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head "
+             f"{UNMAINTAINED} {source}")
     if refs_lack(git, places.git_dir):
         unset = Unset.here()
         apart = operand(str(places.git_dir / "no-refs"))
@@ -274,8 +287,8 @@ def object_line(git: Git, places: Places, lacked: list[str]) -> str:
              f"where {remote} does not hold the object, put in its place the path or URL of a repository that does")
     if lacked:
         return f"{why}fetch the object: {unset.first}{first}{fetch} {lacked[0]}; {other}{unset.last}"
-    return (f"{why}list the objects that are missing: {first}git fsck; then fetch each: {unset.first}{fetch} <id>; "
-            f"{other}{unset.last}")
+    return (f"{why}list the objects that are missing: {first_unset.first}{first}git {leads}fsck; "
+            f"then fetch each: {unset.first}{fetch} <id>; {other}{unset.last}")
 
 
 def refs_lack(git: Git, git_dir: Path) -> bool:
