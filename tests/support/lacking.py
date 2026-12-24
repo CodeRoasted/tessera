@@ -13,6 +13,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+import pytest
+
 from support.appending import APPEND
 from support.serving import credential
 from support.world import SRC, WAIT_SECONDS, World, clone_of, command_shim, path_first, removed, run_bounded
@@ -23,6 +25,12 @@ from tessr.foundation.wire import build_digest
 CHECKS = (("check", "--tree", "worktree"), ("check", "--tree", "staged"), ("check", "--tree", "default"))
 ASKS = (*CHECKS, ("brief", "SPEC-1"), ("find", "spec", "body"), ("status",))
 Answers = dict[tuple[str, ...], tuple[int, str]]
+PATHS = [("a lossy clone", "a linked worktree"),
+         pytest.param(("a lossy:clone", "a linked:worktree"),
+                      marks=pytest.mark.skipif(os.name == "nt", reason="a path of Windows holds no `:`"))]
+"""The names of a clone and of a worktree linked to it that a printed line must write so that a shell reads them, and git
+in a list of folders."""
+PATH_IDS = ["a space", "a colon"]
 ID = r"(?:[0-9a-f]{64}|[0-9a-f]{40})"
 
 
@@ -185,6 +193,15 @@ if line and in_view and command in OBJECT and command == only:
     code = subprocess.run([REAL, *argv]).returncode
     sys.stderr.write(line + "\\n")
     sys.exit(code)
+if os.environ.get("KLEIO_MUTE"):
+    done = subprocess.Popen([REAL, *argv], stderr=subprocess.PIPE)
+    said = done.stderr.read()
+    code = done.wait()
+    if code and b".pack" in said:
+        _append(os.environ["KLEIO_MARK"], command + "\\n")
+        sys.exit(139)
+    sys.stderr.buffer.write(said)
+    sys.exit(code)
 if os.environ.get("KLEIO_SPOIL") and not in_view and command in OBJECT:
     done = subprocess.Popen([REAL, *argv], stdout=subprocess.PIPE)
     spoilt = done.stdout
@@ -205,8 +222,8 @@ if os.environ.get("KLEIO_SPOIL") and not in_view and command in OBJECT:
 os.execv(REAL, [REAL, *argv]) if os.name != "nt" else sys.exit(subprocess.run([REAL, *argv]).returncode)
 '''
 """A `git` first on an engine's `PATH`. With `KLEIO_LINE`, it adds that line to the standard error of each `KLEIO_ONLY` run in
-the view; with `KLEIO_SPOIL`, it changes the bytes, never the length, of what each object command prints in the clone.
-Each command it altered is appended to `KLEIO_MARK`."""
+the view; with `KLEIO_SPOIL`, it changes the bytes, never the length, of what each object command prints in the clone; with
+`KLEIO_MUTE`, a git that fails and names a pack exits 139 and says nothing, as one that crashes there. Each command it altered is appended to `KLEIO_MARK`."""
 
 
 def git_first(world: World, **settings: str) -> dict[str, str]:

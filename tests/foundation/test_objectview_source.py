@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from support.catfile import commit_of, log_this_process
+from support.objectview import unguarded
 from support.world import SRC, write_lf
 
 from tessr.foundation import gitio
@@ -93,7 +94,7 @@ def test_the_callers_that_ask_whether_a_store_holds_an_id_are_the_listed_ones():
 def test_each_command_of_the_table_runs_where_it_must(world, monkeypatch):
     # refs: AC-draft-81b0f7-1
     """Each command that the table names is asked of the git door with `-h`: one of the eight starts in the object view,
-    any other in the clone, with `--no-replace-objects`."""
+    any other in the clone, whose environment hides the replace refs and leaves the commit-graph unread."""
     repo, _ = commit_of(world, {b"a": b"one\n"})
     log = log_this_process(world, monkeypatch, world.root / "log")
     git = Git(repo)
@@ -107,13 +108,12 @@ def test_each_command_of_the_table_runs_where_it_must(world, monkeypatch):
             git.run(name, "-h", *((gitio.Repository("origin"),) if name in gitio.REPOSITORY_SUBCOMMANDS else ()))
         calls = [call for call in log.calls(os.getpid()) if name in call["argv"]]
         assert calls, f"git {name} was not started"
-        # an object command that fails is asked again in the clone, to fetch: the first start is where it runs
-        call = calls[0]
-        viewed = "/tessera/view/" in Path(call["env"].get("GIT_DIR", "")).as_posix()
-        if viewed is not (name in OBJECT_COMMANDS):
-            bad.append(f"git {name} runs in {'the view' if viewed else 'the clone'}")
-        if not viewed and "--no-replace-objects" not in call["argv"]:
-            bad.append(f"git {name} runs in the clone without --no-replace-objects")
+        for call in calls:  # one that fails is never asked again elsewhere
+            viewed = "/tessera/view/" in Path(call["env"].get("GIT_DIR", "")).as_posix()
+            if viewed is not (name in OBJECT_COMMANDS):
+                bad.append(f"git {name} runs in {'the view' if viewed else 'the clone'}")
+            if not viewed and (lacks := unguarded(call["env"])):
+                bad.append(f"git {name} runs in the clone without {lacks}")
     assert bad == []
 
 

@@ -3,14 +3,17 @@ remembered of the lack (AC-draft-5017b5-1). Through the command line, on `suppor
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 from pathlib import Path
 
 import pytest
 
+from support.catfile import GitLog
 from support.hiding import NAME_GONE, NO_SECTION, RETITLED_SINCE, UNKNOWN, hiding_fixture, lacks_objects, partial_clone, whole_clone
-from support.lacking import ASKS, CHECKS, ask, egit, emptied, ended, forgotten, git_first, loose, repaired, wrong
+from support.lacking import ASKS, CHECKS, PATHS, PATH_IDS, ask, egit, emptied, ended, forgotten, git_first, loose, repaired, wrong
+from support.objectview import OBJECT_COMMANDS
 from support.scopes import CITING, landed, scopes_fixture
 from support.view import ok
 from support.world import World, removed, run_bounded, write_lf
@@ -173,14 +176,67 @@ def test_an_object_that_no_remote_gives_is_refused_and_nothing_is_remembered(wor
 
 
 @pytest.mark.parametrize("filtered", ["blob:none", "tree:0"])
-def test_what_the_clone_prints_while_it_fetches_is_dropped(world, filtered):
-    # refs: AC-draft-5017b5-1
+def test_no_object_command_and_no_fetch_of_an_object_runs_in_the_clone(world, filtered):
+    # refs: AC-draft-5017b5-1 AC-draft-81b0f7-1
+    """Of an engine, then of a client that asks `HEAD` for the configuration file: git fetches what it lacks into an
+    empty repository, which is gone once the request has ended. Nothing leads it to the clone's objects, not even a
+    variable of the user's."""
     source = hiding_fixture(world)
     wanted = wanted_of(world, source)
     repo = partial_clone(world, source, "partial", filtered)
-    env = git_first(world, KLEIO_SPOIL="1")
+    log, temporary = GitLog(world.root), world.root / "temporary"
+    temporary.mkdir()
+    env = {**log.env, "TMPDIR": str(temporary), "TEMP": str(temporary), "TMP": str(temporary),
+           "GIT_ALTERNATE_OBJECT_DIRECTORIES": str(repo / ".git/objects")}
+    (repo / ".git/tessera/view/.fetch.1.1").mkdir(parents=True)  # as an engine that was killed leaves it
+    views = repo / ".git/tessera/view"
+
+    def places(of: str) -> dict[str, set[str]]:
+        """Where git ran each object command and each fetch: `clone`, or the folder of its git directory."""
+        found: dict[str, set[str]] = {}
+        for call in log.calls_all():
+            command = next((word for word in call["argv"] if word in OBJECT_COMMANDS or word == "fetch"), None)
+            if command is not None:
+                git_dir = Path(call["env"].get("GIT_DIR", repo / ".git"))
+                inside = next((name for name, folder in (("view", views), ("temporary", temporary))
+                               if git_dir.is_relative_to(folder)), "clone")
+                found.setdefault(command, set()).add(inside)
+                if command == "fetch":
+                    led = {"GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES"} & call["env"].keys()
+                    assert not led, f"{of}: a fetch that reads the clone's objects, by {led}"
+        log.clear()
+        return found
+
     assert ask(world, repo, PARTIAL, env) == wanted
-    assert Path(env["KLEIO_MARK"]).read_text("utf-8").split(), "no object command ran in the clone: nothing was changed"
+    engine = places("the engine")
+    assert "fetch" in engine and "cat-file" in engine, engine
+    assert engine == dict.fromkeys(engine, {"view"})
+    assert [path.name for path in views.iterdir() if path.name.startswith(".")] == []
+    lost = world.git(repo, "rev-parse", "HEAD:.tessera/registries.toml")
+    ended(world, repo)
+    loose(world, repo / ".git")[lost].unlink()
+    (repo / ".tessera/registries.toml").unlink()
+    asked = world.tessr(repo, *DEFAULT, env=env)
+    assert "E-GIT" not in asked.out + asked.err, asked
+    client = places("the client")
+    assert client["fetch"] == {"temporary"} and "clone" not in set().union(*client.values()), client
+    assert list(temporary.iterdir()) == []
+
+
+@pytest.mark.parametrize("where", ["the clone", "a linked worktree"])
+@pytest.mark.parametrize("filtered", ["blob:none", "tree:0"])
+def test_a_partial_clone_whose_origin_is_a_relative_path_answers_as_a_whole_one(world, filtered, where):
+    # refs: AC-draft-5017b5-1
+    source = hiding_fixture(world)
+    wanted = wanted_of(world, source)
+    repo = tree = partial_clone(world, source, "partial", filtered)
+    if where == "a linked worktree":
+        tree = world.root / "linked"
+        world.git(repo, "worktree", "add", "-q", "-b", "beside", str(tree))
+        world.clones.append(tree)
+    world.git(repo, "remote", "set-url", "origin", os.path.relpath(source, repo))
+    assert lacks_objects(world, repo), "the clone holds every object: the case proves nothing"
+    assert ask(world, tree, PARTIAL) == wanted
 
 
 # -- failures that a command only prints -------------------------------------------------------------------------
@@ -423,21 +479,22 @@ def test_the_next_line_moves_a_damaged_multi_pack_index_aside(world, how, also):
 SHELLS = ("bash", "zsh", "fish")
 
 
+@pytest.mark.parametrize("names", PATHS, ids=PATH_IDS)
 @pytest.mark.parametrize("shell", SHELLS)
-def test_a_next_line_runs_as_printed_in_each_shell_from_a_linked_worktree(world, shell):
+def test_a_next_line_runs_as_printed_in_each_shell_from_a_linked_worktree(world, shell, names):
     # refs: AC-draft-5017b5-1
-    """The clone's path and the worktree's hold a space. One line moves a multi-pack-index and the empty file of an
+    """The clone's path and the worktree's hold a space, then a `:`. One line moves a multi-pack-index and the empty file of an
     object, then fetches; what it moves lies in the git directory that the worktrees share."""
     if shutil.which(shell) is None:
         pytest.skip(f"{shell} is not installed")
     source = hiding_fixture(world)
-    repo = whole_clone(world, source, "a lossy clone")
-    tree = world.root / "a linked worktree"
+    repo, tree = whole_clone(world, source, names[0]), world.root / names[1]
     world.git(repo, "worktree", "add", "-q", "-b", "topic", str(tree))
     world.clones.append(tree)
     wanted = ask(world, tree, CHECKS)
     ended(world, tree)
-    removed(repo / ".git/worktrees" / tree.name.replace(" ", "-") / "tessera/index")
+    for index in (repo / ".git").rglob("tessera/index"):
+        removed(index)
     lost = world.git(repo, "rev-parse", "HEAD:docs/bad.md")
     with_a_multi_pack_index(world, repo, "an object left empty", False)
     error = next((error for answer in ask(world, tree, CHECKS).values() if (error := egit(answer))), None)

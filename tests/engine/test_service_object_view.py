@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 from support.catfile import commit_of, log_this_process
-from support.objectview import Call, Recorded, recorded
+from support.objectview import Call, Recorded, recorded, unguarded
 from support.world import SRC, World, run_bounded, write_lf
 
 from tessr.foundation.errors import TesseraError
@@ -80,7 +80,7 @@ def existing(world: World) -> dict[str, Path]:
 
 def biting(seen: Recorded) -> dict[str, str]:
     """The settings that change what the recorded commands print in the clone."""
-    return {"log.follow": "true", "log.showRoot": "false", "log.diffMerges": "off", "log.showSignature": "true",
+    return {"log.follow": "true", "log.showRoot": "false", "log.showSignature": "true",
             "i18n.commitEncoding": "ISO-8859-1", "diff.orderFile": str(existing(seen.made.world)["diff.orderFile"]),
             "diff.ignoreSubmodules": "all", "submodule.part.ignore": "all"}
 
@@ -114,8 +114,9 @@ def configuration(settings: dict[str, str]) -> str:
 def test_each_object_command_answers_alike_under_every_setting_git_lists(seen, plain):
     # refs: AC-draft-81b0f7-1
     """Each setting that git lists is given each value in the files of the clone, the Scope's store, the user and the
-    system: a recorded command prints the same bytes and exits alike. In the clone, eight of those settings change what
-    the same commands print, so they are ones that bite."""
+    system: a recorded command prints the same bytes and exits alike. In the clone, seven of those settings change what
+    the same commands print, so they are ones that bite; `log.diffMerges` is not, since each `git log` that prints a
+    diff names its own form."""
     made, world, calls = seen.made, seen.made.world, seen.object_calls
     in_clone = [call.in_clone(world, seen.repository(call)) for call in calls]
     for name, value in biting(seen).items():
@@ -135,7 +136,8 @@ def test_each_object_command_answers_alike_under_every_setting_git_lists(seen, p
             settings = {name: str(files.get(name, value)) for name in names_of_settings()}
             if value == "held":
                 settings |= {"diff.algorithm": "histogram", "log.date": "iso", "color.ui": "always", "core.abbrev": "7",
-                             "format.pretty": "fuller", "diff.renames": "copies", "diff.noprefix": "true"} | biting(seen)
+                             "format.pretty": "fuller", "diff.renames": "copies", "diff.noprefix": "true",
+                             "log.diffMerges": "off"} | biting(seen)
             for path in written:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes((kept[path] or b"") + configuration(settings).encode())
@@ -256,14 +258,14 @@ def test_no_object_command_looks_for_a_file_of_the_clone_the_store_or_the_user(s
 # -- the rules every git command keeps ---------------------------------------------------------------------------
 
 
-def test_every_other_git_command_of_an_engine_takes_no_replace_objects(seen):
+def test_every_other_git_command_of_an_engine_reads_no_replace_ref_and_no_commit_graph(seen):
     # refs: AC-draft-81b0f7-1
     """Of every git command recorded, those that read the index, the working tree, a ref or a remote leave the clone's
-    replace refs out by the option, since they run in the clone; only a command of the object view is started without."""
+    replace refs and its commit-graph out by their environment, since they run in the clone."""
     others = [call for call in seen.calls if call.command and not call.reads_objects]
     assert {"for-each-ref", "ls-files", "diff-index", "rev-parse"} <= {call.command for call in others}
-    bare = sorted({call.command for call in others if "--no-replace-objects" not in call.options})
-    assert bare == [], f"started in the clone without --no-replace-objects: {bare}"
+    bare = {call.command: lacks for call in others if (lacks := unguarded(call.env))}
+    assert bare == {}, f"started in the clone without: {bare}"
     submodules = sorted({call.shown() for call in others
                          if call.command == "diff-index" and "--ignore-submodules=none" not in call.words})
     assert submodules == [], submodules

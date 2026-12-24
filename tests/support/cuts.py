@@ -49,7 +49,7 @@ CUTS = ("shallow", "info/grafts")
 def varied(world: World) -> tuple[Path, str]:
     """A repository whose reading fills every kind made from texts, its Horizon declared; and the Horizon's commit, whose
     parents a cut can take away with every read of Tessera still whole. A name was declared behind it and its row
-    deleted."""
+    deleted. NOTE-1 has grown past its cap since the commit that declared it, so its sizes there are read (ADR-21.2)."""
     repo = local_repo_with(world, {
         "docs/spec/SPEC-1.md": SPEC_DOC, "docs/names.md": NAMES_HEADER, "docs/items.md": ITEMS, "docs/links.md": LINKS,
         "docs/note/NOTE-1.md": "# NOTE-1\n\n" + "word " * 30 + "\n", "docs/note/NOTE-2.md": LONG,
@@ -61,6 +61,7 @@ def varied(world: World) -> tuple[Path, str]:
                  CONFIGURATION: (repo / CONFIGURATION).read_text("utf-8") + CAP})
     start = world.commit_all(repo, "the name gone, a cap")
     write(repo, {"docs/items.md": ITEMS + "\nMore, by SPEC-1.4.2.\n", "docs/bad.md": BAD, "docs/spec/SPEC-1.md": RETITLED,
+                 "docs/note/NOTE-1.md": "# NOTE-1\n\n" + "word " * 60 + "\n",
                  CONFIGURATION: (repo / CONFIGURATION).read_text("utf-8") + f'\n[horizon]\nstart = "{start}"\n'})
     world.commit_all(repo, "the horizon")
     return repo, start
