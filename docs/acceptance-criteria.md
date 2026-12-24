@@ -16598,6 +16598,9 @@ then `EIO`, inside the engine, from the push on.
 - While the write still fails, the next `tessr mint` and `tessr system fetch` are refused before any fetch or push,
   `E-ENGINE-EXHAUSTED` for `ENOSPC` and `E-ENGINE-INTERNAL` for `EIO`, and the remote's refs and the clone's view are
   byte-unchanged.
+- Where the file is written and only the sync of its folder fails, the command that wrote it ends as in the first
+  clause. The next ones read the mark as it stands in the file and are not refused; each that writes it again ends so
+  while the folder cannot be synced, and no number is given twice.
 - Once the write works, `tessr system fetch` moves the mark to the head of `ADR-4`.
 - With the remote's ref of `adr` forced back to the head of `ADR-3` after the first mint, once the write works, the next
   `tessr mint` and `tessr system fetch` each exit 1 with `E-ALLOC-REGRESSION`: no number is given, and `ADR-4` is not

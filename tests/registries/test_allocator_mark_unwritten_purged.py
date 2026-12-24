@@ -4,8 +4,8 @@ number its Ledger commit gave is told, those the purge had recorded apart, and n
 from __future__ import annotations
 
 from support.failingwrites import WRITE, FailingWrites
+from support.ledgerlanded import undone
 from support.racing import raced
-from test_ledger_landed_undone import undone
 
 
 def test_a_batch_over_an_unseen_purge_names_each_number_it_gave_while_the_mark_cannot_be_written(world):

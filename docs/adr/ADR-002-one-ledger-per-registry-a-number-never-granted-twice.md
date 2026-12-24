@@ -1193,8 +1193,10 @@ discover it at merge.
     is published with no question. After a publication that ended `E-ALLOC-REMOTE`, run `tessr system fetch` before
     anything else.
   - **An adoption killed, or refused for a full disk, between its push and that release**, right after a purge or a
-    clear was undone (section 2, *The remote's record counts*). The file stays bound to a number another document may have. Where `tessr adopt`
-    ended with no number printed, ask everyone who minted before you cite what `tessr resolve` says of that file.
+    clear was undone (section 2, *The remote's record counts*). The file stays bound to a number another document may
+    have. Where `tessr adopt` ended with no number printed, ask everyone who minted before you cite what `tessr resolve` says of that file.
+  - **A mint refused there for a full disk** (no number is given twice). It names the numbers that are not its own, and
+    no later run releases them: they stay `active`, and `tessr status` lists them as pending.
   - **A draft whose number only a lost Ledger could judge.** No clone and no remote holds the head that a purge or a
     clear deleted, so its validation stays refused `E-RESOLVE-SHALLOW`. Draft the document again: `tessr mint
     --provisional` gives it another id, then delete the first draft and change each Citation of its id. A drafted
