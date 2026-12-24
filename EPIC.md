@@ -192,6 +192,8 @@ For the pull request:
 
 `epic/numbers--ready-5` and `--ready-6` conflict (`citations/check.py`, the criteria): whichever lands second needs the join. A worker makes it since 00:47 UTC as `epic/numbers--join-5-6`, then adds sync (`--join-sync`), then full disk (`--join-disk`).
 
+With the check epic's pull request `epic/check--ready-audits` (`849941db`), tried with `git merge-tree` at 01:09 UTC: the ledger contract conflicts in `citations/check.py`, sync in `tests/support/landed.py`; 1a, 6 and full disk merge without conflict.
+
 ## Merging piece 3 with the ledger contract
 
 By its builder, who read their code and did not try it. Conflicts in `citations/scopes.py` (the helper's, not looked at), `engine/service.py`, `registries/allocator.py`, `registries/drafts.py`, the criteria, ADR-2 and UGD-20.
