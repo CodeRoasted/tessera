@@ -375,8 +375,15 @@ class Oracle:
         unbound = {ident for finding in found for ident in re.findall(rf"\b{IDENT}\b", finding["message"])
                    if finding["code"].startswith(("E-ENTRY", "E-MOVES"))}
         tree = Tree(files)
+        unread: set[str] = set()
+        if commit is None:  # `check` reads what git tracks (UG-8.1), and names the untracked files it read beside
+            tracked = self.world.git(clone, "ls-files", "-z", quiet=True, raw=True).split("\0")
+            unread = set(files) - set(tracked) - set(answer.get("untracked_judged", []))
         declared = files.get(".tessera/registries.toml", b"").decode("utf-8", "replace")
         for path, number, label, wanted, ident, rest in tree.cites():
+            if path in unread:
+                self.limits["a file git does not track is not read (UG-8.1)"] += 1
+                continue
             if f'prefix = "{ident.split("-")[0]}"' not in declared:
                 self.limits["an id no registry of the tree declares is plain text (UG-8.1)"] += 1
                 continue
