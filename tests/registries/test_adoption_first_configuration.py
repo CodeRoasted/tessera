@@ -1001,7 +1001,7 @@ def test_ac299_the_e_init_empty_route_commits_the_documents_it_adopts(world, tmp
 def test_ac299_with_history_a_declaration_commits_each_folder_holding_an_untracked_document(world, tmp_path):
     repo = landed_clone(world, tmp_path, "acme")
     (repo / "docs/notes").mkdir(parents=True)
-    write_lf(repo / "docs/notes/a.md", "# A\n")
+    write_lf(repo / "docs/notes/NOTE-1.md", "# A\n")
     write_lf(repo / "docs/adr/003-draft.md", "# Draft\n")
     declared = world.tessr(repo, "setup", "declare", "docs/notes", "--prefix", "NOTE")
     assert declared.code == 0, declared.out + declared.err
