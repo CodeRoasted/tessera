@@ -1,6 +1,6 @@
 """A number that a grant gives back is one that a purge or a clear holds for another document, never one in use (ADR-2.2, *A
-grant counts from the greatest counter on record*): what this clone cannot prove, and what the same commit gave above the
-record, stay."""
+grant counts from the greatest counter on record*): what the same commit gave above the record stays,
+and what this clone lacks is fetched. The limit is at the end."""
 from __future__ import annotations
 
 import re
@@ -103,3 +103,56 @@ tessr draft stop && git add -A && git commit -qm validated --no-verify && git pu
     assert re.search(r"-> DOC-6 .*above", said), said
     ok(world.tessr(other, "system", "fetch"), "fetch")
     ok(world.tessr(other, "check"), "what landed is checked")
+
+
+def taken_back(world, remote, repo) -> None:
+    """The stated limit: DOC-5 is released, no document but this one ever had it, and the draft is DOC-6, checked."""
+    again = ok(world.tessr(repo, "draft", "stop"), "the validation, again").out
+    held = rows(world, remote)
+    assert (held["5"], held["6"]) == ("released", "active") and "-> DOC-6 " in again, f"{held}: {again}"
+    ok(world.tessr(repo, "check"), "check")
+    asked = world.tessr(repo, "resolve", "DOC-5")
+    assert asked.code == 1 and "E-RESOLVE-RELEASED" in asked.err, asked.out + asked.err
+
+
+def test_a_number_above_every_head_the_floor_lists_is_taken_back(world):
+    # refs: AC-draft-32b49e-1
+    """A stated limit: nobody can tell whose the number was, and it is given to nobody else. DOC-5 is a draft's. The remote is
+    rewound below it, and a clone that saw it purges: the floor stands at 5, and the head deleted at counter 4. The clone
+    that validated pushes its own head back."""
+    remote, a = intact(world)
+    kept = world.git(remote, "rev-parse", ADR)
+    b = world.clone(remote, "b")
+    drafting(world, b, "Drafted")
+    assert "-> DOC-5 " in ok(world.tessr(b, "draft", "stop"), "the validation").out
+    world.git(b, "stash", "-qu")
+    mine = world.git(remote, "rev-parse", ADR)
+    ok(world.tessr(a, "system", "fetch"), "DOC-5 is seen")
+    world.git(remote, "update-ref", ADR, kept)
+    purged(world, a)
+    assert world.git(remote, "cat-file", "-p", f"{FLOOR}:counter") == "5", "the premise"
+    world.git(b, "push", "-q", "origin", f"{mine}:{ADR}")
+    taken_back(world, remote, b)
+
+
+def test_a_number_is_taken_back_where_the_floor_lists_a_head_that_is_no_ledger(world):
+    # refs: AC-draft-32b49e-1
+    """The same limit: the floor's `purged` line names a commit that every clone holds and that is no Ledger."""
+    remote, a = intact(world)
+    b = world.clone(remote, "b")
+    drafting(world, b, "Drafted")
+    assert "-> DOC-5 " in ok(world.tessr(b, "draft", "stop"), "the validation").out
+    world.git(b, "stash", "-qu")
+    kept = world.git(remote, "rev-parse", ADR)
+    purged(world, a)
+    world.git(a, "push", "-q", "origin", f"{kept}:{ADR}")
+    line = world.git(remote, "cat-file", "-p", f"{FLOOR}:purged")
+    work = world.root / "purged"
+    write_lf(work, line.replace(kept, world.git(remote, "rev-parse", "main")) + "\n")
+    blob = world.git(a, "hash-object", "-w", str(work))
+    world.git(a, "fetch", "-q", "origin", f"{FLOOR}:refs/heads/floor")
+    world.git(a, "switch", "-q", "floor")
+    world.git(a, "update-index", "--cacheinfo", f"100644,{blob},purged")
+    world.git(a, "commit", "-q", "--no-verify", "-m", "a line that names no Ledger")
+    world.git(a, "push", "-q", "origin", f"HEAD:{FLOOR}")
+    taken_back(world, remote, b)
