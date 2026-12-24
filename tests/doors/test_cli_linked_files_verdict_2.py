@@ -10,7 +10,8 @@ import shutil
 
 import pytest
 
-from support.linked import SECRET, outcome, stranger
+from support.landedrepo import CONFIG
+from support.linked import SECRET, Clone, outcome, stranger
 from support.world import SYMLINKS, Result, write_lf
 
 pytestmark = SYMLINKS
@@ -82,6 +83,19 @@ def test_a_linked_hook_of_the_tree_is_not_opened_however_its_folder_is_spelled(w
     assert sorted(hook.name for hook in (clone.path / "hk").iterdir()) == ["pre-commit"]
 
 
+@pytest.mark.parametrize("name", ["hk/post-merge", CONFIG])
+def test_setup_hooks_refused_for_its_last_hook_or_for_the_configuration_has_written_none(world, name):
+    # refs: AC-draft-32c1f8-12
+    clone = stranger(world, HOOK)
+    (clone.path / "hk").mkdir()
+    clone.link(name, clone.secret)
+    world.git(clone.path, "config", "core.hooksPath", "hk")
+    before = sorted(hook.name for hook in (clone.path / "hk").iterdir())
+    result = clone.run("setup", "hooks")
+    assert refused(result, name), outcome(result)
+    assert sorted(hook.name for hook in (clone.path / "hk").iterdir()) == before
+
+
 def test_a_hooks_folder_spelled_past_a_link_is_the_one_that_the_system_opens(world):
     # refs: AC-draft-32c1f8-12, AC-draft-5a18af-1
     clone = stranger(world, HOOK)
@@ -146,6 +160,50 @@ def test_each_file_for_agents_is_refused_by_its_own_name_and_status_names_it(wor
     notice = [line for line in told.out.splitlines() if line.startswith("notice[agents]: ")]
     assert (told.code, len(notice)) == (0, 1) and name in notice[0], outcome(told)
     assert (world.git(clone.path, "status", "--porcelain"), clone.reads(), clone.holding()) == ("", [], [])
+
+
+@pytest.mark.parametrize("link, file", [("CLAUDE.md", "AGENTS.md"), ("AGENTS.md", "CLAUDE.md")])
+def test_setup_clear_takes_the_block_out_of_the_one_file_of_the_pair(world, link, file):
+    # refs: AC-draft-32c1f8-12, AC-draft-5a18af-1
+    clone = stranger(world, files={file: "# Ours\n"})
+    clone.link(link, file)
+    assert clone.run("setup", "agents", "--edit", file).code == 0
+    clone.commit()
+    plan = clone.run("setup", "clear", "--plan")
+    cut = [line for line in plan.out.splitlines() if line.startswith("remove lines ")]
+    assert (plan.code, len(cut), link in plan.out) == (0, 1, False) and f" of {file}, " in cut[0], outcome(plan)
+
+
+def test_setup_declare_does_not_open_a_linked_hook_of_the_tree(world):
+    # refs: AC-draft-32c1f8-12
+    clone = stranger(world, HOOK)
+    clone.link("hk/pre-commit", clone.secret)
+    world.git(clone.path, "config", "core.hooksPath", "hk")
+    result = clone.run("setup", "declare", "docs/more", "--prefix", "MORE")
+    assert (result.code, clone.reads()) == (0, []), outcome(result)
+
+
+def test_the_pair_is_refused_where_its_text_passes_a_folder_that_is_a_link(world):
+    # refs: AC-draft-5a18af-1
+    clone = stranger(world, files={"AGENTS.md": "# Ours\n", "deep/AGENTS.md": "# Others\n", "deep/er/note.md": "# Note\n"})
+    clone.link("way", "deep/er")
+    clone.link("CLAUDE.md", "way/../AGENTS.md")
+    clone.commit()
+    result = clone.run("setup", "agents", "--plan")
+    assert refused(result, "CLAUDE.md"), outcome(result)
+
+
+def test_a_configuration_never_committed_that_links_to_nothing_is_refused_as_one_that_links_to_a_file(world):
+    # refs: AC-draft-32c1f8-12
+    clone = stranger(world)
+    path = world.repo("fresh")
+    fresh, answers = Clone(world, path, clone.secret), []
+    for target in (clone.secret, clone.secret.parent / "nought"):
+        fresh.link(CONFIG, target)
+        result = fresh.run("status")
+        assert refused(result, CONFIG), outcome(result)
+        answers.append(result.err.replace(str(target), "<target>"))
+    assert answers[0] == answers[1]
 
 
 @pytest.mark.skipif(os.name == "nt" or not hasattr(os, "geteuid") or os.geteuid() == 0,
