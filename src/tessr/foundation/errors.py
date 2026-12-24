@@ -1487,6 +1487,8 @@ def quoted(word: str) -> str:
 def escaped(text: str) -> str:
     """`text` with each character that is not printable written as its escape, a byte of a name that is no UTF-8
     included."""
+    if text.isprintable():
+        return text
     return "".join(char if char.isprintable() else char.encode("unicode_escape").decode("ascii") for char in text)
 
 
@@ -1494,7 +1496,7 @@ def literal(text: str) -> str:
     """`text` between double quotes, as a message quotes a value it read and does not vouch for: a line of
     a file, a character, a path component. A backslash and a double quote are written after a backslash, and every
     character that is not printable as its escape, so the value never breaks the message's line."""
-    return '"' + "".join("\\" + char if char in '\\"' else escaped(char) for char in text) + '"'
+    return '"' + escaped(text.replace("\\", "\\\\").replace('"', '\\"')) + '"'
 
 
 def sent(value: object) -> str:
