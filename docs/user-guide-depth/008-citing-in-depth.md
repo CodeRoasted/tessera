@@ -1420,12 +1420,12 @@ is `-`, it ends dropped.
 
 ### 3.6. Git settings that never change a verdict
 
-Git blames in a directory of the engine's own, where it finds none of your settings, attributes or replace refs. Each
-other git input that changes the judgement's answer is fixed on the command line, or in the environment of the git
-processes Tessera starts. So a verdict depends on the repository alone, however you set yours: in a file git reads, by
-`GIT_CONFIG_COUNT`, or by `git -c <setting> commit`, which reaches the commit hook. A `.git-blame-ignore-revs` file that
-lists your formatting commits is not read, and there is nothing to do: a commit that rewraps a citing line re-affirms
-its Citation at that commit (section 3.2.1).
+Git blames in a directory of the engine's own, where it finds none of your settings, attributes or replace refs. The
+command line fixes each input that changes blame's answer, and the environment those of a command that needs your clone.
+So a verdict depends on the repository alone, however you set yours: in a file git reads, by `GIT_CONFIG_COUNT`, or by
+`git -c <setting> commit`, which reaches the commit hook. A `.git-blame-ignore-revs` file that lists your formatting
+commits is not read, and there is nothing to do: a commit that rewraps a citing line re-affirms its Citation at that
+commit (section 3.2.1).
 
 | Your setting | What the judgement does | Pinned by |
 |---|---|---|
@@ -1434,10 +1434,10 @@ its Citation at that commit (section 3.2.1).
 | `diff.indentHeuristic` | pinned to `true`, git's default | `-c diff.indentHeuristic=true` |
 | a `textconv` driver on the citing files | not applied | `--no-textconv` |
 | `blame.showRoot` | not applied | `--no-root`: `true` would attribute every shallow-boundary line to the cut commit |
-| replace refs, `git replace` | ignored by every git that Tessera starts (ADR-5.2) | `GIT_NO_REPLACE_OBJECTS=1` in its environment |
-| `log.showSignature` | pinned to `false`: `true` would print a signed commit's verification among the fields read | the environment |
-| `log.diffMerges` | pinned to `separate`, git's default | the environment, and `--diff-merges` where a merge's files are listed |
-| `i18n.logOutputEncoding`, `i18n.commitEncoding` | pinned to `UTF-8`, git's default: another one changes the author's name a finding gives | the environment |
+| replace refs, `git replace` | ignored by every git that Tessera starts (ADR-5.2) | the engine's own directory, which holds none, and `GIT_NO_REPLACE_OBJECTS=1` in the environment |
+| `log.showSignature` | pinned to `false`: `true` would print a signed commit's verification among the fields read | the engine's own directory, and the environment |
+| `log.diffMerges` | pinned to `separate`, git's default | the engine's own directory, the environment, and `--diff-merges` where a merge's files are listed |
+| `i18n.logOutputEncoding`, `i18n.commitEncoding` | pinned to `UTF-8`, git's default: another one changes the author's name a finding gives | the engine's own directory, and the environment |
 | the pathspec modes, `GIT_LITERAL_PATHSPECS`, `GIT_GLOB_PATHSPECS`, `GIT_NOGLOB_PATHSPECS` and `GIT_ICASE_PATHSPECS`, which `git --literal-pathspecs commit` and its like also set | not applied | the environment, which holds none of them |
 | `blame.blankBoundary`, `blame.showEmail`, `blame.date`, `blame.markUnblamableLines`, `blame.markIgnoredLines`, `diff.renames`, `diff.renameLimit`, `core.autocrlf` | no effect on an attribution | nothing |
 
@@ -1459,9 +1459,7 @@ first-parent chain of the last one judged, a change of the index's keys, or a de
   pull request's, is a miss: it is rebuilt,
   and is never an error. A restore speeds up only what it matches. The records that match turn that run's build
   into a range call (section 3.8.1).
-- A commit-graph with Bloom filters makes the full pass several times faster. Tessera never writes one. Write it
-  yourself, once, and git keeps it up to date during its own maintenance:
-  `git commit-graph write --reachable --changed-paths`.
+- Tessera reads no commit-graph and writes none, so `git commit-graph write` makes no pass faster.
 
 ### 3.8. The exact attribution
 

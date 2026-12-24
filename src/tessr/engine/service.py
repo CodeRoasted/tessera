@@ -2899,12 +2899,13 @@ class Service:
         git = self.git.with_index(index_file)
 
         buffers = _buffers(overlay)
+        editor = changed and proposed is None and (units is not None or bool(buffers))
         lazy = (refresh is not None and not fetched and propose is None and not overlay
                 and (index_file is None or tree_label == STAGED))
         run = LazyFetch(refresh if lazy else None)
         judged = run.reading(lambda: checking.run(git, self.index, tree_label, changed, self._cache, self._ledgers_read,
                                                   buffers, proposed, fetched, first=first, history=history,
-                                                  looked=fetched and self.runtime.has_fetched()))
+                                                  editor=editor, looked=fetched and self.runtime.has_fetched()))
         asked = judged.errors
         wants = (checking.only_asks_fetch(judged.errors) if tree_label == STAGED else
                  checking.asks_fetch(judged.errors) or judged.foreign is not None and judged.foreign.wants_fetch
@@ -2920,7 +2921,7 @@ class Service:
             snapshot = judged.snapshot
             judged = run.reading(lambda: checking.run(
                 git, self.index, tree_label, changed, self._cache, self._ledgers_read, buffers, proposed, True,
-                snapshot=snapshot, first=first, refreshed=True, history=history))
+                snapshot=snapshot, first=first, refreshed=True, history=history, editor=editor))
             judged.fetched = checking.FETCHED_BY_RUN
         if judged.snapshot is not None:
             run.settle(judged.snapshot.state, asked)

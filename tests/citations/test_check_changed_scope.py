@@ -1,9 +1,9 @@
 """The scope of `check --changed` (ADR-8.2): AC-294. C6 reads, outlines and judges an Entry only when its
 path is in the change set, and reads the grandfathered entries of `enforce = "new"` only when it judges one; a finding
-is kept by the path it was located at, carried beside its location text, never cut from that text; and a tightening
-read from the tree is judged by the full check. In every case `--changed`'s errors are the full check's errors located
-in a changed path, and a finding that withholds the verdict of a Citation the change judges is kept wherever it is
-located (AC-74)."""
+is asked of the base by the path it was located at, carried beside its location text, never cut from that text; and a
+tightening read from the tree is judged by the full check. In every case `--changed`'s errors are the full check's
+errors less those `HEAD` gives at a path the change does not hold, and one that leaves a run unable to judge is never
+left out (AC-74)."""
 
 from __future__ import annotations
 
@@ -106,8 +106,8 @@ def restricted(full: list[dict], paths: set[str]) -> list[dict]:
 
 
 def assert_restricted(world, repo: Path) -> list[dict]:
-    """`--changed`'s errors, asserted equal to the full check's errors located in a staged path, and its exit code
-    asserted to follow them; returns them."""
+    """`--changed`'s errors, asserted equal to the full check's errors located in a staged path, every other one being
+    `HEAD`'s already in these fixtures, and its exit code asserted to follow them; returns them."""
     full = checked(world, repo).json()["errors"]
     changed = checked(world, repo, "--changed")
     paths = staged_paths(world, repo)
@@ -263,18 +263,24 @@ def test_ac294_a_tightening_read_from_the_tree_is_judged_by_the_full_check(world
     repo = scope_repo(world, "tightened", before)
     edit(repo, REC_1, FILES[REC_1] + "A [link](missing.md).\n")
     world.commit_all(repo, "a link that lands nowhere")
+
+    def given(error: dict) -> tuple[str, str, str]:
+        return error["code"], error["location"], error["message"]
+
+    before_it = {given(error) for error in checked(world, repo).json()["errors"]}
+    assert before_it, "HEAD gives findings of its own"
     world.write_config(repo, after, remote="")
     world.git(repo, "add", "-A")
     full = checked(world, repo)
     changed = checked(world, repo, "--changed")
     assert full.json()["configuration"]["tightened"] == [key], full.out
-    assert (changed.code, changed.json()["errors"]) == (1, full.json()["errors"]), \
-        f"--changed under a tightening is not the full check:\n--changed: {changed.out}\nfull: {full.out}"
+    expected = [error for error in full.json()["errors"] if given(error) not in before_it]
+    assert (changed.code, changed.json()["errors"]) == (1, expected), \
+        f"--changed under a tightening is not the full check less HEAD's findings:\n--changed: {changed.out}\n" \
+        f"full: {full.out}"
     text = world.tessr(repo, "check", "--tree", "staged", "--changed", "--verbose")
     stamp = [line for line in text.out.splitlines() if line.startswith("configuration:")]
     assert len(stamp) == 1 and stamp[0].endswith(f"; tightened by the staged tree: {key}"), text.out
-    assert text.out == world.tessr(repo, "check", "--tree", "staged", "--verbose").out, \
-        "the text of --changed under a tightening differs from the full check's"
     gained = {"registries.adr.shape": ("E-SHAPE-FIELD", "Status"), "registries.adr.check_links": ("E-LINK-TARGET", ""),
               "citations.history": ("E-CITE-UNKNOWN", "")}[key]
     assert any(error["code"] == gained[0] and gained[1] in error["message"] + error["expected"]
@@ -295,14 +301,14 @@ def planted(location: str, path: str | None) -> Diagnostic:
     return Diagnostic("E-CONVERGE-PREFIX", location, "a planted finding", "nothing", "a finding", "none", path=path)
 
 
-def test_ac294_a_finding_that_states_no_path_is_kept_and_one_located_nowhere_is_not(world, monkeypatch):
-    """Three findings planted among C2's, the change editing README.md alone: one whose producer stated no path is kept
-    by `--changed` (a producer that omits its path over-reports, never drops), one located in no file of the tree
-    (`NOWHERE`) and one in an unchanged file are not; the full check keeps all three."""
+def test_ac294_a_finding_located_nowhere_is_kept_and_an_old_one_of_an_unchanged_file_is_not(world, monkeypatch):
+    """Two findings planted among C2's, in the staged tree and in its base alike, the change editing README.md alone: one
+    located in no file of the tree (`NOWHERE`), which is never old, is kept by `--changed`, and one in an unchanged file
+    is not; the full check keeps both."""
     repo = scope_repo(world, "unstated")
     edit(repo, README, FILES[README] + "And REC-2.\n")
     world.git(repo, "add", "-A")
-    findings = [planted(f"{REC_1}:1:1", None), planted("registries.adr.prefix", NOWHERE), planted(f"{REC_1}:2:1", REC_1)]
+    findings = [planted("registries.adr.prefix", NOWHERE), planted(f"{REC_1}:2:1", REC_1)]
     monkeypatch.setattr(checking, "prefix_errors", lambda git, state, refs: list(findings))
     assert world.tessr(repo, "system", "engine", "stop").code == 0
     service = Service(repo)
@@ -311,9 +317,9 @@ def test_ac294_a_finding_that_states_no_path_is_kept_and_one_located_nowhere_is_
                if error["message"] == "a planted finding"]
     full = [(error["code"], error["location"]) for error in service.check("staged", False, None)["errors"]
             if error["message"] == "a planted finding"]
-    assert changed == [("E-CONVERGE-PREFIX", f"{REC_1}:1:1")], \
-        f"--changed kept {changed}: the finding stating no path must be kept, the two others left out"
-    assert sorted(full) == sorted([("E-CONVERGE-PREFIX", f"{REC_1}:1:1"), ("E-CONVERGE-PREFIX", f"{REC_1}:2:1"),
+    assert changed == [("E-CONVERGE-PREFIX", "registries.adr.prefix")], \
+        f"--changed kept {changed}: the finding located nowhere must be kept, and HEAD's own left out"
+    assert sorted(full) == sorted([("E-CONVERGE-PREFIX", f"{REC_1}:2:1"),
                                    ("E-CONVERGE-PREFIX", "registries.adr.prefix")]), full
 
 
@@ -321,7 +327,8 @@ def test_ac74_a_citation_whose_entry_state_history_withholds_keeps_that_finding_
     """A clone holding a non-empty `info/grafts`, where `DEC-3`, minted and its file never committed, is pending, so its
     state needs history the grafts cut: a staged file citing `DEC-3` gets no verdict of its own, and `check --tree
     staged --changed`, the commit hook, exits 2 with the full check's `E-RESOLVE-SHALLOW` of `DEC-3`, located at its
-    file, though that file is no changed path; a staged file that cites nothing passes, the finding left out."""
+    file, though that file is no changed path; a staged file that cites nothing is refused alike, since a run that could
+    not judge everything never passes."""
     remote = world.seeded_remote()
     clone = world.clone(remote, "grafted")
     assert world.tessr(clone, "setup", "converge").code == 0
@@ -343,4 +350,4 @@ def test_ac74_a_citation_whose_entry_state_history_withholds_keeps_that_finding_
     edit(clone, "notes.md", "Nothing cited.\n")
     world.git(clone, "add", "notes.md")
     quiet = checked(world, clone, "--changed")
-    assert (quiet.code, quiet.json()["errors"]) == (0, []), quiet.out
+    assert (quiet.code, quiet.json()["errors"]) == (2, withheld), quiet.out

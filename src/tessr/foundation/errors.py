@@ -1345,10 +1345,10 @@ class Diagnostic:
     text its `next:` names, or of an `E-CITE-FROM` in the working tree the identity judge's one certain rewrite of its
     Address (ADR-8.2), is on the wire of `tessr fix` only. `path`, the repository path the defect is
     located in, is held beside `location` and never cut from it, since a path may hold `:` or `#` (ADR-8.2): `check
-    --changed` keeps a finding by it. `NOWHERE` states a defect located in no file of the judged tree (a ref, a
-    configuration key), which `--changed` never keeps. None states no path: a refusal of a verb, a defect read back
-    from the wire, which never carries it, or a finding whose producer did not say; `--changed` keeps such a finding,
-    so a producer that omits its path over-reports instead of dropping it."""
+    --changed` asks the base about a finding by it. `NOWHERE` states a defect located in no file of the judged tree (a
+    ref, a configuration key), and None states no path: a refusal of a verb, a defect read back from the wire, which
+    never carries it, or a finding whose producer did not say. `--changed` always keeps both, so a producer that omits
+    its path over-reports instead of dropping a finding."""
 
     code: str
     location: str
@@ -1380,6 +1380,22 @@ class Diagnostic:
     exit: int | None = field(default=None, compare=False)
     """The exit code this finding gives when it is not its code's (`CATALOG`): `E-CHECK-START` gives 2 when the
     records of the horizon are not one chain (ADR-6.2), 1 otherwise. Never on the wire."""
+    about: tuple[Any, ...] = field(default=(), compare=False)
+    """What this finding is about when its code and its location alone do not say it (`subject`). Never on the wire."""
+    hides: str = field(default="", compare=False)
+    """The code of the finding this one hides at its place: the name or the file waits for its number too, which is said
+    once this refusal goes (ADR-8.2). Never on the wire."""
+    excess: int = field(default=0, compare=False)
+    """How far a finding that counts is from what is expected, the greater the worse; 0 for one that counts nothing.
+    Never on the wire."""
+
+    @property
+    def subject(self) -> tuple[Any, ...]:
+        """What makes a finding of the base and one of the judged tree the same, never its words (ADR-8.2): `about` where
+        its producer states it; else its place, with its code, or for a Citation or a link, which has one verdict, the
+        family of its codes."""
+        family = next((family for family in ("E-CITE-", "E-LINK-") if self.code.startswith(family)), self.code)
+        return self.about or (family, self.location)
 
     @property
     def exit_code(self) -> int:
