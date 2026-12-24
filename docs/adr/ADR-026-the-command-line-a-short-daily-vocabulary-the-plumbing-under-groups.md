@@ -2656,7 +2656,8 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   - **Whose title a relink is offered under.** `tessr relink <id> <path>` stands alone, at a file or a row, only where
     the candidate has the Entry's last title: the one its document has on the Default branch, else the one its number
     was given under. `E-ENTRY-UNBOUND` names a candidate under the same condition, and else writes `<its file>`. Where
-    one of the two has no title, the answer is the one the rows above give.
+    one of the two has no title, the answer is the one the rows above give. A row whose key states no number is outside
+    this condition: its key is its text, so a renamed key is a new title (AC-28).
   - **Why the adoption, which cannot be undone.** The finding is that a file of the folder has no number, and the
     folder is declared to hold entries: the adoption is the one action that makes the tree say what is declared,
     and it runs as printed. A grant is Tessera's daily act, never a red button: `tessr mint` grants at every new

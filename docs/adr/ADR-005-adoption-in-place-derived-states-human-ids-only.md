@@ -549,6 +549,9 @@ guessing which file a vanished one became.
     is bound at its recorded locator, or retired, or whose path the tree lacks, is `E-MOVES-LINE` and inert, save a
     line that a change of names needs, and a line whose path is that locator (below).
     `retire` refuses an Entry its working tree's moves file relinks.
+  - `relink` reads its id as the working tree's configuration does, else as the default branch's does, so the command
+    that `check` prints runs while a change of prefix has not landed. In the line's path, a row's id under a former
+    prefix is the same place (ADR-1.2).
   - A pending Entry may be relinked: since `relink` writes only a line, it can bind again an Entry an earlier
     build relinked straight into the Ledger from a branch that never landed, and `sync` records it once the line
     lands. `E-CITE-PENDING` names both causes of a pending Entry, an unlanded mint and such a relink.
@@ -709,7 +712,7 @@ guessing which file a vanished one became.
   - **The finding** is `E-ENTRY-UNREGISTERED`, at the second document. Its message names both titles, and every other
     finding or refusal that the place causes gives the same message and the same `next:` (ADR-26.2.24.7): a Citation of
     the Entry, `resolve` and `brief`. The Entry's own `E-ENTRY-UNBOUND` is not given beside it, since its restore would
-    write over the second document. The hook, and the adoption of a folder, withhold the document.
+    write over the second document. The hook withholds the document, and `tessr adopt` of it or of its folder is refused.
   - **The citations follow the document.** Once the second document has a number of its own, a Citation of the first
     number that meant it would lead to the Entry's document, and every check would pass. No input says which document a
     Citation means, so the `next:` tells the author to change each one that means his.

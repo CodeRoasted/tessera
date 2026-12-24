@@ -1906,6 +1906,7 @@ The text is for people. A script reads `--json`, which prints this object canoni
 | `ignored`, `ignore_list` | beside `errors`, present when the Judged tree or the Default branch holds an ignore list (UGD-7.3) |
 | `projected` | see UGD-7.1 |
 | `unfinished` | the unfinished findings, each as its finding, present only when it holds one |
+| `retitled` | the changed titles that `notice[title]` tells, present only when it tells one (UGD-9.1) |
 | `untracked_judged` | the paths the verdict's untracked clause counts, sorted as UTF-8 bytes, present only when it holds one |
 | `untracked_links` | section 2.5 |
 | `debt`, `debt_grown` | section 2.4.2 |
