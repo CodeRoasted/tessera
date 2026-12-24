@@ -244,12 +244,12 @@ def test_ac318_on_another_branch_the_next_names_the_landing_on_the_default_branc
     world.git(repo, "switch", "-q", "-c", "topic")
     result = declare(world, repo, tmp_path, "docs/specs", "--prefix", "SPEC")
     assert result.code == 0, shown(result)
-    how = "merge or pull request" if remote else "merge or cherry-pick"
-    assert last_line(result) == (f"next: {COMMIT}; then land that commit on main ({how}), and adopt its documents: tessr setup converge && tessr adopt "
+    how, fetch = ("merge or pull request", "git fetch origin && ") if remote else ("merge or cherry-pick", "")
+    assert last_line(result) == (f"next: {COMMIT}; then land that commit on main ({how}), and adopt its documents: {fetch}tessr setup converge && tessr adopt "
                                  "docs/specs --plan"), shown(result)
     run_next(world, repo, tmp_path, COMMIT)
     again = declare(world, repo, tmp_path, "docs/specs", "--prefix", "SPEC")
-    assert refused(again, "E-DECLARE-KNOWN") == (f"land the commit of {CONFIG} on main ({how}), and adopt its documents: tessr setup converge && tessr adopt "
+    assert refused(again, "E-DECLARE-KNOWN") == (f"land the commit of {CONFIG} on main ({how}), and adopt its documents: {fetch}tessr setup converge && tessr adopt "
                                                  "docs/specs --plan"), shown(again)
 
 
@@ -812,7 +812,7 @@ def test_a_declaration_committed_off_the_default_branch_with_no_hook_names_init_
     run_next(world, repo, tmp_path, COMMIT)
     again = declare(world, repo, tmp_path, "docs/specs", "--prefix", "SPEC")
     assert refused(again, "E-DECLARE-KNOWN") == (f"land the commit of {CONFIG} on main (merge or pull request), and "
-                                                 f"adopt its documents: tessr setup converge && tessr adopt docs/specs --plan{ONCE_INIT}"), \
+                                                 f"adopt its documents: git fetch origin && tessr setup converge && tessr adopt docs/specs --plan{ONCE_INIT}"), \
         shown(again)
 
 

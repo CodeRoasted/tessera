@@ -1,9 +1,10 @@
-"""What the configuration's rules say of a directory Registry whose `include` lists the file of a File registry.
+"""What the configuration's rules say of a directory Registry whose `include` lists a file another Registry holds.
 
 Each configuration declares two registries: `notes`, a directory Registry that takes the files its template names and
 those its `include` lists, and a File registry of heading rows. One table is written before the other, and one key
 sorts before the other, in both orders. The schema takes no pattern in `include`, so a listed path is the only way it
-reaches a file. The same is asked of a Declaring file of the Global registry."""
+reaches a file. The same is asked of a Declaring file of the Global registry and of a file another
+directory Registry holds."""
 
 from __future__ import annotations
 
@@ -95,6 +96,37 @@ def test_every_command_refuses_a_default_branch_that_lists_a_file_registrys_file
     assert refused.code != 0 and [item["code"] for item in findings(refused)] == [SEMANTIC], refused.out
 
 
+def another(path: str, more: str = "") -> str:
+    """A second directory Registry, whose key sorts after the first's."""
+    return directory(path, (), more).replace("registries.notes", "registries.specs").replace("NOTE", "SPEC")
+
+
+@pytest.mark.parametrize("order", ["listing-first", "holding-first"])
+@pytest.mark.parametrize("path, include, other", [
+    pytest.param("docs", ("specs/SPEC-1.md",), another("docs/specs"), id="held by its folder"),
+    pytest.param("docs", ("specs/plan.md",), another("docs/specs"), id="held by its folder whatever its name"),
+    pytest.param("docs", ("a.md", "Specs/deep/SPEC-1.md"), another("docs/specs"), id="in another case, deeper"),
+    pytest.param("docs", ("specs/SPEC-1.md",), another("docs/specs", 'candidates = "named"\n'),
+                 id="held by its template"),
+    pytest.param("docs", ("specs/plan.md",),
+                 another("docs/specs", 'candidates = "named"\ninclude = ["plan.md"]\n'), id="held by its own include"),
+])
+def test_a_listed_path_that_another_directory_registry_holds_is_refused(world, path, include, other, order):
+    # refs: AC-541, UGD-15.8
+    """A file that both list is one defect or two, one at each entry: what is asked is that the entry of `notes`, or
+    that of the other, is refused and nothing else is."""
+    tables = [directory(path, include), other]
+    repo = committed(world, *(tables if order == "listing-first" else reversed(tables)))
+    result = world.tessr(repo, "setup", "validate", "--json")
+    found = findings(result)
+    places = {item["location"] for item in found}
+    allowed = {entry(len(include) - 1)}
+    if "include" in other:
+        allowed.add(entry(0).replace("registries.notes", "registries.specs"))
+    assert result.code == 1 and places and places <= allowed, f"exit {result.code}: {result.out}"
+    assert {item["code"] for item in found} == {SEMANTIC} and all("include" in item["next"] for item in found), found
+
+
 @pytest.mark.parametrize("tables", [
     pytest.param((directory("docs", ()), rows("docs/rulings.md")), id="nothing listed"),
     pytest.param((directory("docs", ("roadmap.md",)), rows("docs/rulings.md")), id="another file listed"),
@@ -103,6 +135,11 @@ def test_every_command_refuses_a_default_branch_that_lists_a_file_registrys_file
     pytest.param((directory("docs/notes", ("docs/rulings.md",)), rows("docs/rulings.md")),
                  id="the same text from another folder"),
     pytest.param((directory("docs", ("roadmap.md",)), names("docs/names.md")), id="another file than the names"),
+    pytest.param((directory("docs", ("specs/plan.md",)), another("docs/specs", 'candidates = "named"\n')),
+                 id="a file the other's template does not name"),
+    pytest.param((directory("docs", ("plan.md",)),
+                  another("docs/specs", 'candidates = "named"\ninclude = ["plan.md"]\n')),
+                 id="the same name in the other's list"),
     pytest.param((directory("docs", ("rulings.md.md",)), rows("docs/rulings.md")), id="a longer name"),
 ])
 def test_a_listed_path_that_is_another_file_validates(world, tables):
