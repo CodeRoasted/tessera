@@ -247,6 +247,8 @@ For the pull request:
 
 > Ten tests for the renamed files under `enforce = "new"`, each for a fault that no test caught: files outside `docs/`, files that are not markdown, table rows, a storage moved since the baseline, more than 256 files, the horizon, one record kept for two commits, and what an exclude left out. No product code.
 
+**All five are joined on `claudia/dev7-train`** (21c3b1cb, seen 2026-12-24 02:10 UTC; ours are #398, #401, #405 and #406, and the ten tests). The clash of #397 with #399 touches none of ours. The hook's contract merges into the train without a conflict; its build (3bf29fd2) conflicts in `citations/check.py`, so its repair must be tried on the train before it lands.
+
 ## Next step
 
 **The Founder's order of 2026-12-23, night: start nothing new; finish what is open; hand off the rest; then stop.** As of 2026-12-24 00:29 UTC:
