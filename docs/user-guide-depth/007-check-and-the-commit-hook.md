@@ -2152,7 +2152,7 @@ touch. A finding was there before when `check` of `HEAD` gives it too. What it i
   there before, even if your commit changes its code or its message;
 - so was any other finding with the same code at the same place;
 - so was a name declared twice, or a file whose name is not portable, that your commit leaves with no number once the
-  other row or file is gone, unless your commit also changes `.tessera/moves`;
+  other row or file is gone, unless your commit also changes `.tessera/moves` or takes the file's number away;
 - so was a Registry over its `max_entries`, while your commit adds no entry to it.
 
 Any other finding in a file the commit changes refuses it, whether or not it was there before.
@@ -2856,7 +2856,8 @@ was. An item for that `E-CITE-STALE` accepts it in its turn.
 Staleness is judged on the Judged tree's list, by a full `check` and by `--changed` alike. So the commit that clears an
 ignored finding removes its item, or lowers its count. That holds for a finding cleared from another file, as when the
 commit adds the file a link missed. An item that was stale before does not stop a commit that leaves
-`.tessera/ignore.toml` and `.tessera/registries.toml` alone and clears no more of the item's findings.
+`.tessera/ignore.toml` and `.tessera/registries.toml` alone and clears no more of the item's findings. The merge hook
+leaves an item for a cited section's identity to the `post-merge` hook.
 
 An item of the Judged tree's list is refused `E-IGNORE-STALE` (exit 1) when the tree's findings,
 counted before any is ignored, hold its (`code`, `path`, `address`) fewer times than its `count`.

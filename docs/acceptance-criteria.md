@@ -1124,7 +1124,8 @@ of the base, the commit the change is measured against, gives it there too. Two 
 - of two Citations, of two links, or of two directives, at the same line and column of the same file, whatever their
   codes;
 - of a name `E-NAME-DUPLICATE` in the base, or a file `E-FORM-PORTABLE` there, that is `E-NAME-UNREGISTERED`, or
-  `E-ENTRY-UNREGISTERED`, at the same place after a change that does not touch `.tessera/moves`; never the reverse;
+  `E-ENTRY-UNREGISTERED`, at the same place after a change that does not touch `.tessera/moves`, where the file was no
+  Entry's in the base; never the reverse;
 - of two `E-ENTRY-UNBOUND`, for the same number of the same Registry; of two `E-SHAPE-COUNT`, for the same Registry,
   wherever each is located;
 - of two findings of an Entry shape, for the same code, place and key of the shape;
@@ -1215,8 +1216,10 @@ path or by another code:
   `E-FORM-PORTABLE`: the other becomes `E-ENTRY-UNREGISTERED`.
 
 Each of these is refused, though `HEAD` gives a finding at the same place: on a branch, a row that declares the name of
-an `E-NAME-UNREGISTERED` in a later file is added with its `draft` line, `E-NAME-DUPLICATE` at the later file; and, of
-two files whose names differ by case alone, the first drafted, the second is removed with the `draft` line of the first,
+an `E-NAME-UNREGISTERED` in a later file is added with its `draft` line, `E-NAME-DUPLICATE` at the later file; of two
+files whose names differ by case alone, the first drafted, the second is removed with the `draft` line of the first,
+`E-ENTRY-UNREGISTERED` at the first; and, of two files whose names differ by case alone, the first an Entry's that an
+exact move brought there, the second is removed and the Entry's file put back at its recorded path:
 `E-ENTRY-UNREGISTERED` at the first.
 
 A line added above the place where a cited Entry's form is refused leaves out the `E-CITE-SECTION` whose message says
