@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from support.accountgits import Between
+from support.accountgits import Between, Kept
 from support.accounts import PYTHON, ROOT, Accounts, refused
 from support.environment import REGISTRIES
 from support.world import WAIT_SECONDS
@@ -76,17 +76,21 @@ print("early" if early else "late")
 
 def changed_between(two, paths: list[Path], line: str, *argv: str):
     """What root's `tessr <argv>` says where the last of `paths` is changed by `line` once it has rewritten the first: it
-    has read them all by then. A run in which it was done with the last one first proves nothing, and there is none."""
-    begun = two.root / "begun"
-    watch = two.left_running(ROOT, PYTHON, "-I", "-c", CHANGED, str(paths[0]), str(paths[-1]), line, MINE, str(begun),
-                             cwd=two.root, env=two.environment(ROOT))
-    until = time.monotonic() + WAIT_SECONDS
-    while not two.run(ROOT, "test", "-e", str(begun)).code == 0:
-        assert time.monotonic() < until, "the watch did not begin"
-    said = two.tessr(ROOT, paths[0].parents[2], *argv)
-    out, _ = watch.communicate(timeout=WAIT_SECONDS)
-    assert out.decode().split() == ["early"], f"the premise: the change is made between the read and the write: {out}\n{said}"
-    return said
+    has read them all by then. A run whose change came after the last was written judges nothing: it starts again."""
+    kept, begun = Kept(two, two.root / f"clones-{two.user}"), two.root / "begun"
+    for _ in range(5):
+        kept.back()
+        two.as_root("rm", "-f", str(begun))
+        watch = two.left_running(ROOT, PYTHON, "-I", "-c", CHANGED, str(paths[0]), str(paths[-1]), line, MINE, str(begun),
+                                 cwd=two.root, env=two.environment(ROOT))
+        until = time.monotonic() + WAIT_SECONDS
+        while two.run(ROOT, "test", "-e", str(begun)).code != 0:
+            assert time.monotonic() < until, "the watch did not begin"
+        said = two.tessr(ROOT, paths[0].parents[2], *argv)
+        out, _ = watch.communicate(timeout=WAIT_SECONDS)
+        if out.split() == [b"early"]:
+            return said
+    raise AssertionError(f"the premise: the change is made between the read and the write: {said}")
 
 
 @pytest.mark.parametrize("change", sorted(CHANGES))

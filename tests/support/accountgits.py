@@ -3,9 +3,12 @@ account"): the change is made just after a git that a test names, so no test wai
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from support.accounts import ROOT, Accounts, lines
+from support.appending import APPEND
+from support.world import write_sitecustomize
 
 EVERY = 1_000_000
 
@@ -48,6 +51,87 @@ exit $code
 
     def changes(self) -> int:
         return lines(self.log).count("changed")
+
+
+AT_OPEN = APPEND + r"""
+import json, os, sys, threading
+PLAN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "at-open.json")
+
+def watch():
+    try:
+        with open(PLAN) as file:
+            plan = json.load(file)
+    except FileNotFoundError:
+        return
+    if os.geteuid() != 0 or not any("tessr" in word for word in sys.orig_argv):
+        return
+    at, aside, by, kind, first, name = *(plan[key] for key in ("at", "aside", "by", "kind", "first")), os.path.basename(plan["at"])
+    lock, busy, there = threading.RLock(), threading.local(), []
+
+    def take_away():
+        os.unlink(at)
+        os.rename(aside, at)
+        there.clear()
+
+    def seen(event, args):
+        if getattr(busy, "now", False) or not (there or event == "open"):
+            return
+        busy.now = True
+        try:
+            with lock:
+                if there and (event == "open" or there[0] == threading.get_ident()):
+                    take_away()
+                asked = args[0] if event == "open" else None
+                asked = os.fsdecode(asked) if isinstance(asked, (str, bytes, os.PathLike)) else ""
+                if os.path.basename(asked) != name or asked not in (name, at) or not os.path.lexists(at):
+                    return
+                if args[2] & (os.O_WRONLY | os.O_RDWR):
+                    return
+                _append(plan["opened"], ".")
+                if os.stat(plan["opened"]).st_size >= first:
+                    os.rename(at, aside)
+                    (os.symlink if kind.startswith("a link") else os.link)(by, at)
+                    there.append(threading.get_ident())
+                    _append(plan["told"], "put\n")
+        except BaseException as error:
+            _append(plan["told"], f"failed: {type(error).__name__}\n")
+        finally:
+            busy.now = False
+
+    sys.addaudithook(seen)
+
+watch()
+"""
+"""Runs in each `tessr` process of root's, client and engine. At the moment when such a process asks the system for the
+file `at`, from the `first`-th time on, `by` stands there; at the process's next step, the user's own is back."""
+
+
+class AtOpen:
+    """Root's file `by` put at the place `at` of the user's at each opening of it by root's own process, and there for that
+    opening alone."""
+
+    def __init__(self, two: Accounts, at: Path, aside: Path, by: Path, kind: str):
+        self.two, self.opened, self.told = two, two.open_log("opened"), two.open_log("told")
+        self.plan = {"at": str(at), "aside": str(aside), "by": str(by), "kind": kind, "opened": str(self.opened),
+                     "told": str(self.told)}
+        folder = Path(two.world.root) / "at-open"
+        write_sitecustomize(folder, AT_OPEN)
+        two.as_root("cp", *map(str, folder.glob("*.py")), str(two.package))
+
+    def ready(self, first: int) -> None:
+        self.two.write(ROOT, self.two.package / "at-open.json", json.dumps({**self.plan, "first": first}))
+        self.two.as_root("truncate", "-s", "0", str(self.opened), str(self.told))
+
+    def openings(self) -> int:
+        return self.opened.stat().st_size
+
+    def changes(self) -> int:
+        told = lines(self.told)
+        assert set(told) <= {"put"}, f"the harness failed to change the file: {told}"
+        return len(told)
+
+    def end(self) -> None:
+        self.two.as_root("rm", "-f", str(self.two.package / "at-open.json"))
 
 
 class Kept:

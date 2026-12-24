@@ -9,11 +9,11 @@ import ast
 from support.world import SRC
 
 OUTSIDE_THE_RULE = {
+    "citations/uncommitted.py:_write": "a scratch directory",
     "doors/cli.py:_reader_left": "the null device",
     "doors/client.py:_appending": "the engine's log, appended to",
     "doors/completion.py:run_callback": "the null device",
     "doors/hint.py:hook": "the null device",
-    "doors/doorlog.py:DoorLog._append": "the door's log, appended to and rotated",
     "doors/doorlog.py:Interrupt.serve.run": "a pipe",
     "doors/doorlog.py:Answers.line.read": "a pipe",
     "doors/mcp.py:open_call_log": "the call log, appended to",
@@ -21,7 +21,6 @@ OUTSIDE_THE_RULE = {
     "foundation/gitio.py:Git.write_object.stored": "the last step of `write_atomic`, for an object git keeps read-only",
     "foundation/gitio.py:ignored_paths": "a scratch directory",
     "foundation/gitio.py:_Reader._start": "a scratch file",
-    "foundation/lock.py:open_lock": "a lock file, which holds nothing",
 }
 WRITING_FLAGS = {"O_WRONLY", "O_RDWR", "O_TRUNC"}
 WRITING_METHODS = {"write_text", "write_bytes", "touch", "rename", "replace", "truncate", "ftruncate", "copy",
@@ -35,6 +34,8 @@ def writes(call: ast.Call) -> bool:
     name = called.attr if isinstance(called, ast.Attribute) else called.id if isinstance(called, ast.Name) else ""
     owner = called.value.id if isinstance(called, ast.Attribute) and isinstance(called.value, ast.Name) else ""
     if owner == "self":
+        return False
+    if isinstance(called, ast.Name) and name == "touch":  # the runtime's own: a path's is a method
         return False
     if name in ("write_text", "write_bytes", "touch"):
         return True

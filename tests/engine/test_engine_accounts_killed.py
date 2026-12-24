@@ -48,6 +48,17 @@ def every_file(two, folder: Path) -> dict[str, str]:
     return json.loads(two.script_as_root(DIGESTS, str(folder)))
 
 
+def unchanged_but_the_log(two, git_dir: Path, before: dict[str, str], log: bytes, said) -> None:
+    """No file is made or changed. The engine that still runs adds to its log when it will, such as for a slow request."""
+    now, name = every_file(two, git_dir), "tessera/engine.log"
+    assert {**now, name: ""} == {**before, name: ""}, f"a file is made or changed: {said}"
+    assert log_of(two, git_dir).startswith(log), f"what the engine's log held is gone: {said}"
+
+
+def log_of(two, git_dir: Path) -> bytes:
+    return two.run(ROOT, "sh", "-c", '[ ! -e "$1" ] || cat "$1"', "sh", str(git_dir / "tessera/engine.log")).out
+
+
 def ends_the_move(two, said, place: Path) -> None:
     """The user's command gives the last move of a line that was killed, by its whole path, and the user runs it."""
     following = refused(said, code="E-GIT")
@@ -73,14 +84,15 @@ def test_a_line_killed_in_the_git_directory_loses_nothing(two, place, step):
         place = next(one for one in named if one.startswith("objects/"))
     held, stashes, marks = made.holds(), every_file(two, made.git_dir / "logs"), every_file(two, made.git_dir / "tessera")
     killed(two, told[1], made.tree, place, step)
-    before = every_file(two, made.git_dir), made.ledgers(made.remote)
+    before, log = (every_file(two, made.git_dir), made.ledgers(made.remote)), log_of(two, made.git_dir)
     for _ in range(3):
         said = two.tessr(two.user, made.tree, *mint)
         if said.code == 0:
             break
         assert made.ledgers(made.remote) == before[1], f"a Ledger moved for a command that failed: {said}"
         if not (made.git_dir / place).exists():
-            assert step == STEPS[2] and every_file(two, made.git_dir) == before[0], f"a file is made or changed: {said}"
+            assert step == STEPS[2], f"the premise: where the line was killed: {said}"
+            unchanged_but_the_log(two, made.git_dir, before[0], log, said)
             ends_the_move(two, said, made.git_dir / place)
         else:
             assert step != STEPS[2] or _, "the premise: the line was killed between its two moves"

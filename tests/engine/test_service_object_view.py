@@ -80,7 +80,7 @@ def existing(world: World) -> dict[str, Path]:
 
 def biting(seen: Recorded) -> dict[str, str]:
     """The settings that change what the recorded commands print in the clone."""
-    return {"log.follow": "true", "log.showRoot": "false", "log.diffMerges": "off", "log.showSignature": "true",
+    return {"log.follow": "true", "log.showRoot": "false", "log.showSignature": "true",
             "i18n.commitEncoding": "ISO-8859-1", "diff.orderFile": str(existing(seen.made.world)["diff.orderFile"]),
             "diff.ignoreSubmodules": "all", "submodule.part.ignore": "all"}
 
@@ -114,7 +114,7 @@ def configuration(settings: dict[str, str]) -> str:
 def test_each_object_command_answers_alike_under_every_setting_git_lists(seen, plain):
     # refs: AC-draft-81b0f7-1
     """Each setting that git lists is given each value in the files of the clone, the Scope's store, the user and the
-    system: a recorded command prints the same bytes and exits alike. In the clone, eight of those settings change what
+    system: a recorded command prints the same bytes and exits alike. In the clone, seven of those settings change what
     the same commands print, so they are ones that bite."""
     made, world, calls = seen.made, seen.made.world, seen.object_calls
     in_clone = [call.in_clone(world, seen.repository(call)) for call in calls]

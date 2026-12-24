@@ -148,12 +148,12 @@ def test_what_the_system_denies_is_no_damage_and_is_not_remembered(two, what):
     said = two.tessr(two.user, made.tree, *DENIED[what])
     no_ledger_moved(made, before)
     told_to_copy(made, said, path)
-    running = two.engines()
+    running = two.serving(made.clone)
     two.as_root("chown", f"{two.user}:{two.user}", str(path))
     said = two.tessr(two.user, made.tree, *DENIED[what])
     own = said.code == 1 and b"DEC-999" in said.err if "default" in DENIED[what] else said.code == 0
     assert own, f"the user's own answer, once the user can read it: {said}"
-    assert set(running) <= set(two.engines()), "the engine that refused is the one that answers"
+    assert two.serving(made.clone) == running, "the engine that refused is the one that answers"
 
 
 @pytest.mark.parametrize("what", DENIED)
@@ -308,8 +308,7 @@ def test_the_line_that_fetches_from_a_folder_with_no_refs_loses_no_object(two, g
     said = two.tessr(two.user, made.clone, "check", "--tree", "default", env=env)
     assert said.code == 1 and b"DEC-999" in said.err, f"answered once the object is there: {said}"
     if git == "git 2.34.1":
-        clone, copied_to = (str(path).replace("'", "'\"'\"'") for path in (made.clone, copy))
-        control = line.replace(" --no-auto-maintenance", "").replace(clone, copied_to)
-        assert control != line and str(clone) not in control, control
+        control = line.replace(" --no-auto-maintenance", "").replace(str(made.clone), str(copy))
+        assert " --no-auto-maintenance" in line and str(copy) in control and made.clone.name not in control, control
         two.run(two.user, "sh", "-c", control, cwd=copy, env=env)
         assert held - objects(copy), "the control: without that word, git deletes objects of the clone"

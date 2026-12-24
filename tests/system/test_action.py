@@ -674,8 +674,8 @@ def test_ac134_the_ledger_step_runs_tessr_fetch_and_its_one_git_fetch_is_the_pla
     fetches = traced_fetches(trace)
     expected = shlex.split(planned.json()["command"])[1:]
     assert fetches == [expected], f"tessr system fetch ran {fetches}, not the fetch its plan prints, {expected}"
-    command, prune, *rest = fetch_argv(name, "main")
-    assert expected == [command, prune, "--no-auto-maintenance", END_OF_OPTIONS, *rest], expected
+    command, prune, still, *rest = fetch_argv(name, "main")
+    assert still == "--no-auto-maintenance" and expected == [command, prune, still, END_OF_OPTIONS, *rest], expected
     assert world.git(clone, "rev-parse", f"refs/tessera/fetched-reset/{name}/witness") == head
     judged = phase(world, clone, "judge", remote=name)
     assert judged.returncode == 0, judged.stdout + judged.stderr

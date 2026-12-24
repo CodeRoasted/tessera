@@ -271,6 +271,18 @@ class Accounts:
                             errors="replace").stdout.splitlines()
         return [int(line.split()[0]) for line in lines if "tessr.engine.engine" in line and str(self.root) in line]
 
+    def serving(self, clone: Path) -> int:
+        """The pid of the engine that serves `clone`, once it is the only one that runs: a client that waits long starts
+        another, which finds the lock held and ends by itself."""
+        until = time.monotonic() + WAIT_SECONDS
+        while True:
+            said = self.run(ROOT, "cat", str(clone / ".git/tessera/engine.json"))
+            pid = json.loads(said.out)["pid"] if said.code == 0 else None
+            if (found := self.engines()) == [pid]:
+                return pid
+            assert time.monotonic() < until, f"engines {found} run, and {pid} serves"
+            time.sleep(0.05)
+
     def kill_engines(self) -> None:
         for pid in self.engines():
             self.as_root("sh", "-c", 'kill -9 "$1" 2>/dev/null || :', "sh", str(pid))  # it may have ended by itself

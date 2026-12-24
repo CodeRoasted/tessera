@@ -164,3 +164,55 @@ def test_a_python_that_cannot_rename_in_an_open_folder_serves_no_root(two):
     said = two.tessr(ROOT, clone, "check")
     refused(said, found="rename", following="run it as an account that is not root")
     assert (two.tree(clone / ".git"), two.engines()) == (before, [])
+
+
+# -- a file of Tessera's own that is a link --------------------------------------------------------------------------------
+
+CONFIGURATION = ".tessera/registries.toml"
+BEGIN = "<!-- tessera:begin"
+
+
+def test_a_configuration_that_is_a_link_to_a_file_beside_it_is_refused_to_root(two):
+    # refs: AC-draft-6aa761-1
+    """For root, a link that stays in the clone counts as one that leads out: nothing is said of what it names."""
+    clone = two.clone(ROOT)
+    place = clone / CONFIGURATION
+    two.as_root("sh", "-c", 'mv "$1" "$2" && ln -s held.toml "$1"', "sh", str(place), str(place.with_name("held.toml")))
+    said = two.tessr(ROOT, clone, "check")
+    told = refused(said, found=CONFIGURATION)
+    assert told in [f"make {path} a file of the clone, not a link, then run the command again" for path in (CONFIGURATION, place)], said
+    two.kill_engines()
+    two.as_root("sh", "-c", 'rm "$1" && mv "$2" "$1"', "sh", str(place), str(place.with_name("held.toml")))
+    said = two.tessr(ROOT, clone, "check")
+    assert said.code == 1 and b"DEC-999" in said.err, f"root is answered once it is a file: {said}"
+
+
+def test_root_s_setup_agents_writes_in_the_one_file_that_has_two_names(two):
+    # refs: AC-draft-6aa761-1
+    clone = two.clone(ROOT)
+    two.write(ROOT, clone / "AGENTS.md", "# Ours\n\nA line of the project's.\n")
+    two.as_root("ln", "-s", "AGENTS.md", str(clone / "CLAUDE.md"))
+    said = two.tessr(ROOT, clone, "setup", "agents", "--edit", "AGENTS.md")
+    assert said.code == 0, said
+    text = (clone / "AGENTS.md").read_text("utf-8")
+    assert text.count(BEGIN) == 1 and "A line of the project's." in text, f"the block is beside the project's text:\n{text}"
+    assert (clone / "CLAUDE.md").is_symlink() and (clone / "CLAUDE.md").readlink() == Path("AGENTS.md"), "the link is gone"
+
+
+def test_root_s_status_names_an_instruction_file_that_is_a_link_to_any_other_file(two):
+    # refs: AC-draft-6aa761-1
+    clone = two.clone(ROOT)
+    said = two.tessr(ROOT, clone, "setup", "agents")
+    assert said.code == 0 and (clone / "AGENTS.md").is_file(), f"the premise: AGENTS.md is managed: {said}"
+    told = "A line that only the other file holds"
+    two.write(ROOT, clone / "docs/other.md", f"{told}\n")
+    before = two.tessr(ROOT, clone, "status")
+    assert not [line for line in notices(before) if "CLAUDE.md" in line], f"the premise: no notice yet: {before}"
+    two.as_root("ln", "-sf", "docs/other.md", str(clone / "CLAUDE.md"))
+    said = two.tessr(ROOT, clone, "status")
+    assert said.code == 0 and told.encode() not in said.out + said.err, said
+    assert [line for line in notices(said) if "CLAUDE.md" in line], f"`notice[agents]` names CLAUDE.md: {said}"
+
+
+def notices(said) -> list[str]:
+    return [line for line in (said.out + said.err).decode("utf-8", "replace").splitlines() if "notice[agents]" in line]

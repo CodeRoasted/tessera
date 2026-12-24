@@ -9,6 +9,7 @@ the clone's branch. Every value is inert: `--tessr-test-option` is no option git
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from support.recording_git import holding, marked, recorded, recording, remote_commands
@@ -247,4 +248,4 @@ def test_ac561_a_remote_the_clone_lists_and_cannot_name_is_skipped(world):
     log_lines = log_file.read_text("utf-8").splitlines()
     skipped = [line for line in log_lines if said in line]
     assert len(skipped) - lines_before == 1, skipped
-    assert [line for line in log_lines if '"-y"' in line or " -y" in line] == [], "the log names the remote"
+    assert [line for line in log_lines if re.search(r"(?<![\w-])-y\b", line)] == [], "the log names the remote"
