@@ -100,8 +100,9 @@ stopped for editing a section nobody cites.
     - An item is inserted, `tessr fix` is run, and the item is taken back before a commit. The line then cites another
       section, and no section has moved: it is the state of an author who chose another section, and a question there
       would meet every such edit.
-    - A row is taken out, and another row, added or repaired, takes its bytes. The list reads as in `HEAD`, and `tessr
-      fix` moves that row.
+    - A row is taken out, or repaired before its item moves again, and another row, added or repaired, takes the bytes it
+      had in `HEAD`. The list reads as in `HEAD`, and `tessr fix` moves that other row. So it is when `tessr fix` is run,
+      one more item is inserted on top, and a row is added for it.
     - A row is taken out, and a row is added with the last Address that the repair would write. From the rows 1.1, 1.2,
       1.3 with New inserted above, the row of Alpha out and the row 1.4 added for Gamma give 1.2, 1.3, 1.4. These are
       the bytes of an ordinary repair, so the two rows that nobody repaired pass.
