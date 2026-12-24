@@ -108,8 +108,12 @@ fixed: 1 rewritten, 0 left
 next: git add docs/decisions/DEC-1.md docs/decisions/DEC-2.md
 ```
 
-When it cannot, because you changed the heading and the text in one go, or deleted the section, you say what
-happened. Here the heading is reworded and its first item rewritten in the same change:
+If you move the section again before you commit, `tessr check` compares the Citation with the last commit and asks which
+section you mean. Do what its `next:` line says. In a list of bare ids, `- DEC-1.1` and `- DEC-1.2`, it can ask the same
+about several rows: write the right Address and one more word on each of them, in one edit.
+
+When Tessera cannot follow the change, because you changed the heading and the text in one go, or deleted the section,
+you say what happened. Here the heading is reworded and its first item rewritten in the same change:
 
 <!-- replay
 git checkout -q -- docs
