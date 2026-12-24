@@ -2703,13 +2703,13 @@ class Reach:
         (`fetched`); an absent Ledger is then never projected."""
         return not (self.drafting or self.first or self.observed or fetched(self.configured[1], self.ledgers.refs))
 
-    def ledger_refusal(self, key: str, read: str | None) -> Diagnostic | None:
+    def ledger_refusal(self, key: str, read: str) -> Diagnostic | None:
         """The finding `check` gives for the Ledger of `key`, a Registry a read's answer needs, where no Ledger of it
         is in the view and none is projected (ADR-8.2 as amended on 2026-12-08, ADR-22.2.5): the read refuses with it,
         never with `E-RESOLVE-UNKNOWN` nor an empty answer, since nothing has decided its numbers. Where nothing shows the
         ledgers were fetched (`unfetched`: the MCP door, a lazy fetch that failed), `E-CHECK-LEDGER` whose `next:` is
         the fetch and then `read`, the read as typed, which makes its own fetch, so the line never leads back to
-        itself, or the fetch alone where `read` is None; else, the projection leaving the Ledger undecided, `check`'s own `E-CHECK-LEDGER`, its `found` and its
+        itself; else, the projection leaving the Ledger undecided, `check`'s own `E-CHECK-LEDGER`, its `found` and its
         `next:` (`undecided_error`). None where the Ledger is in the view or projected."""
         tree, state, _, _, bump = self.configured
         if key in self.ledgers.refs:
@@ -2718,8 +2718,7 @@ class Reach:
         if self.unfetched:
             message = f"the ledger of registry {key} is not in this clone"
             return Diagnostic("E-CHECK-LEDGER", ledger.ledger_ref(key), message, "a fetched ledger", "no ref",
-                              ledger.undo_first(key, undo, fetch_next(state) + (f" && {read}" if read is not None else "")),
-                              path=NOWHERE)
+                              ledger.undo_first(key, undo, f"{fetch_next(state)} && {read}"), path=NOWHERE)
         item = self.projection.undecided.get(key)
         if item is None:
             return None

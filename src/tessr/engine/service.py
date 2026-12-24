@@ -345,6 +345,12 @@ def _asked_registry(state: DesiredState, address: str) -> str | None:
     return next((key for key, registry in state.registries.items() if registry.prefix == parsed.prefix), None)
 
 
+def _status_of(key: str) -> str:
+    """The `status` that `list` and `find` name after the fetch of the Ledger they need (ADR-22.2.5): it answers
+    before the first convergence too, where a fetch changes nothing."""
+    return f"tessr status {operand(key)}"
+
+
 def _declared_keys(state: DesiredState) -> str:
     """The keys a verb that takes the global registry's key accepts, as an `expected` lists them: each declared
     registry's, then the global registry's when one is declared."""
@@ -2232,26 +2238,31 @@ class Service:
                               opened=opened, observed=observed, read=read)
 
     def _read_view(self, reach: checking.Reach, address: str, read: str) -> dict[str, ledger.LedgerHead | None]:
-        """The ledger heads `resolve`, `brief`, `cites` or `citers` reads `address` against (`_needed_view`), the
-        Ledger of the Registry it names needed; `read`, the read as typed."""
-        state = reach.configured[1]
+        """The ledger heads `resolve`, `brief`, `cites` or `citers` reads `address` against (`_needed_view`), needing
+        the Ledger of the Registry it names, the Global registry's for a name the tree declares: a number counted from
+        the rows that stand is another's once a row has left (ADR-22.2.5). `read` is the read as typed."""
+        tree, state = reach.configured[0], reach.configured[1]
         key = _asked_registry(state, relaxed_reading(state, address) or address)
-        return self._needed_view(reach, [] if key is None else [key], read)
+        if key is None and state.names is not None and reach.ledger_refusal(state.names.key, read) is not None:
+            judged = naming_rows.judge_names(self.git, state, None, tree, self.index)
+            if briefing.declares_name(judged, address, state.slugs):
+                key = state.names.key
+        return self._needed_view(reach, [] if key is None else [key], lambda _: read)
 
-    def _needed_view(self, reach: checking.Reach, keys: Iterable[str], read: str | None
+    def _needed_view(self, reach: checking.Reach, keys: Iterable[str], read: Callable[[str], str]
                      ) -> dict[str, ledger.LedgerHead | None]:
         """The ledger heads a read whose answer needs the Ledgers of `keys` reads, as `check` judges the tree of
         `reach`: its projection (`checking.Reach.projection`), the run's own fetch counted as the observation
         (ADR-8.2). A clone that lacks the history an absent ledger's initialisation reads refuses `E-RESOLVE-SHALLOW`
         (ADR-5.2); the first of `keys` whose Ledger is neither in the view nor projected refuses with the finding
         `check` gives that Ledger (`checking.Reach.ledger_refusal`), so no answer states a fact nothing decided
-        (ADR-22.2.5, ADR-8.2 as amended on 2026-12-08). `read` is what the `next:` runs after the fetch, None for the
-        fetch alone."""
+        (ADR-22.2.5, ADR-8.2 as amended on 2026-12-08). `read` gives what the `next:` runs after the fetch, by the
+        key refused."""
         projection = reach.projection
         if projection.shallow is not None:
             raise TesseraError(projection.shallow)
         for key in keys:
-            refused = reach.ledger_refusal(key, read)
+            refused = reach.ledger_refusal(key, read(key))
             if refused is not None:
                 raise TesseraError(refused)
         return projection.heads
@@ -3388,7 +3399,7 @@ class Service:
         (`_needed_view`)."""
         reach = self._reach(tree_label, read=True)
         tree, state, configuration = self._configured(reach)
-        heads = self._needed_view(reach, [key] if state.declares_ledger(key) else [], None)
+        heads = self._needed_view(reach, [key] if state.declares_ledger(key) else [], _status_of)
         return self._entries(tree, state, configuration, key, offset, heads)
 
     def _entries(self, tree: Tree, state: DesiredState, configuration: dict[str, Any], key: str,
@@ -3447,7 +3458,7 @@ class Service:
         def graph() -> briefing.Graph:
             named = [row for row in declarations if body.get("registry") in (row["registry"], row["prefix"])]
             keys = [row["registry"] for row in named[:1] or declarations]
-            return briefing.Graph(self.git, self.index, state, tree, self._needed_view(reach, keys, None))
+            return briefing.Graph(self.git, self.index, state, tree, self._needed_view(reach, keys, _status_of))
 
         source = finder_parts.Cloned(state, tree, graph)
         return find_answer(body, declarations, state.slugs, source,
