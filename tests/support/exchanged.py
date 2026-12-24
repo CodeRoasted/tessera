@@ -11,7 +11,7 @@ import json
 import re
 import shlex
 import shutil
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from support.scratch import VIEW
@@ -36,6 +36,16 @@ counter_start = 5
 kind = "directory"
 path = "docs/adr"
 """
+SECTIONED = REGISTRIES + """
+[registries.adr.document]
+kind = "markdown"
+
+[[registries.adr.document.labels]]
+on = "heading"
+shape = "number"
+syntax = "{label}. "
+"""
+"""The same Registry, whose documents have numbered sections (`sectioned`)."""
 SUBJECTS = {5: "Cold store", 6: "Night shift", 7: "Harbour gate"}
 HOMES = {5: "old", 6: "other", 7: "last"}
 BODIES = {5: "The cold store keeps its doors shut from dusk, and the porter alone holds the key.",
@@ -52,6 +62,11 @@ def document(number: int) -> str:
     return f"# {SUBJECTS[number]}\n\n{BODIES[number]}\n"
 
 
+def sectioned(number: int) -> str:
+    """`document`, with a section 1 whose title is its own."""
+    return f"{document(number)}\n## 1. Rules of the {SUBJECTS[number].lower()}\n\nThey hold for {number} seasons.\n"
+
+
 def new_text(subject: str) -> str:
     return f"# {subject}\n\nWritten today about {subject.lower()}, with no line of any other page.\n"
 
@@ -62,6 +77,23 @@ def title_of(text: str) -> str:
 
 def relink(number: int, name: str) -> str:
     return f"tessr relink DEC-{number} {at(name)}"
+
+
+def plan(name: str) -> str:
+    return f"tessr adopt {at(name)} --plan"
+
+
+def beside(number: int, held: str | None, name: str) -> str:
+    """The choice for `name`, which holds the text `main` holds at the home of `number`, whose own file is `held`; None
+    where git already follows the Entry elsewhere."""
+    clear = f"give {at(held)} another name, or delete it, then: " if held else ""
+    return f"if it is DEC-{number}, moved: {clear}{relink(number, name)}; if it is a new document: {plan(name)}"
+
+
+def new_or_rewritten(first: str, number: int, stands: str) -> str:
+    """The choice of a shift whose first name, `first`, holds another text, the document of `number` being at `stands`."""
+    return (f"if {at(first)} is a new document: git mv {at(first)} <a new name>; if it is DEC-{number} rewritten: "
+            f"git mv {at(stands)} <a new name>")
 
 
 # -- what a `next:` offers -------------------------------------------------------------------------------------------
@@ -88,6 +120,28 @@ def outright(line: str) -> str | None:
     if back:
         return back[1]
     return line if re.fullmatch(r"(tessr relink|git mv|git checkout|git merge) [^;<>]+", line) else None
+
+
+_PUT_OVER = re.compile(r"to put the name back: (git mv \S+ \S+); if the text is \S+'s new version: "
+                       r"(tessr retire \S+ --by \S+)")
+_NEW_OR_REWRITTEN = re.compile(r"if (\S+) is a new document: (git mv \1 <a new name>); if it is \S+ rewritten: "
+                               r"(git mv \S+ <a new name>)")
+_BESIDE = re.compile(r"if it is (\S+), moved: (?:give (\S+) another name, or delete it, then: )?(tessr relink \1 \S+); "
+                     r"if it is a new document: (tessr adopt \S+) --plan")
+
+
+def actions(line: str, fresh: str) -> tuple[list[str], list[str]] | None:
+    """The commands of the first action of a choice of ADR-5.2, then those of the second, `<a new name>` being `fresh`;
+    None of a line that is none of its three choices, nor the `git mv` of a new document alone."""
+    if found := _PUT_OVER.fullmatch(line):
+        return [found[1]], [found[2]]
+    if found := _NEW_OR_REWRITTEN.fullmatch(line):
+        return [found[2].replace("<a new name>", fresh)], [found[3].replace("<a new name>", fresh)]
+    if found := _BESIDE.fullmatch(line):
+        return [*([f"git mv {found[2]} {fresh}"] if found[2] else []), found[3]], [found[4]]
+    if re.fullmatch(r"git mv \S+ <a new name>", line):
+        return [line.replace("<a new name>", fresh)], [line.replace("<a new name>", fresh)]
+    return None
 
 
 # -- one repository --------------------------------------------------------------------------------------------------
@@ -199,7 +253,7 @@ class Names:
             self.commit("the last rename")
 
     def run(self, line: str) -> None:
-        """One `next:` run as printed."""
+        """One `next:` run as printed; an adoption's plan is run as the adoption it plans."""
         words = shlex.split(line)
         if words[:2] == ["tessr", "relink"]:
             assert len(words) == 4, line
@@ -207,6 +261,9 @@ class Names:
         elif words[:2] == ["tessr", "retire"]:
             assert len(words) == 5 and words[3] == "--by", line
             self.service.retire(words[2], "", by=words[4])
+        elif words[:2] == ["tessr", "adopt"]:
+            assert words[3:] in ([], ["--plan"]), line
+            self.service.adopt([words[2]], False)
         else:
             assert words[0] == "git", f"no command this world runs: {line}"
             self.git(*words[1:])
@@ -252,6 +309,27 @@ class Names:
             assert len(refused.diagnostics) == 1, refused
             return refused.diagnostics[0].to_json()
         raise AssertionError(f"not refused: {answered}")
+
+    def on_main(self, act: Callable[[], None], message: str = "an act of main's own") -> None:
+        """`act` committed on `main` and pushed, then `work` restarted there."""
+        self.git("checkout", "-q", "main")
+        act()
+        self.commit(message)
+        self.push()
+        self.git("checkout", "-q", "-B", "work")
+
+    def recorded(self) -> None:
+        """What `main` holds recorded by `tessr sync`, and what that wrote committed."""
+        self.on_main(lambda: self.service.sync(), "what sync wrote")
+        assert not [line for line in self.moves() if line.startswith("relink")], "recorded, the lines go"
+
+    def lands(self, how: str, ends: dict[str, tuple[str, str]]) -> None:
+        """`work` landed: nothing is found and each id of `ends` is where it says, before `tessr sync` and after it."""
+        numbers = [int(entry[4:]) for entry in ends]
+        self.land(how)
+        assert (self.errors("default"), self.ends(*numbers, tree="default")) == ([], ends), f"landed by a {how}"
+        self.recorded()
+        assert (self.errors("default"), self.ends(*numbers, tree="default")) == ([], ends), "once recorded"
 
     def push(self) -> None:
         """`main` pushed and fetched, in a repository with a remote."""
