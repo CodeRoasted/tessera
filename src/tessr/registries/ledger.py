@@ -672,8 +672,20 @@ def _files(registry: str, counter: int, rows: list[Row] | tuple[Row, ...], grant
     return files
 
 
-def adopt_op(numbers: list[int]) -> str:
-    return "adopt " + " ".join(str(number) for number in sorted(numbers)) + "\n"
+_BLANKS = re.compile(r"[\s\x00-\x1f\x7f-\x9f]+")
+
+
+def title_line(title: str) -> str:
+    """`title` on one line of an `op`, and as two titles are compared (ADR-5.2): each run of blanks, control characters
+    and line separators as one space. An older build splits an `op` at each of those separators too."""
+    return _BLANKS.sub(" ", title).strip()
+
+
+def adopt_op(numbers: list[int], titles: dict[int, str | None] | None = None) -> str:
+    """The `op` lines of an adoption: its numbers, then the title of each document that has one, by number (ADR-5.2)."""
+    lines = {number: title_line(title or "") for number, title in sorted((titles or {}).items())}
+    return "adopt " + " ".join(str(number) for number in sorted(numbers)) + "\n" + "".join(
+        f"title {number} {title}\n" for number, title in lines.items() if title)
 
 
 def remove_op(row: Row) -> str:
@@ -1125,12 +1137,19 @@ def successors(head: LedgerHead | None, declared: Callable[[str], str]) -> dict[
 @dataclass(frozen=True)
 class GrantedUnder:
     """What one Ledger commit states of a number it gave: the `title` of a mint, None for an adoption; the `place` its row
-    records; the clone that gave it, None for an initialisation; and the commit."""
+    records; the clone that gave it, None for an initialisation; the commit; and the title an adoption records of its
+    document, `adopted`, which proves no draft: a file drafted for adoption is told by its place alone (ADR-2.2)."""
 
     title: str | None
     place: str | None
     clone: str | None
     commit: str
+    adopted: str | None = None
+
+    @property
+    def named(self) -> str | None:
+        """The title the number was given under, None where the Ledger records none."""
+        return self.title if self.title is not None else self.adopted
 
 
 def granted_under(git: Git, head: str, numbers: set[int]) -> dict[int, list[GrantedUnder]]:
@@ -1139,12 +1158,17 @@ def granted_under(git: Git, head: str, numbers: set[int]) -> dict[int, list[Gran
     commits = git.check("rev-list", head).text.split()
     ops = git.read_paths([f"{commit}:op" for commit in commits])
     given: list[tuple[str, int, str | None]] = []
+    adopted: dict[tuple[str, int], str] = {}
     for commit in commits:
         for line in (ops[f"{commit}:op"] or b"").decode("utf-8", "replace").split("\n"):
             verb, _, rest = line.partition(" ")
-            if verb == "mint":
+            if verb in ("mint", "title"):
                 number, _, title = rest.partition(" ")
-                given += [(commit, int(number), title)] if number.isdigit() and int(number) in numbers else []
+                if number.isdigit() and int(number) in numbers:
+                    if verb == "title":
+                        adopted[commit, int(number)] = title
+                    else:
+                        given.append((commit, int(number), title))
             elif verb == "adopt":
                 given += [(commit, int(number), None) for number in rest.split(" ")
                           if number.isdigit() and int(number) in numbers]
@@ -1154,7 +1178,8 @@ def granted_under(git: Git, head: str, numbers: set[int]) -> dict[int, list[Gran
         at = read[commit]
         row = at.row(number) if at is not None else None
         out.setdefault(number, []).append(GrantedUnder(title, row.locator if row is not None else None,
-                                                       at.minter_clone if at is not None else None, commit))
+                                                       at.minter_clone if at is not None else None, commit,
+                                                       adopted.get((commit, number))))
     return out
 
 

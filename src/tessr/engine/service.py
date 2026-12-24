@@ -76,6 +76,7 @@ from ..registries import (adoption, converge, drafted, drafts, fetchlines, ledge
 from ..registries.granted import committer_day, committer_instant
 from ..registries.allocator import (MARK_AGAIN, MARK_NEXT, Allocator, ConvergenceRefusal, Fetched, First, Gone, Granted, LedgerLost,
                                     Minted, Pace, Trusted, Wanting, in_key_order, mint_taken, nobody_told)
+from ..registries.kept_places import entry_title
 from ..registries.returning import ASKS as CONVERGE, ASKS_DRAFTING as STOP_PLAN, Absent, asking_command
 from ..registries.allocator import advance as allocator_advance, advances as allocator_advances
 from ..registries.changed_names import changed_names
@@ -7450,7 +7451,8 @@ class Service:
                 return None, (numbered, days)
             rows = [ledger.Row(number, ledger.ACTIVE, *self._granted_row(layout, grant, final, number, day))
                     for grant, final, number in fresh]
-            op = "".join(f"mint {number} {grant.title}\n" if grant.kind == movesfile.DRAFT else f"adopt {number}\n"
+            op = "".join(f"mint {number} {ledger.title_line(grant.title)}\n" if grant.kind == movesfile.DRAFT else
+                         ledger.adopt_op([number], {number: entry_title(registry, number, grant.candidate.title)})
                          for grant, _, number in fresh)
             first, last = fresh[0][1], fresh[-1][1]
             verb = "Mint" if all(grant.kind == movesfile.DRAFT for grant, _, _ in fresh) else "Sync"
@@ -8394,7 +8396,7 @@ class Service:
         numbers = [row.number for row in rows]
         granted = tuple((drafted[row.locator], registry.entry_id(row.number)) for row in rows if row.locator in drafted)
         built = allocator.child(head, max([head.counter, *numbers]), ledger.with_rows(head, rows),
-                                ledger.adopt_op(numbers), f"Adopt {len(rows)} in {registry.key}\n",
+                                ledger.adopt_op(numbers, plan.titles(rows)), f"Adopt {len(rows)} in {registry.key}\n",
                                 dates={number: day for number in numbers}, drafts=(*head.drafts, *granted) if granted else None,
                                 claimed=plan.claimed, taken=partial(plan.refused_place, head))
         return built, (given, head.commit, allocator.counter(registry, head))

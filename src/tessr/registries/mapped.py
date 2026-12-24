@@ -13,7 +13,7 @@ from . import converge, drafts, ledger
 from . import moves as movesfile
 from .entries import judge
 from .index import DerivedIndex
-from .ledger import DraftState, GrantedUnder, LedgerHead
+from .ledger import DraftState, GrantedUnder, LedgerHead, title_line
 from .shown import History
 from .trees import DEFAULT, CommitTree, Tree
 
@@ -144,7 +144,9 @@ class _Judge:
 
     @staticmethod
     def _same(statement: _Statement, value: str, given: GrantedUnder) -> bool:
-        return value == (given.title if statement.member is None else given.place if given.title is None else None)
+        if statement.member is None:
+            return given.title is not None and title_line(value) == title_line(given.title)
+        return given.title is None and value == given.place
 
     def _landed_elsewhere(self, number: int, given: GrantedUnder) -> bool:
         """Whether the default branch states `number` in another document than the one `given` gave it to: at another place,
@@ -159,7 +161,7 @@ class _Judge:
             return bool(places)
         if given.place in places and given.title is None:
             return False
-        had = any(given.title is None or given.title in self._titles(number, data)
+        had = any(given.title is None or title_line(given.title) in map(title_line, self._titles(number, data))
                   for data in self.versions.contents(self.state.coordinate, self._file(given.place)))
         return not had or given.place not in places and not self._moved_to(number, given.place).intersection(places)
 

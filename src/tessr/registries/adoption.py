@@ -20,6 +20,7 @@ from ..foundation.errors import Diagnostic, TesseraError, fail, operand
 from .changed_names import ChangedNames
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
 from .granting import Places, Taken, following
+from .kept_places import document_title, entry_title
 from .ledger import ACTIVE, RELEASED, REMOVED, RETIRED, LedgerHead, Row, undo_first
 from .trees import Tree, WorktreeTree, symlink
 
@@ -27,7 +28,8 @@ from .trees import Tree, WorktreeTree, symlink
 @dataclass(frozen=True)
 class Candidate:
     """A file, or a file registry's row member `<file>#<key>`, to adopt; `order` is a row's position in its
-    file (rows are adopted in file order), 0 for a file; `tracked`, whether the git index holds its file."""
+    file (rows are adopted in file order), 0 for a file; `tracked`, whether the git index holds its file; `title`, the
+    document's, its id still before it in a file that states one (`entry_title`)."""
 
     path: str
     locator: str
@@ -35,6 +37,7 @@ class Candidate:
     blob: str
     order: int = 0
     tracked: bool = True
+    title: str = ""
 
 
 @dataclass
@@ -50,6 +53,11 @@ class AdoptionPlan:
     def claimed(self) -> frozenset[int]:
         """The numbers its candidates state."""
         return frozenset(candidate.number for candidate in self.candidates if candidate.number is not None)
+
+    def titles(self, rows: Iterable[Row]) -> dict[int, str]:
+        """The title each of `rows`, assigned to the candidates, records of its document, by number."""
+        titles = {candidate.locator: candidate.title for candidate in self.candidates}
+        return {row.number: entry_title(self.registry, row.number, titles[row.locator]) for row in rows}
 
     def assign(self, head: LedgerHead | None, counter: int, floor: int | None = None,
                taken: Callable[[Taken], TesseraError] | None = None) -> list[Row]:
@@ -541,12 +549,14 @@ def _plans(state: DesiredState, tree: Tree, judgements: dict[str, Judgement], ch
             continue
         errors.extend(_check_names(registry, judgements[key], paths))
         blobs = tree.blobs(paths) if paths else {}
+        texts = tree.read_many(paths) if paths else {}
         candidates = []
         for path in sorted(paths, key=lambda p: p.encode("utf-8", "surrogateescape")):
             outcome = registry.template.parse(registry.locator(path))
             number = outcome.number if outcome.kind == NUMBERED else None
             tracked = tree.tracked(path) if isinstance(tree, WorktreeTree) else True
-            candidates.append(Candidate(path, registry.locator(path), number, blobs[path], tracked=tracked))
+            candidates.append(Candidate(path, registry.locator(path), number, blobs[path], tracked=tracked,
+                                        title=document_title(texts[path] or b"")))
         plans[key] = AdoptionPlan(registry, candidates, unbound_numbers(judgements[key]))
     if errors:
         errors.sort(key=lambda diag: (diag.location.encode("utf-8", "surrogateescape"), diag.code))
@@ -618,7 +628,7 @@ def _row_plan(tree: Tree, registry: Registry, judgement: Judgement, members: lis
                                  f"{registry.entry_id(row.number)} recorded at {taken.locator} ({taken.state})",
                                  taken_next(registry, row.number, member, row.number in unbound)))
         blob = tree.git.object_oid("blob", judgement.data[row.start:row.end])
-        candidates.append(Candidate(member, row.locator, row.number, blob, order[member] + 1))
+        candidates.append(Candidate(member, row.locator, row.number, blob, order[member] + 1, title=row.title))
     return AdoptionPlan(registry, candidates, unbound)
 
 
