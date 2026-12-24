@@ -168,6 +168,23 @@ def test_a_commit_whose_hook_adopts_is_refused(world):
     assert state(world, fresh, case.remote) == before
 
 
+def test_check_takes_no_file_as_adopted_where_the_hook_is_refused(world):
+    # refs: AC-298, AC-draft-32b49e-1
+    """The exit 0 of `tessr check` says that a commit of those bytes passes, and `notice[adopt]` counts what the hook
+    adopts: neither is given over a file whose adoption is refused for a number that landed. Once nothing is lost, the
+    control, both are."""
+    case = rewound(world, registries=REGISTRIES + "\n[policy]\nadopt_on_commit = true\n")
+    fresh = case.fresh()
+    write_lf(fresh / "docs/adr/loose.md", "# A document\n")
+    answer = world.tessr(fresh, "check", "--json").json()
+    assert (answer["exit"], answer["errors"], "adopt" in answer) == (1, [], False), answer
+    assert "docs/adr/loose.md" in {error["location"].split(":")[0] for error in answer["unfinished"]}, answer
+    world.git(case.remote, "update-ref", ADR, case.lost)
+    ok(world.tessr(fresh, "system", "fetch"), "fetch")
+    answer = world.tessr(fresh, "check", "--json").json()
+    assert (answer["exit"], answer["adopt"]) == (0, {"count": 1}), answer
+
+
 @pytest.mark.parametrize("drafting", [False, True], ids=["sync", "draft-stop"])
 def test_a_validation_below_a_landed_number_is_refused(world, drafting):
     # refs: AC-draft-32b49e-1

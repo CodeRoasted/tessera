@@ -343,6 +343,23 @@ def test_a_registry_that_waits_holds_up_no_other(world, missing, works, given):
     assert unstarted(world.tessr(clone, "mint", missing, "x"), missing) is None, "the control: the other one waits"
 
 
+def test_check_is_not_refused_for_a_ledger_that_waits_and_promises_no_adoption(world):
+    # refs: AC-draft-ac9003-1, AC-134
+    """A read judges the missing Ledger as its initialisation, exit 0, though the hook that would adopt the file under it
+    is refused for want of the word; so `notice[adopt]`, which says that the hook adopts, is not printed."""
+    remote, clone = lost(world, "notes", "\n[policy]\nadopt_on_commit = true\n")
+    ok(world.tessr(clone, "setup", "hooks"), "hooks")
+    write_lf(clone / "docs/notes/NOT-1.md", "# NOT-1 — A note\n")
+    answer = ok(world.tessr(clone, "check", "--json"), "check").json()
+    assert "adopt" not in answer, answer
+    assert "notice[adopt]" not in ok(world.tessr(clone, "check"), "check").out
+    world.git(clone, "add", "-A")
+    commit = run_bounded(["git", "commit", "-q", "-m", "x"], cwd=clone, env=world.env, capture_output=True,
+                         encoding="utf-8")
+    assert commit.returncode != 0 and "error[E-ALLOC-ABSENT]" in commit.stdout + commit.stderr, commit
+    assert set(world.remote_refs(remote)) == {f"{ALLOC}adr"}
+
+
 @pytest.mark.parametrize("state", ["decided", "undecided", "cited"])
 def test_no_read_gives_the_word_and_a_decided_tree_is_answered(world, state):
     # refs: AC-draft-ac9003-1
