@@ -2151,8 +2151,10 @@ def _cleared(client: Client, payload: dict[str, Any], as_json: bool, colour: _Co
 
 
 def _declared_again(payload: dict[str, Any]) -> list[str]:
-    """The way back of each Ledger a clear deletes, which its plan and its landing both print (ADR-34.2.6)."""
-    return [f"if {payload['branch']} declares {item['registry']} again: {item['command']}"
+    """The way back of each Ledger a clear deletes, which its plan and its landing both print (ADR-34.2.6); where its
+    key holds a character that is not printable, which no Registry's key does, that no command does."""
+    return [f"if {payload['branch']} declares {escaped(item['registry'])} again: "
+            + (item["command"] if item["command"].isprintable() else "no command names this key as printed")
             for item in payload.get("returns", ())]
 
 
@@ -2164,7 +2166,7 @@ def _clear_text(payload: dict[str, Any], paint: _Paint) -> str:
         return payload.get("until") or "nothing to clear"
     if not payload["plan"]:
         lines = ["clear: staged" if payload["phase"] == "tree" else "clear: landed"]
-        lines += [f"deleted {ref}" for ref in payload["deleted"]]
+        lines += [f"deleted {escaped(ref)}" for ref in payload["deleted"]]
         if payload["witness"] is not None:
             lines.append(f"{payload['witness']['ref']} at {payload['witness']['commit']}")
         lines += [f"deleted {escaped(ref)}" for ref in payload["refs"]]
@@ -2178,6 +2180,8 @@ def _clear_text(payload: dict[str, Any], paint: _Paint) -> str:
         lines += _declared_again(payload)
         if payload.get("undo") is not None:
             lines.append(f"if this clear was a mistake: {payload['undo']}")
+        lines += [f"no command puts back {escaped(ref)}: none names it as printed" for ref in payload["deleted"]
+                  if not ref.isprintable()]
         if payload.get("free") is not None:
             lines.append(payload["free"])
         return "\n".join([*lines, *([paint.next(payload["next"])] if payload["next"] is not None else [])])
