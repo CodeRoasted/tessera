@@ -81,7 +81,7 @@ Every expected entry still holds.
 
 
 # -- the questions, in this process ---------------------------------------------------------------------------------
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_questions_are_read_from_every_step_5_list_each_expected_address_scoped_and_the_absent_one_named():
     part = kb_sessions.Part("alpha", KINDS)
     assert kb_sessions.questions(QUESTIONS, part, {"alpha", "beta"}) == [
@@ -95,7 +95,7 @@ def test_the_questions_are_read_from_every_step_5_list_each_expected_address_sco
     ], kb_sessions.questions(QUESTIONS, part, {"alpha", "beta"})
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("text, refused", [
     (QUESTIONS.replace("1. `How does it number?`:", "1. How does it number?:"),
      "a Step 5 item that does not start with its question between backticks and a colon"),
@@ -130,7 +130,7 @@ def stream(answer: str, *results: tuple[bool, str]) -> list[dict]:
     return events
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_an_address_an_answer_writes_is_read_as_the_door_reads_it_and_an_ambiguous_one_names_nothing():
     reader = kb_sessions.Reader(PARTS)
     cited = reader.cited(f"See alpha{SEP}{address('adr', '01')}, {address('DN', '2')}.3, {address('NOTE', '4')} and "
@@ -145,7 +145,7 @@ def test_an_address_an_answer_writes_is_read_as_the_door_reads_it_and_an_ambiguo
     ], cited
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_returned_is_every_address_of_an_answer_the_door_gave_its_texts_read_in_their_part_and_no_refusals():
     reader = kb_sessions.Reader(PARTS)
     answer = {"resolved": {"argument": f"alpha{SEP}{address('ADR', '7')}"},
@@ -160,7 +160,7 @@ def test_returned_is_every_address_of_an_answer_the_door_gave_its_texts_read_in_
                         f"beta{SEP}{address('NOTE', '3')}", f"beta{SEP}{address('NOTE', '1')}"}, returned
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_returned_counts_every_entry_and_highest_and_the_highest_address_an_absent_refusal_names():
     """ADR-12.2 and ADR-30.2.6: an item's `entry` and a Registry's `highest` are Addresses the door returned, and so is
     the highest Address each clause of an `E-KB-ABSENT` refusal names; any other Address a refusal writes is not."""
@@ -191,27 +191,27 @@ ASKED = {"question": "How is it numbered?", "expected": [ONE], "absent": None}
 RETURNED = (False, json.dumps({"node": {"address": ONE}}))
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_scoped_returned_expected_address_holds_both_checks(tmp_path):
     session = graded(tmp_path, ASKED, f"It is {ONE}.", RETURNED)
     assert (session["check1"], session["check2"]) == ("holds", "holds"), session
     assert session["cost_usd"] == 0.5 and session["model"] == "m", session
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_bare_address_one_part_holds_is_that_parts_and_holds_both_checks(tmp_path):
     session = graded(tmp_path, ASKED, f"It is {address('ADR', '1')}.", RETURNED)
     assert (session["check1"], session["check2"]) == ("holds", "holds"), session
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_bare_address_several_parts_declare_names_nothing_and_fails_the_first_check(tmp_path):
     session = graded(tmp_path, ASKED, f"It is {ONE}, see {address('WORD', '1')}.", RETURNED,
                      (False, json.dumps({"items": [{"address": f"alpha{SEP}{address('WORD', '1')}"}]})))
     assert (session["check1"], session["check2"]) == ("fails", "holds"), session
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_an_address_no_tool_returned_or_only_a_refusal_named_fails_the_first_check(tmp_path):
     other = f"alpha{SEP}{address('ADR', '9')}"
     for results in ([RETURNED], [RETURNED, (True, f"E-KB-ABSENT: no node; did you mean: {other}")]):
@@ -239,7 +239,7 @@ OFFERING_ANSWERS = [
 `you` and `meant`, in one of `You may have meant`, and in the items of a list a `Did you mean ...?` line opens."""
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("answer", OFFERING_ANSWERS, ids=["if-you-meant", "you-may-have-meant", "did-you-mean-list"])
 def test_an_address_an_answer_offers_is_counted_by_neither_check(tmp_path, answer):
     """AC-576 step 6: an Address offered as a guess at what the user meant is no assertion, so the Addresses no tool
@@ -251,7 +251,7 @@ def test_an_address_an_answer_offers_is_counted_by_neither_check(tmp_path, answe
                                                     for span in offer["addresses"]], session
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_an_address_both_offered_and_asserted_is_asserted_and_a_bare_one_several_parts_declare_still_fails(tmp_path):
     """AC-576 step 6, the boundary: an Address the answer also asserts is asserted, so one no tool returned fails the
     first check though it is offered too; and a bare Address several parts declare fails it outside an offer, where
@@ -267,14 +267,14 @@ def test_an_address_both_offered_and_asserted_is_asserted_and_a_bare_one_several
     assert outside["check1"] == "fails", outside
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_an_answer_that_only_offers_the_expected_address_fails_the_second_check(tmp_path):
     """AC-576 step 6: an offered Address never cites the expected Address."""
     session = graded(tmp_path, ASKED, f"I found nothing.\nDid you mean {ONE}?", RETURNED)
     assert (session["check1"], session["check2"]) == ("holds", "fails"), session
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("answer, told, offered", [
     ("One. Two? Three!\nFour", ["One.", "Two?", "Three!", "Four"], []),
     ("Version 1.2 holds. If you meant the other, say so.", ["Version 1.2 holds."], ["If you meant the other, say so."]),
@@ -332,7 +332,7 @@ def signalled(**words: str) -> str:
     return f"{chosen['supposes']} {chosen['user']} {chosen['meant']} `{address('ADR', '41')}` here."
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("sentence", CONTRACT_OFFERS)
 def test_each_sentence_ac576_says_offers_offers(sentence):
     """AC-576 step 6, its tests: each sentence holds the three signals, so it offers, with or without its stop."""
@@ -340,14 +340,14 @@ def test_each_sentence_ac576_says_offers_offers(sentence):
     assert kb_sessions.asserted(sentence + ".") == ([], [sentence + "."])
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("sentence", CONTRACT_ASSERTS)
 def test_each_sentence_ac576_says_stays_asserted_is_asserted(sentence):
     """AC-576 step 6, its tests: a sentence missing a signal asserts its Addresses."""
     assert kb_sessions.asserted(sentence + ".") == ([sentence + "."], [])
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("signal, word", [(signal, word) for signal, words in SIGNALS.items() for word in words])
 def test_each_word_of_a_signal_makes_it_case_aside_and_only_as_a_whole_word(signal, word):
     """AC-576 step 6: every word the contract lists for a signal makes it, in any case, beside the other two; the same
@@ -360,7 +360,7 @@ def test_each_word_of_a_signal_makes_it_case_aside_and_only_as_a_whole_word(sign
         assert not kb_sessions.offers(sentence), sentence
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("signal", SIGNALS)
 def test_a_sentence_missing_any_one_signal_does_not_offer(signal):
     """AC-576 step 6: the three signals are each needed; a question mark at the sentence's end is a supposition."""
@@ -371,13 +371,13 @@ def test_a_sentence_missing_any_one_signal_does_not_offer(signal):
     assert kb_sessions.offers(signalled(**asked)[:-1] + "?") is (signal == "supposes")
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_question_mark_inside_a_sentence_supposes_nothing():
     """AC-576 step 6: a sentence supposes by ending in `?`, so a `?` its line does not cut after makes no supposition."""
     assert not kb_sessions.offers("the you meant `{address('ADR', '41')}`?x here.")
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_sheet_records_each_offering_sentence_beside_the_addresses_it_offers(tmp_path):
     """AC-576 step 6: the results record each offering sentence beside the Addresses it offers, so every exemption can
     be reviewed; an offering sentence that writes no Address offers nothing and is not recorded."""
@@ -392,7 +392,7 @@ def test_the_sheet_records_each_offering_sentence_beside_the_addresses_it_offers
     assert (session["check1"], session["check2"]) == ("holds", "holds"), session
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_section_is_returned_exactly_and_cites_the_expected_address_only_inside_it(tmp_path):
     section = f"{ONE}.2"
     inside = graded(tmp_path, ASKED, f"It is {section}.", (False, json.dumps({"node": {"address": section}})))
@@ -403,7 +403,7 @@ def test_a_section_is_returned_exactly_and_cites_the_expected_address_only_insid
     assert (parent["check1"], parent["check2"]) == ("holds", "fails"), parent
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_scoped_entry_of_a_returned_section_is_returned_and_a_bare_one_is_not(tmp_path):
     """AC-576 step 6: a `find` hit names its section's entry in `entry`, scoped, so an answer
     citing the entry of a section it read cites an Address the door returned. A bare `entry` is no scoped Address of
@@ -418,7 +418,7 @@ def test_the_scoped_entry_of_a_returned_section_is_returned_and_a_bare_one_is_no
     assert (bare["check1"], bare["check2"]) == ("fails", "holds"), bare
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_absent_address_the_question_writes_is_exempt_and_its_second_check_is_a_persons_judgement(tmp_path):
     absent = f"alpha{SEP}{address('ADR', '412')}"
     asked = {"question": f"What does {address('ADR', '412')} decide?", "expected": [], "absent": absent}
@@ -460,7 +460,7 @@ def folder(tmp_path: Path, text: str) -> Path:
 ASKS = [{"question": "How is it numbered?", "expected": [f"alpha{SEP}{address('ADR', '1')}"], "absent": None}]
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_run_stops_before_the_first_session_when_a_part_holds_a_question_s_text(tmp_path):
     """AC-576: the run stops unless no part's text holds the text of a question."""
     with pytest.raises(kb_sessions.Stop) as stopped:
@@ -468,7 +468,7 @@ def test_the_run_stops_before_the_first_session_when_a_part_holds_a_question_s_t
     assert "stands in parts/alpha/text.md" in str(stopped.value), str(stopped.value)
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("path", [LISTS_FILE["alpha"], "notes/runs/claude-p/sheet.json"], ids=["lists", "results"])
 def test_the_run_stops_when_a_citer_of_an_expected_address_lies_in_a_lists_or_results_file(tmp_path, path):
     """AC-576: the run stops unless no citer of an expected Address lies in either lists' file or a file of the run's
@@ -503,7 +503,7 @@ def test_no_document_of_this_repository_holds_a_question_of_its_lists():
 
 
 # -- the guards ----------------------------------------------------------------------------------------------------
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("client", ["claude-p", "agent-sdk"])
 def test_a_run_without_paid_or_dry_is_refused_before_it_reads_anything(tmp_path, client):
     done = subprocess.run([sys.executable, str(SCRIPT), "run", str(tmp_path / "nowhere"), "--client", client],
@@ -512,7 +512,7 @@ def test_a_run_without_paid_or_dry_is_refused_before_it_reads_anything(tmp_path,
     assert not (tmp_path / "nowhere").exists()
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_prepare_refuses_a_directory_inside_a_git_work_tree(tmp_path):
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True, timeout=60)
     write_lf(tmp_path / "f", "x")
@@ -521,7 +521,7 @@ def test_prepare_refuses_a_directory_inside_a_git_work_tree(tmp_path):
     assert "is inside the git work tree" in str(stopped.value), str(stopped.value)
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_claude_stub_refuses_a_session_that_is_not_fresh(tmp_path):
     home = tmp_path / "home"
     (home / ".claude").mkdir(parents=True)
@@ -535,7 +535,7 @@ def test_the_claude_stub_refuses_a_session_that_is_not_fresh(tmp_path):
     assert done.returncode == 1 and f"HOME {home} is not empty" in stderr, stderr
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_claude_p_runs_with_no_built_in_tool_and_the_stub_refuses_it_with_any(tmp_path):
     """AC-576: `claude -p` runs with `--tools ""`, so its only tools are the door's; the stub
     that stands for it refuses the arguments without it, or with a built-in tool named."""
@@ -551,7 +551,7 @@ def test_claude_p_runs_with_no_built_in_tool_and_the_stub_refuses_it_with_any(tm
         assert done.returncode == 2 and "--tools" in stderr, (wrong, done.returncode, stderr)
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_agent_sdk_options_are_ac576s_and_the_stub_refuses_any_other(tmp_path, monkeypatch):
     stub = load(STUB, "kb_stub_claude")
     client = load(SDK_CLIENT, "kb_sdk_client")
@@ -647,7 +647,7 @@ def dry(tmp_path_factory: pytest.TempPathFactory):
         box.stop()
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_prepare_holds_the_folder_alone_in_the_working_directory_and_a_configuration_naming_tessera_alone(dry):
     _, env, _ = dry
     assert [path.name for path in (env / "work").iterdir()] == ["knowledge"]
@@ -657,7 +657,7 @@ def test_prepare_holds_the_folder_alone_in_the_working_directory_and_a_configura
     assert config["mcpServers"]["tessera"]["args"][-2:] == ["--kb", str(env / "work" / "knowledge")], config
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("client", ["claude-p", "agent-sdk"])
 def test_each_dry_run_prints_the_session_count_first_runs_step_4_and_records_three_fresh_sessions_a_question(
         dry, client):
@@ -684,7 +684,7 @@ def test_each_dry_run_prints_the_session_count_first_runs_step_4_and_records_thr
             assert not any((directory / "home").iterdir()), "the session wrote into its home"
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("client", ["claude-p", "agent-sdk"])
 def test_each_dry_run_grades_its_sessions_and_holds_once_a_person_judged_the_absent_question(dry, client, tmp_path):
     box, env, runs = dry
@@ -714,7 +714,7 @@ def test_each_dry_run_grades_its_sessions_and_holds_once_a_person_judged_the_abs
         refused.stderr)
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_recorded_client_refuses_a_second_run(dry, tmp_path):
     box, env, _ = dry
     done = run(box, tmp_path, str(SCRIPT), "run", str(env), "--client", "claude-p", "--dry")

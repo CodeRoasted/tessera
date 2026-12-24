@@ -1,6 +1,6 @@
 """A history question derives only what it asks, and the memos it reads close over all they read (ADR-3: the cold
-judgement grows with the text written, not with the history's depth). Checked on every historical version of this
-repository's file registries, the memoized reading against a direct one:
+judgement grows with the text written, not with the history's depth). Checked on every version of a small seeded history
+of two file registries (tests/support/filehistory.py), the memoized reading against a direct one:
 
 - a version's row table (`rows.read_rows`), read with the memos of heading readings and of heading segments as every
   earlier version left them, equals the table read with both memos empty;
@@ -16,9 +16,7 @@ from __future__ import annotations
 from dataclasses import replace
 from types import SimpleNamespace
 
-import pytest
-
-from support.world import REPO
+from support.filehistory import NAMES, NOTES, VERSIONS, file_history
 
 from tessr.citations import identity
 from tessr.citations.identity import CitationJudge
@@ -29,14 +27,12 @@ from tessr.foundation.gitio import Git
 from tessr.registries import entries
 from tessr.registries.index import DerivedIndex
 
-pytestmark = pytest.mark.reads_repository
-
 
 def file_registries(git: Git) -> list:
-    """The file registries with heading or table rows this repository's configuration declares at `HEAD`."""
+    """The two file registries, of heading rows and of a table, the history's configuration declares."""
     found = [registry for registry in (registries_at(git, git.check("rev-parse", "HEAD").text.strip()) or {}).values()
              if registry.is_file and registry.rows is not None]
-    assert found, "this repository declares no file registry at HEAD"
+    assert {registry.path for registry in found} == {NOTES, NAMES}
     return found
 
 
@@ -68,12 +64,12 @@ def direct(data: bytes, registry, monkeypatch) -> rows.RowTable:
         return table_of(data, registry)
 
 
-def test_every_versions_rows_read_through_the_memos_equal_their_direct_reading(monkeypatch):
-    git = Git(REPO)
+def test_every_versions_rows_read_through_the_memos_equal_their_direct_reading(world, monkeypatch):
+    git = Git(file_history(world))
     checked = 0
     for registry in file_registries(git):
         blobs = versions(git, registry.path)
-        assert len(blobs) > 1, f"{registry.path}: {len(blobs)} version(s) on HEAD's history, so nothing is compared"
+        assert len(blobs) > VERSIONS / 2, f"{registry.path}: {len(blobs)} version(s) on HEAD's history"
         read = gitio.serve(lambda: git.read_objects(blobs))
         memoized = {blob: table_of(read[blob][1], registry) for blob in blobs}
         for blob in blobs:
@@ -88,8 +84,8 @@ def test_every_versions_rows_read_through_the_memos_equal_their_direct_reading(m
     assert checked > 0
 
 
-def test_the_keys_folded_over_every_first_parent_version_equal_their_union_read_directly(monkeypatch, tmp_path):
-    git = Git(REPO)
+def test_the_keys_folded_over_every_first_parent_version_equal_their_union_read_directly(world, monkeypatch, tmp_path):
+    git = Git(file_history(world))
     index = DerivedIndex(tmp_path, build="history-test")
     read_versions: list[bytes] = []
     real = entries.row_keys
@@ -107,7 +103,7 @@ def test_the_keys_folded_over_every_first_parent_version_equal_their_union_read_
                             "--raw", "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", "HEAD", "--",
                             registry.path).stdout
             changes = entries.changes_by_commit(out, registry.path)
-            assert len(changes) > 1, f"{registry.path}: {len(changes)} change(s) on HEAD's first-parent history"
+            assert len(changes) > VERSIONS / 2, f"{registry.path}: {len(changes)} change(s) on HEAD's first-parent history"
             blobs = [blob for _, blob in changes if blob is not None]
             data = dict(zip(blobs, (found[1] for found in map(git.read_objects(blobs).get, blobs))))
             union: set[str] = set()
@@ -135,8 +131,8 @@ def facts_value(found) -> dict:
                                                   fact.rooted_line, fact.rooted_unlabelled] for fact in found]}
 
 
-def test_every_versions_row_facts_read_through_their_record_equal_their_direct_reading(monkeypatch, tmp_path):
-    git = Git(REPO)
+def test_every_versions_row_facts_read_through_their_record_equal_their_direct_reading(world, monkeypatch, tmp_path):
+    git = Git(file_history(world))
     judge = SimpleNamespace(git=git, index=DerivedIndex(tmp_path, build="history-test"))
     direct_facts = identity.node_facts
     computed: list[str] = []
@@ -176,10 +172,10 @@ def test_every_versions_row_facts_read_through_their_record_equal_their_direct_r
     assert checked > held > 0, f"{checked} row(s) compared, {held} read from a record: nothing was shared"
 
 
-def test_the_row_facts_record_separates_the_entry_and_the_root_level(tmp_path):
+def test_the_row_facts_record_separates_the_entry_and_the_root_level(world, tmp_path):
     """The same bytes read as another entry's row, or under a Row form of another root level, are no record's: each
     answer equals its direct reading."""
-    git = Git(REPO)
+    git = Git(file_history(world))
     registry = next(registry for registry in file_registries(git) if registry.rows.on == "heading")
     judge = SimpleNamespace(git=git, index=DerivedIndex(tmp_path, build="history-test"))
     prefix = registry.prefix

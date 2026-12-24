@@ -825,7 +825,7 @@ def release_gate(world, repo: Path) -> subprocess.CompletedProcess:
                        encoding="utf-8")
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_ac402_a_release_version_passes_only_at_the_commit_its_tag_marks_and_a_local_version_passes(world):
     repo = world.repo("released")
     tagged = state_version(world, repo, "0.2.0")
@@ -855,7 +855,7 @@ def test_ac402_a_release_version_passes_only_at_the_commit_its_tag_marks_and_a_l
                                  f"commit {untagged[:12]}; state 0.2.0+unreleased in [project] version\n"), result.stdout
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_ac402_a_release_version_on_a_history_with_no_release_tag_names_the_first_development_version(world):
     repo = world.repo("unreleased")
     write_lf(repo / "README", "a commit before any version\n")
@@ -868,7 +868,7 @@ def test_ac402_a_release_version_on_a_history_with_no_release_tag_names_the_firs
                              f"commit {commit[:12]}; state 0.1.0.dev0+unreleased in [project] version\n"), result.stdout
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_ac402_a_tag_that_is_no_release_tag_names_no_version_to_state(world):
     """Only a release tag, v and a digit, is the last release a refusal names: a nearer `vendor-x` is passed over."""
     repo = world.repo("vendored")
@@ -883,7 +883,7 @@ def test_ac402_a_tag_that_is_no_release_tag_names_no_version_to_state(world):
                              f"{commit[:12]}; state 0.1.0.dev1+unreleased in [project] version\n"), result.stdout
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_ac402_a_development_release_is_a_release_its_tag_marks(world):
     repo = world.repo("development")
     state_version(world, repo, "0.1.0.dev0+unreleased")
@@ -902,7 +902,7 @@ def test_ac402_a_development_release_is_a_release_its_tag_marks(world):
                               "0.1.0.dev1+unreleased in [project] version\n"), refused.stdout
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("version, local", [("0.2.0+desk", True), ("0.2.0.dev1+unreleased", True), ("0.2.0rc1", False),
                                             ("0.2.0.dev3", False), ("1!2.0", False)])
 def test_ac402_a_local_version_passes_and_any_other_is_a_release(world, version, local):
@@ -920,7 +920,7 @@ def test_ac402_a_local_version_passes_and_any_other_is_a_release(world, version,
             f"state {version}+unreleased in" in result.stdout, result.stdout + result.stderr
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_ac402_a_shallow_checkout_cannot_be_judged(world):
     source = world.repo("source")
     state_version(world, source, "0.2.0")
@@ -966,7 +966,7 @@ def release_check(world, repo: Path, *argv: str) -> subprocess.CompletedProcess:
                        encoding="utf-8")
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_ac588_the_release_check_passes_the_commit_its_tag_marks_that_states_its_version_and_pins_it(world):
     repo = world.repo("release")
     release_commit(world, repo, "0.1.0.dev0+unreleased", "0.1.0.dev0")
@@ -978,7 +978,7 @@ def test_ac588_the_release_check_passes_the_commit_its_tag_marks_that_states_its
             ".mcp.json pin tessr==0.1.0.dev1; passes\n"), result.stdout + result.stderr
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_ac588_the_release_check_refuses_another_version_a_local_one_a_tag_elsewhere_or_none_and_a_stale_pin(world):
     stated = world.repo("stated")
     release_commit(world, stated, "0.1.0.dev1")
@@ -1023,7 +1023,7 @@ def test_ac588_the_release_check_refuses_another_version_a_local_one_a_tag_elsew
             "with --from tessr==0.1.0.dev1; nothing is published\n"), refused.stdout + refused.stderr
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_release_check_refuses_a_project_server_file_that_runs_another_server_than_the_cloud_plugin(world):
     """ADR-12.2: the project's `.mcp.json` declares the `tessera` server the cloud plugin runs, moved by the same
     release commit; one left at the previous release refuses the release, naming both servers."""
@@ -1038,7 +1038,7 @@ def test_the_release_check_refuses_a_project_server_file_that_runs_another_serve
             "published\n"), refused.stdout + refused.stderr
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("argv", [["--release"], ["--release", "0.1.0.dev1"], ["v0.1.0.dev1"],
                                   ["--release", "vendor-x"]])
 def test_ac588_the_release_check_cannot_judge_an_argument_that_names_no_tag(world, argv):
@@ -1257,7 +1257,7 @@ def test_every_registrys_storage_is_owned_as_its_configuration_is():
     assert not unowned, f"registries whose storage the owners' file does not give {owner}: {unowned}"
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_an_approval_stands_until_its_author_requests_changes_or_it_is_dismissed():
     module = validator_module()
 
@@ -1272,7 +1272,7 @@ def test_an_approval_stands_until_its_author_requests_changes_or_it_is_dismissed
                                                                                      "c" * 40)]) == {"owner": ("c" * 40, 2)}
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_an_approval_covers_its_commit_the_apps_attested_validation_on_it_and_a_clean_update_from_main(tmp_path):
     module = validator_module()
     repo = str(tmp_path)
@@ -1327,7 +1327,7 @@ def actions_app(run):
     return 15368
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_required_jobs_count_only_as_workflow_runs_of_this_pull_request_from_their_own_files():
     """A status or a check run that a branch's workflow posts is no workflow run of the event `pull_request`, and a run
     of a pull request into another base, or of another workflow file, is not this pull request's."""
@@ -1401,13 +1401,13 @@ def the_tests_workflow(name: str = "tests") -> dict:
 
 @pytest.mark.reads_repository
 def test_the_tests_skip_on_the_apps_word_read_by_the_default_branchs_reader_and_never_skip_a_verdict_job_otherwise():
-    """Every Linux part waits for `drafting` and runs only on its `false`; `linux` runs unless it says `true`, so a
+    """The preflight and every Linux part wait for `drafting` and run only on its `false`; `linux` runs unless it says `true`, so a
     `drafting` job that failed leaves it to fail on parts that never ran, never skipped. The Windows and macOS legs
     run on no pull request and no push, every 6 hours and on dispatch (the Founder's decision of 2026-12-08: their
     parts held the runners every pull request waited for), so they have no reader to ask, since `drafting` answers a
     pull request alone; their schedules are off the hour and 20 min apart, and no run of theirs is ever cancelled."""
     linux = the_tests_workflow()["jobs"]
-    assert set(linux) == {"drafting", "part", "linux", "unicode-15"}, sorted(linux)
+    assert set(linux) == {"drafting", "preflight", "part", "linux", "unicode-15"}, sorted(linux)
     crons = []
     for leg in ("windows", "macos"):
         loaded = the_tests_workflow(f"tests-{leg}")
@@ -1427,7 +1427,7 @@ def test_the_tests_skip_on_the_apps_word_read_by_the_default_branchs_reader_and_
     assert 'echo "drafting=false" >> "$GITHUB_OUTPUT"' in reader["steps"][1]["run"], "a reader that fails runs every test"
     assert "drafting=true" not in reader["steps"][1]["run"], "only the reader says a head drafts"
     assert reader["permissions"] == {"checks": "read", "contents": "read"}, reader["permissions"]
-    for name in ("part", "unicode-15"):
+    for name in ("preflight", "part", "unicode-15"):
         assert "drafting" in linux[name]["needs"] and linux[name]["if"].startswith(
             "${{ needs.drafting.outputs.drafting == 'false' && ("), (name, linux[name]["if"])
     assert "drafting" in linux["linux"]["needs"] and linux["linux"]["if"].startswith(
@@ -1468,7 +1468,7 @@ class FakeApi:
         return (201 if method == "POST" else 200), {}
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_only_the_apps_completed_drafts_check_says_a_head_drafts_and_only_neutral_counts():
     module = validator_module()
     assert module.drafted_count(module.drafts_check(FakeApi(module, [a_drafts_check(1, "neutral", "2")]), "h")) == 2
@@ -1480,7 +1480,7 @@ def test_only_the_apps_completed_drafts_check_says_a_head_drafts_and_only_neutra
     assert module.drafted_count(a_drafts_check(1, "neutral", "x")) == 0
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_plan_names_its_grants_and_endings_and_a_plan_of_another_shape_or_head_is_not_read():
     module = validator_module()
     answer = {"sync": {"grants": [{"draft": "ZZ-draft-0a0a0a-1", "id": "ZZ-4", "path": "docs/a.md"},
@@ -1523,7 +1523,7 @@ def drafts_of(module, monkeypatch, tmp_path, answer, head):
     return module.read_drafts(str(tmp_path), 122, {"head": {"sha": head, "ref": "contract/self-bump"}})
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_head_that_drafts_names_alone_is_announced_with_each_name_it_binds(tmp_path, monkeypatch):
     """A plan lists the names it binds under `bound` from 0.1.0.dev7 on; a build before it leaves the key out."""
     module, head = validator_module(), "a" * 40
@@ -1541,7 +1541,7 @@ def test_a_head_that_drafts_names_alone_is_announced_with_each_name_it_binds(tmp
     assert drafts_of(module, monkeypatch, tmp_path, {"sync": {"grants": []}}, head)["state"] == "none"
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_drafted_ending_lands_with_the_branch_and_never_holds_its_validated_head(tmp_path, monkeypatch):
     """CodeRoasted/tessera#122 drafted three numbers and `retire ZZ-532`. The App's validation granted the numbers and,
     as ADR-34.2.11.7 says, wrote no ending: the retirement lands with the branch and the first validation after the
@@ -1589,7 +1589,7 @@ def the_apps_comment(module, identifier, body):
 PLANTED = {"id": 1, "user": {"login": "someone"}, "body": "<!-- tessera: what this pull request drafts -->\nplanted"}
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_apps_one_comment_says_what_a_drafting_head_drafts_and_is_edited_in_place(monkeypatch):
     module = validator_module()
     monkeypatch.setenv("GITHUB_SERVER_URL", "https://github.com")
@@ -1620,7 +1620,7 @@ def test_the_apps_one_comment_says_what_a_drafting_head_drafts_and_is_edited_in_
         "one comment, the App's own, edited in place: the planted one is never touched"
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_apps_one_comment_says_what_the_apps_validation_granted_read_from_its_check_run(tmp_path, monkeypatch):
     """After the validation the head drafts nothing, and the comment says what each validation on its first-parent
     line granted, as the summary `apply` wrote on the App's own check run `validation` records it. A check run of that
@@ -1695,7 +1695,7 @@ def test_the_apps_one_comment_says_what_the_apps_validation_granted_read_from_it
     assert module.grants(answer, "->") == chosen["grants"], "what `apply` records is what the comment reads back"
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_what_a_run_says_of_a_head_is_read_back_whole_and_a_plan_too_long_for_a_step_is_cut_with_its_count(
         monkeypatch):
     monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
@@ -1722,7 +1722,7 @@ def test_what_a_run_says_of_a_head_is_read_back_whole_and_a_plan_too_long_for_a_
     assert json.loads(module.handed({"3": plan})) == {"3": plan}
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_only_the_default_branchs_validator_is_read_as_the_validator(tmp_path, monkeypatch):
     module = validator_module()
     monkeypatch.setenv("DEFAULT_BRANCH", "main")
@@ -1738,7 +1738,7 @@ def test_only_the_default_branchs_validator_is_read_as_the_validator(tmp_path, m
     assert not read(event="pull_request") and not read(head_branch="topic") and not read(path=".github/workflows/x.yml")
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_tests_run_every_test_unless_the_app_says_the_head_drafts_acts(tmp_path, monkeypatch):
     module = validator_module()
     out = tmp_path / "output"
@@ -1907,7 +1907,7 @@ GRANTED_DRAFT_NEXT = ("a validation granted this draft and its commit never land
                       "under its number (an agent shows its plan to its human): tessr draft stop --plan")
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_at_the_desk_a_draft_a_validation_granted_without_its_commit_names_the_validation_as_its_way_out(world):
     """The desk of tessera-private#39: merging the Default branch into the drafting branch is refused, the draft's
     declaration `E-CITE-STALE`, its number granted by a validation whose commit never landed. In a tree that drafts,
@@ -1980,7 +1980,7 @@ def planted_log(root: Path, test: str, name: str, data: bytes) -> Path:
     return path
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_failed_parts_engine_logs_are_gathered_flat_and_each_cut_to_its_end(tmp_path):
     """Every engine's and door's log in a `tessera` folder is gathered, cut to its last mebibyte, under a short name
     with no `.git` folder, and listed with its path, size and the bytes kept; a log outside such a folder is not."""
@@ -2002,7 +2002,7 @@ def test_a_failed_parts_engine_logs_are_gathered_flat_and_each_cut_to_its_end(tm
     assert f"pytest-0/popen-gw0/test_a0/repo/.git/tessera/engine.log\t{len(long)}\t{1 << 20}" in "\n".join(index)
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_engine_logs_holding_a_credential_are_not_kept_and_its_value_is_never_printed(tmp_path):
     """A credential in any gathered log, whether a known shape or the job's own token, fails the gathering: nothing is
     kept, and the refusal names the file and the kind of credential, never the value. The planted logs are removed at

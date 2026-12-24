@@ -112,7 +112,8 @@ proof.
 
 Every request that carries a body is sent in two steps, except `shutdown`, whose body is `{}`. The client sends the
 request line and headers with `Expect: 100-continue`, then the body once a go-ahead has come with the engine's proof. A
-`GET` and `shutdown` are sent in one step. Every side effect carries a body, `{}` at least.
+`GET` without a body and `shutdown` are sent in one step. `tessr status` sends `GET /v1/status` with a body (section
+13.1). Every side effect carries a body, `{}` at least.
 
 The engine serves no request before it has read the whole body its `Content-Length` names. So a side effect whose body
 was not sent was not served.
@@ -193,7 +194,7 @@ The class decides what a client sends again (section 7) and how the engine runs 
 
 | Class | A read or a side effect |
 |---|---|
-| read | A read, whatever its body. A read writes no file of the tree, no index, no Ledger (a Registry's record of the numbers it granted, UG-17) and no branch. It may fill the Derived index (UG-19.2), which is a cache and holds no state. The lazy fetch of `check`, `brief` or `resolve`, and the session's fetch `POST /v1/session` queues (UGD-6.8.5), move the clone's view of the remote: the fetched refs of the ledgers, the reset refs and the floors, and the high-water marks. |
+| read | A read, whatever its body. A read writes no file of the tree, no index, no Ledger (a Registry's record of the numbers it granted, UG-17) and no branch. It may fill the Derived index (UG-19.2), which is a cache and holds no state. The lazy fetch (section 6.2), and the session's fetch `POST /v1/session` queues (UGD-6.8.5), move the clone's view of the remote: the fetched refs of the ledgers, the reset refs and the floors, and the high-water marks. |
 | plan | A read when the body carries `"plan": true` and no `"staged_if_policy": true`; a side effect otherwise. With both, the engine runs the plan on its serial queue: a side effect to the client, never the act. |
 | effect | A side effect, whatever its body. `converge` and `sync` fetch into the clone's refs even to plan. |
 
@@ -204,9 +205,10 @@ plan`.
 
 ### 6.2. The lazy fetch and a foreign Scope's fetch
 
-A `check`, `brief` or `resolve` asks for the lazy fetch with `"lazy_fetch": true`. The engine fetches the ledgers on the
-serial queue as a job of its own, and the read waits for it no longer than 5 s from its ask. After a lazy fetch that
-failed or ran out of time, none runs for 60 s (UGD-7.1). The request stays a read.
+A `check`, `brief`, `resolve`, `status` or `registry` asks for the lazy fetch with `"lazy_fetch": true`. The last two
+fetch only in a clone that never fetched its ledgers (UGD-17). The engine fetches the ledgers on the serial queue as a
+job of its own, and the read waits for it no longer than 5 s from its ask. After a lazy fetch that failed or ran out of
+time, none runs for 60 s (UGD-7.1). The request stays a read.
 
 A foreign Scope's fetch writes its store alone. So it runs beside the serial queue, on the request's thread, under a
 lock that lets one fetch of a Scope run at a time. This covers the lazy fetch's scopes, within 60 s of their own, and
@@ -218,7 +220,7 @@ names. `tessr system fetch` and `tessr sync` wait for the lock.
 
 ### 6.3. What a door may call
 
-A door calls only read rows, those its column names: the MCP door's thirteen endpoints (UG-6.4), and the Prompt hint's
+A door calls only read rows, those its column names: the MCP door's fourteen endpoints (UG-6.4), and the Prompt hint's
 `POST /v1/hint` and `POST /v1/session`.
 
 A request carrying a door's header to any other method and path is refused before it is queued, `E-MCP-READONLY` or
@@ -358,6 +360,7 @@ Sections 13 to 15 give each endpoint's request and answer.
 | `POST /v1/rename` | read | | |
 | `GET /v1/door` | read | MCP | `tessr system mcp status` |
 | `POST /v1/door/admit` | read | MCP | |
+| `POST /v1/kb/import` | read | MCP | `tessr kb import`, the MCP door's `import` |
 | `GET /v1/engine` | read | | `tessr system engine status` |
 | `POST /v1/adopt` | plan | | `tessr adopt` |
 | `POST /v1/migrate` | plan | | `tessr registry migrate` |
@@ -370,15 +373,15 @@ Sections 13 to 15 give each endpoint's request and answer.
 | `POST /v1/purge` | plan | | `tessr ledger purge` |
 | `POST /v1/restore` | plan | | `tessr ledger restore` |
 | `POST /v1/clear` | plan | | `tessr setup clear` |
-| `POST /v1/detect` | plan | | `tessr setup detect [<registry>…] [--plan]` |
-| `POST /v1/declare` | plan | | `tessr setup declare <path> [--key <key>] [--prefix <PREFIX>] [--title <title>] [--plan] [--debt <folder>]… [--fix <folder>]… [--history <pattern>]… [--exclude <pattern>]…`, or `tessr setup declare <file> --global […] [--column <header>]` (UG-12.1) |
+| `POST /v1/detect` | plan | | `tessr setup detect [<registry>…] [--shape] [--plan] [--verbose]` |
+| `POST /v1/declare` | plan | | `tessr setup declare <path> [--key <key>] [--prefix <PREFIX>] [--title <title>] [--plan] [--debt <folder>]… [--fix <folder>]… [--history <pattern>]… [--exclude <pattern>]… [--record <file>]… [--candidates named\|all] [--reused <id>]…`, or `tessr setup declare <file> --global […] [--column <header>]` (UG-12.1) |
 | `POST /v1/horizon` | plan | | `tessr setup horizon` |
 | `POST /v1/mint` | plan | | `tessr mint <registry> <title> [--also <title>]… [--provisional] [--alias <name>]… [--in <file>] [--plan]` |
 | `POST /v1/retire` | plan | | `tessr retire` |
 | `POST /v1/fetch` | plan | | `tessr system fetch [--plan \| --rebuild-marks]` |
 | `POST /v1/sync` | effect | | `tessr sync [--plan \| --digest <digest>]` |
 | `POST /v1/init` | effect | | `tessr init`, `tessr setup agents` |
-| `POST /v1/converge` | effect | | `tessr setup converge [--plan]` |
+| `POST /v1/converge` | effect | | `tessr setup converge [--plan] [--new-ledger <key>]…` |
 | `POST /v1/relink` | effect | | `tessr relink` |
 | `POST /v1/identity` | effect | | `tessr system identity` |
 | `POST /v1/index` | effect | | `tessr system index rebuild` |
@@ -395,12 +398,16 @@ Sections 13 to 15 give each endpoint's request and answer.
 
 ### 13.1. `GET /v1/status`
 
-The request has no body. The answer holds:
+The request has no body, or `{"lazy_fetch": true}` (section 6.2), as `tessr status` sends it. The answer holds:
 
 - `mode`, `remote` or `local` (Local mode is a repository whose ledgers live in the clone, UG-17.4), and `remote`.
 - The registries, each with `registry`, `prefix`, `path`, `title` (its declared title), `counter`, `ledger` (the
   last-seen Ledger commit), `provisional_pending` (what `tessr sync` would grant in it, UGD-3), `epoch` and `resets`
-  (its Registry epoch and the reset refs this clone holds, UGD-18).
+  (its Registry epoch and the reset refs this clone holds, UGD-18), and `fetched` for one that is not the Global
+  registry.
+- `configuration`, and `drafting`, `{"on", "by", "branch", "committed", "working_tree"}`: whether the working tree
+  drafts every act (UGD-3).
+- `moves`, `{"count"}`, when lines of `.tessera/moves` wait for `tessr sync`.
 - The Global registry after them, with `"global": true`, its declaring files as `path` and `global.title` as `title`
   (UG-12.1).
 - The undeclared refs, each with `is_ledger` and `counter`, null when it is not a Ledger. A Ledger's `status` is
@@ -462,13 +469,13 @@ Each item of the Global registry also holds `"names"`: every name of the Entry t
 
 ### 13.4. `POST /v1/registry`
 
-The request is `{"registry", "tree", "offset"?, "bounds"?}`. No door may call it.
+The request is `{"registry", "tree", "offset"?, "bounds"?, "lazy_fetch"?}`. No door may call it.
 
 The answer is `/v1/list`'s, with two more fields: `"kind"`, the Registry's row as `/v1/kinds` gives it, and
 `"ledger_digest"`, the 12 hex digits of the ledger heads its counter and its states were read from, as `/v1/brief`
 computes it (UGD-7.2). All are read from the one configuration the Judged tree selects, under one stamp.
 
-It never fetches. An undeclared Registry is `E-MINT-REGISTRY`.
+It fetches only under `"lazy_fetch": true` (section 6.2). An undeclared Registry is `E-MINT-REGISTRY`.
 
 ### 13.5. `POST /v1/validate`
 
@@ -557,9 +564,9 @@ The request is `{"tree"}`. No door may call it.
 
 The answer is `{"format", "coordinate", "committed", "configuration", "ledger_digest", "fetched", "engine_version",
 "verdict", "identity", "scope", "scopes", "declared_scopes", "project", "slugs", "kinds", "nodes", "citations",
-"names"}`: one Judged tree's Knowledge graph under one Ledger view and one stamp. Its `format` is 3. Every node has the fields `list`, `resolve` and `brief` give it, a Global
-entry's case variants aside, and every Citation and link has its place. `fetched` is always `null`, since it
-never fetches.
+"names"}`: one Judged tree's Knowledge graph under one Ledger view and one stamp. Its `format` is 3. Every node has the
+fields `list`, `resolve` and `brief` give it, a Global entry's case variants aside, and every Citation and link has its
+place. `fetched` is always `null`, since it never fetches.
 
 - A link carries `judged`: `true` where `check` judges its file's links, `false` in a record file or a file of a
   Registry that declares `check_links = false`, whose `code` is then `null`. A link `links.untracked` leaves unjudged is
@@ -571,8 +578,9 @@ never fetches.
   the same Ledger view, the number of its findings, and how many of those are foreign Citations it refuses, each a
   Citation whose `verdict` is `refused`.
 - `identity` is the repository's fingerprint as this clone last fetched it (section 15.10), `null` without one.
-- Each item of `kinds` is the item `kinds` answers (section 13.2), with `ledger`, the commit id of its Ledger's head
-  in the answer's Ledger view.
+- Each item of `kinds` is the item `kinds` answers (section 13.2) without `highest`, and with `ledger`, the commit
+  id of its Ledger's head in the answer's Ledger view.
+- `excluded_files` is the number of files the Citation scope leaves out.
 - Each root node carries `fields`: `[{"node", "name", "value", "within", "fits"}]`, one item for each line of a field
   its Registry's shape declares. `node` is the Address of the node that holds the line, `value` the value `check`
   reads, `within` its bytes inside the root's text, and `fits` whether `check` refuses nothing in it.
@@ -631,8 +639,9 @@ The request is `{"path", "line", "character", "units", "overlay"}`. The endpoint
 
 ### 13.14. `POST /v1/complete`
 
-The request is as the LSP door sends it. The answer is `{"items": [{"label", "insert", "title", "state", "retired",
-"range"}], "incomplete"}`.
+The request is as the LSP door sends it. The answer is `{"items": [{"label", "insert", "kind", "title",
+"range"}], "incomplete"}`. An item of `"kind": "address"` adds `state` and `retired`, a `name` adds `meaning`, and an
+`alias` adds `primary`, the name it stands for.
 
 ### 13.15. `POST /v1/citations`
 
@@ -701,8 +710,13 @@ of strings or one string, split as a shell splits words.
 The answer is UGD-4.8.7's. `bounds`, a door's, hold over the query's own: no more hits than its `max_results`, and the
 last hits left out until the answer fits its `max_bytes`. An answer that still passes them is `E-MCP-BOUND`.
 
-The query is read against the configuration before any Ledger or document is, so a refusal reads nothing else. It
-never fetches.
+The query is read against the configuration before any Ledger or document is, so a refusal reads nothing else. It never
+fetches.
+
+### 13.21. `POST /v1/kb/import`
+
+The request is `{"path"}`, the path of a knowledge base file. It is answered over a knowledge folder, as the MCP door's
+`import` is (UGD-6.9). The engine of a clone refuses it `E-KB-IN-CLONE`.
 
 ## 14. The plan endpoints
 
@@ -778,14 +792,15 @@ refs each part removes, the digest), or the applied clear (what it removed, `und
 
 ### 14.7. `POST /v1/detect` and `POST /v1/declare`
 
-`/v1/detect` takes `{"registries": [..], "plan": bool}`. It answers the declaration diff and the per-registry coverage
-(UGD-2), shaped in section 20.
+`/v1/detect` takes `{"registries": [..], "plan": bool, "shape": bool}`, `shape` optional, as `--shape`. It answers the
+declaration diff and the per-registry coverage (UGD-2), shaped in section 20.
 
 `/v1/declare` takes `{"path", "key", "prefix", "title", "plan": bool, "debt", "fix", "history", "exclude", "answers"}`:
 
 - `path` is relative to the repository root;
 - each of `key`, `prefix` and `title` is null for its default;
 - the four outcome lists are as given;
+- `record`, `reused` and `candidates`, each optional, are what those options name;
 - `answers` holds a terminal's answers so far, null with no terminal (`tessr help setup declare`);
 - with `--global`, the body adds `"global": true` and `"column"`.
 
@@ -852,12 +867,16 @@ Section 20 gives both answers.
 
 ### 15.3. `POST /v1/converge`
 
-The request is `{"plan": bool}`. The answer is `{"plan", "actions"}`, the ordered action list, planned or applied. Each
+The request is `{"plan": bool, "new_ledger"?: [<key>…]}`, `new_ledger` the keys `--new-ledger` names. The
+answer is `{"plan", "actions"}`, the ordered action list, planned or applied. Each
 action is `{"action", "registry"}` with its target, `"path"` or `"ref"`, and the `merge-union` actions come last
 (UGD-15).
 
 A plan adds `"configuration"`. An applied convergence adds `"next"`: the commit of `.gitattributes` while it is not
 committed as written, else null.
+
+With `"asks": true`, a refusal `E-ALLOC-ABSENT` adds `"question"` and `"ledgers"`, the keys it asks about. The same
+request with `"answered"`, those keys, starts their ledgers.
 
 ### 15.4. `POST /v1/relink`
 
@@ -874,8 +893,9 @@ The request is `{"rebuild": true}`. The answer is `{"rebuilt": true}`.
 ### 15.6. `POST /v1/hooks`
 
 The request is `{}`. The answer is `{"hooks": [{"path", "changed"}, …], "foreign"?}`: the `pre-commit` hook, then the
-`pre-merge-commit` hook, then the `post-merge` hook. A hook Tessera did not write that runs its own command is listed
-`"changed": false`.
+`pre-merge-commit` hook, then the `post-merge` hook; and `fetch`, `{"remote", "wrote", "removed", "kept"}`, the lines of
+`remote.<R>.fetch` it wrote (UGD-17). A hook Tessera did not write that runs its own command is listed `"changed":
+false`.
 
 Three more fields are each present only when there is one such hook (UGD-7.3):
 
@@ -888,15 +908,16 @@ Three more fields are each present only when there is one such hook (UGD-7.3):
 
 ### 15.7. `POST /v1/draft` and `POST /v1/draft/stop`
 
-`/v1/draft` takes `{}`. It answers `{"written": [path…], "drafting": true, "already"}`. `written` holds the paths it
-wrote: `.tessera/moves` with the line `drafting` at its head, and `.tessera/.gitattributes` when it created the file. It
-holds none when the line stood there already (UGD-3).
+`/v1/draft` takes `{}`. It answers `{"written": [path…], "drafting": true, "already", "next"}`. `written` holds the
+paths it wrote: `.tessera/moves` with the line `drafting` at its head, and `.tessera/.gitattributes` when it created the
+file. It holds none when the line stood there already (UGD-3).
 
 `/v1/draft/stop` takes `{"plan": bool, "digest"?: <hex>}`. It answers one of (UGD-3):
 
-- `{"sync", "written": [path…], "deleted": [path…], "drafting": false, "already"}`: `"sync"` is the answer of `POST
+- `{"sync", "written": [path…], "deleted": [path…], "drafting": false, "already", "committed",
+  "policy", "branch"}`: `"sync"` is the answer of `POST
   /v1/sync` the validation ran, followed by the paths the deletion of the line `drafting` wrote or deleted;
-- with `plan`, `{"sync", "drafting": true, "already": false}`, `"sync"` its plan, marked `"drafting": {"line"}`;
+- with `plan`, `{"sync", "drafting": true, "already": false}`, `"sync"` its plan, marked `"drafting"` (section 19.3);
 - with no line, `{"written": [], "deleted": [], "drafting": false, "already": true}`.
 
 ### 15.8. `POST /v1/door`
@@ -953,7 +974,8 @@ verdict is `exit`.
 
 | Field | Present when |
 |---|---|
-| `"files"` | the request asked for it: the number of files the findings are located in |
+| `"files"` | the request asked for it: the number of files the findings are located in. `"paths"` comes with it, the path of each finding in `errors` order |
+| `"moves": {"count"}` | lines of `.tessera/moves` wait for `tessr sync`, in the working tree or the staged tree |
 | `"sync": {"count"}` | `--tree staged` prints the sync notice |
 | `"branch"` and `"unfollowed": [{"id", "path"}]` | `check` prints a move notice (UG-9.2): the branch `HEAD` names, and the notice's entries in the order of their Registry's prefix then number; then one `{"address", "location", "kind", "line"}` per Citation the branch's landing breaks, the line `sync` writes for it (UGD-8.3.4), in the order of the Address, then of the location |
 | `"drafts": {"branch", "count", "acts"}` | `--tree staged` on a branch other than the default prints the draft notice (UGD-7.1); `acts` is the drafted acts it counts (UGD-3) |
@@ -991,6 +1013,8 @@ The answer is `{"plan", "registries": [{"registry", "ledger", "adopted": [{"id",
 "dated"?}]}], "next"?}`. A File registry's row is reported as `<file>#<key>`.
 
 - `"at": "creation"` marks a row the invocation's Ledger creation records. Those rows are listed first.
+- `"skipped"`, one `{"from", "to"}` per run of numbers the adoption moves the counter past, two ids, is on a Registry
+  that has one.
 - `"dated": true` marks an assignment whose name is led by a date, which states no number.
 - On a plan, `"above_view"` holds the view's counter, on an assignment stating a number above it. `next`, the fetch, is
   present only then.
@@ -1043,10 +1067,10 @@ The answer is `{"mappings": [{"provisional", "adopt", "id", "number", "path", "r
 ### 19.2. A planned sync
 
 With `"plan": true`, nothing is written. The answer lists every write of the apply: `{"grants": [{"draft" | "adopt",
-"id", "path"}], "gaps": [{"registry", "prefix", "from", "to"}], "relinks", "landing", "acts", "refused", "moves", "removed",
-"deleted_lines", "rewrites", "days": [{"draft", "name", "day", "path", "line"}], "links", "stale", "heads", "above":
-[{"registry", "path", "count"}], "claim", "digest", "fetch", "configuration"}`. It adds `"bound": [{"path", "row",
-"id", "number", "names": [{"name"}]}]` when it would bind a name, and `"known"`, as an applied sync does.
+"id", "path"}], "gaps": [{"registry", "prefix", "from", "to"}], "relinks", "landing", "acts", "refused", "moves",
+"removed", "deleted_lines", "rewrites", "days": [{"draft", "name", "day", "path", "line"}], "links", "stale", "heads",
+"above": [{"registry", "path", "count"}], "claim", "digest", "fetch", "configuration"}`. It adds `"bound": [{"path",
+"row", "id", "number", "names": [{"name"}]}]` when it would bind a name, and `"known"`, as an applied sync does.
 
 | Field | Holds |
 |---|---|
@@ -1064,8 +1088,8 @@ With `"plan": true`, nothing is written. The answer lists every write of the app
 ### 19.3. In a tree that drafts
 
 In a tree whose `.tessera/moves` holds the line `drafting`, `/v1/sync` answers the plan whatever `"plan"` says. The plan
-carries `"drafting": {"line"}`, and its `"next"` is the validation by its digest. A `"digest"` in the request is refused
-`E-DRAFT-SHARED` (UGD-3).
+carries `"drafting": {"line", "policy", "branch"}`, `branch` the Default branch, and its `"next"` is the validation by
+its digest. A `"digest"` in the request is refused `E-DRAFT-SHARED` (UGD-3).
 
 ## 20. `/v1/init`'s and `/v1/detect`'s answers
 
@@ -1101,7 +1125,7 @@ While the answers given are fewer than the questions, or the last one is refused
 {"prompt", "answered", "refused"}}`: the next question with its default in brackets, the count of answers that stand
 (the client drops those after them), and the refused answer's reason or null.
 
-Three draft answers end the chain:
+Three draft answers end the chain, a draft written once the step `hooks` has run:
 
 - a draft written, `{"drafted": true, "files", "preset", "remote", "default_branch", "proposals", "next"}`;
 - under `plan`, `{"drafted": false, "plan": true, …, "draft", "next": null}`, where `draft` is the bytes the file would
@@ -1154,7 +1178,7 @@ The answer is `{"plan", "diff", "written", "deferred": [{"key", "value", "shown"
 A File registry's item is `{"registry", "path", "kind": "file", "shape"}`.
 
 `shape` is the shape's coverage (UG-14.1): `{"proposed", "not_proposed", "declared", "entries", "longest", "sections",
-"unordered", "refused", "rules"}`.
+"unordered", "refused", "rules", "most"}`. It is there only under `"shape": true`.
 
 `diff` covers the configuration file. When a proposal mixed on its own is written part by part (`tessr help setup
 detect`), `diff` covers the part written, and:
@@ -1192,8 +1216,9 @@ it.
 | `{"id", "reason", "by"?, "release"?, "force"?, "plan"}` | `{"id", "state", "reason"}`; with `"by"`, the successor's Address, when it names one; `"replaces"`, the successor a correction replaces; `"unchanged": true` when the successor named is the one recorded; for a Global entry, `"names"`, the preview of each name it retires; with `"release": true`, `"releases"`, one release plan per name it releases, in the names record's order, each shaped as `release` below with its `"name"`, and `"ledger"`, the commit. With `"plan": true`, a read that writes nothing (UG-9.3), the same with `"plan": true`, `"retiring"` (true when the Entry is active, so the act retires it, false when it only records a successor), `"title"`, `"by_title"` and `"replaces_title"` (each Entry's title, or null), and `"configuration"`, and no `"ledger"` |
 | `{"name", "by", "plan", "release"?}` (`retire --name`, UG-12.4) | `{"plan", "registry", "id", "name", "by", "names", "release"?, "ledger"?}`: `names` the preview of the retired name, then of the successor it binds (empty for the release of a name already retired); `release`, with `"release": true`, the release's plan: the preview of the name with each line's `becomes`, `[{"name", "address", "span", "line", "column", "verdict"}]` (`verdict` `resolves`, `E-CITE-NAME-RETIRED`, `history` or `unbound`, empty for plain words), and `next`; `ledger` the commit. With `"plan": true`, a read, carrying `configuration` in place of `ledger` |
 
-A plan's `configuration`, under either body, is the object `check --tree worktree` carries (UGD-7.1), the configuration it
-was computed with.
+A plan's `configuration`, under either body, is the object `check --tree worktree` carries (UGD-7.1), the configuration
+it was computed with. A plan whose act would be refused can add `"refusal"`, that refusal, and `"exit"`, its exit
+status.
 
 A body is refused `E-CLI-USAGE` when it carries `"release": true` with any of:
 

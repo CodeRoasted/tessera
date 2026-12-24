@@ -201,7 +201,7 @@ Before any number is allocated, it refuses two things:
 
 - with `E-MINT-TITLE`, a title that is not 1 to 200 characters on one line, with no whitespace at either end; one that
   would give a path component longer than 255 bytes; and one that would give a Locator that is not portable (section
-  6). The title "Con" under `{n}/{title}.md` would give `1/con.md`;
+  1.6). The title "Con" under `{n}/{title}.md` would give `1/con.md`;
 - with `E-MINT-EXISTS`, a new Locator that equals a tracked path under full case folding and NFC, and a file, tracked
   or not, that already sits at the path of the number the mint expects.
 
@@ -269,9 +269,9 @@ A `"unicode"` slug is then in NFC, and is its own slug.
 
 Choose `project.slugs` before you write. The key also makes the addresses of sections (UGD-8.1). Switching it changes
 the Address of each heading whose slug differs between the two policies. The heading `## Кэш и очередь` of `DEC-1` is
-`DEC-1.section` under `"ascii"` and `DEC-1.кэш-и-очередь` under `"unicode"`. Once the switch is on your Default
-branch, `tessr check` refuses each Citation of the old Address with `E-CITE-SECTION`. Files already minted keep their
-names.
+`DEC-1.section` under `"ascii"` and `DEC-1.кэш-и-очередь` under `"unicode"`. Once the switch is on your Default branch,
+`tessr check` refuses each Citation of the old Address with `E-CITE-STALE`, and `tessr fix` rewrites it. Files already
+minted keep their names.
 
 Tessera carries the Unicode 15.0 tables and uses them whatever version your Python ships, so two machines always
 compute the same slug.
@@ -530,8 +530,8 @@ The Global registry's `global.prefix` changes the same way.
 
 | Pair | From | To | What it writes | Addresses |
 |---|---|---|---|---|
-| 1 | the Default form | a declared form whose heading rule has `shape = "token"` and `required = true` | a label on every non-root heading that has none | a top-level section keeps its Address; a nested one changes, and its citations are rewritten |
-| 2 | a declared form | the same form but for each rule's `syntax` and `at` | every label, rewritten in place (`{#d4}` becomes `D4.`, where the shapes allow) | unchanged; no Citation is rewritten |
+| 1 | the Default form | a declared form whose heading rule has `shape = "token"` and `required = true` | a label on every non-root heading that has none | a top-level section keeps its Address, unless its slug begins with a digit (section 2.8); a nested one changes; the citations of each changed Address are rewritten |
+| 2 | a declared form | the same form but for each rule's `syntax` and `at` | every label, rewritten in place (`{#d4}` becomes `d4.`) | unchanged; no Citation is rewritten |
 | 3 | a directory Registry whose template numbers every Entry | the same Registry as a File registry of heading rows | the one file, and the deletion of every Entry file | unchanged; no Citation is rewritten |
 
 Pairs 1 and 2 are form changes and pair 3 is a relocation. Each is judged by its own configuration (UGD-7.1). Pair 3 has

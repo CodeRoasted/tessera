@@ -111,14 +111,14 @@ of `DEC-40`, a number never allocated, was refused:
 | Event | Written | What it says |
 |---|---|---|
 | `start` | when the process starts | the package's version, the first 12 characters of its build, whether standard input is a terminal or a pipe, and the source that answers: the clone, or, for a door started in a clone with `--kb`, `knowledge folder <path>`, the folder's path with every link resolved |
-| `client` | once, at the session's first admission: a handshake's `initialize`, or a modern session's first `tools/list` or `tools/call` | the launch name, then admitted or the refusal's code, the protocol era written as its protocol version (`era 2025-11-25`, a legacy session; section 6), and the name and version the client reports, when it reports one, as JSON strings |
+| `client` | once, at the session's first admission: a handshake's `initialize`, or a modern session's first `server/discover`, `tools/list` or `tools/call` | the launch name, then admitted or the refusal's code, the protocol era written as its protocol version (`era 2025-11-25`, a legacy session; section 6), and the name and version the client reports, when it reports one, as JSON strings |
 | `request` | for a request refused or failed, or answered in 1,000 ms or more | its method, the tool for a `tools/call`, the outcome and the duration; never an argument or an answer |
 | `error` | for a failure of the door or of its engine | `error tessr: error[<CODE>]: …`, with no source, since the `start` line names it |
 | `exit` | when the process ends | the exit status, its cause (the input ended, the door closed, the client removed, the admission or the launch refused, an interrupt), and the count of requests served, by outcome |
 
 - The reported client name is logged for a person, and never read for admission.
-- A modern session that only calls `server/discover` or an unversioned `ping` writes no `client` line, since nothing
-  was admitted. Its `exit` line still counts its requests.
+- A session that only sends an unversioned `ping` writes no `client` line, since nothing was admitted. Its `exit` line
+  still counts its requests.
 - The outcomes, the rule for writing a method the client sent, and a log that fails in the middle of a session are as
   in UGD-5.
 - A tool call that Tessera's rules refuse, such as a Citation refused `E-RESOLVE-UNKNOWN`, is a `request` line, and
@@ -188,7 +188,7 @@ which refuses unknown properties. Each carries the annotations `readOnlyHint: tr
   written, and a name split across a line ending carries `end_line`. A name item's `address` is the Entry it cites,
   which the text at its range does not hold.
 - A `cites` item stays one cited Entry, deduplicated by Address, as `brief`'s cites are, with no `kind`.
-- `brief` with `short: true` answers exactly as `brief --short --json`: it counts the neighbours per Registry, where
+- `brief` with `short: true` answers as `brief --short --json` does, with a `bounds` object beside it (section 4): it counts the neighbours per Registry, where
   `brief` without `short` lists them, and lists a row's cites with the lines to read (UGD-4.7.1).
 - `hint` answers exactly as `tessr system hint --json` (section 8): at most 5 items, which bound it, with no
   `bounds` object. It has no deadline and prints no notice. A partial answer carries `"partial": true`, its
@@ -246,8 +246,8 @@ the tool of the same name, here `brief` with `{"address": "DEC-5"}`.
 
 The door never writes (UG-6.4). No tool maps to a side-effecting endpoint. In a clone that never fetched its ledgers,
 its first read waits, 5 s at most, while the engine fetches them once from the clone's own remote, the session's fetch
-(UGD-6.8.5); its answer then reads them. Offline, the read is refused with the `next:` that names the fetch, and the door's
-next read asks again once 60 s have passed.
+(UGD-6.8.5); its answer then reads them. Offline, the read is refused with the `next:` that names the fetch, and
+the door's next read asks again once 60 s have passed.
 
 `check`, `brief` and `resolve` read the ledgers as last fetched (UGD-7.2), where the same command would fetch them once
 (UGD-7.1). So the two can answer differently for a number above your clone's Ledger view. The command line fetches,
@@ -501,7 +501,8 @@ $ printf '%s\n' '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":
 - A gated refusal of `tools/call` is a tool result, `isError: true`, the diagnostic as its one text item. A gated
   refusal of `tools/list` is JSON-RPC error `-31000`, `message` the rendered diagnostic, `data.error` the engine's
   error object.
-- After an `E-MCP-CLOSED` or `E-MCP-CLIENT` refusal of a call, the door closes its output and exits 0, in both eras.
+- After an `E-MCP-CLOSED` or `E-MCP-CLIENT` refusal of a `tools/call` or a modern `tools/list`, the door closes its
+  output and exits 0.
   A modern door started at a closed door refuses its start: `server/discover` and the request after it answer
   `-32000`, and the door exits 1 (section 6.4).
 - For a `notifications/cancelled` of a request in flight, the reply is never written. `subscriptions/listen` and

@@ -46,7 +46,7 @@ def utf16(line: str, needle: str) -> int:
     return len(line[:line.index(needle)].encode("utf-16-le")) // 2
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_position_is_the_first_unmodified_token_that_starts_an_address_never_a_declared_name():
     line = NAMED.split("\n")[2]
     data = tokens((0, 2, 19, 0), (2, 4, 6, 0), (2, utf16(line, "ADR-3"), 5, DEPRECATED),
@@ -54,7 +54,7 @@ def test_the_position_is_the_first_unmodified_token_that_starts_an_address_never
     assert warm_graph_budget.first_address(data, NAMED) == (2, utf16(line, "UG-5.2"))
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_document_whose_tokens_are_names_or_modified_has_no_position():
     line = NAMED.split("\n")[2]
     data = tokens((0, 2, 19, 0), (2, 4, 6, 0), (2, utf16(line, "ADR-3"), 5, DEPRECATED),
@@ -63,7 +63,7 @@ def test_a_document_whose_tokens_are_names_or_modified_has_no_position():
     assert warm_graph_budget.first_address([], NAMED) is None
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("line, character, starts", [
     ("Before \U0001d518 AC-2.", 10, True), ("Before \U0001d518 AC-2.", 9, False), ("Before \U0001d518 AC-2.", 5, False),
     ("The Ledger", 4, False), ("", 0, False)],
@@ -72,15 +72,6 @@ def test_an_address_starts_at_a_utf16_character_of_the_documents_bytes(line, cha
     """The position is in UTF-16 code units, as the LSP door counts: an astral letter is two."""
     assert warm_graph_budget.addressed(f"# Title\n{line}\n", 1, character) is starts
     assert warm_graph_budget.addressed("# Title\n", 5, 0) is False
-
-
-@pytest.mark.reads_repository
-def test_each_document_measured_holds_an_address_in_this_repository():
-    """The instrument runs to its last row on this repository only if each of `DOCUMENTS` exists and writes an
-    Address: a document renamed, or stripped of every Address, fails here before a night run stops on it."""
-    for path in warm_graph_budget.DOCUMENTS:
-        text = warm_graph_budget.document_text(REPO, path)
-        assert any(warm_graph_budget.TOKEN.match(text, at) for at in range(len(text))), f"{path} writes no Address"
 
 
 @pytest.fixture
@@ -92,7 +83,7 @@ def measured(world):
     return repo, commit
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_position_holding_a_citation_is_timed_and_printed_with_its_tree(measured, capsys):
     repo, commit = measured
     line = "See UG-5.2 and ADR-3 — ünïcode before AC-2."
@@ -103,7 +94,7 @@ def test_a_position_holding_a_citation_is_timed_and_printed_with_its_tree(measur
             f"(UTF-16), in {repo} at {commit}, clean") in printed, printed
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_document_the_tree_does_not_hold_stops_the_instrument_naming_it_and_the_tree(measured):
     repo, commit = measured
     with pytest.raises(SystemExit) as stopped:
@@ -112,7 +103,7 @@ def test_a_document_the_tree_does_not_hold_stops_the_instrument_naming_it_and_th
                                   "of it is timed"), stopped.value
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_document_holding_no_citation_that_opens_stops_the_instrument_naming_it_and_the_tree(measured):
     repo, commit = measured
     write_lf(repo / "docs/notes.md", "# Notes\n\nEdited.\n")
