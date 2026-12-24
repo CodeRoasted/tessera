@@ -1578,7 +1578,8 @@ a file.
     declaration **brings** the documents that the default branch, as last fetched, does not hold: the candidates
     (ADR-5.2) of the registries it adds. `git add` names each one that git shows as untracked or changed, by the name
     that the `rename:` lines give it, and no other file of the folder: neither its `README.md`, nor an edit under way
-    in a document that has landed.
+    in a document that has landed. With `--global`, the names file is such a document, whether the command created it
+    or found it untracked.
     - **More than ten.** For a Registry that brings more than ten, `git add` names `"<folder>/*.md"`, or `"*.md"` at the
       root, where that takes fewer operands. `":(exclude)<path>"` follows for each other markdown file under the
       folder that git shows as untracked or changed. Two hundred documents beside a new `README.md` read `git add
@@ -2303,7 +2304,8 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
   `converged: no action` is true of the remote as that fetch read it, and a second run finds nothing to do. **What
   breaks if this is wrong:** after a names file landed by a pull request, the run printed `converged: no action`, exit
   0, and bound no name, while the fetch it had just made held the declaration; the same command, run again, started the
-  Ledger.
+  Ledger. **The limit:** `--new-ledger <key>` is refused `E-CLI-USAGE`, before that fetch, for a key that this clone's
+  view of the default branch does not declare; the command without the option fetches the declaration, and asks.
 - **`retire` of an Entry the working tree's moves file relinks** is refused `E-RETIRE-STATE` with a `next:` that names
   both routes and repeats the command as typed, each operand written as UG-20.1 writes an operand: `to retire it now,
   delete that line of .tessera/moves, then run again: tessr retire ADR-3 --reason obsolete --force; to keep the move,
