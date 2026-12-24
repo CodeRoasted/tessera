@@ -12,12 +12,12 @@ Status: running
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 0. Which test reaches which line, whole suite | done 20:49 UTC: all 9,651 parallel tests of `1c8aa0b`; the slow ones are being added | none, in the container (`/opt/proof/cov`) | |
-| 1a. Map of the promises, AC-1 to AC-102: 425 promises, 424 held, 1 weak (AC-16, `uv`, cannot be judged behind this proxy) | judged, repaired on every point, back with its judge | `epic/proof--map-ac-1` | `0ed2a98d` |
+| 1a. Map of the promises, AC-1 to AC-102: 425 promises, 424 held, 1 weak (AC-16, `uv`, cannot be judged behind this proxy) | **closed**: accepted by its judge, merged | `epic/proof--map-ac-1` | `c875263e` |
 | 1b. AC-103 to AC-221: 536 promises, 532 held, 4 of Windows alone not; 18 new tests | **closed**: accepted by its judge, merged | `epic/proof--map-ac-2` | `10029df2` |
 | 1c. AC-222 to AC-321: 510 promises, 486 held, 23 weak (output and time alone), 1 not built; 14 new tests | **closed**: accepted by its judge, his two corrections made, merged | `epic/proof--map-ac-3` | `ed7d832e` |
 | 1d. README, user guide, cases: 260 promises, 9 weak and 17 with nothing behind them (false sentences among them), 13 new test functions | **closed**: accepted by its judge, merged | `epic/proof--map-guide` | `9cac933e` |
 | 1e. AC-322 to AC-418: 451 promises, 338 held, 113 weak (output and time by reading, their faults written and not planted; 3 gates) | **closed**: its judge's three last lines repaired and shown, merged | `epic/proof--map-ac-4` | `7d47ac5b` |
-| 1f. AC-419 to AC-514: 449 promises, 335 held by a test seen red; most of output and time by reading; 9 new tests | done by its author, being judged | `epic/proof--map-ac-5` | `e0d1f62d` |
+| 1f. AC-419 to AC-514: 449 promises, 335 held | judged: accepted but for 2 tests that repeat older ones and 11 lines, 4 of 25 sampled; with a fresh repairer, who reads the other faults again | `epic/proof--map-ac-5` | `e0d1f62d` |
 | 1g. AC-515 to AC-609, guide in depth, knowledge base guide | not started, by the Founder's order | | |
 | 2. Mutation: the tools | done; soundness: 152 of 152 the same verdict forked and fresh, 60 known mutants replayed (4 killed ones survived a partial set of tests, not confirmed why) | `epic/proof--mutation-tool` | `4200ded4` |
 | 2a. Mutation: the campaign | runs alone until 05:57 UTC over the files that can lose data, a number or a citation; about 740 mutants an hour, so it will not cover them all. 16,139 mutants outside them are a hand-off | the same | |
@@ -138,9 +138,10 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
    - Cause: `src/tessr/registries/agents.py:476`: any `llms.txt` counts as a file that Tessera manages, so the first setup is taken for a later one, which writes no file back. ADR-26.2.21 says "when none exists", of the files it manages.
    - Test: `tests/registries/test_agents_own_llms.py`, written by the lead, accepted by a judge. With `--leave`, a second run still writes none, and `tessr init` goes on naming `tessr setup agents`: a loop with no way out. **Recommendation:** count it only when it holds Tessera's block, and say so in ADR-26.2.21, whose letter allows what happens today. A new user meets it on the first day.
 
+14. **`tessr find --every-registry` counts wrong.** (found by `map-ac-5`; replayed by hand by its judge) It counts entries by their number alone, so `ADR-1` and `RUL-1` count as one: `total.entries` says 1 where the hits name 2. The hits are right. AC-499, ADR-36.2.1. Cause: `src/tessr/citations/find.py`, `_Run.content_row` and `_Run.row`. **Recommendation:** after the release.
+
 ### Claimed by their authors, not judged yet
 
-- `epic/proof--map-ac-5`: `tessr find --every-registry` counts entries by their number alone, so `ADR-1` and `RUL-1` count as one: 3 where the hits name 7 (AC-499; `src/tessr/citations/find.py`). A wrong count, nothing lost.
 
 Each has a strict expected failure on its branch. A fresh judge replays each before it moves to the list above.
 
@@ -187,7 +188,7 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 
 20. AC-290 says that a reset through a pipe is refused "found no name"; the tool and its test say "no key". **Recommendation:** amend the criterion.
 
-21. AC-11 lets a mint grant on a Ledger that was set back, when no `tessr` command ran between two `git fetch`: a number is then granted twice, and the criterion says so (run: DEC-4 twice). It is defect 5 written as a rule. **Recommendation:** the repair of defect 5 takes that clause out, and changes `tests/registries/test_allocator_rewound_promises.py` with it.
+21. AC-11 lets a mint grant on a Ledger that was set back, when no `tessr` command ran between two `git fetch`: a number is then granted twice (run: DEC-4 twice). It is close to defect 5, and here the criterion allows it, with no refusal and no warning. **Recommendation:** the repair of defect 5 takes that clause out, and changes `test_ac11_with_no_command_between_the_fetches_the_mint_grants_on_the_rewound_head` (`tests/registries/test_fetchlines.py`) with it.
 
 ## Changes outside the files owned
 
