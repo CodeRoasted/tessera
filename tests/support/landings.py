@@ -401,6 +401,9 @@ class Landings:
                     if (refused := self.run(key, acts[0])) is not None:
                         self.histories[key].fault("refused", f"{acts[0]}, for `{error['next']}`: {refused}")
                         going.discard(key)
+                # what it recorded can change the answer of a key that was green
+                going |= done
+                done = set()
                 continue
             if behind and behind == going:
                 if not merges:
