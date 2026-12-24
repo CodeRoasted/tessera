@@ -254,8 +254,8 @@ class ChangedNames:
         if entry.state == FOLLOWED:
             return (f"if it is {entry.entry_id}, moved: tessr relink {entry.entry_id} {operand(path)}; if it is a new "
                     f"document: tessr adopt {operand(path)} --plan")
-        return (f"if it is {entry.entry_id}, moved: give {operand(entry.path)} another name, or delete it, then: tessr "
-                f"relink {entry.entry_id} {operand(path)}; if it is a new document: tessr adopt {operand(path)} --plan")
+        return (f"if it is {entry.entry_id}, moved: rename or delete {operand(entry.path)}, then: tessr relink "
+                f"{entry.entry_id} {operand(path)}; if it is a new document: tessr adopt {operand(path)} --plan")
 
     def error(self, number: int) -> Diagnostic:
         """`E-ENTRY-UNBOUND` of the misplaced entry `number`, at the name its document left."""
