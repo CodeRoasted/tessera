@@ -80,8 +80,8 @@ def test_a_wrong_section_is_refused_while_the_relink_is_staged_as_it_is_once_com
         staged = world.tessr(clone, "check", "--tree", "staged")
         world.git(clone, "commit", "-q", "--no-verify", "-m", "relink")
         committed = world.tessr(clone, "check", "--tree", "HEAD")
-    assert refused(staged) and refused(committed), (
-        f"staged: exit {staged.code}, {staged.out}{staged.err}\ncommitted: exit {committed.code}, {committed.err}")
+        assert refused(committed), f"committed: exit {committed.code}, {committed.err}"
+    assert refused(staged), f"staged: exit {staged.code}, {staged.out}{staged.err}"
 
 
 @pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
@@ -89,6 +89,8 @@ def test_a_wrong_section_is_refused_while_the_relink_is_staged_as_it_is_once_com
     "relinks, so it takes a commit of the relink alone whose own check is refused"))
 def test_the_commit_hook_refuses_a_commit_of_the_relink_alone_that_leaves_a_wrong_section(world):
     clone = relink_staged(world)
-    done = run_bounded(["git", "commit", "-q", "-m", "relink"], cwd=clone, env=world.env, capture_output=True,
-                       encoding="utf-8")
+    with arranging("the commit"):
+        done = run_bounded(["git", "commit", "-q", "-m", "relink"], cwd=clone, env=world.env, capture_output=True,
+                           encoding="utf-8")
+        assert done.returncode == 0 or REFUSED in done.stderr, f"refused for another reason: {done.stderr}"
     assert done.returncode == 1 and REFUSED in done.stderr, f"exit {done.returncode}: {done.stdout}{done.stderr}"

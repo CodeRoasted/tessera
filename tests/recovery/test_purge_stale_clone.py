@@ -67,7 +67,8 @@ def test_a_mint_in_a_clone_that_has_not_fetched_a_purge_says_to_fetch_or_leaves_
         assert PURGED not in world.remote_refs(remote), "the purge left the Ledger on the remote"
     with arranging("the mint"):
         minted = world.tessr(theirs, "mint", "dec", "Something else")
-    told_to_fetch = re.search(r"^ *next: .*tessr system fetch", minted.err, re.M)
+        told_to_fetch = re.search(r"^ *next: .*tessr system fetch", minted.err, re.M)
+        assert minted.code == 0 or told_to_fetch or "E-ADOPT-FLOOR" in minted.err, f"another refusal: {minted.err}"
     back = PURGED in world.remote_refs(remote)
     assert not back and (minted.code == 0 or told_to_fetch), (
         f"exit {minted.code}, the purged Ledger is {'back' if back else 'gone'}: {minted.out}{minted.err}")
