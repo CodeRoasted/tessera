@@ -288,7 +288,7 @@ def test_ac74_a_stale_entry_left_beside_a_change_of_a_list_is_refused(world, hea
 
 RULES = """
 [registries.rules]
-prefix = "RUL"
+prefix = "RL"
 title = "Rules"
 counter_start = 1
 
@@ -316,9 +316,9 @@ RIVALS = {RIVAL: "# One\n\nText.\n", OTHER_RIVAL: "# Two\n\nOther.\n"}
 
 
 def rivals(world) -> Path:
-    """`RUL-1`, a row until `rules` becomes a folder whose two files, `RIVALS`, state its number: neither is the
+    """`RL-1`, a row until `rules` becomes a folder whose two files, `RIVALS`, state its number: neither is the
     Entry's."""
-    repo = landed(world, {"docs/rules.md": "# Rules\n\n## RUL-1 — One\n\nText.\n"}, REGISTRIES + ROWS)
+    repo = landed(world, {"docs/rules.md": "# Rules\n\n## RL-1 — One\n\nText.\n"}, REGISTRIES + ROWS)
     configure(world, repo, REGISTRIES + FILES)
     committed(world, repo, {"docs/rules.md": None, **RIVALS})
     return repo

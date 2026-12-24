@@ -12,7 +12,7 @@ from support.caused import (MOVES, README, REGISTRIES, assert_refused_alike, cle
 
 RULES = """
 [registries.rules]
-prefix = "RUL"
+prefix = "RL"
 title = "Rules"
 counter_start = 1
 
@@ -33,12 +33,12 @@ on = "heading"
 shape = "number"
 syntax = "{label}. "
 """
-RULE_1 = "# Rules\n\n## RUL-1 — One\n\nText.\n"
-ROW = RULE_1 + "\n## RUL-7 — Seven\n\n### 1. Kept\n\nText.\n"
+RULE_1 = "# Rules\n\n## RL-1 — One\n\nText.\n"
+ROW = RULE_1 + "\n## RL-7 — Seven\n\n### 1. Kept\n\nText.\n"
 FILE = "# REC-9 — Nine\n\n## 1. Kept\n\nText.\n"
 DRAFTS = {
     "file": ("docs/adr/REC-9.md", "docs/adr/REC-9.md", FILE, FILE + "\n## 2. Cited\n\nMore.\n", "REC-9"),
-    "row": ("docs/rules.md", "docs/rules.md#RUL-7", ROW, ROW + "\n### 2. Cited\n\nMore.\n", "RUL-7"),
+    "row": ("docs/rules.md", "docs/rules.md#RL-7", ROW, ROW + "\n### 2. Cited\n\nMore.\n", "RL-7"),
 }
 """Each drafted adoption: its file, what `tessr adopt` names, the text without the cited section and with it, and the
 number it states."""
