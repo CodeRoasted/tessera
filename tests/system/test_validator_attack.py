@@ -170,6 +170,7 @@ def test_a_host_that_answers_badly_at_any_request_grants_once_and_the_comment_is
         asked = answers(stage, "validator", at, WRONG[how])
         ran = stage.actions.dispatch_alone("validator", pull_request=one.number)
         del stage.hosted.answer
+        stage.hosted.server.errors.clear()  # what the stand-in could not answer to a run it had misled
         stage.settle()
         granted, moved, body = stage.ledger() != ledger, stage.head(one) != drafted, told(one)
         where = f"{at} {asked[at - 1] if at <= len(asked) else 'none'} granted={granted} moved={moved} ran={ran.jobs}"
