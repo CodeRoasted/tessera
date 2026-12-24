@@ -1,0 +1,73 @@
+"""Proof of support.limit: a serial run that reaches its `--limit` ends red with the name and the seconds of the test that
+ran, whether that test waits in its call, in its setup, or swallows the failure, and starts no other test; a run under
+its limit is untouched. Each case runs pytest on a small file of its own."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import time
+
+import pytest
+
+from support.world import REPO, write_lf
+
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Windows has no SIGALRM, which the limit needs")
+
+PLUGINS = """
+import sys
+sys.path.insert(0, {tests!r})
+from support.stacks import pytest_addoption, pytest_configure, pytest_unconfigure
+pytest_plugins = ["support.limit"]
+"""
+
+
+def run(tmp_path, body: str, *args: str) -> tuple[int, str, str, float]:
+    write_lf(tmp_path / "conftest.py", PLUGINS.format(tests=str(REPO / "tests")))
+    write_lf(tmp_path / "test_it.py", f"import subprocess, time, pytest\n\n{body}")
+    began = time.monotonic()
+    done = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *args, "test_it.py"],
+                          cwd=tmp_path, capture_output=True, text=True, timeout=120,
+                          env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    return done.returncode, done.stdout, done.stderr, time.monotonic() - began
+
+
+WAITS = "subprocess.run(['sleep', '60'])"
+AFTER = "\n\ndef test_after():\n    pass\n"
+
+
+@pytest.mark.parametrize("body", [
+    f"def test_long():\n    {WAITS}{AFTER}",
+    f"@pytest.fixture\ndef slow():\n    {WAITS}\n\n\ndef test_long(slow):\n    pass{AFTER}",
+], ids=["call", "setup"])
+def test_the_test_that_fills_the_run_fails_by_its_name_and_no_other_starts(tmp_path, body):
+    code, out, err, took = run(tmp_path, body, "--limit", "2")
+    assert code == 1 and took < 50, out + err
+    said = "test_it.py::test_long still ran when the run reached its limit of 2 s: it had taken 2 s, and the tests before it 0 s"
+    assert said in out and said in err, out + err
+    assert "next: this test alone fills the run: split it in cases" in out, out
+    assert "passed" not in out, out
+
+
+def test_a_run_of_too_many_tests_says_so(tmp_path):
+    body = "@pytest.mark.parametrize('n', range(9))\ndef test_one(n):\n    time.sleep(0.8)\n"
+    code, out, err, _ = run(tmp_path, body, "--limit", "3")
+    assert code == 1 and "next: the run holds too many tests" in out, out + err
+
+
+def test_a_test_that_swallows_its_failure_is_named_and_the_run_stops(tmp_path):
+    body = f"def test_long():\n    try:\n        time.sleep(60)\n    except BaseException:\n        pass{AFTER}"
+    code, out, err, took = run(tmp_path, body, "--limit", "2")
+    assert code != 0 and took < 50 and "test_it.py::test_long still ran" in err, out + err
+    assert "1 passed" in out, "the test after it ran"
+
+
+def test_a_run_under_its_limit_is_untouched(tmp_path):
+    code, out, err, _ = run(tmp_path, "def test_short():\n    pass\n", "--limit", "60")
+    assert code == 0 and "1 passed" in out and "limit" not in out + err, out + err
+
+
+def test_a_parallel_run_refuses_the_limit(tmp_path):
+    code, out, err, _ = run(tmp_path, "def test_short():\n    pass\n", "--limit", "60", "-n", "2")
+    assert code == pytest.ExitCode.USAGE_ERROR and "--limit is for a serial run" in out + err, out + err

@@ -1,18 +1,22 @@
 """Proof of support.shards: the N slices `--shard` cuts from one selection are disjoint and together are the selection,
 each in collection order; a test's slice does not depend on the order of the collection, and adding a test outside
 `LONGEST` moves no other; the longest tests and the files of `WHOLE_FILES` are dealt evenly by
-their recorded seconds, each such file in one slice; a malformed `K/N` is refused. Determinism: pure
+their recorded seconds, each such file in one slice; the slow tests are dealt whole by theirs, a new one with no
+edit, and every slow part is a part of the workflow; a malformed `K/N` is refused. Determinism: pure
 functions of the item list."""
 
 from __future__ import annotations
 
 import argparse
+import json
+import re
 from types import SimpleNamespace
 
 import pytest
 
-from support.order import LONGEST, WHOLE_FILES
-from support.shards import cut, costly, parsed, slice_of
+from support.order import LONGEST, SLOWEST, WHOLE_FILES
+from support.shards import cut, costly, parsed, slice_of, slow_slices
+from support.world import REPO
 
 
 def items(names: list[str]) -> list[SimpleNamespace]:
@@ -74,3 +78,32 @@ def test_a_malformed_shard_is_refused(value):
 
 def test_a_well_formed_shard_is_read():
     assert parsed("1/1") == (1, 1) and parsed("6/6") == (6, 6) and parsed("10/12") == (10, 12)
+
+
+NEW = [f"tests/a/test_new.py::test_new[{n}]" for n in range(30)]
+
+
+@pytest.mark.parametrize("count", [2, 4])
+@pytest.mark.parametrize("new", [[], NEW], ids=["measured", "with-30-new"])
+def test_the_slow_tests_are_dealt_whole_by_their_seconds(count, new):
+    names = [*SLOWEST, *new]
+    seen, held, mean = [], [], sum(SLOWEST.values()) // len(SLOWEST)
+    for index in range(1, count + 1):
+        kept, _ = cut(items(names), (index, count), slow=True)
+        seen += [item.nodeid for item in kept]
+        held.append(sum(SLOWEST.get(item.nodeid, mean) for item in kept))
+    assert sorted(seen) == sorted(names)
+    assert max(held) - min(held) <= max(mean, min(SLOWEST.values())), held
+    assert slow_slices(items(names[::-1]), count) == slow_slices(items(names), count)
+
+
+@pytest.mark.reads_repository
+def test_the_workflow_runs_every_slow_part_wherever_it_runs_one():
+    import yaml
+    workflow = yaml.safe_load((REPO / ".github/workflows/tests.yml").read_text("utf-8"))
+    parts = re.findall(r"'(\[.*?\])'", workflow["jobs"]["part"]["strategy"]["matrix"]["part"])
+    slow = [f"slow-{n}" for n in range(1, int(workflow["env"]["SLOW_SHARDS"]) + 1)]
+    found = [[part for part in json.loads(each) if part.startswith("slow")] for each in parts]
+    assert slow in found and all(each in ([], slow) for each in found), found
+    limit = workflow["jobs"]["part"]["timeout-minutes"] * 60
+    assert int(workflow["env"]["SLOW_SECONDS"]) <= limit - 600, "the words come before the job's limit"

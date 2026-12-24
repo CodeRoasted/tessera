@@ -25,8 +25,11 @@
 # How it is split. The parallel half runs in `SHARDS` slices, one runner each (`part` 1 to 6): `--shard K/6`
 # (tests/support/shards.py) keeps the K-th slice of the selection, cut by node id, the longest tests dealt one slice
 # each, so the six are disjoint and together are the parallel half, on any runner. Each slice runs under pytest-xdist,
-# one worker per runner vCPU, `--dist worksteal`, as tools/suite.py runs it. The slow half runs serially on a runner of
-# its own (`part` slow), because those criteria load the machine themselves: it never shares a runner with a slice.
+# one worker per runner vCPU, `--dist worksteal`, as tools/suite.py runs it. The slow half runs serially, because those
+# criteria load the machine themselves, on `SLOW_SHARDS` runners that no slice shares (`part` slow-1 to slow-4), dealt by
+# their measured seconds (tests/support/order.py's `SLOWEST`), a new one by their mean. Such a part gives itself
+# `SLOW_SECONDS`, 10 min less than the job: then the test that runs fails by its name, with its seconds
+# (tests/support/limit.py), where the job's limit would cancel the part without a word.
 # The Linux leg's last job, `linux`, is its verdict and the required check: it fails unless the preflight, every part
 # and `unicode-15` passed, and unless the tests the parts report having run (each part's JUnit report, reduced to test
 # names, outcomes and seconds) are, each exactly once, the tests a collection of its own selects for the event's marks. So a slice
@@ -41,6 +44,8 @@
 # the unsplit run 45410669426. The public repository's runners have 4 vCPUs.
 # Each part's `timeout-minutes` is 45, the longest job measured, 27 min 7 s (run 50836456767, part 1, 2026-12-21), and a
 # half again (40 min 41 s), rounded up to 5 min.
+# The slow half took 19 to 23 min in one part on 2026-12-24, 32 min 32 s with the 30 slow tests of one branch (run
+# 51654994477), and passed 45 min on another (run 51620194257). In four parts, those tests together take about 20 min.
 # The Windows and macOS legs are workflows of their own, since they run on other events.
 # No self-hosted runner, ever: this repository goes public, and a fork's pull request would run on the box.
 # A pull request's head that drafts acts runs no test (CONTRIBUTING.md, "The owner's approval validates"): the job
@@ -73,6 +78,8 @@ env:
   MARKS: ${{ github.event_name == 'schedule' && 'all' || inputs.marks || 'not slow' }}
   PYTHON: ${{ inputs.python || '3.12' }}
   SHARDS: "6"
+  SLOW_SHARDS: "4"
+  SLOW_SECONDS: "2100"
   # A test whose tool the parts install fails there when the tool is missing, instead of skipping (CONTRIBUTING.md).
   TESSERA_TESTS_REQUIRE: claude pre-commit
   # The tools' versions, the same in tests-windows.yml (tests/system/test_install.py checks it); each platform's sha256
@@ -112,8 +119,8 @@ jobs:
             echo "::warning title=tests::the Default branch's reader did not answer, so every test runs"
             echo "drafting=false" >> "$GITHUB_OUTPUT"
           }
-  # The matrix names the parts the event's marks need: the six slices for `not slow`, the slow part for `slow`, all
-  # seven for `all`. The `linux` job checks the parts it finds against MARKS.
+  # The matrix names the parts the event's marks need: the six slices for `not slow`, the slow parts for `slow`, all
+  # ten for `all`. The `linux` job checks the parts it finds against MARKS.
   part:
     name: part ${{ matrix.part }}
     needs: [drafting, preflight]
@@ -123,7 +130,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow"]' || (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["1", "2", "3", "4", "5", "6", "slow"]' || '["1", "2", "3", "4", "5", "6"]') }}
+        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow-1", "slow-2", "slow-3", "slow-4"]' || (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["1", "2", "3", "4", "5", "6", "slow-1", "slow-2", "slow-3", "slow-4"]' || '["1", "2", "3", "4", "5", "6"]') }}
     env:
       PART: ${{ matrix.part }}
       DISABLE_AUTOUPDATER: "1"
@@ -277,14 +284,13 @@ jobs:
           sudo prlimit --pid $$ --nofile=1048576:1048576
           export PATH="$PATH:$RUNNER_TEMP/node-old/bin"
           test "$(node --version)" = "v$NODE_VERSION"
-          echo "tests: python $(python --version | cut -d' ' -f2), git $(git --version | cut -d' ' -f3), claude $(claude --version | cut -d' ' -f1), code $(code --version | head -1), node $(node --version), fish $(fish --version | cut -d' ' -f3), zsh $(zsh --version | cut -d' ' -f2), marks ${MARKS}, part ${PART} (shards ${SHARDS}), cores $(nproc)"
+          echo "tests: python $(python --version | cut -d' ' -f2), git $(git --version | cut -d' ' -f3), claude $(claude --version | cut -d' ' -f1), code $(code --version | head -1), node $(node --version), fish $(fish --version | cut -d' ' -f3), zsh $(zsh --version | cut -d' ' -f2), marks ${MARKS}, part ${PART} (shards ${SHARDS}, slow ${SLOW_SHARDS}), cores $(nproc)"
           while IFS= read -r program; do echo "node on the PATH: $program $("$program" --version)"; done < <(which -a node)
 
-          if [ "$PART" = slow ]; then
-            set -- -m slow
-          else
-            set -- -n auto --dist worksteal -m "not slow" --shard "$PART/$SHARDS"
-          fi
+          case "$PART" in
+            slow-*) set -- -m slow --shard "${PART#slow-}/$SLOW_SHARDS" --limit "$SLOW_SECONDS" ;;
+            *) set -- -n auto --dist worksteal -m "not slow" --shard "$PART/$SHARDS" ;;
+          esac
           python -m pytest -p no:cacheprovider -rfEs --durations=25 --junitxml="$RUNNER_TEMP/junit.xml" "$@"
       # The engine logs of a part that failed or was cancelled, for a failure no run reproduces (ci/engine_logs.py):
       # bounded, read for a credential first, and uploaded only if none was found. A part that reaches its
