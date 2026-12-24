@@ -236,6 +236,8 @@ With the check epic's pull request `epic/check--ready-audits` (`849941db`), trie
 
 **`epic/numbers--train`, `628c51a2`: the second join on the first batch** (`claudia/dev7-train` `21c3b1cb`). Whole suite: run 51493891157, since 02:42 UTC. It changes one text of the first batch, AC-298 (a Ledger that waits), and one fixture, `tests/support/upgrade.py`.
 
+That join is now at `ebd0d9ab`: two test files more than the suite's commit. One test stays red on purpose: question 0b.
+
 **What is left of the full join (piece 3):** both repairs that its judge asked for are in `epic/numbers--join-disk` `c2657cba` with everything else of the epic (a retitled draft that no commit holds, beside its final file, is refused `E-SYNC-CONFLICT`, since nothing on disk tells it from a second document). Whole suite (run 51490436773): **10781 passed, 1 failed, `AGENTS.md`**; since then one test file, by the judge; its judge has accepted them and closed his verdict; tests of four small rules are being written (`--join-tests-3`). Then the join with `epic/numbers--train`: one conflict, in `service.py`.
 
 **The second join, asked for by the owner's side:** `epic/numbers--join-sync` takes `claudia/dev7-train` in (`cf6eb3e6` at 01:58 UTC: 1a, whole-writes and six pieces of the other epics). Conflicts in ten files (criteria, `check.py`, `horizon.py`, `scopes.py`, `cli.py`, `service.py`, `gitio.py`, `reset.py`, `allocator.py`, `ledger.py`). A worker makes it on `epic/numbers--train`, and looks for breaks that git does not show, as `_write_file_row` was. The full join with full disk then goes on top.
@@ -314,6 +316,11 @@ Trial merge at `6af0e69e` with `44e941ef`; seven files conflict. In `recovery/re
 
 0. Answered 2026-12-24, 01:57 UTC (`owner/answers`): pieces 5, 6 and 4 land together, as the second join, from `epic/numbers--join-sync`, after the first batch `claudia/dev7-train`. That join also holds the repairs of the replace refs, which `--ready-5` lacks.
 
+0b. **The ledger contract and a test of the first batch contradict each other** (`epic/numbers--train`, one test left red: `tests/citations/test_check_old_held.py::test_a_drafted_adoption_whose_name_states_a_number_is_old_by_the_document_that_stated_it`).
+   - The case: `NOTE-5-x.md` landed on main by hand, never adopted. A branch renames it to `NOTE-5-y.md`, edits it and drafts its adoption.
+   - Ours, ADR-2.2: a number that landed is given to nobody but the file that states it on main; "so is its adoption in another file" refused. The validation is `E-ALLOC-LANDED`.
+   - The batch's test, in its last lines, expects the validation to give 5. Its worker found no sentence of the batch that promises it: ADR-21.2 speaks of what is old, not of the number.
+   - **Recommendation: keep the refusal**, since nothing tells a renamed file from another document that states the same number, and change the last three lines of the test. The way: adopt the file on main under its first name, then rename it. Nobody has changed the test.
 1. **RUL-153, item 5, must change with the ledger contract.** A number can now be released by the act that gave it by mistake, not by a reset alone, and a draft must then not take it back.
    - Old: "or, for a file drafted for adoption, its path or row."
    - New: "or, for a file drafted for adoption, its path or row, unless the Ledger released that number."
