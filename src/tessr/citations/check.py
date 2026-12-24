@@ -5011,15 +5011,17 @@ def base_state(git: Git, state: DesiredState, commit: str) -> DesiredState:
 
 
 def changed_declarations(git: Git, index: DerivedIndex, state: DesiredState, named: NamesJudgement | None,
-                         base_tree: Tree | None, changed: set[str] | None) -> set[str]:
+                         base_tree: Tree | None, changed: set[str] | None,
+                         heads_before: dict[str, ledger.LedgerHead | None]) -> set[str]:
     """The ids of the global entries whose declaring row `--changed`'s change adds, removes or edits (ADR-23.2.8): read
     only when a changed file is a declaring file. A declaring row's edit changes its entry's node, and
     so the verdict of a name citation in any file (a retired name the tree stops declaring is refused there), so
-    `--changed` judges every citation of such an entry, by name and by address, wherever it stands."""
+    `--changed` judges every citation of such an entry, by name and by address, wherever it stands. `heads_before`, the
+    Ledger heads the base is judged against, its own projection where a Ledger is absent (ADR-8.2)."""
     if named is None or changed is None or base_tree is None or not (REGISTRIES_FILE in changed
                                                                      or any(map(state.names.declares_in, changed))):
         return set()
-    base = judge_names(git, base_state(git, state, base_tree.commit), named.head, base_tree, index)
+    base = judge_names(git, base_state(git, state, base_tree.commit), heads_before.get(state.names.key), base_tree, index)
     return {state.names.entry_id(number) for number in changed_entries(named, base)}
 
 
@@ -5051,13 +5053,17 @@ def changed_nodes(index: DerivedIndex, state: DesiredState, tree: Tree, base_tre
                   judgements: dict[str, Judgement], judge_tree: Callable[[Registry, Tree], Judgement]) -> Edited:
     """What the change of the paths `changed` does to each Entry and each Draft (`Edited`), the Entry's state read in both
     trees: an exact move changes no node's bytes. A Draft is cited under its Provisional id, and a drafted adoption by
-    the number its file or its row states too (ADR-34.2.11.1). With no base, every Address of each is added."""
+    the number its file or its row states too (ADR-34.2.11.1). An Entry is one of either tree: where a Ledger is absent,
+    each tree is judged against its own projection, and an Entry the change deletes stands in the base's alone. With no
+    base, every Address of each is added."""
     out = Edited()
     if base_tree is not None:
         base_tree.prepare(state.registries.values())
     for key, registry in state.registries.items():
         judgement = judgements[key]
         base = judge_tree(registry, base_tree) if base_tree is not None else None
+        if base is not None:
+            out.whole |= {base.entries[number].entry_id for number in base.entries.keys() - judgement.entries.keys()}
         for number, entry in judgement.entries.items():
             before = base.entries.get(number) if base is not None else None
             if before is None or entry.state != before.state and not (entry.resolves and before.resolves):
@@ -5222,11 +5228,14 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         return Outcome(coordinate, ledgers, _sorted(errors + refused), arms, judged, fetched=said, snapshot=taken)
     heads = projection.heads
     memo: dict[tuple[str, int], Judgement] = {}
+    base_tree: Tree | None = None
+    heads_before = heads
 
     def judge_tree(registry: Registry, judged: Tree) -> Judgement:
         slot = (registry.key, id(judged))
         if slot not in memo:
-            memo[slot] = judge(git, registry, heads[registry.key], judged, index)
+            head = heads_before.get(registry.key) if judged is base_tree else heads[registry.key]
+            memo[slot] = judge(git, registry, head, judged, index)
         return memo[slot]
 
     tree.prepare(state.registries.values())
@@ -5252,7 +5261,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
             changed |= set(tree.overlay)
         elif changed is not None:
             touched = frozenset(changed)
-            beneath = base_reach(git, index, cache, view, reach, base, touched, first, refreshed)
+            beneath = base_reach(git, index, cache, view, reach, base, touched, first)
             if beneath is None or any(path.startswith(TESSERA_DIR) for path in touched):
                 changed = None
     whole = not editor and (only is None or asked is not None)
@@ -5261,10 +5270,14 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         entries = [path for path, _, _ in listed_debt]
         changed |= {*entries, *(file for files in tree.list_under(entries).values() for file in files)}
     named = judge_names(git, state, heads[state.names.key], tree, index) if state.names is not None else None
-    base_tree = CommitTree(git, "base", base) if changed is not None and base is not None else None
+    if changed is not None and beneath is not None:
+        base_tree, heads_before = beneath.configured[0], beneath.projection.heads
+        memo.update({(key, id(base_tree)): judgement for key, judgement in (beneath.projection.judgements or {}).items()})
+    elif changed is not None and base is not None:
+        base_tree = CommitTree(git, "base", base)
     lists = asked.lists if asked is not None else ignore_lists(git, state, tree, tree_label)
     errors += lists.errors
-    redeclared = changed_declarations(git, index, state, named, base_tree, changed)
+    redeclared = changed_declarations(git, index, state, named, base_tree, changed, heads_before)
     tokens = {citation.location: citation for citation in [*table.citations, *table.former]}
     tokens.update({lookalike.location: lookalike for lookalike in table.padded})
 
@@ -5574,14 +5587,14 @@ def caused(git: Git, kept: list[Diagnostic], touched: frozenset[str], waived: di
 
 
 def base_reach(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredState], LedgerView], reach: Reach,
-               base: str | None, touched: frozenset[str], first: bool, refreshed: bool) -> Reach | None:
+               base: str | None, touched: frozenset[str], first: bool) -> Reach | None:
     """The reading of `base`, the commit the tree of `reach` changes the paths `touched` of, or None where no check can
     judge it (ADR-8.2): with the configuration that judges its own tree, one a released schema wrote included, and that
     tree's outcome lists (`outcomes_before`). Where the two trees hold the default branch's own bytes, that configuration
     is the one already read."""
     judged, state, errors, _, bump = reach.configured
     tree = CommitTree(git, "base", base)
-    beneath = Reach(git, index, base, cache, view, opened=tree, first=first, observed=refreshed, base=True)
+    beneath = Reach(git, index, base, cache, view, opened=tree, first=first, observed=reach.observed, base=True)
     beneath._viewed = reach._viewed
     if REGISTRIES_FILE not in touched and not errors and bump is None and judged.read(REGISTRIES_FILE) == state.source:
         beneath.__dict__["configured"] = (tree, state, [], True, None)

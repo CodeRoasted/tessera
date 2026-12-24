@@ -422,11 +422,11 @@ def unrestored_entry(judgement: NamesJudgement, bindings: dict[str, NameBinding]
 def changed_entries(judged: NamesJudgement, base: NamesJudgement) -> set[int]:
     """The global entries whose node a change from the tree `base` judged to the tree `judged` judged changes
     (ADR-23.2.8): each entry a row declares in one tree and none in the other, or whose rows' files or texts differ
-    between them; an entry's rows are those holding a name the ledger binds to it, read with `judged`'s ledger head in
-    both trees, so a ledger act changes no node."""
-    bindings = judged.bindings()
-
+    between them; an entry's rows are those holding a name the ledger binds to it, each tree read with the head it is
+    judged against: the one recorded head in both, so a ledger act changes no node, and where the Ledger is absent each
+    tree's own projection, which may give a name another number."""
     def nodes(judgement: NamesJudgement) -> dict[int, list[tuple[str, str]]]:
+        bindings = judgement.bindings()
         out: dict[int, list[tuple[str, str]]] = {}
         for row in judgement.rows:
             for number in sorted({bindings[declared.name].number for declared in row.names
