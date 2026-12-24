@@ -779,8 +779,8 @@ refs each part removes, the digest), or the applied clear (what it removed, `und
 
 ### 14.7. `POST /v1/detect` and `POST /v1/declare`
 
-`/v1/detect` takes `{"registries": [..], "plan": bool, "shape"?: bool}`, `shape` false by default. It answers the
-declaration diff and the per-registry coverage (UGD-2), shaped in section 20.
+`/v1/detect` takes `{"registries": [..], "plan": bool, "shape": bool}`, `shape` optional, as `--shape`. It answers the declaration diff and the per-registry coverage
+(UGD-2), shaped in section 20.
 
 `/v1/declare` takes `{"path", "key", "prefix", "title", "plan": bool, "debt", "fix", "history", "exclude", "answers"}`:
 

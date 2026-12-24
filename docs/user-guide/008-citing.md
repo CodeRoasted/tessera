@@ -152,8 +152,9 @@ $ tessr check
 stamp: worktree ce7697570146, 4 paths differ (4e83be071d35) · default branch ce7697570146 · ledgers a4af55a40ffb
 ```
 
-Stage what the commands wrote, `.tessera/moves` included, and commit it with your change. Another branch that still
-cites the old Address is refused when it merges yours: run `tessr fix` there.
+Stage what the commands wrote, `.tessera/moves` included, and commit it with your change. When another branch that still
+cites the old Address merges yours, the check refuses those citations. If git found no conflict, the refusal comes after
+the merge. Run `tessr fix` there.
 
 On a branch, a merge or a squash lands your commits as one step. `tessr fix confirm` writes the line that step needs
 beside its own, and when a section your branch renamed needs one, `tessr check --tree staged` prints a
