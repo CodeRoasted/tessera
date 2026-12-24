@@ -8,7 +8,7 @@ import re
 
 import pytest
 
-from support.rewritten import (CITING, DEC_1, KEEP, NOTES, ROWS, SHIFTED, SOME, STALE, alike, anchor, desk, either, every,
+from support.rewritten import (CITING, DEC_1, KEEP, NOTES, ROWS, SHIFTED, SOME_STAGED, STALE, alike, anchor, desk, either, every,
                                forked, kept, listing, moved, squashed)
 from support.world import write_lf
 
@@ -184,7 +184,7 @@ def test_with_two_lines_the_choice_takes_both_and_one_corrected_by_hand_is_settl
     assert lines[:4] == [moved("squash", old, "notes.md:1:3"), every(None, "DEC-1.1", "New."),
                          moved("squash", old, "notes.md:2:3", "DEC-1.2", "Beta.", "DEC-1.3"),
                          every(None, "DEC-1.2", "Alpha.")]
-    assert sorted(lines[4:]) == sorted([SOME, anchor(more=1)])
+    assert lines[4:] == [SOME_STAGED, anchor(more=1)]
     here.write({NOTES: "- DEC-1.2\n- DEC-1.2\n"})
     here.must("add", NOTES)
     lines = here.said("commit", code=1)

@@ -178,7 +178,7 @@ def test_a_tree_that_drafts_gives_the_same_finding(world):
     assert here.told(old) == [STALE]
 
 
-@pytest.mark.parametrize("tree", ["staged", pytest.param("worktree", marks=pytest.mark.slow)])
+@pytest.mark.parametrize("tree", ["staged", "worktree"])
 def test_the_lines_not_yet_committed_are_read_with_the_old_tip_too(world, tree):
     # refs: AC-draft-0b0003-1, ADR-6.2
     here, old = forked(world)
@@ -189,6 +189,7 @@ def test_the_lines_not_yet_committed_are_read_with_the_old_tip_too(world, tree):
         here.must("add", "-N", NOTES)
     assert here.verdict("--tree", tree) == []
     assert here.told(old, tree) == [STALE]
+    assert here.check_lines("--tree", tree, "--was", old, code=1)[0] == moved("rewrite", old), "`moved`: it is made"
 
 
 # -- what the contract states as a difference -----------------------------------------------------------------------------

@@ -8,7 +8,7 @@ import subprocess
 
 import pytest
 
-from support.rewritten import (BEFORE, CITING, CONFIGURATION, DEC_1, DEC_2, NOTES, ROWS, SCOPE, SETTLE, SHIFTED, STALE,
+from support.rewritten import (BEFORE, CITING, CONFIGURATION, DEC_1, DEC_2, NOTES, ROWS, SCOPE, SETTLE, SHIFTED, SOME, STALE,
                                Desk, alike, anchor, desk, either, every, forked, listing, moved, said)
 from support.world import run_bounded
 
@@ -125,11 +125,7 @@ def test_two_items_moved_are_offered_one_anchor_line_and_the_choice_takes_both(w
     assert lines[:4] == [moved("rebase", old, "notes.md:1:3"), every(old, "DEC-1.1", "New."),
                          moved("rebase", old, "notes.md:2:3", "DEC-1.2", "Beta.", "DEC-1.3"),
                          every(old, "DEC-1.2", "Alpha.")]
-    assert lines.count(anchor(more=1)) == 1 and lines[-1] == f"tessr: the rebase is made, and {SETTLE}", lines
-    assert [line for line in lines if line.startswith("tessr: notice[rewrite]: each choice above takes all of these lines: to "
-                                                      "repair some and keep the others, first write the expected address in "
-                                                      "each line to repair")], lines
-    assert len(lines) == 7, lines
+    assert lines[4:] == [SOME, anchor(more=1), f"tessr: the rebase is made, and {SETTLE}"], lines
 
 
 def test_an_item_that_main_gave_an_anchor_is_offered_none(world):
