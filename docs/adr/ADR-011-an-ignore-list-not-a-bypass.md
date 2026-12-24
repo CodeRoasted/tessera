@@ -37,8 +37,8 @@ without a switch that silences the gate.
   waives one finding at one place and says nothing of whether the Address opens; applying it by Address alone
   would widen a waiver scoped to one file into one over every text, a match `check` never makes.
 - **A stale entry is a finding**: an entry of the Judged tree's list whose finding the tree holds fewer times
-  than its count is refused `E-IGNORE-STALE`, at its line. `--changed` judges it too, for each file whose findings
-  the change can clear (ADR-8.2).
+  than its count is refused `E-IGNORE-STALE`, at its line, on the full check and under `--changed` alike
+  (ADR-8.2).
 - **Not a bypass**: no flag, environment variable or hook option silences `check`.
 - **A directive is no item of the list** (*amended* on 2026-12-09, RUL-202; built on 2026-12-09). The
   directive of ADR-7.2 takes one line out of the Citation scope: what stood on it was never a Citation, and is in
@@ -56,11 +56,20 @@ without a switch that silences the gate.
     that is one would have its finding silenced by taking it out of every brief.
 
 - **An ignore entry serves only a finding already on the default branch**. A branch
-  never grants itself a silence, so a finding a change introduces is fixed at its source: a code span or a
-  quotation for a Citation, a move out of the Registry's storage for a file that is no Entry. A finding that stays
+  never grants itself a silence, so a finding a change introduces is fixed at its source: a code span, a
+  quotation or a directive (above) for a token that is no Citation, a move out of the Registry's storage for a file
+  that is no Entry. A finding that stays
   an error while the Judged tree's list holds an entry the default branch's lacks says so in its `next:`, never
   "land this entry alone", which for a new finding leads only to `E-IGNORE-STALE` (from a usage audit of
   UG-7.1).
+  - **The route through the commit hook, for a line its author wants to keep as written**, is the directive, in the same
+    commit: the hook and the full check both pass it. It hides nothing from the reviewer, who reads the reason on the
+    changed line, and `check` counts every directive in every run. A whole file takes a pattern of `citations.history`
+    or `citations.exclude`, landed alone first, which may name a file that does not exist yet.
+  - **A Citation that must stay one has no such route.** An item before its finding is `E-IGNORE-STALE`, the finding
+    before its item is refused, and both in one commit are refused for the finding (RUL-83, RUL-202.7). The author
+    corrects the Citation. An item serves what no commit of a branch caused: a finding that a Ledger act or a newer
+    build brought to the default branch.
   - **What breaks if this is wrong.** A branch that could ignore its own new finding would make the list a bypass:
     every red pull request could silence itself in the same change.
 - **A printed line calls an element of the list an item** (decided and built on 2026-11-30). The User guide and

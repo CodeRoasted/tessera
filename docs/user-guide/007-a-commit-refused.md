@@ -90,8 +90,10 @@ judgement stays yours.
 
 From the narrowest way to the widest:
 
-1. In markdown, write the id as code, between backticks. An id in code is an example. In any other file, take its
-   line out with a directive, `tessr:ignore <reason>`, in a comment on that line (UG-8.7).
+1. In markdown, write the id as code, between backticks. An id in code is an example. Or take its line out with a
+   directive that says why, `tessr:ignore <reason>`, in a comment on that line, in any file (UG-8.7). Both work in the
+   commit that writes the line, and are the only ways for a finding your commit brings, with a pattern of point 3 that
+   landed before it.
 2. Name that one finding in the ignore list, `.tessera/ignore.toml`, with a reason, when your Default branch already
    holds the finding. The item applies once that branch holds it too:
 
@@ -177,7 +179,8 @@ not stop your commit when it was there before. When the hook names such a file, 
 
 - Your commit changed something the file depends on: a section it cites, a file it links to, a name it writes, the
   configuration, a line of `.tessera/moves` or an item of the ignore list.
-- Your commit cleared a finding that an ignore item or a debt item accepted. The item is now stale: remove it.
+- Your commit cleared a finding that an ignore item or a debt item accepted, or changed a list that held a stale item.
+  Remove the item.
 - Your commit removed an ignore item or a debt item whose finding still stands.
 - A merge brought a move or a number your clone has not fetched.
 - `check` could not judge everything. The `next:` line says what your clone lacks.

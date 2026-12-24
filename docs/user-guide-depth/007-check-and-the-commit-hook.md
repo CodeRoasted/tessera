@@ -2146,24 +2146,33 @@ It runs two steps:
 Its exit code is the first failing step's, else `check`'s.
 
 `--changed` refuses what `check --tree staged` refuses, less the findings that were there before in files you did not
-touch. A finding was there before when `check` of `HEAD` gives it too: the same code, at the same location, with the
-same message. When the message gives a line in another file, as that of a name declared twice does, only the path of
-that file counts: a line you add above the other row does not make the finding new. A finding in a file the commit
-changes always refuses it, whether or not it was there before.
+touch. A finding was there before when `check` of `HEAD` gives it too. What it is about decides, never its words:
+
+- a Citation or a link that `HEAD` already refuses, at the same place of a file you did not touch, was there before,
+  even if your commit changes its code or its message;
+- so was any other finding with the same code at the same place;
+- so was a Registry over its `max_entries`, while your commit adds no entry to it.
+
+A finding in a file the commit changes always refuses it, whether or not it was there before.
 
 An ignore item or an item of the outcome lists that waits to land does not make its finding new, so your next commit
-passes. A commit that removes an item while its finding stands is refused for that finding. So is one that turns an
-ignored finding into another: you rewrite the section that an ignored `E-CITE-STALE` moved to, and the Citation is now
-`E-CITE-IDENTITY`, which the item does not name. So is one that adds an item for a finding another list already accepts:
-the older item is then stale. Keep a finding in one list.
+passes. An accepted finding was not there before. So these commits are refused:
+
+- one that removes an item while its finding stands;
+- one that turns an ignored finding into another: you rewrite the section that an ignored `E-CITE-STALE` moved to, and
+  the Citation is now `E-CITE-IDENTITY`, which the item does not name;
+- one that adds an item for a finding another list already accepts: the older item is then stale. Keep a finding in one
+  list;
+- one that changes `.tessera/registries.toml` or `.tessera/ignore.toml` and leaves a stale item in either. Remove the
+  item in the same commit.
 
 In five cases, a finding you did not cause stops your commit:
 
 - `check` cannot judge everything: a Ledger is absent, or your clone lacks history (section 2.11). Run the `next:` line.
-- The configuration `HEAD` holds is refused, and your commit repairs it. No finding can be told from an older one, so
-  the commit repairs them all.
+- `check` cannot judge `HEAD`, whose configuration is refused or whose absent Ledger nothing decides, and your commit
+  repairs that. No finding can be told from an older one, so the commit repairs them all.
 - `HEAD` holds a configuration of a schema that no published `tessr` read. Only Tessera's source repository does.
-- Your commit changes the number of entries of a Registry, and leaves it over its shape's `max_entries`.
+- Your commit adds an entry to a Registry that was already over its shape's `max_entries`.
 - Your commit raises the schema, and an Entry breaks its Registry's shape. Each `E-SHAPE-…` finding stops it, since a
   new schema can change what a shape refuses. Correct the Entry in the same commit.
 
@@ -2172,10 +2181,11 @@ What the commit changes decides how much is judged:
 | The commit | What is judged |
 |---|---|
 | changes a file under `.tessera/`: the configuration, the Moves file or the ignore list | the whole tree; an older finding in an untouched file still stays out |
-| changes any other file | every Entry's file, name and number; the Citations and links of the changed files; each Citation of an Entry, a section, a Draft or a name the commit changes; each link to a file it changes; each file an ignore item or a debt item names, when it cites an Entry or a name the commit changes, or links to a file it changes |
+| changes any other file | every Entry's file, name and number; the Citations and links of the changed files; each file an ignore item or a debt item names; each file that becomes a document's, or stops being one; in every other file, each Citation of an Entry, a section, a Draft or a name the commit changes, and each link to a file it changes |
 
 A commit of the first kind takes the time of a full `check`. One that edits or adds documents does not. Where an
-older finding stands in a file you did not touch, the hook also checks that file in `HEAD`, which takes a little longer.
+older finding stands in a file you did not touch, the hook also checks that file in `HEAD`, which takes a little longer,
+and so does a long list of ignore items or debt items.
 
 #### 3.2.1. A storage change that takes in files already there
 
@@ -2792,8 +2802,10 @@ It follows that an item applies only to a finding your Default branch already ho
 - A branch that adds a file and its item together gets the intersection, and the finding stays an error. A new file can
   never land with its own item.
 - A list-only change naming a finding the Default branch does not hold is refused `E-IGNORE-STALE`.
-- For a new file, avoid the finding: write a code span in markdown, or list the file in `citations.history` or
-  `citations.exclude` (UGD-8.2).
+- For a new file, take what is no Citation out in the same commit: a code span in markdown, or a directive with its
+  reason, `tessr:ignore <reason>`, on the line in any file (UGD-8). `check` counts each directive. Or land a pattern of
+  `citations.history` or `citations.exclude` first, alone: it may name a file that does not exist yet.
+- For a Citation that must stay one, no commit lands the finding with its item: correct the Citation.
 
 A list with any defect ignores nothing, because it is reviewed whole. `check` reports the defects of the Judged tree's
 list in C1's place, so a pull request breaking the list is refused before it lands. While the Default branch's list is
@@ -2838,8 +2850,8 @@ was. An item for that `E-CITE-STALE` accepts it in its turn.
 
 Staleness is judged on the Judged tree's list, by a full `check` and by `--changed` alike. So the commit that clears an
 ignored finding removes its item, or lowers its count. That holds for a finding cleared from another file, as when the
-commit adds the file a link missed. An item that was stale before does not stop a commit that leaves the list alone and
-clears no more of the item's findings.
+commit adds the file a link missed. An item that was stale before does not stop a commit that leaves
+`.tessera/ignore.toml` and `.tessera/registries.toml` alone and clears no more of the item's findings.
 
 An item of the Judged tree's list is refused `E-IGNORE-STALE` (exit 1) when the tree's findings,
 counted before any is ignored, hold its (`code`, `path`, `address`) fewer times than its `count`.
