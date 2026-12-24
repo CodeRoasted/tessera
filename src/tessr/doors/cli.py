@@ -5244,7 +5244,7 @@ def _own_policy(client: Any) -> Callable[[Path], bytes]:
     def read(path: Path) -> bytes:
         from ..foundation import ownfiles
 
-        found = ownfiles.configured(client.worktree, client.runtime.git_dir, Path.cwd() / path)
+        found = ownfiles.configured(client.worktree, client.worktree / ownfiles.GIT, Path.cwd() / path)
         if found is None:
             absent = errno.EISDIR if os.path.isdir(path) else errno.ENOENT
             raise OSError(absent, os.strerror(absent), str(path))
