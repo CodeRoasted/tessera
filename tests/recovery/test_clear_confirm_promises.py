@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from support.recovery import first_run
 from support.world import write_lf
 
@@ -59,14 +61,15 @@ def test_a_remote_that_refuses_one_ref_of_the_clear_keeps_every_ledger(world):
     assert cleared.code != 0 and cleared.error()["code"] == "E-ALLOC-REMOTE", cleared.out + cleared.err
 
 
-def test_a_mint_that_lands_between_the_plans_read_and_the_push_makes_the_clear_delete_nothing(world):
+@pytest.mark.parametrize("key", ["adr", "dec"])
+def test_a_mint_that_lands_between_the_plans_read_and_the_push_makes_the_clear_delete_nothing(world, key):
     # refs: AC-354, AC-462
-    remote = world.seeded_remote(CONFIG, {f"docs/{key}/{key.upper()}-1.md": f"# {key.upper()}-1 — One\n"
-                                          for key in ("adr", "dec")})
+    remote = world.seeded_remote(CONFIG, {f"docs/{name}/{name.upper()}-1.md": f"# {name.upper()}-1 — One\n"
+                                          for name in ("adr", "dec")})
     clone, other = world.clone(remote, "a"), world.clone(remote, "b")
     assert world.tessr(clone, "setup", "converge").code == 0
-    ledger, read = "refs/tessera/alloc/adr", world.remote_refs(remote)
-    assert world.tessr(other, "mint", "adr", "Two").code == 0
+    ledger, read = f"refs/tessera/alloc/{key}", world.remote_refs(remote)
+    assert world.tessr(other, "mint", key, "Two").code == 0
     minted = world.remote_refs(remote)[ledger]
     assert minted != read[ledger]
     world.git(remote, "update-ref", ledger, read[ledger])
