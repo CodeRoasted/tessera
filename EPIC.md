@@ -16,7 +16,7 @@ Status: running
 | 1b. AC-103 to AC-221: 536 promises, 532 held, 4 of Windows alone not; 18 new tests | **closed**: accepted by its judge, merged | `epic/proof--map-ac-2` | `10029df2` |
 | 1c. AC-222 to AC-321: 510 promises, 486 held, 23 weak (output and time alone), 1 not built | judged, repaired on every point, back with its judge | `epic/proof--map-ac-3` | `6264d9db` |
 | 1d. README, user guide, cases: 260 promises, 9 weak and 17 with nothing behind them (false sentences among them), 13 new test functions | **closed**: accepted by its judge, merged | `epic/proof--map-guide` | `9cac933e` |
-| 1e. AC-322 to AC-418: 451 promises, 338 held, 113 weak (output and time by reading, 3 gates) | judged, repaired on every point, back with its judge | `epic/proof--map-ac-4` | `c4d5d67d` |
+| 1e. AC-322 to AC-418: 451 promises | judged twice: three lines are left, with exact repairs | `epic/proof--map-ac-4` | `c4d5d67d` |
 | 1f. AC-419 to AC-514: 449 promises, 335 held by a test seen red; most of output and time by reading; 9 new tests | done by its author, being judged | `epic/proof--map-ac-5` | `e0d1f62d` |
 | 1g. AC-515 to AC-609, guide in depth, knowledge base guide | not started, by the Founder's order | | |
 | 2. Mutation: the tools | done; soundness: 152 of 152 the same verdict forked and fresh, 60 known mutants replayed (4 killed ones survived a partial set of tests, not confirmed why) | `epic/proof--mutation-tool` | `4200ded4` |
@@ -29,7 +29,7 @@ Status: running
 | 4c. Model: the engine that ends or is replaced, 32 configurations; the inputs tool, 72 inputs, 0 wrong (24 of them prove nothing of what the engine keeps, and the tool says which) | **closed**: accepted by its judge, merged | `epic/proof--model-kept` | `5ed876fd` |
 | 5. The suite itself: 5 tests repaired, 5 cheaper forms proposed and not applied (about 1,080 s, 1.6 % of the test time), no deletion proposed. Its two passes met a part of the suite only | **closed**: accepted by its judge, merged | `epic/proof--suite-audit` | `ab1a1de1` |
 | 6. Judges for each piece | the guide's map is being judged | | |
-| 6b. Red tests of answers 5 and 6, and of defect 5: 11 strict expected failures and 4 controls | judged; the refused test is rewritten and follows all that `tessr` prints, `y` included; red on `main`, on `heph/ledger-trust` and under the judge's false repair. Back with its judge | `epic/proof--answers-red` | `96e17cc8` |
+| 6b. Red tests of answers 5 and 6, and of defect 5: 11 strict expected failures and 4 controls | **closed**: accepted by its judge, who saw the test of defect 5 turn green with a true repair, merged | `epic/proof--answers-red` | `96e17cc8` |
 | 7. A rule for a citation of a draft's section (answer 6): `tools/measure/proposals/draft-sections.md` | **closed**: reviewed, amended on every point, merged. It waits for the repair of defect 8, for `contract/ledger-trust-2`, then for the owner's signature of its section 5 | `epic/proof--draft-sections` | `13d29016` |
 
 ## Decisions
@@ -88,7 +88,7 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
    - Cause: B's High-water mark lags, since `git fetch` moves none (AC-11), and the view that knew better is gone. `src/tessr/registries/allocator.py:630`, `_regression`, prints the push all the same.
    - **The coming release does not close it** (`heph/ledger-trust` `e7be3d7d`, replayed by the judge, `y` typed at a terminal). It prints no push and asks the owner. In that clone the owner's `y` puts the older head back, and the next mint grants DEC-3 again. The question says "which this clone saw up to DEC-2", which is false there: this clone's own `git fetch` had brought DEC-3. It never says that `y` can give a number twice.
    - For its builder: the commit of DEC-3 is still in the clone until git collects it (`git fsck --unreachable` lists it), so a descendant of the mark could be looked for before asking. The least change is a sentence in the question (`src/tessr/registries/returning.py`): a later number may exist that this clone no longer shows, and `y` would give it again.
-   - It is the class of trace 4.1 of `claude/tlaplus-number-grants-hl62wr`, met with an ordinary `git fetch --prune`. Test: `tests/registries/test_allocator_put_back.py`, on `epic/proof--answers-red`.
+   - It is the class of trace 4.1 of `claude/tlaplus-number-grants-hl62wr`, met with an ordinary `git fetch --prune`. Test, merged: `tests/registries/test_allocator_put_back.py`. A judge's trial repair turned it green on both trees: look with `git fsck --unreachable` for the newest descendant of the mark, and put that one back.
 
 6. **LIVE LEDGERS DELETED by a colleague whose clone is behind.** (cause B of `model-numbers`; confirmed by its judge, by hand, on our branch and on `heph/ledger-trust` `e7be3d7d`)
    - Steps, documented commands only: alice clears Tessera from the repository, both runs, landed; bob's clone has read that state. Alice declares the Registry again, converges and mints. Bob, who has not fetched since, runs `tessr setup clear --plan`, then `--confirm` with its digest, the command that UG-18.6 gives to each colleague after a pull; bob's pull is an old one.
@@ -136,7 +136,7 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
    - Steps: a project with an `llms.txt` of its own and no file of Tessera's; `tessr setup agents --leave llms.txt`, or `--edit`.
    - Expected: `AGENTS.md`, `CLAUDE.md`, the skills and the plugin, as without that file. Found: exit 0, none of them written, and an output that says to load the plugin `.claude/plugins/tessera`, which is not there.
    - Cause: `src/tessr/registries/agents.py:476`: any `llms.txt` counts as a file that Tessera manages, so the first setup is taken for a later one, which writes no file back. ADR-26.2.21 says "when none exists", of the files it manages.
-   - Test: `tests/registries/test_agents_own_llms.py`, written and seen red by the lead, not judged. **Recommendation:** count it only when it holds Tessera's block. A new user meets it on the first day.
+   - Test: `tests/registries/test_agents_own_llms.py`, written by the lead, accepted by a judge. With `--leave`, a second run still writes none, and `tessr init` goes on naming `tessr setup agents`: a loop with no way out. **Recommendation:** count it only when it holds Tessera's block, and say so in ADR-26.2.21, whose letter allows what happens today. A new user meets it on the first day.
 
 ### Claimed by their authors, not judged yet
 
@@ -161,7 +161,7 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 2. AC-237: accepted, with `tessr system fetch` first. **Not amended here:** the criterion would state what the build does not do yet. The builder of defect 2 changes `_lost` in `src/tessr/doors/client.py`, the criterion and its test together. AC-238 quotes the same words and changes with it. New text: "its `next` naming `tessr system fetch`, `tessr status <registry>` and `git status`".
 3. `models/kept-answer`: its opening comment now says that the method is decided, not built.
 4. AC-450 against AC-462: AC-450 is amended here. Its test already proved AC-462's way.
-5. A remote out of reach: exit 2, as UG-1.3 says. Today it is 1 when the clone records no HEAD of the remote: 6 red tests on `epic/proof--answers-red`, for a builder (`src/tessr/config/config.py:2010` and `:2060`). AC-272 and the table of UGD-20 say 1 and change with it: the sentences are in the reply kept below.
+5. A remote out of reach: exit 2, as UG-1.3 says. Today it is 1 when the clone records no HEAD of the remote: 6 red tests, merged, for a builder (`src/tessr/config/config.py:2010` and `:2060`). AC-272 and the table of UGD-20 say 1 and change with it: the sentences are in the reply kept below.
 6. A citation of a draft's section that ends on another section: to be refused. The smallest rule is being designed (`epic/proof--draft-sections`), as a proposal with its cost, for a reviewer.
 
 ### Open
