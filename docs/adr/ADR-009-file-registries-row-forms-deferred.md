@@ -23,7 +23,8 @@ file of tables, and they must work by declaration alone, with no edit to the fil
   `key = "text"` every row is keyed by its key cell's slug, and its key cell's plain text is its title.
 - **A row is read as its own bytes**: its key, title and addresses are a function of the row alone
   (a link reference definition outside it does not apply).
-- **States**: a row is bound while its key is present, whatever it contains, so reordering rows or
+- **States**: a row is bound while its key is present, whatever it contains, save where the key is an id and another
+  document has taken the row (ADR-5.2, *A place keeps its Entry's document*), so reordering rows or
   tables keeps every row bound; a renamed unnumbered row is unbound plus one unregistered row,
   resolved by `relink`; there is no move inside a file. Locators are `#<row key>`; the blob witness
   is the row's bytes.
@@ -33,15 +34,24 @@ file of tables, and they must work by declaration alone, with no edit to the fil
 - **Two clones that mint into one file** write their rows at the same place, the end of the file or of its last row
   table. The file of a table-row Registry, and every file of the Global registry, merges by union: `tessr setup
   converge` writes its `merge=union` line in the root `.gitattributes`, so git keeps both rows, one line each, and
-  `check` refuses a key kept twice. In a Registry keyed by its text, two titles can make one key, and the second mint is
-  refused before it takes a number, since a place holds one Entry (ADR-2.2). A heading-row file gets no line, since
-  union there can move an Entry's text under its neighbour's heading with no finding: its merge conflicts, and `check`
-  refuses the markers until they are resolved (`E-CHECK-CONFLICT`, ADR-26.2.18).
+  `check` refuses a key kept twice, naming the row that is the Entry's. In a Registry keyed by its text, two titles can
+  make one key, and the second mint is refused before it takes a number, since a place holds one Entry (ADR-2.2). A
+  heading-row file gets no line, since union there can move an Entry's text under its neighbour's heading with no
+  finding: its merge conflicts, and `check` refuses the markers until they are resolved (`E-CHECK-CONFLICT`,
+  ADR-26.2.18).
 - **Addresses inside a row**: a heading row is read in the Registry's Document form with the row
   heading as its root; a table row is one node, with no Address inside it.
 - **Refusals** (`E-FORM-ROWS`, located): a heading of a lower level after the first row, another
   Registry's id as a Row key, an empty key cell, two rows with one key. Adoption refuses while any
   such defect stands.
+- **Two rows with one id as their key.** One is the Entry's and the other another document's, as a union merge leaves
+  them; or both are the Entry's, as such a merge leaves them where each branch edited the row. Where one alone has the
+  title that the default branch gives the Entry's row, else the one its number was given under, the finding stands at
+  the other, whichever comes first in the file: `two rows have one key, and COIN-3 is the one of line 8, "Gamma"`. Its
+  author alone knows which case it is, so the `next:` is a choice, landed or not: `if it is COIN-3, edited: make the two
+  rows one; if it is a new document: move its text into the row that this writes, delete it here, and change each
+  citation of COIN-3 that means it: tessr mint coins Delta`. Where both have that title, or neither, the message and the
+  `next:` say that two rows have one key, and no more. Adoption gives the same answers.
 - **Deferred** (RUL-47): list-item rows and the detection of row forms wait for evidence from public
   repositories; until then `setup detect` proposes no Row form for a File registry, and `registry migrate` refuses
   one (a heading-row Registry's Document form is changed by hand and `check` judges the result). Moving a directory

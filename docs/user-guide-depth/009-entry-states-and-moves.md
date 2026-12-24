@@ -66,7 +66,7 @@ The first state that applies, in this order, is the Entry's: `retired`, `release
 | retired | the Ledger says `retired` | Each Citation of it resolves, as retired, with its successor when one is recorded (UG-9.3). Its file stays tied to the id while it stays at its recorded path. |
 | released | the Ledger says `released`, after a reset (UGD-18), or a grant below a floor or a clear's counter (UGD-17.8) | It resolves to nothing. Each Citation of it is refused `E-CITE-RELEASED`. Its former file is an Unregistered file. |
 | removed | the Ledger says `removed`. Either a Temporary registry's Entry was deleted from the tree's history (UGD-13), or your folder's history held the number and no longer held it when the Registry's Ledger was created (UGD-2) | A Citation of it resolves from a place its Registry's Cite-from policy admits. Under a Temporary registry's default that place is another task. A Registry of any other kind that declares no policy admits no place (UG-14.4). In a record file (`citations.history`, UGD-15) the Citation is listed and is never a finding. From anywhere else it is refused `E-CITE-REMOVED`, naming the commit that removed the Entry. `tessr resolve` refuses it `E-RESOLVE-REMOVED`, and `tessr brief` prints its last text. |
-| bound | the file or row the Ledger records exists, whatever its content | It resolves. An edit in place keeps it bound. |
+| bound | the file or row the Ledger records exists and holds the Entry's document, whatever its content (section 1.3) | It resolves. An edit in place keeps it bound. |
 | followed | the recorded file is gone, and git proves a move to a path in the tree (sections 3 and 4) | It resolves at the new path. |
 | relinked | the recorded file or row is not in the tree, and the tree's Moves file relinks the Entry to a file or row the tree holds (UG-9.2) | It resolves there. `tessr sync` records the new path once the line is on your Default branch. |
 | bound, other kind | the Registry changed its storage kind, and exactly one file or row states the Entry's number under the new declaration (UGD-16.2) | It resolves there, and `tessr sync` records the new place. A shallow clone cannot judge it until then (section 3.6). |
@@ -89,6 +89,53 @@ number is spent for good (`tessr help adopt`).
 
 A bound file whose name states another number than its id's is refused `E-ENTRY-NAME`. Rename it so that its name
 states its id's number, or no number.
+
+### 1.3. A place keeps its Entry's document
+
+Two branches can each write `COIN-3`: one minted it, the other typed the next number by hand. The number stays with
+the first document. The second is refused `E-ENTRY-UNREGISTERED`, in a table, under a heading or in a file named by
+its number alone, such as `ADR-2.md`. A file whose name holds its title is not judged this way.
+
+What stands at the place is the Entry's document when any of these holds:
+
+- your branch has it from your Default branch, and left it or edited it, its title included;
+- your branch added it, and it has the title or the text that the number was given under, or that your Default branch
+  holds or once held there;
+- your branch added it and changed the title later, and a commit of your branch still shows the first title.
+
+| Your Default branch | What `next:` offers for the second document |
+|---|---|
+| holds the Entry's document, or the Entry is retired | a number of its own: a new row that takes its text, or the file adopted once the id is out of its name and its first line. Then change each Citation of the first number that means this document: left as it is, it leads to the other one, and `check` passes |
+| does not hold it yet | the same, or `tessr relink <id> <its place>` when the document is the Entry's own |
+
+The relink is for a number you minted, whose title you then changed while no commit of your branch shows the first one:
+you changed it before your first commit, or you squashed or amended the commit that held it. `check` then sees one new
+document under another title, and asks. Run the relink, and commit the line it writes. After it lands, `tessr sync`
+deletes the line. Until then the line names the place alone: another document that you write there passes too, and
+`check` only tells you its title. A squash by your git host asks nothing.
+
+A union merge can leave two rows with one id: a second document's beside the Entry's, or two versions of one row that
+two branches edited. The `next:` asks which. Make the two rows one, or give the second document a number of its own.
+
+`check` and the commit hook tell you of every title your branch changed, and refuse nothing for it:
+
+<!-- replay: not run: the notice of a changed title, in a repository the replay does not hold -->
+
+```
+tessr: notice[title]: COIN-2 was "Beta" on origin/main and is "Omega" here; if this is another document, it needs a number of its own
+tessr: notice[title]: COIN-3 was given to "Gamma" and is "Renamed" here: once a squash or an amend of yours erases the first title, check asks whose document it is
+  next: if it is still that document: tessr relink COIN-3 docs/coins.md#COIN-3; if it is another: move its text into the row that this writes, delete it here, and change each citation of COIN-3 that means it: tessr mint coins Renamed
+```
+
+The first form is for a document your Default branch holds, and has no `next:`. The second is for one it does not hold
+yet. Once your branch holds the relink line, it is one line too: `COIN-3 was given to "Gamma" and is "Renamed" here; if
+this is another document, it needs a number of its own`. `--json` lists each under `retitled`. A title that your Default
+branch changed, and your branch did not, is not told.
+
+Tessera cannot tell a new title from another document in three cases, and only prints the notice: you write another
+document over a landed one in one commit; you rebase and keep your own side; you merge a second document, then put it
+in place of the first. A document with no title is not judged. Nor is one that was adopted by a build that records no
+title at an adoption, until it is on your Default branch: nothing tells you so.
 
 ## 2. What `tessr status <registry>` prints
 
@@ -367,7 +414,8 @@ Two blobs are the same Entry under the first of two forms that finds a copy amon
 ## 5. When a row of a File registry stays bound
 
 A row of a File registry, a Registry whose entries are the rows of one file (UG-12.5), is bound while its key is in
-the file, whatever the row now holds. Reordering the rows, or the tables, keeps every row bound. A row has no move
+the file, whatever the row now holds, unless its key is an id and another document has taken the row (section 1.3).
+Reordering the rows, or the tables, keeps every row bound. A row has no move
 inside its file: its key is its identity. Moving the whole file, by changing the Registry's `storage` path and
 running `git mv` in one commit, keeps every row bound.
 
