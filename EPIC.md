@@ -16,7 +16,7 @@ Status: running
 | 2. Three repairs of what falsifies | **closed, outside this epic**: two landed (#394); for the foreign sections the owner's judge chose `claudia/foreign-moves`, now a pull request. Ours (`epic/numbers--three-repairs`) is dropped, nothing of it lands | | |
 | 3. A granted draft survives a full disk | **judged, refused** for one behaviour (a title edited after a stop: the number stays with the old text) and faults of the suite; no document lost and every number told in the 43 stops and failures tried (`judges/piece-3.md`). A fresh builder has them, another the engine without room; then the suite and the judge. Rests on `kleio/whole-writes` `e05ceffe` and lands after the ledger contract | `epic/numbers--full-disk-build-2`, `--full-disk-client` | |
 | 4. Sync: 2, 19, 20 | **judged, refused for one regression**: a branch that renames a section with a title citing a draft, then confirms it, can no longer be validated (`E-MOVES-CONFLICT`); main does it right. Findings 2, 19 and 20 are repaired; 340 random histories: what the plan says is what is written. A fresh builder has the regression and one dead end; then the judge and the suite | `epic/numbers--sync-landing`, `epic/numbers--sync-landing-judge` | `3e7e6fca` |
-| 5. The ledger contract, first piece of the release | final tree `de405b29`: the build, piece 1a, the texts, both testers' repairs, the judges' tests. **Last whole suite since 00:04 UTC** (run 51469446493); only the test of `AGENTS.md` may be red. The run before it (`04a46322`): 16 red, each repaired since but that one. The judges close their verdicts. **RUL-153 and RUL-193 wait for the owner** | `epic/numbers--ready-ledger` | `de405b29` |
+| 5. The ledger contract, first piece of the release | **ready but for the Founder's yes** (`AGENTS.md`, the rulings), see `## Ready`; after 1a | `epic/numbers--ready-5` | `977a3b90` |
 | 6. The rest of the audits, and group A of the questions | **ready**, see `## Ready`; after 1a | `epic/numbers--ready-6` | `921ad707` |
 | 6c. A ref that holds another registry's Ledger | **handed off**: judged, refused (a fresh clone's reset gives WORD-1 twice); its new contract was reviewed and five changes are asked. All is in `HANDOFF.md` on its branch. **Beware:** piece 6 took this code out by one revert, `55005b7b`; after merging piece 6 there, revert that commit, or the code goes in silence | `epic/numbers--wrong-ref` | `6e484d2e` |
 | 6b. A reset judges by the remote's branch, and by where each document stands today | **handed off, no code.** Its one rule is accepted, three findings are left on its text; 35 tests, 26 red. All is in `HANDOFF.md` on its branch. Severe: take it first. Piece 6 lands without it: its contract ends at `4c8cb549`, its tests at `8484931c` | `epic/numbers--reset`, `epic/numbers--reset-tests` | |
@@ -115,6 +115,26 @@ Bounds: 2 or 3 clones, 1 or 2 mints each, at most 4 Ledger commits. All 38 rules
 Taken from that branch into the contract: the form of a batch that fits in part (`; granted and written: `).
 
 ## Ready
+
+**5. The ledger contract, first piece of the release after 1a.** Branch `epic/numbers--ready-5`, commit `977a3b90`: three commits on piece 1a (`69987c49`) and main `be154a71`. Its tree is, file for file, that of `epic/numbers--ready-ledger` `de405b29`, on which the whole suite ran on GitHub, run 51469446493: **10238 passed, 1 failed, 26 skipped, 2 xfailed**. The one is `the_committed_agent_files…` (`AGENTS.md`), red until the Founder's yes. `tessr check`: provisional ids only (262). Judges: two, both accepted the code (`judges/ledger-first-judge.md`, `judges/ledger-second-judge.md`). **Before it: 1a. Before it lands, the Founder's yes on three things: `AGENTS.md`, and the rulings below.**
+
+**Rulings that this branch changes in `docs/rulings.md`.** Both edits came with `heph/ledger-trust` (`ae6a6f1e`, `9a2b3d4f`); this epic wrote none. They are for the Founder to read in the pull request:
+- RUL-11: Local mode works "once its owner has answered `y` to the one question that starts its numbers", where main says "from the first command".
+- RUL-153, item 5: main says "A pair already recorded keeps its number, so a draft is granted once whichever clone syncs it." The branch says that a recorded draft keeps its number if it has, or had, the title it was granted under, or, for an adoption, its path or row.
+- Not in the branch, and asked under "Questions for the owner": a further clause in RUL-153, item 5, and an exception in RUL-193, item 4.
+
+For the pull request:
+
+1. A registry's numbers start only on a person's word, at a terminal or by `--new-ledger`; a missing ledger is never quietly begun again at 1.
+2. A number that has landed on main, or that a purge or a clear recorded, is given to no other document, whatever the ledger says.
+3. When a purge or a clear passes a mint on its way, the numbers it recorded are taken back and the next ones given; the rest stay with their documents.
+4. A draft keeps its number by its title, not by its id alone: another document under the same id gets a new one.
+5. A ledger deleted by mistake is put back from what a clone still holds, after a question that says what will come back.
+6. A ledger published from Local mode takes account of the floors and records of the remote.
+7. Proof: two judges refused three builds; twelve defects were repaired, each with a test. Search on the repaired code: 218 trials, 6 broken, none an unstated way to give a number twice. The 80 older tests that the contract turned red were read one by one by testers who did not build it.
+8. Cost in git processes, main / new: check 46 / 46, mint 33 / 30, sync 118 / 121, adopt 39 / 34, `adopt --plan` 16 / 29.
+9. **For the release notes:** every new registry now asks a question; an agent without a terminal cannot start one. After the upgrade, a stray number that landed and was deleted long ago stops every mint and adoption until the printed way out lands.
+10. **Not proved:** a hosted remote, Windows, macOS, 255 of 294 points where a run can be killed. The stated limits are in ADR-2.4; the open points of both judges are under "Follow-ups".
 
 **6. The rest of the audits.** Branch `epic/numbers--ready-6`, commit `921ad707`, on piece 1a (`69987c49`) and main `be154a71`. Whole suite on GitHub, run 51468929479: 9961 passed, 0 failed, 26 skipped, 2 xfailed. `tessr check`: provisional ids only. Judge: accepted (`judges/piece-6.md`), one follow-up. **Before it: 1a.** With the ledger contract: conflicts in `citations/check.py` and the criteria; read "Merging piece 6 with `heph/ledger-trust`" below, for what git does not show. (Its first commit's message says four new criteria: there are three.)
 
@@ -233,7 +253,7 @@ Trial merge at `6af0e69e` with `44e941ef`; seven files conflict. In `recovery/re
 1. **RUL-153, item 5, must change with the ledger contract.** A number can now be released by the act that gave it by mistake, not by a reset alone, and a draft must then not take it back.
    - Old: "or, for a file drafted for adoption, its path or row."
    - New: "or, for a file drafted for adoption, its path or row, unless the Ledger released that number."
-   - **Recommendation: yes.** Without it the ruling tells a validation to give a released number again. Nothing in `docs/rulings.md` was touched. The code is built as the new sentence says.
+   - **Recommendation: yes.** Without it the ruling tells a validation to give a released number again. This epic touched nothing in `docs/rulings.md`; the "old" sentence is the one of `heph/ledger-trust`, which main does not have yet (see `## Ready`, piece 5). The code is built as the new sentence says.
 
 2. **RUL-193, item 4, needs an exception with the ledger contract.** Of several numbers given together, only those that a purge or a clear already recorded are taken back; the others stay with their documents. So a batch hit by that rare race may read 8, 9 and 7.
    - Old: "**Batch mint:** `tessr mint <registry> "<title>" --also "<title>"…` grants several numbers in one Registry, in the order typed, whole or not at all."
