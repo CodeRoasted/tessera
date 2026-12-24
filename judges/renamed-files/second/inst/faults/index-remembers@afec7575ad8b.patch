@@ -1,0 +1,13 @@
+diff --git a/src/tessr/citations/held.py b/src/tessr/citations/held.py
+index 082df6b2..ca6db5b6 100644
+--- a/src/tessr/citations/held.py
++++ b/src/tessr/citations/held.py
+@@ -214,7 +214,7 @@ def recorded(git: Git, index: DerivedIndex, head: LedgerHead) -> dict[int, list[
+     same line of commits is continued, so each commit is read once."""
+     key = {"registry": head.registry}
+     kept = index.get(RECORDS, key)
+-    if kept is not None and kept["head"] == head.commit:
++    if kept is not None:
+         return _by_number(kept["rows"])
+     commits, continued = _in_order(git, head, kept["head"] if kept is not None else None)
+     rows = {(number, locator, blob): None for number, locator, blob in (kept["rows"] if continued else ())}

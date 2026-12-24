@@ -1,0 +1,13 @@
+diff --git a/src/tessr/citations/held.py b/src/tessr/citations/held.py
+index 082df6b2..4a91e2e7 100644
+--- a/src/tessr/citations/held.py
++++ b/src/tessr/citations/held.py
+@@ -203,7 +203,7 @@ class Held:
+     def records(self) -> dict[int, list[Record]]:
+         """What the Ledger recorded of each Entry, the oldest first; nothing where no Ledger is, or where one is
+         projected from the files alone (ADR-8.2)."""
+-        return recorded(self.git, self.index, self.head) if self.head is not None and not self.head.projected else {}
++        return recorded(self.git, self.index, self.head) if not self.git.is_shallow() and self.head is not None and not self.head.projected else {}
+ 
+ 
+ # -- the records of a Ledger -----------------------------------------------------------------------------------------
