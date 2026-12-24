@@ -26,7 +26,8 @@ contributor licence agreement.
 
 In this repository every branch drafts (`policy.draft = "all"`), and the agents work on branches of this repository,
 not forks. A pull request that mints holds Drafts under Provisional ids, so its `tessera` check is red. The owner's
-approving review of its head is the validation, and nobody types a command:
+approving review of its head is the validation, and nobody types a command. Nothing merges by itself: the owner presses
+Merge.
 
 1. **The review rings a bell.** `.github/workflows/review.yml` runs on every review as the pull request defines it,
    so it holds no permission and names no secret. Its completion starts the two workflows below, which run as the
@@ -35,50 +36,69 @@ approving review of its head is the validation, and nobody types a command:
    the organization's scope: a workflow a pull request defines receives every one of them.
 2. **The validator validates.** `.github/workflows/validator.yml` reads the pull request again from the API. It acts
    only when an account that the Default branch's `.github/CODEOWNERS` names for every owned path the change touches
-   has a standing approval of the present head, the branch is of this repository, and the change touches nothing
-   under `.github/`, `ci/` or `action.yml`, the gate, whose files decide what the App's key may do. A pull request
-   that changes the gate and drafts nothing has nothing to validate, and no check `validation` is posted on it; one
-   that changes the gate and drafts acts is refused: the gate change lands first in a pull request of its own, then
-   the branch, updated from `main`, is approved again and validated like any other.
-   In a fresh clone of the approved commit it runs `tessr system fetch`, `tessr draft stop --plan`, `tessr draft stop
-   --digest` of that plan and `tessr check`, with the build of `tessr` that the workflow pins (`TESSR_COMMIT`), never
-   the Default branch's `src/`. It commits the result on the branch as the App, `Validate the draft`, signed by GitHub,
-   while the branch is still at the approved commit. It reads the commit's tree back, attests it with the App's check
-   `validation`, and arms auto-merge as the App. A refusal is that check, failed, on the head, with its reason.
-   An approved head that drafts nothing has nothing to validate, and the App arms its auto-merge all the same, so
-   approving it means merging it once green. It does so only when the rules of `main` require `verdict` and every
-   other required check is a job that a pull request runs; otherwise the run says why, and nothing is armed. The App
-   never arms a change to the gate: its owner merges it.
+   has a standing approval that covers the present head, and the branch is of this repository. In a fresh clone of that
+   head it runs `tessr system fetch`, `tessr draft stop --plan`, `tessr draft stop --digest` of the plan and `tessr
+   check`, with the build of `tessr` that the workflow pins (`TESSR_COMMIT`), never the Default branch's `src/` nor
+   anything of the pull request, which may therefore change the gate too (`ci/`, `action.yml`, `.github/` but its
+   workflows). It commits the result as the App, `Validate the draft`, signed by GitHub, attests it with the App's check
+   `validation`, then moves the branch to it, without force. Just before it grants the first number it reads the
+   approvals again. A head that drafts nothing has nothing to validate, and nothing is written.
 3. **The checks run again, and `verdict` decides.** The validation commit starts `tessera`, `tests` and `identity`
    like any push. `.github/workflows/verdict.yml` posts the check `verdict`, which the ruleset of `main` requires from
    the App. It passes when every other check the rules of `main` require, read from GitHub at each run, is a job that
    ran in this pull request's workflow runs on its head, from the workflow file that defines it, and succeeded; rules
    it cannot read fail it. When the change touches an owned path, an owner's approval must also cover the head: the
-   approved commit itself, the App's attested validation commit on top of it, or a clean "Update branch" merge of the
-   Default branch. So a push after the approval, a status a branch posts, and a head whose message skips CI all leave
-   `verdict` short of success. Then auto-merge lands the pull request.
+   approved commit itself, the App's attested validation of a covered commit, or a clean merge of `main` or of the
+   layer below into one. So a push after the approval, a status a branch posts, and a head whose message skips CI all
+   leave `verdict` short of success. Once it is green, the owner presses Merge.
 
-A pull request may be stacked on another one's branch. While its base is not `main`, `verdict` is in progress,
-"waiting for its base, <branch>, to land on main": nothing reads what it drafts, and approving it validates nothing.
-When the base's pull request lands, change the stacked one's base to `main` (the repository does not delete a merged
-branch, so the host never does it by itself). The change rings `.github/workflows/base.yml`, and `verdict` runs again.
-Nothing made for the old base counts after it: a workflow run created or a review submitted before the base changed
-is not read, so the required jobs run again on a push (an update of the branch from `main`, which the ruleset's
-up-to-date rule asks for anyway once `main` moved) and the owner approves the head again, which validates it. A base
-that landed by squash leaves its commits on the stacked branch, unknown to `main`: until the branch is rebased onto
-`main`, its diff repeats the base's change, a gate file among it is refused as a change to the gate, and an update
-from `main` conflicts wherever the stacked branch changed the same lines; landing the base with a merge commit keeps
-the stack's history and avoids all three.
+**When nothing is validated, the App's comment on the pull request says so:** what was refused in its first line, then
+why, then what to do. It is the one comment that also says what the head drafts, edited in place at each run, and it
+reads "Validated" once that is true. A refusal is also the App's check `validation`, failed, on the head, in the same
+words. When the validator's run itself died, a run of `verdict.yml` that its end starts says it, and whether numbers were
+already granted, as the Ledger holds them. On a stack, the layers beside the refused one name it.
+
+A pull request that drafts and changes a file of `.github/workflows/`, itself or in a layer below, is refused before any
+number: the App has no permission to write workflows, and whether GitHub lets it move such a branch is not known. Land
+the workflow's change in a pull request of its own, which drafts nothing, then update the branch from `main`. The
+comment says so as soon as the draft is read, before anybody approves.
+
+**A stack.** Pull requests may be stacked, each one's base the branch of the one below, and linked, which GitHub does on
+request: `gh api repos/CodeRoasted/tessera/stacks -F 'pull_requests[]=<bottom>' -F 'pull_requests[]=<next>'`. Link them
+before the push whose tests are to count, since a run started earlier tests the layer without `main`. The owner approves
+the layers in any order, and merging the top lands them all.
+
+- **One run validates the whole stack,** from the bottom up, once every layer is approved. Written earlier, the
+  validation of a layer would put the next one in conflict, and GitHub starts no workflow for a review of a pull request
+  in conflict. `verdict` names on each layer what the stack waits for. A layer that is still a GitHub draft holds back
+  itself and the layers above it, not those below.
+- **To validate only the lower layers,** run **Actions → validator → Run workflow** with the number of the highest one
+  wanted; each must be approved. The layer above may then show a conflict: once it is approved, run the workflow again
+  with its number.
+- **A layer must hold what the layer below holds.** When a lower layer changes, merge its branch into the next one, and
+  so on up. The approvals above stand when each merge is clean. Never force-push a layer once it, or the layer above it,
+  is approved: the approval of the layer above then counts no more, because it was given on another diff. Never press
+  "Rebase stack", which drops the validations.
+- **`verdict` is green on a layer only when it is green on the one below,** and it is posted again on every layer when
+  any of them changes. A stack nobody linked is never green above its first layer: merged, that layer would land in the
+  branch below, not in `main`.
+- **When only the lower layers are merged,** GitHub makes `main` the base of the next. A layer that holds a validation
+  keeps its head and its approval. GitHub rebases any other under the name of who merged, `identity` refuses that
+  commit, and the lane pushes the layer again for a new approval.
+
+A base changed by hand, a layer above another reopened, or a layer below landed by squash, ends every approval and every
+run given before it: push, and approve the new head. A pull request into `main` keeps its approval when it is reopened. Only the Merge method keeps a stack's validations.
 
 What a head drafts is said on the pull request before anyone reviews it. On each new head, when its first workflow
 completes (`tessera`, within about a minute of the push), `verdict.yml` reads the head's plan with the pinned build, in
 a job that holds no credential, and the App posts it twice: its check `drafts` on the head, and one comment on the pull
 request, edited in place on each push, that names the acts the head drafts and the numbers approving it grants
-(`AC-draft-386625-1 → AC-494`), or says that it drafts none. On a head that drafts acts, the `tests` workflow runs no
-test: its job `drafting` reads the App's `drafts` from the Default branch's `ci/validator.py`, and `linux` is skipped,
-with the notice "drafting head, tests run after validation". `verdict` reads such a head as waiting for the owner's
-approval (`waiting for the owner's approval: 1 draft`), never as a success, and on any other head it reads a skipped
-`linux` as failed, so the tests that let a pull request land are always those of its validated head.
+(`AC-draft-386625-1 → AC-494`) and the names it binds, each counted as one act (`"Portal" → TERM-42`), or says that
+it drafts none. A layer's count is its own, without the drafts of the layers below. On a head that holds drafts, the `tests` workflow runs no test: its job `drafting` reads the App's
+`drafts` from the Default branch's `ci/validator.py`, and `linux` is skipped, with the notice "drafting head, tests run
+after validation". `verdict` reads such a head as waiting (`waiting for the owner's approval: 1 draft`), never as a
+success, and on any other head it reads a skipped `linux` as failed, so the tests that let a pull request land are
+always those of its validated head.
 
 A drafted ending, a line of `.tessera/moves` that retires, releases, restores or relinks, is no such act: no
 validation writes it (ADR-34.2.11.7), so it never holds a head. The comment and the check `drafts` name it, it lands
@@ -86,14 +106,12 @@ with the branch under the owner's review of `.tessera/`, and `main` reads it at 
 request after the landing records it in the Ledger, its commit and its check `validation` naming it (`Recorded:
 retire AC-532 in acceptance`); the line, recorded, is deleted by the first validation of a branch that holds it.
 
-An approval that a later push leaves behind is dismissed. When the head is no longer the approved commit, the App's
-attested validation commit on it, or a clean "Update branch" merge, `verdict` dismisses the approval as the App, with
-the message `dismissed: <commit> came after this approval`, and the pull request waits for a new review.
+An approval that a later push leaves behind is dismissed. When it no longer covers the head, `verdict` dismisses it as
+the App, with the message `dismissed: <commit> came after this approval`, and the pull request waits for a new review.
 
-A run that stopped part way is run again: the run's "Re-run", or **Actions → validator → Run workflow** with the pull
-request's number. A number already granted stays granted, `tessr draft stop` finishes the validation from the fresh
-clone, and the commit, the attestation and the armed merge are each made once. Moving
-`TESSR_COMMIT` is a change to an owned file, and so it is the owner's to approve.
+A run that stopped part way is run again: the run's "Re-run", or **Actions → validator → Run workflow** with the number
+of the highest pull request to validate. A number already granted stays granted, and the next run takes the stack where
+the one before left it. Moving `TESSR_COMMIT` is a change to an owned file, and so it is the owner's to approve.
 
 ## Where the code lives, and how to run the tests
 
@@ -171,6 +189,8 @@ the whole suite still runs after it. When you rename or delete a test that the l
 refuses to run until you correct its line. When such a test skips, or the preflight outgrows its time, the job is red:
 make the list again with `tools/preflight_select.py`, which reads the seconds of a recent green run, the faults of
 `tools/mutation/` and the last red runs.
+The tests of the validator are left to their part, since they alone would outgrow it (`LATER`,
+`tests/support/preflight.py`).
 
 **The linter runs before the suite.** The first check of the preflight, and of each part, is
 `ruff check src tests tools ci`, at the version `.github/test-requirements.txt` pins and with the rules `pyproject.toml` states: defects only (an unused import or
