@@ -32,13 +32,13 @@ that is read there.
   the tree itself holds. Where the link is a folder above the file, its `next` is `make <link> a folder of the clone,
   not a link, then run the command again`; section 2.2 gives the other. It comes before a file is written and before a
   number is taken.
-- **`tessr status` does not need the files of `setup agents`.** Where one of them leads out and the command manages
-  another, `notice[agents]` names it, unread.
+- **`tessr status` does not need the files of `setup agents`.** Where one of them is refused, by this section or the
+  next, and the command manages another, `status` goes on and exits 0, and `notice[agents]` names that file, unread.
 - **A link in the place of a folder above the file** is followed inside the clone. Section 2.2 rules a link at the
   file's own name.
-- **A file that `setup agents` manages and that is a link to another such file is left alone, always.** `CLAUDE.md`, a
-  link to `AGENTS.md`, is one text under two names. The block goes into the one that is a file, no question is asked of
-  the other, and neither `--edit` nor a later run turns the link into a copy.
+- **`AGENTS.md` and `CLAUDE.md` may be a link to each other**, and that link is left alone, always: it is one text under
+  two names. The block goes into the one that is a file, no question is asked of the other, and neither `--edit` nor a
+  later run turns the link into a copy.
 - **A hooks folder outside the clone** stays the account's own choice, where its own `core.hooksPath` names one: no pull
   request makes that choice.
 
@@ -50,8 +50,10 @@ needs it is refused too, before the target is opened.
 
 - **Nothing else is asked**: neither whether git tracks the link or its target, nor whether git ignores it, nor who made
   the link. The file is opened with no link followed at its name.
-- **The link between two files that `setup agents` manages stays** (section 2.1), such as `CLAUDE.md`, a link to
-  `AGENTS.md`.
+- **One exception: `AGENTS.md` and `CLAUDE.md` to each other** (section 2.1). The link leads straight to the other name,
+  and what stands there is no link. A link that goes through a third name is refused, and so are both files where each
+  is a link to the other. No other file has an exception: neither `llms.txt` nor a skill may be a link to either. `tessr
+  setup agents` itself writes no link.
 - **A link in the place of a folder above the file** is followed inside the clone. The file at its end still bears the
   name that Tessera gave, which a secret does not.
 - **The refusal** is `E-ENGINE-UNREACHABLE`, exit 2. It names the file, says that it is a link, and gives the text of
