@@ -422,8 +422,8 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
        next: raise the floor to this clone's mark: tessr ledger purge plan --plan
      ```
 
-     With R's Ledger ref holding a commit of another history (R declared again and converged), the `next:` stays
-     the reset's plan that joins both histories, which lists each number granted twice.
+     With R's Ledger ref holding a commit of another history (R declared again and converged), the `next:` is
+     the choice of another history (ADR-2.2), whose reset's plan joins both and lists each number granted twice.
   4. **The witness lists R's Ledger deleted, and no floor records its purge**, the mark not covered: refused
      `E-ALLOC-REGRESSION`, its `next:` the reset's plan, `tessr ledger reset <R> --plan`, as when S is gone from the
      clone, and never the push of S. Before a reinstall declares R, the reset refuses with its own `next:`; after

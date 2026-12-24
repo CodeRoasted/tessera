@@ -378,18 +378,19 @@ discover it at merge.
 - **A high-water mark per clone.** Each clone keeps the last Ledger head it saw per Registry and refuses
   (`E-ALLOC-REGRESSION`) a remote head that is not it or a descendant: a deleted ref, a force-push or a counter that
   went backwards is refused. **Its `next:` never names a push that can drop a grant**: when the remote ref holds an
-  ancestor of the last-seen head, it names the plain push, never `--force`, that puts the last-seen head back, a
-  fast-forward that git itself refuses if the ref moved since; when the ref is absent, it names no push, since another
-  clone may have seen a later head (*A Ledger is put back on the same word*, below); when the remote head carries
-  another history, holding commits the last-seen head lacks, it names `tessr ledger reset <key> --plan`, which joins
-  both histories and shows each number granted twice. A force-push there would delete the other history's grants, and
-  the next mint would grant those numbers again: the one thing this ADR exists to prevent. A regression of any Ledger
-  the clone saw refuses every side effect of that clone, in every Registry, until that Ledger is restored or reset:
-  convergence covers every Registry, and its guards read every Ledger (the prefixes each records, the active rows of
-  each undeclared one), so a Ledger that lost commits leaves no other grant trustworthy. `tessr ledger reset` does not
-  converge, so it stays the way out. A declared Registry's ref holding anything but a Ledger, in a clone that never saw
-  that Registry's Ledger, refuses only that Registry's side effects. The mark is on the disk, `fsync` included, before
-  the command that moved it answers: a clone that forgot a number it had told would give it again.
+  ancestor of the last-seen head, it names, as the first of two routes, the plain push, never `--force`, that puts the
+  last-seen head back, a fast-forward that git itself refuses if the ref moved since; when the ref is absent, it names
+  no push, since another clone may have seen a later head (*A Ledger is put back on the same word*, below); when the
+  remote head carries another history, holding commits the last-seen head lacks, it names, as the first of two routes,
+  `tessr ledger reset <key> --plan`, which joins both histories and shows each number granted twice. A force-push there
+  would delete the other history's grants, and the next mint would grant those numbers again: the one thing this ADR
+  exists to prevent. A regression of any Ledger the clone saw refuses every side effect of that clone, in every
+  Registry, until that Ledger is restored or reset: convergence covers every Registry, and its guards read every Ledger
+  (the prefixes each records, the active rows of each undeclared one), so a Ledger that lost commits leaves no other
+  grant trustworthy. `tessr ledger reset` does not converge, so it stays the way out. A declared Registry's ref holding
+  anything but a Ledger, in a clone that never saw that Registry's Ledger, refuses only that Registry's side effects.
+  The mark is on the disk, `fsync` included, before the command that moved it answers: a clone that forgot a number it
+  had told would give it again.
   - **A mark that cannot be written never hides a number, and is never passed over in silence** (AC-633).
     The read-back that judges a push also moves the mark. Where the mark cannot be written, on a full disk for
     instance, the push is judged all the same and the files of what landed are written. The command then stops at
@@ -520,6 +521,15 @@ discover it at merge.
        - **After a repair, nothing is left to clear**, in each clone whose grants the repair kept. The push that restores
          the mark, and the reset that joins both histories, leave a head at or after that clone's mark, and its next
          fetch ends the refusal.
+       - **A head taken back on purpose is the owner's to say.** A forced push leaves nothing that tells a lost head
+         from one that its owner took back, such as the adoption of a mistaken `9000-x.md`. A person or an agent who
+         runs the push, or the reset, would then bring the mistake back for the whole team. So where the remote holds a
+         Ledger, the `next:` is a choice (ADR-26.2.24.7). Behind the mark: `if the ledger lost this head, its owner
+         restores it, and an agent stops and asks its user: git push origin <S>:refs/tessera/alloc/adr; if its owner
+         took it back on purpose: run nothing, and take a fresh clone`. On another history, or where git pruned `S`:
+         `if the ledger lost these numbers, its owner joins them, and an agent stops and asks its user: tessr ledger
+         reset adr --plan; if its owner took them back on purpose: run nothing, and take a fresh clone`. In Local mode,
+         no fresh clone holds another Ledger, and each `next:` is its first command alone.
        - **A clone whose grants the repair dropped stays refused.** `tessr ledger reset` in that clone joins what is
          missing. Who may not push has one way out, and each refusal of a mark that a fetch gives says it, a purge's
          (ADR-13.2) included, right after `or a descendant of it`: `; if you may not push, ask the repository's owner to
@@ -1041,13 +1051,17 @@ discover it at merge.
     - **A lost Ledger is not put back below such a head.** Where no one head that the clone holds records every number,
       nothing is asked, since another clone would give again what the head put back does not record. The command is
       refused `E-ALLOC-REGRESSION`: `the ledger is gone, and no one head of it that this clone holds records every
-      number given`. Its `next:` is `join them: tessr ledger reset adr --include <sha> --floor <a number above the last
-      one given> --plan; if DEC-4 was taken back on purpose: tessr ledger reset adr --unknown released --floor <a
-      number above the last one given> --plan`.
+      number given`. It then names every such head and its numbers, and its `next:` is the question of a reset (next
+      item), with `--floor <a number above the last one given>` before `--plan`.
     - **A reset asks which.** While such a head is neither joined nor an ancestor of one that is, the plan is refused
-      `E-RESET-HISTORY`, naming its numbers. `--include <sha>` joins it, and `--unknown released` leaves it out. Joined
-      unasked, a head taken back would set the floor above `DEC-9000` for good. Left out unasked, a lost number would be
-      free again.
+      `E-RESET-HISTORY`, naming every one, `DEC-4 in <sha>`, less those that another one descends from. `--include
+      <sha>` joins one, and nothing else does, whether the remote holds a Ledger or none. `--unknown released` leaves
+      out each that no `--include` names. The `next:` is `if the ledger lost them: tessr ledger reset adr --include
+      <sha> --plan; if they were taken back on purpose: tessr ledger reset adr --unknown released --plan`, with one
+      `--include` for each head and the options typed. Where there are several, the message ends `; where some were
+      lost and others taken back, type --include for each lost one, and --unknown released`: a question about one head
+      alone would leave the others out in silence. Joined unasked, a head taken back would set the floor above
+      `DEC-9000` for good. Left out unasked, a lost number would be free again.
     - **Where the heads are read.** In git's log of the view, `git log -g refs/tessera/fetched/<remote>/<key>`, and else
       among the clone's objects, reachable or not. From the objects, only what another clone wrote is taken: a commit
       of this one may have lost its push. From both, a head counts that descends from the view's head or from the mark,
@@ -1253,6 +1267,9 @@ discover it at merge.
   - **A rewound Ledger put back by the printed push, from a clone that was behind.** The push puts back the newest head
     that clone saw, and asks nothing: a fresh clone already grants on the rewound Ledger. What a third clone saw above
     that head is given again, unless it landed.
+  - **A clone whose command read a head that the owner took back.** It is refused, as one that saw a lost head is, until
+    a person takes a fresh clone: the owner's own clone too. Any command that reads the view is enough, `tessr status`
+    for one. What only git fetched stops nobody (section 2, *A Ledger head that git holds is on record too*).
   - **A Ledger head that git alone fetched, and has since thrown away** (section 2, *A Ledger head that git holds is on
     record too*). Nothing in the clone shows it, so what it gave is given again, unless it landed. git expires the
     entries of a log that lead nowhere after 30 days, and prunes an unreachable object after two weeks, or at once when

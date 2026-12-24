@@ -9,9 +9,9 @@ A reset writes one reset commit on the Registry's Ledger. Its parents are every 
 this order, each once:
 
 1. the remote's Ledger head, when the remote holds one;
-2. the head this clone last saw, its High-water mark (UG-17.5), when that is another commit. Where the remote holds no
-   Ledger, the newest head after it that git still holds in the clone (UGD-17.11);
-3. each `--include` commit, in the order you gave them.
+2. the head this clone last saw, its High-water mark (UG-17.5), when that is another commit;
+3. each `--include` commit, in the order you gave them. A head that git still holds in your clone, though no command
+   read it (UGD-17.11), is joined so and in no other way.
 
 A parent that is an ancestor of an earlier parent is left out, since its history is already joined. An `--include`
 commit must be a Ledger commit of this Registry, else `E-RESET-INCLUDE`.
@@ -307,14 +307,19 @@ floor 9 (set by W4)
 
 ### 9.2. A missing history
 
-The clone may have seen numbers that no joined history records: W2 names a commit the clone no longer holds, or a
-counter above every joined one. The plan then refuses `E-RESET-HISTORY`, naming the missing commit. Its `next:` is `git
-fetch <remote> <sha>`, then `--include <sha>`. A Ledger commit stays fetchable by its id until the host cleans up
-unreachable objects (UG-17.3).
+The plan refuses `E-RESET-HISTORY` where this clone knows of numbers that no joined history records. Its `next:`
+depends on what the clone holds:
 
-If that history is truly lost, `--unknown released` releases every number from 1 to the floor that no joined history
-records, with an empty file. Those numbers are given up for good, even to a numbered adoption: a document whose name
-states one of them must be minted anew. The plan lists them.
+- **The clone no longer holds the commit that W2 names**, or W2's counter is above every joined one: `git fetch
+  <remote> <sha>`, then `--include <sha>`. A Ledger commit stays fetchable by its id until the host cleans up
+  unreachable objects (UG-17.3).
+- **git still holds a head that no command read** (UGD-17.11): there is nothing to fetch, and the remote may no longer
+  have it. The refusal names each such head and its numbers. Join each one that the Ledger lost with `--include <sha>`.
+  If its owner took one back on purpose, add `--unknown released`, which leaves out every head you did not join.
+
+If a missing history is truly lost, `--unknown released` releases every number from 1 to the floor that no joined
+history records, with an empty file. Those numbers are given up for good, even to a numbered adoption: a document whose
+name states one of them must be minted anew. The plan lists them.
 
 ## 10. What a reset guarantees across clones
 
