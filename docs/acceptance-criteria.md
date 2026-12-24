@@ -16904,9 +16904,10 @@ is tried too.
 The fixture is a repository with a configuration file that was renamed, a merge resolved by hand, a merged branch that
 has a root commit of its own, a submodule in a Registry's folder whose commit changed, a signed commit, an author's name
 written in ISO-8859-1, a path with an accent, and a `.mailmap`. It cites a Scope that is fetched. The recorded commands,
-run in the clone itself, print other bytes under each of `log.follow=true`, `log.showRoot=false`, `log.diffMerges=off`,
+run in the clone itself, print other bytes under each of `log.follow=true`, `log.showRoot=false`,
 `log.showSignature=true`, `i18n.commitEncoding=ISO-8859-1`, `diff.orderFile`, `diff.ignoreSubmodules=all` and
-`submodule.<name>.ignore=all`. So the test fails if the fixture no longer shows a setting's effect.
+`submodule.<name>.ignore=all`. So the test fails if the fixture no longer shows a setting's effect. Each command that
+lists a merge's files names the form itself, so `log.diffMerges` is only among the settings tried below.
 
 - **Every setting.** Each name that `git help --config` lists, its placeholders filled in, is given `true`, `false`,
   `1`, a word, the path of a file that exists, and each value that the test holds for it. It is written in the files of
