@@ -12,7 +12,7 @@ Status: running
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 1. Schema upgrade | **a pull request of the owner's side since 2026-12-24 00:30**; nothing more is pushed on its branch | `epic/check--ready-schema-upgrade` | 7c4bf796 |
-| 2. Renamed files | **ready**: accepted, whole suite green (run 51461569414) | `epic/check--ready-renamed-files` | 0edddc3f |
+| 2. Renamed files | **a pull request of the owner's side since 2026-12-24 01:30 (its clock)**; nothing more is pushed on its branch. Asked for, after the hook: the judge's eight scripts turned into tests, on a branch of their own | `epic/check--ready-renamed-files` | 0edddc3f |
 | 3a. A conflict across a fence; git settings that change a verdict (findings 4, 38) | repaired by a fresh builder; whole suite running (51473401408; the same code had two failures of the tests, repaired by the lead: a missing time bound, the order of two criteria); with a second judge | `epic/check--ready-conflicts` | e16774d2 |
 | 3. What else falsifies a citation (1, 3, 6, the waiting line, a prefix changed twice) | contract final after two reviews; two testers (`--falsified-tests`, `--scope-tests`) | `epic/check--falsified` | 062a2115 |
 | 3b. Exchanged names | written upstream; second review at e5998882: 8 of 16 points closed, **four block** (`REVIEW-names-change-hands.md`). For its author; judged apart, after piece 2 | `contract/dated-places-2` | e5998882 |
@@ -188,12 +188,12 @@ For the pull request:
 
 ## Next step
 
-**The Founder's order of 2026-12-23, night: start nothing new; finish what is open, the release's judgements first; hand off the rest; then stop.** So, in this order:
+**The Founder's order of 2026-12-23, night: start nothing new; finish what is open; hand off the rest; then stop.** As of 2026-12-24 00:29 UTC:
 
-1. Piece 1: the builder ends its repairs on `epic/check--upgrade-build`; whole suite; a fresh judge, from `epic/check--judges`; ready.
-2. Piece 2: the test of D1, its repair on `epic/check--renamed-build`; whole suite; a short judgement of the repair; ready.
-3. Piece 3a: its judge ends; a repair; ready.
-4. Piece 5a: its builder ends on `epic/check--audits-build`; a judge; ready.
-5. Piece 4: being built on `epic/check--hook-build`; it lands after piece 1.
+1. Piece 5a: its judge ends on `epic/check--ready-audits` 01eec059; one whole suite on the final commit; ready.
+2. Piece 3a: whole suite and second judge on `epic/check--ready-conflicts` e16774d2; ready.
+3. Piece 4: its judge closes with two inventories; the designer writes one general rule for each root; the tester ends (`epic/check--hook-tests` 47fb562e holds the first three points); one repair on `epic/check--ready-hook`; one more judge. If that judge refuses, it is handed off.
+4. Then, asked by the owner's side: the eight scripts of the renamed files' judge (`epic/check--judges`, `judges/renamed-files/second/hand7/`) turned into tests, on `epic/check--renamed-more-tests`, from main once the pull request has landed, or from 0edddc3f.
+5. `Status: done`, and the page for the owner.
 
-Handed off, each with its branch above: the rest of 3 (prefixes, waiting lines, the scope's URL): contract and tests, no build; 5b; 5c; 6; 7.
+Handed off (`HANDOFF.md`): the rest of 3 (prefixes, waiting lines, the scope's URL, exchanged sections), finding 17, 5b, 5c, 6, 7, and what `epic/numbers` found in our files.
