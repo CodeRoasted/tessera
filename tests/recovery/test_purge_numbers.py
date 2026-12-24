@@ -52,8 +52,6 @@ def test_a_ledger_rewound_after_a_purge_of_an_earlier_one_repeats_no_number_to_a
     assert ids is None or ids[0] not in seen, f"{ids} granted again"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="a purge reads the clone's old view of the Default "
-                   "branch, so its floor's line is born behind the horizon and holds nothing")
 def test_a_purge_from_a_clone_that_is_behind_leaves_no_number_to_grant_again(world):
     """ADR-13.4: a purged Registry's numbers are never granted again, unless the horizon moves past the purge. Here
     the horizon moved before it, and `plan` was declared again."""
@@ -69,8 +67,6 @@ def test_a_purge_from_a_clone_that_is_behind_leaves_no_number_to_grant_again(wor
     assert minted(world, a, 1) == ["PLN-3"]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="a move of the horizon that lands while a purge's push is "
-                   "on its way frees the numbers of the floor that the push then writes")
 def test_a_purge_that_a_move_of_the_horizon_overtakes_leaves_no_number_to_grant_again(world):
     """ADR-6.2 and ADR-13.4: only a move of the horizon past a purge frees its numbers, and it names each. This move
     landed before the purge, while the Ledger still stood. A purge refused then, by its

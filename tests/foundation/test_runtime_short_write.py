@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import os
 
-import pytest
 
 from support.arranging import arranging
 from support.world import SRC, path_first, write_lf, write_sitecustomize
@@ -36,10 +35,8 @@ if "tessr.engine.engine" in sys.orig_argv and os.environ.get("{CUT_ENV}"):
     os.open, os.write = _opened, _short
 '''
 PROSE = "".join(f"Line {number} of the team's notes.\n" for number in range(200))
-REASON = "`write_atomic` and `_write_new` ignore the count `os.write` returns, so a short write leaves a cut file"
 
 
-cut_file = pytest.mark.xfail(strict=True, raises=AssertionError, reason=REASON)
 
 
 def cut_short(world, clone, name: str, *argv: str):
@@ -68,7 +65,6 @@ def drafted(world):
     return clone, clone / path
 
 
-@cut_file
 def test_a_document_whose_citation_sync_rewrites_stays_whole_when_a_write_is_cut_short(world):
     clone, _ = drafted(world)
     synced = cut_short(world, clone, "notes.md", "sync")
@@ -76,7 +72,6 @@ def test_a_document_whose_citation_sync_rewrites_stays_whole_when_a_write_is_cut
         f"notes.md was cut to {os.path.getsize(clone / 'notes.md')} bytes; sync exited {synced.code}")
 
 
-@cut_file
 def test_a_draft_sync_grants_keeps_its_text_when_a_write_is_cut_short(world):
     clone, draft = drafted(world)
     synced = cut_short(world, clone, "DEC-1", "sync")
@@ -84,7 +79,6 @@ def test_a_draft_sync_grants_keeps_its_text_when_a_write_is_cut_short(world):
     assert kept, f"no file holds the draft's text: {sorted(os.listdir(draft.parent))}; sync exited {synced.code}"
 
 
-@cut_file
 def test_a_retirement_reported_as_drafted_stands_in_the_moves_file_when_a_write_is_cut_short(world):
     with arranging("the set-up"):
         clone = world.clone(world.seeded_remote(), "clone")

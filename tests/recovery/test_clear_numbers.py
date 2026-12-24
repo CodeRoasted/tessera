@@ -29,8 +29,6 @@ def test_a_clone_that_is_behind_a_purge_and_a_clear_is_told_no_push_that_repeats
     assert unless_refused(("E-ALLOC-REGRESSION",), minted, world, b, 1) in (["PLN-3"], None)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="a clear reads the clone's old view of the Default "
-                   "branch, though its plan is to fetch it, and deletes the ledgers of a declared Registry")
 def test_a_clear_from_a_clone_that_is_behind_deletes_no_declared_ledger(world):
     """ADR-13.2: the clear deletes the ledgers only once the Default branch, as the plan's fetch reads it, declares no
     Registry. Here Tessera was installed again, its horizon at the first clear."""
@@ -44,8 +42,6 @@ def test_a_clear_from_a_clone_that_is_behind_deletes_no_declared_ledger(world):
     assert ALLOC in world.remote_refs(remote)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="the plan of a clear prints that a number stays "
-                   "taken, and the clear drops the one mark that holds it, so the next mint grants it")
 def test_a_number_that_a_clear_says_stays_taken_is_not_granted_again(world):
     """ADR-13.2: a clear deletes the clone's marks, and it frees no number. Here its plan prints `PLN-2 pending` and "the
     number stays taken", and the next mint gives PLN-2 to another document. The remote was rewound before the clear, and
