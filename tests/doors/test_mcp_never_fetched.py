@@ -9,6 +9,7 @@ one that has, and Local mode."""
 from __future__ import annotations
 
 import json
+import shlex
 from pathlib import Path
 
 import pytest
@@ -80,20 +81,24 @@ def then_brief(argument: str) -> str:
     return f"{FETCH} && tessr brief {argument}"
 
 
+def then_status(key: str) -> str:
+    return f"{FETCH} && tessr status {key}"
+
+
 OF_AN_ADDRESS = [(tool, {"address": address}, "doc", then_brief(address))
                  for tool in ("cites", "citers") for address in ("DOC-1", "DOC-1.scope", "DOC-9")]
 OF_A_REGISTRY = [
-    ("list", {"registry": "doc"}, "doc", FETCH),
-    ("list", {"registry": "notes"}, "notes", FETCH),
-    ("find", {"registry": "doc"}, "doc", FETCH),
-    ("find", {"registry": "NOTE"}, "notes", FETCH),
-    ("find", {"registry": "doc", "words": "Harbour"}, "doc", FETCH),
-    ("find", {"registry": "notes", "plan": True}, "notes", FETCH),
+    ("list", {"registry": "doc"}, "doc", then_status("doc")),
+    ("list", {"registry": "notes"}, "notes", then_status("notes")),
+    ("find", {"registry": "doc"}, "doc", then_status("doc")),
+    ("find", {"registry": "NOTE"}, "notes", then_status("notes")),
+    ("find", {"registry": "doc", "words": "Harbour"}, "doc", then_status("doc")),
+    ("find", {"registry": "notes", "plan": True}, "notes", then_status("notes")),
 ]
 OF_EVERY_REGISTRY = [
-    ("find", {"words": "Harbour"}, "doc", FETCH),
-    ("find", {"words": "nowhere"}, "doc", FETCH),
-    ("find", {"plan": True}, "doc", FETCH),
+    ("find", {"words": "Harbour"}, "doc", then_status("doc")),
+    ("find", {"words": "nowhere"}, "doc", then_status("doc")),
+    ("find", {"plan": True}, "doc", then_status("doc")),
 ]
 
 
@@ -134,6 +139,11 @@ def test_a_remote_that_holds_no_ledger_yet_gives_the_same_refusals(world):
     assert world.tessr(clone, "system", "fetch").code == 0
     assert refusals(door, asked) == {}
     assert door.close() == 0
+    refused = world.tessr(clone, "find", "doc", "--json")
+    for command in refused.json()["error"]["next"].split(" && "):
+        followed = world.tessr(clone, *shlex.split(command)[1:])
+        assert followed.code == 0, followed.out + followed.err
+    assert "DOC" in followed.out, "the refusal's next: ends on no answer"
 
 
 ON_THE_COMMAND_LINE = [
@@ -158,10 +168,10 @@ def test_find_on_the_command_line_is_refused_and_fetches_nothing(world, argv, ke
     coded = world.tessr(clone, "find", *argv, "--json")
     assert world.git(clone, "for-each-ref", "refs/tessera/fetched") == "", "find fetched"
     assert shown.err.startswith(f"tessr: error[E-CHECK-LEDGER]: refs/tessera/alloc/{key}: "), shown.out + shown.err
-    assert shown.err.rstrip("\n").splitlines()[-1].strip() == f"next: {FETCH}" and shown.out == "", shown.err
+    assert shown.err.rstrip("\n").splitlines()[-1].strip() == f"next: {then_status(key)}" and shown.out == "", shown.err
     error = coded.json()["error"]
     assert (error["code"], error["location"], error["next"]) == (
-        "E-CHECK-LEDGER", f"refs/tessera/alloc/{key}", FETCH), coded.out
+        "E-CHECK-LEDGER", f"refs/tessera/alloc/{key}", then_status(key)), coded.out
     if not reachable:
         assert shown.code == coded.code == world.tessr(clone, "brief", "DOC-1").code
 
@@ -189,6 +199,120 @@ def test_offline_the_reads_that_need_no_ledger_and_the_refusals_of_brief_and_res
     status = world.tessr(clone, "status", "doc")
     assert status.code == 0 and "counter unknown (ledgers not fetched)" in status.out, status.out
     assert f"next: {FETCH} && tessr status doc" in status.out, status.out
+
+
+LOST_ROW = {"Vault": 1, "Keel": 2, "Quill": 3}
+"""The names the Global registry grants, in order; the row of the first then leaves the file."""
+
+
+def names_that_lost_a_row(world) -> Path:
+    remote = published(world, REGISTRIES + NAMES, {**FILES, "docs/lexicon.md": LEXICON})
+    first = world.root / "first"
+    for name, number in LOST_ROW.items():
+        minted = world.tessr(first, "mint", "aaa", name, "--json")
+        assert minted.code == 0 and minted.json()["id"] == f"WORD-{number}", minted.out + minted.err
+    lexicon = first / "docs/lexicon.md"
+    rows = lexicon.read_text("utf-8").splitlines(keepends=True)
+    write_lf(lexicon, "".join(row for row in rows if "Vault" not in row))
+    world.commit_all(first, "names, the first one gone")
+    world.git(first, "push", "-q", "origin", "HEAD:main")
+    assert world.tessr(first, "system", "engine", "stop").code == 0
+    return remote
+
+
+OF_THE_NAMES = {
+    "brief": ("brief", {"address": "Keel"}, "aaa", then_brief("Keel")),
+    "brief-by-number": ("brief", {"address": "WORD-2"}, "aaa", then_brief("WORD-2")),
+    "resolve": ("resolve", {"address": "WORD-2"}, "aaa", f"{FETCH} && tessr resolve WORD-2"),
+    "cites": ("cites", {"address": "Keel"}, "aaa", then_brief("Keel")),
+    "citers": ("citers", {"address": "Keel"}, "aaa", then_brief("Keel")),
+    "citers-by-number": ("citers", {"address": "WORD-2"}, "aaa", then_brief("WORD-2")),
+    "list": ("list", {"registry": "aaa"}, "aaa", then_status("aaa")),
+    "find": ("find", {"registry": "aaa"}, "aaa", then_status("aaa")),
+    "find-by-prefix": ("find", {"registry": "WORD", "words": "Keel"}, "aaa", then_status("aaa")),
+}
+
+
+@pytest.mark.parametrize("read", OF_THE_NAMES)
+def test_offline_no_read_counts_the_number_of_a_name_from_the_rows_that_stand(world, read):
+    # refs: AC-560, ADR-22.2.5
+    clone = never_fetched(world, names_that_lost_a_row(world))
+    cut_off(world, clone)
+    door = Mcp(world, clone)
+    assert refusals(door, [OF_THE_NAMES[read]]) == {}
+    assert door.close() == 0
+
+
+def test_a_brief_of_a_name_in_a_shell_gives_the_number_its_ledger_holds(world):
+    # refs: AC-560, ADR-22.2.5
+    """The remote answers, and `brief` fetches where a Ledger is missing, as it does for `DOC-1`."""
+    remote = names_that_lost_a_row(world)
+    clone = never_fetched(world, remote)
+    named = world.tessr(clone, "brief", "Keel", "--json")
+    assert named.code == 0 and named.json()["node"]["address"] == "WORD-2", named.out + named.err
+    other = world.clone(remote, "other")
+    assert world.tessr(other, "brief", "DOC-1", "--json").json()["node"]["address"] == "DOC-1"
+
+
+def test_the_first_read_of_a_name_answers_its_number_when_the_remote_does(world):
+    # refs: ADR-22.2.5
+    clone = never_fetched(world, names_that_lost_a_row(world))
+    door = Mcp(world, clone)
+    assert door.data("brief", {"address": "Keel"})["node"]["address"] == "WORD-2"
+    assert [item["address"] for item in door.data("find", {"registry": "aaa", "words": "Quill"})["hits"]] == ["WORD-3"]
+    assert door.close() == 0
+
+
+def just_declared(world, files: dict[str, str]) -> Path:
+    """A clone that fetched its Ledgers, where `specs` was then declared and landed with `files`; it has no Ledger."""
+    remote = published(world)
+    clone = never_fetched(world, remote)
+    config = clone / ".tessera/registries.toml"
+    write_lf(config, config.read_text("utf-8") + declared("specs", "SPEC"))
+    for path, text in files.items():
+        (clone / path).parent.mkdir(parents=True, exist_ok=True)
+        write_lf(clone / path, text)
+    world.commit_all(clone, "a registry more")
+    world.git(clone, "push", "-q", "origin", "HEAD:main")
+    assert world.tessr(clone, "system", "fetch").code == 0
+    assert "refs/tessera/alloc/specs" not in world.remote_refs(remote), "the premise: no Ledger yet"
+    return clone
+
+
+DRAFT = "docs/specs/draft.md"
+UNDECIDED = [
+    ("brief", {"address": "SPEC-1"}), ("resolve", {"address": "SPEC-1"}), ("cites", {"address": "SPEC-1"}),
+    ("citers", {"address": "SPEC-1"}), ("list", {"registry": "specs"}), ("find", {"registry": "specs"}),
+    ("find", {"registry": "specs", "plan": True}), ("find", {"words": "Quay"}), ("find", {"plan": True}),
+]
+
+
+def test_a_registry_just_declared_over_an_unnumbered_file_is_refused_as_check_refuses_it(world):
+    # refs: AC-560, ADR-22.2.5, ADR-8.2
+    clone = just_declared(world, {DRAFT: "# A draft\n\nA text.\n"})
+    door = Mcp(world, clone)
+    [error] = door.data("check", {})["errors"]
+    assert (error["code"], error["location"]) == ("E-CHECK-LEDGER", "refs/tessera/alloc/specs"), error
+    assert DRAFT in error["next"], error
+    assert refusals(door, [(*asked, "specs", error["next"]) for asked in UNDECIDED]) == {}
+    shell = world.tessr(clone, "find", "specs", "--json").json()
+    assert shell.get("error", {}).get("next") == error["next"], shell
+    assert door.close() == 0
+
+
+def test_beside_a_registry_just_declared_the_others_answer_and_so_does_it_once_its_folder_is_decided(world):
+    # refs: AC-560, ADR-22.2.5
+    clone = just_declared(world, {DRAFT: "# A draft\n\nA text.\n"})
+    door = Mcp(world, clone)
+    assert [hit["address"] for hit in door.data("find", {"registry": "doc", "words": "Quay"})["hits"]] == ["DOC-2"]
+    assert [item["address"] for item in door.data("list", {"registry": "doc"})["entries"]] == ["DOC-1", "DOC-2"]
+    (clone / DRAFT).unlink()
+    assert door.data("list", {"registry": "specs"})["entries"] == []
+    assert door.data("find", {"registry": "specs"})["hits"] == []
+    assert [hit["address"] for hit in door.data("find", {"words": "Quay"})["hits"]] == ["DOC-2"]
+    write_lf(clone / "docs/specs/SPEC-1.md", "# SPEC-1 — Berth\n\nA text.\n")
+    assert [item["address"] for item in door.data("list", {"registry": "specs"})["entries"]] == ["SPEC-1"]
+    assert door.close() == 0
 
 
 def answers(door: Mcp) -> dict[str, list[str]]:

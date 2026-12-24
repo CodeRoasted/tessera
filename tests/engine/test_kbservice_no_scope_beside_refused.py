@@ -209,6 +209,31 @@ def test_a_file_with_no_scope_beside_one_that_is_served_is_still_refused(fx):
     assert [answer.value for answer in fx.ask(folder) if answer.refused] == []
 
 
+TWO = {FIRST: "E-KB-MERGE", GOOD: "E-KB-MERGE"}
+
+
+@pytest.mark.parametrize("refused", [{}, {LAST: UNSIGNED}, {LAST: TRUNCATED}], ids=["alone", UNSIGNED, TRUNCATED])
+def test_two_files_with_no_scope_are_both_left_out(fx, request, refused):
+    # refs: AC-574, ADR-38.2.2
+    folder = fx.folder("two " + request.node.callspec.id, {
+        FIRST: (fx.bare, None), GOOD: (fx.bare, None), **{name: (fx.scoped, fault) for name, fault in refused.items()}})
+    named = {**TWO, **{name: CODES[fault] for name, fault in refused.items()}}
+    status = fx.status(folder)
+    assert (status["parts"], status["refused"]) == (
+        [], [{"file": file, "code": code} for file, code in sorted(named.items())]), status
+    for (tool, _), answer in zip(CALLS, fx.ask(folder), strict=True):
+        assert answer.refused and answer.value.startswith("tessr: error[E-KB-EMPTY]: "), (tool, answer.value)
+        assert all(f"{file} ({code})" in answer.value for file, code in named.items()), (tool, answer.value)
+
+
+def test_two_files_with_no_scope_beside_one_that_has_one_leave_it_served_alone(fx):
+    # refs: AC-574, ADR-38.2.2
+    status = fx.status(fx.folder("two-and-scoped", {FIRST: (fx.bare, None), GOOD: (fx.bare, None),
+                                                    LAST: (fx.scoped, None)}))
+    assert [(part["file"], part["scope"]) for part in status["parts"]] == [(LAST, "view")], status
+    assert status["refused"] == [{"file": file, "code": code} for file, code in TWO.items()], status
+
+
 def test_a_folder_with_no_file_left_serves_none_and_names_each(fx):
     # refs: ADR-38.2.2
     folder = fx.folder("none-left", {FIRST: (fx.bare, TRUNCATED), LAST: (fx.bare, UNSIGNED)})
