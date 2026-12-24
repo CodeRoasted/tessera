@@ -24,8 +24,6 @@ FOLDER = ".tessera/"
 """The folder whose files are Tessera's own, whatever their names."""
 NAMED = (f"{FOLDER}registries.toml", f"{FOLDER}ignore.toml", f"{FOLDER}moves", f"{FOLDER}.gitattributes", f"{FOLDER}kb/trust.toml")
 """The files of that folder that Tessera reads by name."""
-MAX_LINKS = 40
-"""How many links `through` follows, as Linux does, so that links in a ring end it."""
 
 
 class LeadsOut(TesseraError):
@@ -261,18 +259,15 @@ def remove(worktree: Path, path: str) -> None:
 
 
 def through(worktree: Path, path: str) -> list[str]:
-    """The paths of the working tree that `path` goes through, link after link, down to where it ends; none where no link is on
-    it."""
+    """`path` and the one path of the working tree that its own link names, by that link's text; none where no link stands
+    there, or where the text goes through another link."""
     root = os.path.realpath(worktree)
     at = os.path.join(root, *path.split("/"))
-    passed: list[str] = []
-    if os.path.realpath(at) == at and not os.path.islink(at):
-        return passed
-    for _ in range(MAX_LINKS):
-        at = os.path.join(os.path.realpath(os.path.dirname(at)), os.path.basename(at))
-        if at.startswith(root + os.sep):
-            passed.append(Path(at).relative_to(root).as_posix())
-        if not os.path.islink(at):
-            break
-        at = os.path.join(os.path.dirname(at), os.readlink(at))
-    return passed
+    try:
+        named = os.path.join(os.path.dirname(at), os.readlink(at))
+    except OSError:  # no link
+        return []
+    end = os.path.normpath(named)
+    if not end.startswith(root + os.sep) or os.path.realpath(os.path.dirname(named)) != os.path.dirname(end):
+        return []
+    return [path, Path(end).relative_to(root).as_posix()]

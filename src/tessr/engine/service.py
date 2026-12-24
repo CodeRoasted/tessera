@@ -12162,7 +12162,7 @@ class Service:
 
     def _agents_answers(self, asked: list[Any], edit: list[str], leave: list[str]) -> None:
         """Refuse `E-CLI-USAGE` an answer of `setup agents` for a file that needs none, so that an answer never reads
-        as consent to something else, and a file answered twice (ADR-26.2.24.4). An answer for a link to another file
+        as consent to something else, and a file answered twice (ADR-26.2.24.4). An answer for the link to the other file
         that the command manages is taken and changes nothing: the link is left alone."""
         from ..registries import agents
 
