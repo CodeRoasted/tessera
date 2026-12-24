@@ -15,7 +15,7 @@ Status: running
 | 1b. The race of a clear or a purge with a landing | contract accepted but for two edits; no tests, no code. **Lands only after the ledger contract:** putting a Ledger back beside its floor gives a number twice on today's code | `epic/numbers--race` | |
 | 2. Three repairs of what falsifies | **closed, outside this epic**: two landed (#394); for the foreign sections the owner's judge chose `claudia/foreign-moves`, now a pull request. Ours (`epic/numbers--three-repairs`) is dropped, nothing of it lands | | |
 | 3. A granted draft survives a full disk | **accepted by its judge** at `173df364` (`judges/piece-3.md`). Whole suite before its last repair: 10163 passed, 3 failed: one repaired since, two that wait for the ledger contract's tests. Rests on `kleio/whole-writes` `e05ceffe`; its whole suite must run on the join with the ledger contract | `epic/numbers--full-disk-joined` | its tip |
-| 4. A sync finds every sentence it must fix (findings 2, 19, 20) | **ready**, see `## Ready` | `epic/numbers--ready-4` | `69f9d2fe` |
+| 4. A sync finds every sentence it must fix (findings 2, 19, 20) | **pull request** (a draft); nothing more is pushed there | `epic/numbers--ready-4` | `69f9d2fe` |
 | 5. The ledger contract, first piece of the release | **pull request** (a draft until 1a has landed); nothing more is pushed there. The Founder reads the rulings and `AGENTS.md` in the morning | `epic/numbers--ready-5` | `977a3b90` |
 | 6. The rest of the audits, and group A of the questions | **pull request** (a draft until 1a has landed); nothing more is pushed there. 6b, the stale reset, stays handed off: first in the morning, for the release | `epic/numbers--ready-6` | `921ad707` |
 | 6c. A ref that holds another registry's Ledger | **handed off**: judged, refused (a fresh clone's reset gives WORD-1 twice); its new contract was reviewed and five changes are asked. All is in `HANDOFF.md` on its branch. **Beware:** piece 6 took this code out by one revert, `55005b7b`; after merging piece 6 there, revert that commit, or the code goes in silence | `epic/numbers--wrong-ref` | `6e484d2e` |
@@ -217,6 +217,8 @@ With the check epic's pull request `epic/check--ready-audits` (`849941db`), trie
 
 **The join with full disk (`aa6bf284`) is refused by the judge of full disk** for one promise that pieces 3 and 5 break together (`judges/piece-3.md`, third part): a draft never committed, granted by a run that a full disk stopped, then retitled, becomes a second document under a second number, exit 0. No text is lost. Red test `df53d873`; a builder repairs it on `epic/numbers--join-disk-fix`, with a refusal that names no number. Everything else of the piece held in the join. Piece 5 and the join of 5 and 6 are not concerned.
 
+**The second join, asked for by the owner's side:** `epic/numbers--join-sync` takes `claudia/dev7-train` in (`cf6eb3e6` at 01:58 UTC: 1a, whole-writes and six pieces of the other epics). Conflicts in ten files (criteria, `check.py`, `horizon.py`, `scopes.py`, `cli.py`, `service.py`, `gitio.py`, `reset.py`, `allocator.py`, `ledger.py`). A worker makes it on `epic/numbers--train`, and looks for breaks that git does not show, as `_write_file_row` was. The full join with full disk then goes on top.
+
 ## Merging piece 3 with the ledger contract
 
 By its builder, who read their code and did not try it. Conflicts in `citations/scopes.py` (the helper's, not looked at), `engine/service.py`, `registries/allocator.py`, `registries/drafts.py`, the criteria, ADR-2 and UGD-20.
@@ -286,8 +288,7 @@ Trial merge at `6af0e69e` with `44e941ef`; seven files conflict. In `recovery/re
 
 ## Questions for the owner
 
-0. **Piece 5 should not land without `epic/numbers--join-5-6`** (2026-12-24, 01:45 UTC). Three defects were found after its pull request was opened, all where a git replace ref hides a part of the history; one gives a number twice when the Ledger was also rewound. Details under "Joins, in landing order". The branch `--ready-5` is locked, so the repairs are in the join, which holds piece 6 too.
-   - **Recommendation:** when 1a has landed, replace the two pull requests by one from the join, once it is under `## Ready`; or land 5 and then the join at once.
+0. Answered 2026-12-24, 01:57 UTC (`owner/answers`): pieces 5, 6 and 4 land together, as the second join, from `epic/numbers--join-sync`, after the first batch `claudia/dev7-train`. That join also holds the repairs of the replace refs, which `--ready-5` lacks.
 
 1. **RUL-153, item 5, must change with the ledger contract.** A number can now be released by the act that gave it by mistake, not by a reset alone, and a draft must then not take it back.
    - Old: "or, for a file drafted for adoption, its path or row."
