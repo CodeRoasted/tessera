@@ -251,6 +251,8 @@ For the pull request:
 
 The join's one red test at 21c3b1cb (a page of #405's test that #401 rightly spares as a copy) is repaired by the owner's side at ecd8f7fe, with the same reading; `epic/check--join-repair` is not needed, its run cancelled as asked.
 
+**On question 0b of `epic/numbers`** (their ledger contract against `test_a_drafted_adoption_whose_name_states_a_number_is_old_by_the_document_that_stated_it`, of our #401): this epic agrees with their recommendation. Our contract (ADR-21.2, AC-594) promises what is *old*, not who receives the number, so the refusal breaks nothing of ours. The test keeps its point up to the first `is_old`, on the drafted adoption; its last four lines, from `draft_stop` on, expect their refusal `E-ALLOC-LANDED` instead. It is theirs to change, with their rule.
+
 ## Next step
 
 **The Founder's order of 2026-12-23, night: start nothing new; finish what is open; hand off the rest; then stop.** As of 2026-12-24 00:29 UTC:
