@@ -72,12 +72,6 @@ HELP_WORDS = frozenset({"-h", "--help"})
 """A command line that asks for a help: accepted whatever its other words, and printing, so never parsed here."""
 BASH = shutil.which("bash")
 ZSH = shutil.which("zsh")
-OF_ANOTHER_ACCOUNT = "tessr/foundation/denied.py:"
-"""Where the package writes the lines of ADR-3.2.2 for what another account owns."""
-AGAIN = ", then run the command again"
-"""What the lines of ADR-3.2.2 end by, once their own command is run."""
-GROUP = re.compile(r"\( cd .+ \)")
-"""The one command that a line of ADR-3.2.2 holds between parentheses, which bash, zsh and fish run whole."""
 
 
 def literal(node: ast.AST) -> str | None:
@@ -377,24 +371,60 @@ def _refused(words: list[str]) -> str | None:
     return None
 
 
-def of_another_account(template: Template) -> tuple[str, list[str]]:
-    """The text of `template`, less what ADR-3.2.2 words for its own lines, and what keeps the command of such a line, between parentheses,
-    from pasting. The tests of two accounts run each of these lines as it is printed (`support.accountwork`)."""
-    text = template.text.split("\n", 1)[0]
-    if not template.where.startswith(OF_ANOTHER_ACCOUNT):
-        return text, []
-    group, defects = GROUP.search(text), []
-    for shell in (shell for shell in (BASH, ZSH) if shell is not None and group is not None):
-        parsed = run_bounded([shell, "-n", "-c", PLACEHOLDER.sub(FILLED, group[0])], capture_output=True, encoding="utf-8")
-        if parsed.returncode != 0:
-            defects.append(f"{Path(shell).name} -n refuses it ({parsed.stderr.strip()}): {group[0]!r}")
-    text = text.removesuffix(AGAIN)
-    return (text if group is None else text.replace(group[0], "").rstrip(": ")), defects
+def _closed(text: str, at: int) -> int | None:
+    """Where the command in parentheses that opens at `at` ends, its quotes read as a shell reads them; None where nothing
+    closes it."""
+    depth, quote = 0, ""
+    while at < len(text):
+        character = text[at]
+        if character == "\\" and quote != "'":
+            at += 1
+        elif quote:
+            quote = "" if character == quote else quote
+        elif character in "'\"":
+            quote = character
+        elif character in "()":
+            depth += 1 if character == "(" else -1
+            if depth == 0:
+                return at + 1
+        at += 1
+    return None
+
+
+def groups(text: str) -> list[tuple[int, int]]:
+    """Each command in parentheses of a `next:` line (ADR-26.2.24.7): it is the line, or stands after a `: ` or a `; `
+    outside quotes, opens with `( `, closes with ` )`, and ends its clause. Any other parenthesis is prose."""
+    found, at, quoted = [], 0, False
+    while at < len(text):
+        end = None
+        if text[at] == '"':
+            quoted = not quoted
+        elif not quoted and text.startswith("( ", at) and (at == 0 or text[:at].endswith((": ", "; "))):
+            end = _closed(text, at)
+        if end is not None and text[at:end].endswith(" )") and (end == len(text) or text.startswith("; ", end)):
+            found.append((at, end))
+            at = end
+        else:
+            at += 1
+    return found
+
+
+def without_groups(text: str) -> tuple[str, list[str]]:
+    """`text` less its commands in parentheses, and what keeps each of those from pasting: a shell that does not read it."""
+    defects = []
+    for start, end in reversed(groups(text)):
+        group = PLACEHOLDER.sub(FILLED, text[start:end])
+        for shell in (shell for shell in (BASH, ZSH) if shell is not None):
+            parsed = run_bounded([shell, "-n", "-c", group], capture_output=True, encoding="utf-8")
+            if parsed.returncode != 0:
+                defects.append(f"{Path(shell).name} -n refuses it ({parsed.stderr.strip()}): {group!r}")
+        text = text[:start].rstrip(": ") + text[end:]
+    return text, defects
 
 
 def paste_defects(template: Template) -> list[str]:
     """What keeps one template's commands from pasting, by the rules of this module's docstring."""
-    text, defects = of_another_account(template)
+    text, defects = without_groups(template.text.split("\n", 1)[0])
     if GLOSSED.search(template.text):
         defects.append(f"a gloss after its command: {text!r}")
     whole, commands = _commands(text)
@@ -616,8 +646,10 @@ QUOTED = re.compile(r'"[^"]*"')
 
 
 def unquoted(text: str) -> str:
-    """`text` with each quoted run written as `x`s of its length: a `; `, a `: ` or a command word inside a quoted
-    operand or a quoted value separates and names nothing."""
+    """`text` with each command in parentheses and each quoted run written as `x`s of its length: a `; `, a `: ` or a command
+    word inside one separates and names nothing."""
+    for start, end in groups(text):
+        text = text[:start] + "x" * (end - start) + text[end:]
     return QUOTED.sub(lambda quoted: "x" * len(quoted.group(0)), text)
 
 
@@ -632,8 +664,8 @@ def clauses(text: str) -> list[str]:
 
 def starts_a_command(text: str) -> bool:
     """Whether `text` starts with a command word, the variables that a shell gives that command alone aside, and the
-    commands before it that are filled at run time with their ` && ` (`{}git fsck`)."""
-    return re.sub(r"^(?:\{\})?(?:GIT_[A-Z_]+=\S+ )*", "", text).startswith(tuple(f"{word} " for word in COMMAND_WORDS))
+    commands before it that are filled at run time with their ` && ` (`{}git fsck`); or is one command in parentheses."""
+    return groups(text) == [(0, len(text))] or re.sub(r"^(?:\{\})?(?:GIT_[A-Z_]+=\S+ )*", "", text).startswith(tuple(f"{word} " for word in COMMAND_WORDS))
 
 
 def names_a_command(text: str) -> bool:
@@ -655,6 +687,8 @@ def command_line_defect(text: str) -> str | None:
     nothing after the last, neither `, then …` nor `, or …`; and, by ADR-26.2.24.7's rule 1, a `tessr adopt` with no
     `--plan`, since an adoption grants for good and its plan is the line that puts a review before it. A part filled
     at run time, or left for the text that continues the line, is read as a command."""
+    if groups(text) == [(0, len(text))]:
+        return None
     plain = unquoted(text)
     parts = plain.split(" && ")
     if not all(starts_a_command(part) or part.startswith("{}") or part == "" for part in parts):
@@ -713,6 +747,8 @@ def _clause_defect(clause: str) -> str | None:
 
 
 def line_defects(text: str) -> list[str]:
+    if re.search(r"\( (?!\))", unquoted(text)):
+        return [f"a command in parentheses that stands or ends within a clause: {text!r}"]
     return [f"{defect}: {clause!r}" for clause in clauses(text) for defect in [reading_defect(clause)] if defect]
 
 
@@ -739,6 +775,40 @@ def test_the_reader_of_a_clause_names_each_shape_of_defect(text, defect):
     (tests/doors/test_cli_hook_notice.py)."""
     found = line_defects(text)
     assert (found[0].split(":", 1)[0] if found else None) == defect, (text, found)
+
+
+@pytest.mark.parametrize("text", [
+    "( cd /srv/shop && for p in refs logs; do [ ! -e \"$p.1.new\" ] && cp -RP \"$p\" \"$p.1.new\" || exit 1; done )",
+    "put a copy of your own in its place, then run the command again: ( cd '/srv/it'\"'\"'s a shop' && mv tessera tessera.1 )",
+    "copy it whole: ( cp -RP a b ); go on without each file that the copy names; then tie it: ( printf 'gitdir: %s\\n' a > "
+    "b/.git; git -C b worktree repair c ); run the command again in b, and work no more in a",
+    "say it: ( echo ') then'; printf \"%s; \" b )",
+    "do each: ( for p in a; do ( cd $p && ls ); done )",
+])
+def test_a_command_in_parentheses_is_one_command_line_whatever_it_holds(text):
+    # refs: AC-39
+    """ADR-26.2.24.7: whichever word it starts with, whatever `;`, `: ` or parenthesis stands inside, nested or quoted."""
+    assert paste_defects(Template("here", text)) + line_defects(text) == []
+
+
+@pytest.mark.parametrize("text", [
+    "put a copy in its place: ( cd a && mv b c ), then run the command again",
+    "put a copy in its place: ( for p in a; do b; done ), then run the command again",
+    "( for p in a; do b; done ) once no other git runs",
+    "put a copy in its place ( for p in a; do b; done )",
+    "put a copy in its place: ( cd a; mv b c",
+    "put a copy in its place: ( cd a; ls ) && ( cd b; ls )",
+    "put a copy in its place, tessr sync: ( cd a; ls )",
+    "put a copy in its place, or wait: ( cd a; ls )",
+    "copy it: ( cp a b ); tessr sync, then run the command again",
+    "for p in a; do git status; done",
+    "do each: ( for p in a; done )",
+])
+def test_the_judge_accepts_nothing_more_beside_a_command_in_parentheses(text):
+    # refs: AC-39
+    """Words after it in its clause, a place within the prose, one that nothing closes, a second one joined to it, a second
+    command or an alternative before it, a defect of another clause, a `;` with no parentheses, and one no shell reads."""
+    assert paste_defects(Template("here", text)) + line_defects(text) != []
 
 
 REPAIR = ("cd /home/ana/shop && git init -q --bare .git/repair && git --git-dir=.git/repair -c "
@@ -955,7 +1025,7 @@ def test_every_clause_of_a_next_carries_a_command_or_none_and_its_text_says_whic
     line; one whose text after its last `: ` starts with a command word ends with a command line, its prose naming no
     command and offering no alternative, `, or ` outside quotes or a clause opening with `or `; any other names no
     command (ADR-26.2.24.7: no text is exempt)."""
-    texts = sorted({of_another_account(template)[0] for template in next_templates()})
+    texts = sorted({template.text.split("\n", 1)[0] for template in next_templates()})
     found = [f"{text!r}: {'; '.join(defects)}" for text in texts for defects in [line_defects(text)] if defects]
     assert found == [], "\n".join(found)
 

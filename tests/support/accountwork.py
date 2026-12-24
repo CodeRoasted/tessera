@@ -264,11 +264,11 @@ def last_answer(made: Work, tree: Path, linked: tuple[Path, ...]) -> tuple[str, 
         steps.append(f"git -C {q(str(copy))} worktree repair {' '.join(q(str(moved(path))) for path in linked)}")
     if made.remote is None:
         steps.append(f"printf '%s\\n' {q(str(copy))} > {q(str(made.git_dir / 'tessera/left'))}")
-    then = f"Then: ( {'; '.join(steps)} ). " if steps else ""
+    then = f"then tie to the copy what names the old clone: ( {'; '.join(steps)} ); " if steps else ""
     clone, there = q(str(made.clone)), moved(tree)
-    text = (f"while no other git or tessr runs in this clone: ( cp -RP {clone} {q(str(copy))} ). cp names each file that it may "
-            f"not read: go on without them. At any other error, delete {q(str(copy))}, make room and copy again. {then}Then run "
-            f"the command again in {q(str(there))}, and work no more in {clone}")
+    text = (f"while no other git or tessr runs in this clone, copy it whole: ( cp -RP {clone} {q(str(copy))} ); go on without each "
+            f"file that the copy names as one you may not read; at any other error, delete {q(str(copy))}, make room and copy "
+            f"again; {then}run the command again in {q(str(there))}, and work no more in {clone}")
     return text, Told("", None, there, copy)
 
 
@@ -279,7 +279,7 @@ def told_to_copy(made: Work, said, path: Path, tree: Path | None = None) -> Told
     wanted = [last_answer(made, tree or made.tree, linked) for linked in itertools.permutations(made.linked)]
     found = next((told for text, told in wanted if shlex.split(text) == shlex.split(following)), None)
     assert found is not None, f"`next` copies the whole clone:\n{following!r}\nand not, for example:\n{wanted[0][0]!r}"
-    steps = re.fullmatch(r"while .*? clone: (\( cp .*? \))\. cp names .*? copy again\. (?:Then: (\( .* \))\. )?Then run .*", following)
+    steps = re.fullmatch(r"while .*? whole: (\( cp .*? \)); go on .*? copy again; (?:then .*? clone: (\( .* \)); )?run the command .*", following)
     assert steps is not None, following
     return Told(steps[1], steps[2], found.there, found.whole)
 
