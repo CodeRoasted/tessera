@@ -167,7 +167,7 @@ def repaired(world: World, repo: Path, line: str, lent: str | None = None, branc
             one = command.replace("<id>", oid)
             done = run_bounded([shell, "-c", one], cwd=where or repo, env={**world.env, **(env or {})}, capture_output=True)
             words = done.stdout.decode("utf-8", "replace") + done.stderr.decode("utf-8", "replace")
-            if one.endswith("git fsck"):  # it exits with the kinds of damage it found
+            if re.search(r"\bgit (--git-dir=.+ )?fsck$", one):  # it exits with the kinds of damage it found
                 missing = re.findall(rf"^missing \w+ ({ID})$", words, re.MULTILINE)
             elif "<id>" not in command:  # a file that git calls missing where it cannot read it, the answers judge
                 assert done.returncode == 0, f"{one}: {words[-300:]}"
