@@ -89,7 +89,7 @@ See: [returning a retired Entry or name](../../../../docs/user-guide/009-moving-
 
 ## 10. A command refuses with `E-ALLOC-REGRESSION`
 
-The Ledger on your remote is behind what your clone has seen: someone deleted or rewound it. Your clone still holds it. Do what the `next:` line says: either the push it prints, which puts the Ledger back, or the plan of a reset, when the remote now holds another history or a commit that is no Ledger commit. The reset builds above that commit, so nothing is forced.
+The Ledger on your remote was deleted, replaced or rewound. Do what the `next:` line says. In a fork or a copy, run the command for that case. If it was deleted, `tessr setup converge --plan` says what each clone saw, and its owner puts it back from the one that saw the latest number. If that clone is gone, read the guide below. If you may not push, ask the repository's owner, or take a fresh clone.
 
 See: [when the Ledger on the remote moves backwards](../../../../docs/user-guide/017-the-ledger.md#5-when-the-ledger-on-the-remote-moves-backwards), [recovering a Ledger that lost its history](../../../../docs/user-guide/018-recovery-and-leaving.md#2-reset-an-adoption-gone-wrong-or-a-ledger-with-two-histories), [seeing what a reset would do](../examples/EX-026-tessr-ledger-reset.md#2-see-what-a-reset-would-do-and-its-digest-writing-nothing).
 
@@ -117,10 +117,10 @@ See: [when to reset](../../../../docs/user-guide/018-recovery-and-leaving.md#2-r
 
 ## 14. I purged the wrong Registry
 
-Declare the Registry again and land it, then run the command of the line that begins `if this purge was a mistake`, in the clone that ran it or any clone that still holds the deleted head. Its plan lists every row and ends on the plain push that puts the Ledger back. Without such a clone, the rows are gone.
+Declare the Registry again and land it, then run the command of the line that begins `if this purge was a mistake`, in the clone that ran it or any clone that still holds the deleted head. Its plan lists every row and ends on what puts the Ledger back. Without such a clone, the rows are gone.
 
 ```sh
-tessr ledger reset <registry> --plan --include <deleted head>
+tessr ledger reset <registry> --plan --include <deleted head> --floor <recorded counter>
 ```
 
 See: [a purge made by mistake: putting the Ledger back](../../../../docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare), [deleting the history of a Registry no longer declared](../../../../docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare), [backing up the ledgers, and putting one back](../../../../docs/user-guide/017-the-ledger.md#5-when-the-ledger-on-the-remote-moves-backwards).
@@ -169,7 +169,7 @@ See: [plan before you change many files](../../../../docs/user-guide/001-start-h
 
 ## 20. A command was interrupted halfway
 
-Nothing is left half-given. A number whose file was never written reads as pending: write the file and relink it, or retire the number. A sync that stopped keeps the numbers it took for your drafts: run it again. A reset or a clear that stopped says what landed, and what to run next.
+Nothing is left half-given. A number whose file was never written reads as pending: write the file at its own path, or retire the number. A sync that stopped keeps the numbers it took for your drafts: run it again. A reset or a clear that stopped says what landed, and what to run next.
 
 See: [two clones minting at once, and gaps](../../../../docs/user-guide/010-working-in-a-team.md#2-numbers-do-not-live-on-branches), [drafting with provisional ids](../../../../docs/user-guide/003-drafts-and-agents.md), [resetting, and publishing the reset](../../../../docs/user-guide-depth/018-reset.md).
 
@@ -247,10 +247,20 @@ See: [returning a retired Entry or name](../../../../docs/user-guide/009-moving-
 
 ## 30. A command that writes refuses with `E-ALLOC-MARK`
 
-Your clone's record of the ledger heads it saw, its file of high-water marks, no longer reads. Rebuild it from the ledgers your clone holds: it says what protection is lost, then fetches. Never delete the file: the next fetch would accept a rewound Ledger with no word.
+When the message names a number just given, that number is yours: fix the cause it names, then run `tessr system fetch`. Otherwise, your clone's record of the ledger heads it saw, its file of high-water marks, no longer reads. Rebuild it from the ledgers your clone holds: it says what protection is lost, then fetches. Never delete the file: the next fetch would accept a rewound Ledger with no word.
 
 ```sh
 tessr system fetch --rebuild-marks
 ```
 
 See: [when this clone's High-water file does not read](../../../../docs/user-guide/017-the-ledger.md#6-when-your-clone-seems-confused), [when the Ledger on the remote moves backwards](../../../../docs/user-guide/017-the-ledger.md#5-when-the-ledger-on-the-remote-moves-backwards).
+
+## 31. A purge or a clear deleted the Ledger of a Registry we still declare
+
+The configuration landed while git pushed the deletion. The command printed one line for each Ledger it deleted, ending on the reset below: run it in a clone that holds the old Ledger, such as the one that ran the command. Then run the push its plan ends on, or read what the plan releases and apply it. With the terminal closed, your remote keeps both values. Take the counter from there, never from the old Ledger.
+
+```sh
+tessr ledger reset <registry> --plan --include <old head> --floor <recorded counter>
+```
+
+See: [what a purge or a clear asks first](../../../../docs/user-guide/018-recovery-and-leaving.md#1-what-every-red-button-asks), [seeing what a reset would do](../examples/EX-026-tessr-ledger-reset.md#2-see-what-a-reset-would-do-and-its-digest-writing-nothing), [when the Ledger on the remote moves backwards](../../../../docs/user-guide/017-the-ledger.md#5-when-the-ledger-on-the-remote-moves-backwards).

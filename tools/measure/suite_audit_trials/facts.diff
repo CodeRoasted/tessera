@@ -1,0 +1,38 @@
+diff --git a/tests/registries/test_index_history.py b/tests/registries/test_index_history.py
+index 8b0cc5d8..376fbcbb 100644
+--- a/tests/registries/test_index_history.py
++++ b/tests/registries/test_index_history.py
+@@ -152,24 +152,29 @@ def test_every_versions_row_facts_read_through_their_record_equal_their_direct_r
+         for registry in file_registries(git):
+             blobs = versions(git, registry.path)
+             read = git.read_objects(blobs)
+-            seen: set[tuple[bytes, str]] = set()
++            seen: dict[tuple[bytes, str], dict] = {}  # each row's direct reading, a function of its bytes and its key
+             for blob in blobs:
+                 data = read[blob][1]
+                 for row in table_of(data, registry).rows:
+                     piece = data[row.start:row.end]
+                     computed.clear()
+                     found = CitationJudge._computed_facts(judge, piece, row.key, registry)
+-                    expected = facts_value(direct_facts(git, piece, row.key, registry))
++                    again = (piece, row.key) in seen
++                    if not again:
++                        seen[piece, row.key] = facts_value(direct_facts(git, piece, row.key, registry))
++                    expected = seen[piece, row.key]
+                     assert found == expected, (
+                         f"{registry.path} at blob {blob}, row {row.key}: the facts read through the row-facts record "
+                         f"differ from the row's direct reading:\n{found}\n!=\n{expected}")
+-                    again = (piece, row.key) in seen
+                     assert computed == ([] if again else [row.key]), (
+                         f"{registry.path} at blob {blob}, row {row.key}: read {len(computed)} time(s), where a row an "
+                         f"earlier version held is read from its record and any other row once")
+-                    seen.add((piece, row.key))
+                     checked += 1
+                     held += again
++            for row in table_of(data, registry).rows:  # the newest version's rows, each read directly once more
++                piece = data[row.start:row.end]
++                assert facts_value(direct_facts(git, piece, row.key, registry)) == seen[piece, row.key], (
++                    f"{registry.path} at blob {blob}, row {row.key}: a second direct reading differs from the first")
+         return checked, held
+ 
+     checked, held = gitio.serve(compare)

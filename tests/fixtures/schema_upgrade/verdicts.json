@@ -1,0 +1,54 @@
+{
+ "remote": [
+  [
+   "E-CITE-IDENTITY",
+   "README.md:3:25"
+  ],
+  [
+   "E-CITE-IDENTITY",
+   "README.md:7:10"
+  ],
+  [
+   "E-CITE-SECTION",
+   "README.md:8:23"
+  ],
+  [
+   "E-CITE-STALE",
+   "README.md:5:26"
+  ],
+  [
+   "E-CITE-STALE",
+   "README.md:6:32"
+  ],
+  [
+   "E-CITE-UNKNOWN",
+   "README.md:9:16"
+  ]
+ ],
+ "local": [
+  [
+   "E-CITE-IDENTITY",
+   "README.md:3:25"
+  ],
+  [
+   "E-CITE-IDENTITY",
+   "README.md:7:10"
+  ],
+  [
+   "E-CITE-SECTION",
+   "README.md:8:23"
+  ],
+  [
+   "E-CITE-STALE",
+   "README.md:5:26"
+  ],
+  [
+   "E-CITE-STALE",
+   "README.md:6:32"
+  ],
+  [
+   "E-CITE-UNKNOWN",
+   "README.md:9:16"
+  ]
+ ]
+}

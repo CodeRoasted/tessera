@@ -1,6 +1,6 @@
 """AC-392 (ADR-8.2): an entry of the judged tree's own `citations.debt` naming a file that holds no finding counted as
-debt is `E-DEBT-STALE`, located at the entry's string, judged on the full check and under `--changed` when the change set
-holds the configuration or the file; an entry removed is read from the tree as a tightening; a debt file moved whole,
+debt is `E-DEBT-STALE`, located at the entry's string, judged on the full check and under `--changed` alike, where the change
+makes it stale; an entry removed is read from the tree as a tightening; a debt file moved whole,
 its entry rewritten in the same commit, keeps its debt; the code is never ignorable; `registry move` rewrites the
 entry."""
 
@@ -138,18 +138,35 @@ def test_ac392_an_entry_history_matches_is_stale(world, tmp_path):
                                      "a file citations.history matches", FIXED_NEXT)], payload["errors"]
 
 
-def test_ac392_an_entry_made_stale_elsewhere_is_judged_by_the_full_check_alone(world, tmp_path):
+def test_ac392_an_entry_made_stale_by_the_file_its_link_missed_is_refused_by_the_hook(world, tmp_path):
     clone = stale_clone(world, tmp_path, "elsewhere")
     write_lf(clone / "target.md", "The target.\n")
     world.git(clone, "add", "target.md")
-    changed = world.tessr(clone, "check", "--tree", "staged", "--changed", "--json").json()
-    assert stale_items(changed) == [], changed["errors"]
     full = world.tessr(clone, "check", "--tree", "staged", "--json").json()
     assert stale_items(full) == [(B_AT, STALE.format(path="b.md").split(";")[0], "a file with no such finding",
                                   FIXED_NEXT)], full["errors"]
-    passed = commit(world, clone, tmp_path, "target.md added")
+    changed = world.tessr(clone, "check", "--tree", "staged", "--changed", "--json").json()
+    assert changed["errors"] == full["errors"], changed["errors"]
+    refused = commit(world, clone, tmp_path, "target.md added")
+    printed = refused.stdout + refused.stderr
+    assert refused.returncode == 1 and f"tessr: error[E-DEBT-STALE]: {B_AT}: " in printed, printed
+    relisted(clone, 'debt = ["a.md"]\n')
+    world.git(clone, "add", CONFIG)
+    passed = commit(world, clone, tmp_path, "target.md added, the entry removed")
     assert passed.returncode == 0, passed.stdout + passed.stderr
-    assert stale_items(world.tessr(clone, "check", "--tree", "HEAD", "--json").json()) != []
+
+
+@pytest.mark.parametrize("edited,text", [("target.md", "The target, edited.\n"), ("b.md", B_LINE + "One more line.\n")])
+def test_ac392_an_entry_stale_at_head_stops_no_commit_to_either_file(world, tmp_path, edited, text):
+    clone = stale_clone(world, tmp_path, "before")
+    write_lf(clone / "target.md", "The target.\n")
+    world.git(clone, "add", "target.md")
+    world.git(clone, "commit", "-q", "--no-verify", "-m", "target.md added past the hook")
+    assert stale_items(world.tessr(clone, "check", "--tree", "HEAD", "--json").json()) != [], "stale at HEAD"
+    write_lf(clone / edited, text)
+    world.git(clone, "add", edited)
+    passed = commit(world, clone, tmp_path, f"{edited} edited")
+    assert passed.returncode == 0, passed.stdout + passed.stderr
 
 
 def test_ac392_an_ignore_entry_for_a_stale_entry_is_refused(world, tmp_path):
@@ -192,13 +209,16 @@ def test_ac392_a_copy_is_no_move_and_an_excluded_entry_is_stale(world, tmp_path)
 
 
 def test_ac392_a_configuration_change_under_changed_judges_every_debt_file(world, tmp_path):
+    """Each keeps its entry, and `--json` lists the debt of the changed files alone (ADR-26.2.25.5)."""
     clone = stale_clone(world, tmp_path, "configured")
     text = (clone / CONFIG).read_text("utf-8")
     write_lf(clone / CONFIG, text.replace('name = "stale"', 'name = "renamed"'))
     world.git(clone, "add", CONFIG)
     changed = world.tessr(clone, "check", "--tree", "staged", "--changed", "--json").json()
     assert stale_items(changed) == [], changed["errors"]
-    assert sorted(debt_path(item) for item in changed["debt"]) == ["a.md", "b.md"], changed["debt"]
+    full = world.tessr(clone, "check", "--tree", "staged", "--json").json()
+    assert sorted(debt_path(item) for item in full["debt"]) == ["a.md", "b.md"], full["debt"]
+    assert changed["debt"] == [], changed["debt"]
 
 
 FOLDER_NEXT = ('replace "docs" in citations.debt in .tessera/registries.toml with the path of each of its files that '
@@ -259,6 +279,35 @@ def test_ac392_tessr_fix_removes_a_paid_entry_and_leaves_one_it_cannot_prove(wor
     gone = world.tessr(clone, "fix")
     assert gone.code == 1 and "1 left" in gone.out, gone.out + gone.err
     assert b'debt = ["b.md"]' in (clone / CONFIG).read_bytes()
+
+
+@pytest.mark.parametrize("key", ["exclude", "history"])
+def test_ac392_tessr_fix_removes_an_entry_whose_file_another_list_takes(world, tmp_path, key):
+    clone = stale_clone(world, tmp_path, "taken", REGISTRIES.replace(DEBT, f'{key} = ["a.md"]\n' + DEBT))
+    before = (clone / CONFIG).read_bytes()
+    assert [(found, following) for _, _, found, following in stale_items(world.tessr(clone, "check", "--json").json())] == \
+        [(f"a file citations.{key} matches", FIXED_NEXT)]
+    planned = world.tessr(clone, "fix", "--plan")
+    assert '-debt = ["a.md", "b.md"]\n+debt = ["b.md"]\n' in planned.out and (clone / CONFIG).read_bytes() == before, \
+        planned.out
+    fixed = world.tessr(clone, "fix")
+    assert fixed.code == 0 and "fixed: 1 rewritten, 0 left" in fixed.out, fixed.out + fixed.err
+    assert (clone / CONFIG).read_bytes() == before.replace(b'debt = ["a.md", "b.md"]', b'debt = ["b.md"]')
+    assert world.tessr(clone, "check").code == 0
+
+
+def test_ac392_tessr_fix_leaves_an_entry_that_names_a_folder_and_counts_it(world, tmp_path):
+    """Beside it, `fix` leaves the finding of `docs/c.md`, which no entry lists by its path."""
+    clone = stale_clone(world, tmp_path, "folder-left", REGISTRIES.replace(DEBT, 'debt = ["a.md", "b.md", "docs"]\n'),
+                        {"docs/c.md": "See NOTE-7.\n"})
+    before = (clone / CONFIG).read_bytes()
+    planned = world.tessr(clone, "fix", "--plan")
+    assert planned.code == 1 and "fix: 0 planned, 2 not planned" in planned.out, planned.out + planned.err
+    fixed = world.tessr(clone, "fix")
+    assert fixed.code == 1 and "fixed: 0 rewritten, 2 left" in fixed.out, fixed.out + fixed.err
+    assert (clone / CONFIG).read_bytes() == before
+    assert [(found, following) for _, _, found, following in stale_items(world.tessr(clone, "check", "--json").json())] == \
+        [("a folder", FOLDER_NEXT)]
 
 
 def first_day_clone(world, name: str, debt: str) -> Path:

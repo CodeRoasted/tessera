@@ -6,10 +6,9 @@ from __future__ import annotations
 
 import json
 import os
-import sys
 from pathlib import Path
 
-from support.world import run_bounded, write_lf
+from support.world import TESSR_SHIM, command_shim, run_bounded
 
 
 def _ok(result, what: str):
@@ -57,12 +56,11 @@ VERBS = [
 
 
 def shell(world, repo: Path, command: str):
-    """`command`, a `next:` line, run as printed by a shell, `tessr` being this build."""
+    """`command`, a `next:` line, run as printed by a shell, `tessr` being this build, by an owner who answers `y` to the
+    question a new Ledger asks."""
     shim = repo.parent / "tessr-bin"
     if not (shim / "tessr").exists():
-        shim.mkdir(exist_ok=True)
-        write_lf(shim / "tessr", f'#!/bin/sh\nexec "{sys.executable}" -m tessr "$@"\n')
-        os.chmod(shim / "tessr", 0o755)
+        command_shim(shim, "tessr", TESSR_SHIM)
     env = {**world.env, "PATH": f"{shim}{os.pathsep}{world.env.get('PATH', os.environ['PATH'])}"}
     ran = run_bounded(["sh", "-c", command], cwd=repo, env=env, capture_output=True, encoding="utf-8")
     assert ran.returncode == 0, f"{command}: exit {ran.returncode}\n{ran.stdout}{ran.stderr}"

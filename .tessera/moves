@@ -14,3 +14,4 @@ retire	AC-89	0		A published document meets it, and no test can: a measurement is
 retire	AC-205	0		A published document meets it, and no test can: a measurement is no criterion
 retire	AC-262	0		A published document meets it, and no test can: a measurement is no criterion
 retire	AC-508	0		The keys inherit and default are not wanted: no field needs them
+confirm	UGD-17.7	A clone that finds no Ledger where one granted numbers: `E-ALLOC-ABSENT`	A Registry with no Ledger: `E-ALLOC-ABSENT`	dabec7ad2e56f2321614813dc914d749336d746b

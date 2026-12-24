@@ -89,8 +89,9 @@ def test_ac450_the_purge_names_the_way_back_and_its_floor_records_the_deleted_he
     remote, a, deleted, out, _ = purged(world)
     purged_line = world.git(remote, "cat-file", "-p", f"{FLOOR}:purged").split("\t")
     assert purged_line[:2] == ["decisions", deleted], purged_line
-    assert out.splitlines()[-2] == (f"if this purge was a mistake: declare decisions again, then tessr ledger reset "
-                                    f"decisions --plan --include {deleted}"), out
+    assert out.splitlines()[-2] == ("if this purge was a mistake: declare decisions again and land it; then, in a clone "
+                                    "that holds this Ledger: git pull origin main && tessr ledger reset decisions "
+                                    f"--plan --include {deleted} --floor 5"), out
     assert out.splitlines()[-1].startswith("next: "), "next: is the last line"
 
 
@@ -98,7 +99,7 @@ def test_ac450_declared_again_converge_and_check_name_the_reset_first_and_its_pu
     remote, a, deleted, out, before = purged(world)
     floor = world.git(remote, "rev-parse", FLOOR)
     declare_again(world, a)
-    undo = f"tessr ledger reset decisions --plan --include {deleted}"
+    undo = f"tessr ledger reset decisions --plan --include {deleted} --floor 5"
     first = f"if the purge of decisions was a mistake, put its ledger back: {undo}; else "
     for argv in (("setup", "converge"), ("check",)):
         refused = world.tessr(a, *argv, "--json")
@@ -213,7 +214,7 @@ def test_ac450_a_clone_that_holds_no_declared_ledger_names_the_way_back_first_in
     assert judged.code != 0, judged.out
     [error] = [item for item in judged.json()["errors"] if item["code"] == "E-CHECK-LEDGER"]
     assert error["next"].startswith(f"if the purge of decisions was a mistake, put its ledger back: tessr ledger reset "
-                                    f"decisions --plan --include {deleted}; else "), error
+                                    f"decisions --plan --include {deleted} --floor 5; else "), error
 
 
 def test_ac450_in_local_mode_a_clear_is_put_back_by_the_update_ref_lines_it_prints(world):

@@ -30,7 +30,8 @@ from ..documents.shapes import (ADDRESS_SEPARATOR, ADDRESSES, DATE, ENFORCE_NEW,
                                 section_name)
 from ..foundation.errors import TesseraError, fail
 from . import wildmatch
-from .config import NEVER_ENTRIES, REGISTRIES_FILE, Registry, make_registry, rewrite_prefix, states_foreign
+from .config import (NEVER_ENTRIES, REGISTRIES_FILE, REWRITTEN_LISTS, Registry, make_registry, rewrite_prefix,
+                     states_foreign)
 from .template import (DEFAULT_TEMPLATE, NOT_NUMBERED, NUMBERED, REFUSED, BoundTemplate, Field, Outcome, is_year,
                        name_title, oversized_component, parse_template, unportable)
 
@@ -976,6 +977,23 @@ def rewrite_patterns(text: str, name: str, old: str, new: str) -> str:
                       f"edit citations.{name} by hand; report this defect")
 
 
+def moved_strings(text: str, key: str, old: str, new: str) -> list[tuple[int, int, int]]:
+    """Where `text` (a registries.toml) writes each string that the move of registry `key` from `old` to `new`
+    rewrites, its storage path (`set_storage_key`) and the patterns under it (`rewrite_patterns`): the 1-based line,
+    and the characters of that line the string's text takes, its quotes aside."""
+    if old == new:
+        return []
+    found = [(value, line, column) for name in REWRITTEN_LISTS for value, line, column in citation_strings(text, name)
+             if rewrite_prefix(value, old, new) != value]
+    storage = ("registries", key, STORAGE_TABLE)
+    for statement in _statements(text):
+        starts = [statement.value_start] if not statement.header and statement.path == (*storage, PATH_KEY) else []
+        if not statement.header and statement.path == storage and text.startswith("{", statement.value_start):
+            starts = [start for _, _, keys, start in _inline_items(text, statement.value_start)[0] if keys == (PATH_KEY,)]
+        found += [(old, text.count("\n", 0, start) + 1, start - text.rfind("\n", 0, start)) for start in starts]
+    return [(line, column, column + len(value)) for value, line, column in found]
+
+
 def drop_citation_entries(text: str, name: str, dropped: set[str]) -> str:
     """`text` (a registries.toml) with each string of `citations.<name>` whose value is in `dropped` removed (ADR-8.2):
     in a list on one line, the list written again with the entries kept, each as written, `, `-joined; in a list on
@@ -1628,5 +1646,8 @@ def with_ending(text: str, ending: str) -> str:
 
 
 def unified_diff(path: str, before: str, after: str) -> str:
-    return "".join(difflib.unified_diff(before.splitlines(keepends=True), after.splitlines(keepends=True),
-                                        f"a/{path}", f"b/{path}"))
+    """The unified diff of the file `path`, as git reads one: LF alone ends a line, and a last line without one is
+    followed by git's marker."""
+    lines = difflib.unified_diff(*(re.findall("[^\n]*\n|[^\n]+", text) for text in (before, after)),
+                                 f"a/{path}", f"b/{path}")
+    return "".join(line if line.endswith("\n") else f"{line}\n\\ No newline at end of file\n" for line in lines)

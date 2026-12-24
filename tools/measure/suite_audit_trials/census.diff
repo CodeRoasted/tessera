@@ -1,0 +1,19 @@
+diff --git a/tests/measure/test_request_census.py b/tests/measure/test_request_census.py
+index 32675e04..3297632a 100644
+--- a/tests/measure/test_request_census.py
++++ b/tests/measure/test_request_census.py
+@@ -26,12 +26,7 @@ def census(world, repo):
+ 
+ 
+ @pytest.mark.reads_repository
+-def test_ac595_with_no_cap_declared_the_census_starts_the_git_processes_of_the_build_before(world):
+-    by_subcommand, _ = census(world, nocaps_repo(world))
++def test_ac595_with_no_cap_declared_the_census_counts_and_answers_as_the_build_before(world):
++    by_subcommand, written = census(world, nocaps_repo(world))
+     assert by_subcommand == json.loads(recorded("census.json")), json.dumps(by_subcommand, indent=1, sort_keys=True)
+-
+-
+-@pytest.mark.reads_repository
+-def test_ac595_with_no_cap_declared_the_census_answers_hold_the_bytes_of_the_build_before(world):
+-    _, written = census(world, nocaps_repo(world))
+     assert written == recorded("census.answers.json"), written

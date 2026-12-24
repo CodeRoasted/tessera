@@ -315,7 +315,8 @@ def test_ac354_a_mark_this_clone_cannot_place_is_dropped_up_to_the_witness_count
         world, key, counter, dropped):
     """The witness records ADR at counter 7. A mark of `adr` at 7 is covered, as at 5, and dropped. A mark above it
     names numbers the witness does not hold, and a mark of another Registry is no clear the witness lists: the fetch
-    refuses either `E-ALLOC-REGRESSION`, keeping the mark. The mark is written by hand, as a clone that saw a head
+    refuses either `E-ALLOC-REGRESSION`, keeping the mark, and writes one other alone: `adr`'s, where the clone has none,
+    at the head its view held before the fetch (AC-130). The mark is written by hand, as a clone that saw a head
     another history granted would hold it."""
     fixture, seen = reinstalled_behind(world)
     b = fixture.b
@@ -323,6 +324,8 @@ def test_ac354_a_mark_this_clone_cannot_place_is_dropped_up_to_the_witness_count
     held = {name: mark for name, mark in json.loads(path.read_text("utf-8")).items() if name != "adr"}
     written_marks = {**held, key: {**seen["adr"], "counter": counter}}
     write_lf(path, json.dumps(written_marks))
+    viewed = world.git(b, "rev-parse", "refs/tessera/fetched/origin/adr")
+    brought = {"ledger": viewed, "counter": int(world.ledger_file(b, viewed, "counter"))}
     fetched = world.tessr(b, "system", "fetch", "--json")
     marks = json.loads(path.read_text("utf-8"))
     if dropped:
@@ -331,7 +334,7 @@ def test_ac354_a_mark_this_clone_cannot_place_is_dropped_up_to_the_witness_count
         return
     error = refused(fetched, "E-ALLOC-REGRESSION", f"a mark of {key} at {counter}")
     assert error["location"] == f"refs/tessera/alloc/{key}", error
-    assert marks == written_marks, ("the refused fetch keeps the mark", marks)
+    assert marks == (written_marks if key == "adr" else {**written_marks, "adr": brought}), ("the refused fetch keeps the mark", marks)
 
 
 @pytest.mark.parametrize("prefixes", [("ADR", "XDR"), ()])

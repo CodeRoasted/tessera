@@ -43,11 +43,10 @@ works there the same way.
 
 ### 1.1. Drafting a new repository
 
-`tessr check`, and so the commit hook, needs each declared Registry's Ledger. Without it, a commit is refused
-`E-CHECK-LEDGER`. Land your configuration on the Default branch and run `tessr setup converge` before you draft.
-Convergence creates each Ledger empty. It grants no number, but it records the Registry's prefix for good, so declare
-only the registries you keep. Then draft on a branch, choose the order in the Moves file, and sync: the first number
-of each Registry is its `counter_start`.
+Land your configuration on the Default branch, then draft on a branch: drafts, `tessr check` and the commit hook need no
+Ledger. To sync, start the ledgers with `tessr init` and a `y` (UG-1.2). That grants no number, but records each
+Registry's prefix for good, so declare only the registries you keep. Choose the order in the Moves file, and sync: the
+first number of each Registry is its `counter_start`.
 
 ## 2. A Provisional id
 
@@ -162,11 +161,14 @@ remote-tracking ref, no High-water mark and no `FETCH_HEAD`. It writes no file, 
 Its first line, `read from origin (not fetched)`, stands where `tessr sync` prints its fetch line. It then lists, in
 this order:
 
-1. each grant in the order sync would make it, with the final id it would get against the heads it read;
+1. each grant in the order sync would make it, with the final id it would get against the heads it read, then each
+   drafted adoption that a clone validated before, `already granted: <id> <path>`;
 2. every Citation and link it would rewrite;
-3. each drafted act it would record;
-4. the ledger heads it read;
-5. a digest of the plan and of those heads.
+3. each drafted name it would bind, `would bind "<name>" to <id>`, and in a tree that drafts, before them, the
+   successor of each drafted rename;
+4. each drafted act it would record;
+5. the ledger heads it read;
+6. a digest of the plan and of those heads.
 
 The plan also adds the numbers the Default branch states above the ledgers with no grant, and the adoption that
 claims them (`tessr explain UC-4.7`). A Ledger head on the remote behind your clone's High-water mark is refused as
@@ -263,13 +265,20 @@ Entry (section 9). A row keyed by its text carries no id, so `tessr mint --provi
 with its `draft` line.
 
 A draft is granted once. The Ledger records each pair, Provisional id to final id. A draft committed on a branch and
-synced from another clone, or synced again, keeps the number it was first granted.
+synced from another clone, or synced again, keeps the number it was first granted. So it does after you retitle it, or
+move a file you drafted for adoption, in a commit of that branch.
+
+Two clones can write one Provisional id for two documents: a clone put back from a backup counts again, and machines
+started from one image that holds a clone share its id. Tessera compares the title of the draft, or the path of a
+drafted adoption, with the one the number was given under, and gives another one a new number. Two drafts under one id
+and one title, or one path, are read as one.
 
 Sync skips a draft your checked-out branch does not hold, and nothing waits for it. Run `tessr sync` on the branch
 that holds it.
 
-Once a Provisional id is synced, every tree that still cites it gets `E-CITE-STALE`, with the rewrite to its final
-id. A draft file still named after it gets `E-CITE-STALE` too, with `next: tessr sync`, which renames it.
+Once a Provisional id is synced, every tree that still cites it gets `E-CITE-STALE`, with the rewrite to its final id. A
+draft file still named after it gets `E-CITE-STALE` too, with `next: tessr sync`, which renames it. Where two documents
+had that id, the finding names both numbers with their titles, and you choose: no command rewrites it.
 
 A Provisional id is written in the Registry's declared prefix. One written in a Former prefix is refused
 `E-CITE-STALE` like any token in a Former prefix. Its rewrite is the same draft in the declared prefix, or its final
@@ -296,6 +305,7 @@ pushed again with the others that lost.
 | a draft file, named after its Provisional id, no longer carries it on its first line | `E-SYNC-CONFLICT` | nothing, in any Registry |
 | `tessr sync --digest` after its plan changed: a Ledger, your Default branch or your working tree moved | `E-SYNC-MOVED` | nothing, in any Registry |
 | a file to rewrite has a git conversion that changes more than its line endings | `E-REWRITE-FILTER` | nothing, in any Registry |
+| a line the branch's landing needs (UGD-8.3.4) gives a section another target Address than a line of the Moves file, or the same one in another Entry under another title, unless the line is a `section` line of a Citation that the run rewrites (ADR-6.2) | `E-MOVES-CONFLICT` | nothing, in any Registry |
 | another file holds a final path, the template's rendering of a number the Registry's grant would give | `E-SYNC-CONFLICT` | before the push, nothing, in any Registry; once a lost race made the Registry build again, the registries that landed |
 | a final path holds a component over 255 bytes | `E-MINT-TITLE` | before the push, nothing, in any Registry; once a lost race made the Registry build again, the registries that landed |
 | the remote refuses a Ledger, the race is lost until the retry budget has passed and eight attempts have lost, or a Ledger moved backwards | `E-ALLOC-*` | the registries that landed |
@@ -307,8 +317,11 @@ that moved backwards or a read of the remote that failed: then no file is writte
 
 Fix the cause, then run `tessr sync` again. It grants only what did not land: a draft whose number a Ledger
 records is renamed to that number and granted no other. A write can also fail after a Registry's numbers are
-granted, by a file system error or a file that appeared at a final path meanwhile. Those numbers stay its drafts'
-the same way.
+granted, by a full disk, another file system error or a file that appeared at a final path meanwhile:
+`E-SYNC-CONFLICT`. Those numbers stay its drafts' the same way. `tessr sync` deletes a Registry's draft files last, so
+each document is whole in its draft file or its final file. A final file may then stand beside its draft: leave both,
+and run the same command again, which finishes the file and deletes the draft. If you edit either one first, it refuses
+`E-SYNC-CONFLICT` rather than choose between them.
 
 A drafted line the Ledger contradicts, `E-DRAFT-CONFLICT`, does not refuse the sync, which exits 0 (section 10).
 
@@ -404,7 +417,8 @@ working tree and the index included (UG-3.2 shows the refusal):
 - an act with `--now`;
 - `tessr sync --digest`;
 - an applied `tessr ledger reset`, `tessr ledger purge` or `tessr setup clear`;
-- an applied `tessr setup converge` or `tessr init` that would create a Ledger or bind a name.
+- an applied `tessr setup converge`, or a `tessr init` that would write in a Ledger already started. A missing Ledger
+  never stops `tessr init`: the validation starts it (UGD-17.7).
 
 Each plan prints as in any tree. `tessr sync` and `tessr sync --plan` print the validation's plan, which is
 `tessr draft stop --plan`'s, and write nothing. A repair that cannot wait runs from a tree that does not draft:
@@ -457,10 +471,10 @@ its `notice[draft]`. It refuses an Unregistered file no line names, `E-ENTRY-UNR
 Under `policy.draft = "all"` every tree of every clone drafts, with or without a line: each branch, your Default
 branch's checkout and a detached `HEAD`. Everything above holds there, `E-DRAFT-SHARED` naming `policy.draft = "all"
 in the configuration of main`, and `tessr draft stop` is the one writer, on your Default branch too, where it records
-the endings that landed and creates the Ledger of a Registry declared since. `tessr mint` and `tessr adopt` take no
-`--now`. The policy is read from your Default branch, never from your working tree, so it is turned off as it was
-turned on: by a commit that sets it back to `"endings"`, or removes it, landed on your Default branch. A repair that
-needs `--now` or a red button waits for that landing.
+the endings that landed. At a terminal, it asks before it starts the numbers of a Registry it writes in that has no
+Ledger (UGD-17.7). `tessr mint` and `tessr adopt` take no `--now`. The policy is read from your Default branch, never
+from your working tree, so it is turned off as it was turned on: by a commit that sets it back to `"endings"`, or
+removes it, landed on your Default branch. A repair that needs `--now` or a red button waits for that landing.
 
 ### 9.4. A drafted adoption, a drafted name, a drafted rename
 
@@ -468,10 +482,12 @@ A drafted adoption is the file its `draft` line names. Its Provisional id cites 
 does: `tessr resolve <Provisional id>` prints it. Once the `map` grants the line's id, the file is that Entry's, and
 sync deletes the line.
 
-While the `map` does not grant it, and a Ledger row records the file's path, another act adopted, minted or relinked
-an Entry there meanwhile. That is `E-DRAFT-CONFLICT` at the file. Its `next:` is to move the file and edit its line,
-or, where that Entry is this very file, to delete the line. Your tree never reads the file as that Entry's: every
-read, `check`, `status`, `resolve` and `brief`, holds that Entry pending, its document not in your tree.
+While the `map` does not grant it, and a Ledger row records the file's path, another act adopted, minted or relinked an
+Entry there meanwhile. That is `E-DRAFT-CONFLICT` at the file. Its `next:` is to move the file and edit its line, or,
+where that Entry is this very file, to delete the line. For a row keyed by its text, change its title and the key in its
+line. Your tree never reads the file as that Entry's: every read, `check`, `status`, `resolve` and `brief`, holds that
+Entry pending, its document not in your tree. So it stays once you did what the `next:` says, though your earlier commits
+held your draft at that place.
 
 A drafted name is the row its `draft` line names. Once the `map` grants the line's id, the row is that Entry's and
 sync deletes the line. While it does not, and the Ledger binds one of the row's names, another clone bound it
@@ -496,7 +512,9 @@ in your tree applied. A first retirement is `0`, and the restore drafted after i
   (UGD-18). Two branches that draft one act write one line. `tessr sync` deletes an inert line from your working
   tree's Moves file.
 - Any other line is contradicted, `E-DRAFT-CONFLICT`, at its line: another act was recorded at its generation, the
-  Entry or name cannot take the act there, or its successor was retired meanwhile. Edit the line or delete it.
+  Entry or name cannot take the act there, its number was never allocated, or its successor was retired meanwhile. The
+  message says which. Edit the line or delete it. Above your clone's Ledger view, fetch first: `tessr system fetch`. A
+  line whose id is of no declared Registry is `E-MOVES-LINE`.
 - Two lines of one Entry or name and one generation the Ledger has not reached, stating two acts, as two merged
   branches can leave them, are each `E-MOVES-CONFLICT`, and neither is read.
 

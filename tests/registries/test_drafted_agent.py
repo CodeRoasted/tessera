@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import shlex
 import subprocess
 import sys
@@ -18,6 +19,7 @@ import pytest
 
 from support.drafted import EVERY_COMMAND, IDENTITY, cache, fingerprint_alone, moves_lines, second, untouched
 from support.mcp import Mcp, declare_mcp, engine_post
+from support.question import at_a_console
 from support.restore import SCHEMA_VERSION, land
 from support.view import ok
 from support.world import run_bounded, write_lf
@@ -712,23 +714,71 @@ def test_ac479_the_validation_is_the_one_writer_on_a_branch_and_on_main(world):
 
 
 def test_ac479_a_registry_with_no_ledger_is_created_by_the_validation_alone(world):
+    # refs: AC-479, AC-627
     remote, a = policy_repo(world)
-    config = a / ".tessera/registries.toml"
-    write_lf(config, config.read_text("utf-8").replace(
-        "\n[global]\n", '\n[registries.notes]\nprefix = "NOTE"\ntitle = "Notes"\ncounter_start = 1\n\n'
-        '[registries.notes.storage]\nkind = "directory"\npath = "docs/notes"\n\n[global]\n', 1))
+    declared_notes(world, a)
     land(world, a, "Declare notes")
     before = untouched(world, remote, a)
-    for argv in (("setup", "converge"), ("init",)):
-        refused = world.tessr(a, *argv, "--json")
-        assert refused.code == 1 and refused.json()["error"]["code"] == "E-DRAFT-SHARED", (argv, refused.out)
+    refused = world.tessr(a, "setup", "converge", "--json")
+    assert refused.code == 1 and refused.json()["error"]["code"] == "E-DRAFT-SHARED", refused.out
+    assert untouched(world, remote, a) == before
+    hook_file = a / ".git/hooks/pre-commit"
+    hook_file.unlink(missing_ok=True)
+    for told in (at_a_console(world, a, "init", typed="y\n"), world.tessr(a, "init")):
+        said = told.out + told.err
+        assert told.code == 0 and "[y/N]" not in said and hook_file.is_file(), said
+        assert re.search(r"^tessr: notice\[ledger\]: .*holds no ledger of notes,", said, re.M), said
     assert untouched(world, remote, a) == before
     converging = ok(world.tessr(a, "setup", "converge", "--plan"), "converge --plan prints as ever").out.splitlines()
     (created,) = [line for line in converging if line.startswith("would create ledger notes ")]
+    for argv in (("--plan",), ()):
+        idle = ok(world.tessr(a, "draft", "stop", *argv), "a validation with no draft of notes")
+        assert "ledger notes" not in idle.out and "[y/N]" not in idle.out + idle.err, idle.out + idle.err
+        assert "refs/tessera/alloc/notes" not in world.remote_refs(remote), argv
+    ok(world.tessr(a, "mint", "notes", "Drafted"), "a draft of notes, which the validation writes in")
     planned = ok(world.tessr(a, "draft", "stop", "--plan"), "the validation's plan").out.splitlines()
     assert created in planned, (created, planned)
     ok(world.tessr(a, "draft", "stop"), "the validation creates it")
     assert world.git(remote, "for-each-ref", "--format=%(refname)", "refs/tessera/").count("notes") >= 1
+
+
+def declared_notes(world, a) -> None:
+    config = a / ".tessera/registries.toml"
+    write_lf(config, config.read_text("utf-8").replace(
+        "\n[global]\n", '\n[registries.notes]\nprefix = "NOTE"\ntitle = "Notes"\ncounter_start = 1\n\n'
+        '[registries.notes.storage]\nkind = "directory"\npath = "docs/notes"\n\n[global]\n', 1))
+
+
+def test_ac479_a_landed_number_with_no_ledger_starts_by_the_written_route(world):
+    # refs: AC-479
+    remote, a = policy_repo(world)
+    declared_notes(world, a)
+    land(world, a, "Declare notes")
+    (a / "docs/notes").mkdir(parents=True, exist_ok=True)
+    write_lf(a / "docs/notes/NOTE-4.md", "# NOTE-4 — By hand\n")
+    land(world, a, "NOTE-4 lands past the hook")
+    world.git(a, "fetch", "-q", "origin")
+    before = world.remote_refs(remote)
+    start = ("setup", "converge", "--new-ledger", "notes")
+    refused = world.tessr(a, *start, "--json")
+    assert refused.code == 1 and refused.error()["code"] == "E-DRAFT-SHARED", refused.out
+    assert world.remote_refs(remote) == before
+    ok(world.tessr(a, "setup", "hooks"), "the hook")
+    set_policy(world, a, "endings")
+    world.git(a, "add", "-A")
+    commit = run_bounded(["git", "commit", "-q", "-m", "draft the endings alone"], cwd=a, env=world.env,
+                         capture_output=True, encoding="utf-8")
+    assert commit.returncode == 0, commit.stdout + commit.stderr
+    world.git(a, "push", "-q", "origin", "main")
+    world.git(a, "fetch", "-q", "origin")
+    ok(world.tessr(a, *start), "the word, typed")
+    assert "refs/tessera/alloc/notes" in world.remote_refs(remote)
+    set_policy(world, a, "all")
+    land(world, a, "draft every act")
+    world.git(a, "fetch", "-q", "origin")
+    assert ok(world.tessr(a, "mint", "notes", "Drafted", "--json"), "mint").json()["provisional"] is True
+    ok(world.tessr(a, "draft", "stop"), "the validation")
+    assert ok(world.tessr(a, "resolve", "NOTE-5"), "NOTE-5").code == 0
 
 
 def test_ac479_the_policy_is_read_from_main_and_a_landing_turns_it_off(world):
@@ -879,9 +929,8 @@ def test_ac481_a_convergence_that_would_create_a_ledger_tells_its_reader_to_stop
     land(world, a, "Declare notes")
     world.git(a, "checkout", "-q", "cache")
     world.git(a, "merge", "-q", "--no-edit", "main")
-    for argv in (("setup", "converge"), ("init",)):
-        refused = world.tessr(a, *argv)
-        assert refused.code == 1 and next_of(refused) == MEANT, (argv, refused.err)
+    refused = world.tessr(a, "setup", "converge")
+    assert refused.code == 1 and next_of(refused) == MEANT, refused.err
 
 
 def test_ac481_the_line_in_a_commit_tree_tells_its_reader_to_stop(world):

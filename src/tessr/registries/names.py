@@ -28,16 +28,18 @@ import tomllib
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from ..config.config import REGISTRIES_FILE, DesiredState, GlobalRegistry
+from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, GlobalRegistry
 from ..config.positions import string_positions
 from ..documents.markdown import (TableCell, cells_under, parse, plain_text, plain_text_sources, split_lines,
                                   table_rows)
 from ..foundation.errors import Diagnostic, TesseraError, literal, operand, quoted
 from ..foundation.gitio import Git, failed
 from ..foundation.slug import nfc, slug, word_character
+from . import moves as moving
 from .entries import BOUND, PENDING, UNBOUND
 from .index import DerivedIndex
 from .ledger import ACTIVE, RELEASED, RETIRED, BuiltCommit, LedgerHead, NameBinding, Row, with_names
+from .shown import History, drafted_places
 from .trees import DEFAULT, CommitTree, Tree, index_beneath, merge_heads, parse_raw
 
 NAME_MIN = 2
@@ -239,6 +241,22 @@ def registry_declarations(data: bytes | None) -> list[tuple[str, str, str]]:
     return out
 
 
+def global_declarations(data: bytes | None) -> list[tuple[str, str, str, str | None]]:
+    """What one version of the configuration file declares of a global registry, whatever the version's schema: `(<key>,
+    <file>, <column>, <aliases column or None>)` for each declaring file of its `[global]` table. A version that does
+    not parse as TOML, or whose table names no column, declares nothing."""
+    try:
+        table = tomllib.loads(data.decode("utf-8")).get("global") if data is not None else None
+    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return []
+    rows = table.get("rows") if isinstance(table, dict) else None
+    if not isinstance(rows, dict) or not isinstance(rows.get("column"), str) or not isinstance(table.get("files"), list):
+        return []
+    key, aliases = table.get("key", GLOBAL_KEY), rows.get("aliases")
+    return [(key, path, rows["column"], aliases if isinstance(aliases, str) else None) for path in table["files"]
+            if isinstance(path, str) and isinstance(key, str)]
+
+
 def registry_names(data: bytes | None) -> list[str]:
     """The names one version of the configuration file declares for registries: each `[registries.<key>]` table's
     `names` (`registry_declarations`)."""
@@ -352,6 +370,9 @@ def judge_names(git: Git, state: DesiredState, head: LedgerHead | None, tree: Tr
                    if bound.state in (ACTIVE, RETIRED) and bound.name not in declared]
     if absent or held_absent:
         judgement.seen = names_seen(git, registry, tree, index)
+        for name in _drafted_names(git, state, head, tree, [
+                bound for bound in bindings.values() if bound.name in judgement.seen and bound.name not in declared]):
+            del judgement.seen[name]
         judgement.seen.update(registries_seen(git, tree, index, head))
     gone = {name for name in held_absent if bindings[name].state == ACTIVE and name in judgement.seen}
     landing = gone & default_declared(git, state, registry) if gone else set()
@@ -401,11 +422,11 @@ def unrestored_entry(judgement: NamesJudgement, bindings: dict[str, NameBinding]
 def changed_entries(judged: NamesJudgement, base: NamesJudgement) -> set[int]:
     """The global entries whose node a change from the tree `base` judged to the tree `judged` judged changes
     (ADR-23.2.8): each entry a row declares in one tree and none in the other, or whose rows' files or texts differ
-    between them; an entry's rows are those holding a name the ledger binds to it, read with `judged`'s ledger head in
-    both trees, so a ledger act changes no node."""
-    bindings = judged.bindings()
-
+    between them; an entry's rows are those holding a name the ledger binds to it, each tree read with the head it is
+    judged against: the one recorded head in both, so a ledger act changes no node, and where the Ledger is absent each
+    tree's own projection, which may give a name another number."""
     def nodes(judgement: NamesJudgement) -> dict[int, list[tuple[str, str]]]:
+        bindings = judgement.bindings()
         out: dict[int, list[tuple[str, str]]] = {}
         for row in judgement.rows:
             for number in sorted({bindings[declared.name].number for declared in row.names
@@ -417,35 +438,84 @@ def changed_entries(judged: NamesJudgement, base: NamesJudgement) -> set[int]:
     return {number for number in before.keys() | after.keys() if before.get(number) != after.get(number)}
 
 
+def _drafted_names(git: Git, state: DesiredState, head: LedgerHead, tree: Tree, gone: list[NameBinding]) -> set[str]:
+    """The names `gone` from `tree` that its history shows only in rows a `draft` line names, under an id the `map` does not
+    give the name's Entry (ADR-34.2.9): another document's, so that Entry stays pending."""
+    registry = state.names
+
+    def rows(path: str, data: bytes) -> dict[str, str]:
+        return {declared.name: name_key(row.names[0].name, state.slugs)
+                for row in declaring_rows(path, data, registry)[0] for declared in row.names}
+
+    found = drafted_places(History.of(git, tree, linear=False), {
+        (path, bound.name): registry.entry_id(bound.number) for path in registry.files for bound in gone},
+        head.drafts, state.as_declared, rows) if gone else {}
+    return {name for _, name in found} - {name for (_, name), own in found.items() if own is not None}
+
+
+def _tips(git: Git, tree: Tree) -> tuple[str, ...]:
+    """The commits the judged tree's history is read from (`names_seen`)."""
+    if tree.commit is None:
+        return ()
+    return (tree.commit, *(merge_heads(git) if tree.kind in ("index", "worktree") else ()))
+
+
+def _versions(git: Git, tips: tuple[str, ...], path: str) -> list[bytes]:
+    """Every version of `path` a commit reachable from `tips` holds. `--full-history` keeps git from following one
+    parent of a merge whose file equals that parent's, the simplification that would drop the side a merge brought."""
+    out = git.check("--no-replace-objects", "log", "--full-history", "--diff-merges=first-parent", "--root", "--raw",
+                    "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", *tips, "--", path).stdout
+    blobs = sorted({record.new_blob for record in parse_raw(out)
+                    if record.status in ("A", "M", "T") and record.new_mode.startswith("100")})
+    found = git.read_objects(blobs) if blobs else {}
+    return [found[blob][1] for blob in blobs if found.get(blob)]
+
+
+def _configurations(git: Git, tips: tuple[str, ...], index: DerivedIndex) -> dict[str, list[tuple]]:
+    """What the versions of the configuration file in the history of `tips` declare: under `registries`, each name and
+    title of a registry (`registry_declarations`); under `global`, each declaring file of a global registry with the
+    columns its rows were read by (`global_declarations`)."""
+    if not tips:
+        return {"registries": [], "global": []}
+    key = {"tips": list(tips), "path": REGISTRIES_FILE, "declares": ["registries", "global"]}
+    cached = index.get("name-history", key)
+    if cached is None:
+        versions = _versions(git, tips, REGISTRIES_FILE)
+        cached = {"registries": sorted({item for data in versions for item in registry_declarations(data)}),
+                  "global": sorted({item for data in versions for item in global_declarations(data)},
+                                   key=lambda item: (*item[:3], item[3] or ""))}
+        index.put("name-history", key, {kind: [list(item) for item in items] for kind, items in cached.items()})
+    return {kind: [tuple(item) for item in items] for kind, items in cached.items()}
+
+
 def names_seen(git: Git, registry: GlobalRegistry, tree: Tree, index: DerivedIndex) -> dict[str, str]:
     """Every name a declaring file declared in the judged tree's history (ADR-23.2.2), with the declaring file that
-    held it, the later file in path order when two did. The history is every commit reachable from the judged commit,
-    the other side of a merge as much as its first parent; beneath a staged or working tree, from `HEAD` and, during a
-    merge, each `MERGE_HEAD` (AC-243), and the staged files count too. `--full-history` keeps git from following one
-    parent of a merge whose file equals that parent's, the simplification that would drop the side a merge brought."""
+    held it, the later file in path order when two did, a file `registry` still lists before one it no longer does. The
+    history is every commit reachable from the judged commit, the other side of a merge as much as its first parent;
+    beneath a staged or working tree, from `HEAD` and, during a merge, each `MERGE_HEAD` (AC-243), and the staged files
+    count too. The declaring files are those of every version of the configuration in that history, each read by the
+    columns that version named, beside those `registry` declares now: a file or a column the configuration has since
+    dropped declared its names all the same, and what a commit's history declared stays declared in its descendants."""
     seen: dict[str, str] = {}
-    beneath = tree.kind in ("index", "worktree")
-    tips = (tree.commit, *merge_heads(git)) if beneath and tree.commit is not None else \
-        (tree.commit,) if tree.commit is not None else ()
-    for path in sorted(registry.files, key=lambda name: name.encode("utf-8", "surrogateescape")):
+    tips = _tips(git, tree)
+    read = {(path, registry.column, registry.aliases) for path in registry.files}
+    read |= {(path, column, aliases) for key, path, column, aliases in _configurations(git, tips, index)["global"]
+             if key == registry.key}
+    for path, column, aliases in sorted(read, key=lambda item: (item[0] in registry.files,
+                                                                item[0].encode("utf-8", "surrogateescape"), item[1],
+                                                                item[2] or "")):
         names: set[str] = set()
+        reader = replace(registry, column=column, aliases=aliases)
         if tips:
-            key = {"tips": list(tips), "path": path, "column": registry.column, "aliases": registry.aliases}
+            key = {"tips": list(tips), "path": path, "column": column, "aliases": aliases}
             cached = index.get("name-history", key)
             if cached is None:
-                out = git.check("--no-replace-objects", "log", "--full-history", "--diff-merges=first-parent", "--root",
-                                "--raw", "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", *tips, "--",
-                                path).stdout
-                blobs = sorted({record.new_blob for record in parse_raw(out)
-                                if record.status in ("A", "M", "T") and record.new_mode.startswith("100")})
-                found = git.read_objects(blobs) if blobs else {}
-                cached = sorted({declared.name for blob in blobs if found.get(blob)
-                                 for row in declaring_rows(path, found[blob][1], registry)[0] for declared in row.names})
+                cached = sorted({declared.name for data in _versions(git, tips, path)
+                                 for row in declaring_rows(path, data, reader)[0] for declared in row.names})
                 index.put("name-history", key, cached)
             names.update(cached)
-        if beneath:
-            staged = index_beneath(git, tree)
-            data = staged.read_many([path]).get(path)
+        if tree.kind in ("index", "worktree") and path in registry.files:
+            data = index_beneath(git, tree).read_many([path]).get(path)
             names.update(declared.name for row in declaring_rows(path, data, registry)[0] for declared in row.names)
         seen.update((name, path) for name in names)
     return seen
@@ -457,25 +527,8 @@ def registries_seen(git: Git, tree: Tree, index: DerivedIndex, head: LedgerHead 
     `names`, and its `title` only where `head` binds that exact title to that registry's entry, the row located at
     `.tessera/registries.toml#<key>`: a title bound before the rule that made a title a display string. A title `head`
     binds to no entry, or to another, is no name in any version (ADR-23.2.6)."""
-    beneath = tree.kind in ("index", "worktree")
-    tips = (tree.commit, *merge_heads(git)) if beneath and tree.commit is not None else \
-        (tree.commit,) if tree.commit is not None else ()
-    written: set[tuple[str, str, str]] = set()
-    if tips:
-        key = {"tips": list(tips), "path": REGISTRIES_FILE, "registries": True}
-        cached = index.get("name-history", key)
-        if cached is None:
-            out = git.check("--no-replace-objects", "log", "--full-history", "--diff-merges=first-parent", "--root",
-                            "--raw", "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", *tips, "--",
-                            REGISTRIES_FILE).stdout
-            blobs = sorted({record.new_blob for record in parse_raw(out)
-                            if record.status in ("A", "M", "T") and record.new_mode.startswith("100")})
-            found = git.read_objects(blobs) if blobs else {}
-            cached = sorted({item for blob in blobs if found.get(blob)
-                             for item in registry_declarations(found[blob][1])})
-            index.put("name-history", key, [list(item) for item in cached])
-        written.update(tuple(item) for item in cached)
-    if beneath:
+    written: set[tuple[str, str, str]] = set(_configurations(git, _tips(git, tree), index)["registries"])
+    if tree.kind in ("index", "worktree"):
         staged = index_beneath(git, tree)
         written.update(registry_declarations(staged.read_many([REGISTRIES_FILE]).get(REGISTRIES_FILE)))
     entries: dict[str, set[int]] = {}
@@ -502,7 +555,8 @@ def entry_unbound(judgement: NamesJudgement, number: int, remedy: str | None = N
     found = ", ".join(f'"{name}"' for name in names) + " declared nowhere" if names else "no name bound to it"
     return Diagnostic("E-ENTRY-UNBOUND", where, f"{entry} is unbound in the {judgement.label} tree: "
                       f"no {declarer} declares any of its names",
-                      f"a {holder} declaring one of its names", found, remedy, path=where)
+                      f"a {holder} declaring one of its names", found, remedy, path=where,
+                      about=("E-ENTRY-UNBOUND", registry.key, number))
 
 
 def _unbound_remedy(judgement: NamesJudgement, number: int, where: str) -> str:
@@ -600,7 +654,7 @@ def row_findings(state: DesiredState, judgement: NamesJudgement) -> tuple[list[D
                 out.append(Diagnostic("E-NAME-DUPLICATE", declared.location,
                                       f'the name "{declared.name}" collides with {duplicate[0]}', duplicate[1],
                                       f'"{declared.name}"', "remove this declaration, or declare another name",
-                                      path=declared.path))
+                                      path=declared.path, hides="E-NAME-UNREGISTERED"))
                 continue
             own.setdefault(key, declared)
             if bound is not None:
@@ -781,11 +835,13 @@ def creation_rows(git: Git, state: DesiredState, judgement: NamesJudgement, tree
     """The declaring rows the global ledger's creation binds after its registries (ADR-23.2.6, RUL-178.1): every row
     the declaring files of `tree` hold, in the order of `files`, then of the rows in each file, each to the next number
     from `counter` (the last a registry took), as `tessr adopt <file>` binds a row: its names in the order the row
-    writes them, each once, its ledger row located at `<file>#<primary name's key>`, its blob the row's line. A row the
+    writes them, each once, its ledger row located at `<file>#<primary name's key>`, its blob the row's line. A row that a
+    `draft` line of `tree` names is left out, drafted as beside a Ledger (ADR-8.2), and `tessr sync` binds it. A row the
     tree refuses (`row_findings`, `judgement` read against the registries' bindings) is not bound: it keeps its own
     finding, and is bound by `tessr adopt <file>#<name>` once corrected."""
     _, refused = row_findings(state, judgement)
     skipped = refused_rows(refused)
+    drafted = {member for _, _, member in moving.read(tree, state.as_declared).named_drafts}
     registry = judgement.registry
     contents = tree.read_many(list(registry.files))
     rows: list[Row] = []
@@ -794,11 +850,12 @@ def creation_rows(git: Git, state: DesiredState, judgement: NamesJudgement, tree
         lines = split_lines(contents[path]) if contents.get(path) is not None else []
         for row in sorted((row for row in judgement.rows if row.registry is None and row.path == path),
                           key=lambda row: row.line):
-            if (row.path, row.line) in skipped:
+            member = f"{path}#{name_key(row.names[0].name, state.slugs)}"
+            if (row.path, row.line) in skipped or member in drafted:
                 continue
             counter += 1
             source = lines[row.line - 1]
-            rows.append(Row(counter, ACTIVE, f"{path}#{name_key(row.names[0].name, state.slugs)}",
+            rows.append(Row(counter, ACTIVE, member,
                             git.object_oid("blob", contents[path][source.start:source.end_with_newline])))
             bound.extend(NameBinding(name, counter, ACTIVE) for name in dict.fromkeys(
                 declared.name for declared in row.names))
@@ -827,21 +884,27 @@ def shape_refusals(names: list[str], prefixes: list[str], location: str) -> list
 def default_declared(git: Git, state: DesiredState, registry: GlobalRegistry) -> frozenset[str]:
     """The names the default branch's tree declares, exactly as written (ADR-23.2.4): the registries of the
     configuration committed at `state`'s coordinate, the desired state's commit, which every check and act already
-    reads and stamps, and the declaring rows of `registry`'s declaring files in that commit's tree; none
+    reads and stamps, and the declaring rows of that configuration's declaring files in that commit's tree; none
     where `state` names no such commit."""
     return declared_at(git, state.coordinate, registry)
 
 
 def declared_at(git: Git, commit: str | None, registry: GlobalRegistry) -> frozenset[str]:
     """The names the tree of `commit` declares, exactly as written (`default_declared`): its configuration's
-    registries and the declaring rows of `registry`'s declaring files; none where `commit` is None."""
+    registries and the declaring rows of its global registry, read by the files and columns that commit's own
+    configuration names, or by `registry`'s where it declares no global registry of that key; none where `commit` is
+    None."""
     if commit is None:
         return frozenset()
     spec = f"{commit}:{REGISTRIES_FILE}"
-    names = registry_names(git.read_paths([spec])[spec])
-    files = CommitTree(git, DEFAULT, commit).read_many(list(registry.files))
-    for path in registry.files:
-        rows, _ = declaring_rows(path, files.get(path), registry)
+    data = git.read_paths([spec])[spec]
+    names = registry_names(data)
+    own = [(path, replace(registry, column=column, aliases=aliases))
+           for key, path, column, aliases in global_declarations(data) if key == registry.key]
+    readers = own or [(path, registry) for path in registry.files]
+    files = CommitTree(git, DEFAULT, commit).read_many([path for path, _ in readers])
+    for path, reader in readers:
+        rows, _ = declaring_rows(path, files.get(path), reader)
         names.extend(declared.name for row in rows for declared in row.names)
     return frozenset(names)
 
