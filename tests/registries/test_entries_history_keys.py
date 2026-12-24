@@ -5,7 +5,10 @@ numbers equal its full row table's; the `row-history`, `row-removals` and `final
 byte-identical to those the same walks write reading each version's full table; and the walks write no `rows` record
 of a version they read. The registry is the one `feae07a` declares, its configuration carried to the build's schema as
 a bump carries it, the `schema` line alone (RUL-213.1): a build reads its own schema and no other, and the criterion is
-about the file's history, never the schema of the commit it ends at."""
+about the file's history, never the schema of the commit it ends at.
+
+The same is held on a small seeded history (tests/support/filehistory.py), of heading rows and of table rows, which no
+document of this repository changes."""
 
 from __future__ import annotations
 
@@ -14,16 +17,15 @@ from pathlib import Path
 
 import pytest
 
+from support.filehistory import VERSIONS, file_history
 from support.world import REPO
 
-from tessr.config.config import REGISTRIES_FILE, SCHEMA_VERSION, declared_registries
+from tessr.config.config import REGISTRIES_FILE, SCHEMA_VERSION, declared_registries, registries_at
 from tessr.documents import rows
 from tessr.foundation import gitio
 from tessr.foundation.gitio import Git
 from tessr.registries import entries
 from tessr.registries.index import DerivedIndex
-
-pytestmark = pytest.mark.reads_repository
 
 COMMIT = "feae07a"
 PATH = "docs/acceptance-criteria.md"
@@ -41,10 +43,10 @@ def registry_at(git: Git, commit: str):
     return found[0]
 
 
-def first_parent_blobs(git: Git, tip: str) -> list[str]:
+def first_parent_blobs(git: Git, tip: str, path: str = PATH) -> list[str]:
     out = git.check("log", "--first-parent", "--diff-merges=first-parent", "--root", "--raw", "--no-renames",
-                    "--no-abbrev", "-z", "--format=%x01%H", tip, "--", PATH).stdout
-    return list(dict.fromkeys(blob for _, blob in entries.changes_by_commit(out, PATH) if blob is not None))
+                    "--no-abbrev", "-z", "--format=%x01%H", tip, "--", path).stdout
+    return list(dict.fromkeys(blob for _, blob in entries.changes_by_commit(out, path) if blob is not None))
 
 
 def records(directory: Path) -> dict[str, bytes]:
@@ -66,6 +68,42 @@ def walked(git: Git, registry, tip: str, directory: Path) -> dict[str, bytes]:
     return records(directory)
 
 
+def differing_keys(git: Git, registry, blobs: list[str]) -> list[tuple[str, list]]:
+    """Each version whose keys and numbers are not those of its full row table, with what differs."""
+    data = gitio.serve(lambda: git.read_objects(blobs))
+    inputs = (registry.rows, registry.prefix, list(registry.peers), registry.slugs, registry.former)
+    out = []
+    for blob in blobs:
+        keys = list(rows.row_keys(data[blob][1], *inputs))
+        table = entries.table_keys(rows.read_rows(data[blob][1], *inputs))
+        if keys != table:
+            out.append((blob, sorted(set(keys) ^ set(table), key=repr)[:10]))
+    return out
+
+
+def walked_with_full_tables(git: Git, registry, tip: str, directory: Path, monkeypatch) -> dict[str, bytes]:
+    """The walks' records, each version's keys taken from its full row table."""
+    with monkeypatch.context() as patch:
+        patch.setattr(entries, "row_keys",
+                      lambda data, *inputs: tuple(entries.table_keys(rows.read_rows(data, *inputs))))
+        return walked(git, registry, tip, directory)
+
+
+@pytest.mark.parametrize("key", ["note", "name"])
+def test_ac589_a_versions_keys_and_a_walks_records_are_those_full_row_tables_give(world, monkeypatch, tmp_path, key):
+    """On heading rows, then on table rows. The two walks write the same records, and neither a `rows` record."""
+    git = Git(file_history(world))
+    tip = git.check("rev-parse", "HEAD").text.strip()
+    registry = registries_at(git, tip)[key]
+    blobs = first_parent_blobs(git, tip, registry.path)
+    assert len(blobs) > VERSIONS / 2, f"{registry.path}: {len(blobs)} versions"
+    assert differing_keys(git, registry, blobs) == []
+    keyed = walked(git, registry, tip, tmp_path / "keys")
+    assert {name.split("/")[0] for name in keyed} == {"row-history", "row-removals", "final-removals"}, sorted(keyed)
+    assert keyed == walked_with_full_tables(git, registry, tip, tmp_path / "tables", monkeypatch)
+
+
+@pytest.mark.reads_repository
 def test_ac589_every_versions_keys_and_numbers_equal_those_of_its_full_row_table():
     git = Git(REPO)
     tip = git.check("rev-parse", COMMIT).text.strip()
@@ -83,6 +121,7 @@ def test_ac589_every_versions_keys_and_numbers_equal_those_of_its_full_row_table
     assert not differ, f"{len(differ)} of {len(blobs)} versions' keys differ from their full tables', the first: {differ[0]}"
 
 
+@pytest.mark.reads_repository
 def test_ac589_the_walks_records_are_byte_identical_to_those_full_tables_give_and_no_rows_record_is_written(
         monkeypatch, tmp_path):
     git = Git(REPO)

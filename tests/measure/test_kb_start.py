@@ -43,7 +43,7 @@ def measured(box: Sandbox, folder, scratch, *argv: str):
                        encoding="utf-8")
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_instrument_prints_every_row_with_its_runs_and_leaves_nothing(folder, tmp_path):
     box, kb = folder
     done = measured(box, kb, tmp_path, "--runs", "2", "--address", ADDRESS)
@@ -57,7 +57,7 @@ def test_the_instrument_prints_every_row_with_its_runs_and_leaves_nothing(folder
     assert list(tmp_path.iterdir()) == [], list(tmp_path.iterdir())
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_refused_brief_stops_the_instrument_naming_it(folder, tmp_path):
     box, kb = folder
     done = measured(box, kb, tmp_path, "--runs", "1", "--address", "-".join(("ADR", "99")))

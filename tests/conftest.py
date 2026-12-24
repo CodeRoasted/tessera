@@ -24,9 +24,10 @@ from support.world import (SRC, WAIT_SECONDS, World, end_knowledge_engine, engin
                            knowledge_engines_left, run_bounded)
 from tessr.citations import identity, scanpool
 
-pytest_plugins = ["support.reads", "support.shards", "support.unprinted"]
+pytest_plugins = ["support.reads", "support.shards", "support.unprinted", "support.preflight"]
 """The audit of what a test reads of this repository (`support.reads`): a test that reads it unmarked fails. The
-`--shard` option (`support.shards`). No report shows a command's environment (`support.unprinted`)."""
+`--shard` option (`support.shards`), and `--preflight`, the selection that runs first (`support.preflight`). No report
+shows a command's environment (`support.unprinted`)."""
 
 
 @pytest.hookimpl(tryfirst=True)
@@ -126,7 +127,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, templates: Path, requ
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     """Last, so a `-m` or `-k` selection is already made: first the slice `--shard` names, if any, then, only on a
     pytest-xdist worker, the dealing of the longest tests; a serial run keeps the collection order."""
-    from support import shards  # registered by `pytest_plugins` before this runs: imported here, pytest rewrites it
+    from support import preflight, shards  # registered by `pytest_plugins` before this runs: imported here, pytest rewrites it
 
     shard = config.getoption(shards.OPTION)
     if shard:
@@ -134,5 +135,5 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         if left:
             config.hook.pytest_deselected(items=left)
     workers = getattr(config, "workerinput", {}).get("workercount", 1)
-    if workers > 1:
+    if workers > 1 and config.getoption(preflight.OPTION) is None:  # the preflight has an order of its own
         items[:] = dealt(items, workers)

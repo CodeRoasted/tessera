@@ -57,14 +57,14 @@ def measured(world, tmp_path, hold: float = 0.0) -> dict:
     return first_answer.run(SRC, str(bare), commit, "LEX-3", scratch)
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_spans_are_merged_overlaps_counted_once_and_cut_at_the_answer():
     assert first_answer.merged([(0.0, 2.0), (1.0, 3.0), (5.0, 6.0)], 10.0) == 4.0
     assert first_answer.merged([(0.0, 2.0), (1.0, 3.0), (5.0, 6.0)], 5.5) == 3.5
     assert first_answer.merged([(4.0, 6.0)], 3.0) == 0.0
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_one_run_on_a_remote_never_fetched_gives_every_column(world, tmp_path):
     """A machine that takes the session's fetch past its deadline measures nothing: the read is then refused by contract
     (ADR-22.2.5), which the run says in a warning; any other refusal fails here."""
@@ -81,13 +81,13 @@ def test_one_run_on_a_remote_never_fetched_gives_every_column(world, tmp_path):
     assert row["rest"] >= 0 and row["warm"] > 0, row
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_fetch_the_remote_holds_past_its_deadline_is_told_as_that(world, tmp_path):
     with pytest.raises(first_answer.FetchSpent, match="E-CHECK-LEDGER"):
         measured(world, tmp_path, HELD_SECONDS)
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize(("rows", "refused", "spent"), [
     ([["deadline", 5.0, 0.0], ["fetch", 0.1, 5.1]], 5.2, True),
     ([["deadline", 5.0, 0.0]], 5.2, True),
