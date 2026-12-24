@@ -324,3 +324,26 @@ def test_control_a_start_declared_before_the_bump_goes_on_holding_after_it(world
     repo.push()
     clean(repo.check("--tree", "default"), "a later commit landed")
     moved(repo, ["setup", "horizon", bump])
+
+
+@BOTH
+def test_control_a_start_at_a_commit_whose_check_stops_at_an_absent_ledger_is_accepted(world, mode):
+    # refs: AC-352, RUL-159.4
+    """All at this tool's schema, no bump: `note` landed and never converged, and the commit that deletes the first
+    `NOTE-1` also holds a file no name numbers, so its own check stops at the Ledger. No Citation is judged there, none
+    is hidden: the move that `E-HISTORY-NUMBER` prints passes the hook and leaves the Default branch clean."""
+    repo = repository(world, mode, TOOL)
+    loose, note = "docs/note/loose.md", "docs/note/NOTE-1.md"
+    repo.commit({CONFIG: repo.read(CONFIG) + NOTE_FOLDER, loose: "# Loose\n\nIt states no number.\n",
+                 note: "# NOTE-1 — Retries\n\nThe first document speaks of retries and of clients.\n"}, "note declared")
+    (repo.path / note).unlink()
+    ended = repo.commit({}, "the first document deleted")
+    (repo.path / loose).unlink()
+    repo.commit({note: "# NOTE-1 — Palette\n\nAnother one, on colours: orange, blue, every shade.\n"}, "the second document")
+    stopped = repo.check("--tree", ended)
+    assert [error["code"] for error in stopped["errors"]] == ["E-CHECK-LEDGER"], stopped["errors"]
+    found = repo.check("--tree", "default")
+    assert "E-HISTORY-NUMBER" in str(found["errors"]), found["errors"]
+    sent = command(found["errors"][0]["next"])
+    assert sent == ["setup", "horizon", ended], found["errors"]
+    moved(repo, sent)
