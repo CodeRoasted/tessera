@@ -37,7 +37,10 @@ _GIT_ENV_OVERRIDES = {
     "GIT_TERMINAL_PROMPT": "0",
     "GIT_ASKPASS": "",
     "SSH_ASKPASS": "",
+    "GIT_NO_REPLACE_OBJECTS": "1",
 }
+"""What every git that Tessera starts finds in its environment. No replace ref is read (ADR-5.2): one that hides a commit
+of the Default branch or of a Ledger would have a number given again, or a live Ledger deleted."""
 
 
 def _subcommand_at(args: tuple[str, ...]) -> int:

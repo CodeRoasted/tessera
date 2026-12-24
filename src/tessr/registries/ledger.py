@@ -916,10 +916,8 @@ def descends(git: Git, commit: str, ancestor: str) -> bool:
 
 def behind(git: Git, start: str | None) -> Callable[[str], bool]:
     """Whether a Default branch commit lies at or behind the horizon `start`, what a floor and a clear's witness are read
-    by (`Floor.in_force`, `Cleared.in_force`); never without a horizon, or for a commit this clone lacks. A replace ref
-    changes nothing of that ancestry (ADR-5.2). Beside that view's object reader, it starts no git process where
-    `descends` starts none."""
-    git = git.history()
+    by (`Floor.in_force`, `Cleared.in_force`); never without a horizon, or for a commit this clone lacks. It starts no git
+    process where `descends` starts none."""
     return lambda commit: start is not None and (commit == start or git.has_commit(commit)
                                                  and descends(git, start, commit))
 

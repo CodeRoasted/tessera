@@ -15486,7 +15486,7 @@ Ledger of `adr` is then rewound to the head `S`, at counter 4. Each clause runs 
   that saw no more. It is so after a clear whose witness records 2, by that push by hand, or by `tessr setup converge`
   with its question answered `y`. Once the Ledger is back, nothing is refused. Where the Horizon stands past the purge,
   the next mint gives `DEC-2`. No run of this clause makes more git processes than it makes with neither floor nor
-  witness, but where a Horizon is set: one more, which reads the history without its replace refs.
+  witness.
 - **A floor that the run had not fetched.** Clone `a` was given `DEC-1` and `DEC-2`, and pushes first. Clone `b` was
   given `DEC-3` and purges `dec`, and the head at counter 2 is then pushed back. The mint of `a` prints `DEC-4` alone,
   exit 0, with one push more. So do a mint, an adoption of a file that states no number and a validation that each
