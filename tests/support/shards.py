@@ -1,9 +1,10 @@
 """`--shard K/N`: run the K-th of N disjoint slices of the selected tests, so N machines share one run (the tests
 workflow's parallel half). Each test's slice is decided by its node id and the selection alone, so the N slices of one
 selection are disjoint and together are the selection, on any machine and in any order. The longest tests of
-`support.order.LONGEST` are dealt one slice each in turn, longest first, so no slice runs two of them while another
-runs none; every other test goes to the slice its node id's sha256 names, which adding or removing another test never
-changes.
+`support.order.LONGEST` and the files of `support.order.WHOLE_FILES` are dealt by their recorded seconds, the costliest
+first, each to the slice that holds the least so far; such a file goes whole to its slice, so its shared fixture is
+built in one part of the run and not in all; every other test goes to the slice its node id's sha256 names. Adding or
+removing a test that `LONGEST` does not name moves no other.
 
 The slice is cut after a `-m` or `-k` selection and before the tests are dealt to pytest-xdist's workers
 (tests/conftest.py's `pytest_collection_modifyitems`); the tests left out are reported as deselected."""
@@ -17,7 +18,7 @@ from collections.abc import Sequence
 
 import pytest
 
-from support.order import LONGEST, Item
+from support.order import LONGEST, WHOLE_FILES, Item, listed
 
 OPTION = "--shard"
 
@@ -35,18 +36,30 @@ def parsed(value: str) -> tuple[int, int]:
     return int(found[1]), int(found[2])
 
 
+def spread(costs: Sequence[tuple[str, int]], count: int) -> dict[str, int]:
+    """Each name's slice, 0 to `count` - 1: the costliest first, each to the slice that holds the least so far."""
+    held, where = [0] * count, {}
+    for name, cost in sorted(costs, key=lambda each: (-each[1], each[0])):
+        where[name] = held.index(min(held))
+        held[where[name]] += cost
+    return where
+
+
+def costly(items: Sequence[Item]) -> list[tuple[str, int]]:
+    """What is dealt by its cost: every file of `WHOLE_FILES` and every test of `LONGEST` among `items`."""
+    longest = [(item.nodeid, LONGEST[name]) for item in items if (name := listed(item.nodeid))]
+    return [*WHOLE_FILES.items(), *longest]
+
+
 def slice_of(items: Sequence[Item], count: int) -> dict[str, int]:
     """Each item's slice, 0 to `count` - 1, by node id."""
-    ranks = {name: position for position, name in enumerate(LONGEST)}
-
-    def rank(item: Item) -> int | None:
-        return ranks.get(item.nodeid.partition("[")[0])
-
-    longest = sorted((item for item in items if rank(item) is not None), key=lambda item: (rank(item), item.nodeid))
-    slices = {item.nodeid: position % count for position, item in enumerate(longest)}
+    dealt = spread(costly(items), count)
+    slices = {}
     for item in items:
-        if item.nodeid not in slices:
-            slices[item.nodeid] = int.from_bytes(hashlib.sha256(item.nodeid.encode()).digest()[:8], "big") % count
+        path = item.nodeid.partition("::")[0]
+        named = dealt.get(path, dealt.get(item.nodeid))
+        slices[item.nodeid] = named if named is not None else (
+            int.from_bytes(hashlib.sha256(item.nodeid.encode()).digest()[:8], "big") % count)
     return slices
 
 

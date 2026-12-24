@@ -357,6 +357,21 @@ def test_ac127_a_deleted_entry_file_of_a_temporary_directory_registry_is_removed
     assert ["2", "removed", "DEC-2.md"] in ledger_rows(world, repo, "adr")
 
 
+def test_ac127_a_removed_file_names_its_removing_commit_after_a_later_commit_of_its_directory(world):
+    # refs: AC-127
+    registries = REGISTRIES.replace('title = "Decisions"\n', 'title = "Decisions"\nlifetime = "temporary"\n')
+    repo = local_repo_with(world, {"docs/tasks.md": TASKS, "docs/adr/DEC-1.md": ADR_1}, registries=registries)
+    parent = world.git(repo, "rev-parse", "HEAD")
+    world.git(repo, "rm", "-q", "docs/adr/DEC-1.md")
+    removing = world.commit_all(repo, "DEC-1 is done")
+    (repo / "docs/adr").mkdir(exist_ok=True)
+    write_lf(repo / "docs/adr/notes.txt", "Kept beside the decisions.\n")
+    world.commit_all(repo, "a later commit of the directory")
+    printed = world.tessr(repo, "brief", "DEC-1")
+    assert f"== last text, commit {parent[:12]} (removed by {removing[:12]}) ==\n{ADR_1}" in printed.out, \
+        printed.out + printed.err
+
+
 def test_ac127_a_draft_of_a_temporary_directory_registry_cites_a_removed_task(world):
     """A draft of a temporary directory registry is that registry's entry (ADR-34.2.11.1): its citation of the removed
     ITEM-2 resolves in the working tree, as the language server judges it, and in the staged tree, as a task's does,

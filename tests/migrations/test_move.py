@@ -798,6 +798,19 @@ def test_ac131_a_template_with_a_directory_part_moves_the_entry_directory(world)
     assert (staged.code, staged.err) == (0, ""), staged.err
 
 
+def test_ac131_a_template_without_a_directory_part_leaves_the_files_beside_each_entry(world):
+    # refs: AC-131
+    """`--template` alone moves only the Entry files: the image in the Entry's old directory stays."""
+    registries = GUIDE_REGISTRIES.replace('file_name = "user-guide-{n:03}-{title}.md"', 'file_name = "{n}-{title}/README.md"')
+    files = {"docs/registries/1-overview/README.md": "# GD-1 — Overview\n\nIntro.\n",
+             "docs/registries/1-overview/fig.png": "an image\n"}
+    repo = local_repo_with(world, files, registries, "flattened", adopt=("docs/registries",))
+    applied = world.tessr(repo, "registry", "move", "guide", "--template", "{n:03}-{title}.md", "--json")
+    assert applied.code == 0, applied.err
+    assert applied.json()["moves"] == [
+        {"from": "docs/registries/1-overview/README.md", "to": "docs/registries/001-overview.md"}], applied.out
+
+
 def test_ac131_an_old_name_without_title_text_takes_the_title_slug(world):
     repo = relocation_repo(world, "slug")
     applied = world.tessr(repo, "registry", "move", "spec", "--template", "{n:03}-{title}.md", "--json")
