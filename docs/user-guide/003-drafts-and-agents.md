@@ -161,9 +161,9 @@ tessr: error[E-DRAFT-SHARED]: --now: this tree drafts, and this command writes w
   next: tessr retire DEC-1 --reason Obsolete
 ```
 
-Two commands of a drafting branch write to your remote: `tessr draft stop`, which validates your drafts, and `tessr
-system identity`, which creates the ref of the repository's fingerprint and takes no number. The instructions `tessr
-setup agents` writes tell an agent to keep drafting and never run `tessr draft stop` unless you ask.
+Two commands of a drafting branch write to your remote: `tessr system identity`, which creates the ref of the
+repository's fingerprint and takes no number, and `tessr draft stop`, which validates your drafts. The instructions
+`tessr setup agents` writes tell an agent to keep drafting and never run it unless you ask.
 
 This is a safeguard, and it is no permission system. An agent with a shell can run any command you can, `tessr draft
 stop` included. What holds it back is your review, since its pull request stays red until a validation lands. To make
