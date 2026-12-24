@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 
 from support.accounts import ROOT, Accounts, lines
+from support.appending import APPEND
+from support.world import write_sitecustomize
 
 EVERY = 1_000_000
 
@@ -51,7 +53,8 @@ exit $code
         return lines(self.log).count("changed")
 
 
-AT_OPEN = r"""import json, os, sys, threading
+AT_OPEN = APPEND + r"""
+import json, os, sys, threading
 PLAN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "at-open.json")
 
 def watch():
@@ -63,7 +66,6 @@ def watch():
     if os.geteuid() != 0 or not any("tessr" in word for word in sys.orig_argv):
         return
     at, aside, by, kind, first, name = *(plan[key] for key in ("at", "aside", "by", "kind", "first")), os.path.basename(plan["at"])
-    opened, told = (os.open(plan[key], os.O_WRONLY | os.O_APPEND) for key in ("opened", "told"))
     lock, busy, there = threading.RLock(), threading.local(), []
 
     def take_away():
@@ -85,14 +87,14 @@ def watch():
                     return
                 if args[2] & (os.O_WRONLY | os.O_RDWR):
                     return
-                os.write(opened, b".")
-                if os.fstat(opened).st_size >= first:
+                _append(plan["opened"], ".")
+                if os.stat(plan["opened"]).st_size >= first:
                     os.rename(at, aside)
                     (os.symlink if kind.startswith("a link") else os.link)(by, at)
                     there.append(threading.get_ident())
-                    os.write(told, b"put\n")
+                    _append(plan["told"], "put\n")
         except BaseException as error:
-            os.write(told, f"failed: {type(error).__name__}\n".encode())
+            _append(plan["told"], f"failed: {type(error).__name__}\n")
         finally:
             busy.now = False
 
@@ -112,7 +114,9 @@ class AtOpen:
         self.two, self.opened, self.told = two, two.open_log("opened"), two.open_log("told")
         self.plan = {"at": str(at), "aside": str(aside), "by": str(by), "kind": kind, "opened": str(self.opened),
                      "told": str(self.told)}
-        two.write(ROOT, two.package / "sitecustomize.py", AT_OPEN)
+        folder = Path(two.world.root) / "at-open"
+        write_sitecustomize(folder, AT_OPEN)
+        two.as_root("cp", *map(str, folder.glob("*.py")), str(two.package))
 
     def ready(self, first: int) -> None:
         self.two.write(ROOT, self.two.package / "at-open.json", json.dumps({**self.plan, "first": first}))
