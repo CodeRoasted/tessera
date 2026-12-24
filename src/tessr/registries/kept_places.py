@@ -319,9 +319,12 @@ class _Branch:
 
     def _kept(self, commit: str, number: int, document: Document) -> list[str]:
         """The parents whose document `commit` kept: the one of its text, else those of its title, else each that holds
-        the place, the nearest that does where none is (a document deleted, then written again, is an edit)."""
+        the place. Where none does, the nearest commit that did on every side: a document deleted, then written again, is
+        an edit of what stood there, whatever its title."""
         above = self._above(commit)
-        holding = [parent for parent in above if self._at(parent, number)] or self._nearest(above, number)
+        holding = [parent for parent in above if self._at(parent, number)]
+        if not holding:
+            return self._nearest(above, number)
         text = [parent for parent in holding if any(document.same_text(each) for each in self._at(parent, number))]
         title = [parent for parent in holding if any(document.title == each.title for each in self._at(parent, number))]
         return text[:1] or title or holding
@@ -453,11 +456,13 @@ def _suspects(git: Git, index: DerivedIndex, judgement: Judgement, commits: _Com
     given: dict[int, list[str]] | None = None
     suspects = {}
     for number, document in here.items():
-        landed = [each.title for each in commits.at(commits.default, number)]
-        if not landed and not _records(git, head.row(number), document):
+        titles = [each.title for each in commits.at(commits.default, number)]
+        if not document.title or not titles and _records(git, head.row(number), document):
+            continue
+        if not titles:
             given = _given(git, index, registry, head.commit) if given is None else given
-        titles = landed or ([document.title] if given is None else given.get(number, []))
-        if document.title and document.title not in titles:
+            titles = given.get(number, [])
+        if document.title not in titles:
             suspects[number] = document
     absent = [number for number, entry in judged.items() if entry.row.state == ACTIVE and (
         entry.state == UNBOUND or entry.state == REMOVED
