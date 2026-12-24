@@ -3,15 +3,18 @@ documents at `old.md`, `other.md` and `last.md`; a branch leaves at each of thes
 three documents, a new text or nothing: 625 trees, and 256 where two of the documents have one text. Each is read staged
 and committed, and two authors follow what `check` prints, one taking the first action of every choice, one the second.
 
-The parallel half judges one tree of each kind, 130 kinds of three texts; the slow half judges every tree, so nothing is
-left to a draw. A tree has a Registry of its own, whose three texts no other Registry holds: one `tessr check` judges as
-many trees as there are Registries, and each round gives each Registry its next tree."""
+The parallel half judges one tree of each kind, 130 kinds of three texts. The slow half judges every tree, for each
+author, staged and committed, so nothing is left to a draw. A tree has a Registry of its own, whose three texts no other
+Registry holds: one `tessr check` judges as many trees as there are Registries, and each round gives each Registry its
+next tree."""
 
 from __future__ import annotations
 
+import functools
 import itertools
 import re
 import string
+from collections.abc import Callable
 
 import pytest
 
@@ -82,23 +85,34 @@ class Forest:
             found[place[1]].append(error)
         return found
 
-    def run(self, line: str) -> None:
-        """One line run as printed."""
-        words = line.split()
-        if words[0] == "git":
-            self.world.git(self.repo, *words[1:])
-        elif words[1] == "relink":
-            self.service.relink(words[2], words[3])
-        else:
-            assert words[1] == "retire" and words[3] == "--by", line
-            self.service.retire(words[2], "", by=words[4])
-        self.world.git(self.repo, "add", "-A")
+    def run(self, lines: list[str]) -> str | None:
+        """Each line run as printed, one after another; the refusal of the first refused."""
+        service = self.service
+        for line in lines:
+            words = line.split()
+            if words[0] == "git":
+                self.world.git(self.repo, *words[1:])
+                continue
+            service.begin_operation()
+            try:
+                if words[1] == "relink":
+                    service.relink(words[2], words[3])
+                else:
+                    assert words[1] == "retire" and words[3] == "--by", line
+                    service.retire(words[2], "", by=words[4])
+            except TesseraError as refused:
+                return f"`{line}`, printed, is refused: {refused}"
+        return None
+
+    def bound(self) -> dict[str, str | None]:
+        """The path each number of every Registry is bound to, None when it is retired or bound to none: read at once."""
+        return {node["address"]: None if node.get("state") == "retired" else node["path"]
+                for node in self.service.graph("staged")["nodes"]}
 
     def ends(self) -> dict[str, dict[str, str | None]]:
-        """For each Registry, the title of the file each number is bound to, None when it is bound to none: every
-        number of the tree read at once."""
-        nodes = {node["address"]: node for node in self.service.graph("staged")["nodes"]}
-        return {key: {each: self.title(nodes[f"T{key.upper()}-{number}"]["path"]) for each, number in NUMBER.items()}
+        """For each Registry, the title of the file each number is bound to, None when it is bound to none."""
+        bound = self.bound()
+        return {key: {each: self.title(bound[f"T{key.upper()}-{number}"]) for each, number in NUMBER.items()}
                 for key in self.keys}
 
     def title(self, path: str | None) -> str | None:
@@ -107,23 +121,27 @@ class Forest:
 
 def wrong_offers(forest: Forest, key: str, errors: list[dict]) -> list[str]:
     """Each `next:` of `errors` that offers a number a file that is not its document: one that holds another Entry's, or
-    any file while another one, alone, holds its own."""
-    documents = {f"T{key.upper()}-{NUMBER[each]}": text for each, text in forest.documents(key).items()}
-    files = {path.relative_to(forest.repo).as_posix(): path.read_text("utf-8")
-             for path in (forest.repo / f"docs/{key}").glob("*.md")}
+    any file while another one, alone, holds its own. A file at another Entry's home that holds that Entry's document is
+    never its own, though the two have one text."""
+    documents = forest.documents(key)
+    entries = {f"T{key.upper()}-{NUMBER[each]}": each for each in documents}
+    files = {path.stem: path.read_text("utf-8") for path in (forest.repo / f"docs/{key}").glob("*.md")}
     wrong = []
     for error in errors:
         for entry, path in offers(error["next"]):
-            text, own = files[path], documents[entry]
-            if text != own and (text in documents.values() or [*files.values()].count(own) == 1):
+            each, text = entries[entry], files[path.split("/")[-1].removesuffix(".md")]
+            homes = {home for other, home in HOME.items() if other != each and files.get(home) == documents[other]}
+            standing = [name for name, held in files.items() if held == documents[each] and name not in homes]
+            if text != documents[each] and (text in documents.values() or len(standing) == 1):
                 wrong.append(f"{error['code']} {error['location']} offers {entry} the file {path}, "
                              f"\"{title_of(text)}\": {error['next']}")
     return wrong
 
 
-def adopted_twice(forest: Forest, key: str, errors: list[dict]) -> list[str]:
+def adopted_twice(forest: Forest, key: str, errors: list[dict], bound: Callable[[], dict[str, str | None]]) -> list[str]:
     """Each `next:` of `errors` that is an adoption alone, for a document that has a number: the text `main` holds at an
-    active Entry's home, while no file that the Entry names holds it. A text two entries have on `main` is a blank."""
+    active Entry's home, while the file that `bound()` gives the Entry holds another. A text two entries have on `main`
+    is a blank."""
     documents = forest.documents(key)
     numbers = {text: number for number, text in zip(NUMBER.values(), documents.values())
                if [*documents.values()].count(text) == 1}
@@ -133,8 +151,8 @@ def adopted_twice(forest: Forest, key: str, errors: list[dict]) -> list[str]:
             continue
         text = (forest.repo / error["location"]).read_text("utf-8")
         if text in numbers:
-            node = forest.service.resolve(f"T{key.upper()}-{numbers[text]}", "staged")
-            if node["state"] != "retired" and (forest.repo / node["path"]).read_text("utf-8") != text:
+            path = bound()[f"T{key.upper()}-{numbers[text]}"]
+            if path and (forest.repo / path).read_text("utf-8") != text:
                 wrong.append(f"{error['location']}, \"{title_of(text)}\", which has the number {numbers[text]}: "
                              f"{error['next']}")
     return wrong
@@ -155,27 +173,26 @@ def chosen(forest: Forest, key: str, line: str, author: str, fresh: str) -> list
 
 
 def followed(forest: Forest, planted: dict[str, Tree], author: str) -> list[str]:
-    """Every tree of a round followed by `author`, one line of each tree a step, each step judged; what is wrong."""
+    """Every tree of a round followed by `author` to its end, one line of each tree a step, each step judged; every
+    fault met on the way, once each. A line that is refused ends its tree."""
     failed, going = [], set(planted)
     for step in range(STEPS):
-        found = forest.findings()
+        found, bound = forest.findings(), functools.cache(forest.bound)
         for key in sorted(going):
-            wrong = [*wrong_offers(forest, key, found[key]), *adopted_twice(forest, key, found[key])]
-            failed += [f"{shown(planted[key])}: {each}" for each in wrong]
+            failed += [f"{shown(planted[key])}: {wrong}" for wrong in
+                       (*wrong_offers(forest, key, found[key]), *adopted_twice(forest, key, found[key], bound))]
+        for key in sorted(going):
             runs = next(filter(None, (chosen(forest, key, error["next"], author, f"docs/{key}/fresh{step}.md")
                                       for error in found[key])), [])
-            if not runs or wrong:
+            refused = forest.run(runs)
+            if refused:
+                failed.append(f"{shown(planted[key])}: {refused}")
+            if refused or not runs:
                 going.discard(key)
-            for line in runs if not wrong else []:
-                try:
-                    forest.run(line)
-                except TesseraError as refused:
-                    failed.append(f"{shown(planted[key])}: `{line}`, printed, is refused: {refused}")
-                    going.discard(key)
-                    break
+        forest.world.git(forest.repo, "add", "-A")
         if not going:
             break
-    return failed + [f"{shown(planted[key])}: its lines never end" for key in sorted(going)]
+    return [*dict.fromkeys(failed), *(f"{shown(planted[key])}: its lines never end" for key in sorted(going))]
 
 
 def misplaced(forest: Forest, planted: dict[str, Tree], author: str, equal: bool) -> list[str]:
@@ -193,15 +210,15 @@ def misplaced(forest: Forest, planted: dict[str, Tree], author: str, equal: bool
     return failed
 
 
-CASES = [(False, "kinds", 130, "first", False), (False, "kinds", 130, "second", True)]
-CASES += [(equal, "all", 256 if equal else 625, author, committed)
-          for equal, author, committed in itertools.product((False, True), AUTHORS, (False, True))]
+FAST = [(False, "kinds", 130, "first", False), (False, "kinds", 130, "second", True)]
+SLOW = [(equal, "all", 256 if equal else 625, author, committed)
+        for equal, author, committed in itertools.product((False, True), AUTHORS, (False, True))]
 
 
 @pytest.mark.parametrize("equal, which, count, author, committed", [
-    pytest.param(*case, marks=[pytest.mark.slow] if case[1] == "all" else [],
+    pytest.param(*case, marks=[pytest.mark.slow] if case in SLOW else [],
                  id="-".join(["two-equal-texts" if case[0] else "three-texts", case[1], case[3],
-                              "committed" if case[4] else "staged"])) for case in CASES])
+                              "committed" if case[4] else "staged"])) for case in FAST + SLOW])
 def test_every_printed_line_leads_each_number_to_its_own_document_in_any_tree_of_four_names(
         world, equal, which, count, author, committed):
     # refs: AC-28, ADR-5.2
@@ -217,4 +234,4 @@ def test_every_printed_line_leads_each_number_to_its_own_document_in_any_tree_of
         forest.plant(planted, committed)
         failed += [*followed(forest, planted, author), *misplaced(forest, planted, author, equal)]
     bad = len({line.split(":")[0] for line in failed})
-    assert not failed, f"{bad} of {len(trees)} trees:\n" + "\n".join(failed[:40])
+    assert not failed, f"{bad} of {len(trees)} trees:\n" + "\n".join(failed)
