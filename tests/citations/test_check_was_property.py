@@ -28,7 +28,7 @@ def assert_judged_as_the_merge(here: Desk, seeds: range, base: str) -> Counter:
             continue
         merge = here.verdict("--tree", landed.merge)
         told = here.verdict("--tree", landed.tip, "--was", landed.old)
-        assert told == merge, f"seed {seed}: told {landed.old[:12]}, {told}\nthe merge: {merge}"
+        assert [found[:3] for found in told] == [found[:3] for found in merge], f"seed {seed}: told {landed.old[:12]}, {told}\nthe merge: {merge}"
         found = {place: (code, expected) for code, place, expected, _ in told}
         for row in rows(here, landed):
             at = found.get(f"{row.path}:{row.line}:{row.column}")

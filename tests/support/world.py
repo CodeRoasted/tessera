@@ -888,6 +888,8 @@ the unfinished notices and the debt list, one line per file."""
 HOOK_NOTICE = "tessr: notice[hook]: this clone has no pre-commit hook: its commits are not checked"
 """The line a command that writes what a commit carries prints on standard error in a clone with no pre-commit hook,
 whatever standard error is (AC-303, ADR-26.2.24.5), its `next:` after it: a notice, which AC-2 sets aside."""
+REWRITE_HOOK_NOTICE = "tessr: notice[hook]: this clone has no post-rewrite hook: what a rebase moves is not checked"
+"""What the same commands print where the hooks are an earlier build's (AC-320): its `pre-commit` hook, and no fourth."""
 
 
 NAME_NOTICE = "tessr: notice[name]: "
@@ -925,7 +927,7 @@ def unhooked(err: str) -> str:
     lines = err.splitlines(keepends=True)
     out, skip = [], False
     for line in lines:
-        if line.rstrip("\n") == HOOK_NOTICE:
+        if line.rstrip("\n") in (HOOK_NOTICE, REWRITE_HOOK_NOTICE):
             skip = True
             continue
         if skip and line.startswith("  next: "):
@@ -962,7 +964,8 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
     told = f"tessr {' '.join(argv)}"
     unfinished = _unfinished(argv)
     for line in result.err.splitlines():
-        assert (_ERROR_LINE.match(line) or unfinished and UNFINISHED_NOTICE.match(line) or line == HOOK_NOTICE
+        assert (_ERROR_LINE.match(line) or unfinished and UNFINISHED_NOTICE.match(line)
+                or line in (HOOK_NOTICE, REWRITE_HOOK_NOTICE)
                 or argv[:1] == ("check",) and "--debt" in argv and DEBT_NOTICE.match(line)
                 or argv[:1] == ("check",) and DEBT_GROWN.match(line)), \
             f"{told}: non-error diagnostic on stderr: {line!r}"

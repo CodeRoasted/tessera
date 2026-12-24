@@ -14,12 +14,13 @@ UNHOOKED = ("-c", "core.hooksPath=/dev/null")
 
 
 def as_the_merge(here, old: str, base: str = "main") -> list:
-    """What `check` told `old` finds in `HEAD`, which is what `check` finds in git's merge of `old`, their trees equal."""
+    """What `check` told `old` finds in `HEAD`: the codes, places and expected values that it finds in git's merge of `old`,
+    their trees equal. What a finding says it found can differ: the rebase meets each commit alone, the merge all at once."""
     merge = here.merged(old, base)
     assert here.must("rev-parse", f"{merge}^{{tree}}") == here.must("rev-parse", "HEAD^{tree}"), "the merge's tree"
-    found = here.verdict("--tree", merge)
-    assert here.told(old) == found, "the told verdict is the merge's"
-    return found
+    found, told = here.verdict("--tree", merge), here.told(old)
+    assert [finding[:3] for finding in told] == [finding[:3] for finding in found], "the told verdict is the merge's"
+    return told
 
 
 # -- one verdict -------------------------------------------------------------------------------------------------------------

@@ -138,7 +138,8 @@ def test_ac354_the_plan_lists_what_tessera_installed_and_writes_nothing(world):
                              ".claude/plugins/tessera/hooks/hooks.json",
                              ".claude/plugins/tessera/skills/tessera-lookup/SKILL.md",
                              ".claude/skills/tessera-map/SKILL.md", ".claude/skills/tessera/SKILL.md"], plan["whole"]
-    assert plan["hooks"] == [".git/hooks/pre-commit", ".git/hooks/pre-merge-commit", ".git/hooks/post-merge"], plan["hooks"]
+    assert plan["hooks"] == [".git/hooks/pre-commit", ".git/hooks/pre-merge-commit", ".git/hooks/post-merge",
+                             ".git/hooks/post-rewrite"], plan["hooks"]
     assert (plan["runtime"], plan["refs"], plan["remote_refs"], plan["witness"]) == (None, [], [], None), plan
     remote_refs = world.remote_refs(fixture.remote)
     assert {item["ref"]: item["head"] for item in plan["waiting"]} == remote_refs, (plan["waiting"], remote_refs)
@@ -153,7 +154,7 @@ def test_ac354_the_plan_lists_what_tessera_installed_and_writes_nothing(world):
     text = ok(world.tessr(a, "setup", "clear", "--plan"), "the plan as text").out
     lines = text.splitlines()
     for line in (".tessera/registries.toml", ".git/hooks/pre-commit", ".git/hooks/pre-merge-commit",
-                 ".git/hooks/post-merge"):
+                 ".git/hooks/post-merge", ".git/hooks/post-rewrite"):
         assert any(shown.startswith("delete ") and line in shown for shown in lines), (line, text)
     for line in ("delete llms.txt, which tessr setup agents wrote", f"keep CLAUDE.md:{user}: {USER_LINE}",
                  f"digest {plan['digest']}"):
@@ -206,7 +207,7 @@ def test_ac354_the_apply_is_confirmed_removes_what_tessera_installed_and_keeps_t
     assert applied.code == 0, applied.out + applied.err
     assert world.remote_refs(remote) == before, "the first run moves nothing on the remote"
     assert world.git(a, "for-each-ref", "refs/tessera/") != "" and (a / ".git/tessera").is_dir()
-    assert not any((a / ".git/hooks" / hook).exists() for hook in ("pre-commit", "pre-merge-commit", "post-merge"))
+    assert not any((a / ".git/hooks" / hook).exists() for hook in ("pre-commit", "pre-merge-commit", "post-merge", "post-rewrite"))
     assert {path: (a / path).read_bytes() for path in documents} == documents
     claude = (a / "CLAUDE.md").read_text("utf-8")
     assert claude == f"# Acme\n\n{USER_LINE}\n", claude
