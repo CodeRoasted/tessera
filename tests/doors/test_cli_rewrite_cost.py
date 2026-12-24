@@ -1,5 +1,6 @@
 """What the fourth hook costs (ADR-26.2.18, AC-draft-0b0003-2), counted and never timed: an ordinary commit runs no git
-process more, an amend that moves nothing judged asks the engine nothing, and the number of commits rebased adds no
+process more but those that read the reflog, a line that a rebase brings back is looked for in the commits that changed its
+file and nowhere else, an amend that moves nothing judged asks the engine nothing, and the number of commits rebased adds no
 request, nor a git process for each.
 
 The requests are those a proxy relays between the hook and the engine (`support.interjecting`). The git processes are
@@ -17,7 +18,7 @@ import pytest
 
 from support.interjecting import Interjecting
 from support.recording_git import recorded, recording, subcommand_at
-from support.rewritten import CITING, DEC_1, NOTES, SHIFTED, desk, moved
+from support.rewritten import CITING, DEC_1, NOTES, SHIFTED, corrected, desk, moved
 from support.world import run_bounded, write_lf
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="a folder of links stands for git's folder of programs")
@@ -25,6 +26,11 @@ ORDINARY = {"commit": 1, "rev-parse": 13, "ls-files": 3, "remote": 2, "symbolic-
             "diff-index": 3, "ls-tree": 3, "rev-list": 2, "blame": 1, "log": 1}
 """The git processes of the ordinary commit below, by subcommand, before this contract: git's own and those of the commit
 hook and of its engine (measured on its base, 617f4d5d)."""
+EVERY_LINE_ITS_OWN = 37
+"""The git processes of the engine for the rebase below, before an earlier commit of the old work was ever read (measured
+on 2b8126ab)."""
+REFLOG = 2
+"""The git processes more that read whether the branch went back (ADR-6.2): the reflog of `HEAD`, and the branch's."""
 
 
 def by_git(here, name: str = "recording") -> Path:
@@ -49,10 +55,14 @@ def subcommands(log: Path) -> Counter:
     return Counter(name for name in found if name not in ("maintenance", "gc"))
 
 
-def test_an_ordinary_commit_runs_no_git_process_more(world):
+@pytest.mark.parametrize("before", [1, 60])
+def test_an_ordinary_commit_runs_no_git_process_more_but_to_read_the_reflog(world, before):
     # refs: AC-draft-0b0003-2, ADR-26.2.18
+    """However many commits the reflog holds."""
     here = desk(world)
     assert (here.repo / ".git/hooks/post-rewrite").is_file(), "the four hooks are installed"
+    for number in range(before):
+        here.must("commit", "-q", "--no-verify", "--allow-empty", "-m", f"before {number}")
     log = by_git(here)
     for number in range(2):  # the first starts the engine
         here.write({f"n{number}.md": CITING})
@@ -60,8 +70,8 @@ def test_an_ordinary_commit_runs_no_git_process_more(world):
         write_lf(log, "")
         assert here.said("commit", "-m", "cite") == []
     counted = subcommands(log)
-    more = {name: (count, ORDINARY.get(name, 0)) for name, count in counted.items() if count > ORDINARY.get(name, 0)}
-    assert more == {}, f"git processes started, against the build before's: {more}"
+    more = {name: count - ORDINARY.get(name, 0) for name, count in counted.items() if count > ORDINARY.get(name, 0)}
+    assert sum(more.values()) <= REFLOG, f"git processes started beyond the build before's: {more}, of {counted}"
 
 
 def relayed(here, *argv: str, prints: int | None = 0) -> tuple[list[bytes], Counter]:
@@ -128,3 +138,44 @@ def test_a_rebase_of_fifty_commits_costs_what_a_rebase_of_one_costs(world):
     assert counted[50][0] == counted[1][0] != [], "the same requests"
     fifty, one = (sum(counted[commits][1].values()) for commits in (50, 1))
     assert fifty < one + 10, f"git processes in the engine, for fifty commits and for one: {counted}"
+
+
+def test_a_line_that_is_back_is_looked_for_in_the_commits_that_changed_its_file(world):
+    # refs: ADR-6.2, AC-draft-0b0003-2
+    """The merge that corrected the line is dropped, among one commit of another file or among forty: the same requests,
+    and no git process for each commit."""
+    counted = {}
+    for commits in (1, 40):
+        here, old = corrected(world, after=tuple({"log.md": f"Day {number}.\n"} for number in range(commits)))
+        shutil.rmtree(here.world.root / "engine", ignore_errors=True)
+        _, log = _recorded(here)
+        proxy = Interjecting(here.repo)
+        try:
+            lines = here.said("rebase", "--force-rebase", "main")
+        finally:
+            proxy.close()
+        assert lines[:1] == [moved("rebase", old)], lines
+        counted[commits] = [line for line in proxy.requests if b" /v1/" in line], subcommands(log)
+        shutil.rmtree(here.repo.parent)
+    assert counted[40][0] == counted[1][0] != [], "the same requests"
+    forty, one = (sum(counted[commits][1].values()) for commits in (40, 1))
+    assert forty < one + 10, f"git processes in the engine, for forty commits and for one: {counted}"
+
+
+def test_where_every_line_is_the_old_tips_nothing_more_is_read(world):
+    # refs: ADR-6.2
+    here = desk(world)
+    here.topic({NOTES: "Before.\n"}, {NOTES: CITING}, {NOTES: CITING + "\nMore of it.\n"})
+    here.land({DEC_1: SHIFTED})
+    _, log = _recorded(here)
+    assert len(here.said("rebase", "main")) == 4
+    counted = subcommands(log)
+    assert sum(counted.values()) <= EVERY_LINE_ITS_OWN, f"git processes in the engine: {sum(counted.values())}, {counted}"
+
+
+def _recorded(here):
+    env, log = recording(here.world, "engine")
+    assert here.tessr("system", "engine", "stop").code == 0
+    assert here.world.tessr(here.repo, "check", env=env).code == 0
+    write_lf(log, "")
+    return env, log
