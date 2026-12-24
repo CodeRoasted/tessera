@@ -127,6 +127,6 @@ def asked(world: World, repo: Path, *argv: str, json: bool = True) -> tuple[tupl
                 running.kill()
             else:
                 os.killpg(running.pid, signal.SIGKILL)
-    out = running.communicate()[0].decode("utf-8", "replace")
+    out = running.communicate(timeout=WAIT_SECONDS)[0].decode("utf-8", "replace")
     ended(world, repo)
     return (-1 if answered is None else answered, out), fetches(trace)

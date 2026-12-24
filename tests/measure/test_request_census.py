@@ -28,12 +28,14 @@ def census(world, repo):
 @pytest.mark.reads_repository
 def test_with_no_cap_declared_the_census_starts_no_more_git_processes_than_the_build_before(world):
     # refs: AC-595
+    """But one: a request proves the trees of its commits by one `git ls-tree`, a rule younger than that build
+    (ADR-29.2.5)."""
     counted, _ = census(world, nocaps_repo(world))
     before = json.loads(recorded("census.json"))
     assert sorted(counted) == sorted(before) and all(counted.values())
     more = {f"{request}: {command}": (number, before[request].get(command, 0))
             for request, commands in counted.items() for command, number in commands.items()
-            if number > before[request].get(command, 0)}
+            if number > before[request].get(command, 0) + (command == "ls-tree")}
     assert more == {}, f"processes started, against the build before's: {more}"
 
 

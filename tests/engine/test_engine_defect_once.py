@@ -8,18 +8,19 @@ from pathlib import Path
 
 import pytest
 
+from support.appending import APPEND
 from support.hiding import hiding_fixture
 from support.lacking import CHECKS, ask, ended, forgotten
-from support.world import SRC, World, index_root, path_first, write_sitecustomize
+from support.world import SRC, World, index_root, path_first, write_lf, write_sitecustomize
 
 SAID = "the Derived index was deleted"
 CHECK = CHECKS[2]
-PLANTED = """from tessr.engine import service as _service
+PLANTED = APPEND + """
+from tessr.engine import service as _service
 _real = _service.Service.{method}
 
 def _planted(self, *args, **kwargs):
-    with open({ran!r}, "a") as file:
-        file.write("ran\\n")
+    _append({ran!r}, "ran\\n")
     if {after}:
         _real(self, *args, **kwargs)
     raise KeyError("planted")
@@ -62,7 +63,7 @@ def test_a_wrong_id_in_a_kept_history_changes_no_answer(world, at):
     for path in kept:
         record = json.loads(path.read_text("utf-8"))
         record["value"][at] = "0123456789" * 4
-        path.write_text(json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n", "utf-8")
+        write_lf(path, json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n")
     for path in index_root(repo).glob("*/*.json"):  # what an earlier check concluded from the history is not there
         if path.parent.name in ("attributions", "attribution-last", "timelines", "path-logs", "path-log-last"):
             path.unlink()

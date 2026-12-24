@@ -457,6 +457,7 @@ EXEMPT_WRITES = {
     ("tessr.engine.service.Service", "session_fetch"): "the session's fetch ended, and whether the remote served it: "
                                                          "facts of the queue and the remote",
     ("tessr.engine.service.Service", "rebuild_index"): "drops the warm graph and the index",
+    ("tessr.engine.service.Service", "drop_index"): "drops all that the engine remembers: the sets put in place are empty",
     ("tessr.engine.service.Service", "_cold_nodes"): "the address tables the scan pool derived, written through "
                                                       "`DerivedIndex.put`, which asks `gitio.failed` (its probe above)",
     ("tessr.registries.index.RecordCache", "get"): "the hit and miss counts; a held record's recency and request are "
