@@ -143,6 +143,7 @@ printf '# Tasks\n' > docs/tasks.md
 git add . && git commit -q -m "Declare Tessera registries"
 git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup hooks > /dev/null
+tessr setup converge > /dev/null
 tessr mint tasks "Cache reads" > /dev/null
 printf 'Half a day.\n' >> docs/tasks.md
 git add docs/tasks.md

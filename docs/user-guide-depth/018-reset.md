@@ -155,6 +155,7 @@ one, and nothing in it reads the order of its parents.
 | `witnesses:` and `W1` to `W5` | each witness, its value and where it was read (section 9) |
 | `floor <n> (set by <witness>)` | the floor, and the witness that set it |
 | `kept`, `retired`, `released` | the rows: the kept ids, the retired ids, and each released id with its last file and its reason |
+| `not listed: any entry given after <id>, …` and `citations on the default branch of numbers with no row: <n>` | only where `--floor` sets the floor above every number the joined histories gave: an Entry given later has no row here, and loses its number if its document states none. Then each Citation of a number at or below the floor that no row records, as `<path>:<line>:<column><TAB><id>`; `--json` lists them under `unseen` |
 | `citations of released ids on the default branch: <n>` | each Citation of a released id in your Default branch's tree, as `<path>:<line>:<column><TAB><id>`: the lines `check` will refuse once the reset lands |
 | `nothing to reset: applying this plan is refused` | only for a plan with nothing to do (section 8.3) |
 | `next:` | `tessr adopt <storage path> --plan` for the released documents, and `tessr check --tree default`; for a plan with nothing to do, the `next:` its apply's refusal gives, byte for byte (section 8.3), never `tessr check --tree default` alone |
@@ -188,13 +189,15 @@ a file's do.
 
 ### 8.3. A plan with nothing to do
 
-A plan has nothing to do when nothing would be released, there is one parent, and the floor equals the counter. It
-ends `nothing to reset: applying this plan is refused`, and the apply refuses `E-RESET-CONFIRM`. The plan prints the
-`next:` that refusal gives, byte for byte, so the plan alone says what unblocks the clone:
+A plan has nothing to do when nothing would be released, there is one parent, and the floor equals the counter. Nor has
+it where the Ledger was deleted and no `--floor` stands above every other witness: another clone may have seen later
+numbers, so `tessr setup converge` asks a person instead. Such a plan ends `nothing to reset: applying this plan is
+refused`, and the apply refuses `E-RESET-CONFIRM`. The plan prints the `next:` that refusal gives, byte for byte, so the
+plan alone says what unblocks the clone:
 
 | Case | `next:` |
 |---|---|
-| the remote holds no Ledger, and the parent is this clone's last-seen head | the command that puts that head back: `restore it with: git push <remote> <head>:refs/tessera/alloc/<registry>`, or in Local mode `restore it with: git update-ref refs/tessera/alloc/<registry> <head>` |
+| the remote holds no Ledger, and the parent is this clone's last-seen head | the `next:` of `E-ALLOC-REGRESSION` (UG-17.5): the way out of a fork, or `tessr setup converge`, which asks before it puts that head back. After a purge or a clear, `git push <remote> <head>:refs/tessera/alloc/<registry>` |
 | no Ledger exists anywhere, or the remote's head is the one parent | `nothing to do` |
 
 The refusal's first line says that a reset that changes nothing is not written:
@@ -418,7 +421,8 @@ refs under `refs/tessera/reset/` are W3. The apply is one ref transaction: the L
 plan read, and the reset ref is created only if it does not exist. The plan labels its first parent `ledger head`.
 
 A Ledger reset before you add a remote is published as it is, its reset refs included, by the first `tessr setup
-converge` after the remote is declared (UG-17.4).
+converge` after the remote is declared (UG-17.4). The floors and the clear's witness that Local mode wrote are
+published with it.
 
 ### 12.1. How the publish is judged
 
@@ -558,6 +562,6 @@ Read this section when a plan surprises you.
 | a number released in one history, active at the same file in another | released, listed `released by an earlier reset` |
 | a number recorded at two different files, and released in one history | released, listed `granted twice before this reset`, the stronger reason |
 | `--unknown released` | covers every number from 1 to the floor, not from `counter_start`, since a numbered adoption may claim a number below `counter_start` (UGD-17) |
-| no Ledger anywhere | an empty plan; the apply refuses `E-RESET-CONFIRM` with `nothing to reset`, and writes no Ledger. `tessr setup converge` creates the first one |
+| no Ledger anywhere | an empty plan; the apply refuses `E-RESET-CONFIRM` with `nothing to reset`, and writes no Ledger. `tessr init` creates the first one, once you answer `y` (UG-1.2) |
 | two witnesses of equal value | the plan names the newest commit, then the first ref in sorted order, so two clones name the same witness |
 | a reset made in another clone | every clone sees it at its next fetch, which maps `refs/tessera/reset/*` to `refs/tessera/fetched-reset/<remote>/*`. An apply that lands writes those views and the High-water mark itself |

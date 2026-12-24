@@ -34,6 +34,8 @@ cannot be skipped runs where the change lands: on the pull request and on the de
   job's; `report` prints the findings and a count line and exits 0 on findings; a run that cannot
   judge (exit 2) always fails; any other value fails before installing; ignored findings are never
   counted, and a stale ignore entry is a finding.
+- **A missing Ledger warns**: each `missing` entry of `check`'s `--json` (ADR-2.2) is printed as a `::warning`, and the
+  job's result stays `check`'s. A green job would else hide that it read the files alone.
 - **Read-only**: it never pushes, converges, adopts or mints; `contents: read` suffices, and it runs
   unchanged on pull requests from forks.
 - **Branch protection on this repository** (RUL-81, RUL-89): the default branch requires the
@@ -70,7 +72,7 @@ cannot be skipped runs where the change lands: on the pull request and on the de
 - **A fresh CI clone pays the full attribution build** each run unless it restores the Derived index.
 - **The trigger set is the cost driver**: one checkout, one install and one `check` per job; a
   repository narrows its `on:` block or runs its own runner.
-- **Non-goals**: no GitHub annotations, no pull request comments, no other CI system (they run the
+- **Non-goals**: no pull request comments, no other CI system (they run the
   same commands by hand).
 
 ## 5. Alternatives rejected

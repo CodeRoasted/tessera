@@ -762,22 +762,23 @@ with, including on the commits that change the configuration itself.
     **What breaks if this is wrong:** a notice that compared totals would let a commit trade a paid finding for a
     new one in silence; one that read a stored count would need state beside the list; one that refused would be the
     gate RUL-168 declines for debt.
-- **An absent Ledger is judged as its initialisation** (RUL-99's reading, generalised). A declared Registry whose Ledger ref is absent, in a clone that shows the ledgers were fetched
-  (another declared Registry's Ledger is present, or the allocator runs in Local mode), is judged against
-  its **projection**: the initial Ledger commit convergence would write for it on a working tree equal to
-  the Judged tree, computed by the same function (every candidate the template numbers, or every
-  numbered row, adopted at its stated number with the Judged tree's blob; the counter the greatest of
-  `counter_start − 1`, the prefix's floor and the highest adopted number; the prefix recorded). The
-  projection is used only when it decides everything the Judged tree gives that Ledger: convergence would
-  write it without refusal (no number found twice, none at or below a floor, no prefix another Ledger
-  records, no name the template refuses), every candidate in the Registry's storage is one of its rows,
-  and every Citation of the Registry's prefix, provisional ones aside, names one of its numbers, a number its
-  history removed included (ADR-5.2; built on 2026-11-16), whose Citation is then judged removed. Every
-  verdict it gives on that Registry is then a positive one (an adopted Entry is bound, a Citation of it
-  resolves, its sections are judged as usual), and the Registry's Ledger line names the projection's counter
-  and adopted ids. Otherwise the run exits 2, `E-CHECK-LEDGER`, naming what the projection does not decide. An empty
-  storage with no Citation of the prefix projects the empty Ledger, which is RUL-99's case. `resolve`,
-  `brief` and the language server read the same projection, so a hover never contradicts a diagnostic.
+- **An absent Ledger is judged as its initialisation** (RUL-99's reading, generalised). A declared Registry whose Ledger
+  ref is absent, in a clone that shows the ledgers were fetched (another declared Registry's Ledger is present, or the
+  allocator runs in Local mode), is judged against its **projection**: the initial Ledger commit convergence would write
+  for it on a working tree equal to the Judged tree, computed by the same function (every candidate the template
+  numbers, or every numbered row, adopted at its stated number with the Judged tree's blob; the counter the greatest of
+  `counter_start − 1`, the prefix's floor and the highest adopted number; the prefix recorded). For the Global registry,
+  it binds each declaring row but those that a `draft` line names, which are drafted as beside a Ledger. The projection
+  is used only when it decides everything the Judged tree gives that Ledger: convergence would write it without refusal
+  (no number found twice, none at or below a floor, no prefix another Ledger records, no name the template refuses), every
+  candidate in the Registry's storage is one of its rows or is named by a `draft` line of the tree's Moves file
+  (ADR-34.2.9), and every Citation of the Registry's prefix, provisional ones aside, names one of its numbers, a number
+  its history removed included (ADR-5.2; built on 2026-11-16), whose Citation is then judged removed. Every verdict it
+  gives on that Registry is then a positive one (an adopted Entry is bound, a Citation of it resolves, its sections are
+  judged as usual), and the Registry's Ledger line names the projection's counter and adopted ids. Otherwise the run
+  exits 2, `E-CHECK-LEDGER`, naming what the projection does not decide. An empty storage with no Citation of the prefix
+  projects the empty Ledger, which is RUL-99's case. `resolve`, `brief` and the language server read the same
+  projection, so a hover never contradicts a diagnostic.
   - **A declaration decides the numbers it never granted** (RUL-175). For a Registry
     the Judged tree declares and the Desired state does not, a Citation of its prefix that names no number of the
     projection, provisional ones aside, is decided: `E-CITE-UNKNOWN`, exit 1, a finding the outcome lists classify as
@@ -789,65 +790,41 @@ with, including on the commits that change the configuration itself.
     fetch neither that Ledger nor a floor of the prefix is known. **What breaks without it:** a declaration over
     a folder whose prose cites an id never granted, the case debt exists for (RUL-168), exits 2 before any debt is
     judged, so neither `tessr init` nor `tessr setup declare` can ask about it, nor the hook accept it as debt.
-  - *Amended* on 2026-12-07 (to sign; not built): **a run's own fetch shows the ledgers were fetched.** From the
-    adoption of a public proposals repository on 2026-12-07, whose one Registry was declared and landed before any
-    Ledger existed: `tessr check` fetched the ledgers itself (its stamp `ledgers <12 hex> (fetched by this run)`),
-    found none, and refused `E-CHECK-LEDGER` with `next: tessr system fetch`; the fetch answered `ercs ledger absent`,
-    and the next `check` printed the same refusal and the same `next:`, the commit hook too. In a repository of one
-    Registry before its first convergence, no other Ledger can show a fetch, so the precondition above never held
-    and the `next:` led back to itself.
-    - **The rule.** The precondition also holds for a Ledger that the run's own fetch of the ledgers (the lazy fetch,
-      ADR-26.2.8) found absent on the remote. That fetch brings the floor refs in the same `git fetch`, so the
-      prefix's floor is known too. `--fetched` is the caller's statement and no observation: it does not meet the
-      precondition, and a fresh CI clone that skipped the ledgers' fetch and states `--fetched` keeps exit 2.
-    - **The `next:`.** `E-CHECK-LEDGER`'s `next: tessr system fetch` is printed only where no fetch ran or the fetch
-      failed. After the run's own fetch, an absent Ledger is projected, or, when the projection does not decide
-      everything, refused with the `next:` of the item it does not decide, as above.
-    - **What stays.** The doors that never fetch (the language server, the MCP door) keep the precondition as written
-      above, since they observe no fetch.
-    - *Amended* on 2026-12-08 (to sign; not built): **`resolve` and `brief` judge an absent Ledger as `check` does.**
-      From the build of the rule above, where, in the same repository before its first convergence, `tessr resolve`
-      and `tessr brief` of a number the projection adopts fetched the ledgers, found none, and answered
-      `E-RESOLVE-UNKNOWN` with `(counter 0)` and `next: correct the address`: a counter the Ledger does not have, and
-      a `next:` that sends the owner to rewrite a correct Citation. Both run the lazy fetch (ADR-26.2.8), so the
-      precondition holds for them as for `check`, and they read the projection, as the clause above says. Where the
-      projection does not decide everything, or a Ledger the history shows granted elsewhere is not projected, they
-      give the finding `check` gives for that Ledger, `E-CHECK-LEDGER` (exit 2), its `found` and its `next:`, for the
-      Registry of the Address asked alone. Where no fetch shows the ledgers were fetched (the MCP door, a fetch that
-      failed), they give `E-CHECK-LEDGER` with `next: tessr system fetch && tessr resolve <the Address as typed>`
-      (`brief` for `brief`): the command-line read that follows the fetch makes its own, so the line never leads back
-      to itself, as `tessr system fetch` alone would. `E-RESOLVE-UNKNOWN` stays the answer for a number the Ledger, or
-      its projection, does not hold. `tessr status` reads the same projection for its counter, by the same rule and
-      the same `next:` (ADR-26.2.4). **Why `E-CHECK-LEDGER`, not `E-RESOLVE-UNKNOWN`:** exit 1 and `the id was never
-      allocated` are a verdict on the number; before the first convergence nothing has decided the number, so the
-      read answers that it cannot judge, exit 2, with the item that blocks it, the same words a check prints. A
-      client that branched on `E-RESOLVE-UNKNOWN` to correct an address now meets exit 2, which `resolve` already
-      gives for an unreadable configuration. **What breaks if this is wrong:** an agent that briefs an id before it
-      cites it, as the instructions `tessr setup agents` writes tell it to, is told a correct id was never allocated
-      and to correct it, and removes a true Citation; with `next: tessr setup converge` instead, a read would send
-      its reader to a write on the remote.
-    - *Amended* on 2026-12-08 (to sign; not built): **a Citation in a debt file never makes the initialisation
-      undecided.** From the build of the amendment above, re-observed on ethereum/ERCs before its first convergence:
-      the projection of `ercs` was left undecided by one Citation, `ERC-791` in `ERCS/erc-1080.md`, a file
-      `citations.debt` lists, so `check` exited 2, `status` read `-`, and every `resolve` and `brief` of a real id
-      refused `E-CHECK-LEDGER` until someone converged.
-      - **The rule.** A Citation that a file `citations.debt` lists holds is not among what the projection must
-        decide. The projection is made without it, and the Citation is then judged against the projection as debt
-        (RUL-168): judged and counted, never blocking, a number the projection does not adopt being `E-CITE-UNKNOWN`
-        under `--debt`, as it is once convergence has written the same Ledger. Every other condition above stands,
-        a Citation outside debt included; a candidate stays among them even when `citations.debt` lists it, since
-        convergence writes candidates and refuses some.
-      - **Why a Citation can be left out.** Convergence writes nothing from a Citation: the Ledger it writes is the
-        same with or without it. A Citation only asks whether its number is known, and debt is where the owner put
-        the files whose answers do not gate.
-      - **What breaks if this is wrong.** Kept in: a repository adopted with debt, the case debt exists for, can read
-        no id of the Registry until its first convergence, and the `next:` every read gives is a write to the remote
-        that the reader may not own. Left out wrongly: a debt Citation of a number another clone has granted, in a
-        Ledger this clone has not fetched, reads `E-CITE-UNKNOWN` in place of exit 2; debt changes no exit code, so
-        the verdict is the same, and only that finding names the wrong cause until the next fetch.
-    - **What breaks if this is wrong.** Without it, every check of such a repository, the commit hook's included,
-      exits 2 until someone converges by a command no `next:` names; with `--fetched` counted as well, a CI job that
-      never fetched the ledgers projects a Ledger the remote holds, and judges green against numbers it never read.
+  - **A mark is never projected over** (AC-draft-ac9003-2). Where this clone saw a head of the
+    Registry, an absent Ledger is no Ledger before its first convergence, whether or not the view holds another one: the
+    read is refused `E-ALLOC-REGRESSION` (ADR-2.2). Projected, a retired Entry reads as bound, since no file says that
+    it was retired. RUL-99 and RUL-109 judge an absent Ledger once the ledgers were fetched; this is the one case they
+    leave out.
+  - **A run's own fetch shows the ledgers were fetched.** The precondition also holds for a Ledger that the run's own
+    fetch of the ledgers (ADR-26.2.8) found absent on the remote, the fetch of a validation and of its plan included. In
+    a repository of one Registry no other Ledger can show a fetch, and a refusal whose `next:` is the fetch would lead
+    back to itself. That fetch brings the floors too, so the prefix's floor is known.
+    - **`--fetched` shows it where Tessera has fetched in this clone**, so a repository's first Registry is judged in CI
+      too. Each fetch of the ledgers that succeeds leaves the clone's High-water file, `{}` where the remote holds none,
+      and `check --fetched` reads that the file is there. Without the file, no command ever looked for the ledgers: the
+      statement is not taken, the run exits 2 with `next: tessr system fetch`, and its stamp does not say `stated
+      fetched`. The language server and the MCP door state nothing, and keep the precondition as written above.
+    - **What that lets pass.** After the fetch, what a run from the command line lets pass: a tree judged from the files
+      alone, where a sole Ledger was deleted. In a clone kept between jobs, also a `--fetched` that is false, when the
+      first Ledger started since the last fetch.
+    - **The `next:`** of `E-CHECK-LEDGER` is `tessr system fetch` only where no fetch ran, or the fetch failed. Else it
+      is that of the item the projection does not decide, and in a tree that drafts it names no `tessr setup converge`,
+      refused there: a candidate's is `tessr adopt <file> --plan`, and a Citation's is to cite a number that the
+      initialisation adopts.
+    - **`resolve` and `brief` judge an absent Ledger as `check` does**, for the Registry of the Address asked alone.
+      Where the projection does not decide everything, they give `check`'s finding for that Ledger, its `found` and its
+      `next:`. Where no fetch shows, they give `E-CHECK-LEDGER` with `next: tessr system fetch && tessr resolve <the
+      Address as typed>` (`brief` for `brief`), whose second command makes its own. `E-RESOLVE-UNKNOWN` stays the answer
+      for a number that the Ledger, or its projection, does not hold. `tessr status` reads its counter by the same rule
+      (ADR-26.2.4).
+    - **A Citation in a file that `citations.debt` lists never leaves the projection undecided.** Convergence writes
+      nothing from a Citation, so the projection is made without it, and the Citation is then judged against the
+      projection as debt (RUL-168): `E-CITE-UNKNOWN` under `--debt` for a number it does not adopt, never blocking. A
+      candidate stays among the conditions even when `citations.debt` lists it, since convergence writes candidates.
+    - **What breaks if this is wrong.** Without the first rule, every check of such a repository exits 2 until its
+      Ledger starts, and its validation is refused by a gate that `tessr check` does not show. With `--fetched` taken on
+      its word alone, a CI job that skips the fetch judges green against ledgers it never looked for. With a debt
+      Citation kept in, a repository adopted with debt can read no id until its Ledger starts.
 
 - **No finding is hidden behind another** (built on 2026-11-18; RUL-167.3). Every arm still reports every defect, and
   where one finding changes what another can know, the second is reported with that cause in its message, never
@@ -1101,16 +1078,15 @@ with, including on the commits that change the configuration itself.
 - **Pending citations block cross-branch work**: citing an Entry minted on another branch refuses the
   commit until that branch lands.
 - **The hook is bypassable**; CI runs the same `check` where it cannot be skipped.
-- **A declaration no longer reds the default branch**: an empty Registry is judged as its initialisation
-  with nothing adopted, and a declaration over numbered files as its initialisation adopting them; the first side effect
-  on any clone then writes the Ledger. Stated limits: a repository's first Registry has no other Ledger to
-  show the fetch, so its first declaration exits 2 until `tessr setup converge` runs; the projection of the
-  default branch's commit is exactly the first Ledger commit convergence writes, since that adoption
-  reads the same commit (ADR-5); a clone whose last
-  fetch predates the convergence that created the Ledger can read green where the real Ledger disagrees,
-  for that run only (the limit RUL-99 accepted); a clone that fetched the ledgers without the floors
-  projects without them, and convergence, which fetches the floors itself, then refuses `E-ADOPT-FLOOR`,
-  so no number is granted twice and only that run's verdict was wrong.
+- **A declaration no longer reds the default branch**: an empty Registry is judged as its initialisation with nothing
+  adopted, and a declaration over numbered files as its initialisation adopting them; its Ledger is written once a
+  person gives the word (ADR-2.2). Stated limits: in a door that never fetches, a repository's
+  first declaration exits 2 until its Ledger is started, no other Ledger showing the fetch; the projection of the
+  default branch's commit is exactly the first Ledger commit convergence writes, since that adoption reads the same
+  commit (ADR-5); a clone whose last fetch predates the convergence that created the Ledger can read green where the
+  real Ledger disagrees, for that run only (the limit RUL-99 accepted); a clone that fetched the ledgers without the
+  floors projects without them, and convergence, which fetches the floors itself, then refuses `E-ADOPT-FLOOR`, so no
+  number is granted twice and only that run's verdict was wrong.
 - **Non-goals**: no fuzzy matching anywhere; no refusal log or analytics of caught defects.
 
 ## 5. Alternatives rejected
