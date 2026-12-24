@@ -51,8 +51,8 @@ three bars give the same yeses, with less to foretell. On the yes (S), six folde
 | jabref `docs/decisions` | 0 | 34 | 87 of 87 | its links |
 | moj-modplatform `architecture-decision-record` | 43 of 45 | 0 | 45 of 45 | its name, now recognised |
 | cosmos-sdk `docs/architecture` | 61 of 62 | 48 | 60 of 75 | its file names |
-| swift-evolution `proposals` | 0 | 574 | 575 of 575 | its links |
-| swift-evolution `proposals/testing` | 0 | 28 | 30 of 30 | its links |
+| swift-evolution `proposals` | 0 | 97, less each file's link to itself | 575 of 575 | its links |
+| swift-evolution `proposals/testing` | 0 | 3, the same | 30 of 30 | its links |
 
 **What the simulation taught.** The earlier rule counted ids in prose. In mastg, 44 `MASWE-n` ids of another body fall among the 75
 numbers of `best-practices`, and Enter would have declared it as `MASWE`, for good. Links alone count now, and no yes is lost.
@@ -86,7 +86,7 @@ Two parts of tessr work here all the same:
           as debt: its dead links are counted and never refuse a commit.
 Type adr, links, or a folder to declare; Enter writes nothing [nothing]
 nothing written
-next: to begin decision records: mkdir -p docs/adr && tessr setup declare docs/adr; to check links alone: tessr init --links; to declare a folder, with a prefix such as ADR: tessr setup declare <folder> --prefix <PREFIX>
+next: to begin decision records: mkdir -p docs/adr && tessr setup declare docs/adr; to check links alone: tessr init --links; to declare content/en/_common: tessr setup declare content/en/_common --key common --prefix <PREFIX>
 ```
 The same, after `tessr is not for these documents as they stand: `:
 - **multicodec**: `0 of 1 have a number in their names (one in ten is needed).`
@@ -102,7 +102,7 @@ The same, after `tessr is not for these documents as they stand: `:
 **Choose**: go-proposals, above. **k8s-keps**: `tessr can hold keps/sig-node, and Enter does not declare it:`, `139 of the 6363 numbers … are used (half
 is needed). …`, the missing prefix, and `it holds 139 of the 695 numbered documents read. A registry holds one folder: tessr would call every
 other number unknown.` **rust-rfcs**: `tessr can hold text, …`, `647 of the 4032 numbers from 1 to 4032 are used (half is needed). …`, and `0 titled with
-their number, 2 linked by it (3 are needed): nothing shows that these numbers are the documents' own.`
+their number, 2 linked by it (3 are needed): too few documents state their number, or are linked by it.`
 
 **Yes**, then the questions of today:
 - **cosmos-sdk**: `tessr fits docs/architecture: 62 numbered documents; 61 titled with their number, 48 linked by it as ADR (3 are enough); 60 of
@@ -117,7 +117,7 @@ their number, 2 linked by it (3 are needed): nothing shows that these numbers ar
 - **stylecop**: a no, though `documentation` alone would hold 207 pages. `nearest:` names it, and its question takes the path.
 - **slips**: Enter gave its 23 files, and now nothing. Its next mint would be wrong, and the line says so.
 - **mastg**: named for `techniques/android`, though `best-practices` is the folder with no gap.
-- **The thirty chose the bars.** Nearest misses (S): 0.082 of the documents against 0.19; 0.45 of a range against 0.80; 2 links against 28. The second
+- **The thirty chose the bars.** Nearest misses (S): 0.082 of the documents against 0.19; 0.45 of a range against 0.80; 2 links against 3. The second
   is `techniques/android`. Only projects outside the thirty can prove them.
 
 ## What is wrong if the choice is wrong
@@ -165,6 +165,46 @@ On twelve projects kept aside the word was right in 7. Three rules changed, for 
 recognised folder of named pages is no yes, and a file's links to itself prove nothing. A number that an unread file states is passed over by every grant.
 **The time**: a run builds its draft twice (record 2.9), where the prototype built it once for each late answer: five times in swift-evolution, 108 s of
 processor. If the builder cannot hold that, the limit stays with that figure.
+
+## For who lands it
+The final judge accepts with reserves. The rules below are written in the record and the criteria, and **not built**. R1 and R2 come before the landing.
+
+| Point | Rule | Test to add |
+|---|---|---|
+| R1 `.markdown` beside `.md` | record 2.7: the ending joins the list, any ending in capitals or not | C10, *The ending in any spelling*, in `registries/test_allocator_passed_over.py` |
+| R2 `mint` gives what `adopt` refused | record 2.7: a grant passes over what `E-ADOPT-NAME-NUMBER` reads | C10, *A number an adoption has read*, the same file |
+| R3 `adr` beside `docs/adrs` | record 2.3: `adrs` is a known name; the sentence is narrowed, its limit stated | C3, `doors/test_cli_init_no.py` |
+| R4 the root's `adr-001-…` | record 2.2: file names that state the prefix of a known kind are proof. `sec-001` is not | C5, `doors/test_cli_init_fits.py`; AC-465's tests pass again |
+| R5 the `next:` | record 2.3, 2.5: it names the folder of `nearest:`, its key and its prefix | C3, `doors/test_cli_init_no.py`; the constant `DOORS_NEXT` changes, and `NO_PROOF` in `test_cli_init_choose.py` |
+
+`formats` states the rule of grants in its own record, without `.markdown`, the capitals and R2: the two texts must be made one. R2 changes the next number of a repository already
+set up, only where such a file stands unsettled.
+
+**Faults that no test catches.** Each needs one:
+- links that give `ADR` no longer withhold the word `adr` (`linked_adr`);
+- an answer about history kept though its numbers changed since (`_Answers.history`);
+- an unread file not tracked by git not passed over (`_stored`): C10 now asks for it;
+- the refusals before a grant judged at a number that will be passed over (`_existing_refusals`);
+- a recognised folder whose files a declaration refuses still passing (`fit.passing`).
+
+**What older behaviour is lost**
+- The ready command of a numbered folder (`next: tessr setup declare docs/dn --key dn --prefix DN`, three tests of AC-374): given back by R5, for the folder of `nearest:` alone.
+- The `git mv` route of a root with two prefixes: given back by R5 where the root is the one named.
+- The root's records drafted by default: given back by R4 for `ADR` and the other known kinds. A root of another prefix, such as `RFC-1.md`, still needs three titles or links.
+- The `held:` line of a file cited by no section (AC-541), and pages such as `docs/design` drafted by default (AC-542): lost, the second on purpose.
+- The older tests that fail must be rewritten, not deleted: AC-465's adoption rules are still in force, and nothing else guards them.
+
+**swift-evolution's second folder hangs by a thread.** Since links of a file to itself count for nothing, `proposals/testing` stands on three links, and three are needed. With one less, Enter
+leaves 30 proposals out, and the line left does not say `ST`. On its trees of October 2025 and January 2026 it was left out. 28 of its 30 documents state their own number in a line, `Proposal:
+[ST-0014](0014-….md)`. The judge suggests to count a link to the file's own path, under its own number, as a title, and to ignore only `#…` links. Not decided here: it
+would be a rule made for one project. The bar stays three.
+
+**The time of `init` there.** 604 documents: 40 to 49 processor seconds of the engine, where the build of main takes 28.6 to 31.2 and then refuses. The draft is built twice. The longest
+wait for one answer rose from 25 to 36 s, in silence, on a machine at load 5 to 10. On 3,000 documents one request may pass its time limit (inferred). A line that
+says what `init` is reading would cost little.
+
+**Also open**: repeats are counted over the tree, not in each folder (dotcom-rendering); an empty repository reads `0 of 0`; a choose with no terminal ends on a colon. The clean figure outside the thirty is
+7 of 12: what came after repairs what those twelve showed, and a new figure needs projects nobody has read.
 
 ## Left out
 - Numbers inside files (tables, YAML): the no says that it did not look.
