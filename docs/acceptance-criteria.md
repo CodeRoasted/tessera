@@ -15967,6 +15967,12 @@ file of the working tree that an undisturbed `tessr sync` makes after its push, 
 - **A file that is not sync's.** After a stop that left a final file beside its draft, one byte of the prose of either
   is changed. The next `tessr sync` exits 1 with `E-SYNC-CONFLICT` at the final path, pushes nothing, and both files
   keep their bytes.
+- **A draft no commit holds, retitled.** Neither draft is committed. After a stop that left a final file beside its
+  draft, the title of the draft is edited: nothing in the clone now tells it from a second document drafted under the
+  same Provisional id. The next `tessr sync` exits 1 with `E-SYNC-CONFLICT` at the final path, which the row of the
+  granted number records and `HEAD` does not hold; it pushes nothing, both files keep their bytes, and its `next:`
+  names both ways out. With the final file put aside, the next run ends with the edited text under the number granted.
+  With the final file committed, the draft is another document, and the next run grants it its own number.
 - **The validation.** Each clause holds for `tessr draft stop` in a tree that drafts, run again in place of `tessr
   sync`: every stop leaves the line `drafting`, and the next run ends as the undisturbed validation. The `next:` of a
   step that fails ends `: tessr draft stop --plan`. With `DEC-1.md` whole and `DEC-2.md` not written, it is not refused
