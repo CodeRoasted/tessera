@@ -63,7 +63,6 @@ from ..foundation import gitio, wire
 from ..foundation import objectview
 from ..foundation.gitio import Git, Memo, failed
 from ..foundation import clonefiles, denied, ownfiles, cloneowner
-from ..foundation.clonefiles import leads_to_file
 from ..foundation.opened import Misplaced, beyond, is_root, make_folder, refuse_misplaced
 from ..foundation.runtime import Runtime, remove, remove_folder, said, write_atomic
 from ..foundation.runtime import rewrite as rewrite_file
@@ -1935,7 +1934,8 @@ def _disk_item(full: bytes) -> tuple[bytes, bytes]:
         if stat.S_ISLNK(mode):
             return b"link", os.fsencode(clonefiles.target(full))
         if stat.S_ISREG(mode):
-            return b"file", clonefiles.content(full)
+            data = clonefiles.read_regular(os.fsdecode(full))
+            return (b"other", b"replaced since") if data is None else (b"file", data)
     except (FileNotFoundError, NotADirectoryError):
         return b"absent", b""
     except IsADirectoryError:
@@ -1943,21 +1943,16 @@ def _disk_item(full: bytes) -> tuple[bytes, bytes]:
     return (b"absent", b"") if mode == 0 else (b"other", b"%o" % stat.S_IFMT(mode))
 
 
-def _followed_item(full: bytes) -> tuple[bytes, bytes]:
-    """The key's item for the file C1 opens, a symbolic link followed, as `WorktreeTree.followed` reads it: the bytes
-    of the regular file the path leads to, or its absence where it leads to none (nothing there, a dangling link, a
-    directory)."""
-    if not leads_to_file(os.fsdecode(full)):
-        return b"absent", b""
-    return b"followed", clonefiles.content(full)
-
-
-def _named_item(worktree: Path, path: str, item: Callable[[bytes], tuple[bytes, bytes]]) -> tuple[bytes, bytes]:
-    """The key's item for `path`, a file that Tessera names itself: `item`'s, or, where a link leads it out of the clone,
-    that it does, and nothing of what the link's end holds (ADR-draft-32c1f8-1.2.1)."""
+def _named_item(worktree: Path, path: str) -> tuple[bytes, bytes]:
+    """The key's item for `path`, a file that Tessera names itself: its bytes, or its absence, or that a link keeps it from
+    being read, and nothing of what the link's end holds (ADR-draft-32c1f8-1.2.2)."""
     if ownfiles.leads_out(worktree, path):
-        return b"leads out", b""
-    return item(os.fsencode(worktree / path))
+        return b"refused", b""
+    try:
+        data = ownfiles.held(worktree, path)
+    except ownfiles.LeadsOut:
+        return b"refused", b""
+    return (b"absent", b"") if data is None else (b"file", data)
 
 
 def _view_namespaces(remote: str) -> dict[str, str]:
@@ -3570,7 +3565,7 @@ class Service:
         the output of `symbolic-ref --quiet refs/remotes/<name>/HEAD`: the ref the record names, empty when the clone
         records none (the refs hold only the object the record resolves to, the same for two branches at one commit);
         the bytes of `shallow`, `info/grafts` and `objects/info/alternates`; the working tree's moves file
-        (`.tessera/moves`); the configuration file as C1 opens it, a symbolic link followed (`_followed_item`); the
+        (`.tessera/moves`) and the configuration file, each as C1 opens it (`_named_item`); the
         High-water file, whose marks a judgement reads (`Allocator.marked`, ADR-2.2); each buffer's path, bytes and
         whether the disk holds a regular file there, in path order; and each Scope's store
         (`_stores`): its name and its `HEAD`'s bytes or absence, then for each store holding a `HEAD`, every ref
@@ -3631,8 +3626,8 @@ class Service:
             _keyed(digest, b"head", done.stdout)
         for path in history_files:
             _keyed(digest, *_disk_item(os.fsencode(path)))
-        _keyed(digest, *_named_item(self.worktree, movesfile.MOVES_FILE, _disk_item))
-        _keyed(digest, *_named_item(self.worktree, REGISTRIES_FILE, _followed_item))
+        _keyed(digest, *_named_item(self.worktree, movesfile.MOVES_FILE))
+        _keyed(digest, *_named_item(self.worktree, REGISTRIES_FILE))
         _keyed(digest, *_disk_item(os.fsencode(self.runtime.high_water_path)))
         for path, data in buffered:
             _keyed(digest, b"buffer", path)
@@ -3933,7 +3928,7 @@ class Service:
             if beyond(path):
                 foreign.append(shown)
                 continue
-            before = clonefiles.content(path) if clonefiles.exists(path) else None
+            before = ownfiles.configured(self.worktree, self.git.git_dir(), path)
             if before is not None and not before.startswith(_hook_marker(hook)):
                 gate = _gate(before, hook)
                 if gate.recognised:
@@ -3988,10 +3983,13 @@ class Service:
         if beyond(path):
             return True
         inside = ownfiles.below(self.worktree, self.git.git_dir(), path)
-        if any(ownfiles.leads_out(self.worktree, name) for name in inside) or not clonefiles.is_file(path):
+        if any(ownfiles.leads_out(self.worktree, name) for name in inside):
             return False
-        script = clonefiles.content(path)
-        return script.startswith(_hook_marker(HOOKS[0])) or _gate(script, HOOKS[0]).recognised
+        try:
+            script = ownfiles.configured(self.worktree, self.git.git_dir(), path)
+        except ownfiles.LeadsOut:
+            return False
+        return script is not None and (script.startswith(_hook_marker(HOOKS[0])) or _gate(script, HOOKS[0]).recognised)
 
     def renumber(self, plan_only: bool, pairs: list[tuple[str, str]]) -> dict[str, Any]:
         """`tessr fix renumber <from>=<to>… [--plan]` (ADR-26.2.5): rewrite every citation of each `<from>`
@@ -5985,7 +5983,7 @@ class Service:
 
     def _worktree_bytes(self, path: str) -> bytes | None:
         full = self.worktree / path
-        return clonefiles.content(full) if clonefiles.regular(full) else None
+        return clonefiles.read_regular(full) if clonefiles.regular(full) else None
 
     def _write_declaring_row(self, registry: GlobalRegistry, path: str, row: bytes, owned: str) -> None:
         """Insert a minted row after the last body row of the declaring file's last declaring table."""
@@ -6099,7 +6097,7 @@ class Service:
 
     def _file_bytes(self, reg: Registry) -> bytes | None:
         path = self.worktree / reg.path
-        return clonefiles.content(path) if clonefiles.regular(path) else None
+        return clonefiles.read_regular(path) if clonefiles.regular(path) else None
 
     def _check_row(self, reg: Registry, title: str, planned: set[str]):
         """Refuse a mint into a file registry before any number is allocated: a table-row file
@@ -12332,7 +12330,7 @@ class Service:
 
     def _agents_answers(self, asked: list[Any], edit: list[str], leave: list[str]) -> None:
         """Refuse `E-CLI-USAGE` an answer of `setup agents` for a file that needs none, so that an answer never reads
-        as consent to something else, and a file answered twice (ADR-26.2.24.4). An answer for a link to another file
+        as consent to something else, and a file answered twice (ADR-26.2.24.4). An answer for the link to the other file
         that the command manages is taken and changes nothing: the link is left alone."""
         from ..registries import agents
 

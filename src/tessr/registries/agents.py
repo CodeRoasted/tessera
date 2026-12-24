@@ -461,10 +461,12 @@ def imports_agents(text: str) -> bool:
 
 
 def linked(worktree: Path) -> frozenset[str]:
-    """The files `tessr setup agents` manages that are a link to another of them, such as a `CLAUDE.md` that links to
-    `AGENTS.md` (ADR-draft-32c1f8-1.2.1): one text under two names, left alone always."""
-    return frozenset(path for path in MANAGED if any(
-        passed != path and passed in MANAGED for passed in ownfiles.through(worktree, path)))
+    """The one of `AGENTS.md` and `CLAUDE.md` that is a link to the other, directly (ADR-draft-32c1f8-1.2.2): one text under
+    two names, left alone always. None where each links to the other, so that both are refused;
+    where the other is a link to a third file, that other one is refused, whose link is at fault."""
+    found = [path for path, other in (INSTRUCTION_FILES, INSTRUCTION_FILES[::-1])
+             if ownfiles.through(worktree, path) == [path, other]]
+    return frozenset(found if len(found) == 1 else [])
 
 
 def _planned(worktree: Path, state: DesiredState, without: frozenset[str] = frozenset()) -> list[_Planned]:
@@ -472,7 +474,7 @@ def _planned(worktree: Path, state: DesiredState, without: frozenset[str] = froz
     present, a `CLAUDE.md` that imports `AGENTS.md` aside, else into `AGENTS.md`; where no `CLAUDE.md` stands and the
     block goes into `AGENTS.md`, `CLAUDE.md` holding the import alone comes after it (ADR-34.2.11.5), a file that does
     not exist as a managed one, so that only the first setup creates it; one that holds those bytes and nothing else is
-    listed, never rewritten, so that a `next:` names it while it is not committed. Neither a link to another managed file
+    listed, never rewritten, so that a `next:` names it while it is not committed. Neither a link to the other instruction file
     (`linked`) nor a file of `without` is one of them."""
     apart = linked(worktree) | without
     kept = [name for name in INSTRUCTION_FILES if name not in apart]
@@ -480,7 +482,7 @@ def _planned(worktree: Path, state: DesiredState, without: frozenset[str] = froz
                and not (name == CLAUDE_PATH and AGENTS_PATH in kept and imports_agents(ownfiles.text(worktree, name) or ""))]
     new_block = block(state)
     planned: list[_Planned] = []
-    for name in present or kept[:1] or [AGENTS_PATH]:
+    for name in present or kept[:1]:
         before = ownfiles.text(worktree, name)
         planned.append(_Planned(name, before, _merged(before or "", new_block),
                                 before is not None and _block_span(before) is not None))
@@ -508,15 +510,16 @@ def _written(worktree: Path, state: DesiredState) -> list[_Planned]:
     return planned if not any(item.exists for item in planned) else [item for item in planned if item.exists]
 
 
-def _leading_out(worktree: Path) -> frozenset[str]:
-    return frozenset(path for path in MANAGED if ownfiles.leads_out(worktree, path))
+def _refused(worktree: Path) -> frozenset[str]:
+    """The files it manages that a link keeps `tessr setup agents` from reading, those that `linked` leaves alone aside."""
+    return frozenset(path for path in MANAGED if ownfiles.leads_out(worktree, path)) - linked(worktree)
 
 
 def current(worktree: Path, state: DesiredState) -> bool:
     """Whether the files `tessr setup agents` manages are set up and up to date (ADR-26.2.21): at least one exists, and
     every one that exists holds the bytes this build writes. `tessr init` names that command last otherwise, as where a
     link leads one of them out of the clone, which that command refuses."""
-    if _leading_out(worktree):
+    if _refused(worktree):
         return False
     planned = _planned(worktree, state)
     return any(item.exists for item in planned) and all(item.before == item.after for item in planned if item.exists)
@@ -528,7 +531,7 @@ def stale(worktree: Path, state: DesiredState) -> list[str]:
     configuration end with `next: tessr setup agents`. A file that does not exist names no configuration, so it is
     never stale. Where one exists, a file that a link leads out of the clone is named too, unread: the command that the
     notice names refuses it, and this one goes on."""
-    out = _leading_out(worktree)
+    out = _refused(worktree)
     planned = _planned(worktree, state, out)
     return [item.path for item in planned if item.exists and item.before != item.after] + (
         [path for path in MANAGED if path in out] if any(item.exists for item in planned) else [])

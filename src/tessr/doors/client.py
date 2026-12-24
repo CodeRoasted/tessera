@@ -25,7 +25,6 @@ from ..foundation import environment as environments
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.lock import held
-from ..foundation.clonefiles import leads_to_file
 from ..foundation.opened import is_root, open_private, read
 from ..foundation import clonefiles, denied, cloneowner
 from ..foundation.runtime import (CLONE_ID_FILE, Runtime, lock_holder_step, log_holder_step, nameless, no_room, no_room_refusal,
@@ -419,15 +418,16 @@ def survey(cwd: Path, kb: str | None = None) -> Located | Below:
     below = clones_below(cwd)
     if below is not None and len(below) == 1:
         return Located(Path(os.path.realpath(cwd / below[0])), below[0])
-    folder = None if below else folders.held(cwd)
-    if folder is not None:
-        if top is not None and folder.is_relative_to(top):
+
+    def allow(folder: Path) -> None:
+        if top is not None:
             from ..foundation import ownfiles
 
-            held = folder.relative_to(top).as_posix()
-            ownfiles.allow(top, held, f"{held}/{folders.TRUST_FILE}")
-        return _knowledge(folder)
-    return Below(below, top, git_dir)
+            for name in ownfiles.below(top, git_dir, folder):
+                ownfiles.allow(top, f"{name}/{folders.TRUST_FILE}")
+
+    folder = None if below else folders.held(cwd, allow)
+    return Below(below, top, git_dir) if folder is None else _knowledge(folder)
 
 
 def _knowledge(folder: Path) -> Located:
@@ -497,7 +497,7 @@ def declares(worktree: Path) -> bool:
     """Whether `worktree`'s root holds the configuration file, or a link in its place, which the engine refuses where it leads
     out of the clone. It opens nothing; a clone whose file stands, as almost every one does, loads no more code for it."""
     path = worktree / REGISTRIES_FILE
-    if clonefiles.is_file(path) if is_root() else leads_to_file(path):
+    if clonefiles.is_file(path):
         return True
     from ..foundation import ownfiles
 

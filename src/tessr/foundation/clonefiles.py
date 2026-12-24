@@ -16,6 +16,7 @@ So a look decides what a command does, and never what it may read."""
 from __future__ import annotations
 
 import contextvars
+import errno
 import io
 import os
 import stat
@@ -30,6 +31,11 @@ from .opened import Foldered, Misplaced, is_root, linked, moved, read, spot, spo
 
 Name = str | bytes | os.PathLike[str]
 T = TypeVar("T")
+UNFOLLOWED = (os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+              | getattr(os, "O_CLOEXEC", 0))
+"""Opens a file to read it, never through a link in its place, nor waiting for a pipe's writer."""
+LINK_MET = frozenset({errno.ELOOP, errno.EMLINK})
+"""What the system answers `UNFOLLOWED` where a link stands."""
 
 
 _TOLD: contextvars.ContextVar[Callable[[Misplaced], TesseraError] | None] = contextvars.ContextVar("told", default=None)
@@ -86,19 +92,19 @@ def standing(path: Name) -> int:
 
 
 def is_file(path: Name) -> bool:
-    return stat.S_ISREG(standing(path)) if is_root() else Path(path).is_file()
+    return stat.S_ISREG(standing(path)) if is_root() else os.path.isfile(path)
 
 
 def is_folder(path: Name) -> bool:
-    return stat.S_ISDIR(standing(path)) if is_root() else Path(path).is_dir()
+    return stat.S_ISDIR(standing(path)) if is_root() else os.path.isdir(path)
 
 
 def exists(path: Name) -> bool:
-    return standing(path) != 0 if is_root() else Path(path).exists()
+    return standing(path) != 0 if is_root() else os.path.exists(path)
 
 
 def is_link(path: Name) -> bool:
-    return stat.S_ISLNK(standing(path)) if is_root() else Path(path).is_symlink()
+    return stat.S_ISLNK(standing(path)) if is_root() else os.path.islink(path)
 
 
 def refuse_link(path: Name, kind: str) -> None:
@@ -113,10 +119,20 @@ def stands(path: Name) -> bool:
 
 
 def regular(path: Name) -> bool:
-    """Whether a regular file stands at `path`, and no link to one: a document of the working tree. For root, a link in the
-    place of a folder on the way is refused, since the documents below it would else be judged as deleted."""
+    """Whether a regular file stands at `path`, and no link to one: a document of the working tree. Where its own link leads is
+    never looked at, and nothing stands below a link into a folder that the account may not enter: git says so too. For
+    root, a link in the place of a folder on the way is refused, since the documents below it would else be judged as
+    deleted."""
     if not is_root():
-        return Path(path).is_file() and not Path(path).is_symlink()
+        try:
+            return stat.S_ISREG(os.lstat(path).st_mode)
+        except (FileNotFoundError, NotADirectoryError):
+            return False
+        except OSError as refusal:
+            if refusal.errno in (errno.ELOOP, errno.ENAMETOOLONG) \
+                    or any(folder.is_symlink() for folder in Path(os.fsdecode(path)).parents):
+                return False
+            raise
 
     def found() -> os.stat_result | None:
         with spot(path) as at:
@@ -130,16 +146,20 @@ def regular(path: Name) -> bool:
 
 
 def leads_to_file(path: Name) -> bool:
-    """Whether opening `path`, symbolic links followed, reaches a regular file: `Path.is_file()`, less one refusal. On
-    Windows a symbolic link made for a file whose target is a directory is refused its stat (`PermissionError
-    [WinError 5]`) instead of answered with the directory's; it leads to a directory, so to no file. Every other
-    refusal is raised, as `Path.is_file()` raises it. Root follows none: a link is refused, never read as no file."""
+    """Whether opening `path`, symbolic links followed, reaches a regular file: `Path.is_file()`, less two refusals. A name
+    too long for the system is no file's. On Windows a symbolic link made for a file whose target is a directory is
+    refused its stat (`PermissionError [WinError 5]`) instead of answered with the directory's; it leads to a directory,
+    so to no file. Every other refusal is raised, as `Path.is_file()` raises it. Root follows none: a link is refused, never read as no file."""
     if is_root():
         return held(path) is not None
     try:
         return Path(path).is_file()
     except PermissionError:
         if os.name == "nt" and os.path.islink(path) and os.path.isdir(os.path.realpath(path)):
+            return False
+        raise
+    except OSError as refusal:
+        if refusal.errno == errno.ENAMETOOLONG:
             return False
         raise
 
@@ -155,6 +175,23 @@ def content(path: Name) -> bytes:
         with open(path, "rb") as file:
             return file.read()
     return _read(lambda: read(path)[0])
+
+
+def read_regular(path: Name) -> bytes | None:
+    """The bytes of the regular file at `path`, asked of what was opened; None where a link or anything else stands, one put
+    there since the caller looked included. Root's is `content`, which refuses them."""
+    if is_root():
+        return content(path)
+    if not hasattr(os, "O_NOFOLLOW") and not regular(path):
+        return None
+    try:
+        fd = os.open(path, UNFOLLOWED)
+    except OSError as refusal:
+        if refusal.errno in LINK_MET:
+            return None
+        raise
+    with open(fd, "rb") as file:
+        return file.read() if stat.S_ISREG(os.fstat(fd).st_mode) else None
 
 
 def judged(path: Name) -> bytes:
@@ -174,7 +211,7 @@ def held(path: Name) -> bytes | None:
     """The bytes of the file `path`, None where no file stands there: an answer, such as that no Move is recorded. So for root
     a link is refused, and no file is looked for before it is read."""
     if not is_root():
-            return Path(path).read_bytes() if Path(path).is_file() else None
+        return Path(path).read_bytes() if Path(path).is_file() else None
 
     def file() -> bytes | None:
         try:

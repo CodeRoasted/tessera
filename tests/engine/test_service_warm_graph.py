@@ -1076,37 +1076,35 @@ CONFIGURATION = ".tessera/registries.toml"
 
 
 @SYMLINKS
-@pytest.mark.parametrize("where", ["ignored", "tracked", "outside"])
+@pytest.mark.parametrize("where", ["scratch/registries.toml", "docs/registries.toml", "../registries.toml"],
+                         ids=["ignored", "tracked", "outside"])
 def test_ac225_key_17_a_configuration_that_is_a_link_is_refused_whatever_its_target_holds(world, doors, where):
-    # refs: AC-225, AC-draft-32c1f8-12
-    """`.tessera/registries.toml` is made a link to a file that holds the committed configuration's bytes: one that
-    `.gitignore` ignores, one that git tracks, or one outside the working tree. The graph kept for the file is not served
-    for the link: each read is refused, and the refusal is the same whether that file holds the configuration, another
-    text or nothing. The reads answer as at first once the committed file is back."""
+    # refs: AC-draft-5a18af-1, AC-draft-32c1f8-12
+    """`.tessera/registries.toml` becomes a link to a file that holds the committed configuration's bytes: one that git
+    ignores, one that it tracks, or one outside the working tree. The graph kept before is not served: each read is
+    refused, in the same bytes whether that file holds the configuration, another text or nothing. The first answers come
+    back once the committed file does."""
     clone = Clone(world)
-    link = clone.path / CONFIGURATION
-    target = {"ignored": clone.path / "scratch/registries.toml", "tracked": clone.path / "held.toml",
-              "outside": clone.path.parent / "registries.toml"}[where]
+    link, target = clone.path / CONFIGURATION, clone.path / where
     committed = link.read_bytes()
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(committed)
-    if where == "tracked":
-        world.git(clone.path, "add", target.name)
+    if where.startswith("docs/"):
+        clone.git("add", where)
+        clone.git("commit", "-q", "--no-verify", "-m", "a copy of the configuration")
     door, batch = doors(clone.path), reads(BASE_OVERLAY)
     served = door.answers(batch)
     assert all(answer.startswith(b"200 ") for answer in served), served
     link.unlink()
-    link.symlink_to(os.path.relpath(target, link.parent))
+    link.symlink_to(f"../{where}")
     refused = door.answers(batch)
     assert all(b"E-ENGINE-UNREACHABLE" in answer and not answer.startswith(b"200 ") for answer in refused), refused
     [error] = json.loads(refused[DEC_3_LOCATED].partition(b" ")[2])["error"]
-    found = error["found"]
-    assert CONFIGURATION in found and os.path.relpath(target, link.parent) in found, found
+    assert CONFIGURATION in error["found"] and f"../{where}" in error["found"], error
     target.write_bytes(committed + b"\n[[[\n")
     assert door.answers(batch) == refused
     target.unlink()
     assert door.answers(batch) == refused
-    target.write_bytes(committed)
     link.unlink()
     link.write_bytes(committed)
     assert door.answers(batch) == served

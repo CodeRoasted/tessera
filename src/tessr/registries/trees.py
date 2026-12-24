@@ -20,7 +20,6 @@ from ..foundation.environment import Remembered
 from ..foundation.errors import fail
 from ..foundation.gitio import Git, Memo, failed
 from ..foundation import ownfiles
-from ..foundation.runtime import read_bytes
 
 if TYPE_CHECKING:
     from ..config.config import Registry
@@ -372,11 +371,16 @@ class WorktreeTree(Tree):
         return sorted(found, key=lambda path: path.encode("utf-8", "surrogateescape"))
 
     def modified(self) -> set[str]:
-        """The tracked paths whose disk file may differ from the index (`git diff-files`, stat-dirty included)."""
+        """The tracked paths whose disk file may differ from the index (`git diff-files`, stat-dirty included).
+        Git says on its standard error which files it could not look at, those below a link into a folder that the account
+        may not enter, and leaves them out: they are modified too, as below a link that leads nowhere."""
         found = self._modified
         if found is None:
-            found = {raw.decode("utf-8", "surrogateescape")
-                     for raw in self.git.check(*MODIFIED).stdout.split(b"\0") if raw}
+            listed = self.git.check(*MODIFIED)
+            found = {raw.decode("utf-8", "surrogateescape") for raw in listed.stdout.split(b"\0") if raw}
+            if listed.stderr:
+                found.update(path for path, (mode, _) in self._index().items() if mode in _REGULAR_MODES
+                             and not clonefiles.regular(Path(self.git.worktree) / path))
             if not failed():
                 self._modified = found
         return found
@@ -465,14 +469,16 @@ class WorktreeTree(Tree):
 
     def _disk(self, path: str) -> bytes | None:
         """A regular file's bytes, read from the disk unless `shown` holds them, then held there: a path is read from
-        the disk once per tree, for what it judges and what it shows alike; None when `shown` found no regular file."""
+        the disk once per tree, for what it judges and what it shows alike; None when `shown` found no regular file, or
+        a link took the file's place since. A file of Tessera's own is refused then (`ownfiles.held`)."""
         if path in self._shown:
             return self._shown[path]
-        return self._shown.setdefault(path, read_bytes(Path(self.git.worktree) / path))
+        return self._shown.setdefault(path, ownfiles.held(self.git.worktree, path) if path.startswith(ownfiles.FOLDER)
+                                      else clonefiles.read_regular(Path(self.git.worktree) / path))
 
     def followed(self, path: str) -> bytes | None:
-        """The bytes opening `path` reads, a symbolic link followed, or the editor buffer overlaying that file; None
-        when no file is there. Read once per tree: C1 reads the configuration file so (`config.worktree_files`), and a
+        """The bytes of `path`, a file that Tessera names itself, the links of its folders followed and none at its own
+        name (`ownfiles`), or the editor buffer overlaying that file; None when no file is there. Read once per tree: C1 reads the configuration file so (`config.worktree_files`), and a
         second judgement of the tree reads the bytes the first read (ADR-26.2.8). A regular file of the tree is read
         once for this, its judgement and its showing alike (`_disk`)."""
         if path not in self._followed:

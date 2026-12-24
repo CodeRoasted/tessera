@@ -352,10 +352,10 @@ class Clear:
             path = self._hook_path(hook)
             if beyond(path):
                 continue
-            ownfiles.allow(self.worktree, *ownfiles.below(self.worktree, self.git.git_dir(), path))
-            if not clonefiles.is_file(path):
+            held = ownfiles.configured(self.worktree, self.git.git_dir(), path)
+            if held is None:
                 continue
-            text = clonefiles.content(path).decode("utf-8", "replace")
+            text = held.decode("utf-8", "replace")
             if hook_script(hook).fullmatch(text):
                 removed.append(path)
             else:
