@@ -971,14 +971,12 @@ order:
   - **A declaration that never lands** leaves its Entry pending on the default branch, as an abandoned mint does,
     and its names bound (section 2.4). A later Registry or row holding one of them joins that Entry, and `adopt`
     binds nothing new.
-  - **A global ledger this clone has not created yet**: `adopt` converges first, as every side effect does (UG-15.1),
-    so the creation below binds the Desired state's registries before this act binds the new one. `--plan` lists
-    the creation's bindings first, each marked `(at ledger creation)`, as a plan lists a creation's adoptions
-    (UG-2.1). Until a clone writes that creation, a declaring tree is judged against its projection on that tree
-    (UG-7.1), which binds the new Registry too; a creation written from the default branch before the declaration
-    lands does not, and the next check after a fetch reports `E-NAME-UNREGISTERED`, its `next:` this act. That is
-    the window UG-7.1 already accepts for an absent Ledger, whose projection can read green once where the Ledger,
-    once written, disagrees.
+  - **A Global registry whose Ledger is not started**: `adopt` is refused until it is (ADR-2.2), so the creation below
+    binds the Desired state's registries before this act binds the new one. Until a clone writes that creation, a
+    declaring tree is judged against its projection on that tree (UG-7.1), which binds the new Registry too; a creation
+    written from the default branch before the declaration lands does not, and the next check after a fetch reports
+    `E-NAME-UNREGISTERED`, its `next:` this act. That is the window UG-7.1 already accepts for an absent Ledger, whose
+    projection can read green once where the Ledger, once written, disagrees.
 - **Where the declaring commit declares the Global registry itself: its Ledger's creation binds every Registry.**
   The Desired state has no Global registry, so no Ledger exists to bind on before the commit lands, and none may be
   created before its declaration lands (UG-2.1, ADR-8.3).

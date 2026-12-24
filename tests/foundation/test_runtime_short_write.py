@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import os
 
-
 from support.arranging import arranging
 from support.world import SRC, path_first, write_lf, write_sitecustomize
 
@@ -35,8 +34,6 @@ if "tessr.engine.engine" in sys.orig_argv and os.environ.get("{CUT_ENV}"):
     os.open, os.write = _opened, _short
 '''
 PROSE = "".join(f"Line {number} of the team's notes.\n" for number in range(200))
-
-
 
 
 def cut_short(world, clone, name: str, *argv: str):
@@ -66,6 +63,7 @@ def drafted(world):
 
 
 def test_a_document_whose_citation_sync_rewrites_stays_whole_when_a_write_is_cut_short(world):
+    # refs: AC-629
     clone, _ = drafted(world)
     synced = cut_short(world, clone, "notes.md", "sync")
     assert (clone / "notes.md").read_text("utf-8").endswith(PROSE), (
@@ -73,6 +71,7 @@ def test_a_document_whose_citation_sync_rewrites_stays_whole_when_a_write_is_cut
 
 
 def test_a_draft_sync_grants_keeps_its_text_when_a_write_is_cut_short(world):
+    # refs: AC-629
     clone, draft = drafted(world)
     synced = cut_short(world, clone, "DEC-1", "sync")
     kept = [path for path in draft.parent.iterdir() if path.read_text("utf-8").endswith(PROSE)]
@@ -80,6 +79,7 @@ def test_a_draft_sync_grants_keeps_its_text_when_a_write_is_cut_short(world):
 
 
 def test_a_retirement_reported_as_drafted_stands_in_the_moves_file_when_a_write_is_cut_short(world):
+    # refs: AC-629
     with arranging("the set-up"):
         clone = world.clone(world.seeded_remote(), "clone")
         minted = world.tessr(clone, "mint", "dec", "Cache reads")

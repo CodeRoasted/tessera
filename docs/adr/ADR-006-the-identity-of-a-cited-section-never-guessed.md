@@ -175,7 +175,10 @@ stopped for editing a section nobody cites.
   break of a node whose body before the step has that hash. So one Address and title reused, years later, by another
   section that moves elsewhere is another key: its line never conflicts with the old one, and the old line keeps
   covering the citations it always covered. Two lines conflict (`E-MOVES-CONFLICT`) only when their Address, title
-  and body agree and their targets differ: the same section, moved two ways.
+  and body agree and their target Addresses differ, `-` counted as one, or name one section of another Entry under
+  two titles, read through the Ledger's `map`: the same section, moved two ways. Two titles at one Address of the
+  same Entry are two steps, a branch's walk and its landing for one, each line covering only the step that gives its
+  title.
 - **A branch writes the lines its landing needs** (*amended* on 2026-12-16). A merge commit and
   a squash read a branch's commits as one step (above, a commit off the first-parent chain is read where it enters
   the chain), while the branch's own check walks them one by one. A cited section the branch edits in one commit and
@@ -191,7 +194,13 @@ stopped for editing a section nobody cites.
     `section` when the branch followed it to another Address, its titles and `<body>` those of the landing step's
     break. Each line restates a proof the branch already holds, an exact step of its history or one of its lines,
     so that the proof survives the fold; it is never a guess. The validation of a draft runs `sync` on its branch,
-    so a validated branch carries these lines as it carries its `relink` lines.
+    so a validated branch carries these lines as it carries its `relink` lines. A Provisional id in a line's `<to>` or
+    titles stays as written, though the same `sync` grants it: a line never holds a final id before its grant, and
+    every reader reads it through the Ledger's `map` (below).
+  - A `section` line that a line of the tree contradicts (above: one section, two targets) is left out where `sync`
+    itself rewrites the Citation to the new Address: the branch needs no line, and lands. A Citation of the old
+    Address that the Default branch adds meanwhile then has none: `check` refuses it `E-CITE-IDENTITY` after the
+    merge.
   - `tessr fix confirm` on a branch appends, after its own lines, the lines `sync` would write for the Addresses it
     confirms: a confirmation made once covers the branch and its landing.
   - On a branch, `check --tree staged` and the hook print a notice for each such Citation, `next: tessr sync`, and
@@ -244,7 +253,7 @@ stopped for editing a section nobody cites.
   - A move to the Entry ends the lineage at the Entry: its citations are `E-CITE-STALE`, to the Entry's
     id. A move to `-` ends it there: its citations are `E-CITE-DROPPED`, naming the title they meant, and
     no rewrite is offered.
-  - Two lines with one `<from>`, `<from-title>` and `<body>` and different targets are refused
+  - Two lines with one `<from>`, `<from-title>` and `<body>` and different targets (above) are refused
     `E-MOVES-CONFLICT`, located at both lines, and neither is followed. Identical lines count once. A line
     written before `<body>` existed, with five fields, covers its Address and title whatever the body.
   - A line covers only the trees that hold it. A move recorded on a branch that never lands changes no
@@ -580,7 +589,7 @@ stopped for editing a section nobody cites.
     A_K behind S is S: nothing behind the start is read. A configuration this build cannot read, one that does not
     parse included, neither starts nor ends the run: the walk passes it, and the stretch it covers is judged by the
     readable boundary's clause, so `E-CITE-HISTORY` stays where it was. When the walk reaches a shallow boundary, or a
-    graft or a replace, before the run ends, A_K is unknown: the floor holds S and C alone, and a Citation whose
+    graft, before the run ends, A_K is unknown: the floor holds S and C alone, and a Citation whose
     judgement needs the history beyond the boundary is `E-RESOLVE-SHALLOW`, exit 2, as before, never judged from a
     guessed A_K.
   - **The floor of a Citation.** A Citation of an Entry of K, or of one of its sections, is judged with the floor
@@ -759,7 +768,7 @@ stopped for editing a section nobody cites.
   - **Determinism.** Every read is a function of S, of B or the Judged tree, of the configuration and of the Ledger and
     floor heads the Coordinate stamp names.
   - **A shallow clone is refused only where the start is not reached.** `E-CHECK-SHALLOW` and `E-RESOLVE-SHALLOW` are
-    given only when a commit of `git rev-list <J> ^<S>` is listed in `.git/shallow`, carries a graft or a replace, or
+    given only when a commit of `git rev-list <J> ^<S>` is listed in `.git/shallow`, carries a graft, or
     S is absent: a clone fetched to the start judges as a full one.
   - **What breaks if this is wrong.** Without a start, a team restarts its numbers only by a red button that deletes
     floors outside every review, and every history read walks to the root. With one key for both purposes, each

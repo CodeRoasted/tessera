@@ -44,7 +44,8 @@ So a new Registry exists once its declaration is on your Default branch. To chan
 
 1. edit `.tessera/registries.toml` on a branch, and check it with `tessr setup validate --worktree`;
 2. land it, through a pull request when the branch is protected;
-3. fetch, and run `tessr setup converge`, which creates what the new configuration needs.
+3. fetch, and run `tessr setup converge`, which creates what the new configuration needs, and asks you before
+   it starts the numbers of a new Registry.
 
 When a change you made seems to have no effect, it has not landed yet.
 
