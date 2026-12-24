@@ -146,7 +146,9 @@ def test_the_command_names_a_file_that_main_renamed_by_both_its_names(world, pat
     here.land({DEC_1: SHIFTED, NOTES: None, path: BODY})
     here.must(*UNHOOKED, "rebase", "-q", "main")
     here.commit({path: BODY + ROWS + "- DEC-1.1\n"}, "a third row")
-    said, step, offered = here.check_lines("--tree", "HEAD", "--was", old)
+    lines = here.check_lines("--tree", "HEAD", "--was", old)
+    assert len(lines) == 3, f"the notice, its command and the Anchor: {lines}"
+    said, step, offered = lines
     assert said == alike(old, 3, path=path)[0]
     assert offered == anchor("DEC-1.1", 1)
     command = step.split("by hand: ")[1]

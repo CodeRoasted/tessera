@@ -225,7 +225,9 @@ def test_rows_alike_of_two_branches_in_one_file_are_told_by_neither(world, order
     here.land({DEC_1: SHIFTED})
     here.must("switch", "-q", "main")
     here.must("merge", "-q", "--squash", *order)
-    said, step, offered = here.said("commit", "--no-edit")
+    lines = here.said("commit", "--no-edit")
+    assert len(lines) == 3, f"the notice, its command and the Anchor: {lines}"
+    said, step, offered = lines
     assert offered == anchor("DEC-1.1")
     assert said == ("tessr: notice[rewrite]: notes.md: 2 lines alike are not checked: two of the squashed branches hold such "
                     "lines")
