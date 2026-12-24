@@ -108,10 +108,11 @@ What stands at the place is the Entry's document when any of these holds:
 | holds the Entry's document, or the Entry is retired | a number of its own: a new row that takes its text, or the file adopted once the id is out of its name and its first line. Then change each Citation of the first number that means this document: left as it is, it leads to the other one, and `check` passes |
 | does not hold it yet | the same, or `tessr relink <id> <its place>` when the document is the Entry's own |
 
-The relink is for one case: you minted a number, changed the title, then squashed or amended the commit that held the
-first one. `check` then sees one new document under another title, and asks. Run the relink, and commit the line it
-writes. After it lands, `tessr sync` deletes the line. Until then the line names the place alone: another document that
-you write there passes too. A squash by your git host asks nothing.
+The relink is for a number you minted, whose title you then changed while no commit of your branch shows the first one:
+you changed it before your first commit, or you squashed or amended the commit that held it. `check` then sees one new
+document under another title, and asks. Run the relink, and commit the line it writes. After it lands, `tessr sync`
+deletes the line. Until then the line names the place alone: another document that you write there passes too, and
+`check` only tells you its title. A squash by your git host asks nothing.
 
 A union merge can leave two rows with one id: a second document's beside the Entry's, or two versions of one row that
 two branches edited. The `next:` asks which. Make the two rows one, or give the second document a number of its own.
@@ -127,8 +128,9 @@ tessr: notice[title]: COIN-3 was given to "Gamma" and is "Renamed" here: once a 
 ```
 
 The first form is for a document your Default branch holds, and has no `next:`. The second is for one it does not hold
-yet. `--json` lists both under `retitled`. A title that your Default branch changed, and your branch did not, is not
-told.
+yet. Once your branch holds the relink line, it is one line too: `COIN-3 was given to "Gamma" and is "Renamed" here; if
+this is another document, it needs a number of its own`. `--json` lists each under `retitled`. A title that your Default
+branch changed, and your branch did not, is not told.
 
 Tessera cannot tell a new title from another document in three cases, and only prints the notice: you write another
 document over a landed one in one commit; you rebase and keep your own side; you merge a second document, then put it

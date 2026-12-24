@@ -764,7 +764,8 @@ landed, on a branch where `tessr mint decisions "Shard"` granted `DEC-2` and its
   and the Ledger's counter is still 2;
 - renamed to `docs/decisions/DEC-2-sharding.md`, its first line removed, or changed to `# DEC-2 — Partition`, its
   `next:` is `if it is DEC-2, "Shard": tessr relink DEC-2 docs/decisions/DEC-2-sharding.md; if it is a new document:
-  take DEC-2 out of its name and its first line, then adopt it: tessr adopt <its path> --plan`;
+  take DEC-2 out of its name and its first line, adopt it with this, then change each citation of DEC-2 that means it:
+  tessr adopt <its path> --plan`;
 - in a second clone, where the first one minted `DEC-2` and has not landed it, a file `DEC-2-cache.md` written by hand,
   `# DEC-2 — Cache`, gets that choice, and the second action, done, adopts it as `DEC-3`; so does one titled `# DEC-2 —
   Shard` there; with `DEC-2` an adoption in the first clone, the choice names no title;
@@ -16799,7 +16800,10 @@ quoted for the table, whose second row is at line 7; for a file, `row` reads `fi
   the second action alone. `tessr status coins` prints `COIN-2 · retired`.
 - **A title that `main` once held.** `main` retitles the active `COIN-2` to "Omega", then deletes its document. A branch
   that writes `COIN-2` again as "Omega" or as "Beta" passes. One that writes it as "Zeta" is refused, its message
-  beginning `COIN-2 was "Omega" on origin/main`, with the choice of the first clause.
+  beginning `COIN-2 was "Omega" on origin/main`, with the choice of the first clause. While `main` holds the document,
+  the titles it has left count too: `COIN-3` "Gamma" lands, then `main` retitles it to "Omega", then to "Psi". On a
+  branch forked before the landing, `COIN-3` written as "Gamma", "Omega" or "Psi", with a body of its own, passes with
+  no notice, and "Zeta" is refused, its message beginning `COIN-3 is "Psi" on origin/main`.
 - **The way out, run to its landing.** Clone b does what the second action says, its `<…>` filled in, and `n.md` cites
   `COIN-4`. Before clone a's branch lands, after it lands, once clone b merges `main`, and once clone b's branch lands,
   `tessr check --tree HEAD` exits 0. `main` then holds `COIN-3` "Gamma" and `COIN-4` "Delta", and `n.md` leads to
@@ -16855,13 +16859,18 @@ On the fixture of AC-draft-753603-1, in each of its three kinds of place, clone 
   title, check asks whose document it is` and `  next: if it is still that document: tessr relink COIN-3
   docs/coins.md#COIN-3; if it is another: `, then the second action of AC-draft-753603-1 for "Renamed". The `--json`
   item holds `"next"` in place of `"on"`.
-- **Where no notice stands.** With the title put back, once the relink line is in the tree, once the host's squash has
+- **Told beside the relink line.** With that line in the tree and `COIN-3` titled "Renamed", it prints one line, `tessr:
+  notice[title]: COIN-3 was given to "Gamma" and is "Renamed" here; if this is another document, it needs a number of
+  its own`, and exits 0; the `--json` item holds neither `"on"` nor `"next"`. Another text, "Other", written over it
+  passes, and that line names "Other". It is the same where the line has landed, `main` has then deleted the document,
+  and a branch writes another there.
+- **Where no notice stands.** With the title put back, the relink line in the tree or not, once the host's squash has
   landed the branch, on `main` and on the branch itself, for `main`'s own commit, and for an Entry that an `E-ENTRY`
   finding names. The commit hook, when it passes, prints the notice of each file it judges, and of no other.
 - **Asked once.** The branch retitled as above, then squashed by its author onto `main`'s commit, or its mint amended
   with the new title, or retitled before its first commit, or its file alone copied to a new branch: `check` refuses
   `COIN-3` with the choice of AC-draft-753603-1. Its first action, run as printed, exits 0 and adds one line, `relink
-  COIN-3  <its place>`, to `.tessera/moves`; run again, it adds none. `check` then exits 0, with no notice.
+  COIN-3  <its place>`, to `.tessera/moves`; run again, it adds none. `check` then exits 0, with the notice of one line.
 - **The line, to its end.** Written on the notice's word before the squash, the line passes `check` before it and after
   it. `tessr sync` on the branch keeps it, and so does the validation of a drafting branch. Once the branch is on
   `main`, by a merge or a squash, `tessr sync` deletes it, prints `deleted relink line COIN-3 <its place> (recorded)`,

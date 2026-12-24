@@ -688,18 +688,20 @@ guessing which file a vanished one became.
   - **The rule.** (1) A document that the branch has from the default branch, from its fork or by a merge, is the
     Entry's: left as it was, whatever the default branch made of it since, or edited in any way. (2) A document that the
     branch added there itself is the Entry's when it has the text or the title recorded for the number, or had one of
-    them in a commit of that branch. Those recorded are the ones the number was granted under, those the default branch
-    holds at the place and, where it holds nothing there now, those it once held. (3) Any other is another document, and
-    binds nothing.
+    them in a commit of that branch. Those recorded are the ones the number was granted under and those that the default
+    branch holds, or has held, at the place. (3) Any other is another document, and binds nothing.
   - **The title** is the one every read gives the document, and the texts are compared as bytes. Titles are compared
     with each run of blanks, control characters and line separators written as one space. Where one side has no title,
     the rule cannot know, and nothing is judged.
   - **The branch's history** is read back from the judged tree to the default branch's commit. This is the one point
-    where the rule reads a branch's commits, so a judge that is told the commits which a rebase or a squash replaced
-    reads the place in them here. At a merge the walk follows the parent whose text the result kept, else the one whose
-    title it kept, else each parent that holds the place. A document that the branch deletes and writes again is an
-    edit, which is what its squash shows. The place is read in each commit as the judged tree's configuration gives it,
-    else as the default branch's does, so a change of path, of prefix or of row form takes no document from its number.
+    where the rule reads a branch's commits, so it is where a judge is told the commits that a rebase, an amend or a
+    squash replaced. Told those commits, the walk reads them too, and rule (1) does not cover a document that they show
+    the branch added itself, under the text or the title it has in the judged tree. What the default branch has held is
+    read in its first-parent history. At a merge the walk follows the parent whose text the result kept, else the one
+    whose title it kept, else each parent that holds the place. A document that the branch deletes and writes again is
+    an edit, which is what its squash shows. The place is read in each commit as the judged tree's configuration gives
+    it, else as the default branch's does, so a change of path, of prefix or of row form takes no document from its
+    number.
   - **The Entry's state** is the one it has with the place empty: retired; unbound, where the judged tree's history on
     the default branch holds its document, or where that branch deleted it; else pending. The branch's own commits that
     held another document there count for nothing. So a file that follows a second document by an exact move is not the
@@ -715,8 +717,7 @@ guessing which file a vanished one became.
     there, and the Entry is bound, relinked. It is accepted for a second document, and for a document of rule (2) under
     a changed title, only where the default branch holds no document at the place and the Entry is not retired. At any
     other second document it is refused `E-RELINK-TARGET`, with the place's `next:`. Typed again, it adds no second
-    line. The line counts only while the default branch holds no document at the place, so a landed line frees no later
-    one.
+    line. The line counts only while the default branch holds no document at the place.
   - **A changed title is told, never refused.** `check` prints `notice[title]` where rule (1) or (2) keeps a document
     whose title the branch changed, to one that is none of the recorded ones. A title that the branch left as it had it
     from the default branch gets no notice, even where the default branch has changed its own since. Where the default
@@ -734,10 +735,17 @@ guessing which file a vanished one became.
     ```
 
     The author may run the first action at once or wait for the question. A squash by the host asks nothing: the default
-    branch then holds the document. A tree that holds the line gets no notice, nor does the default branch's own commit,
-    nor an Entry that an `E-ENTRY` finding names. The hook prints the notice when it passes, and `--changed` keeps those
-    of the files it judges. `--json` lists them under `retitled`, `{"id", "path", "was", "title"}` with `"on"`, the
-    default branch, or `"next"`.
+    branch then holds the document. The line answers the question and hides no title: in a tree that holds it, a title
+    that is none of the recorded ones is told in one line, with no `next:`.
+
+    ```
+    tessr: notice[title]: COIN-3 was given to "Gamma" and is "Renamed" here; if this is another document, it needs a number of its own
+    ```
+
+    The default branch's own commit gets no notice, nor does an Entry that an `E-ENTRY` finding names. The hook prints
+    the notice when it passes, and `--changed` keeps those of the files it judges. `--json` lists them under `retitled`,
+    `{"id", "path", "was", "title"}` with `"on"`, the default branch, or `"next"`, and with neither where the relink
+    line counts.
   - **What an adoption records.** `tessr adopt`, the hook's adoption and a validated drafted one write, for each number,
     the title of its document in the Ledger commit, as a mint does: one `op` line `title <n> <title>`. A document with
     no title has no line. The creation of a Ledger writes none: the default branch holds its documents.
@@ -753,21 +761,24 @@ guessing which file a vanished one became.
     (`E-CHECK-SHALLOW`).
   - **The limits.**
     - Three trees are those of an honest retitle, so they are told and not refused: a rebase that keeps the second
-      author's side, one commit that writes another document over a landed one, and a second document merged, then put
-      in place of the first.
+      author's side, where `check` is not told the commits it replaced; one commit that writes another document over a
+      landed one; and a second document merged, then put in place of the first.
     - Two documents with one title are one to this rule.
     - A second document that lands with no check is the default branch's. The first author, whose branch still holds his
       own, is told nothing before he merges.
     - A number adopted with no `title` line, as builds that write none leave it, is not judged until its document lands,
       and no output says so.
     - The relink line names a place and no document. Until the default branch holds a document there, the line admits
-      any text at the place, and silences the notice.
+      any text at the place, and the notice tells its title. A landed line admits one again where the default branch
+      deletes the document before `sync` deletes the line.
+    - A build older than this rule deletes the line at its first `sync` on the branch, since the place is the recorded
+      one. After a squash, `check` then asks the author again.
   - **The cost.** A place is suspect when its title is not the default branch's, or, where that branch holds none, when
     neither its title nor its text is one its number was granted under. With nothing suspect, a warm `check` runs no git
-    process for this rule. Where the default branch holds every suspect place, it runs at most four more, whatever
-    their number and the length of the branch. A branch pays them at each `check` from the retitle of a landed document
-    on the default branch until it merges it. Elsewhere it runs at most six more, and one for each place whose document
-    the default branch deleted.
+    process for this rule. Else it runs at most six more, whatever the number of suspect places and the length of the
+    branch. A branch pays four of them at most at each `check`, from the retitle of a landed document on the default
+    branch until it merges it. What the default branch has held is read, for every place at once, only where it holds no
+    document at a suspect place, or where a document would else be refused.
   - **What breaks if this is wrong.** Refused too little, a number passes to a second document, its citations lead
     there, and every check passes. Refused too much, an edit is stopped, and an author learns to answer the question
     unread.
