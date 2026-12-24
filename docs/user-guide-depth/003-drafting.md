@@ -305,6 +305,7 @@ pushed again with the others that lost.
 | a draft file, named after its Provisional id, no longer carries it on its first line | `E-SYNC-CONFLICT` | nothing, in any Registry |
 | `tessr sync --digest` after its plan changed: a Ledger, your Default branch or your working tree moved | `E-SYNC-MOVED` | nothing, in any Registry |
 | a file to rewrite has a git conversion that changes more than its line endings | `E-REWRITE-FILTER` | nothing, in any Registry |
+| a line the branch's landing needs (UGD-8.3.4) gives a section another target Address than a line of the Moves file, or the same one in another Entry under another title, unless the line is a `section` line of a Citation that the run rewrites (ADR-6.2) | `E-MOVES-CONFLICT` | nothing, in any Registry |
 | another file holds a final path, the template's rendering of a number the Registry's grant would give | `E-SYNC-CONFLICT` | before the push, nothing, in any Registry; once a lost race made the Registry build again, the registries that landed |
 | a final path holds a component over 255 bytes | `E-MINT-TITLE` | before the push, nothing, in any Registry; once a lost race made the Registry build again, the registries that landed |
 | the remote refuses a Ledger, the race is lost until the retry budget has passed and eight attempts have lost, or a Ledger moved backwards | `E-ALLOC-*` | the registries that landed |
