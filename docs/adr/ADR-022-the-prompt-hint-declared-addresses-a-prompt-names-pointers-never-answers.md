@@ -974,13 +974,19 @@ hosted agent session clones afresh every time, and a door its plugin starts by `
   - **No read answers from an empty view.** A read whose answer needs a Registry's Ledger is refused `E-CHECK-LEDGER`
     at `refs/tessera/alloc/<key>`, wherever `brief` of an Address of that Registry is. An empty list, or `never
     allocated (counter 0)`, would state a fact of the remote that this clone cannot know, and an agent would tell its
-    user that the document does not exist.
-  - **`brief`, `resolve`, `cites` and `citers`** need the Ledger of the Registry their argument names. Their `next:` is
-    `tessr system fetch && tessr brief <the argument as sent>`, or `tessr resolve` in place of `tessr brief` for
-    `resolve`.
+    user that the document does not exist. The Global registry is read the same: with no Ledger, the number of a name
+    is counted from the rows that stand, and is another's once a row has left.
+  - **`brief`, `resolve`, `cites` and `citers`** need the Ledger of the Registry their argument names, by an Address or
+    by a declared name. Their `next:` is `tessr system fetch && tessr brief <the argument as sent>`, or `tessr resolve`
+    in place of `tessr brief` for `resolve`.
   - **`list` and `find`**, a `find` with `plan` included, need the Ledger of the Registry they name. A `find` that
-    names none needs every Registry's: `<key>` is the first one whose Ledger is missing, in key order, the Global
-    registry last. Their `next:` is `tessr system fetch`.
+    names none needs every Registry's: `<key>` is the first one refused, in key order, the Global registry last. Their
+    `next:` is `tessr system fetch && tessr status <key>`. Before the first convergence the fetch alone changes nothing,
+    and `status` then answers.
+  - **A Registry declared since the ledgers were fetched** has no Ledger yet and is judged as its initialisation
+    (ADR-8.2): where that decides the tree, every read answers. Where it does not, an unnumbered file in its folder for
+    instance, every read above is refused with `brief`'s own `next:`, which names that file, the convergence and the
+    plan of its adoption.
   - **Three reads answer.** `check` gives the same code as a finding, `hint` says `unfetched` (section 2.4), and `kinds`
     lists what the configuration declares, with each `counter` `null`.
   - **On the command line**, `tessr find` is refused the same, since it never fetches (ADR-36.2). `tessr status <key>`

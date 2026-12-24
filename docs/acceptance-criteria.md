@@ -13518,7 +13518,9 @@ a space, and 34 links `[ADR <n>](<the record's file>)`, each naming its own file
   ["roadmap.md"]` at `docs` holds `docs/roadmap.md` as its one candidate: `tessr adopt docs/roadmap.md` adopts it, and
   `tessr check` raises no `E-ENTRY-UNREGISTERED` for any other file of `docs`. A path that `exclude` also covers is
   refused `E-CONFIG-SEMANTIC`, located at the `include` key. A listed path the tree does not hold raises no finding.
-  A listed path that is the file of a File registry is refused `E-CONFIG-SEMANTIC`, rule S8.
+  A listed path that is the file of a File registry is refused `E-CONFIG-SEMANTIC`, rule S8, and one that is a file of
+  the Global registry, rule S14. Paths are compared as rule S3 compares them, so `Rulings.md` is refused beside
+  `docs/rulings.md`. Each refusal is located at that entry of `include`, and its `next:` removes it from there.
 - **The draft.** The fixture holds `docs/roadmap.md`, with 30 headings `## <n>. <Title>`, and 28 links of other files
   of the form `[roadmap §6](../roadmap.md#6-<slug>)`. `tessr init --plan` asks `docs/roadmap.md: a document cited by
   section. Declare it as a registry? [Y/n]` with the key `roadmap` and the prefix `RM`. It declares it with
@@ -14050,10 +14052,16 @@ hook with "see DOC-1".
 - **The MCP door, offline.** With the fresh clone's remote set to a path that holds no repository, the door's `brief`
   answers within 6 s `E-CHECK-LEDGER` at `refs/tessera/alloc/<key>`, its `next:` exactly `tessr system fetch && tessr
   brief <the Address as sent>`; a second `brief` within 60 s runs no git fetch. There, `cites` and `citers` of that
-  Address are refused the same, with the same `next:`, and so are, their `next:` exactly `tessr system fetch`, `list`
-  of `doc`, `find` with `registry` `doc`, `find` with `words` and no `registry`, `find` with `plan`, and `tessr find
-  doc` in a shell. No answer there holds an empty `entries`, `hits` or `citers`, or says `never allocated`; `kinds`
-  answers `doc` with `counter` `null`, and `hint` answers `"partial_reason": "unfetched"`.
+  Address are refused the same, with the same `next:`, and so are, their `next:` exactly `tessr system fetch && tessr
+  status doc`, `list` of `doc`, `find` with `registry` `doc`, `find` with `words` and no `registry`, `find` with `plan`,
+  and `tessr find doc` in a shell. On a variant with a Global registry that lost a row, `list` and `find` of it and
+  `brief` of a name it declares are refused the same, at its key. No answer there holds an empty `entries`, `hits` or
+  `citers`, or says `never allocated`; `kinds` answers `doc` with `counter` `null`, and `hint` answers
+  `"partial_reason": "unfetched"`.
+- **A Registry just declared.** In a clone that fetched its ledgers, a new Registry `specs` holds the unnumbered file
+  `docs/specs/draft.md`: `brief`, `cites` and `citers` of `SPEC-1`, `list` and `find` of `specs`, and `find` with
+  `words` alone are refused `E-CHECK-LEDGER` with one same `next:`, the one `tessr check` gives; `find` of `doc`
+  answers. With that file removed, `list` and `find` of `specs` answer an empty list.
 - **A running door follows a fetch made elsewhere.** With the fetch failed as above and the remote restored, `tessr
   system fetch` run in a shell makes the same door's next `brief` answer the entry, with no restart of the door or the
   engine.
@@ -14451,7 +14459,8 @@ On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-late
   scoped, `identity` the SHA-256 of its `manifest.json`; an import of a folder holding it beside a copy of
   `app.kb.zip` whose signature file has one byte changed serves it with the same `identity`, `sha256` `null` and
   `refused` naming `app.kb.zip` `E-KB-SIGNATURE`, and there `resolve`, `brief`, `cites`, `citers`, `list`, `kinds`,
-  `hint`, `find` and `tessr status` each answer, none `E-ENGINE-INTERNAL`;
+  `hint`, `find` and `tessr status` each answer, none `E-ENGINE-INTERNAL`; two such files of no scope, with a refused
+  file beside them and without, are both left out, `E-KB-MERGE`, and the folder is refused `E-KB-EMPTY`;
 - `knowledge_base` holds the parts the answer read, each with its `commit` and `committed`, `committed` equal to `git
   show -s --format=%cI <commit>` converted to UTC, and no other part; `kinds` lists both parts first;
 - the engine started over a folder holding the merged file, under two clocks a year apart, answers `brief
