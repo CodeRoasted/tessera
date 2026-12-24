@@ -178,7 +178,7 @@ def repaired(world: World, repo: Path, line: str, lent: str | None = None, branc
     return ran
 
 
-GIT_FIRST = APPEND + '''import os, subprocess, sys
+GIT_FIRST = APPEND + '''import os, re, subprocess, sys
 OBJECT = {"blame", "cat-file", "diff-tree", "log", "ls-tree", "merge-base", "rev-list", "show"}
 REAL = os.environ["KLEIO_REAL_GIT"]
 argv = sys.argv[1:]
@@ -193,12 +193,17 @@ if line and in_view and command in OBJECT and command == only:
     code = subprocess.run([REAL, *argv]).returncode
     sys.stderr.write(line + "\\n")
     sys.exit(code)
-if os.environ.get("KLEIO_MUTE"):
+mute = os.environ.get("KLEIO_MUTE")
+if mute:
     done = subprocess.Popen([REAL, *argv], stderr=subprocess.PIPE)
     said = done.stderr.read()
     code = done.wait()
     if code and b".pack" in said:
         _append(os.environ["KLEIO_MARK"], command + "\\n")
+        named = re.search(rb"packed object ([0-9a-f]+)", said)
+        if mute == "cat-file" and command != mute and named:
+            sys.stderr.write("fatal: unable to read " + named[1].decode() + "\\n")
+            sys.exit(code)
         sys.exit(139)
     sys.stderr.buffer.write(said)
     sys.exit(code)
@@ -223,7 +228,8 @@ os.execv(REAL, [REAL, *argv]) if os.name != "nt" else sys.exit(subprocess.run([R
 '''
 """A `git` first on an engine's `PATH`. With `KLEIO_LINE`, it adds that line to the standard error of each `KLEIO_ONLY` run in
 the view; with `KLEIO_SPOIL`, it changes the bytes, never the length, of what each object command prints in the clone; with
-`KLEIO_MUTE`, a git that fails and names a pack exits 139 and says nothing, as one that crashes there. Each command it altered is appended to `KLEIO_MARK`."""
+`KLEIO_MUTE`, a git that fails and names a pack exits 139 and says nothing, as one that crashes there; where it is
+`cat-file`, that command alone does, and any other names the object without its pack, as `git log -p` can. Each command it altered is appended to `KLEIO_MARK`."""
 
 
 def git_first(world: World, **settings: str) -> dict[str, str]:

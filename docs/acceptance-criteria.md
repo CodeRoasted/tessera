@@ -721,7 +721,7 @@ again, resolves both, `bound`.
 
 A clone that lacks an object says so too. With the file of `ADR-1` moved in one commit that also flips its line endings,
 and the blob of its earlier version deleted from the object store, `tessr resolve ADR-1` and `tessr check` exit 2 with
-`E-GIT` naming that blob, `next: check the objects of this clone: git fsck`, and no output holds `unbound`.
+`E-GIT` naming that blob, `next: fetch the object:` then a `git fetch` of it, and no output holds `unbound`.
 
 ## AC-42 — Template grammar
 
@@ -3793,12 +3793,14 @@ origin`, which moves the default branch's commit C and no ref under `refs/tesser
   "commit": <C>, "counter": 1, "address": "CHORE-3", "next": <that command>}`; no ref moves;
 - `tessr system fetch` in B then exits 0, prints the default branch's move and `chores  ledger <old12>..<new12>`, and the
   next `tessr status` prints the counter 3 for `chores` and no view notice; `tessr system fetch --plan` prints `git fetch
-  --prune origin '+refs/heads/main:refs/remotes/origin/main' '+refs/tessera/alloc/*:refs/tessera/fetched/origin/*'
-  '+refs/tessera/reset/*:refs/tessera/fetched-reset/origin/*' '+refs/tessera/floor/*:refs/tessera/fetched-floor/origin/*'`
-  on one line and moves no ref; with the remote's `chores` Ledger rewound by a force-push, `tessr system fetch` exits 1 with
-  `E-ALLOC-REGRESSION` and B's high-water mark stays; in Local mode it prints `local mode: this clone's ledgers are
-  its own, nothing to fetch`, exit 0; no `next:` of any fixture in this file names `git fetch` with a
-  `refs/tessera/` refspec;
+  --prune --no-auto-maintenance --end-of-options origin '+refs/heads/main:refs/remotes/origin/main'
+  '+refs/tessera/alloc/*:refs/tessera/fetched/origin/*' '+refs/tessera/reset/*:refs/tessera/fetched-reset/origin/*'
+  '+refs/tessera/floor/*:refs/tessera/fetched-floor/origin/*'
+  '+refs/tessera/cleared*:refs/tessera/fetched-cleared/origin*'
+  '+refs/tessera/identity*:refs/tessera/fetched-identity/origin*'` on one line and moves no ref; with the
+  remote's `chores` Ledger rewound by a force-push, `tessr system fetch` exits 1 with `E-ALLOC-REGRESSION` and B's
+  high-water mark stays; in Local mode it prints `local mode: this clone's ledgers are its own, nothing to fetch`,
+  exit 0; no `next:` of any fixture in this file names `git fetch` with a `refs/tessera/` refspec;
 - the same with `NOTE-2` landed in place of the two rows reads `notice[view]: notes:`, one line of the same form,
   with `NOTE-2` and the counter 1;
 - with an age, a links and a shape notice in the same run, the view notice comes after all three, and two view
@@ -15224,7 +15226,7 @@ and `max_sections = 3` over a baseline whose tree holds `NOTE-1` of 600 bytes:
   size at the baseline is its size in that tree. `tessr check --tree staged` reports no `E-SHAPE-BYTES` and no
   `E-SHAPE-SECTIONS` for it, and its findings are those of the same tree with the caps removed.
 
-## AC-595 — A configuration that declares no cap is judged as the build before the byte caps judged it, with no more git processes
+## AC-595 — A configuration that declares no cap is judged as the build before the byte caps judged it, with at most one more git process
 
 The build before is the parent of the first commit that adds `max_bytes` to the configuration's schema file. The
 fixture declares no `max_bytes`, `section_max_bytes`, `max_sections` or `max_lines`: a directory registry of 40
@@ -15236,7 +15238,8 @@ staged. The build under test and the build before:
   and `--tree default`, and for `tessr status --json`, the build's stamp aside;
 - answer each request and each pass that `tools/measure/request_census.py` serves on the fixture with the same bytes in
   its answers file, the build's stamp aside. The build under test starts, for each subcommand of git, no more processes
-  than the build before.
+  than the build before, save one `git ls-tree -r <commit>` in a request, which proves the trees of the commit of
+  `HEAD`. No other `ls-tree` is added.
 
 ## AC-596 — With no cap declared, each timed row of the build with the byte caps stays within 3 % of the build before them
 
@@ -16801,6 +16804,9 @@ an older commit. The wanted ones come from a clone that holds every object.
   with a repository that holds the object in the place that the line says; for an empty file of an object; for a lost
   tree whose failure names only its commit; in a Scope's store; for each ref above; and for the commit hook, which then
   says what it said before the loss. The clone's configuration is the same bytes as before.
+  So it is for a blob beside a branch whose commit no repository holds, in a clone of more than 50 old packs, each of
+  which stays. With `origin` a relative path, that line and the damaged pack's below also repair the clone when they are
+  run from a folder below the top, in the main working tree and in a linked one.
 - **A damaged pack is repaired in one turn**, by the line of `next:` run as printed. The pack is the only one of a clone
   that has a linked worktree and `origin`. It is damaged near its start, in its middle and near its end, cut to two
   thirds, changed in its last bytes, then deleted with its index left. Its index is left empty, damaged in its middle

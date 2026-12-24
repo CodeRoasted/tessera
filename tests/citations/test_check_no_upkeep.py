@@ -7,6 +7,8 @@ import os
 import time
 from pathlib import Path
 
+import pytest
+
 from support.damage import alone, fetches, spoilt_end
 from support.hiding import BAD, hiding_fixture, partial_clone, whole_clone
 from support.identity import SPEC_DOC
@@ -86,15 +88,14 @@ def test_neither_a_request_nor_the_fetch_nor_a_printed_line_starts_git_s_upkeep(
     assert upkeep(trace), "a plain fetch starts no upkeep here: the clone proves nothing"
 
 
-def test_the_line_run_beside_a_ref_that_names_a_lost_commit_keeps_every_pack(world):
+@pytest.mark.parametrize("what", ["the commit of a branch", "a blob, beside a branch whose commit no repository holds"])
+def test_the_line_run_beside_a_ref_that_names_a_lost_commit_keeps_every_pack(world, what):
     # refs: AC-draft-5017b5-1
     """The line fetches through a repository that has no ref. Git 2.34.1 would take away each old pack of the clone's
     store, which nothing names there."""
     repo = whole_clone(world, hiding_fixture(world), "lossy")
-    wanted = ask(world, repo, CHECKS)
-    forgotten(world, repo)
     world.git(repo, "config", "gc.auto", "0")
-    lost = world.git(repo, "rev-parse", "HEAD")
+    lost = world.git(repo, "rev-parse", "HEAD" if what == "the commit of a branch" else "HEAD:docs/bad.md")
     world.git(repo, "checkout", "-q", "-b", "own")
     for at in range(PACKS):
         world.git(repo, "commit", "-q", "--no-verify", "--allow-empty", "-m", f"never pushed {at}")
@@ -103,6 +104,11 @@ def test_the_line_run_beside_a_ref_that_names_a_lost_commit_keeps_every_pack(wor
     world.git(repo, "config", "--unset", "gc.auto")
     store = repo / ".git/objects"
     packs = alone(world, repo, promised=False)
+    if what != "the commit of a branch":
+        write_lf(repo / ".git/refs/heads/gone", "0123456789" * 4 + "\n")
+    wanted = ask(world, repo, CHECKS)
+    assert not any(egit(answer) for answer in wanted.values()), wanted
+    forgotten(world, repo)
     for path in packs[lost].parent.glob(f"{packs[lost].stem}.*"):
         path.unlink()
     before = {path: path.read_bytes() for path in store.rglob("*") if path.is_file()}
