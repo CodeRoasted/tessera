@@ -831,8 +831,8 @@ next number would give and the bytes the file or the row would hold, with `"also
 "bytes"}` for each title of `also`. No number is granted.
 
 An answer that gives a number, or its plan, here, in `/v1/adopt` and in `/v1/sync`, adds `"passed_over"` when it passes
-over a number that a Ledger head this clone holds records (UGD-17.11): one `{"first", "last", "head"}` for each run of
-numbers, `first` and `last` ids, `head` that head's commit id.
+over a number that a Ledger head this clone holds records (UGD-17.11): one `{"registry", "remote", "first", "last",
+"head"}` for each run of numbers, `first` and `last` ids, `head` that head's commit id.
 
 For the Global registry's key (UG-12.1), the answer is `{"plan": false, "id", "number", "address", "path",
 "provisional": false, "ledger", "names"}`. Each of `names` is `{"name", "citations", "files", "lines": [{"path", "line",

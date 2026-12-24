@@ -74,7 +74,7 @@ from ..registries.converge import NO_WORD
 from ..registries.granting import Given, LandedAbove, LandedNumbers, Taken, following
 from ..registries import (adoption, converge, drafted, drafts, fetchlines, ledger, moves as movesfile,
                           mapped, names as naming_rows)
-from ..registries.held_head import PASSED_FIELDS, Held, Passed, Said, notices as passed_notices, numbers as giving
+from ..registries.held_head import Held, Passed, Said, numbers as giving, passed_over
 from ..registries.granted import committer_day, committer_instant
 from ..registries.allocator import (MARK_AGAIN, MARK_NEXT, Allocator, ConvergenceRefusal, Fetched, First, Gone, Granted, LedgerLost,
                                     Minted, Pace, Trusted, Wanting, in_key_order, mint_taken, nobody_told)
@@ -435,10 +435,10 @@ def _folded(requests: list[MintRequest], owners: list[int],
         elif refused is not None:
             folded.append(refused)
         elif request.also:
-            folded.append({**mine[0], "also": [{key: value for key, value in outcome.items() if key not in PASSED_FIELDS}
+            stepped = [item for outcome in mine for item in outcome.get("passed_over", ())]
+            folded.append({**mine[0], "also": [{key: value for key, value in outcome.items() if key != "passed_over"}
                                                for outcome in mine[1:]],
-                           **{key: stepped for key in PASSED_FIELDS
-                              if (stepped := [item for outcome in mine for item in outcome.get(key, ())])}})
+                           **({"passed_over": stepped} if stepped else {})})
         else:
             folded.append(mine[0])
     return folded
@@ -2349,9 +2349,9 @@ class Service:
         kept.update({(registry.key, run): registry for run in runs})
 
     def _passed_over(self, state: DesiredState) -> dict[str, Any]:
-        """The fields of an answer that say each number its operation stepped over (ADR-2.2), once."""
+        """The field of an answer that says each number its operation stepped over (ADR-2.2), once."""
         kept = getattr(self._operation, "passed", {})
-        return passed_notices(state.remote, [(kept[key, run], [run]) for key, run in sorted(
+        return passed_over(state.remote, [(kept[key, run], [run]) for key, run in sorted(
             kept, key=lambda item: (item[0].encode("utf-8", "surrogateescape"), item[1].first))])
 
     def advance(self, moves: list[Any]) -> dict[str, Any]:
@@ -5296,7 +5296,7 @@ class Service:
             outcomes[index] = outcome = (self._write_row(reg, minted, title) if reg.is_file
                                          else self._write_entry(reg, minted, title))
             if isinstance(outcome, dict):
-                outcome.update(passed_notices(allocator.remote, [(reg, minted.passed)]))
+                outcome.update(passed_over(allocator.remote, [(reg, minted.passed)]))
             if allocator.unmarked is not None:
                 path = reg.path if reg.is_file else reg.entry_path(minted.number, title)
                 marked = allocator.mark_refusal(f"{minted.entry_id} is granted, its place {path}")
@@ -5566,7 +5566,7 @@ class Service:
             return {"plan": True, **planned[0], **({"also": planned[1:]} if request.also else {}), "fetch": fetch,
                     "configuration": self._configuration(state),
                     **({"drafting": True} if drafting else {}), **ledger.floor_notices(floors),
-                    **passed_notices(state.remote, [(reg, stepped)])}
+                    **passed_over(state.remote, [(reg, stepped)])}
 
     def declare(self, request: MintRequest, plan_only: bool) -> dict[str, Any] | TesseraError:
         """`tessr mint <global> "<name>" [--alias <name>]… [--in <file>] [--plan]`: refuse every name the
@@ -5663,7 +5663,7 @@ class Service:
         entry_id = registry.entry_id(number)
         return {"plan": False, "id": entry_id, "number": number, "address": entry_id, "path": target,
                 "provisional": False, "ledger": commit, "names": [item.to_json() for item in previews],
-                **passed_notices(state.remote, [(registry, stepped)])}
+                **passed_over(state.remote, [(registry, stepped)])}
 
     def adopt_names(self, members: list[str], plan_only: bool, drafted: dict[str, str] | None = None) -> dict[str, Any]:
         """`tessr adopt <file>[#<name>]… [--plan]` (ADR-23.2.2): bind every name of the declaring row that
@@ -5930,7 +5930,7 @@ class Service:
         return {"plan": False, "registries": [], "ledger": commit,
                 "names": [{**item, "id": registry.entry_id(number), "number": number}
                           for item, number in zip(planned, granted)], **ledger.floor_notices(floors),
-                **passed_notices(desired.remote, [(registry, stepped)])}
+                **passed_over(desired.remote, [(registry, stepped)])}
 
     def _global(self, state: DesiredState, key: str) -> GlobalRegistry:
         if state.names is None or key != state.names.key:

@@ -4157,8 +4157,16 @@ def missing_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
 def passed_lines(payload: dict[str, Any], paint: _Paint) -> list[str]:
     """The `notice[ledger]` of each run of numbers that a grant, or its plan, stepped over because a Ledger head git still
     holds records them (ADR-2.2); a validation's are its sync's."""
-    return [f"tessr: {paint.notice('ledger')}: {item['message']}\n  next: {item['next']}"
-            for item in payload.get("sync", payload).get("passed_notices", ())]
+    lines = []
+    for item in payload.get("sync", payload).get("passed_over", ()):
+        key, first, last, head = item["registry"], item["first"], item["last"], item["head"]
+        several = first != last
+        passed, them, were = (f"{first} to {last} are", "them", "they were") if several else (f"{first} is", "it", "it was")
+        then = (f"if the ledger lost {them}, its owner joins {them}: tessr ledger reset {operand(key)} --include {head} --plan; "
+                f"if {were} taken back on purpose, nothing is left to do")
+        lines.append(f"tessr: {paint.notice('ledger')}: {key}: {passed} passed over: {head[:12]}, a ledger head this clone "
+                     f"holds, records {them}, and {item['remote']}'s ledger does not\n{paint.next(then, '  ')}")
+    return lines
 
 
 def horizon_notice(item: dict[str, Any], paint: _Paint) -> str:

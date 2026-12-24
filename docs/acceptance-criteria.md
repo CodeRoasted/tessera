@@ -16347,54 +16347,6 @@ On a Registry `dec` whose Ledger is at counter 2, `DEC-1` and `DEC-2` landed:
   `plan it again: tessr ledger reset dec --plan`, and writes nothing. The plan of a purge refuses `E-PURGE-MOVED` the
   same way.
 
-## AC-draft-63bdd2-5 — A reset judges by the commit the remote's default branch stands at, and a landing after that read voids its apply
-
-A remote's `main` declares `adr` (prefix `DEC`, `file_name = "{PREFIX}-{n}.md"`), `DEC-1` and `DEC-2` landed. A clone
-`old` fetched it then, and runs each command below without another fetch. "Kept" means that the plan prints the number
-under `kept` and `released 0`. Each clause holds in `old` and in a fresh clone.
-
-- **A prefix changed.** Another clone lands the prefix `REC`, the two files moved to `REC-1.md` and `REC-2.md`, and
-  records both moves by `tessr sync`. In `old`, `tessr ledger reset adr --plan` prints `kept 2`, `released 0` and
-  `nothing to reset`, as in a fresh clone, and its `configuration:` line names the commit at which the remote's `main`
-  stands. The plan moves no ref of `old`, `refs/remotes/origin/main` included.
-- **A start raised.** Another clone lands `counter_start = 100`. In `old`, the plan prints `floor 99 (set by
-  counter_start)`, and applied, the next mint gives `DEC-100`. After the apply, `refs/remotes/origin/main` of `old`
-  stands at the commit read.
-- **A move that no sync has recorded.** The prefix `REC` lands with the two files moved, and nobody runs `tessr sync`;
-  or `file_name = "R{n:03}.md"` under the same prefix, the files moved; or one file moved and edited, with its `relink`
-  line; or the storage becomes one file, whose rows are keyed `DEC-1` and `DEC-2`. Each time both numbers are kept. So
-  are they in a clone that never fetched the ledgers, in a clone of depth 1, and with `--floor 9` once the remote's
-  Ledger is deleted. With `--floor 10`, the apply lands, `tessr check --tree default` has no finding once all is
-  fetched, and the next `tessr sync` records the new places.
-- **The name alone says it.** `DEC-3` was given to `10-tips-3.md` under `{title}-{n}.md`, and `{n}-{title}.md` landed
-  since; or `DEC-3.md` was left under its name when the template changed, whether the Horizon has since moved past that
-  change or not, and whether the file has landed or waits on a branch. `DEC-3` is kept.
-- **Given once, two places.** Both histories hold the grant of `DEC-2`, and the reset joins them. `DEC-2` is kept:
-  - where one of them recorded its move, by `tessr sync` or from a `relink` line that the sync then deleted, and the
-    other did not: its row is at the new place, and `check` finds nothing;
-  - where neither did;
-  - where each recorded another place: at the one that `main` holds, and where `main` holds both or neither, at the
-    remote's.
-  With `DEC-1` retired in one of the two, before or after the move, it stays `retired`.
-- **Given twice.** Where no Ledger commit that both hold records `DEC-2`, and the second history gave it to another
-  file, which never landed, it is listed `granted twice before this reset`, with a landed `relink` line for `DEC-2` too.
-  Where the second is a Ledger started again from the files, moved to `R001.md` and `R002.md` by then, both numbers are
-  kept.
-- **What is released.** `loose.md`, adopted as `DEC-3`, is listed `unnumbered`, landed or not. Renamed to `DEC-3.md` in
-  an exact move, or with a landed `relink` line, it is kept, and in a clone of depth 1 that cannot tell the move, the
-  plan exits 2 with `E-RESOLVE-SHALLOW`. An Entry whose file `DEC-2.md` is deleted, or moved to `notes.md`, keeps its
-  number. A row of a File registry keyed by its text is released, whatever digits the text holds. `chapter-3.md`,
-  adopted as `DEC-3`, and `4/notes.md`, adopted as `DEC-4`, are kept, and the plan prints `kept DEC-3: its path holds 3
-  (docs/adr/chapter-3.md)` and the same for `DEC-4`. It prints no such line for a file that the template numbers.
-  `--json` lists both under `kept_by_path`, the first as `{"id": "DEC-3", "number": 3, "path":
-  "docs/adr/chapter-3.md"}`.
-- **A landing between the plan and the apply**, of the prefix change or of `README.md` alone: the apply exits 1 with
-  `E-RESET-MOVED`, its `next:` naming the plan again, and no ref of the remote moves. So it is for a landing between the
-  apply's own reads and its push. Planned again, the apply exits 0 where the plan has something to do.
-- **Offline**, the plan and the apply each exit 2 with `E-ALLOC-REMOTE`, their `next:` ending `once it answers, run it
-  again: tessr ledger reset adr --plan`, and move nothing.
-- **In Local mode**, the plan reads the local default branch, and no remote is needed.
-
 ## AC-625 — Two documents under one Provisional id are given two numbers, and a draft validated twice is given one
 
 A remote holds the Ledger of `dec` (directory `docs/dec`). Clones `a` and `b` have one clone part and one next `k`: `b`
@@ -16837,8 +16789,9 @@ until the one each clause names. Each clause holds where B's last grant wrote it
   `tessr adopt` of a file that states no number, and `tessr draft stop` on a branch that holds a draft of `adr` each
   exit 0 and give `DEC-5`, and so say the plans of the last two. The run prints `notice[ledger]: adr: DEC-4 is passed
   over: <12 hex of S>, a ledger head this clone holds, records it, and origin's ledger does not`, and `--json` holds
-  `"passed_over": [{"first": "DEC-4", "last": "DEC-4", "head": "<S>"}]`. The next mint gives `DEC-6`, with no notice.
-  The line of the `next:` prints a plan that keeps `DEC-1` to `DEC-5` and releases none.
+  `"passed_over": [{"registry": "adr", "remote": "origin", "first": "DEC-4", "last": "DEC-4", "head": "<S>"}]`. The
+  next mint gives `DEC-6`, with no notice. The line of the `next:` prints a plan that keeps `DEC-1` to `DEC-5` and
+  releases none.
 - **A wrong number taken back costs itself alone.** `S` is the adoption of `9000-x.md` in place of `DEC-4`, and the
   Ledger is forced back: three mints in B give `DEC-4`, `DEC-5` and `DEC-6`, with no notice, and a mint in a fresh
   clone then gives `DEC-7`. Where `S` is the adoption of `DEC-5`, they give `DEC-4`, `DEC-6` and `DEC-7`, and the
@@ -16899,7 +16852,7 @@ until the one each clause names. Each clause holds where B's last grant wrote it
   `DEC-5`, and so it does in a B whose view git alone ever wrote. A number found by a mint that the remote then refused
   stays passed over once git has thrown `S` away.
 - **Thrown away.** With the log and the commit `S` gone before any grant, `git reflog expire --expire=all --all && git
-  gc --prune=now`, the mint of the first clause gives `DEC-4`: the limit that ADR-2.4 states.
+  gc --prune=now`, the mint of the first clause gives `DEC-4`: nothing is left in the clone that tells it.
 - **What it costs.** In a clone of two registries, `tessr check`, `status`, `system fetch`, `sync --plan`, `sync` with
   no draft, `setup converge`, `retire --now` and `ledger restore --now` start no git process that lists the clone's
   objects or reads that log. The first mint in `adr` starts one that lists the objects; each later one starts none, and
@@ -16908,3 +16861,51 @@ until the one each clause names. Each clause holds where B's last grant wrote it
   either, and the mint of the first clause gives `DEC-4`. A plan leaves the log and every file under
   `$GIT_DIR/tessera/` unchanged. No setting of B's git changes, and after a grant the view of B stands at the remote's
   head.
+
+## AC-draft-63bdd2-5 — A reset judges by the commit the remote's default branch stands at, and a landing after that read voids its apply
+
+A remote's `main` declares `adr` (prefix `DEC`, `file_name = "{PREFIX}-{n}.md"`), `DEC-1` and `DEC-2` landed. A clone
+`old` fetched it then, and runs each command below without another fetch. "Kept" means that the plan prints the number
+under `kept` and `released 0`. Each clause holds in `old` and in a fresh clone.
+
+- **A prefix changed.** Another clone lands the prefix `REC`, the two files moved to `REC-1.md` and `REC-2.md`, and
+  records both moves by `tessr sync`. In `old`, `tessr ledger reset adr --plan` prints `kept 2`, `released 0` and
+  `nothing to reset`, as in a fresh clone, and its `configuration:` line names the commit at which the remote's `main`
+  stands. The plan moves no ref of `old`, `refs/remotes/origin/main` included.
+- **A start raised.** Another clone lands `counter_start = 100`. In `old`, the plan prints `floor 99 (set by
+  counter_start)`, and applied, the next mint gives `DEC-100`. After the apply, `refs/remotes/origin/main` of `old`
+  stands at the commit read.
+- **A move that no sync has recorded.** The prefix `REC` lands with the two files moved, and nobody runs `tessr sync`;
+  or `file_name = "R{n:03}.md"` under the same prefix, the files moved; or one file moved and edited, with its `relink`
+  line; or the storage becomes one file, whose rows are keyed `DEC-1` and `DEC-2`. Each time both numbers are kept. So
+  are they in a clone that never fetched the ledgers, in a clone of depth 1, and with `--floor 9` once the remote's
+  Ledger is deleted. With `--floor 10`, the apply lands, `tessr check --tree default` has no finding once all is
+  fetched, and the next `tessr sync` records the new places.
+- **The name alone says it.** `DEC-3` was given to `10-tips-3.md` under `{title}-{n}.md`, and `{n}-{title}.md` landed
+  since; or `DEC-3.md` was left under its name when the template changed, whether the Horizon has since moved past that
+  change or not, and whether the file has landed or waits on a branch. `DEC-3` is kept.
+- **Given once, two places.** Both histories hold the grant of `DEC-2`, and the reset joins them. `DEC-2` is kept:
+  - where one of them recorded its move, by `tessr sync` or from a `relink` line that the sync then deleted, and the
+    other did not: its row is at the new place, and `check` finds nothing;
+  - where neither did;
+  - where each recorded another place: at the one that `main` holds, and where `main` holds both or neither, at the
+    remote's.
+  With `DEC-1` retired in one of the two, before or after the move, it stays `retired`.
+- **Given twice.** Where no Ledger commit that both hold records `DEC-2`, and the second history gave it to another
+  file, which never landed, it is listed `granted twice before this reset`, with a landed `relink` line for `DEC-2` too.
+  Where the second is a Ledger started again from the files, moved to `R001.md` and `R002.md` by then, both numbers are
+  kept.
+- **What is released.** `loose.md`, adopted as `DEC-3`, is listed `unnumbered`, landed or not. Renamed to `DEC-3.md` in
+  an exact move, or with a landed `relink` line, it is kept, and in a clone of depth 1 that cannot tell the move, the
+  plan exits 2 with `E-RESOLVE-SHALLOW`. An Entry whose file `DEC-2.md` is deleted, or moved to `notes.md`, keeps its
+  number. A row of a File registry keyed by its text is released, whatever digits the text holds. `chapter-3.md`,
+  adopted as `DEC-3`, and `4/notes.md`, adopted as `DEC-4`, are kept, and the plan prints `kept DEC-3: its path holds 3
+  (docs/adr/chapter-3.md)` and the same for `DEC-4`. It prints no such line for a file that the template numbers.
+  `--json` lists both under `kept_by_path`, the first as `{"id": "DEC-3", "number": 3, "path":
+  "docs/adr/chapter-3.md"}`.
+- **A landing between the plan and the apply**, of the prefix change or of `README.md` alone: the apply exits 1 with
+  `E-RESET-MOVED`, its `next:` naming the plan again, and no ref of the remote moves. So it is for a landing between the
+  apply's own reads and its push. Planned again, the apply exits 0 where the plan has something to do.
+- **Offline**, the plan and the apply each exit 2 with `E-ALLOC-REMOTE`, their `next:` ending `once it answers, run it
+  again: tessr ledger reset adr --plan`, and move nothing.
+- **In Local mode**, the plan reads the local default branch, and no remote is needed.

@@ -143,26 +143,12 @@ class Choice:
                          ", ".join(f"{self.prefix}-{number}" for number in run) for run in runs)
 
 
-PASSED_FIELDS = ("passed_over", "passed_notices")
-"""The fields of an answer that `notices` gives."""
-
-
-def notices(remote: str, stepped: Iterable[tuple[Registry | GlobalRegistry, Iterable[Passed]]]) -> dict[str, Any]:
-    """The fields of an answer whose act steps over the runs of each Registry of `stepped`: `passed_over`, and what a run
-    prints of each; none where nothing is stepped over."""
-    listed, said = [], []
-    for registry, runs in stepped:
-        for run in runs:
-            first, last = registry.entry_id(run.first), registry.entry_id(run.last)
-            several = run.first != run.last
-            them, was = ("them", "they were") if several else ("it", "it was")
-            listed.append({"first": first, "last": last, "head": run.head})
-            said.append({
-                "message": f"{registry.key}: {f'{first} to {last} are' if several else f'{first} is'} passed over: "
-                           f"{run.head[:12]}, a ledger head this clone holds, records {them}, and {remote}'s ledger does not",
-                "next": f"if the ledger lost {them}, its owner joins {them}: tessr ledger reset {operand(registry.key)} "
-                        f"--include {run.head} --plan; if {was} taken back on purpose, nothing is left to do"})
-    return {"passed_over": listed, "passed_notices": said} if listed else {}
+def passed_over(remote: str, stepped: Iterable[tuple[Registry | GlobalRegistry, Iterable[Passed]]]) -> dict[str, Any]:
+    """The field `passed_over` of an answer whose act steps over the runs of each Registry of `stepped`; none where nothing
+    is stepped over."""
+    listed = [{"registry": registry.key, "remote": remote, "first": registry.entry_id(run.first),
+               "last": registry.entry_id(run.last), "head": run.head} for registry, runs in stepped for run in runs]
+    return {"passed_over": listed} if listed else {}
 
 
 def said_by(git: Git, commits: Collection[str], known: gitio.Memo[str, Said | None]) -> dict[str, Said | None]:
