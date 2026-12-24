@@ -646,8 +646,8 @@ guessing which file a vanished one became.
     Entry's own stands elsewhere, is no move of that Entry. Where that file stands at its own Entry's home, that Entry
     gets its relink there. No move leads an Entry to a file that a line gives another. The Entry whose move it is not is
     unbound, with the relink to its own document, or the restore of its file, and the name it left is free. `sync`
-    records no move to a file that is another Entry's document by the record: its text would then be recorded for both.
-    Nor is that file a retired Entry's, moved: `adopt` of it is accepted.
+    records no move, and no line, to a file whose text is recorded for another Entry and not for its own: the text would
+    then be recorded for both. Nor is that file a retired Entry's, moved: `adopt` of it is accepted.
   - **A text left beside its home.** An unregistered file holds the document of one active Entry, under the move rule's
     two forms, while the Entry's own file holds another. A document renamed under a new text leaves that tree, and so
     does a page rewritten, its old text kept elsewhere. The `next:` is `if it is <id>, moved: rename or delete <its
