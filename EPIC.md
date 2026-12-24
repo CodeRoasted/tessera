@@ -249,6 +249,8 @@ For the pull request:
 
 **All five are joined on `claudia/dev7-train`** (21c3b1cb, seen 2026-12-24 02:10 UTC; ours are #398, #401, #405 and #406, and the ten tests). The clash of #397 with #399 touches none of ours. The hook's contract merges into the train without a conflict; its build (3bf29fd2) conflicts in `citations/check.py`, so its repair must be tried on the train before it lands.
 
+**For the owner's side: the join `claudia/dev7-train` 21c3b1cb is red on one test (run 51488108575), and the repair is one line: `epic/check--join-repair` 5b83d164, on top of it.** `test_the_same_line_written_after_the_moved_horizon_is_refused` (of #405) writes a page with the exact bytes of a page the baseline held; #401 says that such a copy is old wherever it stands, and is right. The product is not at fault: the page now has a text of its own, and the test passes on the join and on #405 alone. This lead had not run the two together. The whole suite runs on the repair: 51493861942.
+
 ## Next step
 
 **The Founder's order of 2026-12-23, night: start nothing new; finish what is open; hand off the rest; then stop.** As of 2026-12-24 00:29 UTC:
