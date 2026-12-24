@@ -92,6 +92,7 @@ from ..registries.converge import (Evidence, Initial, adoption_base, count_word,
 from ..registries import drafted, moves as moving
 from ..registries.drafted import lines_of as drafted_lines
 from ..registries.adoption import owning_registry
+from ..registries.converge import taken_message, taken_next, taken_over
 from ..registries.drafts import Draft, choices, given, granted_all as granted_drafts, stated as stated_drafts
 from ..registries.entries import (BOUND, FOLLOWED, PENDING, recorded_at, RELEASED, RELINKED, REMOVED, RETIRED, SHALLOW, UNBOUND, EntryState, Judgement, judge, judge_all,
                                   final_removals, landed_removals, released_error, admitted, removal_admitted, citers, landed_clause, landed_pending, pending_next, places, removed_error, removing_commit, shallow_error,
@@ -928,6 +929,13 @@ def global_added(desired: dict[str, dict[str, Any]], judged: dict[str, dict[str,
     return "global" not in desired.get(REGISTRIES_FILE, {}) and "global" in judged.get(REGISTRIES_FILE, {})
 
 
+def global_rekeyed(desired: dict[str, dict[str, Any]], judged: dict[str, dict[str, Any]]) -> bool:
+    """Whether the judged configuration gives the global registry the desired state declares another key, and so another
+    Ledger: a declaration under the new key and a removal under the old one, as convergence reads it (ADR-1.2)."""
+    return all("global" in read.get(REGISTRIES_FILE, {}) for read in (desired, judged)) \
+        and global_key(desired) != global_key(judged)
+
+
 def global_key(judged: dict[str, dict[str, Any]]) -> str:
     """The ledger key the judged `[global]` table names, its default when it names none."""
     table = judged.get(REGISTRIES_FILE, {}).get("global")
@@ -941,9 +949,10 @@ NAMING_KEYS = ("title", "names", "description")
 
 def declared_keys(desired: dict[str, dict[str, Any]], judged: dict[str, dict[str, Any]]) -> list[str]:
     """The registries the judged configuration adds to the desired state (UGD-7.1, a declaration), the global
-    registry's key among them when it adds that registry, the two configurations read as plain TOML."""
+    registry's key among them when it adds that registry or gives it another key (`global_rekeyed`), the two configurations read as plain TOML."""
     added = set(_registries(judged)) - set(_registries(desired))
-    return sorted(added | ({global_key(judged)} if global_added(desired, judged) else set()))
+    return sorted(added | ({global_key(judged)} if global_added(desired, judged) or global_rekeyed(desired, judged)
+                           else set()))
 
 
 def edited_keys(desired: dict[str, dict[str, Any]], judged: dict[str, dict[str, Any]]) -> list[str]:
@@ -972,7 +981,7 @@ def renamed_key(git: Git, desired: dict[str, dict[str, Any]], judged: dict[str, 
     registry's ledger records (ADR-1.2): its declared prefix, and every prefix its ledger in `refs` records, so the
     refusal needs no ledger. A registry's key names its ledger: it is permanent."""
     was, now = _registries(desired), _registries(judged)
-    for old in removes:
+    for old in [key for key in removes if key in was]:
         recorded = {was[old].get("prefix")}
         if old in refs:
             recorded |= set(ledger.recorded_prefixes(git, {old: refs[old]})[old])
@@ -1042,8 +1051,10 @@ def _kept_tables_differ(desired: dict[str, dict[str, Any]], judged: dict[str, di
 
 
 def removed_keys(desired: dict[str, dict[str, Any]], judged: dict[str, dict[str, Any]]) -> list[str]:
-    """The registries the desired state declares and the judged configuration no longer does (ADR-23.2.6)."""
-    return sorted(set(_registries(desired)) - set(_registries(judged)))
+    """The registries the desired state declares and the judged configuration no longer does (ADR-23.2.6), the global
+    registry's former key among them (`global_rekeyed`)."""
+    return sorted((set(_registries(desired)) | ({global_key(desired)} if global_rekeyed(desired, judged) else set()))
+                  - set(_registries(judged)))
 
 
 def declaration_changes(desired: dict[str, dict[str, Any]], judged: dict[str, dict[str, Any]], keys: list[str],
@@ -1051,8 +1062,8 @@ def declaration_changes(desired: dict[str, dict[str, Any]], judged: dict[str, di
     """What a declaration changes besides its parts (UGD-7.1, ADR-23.2.6, ADR-8.2): every dotted key of the two
     configurations that differs, except the `[registries.<key>]` table, its storage table included, of each registry of
     `keys` it adds or removes, the `title`, `names`, `description` and `prefix` of each registry of `edits` it keeps,
-    `global.prefix`, and the `[global]` table when it adds the global registry."""
-    added = global_added(desired, judged)
+    `global.prefix`, and the `[global]` table when it adds the global registry or gives it another key."""
+    added = global_added(desired, judged) or global_rekeyed(desired, judged) and global_key(judged) in keys
     whole = {("registries", key) for key in keys}
     named = {("registries", key, name) for key in edits for name in (*NAMING_KEYS, "prefix")} | {("global", "prefix")}
     was, now = _flat(desired[REGISTRIES_FILE]), _flat(judged[REGISTRIES_FILE])
@@ -1646,7 +1657,7 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
                 git, index, state, seen.heads, seen.refs, seen.view, desired[REGISTRIES_FILE], documents[REGISTRIES_FILE],
                 _source_text(contents[REGISTRIES_FILE]), tree, lambda: _changed_beside(git, tree),
                 lambda parts: split_next(where(), parts, documents),
-                lambda commit: _lineage_at(git, index, commit, cache, view))
+                lambda commit: lineage_at(git, index, commit, cache, view))
         except TesseraError as exc:
             return tree, None, exc.diagnostics, False, None
         if refused is not None:
@@ -1882,7 +1893,7 @@ def _changed_beside(git: Git, tree: Tree) -> set[str] | None:
     return changed_paths(git, tree, tree.commit) if tree.commit is not None else None
 
 
-def _lineage_at(git: Git, index: DerivedIndex, commit: str, cache: dict,
+def lineage_at(git: Git, index: DerivedIndex, commit: str, cache: dict,
                 view: Callable[[DesiredState], LedgerView]) -> tuple[str, str] | None:
     """The first lineage verdict (`LINEAGE_CODES`) `check --tree <commit>` gives a Citation outside the records,
     ignored or not, as its code and location; None when it gives none."""
@@ -1927,9 +1938,10 @@ def fetch_dependent(build: Callable[[bool], Diagnostic], fetched: bool) -> Diagn
 
 
 REFRESHED = frozenset({"E-CITE-UNKNOWN", "E-ENTRY-UNREGISTERED", "E-RESOLVE-UNKNOWN", "E-CHECK-LEDGER",
-                       "E-SCOPE-UNFETCHED"})
+                       "E-SCOPE-UNFETCHED", "E-DRAFT-CONFLICT"})
 """The findings a lazy fetch answers (ADR-26.2.8, ADR-33.2.3): a number above its Registry's Ledger view, cited, stated
-by a candidate or asked for, a declared Registry with no Ledger in the view, and a read of a scope never fetched."""
+by a candidate, named by a drafted act or asked for, a declared Registry with no Ledger in the view, and a read of a
+scope never fetched."""
 
 
 def asks_fetch(diagnostics: Iterable[Diagnostic]) -> bool:
@@ -1954,12 +1966,16 @@ def asked_ledgers(state: DesiredState, diagnostics: Iterable[Diagnostic]) -> fro
     return frozenset(registry.key for registry in declared if registry.prefix in prefixes)
 
 
-def removal_errors(git: Git, declaration: Declaration, refs: dict[str, str]) -> list[Diagnostic]:
+def removal_errors(git: Git, state: DesiredState, removes: tuple[str, ...], heads: dict[str, ledger.LedgerHead | None],
+                   refs: dict[str, str]) -> list[Diagnostic]:
     """C2's refusal of a tree that removes a registry whose ledger, as last fetched, still holds an active row
-    (ADR-23.2.6): `E-CONVERGE-REMOVED` at the configuration file, naming the rows, as convergence would refuse the
-    removal once landed."""
+    (ADR-23.2.6), or that gives the key of a ledger that says its kind to the other kind of registry
+    (`converge.taken_over`, ADR-1.2): `E-CONVERGE-REMOVED` at the configuration file, naming the rows, as convergence
+    would refuse either once landed. `heads` are the declared ledgers' as judged, read for their kind alone."""
     out = []
-    for key in declaration.removes:
+    taken = {key: taker for key, head in heads.items() if head is not None and key in refs
+             and (taker := taken_over(state, key, head)) is not None}
+    for key in dict.fromkeys([*removes, *sorted(taken)]):
         head = ledger.read_head(git, refs[key]) if key in refs else None
         active = [row for row in head.rows if row.state == ledger.ACTIVE] if head is not None else []
         if active:
@@ -1967,16 +1983,21 @@ def removal_errors(git: Git, declaration: Declaration, refs: dict[str, str]) -> 
             out.append(Diagnostic("E-CONVERGE-REMOVED", REGISTRIES_FILE,
                                   f"the judged tree removes registry {key}, whose ledger still holds an active row",
                                   f"every row of registry {key} retired before it is removed",
-                                  f"{', '.join(names)} active", removal_next(key, head, names[0]),
+                                  f"{', '.join(names)} active", removal_next(key, head, names[0], taken.get(key)),
                                   path=REGISTRIES_FILE))
+        elif key in taken:
+            out.append(Diagnostic("E-CONVERGE-REMOVED", REGISTRIES_FILE, taken_message(key, heads[key]),
+                                  "a key whose Ledger holds no row", f"the key {key} given to {taken[key]}",
+                                  taken_next(taken[key]), path=REGISTRIES_FILE))
     return out
 
 
 def prefix_errors(git: Git, state: DesiredState, refs: dict[str, str]) -> list[Diagnostic]:
     """C2's `E-CONVERGE-PREFIX` for each declared ledger the clone holds, as last fetched, that convergence would refuse
     once the judged configuration lands: the same refusals from the same facts (`converge.prefix_refusals`, ADR-1.2,
-    ADR-8.2). A ledger the clone lacks is decided by the projection."""
-    present = frozenset(key for key in state.ledger_keys() if key in refs)
+    ADR-8.2). A Registry's ledger the clone lacks is decided by the projection; the global registry's, whose creation
+    reads no prefix record, here."""
+    present = frozenset(key for key in state.ledger_keys() if key in refs or key not in state.registries)
     return [diagnostic for _, refusal in prefix_refusals(git, state, refs, present)
             for diagnostic in refusal.diagnostics]
 
@@ -5045,8 +5066,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
             flown.update((location, (registry, member)) for location, member in members.items())
     errors += [error for entry_id in sorted(drafted().stated, key=lambda entry_id: entry_id.encode("utf-8"))
                for error in drafted().document(entry_id).errors]
-    if isinstance(bump, Declaration):
-        errors += removal_errors(git, bump, refs)
+    errors += removal_errors(git, state, bump.removes if isinstance(bump, Declaration) else (), heads, refs)
     errors += prefix_errors(git, state, refs)
     if named is not None:
         renames = bump.renames if isinstance(bump, Declaration) else ()
@@ -5128,7 +5148,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     if moves.present:
         errors += moves_errors(state, moves, drafted(), judgements)
     if projection.drafted is not None:
-        errors += projection.drafted.errors()
+        acts = {told: projection.drafted.errors(told or state.local_mode) for told in (False, True)}
+        errors += [fetch_dependent(lambda told, at=at: acts[told][at], fetched) for at in range(len(acts[True]))]
     if projection.shielded:
         owners = {owner for _, _, owner in projection.shielded.values()}
         errors = [error for error in errors

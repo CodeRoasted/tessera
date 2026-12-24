@@ -257,7 +257,8 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
 
 - **One reader of a head decides what a Ledger commit is** (ADR-2.2). It refuses, as it refuses a head with rows
   and no `granted` file, a commit whose `entries` file holds a line that is not a number, one of the four states,
-  a locator and a blob id, tab-separated; and a commit any of whose files it reads does not parse. The refusal
+  a locator and a blob id, tab-separated, the last two empty in no row but a released one; and a commit any of whose
+  files it reads does not parse. The refusal
   is `E-ALLOC-REGRESSION` at the ref, `not a Tessera ledger commit`, in every command that reads that Ledger, and
   no other Registry is refused for it. No command answers `E-ENGINE-INTERNAL` for the bytes of a ref.
 - **Its `next:` is the reset's plan**, `tessr ledger reset <key> --plan`, in place of `restore … with git push`,
@@ -409,6 +410,10 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
   - Below the Ledger's generation, a line is **inert** when the act the Ledger recorded at that generation is the
     act the line states: it was recorded, or another clone made the same act. Two branches that draft one act
     write one line.
+  - A line whose id, or whose successor's, is above this clone's Ledger view may name a number granted since the last
+    fetch. It is a finding that starts the one fetch of ADR-26.2.8. Where the run made none, the message says that the
+    id is above the view, and the `next:` is the fetch, then the check again: only after a fetch,
+    under `--fetched`, which states one, or in Local mode, does it say that the number was never allocated (AC-456).
   - Any other line is **contradicted**, `E-DRAFT-CONFLICT` (below). Two lines of one generation, not below the
     Ledger's, that state two acts are `E-MOVES-CONFLICT`, and neither is read, even where the Ledger's state
     lets one of them be made and not the other: that says nothing of which one the drafter meant, so the drafter

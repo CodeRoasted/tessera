@@ -185,6 +185,8 @@ a file's do.
   reads a regressed Ledger, since it is the recovery.
 - The plan reads this clone's High-water mark as recorded, without fetching. When it moves before you apply, the
   digest changes, and the apply refuses `E-RESET-MOVED`.
+- The plan itself refuses `E-RESET-MOVED` when someone forces a ref it listed to another history before its fetch. Plan
+  again.
 - `ledger reset` needs git 2.34.1 or later, and checks it first: `E-GIT-VERSION`.
 
 ### 8.3. A plan with nothing to do
@@ -243,6 +245,10 @@ witnesses. A Reset witness is a source of evidence about the numbers the Registr
 | W3 the reset refs | the counters of every commit reachable from a `refs/tessera/reset/<registry>/*` ref, local or on the remote |
 | W4 the branch tips | the greatest number the Registry's storage states at the tip of each local branch and remote-tracking branch: file names its template numbers, ids of numbered rows |
 | W5 `--floor` | the number you give with `--floor <n>`, which may only raise the floor |
+
+The floor is never below the number before the Registry's `counter_start`. When you raised that key after the first
+mint, a reset is what starts the numbers there, where the remote holds the Ledger, and the plan reads `(set by
+counter_start)`.
 
 ### 9.1. Run `git fetch` before the plan
 

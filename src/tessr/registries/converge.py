@@ -250,8 +250,8 @@ def removed_rows(git: Git, index: DerivedIndex, registry: Registry, base: str, h
     that stated it, its blob that path's in the first parent of the removing commit, the commit recorded
     (`Row.removed_by`). A number `base` itself still states is removed by the adopted tree, a removal no commit holds
     yet: its locator and blob are `base`'s. A file registry records none: its history's rows would need every past
-    version of its file parsed. In a clone whose history down to the horizon is shallow, or cut by info/grafts or a
-    replace ref, refuses `E-RESOLVE-SHALLOW`. A number above `floor` that history gave two documents across a gap
+    version of its file parsed. In a clone whose history down to the horizon is shallow, or cut by info/grafts,
+    refuses `E-RESOLVE-SHALLOW`. A number above `floor` that history gave two documents across a gap
     refuses `E-HISTORY-NUMBER`, whatever the adopted tree holds (RUL-159.4); one at or below it the floor already
     refuses."""
     if registry.is_file:
@@ -629,10 +629,24 @@ def taken_over(state: DesiredState, key: str, head: ledger.LedgerHead) -> str | 
     """The table of `state` that declares `key` for the other kind of registry than the one `head` was written by, the
     global registry's Ledger, which binds names, or a Registry's, which binds none: that declaration drops the Registry
     the Ledger numbers as its removal does (ADR-1.2), and would write one Ledger over the other's. None where the kinds
-    agree, where `state` declares no such key, and for a Ledger with no row, which is of neither kind yet."""
-    if not head.rows or not state.declares_ledger(key) or head.binds_names == (key not in state.registries):
+    agree, where `state` declares no such key, and for a Ledger of neither kind yet: one with no row, or whose every
+    row is a number released as unknown, the one row with no locator, which names no document and no name."""
+    if not any(row.locator for row in head.rows):
+        return None
+    if not state.declares_ledger(key) or head.binds_names == (key not in state.registries):
         return None
     return "[global]" if key not in state.registries else f"[registries.{key}]"
+
+
+def taken_message(key: str, head: ledger.LedgerHead) -> str:
+    """What `E-CONVERGE-REMOVED` says of a key given to the other kind of registry (`taken_over`) once no row of its
+    Ledger is active (ADR-1.2, *A key keeps its kind*)."""
+    return (f"the key {key} names the ledger of {declaring_table(key, head)}, whose numbers would read as those of "
+            "another kind of registry")
+
+
+def taken_next(taker: str) -> str:
+    return f"give {taker} another key"
 
 
 def removal_next(key: str, head: ledger.LedgerHead, active: str, taker: str | None = None) -> str:
@@ -824,6 +838,9 @@ def check_unaccepted(git: Git, state: DesiredState, registry: str, commit: str) 
                    f"{table} declared, or every row retired",
                    f"{', '.join(names)} active" + (f", and the key {registry} given to {taker}" if taker else ""),
                    removal_next(registry, head, names[0], taker))
+    if taker is not None:
+        raise fail("E-CONVERGE-REMOVED", ref, taken_message(registry, head), "a key whose Ledger holds no row",
+                   f"the key {registry} given to {taker}", taken_next(taker))
     if withdrawal(git, head) == UNACCEPTED:
         raise fail("E-CONVERGE-REMOVED", ref,
                    "an undeclared registry's ledger records no prefix, so no longer declaring it could not guard it",
@@ -916,7 +933,8 @@ def absent_evidence(git: Git, index: DerivedIndex, state: DesiredState, registry
     """ADR-2.2's evidence for `registry`, which has no Ledger: the greatest number a first-parent commit of the Default
     branch after D (`declared_at`) adds to the Registry's storage, that D's tree does not state, above the prefix's
     `floor` and the counter the clear's witness records (`cleared`, as read where the start in force reads it), with
-    the oldest such commit; None when there is none."""
+    the oldest such commit; None when there is none. A replace ref hides nothing of that history (ADR-5.2)."""
+    git = git.history()
     declared = declared_at(git, state, registry.key)
     if declared is None:
         return None

@@ -762,27 +762,33 @@ class Allocator:
         listed = self.git.run("ls-remote", "--symref", self.remote, "HEAD")
         if listed.returncode != 0:
             raise self._remote_error("asking the remote for its HEAD failed", listed.stderr)
-        records = [line.split("\t") for line in listed.text.splitlines()]
+        self.refuse_other_default(listed.text, self.remote, self.state.default_branch, set_head_next(self.remote))
+
+    @staticmethod
+    def refuse_other_default(listed: str, remote: str, branch: str, repoint: str) -> None:
+        """Refuse `E-CONFIG-SOURCE` unless `listed`, what `git ls-remote --symref <remote> HEAD` printed, says that the
+        remote's HEAD names `branch`, the one the clone records, and that the remote holds it; `repoint` is the `next:`
+        where it names another branch."""
+        records = [line.split("\t") for line in listed.splitlines()]
         target = next((fields[0].removeprefix("ref: ") for fields in records
                        if len(fields) == 2 and fields[1] == "HEAD" and fields[0].startswith("ref: ")), None)
         resolved = any(len(fields) == 2 and fields[1] == "HEAD" and not fields[0].startswith("ref: ")
                        for fields in records)
-        branch = self.state.default_branch
-        ref = head_ref(self.remote)
+        ref = head_ref(remote)
         expected = f"{describe(branch)}, the branch {ref} names"
         if target is None or not resolved or not target.startswith("refs/heads/"):
             found = ("a HEAD naming no branch the remote holds" if target is None else
                      f"a HEAD naming {target}, which the remote does not hold" if not resolved else
                      f"a HEAD naming {target}, which is no branch")
-            raise fail("E-CONFIG-SOURCE", ref, f"the remote {self.remote} names no branch it holds as its default branch",
+            raise fail("E-CONFIG-SOURCE", ref, f"the remote {remote} names no branch it holds as its default branch",
                        expected, found, f"if the remote is on a hosting service: make {branch} its default branch in the service's "
                        f"settings; if it is a bare repository: git -C <its path> symbolic-ref HEAD "
                        f"refs/heads/{operand(branch)}")
         named = target.removeprefix("refs/heads/")
         if named != branch:
-            raise fail("E-CONFIG-SOURCE", ref, f"the remote {self.remote}'s HEAD names another branch than the clone "
+            raise fail("E-CONFIG-SOURCE", ref, f"the remote {remote}'s HEAD names another branch than the clone "
                        "records", expected, f"{describe(named)}, the branch the remote's HEAD names",
-                       set_head_next(self.remote))
+                       repoint)
 
     def held_remotely(self, keys: list[str]) -> frozenset[str]:
         """Those of `keys` whose Ledger the remote holds, asked of it by one bounded `ls-remote`, for a plan, which

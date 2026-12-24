@@ -234,6 +234,26 @@ def test_ac25_adoption_refusals(world):
         assert world.remote_refs(remote)[REF] == head, f"{paths}: a refused adoption moved the ledger"
 
 
+def test_one_adoption_run_names_every_refusal_and_adopts_nothing(world):
+    # refs: AC-25
+    remote, clone = dec_clone(world)
+    write(clone, {"docs/dec/0005-e.md": "# e\n"})
+    assert world.tessr(clone, "adopt", "docs/dec").code == 0
+    write(clone, {"docs/dec/0005-again.md": "x\n", "docs/dec/0008-a.md": "x\n", "docs/dec/0008-b.md": "y\n",
+                  "docs/dec/03-x.md": "x\n", "docs/dec/README.md": "index\n", "docs/dec/sound.md": "nothing wrong\n"})
+    refs = world.remote_refs(remote)
+    paths = [f"docs/dec/{name}" for name in ("03-x.md", "0008-a.md", "0008-b.md", "0005-again.md", "README.md", "sound.md")]
+    for plan in (("--plan",), ()):
+        result = world.tessr(clone, "adopt", *paths, *plan, "--json")
+        assert result.code == 1 and sorted(error_codes(result)) == [
+            ("E-ADOPT-DUPLICATE", "docs/dec/0008-a.md"), ("E-ADOPT-DUPLICATE", "docs/dec/0008-b.md"),
+            ("E-ADOPT-NUMBER-TAKEN", "docs/dec/0005-again.md"), ("E-ADOPT-OUTSIDE", "docs/dec/README.md"),
+            ("E-FORM-NAME", "docs/dec/03-x.md")], result.out
+        assert world.remote_refs(remote) == refs, "a refused adoption moved a Ledger"
+    taken = world.tessr(clone, "adopt", *paths).err
+    assert "E-ADOPT-NUMBER-TAKEN" in taken and "E-FORM-NAME" in taken, taken
+
+
 def history_repo(world, name: str) -> Path:
     files = {f"docs/dec/{letter}.md": f"# {letter}\n\n" + f"line of {letter}\n" * 20 for letter in "abcdef"}
     return local_repo_with(world, files, name=name, adopt=("docs/dec",))
@@ -549,6 +569,35 @@ def test_ac40_shallow_honesty(world):
     grafted = world.tessr(full, "resolve", "DEC-2", "--tree", "default", "--json")
     assert (grafted.code, grafted.error()["code"]) == (2, "E-RESOLVE-SHALLOW"), grafted.out
     assert grafted.error()["next"] == "git replace --convert-graft-file"
+
+
+def test_ac40_a_blob_the_clone_lacks_is_named_never_read_as_no_move(world):
+    remote, clone = dec_clone(world)
+    for key, value in (("maintenance.auto", "false"), ("gc.auto", "0")):  # git's own upkeep changes what is copied below
+        world.git(clone, "config", key, value)
+    text = "# a\n" + "text\n" * 10
+    write(clone, {"docs/dec/0001-a.md": text})
+    world.commit_all(clone, "a document")
+    world.git(clone, "push", "-q", "origin", "main")
+    assert world.tessr(clone, "adopt", "docs/dec").code == 0
+    blob = world.git(clone, "rev-parse", "HEAD:docs/dec/0001-a.md")
+    world.git(clone, "mv", "docs/dec/0001-a.md", "docs/dec/0001-moved.md")
+    (clone / "docs/dec/0001-moved.md").write_bytes(text.replace("\n", "\r\n").encode())
+    world.git(clone, "-c", "core.autocrlf=false", "add", "-A")
+    world.git(clone, "commit", "-q", "-m", "moved, with other line ends")
+    twin = world.root / "twin"
+    shutil.copytree(clone, twin, ignore=shutil.ignore_patterns("tessera"))
+    shutil.copytree(clone / ".git/refs/tessera", twin / ".git/refs/tessera", dirs_exist_ok=True)
+    world.clones.append(twin)
+    assert state(world, clone, "DEC-1", "HEAD") == ("followed", "docs/dec/0001-moved.md"), "the control: a proven move"
+    loose = twin / ".git/objects" / blob[:2] / blob[2:]
+    loose.chmod(0o644)
+    loose.unlink()
+    for argv in (("resolve", "DEC-1"), ("check",)):
+        told = world.tessr(twin, *argv)
+        assert told.code == 2 and "error[E-GIT]" in told.err and blob in told.err, f"{argv}: {told.out}{told.err}"
+        assert "next: check the objects of this clone: git fsck" in told.err, told.err
+        assert "unbound" not in told.out + told.err, f"{argv}: {told.out}{told.err}"
 
 
 RELOCATED = EXAMPLE_REGISTRIES.replace('kind = "directory"\npath = "docs/dec"\n',

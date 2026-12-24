@@ -315,7 +315,7 @@ Each of a symlink, a known path, a taken number, a duplicate number,
 a case-colliding pair, an excluded file and a name the template refuses is refused with its own
 code (`E-ADOPT-SYMLINK`, `E-ADOPT-KNOWN`, `E-ADOPT-NUMBER-TAKEN`, `E-ADOPT-DUPLICATE`,
 `E-ADOPT-CASE`, `E-ADOPT-OUTSIDE`, and `E-FORM-NAME` for `03-x.md`), and the Ledger head is
-unchanged.
+unchanged. One run given several of them prints every refusal, a taken number's included, and adopts nothing.
 
 Each `next:` is true of the file it names. On a Registry `spec` (prefix `SPEC`, `file_name = "{PREFIX}-{n}-{title}.md"`,
 `exclude = ["README.md"]`):
@@ -555,6 +555,10 @@ A candidate in a Registry that holds no unbound Entry keeps `next: tessr adopt <
 file `docs/spec/notes.md`, staged, is refused `E-ENTRY-UNREGISTERED` with that line alone, naming no move, no `tessr
 mint` and no `--provisional`.
 
+The `next:` of `E-ENTRY-UNBOUND` names a file after `tessr relink SPEC-3` only where exactly one candidate can be that
+Entry: its name states the number 3, or states none while `SPEC-3` is the one unbound Entry of `spec`. With no such
+candidate, or with two, that clause reads `tessr relink SPEC-3 <its file>`.
+
 Each `next:` of this criterion that offers the relink or the adoption reads `if it is that entry:
 tessr relink <id> <path>; if it is a new document: tessr adopt <path>` (`if it is one of the unbound entries <ids>:
 tessr relink <its id> <path>; if it is a new document: tessr adopt <path>` with several), each of its two actions
@@ -683,8 +687,8 @@ code: exit 1 for `E-ADOPT-OUTSIDE`,
 Decided, not built: a `next:` is one action. Over every `next:` text the collector of this criterion's test reads from
 the package's source, none holds `, or `, `; or `, `; else`, `, else `, `; if `, `; to `, `either` or `; otherwise`,
 except a text of a named choice, `E-CITE-IDENTITY`, `E-RETIRE-STATE` for an Entry the Moves file relinks, `E-INIT-ASK`,
-`E-AGENTS-ASK`, `E-ENTRY-UNREGISTERED` of a candidate listed in `citations.debt`, `E-ALLOC-ABSENT` where nothing shows
-that the numbers are taken (AC-draft-ac9003-1), `E-ALLOC-LANDED`, `E-ALLOC-REGRESSION` where the remote holds no Ledger
+`E-AGENTS-ASK`, `E-RETIRE-BY` for a successor that a `retire` line ends, `E-ENTRY-UNREGISTERED` of a candidate listed in
+`citations.debt`, `E-ALLOC-ABSENT` where nothing shows that the numbers are taken (AC-draft-ac9003-1), `E-ALLOC-LANDED`, `E-ALLOC-REGRESSION` where the remote holds no Ledger
 (AC-draft-ac9003-2), and `E-ENTRY-UNREGISTERED` of a candidate that states a pending Entry's id under another title or
 in another clone (AC-30), or the number of an Entry bound to another landed file (AC-draft-32b49e-1), which each hold
 exactly two actions, each after its condition, and of `E-CITE-STALE` for a Provisional id with several numbers
@@ -707,6 +711,10 @@ rows and the relocation lands, a depth-1 clone of the remote, its Ledgers fetche
 `tessr resolve ADR-1` and `tessr brief ADR-1` with exit 2, `E-RESOLVE-SHALLOW`, its `next:` `git fetch --unshallow`; no output names `tessr relink`, and `tessr status adr`
 prints neither Entry `unbound`. After `tessr sync` in a full clone, the same depth-1 clone, its Ledgers fetched
 again, resolves both, `bound`.
+
+A clone that lacks an object says so too. With the file of `ADR-1` moved in one commit that also flips its line endings,
+and the blob of its earlier version deleted from the object store, `tessr resolve ADR-1` and `tessr check` exit 2 with
+`E-GIT` naming that blob, `next: check the objects of this clone: git fsck`, and no output holds `unbound`.
 
 ## AC-42 — Template grammar
 
@@ -2026,6 +2034,9 @@ tree declaring it as a File registry `docs/acceptance-criteria.md` with level-2 
 - a heading at level 6 inside an Entry refuses the plan `E-MIGRATE-FORM`, located at that heading, its `next:` `write
   that heading at level 5 or above and commit it, then plan again; to list each citation its new address breaks:
   tessr check`;
+- so does each other document whose text would fall into another Entry's row or lose its title, and nothing is written:
+  one that does not open with a level-1 ATX heading, one with content before it, one with a second level-1 heading or a
+  setext heading at its top level, and one whose title heading holds nothing after its id;
 - **a section renamed in the step that changes the kind** (bytes compared counted from the Entry's root). With the
   Entry `AC-14` holding `## Beta` over `### Beta detail`, and `NOTES.md` citing `AC-14.beta` before the change:
   - one commit, made without the hook, that changes the kind and retitles that heading `### Gamma` in the file
@@ -3468,6 +3479,12 @@ engine does not serve.
 records it. A successor that is not bound in the default branch's tree, the Entry itself or one of its sections is
 refused `E-RETIRE-BY`, with nothing written. The superseded Entry's file is not touched. A successor already retired
 cannot be named, so no chain closes on itself.
+- **Retired by a line.** So is a successor that a `retire` line ends, the line landed and not recorded, or in the
+  working tree alone. After the drafted `tessr retire DEC-4 --by DEC-9`, committed or not,
+  `tessr retire DEC-9 --by DEC-4`, with `--plan` too, is refused `E-RETIRE-BY`, and `.tessera/moves` is byte-unchanged.
+  So is the third of `DEC-4` by `DEC-9`, `DEC-9` by `DEC-12` and `DEC-12` by `DEC-4`. The `next:` is `if DEC-4 was
+  replaced: name the entry that replaced it; if DEC-4 stays: delete its retire line from .tessera/moves`. That line
+  deleted, the refused command exits 0. For a line that landed, the deletion lands first.
 - **Correction.** Then `tessr retire DEC-4 --by DEC-12` writes one Ledger commit, its message `Supersede DEC-4`, its
   `op` `supersede 4 DEC-12`, whose `superseded` file holds the line `4\tDEC-12` and no line naming `DEC-9`, while its
   parent's still holds `4\tDEC-9`. `resolve DEC-4` then answers the chain `DEC-12` alone, and `brief DEC-4` prints
@@ -3479,7 +3496,8 @@ cannot be named, so no chain closes on itself.
   is refused with the former prefix's rewrite to `ADR-12`, nothing written; `tessr retire ADR-4 --by ADR-12` prints
   `unchanged`.
 - **No live document retired.** No refusal of `retire --by`, and no `next:` of one, tells the user to retire a
-  successor: a wrong successor is corrected by the correction above, and `E-RETIRE-BY`'s `next:` is `land the
+  successor: a wrong successor is corrected by the correction above, and for a successor that is not bound,
+  `E-RETIRE-BY`'s `next:` is `land the
   successor on the default branch first, or correct its address`.
 - **Plan.** With `DEC-9` recorded, `tessr retire DEC-4 --by DEC-12 --plan` prints exactly `would record DEC-4
   superseded by DEC-12 "<title of DEC-12>" (was DEC-9 "<title of DEC-9>")` and exits 0. On the active `DEC-6`,
@@ -8358,8 +8376,8 @@ the purge of a Registry `old` that no configuration declares any more; `docs/spe
 - with the start at commit 5, a Citation line written at commit 2 and held unchanged since is introduced at commit 5,
   and no `E-CITE-HISTORY` arises for a commit behind it;
 - in a clone fetched with `git fetch --shallow-since` to commit 5, `check` exits as in a full clone, with no
-  `E-CHECK-SHALLOW`; fetched to commit 6 alone, it exits 2 with `E-CHECK-SHALLOW`; with no start declared, every
-  shallow clone exits 2 as before;
+  `E-CHECK-SHALLOW`, and so it does with a replace ref over commit 6 added there; fetched to commit 6 alone, it exits 2
+  with `E-CHECK-SHALLOW`; with no start declared, every shallow clone exits 2 as before;
 - two clones at one Coordinate stamp print the same bytes, `--json` included.
 
 A move that frees no number says so, and its plan says what the run would write. For such a move,
@@ -10647,8 +10665,8 @@ minted `TERM-9` "Portal", bound `Gates` to `TERM-7`, and bound the alias `Wall` 
 
 On a repository with a remote and a Registry `decisions` whose Ledger holds two rows, for each of these commits
 pushed by hand as a child of the Ledger's head: one whose `entries` file holds the line `garbage`; one whose
-`entries` line holds a state that is none of the four; one whose `names`, `superseded` or `map` file does not
-parse; one with rows and no `granted` file:
+`entries` line holds a state that is none of the four; one whose active row holds an empty locator; one whose `names`,
+`superseded` or `map` file does not parse; one with rows and no `granted` file:
 
 - `tessr mint decisions`, `tessr sync`, `tessr sync --plan` and `tessr check` exit 1 with `E-ALLOC-REGRESSION`
   located at `refs/tessera/alloc/decisions`, in the clone that saw the Ledger and in a fresh clone; no output
@@ -10815,6 +10833,18 @@ fetched it:
   generation, is refused `E-DRAFT-CONFLICT` at the line; a `retire` line kept on a branch while the Entry was
   retired by it, then restored, is inert there and retires nothing when the branch lands;
 - a line whose successor the other clone retired is refused `E-DRAFT-CONFLICT` at the line;
+- a `retire` or a `restore` line that names `ADR-99`, never granted, is, once the ledgers are fetched, refused
+  `E-DRAFT-CONFLICT` at the line, and one that names `FOO-1`, of no declared Registry, `E-MOVES-LINE`;
+- the message of each `E-DRAFT-CONFLICT` at a line gives the fact that holds there: `ADR-99 was never allocated`, the
+  act recorded at the line's generation, the generation the Entry is at where the line states a later one, or its
+  successor retired;
+- a `retire` line that names `ADR-8`, granted by the other clone and landed since this clone's last fetch, gives no
+  finding from `tessr check`, which fetches once for it, as for a Citation above the view (AC-287). Where the remote
+  does not answer, the finding says `ADR-8 is above this clone's view of the adr ledger`, never `was never allocated`,
+  and its `next:` is `tessr system fetch && tessr check --fetched`. That `next:` ends the matter: once the remote
+  answers, run as printed, it gives no finding of `ADR-8`, and for `ADR-99` the finding says `ADR-99 was never
+  allocated`. Those words are said only after a fetch, under `--fetched`, or in Local mode. The same holds for a line
+  whose successor is `ADR-8`;
 - two merged branches whose lines retire one Entry with two successors are each refused `E-MOVES-CONFLICT`, and
   neither line is read;
 - while one of these findings stands, `tessr sync --plan` lists it and `tessr sync` writes nothing in that
@@ -10965,9 +10995,9 @@ clear's order) and installs it again:
   counters ADR 3, PLN 12`, in that order; a Ledger that granted no number adds no line;
 - a second clear, after the reinstall granted `ADR-4`, rewrites the `ADR` line at 4 with its own commit and carries
   the `PLN` line it does not record again unchanged;
-- with the reinstall's horizon moved, before its first convergence, to the commit the clear's line names, by the
-  `tessr setup horizon` command the clear printed, run as printed, the counter is not read: the first mint grants
-  the next number the history alone gives;
+- with the reinstall's horizon moved, before its first convergence, to a commit after the one the clear's line names, or
+  to that commit by the `tessr setup horizon` command the clear printed, run as printed, the counter is not read: the
+  first mint grants the next number the history alone gives;
 - a witness whose `counters` line has two fields is read as no witness, as one whose `cleared` line is malformed;
 - in Local mode the clone's own `refs/tessera/cleared` holds the same file.
 
@@ -15781,6 +15811,74 @@ where the Ledger is deleted. Each clause holds for both.
   of any remote, the `next:` is `the owner of these numbers puts it back at a terminal: tessr setup converge`.
 - **Nothing is written.** No command of these clauses moves the mark of `adr` off `S`, nor any ref of the remote, but the
   repairs.
+
+## AC-draft-63bdd2-1 — A purge, a clear and a reset change nothing while the remote's default branch is another than the one the clone records
+
+The remote's default branch `main` declares `adr`, its Ledger holding `ADR-1`. A clone `old` is made. `trunk` is then
+pushed from `main`, `main` drops its declaration, and the remote's `HEAD` is set to `trunk`. In `old`, which records
+`main`, has pulled it by `git pull origin main` and never fetched `trunk`:
+
+- `tessr setup clear --plan` and `tessr ledger purge adr --plan` (in a repeat where `ADR-1` was retired
+  before `main` dropped the declaration) each exit 1 with `E-CONFIG-SOURCE` at `refs/remotes/origin/HEAD`, its found
+  naming `trunk`, its expected naming `main`, its `next:` exactly `git fetch origin && git remote set-head origin
+  --auto`, which runs as printed. In a clone made with `--single-branch`, it begins `git remote set-branches --add
+  origin '*' && `, and runs as printed. No ref of the remote moves, and the working tree, the index and the
+  refs of `old` are byte-unchanged;
+- the applies refuse the same way where the remote's `HEAD` was changed between the plan and the apply;
+- where `main` still declares `adr`, the first run of a clear and `tessr ledger reset adr --plan` refuse the same way:
+  nothing is staged, and no epoch is written;
+- with a remote that does not answer, each exits 2 with `E-ALLOC-REMOTE`, its `next:` naming the plan again and never
+  `--provisional`;
+- with the remote's `HEAD` naming a branch it does not hold, each refuses the same way, as AC-272 states for
+  convergence;
+- after the `next:` of the first clause, the purge is refused `E-PURGE-DECLARED`, and the plan
+  of the clear deletes no ref of the remote;
+- where the clone and the remote name one branch, the three answer as AC-103, AC-130 and AC-462 state, and in Local
+  mode, with a remote `origin` that does not answer, the purge, both runs of the clear and the reset work as with no
+  remote. The second run of the clear alone may list that remote's branches.
+
+## AC-draft-63bdd2-3 — A key whose Ledger holds a number is never given to the other kind of Registry
+
+A Registry `dec` (prefix `DEC`) granted `DEC-1` and `DEC-2`, both retired and recorded. A commit removes it and
+declares `[global]` with `key = "dec"` and the prefix `TERM`.
+
+- `tessr check --tree staged` exits 1 with `E-CONVERGE-REMOVED` at `.tessera/registries.toml`, its message saying that
+  `dec` names the Ledger of `[registries.dec]`, its `next:` `give [global] another key`. Landed past the hook, `tessr
+  setup converge` and every mint refuse it with that code at `refs/tessera/alloc/dec`, and no Ledger ref moves.
+- With `key = "names"` in its place, the tree passes, and once its Ledger is started, the first name minted
+  is `TERM-1`.
+- The other way round, with a Global registry of the key `dec` whose one Entry is retired and whose removal has landed,
+  the declaration of `[registries.dec]`, a commit of its own, is refused the same way, its `next:` `give
+  [registries.dec] another key`. Where one commit removes `[global]` and declares `[registries.dec]`, `tessr check
+  --tree staged` refuses it `E-CHECK-DECLARE` first, and landed past the hook, `tessr setup converge` refuses it with
+  `E-CONVERGE-REMOVED` at `refs/tessera/alloc/dec`.
+- While a row is active, the `next:` first restores the declaration.
+- Once `dec` is withdrawn and purged, `[global]` declared with `key = "dec"` passes, and once its Ledger is started, the
+  first name minted is `TERM-1`.
+- In a repository where `[global]` had taken the key before this rule, its prefix `TERM` recorded in the Ledger of `dec`
+  and no name bound, `key = "names"` with the prefix `TERM` is refused `E-CONVERGE-PREFIX` by `tessr
+  check --tree staged` and, landed past the hook, by `tessr setup converge`. With the prefix `WORD` it passes. With a
+  name bound there, the Ledger is the Global registry's, and `[global]` keeps the key.
+- `[registries.dec]` declared again resumes its Ledger (AC-129), as a directory Registry or as a File registry.
+- A Ledger whose rows are all numbers released as unknown says no kind. With a Global registry `lexicon` that binds no
+  name, reset by `--floor 3 --unknown released`, `tessr check` passes, `tessr mint lexicon "x"` gives the number 4, and
+  mints in the other registries go on.
+
+## AC-draft-63bdd2-4 — A reset never starts below counter_start, and its plan never lists as released a number that an earlier reset released
+
+On a Registry `dec` whose Ledger is at counter 2, `DEC-1` and `DEC-2` landed:
+
+- with `counter_start` changed from 1 to 100 and landed, `tessr mint dec "Three"` still gives `DEC-3`, while `tessr
+  ledger reset dec --plan` prints `floor 99 (set by counter_start)`, and applied, the next mint gives `DEC-100`;
+- `--floor 0` is accepted and changes no byte of the plan but its `W5` line and its digest, and `--floor -1` is refused
+  `E-CLI-USAGE`;
+- in a repeat, with `loose.md` adopted as `DEC-3` and a reset that released it, the plan of a second one prints
+  `released 0` and `already released, unchanged: DEC-3`, its `--json` lists `DEC-3` under `already_released` and not
+  under `released`, and no later epoch writes a `release` op for it;
+- where the ref of `dec` is forced, between the plan's listing of the remote and its fetch, to a history that does not
+  hold the listed commit, and the remote no longer sends that commit, the plan exits 1 with `E-RESET-MOVED`, its `next:`
+  `plan it again: tessr ledger reset dec --plan`, and writes nothing. The plan of a purge refuses `E-PURGE-MOVED` the
+  same way.
 
 ## AC-draft-ec0212-1 — A clear or a purge is refused once the Default branch has moved past its plan, in Local mode up to the deletion itself, and a Ledger deleted under a declaration comes back
 

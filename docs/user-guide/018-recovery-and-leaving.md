@@ -38,6 +38,9 @@ Once that terminal is closed, your remote still keeps the old head and the count
 If you moved the Horizon since an earlier purge or clear, that counter can be one it freed, and the plan then releases
 numbers in use. Do not apply it: ask whoever still has the printed line.
 
+A purge, a clear and a reset first ask your remote which branch is its default. When your clone records another, as
+after the team renamed its default branch, they refuse, and their `next:` corrects your clone.
+
 ## 2. Reset: an adoption gone wrong, or a Ledger with two histories
 
 <!-- replay: not run: a synopsis; a red button the replay does not press -->

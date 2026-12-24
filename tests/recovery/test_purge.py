@@ -393,6 +393,7 @@ def test_ac130_a_purge_raises_the_floor_a_mark_outruns_and_the_next_fetch_drops_
     text = plan_text(world, b, "plan")
     assert f"floor PLN at 9: {FLOOR}, child of {floor} (at 7)" in text.splitlines(), text
     assert f"no ledger held: raise the floor to this clone's mark, {seen['ledger']} at counter 9" in text.splitlines()
+    assert "no number granted" not in text and plan["granted"] is True, "a floor is raised for the numbers it granted"
     read = world.git(b, "rev-parse", "origin/main")
     ok(applied(world, b, plan), "the raise")
     raised = world.remote_refs(remote)[FLOOR]

@@ -476,9 +476,10 @@ may filter on and what each filter leaves, with no text.
 
 - **When.** `check`, `brief` and `resolve`, run from the command line, fetch the ledgers at most once, after a first
   judgement that holds a finding whose `next:` would name the refresh: a number above its Registry's Ledger view,
-  as a Citation (`E-CITE-UNKNOWN`), as a candidate's stated number (`E-ENTRY-UNREGISTERED`) or as an Address asked
-  for (`E-RESOLVE-UNKNOWN`), or a declared Registry with no Ledger in the view (`E-CHECK-LEDGER`). They then judge
-  again, and answer the second judgement alone.
+  as a Citation (`E-CITE-UNKNOWN`), as a candidate's stated number (`E-ENTRY-UNREGISTERED`), as the id or the
+  successor that a drafted act names (`E-DRAFT-CONFLICT`, ADR-34.2.9) or as an Address asked for (`E-RESOLVE-UNKNOWN`),
+  or a declared Registry with no Ledger in the view (`E-CHECK-LEDGER`). They then judge again, and answer the second
+  judgement alone.
   - **A fetch that moves nothing is judged once** (built on 2026-11-17; from the measurement of the second dry run
     on a private documentation repository, where every `check` judged twice). When the fetch leaves every ledger, reset witness and floor ref of the
     view where the first judgement read it, the second judgement would read the same inputs and give the same
@@ -2699,6 +2700,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   | `E-CITE-IDENTITY` | `tessr fix renumber --plan <from>=<to>`, `tessr fix confirm <address>` | whether a section moved or was renamed is the writer's knowledge, and each wrong answer is recorded: a false confirmation, or citations rewritten to another section (ADR-6.2) |
   | `E-RETIRE-STATE`, for an Entry the Moves file relinks | the retirement now, the move kept and landed first | section 2.24.2 (RUL-167.2): the refusal stands between two commands the user gave |
   | `E-INIT-ASK` and `E-AGENTS-ASK` | the answer at a terminal, the answer in writing | section 2.24.2 and section 2.24.4: who answers is the owner's choice |
+  | `E-RETIRE-BY`, for a successor that a `retire` line ends | the Entry that replaced it, the deletion of its `retire` line | whether the successor was replaced or stays is the writer's knowledge, and each wrong answer is recorded: a chain to the wrong document, or a retirement lost |
   | `E-ENTRY-UNREGISTERED`, in a Registry holding an unbound Entry whose number the file's name does not state | `tessr relink <id> <path>`, `tessr adopt <path>` | whether the file is that Entry moved or a new document is the writer's knowledge, and each wrong answer is recorded: an Entry bound to another document, whose citations then verify, or one document under two numbers. The commit hook's adoption withholds such a file for the same reason (AC-30) |
   | `E-ALLOC-ABSENT`, where nothing shows that the numbers are taken (AC-draft-ac9003-1) | `tessr explain E-ALLOC-ABSENT`, the owner starting the Ledger at a terminal | whether a Ledger ever gave these numbers is the owner's knowledge; a wrong default starts a second numbering (ADR-2.2) |
   | `E-ALLOC-LANDED` (AC-draft-32b49e-1) | `tessr explain E-ALLOC-LANDED`, the claim of the landed number, or its relink where this run was just given that number | whether it was written by hand, is a mistake or was lost by the Ledger is known to who landed it; a claim is for good, and over a lost grant it leaves the others lost (ADR-2.2) |
@@ -3816,7 +3818,7 @@ Every answer has a written form (RUL-164.4).
   after it, whose configuration lists f in `citations.debt` while its first parent's does not. Nothing resets it: an
   entry removed and listed again keeps its first D_f, and an entry a commit rewrites from g to f, a debt file moved
   whole (ADR-8.2), keeps g's, so D_f is D_g. The one path-limited walk that derives A_K derives it. For a file first
-  listed behind the horizon, D_f is the horizon; past a shallow boundary, a graft or a replace, it is unknown.
+  listed behind the horizon, D_f is the horizon; past a shallow boundary or a graft, it is unknown.
 - **Since adoption** is the sum, over the files C lists, of f's debt findings at C less its debt findings at D_f,
   under the path it held there, each tree judged with its own configuration and the Ledger view `status` reads.
   Judged with its own, D_f counts what the owner accepted when he first accepted it. A later declaration that adds findings to f counts as growth, which its
