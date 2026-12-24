@@ -2925,11 +2925,11 @@ def stated_holder_next(git: Git, index: DerivedIndex, state: DesiredState, regis
                        member: str, stated: int | None) -> str | None:
     """The `next:` of an unregistered candidate that states the number of an Entry this clone's Ledger holds and that is
     no plain adoption, None for any other. A pending Entry (AC-30, ADR-26.2.24.7): its relink alone where the candidate
-    has the title its number was given under and this clone gave it, else the choice, which names that title; a number of
-    its own alone where the Entry's document landed under another title. An Entry
-    bound to another document (ADR-2.2, *The number then goes to the document that landed*), where the default branch
-    states its number in `member` and not at its recorded place: the relink `--now`, alone where that branch lacks the
-    document the Entry is bound to, else the choice."""
+    has the title its number was given under and this clone gave it, else the choice, which names the title of a mint
+    (AC-30: none for an adoption); a number of its own alone where the Entry's document landed under another title. An
+    Entry bound to another document (ADR-2.2, *The number then goes to the document that landed*), where the default
+    branch states its number in `member` and not at its recorded place: the relink `--now`, alone where that branch
+    lacks the document the Entry is bound to, else the choice."""
     path = operand(member)
     pending = judgement.stated_pending.get(member)
     if pending is not None:
@@ -2942,7 +2942,7 @@ def stated_holder_next(git: Git, index: DerivedIndex, state: DesiredState, regis
         if any(title and grant.named is not None and ledger.title_line(grant.named) == title
                and grant.clone == held_clone_id(git.git_dir()) for grant in given):
             return f"tessr relink {pending.entry_id} {path}"
-        return relink_or_own(registry, number, titles.of(number), member, title)
+        return relink_or_own(registry, number, given[0].title if given else None, member, title)
     entry = judgement.entries.get(stated) if stated is not None else None
     if entry is None or not entry.resolves or not landed_instead(git, index, state, registry, entry.row, member):
         return None
@@ -3133,7 +3133,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
         if moved is not None and names is not None and moved.registry == registry.key and (
                 member in names.beside or not names.offers(moved.entry.row.number, member)):
             moved = None
-        if moved is not None:
+        if moved is not None and second_at(member) is None:
             add(member, Diagnostic("E-ENTRY-UNREGISTERED", member, message, "every candidate an entry",
                                    moved_file(moved.entry.entry_id, moved.recorded, moved.retired),
                                    f"git mv {operand(member)} {operand(moved.recorded)}", path=member))

@@ -555,12 +555,17 @@ class LastTitles:
         """The title of the candidate `member`, an id of the registry before it left out."""
         judgement, registry = self.judgement, self.judgement.registry
         if registry.is_file:
-            return title_line(judgement.rows.find(registry.locator(member)[len(LOCATOR_MARK):]).title)
+            return title_line(self._row(member).title)
         return _file_document(registry, judgement.tree.read(member) or b"").title
+
+    def _row(self, member: str) -> FileRow:
+        return self.judgement.rows.find(self.judgement.registry.locator(member)[len(LOCATOR_MARK):])
 
     def admit(self, number: int, member: str) -> bool:
         """Whether `tessr relink` of entry `number` to `member` may be offered alone: under the entry's last title, or
-        where one of the two has none."""
+        where one of the two has none. A row keyed by its text has a new title with every new key, which says nothing."""
+        if self.judgement.registry.is_file and self._row(member).number != number:
+            return True
         title = self.title(member)
         last = self.of(number) if title else None
         return not last or title == last
