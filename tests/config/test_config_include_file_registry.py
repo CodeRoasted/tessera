@@ -1,0 +1,98 @@
+"""What the configuration's rules say of a directory Registry whose `include` lists the file of a File registry.
+
+Each configuration declares two registries: `notes`, a directory Registry that takes the files its template names and
+those its `include` lists, and a File registry of heading rows. One table is written before the other, and one key
+sorts before the other, in both orders. The schema takes no pattern in `include`, so a listed path is the only way it
+reaches a file. Where the refusal stands is one of the two storage tables: no document names which."""
+
+from __future__ import annotations
+
+import pytest
+
+from support.world import EXAMPLE_REGISTRIES
+
+HEAD = EXAMPLE_REGISTRIES.split("[project]")[0] + '[project]\nname = "listed"\n'
+SEMANTIC = "E-CONFIG-SEMANTIC"
+
+
+def directory(path: str, include: tuple[str, ...], more: str = 'candidates = "named"\n') -> str:
+    listed = f"include = [{', '.join(f'{item!r}' for item in include)}]\n".replace("'", '"') if include else ""
+    return ('\n[registries.notes]\nprefix = "NOTE"\ntitle = "Notes"\ncounter_start = 1\n\n[registries.notes.storage]\n'
+            f'kind = "directory"\npath = "{path}"\n{more}{listed}')
+
+
+def rows(path: str, key: str = "rulings") -> str:
+    return (f'\n[registries.{key}]\nprefix = "RUL"\ntitle = "Rulings"\ncounter_start = 1\n\n[registries.{key}.storage]\n'
+            f'kind = "file"\npath = "{path}"\n\n[registries.{key}.rows]\non = "heading"\nlevel = 2\n')
+
+
+def committed(world, *tables: str):
+    repo = world.repo("repo")
+    world.write_config(repo, HEAD + "".join(tables), remote="")
+    world.commit_all(repo)
+    return repo
+
+
+def findings(result) -> list[dict]:
+    refused = result.json().get("error", [])
+    return refused if isinstance(refused, list) else [refused]
+
+
+def stands_in_a_storage(finding: dict, *keys: str) -> bool:
+    return finding["location"].startswith(tuple(f".tessera/registries.toml#registries.{key}.storage." for key in keys))
+
+
+LISTED = [
+    pytest.param("docs", ("rulings.md",), "docs/rulings.md", id="beside the entries"),
+    pytest.param("docs", ("log/rulings.md",), "docs/log/rulings.md", id="in a folder below"),
+    pytest.param(".", ("docs/rulings.md",), "docs/rulings.md", id="from the repository root"),
+    pytest.param("docs", ("roadmap.md", "rulings.md"), "docs/rulings.md", id="second of the list"),
+]
+
+
+@pytest.mark.parametrize("order", ["directory-first", "file-first"])
+@pytest.mark.parametrize("key", ["a-rulings", "rulings"])
+@pytest.mark.parametrize("path, include, file", LISTED)
+def test_a_listed_path_that_is_a_file_registrys_file_is_refused(world, path, include, file, key, order):
+    # refs: AC-541, UGD-15.8
+    """One defect, one refusal, whichever table is written first and whichever key sorts first."""
+    tables = [directory(path, include), rows(file, key)]
+    repo = committed(world, *(tables if order == "directory-first" else reversed(tables)))
+    result = world.tessr(repo, "setup", "validate", "--json")
+    found = findings(result)
+    assert [item["code"] for item in found] == [SEMANTIC], f"exit {result.code}: {result.out}"
+    assert result.code == 1 and stands_in_a_storage(found[0], "notes", key), found
+
+
+def test_every_command_refuses_a_default_branch_that_lists_a_file_registrys_file(world):
+    # refs: AC-541, UGD-15.8
+    repo = committed(world, directory("docs", ("rulings.md",)), rows("docs/rulings.md"))
+    judged = world.tessr(repo, "check", "--json")
+    assert [item["code"] for item in judged.json()["errors"]] == [SEMANTIC] and judged.code == 1, judged.out
+    refused = world.tessr(repo, "mint", "rulings", "A first rule", "--json")
+    assert refused.code != 0 and [item["code"] for item in findings(refused)] == [SEMANTIC], refused.out
+
+
+@pytest.mark.parametrize("tables", [
+    pytest.param((directory("docs", ()), rows("docs/rulings.md")), id="nothing listed"),
+    pytest.param((directory("docs", ("roadmap.md",)), rows("docs/rulings.md")), id="another file listed"),
+    pytest.param((directory("docs", ("rulings.md",)), rows("docs/log/rulings.md")), id="the same name in another folder"),
+    pytest.param((directory("docs", ("log/rulings.md",)), rows("docs/rulings.md")), id="the same name below"),
+    pytest.param((directory("docs/notes", ("docs/rulings.md",)), rows("docs/rulings.md")),
+                 id="the same text from another folder"),
+    pytest.param((directory("docs", ("rulings.md.md",)), rows("docs/rulings.md")), id="a longer name"),
+])
+def test_a_listed_path_that_is_another_file_validates(world, tables):
+    # refs: AC-541, UGD-15.8
+    result = world.tessr(committed(world, *tables), "setup", "validate", "--json")
+    assert result.code == 0 and findings(result) == [], result.out
+
+
+def test_a_file_that_the_folder_already_takes_is_still_refused(world):
+    # refs: UGD-15.8
+    """A directory Registry of every file of its folder, which lists nothing."""
+    repo = committed(world, directory("docs", (), ""), rows("docs/rulings.md"))
+    result = world.tessr(repo, "setup", "validate", "--json")
+    found = findings(result)
+    assert result.code == 1 and [item["code"] for item in found] == [SEMANTIC], result.out
+    assert stands_in_a_storage(found[0], "notes", "rulings"), found
