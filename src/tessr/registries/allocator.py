@@ -1213,9 +1213,9 @@ class Allocator:
         when only the witness lists the Ledger deleted, the reset's plan (rule 4); when the Ledger is gone and nothing
         records its end, the command that asks a person (`returning.gone_next`); else the push that restores the mark over
         an ancestor of it (`restoring`, rule 5). Where the remote holds a Ledger, the push and the reset are each the first
-        of two routes, since its owner may have taken the grants back on purpose (`owned`). No `next` writes a Ledger ref a floor or the witness records as deleted,
-        nor one that is gone. In remote mode
-        the message says the way out of whoever may not push (`STUCK`)."""
+        of two routes, since its owner may have taken the grants back on purpose (`owned`). No `next` writes a
+        Ledger ref a floor or the witness records as deleted, nor one that is gone. In remote mode the message says the way
+        out of whoever may not push (`STUCK`)."""
         registry, (floors, cleared) = mark.registry, self._covering(listed)
         found, why = mark.head or "no ref", ""
         lines = sorted(((purged_at, ledger.floor_ref(floor.prefix)) for floor in floors
@@ -1793,8 +1793,9 @@ class Allocator:
         """The next commit of the Ledger `head`, the one way a number is granted on a Ledger that stands: refused where
         a row it adds gives one that a number that landed stops (`landed_refusal`), and judged again once it is read back
         (`_overtaken`); `claimed`, the numbers the documents an adoption records state, none for a number the counter
-        gives; `passed`, those the act steps over (`passed`). Refused then where another Entry holds the place of a row it adds (`taken_refusal`), `taken` giving the
-        act's own refusal: an act that adds rows to a declared registry names one."""
+        gives; `passed`, those the act steps over (`passed`). Refused then where another Entry holds the place of a row it
+        adds (`taken_refusal`), `taken` giving the act's own refusal: an act that adds rows to a declared registry names
+        one."""
         held = head.by_number()
         new = [row for row in rows if row.number not in held and row.state != ledger.RELEASED]
         given = Given({row.number: row.locator for row in new}, claimed,

@@ -163,9 +163,9 @@ def read_back(git: Git, state: DesiredState, names: list[str], what: str) -> dic
 def unmoved(state: DesiredState) -> tuple[str, str]:
     """What the atomic push of a red button carries beside its own refs, a lease and a refspec, so that it lands only while
     the default branch still stands at the commit read, `state.coordinate`, whose configuration says that the Ledger is dead,
-    or whose documents say which numbers are theirs (ADR-13.2). git compares both with what the remote advertises to that very push: where the branch
-    stands there still, it is up to date and nothing is sent for it; where it moved, the lease is stale, and
-    `--atomic` refuses every other ref with it. So the push never writes the branch."""
+    or whose documents say which numbers are theirs (ADR-13.2). git compares both with what the remote advertises to that
+    very push: where the branch stands there still, it is up to date and nothing is sent for it; where it moved, the lease
+    is stale, and `--atomic` refuses every other ref with it. So the push never writes the branch."""
     name = f"refs/heads/{state.default_branch}"
     return f"--force-with-lease={name}:{state.coordinate}", f"{state.coordinate}:{name}"
 
