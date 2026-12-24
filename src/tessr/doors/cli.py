@@ -4146,10 +4146,11 @@ def behind_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
 def missing_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
     """The `notice[ledger]` of each Registry `check`, the commit hook or `status` judged by its files alone though a
     number landed after its declaration, which shows that a Ledger may be missing (ADR-2.2)."""
-    where = payload.get("remote") or "this clone"
-    return [f"tessr: {paint.notice('ledger')}: {item['registry']}: {where} holds no ledger of {item['registry']}, though "
+    explained = "tessr explain E-ALLOC-ABSENT"
+    then = f"fetch the ledgers: tessr system fetch; if this notice stays: {explained}" if payload.get("remote") else explained
+    return [f"tessr: {paint.notice('ledger')}: {item['registry']}: this clone holds no ledger of {item['registry']}, though "
             f"{item['landed']} landed after its declaration: this answer reads the files alone, where a retired entry "
-            f"reads as bound\n{paint.next('tessr explain E-ALLOC-ABSENT', '  ')}" for item in payload.get("missing", ())]
+            f"reads as bound\n{paint.next(then, '  ')}" for item in payload.get("missing", ())]
 
 
 def horizon_notice(item: dict[str, Any], paint: _Paint) -> str:
