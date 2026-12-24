@@ -82,7 +82,7 @@ from typing import Any, Callable, Iterator
 from ..documents.forms import DocumentForm, FormError, form_key, node_table
 from ..documents.rows import FileRow, RowTable, read_rows
 from ..foundation.gitio import failed, remembered
-from ..foundation.runtime import read_bytes, rename, replace
+from ..foundation.runtime import read_bytes, rename, write_atomic
 from ..foundation.wire import build_digest, canonical_json
 from .history import Track
 
@@ -578,10 +578,9 @@ def _content_digest(data: bytes) -> str:
 
 
 def _write(path: Path, data: bytes) -> None:
-    """`data` at `path` by a rename of a temporary file in its directory, with no `fsync` (AC-194)."""
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}{TEMPORARY_SUFFIX}")
-    tmp.write_bytes(data)
-    replace(tmp, path)
+    """`data` at `path`, whole or not at all, with no `fsync` (AC-194); its temporary file's name ends in
+    `TEMPORARY_SUFFIX` (`runtime.temporary_name`)."""
+    write_atomic(path, data, sync=False)
 
 
 def _touch(path: Path) -> None:
