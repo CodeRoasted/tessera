@@ -6,7 +6,6 @@ documents (AC-409). Each page is enumerated from the parser, never from a list w
 
 from __future__ import annotations
 
-import json
 import re
 import subprocess
 import sys
@@ -14,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from support.world import REPO, SRC, World, package_copy, run_bounded, write_lf
+from support.world import REPO, SRC, World, local_repo_with, package_copy, run_bounded, write_lf
 from tessr.doors import cli
 from tessr.doors.cli import LOADING, UNPAINTED, _parser
 from tessr.doors.manual import cases, entries, entry_of
@@ -29,6 +28,8 @@ WORDS = SRC / "tessr/manual/words.md"
 LEXICON = REPO / "docs/lexicon.md"
 FOREIGN = re.compile(r"\b(?:ADR|UG|AC|RUL|MEAS|AUD|BASE|TASK)-[0-9]")
 """An id of a Registry of Tessera's repository that does not ship (ADR-32.2.1, AC-409)."""
+UNSHIPPED = re.compile(FOREIGN.pattern.replace("TASK", "TASK|UGD|KBG|DNOTE"))
+"""The same, for the files of the manual."""
 UNWRAPPED = tuple(f"  {shell}: {line}" for shell, line in LOADING.items())
 """The loading lines `tessr system completion -h` prints whole, which AC-357 rules run as printed: the one exception to
 the width of a help line besides `see:`, a contract question for the criteria (AC-397 against AC-357)."""
@@ -132,14 +133,45 @@ def test_ac407_a_word_one_name_holds_prints_that_names_entry(world: World, tmp_p
     assert tessr(world, tmp_path, "explain", word) == tessr(world, tmp_path, "explain", name)
 
 
-@pytest.mark.parametrize("word, writes", [
-    ("reset witness", ("W1 histories", "W2 high-water mark", "W3 reset refs", "W4 branch tips", "W5 the `--floor`")),
-    ("check arm", ("C1 configuration", "C2 entries", "C3 unregistered", "C4 citations", "C5 links", "C6 shapes")),
-    ("retired", ("superseded", "withdrawn")),
-])
-def test_ac407_the_meanings_write_the_labels_and_the_words(world: World, tmp_path: Path, word: str, writes):
-    out = " ".join(tessr(world, tmp_path, "explain", word)[1].split())
-    assert all(each in out for each in writes), (word, out)
+REVIEWS = """\
+schema = 15
+
+[project]
+name = "labels"
+
+[registries.review]
+prefix = "REV"
+title = "Reviews"
+counter_start = 1
+
+[registries.review.storage]
+kind = "directory"
+path = "docs/reviews"
+"""
+
+
+def test_ac407_the_meanings_hold_the_labels_the_product_prints(world: World, tmp_path: Path):
+    """The labels are read from what the commands print, never listed here: each witness line of a reset's plan opens
+    with its own, and `tessr check` names the arms it ran."""
+    repo = local_repo_with(world, {}, REVIEWS, "labels")
+    assert world.tessr(repo, "mint", "review", "One").code == 0
+    world.commit_all(repo, "one review")
+    planned = world.tessr(repo, "ledger", "reset", "review", "--floor", "3", "--plan")
+    assert planned.code == 0, planned.err
+    witnesses = re.findall(r"^\s*([A-Z][0-9]+) ", planned.out, re.M)
+    arms = world.tessr(repo, "check", "--json").json()["arms_run"]
+    assert len(witnesses) > 1 and len(arms) > 1, (planned.out, arms)
+    for word, labels in (("reset witness", witnesses), ("check arm", arms)):
+        meaning = tessr(world, tmp_path, "explain", word)[1]
+        assert [label for label in labels if not re.search(rf"\b{label}\b", meaning)] == [], (word, meaning)
+
+
+def test_ac407_withdrawn_prints_the_entry_of_retired_and_superseded_leads_to_it(world: World, tmp_path: Path):
+    printed = tessr(world, tmp_path, "explain", "withdrawn")
+    assert printed[0] == 0 and printed == tessr(world, tmp_path, "explain", "Retired"), printed
+    code, out, err = tessr(world, tmp_path, "explain", "superseded")
+    assert (code, out) == (1, "") and "error[E-EXPLAIN-UNKNOWN]" in err, err
+    assert "  did you mean: tessr explain Retired" in err.splitlines(), err
 
 
 def test_ac404_stamp_is_explained_by_any_of_its_names_with_its_users_by_an_independent_scan(world: World,
@@ -214,20 +246,14 @@ def test_ac409_no_help_output_or_code_meaning_writes_an_address_of_tesseras_own_
     assert found == []
 
 
-@pytest.mark.reads_repository
-def test_ac409_the_manuals_files_cite_only_the_global_and_the_registries_that_ship(world: World):
-    """Each citation of an address or a name made in a file of `src/tessr/manual/`, read from this repository's
-    knowledge graph, leads to the Global registry or to a Registry that ships, the examples and the cases
-    (ADR-32.2.1); a pointer to the guide is a relative link, which the graph lists apart."""
-    code, out, err = tessr(world, REPO, "system", "graph", "--tree", "worktree", "--json")
-    assert code == 0, err
-    graph = json.loads(out)
-    paths = {node["address"]: node["path"] for node in graph["nodes"]}
-    manual = [each for each in graph["citations"] if paths.get(each["root"], "").startswith("src/tessr/manual/")]
-    assert any(each["kind"] == "name" for each in manual), "no citation read from the manual"
-    foreign = [f"{each['root']}: {each['span']} -> {each['to']}" for each in manual
-               if each["kind"] != "link" and each["to"].split("-")[0] not in ("TERM", "EX", "UC")]
-    assert foreign == [], foreign
+def test_ac409_no_file_of_the_manual_holds_an_id_of_a_registry_that_does_not_ship():
+    """Code included. The scan is proven first on an id in a code span."""
+    def held(text: str) -> list[str]:
+        return [match.group(0) for match in UNSHIPPED.finditer(text)]
+
+    assert held(f"See `{'ADR'}-12` and EX-3.") == ["ADR-1"]
+    files = sorted(path for path in (SRC / "tessr/manual").rglob("*") if path.is_file())
+    assert files and [f"{path.name}: {found}" for path in files for found in held(path.read_text("utf-8"))] == []
 
 
 @pytest.mark.parametrize("name", ["mcp", "lsp"])

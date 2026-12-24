@@ -1345,7 +1345,8 @@ asked about so. A line that no other is alike to is not asked about there.
 yourself:
 
 - You insert an item, run `tessr fix`, then take the item back before you commit. Take back the citing file too.
-- You take a row out of a list, and another row gets the Address it had. `tessr fix` then moves that row.
+- You take a row out of a list, and another row gets the Address it had. `tessr fix` then moves that row. It does so too
+  when it repaired the first row, that item moved again, and you add a row with the first Address.
 - You take a row out, repair no other, and add a row with the last Address that the repair would write. The rows left
   read as repaired.
 - You answer one of two rows that read the same. `tessr fix` can then move the other.
