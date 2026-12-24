@@ -191,6 +191,8 @@ These are the keys every configuration holds, and the ones each Registry needs:
 | `scopes.<scope>.url` | Optional table per Scope, `url` required: the git URL of another repository this one may cite, as `<scope>::<Address>` (UG-8.5). A repository cites only the scopes these tables declare. The URL is an `https://` or `ssh://` URL, git's short form `[<user>@]<host>:<path>`, an absolute local path (on Windows also `<drive>:\…`, `<drive>:/…` or `\\<server>\…`), or `file://` followed by an absolute path; a host does not begin with `-`. Any other value is refused `E-CONFIG-SCHEMA` at the key, `http://`, `git://`, `<transport>::…` and relative paths among them: a check fetches the URL without your typing it, plain http and the git protocol let the network rewrite what it fetches, and a relative path would be read from the Scope's store, not from your clone. |
 | `registries.<key>.lifetime` | Optional: `"durable"` or `"temporary"`, default `"durable"` (UG-13). |
 | `registries.<key>.max_age` | Optional integer, 1 to 3,650 (days), temporary registries only: the age past which `tessr status` gives a notice (UG-13.4). |
+| `registries.<key>.cite_policy` | Optional: `"relaxed"` or `"strict"`, default `"relaxed"`: how a number written with leading zeros is read (UGD-8.2). |
+| `registries.<key>.reused` | Optional table: the numbers history gave to two documents. Each key is a number, each value the full 40-digit id of the commit that deleted its earlier document. `tessr setup declare --reused` writes it (UG-18). |
 | `registries.<key>.document` | Optional table: a declared Document form. Without it, the Registry uses the Default form (UGD-8.1). When present, it holds `kind = "markdown"`, at least one `labels` entry, and optionally `unlabelled`, which is `"none"` (the default) or `"default"`. It is refused on a Registry of table rows. |
 | `registries.<key>.document.labels[]` | Required: `on` (`"heading"`, `"item"` or `"paragraph"`; a paragraph rule is of shape `code` and syntax `"{label}. "` at the start, and never `required`, S22), `shape` (`"number"`, `"section"`, `"code"`, `"token"`) and `syntax` (the format `tessera-label-syntax`, section 9). Optional: `at` (`"start"` or `"end"`), `scope` (`"entry"` or `"parent"`) and `required` (boolean, headings only; marked on one heading rule, it is marked on every heading rule of the form, S22). |
 | `registries.<key>.rows` | Required for a File registry, refused otherwise: `on = "heading"` with `level` (1 to 6) and `syntax` (default `"{id} — {title}"`), or `on = "table"` with `column`, `key` (`"id"` or `"text"`) and, with `key = "id"`, `title_column`. |
@@ -231,6 +233,7 @@ MCP door (UG-6.4) and the commit hook's policy.
 | `global.key` | Optional, default `"global"`; `^[a-z][a-z0-9-]{0,31}$`: the key of its Ledger, `refs/tessera/alloc/<key>`, which no Registry may hold (S14). |
 | `global.prefix` | Optional, default `"GLOBAL"`; `^[A-Z][A-Z0-9]{0,7}$`, unique with the registries' prefixes (S1). It changes as a Registry's prefix does (UG-16.4). |
 | `global.title` | Optional, default `"Names"`; a display string (section 7), never a name. |
+| `global.cite_policy` | Optional, as `registries.<key>.cite_policy` (section 4), for the Global registry's own prefix. |
 | `global.files` | Required in the table: 1 to 64 unique storage paths, the Global registry's declaring files, each a `.md` file outside every Registry's storage path, distinct under case folding and NFC (S14). Its order is meaningful: `tessr mint` writes into the first file unless `--in` names another (UG-12.2). |
 | `global.rows` | Required: `on = "table"` and `column`, the header of the primary name's column, both required; `aliases`, optional, the header of the aliases' column, not `column` (S14). |
 | `policy.adopt_on_commit` | Optional boolean, default `false`: the commit hook adopts staged unregistered files (UG-7.5). |
@@ -341,7 +344,7 @@ One rule holds beyond the published schema, refused with `E-CONFIG-SCHEMA`: a sh
 `label` or both. The error is located at the section. The published schema admits `required` and every shape and
 syntax on each label rule: what a rule carries under its `on` is S22 (section 8).
 
-The published schema uses eight formats of Tessera's own:
+The published schema uses eleven formats of Tessera's own:
 
 | Format | Rule |
 |---|---|
@@ -352,6 +355,9 @@ The published schema uses eight formats of Tessera's own:
 | `tessera-label-syntax` | literals around exactly one `{label}` field, at most one number field (`{n}` or `{n:0W}`, W one digit 1-9) and at most one prefix field (`{PREFIX}`), `{id}` counting as one of each, and a literal between every two fields; `{{` and `}}` literal braces; no other brace |
 | `tessera-exclude-pattern` | a git wildmatch pattern: not empty, no leading `/`, no line break, balanced brackets, no trailing backslash |
 | `tessera-citation-pattern` | the same rules, relative to the repository root |
+| `tessera-include-path` | the path of one file relative to the storage path, matched byte for byte; never a pattern or a folder |
+| `tessera-debt-path` | the same rule, relative to the repository root: the rule of `citations.debt` (section 4) |
+| `tessera-git-url` | the rule of `scopes.<scope>.url` (section 4) |
 | `tessera-row-syntax` | literals around exactly one `{id}` and at most one `{title}` after it; `{{` and `}}` literal braces; no other brace |
 
 ## 10. What `tessr setup converge` creates
@@ -519,10 +525,12 @@ names. In two cases it refuses with `E-CONFIG-SOURCE`, located at `refs/remotes/
 A convergence with nothing to write, or in Local mode, asks nothing, so a mint in a converged clone makes no extra
 request.
 
-When your remote's Default branch is renamed, say from `master` to `main`, each clone keeps working until it fetches
-with `--prune`. Its record of the remote's HEAD then names `master`, which it no longer holds. Every command then
-refuses `E-CONFIG-SOURCE` at `refs/remotes/origin/HEAD`, until you run `git remote set-head origin --auto` in that
-clone. That command is the whole change, and it needs no commit.
+When your remote's Default branch is renamed, say from `master` to `main`, each clone still records `master`. There,
+`tessr mint`, `tessr sync` and `tessr setup converge` refuse `E-ALLOC-REMOTE`. After a fetch with `--prune`, the clone
+no longer holds `master`. `tessr check`, `tessr status` with no Registry and every command that writes a Ledger then
+refuse `E-CONFIG-SOURCE` at `refs/remotes/origin/HEAD`. `tessr brief` and `tessr resolve` still
+answer, from the tree you have checked out. Run `git fetch origin && git remote set-head origin --auto` in that clone:
+it is the whole change, and it needs no commit.
 
 ## 13. What your clone keeps to itself
 
