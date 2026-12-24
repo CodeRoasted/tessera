@@ -933,8 +933,7 @@ def absent_evidence(git: Git, index: DerivedIndex, state: DesiredState, registry
     """ADR-2.2's evidence for `registry`, which has no Ledger: the greatest number a first-parent commit of the Default
     branch after D (`declared_at`) adds to the Registry's storage, that D's tree does not state, above the prefix's
     `floor` and the counter the clear's witness records (`cleared`, as read where the start in force reads it), with
-    the oldest such commit; None when there is none. A replace ref hides nothing of that history (ADR-5.2)."""
-    git = git.history()
+    the oldest such commit; None when there is none."""
     declared = declared_at(git, state, registry.key)
     if declared is None:
         return None
