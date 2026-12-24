@@ -1696,7 +1696,9 @@ def test_the_apps_one_comment_says_what_the_apps_validation_granted_read_from_it
 
 
 @pytest.mark.reads_repository
-def test_what_a_run_says_of_a_head_is_read_back_whole_and_a_plan_too_long_for_a_step_is_cut_with_its_count():
+def test_what_a_run_says_of_a_head_is_read_back_whole_and_a_plan_too_long_for_a_step_is_cut_with_its_count(
+        monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
     module, head = validator_module(), "a" * 40
     plan = {"head": head, "state": "drafts", "lines": ["ZZ-draft-0a-1 \u2192 ZZ-4"], "endings": ["retire ZZ-3"], "text": "",
             "below": ["ZZ-draft-0b-1 \u2192 ZZ-5"]}
