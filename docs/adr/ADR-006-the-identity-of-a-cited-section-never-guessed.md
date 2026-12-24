@@ -23,9 +23,10 @@ stopped for editing a section nobody cites.
   - **What it guarantees.**
     - `tessr fix`, run again, changes no file.
     - Where `tessr fix` repairs one Citation of a line, the others keep their own verdict.
-    - Where a line of `HEAD` reads neither as it did nor as its repair, or where a list reads as both, `check` asks, and
-      `tessr fix` leaves it. A state that reads as one of the two is taken for it, and other edits can lead there: the
-      silent cases below.
+    - Where a line of `HEAD` reads neither as it did nor as its repair, or where a list reads as neither or both,
+      `check` asks, and `tessr fix` leaves it.
+    - An author who makes one change, runs `tessr fix`, answers what is asked and commits before the next change never
+      ends on a wrong item unasked. Two changes in one commit can read as another one: the silent cases below.
   - **Which line it is.** Two lines are alike when they are equal once each Address of a section is taken out. A line of
     the tree is `HEAD`'s when the two are alike, in one file. Each section that `HEAD`'s line cites is followed from
     `HEAD` to the tree.
@@ -43,14 +44,12 @@ stopped for editing a section nobody cites.
     section has moved:
     - each is there as it was, and no other row has the same bytes: they are `HEAD`'s rows, and `tessr fix` repairs
       them;
-    - each is there as `tessr fix` writes it: they are repaired;
-    - no row reads as one of them did, and each row left reads as `tessr fix` writes one: some rows were taken out, and
-      the others are repaired;
-    - otherwise nothing tells, and the rows are asked about together: where both hold, those that read as one of
-      them did, and else every row left that cites the same Entry.
+    - each is there as `tessr fix` writes it, one row for each: they are repaired;
+    - otherwise, or where both hold, nothing tells, and every row that cites the same Entry is asked about.
 
-    The rows beyond these were added, and mean what their Address holds now. A repair that would leave a list to ask
-    about is not written: its rows are asked about at once.
+    A row whose section has not moved is there as it was, and is not asked about; a second copy of it counts as one more
+    row. The rows beyond `HEAD`'s, where nothing is asked, were added, and mean what their Address holds now. A repair
+    that would leave a list to ask about is not written: its rows are asked about at once.
   - **An example.** `DEC-1` lists Alpha and Beta, and `HEAD` holds the rows 1.1 and 1.2. New is inserted above Alpha.
 
     | The rows now | How they are read | `tessr fix` |
@@ -59,8 +58,8 @@ stopped for editing a section nobody cites.
     | 1.2, 1.3 | repaired | nothing to do |
     | 1.2, 1.3, 1.4 | repaired, one added | nothing to do |
     | 1.1, 1.2, 1.4 | as they were, one added | writes 1.2, 1.3, 1.4 |
-    | 1.1, 1.2, 1.3 | both: repaired with a row for New, or as they were with one more row | asks about 1.1 and 1.2 |
-    | 1.2 | neither: one row was taken out, and nothing tells which | asks |
+    | 1.1, 1.2, 1.3 | both: repaired with a row for New, or as they were with one more row | asks about the three |
+    | 1.2, or 1.3 | neither: one row was taken out, and nothing tells which | asks |
 
   - **The question** is `E-CITE-STALE`, exit 1, in the same words for the same state. On a pending change, for a line
     with no other alike, then for a row:
@@ -68,21 +67,22 @@ stopped for editing a section nobody cites.
     ```
     tessr: error[E-CITE-STALE]: notes.md:1:5: DEC-1.2 is "Two." now, and in HEAD this line cites "Alpha.", which is at DEC-1.3 now: nothing tells which one it means; expected DEC-1.3, found DEC-1.2.
       next: if you meant "Alpha.": write DEC-1.3; if you meant "Two.": add to this line a word that no such line holds
-    tessr: error[E-CITE-STALE]: list.md:3:3: DEC-1.1 is "New." now, and in HEAD the lines alike cite other sections: nothing tells whether these 2 lines were repaired; expected a line that tells, found DEC-1.1.
-      next: on each of these 2 lines, write the address you mean and a word that no such line holds
+    tessr: error[E-CITE-STALE]: list.md:3:3: DEC-1.1 is "New." now, and nothing tells whether these 3 lines were repaired since HEAD; expected a line that tells, found DEC-1.1.
+      next: on each of these 3 lines, write the address you mean and a word that no such line holds
     ```
 
     On a commit, for a row. The message names the commit, and the answer is a new commit, by anyone who can land one:
 
     ```
-    tessr: error[E-CITE-STALE]: list.md:3:3: DEC-1.1 is "New." since commit 5f1c2d3a4b5e (Claudia), and before it the lines alike cite other sections: nothing tells whether that commit repaired these 2 lines; expected a line that tells, found DEC-1.1.
-      next: on each of these 2 lines, write the address you mean and a word that no such line holds, in a new commit
+    tessr: error[E-CITE-STALE]: list.md:3:3: DEC-1.1 is "New." now, and nothing tells whether commit 5f1c2d3a4b5e (Claudia) repaired these 3 lines; expected a line that tells, found DEC-1.1.
+      next: on each of these 3 lines, write the address you mean and a word that no such line holds, in a new commit
     ```
 
     - **The answer is in the file.** A line with a word that no such line holds is alike to none, so it is the author's
       own, here and in every clone.
-    - **Rows are answered in one edit,** and the `next:` gives their number. The rows left by an answer in part are read
-      again by the same rule.
+    - **Rows are answered in one edit,** and nothing is asked after it. The `next:` gives their number. For one row it
+      says `on this line, write the address you mean and a word that no such line holds`, and the message `whether this
+      line was repaired`.
   - **Once committed, the history tells.** A commit is read against its parent by blame. Where blame refuses a line that
     is alike to another of its file, those lines are read from commit to commit by the rule for lines alike. A line with
     no other alike is never asked about there: the commit is its author's word (RUL-27).
@@ -96,21 +96,25 @@ stopped for editing a section nobody cites.
   - **A tip that git tells wins over this question.** Where a rule of this record is told the tip that a work had before
     it was rewritten, that rule decides for each line that the tip proves. The line is then neither read against `HEAD`
     or a parent nor asked about here.
-  - **What stays silent.** Each case gives the bytes of another one, or is known to no file:
-    - An item is inserted, `tessr fix` is run, and the item is taken back before a commit. The line then cites another
-      section, and no section has moved: it is the state of an author who chose another section, and a question there
-      would meet every such edit.
-    - A row is taken out, or repaired before its item moves again, and another row, added or repaired, takes the bytes it
-      had in `HEAD`. The list reads as in `HEAD`, and `tessr fix` moves that other row. So it is when `tessr fix` is run,
-      one more item is inserted on top, and a row is added for it.
-    - A row is taken out, and a row is added with the last Address that the repair would write. From the rows 1.1, 1.2,
-      1.3 with New inserted above, the row of Alpha out and the row 1.4 added for Gamma give 1.2, 1.3, 1.4. These are
-      the bytes of an ordinary repair, so the two rows that nobody repaired pass.
-    - Of two rows asked about that read the same, one alone is answered. The other can read as `HEAD`'s, and `tessr fix`
-      moves it.
-    - A line is written or reworded, and an item moves before the commit. `HEAD` holds no such line.
-    - A line with no other alike is committed past the hook while it is asked about.
-    - Git merges two rows into one, where one side repairs 1.2 to 1.3 and the other adds a row 1.3 below it.
+  - **What stays silent: two changes in one commit that read as another one.** `check` sees `HEAD` and the tree, and
+    nothing between. These histories can end wrong with nothing asked:
+    - **A line is written or reworded, and an item moves after it.** It cannot be asked about. An item inserted with its
+      own Citation leaves the same files, and a line that `HEAD` does not hold has nothing in it that could answer. A
+      row so written can also stand where the repair would write: from the row 1.1, after two insertions, 1.2 and 1.3
+      read as one row added and one repaired.
+    - **An item is taken out, taken back or exchanged, before or after a repair.** Taken back after `tessr fix`, no
+      section has moved: it is the state of an author who chose another section, and a question there would meet every
+      such edit. With two items exchanged and a third row repaired by hand, the first two read as each other's repair.
+    - **A row is taken out, and another one is added.** From 1.1, 1.2, 1.3 with New inserted above, the row of Alpha out
+      and 1.4 added for Gamma give 1.2, 1.3, 1.4, the bytes of an ordinary repair.
+    - **Another row takes the Address that a row had in `HEAD`.** The list then reads as in `HEAD`, and `tessr fix`
+      moves that other row. So it is when `tessr fix` is run, one more item is inserted on top, and a row is added for
+      it.
+    - **A question about rows is answered in part.** The rows left are read again, and can read as repaired, or as they
+      were.
+
+    Two more are no change of an author's. A line with no other alike can be committed past the hook while it is asked
+    about. Git merges two rows into one, where one side repairs 1.2 to 1.3 and the other adds a row 1.3 below it.
   - **What it costs.** A tree equal to its commit, with nothing refused, pays nothing. The history of a file is read
     only where blame refuses one of its lines alike.
   - **Not chosen.**
@@ -119,6 +123,9 @@ stopped for editing a section nobody cites.
     - **The reading that explains the most rows.** It can be the only one and wrong, in silence, and an answer to one
       row could then move another.
     - **A question at each line whose Address alone changed.** An author who corrects a Citation would always be asked.
+    - **Rows taken out, the others repaired, with nothing asked.** After two insertions, the first of two rows answered
+      alone left the second at the Address of the first, green and wrong. The author who takes a row out beside an
+      insertion is asked: he commits one, then the other.
     - **The order of the rows, where a list reads as both.** An author who sorts a repaired list and adds a row would
       have his rows moved.
   - **What breaks if this is wrong.** An author who does what `next:` says, twice, sends a sentence or a list to the
