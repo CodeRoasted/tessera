@@ -141,3 +141,84 @@ def test_the_way_back_of_a_clear_writes_a_stranger_s_ref_escaped(world):
     assert "if main declares dec again: " in shown, shown
     assert f"if main declares {WRITTEN['U+0085']} again: " in shown, repr(shown)
     assert all(char.isprintable() or char == "\n" for char in shown), repr(shown)
+
+
+def reset_plan(world: World) -> tuple[Path, Path, tuple[str, ...], str]:
+    remote, clone = granted(world)
+    return clone, remote, ("ledger", "reset", "dec", "--plan"), "refs/heads/main"
+
+
+def lost_reset_plan(world: World) -> tuple[Path, Path, tuple[str, ...], str]:
+    """The Ledger of `dec` is gone from the remote, and the clone that was given DEC-1 puts it back."""
+    remote, clone = granted(world)
+    world.git(remote, "update-ref", "-d", LEDGERS + "dec")
+    return clone, remote, ("ledger", "reset", "dec", "--floor", "5", "--plan"), "refs/heads/main"
+
+
+def granted(world: World) -> tuple[Path, Path]:
+    remote = world.seeded_remote()
+    clone = world.clone(remote, "clone")
+    ok(world.tessr(clone, "setup", "converge"), "converge")
+    ok(world.tessr(clone, "mint", "dec", "One"), "mint")
+    return remote, clone
+
+
+def unstarted(world: World) -> tuple[Path, Path, Path]:
+    """`origin`, which holds no Ledger, a clone of it, and `upstream`, another remote of that clone, a copy of `origin`."""
+    origin = world.seeded_remote(started=False)
+    upstream = world.root / "upstream.git"
+    world.git(world.root, "clone", "-q", "--bare", str(origin), str(upstream))
+    clone = world.clone(origin, "clone")
+    world.git(clone, "remote", "add", "upstream", str(upstream))
+    return origin, clone, upstream
+
+
+def mint_beside(world: World) -> tuple[Path, Path, tuple[str, ...], str]:
+    """`upstream` holds the Ledger of `dec`, and the refusal of a mint in `origin` names it."""
+    _, clone, upstream = unstarted(world)
+    world.git(upstream, "update-ref", LEDGERS + "dec", "refs/heads/main")
+    return clone, upstream, ("mint", "dec", "One"), LEDGERS + "dec"
+
+
+def mint_plan(world: World) -> tuple[Path, Path, tuple[str, ...], str]:
+    origin, clone, _ = unstarted(world)
+    return clone, origin, ("mint", "dec", "One", "--plan"), LEDGERS + "dec"
+
+
+def adopt_plan(world: World) -> tuple[Path, Path, tuple[str, ...], str]:
+    origin, clone, _ = unstarted(world)
+    (clone / "docs/dec").mkdir(parents=True)
+    write_lf(clone / "docs/dec/loose.md", "# Loose\n")
+    return clone, origin, ("adopt", "docs/dec/loose.md", "--plan"), LEDGERS + "dec"
+
+
+UPSTREAM = "next: git remote rename origin fork && git remote rename upstream origin && tessr system fetch"
+ASKING = {reset_plan: (0, ""), lost_reset_plan: (0, ""), mint_beside: (1, UPSTREAM),
+          mint_plan: (1, "error[E-ALLOC-ABSENT]"), adopt_plan: (1, "error[E-ALLOC-ABSENT]")}
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="this system's files have no name that is not UTF-8")
+@pytest.mark.parametrize("asking", ASKING, ids=lambda asking: asking.__name__)
+def test_a_ref_that_ends_as_the_one_asked_for_changes_no_answer(world, asking):
+    # refs: ADR-29.2.4
+    """Each command asks a remote for one ref by its name, and `git ls-remote` lists each ref that ends with it."""
+    clone, remote, argv, asked = asking(world)
+    code, said = ASKING[asking]
+    before = world.tessr(clone, *argv)
+    assert before.code == code and said in before.out + before.err, before.out + before.err
+    stranger = f"refs/a\udcff/{asked}"
+    world.git(remote, "update-ref", stranger, "refs/heads/main")
+    after = world.tessr(clone, *argv)
+    assert (after.code, after.out, after.err) == (before.code, before.out, before.err)
+    assert world.git(remote, "rev-parse", "--verify", stranger) == world.git(remote, "rev-parse", "refs/heads/main")
+
+
+def test_a_remote_whose_ref_only_ends_as_the_ledger_s_is_not_named_as_its_holder(world):
+    # refs: AC-460, ADR-2.2, ADR-29.2.4
+    _, clone, upstream = unstarted(world)
+    world.git(upstream, "update-ref", f"refs/a/{LEDGERS}dec", "refs/heads/main")
+    refused = world.tessr(clone, "mint", "dec", "One")
+    assert refused.code == 1 and "error[E-ALLOC-ABSENT]" in refused.err, refused.out + refused.err
+    assert "upstream" not in refused.err, refused.err
+    world.git(upstream, "update-ref", f"{LEDGERS}dec", "refs/heads/main")
+    assert UPSTREAM in world.tessr(clone, "mint", "dec", "One").err, "the control: a remote that holds the Ledger is named"
