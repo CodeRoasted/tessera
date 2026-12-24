@@ -16,7 +16,7 @@ with, including on the commits that change the configuration itself.
   - **C3 unregistered**: every candidate no row resolves to, refused in `staged` and in a commit,
     allowed in the working tree (drafting);
   - **C4 citations**: every Citation of the scope, exactly one verdict each, and every unresolved git conflict of a
-    markdown file of the scope, read outside code (`E-CHECK-CONFLICT`, in every tree, ADR-26.2.18);
+    markdown file of the scope, but one shown whole in a code block (`E-CHECK-CONFLICT`, in every tree, ADR-26.2.18);
   - **C5 links** (RUL-113): every relative markdown link and its `#anchor`,
     below;
   - **C6 shapes** (RUL-115): every Entry of a
@@ -27,12 +27,13 @@ with, including on the commits that change the configuration itself.
   (built on 2026-11-16). For one tree content, configuration and Ledger view, `--tree worktree` and `--tree staged`
   compute the same findings: the working tree differs only by the drafting allowances (C3, C6, `E-CITE-FROM`,
   `E-CITE-PROVISIONAL` and `E-CITE-NAME-RETIRED`) and by the untracked candidates it judges (ADR-26.2.17). It
-  never drops an allowed finding in silence: it prints each one on standard error as `tessr: notice[drafting]:
-  <the finding's message>`, its `next:` below it, and its verdict ends with ` (<d> drafting findings a commit
-  refuses)`, so `✓ 0 findings` alone means a commit of those bytes passes. `--json` lists them under `drafting`,
-  each as its finding. **What breaks if this is wrong:** a new ruling citing a task read `✓ 0 findings` in the
-  working tree, then the commit hook refused it with `E-CITE-FROM` twice and `E-SHAPE-FIELD` once on identical bytes:
-  an agent that checks before staging learns of its defects only from the hook.
+  never drops an allowed finding in silence: it prints each one on standard error as `tessr: notice[unfinished]:
+  <the finding's message>`, its `next:` below it. With no other finding, its verdict is `<d> unfinished findings in
+  <m> files, which a commit refuses`, with no tick and exit 1 (ADR-26.2.13), so `✓ 0 findings` means a commit of
+  those bytes passes. `--json` lists them under `unfinished`, each as its finding. **What breaks if this is wrong:** a
+  new ruling citing a task read `✓ 0 findings` in the working tree, then the commit hook refused it with `E-CITE-FROM`
+  twice and `E-SHAPE-FIELD` once on identical bytes: an agent that checks before staging learns of its defects only from
+  the hook.
 - **One verdict per Citation**, the first that applies: provisional (refused in `staged` and in a
   commit); never allocated, `E-CITE-UNKNOWN`; retired, resolves; released, `E-CITE-RELEASED`;
   pending, `E-CITE-PENDING` (RUL-46: a reader of this tree cannot follow it); unbound, no Citation
@@ -41,7 +42,7 @@ with, including on the commits that change the configuration itself.
   into a document holding form errors, no Citation verdict; segments that resolved where the line
   was introduced, the identity judge's verdict; otherwise `E-CITE-SECTION`.
   - **A rewrite survives the verdict it is not** (built on 2026-11-17). A Citation whose shown verdict is
-    `E-CITE-FROM`, refused or a drafting notice, may also have the identity judge's one certain rewrite
+    `E-CITE-FROM`, refused or an unfinished notice, may also have the identity judge's one certain rewrite
     (`E-CITE-STALE`): `tessr fix` applies that rewrite, while `E-CITE-FROM` stays the Citation's one verdict. The
     rewrite changes only the Address, never where the Citation stands, so it cannot settle or worsen the policy
     finding; withheld, a citation outside its policy would rot unseen until the policy question was settled. The
@@ -58,7 +59,7 @@ with, including on the commits that change the configuration itself.
     read as if no other directive named that line, and a `tessr:ignore-next-line` on the last line of its file. A
     token in a code span, an Entry's own id, a token of an undeclared prefix and a token of a scope that is not
     judged (ADR-33.2.3) are nothing it takes out, and neither is a token written in a directive's own reason, of
-    either form (ADR-7.2; *amended* on 2026-12-09, decided, not built). It is located at the directive,
+    either form (ADR-7.2). It is located at the directive,
     `<file>:<line>:<column>`, and its `next:` is `remove the directive and its reason`.
   - **`E-IGNORE-REASON`**, exit 1, by C4: a directive whose reason is empty (ADR-7.2), and that is not unused: an
     unused one has the one verdict `E-IGNORE-UNUSED`, since a reason would not keep it. It is located at the
@@ -81,13 +82,13 @@ with, including on the commits that change the configuration itself.
     together: its graph thins while every run prints `✓`. With the unused one passing, see ADR-7.2.
 - **Exit 0, 1 or 2, never a warning.** 2 means cannot judge: git missing, a shallow repository
   (`E-CHECK-SHALLOW` before judging, for every tree, RUL-62), a grafts boundary under a cited line,
-  or an absent Ledger (`E-CHECK-LEDGER`). `check` reads the ledgers as last fetched and never
-  fetches. Output is sorted and byte-identical on two machines and after deleting the Derived index, and it
-  ends with its **stamp**, one line, `stamp: <tree> · <configuration> · ledgers <digest>`: the coordinate, the
-  configuration that judged and the digest of the Ledger heads read (ADR-26.2.20). Under `--verbose` the stamp is a
-  block, one fact per line: the coordinate, the configuration that judged (the line every verb prints, below), then
-  `ledgers:` and each Ledger head read, one line per Registry in key order. `--json` carries the same facts as
-  fields, in a shape the text layout never changes.
+  or an absent Ledger (`E-CHECK-LEDGER`). `check` reads the ledgers as last fetched, and
+  fetches them only where ADR-26.2.8 says. Output is sorted and byte-identical on two machines and after deleting the
+  Derived index, and it ends with its **stamp**, one line, `stamp: <tree> · <configuration> · ledgers <digest>`: the
+  coordinate, the configuration that judged and the digest of the Ledger heads read (ADR-26.2.20). Under `--verbose` the
+  stamp is a block, one fact per line: the coordinate, the configuration that judged (the line every verb prints,
+  below), then `ledgers:` and each Ledger head read, one line per Registry in key order. `--json` carries the same facts
+  as fields, in a shape the text layout never changes.
 - **Which configuration: structure from the Judged tree, leniency from the default branch.** C1 judges the
   Judged tree's own `.tessera/`. C2–C4 judge with the **Desired state**, the default branch's configuration, as
   `resolve` and the allocator do, except for **structure**, what a Registry is, where it lives and what its
@@ -174,31 +175,81 @@ with, including on the commits that change the configuration itself.
   - *Amended* on 2026-12-09 (RUL-208): **a fetch is no side effect on what others
     read.** It writes this clone's view alone, so it reads the Coordinate before it fetches and, while a bump is still
     in flight after it, the configuration the bump is judged with (the schema bump, below).
-- **The schema bump** (RUL-77): when this tool cannot read the Desired state (another schema, only
-  while a bump is in flight), C2–C4 judge a `staged`, `worktree` or `<rev>` tree with that tree's
+- **The schema bump** (RUL-77): when the Desired state is of an older schema than this tool's, which happens only
+  while a bump is in flight, C2–C4 judge a `staged`, `worktree` or `<rev>` tree with that tree's
   own configuration, and the stamp says so. A bump that also changes the Registry set,
-  `citations.exclude` or a Document form is refused `E-CHECK-BUMP`: a bump lands alone. So is one that
+  `citations.exclude` or a Document form is refused `E-CHECK-BUMP`: those keys land apart. So is one that
   differs from the Desired state in `citations.history`, `check_links`, `links.untracked` or an Entry shape,
   `cited_from` included (RUL-115), unless the difference only tightens: a commit judged by its own configuration
   never loosens it. A row-form
   change is not refused (RUL-78). The comparison reads the Desired state's `registries.toml` as plain TOML, since
-  this tool cannot load it. A `storage` table is not compared: a storage a bump changes is judged as a relocation's
+  this tool cannot load it. A bump that changes the horizon is refused `E-CHECK-START` (ADR-6.2), and one that changes a
+  Registry's storage path, kind, template or `candidates` `E-CHECK-RELOCATE`, each `next:` landing the bump first, but
+  for a start removed or moved back, which keeps ADR-6.2's refusal and its `next:`, `tessr fix`. The rest of a
+  `storage` table is not compared: a storage a bump changes is judged as a relocation's
   is, by the tree's own configuration, where an Entry that no longer binds is refused.
+  - **A bump from a released schema may carry documents** (AC-614; decided, not built). ADR-6.2 defines a
+    released schema and reads its history, so a document changed beside the bump is judged as in any commit: a section
+    it rewrites is `E-CITE-IDENTITY`, a file with no number `E-ENTRY-UNREGISTERED`. The bump itself is one line,
+    `schema`. The documents may ride for one reason: a rule the new schema tightens can refuse an Entry the old one
+    passed, and the new build can commit its repair neither before the bump, where it judges no tree, nor after a bump
+    it refuses. The keys listed above still land apart, since a configuration never loosens its own judging. Tessera's
+    own bump carries no document (RUL-213).
+  - **The number only rises** (AC-615; decided, not built). A build that meets a schema newer than its own,
+    in the Judged tree or on the Default branch, is the one out of date: its `next:` asks for a newer `tessr` and leaves
+    the file as it is. On a newer Default branch no bump is in flight and nothing is to repair, so every command that
+    reads the Desired state refuses, after any fetch it makes, whatever schema the tree states. A tree older than the
+    build gets that one finding too, never `set schema` beside it: the bump comes after the upgrade, to the number the
+    Default branch holds. **What breaks without it:** a colleague's older build says `set schema = <old>`, then passes
+    the commit that does so wherever an identity baseline is declared, and every up-to-date clone is refused until the
+    number is raised again.
   - *Amended* on 2026-12-09 (RUL-208): **what the other verbs read while a bump is
     in flight.**
     - **The fetch.** `tessr system fetch`, the lazy fetch and the fetch `tessr sync` starts locate the remote and
       the Default branch from the working tree's pointers, read as plain TOML, and fetch the Default branch, the
       ledgers, the reset refs and the floors, and check each Ledger head against its High-water mark, before any
       configuration is validated.
-    - **After the fetch.** When the Desired state is still of another schema, the working tree's own configuration
+    - **After the fetch.** When the Desired state is still of an older schema, the working tree's own configuration
       stands for it, if this tool validates it. The fetch reads its foreign scopes and its configuration line from
       it, the line in this item's form with `worktree` as the tree. When this tool validates neither configuration,
       what the fetch brought stays fetched, no Scope is fetched and no store is deleted, and the verb exits 1 with
       `E-CONFIG-SCHEMA`.
     - **Every writer waits for the landing.** A verb that writes or plans a write of a Ledger or a tracked file from
       the Desired state is refused `E-CONFIG-SCHEMA` at its `schema` key, after any fetch it starts.
-    - **The refusal names the bump, never a repair.** It names both schemas and two routes: the bump landed alone,
-      or the verb run with a tool of the Default branch's schema until the bump lands.
+    - **The refusal names the bump, never a repair.** It names both schemas and one route: `the default branch is at
+      schema <n> and this tool reads schema <m>: land the schema bump alone, judged by its own configuration: tessr
+      check --tree staged`. It offers no tool of the older schema: on the bump's branch, that tool refuses the tree and
+      asks for the old number back.
+    - **A verb that waits never answers as if there were nothing to do** (AC-614; decided, not built). A
+      verb that needs `policy.draft`, or any other key of a Desired state this tool does not judge with, is refused
+      like the rest, the staged adoption of the commit hook aside, which writes nothing and says nothing (RUL-208):
+      read as its default, the key turns a waiting draft into `holds no line "drafting"`, exit 0. A command that reads
+      the Default branch's file alone, as `tessr init` and `tessr setup validate` do, says to land the bump, never to
+      set the number that the working tree already holds.
+    - **No line offers a route the bump has closed.** Until the bump lands, three kinds of route are refused: a change
+      to a key that lands apart, a verb that waits, and an item of the ignore list landed alone. The `next:` of a
+      finding or a notice is written for that state, whichever door prints it.
+      - **An alternative that changes such a key leaves the line** when another repairs the same finding
+        (AC-614 for a cap, AC-611 for the rest; decided, not built). An Entry over its cap is to
+        be shortened, never its cap raised. It is the one action ADR-26.2.24.7 keeps in any state. **What breaks
+        without it:** the schema tightens a cap, `check` offers to raise it, `E-CHECK-BUMP` refuses that and asks for
+        the bump alone, and the bump alone is refused for the cap: a loop.
+      - **Any other closed route says when it opens** (AC-611; decided, not built): `once the schema bump
+        has landed: tessr sync --plan`. This one is a detour and no loop. A finding already on the Default branch does
+        not stop the commit hook from passing the bump, and a new one leaves with its document, for a commit after the
+        landing. The full check of CI still refuses it: there, the bump's commit takes the document out, and a commit
+        after the landing puts it back and adopts it.
+      - **A document that a Registry's first Ledger would not adopt leaves the tree first** (AC-614;
+        decided, not built). Where the Registry landed and never converged, that document stops every check at
+        `E-CHECK-LEDGER`, the commit hook's of the bump included, and `tessr setup converge` waits for the bump: a
+        loop. The `next:` takes the document out of the tree, lands the bump, then puts it back and adopts it.
+      - **A number its history gave twice is declared reused in the bump's commit** (AC-614; decided, not
+        built). The other way out, a move of the horizon, waits for the bump. `registries.<key>.reused` may ride
+        because it loosens nothing there: its owner writes it, the read that needs it verifies its commit (ADR-5.2,
+        RUL-199), and before the Registry's first Ledger nothing else reads it. Once a Ledger stands, that reason is
+        gone, and the key's class alone decides.
+      - **The state ends when the bump reaches the Default branch**, by a merge, a squash or a rebase alike: the line
+        is then the one of any tree. A merge commit that has not landed is still judged with the bump waiting.
     - **`[allocator]`, `[project]` and `[scopes]` are compared too**, as plain TOML after the bump's own renames, so
       a bump that `check` accepts declares the Coordinate and the scopes its fetch read.
     - **What breaks if this is wrong.** Every bump's pull request fails at the shipped Action's `tessr system
@@ -218,8 +269,9 @@ with, including on the commits that change the configuration itself.
   that keep every id, the storage rewrite and the exclude rewrite, and the rewrite of every markdown link
   destination whose target it moves, to the target's new path in the link's own form (RUL-125: a destination is an
   exact path; a moving Entry's own links are rewritten too, its move still proven, ADR-5.2; a history file and a file
-  outside the Citation scope, neither judged by C5, are listed, never rewritten, and so is a prose mention of a
-  path), so the commit passes C5 as it passes C2 to C4; an untracked
+  outside the Citation scope, neither judged by C5, are listed, never rewritten, and so is every other mention of an
+  old path that the move leaves in place, never one it rewrites), so the commit passes C5 as it passes C2 to C4; an
+  untracked
   candidate (a draft) stays
   where it is and is listed, never a refusal (built on 2026-10-29). It replaced `tessr relocate`, which it
   contains (`--path` alone); one verb moves a Registry, whatever moves. A locator of the other storage kind binds by
@@ -232,7 +284,7 @@ with, including on the commits that change the configuration itself.
   Ledger alone. **What breaks if this is wrong:** read `unbound`, every Entry of a relocated Registry in a CI
   checkout of depth 1 is red until `sync` runs, and the `next:` sends the user to relink an Entry that is
   already bound, a Ledger write that `sync` would have made without a person.
-  - *Amended* on 2026-12-07 (to sign; not built): **`storage.candidates` is a storage key like the others.** From the
+  - *Amended* on 2026-12-07 (to sign): **`storage.candidates` is a storage key like the others.** From the
     adoption of a public proposals repository on 2026-12-07: once its Registry `ercs`, declared with `check_links =
     false`, held entries, a commit setting `candidates = "named"` was judged as an ordinary change, by the Desired
     state's `"all"`, and passed the commit hook. On the Default branch the file it took out of the Registry,
@@ -306,7 +358,7 @@ with, including on the commits that change the configuration itself.
     name its storage file once. This route is the staged tree's: the restore has nothing to unstage in a commit, so
     for a commit, as CI judges one, the `next:` is `land the change to registries.<key>.storage without <path>
     first, then tessr adopt <path>`. Any other `E-ENTRY-UNREGISTERED` keeps its `next:`.
-    - *Amended* on 2026-12-08 (to sign; not built): **the restore names only what the staged tree brings.** From the
+    - *Amended* on 2026-12-08 (to sign): **the restore names only what the staged tree brings.** From the
       build of the adoption audit's fixes, where a staged change of `exclude` alone gave a candidate the Default branch
       already held `git restore --staged -- <that file>`, a restore with nothing to unstage, read as "this file is part of
       the change". A staged tree places each candidate of the route by what git can do with it. One whose index
@@ -589,7 +641,7 @@ with, including on the commits that change the configuration itself.
   and never change `check`'s findings or exit code. Otherwise the one rewrite that is certain would be written only
   once it no longer could be, on a tree `tessr fix` never judges. Its scope is each finding's own `next:`,
   so it cannot guess a meaning the user did not choose. `tessr fix --plan` prints the same rewrites as a unified
-  diff, which `git apply` applies, and writes nothing; `check` only judges, and writes nothing.
+  diff, which `git apply` applies to files that are UTF-8, and writes nothing; `check` only judges, and writes nothing.
 - **The commit hook**: `tessr setup hooks` writes a fixed three-line `pre-commit` script that runs `tessr system
   pre-commit`, which adopts the staged unregistered candidates if the Desired state's `policy.adopt_on_commit` is
   true (read as absent while a schema bump is in flight, UG-7.5), then runs
@@ -599,7 +651,7 @@ with, including on the commits that change the configuration itself.
 - **Debt in the gate** (RUL-168, RUL-169). ADR-7.2 defines the four outcomes, exclude, history, debt and
   normal, and the debt finding. The gate reads them so:
   - **A debt finding is never an error.** It changes no exit code, in every tree and under `--changed`, and it is no
-    drafting notice, since no commit refuses it: a drafting finding in a debt file whose code debt takes is debt in
+    unfinished notice, since no commit refuses it: an unfinished finding in a debt file whose code debt takes is debt in
     every tree. The ignore list applies first: a finding an applying entry accepts is ignored, not debt.
   - **The lists loosen as `citations.exclude` does.** `citations.history` and `citations.debt` take the place of
     `citations.record` wherever this section names a key that loosens, a list a tightening compares (an entry removed
@@ -740,8 +792,8 @@ with, including on the commits that change the configuration itself.
     difference is the text's alone. The findings a file adds are the multiset difference of their identities
     (ADR-7.2), the Judged tree's less the base's, each counted as often as it occurs; a path the base does not hold
     counts none there, a file moved whole the old path's. Where a file adds at least one, `check` prints on standard
-    error, after the findings and the drafting notices, one line per file in path order. Standard error, because the
-    notice speaks of findings and goes where they go, as `notice[drafting]` does; every notice about no finding goes
+    error, after the findings and the unfinished notices, one line per file in path order. Standard error, because the
+    notice speaks of findings and goes where they go, as `notice[unfinished]` does; every notice about no finding goes
     to standard output (UG-19.4):
 
     ```
@@ -761,22 +813,23 @@ with, including on the commits that change the configuration itself.
     **What breaks if this is wrong:** a notice that compared totals would let a commit trade a paid finding for a
     new one in silence; one that read a stored count would need state beside the list; one that refused would be the
     gate RUL-168 declines for debt.
-- **An absent Ledger is judged as its initialisation** (RUL-99's reading, generalised). A declared Registry whose Ledger ref is absent, in a clone that shows the ledgers were fetched
-  (another declared Registry's Ledger is present, or the allocator runs in Local mode), is judged against
-  its **projection**: the initial Ledger commit convergence would write for it on a working tree equal to
-  the Judged tree, computed by the same function (every candidate the template numbers, or every
-  numbered row, adopted at its stated number with the Judged tree's blob; the counter the greatest of
-  `counter_start − 1`, the prefix's floor and the highest adopted number; the prefix recorded). The
-  projection is used only when it decides everything the Judged tree gives that Ledger: convergence would
-  write it without refusal (no number found twice, none at or below a floor, no prefix another Ledger
-  records, no name the template refuses), every candidate in the Registry's storage is one of its rows,
-  and every Citation of the Registry's prefix, provisional ones aside, names one of its numbers, a number its
-  history removed included (ADR-5.2; built on 2026-11-16), whose Citation is then judged removed. Every
-  verdict it gives on that Registry is then a positive one (an adopted Entry is bound, a Citation of it
-  resolves, its sections are judged as usual), and the Registry's Ledger line names the projection's counter
-  and adopted ids. Otherwise the run exits 2, `E-CHECK-LEDGER`, naming what the projection does not decide. An empty
-  storage with no Citation of the prefix projects the empty Ledger, which is RUL-99's case. `resolve`,
-  `brief` and the language server read the same projection, so a hover never contradicts a diagnostic.
+- **An absent Ledger is judged as its initialisation** (RUL-99's reading, generalised). A declared Registry whose Ledger
+  ref is absent, in a clone that shows the ledgers were fetched (another declared Registry's Ledger is present, or the
+  allocator runs in Local mode), is judged against its **projection**: the initial Ledger commit convergence would write
+  for it on a working tree equal to the Judged tree, computed by the same function (every candidate the template
+  numbers, or every numbered row, adopted at its stated number with the Judged tree's blob; the counter the greatest of
+  `counter_start − 1`, the prefix's floor and the highest adopted number; the prefix recorded). For the Global registry,
+  it binds each declaring row but those that a `draft` line names, which are drafted as beside a Ledger. The projection
+  is used only when it decides everything the Judged tree gives that Ledger: convergence would write it without refusal
+  (no number found twice, none at or below a floor, no prefix another Ledger records, no name the template refuses), every
+  candidate in the Registry's storage is one of its rows or is named by a `draft` line of the tree's Moves file
+  (ADR-34.2.9), and every Citation of the Registry's prefix, provisional ones aside, names one of its numbers, a number
+  its history removed included (ADR-5.2; built on 2026-11-16), whose Citation is then judged removed. Every verdict it
+  gives on that Registry is then a positive one (an adopted Entry is bound, a Citation of it resolves, its sections are
+  judged as usual), and the Registry's Ledger line names the projection's counter and adopted ids. Otherwise the run
+  exits 2, `E-CHECK-LEDGER`, naming what the projection does not decide. An empty storage with no Citation of the prefix
+  projects the empty Ledger, which is RUL-99's case. `resolve`, `brief` and the language server read the same
+  projection, so a hover never contradicts a diagnostic.
   - **A declaration decides the numbers it never granted** (RUL-175). For a Registry
     the Judged tree declares and the Desired state does not, a Citation of its prefix that names no number of the
     projection, provisional ones aside, is decided: `E-CITE-UNKNOWN`, exit 1, a finding the outcome lists classify as
@@ -788,65 +841,41 @@ with, including on the commits that change the configuration itself.
     fetch neither that Ledger nor a floor of the prefix is known. **What breaks without it:** a declaration over
     a folder whose prose cites an id never granted, the case debt exists for (RUL-168), exits 2 before any debt is
     judged, so neither `tessr init` nor `tessr setup declare` can ask about it, nor the hook accept it as debt.
-  - *Amended* on 2026-12-07 (to sign; not built): **a run's own fetch shows the ledgers were fetched.** From the
-    adoption of a public proposals repository on 2026-12-07, whose one Registry was declared and landed before any
-    Ledger existed: `tessr check` fetched the ledgers itself (its stamp `ledgers <12 hex> (fetched by this run)`),
-    found none, and refused `E-CHECK-LEDGER` with `next: tessr system fetch`; the fetch answered `ercs ledger absent`,
-    and the next `check` printed the same refusal and the same `next:`, the commit hook too. In a repository of one
-    Registry before its first convergence, no other Ledger can show a fetch, so the precondition above never held
-    and the `next:` led back to itself.
-    - **The rule.** The precondition also holds for a Ledger that the run's own fetch of the ledgers (the lazy fetch,
-      ADR-26.2.8) found absent on the remote. That fetch brings the floor refs in the same `git fetch`, so the
-      prefix's floor is known too. `--fetched` is the caller's statement and no observation: it does not meet the
-      precondition, and a fresh CI clone that skipped the ledgers' fetch and states `--fetched` keeps exit 2.
-    - **The `next:`.** `E-CHECK-LEDGER`'s `next: tessr system fetch` is printed only where no fetch ran or the fetch
-      failed. After the run's own fetch, an absent Ledger is projected, or, when the projection does not decide
-      everything, refused with the `next:` of the item it does not decide, as above.
-    - **What stays.** The doors that never fetch (the language server, the MCP door) keep the precondition as written
-      above, since they observe no fetch.
-    - *Amended* on 2026-12-08 (to sign; not built): **`resolve` and `brief` judge an absent Ledger as `check` does.**
-      From the build of the rule above, where, in the same repository before its first convergence, `tessr resolve`
-      and `tessr brief` of a number the projection adopts fetched the ledgers, found none, and answered
-      `E-RESOLVE-UNKNOWN` with `(counter 0)` and `next: correct the address`: a counter the Ledger does not have, and
-      a `next:` that sends the owner to rewrite a correct Citation. Both run the lazy fetch (ADR-26.2.8), so the
-      precondition holds for them as for `check`, and they read the projection, as the clause above says. Where the
-      projection does not decide everything, or a Ledger the history shows granted elsewhere is not projected, they
-      give the finding `check` gives for that Ledger, `E-CHECK-LEDGER` (exit 2), its `found` and its `next:`, for the
-      Registry of the Address asked alone. Where no fetch shows the ledgers were fetched (the MCP door, a fetch that
-      failed), they give `E-CHECK-LEDGER` with `next: tessr system fetch && tessr resolve <the Address as typed>`
-      (`brief` for `brief`): the command-line read that follows the fetch makes its own, so the line never leads back
-      to itself, as `tessr system fetch` alone would. `E-RESOLVE-UNKNOWN` stays the answer for a number the Ledger, or
-      its projection, does not hold. `tessr status` reads the same projection for its counter, by the same rule and
-      the same `next:` (ADR-26.2.4). **Why `E-CHECK-LEDGER`, not `E-RESOLVE-UNKNOWN`:** exit 1 and `the id was never
-      allocated` are a verdict on the number; before the first convergence nothing has decided the number, so the
-      read answers that it cannot judge, exit 2, with the item that blocks it, the same words a check prints. A
-      client that branched on `E-RESOLVE-UNKNOWN` to correct an address now meets exit 2, which `resolve` already
-      gives for an unreadable configuration. **What breaks if this is wrong:** an agent that briefs an id before it
-      cites it, as the instructions `tessr setup agents` writes tell it to, is told a correct id was never allocated
-      and to correct it, and removes a true Citation; with `next: tessr setup converge` instead, a read would send
-      its reader to a write on the remote.
-    - *Amended* on 2026-12-08 (to sign; not built): **a Citation in a debt file never makes the initialisation
-      undecided.** From the build of the amendment above, re-observed on ethereum/ERCs before its first convergence:
-      the projection of `ercs` was left undecided by one Citation, `ERC-791` in `ERCS/erc-1080.md`, a file
-      `citations.debt` lists, so `check` exited 2, `status` read `-`, and every `resolve` and `brief` of a real id
-      refused `E-CHECK-LEDGER` until someone converged.
-      - **The rule.** A Citation that a file `citations.debt` lists holds is not among what the projection must
-        decide. The projection is made without it, and the Citation is then judged against the projection as debt
-        (RUL-168): judged and counted, never blocking, a number the projection does not adopt being `E-CITE-UNKNOWN`
-        under `--debt`, as it is once convergence has written the same Ledger. Every other condition above stands,
-        a Citation outside debt included; a candidate stays among them even when `citations.debt` lists it, since
-        convergence writes candidates and refuses some.
-      - **Why a Citation can be left out.** Convergence writes nothing from a Citation: the Ledger it writes is the
-        same with or without it. A Citation only asks whether its number is known, and debt is where the owner put
-        the files whose answers do not gate.
-      - **What breaks if this is wrong.** Kept in: a repository adopted with debt, the case debt exists for, can read
-        no id of the Registry until its first convergence, and the `next:` every read gives is a write to the remote
-        that the reader may not own. Left out wrongly: a debt Citation of a number another clone has granted, in a
-        Ledger this clone has not fetched, reads `E-CITE-UNKNOWN` in place of exit 2; debt changes no exit code, so
-        the verdict is the same, and only that finding names the wrong cause until the next fetch.
-    - **What breaks if this is wrong.** Without it, every check of such a repository, the commit hook's included,
-      exits 2 until someone converges by a command no `next:` names; with `--fetched` counted as well, a CI job that
-      never fetched the ledgers projects a Ledger the remote holds, and judges green against numbers it never read.
+  - **A mark is never projected over** (AC-628). Where this clone saw a head of the
+    Registry, an absent Ledger is no Ledger before its first convergence, whether or not the view holds another one: the
+    read is refused `E-ALLOC-REGRESSION` (ADR-2.2). Projected, a retired Entry reads as bound, since no file says that
+    it was retired. RUL-99 and RUL-109 judge an absent Ledger once the ledgers were fetched; this is the one case they
+    leave out.
+  - **A run's own fetch shows the ledgers were fetched.** The precondition also holds for a Ledger that the run's own
+    fetch of the ledgers (ADR-26.2.8) found absent on the remote, the fetch of a validation and of its plan included. In
+    a repository of one Registry no other Ledger can show a fetch, and a refusal whose `next:` is the fetch would lead
+    back to itself. That fetch brings the floors too, so the prefix's floor is known.
+    - **`--fetched` shows it where Tessera has fetched in this clone**, so a repository's first Registry is judged in CI
+      too. Each fetch of the ledgers that succeeds leaves the clone's High-water file, `{}` where the remote holds none,
+      and `check --fetched` reads that the file is there. Without the file, no command ever looked for the ledgers: the
+      statement is not taken, the run exits 2 with `next: tessr system fetch`, and its stamp does not say `stated
+      fetched`. The language server and the MCP door state nothing, and keep the precondition as written above.
+    - **What that lets pass.** After the fetch, what a run from the command line lets pass: a tree judged from the files
+      alone, where a sole Ledger was deleted. In a clone kept between jobs, also a `--fetched` that is false, when the
+      first Ledger started since the last fetch.
+    - **The `next:`** of `E-CHECK-LEDGER` is `tessr system fetch` only where no fetch ran, or the fetch failed. Else it
+      is that of the item the projection does not decide, and in a tree that drafts it names no `tessr setup converge`,
+      refused there: a candidate's is `tessr adopt <file> --plan`, and a Citation's is to cite a number that the
+      initialisation adopts.
+    - **`resolve` and `brief` judge an absent Ledger as `check` does**, for the Registry of the Address asked alone.
+      Where the projection does not decide everything, they give `check`'s finding for that Ledger, its `found` and its
+      `next:`. Where no fetch shows, they give `E-CHECK-LEDGER` with `next: tessr system fetch && tessr resolve <the
+      Address as typed>` (`brief` for `brief`), whose second command makes its own. `E-RESOLVE-UNKNOWN` stays the answer
+      for a number that the Ledger, or its projection, does not hold. `tessr status` reads its counter by the same rule
+      (ADR-26.2.4).
+    - **A Citation in a file that `citations.debt` lists never leaves the projection undecided.** Convergence writes
+      nothing from a Citation, so the projection is made without it, and the Citation is then judged against the
+      projection as debt (RUL-168): `E-CITE-UNKNOWN` under `--debt` for a number it does not adopt, never blocking. A
+      candidate stays among the conditions even when `citations.debt` lists it, since convergence writes candidates.
+    - **What breaks if this is wrong.** Without the first rule, every check of such a repository exits 2 until its
+      Ledger starts, and its validation is refused by a gate that `tessr check` does not show. With `--fetched` taken on
+      its word alone, a CI job that skips the fetch judges green against ledgers it never looked for. With a debt
+      Citation kept in, a repository adopted with debt can read no id until its Ledger starts.
 
 - **No finding is hidden behind another** (built on 2026-11-18; RUL-167.3). Every arm still reports every defect, and
   where one finding changes what another can know, the second is reported with that cause in its message, never
@@ -873,8 +902,8 @@ with, including on the commits that change the configuration itself.
     read from git's own marker, and its `next:` told the user to make git's text a row heading.
 - **A commit that repairs a refused Desired state is judged by its own configuration** (built on 2026-11-18;
   RUL-167.2, RUL-167.10). When the configuration of the default branch, as last fetched, is refused by validation, or
-  its bytes are not TOML (decided, not built: RUL-174.3), and no schema bump is in flight (a bump keeps its rule,
-  above), `check --tree staged`, `check --tree worktree`, the commit hook
+  its bytes are not TOML (decided, not built: RUL-174.3), and its schema is neither older than this tool's, a bump in
+  flight, nor newer (both keep their rule, above), `check --tree staged`, `check --tree worktree`, the commit hook
   and CI judge a tree whose own configuration validates by that configuration, as they judge a declaration, and
   report the default branch's refusal as one notice, `tessr: notice[config]: the default branch's configuration is
   refused (<code> at <key>), and this tree repairs it: land it`, `  next: ` the landing of ADR-26.2.19's table. The
@@ -901,6 +930,15 @@ with, including on the commits that change the configuration itself.
   `check` runs. **What breaks if this is wrong:** a broken
   configuration that reached the default branch, by a commit made without the hook or a push from elsewhere, refused
   every later commit through the hook, the repair included, and the one way out, `--no-verify`, skips the gate.
+- **A fetch during a repair or a change of mode reads the configuration that judges the tree** (AC-381, AC-382),
+  as during a schema bump (RUL-208). It holds for the lazy fetch (ADR-26.2.8) and for `tessr system
+  fetch`. In a repair, the remote is the one the working tree names, and the foreign scopes and the configuration line
+  are those `check` judges the tree with. In a change of mode, all three are those of the mode it leaves, so leaving
+  Local mode fetches nothing. A tree `check` judges by neither keeps its refusal. A lazy fetch that can read no
+  configuration is a fetch that failed: the run answers its first judgement, since a refusal of the fetch never stands
+  in place of a finding. **What breaks if this is wrong:** a repair that cites one id above the clone's view is told
+  that the default branch's configuration is broken, the very thing it repairs, and the citation is never named; and the
+  pull request of every repair fails at the shipped Action's `tessr system fetch`.
 - **The commit that adds the first configuration is judged by its own configuration** (built on 2026-11-18 for a
   default branch with no commit yet; built on 2026-11-24 for a default branch with history; ADR-1.2, "a draft
   carries structure"). When the default branch, as last fetched, holds no `.tessera/registries.toml`, `check
@@ -1100,16 +1138,15 @@ with, including on the commits that change the configuration itself.
 - **Pending citations block cross-branch work**: citing an Entry minted on another branch refuses the
   commit until that branch lands.
 - **The hook is bypassable**; CI runs the same `check` where it cannot be skipped.
-- **A declaration no longer reds the default branch**: an empty Registry is judged as its initialisation
-  with nothing adopted, and a declaration over numbered files as its initialisation adopting them; the first side effect
-  on any clone then writes the Ledger. Stated limits: a repository's first Registry has no other Ledger to
-  show the fetch, so its first declaration exits 2 until `tessr setup converge` runs; the projection of the
-  default branch's commit is exactly the first Ledger commit convergence writes, since that adoption
-  reads the same commit (ADR-5); a clone whose last
-  fetch predates the convergence that created the Ledger can read green where the real Ledger disagrees,
-  for that run only (the limit RUL-99 accepted); a clone that fetched the ledgers without the floors
-  projects without them, and convergence, which fetches the floors itself, then refuses `E-ADOPT-FLOOR`,
-  so no number is granted twice and only that run's verdict was wrong.
+- **A declaration no longer reds the default branch**: an empty Registry is judged as its initialisation with nothing
+  adopted, and a declaration over numbered files as its initialisation adopting them; its Ledger is written once a
+  person gives the word (ADR-2.2). Stated limits: in a door that never fetches, a repository's
+  first declaration exits 2 until its Ledger is started, no other Ledger showing the fetch; the projection of the
+  default branch's commit is exactly the first Ledger commit convergence writes, since that adoption reads the same
+  commit (ADR-5); a clone whose last fetch predates the convergence that created the Ledger can read green where the
+  real Ledger disagrees, for that run only (the limit RUL-99 accepted); a clone that fetched the ledgers without the
+  floors projects without them, and convergence, which fetches the floors itself, then refuses `E-ADOPT-FLOOR`, so no
+  number is granted twice and only that run's verdict was wrong.
 - **Non-goals**: no fuzzy matching anywhere; no refusal log or analytics of caught defects.
 
 ## 5. Alternatives rejected
@@ -1121,7 +1158,18 @@ with, including on the commits that change the configuration itself.
   hook would need to know its branch, and the default branch could still receive them by merge.
 - **Judge every tree with its own configuration.** A branch would judge itself by rules it grants
   itself.
-- **Read the previous schema during a bump.** A compatibility path, kept correct forever.
+- **Judge with the previous schema during a bump.** A compatibility path for every key, kept correct forever. Reading
+  a released schema in history (ADR-6.2) and at a foreign tip (ADR-33.2.3) is not this path: it asks where the sections
+  of that commit stand, and judges none of its documents by an old rule.
+- **A bump that declares its own identity baseline.** One commit, but no build checks it: the new one cannot read the
+  history the declaration vouches for. A section rewritten on the Default branch by a commit no check judged is then
+  taken as what every older Citation meant, and the finding the old build gave is gone for good.
+- **A new build that accepts a commit declaring the baseline alone, at the old schema.** The same blind declaration,
+  in two landings.
+- **An identity baseline written by `tessr init`.** It reaches a bump only until the first commit that edits a
+  document, and no repository set up before it gains one.
+- **A command that writes the bump.** It would write one line, `schema`, and its commit would meet the same judgement:
+  it repairs nothing that the reader does not, and needs it all the same.
 - **Land a relocation's configuration first.** The default branch reds until the files follow.
 - **`converge --desired <rev>`**, converging against a commit not yet on the default branch. It writes a
   shared Ledger for a declaration nobody has merged; if that commit never lands, an undeclared Ledger
@@ -1175,6 +1223,8 @@ with, including on the commits that change the configuration itself.
 - AC-76 — No Ledger, no verdict
 - AC-119 — Judging a schema bump
 - AC-537 — The fetch during a schema bump in flight
+- AC-615 — A build older than the configuration's schema names its own upgrade, and never asks for nor accepts a lower number
+- AC-611 — While a schema bump waits to land, no line of a finding or a notice offers a route the bump has closed
 - AC-125 — Relocating a Registry's storage
 - AC-126 — A directory Registry becomes a File registry
 - AC-131 — Moving a Registry's files

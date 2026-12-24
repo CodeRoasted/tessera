@@ -11,17 +11,12 @@ from pathlib import Path
 
 from support.check import stamp_block
 from support.tense import assert_plan_then_write
-from support.move import (GUIDE_FILES, GUIDE_NEW, GUIDE_README, GUIDE_REGISTRIES, SPEC_DOC, guide_repo,
-                          relocation_repo, write)
+from support.move import (AC_14, AC_DIRECTORY, CITING, GUIDE_FILES, GUIDE_NEW, GUIDE_README, GUIDE_REGISTRIES, SPEC_DOC,
+                          criteria_repo, criterion, declare_file, errors, guide_repo, relocation_repo, write)
 from support.world import local_repo_with, write_lf
 from tessr.config.config import SCHEMA_VERSION
 
-SHAPE = re.compile(r"^tessr: error\[(E-[A-Z-]+)\]: (\S+?): .+; expected .+, found .+\.$")
 DEFAULT_CONFIGURATION = re.compile(r"configuration: default branch at [0-9a-f]{12}")
-
-
-def errors(result) -> list[tuple[str, str]]:
-    return [(match.group(1), match.group(2)) for match in map(SHAPE.match, result.err.splitlines()) if match]
 
 
 def refs(world, repo: Path) -> str:
@@ -219,63 +214,6 @@ def test_gate_a_relocation_keeps_every_identity_verdict(world):
     world.git(repo, "commit", "-q", "-m", "relocate spec")
     assert verdicts(world, repo, "HEAD") == before
     assert verdicts(world, repo, "default") == before
-
-
-AC_REGISTRIES = """\
-schema = 15
-
-[project]
-name = "criteria"
-
-[registries.acceptance]
-prefix = "CRIT"
-title = "Acceptance criteria"
-counter_start = 1
-
-[registries.acceptance.storage]
-kind = "directory"
-path = "docs/acceptance"
-"""
-AC_ROWS = '\n[registries.acceptance.rows]\non = "heading"\nlevel = 2\nsyntax = "{id} — {title}"\n'
-AC_DIRECTORY = 'kind = "directory"\npath = "docs/acceptance"\n'
-AC_FILE = 'kind = "file"\npath = "docs/acceptance-criteria.md"\n'
-AC_14 = """# CRIT-14 — Criterion 14
-
-Body of 14.
-
-## Alpha {#a}
-
-Alpha body.
-
-## Beta
-
-Beta body.
-
-### Beta detail
-
-Detail body.
-"""
-CITING = "# Notes\n\nSee CRIT-14.a, CRIT-14.beta and CRIT-3.\n"
-
-
-def criterion(number: int) -> str:
-    return AC_14 if number == 14 else f"# CRIT-{number} — Criterion {number}\n\nBody of {number}.\n"
-
-
-def criteria_repo(world, name: str = "criteria", files: dict[str, str] | None = None) -> Path:
-    documents = {f"docs/acceptance/CRIT-{number}.md": criterion(number) for number in range(1, 31)}
-    documents.update(files or {})
-    repo = local_repo_with(world, documents, AC_REGISTRIES, name)
-    write(repo, {"notes.md": CITING})
-    world.commit_all(repo, "notes cite three criteria")
-    return repo
-
-
-def declare_file(repo: Path) -> None:
-    registries = repo / ".tessera/registries.toml"
-    text = registries.read_text("utf-8")
-    assert text.count(AC_DIRECTORY) == 1, text
-    write_lf(registries, text.replace(AC_DIRECTORY, AC_FILE) + AC_ROWS)
 
 
 def test_ac126_a_directory_registry_becomes_a_file_registry(world):
@@ -796,6 +734,19 @@ def test_ac131_a_template_with_a_directory_part_moves_the_entry_directory(world)
         {"from": "docs/registries/2-forms/README.md", "to": "docs/registries/02-forms/README.md"}], applied.out
     staged = world.tessr(repo, "check", "--tree", "staged")
     assert (staged.code, staged.err) == (0, ""), staged.err
+
+
+def test_ac131_a_template_without_a_directory_part_leaves_the_files_beside_each_entry(world):
+    # refs: AC-131
+    """`--template` alone moves only the Entry files: the image in the Entry's old directory stays."""
+    registries = GUIDE_REGISTRIES.replace('file_name = "user-guide-{n:03}-{title}.md"', 'file_name = "{n}-{title}/README.md"')
+    files = {"docs/registries/1-overview/README.md": "# GD-1 — Overview\n\nIntro.\n",
+             "docs/registries/1-overview/fig.png": "an image\n"}
+    repo = local_repo_with(world, files, registries, "flattened", adopt=("docs/registries",))
+    applied = world.tessr(repo, "registry", "move", "guide", "--template", "{n:03}-{title}.md", "--json")
+    assert applied.code == 0, applied.err
+    assert applied.json()["moves"] == [
+        {"from": "docs/registries/1-overview/README.md", "to": "docs/registries/001-overview.md"}], applied.out
 
 
 def test_ac131_an_old_name_without_title_text_takes_the_title_slug(world):

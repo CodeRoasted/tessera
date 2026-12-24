@@ -340,6 +340,8 @@ def hook_guard(hook: str, line: str) -> str:
 
 HOOK_CRLF_NEXT = "convert that hook's line endings to LF, then: tessr setup hooks"
 """The `next:` of the hook notice at a hook holding a carriage return, which git cannot run as written (ADR-26.2.18)."""
+LEDGER_PREFIX = "refs/tessera/alloc/"
+"""Where a repository keeps its Ledgers, one ref for each Registry."""
 FETCHED_PREFIX = "refs/tessera/fetched/"
 FETCHED_RESET_PREFIX = "refs/tessera/fetched-reset/"
 FETCHED_FLOOR_PREFIX = "refs/tessera/fetched-floor/"
@@ -395,6 +397,12 @@ def fetch_lines_text(answer: dict[str, Any], plan_only: bool, every: bool) -> li
     elif every:
         out.append(f"unchanged {name}")
     return out
+
+
+def level_next(behind: dict[str, str], local_mode: bool) -> str:
+    """The `next:` that ends the reading of a Ledger at its mark (ADR-2.2), `behind` its item of the answer's
+    `"behind"`: the fetch, or in Local mode, which fetches nothing, the update of its ref that puts the mark back."""
+    return f"git update-ref {LEDGER_PREFIX}{behind['registry']} {behind['mark']} {behind['view']}" if local_mode else FETCH_NEXT
 
 
 FETCH_NEXT = "tessr system fetch"
@@ -491,16 +499,16 @@ def above_view(counter: int) -> str:
     return f"above this clone's ledger view at counter {counter}; it may have been granted"
 
 
-def retired_move(entry_id: str, recorded: str) -> str:
-    """The words for a candidate git proves to be an exact move of a retired entry's file (ADR-5.2): the `found` of
+def moved_file(entry_id: str, recorded: str, retired: bool) -> str:
+    """The words for a candidate git proves to be an exact move of the file of an entry that does not follow it (ADR-5.2): the `found` of
     `check`'s finding (AC-29) and the reason the hook withholds it (AC-30) say it in these words."""
-    return f"the file of {entry_id}, retired, moved from {recorded}"
+    return f"the file of {entry_id}, {'retired, ' if retired else ''}moved from {recorded}"
 
 
 def withheld_reason(item: dict[str, Any]) -> str:
     """Why an adoption withheld a candidate (AC-30, ADR-5.2), from its `withheld` item: the pending entry its name or
     first line states (`"pending": [<id>]`), the pending entry whose earlier file it is, the unbound entries its
-    registry holds, the retired entry whose file it is, the `storage` table the commit changes, or the history the
+    registry holds, the entry whose file it is, moved, the `storage` table the commit changes, or the history the
     clone lacks to tell; or the id of another numbering its name states (`"states"`, ADR-5.2), with the way to adopt it.
     Every reason is written in the one form, `withheld<TAB><path><TAB>(<reason>)` (ADR-26.2.24.11)."""
     if "states" in item:
@@ -514,8 +522,8 @@ def withheld_reason(item: dict[str, Any]) -> str:
         return f"the earlier file of {item['pending']}, pending"
     if "unbound" in item:
         return f"{item['registry']} holds unbound {', '.join(item['unbound'])}"
-    if "retired" in item:
-        return retired_move(item["retired"], item["from"])
+    if "retired" in item or "moved" in item:
+        return moved_file(item.get("retired") or item["moved"], item["from"], "retired" in item)
     why = "this clone is shallow" if item["unproven"] == "shallow" else "this repository holds info/grafts"
     return f"git cannot prove which entry it is: {why}"
 
@@ -627,7 +635,7 @@ def package_witness() -> tuple[object, ...] | None:
 
 
 def canonical_json(value: Any) -> bytes:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8", "backslashreplace")
 
 
 def ledger_digest(heads: dict[str, str | None]) -> str:
@@ -635,8 +643,8 @@ def ledger_digest(heads: dict[str, str | None]) -> str:
     `<key>\\t<head>` per Ledger the configuration declares, in key order by UTF-8 bytes, an absent head empty. The
     engine computes it for `brief`, `resolve` and `status <registry>`, the CLI door for `check` from the heads its
     answer carries (ADR-26.2.20): one digest, whichever reads the heads."""
-    lines = "".join(f"{key}\t{heads[key] or ''}\n" for key in sorted(heads, key=lambda key: key.encode("utf-8")))
-    return hashlib.sha256(lines.encode("utf-8")).hexdigest()[:12]
+    lines = "".join(f"{key}\t{heads[key] or ''}\n" for key in sorted(heads, key=lambda key: key.encode("utf-8", "surrogateescape")))
+    return hashlib.sha256(lines.encode("utf-8", "surrogateescape")).hexdigest()[:12]
 
 
 def coordinate_text(coordinate: dict[str, Any]) -> str:

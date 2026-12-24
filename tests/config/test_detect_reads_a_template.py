@@ -91,13 +91,23 @@ def test_ac347_a_date_is_never_read_as_a_number_and_no_plan_maps_two_files_to_on
     assert [row["id"] for row in detected["files"]] == ["REV-1", "REV-2", None, None, None, None, None], detected
     no_number_twice(detected["files"])
     world.commit_all(repo, "declare audits")
+    created = run(world, repo, "setup", "converge", "--plan", "--json").json()["actions"]
+    assert [(row["id"], row["path"]) for action in created if action["registry"] == "audits"
+            for row in action.get("adopted", ())] == [("REV-1", f"{AUDITS}/01-a.md"), ("REV-2", f"{AUDITS}/02-b.md")], created
+    run(world, repo, "setup", "converge")  # an adoption starts no Ledger (ADR-2.2)
     adopted = world.tessr(repo, "adopt", AUDITS, "--plan")
-    expected = [f"would adopt REV-1\t{AUDITS}/01-a.md\t(at ledger creation)",
-                f"would adopt REV-2\t{AUDITS}/02-b.md\t(at ledger creation)",
-                *(f"would adopt REV-{number}\t{AUDITS}/{name}\t(not numbered: a date)"
+    expected = [*(f"would adopt REV-{number}\t{AUDITS}/{name}\t(not numbered: a date)"
                   for number, name in enumerate(DATED, start=3))]
     lines = [line for line in adopted.out.splitlines() if line.startswith("would adopt ")]
     assert (adopted.code, lines) == (0, expected), shown(adopted)
+
+
+def test_a_folder_of_dated_files_alone_reads_each_as_a_date_under_the_template_kept(world):
+    # refs: AC-347
+    repo = repo_with(world, AUDITS, DATED)
+    planned = report(run(world, repo, "setup", "declare", AUDITS, "--key", "audits", "--prefix", "REV", "--plan",
+                         "--json"), "audits")
+    assert [row["outcome"] for row in planned["files"]] == ["date"] * len(DATED), planned["files"]
 
 
 def test_ac347_two_files_stating_one_number_are_proposed_no_template_numbering_both(world):

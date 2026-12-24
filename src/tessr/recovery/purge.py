@@ -29,9 +29,9 @@ from ..foundation.errors import TesseraError, fail, sent
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import Runtime
 from ..registries import ledger, moves
-from ..registries.converge import declaring_table
+from ..registries.converge import cleared_counter, declaring_table
 from ..registries.ledger import FETCHED_FLOOR_PREFIX, FETCHED_RESET_PREFIX, FLOOR_PREFIX, BuiltCommit, ref_epoch
-from .reset import digest_of, read_back, remote_error, reset_prefix
+from .reset import branch_moved, digest_of, pulling, read_back, remote_error, reset_prefix, unmoved, verified
 
 GIT_NEEDS = ("tessr ledger purge needs git 2.34.1 or later, Tessera's floor: its fetch passes --no-auto-maintenance and "
              "--no-write-fetch-head")
@@ -103,7 +103,7 @@ class Purge:
         if listed.returncode != 0:
             raise remote_error(remote, "listing the ledger, reset and floor refs failed", listed)
         refs = {}
-        for line in listed.text.splitlines():
+        for line in listed.lines:
             oid, _, name = line.partition("\t")
             if wanted(name):
                 refs[name] = oid
@@ -173,6 +173,7 @@ class Purge:
         if blocked is not None:
             raise blocked
         body["granted"] = granted
+        undo = None
         body["ledger"] = {"ref": alloc, "head": head.commit, "counter": head.counter}
         body["resets"] = resets
         deletes.append((alloc, head.commit))
@@ -180,6 +181,7 @@ class Purge:
         if granted:
             counter = max([head.counter, *(item["counter"] for item in resets if item["counter"] is not None),
                            *([mark["counter"]] if mark else [])])
+            behind, holding = ledger.behind(self.git, self.state.horizon), [counter]
             for recorded in head.prefixes:
                 held = floors.get(recorded)
                 top = max(counter, held.counter if held else counter)
@@ -189,10 +191,15 @@ class Purge:
                 body["floors"].append({"prefix": recorded, "ref": ledger.floor_ref(recorded), "counter": top,
                                        "parent": held.commit if held else None,
                                        "was": held.counter if held else None})
+                read_now = ledger.Floor(built.commit, recorded, top, purged).in_force(behind)
+                holding += [read_now.counter if read_now is not None else 0,
+                            cleared_counter(self.git, self.state, recorded) or 0]
+            undo = pulling(self.state) + ledger.way_back(key, head.commit, max(holding))
         shown = head.prefixes[-1] if head.prefixes else None
         body["forgotten"] = [{"id": f"{shown}-{row.number}", "number": row.number, "state": row.state,
                               "locator": row.locator} for row in head.rows]
         body["digest"] = digest_of(body)
+        body["undo"] = undo
         return self._noticed(Plan(body, tuple(deletes), tuple(written)), listed)
 
     @staticmethod
@@ -227,6 +234,7 @@ class Purge:
         body["granted"] = True
         body["resets"] = resets
         body["digest"] = digest_of(body)
+        body["undo"] = None
         return Plan(body, tuple((item["ref"], item["commit"]) for item in resets), tuple(written))
 
     def route(self, key: str, prefix: str) -> str:
@@ -282,25 +290,26 @@ class Purge:
                                 "counter": item["counter"]}
                                for (built_ref, _, built), item in zip(plan.floors, floors)],
                     "next": self.route(name, floors[-1]["prefix"]) if floors else None,
-                    "undo": (ledger.purge_undo(name, plan.json["ledger"]["head"])
-                             if floors and plan.json["ledger"] is not None else None), "digest": plan.digest,
+                    "undo": plan.json["undo"], "digest": plan.digest,
                     **({"floor_notices": plan.json["floor_notices"]} if "floor_notices" in plan.json else {})}
         raise self._lost(name, names, before, expected, result, back)
 
     def push(self, plan: Plan, floors: tuple[tuple[str, str | None, BuiltCommit], ...]) -> Completed:
         """Every ref in one transaction: an atomic push whose deletions are leased to the values the plan read and
-        whose floors are fast-forwards, never forced; or in local mode one `update-ref --stdin` transaction; refused
-        `E-DRAFT-SHARED` in a drafting tree (`moves.guard_shared`)."""
+        whose floors are fast-forwards, never forced, and which lands only while the default branch stands where the
+        plan read it (`unmoved`); or in local mode one `update-ref --stdin` transaction that verifies the same
+        (`verified`); refused `E-DRAFT-SHARED` in a drafting tree (`moves.guard_shared`)."""
         moves.guard_shared(self.git, "tessr ledger purge", self.state)
         if self.state.local_mode:
-            lines = [f"delete {ref} {old}\n" for ref, old in plan.deletes]
+            lines = [verified(self.state), *(f"delete {ref} {old}\n" for ref, old in plan.deletes)]
             lines += [f"update {ref} {built.commit} {old}\n" if old else f"create {ref} {built.commit}\n"
                       for ref, old, built in floors]
-            return self.git.run("update-ref", "--stdin", input_bytes="".join(lines).encode())
+            return self.git.run("update-ref", "--stdin", input_bytes="".join(lines).encode("utf-8", "surrogateescape"))
         leases = [f"--force-with-lease={ref}:{old}" for ref, old in plan.deletes]
-        return self.git.run("push", "--atomic", "--porcelain", *leases, self.state.remote,
+        held, branch = unmoved(self.state)
+        return self.git.run("push", "--atomic", "--porcelain", *leases, held, self.state.remote,
                             *(f":{ref}" for ref, _ in plan.deletes),
-                            *(f"{built.commit}:{ref}" for ref, _, built in floors))
+                            *(f"{built.commit}:{ref}" for ref, _, built in floors), branch)
 
     def _record(self, request: Request, plan: Plan) -> None:
         """The clone's view of a landed purge: no ledger, reset ref or high-water mark of the registry, and the
@@ -313,7 +322,7 @@ class Purge:
             lines += [f"update {FETCHED_FLOOR_PREFIX}{remote}/{ref[len(FLOOR_PREFIX):]} {built.commit}\n"
                       for ref, _, built in plan.floors]
             if lines:
-                self.git.check("update-ref", "--stdin", input_bytes="".join(lines).encode())
+                self.git.check("update-ref", "--stdin", input_bytes="".join(lines).encode("utf-8", "surrogateescape"))
         self.runtime.drop_high_water(request.registry)
 
     def _lost(self, target: str, names: list[str], before: dict[str, str | None],
@@ -330,6 +339,10 @@ class Purge:
             return fail("E-PURGE-MOVED", first, "the refs moved before the purge landed; nothing of this purge landed",
                         ", ".join(f"{name} at {before[name] or 'no ref'}" for name in names), shown,
                         f"plan it again, read it, and confirm the new digest: tessr ledger purge {target} --plan")
+        moved = branch_moved(self.git, self.state, "E-PURGE-MOVED", "the purge",
+                             f"plan it again, read it, and confirm the new digest: tessr ledger purge {target} --plan")
+        if moved is not None:
+            return moved
         refusal = push_refusal(result, None if self.state.local_mode else self.state.remote)
         refused = "the local refs could not be updated" if self.state.local_mode else "the remote refused the purge push"
         return fail(refusal.code, first, f"{refused}; nothing landed", "every ref updated", f"{shown}; {refusal.words}",

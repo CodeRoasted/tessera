@@ -205,12 +205,16 @@ Before any number is allocated, it refuses two things:
 - with `E-MINT-EXISTS`, a new Locator that equals a tracked path under full case folding and NFC, and a file, tracked
   or not, that already sits at the path of the number the mint expects.
 
-Two refusals come after the number is allocated. The number then stays owned, and is never reused (UG-17.2):
+Three refusals come after the number is allocated. The number then stays owned, and is never reused, unless the Horizon
+moves past it (UG-17.2):
 
 - the title passes for the Registry's first number, `counter_start`, but a longer number pushes a path component past
   255 bytes: `E-MINT-TITLE`. No file holds the Entry, and `tessr retire` closes it (UG-9.4);
 - another clone took the number the mint expected, and a file sits at the path of the number it won: `E-MINT-EXISTS`.
-  That file is the Entry's document, bound, so there is nothing to close.
+  That file is the Entry's document, bound, so there is nothing to close;
+- the Entry's file, or its row, cannot be written, on a full disk for instance: `E-MINT-WRITE`. The Entry reads pending
+  until you write by hand the line or the row that the message expects. Do not mint again: a second `tessr mint` takes
+  another number, or is refused where the name or the row's key is already held.
 
 An id never carries padding: only `DEC-1` is an Address.
 
@@ -493,6 +497,11 @@ tessr: error[E-CONVERGE-PREFIX]: registries.records.prefix: a registry's key is 
 not run: C2 entries, C3 unregistered, C4 citations, C5 links, C6 shapes (the configuration cannot be read, or a ledger is absent)
 stamp: staged fb1fe9f74efe, 1 path differs (263bcff46f53) · ledgers none read
 ```
+
+A key also keeps its kind. `[global]` cannot take the key of a Registry that granted a number, nor `[registries.<key>]`
+the key of a Global registry that bound a name, even once all of it is retired: `E-CONVERGE-REMOVED`. Give the new table
+another key, and another prefix where that Ledger records the one you chose. Otherwise, a retired decision would read as
+a name.
 
 ### 2.6. Changing a prefix, and former prefixes
 

@@ -82,11 +82,13 @@ its name states, and says how many:
 <!-- replay
 git add .tessera && git commit -q -m "Declare Tessera registries" && git push -q origin main
 -->
+<!-- replay: at a terminal -->
 
 ```
 $ tessr init
 unchanged .tessera/registries.toml
 valid (default)
+origin (../acme.git) holds no ledger of decisions. Start their numbers there? Answer no in a fork or a copy, or while a clone may hold a lost ledger: a new one gives its numbers again. Only the owner of these numbers answers: an agent stops and asks its user. [y/N] y
 created ledger decisions refs/tessera/alloc/decisions
 adopted 2 in decisions
 unchanged .git/hooks/pre-commit
@@ -117,7 +119,8 @@ Name one markdown file in place of the folder, and `setup declare` drafts a Regi
 It proposes the naming that fits your files and lists those with no number. Once the declaration is on your Default
 branch, `tessr init` adopts the files whose names state a number and lists the others on a `not adopted:` line; `tessr
 adopt <folder> --plan` shows the number each remaining file would get, and `tessr adopt <folder>` gives them. An
-adopted number is the document's for good, so read the plan.
+adopted number is the document's for good, so read the plan. Where one declared folder lies inside another, `tessr
+adopt` numbers each file in the innermost Registry that holds it (UG-15).
 
 ## 2. What debt is
 
@@ -170,7 +173,8 @@ $ git commit -q -m "Journal" 2>&1 | grep notice
 tessr: notice[debt]: this commit adds 2 findings to the debt of journal.md (1 → 3)
 ```
 
-`tessr status` counts it too, with how the count moved since each file became debt:
+Once the commit is on your Default branch, `tessr status` counts it too, with how the count moved since each file became
+debt:
 
 <!-- replay
 git push -q origin main
@@ -216,7 +220,7 @@ tessr: error[E-DEBT-STALE]: .tessera/registries.toml:24:3: journal.md is listed 
 ```
 
 The file is then judged like any other. `tessr fix` removes such an item before your configuration's first landing
-too.
+too. Your commit then changes the configuration, so its hook judges every file, not only those you changed.
 
 A declaration that leaves a debt file with no finding the gate judges drops its item in its own diff, and says so:
 `dropped debt: <path> (no finding left)`, `would drop debt:` under `--plan`. That happens when a second `tessr setup

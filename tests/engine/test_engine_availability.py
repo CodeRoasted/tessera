@@ -408,13 +408,14 @@ def test_ac245_past_what_one_selector_watches_head_readers_of_their_own_read_hea
             if not _engine_closed(connection, max(began + HEAD_DEADLINE + MARGIN - time.monotonic(), 0.01))]
     places = engine.server.RequestHandlerClass.connections
     freed_by = time.monotonic() + MARGIN
-    while len(places) and time.monotonic() < freed_by:
+    while (len(places) or any(map(len, readers._readers))) and time.monotonic() < freed_by:
         time.sleep(0.02)
-    open_places = len(places)
+    open_places, watched = len(places), [len(reader) for reader in readers._readers]
     for connection in held + newer:
         connection.close()
     assert not late, f"connections still open {HEAD_DEADLINE + MARGIN:.1f} s after the oldest gave way: {late}"
     assert open_places == 0, f"{open_places} places among the N still held once every connection was closed unanswered"
+    assert watched == [0, 0, 0], f"head readers still count closed connections, so have no room for new ones: {watched}"
 
 
 DOORS = {

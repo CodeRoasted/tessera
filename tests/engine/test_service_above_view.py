@@ -553,7 +553,7 @@ def test_ac219_a_registry_with_no_ledger_in_the_view_is_left_to_its_absence(worl
     `would adopt` for NOTE-7, written on the clone's branch above that projection, and names no fetch. `chores`, behind
     in the same run, is told."""
     remote, _, reader, fetch = pulled(world)
-    world.git(reader, "update-ref", "-d", "refs/tessera/fetched/origin/notes")
+    world.unseen(reader, "notes")
     write_lf(reader / "docs/notes/NOTE-7.md", "# NOTE-7 — Local\n")
     world.commit_all(reader, "above any projection of the default branch")
     unreachable(world, remote)
@@ -640,3 +640,18 @@ def test_the_working_tree_gives_its_unfinished_finding_in_its_form_after_a_lazy_
         "NOTE-40 was never allocated, though the ledgers were just fetched: claim it: tessr adopt "
         "docs/notes/NOTE-40.md --plan"), judged
     assert every_ref(world, reader) == before, "a fetch that moved nothing moved a ref"
+
+
+def test_a_lazy_fetch_that_moves_nothing_answers_a_landed_entry_as_a_stated_fetch_does(world):
+    # refs: AC-287
+    """NOTE-40, landed by hand with no grant: the finding says it was never granted, and nothing of it says that it may
+    have been."""
+    remote, minter = seeded(world)
+    reader = refreshed_clone(world, remote, "reader")
+    land_by_hand(world, minter, {"docs/notes/NOTE-40.md": "# NOTE-40 — Hand\n"})
+    world.git(reader, "pull", "-q", "origin", "main")
+    write_lf(reader / "plan.md", "Follows NOTE-40.\n")
+    world.git(reader, "add", "plan.md")
+    lazy, stated = (world.tessr(reader, "check", "--json", *more).json() for more in ((), ("--fetched",)))
+    assert (lazy.pop("fetched"), stated.pop("fetched")) == ("run", "stated")
+    assert lazy == stated

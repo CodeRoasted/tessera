@@ -297,12 +297,14 @@ def test_ac106_never_twice_across_clones_after_a_lost_history(world):
     old_rows = {line.split("\t")[0]: line for line in ledger_rows(world, a, seen)}
 
     world.git(remote, "update-ref", "-d", REF)
-    d = converged(world, remote, "d")
+    d = world.clone(remote, "d")
+    world.first_ledgers(d, "dec")  # a lost Ledger, started again on the word of a person (ADR-2.2)
     for index in range(2):
         ok(mint(world, d, f"d {index}"), f"D's mint {index}")
     third = world.git(d, "rev-parse", "refs/tessera/fetched/origin/dec")
     world.git(remote, "update-ref", "-d", REF)
-    c = converged(world, remote, "c")
+    c = world.clone(remote, "c")
+    world.first_ledgers(c, "dec")
     for index in range(3):
         ok(mint(world, c, f"c {index}"), f"C's mint {index}")
     c_head = world.git(c, "rev-parse", "refs/tessera/fetched/origin/dec")
@@ -562,6 +564,17 @@ def test_ac107_missing_history(world):
     write_lf(a / "docs/dec/0007-named.md", "# DEC-7 — Named\n")
     taken = run(world, a, "adopt", "docs/dec/0007-named.md", "--json")
     assert (taken.code, codes(taken)) == (1, ["E-ADOPT-NUMBER-TAKEN"]), taken.out
+
+
+def test_ac107_a_history_lost_whole_releases_every_number_from_1_to_the_floor(world):
+    # refs: AC-107
+    remote = remote_fixture(world)
+    a = converged(world, remote, "a")
+    ok(run(world, a, "system", "engine", "stop"), "stop the engine")
+    write_lf(a / ".git/tessera/high-water.json", json.dumps({"dec": {"counter": 3, "ledger": "12345678" * 5}}))
+    plan = planned(world, a, remote, "dec", "--unknown", "released")
+    landed = ok(applied(world, a, plan, "dec", "--unknown", "released"), "apply")
+    assert ledger_rows(world, a, landed["ledger"]) == [f"{n}\treleased\t\t" for n in (1, 2, 3)]
 
 
 # -- AC-108 — atomic refs ---------------------------------------------------------------------------------------

@@ -91,9 +91,16 @@ A conflict is three lines in order:
 A `|||||||` line between the first two, git's `diff3` style, belongs to the conflict. Each conflict is one finding, at
 its first line.
 
-Only markdown files of the Citation scope are read, outside markdown code. A conflict shown in a code block, as a
-guide to merging shows one, is text. A test fixture or a source file that holds markers is not read. A line of seven
-`=` under a paragraph, with no marker around it, is a heading's underline and no conflict.
+Only markdown files of the Citation scope are read, whole, code included. A conflict is text only where one fenced code
+block, or one raw HTML block, holds its three marker lines, as a guide to merging shows one. A conflict with a marker
+outside that block, or in another one, is refused: git writes its markers on a line that opens or closes a fence as on
+any other. One case passes. In a file that itself shows a conflict, or one of its marker lines, one block can hold
+markers of git's beside the example's, and together they can read as a whole conflict. After a merge that stops on such
+a file, look for the markers yourself.
+
+Where one of the markers stands in a code block, the `next:` begins `if the markers are text, show all three in one code
+block, or indent each by one space; else `. A test fixture or a source file that holds markers is not read. A line of
+seven `=` under a paragraph, with no marker around it, is a heading's underline and no conflict.
 
 In the file of a File registry of heading rows, each side's rows are many lines. The `next:` then reads `keep both
 sides' rows, each heading with its own lines, delete the marker lines, then stage the file: git add docs/tasks.md`.
@@ -267,7 +274,7 @@ For a Citation of Address A in the Judged tree T, the first row that applies dec
 
 | Condition | Verdict |
 |---|---|
-| A's id is a Provisional id already synced: its Registry's Ledger records the final id `tessr sync` granted it (UGD-3) | `E-CITE-STALE` in every tree, with the rewrite to its final id |
+| A's id is a Provisional id already synced: its Registry's Ledger records the final id `tessr sync` granted it, and no other draft of the tree states it (UGD-3) | `E-CITE-STALE` in every tree, with the rewrite to its final id |
 | A's id is any other Provisional id (UGD-3) | `E-CITE-PROVISIONAL`, except as note 1 says |
 | A's id was never allocated in its Registry's Ledger | `E-CITE-UNKNOWN`; above the counter of the Ledger this clone of a remote last fetched, the message names that Ledger's fetched head (12 hex digits) and `next:` the fetch and the `check` that states it, never `tessr mint` (the Ledger may be stale: section 1.8) |
 | A's Entry is retired | resolves (a Tombstone is never dangling) |
@@ -425,8 +432,8 @@ stale clone is never told to mint.
 `tessr check`, run from the command line in a clone of a remote, fetches the ledgers once when its first judgement
 holds one of these:
 
-- a number above the fetched counter, as a Citation (`E-CITE-UNKNOWN`) or as a candidate's stated number
-  (`E-ENTRY-UNREGISTERED`);
+- a number above the fetched counter, as a Citation (`E-CITE-UNKNOWN`), as a candidate's stated number
+  (`E-ENTRY-UNREGISTERED`), or as the id or the successor of a drafted act (`E-DRAFT-CONFLICT`);
 - a declared Registry with no Ledger in the view (`E-CHECK-LEDGER`);
 - no Ledger of the Global registry in the view. Its creation is then projected on the Judged tree, and a name of a
   declaring row reads as bound through that projection alone. Your Default branch's commit holds no row declaring the
@@ -437,7 +444,8 @@ It then judges again, and answers the second judgement alone.
 The run fetches the ledgers, the reset refs and the floor refs, as a mint fetches them (`tessr help system fetch`).
 It never fetches the Default branch, so the configuration and `--tree default` stay those the first judgement read.
 Each Ledger head is checked against the clone's High-water mark, and a Ledger that moved backwards ends the run with
-`E-ALLOC-REGRESSION`, exit 1 (UG-17.5).
+`E-ALLOC-REGRESSION`, exit 1 (UG-17.5). A run that starts on a view already in that state, its Ledger gone or replaced
+by another history, fetches first: it judges if the Ledger was repaired, and is refused with that code if not.
 
 After the fetch, the stamp's line ends `ledgers <12 hex> (fetched by this run)` (UGD-7.2). A number granted elsewhere
 then resolves, and its finding goes. A number still unknown is a wrong id, and its `next:` says so, as `--fetched`
@@ -502,9 +510,10 @@ fetched`, and the `next:` is `correct the id`. `E-ENTRY-UNREGISTERED` for a cand
 its claim (section 1.9) instead of the fetch: `<id> was never allocated, though the ledgers were just fetched: claim it:
 <claim>`.
 
-The flag changes no code, no location and no exit code, only those messages and `next:` lines. It is an input like
-any other: the same tree, ledgers, configuration and flag give the same output. `check` never verifies the statement,
-so `--fetched` after no fetch only gives the shorter advice.
+Where the clone holds a Ledger, the flag changes no code, no location and no exit code, only those messages and `next:`
+lines, and `check` does not verify the statement. Where it holds none, `check` takes the statement only once a fetch of
+Tessera's, such as `tessr system fetch`, has run in the clone, and then judges each Registry as section 1.19 says. Where
+none ran, it refuses `E-CHECK-LEDGER`, exit 2, its `next:` the fetch, and its stamp does not say `stated fetched`.
 
 After the lazy fetch, the `next:` reads as under `--fetched`. `resolve` and `brief` answer `E-RESOLVE-UNKNOWN` by the
 same rule, and fetch the same way (`tessr help resolve`, UGD-4).
@@ -715,7 +724,7 @@ stamp: worktree 532f1e9b0607, 1 path differs (41e33bc99c0b) · worktree (declare
 Any other change mixed with one of the four is refused before C2. The refusal's `next:` names the parts in an order
 that passes:
 
-1. A schema bump comes first of all, since this build reads no configuration of the schema before it.
+1. A schema bump comes first of all, since this build judges with no configuration of the schema before it.
 2. Then, beside a relocation, a form change, or a declaration that edits a Registry the Default branch holds, come
    the change to the outcome lists and the patterns added to a Registry's `storage.exclude`. The judgement reads
    those lists over the whole Registry. The added patterns alone pass as an ordinary configuration change.
@@ -796,7 +805,7 @@ configuration differs from the Desired state:
 |---|---|---|
 | registries it adds or removes, each its whole table with its storage table; the `title`, `names`, `description` and `prefix` of registries it keeps; `global.prefix`; a `[global]` table the Desired state lacks; and, beside a Registry it adds, entries added to the three outcome lists | a declaration (section 1.17) | its own configuration, the entries it adds to the outcome lists read for the findings of the registries it adds alone |
 | one or more registries' `storage.path`, `storage.kind` with the `rows` table the new kind needs or forbids, `storage.file_name` and `storage.exclude`, a directory Registry's `storage.candidates`, and `citations.exclude` and `citations.history` patterns re-rooted from the old path to the new one | a relocation (section 1.16) | its own configuration |
-| its schema, while this tool cannot read the Default branch's | a schema bump (section 1.14) | its own configuration |
+| its schema, raised to this tool's | a schema bump (section 1.14) | its own configuration |
 | the Document form or the Row form of registries it keeps | a form change (section 1.13) | its own configuration |
 | `identity.baseline`, and `identity.vouched` with it, once `E-CHECK-BASELINE` accepts the declaration (section 1.15) | a baseline declaration | the configuration it replaces, but for the identity baseline, which is the declared one |
 | items added to or removed from `citations.exclude`, `citations.history` and `citations.debt`, every other file of the tree equal to the Default branch's | an outcome-only change | its own three lists, and the configuration it replaces for every other key |
@@ -822,9 +831,8 @@ C2): a form change lands alone. `--changed` judges it as the full check does (UG
 
 ### 1.14. A schema bump
 
-This tool cannot read the Desired state when the Default branch's configuration is of another schema. That happens
-only while a bump is in flight. C2 to C4 then judge a `staged`, `worktree` or `<rev>` tree with that tree's own
-configuration. `--tree default` is unchanged.
+A bump is in flight while the Default branch's configuration is of an older schema than this tool's. C2 to C4 then judge
+a `staged`, `worktree` or `<rev>` tree with that tree's own configuration. `--tree default` is unchanged.
 
 The output says so in three places:
 
@@ -839,7 +847,7 @@ judge with it.
 
 #### 1.14.1. What a bump may not carry
 
-A bump lands alone. A tree whose configuration is of another schema is refused `E-CHECK-BUMP` (exit 1, at
+Some keys of the configuration land apart from the bump. The bump is refused `E-CHECK-BUMP` (exit 1, at
 `.tessera/registries.toml`, before C2) when any of these differs from the Desired state's:
 
 - its Registry set (keys and prefixes);
@@ -873,21 +881,33 @@ These are not compared, or not refused:
 
 The comparison reads the Desired state's `registries.toml` as plain TOML, since this tool cannot load it.
 
-#### 1.14.2. A bump needs an identity baseline
+#### 1.14.2. The history a bump is judged through
 
-This build reads only its own schema, so a bump makes every Citation with segments written before it `E-CITE-HISTORY`
-unless an identity baseline covers it. Stage the bump on a Default branch whose identity baseline advances to its tip
-(section 1.15).
+This build judges your tree with its own schema alone. In history, and at the tip of a Scope (UGD-8.2), it also reads
+every released schema, one that a version of `tessr` on the package index has carried. So a bump from a released schema
+needs no identity baseline: each Citation is judged through the history written before the bump, as in any other commit.
 
-A bump is refused `E-CHECK-BUMP` before C2 in three cases:
+- An identity baseline you declared before the bump stays valid, wherever it stands.
+- A document may change beside the bump, and is judged as in any commit. Use it to repair an Entry the new schema
+  refuses. If the Entry must stay that long, shorten it in the bump's commit. Once the bump has landed, raise the cap
+  in a commit of its own, land it, then put the text back.
+- A change to `[identity] baseline` is refused `E-CHECK-BUMP`. Its `next:` lands the bump first, in the words of where
+  you stand: `commit the schema bump alone and push it to origin main, then commit the change to identity.baseline and
+  push it` in Remote mode, `land the schema bump, already committed: git push origin main; commit the change to
+  identity.baseline and push it` once you committed the bump there, `commit the schema bump alone, then the change to
+  identity.baseline` in Local mode, and `land the schema bump alone on main (merge or pull request), then the change to
+  identity.baseline` from another branch. The new baseline names the landed bump or a later commit.
 
-- its Default branch declares no identity baseline;
-- its effective identity baseline does not reach the bump's tree as its read point, because a commit since it changed
-  a judged path;
-- the bump changes the identity baseline.
+A bump from a schema no release has carried is refused `E-CHECK-BUMP` before C2 unless an identity baseline covers it:
+its Default branch declares one that advances to its tip (section 1.15), and the bump changes no judged path but the
+configuration. The `next:` is `with a tessr that reads schema <n>, set baseline = "<the default branch's tip>" under
+[identity] and land it alone, then stage the bump on it`. When a baseline reaches the bump and the bump also changes it,
+the `next:` is the one above, which lands the bump first.
 
-The `next:` is `declare [identity] baseline = <the default branch's tip> and land it alone, then stage the bump on
-it`.
+A configuration of a newer schema than this build's is no bump. Whether the Judged tree or the Default branch holds it,
+the run stops after C1 with `E-CONFIG-SCHEMA`, whose `next:` is `upgrade tessr to a build that reads schema <n>, and
+leave schema = <n> as it is`. On a newer Default branch, every command that reads its configuration is refused the same
+way, whatever number your tree states.
 
 #### 1.14.3. The other commands during a bump
 
@@ -895,7 +915,7 @@ it`.
   makes first, locate the remote and the Default branch from the working tree's `allocator.remote` and
   `project.default_branch`, read as plain TOML. They fetch the Default branch, the ledgers, the reset refs and the
   floors, and check each Ledger head against its High-water mark, before any configuration is read. A fetch then
-  reads the Desired state as just fetched. While it is of another schema, the working tree's own configuration takes
+  reads the Desired state as just fetched. While it is of an older schema, the working tree's own configuration takes
   its place, if this tool reads it: the foreign scopes fetched are its own, and the configuration line is `worktree
   (default branch at schema <n>, this tool reads schema <m>)`, `{"source": "tree", "tree": "worktree",
   "default_schema", "tool_schema"}` under `--json`. In Local mode the answer carries that line too.
@@ -905,9 +925,8 @@ it`.
   `tessr retire`, `tessr adopt`, `tessr setup converge` and the `tessr ledger` commands exit 1 with `E-CONFIG-SCHEMA`
   at the Desired state's `schema` key, after any fetch they make. The staged adoption of the commit hook writes
   nothing (section 3.3.2).
-- **The refusal names the bump.** Its `next:` names both schemas and two routes: land the bump alone, judged by its
-  own configuration (`tessr check --tree staged`), or run the command with a tool of the Default branch's schema until
-  the bump lands.
+- **The refusal names the bump.** Its `next:` names both schemas and one route: land the bump alone, judged by its own
+  configuration (`tessr check --tree staged`).
 
 ### 1.15. An identity baseline
 
@@ -924,8 +943,9 @@ unless the commit it names:
 
 - is a first-parent commit of the Default branch;
 - descends from the current identity baseline;
-- gives, judged as `check --tree <commit>` judges it, no Citation with segments outside the records the verdict
-  `E-CITE-STALE`, `E-CITE-IDENTITY`, `E-CITE-DROPPED` or `E-CITE-HISTORY`, ignored or not.
+- can be judged by `check --tree <commit>`, which gives no Citation with segments outside the records the verdict
+  `E-CITE-STALE`, `E-CITE-IDENTITY`, `E-CITE-DROPPED` or `E-CITE-HISTORY`, ignored or not. This build judges no tree of
+  an older schema, so after a schema bump, name the landed bump or a later commit.
 
 When the commit `check` judges is a first-parent commit of the Default branch that would pass that test, `--json`
 names it as `baseline_candidate`. Otherwise `baseline_candidate` is `null`.
@@ -1151,8 +1171,11 @@ so they judge as `check` does in every case (`tessr help fix renumber`, `tessr h
 
 An absent Ledger is judged against its projection when the ledgers were fetched: at least one declared Registry's
 Ledger is present, the allocator runs in Local mode, or the run's own fetch of the ledgers found that Ledger absent on
-the remote. `--fetched` states a fetch and shows none, so it never meets this condition alone. An empty storage with no
+the remote. So it is under `--fetched` once Tessera has fetched in the clone (section 1.8.3). An empty storage with no
 Citation of the prefix is the same case with nothing adopted.
+
+A number that landed after the declaration shows that a Ledger may be missing (UGD-17.7). `check`, the commit hook and
+`tessr status` then print `notice[ledger]`, and `--json` lists the Registry under `missing`.
 
 #### 1.19.1. What the projection is
 
@@ -1176,13 +1199,15 @@ First, convergence would write it without refusal: no number stated twice (`E-CO
 the counter of the prefix's floor ref (`E-ADOPT-FLOOR`), no prefix another Ledger records (`E-CONVERGE-PREFIX`), no
 name the template refuses (`E-FORM-NAME`).
 
-Second, every candidate in the Registry's storage is one of its rows. An unnumbered file, or a draft, is not. There
-is one exception: for a Registry the Judged tree declares and the Default branch does not, a candidate the Default
-branch's tree already holds is left unregistered, and no finding names it. The declaration does not bring it in, and
-once the declaration lands it is adopted as for a Registry the Default branch declares (section 1.19.4). So a commit
-that declares a Registry over documents your Default branch already holds passes the commit hook (UGD-2).
+Second, every candidate in the Registry's storage is one of its rows. An unnumbered file is not, unless a `draft` line
+of the Moves file names it. There is one exception: for a Registry the Judged tree declares and the Default branch does
+not, a candidate the Default branch's tree already holds is left unregistered, and no finding names it. The declaration
+does not bring it in, and once the declaration lands it is adopted as for a Registry the Default branch declares
+(section 1.19.4). So a commit that declares a Registry over documents your Default branch already holds passes the
+commit hook (UGD-2).
 
-Third, every Citation of the Registry's prefix, provisional ones aside, names one of its numbers, adopted or removed.
+Third, for a Registry the Default branch declares, every Citation of its prefix, provisional ones aside, names one of
+its numbers, adopted or removed.
 A Citation of a removed number is then refused `E-CITE-REMOVED`, as it would be once the Ledger exists. A Citation in
 a file `citations.debt` lists is left out of this condition: convergence writes nothing from a Citation, so the
 projection is made without it, and the Citation is then judged against the projection as debt, `E-CITE-UNKNOWN` under
@@ -1241,16 +1266,19 @@ make. Its `next:` decides that item.
 
 For a Registry the Default branch declares:
 
-- an unnumbered file (the Registry's file, for unnumbered rows): `tessr setup converge && tessr adopt <file>`;
+- an unnumbered file (the Registry's file, for unnumbered rows): `tessr setup converge && tessr adopt <file>`, or `tessr
+  adopt <file> --plan` in a tree that drafts;
 - a Citation: `<id> is no number the initialisation adopts: converge, then check again: tessr setup converge && tessr
-  check`.
+  check`, or, in a tree that drafts, to cite a number it adopts;
+- either, where a landed number shows a missing Ledger: the `next:` of `E-ALLOC-ABSENT`.
 
 For a Registry the Judged tree declares:
 
 - a file the Judged tree adds: `land the declaration without <file>, or with a name stating its number; then tessr
   setup converge, and tessr adopt <file>` (for rows, `the unnumbered rows of <file>` and `with each row stating its
-  number`);
-- a Citation: `land the declaration without the citation of <id>, or cite a number its initialisation adopts`.
+  number`).
+
+A Citation that names none of its numbers is decided there: the run exits 1 with `E-CITE-UNKNOWN`.
 
 In both cases, a file at or below a floor ref's counter gets `rename <file> to a name stating no number and land it,
 then converge and adopt the renamed file: tessr setup converge && tessr adopt <renamed file>`, and any other refusal
@@ -1260,8 +1288,6 @@ gets its own `next:`.
 
 Every verdict the projection gives is positive. A clone whose fetch is stale can at worst read green for one run, and
 the next run after a fetch judges the real Ledger.
-
-`resolve`, `brief` and the language server read the same projection.
 
 #### 1.19.6. `resolve`, `brief` and `status` before the first convergence
 
@@ -1274,8 +1300,7 @@ projection adopts, and `tessr resolve ERC-30`, a number the projection skipped, 
 Where the projection does not decide everything, the read gives the finding `check` gives that Ledger,
 `E-CHECK-LEDGER`, exit 2, with the same `found` and the same `next:`. Where nothing shows the ledgers were fetched (the
 MCP door, which never fetches, or a fetch that failed), the read gives `E-CHECK-LEDGER` with `next: tessr system fetch
-&& tessr resolve <the Address as typed>` (`brief` for `brief`): the second command makes its own fetch, so the line
-never leads back to itself. No answer before the first convergence reads `(counter 0)`.
+&& tessr resolve <the Address as typed>` (`brief` for `brief`).
 
 `tessr status` reads the same projection for each counter (UGD-17).
 
@@ -1344,7 +1369,8 @@ unfinished finding is printed on standard error after the findings, as the stage
 `unfinished`, each as its finding, and the key is present only when it holds one; it keeps `errors` empty while `exit`
 is 1.
 
-So `✓ 0 findings` and exit 0 mean a commit of those bytes passes:
+So `✓ 0 findings` and exit 0 mean a commit of those bytes passes, but for what the commit alone shows of a file the
+commit hook adopts (section 3.3):
 
 <!-- replay
 cd ..
@@ -1673,7 +1699,7 @@ UGD-4 gives the computation, under `ledger_digest`. Two clones holding the same 
 The part is followed by:
 
 - ` (fetched by this run)` after a lazy fetch;
-- ` (stated fetched)` under `check --fetched`.
+- ` (stated fetched)` under `check --fetched`, where that statement is taken (UGD-7.1.8.3).
 
 `check`'s lazy fetch is described in UGD-7.1. `brief` fetches when the Address you asked for stood above this clone's
 view. It never fetches in Local mode, where the ledgers live in your repository with no remote
@@ -1865,7 +1891,7 @@ The text is for people. A script reads `--json`, which prints this object canoni
 
 | Key | Value, or when it is present |
 |---|---|
-| `fetched` | how fresh the ledgers were: `"run"` when this run fetched them, `"stated"` under `--fetched`, else `null` |
+| `fetched` | how fresh the ledgers were: `"run"` when this run fetched them, `"stated"` where the stamp says `stated fetched`, else `null` |
 | `ledgers` | the heads the stamp line's digest is computed from |
 | `configuration` | holds `baseline`, `{"declared", "read_at"}` or `null` (UGD-7.1) |
 | `sync` | `{"count"}`, present when `--tree staged` prints the sync notice |
@@ -1902,11 +1928,8 @@ that is not shallow but holds a non-empty `info/grafts` (UGD-8.3).
 
 #### 2.11.2. The Ledger is required
 
-`check` reads every declared Registry's Ledger as last fetched. It never judges without the Ledger, because without it
-every Citation would read as unknown.
-
-Take a clone where a declared Registry's Ledger ref is absent, such as a fresh CI clone that did not fetch
-`refs/tessera/alloc/*`:
+`check` reads every declared Registry's Ledger as last fetched. Where a declared Registry's Ledger ref is absent, as in
+a fresh CI clone that did not fetch `refs/tessera/alloc/*`:
 
 - Where the lazy fetch runs (UGD-7.1), `check` first fetches the ledgers. A Ledger still absent after the fetch is judged
   as section 2.11.3 says.
@@ -1915,7 +1938,8 @@ Take a clone where a declared Registry's Ledger ref is absent, such as a fresh C
 
 The stamp's Ledger lines, under `--verbose`, then say `<key> absent` for every absent Ledger.
 
-A fresh CI clone that skips the fetch of the ledgers and states it with `--fetched` is refused, exit 2:
+A fresh CI clone that skips the fetch of the ledgers and states it with `--fetched` is not believed, and is refused,
+exit 2:
 
 <!-- replay
 cd ..
@@ -1929,18 +1953,14 @@ cannot judge: 1 finding
 tessr: error[E-CHECK-LEDGER]: refs/tessera/alloc/decisions: the ledger of registry decisions is not in this clone; expected a fetched ledger, found no ref.
   next: tessr system fetch
 not run: C2 entries, C3 unregistered, C4 citations, C5 links, C6 shapes (the configuration cannot be read, or a ledger is absent)
-stamp: commit 7f01898f6fa4 · default branch 7f01898f6fa4 · ledgers df6bd596521b (stated fetched)
+stamp: commit 7f01898f6fa4 · default branch 7f01898f6fa4 · ledgers df6bd596521b
 ```
 
 #### 2.11.3. An absent Ledger judged as its initialisation
 
-When the ledgers were fetched and one declared Registry's Ledger is still absent, `check` judges that Registry as
-`tessr setup converge` would first write it. The stamp's block says so under `--verbose`:
-`<key> absent, judged as its initialisation: counter <c>, adopted <ids>`, with `, removed <ids>` after it when the
-folder's history removed numbers.
-
-When that projection cannot decide everything, nothing is judged: exit 2, `E-CHECK-LEDGER`. UGD-7.1 gives the conditions.
-`--verbose` shows the projection, and the stamp line's digest counts that Ledger with an empty head.
+When the ledgers were fetched and a declared Registry's Ledger is still absent, `check` judges that Registry as `tessr
+setup converge` would first write it, or, where that does not decide everything, exits 2, `E-CHECK-LEDGER` (section
+1.19). The stamp line's digest counts that Ledger with an empty head.
 
 ### 2.12. What the output depends on
 
@@ -1953,7 +1973,7 @@ same bytes, in text and in `--json`, which is canonical JSON (UGD-19).
 
 ## 3. The commit hook and ignored findings
 
-This part holds the two hook scripts and what `tessr system pre-commit` does in each case, the staged adoption, the
+This part holds the three hook scripts and what `tessr system pre-commit` does in each case, the staged adoption, the
 notices a passing commit prints, the pre-commit framework's hook, and every rule of the ignore list.
 
 ### 3.1. What `tessr setup hooks` writes
@@ -2180,9 +2200,17 @@ then gives a number to each Unregistered file or row the commit stages that no e
 `adopted` line each. With the key absent or `false` it writes nothing and prints nothing, and the check refuses the
 file.
 
-Under the policy, outside a schema bump, `tessr check` of your working tree neither counts nor lists those candidates
-as unfinished. It prints one line for them all, which changes no exit: `tessr: notice[adopt]: the commit hook adopts 1
-candidate of this tree (policy.adopt_on_commit)`.
+Under the policy, outside a schema bump, `tessr check` of your working tree neither counts nor lists the candidates the
+hook would adopt as unfinished. It prints one line for them all, which changes no exit: `tessr: notice[adopt]: the
+commit hook adopts 1 candidate of this tree (policy.adopt_on_commit)`.
+
+A candidate the hook would not adopt stays an unfinished finding, exit 1: one it withholds (section 3.3.1) or whose
+number is taken or stated by two files, every one of a tree that drafts, and every one while the Default branch's
+configuration is refused or the tree changes the mode. `check` decides it from this clone's view of the ledgers.
+
+Three things show at the commit alone: a number another clone granted since your last fetch, and, of a candidate the
+hook adopts, a refused Document form and a broken Entry shape. The hook adopts that candidate, then refuses the commit,
+with `E-FORM-LABEL` or `E-SHAPE-FIELD` for instance.
 
 The policy is read from the Desired state, never from the staged `.tessera/`, so a branch cannot grant itself the
 consent. Turning it on or off never requires reinstalling the hook.
@@ -2198,21 +2226,28 @@ When the policy is `true`, the staged adoption adopts, in one `adopt`, every can
 - every candidate whose name states an id of another numbering, such as `eip-1.md` in an `ERC` Registry, which only its
   own path adopts (UGD-16.1.2.3).
 
-Two more groups are withheld:
+Five more groups are withheld:
 
 - In a shallow clone, every candidate of a Registry whose missing or moved Entry needs the history the clone lacks.
 - Every candidate of a Registry whose `storage` table the staged configuration changes, as the Desired state or the
   staged configuration places it. An adoption grants for good, and `tessr adopt` waits for that change to land
   (`tessr help adopt`).
+- The moved document of an Entry, when two files shift or exchange their names.
+- A file that holds the text of an Entry whose own file holds another.
+- A file your branch did not create, that the Default branch changed since: merge that branch first (UGD-9.3.7).
 
 Each withheld candidate is printed after the `adopted` lines, in path order. No Ledger row is written for it, and the
-step exits 0. `check` then refuses the commit, with a `next:` naming `relink` or the move back (`tessr help relink`),
-or, for a name that states another numbering's id, the exclusion or the adoption by its path.
+step exits 0. `check` then refuses the commit, with a `next:` naming `relink`, the move back (`tessr help relink`) or
+the merge of the Default branch, or, for a name that states another numbering's id, the exclusion or the adoption by its
+path.
 
 | Case | The line printed | Its `--json` item |
 |---|---|---|
 | the Registry holds unbound entries | `withheld<TAB><path><TAB>(spec holds unbound SPEC-2, SPEC-3)` | `{"registry", "path", "unbound"}` |
 | the file of a retired Entry, moved | `withheld<TAB><path><TAB>(the file of SPEC-3, retired, moved from docs/spec/four.md)` | `{"registry", "path", "retired", "from"}` |
+| the document of an Entry, moved in a shift or an exchange | `withheld<TAB><path><TAB>(the document of SPEC-3, moved from docs/spec/four.md)` | `{"registry", "path", "moved", "from"}` |
+| the file holds the text of an Entry whose own file holds another | `withheld<TAB><path><TAB>(the text of SPEC-3, whose file docs/spec/four.md holds another)` | `{"registry", "path", "text"}` |
+| a file the branch did not create | `withheld<TAB><path><TAB>(main changed it since this branch forked)` | `{"registry", "path", "behind"}` |
 | a shallow clone | `withheld<TAB><path><TAB>(git cannot prove which entry it is: this clone is shallow)` | `{"registry", "path", "unproven"}` |
 | the commit changes the storage | `withheld<TAB>technical_docs/adr/003-c.md<TAB>(the commit changes registries.decisions.storage; adopt it once the change lands)` | `{"registry", "path", "storage"}` |
 | the name states another numbering's id | `withheld<TAB>ERCS/eip-2.md<TAB>(the name states EIP-2, an id of another numbering; if it is a record of ercs, adopt it by its path)` | `{"registry", "path", "states"}` |
@@ -2222,12 +2257,13 @@ nothing is adopted or withheld.
 
 In Remote mode the staged adoption needs the remote. When the remote is unreachable it fails the commit with
 `E-ALLOC-REMOTE`, with no provisional fallback. A commit aborted after the hook adopted leaves pending gaps, which are
-never reused.
+never reused, unless the Horizon moves past them (UG-17.2).
 
 #### 3.3.2. During a schema bump the consent is absent
 
-A bump is in flight when the Desired state is of another schema than this tool reads: its registries file parses as TOML
-and declares an integer `schema` other than this tool's (UGD-7.1).
+A bump is in flight when the Desired state is of an older schema than this tool's: its registries file parses as TOML
+and declares a lower integer `schema` (UGD-7.1). The adoption does the same when that number is higher, and `check` then
+refuses the commit.
 
 The staged adoption then writes nothing, does not converge, prints nothing and exits 0, as with the policy absent,
 whatever `policy.adopt_on_commit` that file holds. A consent is read only from a Desired state this tool validates, and
@@ -2408,6 +2444,12 @@ history whose configuration validated. The repair therefore grants itself no len
 A tree whose own configuration is refused too is refused at its own key. The Default branch's refusal is located at its
 ref, `origin/main:.tessera/registries.toml#registries.decisions.title`.
 
+`tessr system fetch`, and the lazy fetch of `check`, `brief` and `resolve`, read the configuration that judges your
+working tree, so both run during a repair. They run during a move between Local mode and a remote too, whose tree is
+judged by the mode it leaves: a move to Local mode still fetches from the remote, and a move to a remote fetches no
+Ledger. Where the tree is judged by neither configuration, `tessr system fetch` gives the refusal, and a lazy fetch
+counts as failed: the run gives its first answer.
+
 #### 3.4.5. A move staged, then an edit not staged
 
 The working tree is judged as `git commit -a` would record it. A move the index holds, then an edit of the moved file
@@ -2579,8 +2621,7 @@ What the framework's hook does:
 - Its exit code is `check`'s.
 - The framework prints `check`'s output when the hook fails, and only then. A draft notice is therefore not shown: the
   commit passes, and a check of the commit refuses the draft.
-- It does not adopt. A repository whose Desired state sets `policy.adopt_on_commit = true` uses `tessr setup hooks`,
-  whose hook does.
+- When your Desired state sets `policy.adopt_on_commit = true`, it adopts, as the hook of `tessr setup hooks` does.
 
 ### 3.6. Validators never write your files
 
@@ -2674,7 +2715,8 @@ Every other code is refused `E-IGNORE-CODE`, at the item's `code` key:
 - a configuration code (`E-CONFIG-*`, C1);
 - a code of a cannot-judge exit 2 (`E-CHECK-LEDGER`, `E-CHECK-SHALLOW`, `E-RESOLVE-SHALLOW`, `E-GIT-VERSION`);
 - `E-CHECK-BUMP`;
-- `E-CHECK-CONFLICT`: a conflict is never a false positive, and markers meant as text belong in a code block;
+- `E-CHECK-CONFLICT`: a conflict is never a false positive, and markers meant as text belong in one code
+  block that holds them all;
 - `E-FORM-PORTABLE`: a name that is not portable, or that collides, breaks a checkout on another system, so it is never
   a false positive (UGD-16.1);
 - a code of C5 or C6;

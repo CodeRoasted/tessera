@@ -20,7 +20,7 @@ import tomllib
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from ..config.config import REGISTRIES_FILE, DesiredState
+from ..config.config import REGISTRIES_FILE, SCHEMA_VERSION, DesiredState
 from ..config.declare import discover
 from ..config.detect import stated_number
 from ..foundation.errors import EXIT_ENVIRONMENT, Diagnostic, Rewrite, TesseraError
@@ -163,6 +163,46 @@ def unlisted_error(proposed: str, state: DesiredState) -> Diagnostic:
                       path=REGISTRIES_FILE)
 
 
+def stale_error(git: Git, state: DesiredState, proposed: str, stale: tuple[str, str],
+                lineage: Callable[[str], tuple[str, str] | None]) -> Diagnostic:
+    """`E-CHECK-START` for a start whose own check gives `stale`, as `lineage` reads it (`refusal`). For a start older
+    than the last schema bump, whose tree this build does not judge, the `next:` names the first that passes of the
+    bump's commit (`_bumped_at`) and the default branch's tip."""
+    code, where = stale
+    bumped = _bumped_at(git, state.coordinate, proposed)
+    named = next((commit for commit in (bumped, state.coordinate) if lineage(commit) is None), None) \
+        if bumped is not None else None
+    return Diagnostic("E-CHECK-START", LOCATION,
+                      f"the horizon {proposed[:12]} cannot be declared: tessr check --tree {proposed[:12]} gives "
+                      f"{code} at {where}", "a commit whose check gives no lineage verdict", f"{code} at {where}",
+                      "name a later commit whose check gives none: tessr check --tree <commit> --json"
+                      if named is None else
+                      f"name the schema bump's commit or a later one that passes: tessr setup horizon {named}",
+                      path=REGISTRIES_FILE)
+
+
+def _bumped_at(git: Git, coordinate: str, proposed: str) -> str | None:
+    """The first-parent commit of the default branch's `coordinate` that raised the configuration to this build's
+    schema; None when `proposed` states that schema, or none that can be read."""
+    commits = git.first_parent_changes(coordinate, REGISTRIES_FILE)
+    read = git.read_paths([f"{commit}:{REGISTRIES_FILE}" for commit in (proposed, *commits)])
+
+    def schema(commit: str) -> Any:
+        try:
+            return tomllib.loads((read[f"{commit}:{REGISTRIES_FILE}"] or b"").decode("utf-8")).get("schema")
+        except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+            return None
+
+    if schema(proposed) in (None, SCHEMA_VERSION):
+        return None
+    bumped = None
+    for commit in commits:
+        if schema(commit) != SCHEMA_VERSION:
+            break
+        bumped = commit
+    return bumped
+
+
 def inherited(git: Git, tree: Tree, state: DesiredState) -> str | None | bool:
     """The start the judged tree's merge base with the default branch declares, when that commit holds a configuration
     (ADR-6.2): a tree that keeps it inherits the start and is no move. False when there is no merge base, or it holds
@@ -227,6 +267,32 @@ class Move:
     to: str
 
 
+def start_refusal(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str, LedgerHead | None],
+                  judged: dict[str, Any], proposed: str, lineage: Callable[[str], tuple[str, str] | None]
+                  ) -> Diagnostic | None:
+    """What refuses `proposed`, a first-parent commit of the default branch after the current start, as the start of the
+    configuration `judged` (ADR-6.2): one beyond the identity baseline, one whose `check` gives a lineage verdict
+    (`lineage`), or one beyond a move no Ledger records; None for one the gate passes. The gate asks it of a tree that
+    moves the horizon (`refusal`), and `tessr setup horizon` before it writes."""
+    baseline = declared_baseline(judged)
+    if baseline is not None and baseline != proposed and not git.is_ancestor(proposed, baseline):
+        return Diagnostic("E-CHECK-START", LOCATION,
+                          f"the identity baseline {baseline[:12]} does not descend from the horizon {proposed[:12]}",
+                          "a horizon at or behind the identity baseline", f"{proposed[:12]}, beyond {baseline[:12]}",
+                          f"move the identity baseline first, declare [identity] baseline = {proposed} and land it "
+                          f"alone, then move the horizon: tessr setup horizon {proposed}", path=REGISTRIES_FILE)
+    stale = lineage(proposed)
+    if stale is not None:
+        return stale_error(git, state, proposed, stale, lineage)
+    behind = uncaught(git, index, state, heads, proposed)
+    if behind:
+        return Diagnostic("E-CHECK-START", LOCATION,
+                          f"the history of the horizon {proposed[:12]} proves a move, relink or removal no Ledger "
+                          f"records: {', '.join(behind)}", "every Ledger caught up to the horizon",
+                          f"{', '.join(behind)} not recorded", SYNC_NEXT, path=REGISTRIES_FILE)
+    return None
+
+
 def refusal(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str, LedgerHead | None],
             refs: dict[str, str], view: dict[str, str], desired: dict[str, Any], judged: dict[str, Any], text: str | None, tree: Tree,
             changed: Callable[[], set[str] | None], split: Callable[[list[tuple[str, frozenset]]], str],
@@ -263,28 +329,9 @@ def refusal(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str,
                           path=REGISTRIES_FILE), None, None
     if state.coordinate is None or not first_parent_of(git, proposed, state.coordinate):
         return unlisted_error(proposed, state), None, None
-    baseline = declared_baseline(judged)
-    if baseline is not None and baseline != proposed and not git.is_ancestor(proposed, baseline):
-        return Diagnostic("E-CHECK-START", LOCATION,
-                          f"the identity baseline {baseline[:12]} does not descend from the horizon {proposed[:12]}",
-                          "a horizon at or behind the identity baseline", f"{proposed[:12]}, beyond {baseline[:12]}",
-                          f"move the identity baseline first, declare [identity] baseline = {proposed} and land it "
-                          f"alone, then move the horizon: tessr setup horizon {proposed}", path=REGISTRIES_FILE), None, None
-    stale = lineage(proposed)
-    if stale is not None:
-        code, where = stale
-        return Diagnostic("E-CHECK-START", LOCATION,
-                          f"the horizon {proposed[:12]} cannot be declared: tessr check --tree {proposed[:12]} gives "
-                          f"{code} at {where}", "a commit whose check gives no lineage verdict",
-                          f"{code} at {where}",
-                          "name a later commit whose check gives none: tessr check --tree <commit> --json",
-                          path=REGISTRIES_FILE), None, None
-    behind = uncaught(git, index, state, heads, proposed)
-    if behind:
-        return Diagnostic("E-CHECK-START", LOCATION,
-                          f"the history of the horizon {proposed[:12]} proves a move, relink or removal no Ledger "
-                          f"records: {', '.join(behind)}", "every Ledger caught up to the horizon",
-                          f"{', '.join(behind)} not recorded", SYNC_NEXT, path=REGISTRIES_FILE), None, None
+    refused = start_refusal(git, index, state, heads, judged, proposed, lineage)
+    if refused is not None:
+        return refused, None, None
     return None, proposed, Move(start, proposed)
 
 

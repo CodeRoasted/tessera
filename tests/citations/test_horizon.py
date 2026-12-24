@@ -340,6 +340,30 @@ def test_ac352_a_clone_fetched_to_the_horizon_judges_as_a_full_one(world):
     assert [error["code"] for error in cut.json()["errors"]] == ["E-CHECK-SHALLOW"], cut.out
 
 
+def test_ac352_a_replace_ref_cuts_nothing_in_a_clone_fetched_to_the_horizon(world):
+    """NOTE-1 is moved after the horizon, so `check` and `resolve` read the history between the two: with a replace ref
+    over commit 6, which hides its parents from a plain `git log`, they answer as without it."""
+    fx = fixture(world)
+    mover = landed_move(world, fx)
+    (mover / "docs/notes/kept").mkdir()
+    world.git(mover, "mv", "docs/notes/NOTE-1.md", "docs/notes/kept/NOTE-1.md")
+    world.commit_all(mover, "commit 7: a note moved")
+    world.git(mover, "push", "-q", "origin", "main")
+    stamp = world.git(fx.remote, "show", "-s", "--format=%ct", fx.commits[5])
+    shallow = world.root / "shallow"
+    world.git(world.root, "clone", "-q", f"--shallow-since={stamp}", f"file://{fx.remote}", str(shallow))
+    world.git(shallow, "fetch", "-q", "origin", *FETCH)
+    reads = (("resolve", "NOTE-1", "--tree", "default", "--json"), ("check", "--tree", "default", "--json"))
+    without = [world.tessr(shallow, *argv) for argv in reads]
+    assert [answer.code for answer in without] == [0, 0], [answer.out for answer in without]
+    assert without[0].json()["path"] == "docs/notes/kept/NOTE-1.md", without[0].out
+    world.git(shallow, "replace", "--graft", fx.commits[6])
+    assert world.git(shallow, "rev-list", "--count", "origin/main") == "2", "the replace ref hides commit 5"
+    for argv, before in zip(reads, without):
+        after = world.tessr(shallow, *argv)
+        assert (after.code, after.out) == (before.code, before.out), f"tessr {' '.join(argv)}: {after.out}{after.err}"
+
+
 def test_ac352_two_clones_at_one_stamp_print_the_same_bytes(world):
     fx = fixture(world)
     one, two = fx.clone(world, "one"), fx.clone(world, "two")
@@ -509,3 +533,29 @@ path = "docs/arc"
     assert planned.code == 0, planned.out + planned.err
     olds = [line for line in planned.out.splitlines() if line.startswith("tessr: notice[horizon]: old: ")]
     assert len(olds) == 2 and "ARC-1 to ARC-1" in olds[0] and "OLD-1 to OLD-4" in olds[1], planned.out
+
+
+def test_ac352_a_prefix_declared_again_before_its_ledger_names_every_number_its_floor_frees(world):
+    # refs: AC-352
+    """The prefix OLD is declared again, its Ledger absent and no file of it ever committed: the notice names the
+    numbers from OLD-1 up to the floor, each of which the move frees."""
+    fx = fixture(world)
+    again = """
+[registries.old]
+prefix = "OLD"
+title = "Old"
+counter_start = 1
+
+[registries.old.storage]
+kind = "directory"
+path = "docs/old"
+"""
+    clone = fx.clone(world, "again")
+    world.write_config(clone, config(extra=again))
+    moved = world.commit_all(clone, "declare old again")
+    world.git(clone, "push", "-q", "origin", "main")
+    world.git(clone, "fetch", "-q", "origin", *FETCH)
+    planned = world.tessr(clone, "setup", "horizon", moved, "--plan")
+    assert planned.code == 0, planned.out + planned.err
+    olds = [line for line in planned.out.splitlines() if line.startswith("tessr: notice[horizon]: old: ")]
+    assert len(olds) == 1 and "frees OLD-1 to OLD-4 (the floor ref of OLD at 4" in olds[0], planned.out

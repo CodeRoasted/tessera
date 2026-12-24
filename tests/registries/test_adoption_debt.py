@@ -206,7 +206,7 @@ def test_ac391_beyond_a_shallow_boundary_and_unjudged_each_cause_is_named(world)
 
 def test_ac391_a_default_branch_commit_no_check_judges_lists_the_files_alone(world):
     _, clone, _ = history(world, "unjudged")
-    world.git(clone, "update-ref", "-d", "refs/tessera/fetched/origin/notes")
+    world.unseen(clone, "notes")
     with offline(world, clone):
         judged = world.tessr(clone, "check", "--tree", "default", "--json")
         out, payload = status(world, clone)

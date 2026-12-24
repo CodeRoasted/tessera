@@ -332,9 +332,11 @@ def test_ac275_on_a_fresh_ledger_the_moves_files_first_line_takes_counter_start(
     """The default branch declares `adr` with `counter_start = 5`. Converged, its Ledger exists and grants nothing: a
     branch `drafts` holding two drafts and a moves file commits through the hook with the draft notice. Before
     convergence, the remote holding no ref under `refs/tessera/`, the hook's own fetch finds no Ledger, so the Ledger is
-    judged as its initialisation (AC-134 as amended on 2026-12-07) and the same commit passes the same way. Either way
-    `tessr sync` gives the moves file's first line `DEC-5`."""
-    remote = world.seeded_remote(DRAFTS_REGISTRIES.replace("counter_start = 1", "counter_start = 5", 1), FILES)
+    judged as its initialisation (AC-134 as amended on 2026-12-07) and the same commit passes the same way; `tessr sync`
+    is then refused `E-ALLOC-ABSENT` and grants nothing until a person starts the ledgers (ADR-2.2). Either way it gives
+    the moves file's first line `DEC-5`."""
+    remote = world.seeded_remote(DRAFTS_REGISTRIES.replace("counter_start = 1", "counter_start = 5", 1), FILES,
+                                 started=converged)
     f = world.clone(remote, "f")
     if converged:
         assert world.tessr(f, "setup", "converge").code == 0
@@ -357,11 +359,19 @@ def test_ac275_on_a_fresh_ledger_the_moves_files_first_line_takes_counter_start(
     assert committed.returncode == 0, committed.stdout + committed.stderr
     assert (committed.stdout + committed.stderr).splitlines() == [NOTICE.format(2, "drafts"),
                                                                   "  next: tessr sync --plan"]
+    if not converged:
+        for argv in (("sync", "--plan"), ("sync",)):
+            waits = world.tessr(f, *argv)
+            assert waits.code == 1 and f"error[E-ALLOC-ABSENT]: {ADR}: " in waits.err, waits.out + waits.err
+        assert world.remote_refs(remote) == before, "a refused sync wrote a ref of the remote"
+        world.first_ledgers(world.clone(remote, "owner"), "adr")
+        before = world.remote_refs(remote)
+        assert world.ledger_file(remote, ADR, "counter") == "4\n" and entries(world, remote, ADR) == []
     plan = world.tessr(f, "sync", "--plan", "--json")
     assert plan.code == 0, plan.out
-    assert plan.json()["heads"] == {"adr": before.get(ADR)}, f"the Ledger head the plan read, or null: {plan.out}"
+    assert plan.json()["heads"] == {"adr": before[ADR]}, f"the Ledger head the plan read: {plan.out}"
     said = world.tessr(f, "sync", "--plan")
-    assert said.out.splitlines()[-2:] == [f"adr: computed against ledger {before.get(ADR) or '(not created yet)'}",
+    assert said.out.splitlines()[-2:] == [f"adr: computed against ledger {before[ADR]}",
                                           f"digest {plan.json()['digest']}"], said.out + said.err
     synced = world.tessr(f, "sync", "--json")
     assert synced.code == 0, synced.out
@@ -737,7 +747,11 @@ def test_ac277_a_text_keyed_row_an_adopt_line_names_is_a_draft_in_every_clone(wo
     built = drafted(world)
     world, a, remote = built.world, built.a, built.remote
     with offline(remote):
-        assert world.tessr(a, "mint", "notes", "Quokka", "--provisional").code == 0
+        minted = world.tessr(a, "mint", "notes", "Quokka", "--provisional", "--json")
+        assert minted.code == 0, minted.out
+    resolved = world.tessr(a, "resolve", minted.json()["id"], "--json")
+    assert resolved.code == 0 and (resolved.json()["state"], resolved.json()["path"]) == ("draft", "docs/notes.md"), \
+        f"the id mint printed, which the row does not write, answers the row: {resolved.out}"
 
     def notes_findings(repo: Path, tree: str) -> list[str]:
         """Each finding located in `docs/notes.md`: its error line, then its `next:` line."""
@@ -1203,6 +1217,22 @@ def test_ac277_after_a_prefix_change_sync_rewrites_and_grants_the_draft_in_the_f
     assert later.json()["id"].startswith("REC-draft-"), later.out
 
 
+def test_ac277_a_retirement_drafted_in_the_former_prefix_is_recorded_after_the_prefix_change(world):
+    # refs: AC-277
+    remote = world.seeded_remote(DRAFTS_REGISTRIES, {**FILES, "docs/adr/DEC-1.md": "# DEC-1 — One\n\nBody.\n"})
+    a = world.clone(remote, "a")
+    assert world.tessr(a, "setup", "converge").code == 0
+    assert world.tessr(a, "retire", "DEC-1", "--force").code == 0
+    assert moves_of(a) == "retire\tDEC-1\t0\n"
+    world.write_config(a, DRAFTS_REGISTRIES.replace('prefix = "DEC"', 'prefix = "REC"'))
+    world.commit_all(a, "adr takes REC, a retirement drafted in DEC")
+    world.git(a, "push", "-q", "origin", "main")
+    for verb in (("setup", "converge"), ("sync",)):
+        ran = world.tessr(a, *verb)
+        assert ran.code == 0, ran.out + ran.err
+    assert [row[:2] for row in entries(world, remote, ADR)] == [["1", "retired"]]
+
+
 def drafts_two_owners(world) -> tuple[Path, Path, str]:
     """AC-129's two-owner fixture, `adr` on ADN and `idle` on IDX, both owning IDL: `idle` granted `IDL-1` and
     `IDL-2`, then synced a draft to `IDL-3`, which its `map` records; `zed`, owning ZOL alone, now declares ZNW.
@@ -1343,3 +1373,17 @@ def test_ac290_adopt_provisional_prints_each_line_it_appended(world, count):
     assert adopted.code == 0 and shown[-1] == "wrote .tessera/moves (not committed); tessr sync adopts each in its turn"
     assert [re.fullmatch(r"appended to \.tessera/moves: draft\tDEC-draft-[0-9a-f]{6}-[0-9]+\t(.+)", line)[1]
             for line in shown[:-1]] == paths, f"{shown!r}\n{adopted.err}"
+
+
+def test_a_drafted_row_that_is_not_utf_8_is_granted_and_keeps_its_bytes(world):
+    # refs: ADR-26.2.7
+    built = drafted(world)
+    path = built.a / "docs/tasks.md"
+    before = path.read_bytes().replace(b"Draft T", b"Caf\xe9 T")
+    assert b"Caf\xe9 T" in before, "the fixture's drafted row"
+    path.write_bytes(before)
+    synced = world.tessr(built.a, "sync")
+    assert synced.code == 0, synced.err
+    assert path.read_bytes() == before.replace(built.t2.encode("ascii"), b"CHORE-2")
+    judged = world.tessr(built.a, "check")
+    assert judged.code == 0, judged.out + judged.err

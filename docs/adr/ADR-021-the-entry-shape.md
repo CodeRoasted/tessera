@@ -57,7 +57,8 @@ reaches the agent after the bytes are written; the same rule applied before the 
   - `granted`: the Entry's grant day as its Ledger records it (ADR-2), which replaces the special
     `Minted` field;
   - `enum`: exactly one of the declared `values`;
-  - `addresses`: one or more addresses separated by `, ` and nothing else.
+  - `addresses`: one or more addresses separated by `, ` and nothing else, each number read under its Registry's cite
+    policy (ADR-7.2), so padded or not under `relaxed`.
   A field's **Address type**, `cites` (a list of Registry keys), on `text` and `addresses`: every Citation
   in the value is an Address of one of those registries. A Citation in a field is still a Citation: C4
   judges whether it resolves; the shape judges only its Registry.
@@ -93,8 +94,9 @@ reaches the agent after the bytes are written; the same rule applied before the 
   over its byte cap), `E-SHAPE-SECTIONS` (more direct child sections than `max_sections`), `E-SHAPE-COUNT`, each located, each
   naming the rule, what was expected and what was found. Like an unregistered candidate, a shape finding is
   refused in a staged tree and a commit and allowed in the working tree, so a draft is never red; the
-  shape is read with the configuration C2–C4 use, so a commit that declares or tightens a shape is judged
-  by the one it replaces, and the shape lands in its own commit before the entries it governs.
+  shape is read with the configuration C2–C4 use, so a shape added or tightened is read from
+  the Judged tree and may land with the entries it governs, and any other change of a shape is judged by the one it
+  replaces (ADR-8.2).
 - **`mint` writes the skeleton**: after the heading it writes, in the declared order, one line per
   required field (a `granted` field filled, every other value empty) and one heading per required
   section, rendered through the form (a labelled section through the first heading label rule whose
@@ -120,12 +122,16 @@ reaches the agent after the bytes are written; the same rule applied before the 
   added in the commit that set it is grandfathered, never judged by the shape that commit declared. This repository's
   one such commit, made on 2026-10-29 for its registry of tasks, touched the configuration alone, so its grandfathered
   entries are the same under either B. A Citation of the Registry whose line `git blame` attributes to B or an ancestor
-  of B is grandfathered from `cited_from`. Which entries are grandfathered is the next item's. B is a function of the
+  of B is grandfathered from `cited_from`. So is one whose file, or whose row in a File registry, is unchanged: the
+  same, apart from line endings and what is blank at its end, as a file that B's tree held at any path, whether a
+  Registry or the Citation scope held it or not, or as a row that the same Registry held there. An exact copy passes
+  too. B is the baseline of the cited Registry, never behind the Horizon (ADR-6.2), and its tree is read only for a
+  Citation that blame leaves refused. Which entries are grandfathered is the next item's. B is a function of the
   default branch's history, so every clone at one coordinate grandfathers the same entries. `tessr status` prints one
   `notice[shape]` per Registry under `"new"`, with the count of grandfathered entries and citations the shape would
   refuse at the default branch's commit, an Entry that passes only because its text is unchanged included, until
   `enforce = "all"` lands: a staged rollout is a debt the state verb shows, never a silence (ADR-1).
-- **What is old under `"new"`** (schema 15, ADR-1.2; RUL-draft-26e73e-4). Three sentences, asked in this order:
+- **What is old under `"new"`** (schema 15, ADR-1.2; RUL-216). Three sentences, asked in this order:
   1. **What stood in the Registry in B's tree is never refused while it is unchanged**, whatever its number or place
      today: no rule of the shape on an Entry, a cap included, refuses it.
   2. **An Entry is old when B held it**: a document there states its number, holds a text the Ledger recorded for it, or
@@ -411,5 +417,5 @@ reaches the agent after the bytes are written; the same rule applied before the 
 - AC-596 — With no cap declared, each timed row of the build with the byte caps stays within 3 % of the build before them
 - AC-597 — section_max_bytes caps each heading's own text, up to the next heading of any level
 - AC-598 — Under enforce new, an old text over section_max_bytes passes only while it is unchanged
-- AC-draft-26e73e-2 — Under enforce new, a text its Registry held at the baseline is never refused, and an Entry is old when the baseline held its number, or a text or a place recorded for it
-- AC-draft-26e73e-3 — An Entry whose file states no number is found at the baseline by the texts and places recorded for it, the oldest first, and no record takes room away
+- AC-612 — Under enforce new, a text its Registry held at the baseline is never refused, and an Entry is old when the baseline held its number, or a text or a place recorded for it
+- AC-613 — An Entry whose file states no number is found at the baseline by the texts and places recorded for it, the oldest first, and no record takes room away

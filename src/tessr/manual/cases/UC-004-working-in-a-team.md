@@ -32,7 +32,7 @@ See: [which version counts: the Default branch](../../../../docs/user-guide/001-
 
 ## 5. Our Default branch is protected. In what order do we change the configuration?
 
-Edit it on a branch, check it, and land it through a pull request. Then fetch and run `tessr setup converge`, which creates what the new configuration needs. Each `next:` line gives the pull request route when you are not on your Default branch.
+Edit it on a branch, check it, and land it through a pull request. Then fetch and run `tessr setup converge`, which creates what the new configuration needs, and asks you before it starts a new Registry's numbers. Each `next:` line gives the pull request route when you are not on your Default branch.
 
 See: [what converge creates, and when it runs](../../../../docs/user-guide/015-configuration.md#1-changing-it), [the first hour, step 4](../../../../docs/user-guide/001-start-here.md), [which commit the Action judges](../../../../docs/user-guide/011-ci.md).
 
@@ -124,7 +124,7 @@ See: [listing one Registry's entries](../examples/EX-010-tessr-status.md#3-list-
 
 That is safe. Each worktree takes its numbers on the remote like a clone of its own, and its drafts never collide with another's. The hooks are shared.
 
-See: [one Tessera engine per clone](../../../../docs/user-guide/019-engine-and-command-line.md#1-the-engine), [what your clone keeps to itself](../../../../docs/user-guide-depth/015-configuration-keys.md).
+See: [one Tessera engine per clone, and one per linked working tree](../../../../docs/user-guide/019-engine-and-command-line.md#1-the-engine), [what your clone keeps to itself](../../../../docs/user-guide-depth/015-configuration-keys.md).
 
 ## 19. We also number documents with another tool, such as `adr new` of `adr-tools`
 

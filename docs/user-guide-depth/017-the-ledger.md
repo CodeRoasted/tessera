@@ -8,12 +8,12 @@ an Entry gets, and the files and messages of a Ledger commit.
 Each Registry's Ledger is the ref `refs/tessera/alloc/<registry>` on the remote that `allocator.remote` names. A
 `git clone` does not bring the ledgers, and a `git fetch` brings them only in a clone where `tessr setup hooks` ran.
 Every `tessr` command that mints, converges or syncs fetches the ledgers into your clone's view,
-`refs/tessera/fetched/<remote>/*`.
+`refs/tessera/fetched/<remote>/*`. One that gives a number fetches your Default branch in the same run.
 
 `tessr check`, `tessr brief` and `tessr resolve` read that view. They fetch the ledgers once when they meet a number
 above it (UGD-7.1). `tessr check --tree staged`, which the commit hook runs, does so only for a commit refused for nothing
-else, so a commit that passes never reaches the network. `tessr status` uses the view as last fetched and never
-touches the network.
+else, so a commit that passes never reaches the network. `tessr status` uses the view as last fetched, and fetches only
+when nothing shows that the ledgers were fetched (section 2).
 
 ## 2. The lines of `tessr status`, in order
 
@@ -33,9 +33,9 @@ or test its text output.
    columns are `KEY`, `PREFIX`, `COUNTER`, `PATH` and `TITLE`:
    - `COUNTER` is the highest number the Ledger ever granted, as last fetched. From the command line, `status` and
      `status <registry>` fetch the ledgers once when nothing shows they were fetched: no declared Registry's Ledger
-     in the clone, outside Local mode, as in a fresh clone. A Registry whose Ledger is absent where the ledgers were
-     fetched (another Ledger present, Local mode, or that fetch) is read as its projection (UGD-7.1.19): its `COUNTER`
-     is the projection's counter, and a line after the registries' rows, `  <key> absent, judged as its
+     in the clone, outside Local mode, as in a fresh clone. A Registry whose Ledger is gone though this clone read it
+     before shows `-` (UG-17.5). Any other whose Ledger is absent where the ledgers were fetched (another Ledger present,
+     Local mode, or that fetch) is read as its projection (UGD-7.1.19): its `COUNTER` is the projection's counter, and a line after the registries' rows, `  <key> absent, judged as its
      initialisation`, one per such Registry in key order, says that no Ledger holds it yet. `tessr status
      <registry>` then prints `counter <n> (absent, judged as its initialisation)` and lists the projection's numbers;
      `--json` gives that Registry the projection's `counter` and `"projected": true`. Where the projection does not
@@ -125,11 +125,13 @@ text layout never changes its bytes (UG-19.4). UG-5.4 says where colour applies.
   never 0.
 - When C has no count, the line names the files listed and nothing else: `debt: <m> files listed, findings unknown
   (tessr check --tree default cannot judge the default branch's commit)`.
-- A file's adoption can lie beyond this clone's history, behind a shallow boundary, a graft or a replace, or be a
+- A file's adoption can lie beyond this clone's history, behind a shallow boundary or a graft, or be a
   commit with no count. The parenthesis then gives no number, and names each cause with its count: `(since
   adoption: unknown for <n> files, beyond this clone's history)`, `(since adoption: unknown for <n> files, whose
   adoption commit cannot be judged)`, or, both present, `(since adoption: unknown for <n> files: <a> beyond this
   clone's history, <b> whose adoption commit cannot be judged)`.
+- After a move to a new schema, the age of a debt older than the move is not known: its adoption commit is of the
+  older schema, so it cannot be judged, and has no count.
 - `--json` adds `debt`: `{"judged", "findings", "files", "since_adoption", "commit", "by_file"}`. `judged` is false
   when C has no count; `findings` and `since_adoption` are then null. `since_adoption` is also null when any file's
   adoption count is unknown. `commit` is C's 40 hex digits. `by_file` holds one `{"path", "findings", "adopted",
@@ -211,11 +213,12 @@ a push ruleset of the host refused it (`tessr explain E-ALLOC-REMOTE-RULESET`).
 ### 6.1. Without push rights, draft
 
 `tessr mint --provisional` writes your document under a Provisional id and writes nothing on the remote. `tessr draft
-start` drafts every act of your tree (UG-3, UGD-3). A draft needs no right to push and no access to the remote, so it
-works offline too.
+start` drafts every act of your tree (UG-3, UGD-3). A draft needs no right to push, and
+`tessr mint` drafts offline too. `tessr retire` reads the remote.
 
 Push your branch wherever you may, and open a pull request. Its check refuses each Provisional id,
-`E-CITE-PROVISIONAL`, until someone who may push checks the branch out and runs `tessr sync`. The sync grants each
+`E-CITE-PROVISIONAL`, until someone who may push checks the branch out and runs `tessr sync`, or `tessr draft stop`
+on a branch drafted with `tessr draft start` (UG-3). Either grants each
 number and rewrites each Provisional id. That person then commits what it rewrote and pushes it to the branch, because
 `tessr sync` stages nothing.
 
@@ -225,35 +228,63 @@ A fork copies no ref under refs/tessera/, so the ledgers stay on the repository 
 remote your configuration names, and push your branches to the fork: `git remote rename origin fork && git remote add
 origin <the URL of the repository you forked>`, then `git push fork <branch>`.
 
-## 7. A clone that finds no Ledger where one granted numbers: `E-ALLOC-ABSENT`
+## 7. A Registry with no Ledger: `E-ALLOC-ABSENT`
 
-Before your clone creates a missing Ledger, it reads your Default branch's history. It looks for a number of the
-Registry that a commit added after the Registry's declaration, and that is above every counter a floor ref or a
-clear's witness records. Such a number was granted by a Ledger this clone cannot read. In a fork, that is the
-upstream's Ledger.
+Tessera never starts a Registry's numbers without the word of whoever owns them. A missing Ledger may be one nobody
+started, one that a fork or a copy did not take along, or one that was deleted. In the last two, a new Ledger gives
+again the numbers that the lost one gave and no file holds. Nothing in your clone tells the three apart.
 
-A new Ledger would give again every number granted there and never landed. So every command that would create it
-refuses `E-ALLOC-ABSENT` and writes nothing, and its `next:` brings the ledgers first. `tessr mint --provisional` and
-`tessr draft start` are not refused.
+| What your clone finds | What the command does |
+|---|---|
+| it saw a head of that Ledger before | `tessr setup converge` and `tessr draft stop` ask at a terminal whether to put that head back; everywhere else, refuses `E-ALLOC-REGRESSION` (UG-17.5) |
+| it is shallow, and lacks the history that would show whether the numbers are taken | refuses `E-RESOLVE-SHALLOW`; run its `next:`, `git fetch --unshallow`, then the command again |
+| another of its remotes holds the Ledger, or your Default branch holds a number added after the Registry's declaration | refuses `E-ALLOC-ABSENT`; its `next:` brings the ledgers, and `tessr explain E-ALLOC-ABSENT` gives the other ways out |
+| none of these | `tessr init` and `tessr setup converge` ask at a terminal, one question for every such Registry, and so does `tessr draft stop` for those it writes in; everywhere else, refuses `E-ALLOC-ABSENT` |
 
-You may want a new Ledger all the same: a fork that numbers on its own, or a first install whose numbers you wrote by
-hand before its first convergence. Run `tessr setup converge --new-ledger <registry>`. It prints `notice[ledger]`,
-since a number granted elsewhere may be granted again.
+`tessr init` is never refused for a missing Ledger. With no terminal, on another answer than `y`, in a tree that drafts,
+and in the second and third rows, it does the rest, prints the refusal as `notice[ledger]` and exits 0.
+
+Only `y`, in either case, starts the numbers: `yes` does not.
+
+Local mode asks too. You are asked once for each Registry: when you install Tessera, then when a new declaration lands.
+Until the answer, `tessr mint`, `tessr sync` and `tessr adopt` are refused in that Registry, and work in the others.
+`tessr mint --provisional`, `tessr draft start`, `tessr check` and the commit hook work.
+
+In the third row, a number at or below the counter of a floor ref or of a clear's witness does not count. In a fork,
+the Ledger that granted the number is the upstream's.
+
+`tessr setup converge --new-ledger <registry>` gives the answer in the command line, and starts a Ledger in the third
+row too. It is for whoever owns the numbers: an agent, a script or CI types it only when told to. It serves a fork that
+numbers on its own, a first install whose numbers you wrote by hand before its first convergence, and a Ledger that no
+clone holds any more. In the third row it prints `notice[ledger]`, since a number granted elsewhere may be granted
+again. For a Registry that has its Ledger, it is refused `E-CLI-USAGE`. Under `policy.draft = "all"`, land
+`"endings"` first, and `"all"` again after it (UGD-3.9.3).
 
 ## 8. Which number an Entry gets
 
 Read this section when a number is not the one you expected.
 
-- `tessr mint` returns the counter plus 1, and sets the counter to it.
+- `tessr mint` returns the counter plus 1, and sets the counter to it. Where a purge's floor or a clear's witness
+  records a greater counter for the prefix, it counts from that one. Where that record is found only once the number
+  is given, the Ledger releases that number, and you get the next one. It passes over each number under
+  `[registries.<key>.reused]`.
+- Two Entries never share a path, nor a row's key: a mint whose title makes one the Ledger already holds, on any branch,
+  is refused `E-MINT-EXISTS`. A row removed from a Temporary registry keeps its key: give a task that comes back another
+  title.
 - A numbered adoption is the adoption of a file whose name the template numbers, or of a row keyed by its id. It
   claims its own number when no row records it. The counter becomes the larger of the two.
 - A number such a jump skips was never allocated. A later numbered adoption may claim it, and `tessr mint` never
   returns it.
+- While your Default branch states a number above the counter, or a directory Registry's history holds one that was
+  removed, no number at or below it is given: `E-ALLOC-LANDED` (UG-17.5). Only the adoption of the greatest one, in the
+  file that landed, passes. For a removed one that was written by hand, land it under `[registries.<key>.reused]`, with
+  the commit that removed it.
 - A number that already has a row, whether active, retired, released or removed, is refused with
   `E-ADOPT-NUMBER-TAKEN`.
 - An unnumbered adoption receives the counter plus 1, then the next. Within one invocation, each numbered file first
   claims the number its name states, in ascending order. Each unnumbered file then gets the counter's next number, in
-  ascending order of path, compared as UTF-8 bytes.
+  ascending order of path, compared as UTF-8 bytes. When any file is refused, every refusal is printed and none is
+  adopted.
 - A new Ledger's counter starts at the larger of `counter_start − 1` and the highest number adopted when it is
   created.
 
@@ -311,9 +342,10 @@ its author is git's author identity in the clone that wrote it, its date include
 `entries` holds one `<n>\t<state>\t<locator>\t<blob>` line per allocated number, sorted by number. It is present once
 the Registry holds a row.
 
-- The state is `active`, `retired`, `released` (after a reset) or `removed` (a Temporary registry's finished Entry).
-  The other states of an Entry, `bound`, `followed`, `relinked`, `pending` and `unbound`, are derived for each tree a
-  command judges and are never stored (UGD-9).
+- The state is `active`, `retired`, `released` (after a reset (UGD-18), or a grant below a floor or a clear's counter
+  (section 8)) or `removed` (a Temporary registry's finished Entry). The other states of an Entry, `bound`,
+  `followed`, `relinked`, `pending` and `unbound`, are derived for each tree a command judges and are never stored
+  (UGD-9).
 - The Locator is relative to the storage path: a file's path below it, or `#<row key>` for a row. Moving a whole
   Registry leaves every Locator valid.
 - The blob is the git blob id of the content at the last Ledger write for that row. For a File registry's row, the
@@ -348,8 +380,9 @@ commit that adopted nothing. Its lines:
   retirement, and before the `bind` of a successor that `retire --name --by` binds (UG-12.4);
 - `release-name <n> <name>`, a name's release, after the lines of the retirement that retires it in the same act
   (UG-12.4);
-- `relink <n>`, `retire <n>[ <reason>]`, `supersede <n> <address>`, `record-move <n>…`, `confirm <address>…`,
-  `remove <n>`, `prefix <P>`, and `reset <k>` with `release <n>` lines.
+- `relink <n>`, `retire <n>[ <reason>]`, `supersede <n> <address>`, `record-move <n>…`, `confirm <address>…`, `remove
+  <n>`, `prefix <P>`, `reset <k>` with `release <n>` lines, and `release <n>` alone, before the `mint` or `adopt` line
+  that replaces that number.
 
 `minter` holds `<clone-id> <nonce>`. It is absent on the initial commit.
 
@@ -447,7 +480,10 @@ its own refspec, as `git pull origin main` does, brings none of them.
   moves it. The next command that reads a head a `git fetch` brought, descending from the mark, moves the mark there
   once it has answered, a plan, the MCP door and the language server excepted. No command reads a Ledger behind its
   mark: a view a fetch wrote back, an ancestor of the mark, is read at the mark. So a rewind a pull brings in leaves
-  `tessr status` at the counter your clone last read, and your next mint refuses it with `E-ALLOC-REGRESSION`
-  (UG-17.5). While a line of Tessera's stands under another remote, no mark moves.
+  `tessr status` at the counter your clone last read, with `notice[ledger]`, and your next mint refuses it with
+  `E-ALLOC-REGRESSION` (UG-17.5). A Ledger the pull removed, or replaced by another history, is refused with that code
+  by every command that reads it. While a line of Tessera's stands under another remote, no mark moves.
 - **They follow your git's pruning.** A Ledger deleted on the remote stays in the view after a pull, unless
-  `remote.origin.prune` is true, which also prunes the remote's deleted branches. `tessr system fetch` always prunes.
+  `remote.origin.prune` is true, which also prunes the remote's deleted branches. Until a command of Tessera's
+  fetches, your reads answer at the newest head your clone saw. Every fetch of Tessera's prunes: the next one refuses
+  `E-ALLOC-REGRESSION`, or lets the Ledger go where a purge or a clear deleted it.

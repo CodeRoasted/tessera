@@ -13,7 +13,7 @@ from support.fixing import offered
 from support.brief import (FIXTURE, ROW_TABLE_ROWS, brief_repo, file_lines, keyed_repo, remote_pair, row_table_repo,
                            text)
 from support.mcp import Mcp, declare_mcp, engine_post
-from support.world import FORMS_REGISTRIES, local_repo_with, write_lf
+from support.world import FORMS_REGISTRIES, local_repo_with, run_bounded, write_lf
 from tessr.citations.directives import IGNORE
 
 
@@ -655,9 +655,10 @@ def test_ac82a_a_retired_global_entry_answers_by_its_address_and_its_name(world)
 
 
 def test_ac82a_a_retired_row_whose_key_was_taken_with_no_own_row_in_history_prints_no_text(world):
-    """In a text-keyed file registry, `Cache` minted on a branch that is dropped, its entry retired, then `Cache` minted
+    """In a text-keyed file registry, `Cache` minted on a branch that is dropped, its entry retired, then `Cache` granted
     on main under the same key: the retired entry's own row was never in main's history, so its brief prints no text
-    section, `node.text` `""`, and never the row that took its key (ADR-10.2)."""
+    section, `node.text` `""`, and never the row that took its key (ADR-10.2). A retired Entry keeps its place, so no
+    mint grants that second row (ADR-2.2): it stands in a Ledger of a build before that rule, written here."""
     repo = row_table_repo(world, b"\n")
     world.git(repo, "checkout", "-q", "-b", "dropped")
     first = world.tessr(repo, "mint", "lexicon", "Cache", "--json")
@@ -667,8 +668,23 @@ def test_ac82a_a_retired_row_whose_key_was_taken_with_no_own_row_in_history_prin
     world.git(repo, "branch", "-q", "-D", "dropped")
     retired = first.json()["id"]
     assert world.tessr(repo, "retire", "--now", retired, "--reason", "the branch was dropped").code == 0
-    again = world.tessr(repo, "mint", "lexicon", "Cache", "--json")
+    refused = world.tessr(repo, "mint", "lexicon", "Cache", "--json")
+    assert (refused.code, refused.error()["code"]) == (1, "E-MINT-EXISTS"), refused.out
+    again = world.tessr(repo, "mint", "lexicon", "Cache reads", "--json")
     assert again.code == 0, again.out
+    terms = repo / "docs/lexicon.md"
+    assert terms.read_bytes().count(b"| Cache reads |") == 1
+    terms.write_bytes(terms.read_bytes().replace(b"| Cache reads |", b"| Cache |"))
+    ref = "refs/tessera/alloc/lexicon"
+    entries = world.ledger_file(repo, ref, "entries")
+    assert entries.count("\t#cache-reads\t") == 1, entries
+    write_lf(world.root / "entries", entries.replace("\t#cache-reads\t", "\t#cache\t"))
+    blob = world.git(repo, "hash-object", "-w", str(world.root / "entries"))
+    listed = [f"100644 blob {blob}\tentries" if line.endswith("\tentries") else line
+              for line in world.git(repo, "ls-tree", ref).splitlines()]
+    tree = run_bounded(["git", "mktree"], cwd=repo, env=world.env, input=("\n".join(listed) + "\n").encode("utf-8"),
+                       capture_output=True, check=True).stdout.decode("utf-8").strip()
+    world.git(repo, "update-ref", ref, world.git(repo, "commit-tree", tree, "-p", ref, "-m", "an older grant"))
     world.commit_all(repo, "Cache on main")
     result = brief(world, repo, retired)
     assert result.code == 0, result.err
@@ -1074,6 +1090,17 @@ def test_ac199_each_list_line_pages_its_block_by_100_citers(world):
     assert refused.err.splitlines()[-1] == "  next: tessr brief PROP-6 --list cited-by", refused.err
     assert run_printed(world, repo, refused.err.splitlines()[-1].strip(), "next: ").code == 0, "its next: runs"
     assert brief(world, repo, "PROP-6").out == long, "the long brief is unchanged by the pages"
+
+
+def test_ac199_a_block_of_exactly_one_page_names_no_next_page(world):
+    # refs: AC-199
+    """100 citers fill one page, whose end is the block's: no `next:` line sends the reader to an empty page."""
+    repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1 — Cited\n\nThe text.\n",
+                                   "src/uses.py": "# see DEC-1\n" * 100}, adopt=("docs/dec",))
+    page = brief(world, repo, "DEC-1", "--list", "cited-by")
+    assert page.code == 0, page.err
+    assert "== cited by (100) ==" in page.out and page.out.count("src/uses.py") == 100, page.out
+    assert "next: " not in page.out, page.out[-300:]
 
 
 def test_ac199_the_mcp_brief_tool_pages_the_same_citers(world):

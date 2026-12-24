@@ -52,8 +52,9 @@ configuration: working tree; declared set from default branch at ba995bfe3e03
 next: git add .tessera/registries.toml docs/glossary.md && git commit -m "Declare the global registry" && git push origin main
 ```
 
-Run the `next:` line it prints, which commits the declaration and lands it. The file holds one table, one row per
-name, as section 2 shows.
+Run the `next:` line it prints, which commits the declaration and lands it. Then run `tessr setup converge`, which asks
+before it starts the numbers of your names: answer `y` when they are yours to start (UG-1.2). The file holds one table,
+one row per name, as section 2 shows.
 
 ## 2. Declaring a name
 
@@ -61,6 +62,7 @@ A name is minted like a document. Ask first for the lines it would cite:
 
 <!-- replay
 git add . && git commit -q -m "Declare the global registry" && git push -q origin main
+tessr setup converge > /dev/null
 -->
 
 ```
@@ -146,6 +148,11 @@ of one level or the rows of a table with one named column, and Tessera numbers t
 <!-- replay: not run: a configuration the reader writes -->
 
 ```toml
+[registries.rulings]
+prefix = "RUL"
+title = "Rulings"
+counter_start = 1
+
 [registries.rulings.storage]
 kind = "file"
 path = "docs/rulings.md"

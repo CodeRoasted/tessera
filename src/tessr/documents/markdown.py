@@ -33,6 +33,7 @@ from bisect import bisect_left, bisect_right
 from collections import OrderedDict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from heapq import heappop, heappush
 from html.entities import html5
 from itertools import accumulate
 from typing import Any
@@ -497,7 +498,7 @@ class _BlockParser:
         if block.kind == "paragraph":
             self._take_references(block)
             if not block.lines and above is not None:
-                above.children.remove(block)
+                above.children.pop()  # The block: a parent takes no child after one still open.
         self.tip = above if above is not None else self.doc
 
     def _take_references(self, block: Block) -> None:
@@ -505,24 +506,26 @@ class _BlockParser:
         `definitions` with its source position. With the GitHub extensions (`tables`), a line opening `[^` is a
         footnote definition, never a link reference definition: it and the lines after it stay the paragraph's text,
         so a link written in a footnote is an inline link."""
-        while block.lines and block.lines[0].text.lstrip(" ").startswith("["):
-            if self.tables and block.lines[0].text.lstrip(" ").startswith("[^"):
-                return
-            content = "".join(line.text + "\n" for line in block.lines)
-            reference = parse_reference(content, self.refmap)
+        lines = block.lines
+        if not lines or not lines[0].text.lstrip(" ").startswith("["):
+            return
+        content = "".join(line.text + "\n" for line in lines)
+        starts = _line_starts(lines)
+        taken = 0
+        while taken < len(lines) and lines[taken].text.lstrip(" ").startswith("["):
+            if self.tables and lines[taken].text.lstrip(" ").startswith("[^"):
+                break
+            reference = parse_reference(content, self.refmap, starts[taken])
             if reference is None:
-                return
-            label_line, label_column = _source_position(block.lines, reference.label)
-            destination_line, destination_start = _source_position(block.lines, reference.destination_start)
-            _, destination_end = _source_position(block.lines, reference.destination_end)
-            end_line, end_column = _source_position(block.lines, reference.end)
+                break
+            label_line, label_column = _source_position(lines, starts, reference.label)
+            destination_line, destination_start = _source_position(lines, starts, reference.destination_start)
+            _, destination_end = _source_position(lines, starts, reference.destination_end)
+            end_line, end_column = _source_position(lines, starts, reference.end)
             self.definitions.append(WrittenLink(label_line, label_column, destination_line, destination_start,
                                                 destination_end, reference.destination, end_line, end_column))
-            consumed = reference.consumed
-            taken = content[:consumed].count("\n")
-            if not content[:consumed].endswith("\n"):
-                taken += 1
-            block.lines = block.lines[taken:]
+            taken = bisect_left(starts, reference.consumed)
+        block.lines = lines[taken:]
 
     # -- continuation -----------------------------------------------------------------------------
 
@@ -796,16 +799,16 @@ class _BlockParser:
         return self.doc
 
 
-def _source_position(lines: list[ContentLine], offset: int) -> tuple[int, int]:
-    """The source line and character offset of `offset` in the content `lines` joined with a line feed after each."""
-    start = 0
-    for content in lines:
-        end = start + len(content.text)
-        if offset <= end:
-            return content.line, content.column + offset - start
-        start = end + 1
-    last = lines[-1]
-    return last.line, last.column + len(last.text)
+def _line_starts(lines: list[ContentLine]) -> list[int]:
+    """The offset where each of the content `lines`, at least one, starts once they are joined with a line feed."""
+    return list(accumulate((len(line.text) + 1 for line in lines[:-1]), initial=0))
+
+
+def _source_position(lines: list[ContentLine], starts: list[int], offset: int) -> tuple[int, int]:
+    """The source line and character offset of `offset` in the content `lines` joined with a line feed, each starting
+    at its offset of `starts` (`_line_starts`)."""
+    index = bisect_right(starts, offset) - 1
+    return lines[index].line, lines[index].column + offset - starts[index]
 
 
 def _lists_match(first: ListData | None, second: ListData) -> bool:
@@ -819,6 +822,9 @@ class Document:
     root: Block
     refmap: dict[str, tuple[str, str]]
     definitions: list["WrittenLink"] = field(default_factory=list)
+    conflicts: list[tuple[int, int, int, bool]] = field(default_factory=list)
+    """Its unresolved merge conflicts, in order, each as its three marker lines (`conflicts`, `_unresolved`) and
+    whether one of them stands in a code block of the document as written."""
 
     @property
     def size(self) -> int:
@@ -831,46 +837,91 @@ CLOSING = re.compile(r">{7}(?: |\Z)")
 
 
 def conflicts(lines: list[tuple[int, str]]) -> list[tuple[int, int, int]]:
-    """The conflicts of a markdown file's lines outside code, `(number, text)` each in order: a line opening with
+    """The conflicts of a markdown file's `lines`, `(number, text)` each in order: a line opening with
     exactly seven `<` then a space or its end, a later line of exactly seven `=`, then a later line opening with
-    exactly seven `>` then a space or its end, each conflict as its three lines. An opening line before the middle one
-    starts the conflict afresh, so a `diff3` base (`|||||||`) belongs to it and a lone opening line opens none."""
+    exactly seven `>` then a space or its end, each conflict as its three lines. An opening line
+    starts the conflict afresh, so a `diff3` base (`|||||||`) belongs to it and a lone opening line opens none; one
+    after the middle line does only when a middle line of its own follows before the closing one, so an example left
+    unfinished in a code block takes no marker of a later conflict."""
     found: list[tuple[int, int, int]] = []
     opened: int | None = None
     middle: int | None = None
+    unfinished: tuple[int, int] | None = None
     for number, text in lines:
-        if OPENING.match(text) and middle is None:
-            opened = number
+        if OPENING.match(text):
+            if opened is not None and middle is not None:
+                unfinished = opened, middle
+            opened, middle = number, None
         elif opened is not None and middle is None and MIDDLE.match(text):
             middle = number
-        elif middle is not None and CLOSING.match(text):
-            found.append((opened, middle, number))
-            opened = middle = None
+        elif opened is not None and CLOSING.match(text) and (middle is not None or unfinished is not None):
+            found.append((opened, middle, number) if middle is not None else (*unfinished, number))
+            opened = middle = unfinished = None
     return found
 
 
-def _code_lines(block: Block) -> set[int]:
-    """The lines of the code and HTML blocks under `block`."""
-    if block.kind in ("code_block", "html_block"):
-        return set(range(block.start_line, max(block.end_line, block.start_line) + 1))
-    return {line for child in block.children for line in _code_lines(child)}
+def _code_blocks(block: Block, kinds: tuple[str, ...] = ("code_block", "html_block")) -> list[tuple[int, int]]:
+    """The first and last line of each block of `kinds`, by default the code and HTML blocks, under `block`, in
+    order."""
+    if block.kind in kinds:
+        return [(block.start_line, max(block.end_line, block.start_line))]
+    return [lines for child in block.children for lines in _code_blocks(child, kinds)]
+
+
+def _shown(markers: list[tuple[int, str]]) -> set[int]:
+    """The marker lines of the conflicts one block holds whole, of its lines that can be a marker, `markers`: those
+    `conflicts` finds, then those it finds in the lines they leave, until it finds none, all read in one pass. A middle
+    line goes to the last opening line that has none, a closing line to the last opening line that has its middle one, so
+    a conflict nested in either side of another leaves the outer one its own three lines."""
+    shown: set[int] = set()
+    opened: list[int] = []
+    halves: list[tuple[int, int]] = []
+    for number, text in markers:
+        if OPENING.match(text):
+            opened.append(number)
+        elif MIDDLE.match(text):
+            if opened:
+                heappush(halves, (-opened.pop(), number))
+        elif halves:
+            first, middle = heappop(halves)
+            shown.update((-first, middle, number))
+    return shown
+
+
+def _unresolved(markers: list[tuple[int, str]], root: Block) -> list[tuple[int, int, int]]:
+    """The conflicts of a document's lines that can be a marker, `markers`, but those that are text (ADR-26.2.18): the
+    conflicts one fenced code block or one raw HTML block of `root`, the document read as written, holds whole, set
+    aside first by their marker lines alone (`_shown`), so a marker that stands between two of them is still read. An
+    indented code block holds none: a marker stands at column 1."""
+    numbers = [number for number, _ in markers]
+    shown: set[int] = set()
+    for first, last in _code_blocks(root):
+        shown |= _shown(markers[bisect_left(numbers, first):bisect_right(numbers, last)])
+    return conflicts([marker for marker in markers if marker[0] not in shown])
 
 
 def parse(data: bytes, tables: bool = False) -> Document:
-    """The document `data` holds; its front matter is read as blank lines, and so are the marker lines of each merge
-    conflict outside code (ADR-26.2.18's definition, `conflicts`), so a marker never ends a paragraph, a row or a
-    section, and `=======` after a line of text is never a setext underline (ADR-8.2): each side's lines are read as
-    written. A document holding a conflict is parsed twice, the first parse telling its code."""
+    """The document `data` holds; its front matter is read as blank lines, and so are the marker lines of each
+    unresolved merge conflict (`_unresolved`), so a marker never ends a paragraph, a row or a section, and `=======`
+    after a line of text is never a setext underline (ADR-8.2): each side's lines are read as written. A document
+    holding a conflict is parsed twice, the first parse telling its code and so its conflicts: once their marker lines
+    are blank, the sides of one may join into one code block."""
     lines = split_lines(data)
     front = front_matter_end(lines)
     read = [_blank(line) if line.number <= front else line for line in lines]
     document = _parsed(lines, read, tables)
-    code = _code_lines(document.root)
-    markers = {number for found in conflicts([(line.number, line.text) for line in read if line.number not in code])
-               for number in found}
-    if not markers:
+    if not _can_conflict(data):
         return document
-    return _parsed(lines, [_blank(line) if line.number in markers else line for line in read], tables)
+    markers = [(line.number, line.text) for line in lines
+               if OPENING.match(line.text) or MIDDLE.match(line.text) or CLOSING.match(line.text)]
+    found = _unresolved(markers, document.root)
+    if not found:
+        return document
+    blank = {number for conflict in found for number in conflict}
+    code = {number for first, last in _code_blocks(document.root, ("code_block",)) for number in range(first, last + 1)}
+    document = _parsed(lines, [_blank(line) if line.number in blank else line for line in read], tables)
+    document.conflicts = [(*conflict, not code.isdisjoint(conflict)) for conflict in found]
+    return document
 
 
 def _blank(line: SourceLine) -> SourceLine:
@@ -1003,6 +1054,13 @@ _OPENING_LINE = re.compile(rb"^<{7}(?: |\r|\n|\Z)", re.MULTILINE)
 _OPENING_LINE_CR = re.compile(rb"(?<=\r)<{7}(?: |\r|\n|\Z)")
 """A line that can open a merge conflict (`OPENING`), in a document's bytes, searched only in a document holding
 seven `<` in a row: at its start or after an LF, or, in a document holding a CR, after a CR."""
+
+
+def _can_conflict(data: bytes) -> bool:
+    """Whether the document `data` holds a line that can open a merge conflict (`_OPENING_LINE`)."""
+    return b"<<<<<<<" in data and bool(_OPENING_LINE.search(data) or b"\r" in data and _OPENING_LINE_CR.search(data))
+
+
 _FRONT_MATTER_LINE = re.compile(rb"---[ \t]*(?:\r|\n|\Z)")
 """A first line that can open front matter (`_FRONT_MATTER_OPEN`), in a document's bytes."""
 
@@ -1070,7 +1128,7 @@ def top_headings(data: bytes) -> TopHeadings:
     matter is split into lines first and its front matter blanked, as `parse` does; a document holding a line that
     can open a merge conflict (`OPENING`) is parsed whole, since `parse` then blanks the conflict's markers from a
     reading of the whole document."""
-    if b"<<<<<<<" in data and (_OPENING_LINE.search(data) or b"\r" in data and _OPENING_LINE_CR.search(data)):
+    if _can_conflict(data):
         document = parse(data, tables=True)
         return TopHeadings(document.source, [block for block in document.root.children if block.kind == "heading"])
     texts: _ListedTexts | _ByteTexts
@@ -1218,7 +1276,7 @@ def _link_label_length(subject: str, position: int) -> int:
 
 @dataclass(frozen=True)
 class Reference:
-    """One parsed link reference definition: the characters it consumes (always ending at a line end), the offset
+    """One parsed link reference definition: the offset where what it consumes ends (always a line end), the offset
     of its label's `[`, its destination's offsets as written, the destination as it reads, and the offset just after
     its last character, its title's closing quote or its destination, before the spaces and the line end it
     consumes."""
@@ -1231,10 +1289,11 @@ class Reference:
     end: int
 
 
-def parse_reference(content: str, refmap: dict[str, tuple[str, str]]) -> Reference | None:
-    """Parse one link reference definition at the start of `content`, None when none starts there. A label already
-    defined keeps its first definition."""
-    position = len(content) - len(content.lstrip(" "))
+def parse_reference(content: str, refmap: dict[str, tuple[str, str]], position: int = 0) -> Reference | None:
+    """Parse one link reference definition of `content` at `position`, a line's start, None when none starts there. A
+    label already defined keeps its first definition."""
+    while content.startswith(" ", position):
+        position += 1
     label_at = position
     label_length = _link_label_length(content, position)
     if label_length == 0:
@@ -1646,15 +1705,10 @@ def written_links(document: Document) -> list[WrittenLink]:
     out: list[WrittenLink] = []
 
     def paragraph(block: Block) -> None:
-        starts = []
-        offset = 0
-        for content in block.lines:
-            starts.append(offset)
-            offset += len(content.text) + 1
+        starts = _line_starts(block.lines)
 
         def at(position: int) -> tuple[int, int]:
-            index = max(index for index, start in enumerate(starts) if start <= position)
-            return block.lines[index].line, block.lines[index].column + position - starts[index]
+            return _source_position(block.lines, starts, position)
 
         for link in inline("\n".join(line.text for line in block.lines), document.refmap).links:
             line, start = at(link.destination_start)
