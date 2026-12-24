@@ -16679,6 +16679,10 @@ until the one each clause names.
   the Ledger is then deleted: the question names `DEC-3`, or `DEC-4` where git's fetch had brought `S`.
 - **A reset reads it.** After the first clause's fetches, `tessr ledger reset adr --plan` in B prints two parents,
   `floor 4` and `DEC-4` kept, and moves no mark.
+- **Ended.** `adr` is withdrawn and purged by A, then declared again. In B, which holds `S`, no command exits with
+  `E-ALLOC-REGRESSION`, and the plan of a reset prints `W2 high-water mark: none`. After a clear made while the remote's
+  Ledger was set back, the reset that the clear's own line names still joins its `--include` and applies.
 - **Thrown away.** With the log and the commit `S` gone, `git reflog expire --expire=all --all && git gc --prune=now`,
   the mint of the first clause gives `DEC-4`: the limit that ADR-2.4 states.
-- **No search at each mint.** Once B holds the log, a mint starts no git process that lists the clone's objects.
+- **No search at each mint.** Once B holds the log of the Ledger it mints in, a mint starts no git process that lists
+  the clone's objects, whether another Registry of B has its log or not.

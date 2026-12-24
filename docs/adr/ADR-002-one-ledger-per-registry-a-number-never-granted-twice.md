@@ -552,8 +552,8 @@ discover it at merge.
     3. **A head that git's own fetch brought is one the clone saw, though no command read it** (AC-draft-592518-1).
        Two fetches of git's can follow each other with no command between them, and the second replaces or prunes what
        the first brought. So before a run gives a number in a Ledger, starts one, puts one back or resets one, its mark
-       moves to the newest head of that Ledger which git still holds in the clone. The fetch it makes then judges the
-       remote by that mark, so a Ledger set back to an earlier head is refused, and a lost one is put back at the
+       moves to the newest head of that Ledger which git still holds in the clone. The remote's Ledger is
+       then judged by that mark, so one set back to an earlier head is refused, and a lost one is put back at the
        newest.
        - **Where the heads are read.** In git's log of the view, `git log -g refs/tessera/fetched/<remote>/<key>`.
          Where the view or its log is absent, or the log empty, they are read among all the commits of the clone's
@@ -562,13 +562,14 @@ discover it at merge.
          that the remote held it.
        - **Which one counts.** Those that descend from the mark; with no mark, those that descend from the view's head;
          with neither, all. Of these, the one with the greatest counter. None does while a line of Tessera's stands
-         under another remote, as in rule 2.
+         under another remote, as in rule 2, nor does one whose end a purge or a clear recorded: it is judged by its
+         counter, as a stale mark is (ADR-13.2).
        - **Who keeps the log.** git writes one for a ref outside its own namespaces only when asked, and then adds to it
          at every update, the user's own fetches included, whatever `core.logAllRefUpdates` says. So each git that
          Tessera starts to write the view, a push that moves it included, is given `-c core.logAllRefUpdates=always`. No
          setting of the user's changes. git deletes the log with the ref, when a fetch prunes it.
-       - **What it costs.** One git process that reads the log, for a run that gives a number. The search of the
-         objects is made only while a Ledger the run writes in has no log: at the first grant after an upgrade, and
+       - **What it costs.** One git process that reads the log, for each Ledger a run gives a number in. The search of
+         the objects is made only while a Ledger the run writes in has no log: at the first grant after an upgrade, and
          after a prune. It grows with the repository, so it is never made at every mint.
        - **A plan that reads the remote judges by the head it found, and moves no mark**: it refuses what its command
          would refuse. No read makes the search.
