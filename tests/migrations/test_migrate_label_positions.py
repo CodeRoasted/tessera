@@ -4,6 +4,7 @@ holds it, and leaves every other byte of the document."""
 from __future__ import annotations
 
 import pytest
+from support.arranging import arranging
 from support.world import local_repo_with
 
 STORAGE = """\
@@ -133,10 +134,11 @@ def test_a_first_label_form_keeps_the_labels_already_written_and_takes_no_name_f
                    "cannot change, ends `tessr registry migrate` on E-ENGINE-INTERNAL when another rule's syntax does")
 def test_a_form_that_labels_paragraphs_migrates_its_headings(world):
     para = rule("paragraph", "code", "{label}. ", "start")
-    repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1\n\n## Context {#context}\n\nP1. A paragraph.\n"},
-                           registries=STORAGE + FORM + rule("heading", "token", " {{#{label}}}", "end") + para,
-                           adopt=("docs/dec",))
-    world.write_config(repo, STORAGE + FORM + rule("heading", "token", "{label}: ", "start") + para, remote="")
+    with arranging("the set-up"):
+        repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1\n\n## Context {#context}\n\nP1. A paragraph.\n"},
+                               registries=STORAGE + FORM + rule("heading", "token", " {{#{label}}}", "end") + para,
+                               adopt=("docs/dec",))
+        world.write_config(repo, STORAGE + FORM + rule("heading", "token", "{label}: ", "start") + para, remote="")
     result = world.tessr(repo, "registry", "migrate", "dec")
     assert result.code == 0, result.out + result.err
     text = (repo / "docs/dec/DEC-1.md").read_text("utf-8")

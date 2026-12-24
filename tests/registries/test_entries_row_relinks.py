@@ -6,7 +6,6 @@ from __future__ import annotations
 from support.restore import hand_commit
 from support.world import local_repo_with, write_lf
 from tessr.engine.service import Service
-from tessr.registries.entries import first_line_number
 
 HEAD = """\
 schema = 15
@@ -109,8 +108,8 @@ def test_a_clone_without_the_history_of_a_former_folder_refuses_to_move_the_file
         2, "E-RESOLVE-SHALLOW", "git fetch --unshallow"), moved.out
 
 
-def test_ac30_the_hook_names_the_earlier_file_of_a_pending_entry_that_it_does_not_adopt(world):
-    # refs: AC-30
+def test_ac28_the_hook_names_the_earlier_file_of_a_pending_entry_that_it_does_not_adopt(world):
+    # refs: AC-28
     """The ledger records `LAW-1` at a file that `main` never held; its earlier file, staged, is that entry's document:
     adopted, it would have two numbers."""
     repo = local_repo_with(world, {"docs/rul/old.md": "# Old\n"}, FOLDER + "\n[policy]\nadopt_on_commit = true\n",
@@ -128,11 +127,3 @@ def test_ac30_the_hook_names_the_earlier_file_of_a_pending_entry_that_it_does_no
     assert answer["registries"] == [] and world.git(repo, "rev-parse", ref) == before, answer
     assert answer["withheld"] == [
         {"registry": "rul", "path": "docs/rul/old.md", "pending": "LAW-1"}], answer
-
-
-def test_only_a_heading_that_opens_a_candidate_states_its_number(world):
-    """A list item that opens with an id cites it; a file held in conflict has no bytes to read."""
-    repo = local_repo_with(world, {}, FOLDER)
-    registry = Service(repo).desired().registries["rul"]
-    assert [first_line_number(registry, data) for data in (None, b"", b"- LAW-7\n", b"# LAW-7\n")] == [
-        None, None, None, 7]

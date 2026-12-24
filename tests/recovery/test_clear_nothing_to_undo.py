@@ -22,7 +22,6 @@ path = "docs/dec"
 
 
 def test_a_clear_that_deletes_no_ref_and_stages_nothing_prints_no_way_back(world):
-    # refs: AC-354
     repo = local_repo_with(world, {}, CONFIG)
     assert world.tessr(repo, "setup", "hooks").code == 0
     world.git(repo, "rm", "-q", "-r", ".tessera")
