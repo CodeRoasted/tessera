@@ -3,7 +3,7 @@
 # would still reach it (measured on 2026-12-05), which is why the repository and the organization keep none for it:
 # the App's key lives in the environment `validation`, which only the Default branch's workflows enter. It rings, and
 # its completion starts `validator.yml` and `verdict.yml` as the Default branch defines them, which read the review
-# again from the API. A pull request that silences it only fails to ring; `validator.yml` is dispatched by hand then.
+# again from the API. GitHub starts no run for a review of a pull request in conflict with its base. A pull request that silences it only fails to ring; `validator.yml` is dispatched by hand then.
 name: review
 on:
   pull_request_review:

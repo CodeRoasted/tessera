@@ -28,12 +28,12 @@ jobs:
           GIT_CONFIG_COUNT: ${{ github.event.repository.private && '1' || '0' }}
           GIT_CONFIG_KEY_0: url.https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.insteadOf
           GIT_CONFIG_VALUE_0: https://github.com/${{ github.repository }}
-      # The release train's gate (ADR-32.2.6, AC-402), on the default branch alone: a push to it, or a pull request into
-      # it, whose pyproject.toml states a release version that a tag v<version> already marks on another commit is
-      # refused. It is a step of this job, the check branch protection requires, so no commit lands past it; a commit
-      # hook would be skipped by any clone that lacks it. The full-history checkout above brings every tag it reads.
+      # The release train's gate (ADR-32.2.6, AC-402), on a push to the default branch and on every pull request, a
+      # layer of a stack included, since merging the top lands them all: a commit whose pyproject.toml states a release
+      # version that a tag v<version> already marks on another commit is refused. It is a step of this job, the check
+      # branch protection requires, so no commit lands past it; a commit hook would be skipped by any clone that lacks it. The full-history checkout above brings every tag it reads.
       - name: release version
-        if: ${{ !cancelled() && (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'pull_request' && github.base_ref == github.event.repository.default_branch) }}
+        if: ${{ !cancelled() }}
         shell: bash
         run: python3 ci/release_version.py
       # The agent files (AGENTS.md, the skills and the rest) are what this commit's build writes: the Action's step above
