@@ -1210,7 +1210,8 @@ class Team:
             raise Broken(5, "changed-misses", f"--changed leaves out {sorted(less)[:4]}, in files that are staged")
         if staged[0] and not part[0]:
             self.oracle.limits["known: D1 to D6 of kleio/search-main, --changed passes what check refuses"] += 1
-        drafts = {place for code, place in landed[1] if code == "E-CITE-PROVISIONAL"}  # admitted until the commit
+        drafts = {place for code, place in landed[1] if code == "E-CITE-PROVISIONAL"}  # admitted until the commit (AC-277)
+        drafts |= set(re.findall(r"^(?:draft\t\S+|adopt)\t(\S+)", self.ask(c, "show", f":{MOVES}"), re.M))
         one, two = ({(code, place) for code, place in held if place not in drafts and code != "E-MOVES-DRAFTING"}
                     for held in (staged[1], landed[1]))
         if one != two:
