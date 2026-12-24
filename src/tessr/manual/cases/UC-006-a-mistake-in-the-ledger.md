@@ -127,7 +127,7 @@ See: [a purge made by mistake: putting the Ledger back](../../../../docs/user-gu
 
 ## 15. I cleared Tessera, and regret it
 
-A clear runs twice, and each run prints a line that undoes it, beginning `if this clear was a mistake`. The first run deletes no Ledger: to undo it before you commit, run the line below, which restores the files and the hooks. To undo the second, run the line it printed, which puts every Ledger back at the head it held and reverts the clear on your Default branch. Without that line, a new setup rebuilds the numbers from your files, and forgets retirements, successors and names.
+A clear runs twice, and each run prints a line that undoes it, beginning `if this clear was a mistake`. The first run deletes no Ledger: before you commit it, run the line below. To undo the second, run the line it printed, which puts every Ledger back at its head and reverts the clear on your Default branch. Without that line, a new setup rebuilds the numbers from your files, and forgets retirements, successors and names.
 
 ```sh
 git restore --staged --worktree . && tessr setup hooks
