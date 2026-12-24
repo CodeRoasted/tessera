@@ -1,4 +1,5 @@
-"""A Ledger commit that git holds in the clone and that counts for nothing: a grant of the clone's own that the remote
+"""Which Ledger commits that git holds in the clone count, where one witness alone tells it. One does that the clone's mark
+leads to, though it shares no grant with the Ledger. Two count for nothing: a grant of the clone's own that the remote
 refused, met by a later search of the objects, and a head whose end a purge recorded, met by a reset of the Ledger that was
 started again and joined to what it was (ADR-2.2, *A Ledger head that git holds is on record too*)."""
 
@@ -6,8 +7,8 @@ from __future__ import annotations
 
 import pytest
 
-from support.held import Held, mint, number, said, three, withdraw
-from support.installed import land, ok
+from support.held import Held, given, mint, number, said, three, withdraw
+from support.installed import installed, land, ok
 from support.stale import RESET, applied, cloned
 from support.world import write_lf
 
@@ -55,3 +56,17 @@ def test_a_reset_asks_nothing_about_a_head_that_a_purge_ended(world):
     held.holds()
     asked = world.tessr(held.b, *RESET, "--plan")
     assert asked.code == 0, "the purge recorded DEC-5, and the head of DEC-4 ended with it: " + asked.err
+
+
+def test_a_reset_asks_about_a_head_that_the_mark_alone_leads_to(world):
+    # refs: AC-draft-592518-1, ADR-2.2
+    a, remote = installed(world, "a")
+    b, c = cloned(world, remote, "b"), cloned(world, remote, "c")
+    ok(world, b, "setup", "hooks")
+    held = Held(world, remote, a, b, "")
+    held.base = held.head()
+    s = held.lost(given("DEC-1", "DEC-2"))
+    assert number(mint(held, c, "Of C")) == "DEC-1", "the premise: C holds no S, and the Ledger goes on from its start"
+    asked = world.tessr(b, *RESET, "--plan")
+    assert asked.code == 1 and "error[E-RESET-HISTORY]" in asked.err, asked.out + asked.err
+    assert f"DEC-2 in {s}" in asked.err, "S descends from B's mark, the Ledger's first commit, and shares no grant with C's"
