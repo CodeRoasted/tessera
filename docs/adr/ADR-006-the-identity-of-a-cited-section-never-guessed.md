@@ -306,6 +306,8 @@ stopped for editing a section nobody cites.
     the step, found as binding finds it (an exact move from the former storage, ADR-5.2), and walks on there. The
     relocation's step is a move like any other, and the nodes it moves byte for byte are followed in silence; one
     that also changes the Document form is a form step (above).
+  - At a step where names changed hands, two files that shift or exchange their names (ADR-5.2), it continues at the
+    path that held the Entry's own document before the step, never at the document whose name the Entry took.
   - The meaning of a Citation is read at its introducing commit, in the configuration that commit declares, whether
     or not the chain reaches that commit. When that commit's tree holds a node at the Address and the chain does not
     reach it, the lineage breaks at the chain's oldest step: the Citation resolves if the node at its Address now
