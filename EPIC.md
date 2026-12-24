@@ -13,7 +13,7 @@ Status: running
 |---|---|---|---|
 | 1. Schema upgrade | **a pull request of the owner's side since 2026-12-24 00:30**; nothing more is pushed on its branch | `epic/check--ready-schema-upgrade` | 7c4bf796 |
 | 2. Renamed files | **a pull request of the owner's side since 2026-12-24 01:30 (its clock)**; nothing more is pushed on its branch. The tests asked for are ready, on `epic/check--ready-renamed-tests` | `epic/check--ready-renamed-files` | 0edddc3f |
-| 3a. A conflict across a fence; git settings that change a verdict (findings 4, 38) | **ready**: accepted, whole suite green (run 51480424449) | `epic/check--ready-conflicts` | 622848c1 |
+| 3a. A conflict across a fence; git settings that change a verdict (findings 4, 38) | **a pull request of the owner's side since 2026-12-24 02:45 (its clock)**; nothing more is pushed on its branch | `epic/check--ready-conflicts` | 622848c1 |
 | 3. What else falsifies a citation (1, 3, 6, the waiting line, a prefix changed twice) | contract final after two reviews; two testers (`--falsified-tests`, `--scope-tests`) | `epic/check--falsified` | 062a2115 |
 | 3b. Exchanged names | written upstream; second review at e5998882: 8 of 16 points closed, **four block** (`REVIEW-names-change-hands.md`). For its author; judged apart, after piece 2 | `contract/dated-places-2` | e5998882 |
 | 4. The hook's one verdict | **refused at 3bf29fd2**: nine cases, two inventories (`epic/check--judges`, `judges/hook/verdict/REPORT.md`). Its last round: a fresh designer writes one rule for each of the two roots, a reviewer reads it before any test, then tests, one repair, one more judge; if that judge refuses, it is handed off. Not for dev7; lands after piece 1 | `epic/check--hook-contract` | 99ed9fa9 |
