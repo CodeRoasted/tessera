@@ -410,9 +410,10 @@ already granted is `E-SYNC-CONFLICT` or `E-MINT-WRITE`.
 
 Git keeps most of a repository's objects in packs, in the folder `objects/pack` of its git directory. When one is
 damaged, the `next:` of `E-GIT` takes the history again from your remote, and keeps the damaged pack in `.git/repair`,
-or in `.git/repair-2` and so on where an earlier repair left that folder. You need the steps below in three cases:
+or in `.git/repair-2` and so on where an earlier repair left that folder. You need the steps below in four cases:
 
-- that line stopped at `git repack`: an object that you never pushed can no longer be read;
+- that line stopped at `git pack-objects`: an object that you never pushed can no longer be read;
+- that line says that git cannot list what a pack held: the damaged pack is then in `.git/repair/pack` already;
 - no repository holds your history but this one;
 - you work in a partial clone, and the damaged pack holds your own commits.
 
@@ -460,7 +461,19 @@ kept.
    ```
 
    It prints the same id when the object is saved. Then run `git fsck` again: a saved object can name others. Stop when
-   none of those it lists can be saved. If it lists none, go to step 6.
+   none of those it lists can be saved.
+
+   `git fsck` says nothing of what a rebase, a merge or a cherry-pick in progress has put away. So also list what the
+   damaged pack held and your store lacks, and save each. `<type>` is what `git cat-file -t <id>` prints, after the same
+   variable:
+
+   <!-- replay: not run: a step on a clone whose pack is damaged, which the replay does not have -->
+
+   ```sh
+   git show-index < .git/repair/pack/<name>.idx | cut -d ' ' -f 2 | git cat-file --batch-check | grep 'missing$'
+   ```
+
+   If `git fsck` lists nothing missing, go to step 6.
 5. **Commit your files again**, if an object of your branch is still missing. Its commits that were never pushed cannot
    be made whole, but the files in your folder are as you left them. `origin/main` stands for the last commit you pushed
    or, with no remote, for the last one that git can still read whole. Run `git status` before you commit:

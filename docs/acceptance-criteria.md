@@ -10344,6 +10344,11 @@ In `priv`:
   `next:` naming `tessr system fetch`; on a drafting branch, a Citation of an Entry `pub` granted after the store's
   last fetch is refused with that `next:`, and once that command has run, `tessr check --fetched` verifies it;
 - deleting the store and running `tessr system fetch` gives the same verdicts;
+- so do the first fetch and one after `pub`'s Ledger moved, with each of `GIT_DIR`, `GIT_COMMON_DIR`, `GIT_WORK_TREE`,
+  `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_INDEX_FILE`, `GIT_GRAFT_FILE` and
+  `GIT_SHALLOW_FILE` naming the clone's own in the environment. The clone holds a commit that was never pushed and the
+  history of `pub`, and keeps every object. The test names each other variable that `git rev-parse --local-env-vars`
+  prints, so one that a later git adds fails it;
 - after a fetch that moves `pub`'s tip, the store's `refs/tessera/previous/` holds the tip and Ledger heads the
   store held before it, and the store holds no object that neither its refs nor those reach; after two fetches that
   each move the tip, however close together, no object reached only by the tip before the previous one remains;
@@ -16789,19 +16794,22 @@ an older commit. The wanted ones come from a clone that holds every object.
 - **A damaged pack is repaired in one turn**, by the line of `next:` run as printed. The pack is the only one of a clone
   that has a linked worktree and `origin`. It is damaged near its start, in its middle and near its end, cut to two
   thirds, changed in its last bytes, then deleted with its index left. Its index is left empty, damaged in its middle
-  and near its end, then deleted, then left empty with the pack damaged too. The wanted answers follow, and `git fsck`
-  finds no fault. So they do with a path or a URL in the place of `origin`, with `origin` a relative path, in a SHA-256
-  clone, and in a shallow one, which stays shallow.
+  and near its end, then deleted, then left empty with the pack damaged too, where the line says that git cannot list
+  what the pack held. The wanted answers follow, and `git fsck` finds no fault. So they do with a path or a URL in the
+  place of `origin`, with `origin` a relative path, in a SHA-256 clone, and in a shallow one, which stays shallow.
   - **In a `--shared` clone whose lender's pack is damaged**, the wanted answers follow, and each file of the lender's
     git directory holds the same bytes. Once the clone's `objects/info/alternates` is taken away, `git fsck` finds no
     fault.
   - **Commits that were never pushed come through** where git can still read them. The clone has some, and what is
-    damaged is an object that `origin` holds, or the index alone. Each of their objects is then in the store. So is the
-    other commit of a merge in progress, in the clone and in a linked worktree, where `MERGE_HEAD` alone names it, and
-    `git commit` then ends the merge.
-  - **An object that git cannot read and no remote holds** leaves the clone as it was: the line exits with another
-    status than 0, and each file under `objects` holds the same bytes. The line names the page of the guide. Its steps,
-    done as written, end in a clone where `git fsck` finds no fault and each file of the working tree has its bytes.
+    damaged is an object that `origin` holds, or the index alone. Each of their objects is then in the store.
+  - **No object leaves the store.** Each object that the packs held is in the store after the line. One pack has a
+    `.keep` file, and some objects have no name but in `MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, the autostash of
+    a stopped rebase or merge, or nowhere, in the clone and in a linked worktree. Each operation then ends with every
+    change. With `GIT_OBJECT_DIRECTORY` or `GIT_COMMON_DIR` of the clone's exported to the line, none is lost either.
+  - **An object that git cannot read and no remote holds**, one that nothing names included, leaves the clone as it was:
+    the line exits with another status than 0, git's words name the object, and each file under `objects` holds the same
+    bytes. The line names the page of the guide. Its steps, done as written, end in a clone where `git fsck` finds no
+    fault and each file of the working tree has its bytes.
   - **An index alone is written again with no fetch**, `origin` being out of reach.
   - **In a partial clone**, made with `--filter=blob:none` and with `tree:0`, the line moves the pack that has a
     `.promisor` file, and the wanted answers follow. For a pack that has none, `next:` names the guide alone.
@@ -16820,10 +16828,11 @@ an older commit. The wanted ones come from a clone that holds every object.
   - **Where git says nothing**, `next:` is the same line. A `git` first on `PATH` stops with status 139 and no word in
     place of a command that reads the damaged pack.
   - **Stopped at any moment, it loses nothing.** The line is stopped after each of its commands, and killed while it
-    fetches, repacks and moves. The next request's `next:` then repairs the clone. With `origin` out of reach, the line
+    fetches, packs and moves. The next request's `next:` then repairs the clone. With `origin` out of reach, the line
     fails, and each file under `objects` holds the same bytes.
-  - **It can be read**: in a SHA-1 clone at `/home/ana/shop` that has no multi-pack-index and no merge in progress, no
-    line of these holds more than 400 characters of commands, and each command is git, `cd`, `mkdir` or `mv`.
+  - **It can be read**: in a SHA-1 clone at `/home/ana/shop` that has no multi-pack-index, no `.keep` file and no pack
+    damaged with its index, no line of these holds more than 410 characters of commands, and each command is git, `cd`,
+    `mkdir` or `mv`.
 - **A damaged multi-pack-index**, whose second half, then every byte, is zero, is `E-GIT` or changes no answer. Its
   `next:` repairs the clone, whether git names it or not. So it does, in two turns at most, where an object was also
   taken away or left empty, and, with a git that writes them, for a chain of multi-pack-indexes.
@@ -16842,7 +16851,8 @@ an older commit. The wanted ones come from a clone that holds every object.
   `HEAD`'s.
 - **No object command runs in the clone.** A `git` first on `PATH` records each process that Tessera starts, and its git
   directory. In the partial clones above, for the engine and for the client, no object command has the clone's, and
-  neither has the `git fetch` of a lacking object. Once the request has ended, no folder made for a fetch is left.
+  neither has the `git fetch` of a lacking object, with `GIT_OBJECT_DIRECTORY` or `GIT_COMMON_DIR` of the clone's in the
+  environment too. Once the request has ended, no folder made for a fetch is left.
 - **A long history takes few fetches.** The cited document has 200 versions, in a clone made with `--filter=blob:none`
   and in one with `tree:0`. The first `check` starts at most 4 `git fetch` for each object command that fails.
 - **An absent path is an answer.** A path that no tree holds, one below a file, a submodule's, one below a submodule's,
