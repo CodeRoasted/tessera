@@ -21,6 +21,95 @@ stopped for editing a section nobody cites.
   Citations rewritten from a `section` line's source to its target, every other character equal, as `tessr fix
   renumber`, `tessr fix` and `tessr sync` rewrite it, keeps that line's commit for each Citation left as written; a
   line two committed lines answer keeps none (UG-19.2).
+- **A row is followed in its list, and `tessr fix` run again changes no file** (AC-draft-79f3e6-1). Some lines differ
+  only by the sections they cite: a list of bare ids, a table, two sentences alike. Blame compares bytes, and the repair
+  of the row `- DEC-1.1` writes `- DEC-1.2`, the bytes of the row below. Blame then takes the first row for the second.
+  The next `tessr fix` moved a right row, both rows named one section, and `check` was green. For such lines, this rule
+  decides in place of blame.
+  - **What it guarantees.**
+    - `tessr fix`, run again, changes no file, whether its first repair was committed or not.
+    - A repair changes no row that is right, but for the limits below.
+    - Where a row can mean two sections and nothing tells which, `check` asks, and `tessr fix` leaves the row as it is.
+  - **The words.** Two lines are alike when they are equal once each Address of a section is taken out. A list is a run
+    of lines alike with only blank lines between them. Between two versions of a file, two lists are the same list when
+    a diff of the two files, their Addresses taken out and each list counted as one line, matches them.
+  - **The rule, from one version of the file to the next.** An old row is accounted for by a new row that reads as it
+    did, or as `tessr fix` writes it: each Address is the old one, or the one that `check` follows the old one to in the
+    new version. The reading kept is the one that accounts for the most old rows. The old rows left over were taken out,
+    and the new rows left over were added.
+    - A row that reads as it did keeps the commit that wrote it. Any other row, repaired or added, is written by the new
+      version, and means what its Address holds there.
+    - Rows that read the same are told apart by their order.
+    - Each commit that changes the file is one version. The staged tree and the working tree are each compared with
+      `HEAD`.
+    - A merge has several versions before it. A file equal to a parent's is that parent's. Otherwise each list is read
+      first against the parent that accounts for the most of its rows, then the rows left over against the others. The
+      side that merges changes nothing.
+  - **An example.** `DEC-1` lists Alpha and Beta, and `notes.md` holds the rows `- DEC-1.1` and `- DEC-1.2`. The item
+    New is inserted above Alpha.
+
+    | `notes.md` then holds | How it is read | `tessr fix` |
+    |---|---|---|
+    | 1.1, 1.2 | two rows as they were | writes 1.2, 1.3 |
+    | 1.2, 1.3 | two rows repaired; the other reading takes out one row and adds one | nothing to do |
+    | 1.2, 1.3, 1.4 | two rows repaired, one added | nothing to do |
+    | 1.1, 1.2, 1.4 | two rows as they were, one added | writes 1.2, 1.3, 1.4 |
+    | 1.1, 1.2, 1.3 | two rows repaired and one added for New, or two rows as they were and one added | asks about 1.1 and 1.2 |
+    | 1.2 | the first row repaired and the second taken out, or the first taken out and the second as it was | asks |
+
+  - **Two readings that account for as many old rows** can give one row two sections. The finding then keeps the code
+    and the exit it has when the row reads as it did, and offers a named choice (ADR-26.2.24.7):
+
+    ```
+    tessr: error[E-CITE-STALE]: notes.md:3:3: DEC-1.1 is "New." now, and was "Alpha." before your change: rows of this list were repaired, added or taken out there, and nothing tells which section this row means; expected a row that tells which, found DEC-1.1.
+      next: if you meant "New.": write one more word on this line; if you meant "Alpha.": write DEC-1.2
+    ```
+
+    - **One more word settles it.** `- DEC-1.1, the new one` is alike to no other row, so it is the author's own line,
+      and the rows left over have one reading. So does a commit of the repair before the row is added: each step then
+      has one reading.
+    - The step is named as in every finding: `your change`, or `commit <sha> (<author>)`. For `E-CITE-IDENTITY`, the
+      second action is `tessr fix renumber --plan <address>=<its new address>`, and for `E-CITE-DROPPED` it is
+      `correct or remove the citation`.
+    - **An Anchor is offered.** Where one of these Addresses is a position in a list, one line follows the findings:
+      `tessr: notice[anchor]: DEC-1.1 and 1 more are positions in lists, so an item inserted above moves them: an
+      Anchor, written {#<name>} before the item's text, keeps its citations on it`.
+    - **It lasts while the two differ.** A commit made past the hook keeps the question for every later check. It ends
+      where the row is written again, or where its Address holds the old section again.
+    - Where the Address holds no section in the Judged tree, only the old reading gives the row a meaning, and nothing
+      is asked.
+  - **A repair that would be read otherwise is asked about, never written.** `tessr fix` can give a list the bytes of
+    another reading: with rows 1.1, 1.1, 1.2, New's row added and nothing repaired, the repair is 1.1, 1.2, 1.3, which
+    the table asks about. So `check` reads the repaired list before it offers the repair. Where the next run would move
+    or question a row, it asks about each row that has an Address to repair.
+  - **Which lines it reads.** A line that is alike to another of its file, in the Judged tree or in the commit that
+    blame credits. Blame decides for every other line.
+  - **What stays silent.**
+    - A row is taken out, and a row is added with the very bytes it had, for another section. The file does not show
+      it, and the row is read as the old one, as a sentence is.
+    - A row is added, or written again, and an item moves before the commit. A line not yet committed means what its
+      Address holds in the Judged tree (above). Such rows can have the bytes of a repair of the whole list, and are then
+      read as one.
+    - A list that had one row where blame credits it, then several, then one again: blame decides, and can still take
+      one row for another.
+    - A row put in another list is a row taken out and a row added.
+    - Git can merge two rows into one. Where one side repairs the row 1.2 to 1.3 and the other adds a row 1.3 below it,
+      git reads one change and writes one row: the added row is gone before any check reads the file.
+  - **What it costs.** The first check of a clone reads the versions of each file that holds lines alike. The readings
+    are kept in the Derived index by commit, as attributions are, so a check of a tree whose files `HEAD` holds asks git
+    for nothing more. On this repository, the first check takes 30 % more CPU, and the next ones 0.1 s more.
+  - **Not chosen.**
+    - **The place of a row alone,** where the list has as many rows as before. It says nothing of a row added with a
+      repair, the ordinary change, and it passes in silence a list where one row was taken out and another added.
+    - **A mark that `tessr fix` leaves,** in the Moves file or in the clone. A repair by hand leaves none, and two clones
+      would disagree.
+    - **A question at each row alike that moved.** Every repair of a list would be asked about.
+    - **No question, and the old reading where two stand.** Over every sequence of four edits of a list of two rows, one
+      in nine then ended with a wrong row, against one in a hundred and twenty with the question, and one in four with
+      blame.
+  - **What breaks if this is wrong.** With blame, an author who does what `next:` says, twice, sends the rows of a
+    list to the wrong items, and nothing shows it. With a reading imposed where two stand, a right row is moved, or a
+    wrong one passes.
 - **A tree judged during a merge is judged as the merge commit it becomes** (AC-243). While a merge is in progress,
   `MERGE_HEAD` names the commits that committing the staged tree will make its further parents, after `HEAD`; the
   staged and working trees are judged as that commit, with those parents, as git's own blame of them already does.
@@ -981,6 +1070,7 @@ stopped for editing a section nobody cites.
 - AC-243 — A tree judged during a merge gets the verdict of the merge commit it becomes
 - AC-54 — Renamed in place, Address kept
 - AC-55 — Followed to a new Address
+- AC-draft-79f3e6-1 — tessr fix run again changes no file, and a row of a list that can mean two sections is asked about, never moved
 - AC-56 — Unprovable change, named choice
 - AC-57 — Confirmations outlive history rewrites
 - AC-58 — Refusals of the new verbs

@@ -1236,6 +1236,8 @@ introduced the Citation's line.
   the one its author was reading (section 3.3).
 - Blame follows a whole-file rename of the citing file, so a line keeps its original introducing commit across the
   rename.
+- A row of a list whose lines differ only by the sections they cite is followed in its list, not by blame (section
+  3.8.7).
 
 #### 3.2.2. A tree judged during a merge
 
@@ -1366,6 +1368,7 @@ Take a Citation of Address A with meaning m, in a Judged tree T whose node at A,
 | followed to the Entry | a section move ends the lineage at the Entry E | red, `E-CITE-STALE`, with the exact fix: rewrite A to E |
 | dropped | a section move ends the lineage at `-` | red, `E-CITE-DROPPED`, naming the title the Citation meant; no rewrite is offered |
 | broken | the lineage breaks at a step and no confirmation or section move covers it | red, `E-CITE-IDENTITY`, with the named choice of UG-8.4 |
+| two readings | the row is one of a list, and can mean m or t (section 3.8.7) | red, with the code of the case above that m gives; the `next:` names both, and `tessr fix` leaves the row |
 
 A confirmation covers a break at a step when the Moves file of T holds the line `confirm` (A, title before the
 step, title after it, body before the step) for the Address A that holds the node after the step. The lineage then
@@ -1413,6 +1416,8 @@ is `-`, it ends dropped.
 - The title is the meaning. Two nodes that held the same title at one Address over time are the same node.
 - Two git versions may disagree on an ambiguous line, such as one of two identical lines moved within a file.
   Blame's settings are pinned (section 3.6), and this case remains.
+- A row taken out of a list, and another added with the same bytes for another section, are read as one row that did not
+  change.
 - The judgement needs git 2.34.1 or later. Below it, or when `git --version` cannot be read, every judgement of a
   cited section exits 2 with `E-GIT-VERSION`, before any blame, and gives no verdict on an unmeasured git. A tree
   with no Citation of a section runs no blame, and is not refused.
@@ -1585,3 +1590,24 @@ Every blame runs on the engine's one pool of worker processes, one blame per tas
 in the Citation table's order (path, line, column), so the index bytes do not depend on the number of workers or the
 order of completion. The pool shares its workers among the requests' batches, so a commit hook's few blames are not
 queued behind another request's full build.
+
+#### 3.8.7. The rows of a list
+
+Lines are alike when they are equal once each Address of a section is taken out: the rows of a list of bare ids, or of a
+table. A list is a run of lines alike with only blank lines between them. Blame cannot follow a row there, since a
+repaired row has the bytes of its neighbour.
+
+1. A Citation line is read by this section when its file holds another line alike, in the Judged tree or in the commit
+   that blame credits. Any other line is blame's.
+2. The versions of the file are read from the oldest to the Judged tree. Each is compared with the version before it,
+   list by list. A list keeps its place when a diff of the two files, each list counted as one line, matches it.
+3. An old row is accounted for by a new row that reads as it did, or with an Address replaced by the one the section has
+   in the new version (section 3.3). The reading that accounts for the most old rows is kept.
+4. A row that reads as it did keeps its introducing commit. Any other is introduced by the new version.
+5. In a merge, each list is read first against the parent that accounts for the most of its rows, then the rows left
+   over against the other parents.
+6. When two readings account for as many rows and give a row two sections, the finding names both. So it does when the
+   repair of the list would be read otherwise by the next check.
+
+The introducing commit has the meaning section 3.8.2 gives it, the shallow boundary and the floor included. The Derived
+index keeps the readings of a commit, as it keeps its attributions.

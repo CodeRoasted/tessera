@@ -698,8 +698,10 @@ except a text of a named choice, `E-CITE-IDENTITY`, `E-RETIRE-STATE` for an Entr
 `citations.debt`, `E-ALLOC-ABSENT` where nothing shows that the numbers are taken (AC-627), `E-ALLOC-LANDED`, `E-ALLOC-REGRESSION` where the remote holds no Ledger
 (AC-628), and `E-ENTRY-UNREGISTERED` of a candidate that states a pending Entry's id under another title or
 in another clone (AC-30), or the number of an Entry bound to another landed file (AC-621), which each hold
-exactly two actions, each after its condition, and of `E-CITE-STALE` for a Provisional id with several numbers
-(AC-625), which holds one action per number, each with its condition; the judge is proven first on one
+exactly two actions, each after its condition, of `E-CITE-STALE` for a Provisional id with several numbers
+(AC-625), which holds one action per number, each with its condition, and of `E-CITE-STALE`, `E-CITE-IDENTITY` and
+`E-CITE-DROPPED` of a row that can mean two sections (AC-draft-79f3e6-1), which hold exactly two, each after its
+condition; the judge is proven first on one
 planted text per pattern, each refused, and on a planted one-action text, passed. A `next:` whose action is a command
 that runs as printed is that command line alone.
 
@@ -16770,3 +16772,39 @@ then `EIO`, inside the engine, from the push on.
   `tessr mint` and `tessr system fetch` each exit 1 with `E-ALLOC-REGRESSION`: no number is given, and `ADR-4` is not
   given twice.
 - Local mode gives the first clause, the head read from the clone's own ref.
+
+## AC-draft-79f3e6-1 — tessr fix run again changes no file, and a row of a list that can mean two sections is asked about, never moved
+
+`DEC-1` lists the items `Alpha.`, `Beta.` and `Gamma.`; `notes.md` cites them in rows alike, written here by their last
+number; all is committed and green. An item `New.` is then inserted above `Alpha.`.
+
+- **Twice.** Each of these files holds rows 1, 2: a list `- DEC-1.<n>`, a table `| DEC-1.<n> | done |`, a list with one
+  row under each of two headings, and two sentences `See DEC-1.<n> for it.`. One `tessr fix` writes 2, 3. A second
+  `tessr fix` changes no file, `tessr fix --plan` is empty, and `tessr check` exits 0. So it is with the first repair
+  committed, with rows 1, 2, 3 and four runs, and with three insertions or deletions of an item, each repaired and
+  committed.
+- **Other ways to the same rows.** From rows 1, 2 committed, `tessr fix` ends on the rows given, and `tessr check` exits
+  0: both repaired by hand, 2, 3; one of two repaired by hand, 2, 3; the repair, then a row added below, 2, 3, 4; no
+  repair and the row 4 added below, 2, 3, 4; the first repaired row committed alone, 2, 3; the repair committed, the
+  insertion taken back, 1, 2. From rows 1, 2, 3, two repaired rows exchanged stay 3, 2, 4, and two rows exchanged with
+  no repair end 3, 2, 4.
+- **Two authors.** One branch adds the row 3, and another inserts `New.` and repairs rows 1, 2. Merged from either
+  side with the rows written 2, 3, 3 in the merge, `tessr fix` writes 2, 3, 4. `tessr check --tree staged` during the merge and `tessr
+  check --tree HEAD` after it give the same verdicts.
+- **Asked.** From rows 1, 2 committed, rows 1, 2, 3 give `E-CITE-STALE` at the first two, and row 2 alone gives it. The
+  message names both sections, the `next:` holds the two actions of ADR-6.2, the exit is 1, and one `notice[anchor]`
+  line follows the findings. `tessr fix` changes nothing there and exits 1; its count of what is left holds them, and
+  `fix_plan.rewrites` lists each with `"planned": false`. The commit hook refuses the commit.
+- **Each action settles it.** With one more word on the row 1 of 1, 2, 3, `tessr check` exits 0. For the row 2 alone,
+  one more word gives a green check, and so does `DEC-1.3` in its place. Where the repair is committed before the row 1
+  is added, nothing is asked.
+- **A repair that would be asked about.** Rows 1, 1, 2, the first written for `New.`, are each asked about, and `tessr
+  fix` writes nothing. With one more word on the first, `tessr fix` writes 2, 3 on the others.
+- **Every history.** Over every sequence of four edits of a list of two rows (an item inserted, removed or exchanged; a
+  row added, taken out, exchanged or repaired by hand; `tessr fix`; a commit), a second `tessr fix` changes no file. The
+  list ends right, or with a question, but for the limits that ADR-6.2 states.
+- **Nothing else changes.** On a fixture with no lines alike, `tessr check`, `tessr fix` and their `--json` give the
+  bytes they gave before this rule.
+- **Incremental equals full.** Each history above gives the same bytes with the Derived index deleted before each
+  command. With `HEAD` judged once, a check of a tree that changes no file with lines alike runs no more git processes
+  than on a fixture with none.

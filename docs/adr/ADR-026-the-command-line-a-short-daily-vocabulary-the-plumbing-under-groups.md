@@ -383,6 +383,8 @@ may filter on and what each filter leaves, with no text.
   and exits 0 when `<m>` is 0, else 1. The parenthesis holds for every finding left: one whose `next:` offers a
   choice, and one whose `next:` names no rewrite of its text, as `E-CITE-UNKNOWN`'s. It plans no name rewrite: a name
   in prose carries grammar a rewrite can break, so `fix name` alone writes those.
+  - **Run again, it changes no file** (AC-draft-79f3e6-1). Its own repair is never read as a line to repair, in a list
+    of bare ids included (ADR-6.2), and a rewrite that the next run would move or question is not planned.
   - *Amended* (built on 2026-11-30; RUL-184): **`tessr fix [<path>…]` leaves debt files unless a path names them,
     and its `fixed:` line counts what it left in debt**: `fixed: <n> rewritten, <m> left (…)`, then `, <o> outside the
     paths (each has one rewrite: tessr check lists them)` when paths are given and `<o>` is not 0, then `, <d> left
@@ -2737,6 +2739,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   | `E-ENTRY-UNREGISTERED`, a candidate that states a pending Entry's id, under another title than its number was given under, or in a clone that did not give the number | `tessr relink <id> <path>`, the id taken out and `tessr adopt <its path> --plan` | whether it is that Entry's document is the writer's knowledge; a wrong relink gives another clone's number to this file |
   | `E-ENTRY-UNREGISTERED`, a landed candidate that states the number of an Entry bound to another landed file that does not state it | `tessr relink <id> <path> --now`, the id taken out and `tessr adopt <its path> --plan` | whether the number was written by hand before the other file was given it, or after, is the knowledge of who landed it (ADR-2.2) |
   | `E-CITE-STALE`, a Provisional id that has two final ids | the rewrite to one, the rewrite to the other | which document the Citation means is the writer's knowledge; a wrong rewrite names another document and passes every check (ADR-2.2) |
+  | `E-CITE-STALE`, `E-CITE-IDENTITY` and `E-CITE-DROPPED`, of a row of a list that two readings explain as well (ADR-6.2) | one more word on the line, the repair | whether the row was repaired or stands as it was is the writer's knowledge; a wrong rewrite moves a right row to another section and passes every check |
   | `E-ENTRY-UNREGISTERED`, a candidate listed in `citations.debt` | `tessr adopt <path> --plan`, the exclusion in `registries.<key>.storage.exclude` | the owner declared the file older material, kept as it is, and whether it is a record is his knowledge; each wrong answer is recorded: a page numbered for good, one retired row; or a record excluded, one line of the configuration's diff (the amendment below) |
 
 - *Amended* (decided and built on 2026-12-01): **`E-ENTRY-UNREGISTERED` of a file listed in
