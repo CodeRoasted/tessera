@@ -7,3 +7,4 @@ Kept so that a successor does not write them again. This branch never lands. Pat
 - `falsified-a/`: piece 3a (conflicts, moved sections, git settings): refused at b8e8ab3c. `cases.py` and `conflicts <commit> cases` give the cases, `e*.py` one defect each, `dm3.py` the silent change of meaning that keeps the moved section out.
 - `schema-upgrade/second/`: the second verdict on piece 1: accepted at 7c4bf796, if the whole suite on it is green.
 - `renamed-files/second/`: the second verdict on piece 2: accepted at 0edddc3f.
+- `ten-findings/`: piece 5a: accepted for nine findings at 01eec059, if a sentence of ADR-26.2.13 is narrowed; the tenth, the label, refused (`lock14b.py`).
