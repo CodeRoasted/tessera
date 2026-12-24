@@ -155,6 +155,91 @@ def test_a_row_keeps_its_meaning_when_the_item_of_the_row_it_stands_for_in_blame
     assert scene.found("HEAD") == []
 
 
+def past_the_hook(scene: Scene, name: str, text) -> str:
+    """One commit that inserts `New.` and holds the rows 1 and 2."""
+    scene.items(*INSERTED)
+    scene.write(name, text(1, 2))
+    return scene.commit("New, and two rows")
+
+
+def by_a_squash(scene: Scene, name: str, text) -> str:
+    """The same bytes: `New.` and the repair, then the row of `New.` on top, green at each commit, then squashed."""
+    scene.git("checkout", "-q", "-b", "work")
+    scene.items(*INSERTED)
+    scene.fix()
+    assert scene.text(name) == text(2), "the branch, repaired"
+    scene.commit("New, and the repair")
+    scene.write(name, text(1, 2))
+    scene.commit("a row for New")
+    assert scene.found("HEAD") == [], "the branch, with its row added"
+    scene.git("checkout", "-q", "main")
+    scene.git("merge", "-q", "--squash", "work")
+    return scene.commit("the work, squashed")
+
+
+def still_asked(scene: Scene, name: str, text, commit: str, tree: str) -> None:
+    """The row 1, alone in its file, is asked about by the name of `commit`, and `tessr fix` leaves it."""
+    (question,) = scene.asked(tree)
+    assert (question.line, question.found) == (*lines_of(text(1), 1), at(1))
+    assert f"commit {commit[:12]} (Test)" in question.message, question.message
+    assert not scene.fix(), f"`tessr fix` moved the row of {NEW}"
+
+
+@pytest.mark.parametrize("folded", [past_the_hook, by_a_squash])
+@pytest.mark.parametrize("shape", ROWS)
+def test_a_list_of_one_again_keeps_the_question_of_the_commit_that_left_it(world, shape, folded):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    """The row 1 stood for `Alpha.` before that commit and stands for `New.` since, or not: the row 2 taken out answers
+    nothing."""
+    name, text = ROWS[shape]
+    scene = Scene(world, {name: text(1)})
+    commit = folded(scene, name, text)
+    assert len(scene.asked("HEAD")) == 2
+    scene.write(name, text(1))
+    still_asked(scene, name, text, commit, "worktree")
+    scene.commit("the row 2 out")
+    still_asked(scene, name, text, commit, "HEAD")
+
+
+def test_a_list_of_one_again_is_not_asked_about_where_the_repair_and_the_row_were_two_commits(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    scene = Scene(world, {"list.md": bare(1)})
+    scene.items(*INSERTED)
+    scene.fix()
+    scene.commit("New, and the repair")
+    scene.write("list.md", bare(1, 2))
+    scene.commit("a row for New")
+    scene.write("list.md", bare(1))
+    assert scene.found() == []
+    scene.commit("the row of Alpha out")
+    assert scene.found("HEAD") == []
+    assert not scene.fix()
+
+
+@pytest.mark.parametrize("shape", ROWS)
+def test_a_commit_that_changes_a_line_alone_before_and_after_it_is_never_asked_about(world, shape):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2, RUL-27
+    """`New.` is inserted and the row 1 written 3, past the hook: the commit is its author's word, for `Beta.`. Neither
+    a row added below nor an item inserted above opens the question again."""
+    name, text = ROWS[shape]
+    scene = Scene(world, {name: text(1)})
+    scene.items(*INSERTED)
+    scene.write(name, text(3))
+    assert len(scene.asked()) == 1, "nothing was asked: the case proves nothing"
+    scene.commit("past the hook")
+    assert scene.found("HEAD") == []
+    scene.write(name, text(3, 4))
+    assert scene.found() == []
+    scene.commit("a row for Gamma")
+    assert scene.found("HEAD") == []
+    scene.items(TWO, *INSERTED)
+    assert {one.next for one in scene.found()} == {FIX}
+    scene.fix()
+    assert scene.text(name) == text(4, 5)
+    scene.commit("Two, and the repair")
+    assert scene.found("HEAD") == []
+
+
 def two_authors(world, onto: str) -> Scene:
     """One branch adds the row 3, for `Gamma.`; another inserts `New.` and repairs the two rows. The merge of the other
     into `onto` is in progress, its list written 2, 3, 3, and staged."""
