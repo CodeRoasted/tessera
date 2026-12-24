@@ -112,3 +112,40 @@ def test_a_mint_that_ends_in_a_defect_is_never_run_again(world, after):
     forgotten(world, repo)
     status = world.tessr(repo, "status", "spec", "--json")
     assert status.code == 0, status
+
+
+FAILING = """
+import os as _os
+from tessr.engine import service as _service
+from tessr.foundation import environment as _environment
+_real = _service.Service.check
+
+def _failing(self, *args, **kwargs):
+    if _os.path.exists({mark!r}):
+        _os.unlink({mark!r})
+        raise KeyError(_environment.caller().variables["API_TOKEN"])
+    return _real(self, *args, **kwargs)
+
+_service.Service.check = _failing
+"""
+"""A `check` that ends in a defect once, where the file `mark` stands; its exception holds a value of the caller's."""
+
+
+def failing(world: World) -> tuple[dict[str, str], Path, str]:
+    """The environment of a caller whose engine has that defect, `mark`, and the value."""
+    folder, mark, value = world.root / "failing", world.root / "mark", "zqxvalue0of0a0caller"
+    write_sitecustomize(folder, FAILING.format(mark=str(mark)))
+    return {"PYTHONPATH": path_first(folder, str(SRC)), "API_TOKEN": value}, mark, value
+
+
+def test_the_line_that_says_an_index_was_deleted_quotes_no_text_of_the_defect(world):
+    # refs: AC-draft-6aa761-1
+    """An exception's text can hold a value of the caller's environment, which no log may hold (ADR-3.2.2, "Secrets")."""
+    repo = hiding_fixture(world)
+    env, mark, value = failing(world)
+    wanted = ask(world, repo, (CHECK,), env)
+    before = said(repo)
+    write_lf(mark, "")
+    assert ask(world, repo, (CHECK,), env) == wanted
+    assert not mark.exists() and said(repo) - before == 1, "the premise: the defect was met, and the log says so"
+    assert value not in (repo / ".git/tessera/engine.log").read_text("utf-8", "replace")

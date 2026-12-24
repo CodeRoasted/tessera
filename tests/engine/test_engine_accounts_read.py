@@ -12,6 +12,7 @@ import pytest
 
 from support.accounts import PYTHON, ROOT, Accounts, lines, refused
 from support.appending import APPEND
+from support.linked import way_out
 from support.world import write_sitecustomize
 
 NOTES = "docs/notes.md"
@@ -149,6 +150,7 @@ def test_a_link_in_the_place_of_a_file_that_root_rewrites_is_refused(two, name):
     said = two.tessr(ROOT, clone, *argv)
     two.kill_engines()
     assert two.tree(outside) == before[0], f"the file outside is changed: {said}"
-    refused(said, found=str(place), following=f"make {place} a file of the clone, not a link, then run the command again")
+    refused(said, found=str(place), following=way_out(str(place)) if name == ".tessera/moves"
+            else f"make {place} a file of the clone, not a link, then run the command again")
     if argv[0] == "mint":
         assert two.ok(ROOT, two.git_program, *ledgers, cwd=remote) == before[1], "a refused mint moved the Ledger"

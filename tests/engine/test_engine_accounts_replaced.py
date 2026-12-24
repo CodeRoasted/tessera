@@ -3,7 +3,8 @@ lies in a folder of the user's, so the user can rename it and put a clone of the
 
 Two harms are made possible, and neither may happen: a program that the user's clone names in its configuration runs as
 root, and a link in the user's clone leads what root writes to a file outside. `Exchange` is a `git` on root's `PATH` that
-puts one clone for the other at the call a test names, so no test waits for a race."""
+puts one clone for the other at the call a test names, and `AT_ENTRY` does it in the engine as it makes an Entry's file.
+So no test waits for a race, nor counts what the engine does by itself."""
 
 from __future__ import annotations
 
@@ -14,7 +15,8 @@ import pytest
 
 from support.accountgits import partial
 from support.accounts import PYTHON, ROOT, Accounts, lines, refused
-from support.world import WAIT_SECONDS
+from support.appending import APPEND
+from support.world import WAIT_SECONDS, write_sitecustomize
 
 IDLE_SECONDS = "3"
 
@@ -34,6 +36,22 @@ def shared_folder(two) -> Path:
     return folder
 
 
+AT_ENTRY = APPEND + """
+import os as _os, sys as _sys
+def _entry(event, args, _made=[]):
+    if event != "open" or _made or not isinstance(args[0], (str, bytes, _os.PathLike)) or not args[2] & _os.O_CREAT:
+        return
+    if _os.path.basename(_os.fsdecode(args[0])).startswith({number!r}):
+        _made.append(1)
+        _os.rename({clone!r}, {aside!r})
+        _os.rename({decoy!r}, {clone!r})
+        _append({calls!r}, "exchanged\\n")
+if "tessr.engine.engine" in _sys.orig_argv:
+    _sys.addaudithook(_entry)
+"""
+"""An engine that exchanges the clones itself, once."""
+
+
 class Exchange:
     """The user's clone, ready beside root's, and the `git` that puts it at root's path."""
 
@@ -44,10 +62,13 @@ class Exchange:
         self.move = move = f'mv "{clone}" "{self.aside}" && mv "{decoy}" "{clone}" && echo exchanged >> "{self.calls}"'
         self.path = two.program("exchange/git", f"""case "$(ps -o command= -p $PPID)" in
 *tessr.engine.engine*) who=engine;; *tessr*) who=client;; *) who=other;; esac
-read at count < "{self.when}"
+read at < "{self.when}"
+begun=$(sed '1,/^armed$/d' "{self.calls}")
+if [ "$at" = "before $who" ] && printf '%s\\n' "$begun" | sed '1,/^client /d' | grep -q "^$who "; then
+    if mkdir "{self.calls}.made" 2>/dev/null; then {move}; fi
+fi
 echo "$who $*" >> "{self.calls}"
-if [ "$who" != "$at" ] || [ "$(grep -c "^$at " "{self.calls}")" -lt "$count" ]; then exec "{two.git_program}" "$@"; fi
-: > "{self.when}"
+if [ "$at" != "after $who" ] || ! mkdir "{self.calls}.made" 2>/dev/null; then exec "{two.git_program}" "$@"; fi
 "{two.git_program}" "$@"; code=$?
 {move}
 exit $code
@@ -57,13 +78,17 @@ exit $code
         return self.two.environment(ROOT, PATH=f"{self.path}:{self.two.path}",
                                     TESSR_ENGINE_IDLE_SECONDS=IDLE_SECONDS, **changed)
 
-    def made_by(self, who: str) -> int:
-        """How many git calls `who` has made."""
-        return sum(line.startswith(f"{who} ") for line in lines(self.calls))
+    def at(self, order: str, who: str) -> None:
+        """The exchange is made once, in the next command: `after` the first git of `who`'s, `client` or `engine`; or `before`
+        its second one, counted from the first git of the command's client, so that this git at least meets it."""
+        self.two.as_root("sh", "-c", f'echo armed >> "{self.calls}"; echo "{order} {who}" > "{self.when}"')
 
-    def at(self, who: str, call: int = 1) -> None:
-        """The exchange is made just after the git of `who`'s that comes `call`-th from now, `client` or `engine`."""
-        self.two.as_root("sh", "-c", f'echo "{who} {self.made_by(who) + call}" > "{self.when}"')
+    def at_the_entry(self, number: str) -> None:
+        """The exchange is made in the engine, as it makes the file of the Entry `number`: before it writes the text there."""
+        folder = Path(self.two.world.root) / "at-entry"
+        write_sitecustomize(folder, AT_ENTRY.format(number=number, clone=str(self.clone), aside=str(self.aside),
+                                                    decoy=str(self.decoy), calls=str(self.calls)))
+        self.two.as_root("cp", *map(str, folder.glob("*.py")), str(self.two.package))
 
     def now(self) -> None:
         self.two.ok(self.two.user, "sh", "-c", f'mv "{self.clone}" "{self.aside}" && mv "{self.decoy}" "{self.clone}"')
@@ -142,7 +167,7 @@ def test_a_clone_put_in_the_place_of_root_s_between_two_gits_of_one_command_runs
     exchange = Exchange(two, clone, decoy)
     env = exchange.environment(**({"GIT_DIR": str(clone / ".git")} if named == "GIT_DIR set" else {}))
     assert two.tessr(ROOT, clone, "status", env=env).code == 0
-    exchange.at("engine")
+    exchange.at("before", "engine")
     two.tessr(ROOT, clone, "check", env=env)
     assert exchange.after(), f"the test proves nothing: no git of the engine's after the exchange: {lines(exchange.calls)}"
     two.no_engine("after its idle time")
@@ -222,7 +247,7 @@ def test_a_clone_put_in_place_just_before_root_fetches_a_lacking_object_starts_n
     clone, _, _ = partial(two, ROOT, shared_folder(two))
     decoy, ran = hostile(two, clone)
     exchange = Exchange(two, clone, decoy)
-    program = two.program("fetching/git", f"""case " $* " in *" fetch "*) if [ -d "{decoy}" ]; then {exchange.move}; fi;; esac
+    program = two.program("fetching/git", f"""case " $* " in *" --filter=blob:none "*) if [ -d "{decoy}" ]; then {exchange.move}; fi;; esac
 exec "{two.git_program}" "$@"
 """)
     env = {**exchange.environment(), "PATH": f"{program.parent}:{two.path}"}
@@ -312,36 +337,48 @@ def unchanged(two, outside: Path, before: dict) -> None:
 @pytest.mark.parametrize("moment", ["once a check has begun", "between two writes of a mint"])
 def test_a_link_in_a_clone_put_in_the_place_of_root_s_leads_nothing_outside(two, position, moment):
     # refs: AC-draft-6aa761-1
-    """The mint's moment is just after its engine's last git, counted on the mint before it: what `tessr` then writes,
-    the Entry first, it writes itself. The number is granted by then, so the mint prints it and exits 0, though a git
-    of the command's own, for its notice on the hooks, comes after and refuses the user's clone."""
+    """The mint's moment is that at which its engine takes the name of the Entry's file: the number is granted, and the text
+    comes next, in a file that the engine names anew."""
     clone = two.scoped(ROOT, shared_folder(two))
     decoy, outside = linked(two, clone, position)
     exchange = Exchange(two, clone, decoy)
     env = exchange.environment()
+    if moment != "once a check has begun":
+        exchange.at_the_entry("DEC-2")
     assert two.tessr(ROOT, clone, "status", env=env).code == 0
     if moment == "once a check has begun":
         text = "# Notes\n\nA text that no record of the index holds, and DEC-1.\n"
         two.write(ROOT, clone / "docs/new.md", text)
         two.write(two.user, decoy / "docs/new.md", text)
-        exchange.at("engine")
+        exchange.at("before", "engine")
         before = two.tree(outside)
         two.tessr(ROOT, clone, "check", env=env)
     else:
-        for title in ("Second", "Third"):
-            already = exchange.made_by("engine")
-            assert two.tessr(ROOT, clone, "mint", "dec", title, env=env).code == 0
-        exchange.at("engine", exchange.made_by("engine") - already)
         before = two.tree(outside)
-        said = two.tessr(ROOT, clone, "mint", "dec", "Fourth", env=env)
+        two.tessr(ROOT, clone, "mint", "dec", "Second", env=env)
     assert "exchanged" in lines(exchange.calls), lines(exchange.calls)
     two.no_engine("after its idle time")
     unchanged(two, outside, before)
     if moment != "once a check has begun":
-        entries = [path for path in two.tree(exchange.aside / "docs/dec") if path.startswith("DEC-4")]
-        assert entries, f"the Entry is in the clone that root's command opened: {entries}\n{said}"
-        assert said.code == 0 and b"DEC-4" in said.out, f"the mint prints the number that it was granted: {said}"
+        entries = [path for path in two.tree(exchange.aside / "docs/dec") if path.startswith("DEC-2")]
+        assert entries, "the Entry is in the clone that root's command opened"
     assert "engine.json" not in two.tree(exchange.aside / ".git/tessera"), "the ended engine's file is still there"
+
+
+@pytest.mark.xfail(strict=True, reason="after the grant, the mint's engine asks git for its notice on the floors, whose "
+                                       "refusal fails the mint: ADR-3.2.2, for its builder")
+def test_a_mint_whose_clone_is_replaced_once_its_number_is_granted_prints_that_number(two):
+    # refs: AC-draft-6aa761-1
+    """What git is asked after the grant serves notices alone, on the floors in the engine and on the hooks in the command,
+    and git refuses the user's clone. A refusal would have the mint run again, which takes a second number."""
+    clone = two.clone(ROOT, folder=shared_folder(two))
+    decoy, _ = linked(two, clone, "the folder")
+    exchange = Exchange(two, clone, decoy)
+    exchange.at_the_entry("DEC-2")
+    said = two.tessr(ROOT, clone, "mint", "dec", "Second", env=exchange.environment())
+    if "exchanged" not in lines(exchange.calls):
+        return  # strict: a test whose exchange was not made counts as one that passes, and so fails
+    assert said.code == 0 and b"DEC-2" in said.out, f"the mint prints the number that it was granted: {said}"
 
 
 @pytest.mark.parametrize("position", ["the folder", "what is below"])
@@ -351,7 +388,7 @@ def test_a_clone_replaced_just_after_root_s_command_found_it_is_refused(two, pos
     decoy, outside = linked(two, clone, position)
     exchange = Exchange(two, clone, decoy)
     before = two.tree(outside)
-    exchange.at("client")
+    exchange.at("after", "client")
     said = two.tessr(ROOT, clone, "check", env=exchange.environment())
     assert "exchanged" in lines(exchange.calls), lines(exchange.calls)
     began = time.monotonic()

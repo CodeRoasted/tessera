@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from support import kbimport
-from support.accountgits import partial, unfetched
+from support.accountgits import Between, partial, unfetched
 from support.accounts import PYTHON, ROOT, Accounts, lines, refused, set_aside
 from support.kbrepos import Sandbox, scoped_fixture
 
@@ -143,6 +143,31 @@ def test_root_s_fetch_of_a_lacking_object_reads_the_settings_of_the_user_s_clone
     assert not named, f"a git of root's is told where the user's clone is: {named}"
     two.as_root("rm", "-rf", str(clone / ".git/tessera"))
     assert two.tessr(two.user, clone, "check", "--tree", "default") == said, "the user's own answer"
+
+
+@pytest.mark.parametrize("moment", ["from the start", "once the fetch has ended"])
+def test_a_link_in_the_place_of_the_folder_of_packs_leads_no_pack_of_root_s_outside(two, moment):
+    # refs: AC-draft-6aa761-1
+    """The folder outside holds the clone's packs, so git reads them there. The object that root's command lacks comes in a
+    pack, which root's `tessr` moves into the store itself. The ledgers are fetched before, since git writes their pack."""
+    clone, _, _ = partial(two, ROOT, two.root / f"clones-{ROOT}")
+    two.ok(ROOT, *two.command("system", "fetch"), cwd=clone)
+    two.stop(ROOT, clone)
+    place, outside, aside = clone / ".git/objects/pack", two.root / "outside", clone / ".git/objects/kept"
+    two.as_root("cp", "-R", str(place), str(outside))
+    link = f'mv "{place}" "{aside}" && ln -s "{outside}" "{place}"'
+    between = Between(two, f'[ ! -e "{aside}" ] && {link}')
+    between.ready(asked="--filter=blob:none" if moment != "from the start" else "no such word")
+    if moment == "from the start":
+        two.as_root("sh", "-c", link)
+    before = two.tree(outside)
+    said = two.tessr(ROOT, clone, "check", "--tree", "default", env=between.environment())
+    two.kill_engines()
+    assert place.is_symlink(), f"the premise: the link was put there: {lines(between.log)}"
+    assert two.tree(outside) == before, f"root's tessr wrote outside the clone: {said}"
+    refused(said, found=str(place), following=f"make {place} a folder of the clone, not a link, then run the command again")
+    two.as_root("sh", "-c", f'rm "{place}" && mv "{aside}" "{place}"')
+    assert refuses_the_document(two.tessr(ROOT, clone, "check", "--tree", "default")), "root is answered once it is a folder"
 
 
 def test_a_tmpdir_of_the_user_s_receives_nothing_of_root_s(two):

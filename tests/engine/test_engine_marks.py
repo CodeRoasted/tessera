@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from support.appending import APPEND
 from support.environment import (CALLER, REGISTRIES, Gate, Said, ended, engine_pid, left_running, patient, real_git,
                                  run, script, stopped)
 from support.view import ok
@@ -39,7 +40,7 @@ counter_start = 1
 kind = "directory"
 path = "docs/rul"
 """
-HELD_MARKS = """
+HELD_MARKS = APPEND + """
 import os as _os, sys as _sys, threading as _threading, time as _time
 if "tessr.engine.engine" in _sys.orig_argv:
     _one, _own = _threading.Lock(), _threading.local()
@@ -53,8 +54,8 @@ if "tessr.engine.engine" in _sys.orig_argv:
         if event == "os.rename" and _os.path.basename(_os.fsdecode(name)) == "high-water.json":
             _own.busy = True
             try:
-                with _one, open(args[0], "rb") as _new, open({root!r} + "/versions", "ab") as _file:
-                    _file.write(_new.read().replace(b"\\n", b" ") + b"\\n")
+                with _one, open(args[0], encoding="utf-8") as _new:
+                    _append({root!r} + "/versions", _new.read().replace("\\n", " ") + "\\n")
             finally:
                 _own.busy = False
         with _one:

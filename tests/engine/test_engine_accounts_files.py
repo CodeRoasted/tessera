@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from support.accounts import ASIDE, ROOT, Accounts, refused, refused_at_once
+from support.linked import way_out
 from support.world import write_sitecustomize
 
 
@@ -179,8 +180,7 @@ def test_a_configuration_that_is_a_link_to_a_file_beside_it_is_refused_to_root(t
     place = clone / CONFIGURATION
     two.as_root("sh", "-c", 'mv "$1" "$2" && ln -s held.toml "$1"', "sh", str(place), str(place.with_name("held.toml")))
     said = two.tessr(ROOT, clone, "check")
-    told = refused(said, found=CONFIGURATION)
-    assert told in [f"make {path} a file of the clone, not a link, then run the command again" for path in (CONFIGURATION, place)], said
+    refused(said, found=CONFIGURATION, following=way_out(str(place)))
     two.kill_engines()
     two.as_root("sh", "-c", 'rm "$1" && mv "$2" "$1"', "sh", str(place), str(place.with_name("held.toml")))
     said = two.tessr(ROOT, clone, "check")

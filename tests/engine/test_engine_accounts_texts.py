@@ -15,6 +15,7 @@ import pytest
 
 from support.accountgits import AtOpen, Between, Kept
 from support.accounts import PYTHON, ROOT, Accounts, refused
+from support.linked import way_out
 
 DOCUMENT, CONFIGURATION, MOVES = "docs/notes.md", ".tessera/registries.toml", ".tessera/moves"
 SHALLOW, MARKS, FOLDER = ".git/shallow", ".git/tessera/high-water.json", "docs/dec"
@@ -108,6 +109,9 @@ class Secret:
             refused(said, found=(str(at), "root"), following=f"run it as {self.user}")
         else:
             following = refused(said, found=str(at))
+            if place in (CONFIGURATION, MOVES):  # Tessera names it itself, so the line is every account's
+                assert following == way_out(str(at)), said
+                return True
             line = f"make {at} a {'folder' if kind == 'a link to its folder' else 'file'} of the clone, not a link, then run the command again"
             assert following in (line, f"have {self.user} run this: {line}"), said
         return True
