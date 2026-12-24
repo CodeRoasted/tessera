@@ -16997,6 +16997,10 @@ On the fixture of AC-draft-0b0003-1, on `main` after `git merge --squash topic`,
   due;
 - a squash of the second fixture to which a row `- DEC-1.1` is added before the commit commits in one attempt. The hook
   prints the `notice[rewrite]` of AC-draft-0b0003-1 for 3 lines;
+- **a branch squashed twice**: `topic` holds the row `- DEC-1.1`, is squashed, and the row is repaired to `- DEC-1.2` in
+  that commit. `topic` adds the row `- DEC-1.2`, and `git merge --squash -X theirs topic` stages the two rows of
+  `topic`. The hook prints the `notice[rewrite]` of AC-draft-0b0003-1 for 2 lines, and the commit is made in one
+  attempt;
 - a `SQUASH_MSG` that names a commit the clone does not hold changes no exit code, and the hook and `tessr check` print
   `tessr: notice[squash]: this squash lists <sha12>, which this clone does not hold: what it moved in the citations of
   that work is not checked`;
@@ -17011,12 +17015,15 @@ On the fixture of AC-draft-0b0003-1, on `main` after `git merge --squash topic`,
 
 - `git commit` makes the commit in one attempt, and the hook prints `tessr: notice[rewrite]: notes.md:1:10: DEC-1.1
   cited "Alpha." in <O sha12>, which you left, and cites "New." in this commit`, its `next:` `if you meant "Alpha.":
-  tessr fix --was <O sha12>; if you meant "New.": nothing to do`, the Anchor's line, then `tessr: the commit is not
-  stopped, and no later check repeats this: settle it before you push`. That command writes `DEC-1.2`. The next commit
-  prints none of it;
-- the same is told after `git reset HEAD~2` and two commits, each telling the lines it writes; after two resets of one
+  write DEC-1.2; if you meant "New.": nothing to do`, the Anchor's line, then `tessr: the commit is not stopped, and no
+  later check repeats this: settle it before you push`. The next commit prints none of it, whether the line is kept or
+  `DEC-1.2` is written in it;
+- the same is told after `git reset HEAD~2` and two commits, each telling the lines it writes, with no `tessr fix` in a
+  `next:` and no notice that a choice takes several lines; after two resets of one
   commit each; after a second `git reset` that unstages; after `git switch -c new`; after `git gc`; in a linked
   worktree;
+- where the reflog holds no step back, the hook starts no git process for it, whatever the number of commits, but in a
+  clone whose refs are a `reftable`;
 - nothing is told where nothing was inserted, where the line was corrected, where `git reset --soft <O sha12>` undid the
   reset; after `git reset`, then `git switch main`, `main` being an ancestor of O; after `git reset`, then an amend;
   after a rebase; on a detached `HEAD`; with `core.logAllRefUpdates` `false` from the start. `tessr check --tree staged`

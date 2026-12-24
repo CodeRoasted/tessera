@@ -82,7 +82,7 @@ Choose before you run `git reset`, `git stash` or `git switch`, and before you c
 forgets the squash, and the rest is committed with no question.
 
 After a `git reset`, the hook tells you the same when you commit your lines again beside an item you have just inserted.
-It does not stop that commit. If the message names the wrong item, run its command and commit what it writes.
+It does not stop that commit. If the message names the wrong item, write the Address it gives, and commit the line.
 
 No message reaches some of the ways to write a line again. The check is then green, and the line can have a wrong
 meaning. The command asks the question, while your clone holds the old commits:
