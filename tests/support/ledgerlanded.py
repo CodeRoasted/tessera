@@ -116,3 +116,40 @@ def ended(world, repo: Path, end: str) -> None:
     world.commit_all(repo, "adr is removed")
     plan = ok(world.tessr(repo, "ledger", "purge", "adr", "--plan", "--json"), "purge plan").json()
     ok(world.tessr(repo, "ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"]), "purge")
+
+
+def undone(world, end: str, first: tuple[str, ...] = ("One", "Two"), lost: tuple[str, ...] = ("Three",)):
+    """The remote and clone `idle`, which was given `first`, DOC-1 and DOC-2, and has run nothing since. `other` was given
+    `lost`, DOC-3, which never landed; the remote's Ledger went back to counter 2; `other` ended it by `end`, whose record
+    holds 3, and pushed the head at counter 2 back."""
+    counter = len(first) + len(lost)
+    remote = world.seeded_remote(REGISTRIES)
+    idle = world.clone(remote, "idle")
+    ok(world.tessr(idle, "setup", "converge"), "converge")
+    assert mint(world, idle, *first) == [f"DOC-{n + 1}" for n in range(len(first))]
+    kept = world.git(remote, "rev-parse", ADR)
+    other = world.clone(remote, "other")
+    assert mint(world, other, *lost) == [f"DOC-{n + 1}" for n in range(len(first), counter)]
+    for path in (other / "docs/adr").glob("*.md"):
+        path.unlink()
+    world.git(remote, "update-ref", ADR, kept)
+    declared = (other / CONFIG).read_text("utf-8")
+    if end == "a clear":
+        for _ in range(2):
+            plan = ok(world.tessr(other, "setup", "clear", "--plan", "--json"), "clear plan").json()
+            ok(world.tessr(other, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]), "clear")
+            if world.git(other, "status", "--porcelain"):
+                land(world, other, "Clear Tessera")
+        assert world.git(remote, "cat-file", "-p", "refs/tessera/cleared:counters").startswith(f"DOC\t{counter}\t"), "the premise"
+    else:
+        table = REGISTRIES[REGISTRIES.index("[registries.adr]"):REGISTRIES.index("[registries.notes]")]
+        land(world, other, "adr is removed", configured(other, table, ""))
+        plan = ok(world.tessr(other, "ledger", "purge", "adr", "--plan", "--json"), "purge plan").json()
+        ok(world.tessr(other, "ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"]), "purge")
+        assert world.git(remote, "cat-file", "-p", "refs/tessera/floor/DOC:counter") == str(counter), "the premise"
+        land(world, other, "adr again", {CONFIG: declared})
+    world.git(other, "push", "-q", "origin", f"{kept}:{ADR}")
+    if end == "a clear":
+        land(world, other, "Tessera again", {CONFIG: declared})
+    assert world.git(remote, "rev-parse", ADR) == kept, "the premise: the Ledger is back at the head `idle` wrote"
+    return remote, idle
