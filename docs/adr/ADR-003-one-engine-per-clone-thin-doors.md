@@ -253,6 +253,12 @@ working tree), and each read must answer the same question the same way whicheve
     leaves nothing at its path. A process killed there leaves an empty file at most, never a part of a document.
   - **The directory is not synced.** The rule holds when a step fails and when the process dies. After a power cut, the
     order in which a rename and a deletion reach the disk is the file system's.
+  - **What a kill leaves.** A process killed between the two steps leaves its temporary file,
+    `.<name>.<pid>.<thread>.tmp`, beside the document. Nothing removes it and git does not ignore it: `git status`
+    shows it, `git add -A` takes it, and it is deleted by hand.
+  - **A symbolic link is replaced, never followed.** Where the file to write is one, the whole file takes the link's
+    place, and the target, inside the repository or outside, keeps its bytes: nothing is lost, and git shows the change
+    of kind. Written through, a command could change a file that no repository holds.
   - **What breaks if this is wrong.** A command cuts a document to the bytes that were free, prints that it wrote it,
     and exits 0: what the file held and no commit holds is lost.
 - **A full disk is a limit, never a defect** (AC-draft-fd2ea1-4). A write the disk has no room for (`ENOSPC`, `EDQUOT`;
@@ -263,9 +269,12 @@ working tree), and each read must answer the same question the same way whicheve
   - **A record of the Derived index is a cache**, so one that cannot be written, for any reason, is left out and the
     read answers as it would have. Refused instead, `tessr check` and `tessr status` would answer nothing on a full
     disk, where their reader most needs them.
-  - **An engine that has no room for `engine.json` cannot start**, and the client that starts it says so,
-    `E-ENGINE-EXHAUSTED` naming that file, without waiting out the start deadline. An `E-ENGINE-UNREACHABLE` 15 s later
-    would send its reader to a log that the full disk may have kept empty.
+  - **An engine that has no room for its files cannot start**, and on a full disk it cannot say why in its log either.
+    So a client writes and deletes a file of 64 KiB beside `engine.json` before it starts one, and is refused
+    `E-ENGINE-EXHAUSTED` at once where the disk has no room for that file, or for `clone-id`, the lock or the log. An
+    `E-ENGINE-UNREACHABLE` 15 s later would send its reader to a log that says nothing.
+  - **A client that cannot write one of those files for another reason**, an I/O error on `clone-id` for instance, is
+    refused `E-ENGINE-UNREACHABLE` at that file, at once, its `found` the OS error, never a traceback.
   - **Not chosen: a code for the full disk alone.** What the reader does is the same as for the other limits: free
     what is short, then read the state and send the request again.
 - **Platforms** (RUL-116): Linux, macOS and Windows as a Python package, Windows by its own
