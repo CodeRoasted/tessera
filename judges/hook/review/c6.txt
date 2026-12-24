@@ -1,0 +1,48 @@
+#### count_in_changed
+== the file where the count stands is edited
+  HEAD: 
+     E-SHAPE-COUNT docs/adr/REC-3.md | registry adr holds 4 entries in the HEAD tree, over its shape's max_entries
+  full: 
+     E-SHAPE-COUNT docs/adr/REC-3.md | registry adr holds 4 entries in the staged tree, over its shape's max_entries
+  hook:
+== and the cap lowered, HEAD over it
+  HEAD: 
+     E-SHAPE-COUNT docs/adr/REC-3.md | registry adr holds 4 entries in the HEAD tree, over its shape's max_entries
+  full: 
+     E-SHAPE-COUNT docs/adr/REC-2.md | registry adr holds 4 entries in the staged tree, over its shape's max_entries
+  hook:
+#### amend
+== amend with nothing staged
+  HEAD: 
+     E-CITE-IDENTITY a.md:1:5 | REC-1.1 cites "Notes"; commit f77d1e8e0b41 (a) gives REC-1.1 the title "Q" and a different body, so Tessera cannot prove it is the same section
+  full: 
+     E-CITE-IDENTITY a.md:1:5 | REC-1.1 cites "Notes"; commit f77d1e8e0b41 (a) gives REC-1.1 the title "Q" and a different body, so Tessera cannot prove it is the same section
+  hook:
+== amend with the same file again
+  HEAD: 
+     E-CITE-IDENTITY a.md:1:5 | REC-1.1 cites "Notes"; commit f77d1e8e0b41 (a) gives REC-1.1 the title "Q" and a different body, so Tessera cannot prove it is the same section
+  full: 
+     E-CITE-IDENTITY a.md:1:5 | REC-1.1 cites "Notes"; commit f77d1e8e0b41 (a) gives REC-1.1 the title "Q" and a different body, so Tessera cannot prove it is the same section
+  hook:
+#### drafted_row
+appended to .tessera/moves: draft	RUL-draft-cb8d71-1	docs/rules.md#RUL-7
+wrote .tessera/moves (not committed); tessr sync adopts each in its turn
+ tessr: notice[hook]: this clone has no pre-commit hook: its commits are not checked
+  next: tessr setup hooks
+
+== HEAD
+  HEAD: 
+     E-MOVES-DRAFTING .tessera/moves:1:1 | the line "drafting" stands in a tree that lands, and a drafting branch leaves the mode by its validation before it lands 
+     E-CITE-UNKNOWN a.md:1:5 | RUL-7 was never allocated in registry rules 
+     E-ENTRY-UNREGISTERED docs/rules.md:7:4 | the row RUL-7 of registry rules is not registered: no ledger row resolves to it
+  full:
+  hook:
+== section 2 of the row removed
+  HEAD: 
+     E-MOVES-DRAFTING .tessera/moves:1:1 | the line "drafting" stands in a tree that lands, and a drafting branch leaves the mode by its validation before it lands 
+     E-CITE-UNKNOWN a.md:1:5 | RUL-7 was never allocated in registry rules 
+     E-ENTRY-UNREGISTERED docs/rules.md:7:4 | the row RUL-7 of registry rules is not registered: no ledger row resolves to it
+  full: 
+     E-CITE-SECTION a.md:1:5 | RUL-7.2: RUL-7 resolves, its section does not, and the line is not committed yet
+  hook:
+#### drafted_ignored

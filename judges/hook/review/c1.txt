@@ -1,0 +1,106 @@
+#### nested_swap
+== parents swapped, twin children
+  HEAD:
+  full:
+  hook:
+#### nested_parent
+== parent retitled
+  HEAD:
+  full:
+  hook:
+#### moved_and_rewritten
+== file moved and .2 rewritten
+  HEAD:
+  full: 
+     E-ENTRY-UNBOUND docs/adr/REC-1.md | REC-1 is unbound in the staged tree: its file is gone, or was moved and edited in one step 
+     E-ENTRY-UNREGISTERED docs/adr/zz.md | the file is a candidate of registry adr and no ledger row resolves to it; adopting it gives it a number for good
+  hook: 
+     E-ENTRY-UNBOUND docs/adr/REC-1.md | REC-1 is unbound in the staged tree: its file is gone, or was moved and edited in one step 
+     E-ENTRY-UNREGISTERED docs/adr/zz.md | the file is a candidate of registry adr and no ledger row resolves to it; adopting it gives it a number for good
+2 findings in 2 files
+by code:
+  1  E-ENTRY-UNBOUND
+  1  E-ENTRY-UNREGISTERED
+by folder:
+  2  docs/adr
+stamp: staged 625c6877d904, 2 paths differ (5de158399da0) · default branch 625c6877d904 · ledgers 83b24f0e342c
+
+#### reason_unused
+== base
+  HEAD: 
+     E-IGNORE-UNUSED a.md:1:23 | the directive tessr:ignore takes nothing out: line 1 holds no citation, name or link it would take out
+  full: 
+     E-IGNORE-UNUSED a.md:1:23 | the directive tessr:ignore takes nothing out: line 1 holds no citation, name or link it would take out
+  hook:
+== name declared
+  HEAD: 
+     E-IGNORE-UNUSED a.md:1:23 | the directive tessr:ignore takes nothing out: line 1 holds no citation, name or link it would take out
+  full: 
+     E-IGNORE-REASON a.md:1:23 | the directive tessr:ignore states no reason, so nothing says why its line cites nothing 
+     E-NAME-UNREGISTERED docs/n1.md:5:3 | the name "Engine" is declared and no ledger act binds it
+  hook: 
+     E-NAME-UNREGISTERED docs/n1.md:5:3 | the name "Engine" is declared and no ledger act binds it
+bound the row docs/n1.md:5 to TERM-1
+"Engine" makes 0 citations in 0 files
+
+== name declared and adopted
+  HEAD: 
+     E-IGNORE-UNUSED a.md:1:23 | the directive tessr:ignore takes nothing out: line 1 holds no citation, name or link it would take out
+  full: 
+     E-IGNORE-REASON a.md:1:23 | the directive tessr:ignore states no reason, so nothing says why its line cites nothing
+  hook: 
+     E-IGNORE-REASON a.md:1:23 | the directive tessr:ignore states no reason, so nothing says why its line cites nothing
+#### dup_to_unregistered
+== first row removed
+  HEAD: 
+     E-NAME-UNREGISTERED docs/n1.md:5:3 | the name "Engine" is declared and no ledger act binds it 
+     E-NAME-DUPLICATE docs/n2.md:5:3 | the name "Engine" collides with "Engine" at docs/n1.md:5:3
+  full: 
+     E-NAME-UNREGISTERED docs/n2.md:5:3 | the name "Engine" is declared and no ledger act binds it
+  hook: 
+     E-NAME-UNREGISTERED docs/n2.md:5:3 | the name "Engine" is declared and no ledger act binds it
+#### case_twins
+== one twin removed
+  HEAD: 
+     E-FORM-PORTABLE docs/adr/FOO.md | another tracked path equals this one under case folding and NFC 
+     E-FORM-PORTABLE docs/adr/foo.md | another tracked path equals this one under case folding and NFC
+  full: 
+     E-ENTRY-UNREGISTERED docs/adr/foo.md | the file is a candidate of registry adr and no ledger row resolves to it; adopting it gives it a number for good
+  hook: 
+     E-ENTRY-UNREGISTERED docs/adr/foo.md | the file is a candidate of registry adr and no ledger row resolves to it; adopting it gives it a number for good
+#### dup_alias
+== base ok
+  HEAD:
+  full:
+  hook:
+== second alias duplicated too
+  HEAD: 
+     E-NAME-DUPLICATE docs/n2.md:5:3 | the name "Valve" collides with "Valve" at docs/n1.md:6:3 
+     E-NAME-DUPLICATE docs/n2.md:5:11 | the name "Tap" collides with TERM-2, declared by the row at docs/n1.md:6:3
+  full: 
+     E-NAME-DUPLICATE docs/n1.md:7:3 | the name "Tap" collides with TERM-2, declared by the row at docs/n1.md:6:3 
+     E-NAME-DUPLICATE docs/n2.md:5:3 | the name "Valve" collides with "Valve" at docs/n1.md:6:3 
+     E-NAME-DUPLICATE docs/n2.md:5:11 | the name "Tap" collides with TERM-2, declared by the row at docs/n1.md:6:3
+  hook: 
+     E-NAME-DUPLICATE docs/n1.md:7:3 | the name "Tap" collides with TERM-2, declared by the row at docs/n1.md:6:3
+#### name_unbound_two
+== base ok
+  HEAD:
+  full:
+  hook:
+== moved with an alias lost
+  HEAD: 
+     E-NAME-UNBOUND docs/n1.md | the name "Motor" of TERM-1 is bound in the ledger and no declaring row declares it any more
+  full: 
+     E-NAME-UNBOUND docs/n1.md | the name "Motor" of TERM-1 is bound in the ledger and no declaring row declares it any more
+  hook:
+== then n2's row removed
+  HEAD: 
+     E-NAME-UNBOUND docs/n1.md | the name "Motor" of TERM-1 is bound in the ledger and no declaring row declares it any more
+  full: 
+     E-NAME-UNBOUND docs/n1.md | the name "Motor" of TERM-1 is bound in the ledger and no declaring row declares it any more 
+     E-ENTRY-UNBOUND docs/n2.md | TERM-1 is unbound in the staged tree: no declaring row declares any of its names 
+     E-NAME-UNBOUND docs/n2.md | the name "Engine" of TERM-1 is bound in the ledger and no declaring row declares it any more
+  hook: 
+     E-ENTRY-UNBOUND docs/n2.md | TERM-1 is unbound in the staged tree: no declaring row declares any of its names 
+     E-NAME-UNBOUND docs/n2.md | the name "Engine" of TERM-1 is bound in the ledger and no declaring row declares it any more

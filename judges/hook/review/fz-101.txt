@@ -1,0 +1,16 @@
+seed 101: 296 commits, 0 differ, 0 exempt, 1 unknown (history/exclude); set aside {}; stale by waiting lists 0; from a green HEAD 89; under .tessera/ 115; {'shape': False, 'new': True, 'topic': False, 'accept': 1, 'temp': False, 'remote': False} {'E-CHECK-RELOCATE': 1, 'E-CITE-FROM': 104, 'E-CITE-IDENTITY': 2, 'E-CITE-PROVISIONAL': 102, 'E-CITE-SECTION': 2, 'E-CITE-UNKNOWN': 16, 'E-DEBT-STALE': 69, 'E-ENTRY-NAME': 6, 'E-ENTRY-UNBOUND': 131, 'E-ENTRY-UNREGISTERED': 55, 'E-FORM-LABEL': 1, 'E-FORM-ROWS': 3, 'E-IGNORE-STALE': 40, 'E-IGNORE-UNUSED': 5, 'E-LINK-ANCHOR': 1, 'E-LINK-TARGET': 6, 'E-MOVES-LINE': 7, 'E-NAME-DUPLICATE': 5, 'E-NAME-UNBOUND': 5, 'E-NAME-UNREGISTERED': 8, 'E-SHAPE-FIELD': 30, 'E-SHAPE-LINES': 8}
+  ## HEAD --changed differs ['E-CITE-UNKNOWN'] 1
+      (2, '', ['heal'], [], [('E-CITE-UNKNOWN', 'old/h.md:3:5', 'RUL-3 was never allocated in registry rules')])
+  ## HEAD --changed differs ['E-DEBT-STALE'] 8
+      (5, '', ['heal'], [('E-DEBT-STALE', '.tessera/registries.toml:41:9', 'a.md is listed in citations.debt and holds no finding counted as debt')], [])
+      (22, '', ['heal'], [('E-DEBT-STALE', '.tessera/registries.toml:41:9', 'a.md is listed in citations.debt and holds no finding counted as debt')], [])
+      (42, '', ['heal'], [('E-DEBT-STALE', '.tessera/registries.toml:41:9', 'a.md is listed in citations.debt and holds no finding counted as debt')], [])
+  ## editor differs 3
+      (233, ['heal'], [], [('E-CITE-UNKNOWN', 'a.md:3:5', 'RUL-4 was never allocated in registry rules'), ('E-CITE-PROVISIONAL', 'd.md:7:5', 'REC-draft-abc123-2 is a provisional id, final once synced: cite the final id tessr sync prints')])
+      (290, ['heal'], [], [('E-CITE-UNKNOWN', 'a.md:3:5', 'RUL-4 was never allocated in registry rules'), ('E-CITE-PROVISIONAL', 'd.md:5:5', 'REC-draft-abc123-2 is a provisional id, final once synced: cite the final id tessr sync prints')])
+      (296, ['heal'], [], [('E-CITE-UNKNOWN', 'a.md:3:5', 'RUL-4 was never allocated in registry rules'), ('E-CITE-PROVISIONAL', 'd.md:5:5', 'REC-draft-abc123-2 is a provisional id, final once synced: cite the final id tessr sync prints')])
+  ## HEAD --changed differs ['E-CITE-FROM', 'E-CITE-PROVISIONAL', 'E-CITE-UNKNOWN'] 1
+      (257, '', ['heal'], [], [('E-CITE-FROM', 'b.md:5:5', 'b.md cites REC-5.3, in REC-5, an entry of registry adr, which may be cited only from the entries of adr or rules'), ('E-CITE-PROVISIONAL', 'd.md:7:5', 'REC-draft-abc123-2 is a provisional id, final once synced: cite the final id tessr sync prints')])
+  ## HEAD --changed differs ['E-CITE-PROVISIONAL'] 1
+      (279, '', ['heal'], [], [('E-CITE-PROVISIONAL', 'd.md:5:5', 'REC-draft-abc123-2 is a provisional id, final once synced: cite the final id tessr sync prints')])
+  aside {}

@@ -1,0 +1,306 @@
+#### merge_hook
+#### merge_hook
+#### merge_hook
+Traceback (most recent call last):
+  File "/home/user/lab/trials/review4/h1.py", line 11, in case
+    try: f()
+         ~^^
+  File "/home/user/lab/trials/review4/c2.py", line 13, in merge_hook
+    r.commit("accepted, landed"); show(r,how+": HEAD green")
+                                  ~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/lab/trials/review4/lib.py", line 72, in show
+    h, f, c = r.check("HEAD"), r.check("staged"), r.check("staged", True)
+              ~~~~~~~^^^^^^^^
+RuntimeError: 
+        An attempt has been made to start a new process before the
+        current process has finished its bootstrapping phase.
+
+        This probably means that you are not using fork to start your
+        child processes and you have forgotten to use the proper idiom
+        in the main module:
+
+            if __name__ == '__main__':
+                freeze_support()
+                ...
+
+        The "freeze_support()" line can be omitted if the program
+        is not going to be frozen to produce an executable.
+
+        To fix this issue, refer to the "Safe importing of main module"
+        section in https://docs.python.org/3/library/multiprocessing.html
+        
+#### drafted_adoption
+Traceback (most recent call last):
+  File "/home/user/lab/trials/review4/h1.py", line 11, in case
+    try: f()
+         ~^^
+  File "/home/user/lab/trials/review4/c2.py", line 13, in merge_hook
+    r.commit("accepted, landed"); show(r,how+": HEAD green")
+                                  ~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/lab/trials/review4/lib.py", line 72, in show
+    h, f, c = r.check("HEAD"), r.check("staged"), r.check("staged", True)
+              ~~~~~~~^^^^^^^^
+RuntimeError: 
+        An attempt has been made to start a new process before the
+        current process has finished its bootstrapping phase.
+
+        This probably means that you are not using fork to start your
+        child processes and you have forgotten to use the proper idiom
+        in the main module:
+
+            if __name__ == '__main__':
+                freeze_support()
+                ...
+
+        The "freeze_support()" line can be omitted if the program
+        is not going to be frozen to produce an executable.
+
+        To fix this issue, refer to the "Safe importing of main module"
+        section in https://docs.python.org/3/library/multiprocessing.html
+        
+#### drafted_adoption
+Traceback (most recent call last):
+  File "/home/user/lab/trials/review4/h1.py", line 11, in case
+    try: f()
+         ~^^
+  File "/home/user/lab/trials/review4/c2.py", line 23, in drafted_adoption
+    r=mk("dad",{"docs/adr/REC-1.md":rec(1,A),"x.md":"x\n"},policy='[policy]\ndraft = "all"\n'); r.git("checkout","-qb","t")
+  File "/home/user/lab/trials/review4/h1.py", line 19, in mk
+    def mk(name,files,**k): return Repo(name,{".tessera/registries.toml":conf(**k),"docs/n1.md":N,"docs/n2.md":N,**files})
+                                   ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: tessr: error[E-DRAFT-SHARED]: tessr setup converge: this tree drafts, and this command writes what others share, which nothing does before the draft is validated; expected a tree that does not draft, found policy.draft = "all" in the configuration of main.
+  next: stop here, and tell the human what you meant this command to do
+
+#### symlink_target
+Traceback (most recent call last):
+  File "/home/user/lab/trials/review4/h1.py", line 11, in case
+    try: f()
+         ~^^
+  File "/home/user/lab/trials/review4/c2.py", line 23, in drafted_adoption
+    r=mk("dad",{"docs/adr/REC-1.md":rec(1,A),"x.md":"x\n"},policy='[policy]\ndraft = "all"\n'); r.git("checkout","-qb","t")
+  File "/home/user/lab/trials/review4/h1.py", line 19, in mk
+    def mk(name,files,**k): return Repo(name,{".tessera/registries.toml":conf(**k),"docs/n1.md":N,"docs/n2.md":N,**files})
+                                   ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: tessr: error[E-DRAFT-SHARED]: tessr setup converge: this tree drafts, and this command writes what others share, which nothing does before the draft is validated; expected a tree that does not draft, found policy.draft = "all" in the configuration of main.
+  next: stop here, and tell the human what you meant this command to do
+
+#### symlink_target
+Traceback (most recent call last):
+  File "/home/user/lab/trials/review4/h1.py", line 11, in case
+    try: f()
+         ~^^
+  File "/home/user/lab/trials/review4/c2.py", line 32, in symlink_target
+    os.symlink("real/t.md",r.p/"l.md"); r.write({"a.md":"A [l](l.md#part) here.\n","b.md":"A [l](l.md) x.\n"}); r.commit("links"); show(r,"HEAD")
+                                                                                                                                   ~~~~^^^^^^^^^^
+  File "/home/user/lab/trials/review4/lib.py", line 72, in show
+    h, f, c = r.check("HEAD"), r.check("staged"), r.check("staged", True)
+              ~~~~~~~^^^^^^^^
+RuntimeError: 
+        An attempt has been made to start a new process before the
+        current process has finished its bootstrapping phase.
+
+        This probably means that you are not using fork to start your
+        child processes and you have forgotten to use the proper idiom
+        in the main module:
+
+            if __name__ == '__main__':
+                freeze_support()
+                ...
+
+        The "freeze_support()" line can be omitted if the program
+        is not going to be frozen to produce an executable.
+
+        To fix this issue, refer to the "Safe importing of main module"
+        section in https://docs.python.org/3/library/multiprocessing.html
+        
+Traceback (most recent call last):
+  File "/home/user/lab/trials/review4/h1.py", line 11, in case
+    try: f()
+         ~^^
+  File "/home/user/lab/trials/review4/c2.py", line 32, in symlink_target
+    os.symlink("real/t.md",r.p/"l.md"); r.write({"a.md":"A [l](l.md#part) here.\n","b.md":"A [l](l.md) x.\n"}); r.commit("links"); show(r,"HEAD")
+                                                                                                                                   ~~~~^^^^^^^^^^
+  File "/home/user/lab/trials/review4/lib.py", line 72, in show
+    h, f, c = r.check("HEAD"), r.check("staged"), r.check("staged", True)
+              ~~~~~~~^^^^^^^^
+RuntimeError: 
+        An attempt has been made to start a new process before the
+        current process has finished its bootstrapping phase.
+
+        This probably means that you are not using fork to start your
+        child processes and you have forgotten to use the proper idiom
+        in the main module:
+
+            if __name__ == '__main__':
+                freeze_support()
+                ...
+
+        The "freeze_support()" line can be omitted if the program
+        is not going to be frozen to produce an executable.
+
+        To fix this issue, refer to the "Safe importing of main module"
+        section in https://docs.python.org/3/library/multiprocessing.html
+        
+== item: HEAD green
+  HEAD:
+  full:
+  hook:
+== main green
+  HEAD:
+  full:
+  hook:
+hooks: wrote .git/hooks/pre-commit
+wrote .git/hooks/pre-merge-commit
+wrote .git/hooks/post-merge
+merge exit 1  1 finding in 1 file
+tessr: error[E-IGNORE-STALE]: .tessera/ignore.toml:3:1: the item ignoring E-CITE-STALE in a.md at REC-1.1 matches 0 of its 1 finding; expected 1 matching finding, found 0.
+  next: remove the item or lower its count
+stamp: staged 4d46a3d1c0b6, 1 path differs (ac2345d46044) · default branch 580dfba89d89 · ledgers 06f686625155
+Not committing merge; use 'git commit' to complete the merge.
+
+full check of what it holds: ✓ 0 findings
+ignored[E-CITE-STALE]: a.md:1:5: REC-1.1 cites "Notes", which commit a60dacb927a7 (a) moved unchanged to REC-1.2; reason: q
+stamp: staged 4d46a3d1c0b6, 1 path differs (ac2345d46044) · default branch 580dfba89d89 · ledgers 06f686625155
+
+== debt: HEAD green
+  HEAD:
+  full:
+  hook:
+== main green
+  HEAD:
+  full:
+  hook:
+hooks: wrote .git/hooks/pre-commit
+wrote .git/hooks/pre-merge-commit
+wrote .git/hooks/post-merge
+merge exit 1  1 finding in 1 file
+tessr: error[E-DEBT-STALE]: .tessera/registries.toml:28:9: a.md is listed in citations.debt and holds no finding counted as debt; expected a file that holds debt, found a file with no such finding.
+  next: tessr fix
+debt: 0 findings, not counted in the verdict (tessr check --debt lists them)
+stamp: staged 19d75c2b8d20, 1 path differs (6abbc6176143) · default branch 3559732a6f4f · ledgers 06f686625155
+Not committing merge; use 'git commit' to complete the merge.
+
+full check of what it holds: ✓ 0 findings
+debt: 1 finding in 1 file, not counted in the verdict (tessr check --debt lists them)
+stamp: staged 19d75c2b8d20, 1 path differs (6abbc6176143) · default branch 3559732a6f4f · ledgers 06f686625155
+
+== item-section: HEAD green
+  HEAD:
+  full:
+  hook:
+== main green
+  HEAD:
+  full:
+  hook:
+hooks: wrote .git/hooks/pre-commit
+wrote .git/hooks/pre-merge-commit
+wrote .git/hooks/post-merge
+merge exit 1  1 finding in 1 file
+tessr: error[E-IGNORE-STALE]: .tessera/ignore.toml:3:1: the item ignoring E-CITE-STALE in a.md at REC-1.1 matches 0 of its 1 finding; expected 1 matching finding, found 0.
+  next: remove the item or lower its count
+stamp: staged 168570d28ce9, 1 path differs (ac2345d46044) · default branch 266af8e6ec5d · ledgers 06f686625155
+Not committing merge; use 'git commit' to complete the merge.
+
+full check of what it holds: ✓ 0 findings
+ignored[E-CITE-STALE]: a.md:1:5: REC-1.1 cites "Notes", which commit 39ed2b92d41d (a) moved unchanged to REC-1.2; reason: q
+stamp: staged 168570d28ce9, 1 path differs (ac2345d46044) · default branch 266af8e6ec5d · ledgers 06f686625155
+
+#### drafted_adoption
+Traceback (most recent call last):
+  File "/home/user/lab/trials/review4/h1.py", line 11, in case
+    try: f()
+         ~^^
+  File "/home/user/lab/trials/review4/c2.py", line 23, in drafted_adoption
+    r=mk("dad",{"docs/adr/REC-1.md":rec(1,A),"x.md":"x\n"},policy='[policy]\ndraft = "all"\n'); r.git("checkout","-qb","t")
+  File "/home/user/lab/trials/review4/h1.py", line 19, in mk
+    def mk(name,files,**k): return Repo(name,{".tessera/registries.toml":conf(**k),"docs/n1.md":N,"docs/n2.md":N,**files})
+                                   ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: tessr: error[E-DRAFT-SHARED]: tessr setup converge: this tree drafts, and this command writes what others share, which nothing does before the draft is validated; expected a tree that does not draft, found policy.draft = "all" in the configuration of main.
+  next: stop here, and tell the human what you meant this command to do
+
+#### symlink_target
+#### merge_hook
+== HEAD
+  HEAD:
+  full:
+  hook:
+== real heading retitled
+  HEAD:
+  full:
+  hook:
+== real removed
+  HEAD:
+  full:
+  hook:
+Traceback (most recent call last):
+  File "/home/user/lab/trials/review4/h1.py", line 11, in case
+    try: f()
+         ~^^
+  File "/home/user/lab/trials/review4/c2.py", line 13, in merge_hook
+    r.commit("accepted, landed"); show(r,how+": HEAD green")
+                                  ~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/lab/trials/review4/lib.py", line 72, in show
+    h, f, c = r.check("HEAD"), r.check("staged"), r.check("staged", True)
+              ~~~~~~~^^^^^^^^
+RuntimeError: 
+        An attempt has been made to start a new process before the
+        current process has finished its bootstrapping phase.
+
+        This probably means that you are not using fork to start your
+        child processes and you have forgotten to use the proper idiom
+        in the main module:
+
+            if __name__ == '__main__':
+                freeze_support()
+                ...
+
+        The "freeze_support()" line can be omitted if the program
+        is not going to be frozen to produce an executable.
+
+        To fix this issue, refer to the "Safe importing of main module"
+        section in https://docs.python.org/3/library/multiprocessing.html
+        
+#### drafted_adoption
+Traceback (most recent call last):
+  File "/home/user/lab/trials/review4/h1.py", line 11, in case
+    try: f()
+         ~^^
+  File "/home/user/lab/trials/review4/c2.py", line 23, in drafted_adoption
+    r=mk("dad",{"docs/adr/REC-1.md":rec(1,A),"x.md":"x\n"},policy='[policy]\ndraft = "all"\n'); r.git("checkout","-qb","t")
+  File "/home/user/lab/trials/review4/h1.py", line 19, in mk
+    def mk(name,files,**k): return Repo(name,{".tessera/registries.toml":conf(**k),"docs/n1.md":N,"docs/n2.md":N,**files})
+                                   ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: tessr: error[E-DRAFT-SHARED]: tessr setup converge: this tree drafts, and this command writes what others share, which nothing does before the draft is validated; expected a tree that does not draft, found policy.draft = "all" in the configuration of main.
+  next: stop here, and tell the human what you meant this command to do
+
+#### symlink_target
+Traceback (most recent call last):
+  File "/home/user/lab/trials/review4/h1.py", line 11, in case
+    try: f()
+         ~^^
+  File "/home/user/lab/trials/review4/c2.py", line 32, in symlink_target
+    os.symlink("real/t.md",r.p/"l.md"); r.write({"a.md":"A [l](l.md#part) here.\n","b.md":"A [l](l.md) x.\n"}); r.commit("links"); show(r,"HEAD")
+                                                                                                                                   ~~~~^^^^^^^^^^
+  File "/home/user/lab/trials/review4/lib.py", line 72, in show
+    h, f, c = r.check("HEAD"), r.check("staged"), r.check("staged", True)
+              ~~~~~~~^^^^^^^^
+RuntimeError: 
+        An attempt has been made to start a new process before the
+        current process has finished its bootstrapping phase.
+
+        This probably means that you are not using fork to start your
+        child processes and you have forgotten to use the proper idiom
+        in the main module:
+
+            if __name__ == '__main__':
+                freeze_support()
+                ...
+
+        The "freeze_support()" line can be omitted if the program
+        is not going to be frozen to produce an executable.
+
+        To fix this issue, refer to the "Safe importing of main module"
+        section in https://docs.python.org/3/library/multiprocessing.html
+        
+/usr/local/lib/python3.13/multiprocessing/resource_tracker.py:479: UserWarning: resource_tracker: There appear to be 15 leaked semaphore objects to clean up at shutdown: {'/mp-n31u324n', '/mp-m7i5vmml', '/mp-mc9qddjy', '/mp-ru1j85pq', '/mp-rboy9vvl', '/mp-u5bz4eli', '/mp-axx5gmks', '/mp-4qqavh2g', '/mp-bk7y5yig', '/mp-p5w2poox', '/mp-0fiakhcl', '/mp-od8mwpel', '/mp-te0y72j8', '/mp-e5c90u45', '/mp-nwdzif37'}
+  warnings.warn(

@@ -1,0 +1,12 @@
+old50: warm: main median 0.55 s [0.24-0.85] exit [0]; new median 0.44 s [0.24-0.65] exit [0]; n 2
+old50: 50 entries, readme, no old finding: main median 0.23 s [0.22-0.24] exit [0]; new median 0.24 s [0.23-0.28] exit [0]; n 5
+old50: 50 entries, readme, one old E-ENTRY-UNBOUND: main median 0.30 s [0.28-0.32] exit [0]; new median 0.31 s [0.30-0.65] exit [0]; n 5
+old50: 50 entries, one entry edited, old finding: main median 0.34 s [0.32-0.37] exit [0]; new median 0.35 s [0.33-0.36] exit [0]; n 5
+old50: 50 entries, merge commit, old finding: main median 0.30 s [0.28-0.32] exit [0]; new median 0.33 s [0.30-0.33] exit [0]; n 5
+debt: warm: main median 0.45 s [0.27-0.64] exit [0]; new median 1.10 s [0.60-1.60] exit [0]; n 2
+debt: readme: main median 0.30 s [0.30-0.31] exit [0]; new median 0.69 s [0.65-0.72] exit [0]; n 3
+debt: text of the cited section: main median 0.41 s [0.41-1.08] exit [0]; new median 0.75 s [0.70-0.76] exit [0]; n 3
+debt: one debt file: main median 0.48 s [0.48-0.51] exit [0]; new median 0.72 s [0.70-0.80] exit [0]; n 3
+debt: a section added: main median 0.36 s [0.27-1.51] exit [0]; new median 0.70 s [0.69-0.77] exit [0]; n 3
+debt: cited section retitled: main median 0.68 s [0.68-0.72] exit [0]; new median 0.74 s [0.67-0.76] exit [0]; n 3
+debt: a key: main median 0.61 s [0.59-0.62] exit [0]; new median 0.63 s [0.61-0.64] exit [0]; n 3

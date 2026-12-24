@@ -1,0 +1,33 @@
+#### merge_hook2
+== item STALE | main full: ✓ 0 findings
+  merge exit 1 
+   tessr: error[E-IGNORE-STALE]: .tessera/ignore.toml:3:1: the item ignoring E-CITE-STALE in a.md at REC-1.1 matches 0 of its 1 finding; expected 1 matching finding, found 0.
+     next: remove the item or lower its count
+  full check of the merged index: ✓ 0 findings
+  then git commit (pre-commit hook): exit 0
+== debt STALE | main full: ✓ 0 findings
+  merge exit 1 
+   tessr: error[E-DEBT-STALE]: .tessera/registries.toml:28:9: a.md is listed in citations.debt and holds no finding counted as debt; expected a file that holds debt, found a file with no such finding.
+     next: tessr fix
+  full check of the merged index: ✓ 0 findings
+  then git commit (pre-commit hook): exit 0
+== debt SECTION | main full: ✓ 0 findings
+  merge exit 1 
+   tessr: error[E-DEBT-STALE]: .tessera/registries.toml:28:9: a.md is listed in citations.debt and holds no finding counted as debt; expected a file that holds debt, found a file with no such finding.
+     next: tessr fix
+  full check of the merged index: ✓ 0 findings
+  then git commit (pre-commit hook): exit 0
+== debt IDENTITY | main full: ✓ 0 findings
+  merge exit 1 
+   tessr: error[E-DEBT-STALE]: .tessera/registries.toml:28:9: a.md is listed in citations.debt and holds no finding counted as debt; expected a file that holds debt, found a file with no such finding.
+     next: tessr fix
+  full check of the merged index: ✓ 0 findings
+  then git commit (pre-commit hook): exit 0
+== main accepts | main full: ✓ 0 findings
+  merge exit 1 
+   tessr: error[E-DEBT-STALE]: .tessera/registries.toml:28:9: a.md is listed in citations.debt and holds no finding counted as debt; expected a file that holds debt, found a file with no such finding.
+     next: tessr fix
+  full check of the merged index: ✓ 0 findings
+  then git commit (pre-commit hook): exit 0
+== no .tessera | main full: ✓ 0 findings
+  merge exit 0 

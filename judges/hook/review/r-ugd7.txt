@@ -1,0 +1,14 @@
+007-check-and-the-commit-hook.md:2225: $ tessr check --tree staged --changed 2>&1 | grep -v '^stamp:': exit 0 (stated 0)
+printed  ['✓ 0 findings', 'tessr: notice[draft]: branch draft holds 1 draft; a draft lands only through tessr sync', '  next: tessr sync --plan', "ignored[E-CITE-UNKNOWN]: docs/history/2019-notes.md:3:28: DEC-41 is above this clone's view of the decisions ledger, last fetched at head 835d7679977a; reason: A quotation of a former project's numbering, kept verbatim."]
+expected ['✓ 0 findings', 'tessr: notice[draft]: branch draft holds 1 draft; a draft lands only through tessr sync', '  next: tessr sync --plan']
+
+007-check-and-the-commit-hook.md:2243: $ tessr check --tree staged --changed: exit 0 (stated 0)
+printed  ['✓ 0 findings', 'tessr: notice[move]: branch mv moves and edits DEC-2: a merge or a squash will not follow it until tessr sync writes its relink line', '  next: tessr sync', "ignored[E-CITE-UNKNOWN]: docs/history/2019-notes.md:3:28: DEC-41 is above this clone's view of the decisions ledger, last fetched at head 835d7679977a; reason: A quotation of a former project's numbering, kept verbatim.", 'stamp: staged c02625fb9377, 1 path differs (04a2520e7249) · default branch 123e72c807c3 · ledgers 7321ab482fae']
+expected ['✓ 0 findings', 'tessr: notice[move]: branch mv moves and edits DEC-2: a merge or a squash will not follow it until tessr sync writes its relink line', '  next: tessr sync', 'stamp: staged 20a088afca5d, 1 path differs (04a2520e7249) · default branch 7f01898f6fa4 · ledgers 14a69ac4fd40']
+
+007-check-and-the-commit-hook.md:2707: $ tessr check --tree default: exit 0 (stated 0)
+printed  ['✓ 0 findings', "ignored[E-CITE-UNKNOWN]: docs/history/2019-notes.md:3:28: DEC-41 is above this clone's view of the decisions ledger, last fetched at head 835d7679977a; reason: A quotation of a former project's numbering, kept verbatim.", 'stamp: commit 123e72c807c3 · default branch 123e72c807c3 · ledgers 7321ab482fae']
+expected ['✓ 0 findings', "ignored[E-CITE-UNKNOWN]: docs/history/2019-notes.md:3:28: DEC-41 is above this clone's view of the decisions ledger, last fetched at head 4a885fd14468; reason: A quotation of a former project's numbering, kept verbatim.", 'stamp: commit 7f01898f6fa4 · default branch 7f01898f6fa4 · ledgers 14a69ac4fd40']
+'stamp: commit 7f01898f6fa4 · default branch 7f01898f6fa4 · ledgers 14a69ac4fd40' shows 14a69ac4fd40 for a value of its run that the page showed as 7321ab482fae before: one Ledger state, two values
+
+guide_replay: 1 chapters run, 3 difference(s)

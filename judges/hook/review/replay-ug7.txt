@@ -1,0 +1,14 @@
+007-a-commit-refused.md:101: the steps exited 1: 1 finding in 1 file
+tessr: error[E-IGNORE-STALE]: .tessera/ignore.toml:3:1: the item ignoring E-CITE-UNKNOWN in docs/history/2019-notes.md at DEC-41 matches 0 of its 1 finding; expected 1 matching finding, found 0.
+  next: remove the item or lower its count
+stamp: staged b698ad27e56c, 1 path differs (ac598fceddfe) · default branch b698ad27e56c (your working tree differs) · ledgers 235a1137050f
+1 finding in 1 file
+tessr: error[E-CITE-UNKNOWN]: docs/history/2019-notes.md:3:33: DEC-41 is above this clone's view of the decisions ledger, last fetched at head aa571184d386; expected an id up to DEC-1, found DEC-41.
+  did you mean: tessr brief DEC-1
+                "Use Postgres"
+  next: an item applies once it is on the default branch, and only to a finding already there: fix a finding your change brings at its line (a code span or a quotation for a citation), or land the item alone if the finding is on the default branch
+stamp: staged b698ad27e56c, 2 paths differ (747fa24069d8) · default branch b698ad27e56c (your working tree differs) · ledgers 235a1137050f
+
+
+guide_replay: 1 chapters run, 1 difference(s)
+exit 1
