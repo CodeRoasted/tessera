@@ -1414,7 +1414,7 @@ commit that rewraps a citing line re-affirms its Citation at that commit (sectio
 | `diff.indentHeuristic` | pinned to `true`, git's default | `-c diff.indentHeuristic=true` |
 | a `textconv` driver on the citing files | not applied | `--no-textconv` |
 | `blame.showRoot` | not applied | `--no-root`: `true` would attribute every shallow-boundary line to the cut commit |
-| replace refs, `git replace` | ignored by every git call that reads an object | `--no-replace-objects`, a git-level option |
+| replace refs, `git replace` | ignored by every git that Tessera starts (ADR-5.2) | `GIT_NO_REPLACE_OBJECTS=1` in its environment |
 | `blame.blankBoundary`, `blame.showEmail`, `blame.date`, `blame.markUnblamableLines`, `blame.markIgnoredLines`, `diff.renames`, `diff.renameLimit`, `core.autocrlf` | no effect on an attribution | nothing |
 
 A shallow clone is refused (section 3.2.7). A repository holding a non-empty `$GIT_DIR/info/grafts` is not judged
