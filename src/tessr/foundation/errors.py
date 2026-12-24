@@ -839,7 +839,7 @@ CATALOG: dict[str, Code] = {
         EXIT_ENVIRONMENT,
         (
          "A declared Registry's Ledger ref is absent from this clone and its initialisation does not decide "
-         "the tree, so check cannot judge, nor resolve and brief a number of it. Fetch the ledgers, or "
+         "the tree, so check cannot judge, and no read answers what needs it. Fetch the ledgers, or "
          "decide what the next: line names."),
         "docs/user-guide/007-a-commit-refused.md#1-reading-a-finding"),
     "E-CHECK-SHALLOW": Code(
