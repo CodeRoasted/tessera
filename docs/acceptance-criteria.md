@@ -16798,17 +16798,30 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
   the working tree before the second commit too, and `tessr fix` changes no file. With the repair and the added row in
   two commits, nothing is asked. From a list of the row 1, a commit past the hook that inserts `New.` and writes 3 in
   its place is never asked about, nor once a row is added and an item inserted above.
+- **A row that blame gives to its neighbour.** From rows 1, 2, one commit inserts `New.` with the repair, 2, 3, and the
+  next takes the row 3 out: exit 0. With `New.` taken back, `tessr check` gives one `E-CITE-STALE`, `expected DEC-1.1`,
+  and `tessr fix` writes 1; with `Alpha.` taken out instead, one `E-CITE-IDENTITY` that says `cites "Alpha."`. So it is
+  on the working tree and in a commit; with the three commits on a branch that a merge brings; and with `notes.md`
+  renamed in a commit of its own before the last one.
+- **An item taken out with its row.** From rows 1, 2, `Alpha.` is taken out. Rows 1, 2 are both refused, and `tessr fix`
+  writes 1, 1, the first still refused. The row of `Alpha.` taken out, before or after `tessr fix`, leaves the row 1:
+  `tessr check` exits 0, then and once committed. With the row 2 added to rows 1, 2, the row 1 is still refused.
 - **What stays silent.** From rows 1, 2, 3 and one insertion, rows 2, 3, 4 give exit 0, whoever wrote them.
 - **Two authors.** One branch adds the row 3, and another inserts `New.` and repairs rows 1, 2. With the rows written 2,
   3, 3 in the merge, made from either side, `tessr fix` writes 2, 3, 4. `tessr check --tree staged` during the merge and
-  `tessr check --tree HEAD` after it give the same verdicts.
+  `tessr check --tree HEAD` after it give the same verdicts. So it is with a merge that does not touch the file, on a
+  list of one: with rows 1, 2 repaired to 2, 3 in one commit and the row 3 taken out in the next, `tessr check` exits 0
+  during the merge and `tessr fix` changes no file.
 - **Every history.** Over every sequence of four edits of a list of one row or of two (an item inserted, removed or
   exchanged; a row added, taken out, exchanged or repaired by hand; `tessr fix`; a commit), with each question answered
   in full, a second `tessr fix` changes no file. The list ends right, or asked about, but where, since a commit, a row
   was written and an item moved after it; an item was taken out or exchanged beside a repair; a row was taken out; or a
   row holds the Address that another one had in `HEAD`.
 - **One change, one commit.** Over the same edits, each followed by `tessr fix`, the answer to what is asked and a
-  commit, no list ends wrong with nothing asked.
+  commit, no list ends wrong with nothing asked. The histories are committed in a git repository and read by `tessr
+  check`, never by a model of the rule alone.
 - **One state, one answer.** Two clones brought to the same `HEAD`, index and working tree by different edits print the
   same bytes, and so does one clone whose Derived index is deleted before each command.
-- **Cost.** On a commit with no finding, `tessr check --tree HEAD` runs as many git processes as before this rule.
+- **Cost.** On a commit with no finding, `tessr check --tree HEAD` runs at most three git processes more than before
+  this rule, and at most one more when it is run again on that commit, with 4 commits and with 200, each of which
+  changes the citing file and the cited Entry.
