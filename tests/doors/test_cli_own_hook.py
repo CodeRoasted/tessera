@@ -54,8 +54,8 @@ def test_the_projects_hook_keeps_gits_list_and_runs_to_its_end(world, operation,
     # refs: AC-320, ADR-26.2.18
     after = SHIFTED if finds else UNMOVED
     here = desk(world)
-    first = here.topic({NOTES: CITING})
-    old = here.commit({"other.md": "Not cited.\n"})
+    first = here.topic({"other.md": "Not cited.\n"})
+    old = here.commit({NOTES: CITING})
     own(here, "post-rewrite", f"#!/bin/sh\n{KEEPS_ITS_INPUT}")
     own(here, "post-rewrite", f"#!/bin/sh\n{strict}{given(here, 'post-rewrite')}\n{KEEPS_ITS_INPUT}")
     if operation == "rebase":

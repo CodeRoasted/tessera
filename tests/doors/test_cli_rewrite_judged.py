@@ -188,7 +188,7 @@ def test_one_line_that_two_branches_wrote_with_two_meanings_is_told_by_neither(w
     lines = here.said("commit", "--no-edit")
     assert lines[0] == ("tessr: notice[rewrite]: notes.md: 1 line alike is not checked: two of the squashed branches hold "
                         "such lines")
-    assert len(lines) == 2 and all(f"git diff {tip[:12]} -- " in lines[1] for tip in (early, late)), lines
+    assert lines[2:] == [anchor("DEC-1.1")] and all(f"git diff {tip[:12]} -- " in lines[1] for tip in (early, late)), lines
 
 
 def test_a_line_written_by_hand_in_a_merge_is_the_authors_whatever_squash_text_is_left(world):
