@@ -55,9 +55,10 @@ PROSE = frozenset({"a", "again", "an", "and", "as", "before", "by", "each", "for
 command line takes any word where it takes a list of operands (`tessr fix renumber <from>=<to>…`)."""
 FILES = ("cd", "mkdir", "mv", "unset")
 """The programs of a repair line that take any word: a folder, a file or a variable."""
-HEAD = re.compile(r"(?<![\w/.<{-])(?:(tessr|git) (?=[a-z-])|(cd|mkdir|mv|unset) (?=\S))")
+HEAD = re.compile(r"(?<![\w/.<{-])(?:(tessr|git) (?=[a-z-])|(cd|mkdir|mv) (?=\S)|(unset) (?=[A-Z{]))")
 """Where a command may start: the program, then a space and a word, not inside a path or a placeholder; `tessr` and
-`git` start one only when that word is one of their commands (`_command_at`), so "git refuses it" is prose."""
+`git` start one only when that word is one of their commands (`_command_at`), so "git refuses it" is prose, and `unset`
+only before a variable, so "unset it" is."""
 CLAUSE_END = re.compile(r", |; |: | then | or | && |\.$|\. ")
 """What ends a command named in prose: a clause separator, a sequence word, `&&`, or the sentence's end."""
 PLACEHOLDER = re.compile(r"<[^<>]+>|\{\}")

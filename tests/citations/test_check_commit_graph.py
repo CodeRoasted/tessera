@@ -10,7 +10,7 @@ import pytest
 from support.damage import object_damaged, one_pack
 from support.hiding import hiding_fixture, whole_clone
 from support.lacking import CHECKS, ask, egit, ended, forgotten, loose, repaired
-from support.world import World, removed, run_bounded
+from support.world import World, removed, run_bounded, write_lf
 
 from tessr.engine.service import Service
 from tessr.foundation import gitio
@@ -140,7 +140,7 @@ def test_a_lost_object_beside_a_damaged_commit_graph_is_brought_by_its_line(worl
     repo = whole_clone(world, hiding_fixture(world), "lossy")
     world.git(repo, "commit-graph", "write", "--reachable")
     if beside != "whole refs":
-        (repo / ".git/refs/heads/gone").write_text("0123456789" * 4 + "\n", "utf-8")
+        write_lf(repo / ".git/refs/heads/gone", "0123456789" * 4 + "\n")
     wanted = ask(world, repo, CHECKS)
     forgotten(world, repo)
     graph = repo / ".git/objects/info/commit-graph"

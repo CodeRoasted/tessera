@@ -1779,26 +1779,31 @@ class Git:
                                    self._rewritten(ref)))
 
     def _rewritten(self, ref: str) -> str:
-        """The `next:` that writes the broken `ref` again, its file moved aside first (ADR-29.2.5)."""
+        """The `next:` that writes the broken `ref` again, its file moved aside first (ADR-29.2.5). Where the reader's
+        shell can hold a variable that leads git elsewhere, the line unsets it, and its git names the folder that holds
+        that file, which such a variable can have made another clone's."""
         from . import repair  # a failure's alone
 
+        unset, file = repair.Unset.of(self.environment.variables), self.git_path(ref)
+        leads = repair.at_git_dir(file.parents[ref.count("/")]) if unset.first else ""
         if ref == "HEAD" and not self._of_scope:
-            return "name the branch of this worktree again: git symbolic-ref HEAD refs/heads/<branch>"
+            return f"name the branch of this worktree again: {unset.first}git {leads}symbolic-ref HEAD refs/heads/<branch>{unset.last}"
         find = ""
         if self._of_scope or ref.startswith((*VIEW_PREFIXES, FETCHED_IDENTITY_PREFIX)):
             again = "tessr system fetch"
         elif ref.startswith("refs/remotes/"):
             remotes = [remote for remote in self._remotes() if ref.startswith(f"refs/remotes/{remote}/")]
-            again = f"git fetch {operand(max(remotes, key=len)) if remotes else '<remote>'}"
+            stands = f"-C {operand(os.path.abspath(self.worktree))} {leads}" if leads else ""
+            again = f"git {stands}fetch {operand(max(remotes, key=len)) if remotes else '<remote>'}"
         else:
             known = self._last_known(ref)
-            again = f"git update-ref {operand(ref)} {known or '<id>'}"
+            again = f"git {leads}update-ref {operand(ref)} {known or '<id>'}"
             if known is None:
                 find = "; <id> the lost commit, listed as `dangling commit` by: git fsck --no-reflogs"
-        file = self.git_path(ref)
         if ref == "HEAD" or not clonefiles.stands(file):
-            return f"write the ref again: {again}{find}"
-        return f"move the ref's file aside, then write the ref again: {repair.aside(self, file, ref.replace('/', '-'))} && {again}{find}"
+            return f"write the ref again: {unset.first}{again}{find}{unset.last}"
+        return (f"move the ref's file aside, then write the ref again: {unset.first}"
+                f"{repair.aside(self, file, ref.replace('/', '-'))} && {again}{find}{unset.last}")
 
     def _last_known(self, ref: str) -> str | None:
         """The id `ref` last named: a Ledger's by its High-water mark, any other by its reflog, else, for the branch of
