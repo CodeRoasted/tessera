@@ -267,6 +267,32 @@ class Move:
     to: str
 
 
+def start_refusal(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str, LedgerHead | None],
+                  judged: dict[str, Any], proposed: str, lineage: Callable[[str], tuple[str, str] | None]
+                  ) -> Diagnostic | None:
+    """What refuses `proposed`, a first-parent commit of the default branch after the current start, as the start of the
+    configuration `judged` (ADR-6.2): one beyond the identity baseline, one whose `check` gives a lineage verdict
+    (`lineage`), or one beyond a move no Ledger records; None for one the gate passes. The gate asks it of a tree that
+    moves the horizon (`refusal`), and `tessr setup horizon` before it writes."""
+    baseline = declared_baseline(judged)
+    if baseline is not None and baseline != proposed and not git.is_ancestor(proposed, baseline):
+        return Diagnostic("E-CHECK-START", LOCATION,
+                          f"the identity baseline {baseline[:12]} does not descend from the horizon {proposed[:12]}",
+                          "a horizon at or behind the identity baseline", f"{proposed[:12]}, beyond {baseline[:12]}",
+                          f"move the identity baseline first, declare [identity] baseline = {proposed} and land it "
+                          f"alone, then move the horizon: tessr setup horizon {proposed}", path=REGISTRIES_FILE)
+    stale = lineage(proposed)
+    if stale is not None:
+        return stale_error(git, state, proposed, stale, lineage)
+    behind = uncaught(git, index, state, heads, proposed)
+    if behind:
+        return Diagnostic("E-CHECK-START", LOCATION,
+                          f"the history of the horizon {proposed[:12]} proves a move, relink or removal no Ledger "
+                          f"records: {', '.join(behind)}", "every Ledger caught up to the horizon",
+                          f"{', '.join(behind)} not recorded", SYNC_NEXT, path=REGISTRIES_FILE)
+    return None
+
+
 def refusal(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str, LedgerHead | None],
             refs: dict[str, str], view: dict[str, str], desired: dict[str, Any], judged: dict[str, Any], text: str | None, tree: Tree,
             changed: Callable[[], set[str] | None], split: Callable[[list[tuple[str, frozenset]]], str],
@@ -303,22 +329,9 @@ def refusal(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str,
                           path=REGISTRIES_FILE), None, None
     if state.coordinate is None or not first_parent_of(git, proposed, state.coordinate):
         return unlisted_error(proposed, state), None, None
-    baseline = declared_baseline(judged)
-    if baseline is not None and baseline != proposed and not git.is_ancestor(proposed, baseline):
-        return Diagnostic("E-CHECK-START", LOCATION,
-                          f"the identity baseline {baseline[:12]} does not descend from the horizon {proposed[:12]}",
-                          "a horizon at or behind the identity baseline", f"{proposed[:12]}, beyond {baseline[:12]}",
-                          f"move the identity baseline first, declare [identity] baseline = {proposed} and land it "
-                          f"alone, then move the horizon: tessr setup horizon {proposed}", path=REGISTRIES_FILE), None, None
-    stale = lineage(proposed)
-    if stale is not None:
-        return stale_error(git, state, proposed, stale, lineage), None, None
-    behind = uncaught(git, index, state, heads, proposed)
-    if behind:
-        return Diagnostic("E-CHECK-START", LOCATION,
-                          f"the history of the horizon {proposed[:12]} proves a move, relink or removal no Ledger "
-                          f"records: {', '.join(behind)}", "every Ledger caught up to the horizon",
-                          f"{', '.join(behind)} not recorded", SYNC_NEXT, path=REGISTRIES_FILE), None, None
+    refused = start_refusal(git, index, state, heads, judged, proposed, lineage)
+    if refused is not None:
+        return refused, None, None
     return None, proposed, Move(start, proposed)
 
 

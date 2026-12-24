@@ -590,7 +590,7 @@ def test_ac299_once_the_configuration_landed_a_declaration_ends_with_the_adoptio
     assert landed_route.returncode == 0, ran_shown(landed_route)
     further = run_line(world, repo, "tessr setup declare technical_docs/studies --key studies --prefix ST", tmp_path)
     route = ('next: git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin '
-             "main && tessr adopt technical_docs/studies --plan")
+             "main && tessr setup converge && tessr adopt technical_docs/studies --plan")
     assert (further.returncode, further.stdout.splitlines()[-1]) == (0, route), ran_shown(further)
     world.git(repo, "checkout", "-q", "--", ".tessera")
     (repo / HOOK).unlink()
@@ -808,6 +808,9 @@ KINDS = [("create-directory", {"path": "docs/adr"}, "created directory adr docs/
        ("init-ledger", {"ref": "refs/tessera/alloc/adr"}, "created ledger adr refs/tessera/alloc/adr"),
        ("adopt-ledger", {"ref": "refs/tessera/alloc/adr"}, "adopted into ledger adr refs/tessera/alloc/adr"),
        ("publish-ledger", {"ref": "refs/tessera/alloc/adr"}, "published ledger adr refs/tessera/alloc/adr"),
+       ("publish-floors", {"ref": "refs/tessera/floor/DOC", "prefix": "DOC", "counter": 2}, "published floor DOC at 2"),
+       ("publish-floors", {"ref": "refs/tessera/cleared"}, "published the clear's witness"),
+       ("put-back-ledger", {"ledger": "0123456789ab" + "c" * 28}, "put back ledger adr at 0123456789ab"),
        ("record-prefix", {"ref": "refs/tessera/alloc/adr"}, "recorded prefix adr refs/tessera/alloc/adr"),
        ("record-start", {"ref": "refs/tessera/alloc/adr"}, "recorded start adr refs/tessera/alloc/adr"),
        ("merge-union", {"path": "docs/risks.md"}, "wrote union merge adr docs/risks.md")]
@@ -815,8 +818,8 @@ KINDS = [("create-directory", {"path": "docs/adr"}, "created directory adr docs/
 
 
 def test_a_convergence_says_each_action_with_a_verb_in_the_past_and_its_plan_with_would() -> None:
-    """ADR-26.2.24.9: an answer holding the seven kinds of action prints the seven lines of the section's table, a verb
-    in the past tense, the thing, the key, then the path or the ref, and no line starting `did `; its plan prints
+    """ADR-26.2.24.9: an answer holding every kind of action prints the seven lines of the section's table, ADR-13.2's
+    for the records Local mode wrote and ADR-2.2's for a Ledger put back, a verb in the past tense, the thing, the key, then the path, the ref or the head, and no line starting `did `; its plan prints
     each with `would` and the verb's base form; the two are equal once each `would <verb>` is read for its past
     tense; and the table names every kind the engine makes, so none is printed as its kind."""
     actions = [{"action": kind, "registry": "adr", **where} for kind, where, _ in KINDS]
@@ -827,16 +830,19 @@ def test_a_convergence_says_each_action_with_a_verb_in_the_past_and_its_plan_wit
     assert planned == ["would create directory adr docs/adr", "would create ledger adr refs/tessera/alloc/adr",
                        "would adopt into ledger adr refs/tessera/alloc/adr",
                        "would publish ledger adr refs/tessera/alloc/adr",
+                       "would publish floor DOC at 2", "would publish the clear's witness",
+                       "would put back ledger adr at 0123456789ab",
                        "would record prefix adr refs/tessera/alloc/adr",
                        "would record start adr refs/tessera/alloc/adr",
                        "would write union merge adr docs/risks.md"], planned
     past = {"would create ": "created ", "would publish ": "published ", "would record ": "recorded ",
-            "would write ": "wrote ", "would adopt ": "adopted "}
+            "would write ": "wrote ", "would adopt ": "adopted ", "would put back ": "put back "}
     assert [next(done + line[len(would):] for would, done in past.items() if line.startswith(would))
             for line in planned] == ran
     source = Path(converge.__file__).read_text("utf-8") + Path(service.__file__).read_text("utf-8")
     made = set(re.findall(r'Action\("([a-z-]+)"', source)) | set(re.findall(r'\{"action": "([a-z-]+)"', source))
-    assert made == set(CONVERGED) == {kind for kind, _, _ in KINDS}, (sorted(made), sorted(CONVERGED))
+    made |= {getattr(converge, name) for name in re.findall(r"\bAction\(([A-Z_]+),", source)}
+    assert made == {*CONVERGED, "put-back-ledger"} == {kind for kind, _, _ in KINDS}, (sorted(made), sorted(CONVERGED))
 
 
 def test_a_new_ledger_that_numbers_existing_files_says_how_many() -> None:
@@ -866,11 +872,11 @@ def planned_then_run(world, repo: Path, remote: Path) -> tuple[list[str], list[s
 
 def assert_plan_says_the_run(plan: list[str], run: list[str]) -> None:
     """Every line of the run starting with a verb of `WRITES` is in the plan with its `would` form in its place, in the same order,
-    and every line starting `unchanged `, `valid ` or `converged: ` is in the plan as it is."""
+    and every line starting `unchanged `, `valid ` or `converged: ` is in the plan as it is. The question a new Ledger asks is no step."""
     written = tuple(WRITES)
     expected = [WRITES[line.split(" ", 1)[0] + " "] + line.split(" ", 1)[1] if line.startswith(written) else line
                 for line in run if line.startswith(written + KEPT)]
-    said = [line for line in plan if line.startswith(("would ",) + KEPT)]
+    said = [line for line in plan if line.startswith(("would ",) + KEPT) and not line.startswith("would ask: ")]
     assert said == expected, f"the plan's steps are not the run's:\nplan: {plan}\nrun:  {run}"
 
 

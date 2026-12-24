@@ -394,6 +394,7 @@ def test_ac323_an_invalid_configuration_is_refused_with_checks_findings(world, f
 
 def test_ac323_a_clone_without_its_ledgers_is_refused_with_checks_findings(world, fixture):
     clone, _, commit = fixture
+    world.unseen(clone, "adr", "design-notes", "lexicon", "tasks")
     for ref in world.git(clone, "for-each-ref", "--format=%(refname)", "refs/tessera/").splitlines():
         world.git(clone, "update-ref", "-d", ref)
     refused = world.tessr(clone, "system", "graph", "--tree", commit, "--json")

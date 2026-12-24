@@ -419,6 +419,7 @@ def test_ac261_a_row_keyed_ledger_collides_with_no_name_and_brief_ledger_answers
     world.write_config(repo, NAMES_REGISTRIES + GLOSSARY + GLOBAL_REGISTRIES, remote="")
     write_lf(repo / "docs/glossary.md", "# Glossary\n\n| Term | Meaning |\n|---|---|\n| ledger | the record |\n")
     world.commit_all(repo, "a glossary whose row is keyed ledger")
+    world.first_ledgers(repo, "glo")
     adopted = world.tessr(repo, "adopt", "docs/glossary.md", "--json")
     assert adopted.code == 0, adopted.out + adopted.err
     assert [(row["id"], row["path"]) for registry in adopted.json()["registries"] for row in registry["adopted"]] == [
