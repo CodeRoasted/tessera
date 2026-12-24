@@ -194,7 +194,7 @@ For the pull request:
 
 With the check epic's pull request `epic/check--ready-audits` (`849941db`), tried with `git merge-tree` at 01:09 UTC: the ledger contract conflicts in `citations/check.py`, sync in `tests/support/landed.py`; 1a, 6 and full disk merge without conflict.
 
-**A defect of the ledger contract's pull request, found by the join** (tried by its worker, a full clone, `977a3b90`): where a git replace ref hides a part of the history, `converge.absent_evidence` does not see the numbers that landed, and a lost Ledger is offered as a new one instead of `E-ALLOC-ABSENT`; a person's `y` would then start again at 1. Rare: replace refs are written by hand. Repaired in `epic/numbers--join-5-6` (`d15b9bcb`), whose test is being written: **that join must land soon after piece 5 and with piece 6.** Its whole suite: run 51479985156, since 01:11 UTC.
+**A defect of the ledger contract's pull request, found by the join** (tried by its worker, a full clone, `977a3b90`): where a git replace ref hides a part of the history, `converge.absent_evidence` does not see the numbers that landed, and a lost Ledger is offered as a new one instead of `E-ALLOC-ABSENT`; a person's `y` would then start again at 1. Rare: replace refs are written by hand. Confirmed by a second worker with a test (`16a5424c`: 3 red on `977a3b90`, green on the join). `mint` is still refused there; it is `setup converge` that offers. The same through `ledger.behind`, after a purge or a clear, when the horizon itself is grafted: being repaired with its tests. Repaired in `epic/numbers--join-5-6`: **that join must land soon after piece 5 and with piece 6.** Its whole suite: run 51479985156, since 01:11 UTC.
 
 ## Merging piece 3 with the ledger contract
 
