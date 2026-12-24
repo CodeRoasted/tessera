@@ -11117,7 +11117,7 @@ class Service:
                        f"land it or undo it, and declare again: {declaring.rerun(path, key, prefix, title, key in taken.keys, prefix in taken.prefixes)}",
                        path=REGISTRIES_FILE)
         if owner is not None:
-            landing = self._declaring_next(state, landed, remote, branch, False)
+            landing = self._declaring_next(state, landed, remote, branch, False, single or path)
             raise self._known(path, owner, f"{edit}; {landing}" if edit is not None else landing)
         stated = declaring.root_prefix(self._candidate_paths()) if path == ROOT and single is None else None
         chosen, chosen_prefix, chosen_title = self._declaration(single or path, key, prefix, title, taken, stated)
@@ -11176,7 +11176,8 @@ class Service:
                 "debt": debt, "grown": grown, "debt_dropped": dropped,
                 **({"record_next": f"{unanswered} --record <path>"}
                    if plan_only and any(len(found["duplicates"]) > len(records[chosen]) for found in first) else {}),
-                "next": None if plan_only else self._declaring_next(proposed, landed, remote, branch, renamed)}
+                "next": None if plan_only else self._declaring_next(proposed, landed, remote, branch, renamed,
+                                                                         single or path)}
 
     def _numberings_below(self, path: str, state: DesiredState) -> list[str]:
         """The folders below `path` that hold a numbering of its own (ADR-26.2.19), in byte order: each other
@@ -11632,7 +11633,7 @@ class Service:
         return command if request.provisional else self._started_first(command)
 
     def _declaring_next(self, state: DesiredState, landed: dict[str, Any], remote: str, branch: str,
-                        renamed: bool) -> str:
+                        renamed: bool, declared: str) -> str:
         """The `next` of a declaration (ADR-26.2.19), by the rule of `init`'s (ADR-26.2.12): the configuration's
         commit when `git add` has a change to stage, its landing on the default branch `branch` (its push from it, or
         its merge from another branch or a detached `HEAD`), then the convergence that starts the
@@ -11645,22 +11646,63 @@ class Service:
         adopted: tessr init` (`INIT_TAIL`, ADR-26.2.21, ADR-26.2.24.7's rule 1): joined by ` && `, it would run before
         anything is granted. The commit
         holds, after the configuration, each folder the declaration adds that holds an untracked document, whatever the
-        history, so that the documents the adoption numbers land with it (ADR-26.2.21)."""
-        folders = [path for path in sorted({state.registries[key].path for key in state.registries
-                                            if key not in landed and not state.registries[key].is_file},
+        history, so that the documents the adoption numbers land with it (ADR-26.2.21); but a folder that holds an
+        unnumbered document the default branch does not hold (`_unlanded_documents`) lands first, in a commit of its
+        own, since the commit hook refuses one commit that declares the registry and brings it that document (AC-135):
+        on another branch, the declaration, of `declared`, waits for that landing. Off the default branch a fetch
+        comes before the convergence, since a landing merged on the remote is not in the clone."""
+        added = [registry for key, registry in state.registries.items() if key not in landed and not registry.is_file]
+        documents = self._unlanded_documents(added, remote, branch)
+        here = self._checked_out() == branch
+        fetch = f"git fetch {operand(remote)} && " if remote and not here else ""
+        first = ""
+        if documents:
+            named = " ".join(map(operand, documents))
+            commit = f'git add {named} && git commit -m "Add the documents"' if self.git.check(
+                "status", "--porcelain=v1", "--untracked-files=all", "--", *documents).stdout else ""
+            if here:
+                push = f"git push {operand(remote)} {operand(branch)}" if remote else ""
+                first = "".join(f"{command} && " for command in (commit, push) if command)
+            else:
+                how = "(merge or pull request)" if remote else "(merge or cherry-pick)"
+                landing = (f"land {'that commit' if commit else f'the commit of {named}'} on {branch} {how}, and run it "
+                           f"again: {fetch}tessr setup declare {operand(declared)}")
+                line = f"{commit}; then {landing}" if commit else landing
+                return f"run each rename: line above; then: {line}" if renamed else line
+        folders = [path for path in sorted({registry.path for registry in added if registry.path not in documents
+                                            and not (documents and registry.path == ROOT)},
                                            key=lambda path: path.encode("utf-8", "surrogateescape"))
                    if any(record.endswith(b".md") for record in self.git.check(
                        "ls-files", "-z", "--others", "--exclude-standard", "--", path).stdout.split(b"\0"))]
         if self._unlanded():
             line = landing_next(remote, branch, self._checked_out(), self._tessera_to_commit(), folders,
                                 remote_empty(self.git, remote),
-                                merge_first(self.git, remote, branch), REGISTRIES_FILE)
+                                merge_first(self.git, remote, branch), REGISTRIES_FILE, first)
         else:
             adopt = "tessr adopt " + " ".join(operand(state.registries[key].path)
                                               for key in sorted(state.registries) if key not in landed) + " --plan"
-            line = self._landing_then("Declare Tessera registries", remote, branch, self._started_first(adopt), folders=folders,
-                                      said="adopt its documents", adopted="" if self._hooked() else INIT_TAIL)
+            line = first + self._landing_then(
+                "Declare Tessera registries", remote, branch, fetch + self._started_first(adopt), folders=folders,
+                said="adopt its documents", adopted="" if self._hooked() else INIT_TAIL)
         return f"run each rename: line above; then: {line}" if renamed else line
+
+    def _unlanded_documents(self, registries: list[Registry], remote: str, branch: str) -> list[str]:
+        """What lands before the declaration of `registries` (ADR-26.2.19), in byte order: the storage path of each that
+        holds a candidate its template does not number and the default branch `branch`, as last fetched, does not hold;
+        for one at the repository root, whose folder is the whole working tree, each of its candidates that branch does
+        not hold. None before a first commit, which holds everything (ADR-8.2)."""
+        if not registries or self.git.resolve("HEAD") is None:
+            return []
+        tip = self.git.resolve(source_ref(branch, remote))
+        listed = self.git.check("ls-tree", "-r", "-z", "--name-only", "--full-tree", tip).stdout if tip else b""
+        held = {record.decode("utf-8", "surrogateescape") for record in listed.split(b"\0")}
+        brought = [path for path in self._candidate_paths() if path not in held]
+        found: set[str] = set()
+        for registry in registries:
+            candidates = [path for path in brought if registry.is_candidate(path)]
+            if any(registry.template.parse(registry.locator(path)).kind != NUMBERED for path in candidates):
+                found.update(candidates if registry.at_root else [registry.path])
+        return sorted(found, key=lambda path: path.encode("utf-8", "surrogateescape"))
 
     def _restore_commit(self, state: DesiredState, restored: str) -> str:
         """The `next:` of a drafted `tessr ledger restore` (ADR-26.2.24.13): the commit of the Moves file, its message

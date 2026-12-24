@@ -677,14 +677,16 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
             sem(REGISTRIES_FILE, ("global", "rows", "aliases"), "S14", "the aliases column is the name column",
                 "an aliases column other than the name column", describe(rows["aliases"]),
                 "name the column that holds the aliases, or remove `aliases`")
-    out.extend(_include_rules(storage, glob, flagged))
+    out.extend(_include_rules(registries, storage, glob, flagged))
     return out
 
 
-def _include_rules(storage: dict[str, dict[str, Any]], glob: Any, flagged: set[str]) -> list[Diagnostic]:
-    """S8 and S14 on the paths a directory storage's `include` lists, each a candidate whatever the template names
-    (ADR-26.2.26.3): none is a File registry's file nor a declaring file, compared as S3 compares two paths. Each
-    break is located at its entry of `include`, whose `next:` removes it from there."""
+def _include_rules(registries: Any, storage: dict[str, dict[str, Any]], glob: Any, flagged: set[str]
+                   ) -> list[Diagnostic]:
+    """S3, S8 and S14 on the paths a directory storage's `include` lists, each a candidate whatever the template names
+    (ADR-26.2.26.3): none is a file another directory registry holds (`_holds`), a File registry's file nor a
+    declaring file, compared as S3 compares two storage paths. Each break is located at its entry of `include`, whose
+    `next:` removes it from there."""
     held: list[tuple[str, str, str, str]] = []
     for key, entry in sorted(storage.items()):
         location = _storage_path(key, "path")
@@ -698,22 +700,47 @@ def _include_rules(storage: dict[str, dict[str, Any]], glob: Any, flagged: set[s
         if isinstance(path, str) and f"{REGISTRIES_FILE}#{dotted(location)}" not in flagged:
             held.append((fold_key(path), "S14", "a declaring file of the global registry",
                          f"{dotted(location)} {describe(path)}"))
+    folders = {key: entry for key, entry in sorted(storage.items()) if entry.get("kind") != FILE
+               and isinstance(entry.get("path"), str)
+               and f"{REGISTRIES_FILE}#{dotted(_storage_path(key, 'path'))}" not in flagged}
+    naming = {key: _named_template(registries.get(key) if isinstance(registries, dict) else None, entry, flagged, key)
+              for key, entry in folders.items()}
     out: list[Diagnostic] = []
-    for key, entry in sorted(storage.items()):
-        under, include = entry.get("path"), entry.get("include")
-        if entry.get("kind") == FILE or not isinstance(under, str) or not isinstance(include, list):
+    for key, entry in folders.items():
+        under, include = entry["path"], entry.get("include")
+        if not isinstance(include, list):
             continue
         for index, listed in enumerate(include):
             location = f"{REGISTRIES_FILE}#{dotted((*_storage_path(key, 'include'), index))}"
             if not isinstance(listed, str) or location in flagged:
                 continue
-            path = fold_key(listed if under == ROOT else f"{under}/{listed}")
+            path = _listed_path(under, listed)
+            holding = [("S3", "a file another directory registry holds",
+                        f"{dotted(_storage_path(other, 'path'))} {describe(where['path'])}")
+                       for other, where in folders.items() if other != key and _holds(path, where, naming[other])]
             out += [Diagnostic("E-CONFIG-SEMANTIC", location, f"a path include lists is {what}",
                                "each include path the file of no other registry", f"{describe(listed)}, the file of "
                                f"{where}", f"remove it from include in [registries.{key}.storage]", rule,
                                path=REGISTRIES_FILE)
-                    for folded, rule, what, where in held if folded == path]
+                    for rule, what, where in [*holding, *(rest for folded, *rest in held if folded == path)]]
     return out
+
+
+def _listed_path(under: str, listed: str) -> str:
+    """The folded repository path of `listed`, an entry of the `include` of the storage at `under`."""
+    return fold_key(listed if under == ROOT else f"{under}/{listed}")
+
+
+def _holds(folded: str, storage: dict[str, Any], named: BoundTemplate | None) -> bool:
+    """Whether the directory storage `storage` holds the file of folded path `folded`: by its `include`, or below its
+    path, where a `"named"` one (`named`, its template) holds the names of its template's depth and first component."""
+    include, under = storage.get("include"), fold_key(storage["path"])
+    if isinstance(include, list) and any(isinstance(listed, str) and _listed_path(storage["path"], listed) == folded
+                                         for listed in include):
+        return True
+    below = folded if under == ROOT else folded[len(under) + 1:]
+    return (_below(folded, under) and _among(folded, under, named)
+            and (named is None or below.count("/") + 1 == named.depth))
 
 
 def _below(folded: str, outer: str) -> bool:
@@ -2198,7 +2225,7 @@ does there, whichever command printed the line, none of which is the command it 
 
 
 def landing_next(remote: str, branch: str, checked_out: str | None, to_commit: bool, folders: list[str],
-                 empty: bool = False, merge: str = "", staged: str = ".tessera") -> str:
+                 empty: bool = False, merge: str = "", staged: str = ".tessera", documents: str = "") -> str:
     """The `next` of a configuration in the working tree that the default branch does not hold yet (ADR-26.2.3): its
     commit, when `git add .tessera` has a change to stage, then its landing on `branch`, then `tessr init` again. Run on
     `branch`, the commit lands it in Local mode and its push does with a remote; run elsewhere, a commit lands only on
@@ -2207,13 +2234,14 @@ def landing_next(remote: str, branch: str, checked_out: str | None, to_commit: b
     `empty`, an empty remote (`remote_empty`): its push records no remote `HEAD`, so `git remote set-head
     <remote> --auto` follows it (ADR-26.2.3). `merge`, on the default branch, the merge that integrates it first
     (`merge_first`), so the push that follows is a fast-forward. `staged`, the first operand of `git add`: `.tessera`,
-    or `.tessera/registries.toml` for a declaration's line (ADR-26.2.3)."""
+    or `.tessera/registries.toml` for a declaration's line (ADR-26.2.3). `documents`, on the default branch, the
+    commands that land documents with no number before the configuration, each ended with ` && ` (ADR-26.2.19)."""
     added = " ".join(operand(path) for path in [staged, *folders])
     commit = f"git add {added} && git commit -m \"Declare Tessera registries\"" if to_commit or folders else ""
     if checked_out == branch:
         push = f"git push {operand(remote)} {operand(branch)}" if remote else ""
         recorded = f"git remote set-head {operand(remote)} --auto" if remote and empty else ""
-        return merge + " && ".join(command for command in (commit, push, recorded, "tessr init") if command)
+        return merge + documents + " && ".join(command for command in (commit, push, recorded, "tessr init") if command)
     landing = f"land {'that commit' if to_commit else 'the commit of .tessera'} on {branch} " + (
         f"(merge or pull request), {SET_UP}: git fetch {operand(remote)} && tessr init" if remote
         else f"(merge or cherry-pick), {SET_UP}: tessr init")
