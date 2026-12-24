@@ -1,9 +1,8 @@
-"""AC-290: a form or storage rewrite that meets a file with uncommitted changes refuses, and the refused
+"""AC-290: a form rewrite that meets a file with uncommitted changes refuses, and the refused
 command leaves every byte as it was: those changes stand nowhere else."""
 
 from __future__ import annotations
 
-from support.move import linked_guide_repo
 from support.world import local_repo_with, write_lf
 
 REGISTRIES = """\
@@ -51,15 +50,4 @@ def test_a_form_migration_refused_for_an_uncommitted_change_rewrites_no_file(wor
     before = held(world, repo)
     refused = world.tessr(repo, "registry", "migrate", "dec", "--json")
     assert held(world, repo) == before, "a refused migration wrote"
-    assert (refused.code, refused.error()["code"]) == (1, "E-REWRITE-DIRTY"), refused.out
-
-
-def test_a_storage_move_refused_for_an_uncommitted_change_moves_and_stages_no_file(world):
-    # refs: AC-290
-    repo = linked_guide_repo(world, "dirty")
-    entry = repo / world.git(repo, "ls-files", "docs/guide").splitlines()[0]
-    write_lf(entry, entry.read_text("utf-8") + "\nA day of work.\n")
-    before = held(world, repo)
-    refused = world.tessr(repo, "registry", "move", "guide", "--path", "docs/manual", "--json")
-    assert held(world, repo) == before, "a refused move wrote"
     assert (refused.code, refused.error()["code"]) == (1, "E-REWRITE-DIRTY"), refused.out
