@@ -5042,11 +5042,6 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         omits it over-reports and never drops a finding."""
         return whole or changed is None or error.path is None or error.path in changed
 
-    def judged_entry(entry: EntryState) -> bool:
-        """Whether C6 reads, outlines and judges `entry`: a change turns the shape of the entries of the files judged whole
-        alone, so selecting before judging gives what filtering after it gives (ADR-8.2)."""
-        return changed is None or entry.path in changed
-
     arms += list(ARMS[1:])
     allows_unfinished = tree.kind == "worktree" and proposed is None
     adopted = (proposed is not None or allows_unfinished) and state.adopt_on_commit and not isinstance(bump, Bump)
@@ -5137,16 +5132,28 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         recorded = names_head(git, state, refs) if renamed and state.names is not None else None
         renames = [line for line in renamed if recorded is not None and recorded.binding(line.successor) is None]
         return len(facts.stated - set(facts.granted) - facts.lined) + len(adopting) + len(drafted_rows) + len(renames)
-    if touched is not None and changed is not None:
-        base_tree.prepare(state.registries.values())
+
+    def shapes(files: set[str] | None) -> list[Diagnostic]:
+        """C6's findings of the entries and the drafts of `files`, of every one when None: a change turns the shape of the
+        entries of the files judged whole alone, so selecting before judging gives what filtering after it gives
+        (ADR-8.2)."""
+        return [error for key, registry in state.registries.items()
+                for error in shape_errors(git, index, state, registry, judgements[key], tree, heads[key],
+                                          lambda entry: files is None or entry.path in files)] \
+            + [error for entry_id in sorted(drafted().stated, key=lambda entry_id: entry_id.encode("utf-8"))
+               for error in drafted().shaped(entry_id) if files is None or error.path in files]
+
+    partly = touched is not None and changed is not None
+    if partly:
         changed |= {*(entry.path for entry in lists.judged), *(path for path, _, _ in listed_debt), *state.citation_debt}
-        for key, registry in state.registries.items():
-            changed |= rebound(judgements[key], judge_tree(registry, base_tree))
-    shaped = [error for key, registry in state.registries.items()
-              for error in shape_errors(git, index, state, registry, judgements[key], tree, heads[key],
-                                        judged_entry)]
-    shaped += [error for entry_id in sorted(drafted().stated, key=lambda entry_id: entry_id.encode("utf-8"))
-               for error in drafted().shaped(entry_id) if changed is None or error.path in changed]
+    shaped = shapes(changed)
+    if partly:
+        # note: the base is read after the judged tree's shapes, so that a shape's baseline is read down one history, once
+        base_tree.prepare(state.registries.values())
+        others = {path for key, registry in state.registries.items()
+                  for path in rebound(judgements[key], judge_tree(registry, base_tree))} - changed
+        changed |= others
+        shaped += shapes(others)
     if isinstance(bump, Bump):
         shaped = [replace(error, next=CAP_RAISED.sub("", error.next)) for error in shaped]
     errors = [error for error in errors + shaped if in_scope(error)]
@@ -5176,7 +5183,6 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         counted = count_error(registry, judgements[key], tree)
         if counted is not None and in_scope(counted):
             errors.append(counted)
-    # note: the base is read after the judged tree's shapes, so that a shape's baseline is read down one history, once
     names = naming.name_set(state, named) if named is not None else None
     if redeclared:
         table = naming.with_names(git, index, table, state.prefixes(), names)
@@ -5264,7 +5270,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
             git, index, cache, view, beneath, lists, base, files, touched, judging_branch(), first, refreshed, history))
     grown = debt_growth(git, index, cache, view, reach, tree, state, bump, debt, tokens, fetched, coordinate, history) \
         if only is None and not editor and debt is not None else None
-    if touched is not None and changed is not None and debt is not None:
+    if partly and debt is not None:
         debt = [error for error in debt if error.path in touched]
     foreign_findings = foreign.findings
     allowed = [error for error in kept if allows_unfinished and allowed_unfinished(error, drafted)
