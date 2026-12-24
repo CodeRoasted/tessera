@@ -205,7 +205,7 @@ For the pull request:
 
 ## Joins, in landing order
 
-`epic/numbers--ready-5` and `--ready-6` conflict (`citations/check.py`, the criteria): whichever lands second needs the join. Three branches, each on the one before: `epic/numbers--join-5-6` `be901f48`; **`--join-sync` `039a77a9`, with piece 4: the one that the owner's side lands**, whole suite: run 51488827424, since 02:09 UTC; `--join-disk` `824d8b69`, with piece 3, which still lacks the repairs of `--join-disk-fix`.
+`epic/numbers--ready-5` and `--ready-6` conflict (`citations/check.py`, the criteria): whichever lands second needs the join. Three branches, each on the one before: `epic/numbers--join-5-6` `fd8b4634`; **`--join-sync` `a0cadd67`, with piece 4: the one that the owner's side lands** (`039a77a9`, on which the suite runs, plus three test files of the replace refs, 16 passed here, 9 red without the setting), whole suite: run 51488827424, since 02:09 UTC; `--join-disk` `824d8b69`, with piece 3, which still lacks the repairs of `--join-disk-fix`.
 
 With the check epic's pull request `epic/check--ready-audits` (`849941db`), tried with `git merge-tree` at 01:09 UTC: the ledger contract conflicts in `citations/check.py`, sync in `tests/support/landed.py`; 1a, 6 and full disk merge without conflict.
 
