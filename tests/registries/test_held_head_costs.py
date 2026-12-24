@@ -8,11 +8,13 @@ from pathlib import Path
 
 import pytest
 
-from support.held import VIEW, Held, stop_digest, three
+from support.aged import DAY, as_if, expired
+from support.held import VIEW, Held, files, given, stop_digest, three
 from support.installed import installed, ok
 from support.recording_git import recorded, recording, subcommand_at
 from support.stale import cloned
-from support.world import local_repo_with
+from support.world import local_repo_with, write_lf
+
 
 class Counted:
     """The git processes a command starts, its engine's included, sorted by what they read."""
@@ -22,11 +24,17 @@ class Counted:
         world.env["PATH"] = env["PATH"]
 
     def __call__(self, repo: Path, *argv: str) -> tuple[int, int]:
-        """How many of the processes of `tessr <argv>` list the clone's objects, and how many read a log of a view."""
+        """How many of the processes of `tessr <argv>` list the clone's objects, and how many read a log of a view, in an
+        engine of its own."""
         ok(self.world, repo, "system", "engine", "stop")
+        counted = self.beside(repo, *argv)
+        ok(self.world, repo, "system", "engine", "stop")
+        return counted
+
+    def beside(self, repo: Path, *argv: str) -> tuple[int, int]:
+        """The same in the engine that already serves `repo`, which knows what its earlier commands found."""
         before = len(recorded(self.log))
         ok(self.world, repo, *argv)
-        ok(self.world, repo, "system", "engine", "stop")
         ran = [call[subcommand_at(call):] for call in recorded(self.log)[before:] if subcommand_at(call) is not None]
         assert ran, f"no git recorded for {argv}"
         return sum(map(lists_objects, ran)), sum(map(reads_log, ran))
@@ -129,3 +137,83 @@ def test_a_validation_reads_the_log_once_for_each_ledger_and_lists_no_object(wor
     count = Counted(world)
     assert count(held.b, "draft", "stop", "--plan") == (0, len(keys))
     assert count(held.b, "draft", "stop", "--digest", stop_digest(held, held.b)) == (0, len(keys))
+
+
+# -- one search for several Ledgers -----------------------------------------------------------------------------------
+
+def both_drafted(world) -> Held:
+    """B, which gave no number yet, with a draft of `adr` and one of `notes`, each of which has given numbers."""
+    held = three(world, granted=False, notes=True)
+    ok(world, held.a, "mint", "notes", "A note of A")
+    held.fetched()
+    world.git(held.b, "switch", "-qc", "work")
+    ok(world, held.b, "draft", "start")
+    for key in ("adr", "notes"):
+        ok(world, held.b, "mint", key, f"Drafted {key}")
+    world.git(held.b, "add", "-A")
+    world.git(held.b, "commit", "-q", "--no-verify", "-m", "Drafts")
+    return held
+
+
+def test_a_first_grant_in_one_ledger_searches_for_every_other_one(world):
+    # refs: AC-draft-592518-1, ADR-2.2
+    held = three(world, granted=False, notes=True)
+    ok(world, held.a, "mint", "notes", "A note of A")
+    held.fetched()
+    count = Counted(world)
+    assert count(held.b, "mint", "adr", "First")[0] == 1
+    assert count(held.b, "mint", "notes", "First there") == (0, 1), "the search of the first mint was for both Ledgers"
+
+
+def test_a_validation_of_two_ledgers_as_the_first_grant_searches_once(world):
+    # refs: AC-draft-592518-1, ADR-2.2
+    held = both_drafted(world)
+    digest = stop_digest(held, held.b)
+    count = Counted(world)
+    assert count(held.b, "draft", "stop", "--digest", digest)[0] == 1
+
+
+def test_a_plan_its_validation_and_a_mint_search_once_in_all(world):
+    # refs: AC-draft-592518-1, ADR-2.2
+    held = both_drafted(world)
+    digest = stop_digest(held, held.b)
+    ok(world, held.b, "system", "engine", "stop")
+    count = Counted(world)
+    listed = [count.beside(held.b, *argv)[0] for argv in (
+        ("draft", "stop", "--plan"), ("draft", "stop", "--plan"), ("draft", "stop", "--digest", digest),
+        ("mint", "adr", "After"), ("mint", "notes", "After"))]
+    assert listed == [1, 0, 0, 0, 0]
+
+
+def test_a_plan_searches_again_once_the_clone_gained_an_object_and_sees_the_head_it_brought(world):
+    # refs: AC-draft-592518-1, ADR-2.2
+    held = three(world, granted=False)
+    write_lf(held.b / "docs/adr/loose.md", "# Loose\n")
+    plan = ("adopt", "docs/adr/loose.md", "--plan")
+    ok(world, held.b, "system", "engine", "stop")
+    count = Counted(world)
+    assert [count.beside(held.b, *plan)[0] for _ in range(2)] == [1, 0]
+    held.lost()
+    assert count.beside(held.b, *plan)[0] == 1, "git brought S since"
+    assert "DEC-5" in ok(world, held.b, *plan).out, "S gave DEC-4"
+
+
+# -- what git's log no longer says ------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("days, listed", [(29, 0), (31, 1)], ids=["29 days", "31 days"])
+def test_git_s_log_is_believed_for_thirty_days_after_the_search(world, days, listed):
+    # refs: AC-draft-592518-1, ADR-2.2
+    """B's first grant, and so its search, was `days` ago, and git brought `S` just after it. git then expires its log: an
+    entry that nothing leads to goes after 30 days, and Tessera's stays."""
+    held = three(world, granted=False)
+    ok(world, held.b, "system", "engine", "stop")
+    ok(world, held.b, "mint", "adr", "Of B, long ago", env=as_if(world, -days * DAY))
+    ok(world, held.b, "system", "engine", "stop")
+    held.base = held.head()
+    s = held.lost(given("DEC-5"))
+    log = expired(world, held.b, VIEW, days)
+    assert "tessera: " in log and (s in log) == (days == 29), log
+    count = Counted(world)
+    assert count(held.b, "mint", "adr", "Now") == (listed, 1)
+    assert files(held.b) == ["DEC-4", "DEC-6"], "S gave DEC-5, and its commit is among the objects"
+    assert count(held.b, "mint", "adr", "Next") == (0, 1), "the log is believed again"

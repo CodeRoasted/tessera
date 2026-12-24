@@ -220,6 +220,21 @@ def test_with_the_ledger_gone_two_heads_left_out_are_both_named_and_each_joined_
     assert one["kept"] == ["DEC-1", "DEC-2", "DEC-3", "DEC-4", "DEC-5"] and "DEC-9000" not in str(one["released"]), one
 
 
+def test_the_question_about_one_head_keeps_the_include_already_typed(world):
+    # refs: AC-draft-592518-1, ADR-2.2, ADR-13.2
+    held = three(world, granted=True)
+    s = held.lost(claimed(9000))
+    good = elsewhere(held, "DEC-4", "DEC-5")
+    deleted(held)
+    refused = world.tessr(held.b, *RESET, "--include", good, "--floor", "6", "--plan")
+    assert refused.code == 1 and "error[E-RESET-HISTORY]" in refused.err, told(refused)
+    [line] = printed_nexts(refused.err)
+    assert line == (f"if the ledger lost them: tessr ledger reset adr --include {good} --include {s} --floor 6 --plan; if they "
+                    f"were taken back on purpose: tessr ledger reset adr --include {good} --unknown released --floor 6 --plan")
+    done = run_line(world, held.b, line.split("on purpose: ")[1])
+    assert done.returncode == 0 and "DEC-5" in done.stdout and "DEC-9000" not in done.stdout, done.stdout + done.stderr
+
+
 def test_with_a_ledger_on_the_remote_too_a_head_left_out_is_joined_by_no_other_way(world):
     # refs: AC-draft-592518-1, ADR-2.2, ADR-13.2
     held = three(world, granted=True)

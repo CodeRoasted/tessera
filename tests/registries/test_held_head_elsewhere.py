@@ -117,6 +117,26 @@ def test_a_draft_takes_a_new_number_where_a_floor_covers_the_one_the_head_gave_i
     assert int(drafted.removeprefix("DEC-")) > 5, f"{drafted}, at or below the floor, was another document's"
 
 
+def test_a_draft_takes_a_new_number_where_the_same_validation_adopts_a_file_that_states_its_own(world):
+    # refs: AC-draft-592518-1, ADR-2.2, AC-625
+    held = three(world, granted=True)
+    drafting(held, held.a)
+    world.git(held.a, "push", "-q", "origin", "work")
+    held.fetched()
+    held.lost(lambda at: validated(at, at.a))
+    assert files(held.a) == ["DEC-4"], "the premise: S gave the draft DEC-4"
+    world.git(held.b, "switch", "-q", "work")
+    ok(world, held.b, "draft", "start")
+    write_lf(held.b / "docs/adr/DEC-4.md", "# The one that states four\n\nWritten by hand.\n")
+    ok(world, held.b, "adopt", "docs/adr/DEC-4.md")
+    world.git(held.b, "add", "-A")
+    world.git(held.b, "commit", "-q", "--no-verify", "-m", "A file that states its number")
+    validated(held, held.b)
+    assert files(held.b) == ["DEC-4", "DEC-5"]
+    texts = [(held.b / f"docs/adr/DEC-{number}.md").read_text("utf-8") for number in (4, 5)]
+    assert "Written by hand." in texts[0] and "A text of its own." in texts[1], texts
+
+
 # -- a name of the Global registry --------------------------------------------------------------------------------------
 
 def test_a_number_of_the_names_is_passed_over_and_the_name_it_bound_can_be_bound_again(world):
