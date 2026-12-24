@@ -45,6 +45,14 @@ def given(head: LedgerHead | None, provisional: str, member: str | None, declare
     return next((declared(final) for draft, final in head.giving if declared(draft) == provisional), None)
 
 
+def settled(data: bytes, finals: dict[str, str], declared: Callable[[str], str]) -> bytes:
+    """`data` with every Provisional id `finals` gives a final id replaced by it, wherever it stands, one written in a
+    former prefix read by `declared`: what a draft file and the final file a stopped sync wrote of it are compared as."""
+    return re.sub(rb"(?<![A-Za-z0-9_-])" + _PROVISIONAL.pattern.encode("ascii") + rb"(?![A-Za-z0-9_-])",
+                  lambda found: finals.get(declared(found[0].decode("ascii")), found[0].decode("ascii")).encode("ascii"),
+                  data)
+
+
 def granted(registry: Registry, head: LedgerHead | None) -> dict[str, str]:
     """The final id a Citation of each Provisional id of `head`'s `map` means in the judged tree, each side read with a former
     prefix of the registry as its declared one (ADR-1.2, ADR-2.2), so a prefix change orphans no recorded draft: the number

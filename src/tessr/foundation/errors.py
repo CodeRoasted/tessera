@@ -151,7 +151,8 @@ CATALOG: dict[str, Code] = {
         (
          "This clone's High-water file, its record of the Ledger heads it saw, does not read. Every command "
          "that writes refuses it before any fetch: rebuild it from this clone's Ledger view with tessr system "
-         "fetch --rebuild-marks."),
+         "fetch --rebuild-marks. Or it could not be written after a grant: each number the message names is yours; "
+         "fix the cause, then run what the next: line says."),
         "docs/user-guide/017-the-ledger.md#6-when-your-clone-seems-confused"),
     "E-ALLOC-REGRESSION": Code(
         EXIT_REFUSED,
@@ -271,6 +272,13 @@ CATALOG: dict[str, Code] = {
          "Found before the grant, nothing is granted; found after, the number is granted and that file is "
          "its document."),
         "docs/user-guide-depth/020-errors-by-code.md#2-the-general-codes"),
+    "E-MINT-WRITE": Code(
+        EXIT_ENVIRONMENT,
+        (
+         "The number is granted, and its file, or its row, cannot be written: a full disk, or a folder that cannot be "
+         "written. Fix the cause, then write by hand the first line, or the row, that the message expects. Do not mint "
+         "again: a second mint takes another number, or is refused."),
+        "docs/user-guide-depth/016-changing-a-registry-in-depth.md#1-file-names-templates-slugs-and-portable-names"),
     "E-NAME-SHAPE": Code(
         EXIT_REFUSED,
         (
@@ -352,8 +360,9 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         (
          "tessr sync cannot give a draft its number: the draft's first line no longer carries its "
-         "Provisional id, or the final path is held by another file. What was granted is recorded, and "
-         "nothing else is."),
+         "Provisional id, or the final path is held by another file, or a file cannot be written once the number is "
+         "granted. What was granted is recorded, and nothing else is: each document stays whole in its draft file or "
+         "its final file. Leave both, and run the same command again."),
         "docs/user-guide/003-drafts-and-agents.md"),
     "E-ENGINE-UNREACHABLE": Code(
         EXIT_ENVIRONMENT,
@@ -437,8 +446,9 @@ CATALOG: dict[str, Code] = {
     "E-ENGINE-EXHAUSTED": Code(
         EXIT_ENVIRONMENT,
         (
-         "The engine admitted the request, then could not get a file descriptor, a thread or a process to "
-         "serve it. Raise or free the limits, then send it again."),
+         "The engine admitted the request, then could not get a file descriptor, a thread, a process or the disk space "
+         "to serve it. Raise or free the limits, or free the disk that holds the file found names, then do what the "
+         "next: line says."),
         "docs/user-guide/019-engine-and-command-line.md#1-the-engine"),
     "E-ADOPT-OUTSIDE": Code(
         EXIT_REFUSED,

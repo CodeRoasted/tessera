@@ -78,7 +78,7 @@ from typing import Any, Callable, Iterator
 from ..documents.forms import DocumentForm, FormError, form_key, node_table
 from ..documents.rows import FileRow, RowTable, read_rows
 from ..foundation.gitio import failed, remembered
-from ..foundation.runtime import read_bytes, rename, replace
+from ..foundation.runtime import read_bytes, rename, write_atomic
 from ..foundation.wire import build_digest, canonical_json
 from .history import Track
 
@@ -313,6 +313,7 @@ class DerivedIndex:
     def put(self, kind: str, key: dict[str, Any], value: Any, decoded: Any = None) -> None:
         """Write the record, and cache `decoded` (an immutable object of `value`), or `value` frozen; neither once the
         request's reader has failed (ADR-29.2.2), so no later request reads a record a failed one computed. A record
+        that cannot be written, for any reason, is left out, and the read answers as it would have (ADR-3.2). A record
         the index did not hold is then told to what `deriving` set (ADR-3.4)."""
         if not self.persist or failed():
             return
@@ -321,10 +322,13 @@ class DerivedIndex:
         data = canonical_json({"key": key, "value": value}) + b"\n"
         held = os.path.lexists(path)
         try:
-            _write(path, data)
-        except FileNotFoundError:
-            self._kind_directory(path.parent)
-            _write(path, data)
+            try:
+                _write(path, data)
+            except FileNotFoundError:
+                self._kind_directory(path.parent)
+                _write(path, data)
+        except OSError:
+            pass
         self.cache.put((kind, encoded), freeze(value) if decoded is None else decoded, len(data))
         if not held and (told := _DERIVED.get()) is not None:
             told()
@@ -574,18 +578,17 @@ def _content_digest(data: bytes) -> str:
 
 
 def _write(path: Path, data: bytes) -> None:
-    """`data` at `path` by a rename of a temporary file in its directory, with no `fsync` (AC-194)."""
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}{TEMPORARY_SUFFIX}")
-    tmp.write_bytes(data)
-    replace(tmp, path)
+    """`data` at `path`, whole or not at all, with no `fsync` (AC-194); its temporary file's name ends in
+    `TEMPORARY_SUFFIX` (`runtime.temporary_name`)."""
+    write_atomic(path, data, sync=False)
 
 
 def _touch(path: Path) -> None:
     """`path`'s modification time set to now (ADR-6.2, a read refreshes its record); a record deleted since its read,
-    by a prune racing the request, is no failure: the read already holds its value."""
+    by a prune racing the request, or a disk that refuses the write, is no failure: the read already holds its value."""
     try:
         os.utime(path)
-    except FileNotFoundError:
+    except OSError:
         pass
 
 

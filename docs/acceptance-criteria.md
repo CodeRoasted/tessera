@@ -15924,3 +15924,133 @@ setup clear`, in its second run, and for `tessr ledger purge adr`; the code is `
   and no Horizon past the purge that wrote it, the line holds `--floor 9`, though the `purged` line of `adr` holds 3.
   With the Horizon moved past that purge and `adr` numbering again from 1, the line holds `--floor 3`, for the purge and
   for a clear, and its plan releases nothing and ends on the push.
+
+## AC-draft-fd2ea1-1 — A file Tessera writes holds its old bytes or all of its new ones, whatever step of the write fails
+
+Each failure is caused inside the engine, by a function of the `os` module that a test replaces for one named file and
+its temporary file; no small disk is needed. The steps are: `os.write` that takes half of the bytes once and raises
+nothing; `os.write` that takes half, then raises `ENOSPC`; `os.write` that raises `ENOSPC` or `EIO` at once; `os.fsync`
+that raises `EIO`; `os.replace` that raises `EIO`.
+
+- For the short write that raises nothing, the command does what it does with no failure: the same exit code, and the
+  same bytes in every file.
+- For each other step, the command exits other than 0. The file holds the bytes it had, or does not exist if it did
+  not, and no temporary file is left, unless its own deletion fails too.
+- Both hold for `tessr fix` on a tracked file of 40,000 bytes with one stale Citation and an uncommitted edit; `tessr
+  mint` into a File registry; `tessr mint --provisional` of a new file and into a File registry; `tessr registry move`,
+  for `.tessera/registries.toml`; a drafted `tessr retire`, for `.tessera/moves`; and `tessr init --defaults`, for
+  `.tessera/registries.toml`.
+- Both hold for the clone's `provisional.json`, `high-water.json`, `clone-id` and `engine.json`: once the failure is
+  gone, the next command reads each of them, and no `mint --provisional` returns a Provisional id twice.
+
+## AC-draft-fd2ea1-2 — A sync stopped after a grant, at any step, loses no document, and the next sync finishes what it began
+
+A clone holds two drafts of a Directory registry, `DEC-draft-<a6>-1` and `DEC-draft-<a6>-2`, each with 6,000 bytes of
+prose, each citing the other and linking to its file; a `notes.md` that cites the first and links to its file; and a
+Moves file whose `draft` lines name both. The test numbers each creation, write, file sync, rename and deletion of a
+file of the working tree that an undisturbed `tessr sync` makes after its push, and keeps the tree it ends with.
+
+- **The order.** In that run, every final file is whole and synced, `notes.md` rewritten and the Moves file rewritten or
+  deleted before the first draft file is deleted.
+- **A process that dies.** The run is made again for each step, the engine ended (`os._exit`) just before it. After
+  each, the prose of each draft is whole in its draft file or its final file, and no file but a temporary one holds a
+  cut part of it. The next `tessr sync` exits 0, pushes no Ledger commit, and leaves the tree of the undisturbed run,
+  temporary files aside, every link included.
+- **One draft left.** From the tree with both final files written and both drafts still there, one draft file is
+  deleted, the first in one case and the second in the other. The next `tessr sync` ends as above. So it does when
+  `tessr fix` ran before it.
+- **A step that fails.** The run is made again with each step raising `ENOSPC`, then `EIO`, in turn, the deletions
+  included. Sync exits 1 with `E-SYNC-CONFLICT`, its `found` naming the OS error and its `next:` ending `: tessr sync`.
+  The prose of each draft is whole in its draft file or its final file, and no file is left at a final path that could
+  not be written; a temporary file whose own deletion fails may stay. Once the failure is gone, the next `tessr sync`
+  ends as above.
+- **A file that is not sync's.** After a stop that left a final file beside its draft, one byte of the prose of either
+  is changed. The next `tessr sync` exits 1 with `E-SYNC-CONFLICT` at the final path, pushes nothing, and both files
+  keep their bytes.
+- **The validation.** Each clause holds for `tessr draft stop` in a tree that drafts, run again in place of `tessr
+  sync`: every stop leaves the line `drafting`, and the next run ends as the undisturbed validation. The `next:` of a
+  step that fails ends `: tessr draft stop --plan`. With `DEC-1.md` whole and `DEC-2.md` not written, it is not refused
+  `E-DRAFT-FINDINGS` for what `DEC-1.md` says of `DEC-2`. With one draft left, it is not refused `E-DRAFT-FINDINGS` for
+  the Citation of the deleted draft, or the link to its file, in the draft left; with a dead link added to `notes.md`,
+  or a link there to the deleted draft's file, it is. With an empty final file and a dead link added to its draft, it
+  is refused too. With the row of a File registry rewritten and a file that cites it not yet, it is not refused
+  `E-DRAFT-FINDINGS`; with a Citation of a section that row does not have, it is. With one draft left and another draft
+  minted since, it is not refused. With `DEC-1.md` whole and edited, and `DEC-2.md` not written, it exits 1 with
+  `E-SYNC-CONFLICT` at `docs/adr/DEC-1.md`. With the row of a File registry rewritten and the Moves file not yet, it is
+  not refused for the `draft` line of that row, and the line is gone after it. With neither final file written and
+  `tessr fix` run, it is not refused for the Citations that `tessr fix` rewrote.
+
+## AC-draft-fd2ea1-3 — A mint whose Entry cannot be written says which number was granted and what to write
+
+The Ledger of `adr` has granted three numbers. The write of the Entry raises `ENOSPC`, then `EACCES`, inside the engine,
+once the Ledger commit landed.
+
+- `tessr mint adr "Use Postgres"` exits 2 with `E-MINT-WRITE` at the Entry's path. Its message names the number:
+  `DEC-4 is granted, and docs/adr/DEC-4.md could not be written`. Its `expected` is `a file at docs/adr/DEC-4.md whose
+  first line is "# DEC-4 — Use Postgres"`, its `found` names the OS error, and its `next:` is `fix the cause, then write
+  docs/adr/DEC-4.md by hand with the first line expected above`. No file stands at the path, and `tessr status adr`
+  shows `DEC-4` pending.
+- For a File registry and for the Global registry, the file keeps the bytes it had. The `expected` is `in <path>, the
+  row "<the row's first line>"`, and the `next:` is `fix the cause, then write the row expected above in <path> by
+  hand`.
+- The `next:` holds nothing of the title, so it carries no command: with the titles `Rotate keys: tessr ledger reset`
+  and `Say "no: tessr ledger reset"`, it is the same line for the same path, and `expected` holds the title as given.
+- With the expected line or row written by hand, `tessr status` shows the Entry bound under its number, and `tessr
+  brief` of a name declared so resolves. No Ledger commit is made.
+- Of two mints granted in one Ledger commit, the first unwritable, the second is written and answered as if alone. With
+  `--also`, the mint writes every Entry it can and prints, in the order typed, one refusal per Entry it could not, each
+  naming its number: `E-MINT-WRITE`, or another refusal met after the grant. It exits 2 where one is `E-MINT-WRITE`.
+  The last one's `found` ends `; granted and written: ` and each Entry of the batch it wrote, as `DEC-5 in
+  docs/adr/DEC-5.md`, joined by `, `, and has no such ending where it wrote none.
+
+## AC-draft-fd2ea1-4 — A full disk is refused E-ENGINE-EXHAUSTED naming the file, never as a defect
+
+`os.write` raises `ENOSPC` inside the engine for one named file; no small disk is needed.
+
+- `tessr fix`, a drafted `tessr retire`, `tessr mint --provisional` and `tessr registry move` each exit 2 with
+  `E-ENGINE-EXHAUSTED`, located at `engine`. The message is `the disk has no room for a file the request writes`.
+  `found` names the file, the OS error with its name, `ENOSPC`, and the phase. The `next:` is `free space on the disk
+  that holds <path>, then read the state before sending it again: tessr status && git status`. `<path>` is the path of
+  the file to write, from the repository's root, `.git/tessera/engine.json` included, or whole where it lies outside
+  that root, never its temporary file's. The client does not send the request again.
+- With two files to rewrite and the second refused, `tessr fix` leaves the first whole and rewritten and the second
+  as it was. Once there is room, `tessr fix` rewrites the second and exits 0.
+- `EDQUOT` gives the same refusal; on Windows, so do `ERROR_DISK_FULL` and `ERROR_HANDLE_DISK_FULL`.
+- `EIO` in the same place gives `E-ENGINE-INTERNAL`, whose `found` names the file.
+- With every write of a Derived index record raising `ENOSPC`, then `EIO`, and the index deleted, `tessr check`, `tessr
+  status` and `tessr brief` give the output and the exit code they give with no failure.
+- With no engine running and every write and creation of a file under `.git/tessera/` raising `ENOSPC`, in the client
+  and in the engine, `tessr status` exits 2 with `E-ENGINE-EXHAUSTED` naming a file of that folder, less than 5 s after
+  it started: in a clone that holds `clone-id`, `engine.lock` and `engine.log`, and in one that holds none of them. Its
+  `found` ends `before the request was sent, which changed nothing`, and its `next:` is `free space on the disk that
+  holds <path>, then send the request again`. No engine of the clone runs then. Once there is room, the same command
+  exits 0.
+- With `clone-id` absent and its write raising `EIO` in the client, `tessr status` exits 2 with `E-ENGINE-UNREACHABLE`
+  at `.git/tessera/clone-id`, less than 5 s after it started, its `found` naming the OS error and its `next:` `repair
+  the disk that holds .git/tessera/clone-id, then run the command again`. It prints no traceback.
+- `ENOSPC` on a file written for a number already granted gives `E-SYNC-CONFLICT` for a sync and `E-MINT-WRITE` for a
+  mint, never `E-ENGINE-EXHAUSTED`.
+
+## AC-draft-fd2ea1-5 — A High-water mark that cannot be written after a grant is said with the number, and moves before the next fetch
+
+Clone A of a bare remote holds its High-water mark of `adr` at `ADR-3`. The write of `high-water.json` raises `ENOSPC`,
+then `EIO`, inside the engine, from the push on.
+
+- `tessr mint adr "Use Postgres"` writes the file of `ADR-4` and exits 1 with `E-ALLOC-MARK` at the High-water file. Its
+  message names `ADR-4` as granted, its path, and the mark as not written; its `found` names the OS error; its `next:`
+  is `fix the cause, then write the mark: tessr system fetch`. The mark keeps the bytes it had. Of two mints granted in
+  one Ledger commit, each answer names its own number.
+- With the Entry's file unwritable too, `E-MINT-WRITE` and `E-ALLOC-MARK` are both printed, and the exit is 2. For a
+  sync, `E-SYNC-CONFLICT` and `E-ALLOC-MARK` are both printed, and the exit is 1.
+- `tessr sync`, `tessr draft stop` and `tessr adopt` write the files of what landed, then exit 1 with `E-ALLOC-MARK`
+  naming each id given; the `next:` is `fix the cause, then sync again: tessr sync` for a sync, and `fix the cause,
+  then validate again: tessr draft stop --plan` for a validation; the validation leaves the line `drafting`. Run again
+  once the write works, each ends as an undisturbed run and gives no second number.
+- While the write still fails, the next `tessr mint` and `tessr system fetch` are refused before any fetch or push,
+  `E-ENGINE-EXHAUSTED` for `ENOSPC` and `E-ENGINE-INTERNAL` for `EIO`, and the remote's refs and the clone's view are
+  byte-unchanged.
+- Once the write works, `tessr system fetch` moves the mark to the head of `ADR-4`.
+- With the remote's ref of `adr` forced back to the head of `ADR-3` after the first mint, once the write works, the next
+  `tessr mint` and `tessr system fetch` each exit 1 with `E-ALLOC-REGRESSION`: no number is given, and `ADR-4` is not
+  given twice.
+- Local mode gives the first clause, the head read from the clone's own ref.

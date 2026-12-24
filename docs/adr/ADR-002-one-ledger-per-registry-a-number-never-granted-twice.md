@@ -54,7 +54,10 @@ discover it at merge.
   from it is another clone's write, made on top of it between the push and the read-back: the grant is in the
   remote's Ledger, and the mint returns it. The push's exit status never decides. Only after a won
   mint is the Entry written, so a number is never on disk before it is owned; a won number whose
-  Entry is never committed is a gap, never a reuse.
+  Entry is never committed is a gap, never a reuse. A won number whose Entry cannot be written, on a full disk for
+  instance, is refused `E-MINT-WRITE`, which names the number and what to write by hand (AC-draft-fd2ea1-3): said
+  as an engine failure, it would leave its user a number they never saw, and a name bound to a row that no second mint
+  can write.
 - **Contention** (RUL-19, RUL-201): every request waiting in the engine's queue when a cycle starts is
   granted in one Ledger commit (group commit), so a burst of mints costs one push; a lost race is
   retried at once, and refused `E-ALLOC-CONTENTION` only once the retry budget has passed (30 s by default) and
@@ -387,6 +390,26 @@ discover it at merge.
   converge, so it stays the way out. A declared Registry's ref holding anything but a Ledger, in a clone that never saw
   that Registry's Ledger, refuses only that Registry's side effects. The mark is on the disk, `fsync` included, before
   the command that moved it answers: a clone that forgot a number it had told would give it again.
+  - **A mark that cannot be written never hides a number, and is never passed over in silence** (AC-draft-fd2ea1-5).
+    The read-back that judges a push also moves the mark. Where the mark cannot be written, on a full disk for
+    instance, the push is judged all the same and the files of what landed are written. The command then stops at
+    `E-ALLOC-MARK`, which names each number given and says that the mark is not written. A Ledger that lost the race is
+    not built again: the refusal names it as not landed. Where nothing landed, the command is refused as the next one
+    is, below. Where a file cannot be written either, both refusals are printed. The number is read in the refusal, so
+    nobody asks for a second one, and an exit 0 would tell the user that a rewind past that number is refused, which
+    nothing on the disk holds yet.
+    - **The next command moves the mark before it fetches.** The read-back left the head in the clone's view, on the
+      disk. A command that fetches first moves each mark to the view's head where that head descends from it, or where
+      there is no mark, and while it cannot, it refuses before any fetch or push. So the clone gives no other number
+      until the mark stands, and a Ledger rewound meanwhile is refused. The lazy fetch of `check`, `brief` and
+      `resolve` is skipped instead, as one past its deadline is, and the read answers from the view.
+    - **What is left.** Until then, a fetch of git's own, by the lines `tessr setup hooks` writes, can bring a rewound
+      head over the view, and the clone then remembers neither. The `next:`, `tessr system fetch`, closes it at once.
+      In Local mode the view is the Ledger's own ref, so a rewind of it before the next command is not seen. Where the
+      read-back itself fails, git's own write of the view on a full disk among the causes, the clone does not know what
+      landed and the refusal names no number: `tessr status` shows it pending once a fetch works.
+    - **Not chosen: exit 0 with a line in the engine's log.** Nobody reads that line, and the protection against a
+      number given twice would be off with no word of it.
 - **`tessr system fetch` fetches the ledgers and the default branch in one run** (from a review of UG-20.1
   and UG-19.2). It runs, in
   one `git fetch --prune <remote>`, the refspecs `tessr mint` fetches: each Ledger, the reset witnesses, the
@@ -640,6 +663,29 @@ discover it at merge.
     - **What it costs.** Nothing where the tree states no draft whose id a `map` holds, which is every run but the one
       after another clone's validation. There, one walk of that Ledger's commits per such draft, and one `git log` of
       the file that states its id, and one batch read of its versions, where the title or the place differs.
+  - **A draft file is deleted last** (AC-draft-fd2ea1-2). The grant is on the remote before any file is written, so the
+    draft file is the only copy of its document until its final file is whole. Once a Registry's commit landed, sync
+    writes that Registry's files in this order: every final file, or the file that holds the Registry's rows, then
+    every other file whose Citations or links it rewrites, then the Moves file, then it deletes the Registry's draft
+    files. A step that fails stops it there, `E-SYNC-CONFLICT`.
+    - **What breaks if this is wrong.** Deleted as soon as its final file is created, a draft whose final file was cut
+      short is in no file. Deleted before the links to it are rewritten, it leaves links no later sync repairs.
+  - **A sync or a validation killed after a grant ends at its next run** (AC-draft-fd2ea1-2). At the final path of a
+    draft the `map` file records, a file that is empty, or that holds byte for byte what the run would write there, is
+    its own work: it completes the file, goes on, and deletes the draft file. The two are compared once every
+    Provisional id that a `map` file gives one final id, and every link to a file named after one, is rewritten in both,
+    so a draft already deleted changes nothing. Any other file there is `E-SYNC-CONFLICT`.
+    - **The validation judges the draft, as the run will leave it.** Where a draft file and a final file that is such
+      work both stand, `E-DRAFT-FINDINGS` (ADR-34.2.11.1) counts the draft file's findings and not the final file's:
+      the two hold the same text, so no finding is lost. A Citation of a Provisional id that a `map` file gives one
+      final id, and that the tree states no draft of, is judged as a Citation of that final id, since the run rewrites
+      it. A link to a file named after one is judged as a link to its final file only in a draft file that stands
+      beside its final file, which the run deletes: in any other file no run repairs that link, so it is a dead link. A
+      Citation of a final id, or a link to a final file, that the run has yet to write, as `tessr fix` leaves one
+      between two runs, is judged against its draft. A `draft` line of the Moves file naming a Provisional id that a
+      `map` file holds, and that the tree states no draft of, is not counted, and the run deletes it. So a draft
+      already deleted, or a row already rewritten, refuses nothing, and a section or a file that does not exist still
+      does. A file at a final path that is not such work is refused `E-SYNC-CONFLICT` before anything is judged.
   - A Citation of a Provisional id the `map` file holds is `E-CITE-STALE` in every tree that states no other draft of
     that id, with the rewrite to its final id, or the choice above where it has two.
   - **A Provisional id is written in its Registry's declared prefix**, the one `mint --provisional` uses. A
@@ -655,9 +701,6 @@ discover it at merge.
     prefix with that rewrite, as they refuse every address typed in one. `sync` and `tessr fix`
     make these rewrites as they make every `E-CITE-STALE` rewrite that is the only one offered; a token in a prefix
     two Ledgers own offers a choice, and neither rewrites it.
-  - **A validation killed between its last two writes ends at its next run.** The final file is written, and the draft
-    file is still there. At a final path, a file that holds byte for byte what the validation would write there is its
-    own work: it goes on, and deletes the draft file. Any other file there is `E-SYNC-CONFLICT`.
   - The tree and the Ledger's `map` file are a draft's whole state; the clone records only its next `k`. A text-keyed
     row states no id, so its draft is the `adopt` line `mint --provisional` writes for it, and `tessr adopt
     --provisional` writes the same line for any candidate. Every clone that holds the line sees the draft.
@@ -1331,6 +1374,9 @@ discover it at merge.
 - AC-273 — A Ledger that moved backwards stops every side effect of a clone that saw it, and a reset still runs
 - AC-274 — A mint never finalises a draft, and a draft never blocks a mint
 - AC-275 — sync grants each Provisional id its number once, from the working tree, and records it in the Ledger's map
+- AC-draft-fd2ea1-2 — A sync stopped after a grant, at any step, loses no document, and the next sync finishes what it began
+- AC-draft-fd2ea1-5 — A High-water mark that cannot be written after a grant is said with the number, and moves before the next fetch
+- AC-draft-fd2ea1-3 — A mint whose Entry cannot be written says which number was granted and what to write
 - AC-276 — sync rewrites every Citation of the drafts it grants, and every stale Citation
 - AC-277 — A draft's verdict in every tree: stale once the Ledger maps it, a notice on a branch, refused where it lands
 - AC-246 — A publish is judged by its read-back, and a publish that lands in part says what landed and what to do
