@@ -5270,7 +5270,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
             git, index, cache, view, beneath, lists, base, files, touched, judging_branch(), first, refreshed, history))
     grown = debt_growth(git, index, cache, view, reach, tree, state, bump, debt, tokens, fetched, coordinate, history) \
         if only is None and not editor and debt is not None else None
-    if partly and debt is not None:
+    if touched is not None and debt is not None:
         debt = [error for error in debt if error.path in touched]
     foreign_findings = foreign.findings
     allowed = [error for error in kept if allows_unfinished and allowed_unfinished(error, drafted)
