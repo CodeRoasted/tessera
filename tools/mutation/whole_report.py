@@ -22,6 +22,11 @@ What "met" and "reach" leave out: a test that skips counts as met; the tests mar
 the coverage was measured are not in the map, so a survivor may be one that they kill, and an `unreached` one that they
 reach.
 
+A race can hide a kill. A test that is red on a mutant only on some runs may have been green when it counted. The second
+pass runs the telling tests twice more before it writes `survived`; the first pass ran each once, and so did a mutant of
+the second whose last missing test was red in a group and green alone, the likeliest race. A survivor proves that the
+mutant, alone, was green under each test that the map gives for its line, and no more: it may be equivalent too.
+
 `--against` compares with the verdicts of earlier campaigns (`replay` in whole_draw.py); a `timeout` is counted apart,
 neither a kill nor a survivor.
 
