@@ -2401,13 +2401,13 @@ Every point is decided and not built.
 
 1. **The pull request that drafts an ending removes the ended Entry's row or file, in Tessera's source repository.**
    AC-17 admits only active Entries in its registries' files. A row or Entry file kept beside the line of the same
-   tree's Moves file that retires it is a finding of the dogfood test, so the kept row is refused on its
+   tree's Moves file that retires it is a finding of the `tessera` job, so the kept row is refused on its
    own pull request. Before, the refusal came after an unrelated validation recorded the ending, and it reached
    every branch at once. `tessr check` admits the removal: a tree's judgement reads its drafted lines, so the Entry
    reads as retired, and a retired Entry whose file or row is gone is cited as before (UG-9.4 already says to delete
    the file in the same commit).
 2. **In the window before the recording, every reader of the Default branch's tip reads its drafted endings.**
-   - **The tip's own judgement** (`check`, `resolve`, `brief`, the dogfood test's `tessr resolve`) already reads
+   - **The tip's own judgement** (`check`, `resolve`, `brief`) already reads
      them.
    - **The dogfood test's raw Ledger read** sees no row, so nothing disagrees.
    - **A foreign judgement** (ADR-33.2.4) must read the same: the Scope's tip with the Scope's own Moves file,
