@@ -3779,12 +3779,13 @@ Every answer has a written form (RUL-164.4).
 - **`tessr check --debt`** lists every debt finding of the run on standard error, after the findings and the unfinished
   notices and before the `notice[debt]` lines, each in the shape of a finding with `debt[<CODE>]` for `error[<CODE>]`,
   its `next:` below it, so the owner pays it down from the list; its `debt:` line then ends `not counted in the
-  verdict`. With `--changed`, it lists those the run judges. The help line reads `--debt  list each finding counted as
-  debt, which never blocks a commit`.
-- **`--json`** adds `"debt"`, every debt finding the run judges, each an item of `errors`' shape, in `check`'s order,
-  present whenever `citations.debt` lists a file, with or without `--debt`; and `"debt_grown"`, `{"base", "files"}`,
-  `base` the base commit's 40 hex digits and `files` one `{"path", "added", "before", "after"}` per notice line,
-  present whenever there is a base and `citations.debt` lists a file.
+  verdict`. With `--changed`, it lists those in the files the change holds, though the run reads every file that
+  `citations.debt` names (ADR-8.2). The help line reads `--debt  list each finding counted as debt, which never blocks a
+  commit`.
+- **`--json`** adds `"debt"`, every debt finding of the run, under `--changed` those in the files the change holds, each
+  an item of `errors`' shape, in `check`'s order, present whenever `citations.debt` lists a file, with or without
+  `--debt`; and `"debt_grown"`, `{"base", "files"}`, `base` the base commit's 40 hex digits and `files` one `{"path",
+  "added", "before", "after"}` per notice line, present whenever there is a base and `citations.debt` lists a file.
 - **History, renamed.** The `record:` line becomes `history: <n> citations in <m> files, <k> do not resolve (tessr check
   --json lists them)`; `--json`'s `records` becomes `history`, its items unchanged; `brief`'s `· record` becomes `·
   history`, and its JSON `"record"` field `"history"`. Two more outputs name the same thing, a Citation in a file
