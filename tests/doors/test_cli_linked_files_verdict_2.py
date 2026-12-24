@@ -37,6 +37,15 @@ def test_setup_clear_plans_over_a_tessera_folder_that_is_a_link_to_a_folder_of_t
     assert (plan.code, "delete .tessera" in plan.out) == (0, True), outcome(plan)
 
 
+def test_setup_clear_plans_over_a_file_of_the_tessera_folder_that_tessera_does_not_name(world):
+    # refs: AC-draft-32c1f8-12
+    clone = stranger(world, files={"docs/plain.md": "# Plain\n"})
+    clone.link(".tessera/notes.md", "../docs/plain.md")
+    clone.commit()
+    plan = clone.run("setup", "clear", "--plan")
+    assert (plan.code, "delete .tessera/notes.md" in plan.out) == (0, True), outcome(plan)
+
+
 @pytest.mark.parametrize("act", ["draft start", "retire DEC-2 --reason gone --force"])
 def test_an_act_refused_for_the_attributes_beside_the_moves_file_has_written_nothing(world, act):
     # refs: AC-draft-32c1f8-12
@@ -71,6 +80,42 @@ def test_a_linked_hook_of_the_tree_is_not_opened_however_its_folder_is_spelled(w
         result = clone.run(*command.split())
         assert (refused(result, "hk/pre-commit"), clone.reads()) == (True, []), outcome(result)
     assert sorted(hook.name for hook in (clone.path / "hk").iterdir()) == ["pre-commit"]
+
+
+def test_a_hooks_folder_spelled_past_a_link_is_the_one_that_the_system_opens(world):
+    # refs: AC-draft-32c1f8-12, AC-draft-5a18af-1
+    clone = stranger(world, HOOK)
+    (clone.path / "deep/er").mkdir(parents=True)
+    clone.link("way", "deep/er")
+    clone.link("deep/hk/pre-commit", clone.secret)
+    world.git(clone.path, "config", "core.hooksPath", "way/../hk")
+    result = clone.run("setup", "hooks")
+    assert (refused(result, "deep/hk/pre-commit"), clone.reads()) == (True, []), outcome(result)
+
+
+def test_a_hooks_folder_outside_that_a_link_of_the_tree_leads_to_is_refused(world):
+    # refs: AC-draft-32c1f8-12
+    clone = stranger(world, HOOK)
+    beside = clone.secret.parent.parent / "beside"
+    beside.mkdir()
+    (beside / "pre-commit").symlink_to(clone.secret)
+    clone.link("way", clone.secret.parent)
+    world.git(clone.path, "config", "core.hooksPath", "way/../beside")
+    result = clone.run("setup", "hooks")
+    assert (result.code, "error[E-ENGINE-UNREACHABLE]: way" in result.err, clone.reads()) == (2, True, []), outcome(result)
+    assert [hook.name for hook in beside.iterdir()] == ["pre-commit"]
+
+
+def test_the_hooks_folder_of_the_git_directory_may_be_the_accounts_link_out_of_the_clone(world):
+    # refs: AC-draft-32c1f8-12
+    clone = stranger(world)
+    shared = world.root / "shared"
+    shared.mkdir()
+    shutil.rmtree(clone.path / ".git/hooks")
+    (clone.path / ".git/hooks").symlink_to(shared)
+    result = clone.run("setup", "hooks")
+    assert (result.code, sorted(hook.name for hook in shared.iterdir())) == \
+        (0, ["post-merge", "pre-commit", "pre-merge-commit"]), outcome(result)
 
 
 def test_a_hook_that_the_account_links_in_its_own_folder_outside_the_clone_is_read(world):
