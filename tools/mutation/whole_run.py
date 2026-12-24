@@ -28,7 +28,7 @@ s, so that the pass ends over all files. A fallback (`after`) runs only when non
 Second pass, until `--until` hours or `--ends`: what the first left open, the files whose fault loses data, a number or a
 citation first (HARM), a fallback after the others. Two acts, and the cheaper takes the next turn:
 - a mutant alone, over every reaching test that it has not met alone, the cheapest mutant first. This alone writes
-  `survived`. Before it does, the ten most telling tests run twice more: a mutant that opens a race is red only often;
+  `survived`. Before it does, its ten most telling tests, up to 5 s, run twice more: a mutant that opens a race is red only often;
 - a turn of a group, which only finds kills fast: up to 24 mutants, each in a function of its own, planted together, over
   90 s of the tests that most of them have still to meet. A red test is run on halves, then alone on the mutant
   found, and that last run is the kill. What is green says little of each, since one mutant can stop another's line
@@ -768,13 +768,10 @@ class Campaign:
         """
         telling, cost = [], 0.0
         for test in self.ordered(mutant, [test for test in self.map.tests(self.reach(mutant)) if test not in self.banned]):
-            if telling and (cost + self.cost(test) > AGAIN_SECONDS or len(telling) == 10):
-                break
-            telling.append(test)
-            cost += self.cost(test)
-        if cost > 2 * AGAIN_SECONDS:
-            return answer, False
-        for _ in range(2):
+            if cost + self.cost(test) <= AGAIN_SECONDS and len(telling) < 10:
+                telling.append(test)
+                cost += self.cost(test)
+        for _ in range(2 if telling else 0):
             answer, met = self.tried(worker, mutant, telling)
             if answer["verdict"] != "survived" or len(met) < len(telling) and not answer.get("cut"):
                 return answer, True
