@@ -85,14 +85,14 @@ from . import horizon
 from ..registries.adoption import (adoptable_unregistered, name_notice, numbered_off_template, off_template, off_template_error, portability_error, renamed,
                                   renaming_next, foreign_next, states_foreign, storage_changes)
 from ..registries.allocator import LedgerLost
-from ..registries.granting import Places
+from ..registries.granting import Given, Places, following
 from ..registries.converge import (Evidence, Initial, adoption_base, count_word, form_name_error, initial, listed, prefix_error,
                                    prefix_guards, prefix_refusals, removal_next, cleared_counter, absent_evidence,
                                    absent_refusal, grantless_projection, landed_instead, never_granted)
 from ..registries import drafted, moves as moving
 from ..registries.drafted import lines_of as drafted_lines
 from ..registries.adoption import owning_registry
-from ..registries.converge import taken_message, taken_next, taken_over
+from ..registries.converge import landed as landed_numbers, records, taken_message, taken_next, taken_over
 from ..registries.drafts import Draft, choices, given, granted_all as granted_drafts, stated as stated_drafts
 from ..registries.entries import (BOUND, FOLLOWED, PENDING, recorded_at, RELEASED, RELINKED, REMOVED, RETIRED, SHALLOW, UNBOUND, EntryState, Judgement, judge, judge_all,
                                   final_removals, landed_removals, released_error, admitted, removal_admitted, citers, landed_clause, landed_pending, pending_next, places, removed_error, removing_commit, shallow_error,
@@ -4164,11 +4164,13 @@ def stated_number(draft: Draft) -> int | None:
     return outcome.number if outcome.kind == NUMBERED else None
 
 
-def adopted_by_the_hook(git: Git, state: DesiredState, tree: Tree, judgements: dict[str, Judgement]) -> frozenset[str]:
+def adopted_by_the_hook(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, judgements: dict[str, Judgement],
+                        heads: dict[str, ledger.LedgerHead | None]) -> frozenset[str]:
     """The unregistered candidates of the working tree the commit hook adopts before it judges, under
     `policy.adopt_on_commit` (ADR-26.2.13), as the clone's view of the ledgers decides it: none where it adopts nothing,
     in a tree that drafts (ADR-34.2.9), or while the Desired state is refused or the mode changes (ADR-8.2); nor one of
-    a registry whose declaration or `storage` table has not landed."""
+    a registry whose declaration or `storage` table has not landed, or whose next number the hook is refused for one that
+    landed (`_landed_stops`)."""
     if not any(judgement.unregistered for judgement in judgements.values()):
         return frozenset()
     if (state.coordinate is None or state.repair is not None or worktree_pointers(git)[1] != state.remote
@@ -4178,7 +4180,19 @@ def adopted_by_the_hook(git: Git, state: DesiredState, tree: Tree, judgements: d
     written = tomllib.loads(judged.decode("utf-8")) if judged is not None else {}
     return adoptable_unregistered(state, tree, judgements, [
         key for key in state.registries if key not in desired.get("registries", {})
-        or storage_changes(desired, written, [key])])
+        or storage_changes(desired, written, [key]) or _landed_stops(git, index, state, key, heads.get(key))])
+
+
+def _landed_stops(git: Git, index: DerivedIndex, state: DesiredState, key: str, head: ledger.LedgerHead | None) -> bool:
+    """Whether a number that landed on the default branch, as last fetched, refuses the next number of the Ledger `key`
+    (`E-ALLOC-LANDED`, ADR-2.2), and with it the commit hook's adoption (`Allocator.next_refused`); never for one that is
+    projected."""
+    registry = state.registries[key]
+    if head is None or head.projected:
+        return False
+    counter = max(head.counter, records(git, state, registry)[0])
+    given = Given({next(following(counter, registry.reused_numbers)): ""})
+    return landed_numbers(git, index, state, registry, state.coordinate).stops(given, counter) is not None
 
 
 def adoptable(state: DesiredState, judgements: dict[str, Judgement], member: str) -> Registry | None:
@@ -5156,7 +5170,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     arms += list(ARMS[1:])
     allows_unfinished = tree.kind == "worktree" and proposed is None
     adopted = (proposed is not None or allows_unfinished) and state.adopt_on_commit and not isinstance(bump, Bump)
-    hooked = adopted_by_the_hook(git, state, tree, judgements) if adopted and proposed is None else None
+    hooked = adopted_by_the_hook(git, index, state, tree, judgements, heads) if adopted and proposed is None else None
     branch = branch_of(git, state, tree, proposed)
     named_branch: list[str | None] = []
 
