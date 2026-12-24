@@ -113,6 +113,55 @@ A run that stopped part way is run again: the run's "Re-run", or **Actions → v
 of the highest pull request to validate. A number already granted stays granted, and the next run takes the stack where
 the one before left it. Moving `TESSR_COMMIT` is a change to an owned file, and so it is the owner's to approve.
 
+## The command /mnemosyne
+
+The owner comments `/mnemosyne`, that word alone, on an open pull request. Mnemosyne, one agent on the Claude Platform,
+reads what the pull request changes in the knowledge files (`docs/`, `src/tessr/manual/`, the readme, this file and
+`AGENTS.md`) and answers in one comment: where the changed texts contradict each other or the records. It is advice: it
+approves nothing, blocks nothing and writes nothing in the repository. An eye on the comment says that it reads, and the
+answer comes within a quarter of an hour. Anybody else's comment starts nothing and gets no answer.
+
+`.github/workflows/mnemosyne.yml` holds the caps, `USD_PER_CALL` and `USD_PER_DAY` (a day begins at midnight UTC), and
+`ci/mnemosyne.md` what the agent is told. A call that is refused, too dear or failed says so in the same comment, with
+what it cost. The same commit is not read twice.
+
+**To turn it off:** **Actions → mnemosyne → Disable workflow**. On the platform's side, archive the federation rule: no
+run is admitted from then on.
+
+**To set it up,** once, by the owner. No key exists: GitHub signs who runs, and the platform admits that run alone.
+
+1. In the Claude Console, create a workspace for this command alone, since the day's cap counts every session in it, and
+   give it a monthly spend limit.
+2. Create its agent and its environment, two empty shells: each call sends the prompt, the model and the tools this
+   repository holds. The environment reaches no network.
+
+   ```bash
+   ant auth login --profile mnemosyne --workspace-id <wrkspc_...>
+   ant --profile mnemosyne beta:agents create --name mnemosyne-command --model claude-sonnet-5-6
+   ant --profile mnemosyne beta:environments create --name mnemosyne-command --config '{type: cloud, networking: {type: limited}}'
+   ```
+
+3. On the Console's [Workload identity](https://platform.claude.com/keys/workload-identity) page, connect a GitHub
+   Actions workload to that workspace alone, with the scope `workspace:developer`, a lifetime of 600 seconds and this
+   match. The numbers are the organization's, the repository's and the owner's:
+
+   ```json
+   {
+     "subject_prefix": "repo:CodeRoasted@285715596/tessera@1482016076:environment:mnemosyne",
+     "audience": "https://api.anthropic.com",
+     "claims": {
+       "actor_id": "268995561",
+       "event_name": "issue_comment",
+       "workflow_ref": "CodeRoasted/tessera/.github/workflows/mnemosyne.yml@refs/heads/main"
+     }
+   }
+   ```
+
+4. In the repository's settings, create the environment `mnemosyne`, whose deployment rule admits the branch `main`
+   alone, and give it four variables, none of them a secret: `ANTHROPIC_ORGANIZATION_ID`,
+   `ANTHROPIC_FEDERATION_RULE_ID`, `MNEMOSYNE_AGENT_ID` and `MNEMOSYNE_ENVIRONMENT_ID`. Add the owner as a required
+   reviewer to be asked before each reading too.
+
 ## Where the code lives, and how to run the tests
 
 `src/tessr/` holds `__init__.py` (the version constants), `__main__.py` (`python -m tessr` runs the CLI) and nine

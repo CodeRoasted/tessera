@@ -1,0 +1,67 @@
+# The command `/mnemosyne` (CONTRIBUTING.md, "The command /mnemosyne"): the owner's comment, that word alone, has
+# Mnemosyne read what a pull request changes in the knowledge files and answer in one comment. ci/mnemosyne.py says how.
+#
+# `issue_comment` runs this file as the Default branch holds it, whoever comments and whatever the pull request changes.
+# The condition reads who acted from the event, never from the comment's text; anybody else's comment skips the job,
+# which then enters no environment and gets no token. `edited` is no trigger. A run started again is refused unless the
+# owner starts it. The numbers are the owner's account's: a name can change hands.
+#
+# There is no secret to name: `id-token` lets GitHub sign who runs, and the Claude Platform exchanges that for a token of
+# a few minutes, for this file, this branch, this environment and this actor alone. `pull-requests: write` is for the
+# comment; `contents` stays read. The checkout is the Default branch's: the pull request is fetched as git objects and
+# nothing of it runs here.
+#
+# Only a call of the owner's joins the queue `mnemosyne`, where one run goes at a time and none is cancelled: any other
+# comment has a group of its own, so a stranger's cannot fill the queue. To turn the command off, disable this workflow
+# in the Actions page.
+name: mnemosyne
+on:
+  issue_comment:
+    types: [created]
+permissions: {}
+concurrency:
+  group: >-
+    ${{ github.event.sender.id == 268995561 && startsWith(github.event.comment.body, '/mnemosyne') && 'mnemosyne' ||
+    format('mnemosyne-none-{0}', github.run_id) }}
+  queue: max
+  cancel-in-progress: false
+jobs:
+  read:
+    if: >-
+      ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      github.event.action == 'created' && github.event.issue.pull_request &&
+      github.event.comment.user.id == 268995561 && github.event.sender.id == 268995561 &&
+      github.event.sender.login == 'coderoast-dev' && github.actor == 'coderoast-dev' &&
+      github.triggering_actor == 'coderoast-dev' && !github.event.comment.performed_via_github_app &&
+      startsWith(github.event.comment.body, '/mnemosyne') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: mnemosyne
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    env:
+      USD_PER_CALL: "1.50"
+      USD_PER_DAY: "5.00"
+      ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+      ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+      MNEMOSYNE_AGENT_ID: ${{ vars.MNEMOSYNE_AGENT_ID }}
+      MNEMOSYNE_ENVIRONMENT_ID: ${{ vars.MNEMOSYNE_ENVIRONMENT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: read
+        timeout-minutes: 20
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I ci/mnemosyne.py read
+      - name: ended
+        if: ${{ always() }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I ci/mnemosyne.py ended
