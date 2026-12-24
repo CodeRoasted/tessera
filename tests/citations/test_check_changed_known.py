@@ -37,13 +37,18 @@ def at_head(world, repo: Path, *held: tuple[str, str]) -> list[dict]:
 MOVED_TO_2 = "# REC-1 — One\n\n## 1. Before\n\nPut first.\n\n## 2. First\n\nText.\n"
 
 
-def test_ac74_a_stale_citation_whose_target_moves_again_is_left_out(world):
-    """`REC-1.1` moved to `REC-1.2`; another section put before that one makes it `REC-1.3`, which the message names."""
+@pytest.mark.parametrize("beside", ["alone", "beside-a-key"])
+def test_ac74_a_stale_citation_whose_target_moves_again_is_left_out(world, beside):
+    """`REC-1.1` moved to `REC-1.2`; another section put before that one makes it `REC-1.3`, which the message names. A
+    change of the configuration has every file judged."""
     repo = small(world)
     committed(world, repo, {README: "See REC-1.1.\n"})
     committed(world, repo, {REC_1: MOVED_TO_2})
     before = at_head(world, repo, ("E-CITE-STALE", README))
     staged(world, repo, {REC_1: MOVED_TO_2.replace("## 2. First", "## 2. Between\n\nMore.\n\n## 3. First")})
+    if beside == "beside-a-key":
+        configure(world, repo, NAMING.replace('title = "Decisions"', 'title = "Decided"'))
+        staged(world, repo, {})
     left_out_in_other_words(world, repo, before, ("E-CITE-STALE", README))
 
 
@@ -130,6 +135,21 @@ def test_ac74_a_name_that_waits_and_gains_a_drafted_rival_is_refused_as_a_duplic
     drafted(world, repo, f"{NAMES_1}#Engine")
     staged(world, repo, {})
     assert_refused_alike(world, repo, [("E-NAME-DUPLICATE", NAMES_2)])
+
+
+def test_ac74_a_name_that_waits_and_gains_a_rival_is_refused_as_a_duplicate(world):
+    repo = small(world)
+    committed(world, repo, {NAMES_2: HEADER + ENGINE})
+    staged(world, repo, {NAMES_1: HEADER + ENGINE})
+    assert_refused_alike(world, repo, [("E-NAME-UNREGISTERED", NAMES_1), ("E-NAME-DUPLICATE", NAMES_2)])
+
+
+def test_ac74_a_file_that_waits_and_gains_a_twin_by_case_is_refused(world):
+    repo = small(world)
+    committed(world, repo, {LOWER: "# Later\n"})
+    at_head(world, repo, ("E-ENTRY-UNREGISTERED", LOWER))
+    indexed(world, repo, UPPER, "# Later still\n")
+    assert_refused_alike(world, repo, [("E-FORM-PORTABLE", LOWER), ("E-FORM-PORTABLE", UPPER)])
 
 
 def test_ac74_a_file_whose_draft_line_goes_with_its_twin_by_case_is_refused(world):
