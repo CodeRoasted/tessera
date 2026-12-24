@@ -461,10 +461,10 @@ def imports_agents(text: str) -> bool:
 
 
 def linked(worktree: Path) -> frozenset[str]:
-    """The files `tessr setup agents` manages that are a link to another of them, such as a `CLAUDE.md` that links to
-    `AGENTS.md` (ADR-draft-32c1f8-1.2.1): one text under two names, left alone always."""
-    return frozenset(path for path in MANAGED if any(
-        passed != path and passed in MANAGED for passed in ownfiles.through(worktree, path)))
+    """The one of `AGENTS.md` and `CLAUDE.md` that is a link to the other, directly (ADR-draft-32c1f8-1.2.2): one text under
+    two names, left alone always. None where the other is refused, as a link itself."""
+    return frozenset(path for path, other in (INSTRUCTION_FILES, INSTRUCTION_FILES[::-1])
+                     if ownfiles.through(worktree, path) == [path, other] and not ownfiles.leads_out(worktree, other))
 
 
 def _planned(worktree: Path, state: DesiredState, without: frozenset[str] = frozenset()) -> list[_Planned]:
@@ -472,7 +472,7 @@ def _planned(worktree: Path, state: DesiredState, without: frozenset[str] = froz
     present, a `CLAUDE.md` that imports `AGENTS.md` aside, else into `AGENTS.md`; where no `CLAUDE.md` stands and the
     block goes into `AGENTS.md`, `CLAUDE.md` holding the import alone comes after it (ADR-34.2.11.5), a file that does
     not exist as a managed one, so that only the first setup creates it; one that holds those bytes and nothing else is
-    listed, never rewritten, so that a `next:` names it while it is not committed. Neither a link to another managed file
+    listed, never rewritten, so that a `next:` names it while it is not committed. Neither a link to the other instruction file
     (`linked`) nor a file of `without` is one of them."""
     apart = linked(worktree) | without
     kept = [name for name in INSTRUCTION_FILES if name not in apart]
@@ -480,7 +480,7 @@ def _planned(worktree: Path, state: DesiredState, without: frozenset[str] = froz
                and not (name == CLAUDE_PATH and AGENTS_PATH in kept and imports_agents(ownfiles.text(worktree, name) or ""))]
     new_block = block(state)
     planned: list[_Planned] = []
-    for name in present or kept[:1] or [AGENTS_PATH]:
+    for name in present or kept[:1]:
         before = ownfiles.text(worktree, name)
         planned.append(_Planned(name, before, _merged(before or "", new_block),
                                 before is not None and _block_span(before) is not None))
