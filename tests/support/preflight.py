@@ -26,6 +26,9 @@ OPTION = "--preflight"
 PART = "--preflight-part"
 SHARED = ("tests/system/test_dogfood.py",)
 """The files, beside `WHOLE_FILES`, whose tests share a build: a clone of this repository with its ledgers."""
+LATER = ("tests/system/test_validator.py", "tests/system/test_validator_attack.py")
+"""The files whose tests, marked or changed, run in their part alone: each plays whole workflows of the validator for up to
+minutes, over 50 minutes of one worker together, and they would take more than the preflight's whole time."""
 SLOW = "slow"
 ALONE = 5
 """The workers that a hosted runner has, which a serial test leaves idle, and one for the collection of its own run."""
@@ -52,9 +55,9 @@ def group(nodeid: str) -> str | None:
 
 def planned(items: Sequence[Item], taken: set[str], order: Sequence[str], seconds: Mapping[str, float],
             slow: set[str], part: tuple[int, int]) -> list[Item]:
-    """The items of the functions `taken`, in `order`, then as collected: those of `part`."""
+    """The items of the functions `taken`, in `order`, then as collected: those of `part`, none of a file of `LATER`."""
     ranks = {test: rank for rank, test in enumerate(order)}
-    kept = [item for item in items if function(item.nodeid) in taken]
+    kept = [item for item in items if function(item.nodeid) in taken and item.nodeid.partition("::")[0] not in LATER]
 
     def unit(item: Item) -> str:
         return SLOW if function(item.nodeid) in slow else group(item.nodeid) or function(item.nodeid)
