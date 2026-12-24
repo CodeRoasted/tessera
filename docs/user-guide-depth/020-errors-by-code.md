@@ -389,8 +389,8 @@ sends such a request again on its own.
 ## 5. A damaged pack: get out what git can still read
 
 Git keeps most of a repository's objects in packs, in the folder `objects/pack` of its git directory. When one is
-damaged, the `next:` of `E-GIT` takes the history again from your remote, and keeps the damaged pack in `.git/repair`.
-You need the steps below in three cases:
+damaged, the `next:` of `E-GIT` takes the history again from your remote, and keeps the damaged pack in `.git/repair`,
+or in `.git/repair-2` and so on where an earlier repair left that folder. You need the steps below in three cases:
 
 - that line stopped at `git repack`: an object that you never pushed can no longer be read;
 - no repository holds your history but this one;
@@ -399,9 +399,15 @@ You need the steps below in three cases:
 A clone of a colleague's, or an old copy of your folder, is a quicker way: give its path to the line, in the place of
 the remote. If you have none, copy your folder first, then run these commands from its top. In a linked worktree, read
 `.git` as the folder that `git rev-parse --git-common-dir` prints. `<name>` is the pack that git names, such as
-`pack-24c83f9b543c49efb371a2170ff2b25db0d54404`. If `next:` names another folder than `.git/repair`, use that one.
+`pack-24c83f9b543c49efb371a2170ff2b25db0d54404`.
+
+Every step writes `.git/repair`. If the line you ran names another folder, use that one. If you ran no line and
+`.git/repair` is there from an earlier repair, use `.git/repair-2`, so that step 1 does not replace what the first one
+kept.
 
 1. **Move the damaged pack out of the store.** Move the file `.git/objects/pack/multi-pack-index` too, if there is one.
+
+   <!-- replay: not run: a step on a clone whose pack is damaged, which the replay does not have -->
 
    ```sh
    mkdir -p .git/repair/pack
@@ -410,11 +416,15 @@ the remote. If you have none, copy your folder first, then run these commands fr
 
 2. **Put in what the line has fetched**, if `.git/repair/objects/pack` exists:
 
+   <!-- replay: not run: a step on a clone whose pack is damaged, which the replay does not have -->
+
    ```sh
    mv .git/repair/objects/pack/* .git/objects/pack/
    ```
 
 3. **Write again what stands before the damage.** Git prints errors when it reaches it, and keeps what it wrote.
+
+   <!-- replay: not run: a step on a clone whose pack is damaged, which the replay does not have -->
 
    ```sh
    git unpack-objects -r < .git/repair/pack/<name>.pack
@@ -422,6 +432,8 @@ the remote. If you have none, copy your folder first, then run these commands fr
 
 4. **Get out the rest, one object at a time.** `git fsck` lists what is missing: `missing blob <id>`, or `invalid sha1
    pointer <id>` for the commit of a branch. For each, with its type, `blob`, `tree` or `commit`:
+
+   <!-- replay: not run: a step on a clone whose pack is damaged, which the replay does not have -->
 
    ```sh
    GIT_ALTERNATE_OBJECT_DIRECTORIES=.git/repair git cat-file <type> <id> | git hash-object -w -t <type> --stdin
@@ -432,6 +444,8 @@ the remote. If you have none, copy your folder first, then run these commands fr
 5. **Commit your files again**, if an object of your branch is still missing. Its commits that were never pushed cannot
    be made whole, but the files in your folder are as you left them. `origin/main` stands for the last commit you pushed
    or, with no remote, for the last one that git can still read whole. Run `git status` before you commit:
+
+   <!-- replay: not run: a step on a clone whose pack is damaged, which the replay does not have -->
 
    ```sh
    git reset --soft origin/main
