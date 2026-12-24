@@ -1741,7 +1741,10 @@ def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
     --changed`, its whole output, its verdict, its refusals then the rest of its standard output, as the hook's capture
     read it: printed on standard output when it exits other than 0, its trailing newlines become one; on a pass, only
     the lines of each notice of `HOOK_NOTICES`, a line's notice read with its colour removed. After a refusal that names
-    an item a squash moved, `anchor_notice`, once for the items of `check`'s own too. The exit code is `check`'s."""
+    an item a squash moved, `anchor_notice`, once for the items of `check`'s own too. Then, or on a
+    pass, `left_notices`. The exit code is `check`'s."""
+    from .rewrite_hook import left_tips
+
     index_file = _index_file()
     _, adopted = client.request("POST", "/v1/adopt", {**HOOK_ADOPT, "index_file": index_file})
     for remote in adopted.get("offline", []):
@@ -1753,13 +1756,17 @@ def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
         return code
     captured = io.StringIO()
     positions: list[str] = []
+    said: dict[str, Any] = {}
+    left = left_tips(client.clone_git()) if history else []
     with contextlib.redirect_stdout(captured), contextlib.redirect_stderr(captured):
         try:
             _, payload = client.request("POST", "/v1/check", {"tree": "staged", "changed": True, "first": True,
                                                                "hook": True, "index_file": index_file,
                                                                **({} if history else {"history": False}),
+                                                               **({"left": left} if left else {}),
                                                                **LAZY_FETCH, **VERDICT_FILES})
-            positions = payload.get("rewritten", {}).get("positions", [])
+            said = payload.get("rewritten", {})
+            positions = said.get("positions", [])
             code = _print(payload, "check", False, colour)
         except TesseraError as exc:
             print(colour.errors(str(exc)), file=sys.stderr)
@@ -1767,6 +1774,8 @@ def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
     lines = captured.getvalue().rstrip("\n").split("\n")
     if code != EXIT_OK:
         print("\n".join(line for line in lines if not SPAN.sub("", line).startswith(ANCHOR_NOTICE)))
+        for notice in left_notices(said, colour.out):
+            print(notice)
         if positions:
             print(anchor_notice(positions, colour.out))
         return code
@@ -1780,7 +1789,29 @@ def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
         at += max(count, 1)
     if shown:
         print("\n".join(shown))
+    told = left_notices(said, colour.out)
+    if told:
+        print("\n".join([*told, *([anchor_notice(positions, colour.out)] if positions else []), LEFT_COMMITTED]))
     return code
+
+
+LEFT_COMMITTED = "tessr: the commit is not stopped, and no later check repeats this: settle it before you push"
+"""What ends the commit hook's notices of the lines written again after a `git reset` (ADR-6.2)."""
+
+
+def left_notices(said: dict[str, Any], paint: _Paint) -> list[str]:
+    """What the commit hook says of each line this commit writes again after a `git reset`, that cites another section
+    here (ADR-6.2), and that each choice takes every line."""
+    if not said.get("left"):
+        return []
+    out = [f"tessr: {paint.notice('rewrite')}: {item['location']}: {item['address']} cited \"{item['meaning']}\" in "
+           f"{item['was'][:12]}, which you left, and cites \"{item['now']}\" in this commit\n"
+           + paint.next(item["next"], "  ") for item in said["left"]]
+    return [*out, *([_each_choice(said["whole"], paint)] if said.get("whole") else [])]
+
+
+def _each_choice(ending: str, paint: _Paint) -> str:
+    return f"tessr: {paint.notice('rewrite')}: {EACH_CHOICE}{ending} it"
 
 
 POST_MERGE_REFUSED = "tessr: CI will refuse this merge commit; undo or repair it before you push"
@@ -4295,7 +4326,9 @@ def rewrite_notices(said: dict[str, Any], paint: _Paint, positions: list[str] | 
     """What `check` and the hooks say beside the findings of a work git rewrote (ADR-6.2): that each choice takes every
     line; the lines not judged; the right lines a later check refuses; the commits a squash lists that this clone
     lacks; the lines it keeps; and the Anchor for `positions`, by default the items the lines not judged cite."""
-    out = [f"tessr: {paint.notice('rewrite')}: {EACH_CHOICE}{said['whole']} it"] if said.get("whole") else []
+    if said.get("left"):  # the commit hook's alone, which prints them itself
+        said = {name: value for name, value in said.items() if name != "whole"}
+    out = [_each_choice(said["whole"], paint)] if said.get("whole") else []
     for item in said.get("alike", ()):
         count, was = len(item["lines"]), [commit[:12] for commit in item["was"]]
         count_of = quantity(count, "line", "lines") + ("" if item.get("several") else " alike")

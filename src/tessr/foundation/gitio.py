@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import contextvars
 import hashlib
+import mmap
 import ntpath
 import os
 import posixpath
 import re
 import signal
+import struct
 import subprocess
 import threading
 import zlib
@@ -17,7 +19,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cache, cached_property
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any, BinaryIO, TypeVar
 
 from .errors import Diagnostic, TesseraError, fail, literal
 from .runtime import remove, remove_tree, write_atomic
@@ -645,7 +647,7 @@ class Git:
     hook that may have started it."""
 
     def __init__(self, worktree: Path, options: tuple[str, ...] = (), index_file: str | None = None,
-                 extra_env: dict[str, str] | None = None):
+                 extra_env: dict[str, str] | None = None, git_dir: Path | None = None):
         self.worktree = worktree
         self.options = options
         self.index_file = index_file
@@ -664,7 +666,7 @@ class Git:
         """What identifies this view's object reader within a request (ADR-29.2.1): its options and environment, its
         index file excepted, since it reads no index path."""
         self._object_format: str | None = None
-        self._git_dir: Path | None = None
+        self._git_dir = git_dir
         self._objects_dir: Path | None = None
 
     def history(self) -> "Git":
@@ -1092,6 +1094,158 @@ class Git:
 
         write_atomic(path, zlib.compress(kind.encode("ascii") + b" %d\0" % len(data) + data), sync=False, place=stored)
         return oid
+
+
+class StoredCommits:
+    """The commits of a clone read from its own files, with no process: a loose object, or one of a pack its version-2
+    index names, whole or as a delta, all documented formats. What it cannot read so, a commit of an alternate or that
+    is absent, it does not know (None), and its caller asks git."""
+
+    STEPS = 1000
+    """The most commits `may_hold` reads."""
+    SKEW = 86400
+    """How many seconds a commit may be dated before its parent, clocks differing, and `may_hold` still read past it."""
+    _COMMIT, _BY_OFFSET, _BY_NAME = 1, 6, 7
+    _LARGE = 1 << 31
+    _PARENT = re.compile(rb"^parent ([0-9a-f]+)$", re.MULTILINE)
+    _DATE = re.compile(rb"^committer .*> (\d+) ", re.MULTILINE)
+
+    def __init__(self, common: Path):
+        """`common`: the clone's git directory, which its worktrees share."""
+        self.objects = common / "objects"
+        self._packs: list[tuple[Path, mmap.mmap]] | None = None
+        self._known: dict[str, tuple[list[str], int] | None] = {}
+
+    def parents(self, commit: str) -> list[str] | None:
+        read = self._read(commit)
+        return None if read is None else read[0]
+
+    def _read(self, commit: str) -> tuple[list[str], int] | None:
+        """The parents of a commit and the second it was made; None where it cannot be read."""
+        if commit not in self._known:
+            try:
+                data = self._loose(commit) or self._packed(commit)
+            except (OSError, ValueError, zlib.error, struct.error, IndexError):
+                data = None
+            head = b"" if data is None else data.split(b"\n\n", 1)[0]
+            made = self._DATE.search(head)
+            self._known[commit] = None if made is None else (
+                [parent.decode("ascii") for parent in self._PARENT.findall(head)], int(made.group(1)))
+        return self._known[commit]
+
+    def may_hold(self, commit: str, ancestor: str) -> bool:
+        """Whether `ancestor` can be an ancestor of `commit`: False only where each commit back to the date of
+        `ancestor` is read and none is it."""
+        sought = self._read(ancestor)
+        if sought is None:
+            return True
+        seen, asked = {commit}, [commit]
+        for at in range(self.STEPS):
+            if at == len(asked):
+                return False
+            read = self._read(asked[at])
+            if read is None or ancestor in read[0]:
+                return True
+            if read[1] + self.SKEW < sought[1]:
+                continue
+            for parent in read[0]:
+                if parent not in seen:
+                    seen.add(parent)
+                    asked.append(parent)
+        return True
+
+    def _loose(self, commit: str) -> bytes | None:
+        path = self.objects / commit[:2] / commit[2:]
+        return zlib.decompress(path.read_bytes()) if path.is_file() else None
+
+    def _packed(self, commit: str) -> bytes | None:
+        if self._packs is None:
+            self._packs = []
+            for path in sorted((self.objects / "pack").glob("*.idx")):
+                with path.open("rb") as file:
+                    index = mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ)
+                if index[:8] == b"\xfftOc\0\0\0\2":
+                    self._packs.append((path.with_suffix(".pack"), index))
+        name = bytes.fromhex(commit)
+        for path, index in self._packs:
+            at = self._offset(index, name)
+            if at is not None:
+                with path.open("rb") as pack:
+                    return self._entry(pack, index, at, len(name))
+        return None
+
+    def _entry(self, pack: BinaryIO, index: mmap.mmap, at: int, size: int) -> bytes | None:
+        """The commit a pack holds at the offset `at`, whose object names are of `size` bytes; None for another
+        object."""
+        pack.seek(at)
+        byte = pack.read(1)[0]
+        kind = byte >> 4 & 7
+        while byte & 0x80:
+            byte = pack.read(1)[0]
+        base: int | None = None
+        if kind == self._BY_OFFSET:
+            byte = pack.read(1)[0]
+            back = byte & 0x7F
+            while byte & 0x80:
+                byte = pack.read(1)[0]
+                back = (back + 1 << 7) | byte & 0x7F
+            base = at - back
+        elif kind == self._BY_NAME:
+            base = self._offset(index, pack.read(size))
+        if kind != self._COMMIT and base is None:
+            return None
+        reader, data = zlib.decompressobj(), b""
+        while not reader.eof and (read := pack.read(4096)):
+            data += reader.decompress(read)
+        if base is None:
+            return data
+        whole = self._entry(pack, index, base, size)
+        return None if whole is None else self._patched(whole, data)
+
+    @staticmethod
+    def _patched(base: bytes, delta: bytes) -> bytes:
+        """The object a delta makes of `base`: after the two sizes, each instruction copies a part of `base` or inserts
+        the bytes that follow it."""
+        at = 0
+        for _ in range(2):
+            while delta[at] & 0x80:
+                at += 1
+            at += 1
+        out = bytearray()
+        while at < len(delta):
+            order = delta[at]
+            at += 1
+            if not order & 0x80:
+                out += delta[at:at + order]
+                at += order
+                continue
+            read = [0] * 7
+            for place in range(7):
+                if order >> place & 1:
+                    read[place] = delta[at]
+                    at += 1
+            start = int.from_bytes(bytes(read[:4]), "little")
+            out += base[start:start + (int.from_bytes(bytes(read[4:]), "little") or 0x10000)]
+        return bytes(out)
+
+    def _offset(self, index: mmap.mmap, name: bytes) -> int | None:
+        """Where the pack of `index` holds the object `name`, None where it does not."""
+        def counted(byte: int) -> int:
+            return struct.unpack_from(">I", index, 8 + 4 * byte)[0] if byte >= 0 else 0
+
+        names, size, count = 8 + 4 * 256, len(name), counted(255)
+        low, high = counted(name[0] - 1), counted(name[0])
+        while low < high:
+            middle = (low + high) // 2
+            found = index[names + middle * size:names + (middle + 1) * size]
+            if found == name:
+                offsets = names + count * (size + 4)
+                offset = struct.unpack_from(">I", index, offsets + 4 * middle)[0]
+                if offset & self._LARGE:
+                    offset = struct.unpack_from(">Q", index, offsets + 4 * count + 8 * (offset - self._LARGE))[0]
+                return offset
+            low, high = (middle + 1, high) if found < name else (low, middle)
+        return None
 
 
 # -- the object reader (ADR-29) ---------------------------------------------------------------------------------------

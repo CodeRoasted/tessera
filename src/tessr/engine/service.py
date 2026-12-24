@@ -32,7 +32,7 @@ from ..citations.citations import (Citation, CitationTable, ForeignCitation, Nam
                                    token_pattern, untracked_citations)
 from ..citations import horizon as horizons
 from ..citations import resolution, scopes as foreign_scopes
-from ..citations.rewritten import NOTHING, Rewriting, Told, changed_files, told_by_hand
+from ..citations.rewritten import NOTHING, Rewriting, Told, changed_files, in_number, told_by_hand
 from ..citations.resolution import ABOVE_VIEW_PLAN_NEXT, above_view, relaxed_reading, resolve as resolve_address
 from ..config import declare as declaring
 from ..documents import address as grammar
@@ -2839,7 +2839,8 @@ class Service:
     def check(self, tree_label: str, changed: bool, index_file: str | None, overlay: dict[str, str] | None = None,
               units: str | None = None, propose: dict[str, Any] | None = None,
               fetched: bool = False, refresh: Refresh | None = None, files: bool = False, first: bool = False,
-              hook: bool = False, history: bool = True, was: Sequence[str] = ()) -> dict[str, Any]:
+              hook: bool = False, history: bool = True, was: Sequence[str] = (),
+              left: Sequence[str] = ()) -> dict[str, Any]:
         """`tessr check [--tree …] [--changed] [--fetched]`: reads the ledgers as last fetched, writes nothing.
         `first`, the request's `"first": true`, which the CLI door's `check` and commit hook send: a tree declaring the
         first configuration while the default branch holds none is judged by its own (ADR-8.2); the editor's
@@ -2877,13 +2878,21 @@ class Service:
         again, as `--fetched` judges it, under the first's stamp, and that second judgement alone is answered,
         `"fetched": "run"`; else the first is. The staged tree's answer carries `sync`, the count of
         `notice[sync]` (ADR-26.2.7), when the default branch states a number above a ledger in the view. `was`
-        (`--was`), the tips the work had before git rewrote it (ADR-8.2, `rewritten`)."""
+        (`--was`), the tips the work had before git rewrote it (ADR-8.2, `rewritten`). `left`, the commits the branch was
+        reset from, of which the staged tree's answer says the lines it writes again (`_left`)."""
         if not hook:
             return self._check(tree_label, changed, index_file, overlay, units, propose, fetched, refresh, files, first,
                                history, was)
         with hook_reading():
-            return self._check(tree_label, changed, index_file, overlay, units, propose, fetched, refresh, files,
-                               first, history, was)
+            outcome = self._check(tree_label, changed, index_file, overlay, units, propose, fetched, refresh, files,
+                                  first, history, was)
+            said = self._left(left, index_file) if left and tree_label == STAGED else {}
+            if not said:
+                return outcome
+            own = outcome.get("rewritten", {})
+            named = {*own.get("positions", ()), *said.get("positions", ())}
+            return {**outcome, "rewritten": {**own, **said, **({"positions": sorted(named, key=in_number)} if named
+                                                               else {})}}
 
     def _check(self, tree_label: str, changed: bool, index_file: str | None, overlay: dict[str, str] | None,
                units: str | None, propose: dict[str, Any] | None, fetched: bool, refresh: Refresh | None, files: bool,
@@ -2984,19 +2993,9 @@ class Service:
         if told is None:
             raise fail("E-CLI-USAGE", "/v1/rewritten", "was names the old tips of the rebase, the amend or the squash",
                        '"was": one commit or more', "none", "send the head of each old commit git listed")
-        label = STAGED if told.squash else "HEAD"
-        reach = checking.Reach(git, self.index, label, self._cache, self._ledgers_read, first=True)
-        if reach.stop is not None:
-            stopped = checking.run(git, self.index, label, False, self._cache, self._ledgers_read, reach=reach)
-            return {"judged": False, "errors": [error.to_json() for error in stopped.errors], "exit": stopped.exit}
-        tree, state = reach.configured[:2]
-        files = frozenset(changed_files(git, tree, told, state.coordinate))
-
-        def judged(was: Told) -> checking.Outcome:
-            return checking.run(git, self.index, label, False, self._cache, self._ledgers_read, reach=reach, only=files,
-                                was=was)
-
-        found, plain = judged(told), judged(NOTHING)
+        found, plain = self._apart(git, told, STAGED if told.squash else "HEAD")
+        if plain is None:
+            return {"judged": False, "errors": [error.to_json() for error in found.errors], "exit": found.exit}
         known = {(error.code, error.location, error.next) for error in plain.errors}
         refused = {error.location for error in plain.errors}
         moved = [error for error in found.errors if (error.code, error.location, error.next) not in known]
@@ -3004,6 +3003,37 @@ class Service:
                 "once": any(error.location not in refused for error in moved),
                 "exit": max((error.exit_code for error in moved), default=EXIT_OK),
                 **({"rewritten": found.rewritten} if found.rewritten else {})}
+
+    def _apart(self, git: Git, told: Told, label: str) -> tuple[checking.Outcome, checking.Outcome | None]:
+        """The tree `label` judged twice in the files the rewritten work changes, the one set a line of it can stand in:
+        told the old tips, and told nothing. Where no citation can be read, what stopped the reading, and None."""
+        reach = checking.Reach(git, self.index, label, self._cache, self._ledgers_read, first=True)
+        if reach.stop is not None:
+            return checking.run(git, self.index, label, False, self._cache, self._ledgers_read, reach=reach), None
+        tree, state = reach.configured[:2]
+        files = frozenset(changed_files(git, tree, told, state.coordinate))
+        told_so, told_nothing = (checking.run(git, self.index, label, False, self._cache, self._ledgers_read, reach=reach,
+                                              only=files, was=was) for was in (told, NOTHING))
+        return told_so, told_nothing
+
+    def _left(self, left: Sequence[str], index_file: str | None) -> dict[str, Any]:
+        """What the commit hook says of the lines a commit writes again after a `git reset` from `left` (ADR-6.2), each
+        one a check told nothing passes: `left`, `whole`, and `positions`, the Addresses of theirs a list position gives.
+        It is told and refused for none, so what cannot be judged so is not said."""
+        git = self.history_git.with_index(index_file)
+        try:
+            told = replace(told_by_hand(git, left), left=True)
+            found, plain = self._apart(git, told, STAGED)
+        except TesseraError:
+            return {}
+        if plain is None:
+            return {}
+        refused = {error.location for error in plain.errors}
+        said = [item for item in found.rewritten.get("left", ()) if item["location"] not in refused]
+        positions = sorted({item["position"] for item in said if "position" in item}, key=in_number)
+        return {**found.rewritten, "left": [{name: value for name, value in item.items() if name != "position"}
+                                            for item in said],
+                **({"positions": positions} if positions else {})} if said else {}
 
     def fix(self, plan_only: bool, paths: list[str] | None = None, *was: str) -> dict[str, Any]:
         """`tessr fix [<path>…] [--plan]` (ADR-26.2.5, ADR-26.2.25.7): `check --tree worktree`'s judgement of the whole

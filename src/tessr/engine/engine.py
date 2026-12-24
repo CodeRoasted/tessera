@@ -1009,13 +1009,13 @@ FETCHED_FIRST = frozenset({("POST", "/v1/brief"), ("POST", "/v1/resolve"), ("POS
 answer reads the ledgers; never `kinds`, `hint`, `validate`, the door's switch or its admission."""
 
 
-def _was(route: str, body: dict[str, Any]) -> list[str]:
-    """The old tips a request names (`was`), a list of commits, empty when absent; any other value is refused
+def _was(route: str, body: dict[str, Any], name: str = "was") -> list[str]:
+    """The old tips a request names in its field `name`, a list of commits, empty when absent; any other value is refused
     `E-CLI-USAGE`."""
-    was = body.get("was", [])
+    was = body.get(name, [])
     if not (isinstance(was, list) and all(isinstance(commit, str) for commit in was)):
-        raise TesseraError(Diagnostic("E-CLI-USAGE", route, "was, when sent, is a list of commits",
-                                      '"was": a list of strings', json.dumps(was, ensure_ascii=False),
+        raise TesseraError(Diagnostic("E-CLI-USAGE", route, f"{name}, when sent, is a list of commits",
+                                      f'"{name}": a list of strings', json.dumps(was, ensure_ascii=False),
                                       "send each old tip as a string"))
     return was
 
@@ -1051,7 +1051,7 @@ HANDLERS: dict[tuple[str, str], Handler] = {
         None if body.get("index_file") is None else str(body["index_file"]), body.get("overlay"), body.get("units"),
         body.get("propose"), body.get("fetched") is True, _refresh(engine, body, door), body.get("files") is True,
         body.get("first") is True, body.get("hook") is True, body.get("history") is not False,
-        _was("/v1/check", body)),
+        _was("/v1/check", body), _was("/v1/check", body, "left")),
     ("POST", "/v1/rewritten"): lambda engine, body, door, build: lambda: engine.service.rewritten(
         _was("/v1/rewritten", body), str(body.get("rewrite", ""))),
     ("POST", "/v1/graph"): lambda engine, body, door, build: lambda: engine.service.graph(

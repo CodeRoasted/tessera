@@ -575,6 +575,10 @@ class Client:
         # ADR-3.2): read at the first request or engine start, which draws a copied clone's id.
         self._clone: tuple[str, str] | None = None
 
+    def clone_git(self) -> Git:
+        """The clone's git, its git directory, which this client has read, asked no second time."""
+        return Git(self.worktree, git_dir=self.runtime.dir.parent)
+
     def _encoded(self, body: dict[str, Any]) -> bytes:
         """A request body's JSON, the bytes `json.dumps` writes. Its `overlay`, the open buffers a door resends with
         every request while they do not change, is encoded once per content: the items are compared with the last

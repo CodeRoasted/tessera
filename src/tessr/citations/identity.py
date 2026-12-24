@@ -2171,7 +2171,7 @@ class CitationJudge:
             found, citation.path, citation.line, citation.address, line.tip, told.meaning or "",
             None if now is None else plain.meaning if plain.diagnostic is not None else now.title,
             None if plain.diagnostic is None else plain.diagnostic.next,
-            held.address if held is not None and _is_position(held) else None)))
+            held.address if held is not None and _is_position(held) else None, line.entered is None)))
 
     def _say_alike(self, alike: list[Alike], judgements: dict[str, Judgement], entries: dict[str, _Entry],
                    rewriting: Rewriting) -> None:
