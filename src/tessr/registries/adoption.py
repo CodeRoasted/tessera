@@ -1004,7 +1004,7 @@ def relink_check(registry: Registry, judgement: Judgement, number: int, path: st
         why = "an excluded path, or not a markdown candidate"
     elif path not in judgement.candidates:
         why = "no candidate file in the working tree"
-    elif judgement.owner_of(path) is not None and (names is None or names.stands.get(number) != [path]):
+    elif judgement.owner_of(path) is not None and (names is None or path not in names.astray or names.stands.get(number) != [path]):
         owner = judgement.owner_of(path)
         why = f"a file of {owner.entry_id} ({owner.state})"
     else:

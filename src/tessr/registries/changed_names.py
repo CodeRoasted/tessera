@@ -251,9 +251,11 @@ class ChangedNames:
         if path not in self.beside:
             return None
         entry = self.judgement.entries[self.beside[path]]
-        free = "" if entry.state == FOLLOWED else f"give {operand(entry.path)} another name, or delete it, then: "
-        return (f"if it is {entry.entry_id}, moved: {free}tessr relink {entry.entry_id} {operand(path)}; if it is a new "
-                f"document: tessr adopt {operand(path)} --plan")
+        if entry.state == FOLLOWED:
+            return (f"if it is {entry.entry_id}, moved: tessr relink {entry.entry_id} {operand(path)}; if it is a new "
+                    f"document: tessr adopt {operand(path)} --plan")
+        return (f"if it is {entry.entry_id}, moved: give {operand(entry.path)} another name, or delete it, then: tessr "
+                f"relink {entry.entry_id} {operand(path)}; if it is a new document: tessr adopt {operand(path)} --plan")
 
     def error(self, number: int) -> Diagnostic:
         """`E-ENTRY-UNBOUND` of the misplaced entry `number`, at the name its document left."""
