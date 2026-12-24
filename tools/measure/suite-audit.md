@@ -56,7 +56,7 @@ nothing. The others were judged by reading alone.
 | Kind | Found | Note |
 |---|---|---|
 | no assertion, or guarded | 2 | both assert in a nested function, or over a list that holds elements |
-| always true, swallowed, mock's own answer, empty parametrization | 0 | the reader finds each of them in a seeded tree |
+| always true, swallowed, mock's own answer (but for `Mock(return_value=…)`), empty parametrization | 0 | the reader finds each of them in a seeded tree |
 | every assertion over a collection that may be empty | 7 | another test, or the data, shows that the collection is full |
 | every assertion says that something is absent | 5 | one repaired above; four can fail |
 | `raises` of any error | 3 | two are followed by an assertion on the effect; the third, `test_trust.py:170`, was not sound and is repaired |
