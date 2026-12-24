@@ -1,10 +1,11 @@
-"""Proof of support.limit: a serial run that reaches its `--limit` ends red with the name and the seconds of the test that
-ran, whether that test waits in its call, in its setup, or swallows the failure, and starts no other test; a run under
-its limit is untouched. Each case runs pytest on a small file of its own."""
+"""Proof of support.limit: a run that reaches its `--limit` ends red with the name and the seconds of the test that
+ran, whether that test waits in its call, in its setup, or swallows the failure, and starts no other test; under
+pytest-xdist, the test of each worker is named; a run under its limit is untouched. Each case runs pytest on a small file of its own."""
 
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 import time
@@ -68,6 +69,17 @@ def test_a_run_under_its_limit_is_untouched(tmp_path):
     assert code == 0 and "1 passed" in out and "limit" not in out + err, out + err
 
 
-def test_a_parallel_run_refuses_the_limit(tmp_path):
+def test_in_a_parallel_run_the_test_of_each_worker_is_named_and_the_run_stops(tmp_path):
+    body = (f"@pytest.mark.parametrize('n', range(2))\ndef test_long(n):\n    {WAITS}\n\n\n"
+            "@pytest.mark.parametrize('n', range(400))\ndef test_short(n):\n    time.sleep(0.5)\n")
+    code, out, err, took = run(tmp_path, body, "--limit", "4", "-n", "2", "--dist", "worksteal")
+    assert code != 0 and took < 50, out + err
+    named = set(re.findall(r"^FAILED (test_it.py::\w+\[\d+\]) - Failed: \1 still ran when the run reached its limit of 4 s",
+                           out, re.M))
+    assert "test_it.py::test_long[0]" in named and len(named) == 2, out
+    assert all(f"=== {name} still ran" in err for name in named), err
+
+
+def test_a_parallel_run_under_its_limit_is_untouched(tmp_path):
     code, out, err, _ = run(tmp_path, "def test_short():\n    pass\n", "--limit", "60", "-n", "2")
-    assert code == pytest.ExitCode.USAGE_ERROR and "--limit is for a serial run" in out + err, out + err
+    assert code == 0 and "1 passed" in out and "limit" not in out + err, out + err

@@ -27,7 +27,7 @@ from tessr.citations import identity, scanpool
 pytest_plugins = ["support.reads", "support.shards", "support.preflight", "support.limit"]
 """The audit of what a test reads of this repository (`support.reads`): a test that reads it unmarked fails. The
 `--shard` option (`support.shards`), `--preflight`, the selection that runs first (`support.preflight`), and `--limit`,
-the time a serial run may take (`support.limit`)."""
+the time a run may take (`support.limit`)."""
 
 
 @pytest.hookimpl(tryfirst=True)

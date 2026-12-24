@@ -1,6 +1,7 @@
-"""`--limit SECONDS`: the time a serial run may take, less than its job's own limit, so that the run ends red in words
-where the job would be cancelled in silence (the slow parts of .github/workflows/tests.yml). When it is reached, the
-test that runs fails, by its name, with the seconds it took and those the tests before it took; no other test starts.
+"""`--limit SECONDS`: the time a run may take, less than its job's own limit, so that the run ends red in words where the
+job would be cancelled in silence (the parts of .github/workflows/tests.yml). When it is reached, the test that runs
+fails, by its name, with the seconds it took and those the tests before it took, and the run ends. Under pytest-xdist
+each worker keeps the limit for itself, so the test that each one runs is named, with the seconds of that worker.
 The words are written to the run's standard error at once, then given as the test's failure: a test that swallows the
 failure, or whose teardown hangs, has still been named. SIGALRM interrupts a blocking call of the main thread, a wait
 for a child process included; Windows has no such signal, and the option is refused there."""
@@ -35,7 +36,7 @@ class Limit:
             return f"the run reached its limit of {self.seconds:.0f} s between two tests"
         own, before = now - self.since, self.since - self.began
         after = ("this test alone fills the run: split it in cases, or make it search less" if own > before else
-                 "the run holds too many tests: divide the slow tests over one more part (SLOW_SHARDS)")
+                 "the run holds too many tests: divide them over one more part (SHARDS, or SLOW_SHARDS for the slow ones)")
         return (f"{self.nodeid} still ran when the run reached its limit of {self.seconds:.0f} s: it had taken "
                 f"{own:.0f} s, and the tests before it {before:.0f} s\n  next: {after}")
 
@@ -83,13 +84,13 @@ class Limit:
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(OPTION, metavar="SECONDS", type=float, default=None,
-                     help="fail the test that runs when a serial run has taken SECONDS, by its name, and stop there")
+                     help="fail the test that runs when the run has taken SECONDS, by its name, and stop there")
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:
     seconds = session.config.getoption(OPTION)
-    if seconds is None:
+    if seconds is None or session.config.getoption("dist", "no") != "no":  # pytest-xdist's controller runs no test
         return
-    if not hasattr(signal, "setitimer") or session.config.getoption("numprocesses", None):
-        raise pytest.UsageError(f"{OPTION} is for a serial run, on a system with SIGALRM")
+    if not hasattr(signal, "setitimer"):
+        raise pytest.UsageError(f"{OPTION} needs a system with SIGALRM")
     session.config.pluginmanager.register(Limit(session, seconds))
