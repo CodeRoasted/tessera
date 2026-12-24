@@ -86,7 +86,7 @@ PLANS = {
     "mint lexicon Counter": "would bind into lexicon",
     "adopt docs/notes/draft.md": "would adopt NOTE-5",
     "retire NOTE-2 --force": "would retire NOTE-2",
-    "retire TERM-1 --force": "would retire TERM-1",
+    f"retire TERM-{1} --force": f"would retire TERM-{1}",
     "sync": "would record move NOTE-3",
     "fix": "+See NOTE-2.held",
     "fix renumber NOTE-1.rule=NOTE-1": "+See NOTE-1 for",
