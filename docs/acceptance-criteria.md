@@ -15399,7 +15399,10 @@ and `tools/fetch.sh` holds `<blob>docs/${NAME}.json`:
   rewrites the link alone, and the commit of what it wrote passes `check --tree staged` with `NOTE-1` bound.
 - A URL of a file added in the same commit gives no finding under `tessr check --tree staged`.
 
-## AC-draft-4ba790-5 — An id with no document is no Citation as the text of a link that places it elsewhere, and check counts it
+## AC-draft-4ba790-5 — An id with no document in this tree is no Citation as the text of a link that carries its own number by its own Registry's template, and check counts it
+
+The rule below is decided, not built: the prototype holds a wider one, which excuses any link no template reads and no
+pending id.
 
 On a fixture with a remote, whose Registry `notes` (prefix `NOTE`) holds `NOTE-1`, holds `NOTE-2` retired with its file
 removed, and has granted `NOTE-3` on a branch that is not merged, and whose Registry `plans` (prefix `PLAN`) holds no Entry;
@@ -15410,25 +15413,33 @@ whose Default branch declares `registries.notes.urls = ["https://git.example/acm
 | `elsewhere.md`, one on each line | `refused.md`, one on each line |
 |---|---|
 | `[NOTE-40](<host>/docs/issues/40)` | `[NOTE-50](<host>/docs/issues/51)`, another number |
-| `[NOTE-41: a plan](https://other.example/notes/7)` | `[NOTE-52](<host>/plans/52)`, a template of another Registry |
-| `[NOTE-42]`, and `[NOTE-42]: <host>/docs/issues/42` | `[NOTE-53](<host>/docs/blob/main/README.md)`, a path of the tree |
-| `[NOTE-0043](<host>/docs/issues/43)` | `[NOTE-54](#notes)`, a heading of the file being `## Notes` |
-| `[NOTE-44.scope](<host>/docs/issues/44)` | `NOTE-55, see <host>/docs/issues/55` |
-| `[![NOTE-45](https://img.example/b.svg)](<host>/docs/issues/45)` | `![NOTE-56](https://img.example/b.svg)` |
-| | `[NOTE-2](<host>/docs/issues/2)` and `[NOTE-3](<host>/docs/issues/3)` |
+| `[NOTE-3: a plan](<host>/docs/issues/3)` | `[NOTE-41: a plan](https://other.example/notes/41)`, a URL no template reads |
+| `[NOTE-42]`, and `[NOTE-42]: <host>/docs/issues/42` | `[NOTE-52](<host>/plans/52)`, a template of another Registry |
+| `[NOTE-0043](<host>/docs/issues/43)` | `[NOTE-53](<host>/docs/blob/main/README.md)`, a path of the tree |
+| `[NOTE-44.scope](<host>/docs/issues/44)` | `[NOTE-54](#notes)`, a heading of the file being `## Notes` |
+| `[![NOTE-45](https://img.example/b.svg)](<host>/docs/issues/45)` | `NOTE-55, see <host>/docs/issues/55` |
+| | `![NOTE-56](https://img.example/b.svg)` |
+| | `[NOTE-3](https://other.example/notes/3)` |
 
-- `tessr check` exits 1. Every finding is in `refused.md`: `E-CITE-UNKNOWN` for `NOTE-50` and `NOTE-52` to `NOTE-56`, and for
-  `NOTE-2` and `NOTE-3` the codes and the messages they have where no `urls` is declared.
+- `tessr check` exits 1. Every finding is in `refused.md`: `E-CITE-UNKNOWN` for `NOTE-41`, `NOTE-50` and `NOTE-52` to
+  `NOTE-56`, and `E-CITE-PENDING` for `NOTE-3`.
 - Its text holds the line `named elsewhere: 7 ids in 1 file, each the text of a link that leads elsewhere (tessr check
   --json lists them)`. `--json` lists the seven under `named_elsewhere` in location order, `NOTE-42` twice, each `{"path",
   "line", "column", "written", "destination"}`, `destination` the URL as it reads. With the first line alone, the count
   reads `named elsewhere: 1 id in 1 file, the text of a link that leads elsewhere (tessr check --json lists them)`.
-- With `refused.md` removed, `tessr check` exits 0 and starts no fetch. The graph answer holds no item for the seven, and the
-  language server gives none of them a token or a diagnostic.
-- `[NOTE-1](https://other.example/notes/1)` is a Citation of `NOTE-1`.
+- A line `[the plan][NOTE-42]` added to `elsewhere.md` makes 8 ids, and the first line written in a cell of a table is
+  counted as it is outside one.
+- **The same tree, whatever was fetched.** With `refused.md` removed, `tessr check` exits 0 and starts no fetch, and lists the
+  same seven, in a clone whose view of the Ledger is older than the grant of `NOTE-3` and in one that has fetched it. The
+  graph answer holds no item for the seven, and the language server gives none of them a token or a diagnostic.
+- **A mint on a branch changes nothing here.** After `NOTE-40` is minted on a branch that is not merged and the ledgers
+  fetched, `tessr check` of the Default branch still exits 0 and lists the seven. In the tree that holds the document of
+  `NOTE-40`, the first line is a Citation of it and 6 ids are counted.
+- `[NOTE-1](https://other.example/notes/1)` is a Citation of `NOTE-1`, and `[NOTE-2](<host>/docs/issues/2)` has the verdict it has
+  where no `urls` is declared.
 - With `elsewhere.md` matched by `citations.history`, there is no such line, and the ids are listed as history lists them.
-- With `registries.notes.urls` removed from the Default branch, the seven are refused and there is no such line.
-- Once `NOTE-40` is adopted, the first line is a Citation of it, and 6 ids are counted.
+- With `registries.notes.urls` removed from the Default branch, the seven are refused, `NOTE-3` as `E-CITE-PENDING`, and there
+  is no such line.
 
 ## AC-draft-4ba790-6 — A URL never leaves a view, and an export lists its edge only between two shown nodes
 

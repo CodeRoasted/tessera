@@ -33,7 +33,8 @@ Tessera knows no host: it reads a URL by a template the configuration declares, 
   `E-CONFIG-SCHEMA`, its `next:` showing a right value. `registries.<key>.urls` on a File registry is refused `E-CONFIG-SEMANTIC`.
 - **How a URL matches.** `http` and `https` are one scheme, the host is compared in any letter case, and the rest exactly.
   - `{path}` is the rest of the URL up to its first `?` or `#`.
-  - `{n}` is a whole run of ASCII digits, leading zeros allowed, read as an integer.
+  - `{n}` is a whole run of ASCII digits, leading zeros allowed, read as an integer. A run too long to be read as one matches
+    nothing.
   - `{title}` is one or more characters other than `/`, `?` and `#`. It is compared with nothing.
   - After the end of a template that holds `{n}`, the URL ends or goes on with `/`, `?` or `#`: `…/pull/810/files`
     carries 810.
@@ -86,19 +87,21 @@ Tessera knows no host: it reads a URL by a template the configuration declares, 
 ### 2.5. An id that a link places elsewhere
 
 An id is **named elsewhere** when all of this holds:
-1. its verdict would be `E-CITE-UNKNOWN`, and no other;
-2. its Registry declares `urls`;
-3. it stands in the text of a link: an inline link, a reference, or the label of a reference definition. The alternative
-   text of an image alone is none; that of an image inside a link is the link's text;
-4. the destination is an `http` or `https` URL that either matches a template of the id's Registry and carries the id's
-   own number, or matches no template of the configuration.
+1. its verdict would be `E-CITE-UNKNOWN` or `E-CITE-PENDING`, and no other;
+2. it stands in the text of a link: the text of an inline link or of a reference, or the label of a reference
+   definition, where the definition writes it and where a reference uses it. The alternative text of an image alone is
+   none; that of an image inside a link is the link's text;
+3. the link's destination is a URL that a template of the id's own Registry reads (section 2.1), and the number it carries
+   is the id's.
 
 - **It is no Citation and no finding, for every reader**, as a token of a scope that is not judged is: no edge, no token
-  in the editor, no item of the graph answer. It starts no fetch by itself. Its bytes stay as written.
+  in the editor, no item of the graph answer. Its bytes stay as written.
+- **It starts no fetch by itself**, and needs none: a number not yet granted and one granted on a branch not yet landed
+  are excused alike.
 - **`tessr check` counts it**, in one line before the stamp, after the `untracked links:` line, its nouns agreeing with their
-  counts, and lists it in `--json`
-  under `named_elsewhere`.
+  counts, and lists it in `--json` under `named_elsewhere`.
 - **In a history file nothing changes**: no id of it is judged.
+- **Once this tree holds the document of that number, the id is a Citation of it**, as its link's URL is an edge to it.
 - **An id with a document stays a Citation of it**, wherever its link leads.
 
 ### 2.6. Which configuration is read
@@ -111,7 +114,7 @@ An id is **named elsewhere** when all of this holds:
   stamp says nothing of them. The `urls` of a
   Registry that the Default branch does not declare are the tree's in both readings.
   - *A template added to `links.urls`* shows its dead links on the branch that adds it.
-  - *A template added to `registries.<key>.urls`* places no id elsewhere until it has landed.
+  - *A template added to `registries.<key>.urls`* excuses no id until it has landed.
   - *A template removed* ends its excuses on the branch, and its findings once the removal has landed.
 - **A change of either key lands apart** from a bump, a relocation, a form change and a declaration, refused beside them as
   a change of `links.untracked` is. The `urls` of a Registry that a commit declares are part of its declaration.
@@ -140,27 +143,32 @@ An id is **named elsewhere** when all of this holds:
 - **A bare URL is not judged, so that a move stays provable.** A moved file is the same Entry when its bytes are equal once
   its links' destinations are masked (ADR-5.2). A bare URL is not masked: rewritten, by a tool or by the hand a refusal
   sends, in the commit that moves its document, it would leave the Entry unbound.
-- **An id whose link leads elsewhere says where it lives.** 44 of 61 such false findings go. Each of the 44 was read, and
-  none hides a defect.
+- **An id whose link carries its own number says where it lives**, by a template that its own Registry declares. 25 of 61
+  false findings go, 23 of them in one repository whose folders one Registry cannot hold yet. Each was read, and none
+  hides a defect. A later document of that number is the one the link names, by the owner's own declaration.
 - **Both configurations are read** because the keys add findings and take some away: each reading alone gives a branch a green
-  that its merge turns red.
+  that its merge turns red. Read together they leave one: a debt entry that a landing pays (section 4).
 
 ## 4. Consequences
 
 - **1 501 edges that nothing shows today**, of the 2 345 that name a document: the other 844 stand on a line that
   already holds the id.
 - **What breaks if this is wrong.** A template for a tracker that numbers something else makes an edge to the wrong
-  document, and no finding says so: a maintainer who declares `pull/{n}` where the number is the issue's gets it. The
+  document, and no finding says so: the lines of a configuration are the owner's word that the number is the document's. The
   number is granted by nobody here, so no Ledger changes.
-- **An id excused today can bind tomorrow.** `[KEP-666]` names a document of another repository, and no finding says that
-  it is not one of this one. Today `check` keeps such an id out of the tree; with this record a later grant or adoption of 666
-  makes it a Citation of the new document, in silence. The remedy is a scope declared as not judged (ADR-33.2.3).
-- **A wrong id passes when its link leads to an undeclared URL**, one of this repository at a commit or under a form nobody
-  declared included. The count `check` prints is what shows it.
+- **What an excused id can still hide.** The declaration says that a number in such a URL is the Registry's. Where `tessr
+  mint` grants a number that the tracker, or a page's URL, already gave to something else, the id and the URL both name
+  the minted document, in silence. Before this record the id was refused. The URL of section 2.3 does it with no id
+  beside it. In a Registry whose numbers a tracker gives, the fault is the mint.
+- **The same wrong number in a text and in its link passes**, and so does a document written and not added to git. The
+  count `check` prints is what shows them.
+- **An id of another project stays refused**, whatever its link: a scope declared as not judged is its remedy
+  (ADR-33.2.3).
 - **Four ids of other projects keep a wrong Entry**, two in `jabref` and two in `k8s-keps`: with a document, an id is read as
   this repository's, whatever its link.
-- **A debt entry can be paid by a landing.** A file listed for ids that are then named elsewhere is `E-DEBT-STALE`, which
-  `tessr fix` removes, as after a pattern added to `links.untracked`.
+- **A debt entry can be paid by a landing.** A file listed for ids that are then named elsewhere, or for a dead link whose
+  template is removed, is `E-DEBT-STALE` on the Default branch, green on the branch before. One red commit there cannot be
+  avoided, and `tessr fix` repairs it, as after a pattern added to `links.untracked`.
 - **A stale URL outside a link is found by nobody**, and a dead fragment of a URL either, as today.
 - **A link names the tip of a branch and is judged against the Judged tree.** On a release branch the two can differ.
 
@@ -177,8 +185,12 @@ An id is **named elsewhere** when all of this holds:
 - **Judging a bare URL, or masking it in the proof of a move.** The first is section 3's; the second changes what every
   recorded identity is computed from (ADR-6.2).
 - **A URL that leaves a view as a link does.** Every link to a source file would block an export that passes today.
-- **An id cites nothing when its link leaves the repository**, with a document or not: it would free the 4 wrong ids and
-  lose 72 true citations, most of them links to a review or to a pull request.
+- **An id is excused when its link leads to any URL no template reads.** It would take 19 more false findings away. But
+  such an id is another project's as often as not, and the next `tessr mint` of its number makes the text cite that
+  document, with no word: run, on a prototype. A mint on a branch then turned the Default branch red, and a clone that had not
+  fetched passed what a fetched one refused.
+- **An id with a document cites nothing when its link leaves the repository**: it would free the 4 wrong ids and lose 72
+  true citations, most of them links to a review or to a pull request.
 - **Reading a URL at a commit as an edge**: 24 name a document, at a text that may differ from today's.
 
 ## 6. Acceptance criteria
@@ -186,7 +198,7 @@ An id is **named elsewhere** when all of this holds:
 - AC-draft-4ba790-2 — A URL that a declared template matches is a link edge to the Entry it names, in every reader
 - AC-draft-4ba790-3 — The two keys that declare URLs have one grammar, and each wrong value is refused with a next line that works
 - AC-draft-4ba790-4 — A link to a URL into the tree is judged by its path alone and rewritten with its file, and every other URL is left alone
-- AC-draft-4ba790-5 — An id with no document is no Citation as the text of a link that places it elsewhere, and check counts it
+- AC-draft-4ba790-5 — An id with no document in this tree is no Citation as the text of a link that carries its own number by its own Registry's template, and check counts it
 - AC-draft-4ba790-6 — A URL never leaves a view, and an export lists its edge only between two shown nodes
 - AC-draft-4ba790-7 — A repository that declares no URL gets the same bytes from every command
 - AC-draft-4ba790-8 — The gate reads the two URL keys as the judged tree and as the default branch write them, and a finding of either stands

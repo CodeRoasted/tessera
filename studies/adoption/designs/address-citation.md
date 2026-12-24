@@ -1,13 +1,19 @@
 # `address-citation`: a document cited by its URL
 
-The contract is ADR-draft-4ba790-1, with AC-draft-4ba790-2 to AC-draft-4ba790-8. Nothing here is built. The review and its
-answers stand beside this file.
+The contract is ADR-draft-4ba790-1, with AC-draft-4ba790-2 to AC-draft-4ba790-8. The review and its answers, the tests, the prototype
+and the judge's verdict, "accepted with reserves", stand beside this file. No prototype is meant to be merged.
 
-**The promise.** No rule below grants a number, so none goes to two documents. One rule touches what a number names. Today
-`check` keeps an id with no document out of the tree. Under the rule of section 4, `[KEP-666]`, which names a document of
-`kubernetes-sigs/lws` and links to it, stays in the text. If this repository later gives 666 to a document of its own, the text
-cites that one, in silence. Without the rule the case cannot arise, and 44 true ids stay refused. The remedy, a scope
-declared as not judged, is ruled and not built.
+**The promise, and what remains.** No rule below grants a number, so none goes to two documents. One rule touches what a number
+names: an id with no document here is excused when its link carries the same number by a template of its own Registry.
+- **What remains.** Where `tessr mint` grants a number that the tracker already gave to something else, a text such as
+  `[KEP-3693](…/issues/3693)` cites the minted document, in silence. Without the rule the id is refused until then. The bare URL does the same with
+  no id beside it, since the declaration says that this number is the Registry's.
+- **What is gone.** The first contract also excused an id whose link leads to a URL nobody declared. The judge ran it: the next
+  mint took such an id in silence, a mint on a branch turned the Default branch red, and a clone that had not fetched passed
+  what a fetched one refused. That half is cut, and a pending id is now excused as an unknown one is. By reasoning, not by a run,
+  the last two faults cannot arise.
+- **What it costs.** 25 of 61 false findings go, not 44, and 23 of the 25 wait for the piece `several-folders`.
+- **The prototype on this branch still follows the old rule**, section 10.
 
 ## 1. The need and its count
 
@@ -63,7 +69,7 @@ fork's remote names the fork. And a repository that declared nothing gets new fi
 | Edges read, of 2,345 | 2,345 | 2,345 | 1,034; 1,438 if it knows the old branch names |
 | True findings, dead links | 71 | 71 | 67 at most: rust-rfcs' 4 use the old branch name |
 | Findings that nobody can repair | 0 | 971 | 0 |
-| False findings removed, of 61 | 44 | 44 | 44, in a repository that declared nothing |
+| False findings removed, of 61 | 25 | 25 | none: it knows no Registry's number in a URL |
 | Cost to the maintainer | 2 to 8 templates | the same, and a list of numbers | none |
 | Who does not use it | pays nothing | pays nothing | gets new findings |
 | A rename | the path is rewritten, the number is left | URLs edited by number | as A |
@@ -96,11 +102,12 @@ fork's remote names the fork. And a repository that declared nothing gets new fi
 
 | Its link | Ids | Then |
 |---|---|---|
-| carries its own number by a declared template (25), or matches no template (19) | 44: k8s-keps 42, rust-rfcs 2 | no Citation, counted in one line; none of the 44 hides a defect |
+| carries its own number by a template of its Registry | 25: k8s-keps 23, rust-rfcs 2 | no Citation, counted in one line; none of the 25 hides a defect |
+| matches no template | 19, all of k8s-keps | `E-CITE-UNKNOWN`, as today: 10 name another project's document, and take a scope; 9 link a pull request with another number |
 | carries another number, leads into the tree or inside the page | 2 | `E-CITE-UNKNOWN`, as today |
 | none: prose, titles, templates | 29 | as today; 6 at least are real defects |
 
-Read with a space, once RUL-210 is built, 146 more ids have no document, and the rule takes 102 of them out: 96 of rust-rfcs' 123.
+Read with a space, once RUL-210 is built, 146 more ids have no document, and the rule takes 97 of them out: 93 of rust-rfcs' 123, and 4 of ember-rfcs' 5.
 All the ids that link to a declared number carry that number, so asking for it costs nothing.
 
 An id **with** a document and a link that leads outside stays a Citation: 76 such ids, 72 right (35 in swift-evolution,
@@ -128,33 +135,34 @@ what these lines read of all that the script found, printed by `address_rules.py
   still use it. It is one more line. The forwarding is known of GitHub, not run here.
 - **A folder's URL** names its document in 249 of the 328 file URLs of k8s-keps written in Markdown, `…/tree/master/keps/sig-node/2371-cri-pod-container-stats`. A relative link
   to a folder is no edge today and stays none: the change would reach repositories that declare nothing.
-- **`pull/{n}` is left out for k8s-keps**: a KEP takes its issue's number, and `[KEP-3937](…/pull/3938)` is right. Declared, it would
-  be wrong edges with no finding. This is the one thing a maintainer can get wrong here.
-- **Share of the places read**, at most, with the trials' totals: ember-rfcs 25 of 607 becomes 280, go-proposals 7 of 53 becomes 47,
-  rust-rfcs 35 of 1,344 becomes 569. All three pass the 40 % of "usable"; rust-rfcs by two points.
+- **`pull/{n}` is left out for k8s-keps**: a KEP takes its issue's number, and `[KEP-3937](…/pull/3938)` is right. The judge
+  counted 258 such URLs: 4 carry a KEP's number, and name it rightly. Declared, it would add nothing there. In another project a
+  wrong tracker makes wrong edges, with no finding.
+- **Share of the places read**, measured on the prototype and judged: rust-rfcs 35 of 1,344 becomes 563 (41.9 %), ember-rfcs 25 of 607
+  becomes 271 (44.6 %), go-proposals 7 of the 53 places that name a design becomes 31 (58.5 %; I had foreseen 47). All three pass the 40 %
+  of "usable", and by the rule of `needs.md` none becomes good: the mint still gives a wrong number.
 
 ## 6. The choice, and what is wrong if it is wrong
 
 **A.** It reads what B reads and refuses nothing that is right. It serves the hosts C cannot see, and costs nothing to who
 does not declare it. RUL-200 already decided every question about a link: the kind, the two ends, history, debt, the rewrite.
 
-If A is wrong, then in one of these ways: a maintainer declares a tracker whose numbers are not the documents'; an id
-excused today binds to another document later; a wrong id passes since its link leads to an undeclared URL. None gives a
+If A is wrong, then in one of these ways: a maintainer declares a tracker whose numbers are not the documents'; a
+mint gives a number that the tracker gave to something else, and a text cites the minted document; the same wrong number stands in a text and in its link. None gives a
 number twice. The first two are silent, and the record says so.
 
 **Smaller, if the owner wants less**: the two keys and the edges alone (sections 2.1 to 2.3 and 2.7 of the record). That
-gives all the reading and none of the 71 and the 44.
+gives all the reading and none of the 71 and the 25.
 
 ## 7. Rulings to change
 
 | Where | Old | New |
 |---|---|---|
 | RUL-200, point 1 | "a link's destination is still read as a path" | "a link's destination is still read as a path, or, where the configuration declares its template, as a URL that names a path or an Entry" |
-| RUL-202, point 11 | "An id of another numbering written in prose takes a scope declared as not judged" | the same, then "or, in a Registry that declares `urls`, stands as the text of a link that leads elsewhere" |
-| RUL-210, point 5 | "A false Citation is taken out by the directive of RUL-202." | the same, then "An id with no document is no Citation as the text of a link that leads elsewhere, in a Registry that declares `urls`." |
+| RUL-210, point 5 | "A false Citation is taken out by the directive of RUL-202." | the same, then "An id with no document is no Citation as the text of a link that carries its number by a template of its Registry." |
 
-RUL-200's points 4 and 6 and RUL-206 stay as they are: a link keeps the two findings of its arm, the wrong pair keeps its
-limit, and `E-CITE-UNKNOWN` still names no exemption in its `next:`. If the owner refuses the last two rows, section 2.5 of
+RUL-200's points 4 and 6, RUL-202 and RUL-206 stay as they are: a link keeps the two findings of its arm, the wrong pair keeps its
+limit, and `E-CITE-UNKNOWN` still names no exemption in its `next:`. If the owner refuses the last row, section 2.5 of
 the record and AC-draft-4ba790-5 go, and the rest stands.
 
 Sentences elsewhere that would change once it is built:
@@ -188,3 +196,25 @@ needs both; and the scan of a file is cached by its content, so its key must hol
 - `init` proposing the lines from the URLs it counts. It would be cheap and is the next thing to ask of `first-minute`.
 - `tessr brief <URL>`: useful to an agent that is handed a link, and no trial needed it.
 - slips' two reserved numbers and k8s-keps' 15 proposals named in prose: a link, or a directive.
+
+## 10. Left for the tester and the builder who land it
+
+**The prototype follows the old rule of the id.** Until it is changed, on this branch:
+- `[NOTE-2](https://other.example/2)` is excused, and must be refused;
+- a pending id is refused, `E-CITE-PENDING`, and must be excused when its link carries its number;
+- `[words][NOTE-42]` is refused at its use, and must be excused as its definition is.
+
+The tests of AC-draft-4ba790-5 state the old rule too: `NOTE-41` moves to the refused, `NOTE-3` to the excused, and a retired id has no
+finding (`test_the_seven_ids_…` awaited one). The recorded outputs of AC-draft-4ba790-7 stay.
+
+**Four planted faults that no test catches:**
+1. the new path written raw, with no `%XX`: only the tests of `tessr fix` hold it, red until AC-518. A registry move into a folder
+   such as `docs/é +n` would hold it today;
+2. a folder's URL rewritten to a file that is no `README.md`: section 2.4 of the record leaves it and refuses it;
+3. an id in a link in a table cell no longer excused: AC-draft-4ba790-5 now says it;
+4. a directive that counts a bare URL which one configuration alone reads: it takes the URL out only where both read it.
+
+**A number of more than 4,300 digits** in a URL stops every `check`, `E-ENGINE-INTERNAL`. Such a URL must match no template, and one line of
+AC-draft-4ba790-2 must say so. An id that long does the same on main, by another line: a defect of its own.
+
+**Not run by anyone**: k8s-keps' dead links and first check, ms-terminal, the replay of swift-evolution.

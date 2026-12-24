@@ -63,3 +63,16 @@ outside this branch.
 
 Points 7 and 8 of that list stay without a test: `tessr find --follow` is not built, and a folder's URL left when the new
 file is no `README.md` could take one line in C4.
+
+## 6. The judge's reserves (`address-citation-judge.md`)
+
+| Reserve | Settled | Where |
+|---|---|---|
+| Section 2.5 excuses too much | His smaller rule, pending ids included. It is kept and not cut: two of the three faults go, and what is left of the first is a mint against the declared tracker, which a bare URL meets too | Record 2.5, 4 and 5; C5; the design's first lines |
+| A label excused at its definition and refused at its use | Both are excused | Record 2.5; C5 |
+| The debt entry paid by a landing | Said in full, and section 3 no longer promises more | Record 3 and 4 |
+| `pull/{n}` on k8s-keps does no harm | The example is out of the record; his count is in the design | Design 5 |
+| go-proposals, 31 of 53 and not 47 | Corrected | Design 5 |
+| Four surviving faults, and the long number | Work for who lands it | Design 10 |
+
+Answers 1, 2, 13, 14 and 16 above speak of the wider rule where they differ: this section replaces them.
