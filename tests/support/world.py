@@ -1323,9 +1323,11 @@ class World:
         self.git(repo, "remote", "set-head", name, "--auto")
 
     def clone(self, remote: Path, name: str) -> Path:
-        """A clone of `remote`, one of this world's clones (`stop_all`) from its creation, as `repo`'s is."""
+        """A clone of `remote`, one of this world's clones (`stop_all`) from its creation, as `repo`'s is. It holds what git
+        sends, as a clone of a real remote does: a clone of a local path copies the objects no ref names too, and with
+        them each Ledger head that a test had the remote lose, whose numbers a mint then passes over (ADR-2.2)."""
         path = self.root / name
-        self.git(self.root, "clone", "-q", str(remote), str(path))
+        self.git(self.root, "clone", "-q", "--no-local", str(remote), str(path))
         self.clones.append(path)
         return path
 
