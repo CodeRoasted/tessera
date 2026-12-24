@@ -83,10 +83,16 @@ def crossed(world: World, name: str, shape: tuple, declaring: str, smaller: str)
         assert done.returncode == 0, done.stderr
         return done.stdout.decode().strip()
 
+    def fits(of: str, oid: str) -> bool:
+        """Of the two bases, the first written has an id in the middle, so one id in four fits the second."""
+        other = {"A": "B", "B": "A"}.get(of)
+        if other is None:
+            return True
+        return (oid < ids[other]) is (smaller == of) if other in ids else oid[0] in "456789ab"
+
     for of, parents, at in shape:
-        held, other = tree(of), {"A": "B", "B": "A"}.get(of)
-        ids[of] = next(oid for turn in range(1000) if (oid := commit(of, held, parents, at, turn))
-                       and (other not in ids or (oid < ids[other]) is (smaller == of)))
+        held = tree(of)
+        ids[of] = next(oid for turn in range(1000) if fits(of, oid := commit(of, held, parents, at, turn)))
     world.git(repo, "update-ref", "refs/heads/main", ids["Q"])
     world.git(repo, "update-ref", "refs/heads/work", ids["P"])
     world.git(repo, "symbolic-ref", "HEAD", "refs/heads/work")
