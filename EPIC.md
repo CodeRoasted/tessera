@@ -13,7 +13,7 @@ Status: running
 |---|---|---|---|
 | 1. Schema upgrade | **a pull request of the owner's side since 2026-12-24 00:30**; nothing more is pushed on its branch | `epic/check--ready-schema-upgrade` | 7c4bf796 |
 | 2. Renamed files | **ready**: accepted, whole suite green (run 51461569414) | `epic/check--ready-renamed-files` | 0edddc3f |
-| 3a. A conflict across a fence; git settings that change a verdict (findings 4, 38) | refused at b8e8ab3c (`epic/check--judges`, `judges/falsified-a/`); its tests complete (35 cases, 16 red, 24 of 27 planted faults caught); a fresh builder at work; then the whole suite and a judge | `epic/check--conflicts` | 748069e5 |
+| 3a. A conflict across a fence; git settings that change a verdict (findings 4, 38) | repaired by a fresh builder; whole suite running (51473401408; the same code had two failures of the tests, repaired by the lead: a missing time bound, the order of two criteria); with a second judge | `epic/check--ready-conflicts` | e16774d2 |
 | 3. What else falsifies a citation (1, 3, 6, the waiting line, a prefix changed twice) | contract final after two reviews; two testers (`--falsified-tests`, `--scope-tests`) | `epic/check--falsified` | 062a2115 |
 | 3b. Exchanged names | written upstream; second review at e5998882: 8 of 16 points closed, **four block** (`REVIEW-names-change-hands.md`). For its author; judged apart, after piece 2 | `contract/dated-places-2` | e5998882 |
 | 4. The hook's one verdict | whole suite green at da09e6af (run 51462227369), and **refused all the same by its judge: seven cases** where the hook and the full check part, from two roots: an old finding is recognised by its words and its place, which move with edits elsewhere; and what is judged again is drawn from names, not from what a verdict read. Two inventories are being made, then one general rule, tests, one repair, one more judge. **If that judge refuses too, the piece is handed off.** Not for dev7 | `epic/check--ready-hook` | da09e6af |
@@ -137,7 +137,7 @@ Taken from `epic/numbers`, not begun and handed off (`HANDOFF.md`): finding 27 (
 
 ## Changes outside the files owned
 
-- `src/tessr/foundation/gitio.py`, on `epic/check--falsified-build-a` (piece 3a): `log.showSignature=false` for every git process, given in the environment, after the pairs the user has set. With signed commits and that setting on, `check` ended in `E-ENGINE-INTERNAL`. The arguments do not change (AC-225).
+- `src/tessr/foundation/gitio.py` and one line of `foundation/errors.py`, on `epic/check--ready-conflicts` (piece 3a): four git settings are fixed and four pathspec modes dropped in the environment of every git process that Tessera starts. The arguments do not change (AC-225).
 
 ## Ready
 
