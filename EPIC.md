@@ -258,6 +258,11 @@ Trial merge at `6af0e69e` with `44e941ef`; seven files conflict. In `recovery/re
 
 ## Follow-ups
 
+- **The way out of `E-ALLOC-LANDED` goes round in a circle on a drafting branch** (run through the CLI on `ebd0d9ab`, 03:02 UTC; asked by the owner's side). The case: `NOTE-5-x.md` landed on main by hand, renamed `NOTE-5-y.md` on a branch that drafts, edited, its adoption drafted.
+  - Printed: `if it is a record written by hand, claim it: tessr adopt docs/notes --plan`. Followed: the adoption is only drafted, and was already; `tessr draft stop` prints the same refusal again.
+  - Adopting on main and coming back is not enough: the validation is then refused `E-DRAFT-FINDINGS`, the file having been moved and edited.
+  - **The line that works** (run, exit 0): `git switch main && tessr adopt docs/notes/NOTE-5-x.md && git switch work && tessr relink NOTE-5 docs/notes/NOTE-5-y.md && tessr draft stop --plan`; then `tessr draft stop`: NOTE-5 is bound to the renamed file, `check` 0 findings. It needs main up to date, a clean tree and no commit hook; one `draft` line stays in `.tessera/moves`.
+  - To do: in a tree that drafts, print that line in place of `tessr adopt <path> --plan`. Nobody has built it.
 - Full disk with the ledger contract: numbers that a purge had recorded, told "not yours" to a mint while the mark could not be written, are not released afterwards: they stay `active` and `status` lists them as pending. They are given to nobody else. After a validation they are released at the next run.
 - **`info/grafts` can still make a mint give a number again**, with the Ledger rewound (old; red test `cb53c957`, `epic/numbers--join-judge`; ADR-2.4 states it). The judge's line, `GIT_GRAFT_FILE` set to `os.devnull` in `foundation/gitio.py`, closes it but makes `git rev-parse --git-path info/grafts` answer `/dev/null`, so that three readers lose the file and the refusals with it, and git prints a hint that our refusals would quote. A way seen, not built: the path `/dev/null/none`, and the variable left out of the calls that ask `--git-path`.
 - An adoption refused for a full disk after its first push does not name the good numbers of the same commit (AC-draft-fd2ea1-5 promises each).
@@ -316,7 +321,7 @@ Trial merge at `6af0e69e` with `44e941ef`; seven files conflict. In `recovery/re
 
 0. Answered 2026-12-24, 01:57 UTC (`owner/answers`): pieces 5, 6 and 4 land together, as the second join, from `epic/numbers--join-sync`, after the first batch `claudia/dev7-train`. That join also holds the repairs of the replace refs, which `--ready-5` lacks.
 
-0b. Answered 2026-12-24, 02:58 UTC (`owner/answers`): the refusal stays, the test's last lines change, and the `next:` must lead out when followed (being tried). **The ledger contract and a test of the first batch contradicted each other** (`epic/numbers--train`, one test left red: `tests/citations/test_check_old_held.py::test_a_drafted_adoption_whose_name_states_a_number_is_old_by_the_document_that_stated_it`).
+0b. Answered 2026-12-24, 02:58 UTC (`owner/answers`): the refusal stays, the test's last lines change, and the `next:` must lead out when followed. **Run: it does not** (Follow-ups, first item; red test on `epic/numbers--landed-way-out`). **The ledger contract and a test of the first batch contradicted each other** (`epic/numbers--train`, one test left red: `tests/citations/test_check_old_held.py::test_a_drafted_adoption_whose_name_states_a_number_is_old_by_the_document_that_stated_it`).
    - The case: `NOTE-5-x.md` landed on main by hand, never adopted. A branch renames it to `NOTE-5-y.md`, edits it and drafts its adoption.
    - Ours, ADR-2.2: a number that landed is given to nobody but the file that states it on main; "so is its adoption in another file" refused. The validation is `E-ALLOC-LANDED`.
    - The batch's test, in its last lines, expects the validation to give 5. Its worker found no sentence of the batch that promises it: ADR-21.2 speaks of what is old, not of the number.
