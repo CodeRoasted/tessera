@@ -969,10 +969,22 @@ hosted agent session clones afresh every time, and a door its plugin starts by `
   no lazy fetch: its `"fetched"` stays `null` and its texts are those of a read that fetched nothing (ADR-26.2.8), and
   ADR-8.2's precondition reads the view alone.
 - **Where it still refuses.** A fetch that fails, passes its deadline or falls in the pause (offline, no access) leaves
-  the view empty: the read answers as it does today, `E-CHECK-LEDGER` at `refs/tessera/alloc/<key>`, `next: tessr
-  system fetch && tessr brief <id>` (`resolve`, `check` alike), and the next read of the door asks again once the
-  60 s pause has passed. A remote that holds no Ledger yet, before its first convergence, is fetched once per engine
-  and refused as today.
+  the view empty, and the next read of the door asks again once the 60 s pause has passed. A remote that holds no
+  Ledger yet, before its first convergence, is fetched once per engine and refused as below.
+  - **No read answers from an empty view.** A read whose answer needs a Registry's Ledger is refused `E-CHECK-LEDGER`
+    at `refs/tessera/alloc/<key>`, wherever `brief` of an Address of that Registry is. An empty list, or `never
+    allocated (counter 0)`, would state a fact of the remote that this clone cannot know, and an agent would tell its
+    user that the document does not exist.
+  - **`brief`, `resolve`, `cites` and `citers`** need the Ledger of the Registry their argument names. Their `next:` is
+    `tessr system fetch && tessr brief <the argument as sent>`, or `tessr resolve` in place of `tessr brief` for
+    `resolve`.
+  - **`list` and `find`**, a `find` with `plan` included, need the Ledger of the Registry they name. A `find` that
+    names none needs every Registry's: `<key>` is the first one whose Ledger is missing, in key order, the Global
+    registry last. Their `next:` is `tessr system fetch`.
+  - **Three reads answer.** `check` gives the same code as a finding, `hint` says `unfetched` (section 2.4), and `kinds`
+    lists what the configuration declares, with each `counter` `null`.
+  - **On the command line**, `tessr find` is refused the same, since it never fetches (ADR-36.2). `tessr status <key>`
+    prints `counter unknown (ledgers not fetched)` and its `next:` names the fetch.
 - **A door already running** follows a fetch made by anything else, a command line or another door, at its next
   request, with no restart: the engine reads the view at every request.
 
