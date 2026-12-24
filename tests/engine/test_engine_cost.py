@@ -37,7 +37,7 @@ from support.brief import brief_repo
 from support.cost import KEEPS_NOTHING, cost, one_line
 from support.kb import Exporter, public
 from support.mcp import CLIENT, declare_mcp
-from support.serving import credential, run_engine, serve_in_thread, stop_engine, stop_served
+from support.serving import asked_of, credential, run_engine, serve_in_thread, stop_engine, stop_served
 from support.world import WAIT_SECONDS, joined
 from tessr import API_VERSION, product_version
 from tessr.engine.engine import Engine, Progress
@@ -150,7 +150,7 @@ class Connection:
         """`method` `path` asked with `body`, whose bytes are sent `hold` seconds after the request's head, or, in
         `two_steps`, after the go-ahead that the client of every door waits for (ADR-3.4); given `until`, once it is
         set. `replaced` names the headers sent with another value than a client's."""
-        sent = json.dumps(body).encode("utf-8")
+        sent = json.dumps(asked_of(self.engine, method, path, body)).encode("utf-8")
         headers = {**credential(self.engine.key, self.engine.clone, method, path), "X-Tessera-API": str(API_VERSION),
                    BUILD_HEADER: build_digest(), "Content-Type": "application/json", "Content-Length": str(len(sent)),
                    **({DOOR_HEADER: door} if door else {}), **({CLIENT_HEADER: CLIENT} if door == MCP_DOOR else {}),

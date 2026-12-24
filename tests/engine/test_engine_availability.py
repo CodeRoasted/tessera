@@ -11,6 +11,7 @@ engine served on a thread of the test (`support.serving`) whose N is made 2, so 
 from __future__ import annotations
 
 import errno
+import json
 import re
 import selectors
 import socket
@@ -23,7 +24,7 @@ from pathlib import Path
 import pytest
 
 from support.limited import (limited_engine, log_lines, proc_resident_kib, proc_sockets, proc_threads)
-from support.serving import STUB_CLONE, SelfShutdownUnreported, credential, local_clone, serve_in_thread
+from support.serving import STUB_CLONE, SelfShutdownUnreported, asked_of, credential, local_clone, serve_in_thread
 from support.world import COMMAND_SECONDS, finished
 from tessr.doors.client import Client, Lost, NotSent
 from tessr.engine import connections as connections_module
@@ -389,9 +390,10 @@ def test_ac245_past_what_one_selector_watches_head_readers_of_their_own_read_hea
     split = socket.create_connection(("127.0.0.1", port), timeout=10)
     split.sendall(b"GET /v1/status HTTP/1.1\r\n")
     time.sleep(0.5)
+    body = json.dumps(asked_of(engine, "GET", "/v1/status")).encode("utf-8")
     head = {"Host": f"127.0.0.1:{port}", **credential(engine.key, engine.clone, "GET", "/v1/status"), "X-Tessera-API": "1",
-            "X-Tessera-Build": engine.build, "Connection": "close"}
-    split.sendall("".join(f"{name}: {value}\r\n" for name, value in head.items()).encode("ascii") + b"\r\n")
+            "X-Tessera-Build": engine.build, "Connection": "close", "Content-Length": str(len(body))}
+    split.sendall("".join(f"{name}: {value}\r\n" for name, value in head.items()).encode("ascii") + b"\r\n" + body)
     answered = b""
     while chunk := split.recv(65536):
         answered += chunk

@@ -28,7 +28,7 @@ from typing import Any
 import pytest
 
 from support.scripted import BODY, CUT, SILENT, WHOLE, Paced, Scripted
-from support.serving import credential, local_clone, serve_in_thread
+from support.serving import bringing, credential, local_clone, serve_in_thread
 from tessr import API_VERSION, product_version
 from tessr.doors import cli
 from tessr.doors import client as client_module
@@ -260,12 +260,13 @@ def _long_mint(shutdown_queued: threading.Event, minting: threading.Event) -> ty
     return LongMint
 
 
-def _mint_of_the_old_build(port: int, key: str, clone: tuple[str, str], answers: list[tuple[int, dict[str, Any]]]) -> None:
+def _mint_of_the_old_build(port: int, key: str, clone: tuple[str, str], repo: Path,
+                           answers: list[tuple[int, dict[str, Any]]]) -> None:
     """A client of the old engine's build minting: its request carries that build."""
     conn = HTTPConnection("127.0.0.1", port, timeout=120)
     try:
         conn.request("POST", "/v1/mint",
-                     body=json.dumps({"registry": "dec", "title": "Long", "plan": False}).encode("utf-8"),
+                     body=json.dumps(bringing(repo, {"registry": "dec", "title": "Long", "plan": False})).encode("utf-8"),
                      headers={**credential(key, clone, "POST", "/v1/mint"), "X-Tessera-API": str(API_VERSION),
                               "X-Tessera-Engine": product_version(), BUILD_HEADER: OTHER_BUILD,
                               "Content-Type": "application/json"})
@@ -285,7 +286,7 @@ def test_ac238_a_replacement_during_a_long_mint_waits_for_it_and_is_answered_by_
     # An engine of another build whose package on disk is still its own, so it serves that build's mint (ADR-3.3.15).
     served.engine.build = served.engine.on_disk.build = OTHER_BUILD
     minted: list[tuple[int, dict[str, Any]]] = []
-    sender = threading.Thread(target=_mint_of_the_old_build, args=(served.engine.port, served.engine.key, served.engine.clone, minted),
+    sender = threading.Thread(target=_mint_of_the_old_build, args=(served.engine.port, served.engine.key, served.engine.clone, repo, minted),
                               daemon=True)
     sender.start()
     assert minting.wait(timeout=60), "the old engine never began the mint"

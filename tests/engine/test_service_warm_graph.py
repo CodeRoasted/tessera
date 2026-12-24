@@ -39,7 +39,7 @@ from support.refused import CITES, CITES_TEXT, RECORD, refused_repo
 from support.scopes import CITING, names_fixture, scopes_fixture, spelled
 from support.view import ok
 from support.leaks import threads_started_since
-from support.serving import credential, local_clone, run_engine, stop_engine
+from support.serving import bringing, credential, local_clone, run_engine, stop_engine
 from support.words import NOTES as WORD_NOTES, words_fixture
 from support.world import SYMLINKS, World, clone_of, run_bounded, write_lf
 from tessr import API_VERSION
@@ -185,7 +185,7 @@ class Door:
         if mcp:
             headers.update({DOOR_HEADER: MCP_DOOR, CLIENT_HEADER: CLIENT})
         conn = http.client.HTTPConnection("127.0.0.1", self.engine.port, timeout=120)
-        conn.request("POST", path, body=json.dumps(body).encode("utf-8"), headers=headers)
+        conn.request("POST", path, body=json.dumps(bringing(self.clone, body)).encode("utf-8"), headers=headers)
         response = conn.getresponse()
         data = response.read()
         conn.close()

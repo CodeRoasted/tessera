@@ -16,6 +16,7 @@ import sys
 import threading
 import time
 import traceback
+from collections.abc import Mapping
 from concurrent.futures import Future
 from pathlib import Path
 from typing import Any, Callable
@@ -25,6 +26,7 @@ from tessr.doors.client import Client
 from tessr.engine import connections
 from tessr.engine import engine as engine_module
 from tessr.engine.connections import Connection
+from tessr.foundation import environment
 from tessr.foundation.settings import IDLE_ENV
 from tessr.foundation.wire import (GIT_DIR_HEADER, NONCE_BYTES, NONCE_HEADER, PROOF_SCHEME, build_digest, client_proof,
                                    engine_proof, git_dir_header)
@@ -64,6 +66,27 @@ def credential(key: str, clone: tuple[str, str], method: str, path: str) -> dict
             NONCE_HEADER: nonce, GIT_DIR_HEADER: named}
 
 
+OF_ITS_OWN = frozenset({"PWD", "OLDPWD", "SHLVL", "_", "GIT_COMMITTER_DATE", "GIT_INDEX_FILE"})
+"""The variables that a request's `environment` leaves out (UGD-21.4.3)."""
+RUNS_NO_GIT = frozenset({("POST", "/v1/shutdown"), ("GET", "/v1/engine"), ("GET", "/v1/door"), ("POST", "/v1/door")})
+"""The requests of a clone's engine that bring no environment (UGD-21.4.3)."""
+
+
+def bringing(worktree: Path, body: dict[str, Any] | None = None, env: Mapping[str, str] | None = None) -> dict[str, Any]:
+    """`body` and the two fields that every request which runs git brings (UGD-21.4.3): the variables of `env`, this
+    process's where it is not given, and the working tree `worktree`."""
+    variables = {name: value for name, value in (os.environ if env is None else env).items() if name not in OF_ITS_OWN}
+    return {**(body or {}), "environment": variables, "worktree": os.path.abspath(worktree)}
+
+
+def asked_of(engine: Any, method: str, path: str, body: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """`body` as a client of the clone's working tree sends it to `engine`: with what `bringing` adds, save to an endpoint
+    or an engine that runs no git."""
+    if (method, path) in RUNS_NO_GIT or engine.environments is None:
+        return body
+    return bringing(engine.service.worktree, body)
+
+
 def serving_endpoint(world, repo: Path) -> dict[str, Any]:
     """The `engine.json` of the clone's engine, an engine of this build that holds the clone's lock: started by
     `tessr status` only when none such serves, so a test's run of direct requests pays one spawn, not one a request."""
@@ -94,6 +117,40 @@ class Served:
         self.returned = returned
 
 
+class _ServesOnItsThreads:
+    """`environment`'s flag that this process serves, true on the threads of the engine alone: the one that raised it and
+    each one started, at any remove, from it. A test's process is an engine and its clients at once, and in the product
+    those are processes apart: the engine's threads run nothing in the process's own environment (ADR-3.2.2), while a
+    test's own thread, and any it starts, is a client, whose environment is the process's."""
+
+    def __init__(self, monkeypatch):
+        self._raised_by: threading.Thread | None = None
+        self._descends = "_tessr_test_started_by"
+        start = threading.Thread.start
+
+        def noting(thread: threading.Thread) -> None:
+            setattr(thread, self._descends, threading.current_thread())
+            start(thread)
+
+        monkeypatch.setattr(threading.Thread, "start", noting)
+
+    def set(self) -> None:
+        self._raised_by = threading.current_thread()
+
+    def clear(self) -> None:
+        self._raised_by = None
+
+    def is_set(self) -> bool:
+        if self._raised_by is None:
+            return False
+        thread: threading.Thread | None = threading.current_thread()
+        while thread is not None:
+            if thread is self._raised_by:
+                return True
+            thread = getattr(thread, self._descends, None)
+        return False
+
+
 def serve_in_thread(world, monkeypatch, repo: Path, engine_class: type | None = None,
                     handler: Callable[[type, Any], type] | None = None, idle_seconds: float | None = None) -> Served:
     """`serve(repo)` on a daemon thread, the engine built of `engine_class` (the engine's own by default) and, when
@@ -105,6 +162,7 @@ def serve_in_thread(world, monkeypatch, repo: Path, engine_class: type | None = 
         monkeypatch.setattr(engine_module, "LAZY_FETCH_SECONDS", float(world.env[LAZY_FETCH_ENV]))
     if idle_seconds is not None:
         monkeypatch.setenv(IDLE_ENV, str(idle_seconds))
+    monkeypatch.setattr(environment, "_SERVING", _ServesOnItsThreads(monkeypatch))
     built: list[Any] = []
 
     class Recorded(engine_class or engine_module.Engine):

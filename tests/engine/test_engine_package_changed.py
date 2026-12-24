@@ -30,7 +30,7 @@ from support.builds import (Copy, STOP_ALLOWANCE_SECONDS, built_wheel, engine_le
                             engine_stopped, installed_from)
 from support.brief import brief_repo
 from support.lsp import TIMEOUT, Session, citations_of
-from support.serving import credential, recording_closes, serve_in_thread, stop_served
+from support.serving import asked_of, credential, recording_closes, serve_in_thread, stop_served
 from support.world import (EXAMPLE_REGISTRIES, INTERPRETER, INTERPRETER_ENV, REPO, package_copy, run_bounded,
                            venv_executable, write_lf)
 from tessr import API_VERSION
@@ -292,9 +292,11 @@ def test_ac522_a_package_that_cannot_be_read_for_want_of_a_descriptor_leaves_the
 
     digest = wire._digest_of
     monkeypatch.setattr(wire, "_digest_of", exhausted)
+    body = json.dumps(asked_of(engine, "GET", "/v1/status")).encode("utf-8")
     for _ in range(2):
         status, payload = answered(engine.port, head(engine.port, "GET", "/v1/status",
-                                                     credential(engine.key, engine.clone, "GET", "/v1/status"), 0))
+                                                     credential(engine.key, engine.clone, "GET", "/v1/status"),
+                                                     len(body)) + body)
         assert status == 200 and "error" not in payload, payload
     assert len(reads) == 2, f"each request read the package again: {len(reads)} reads"
     assert served.thread.is_alive(), "the engine stopped on a read that proves no change"

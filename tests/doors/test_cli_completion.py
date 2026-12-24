@@ -24,6 +24,7 @@ from support.check import shim
 from support.doorengine import FakeEngine, engine_running, held_engine, wait_for_engine
 from support.shells import InteractiveBash, bash_found
 from support.terminal import POSIX_ONLY, run as run_streams
+from support.unprinted import own_fields
 from support.world import SRC, WAIT_SECONDS, World, path_first, run_bounded, write_lf, write_sitecustomize
 from tessr.doors import cli, completion
 
@@ -694,7 +695,7 @@ def test_ac363_an_engine_that_does_not_answer_is_unanswered_by_the_deadline(worl
             engine.release.set()
     assert proc.stdout == b"unanswered\n" and proc.returncode == 0 and proc.stderr == b"", proc
     assert took >= completion.DEADLINE_SECONDS - TICK_SECONDS, f"the callback exited {took:.3f} s after its spawn"
-    assert [json.loads(body) for body in engine.asked] == [{"kind": "term", "word": "ADR-"}], engine.asked
+    assert [own_fields(body) for body in engine.asked] == [{"kind": "term", "word": "ADR-"}], engine.asked
 
 
 TICK_SECONDS = 0.016
@@ -711,7 +712,7 @@ def test_ac363_the_deadline_counts_from_the_door_s_start(world: World, monkeypat
         old = completion.answer(["brief", "ADR-"], time.monotonic() - completion.DEADLINE_SECONDS)
         assert old.mode == completion.UNANSWERED_MODE and engine.asked == [], (old, engine.asked)
         completion.answer(["brief", "ADR-"], time.monotonic())
-        assert [json.loads(body) for body in engine.asked] == [{"kind": "term", "word": "ADR-"}], engine.asked
+        assert [own_fields(body) for body in engine.asked] == [{"kind": "term", "word": "ADR-"}], engine.asked
 
 
 def test_ac363_outside_a_tessera_working_tree_no_engine_starts(world: World, tmp_path: Path) -> None:

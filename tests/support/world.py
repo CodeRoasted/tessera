@@ -1160,7 +1160,7 @@ class World:
 
     def _ran(self, cwd: Path, argv: tuple[str, ...], env: dict[str, str] | None, stdin: bytes | None) -> Result:
         proc = run_bounded([sys.executable, "-m", "tessr", *argv], cwd=cwd,
-                           env=self._recording({**self.env, **(env or {})}),
+                           env=self.variables(env),
                            capture_output=True, input=stdin if stdin is not None else b"")
         result = Result(proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8"))
         check_only_errors(result, argv)
@@ -1251,6 +1251,10 @@ class World:
             return []
         self.asked |= given
         return told[2].split(", ")
+
+    def variables(self, env: dict[str, str] | None = None) -> dict[str, str]:
+        """The variables that `tessr(cwd, …, env=env)` runs in: those a request of the same environment brings."""
+        return self._recording({**self.env, **(env or {})})
 
     def _recording(self, env: dict[str, str]) -> dict[str, str]:
         """`env` with a `sitecustomize` on its `PYTHONPATH`: its own, which `write_sitecustomize` wrote, or this world's.

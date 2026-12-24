@@ -23,6 +23,7 @@ from typing import Any
 import pytest
 
 from support.scripted import CLOSE_BEFORE, CUT, RESET_BEFORE, SILENT_BEFORE, STOPPING, WHOLE, Before, Scripted
+from support.unprinted import own_fields
 from tessr.doors import client as client_module
 from tessr.doors.client import SHUTDOWN_PATH, Client
 from tessr.foundation.errors import TesseraError
@@ -90,21 +91,24 @@ def test_ac240_an_engine_that_answers_a_side_effects_headers_with_a_final_status
     _answered(outcome, name, engine)
     assert engine.paths == [path, path], f"{name}: sent again once after the final status: {engine.paths}"
     assert engine.go_aheads == [1], f"{name}: the go-ahead was given on connections {engine.go_aheads}"
-    sent = json.loads(engine.bodies[1])
-    assert isinstance(sent, dict) and engine.lengths[1] == len(engine.bodies[1]) >= 2, (
+    sent = json.loads(engine.bodies[1]) if name == "door-switch" else own_fields(engine.bodies[1])
+    assert engine.lengths[1] == len(engine.bodies[1]) >= 2, (
         f"{name}: the body after the go-ahead {engine.bodies[1]!r}, Content-Length {engine.lengths[1]}; every side "
         "effect carries a body, {} at least")
     assert sent == (body or {}), f"{name}: the body sent {sent}, the request's {body or {}}"
 
 
+OF_NO_GIT = ("GET", "/v1/engine", None)
+"""A read that runs no git, and so brings no environment (UGD-21.4.3): the one read without a body."""
 LIST = ("POST", "/v1/list", {"registry": "dec", "tree": "worktree"})
 
 
-@pytest.mark.parametrize("method, path, body, two_steps", [(*STATUS, False), ("POST", SHUTDOWN_PATH, None, False),
-                                                          (*LIST, True)], ids=("status", "shutdown", "list"))
+@pytest.mark.parametrize("method, path, body, two_steps", [(*OF_NO_GIT, False), ("POST", SHUTDOWN_PATH, None, False),
+                                                          (*STATUS, True), (*LIST, True)],
+                         ids=("engine", "shutdown", "status", "list"))
 def test_ac240_a_request_without_a_body_and_a_shutdown_are_sent_in_one_step_and_a_read_with_a_body_in_two(
         world, method, path, body, two_steps):
-    """No go-ahead is asked for a request without a body, nor for a `shutdown`, whose body is `{}` and whose lost answer
+    """No go-ahead is asked for a request without a body, which only one that brings no environment is, nor for a `shutdown`, whose body is `{}` and whose lost answer
     is waited for as an answered one; a read that carries a body asks for it, so that no peer reads the body before it
     proves the key."""
     assert is_read(method, path, body) or path == SHUTDOWN_PATH, f"{method} {path} is not a read"
@@ -115,8 +119,9 @@ def test_ac240_a_request_without_a_body_and_a_shutdown_are_sent_in_one_step_and_
     finally:
         engine.stop()
     assert engine.expects == [two_steps], f"{method} {path}: Expect: 100-continue on its sending: {engine.expects}"
+    assert two_steps or engine.bodies[0] in (b"", b"{}"), f"{method} {path}: sent {engine.bodies[0]!r} in one step"
     if two_steps:
-        assert engine.early == [b""] and json.loads(engine.bodies[0]) == body, (
+        assert engine.early == [b""] and own_fields(engine.bodies[0]) == (body or {}), (
             f"{method} {path}: sent {engine.early[0]!r} before the go-ahead and {engine.bodies[0]!r} in all")
 
 
@@ -215,7 +220,7 @@ def test_ac240_a_mint_whose_answer_is_lost_after_the_go_ahead_fails_lost_and_is_
     assert engine.go_aheads == [0], (
         f"the go-ahead was given on connections {engine.go_aheads}: the mint asked for none (Expect: 100-continue "
         f"on each sending: {engine.expects})")
-    assert engine.bodies[0] and json.loads(engine.bodies[0]) == MINT[2], f"the body after the go-ahead: {engine.bodies}"
+    assert engine.bodies[0] and own_fields(engine.bodies[0]) == MINT[2], f"the body after the go-ahead: {engine.bodies}"
     assert isinstance(outcome, TesseraError), f"the mint was answered {outcome}; requests seen {engine.paths}"
     diagnostic = outcome.diagnostics[0]
     assert (diagnostic.code, diagnostic.location) == ("E-ENGINE-LOST", "/v1/mint"), outcome.to_json()

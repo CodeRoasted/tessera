@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from support.scripted import KEY
+from support.unprinted import Received
 from support.world import SRC, WAIT_SECONDS, clone_of, path_first, write_endpoint, write_sitecustomize
 from tessr.doors.client import START_TIMEOUT_SECONDS, Client
 from tessr.foundation.lock import open_lock, try_lock, unlock
@@ -124,7 +125,7 @@ class FakeEngine:
                     return True
 
             def do_POST(self):
-                asked.append(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+                asked.append(Received(self.rfile.read(int(self.headers.get("Content-Length") or 0))))
                 if held:
                     release.wait(WAIT_SECONDS)
                     if self._peer_left():

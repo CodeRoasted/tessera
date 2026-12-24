@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from support.serving import credential
+from support.serving import bringing, credential
 from support.world import clone_of, local_repo_with
 
 POSIX = pytest.mark.skipif(os.name == "nt", reason="Windows does not enforce the file mode; its arm reads the DACL")
@@ -134,10 +134,10 @@ def test_ac193_engine_json_holds_one_ace_for_the_engines_user(world, tmp_path):
         fresh.unlink()
 
 
-def request(info: dict, credentials: dict[str, str]) -> int:
+def request(repo: Path, info: dict, credentials: dict[str, str]) -> int:
     """`GET /v1/status` with `credentials`, the request's `Authorization` and nonce; its status."""
     connection = http.client.HTTPConnection("127.0.0.1", info["port"], timeout=30)
-    connection.request("GET", "/v1/status", headers={"X-Tessera-API": "1", "X-Tessera-Build": info["build"],
+    connection.request("GET", "/v1/status", body=json.dumps(bringing(repo)), headers={"X-Tessera-API": "1", "X-Tessera-Build": info["build"],
                                                      **credentials})
     status = connection.getresponse().status
     connection.close()
@@ -158,6 +158,6 @@ def test_ac193_no_second_socket_takes_the_port_and_a_proof_under_a_near_key_is_r
     expected = WSAEACCES if os.name == "nt" else errno.EADDRINUSE
     assert getattr(refused.value, "winerror", None) == expected or refused.value.errno == expected, refused.value
     own = credential(info["key"], clone_of(repo), "GET", "/v1/status")
-    assert request(info, own) == 200, "the engine stopped answering its own client"
+    assert request(repo, info, own) == 200, "the engine stopped answering its own client"
     near = info["key"][:-1] + ("0" if info["key"][-1] != "0" else "1")
-    assert request(info, credential(near, clone_of(repo), "GET", "/v1/status")) == request(info, {}) == 403
+    assert request(repo, info, credential(near, clone_of(repo), "GET", "/v1/status")) == request(repo, info, {}) == 403

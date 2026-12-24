@@ -16,7 +16,7 @@ import pytest
 
 from support.builds import (CLI_MODULES, CLIENT_MODULES, HELP_MODULES, build_environments, build_of, engine_stopped,
                             loaded_modules, version_bumped)
-from support.serving import STUB_CLONE, credential, local_clone, run_engine, stop_engine
+from support.serving import STUB_CLONE, asked_of, bringing, credential, local_clone, run_engine, stop_engine
 from support.world import WAIT_SECONDS, clone_of, path_first, shortened_client_waits, write_sitecustomize
 from tessr.doors.client import START_INTERVAL_SECONDS, START_TIMEOUT_SECONDS
 from tessr.foundation.lock import held
@@ -69,7 +69,7 @@ def test_endpoint_file_and_request_guards(world):
 
     def call(headers):
         conn = http.client.HTTPConnection("127.0.0.1", info["port"], timeout=10)
-        conn.request("GET", "/v1/status", headers=headers)
+        conn.request("GET", "/v1/status", body=json.dumps(bringing(clone)), headers=headers)
         response = conn.getresponse()
         body = json.loads(response.read())
         conn.close()
@@ -358,7 +358,7 @@ def _send(engine, method, path, body):
     from tessr.foundation.wire import build_digest
 
     conn = http.client.HTTPConnection("127.0.0.1", engine.port, timeout=30)
-    conn.request(method, path, body=json.dumps(body).encode(), headers={
+    conn.request(method, path, body=json.dumps(asked_of(engine, method, path, body)).encode(), headers={
         **credential(engine.key, engine.clone, method, path), "X-Tessera-API": str(API_VERSION),
         "X-Tessera-Engine": product_version(), "X-Tessera-Build": build_digest(), "Content-Type": "application/json"})
     response = conn.getresponse()

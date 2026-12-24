@@ -16,6 +16,7 @@ import pytest
 from support.doorengine import FakeEngine, engine_running, held_engine, wait_for_engine
 from support.endpoints import HINT_ROWS, UNSERVED, WRONG_METHOD
 from support.hint import unhurried_hint
+from support.unprinted import own_fields
 from support.world import SRC, local_repo_with, path_first, refusing_port, write_endpoint, write_lf, write_sitecustomize
 from tessr.doors.client import LATE, START_TIMEOUT_SECONDS, STARTING, UNREACHABLE, Client
 from tessr.foundation.wire import DOOR_HEADER, ENDPOINTS, HINT_DOOR
@@ -251,7 +252,7 @@ def test_ac203_ac559_an_answer_after_the_deadline_is_said(world):
             engine.release.set()
     assert_printed(proc, absent("tessr's engine did not answer within 1 000 ms.", "tessr: no hint, engine too slow"),
                    "an engine answering after the door exited")
-    assert [json.loads(body) for body in engine.asked] == [{"text": PROMPT, "tree": "worktree"}], (
+    assert [own_fields(body) for body in engine.asked] == [{"text": PROMPT, "tree": "worktree"}], (
         f"the engine read {engine.asked}: the door's request did not reach it whole, so the case proves nothing")
 
 

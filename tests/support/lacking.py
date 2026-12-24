@@ -14,7 +14,7 @@ from collections import Counter
 from pathlib import Path
 
 from support.appending import APPEND
-from support.serving import credential
+from support.serving import bringing, credential
 from support.world import SRC, WAIT_SECONDS, World, clone_of, command_shim, path_first, removed, run_bounded
 
 from tessr import API_VERSION, product_version
@@ -253,7 +253,7 @@ def of_the_engine(world: World, repo: Path, path: str, body: dict, env: dict[str
     info = json.loads((repo / ".git/tessera/engine.json").read_text("utf-8"))
     conn = http.client.HTTPConnection("127.0.0.1", info["port"], timeout=WAIT_SECONDS)
     try:
-        conn.request("POST", path, body=json.dumps(body).encode("utf-8"), headers={
+        conn.request("POST", path, body=json.dumps(bringing(repo, body, world.variables(env))).encode("utf-8"), headers={
             **credential(info["key"], clone_of(repo), "POST", path), "X-Tessera-API": str(API_VERSION),
             "X-Tessera-Engine": product_version(), "X-Tessera-Build": build_digest(), "Content-Type": "application/json"})
         response = conn.getresponse()
