@@ -629,10 +629,15 @@ with, including on the commits that change the configuration itself.
     commit the change is measured against (**The base**, below).
     - **One finding is known by what it is about**, never by its words. Its message, the expected and the found value
       and the `next:` are not compared.
-      - **What is written at a place**: its file, line and column. An unchanged file's lines do not move. A Citation or
-        a link refused in both trees is one finding, whatever its codes: a Citation has one verdict, and an edit
-        elsewhere turns `E-CITE-STALE` into `E-CITE-IDENTITY`. Anything else also has its code: a name's row, a
-        candidate, a line of the Moves file, a directive, an item of a list.
+      - **What is written at a place**: its file, line and column. An unchanged file's lines do not move. A Citation, a
+        link or a directive refused in both trees is one finding, whatever its codes: each has one verdict, and an edit
+        elsewhere turns `E-CITE-STALE` into `E-CITE-IDENTITY`. Anything else also has its code: a name in its row, a
+        candidate, a line of the Moves file, an item of a list.
+      - **A name or a file that only had to wait for its number.** Refused as a duplicate (`E-NAME-DUPLICATE`) or as a
+        name that is not portable (`E-FORM-PORTABLE`), it is still one finding once the other row or file goes and
+        leaves it unregistered, if the change does not touch the Moves file. The first refusal hid the second. The
+        other way round is new: a row added elsewhere makes a duplicate of a name that was only unregistered. And a line
+        of the Moves file taken back can be what leaves the name or the file unregistered.
       - **An Entry that no file holds**, `E-ENTRY-UNBOUND`: its Registry and its number, at the path its Ledger row
         records.
       - **A rule of an Entry shape**: the Entry's place, the code, and the key of the shape that the Entry breaks. Two
@@ -660,6 +665,13 @@ with, including on the commits that change the configuration itself.
         base's schema is older than the Judged tree's. The build that raises the schema names the codes: for schema 15,
         `E-SHAPE-*` (ADR-1.2). A bump that crosses several schemas takes the codes of each. This build's rules give the
         finding in the base too, where the base's own schema passed it.
+    - **In the merge hook, no entry is stale for want of a verdict.** That hook does not judge the identity of a cited
+      section (ADR-26.2.18), so it cannot say that such a finding is gone. There an ignore item for `E-CITE-SECTION`,
+      `E-CITE-STALE`, `E-CITE-IDENTITY`, `E-CITE-DROPPED` or `E-CITE-HISTORY` is not stale while its file still cites
+      its Address and that identity is left unjudged, nor is an entry of `citations.debt` while its file cites any such
+      section. The `post-merge` hook judges both.
+      **What breaks if this is wrong:** a clean merge that brings a key of the configuration is stopped. Its `next:`
+      removes an entry that is needed: the merge then passes, and the full check refuses the finding.
     - **How the base is judged**: by this build's rules, on the Judged tree's branch, against the same Default branch
       and Ledger view, with the configuration that judges the base's own tree, but for the lists. The reader of an older
       released schema maps it first (ADR-6.2).
@@ -676,7 +688,8 @@ with, including on the commits that change the configuration itself.
       and each that is an Entry's or a Draft's in one of the two trees and not the same one's in the other, as when a
       second file that stated the same number goes;
     - **in every other file**, each Citation of a node the change adds, removes or edits: an Entry's, a Draft's under
-      its Provisional id, or a Global entry's declaring row (ADR-23.2.8); each link whose target is a changed path or a
+      its Provisional id or under the number that its file or its row states (ADR-34.2.11.1), or a Global entry's
+      declaring row (ADR-23.2.8); each link whose target is a changed path or a
       directory holding one; and each directive, when the change edits a declaring row.
     - **Why it is enough.** In such a file no list accepts anything. A Citation or a link that the base refuses there is
       old, whatever refuses it next. One that the base passes reads the node or the path it names and what its own file
@@ -684,11 +697,13 @@ with, including on the commits that change the configuration itself.
       **What breaks if this is wrong:** an item accepts an `E-CITE-STALE`, and a commit rewrites the section it moved
       to. The Citation is now `E-CITE-IDENTITY`, which the item does not name, though no node the Citation names has
       changed. Judged from the names alone, the file is not read, and the default branch turns red.
-  - **What it costs.** The base is judged only when the full check would refuse a finding outside the changed files, and
-    at the files of those findings alone, with the file that each stale entry names. Its configuration is read at each
-    commit. Measured on 2026-12-24 with a prototype, warm, in a 4-core Linux container, a commit of one file through the
-    hook: 0.25 s in a repository of 50 entries, 0.39 s with 800, 0.65 s in this one, as before the rule; 0.65 s where
-    500 files are listed as debt, against 0.27 s; a change under `.tessera/` in this one 5.5 s.
+  - **What it costs.** Each file that a list names is judged at each commit. For the verdict, the base is judged only
+    when the full check would refuse a finding outside the changed files, and at the files of those findings alone, with
+    the file that each stale entry names; its configuration is read at each commit. The notice of debt that grows reads
+    the base for its own files (below). Measured on 2026-12-24 with a prototype, warm, in a 4-core Linux container, a
+    commit of one file through the hook: 0.25 s in a repository of 50 entries, 0.39 s with 800, 0.65 s in this one, as
+    before the rule; 0.65 s where 500 files are listed as debt, against 0.27 s; a change under `.tessera/` in this one
+    5.5 s.
     - **The full check at every commit is refused for its cost**: 0.29 s for 50 entries, 0.86 s for 300, 2.3 s for 800
       and 4.4 s here, for `check --tree staged` alone, against 0.18 s, 0.25 s, 0.32 s and 0.47 s with `--changed`.
   - **What breaks if this is wrong.** Refused by its location alone, one old finding blocks every commit that touches

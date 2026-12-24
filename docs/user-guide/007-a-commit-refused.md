@@ -92,8 +92,7 @@ From the narrowest way to the widest:
 
 1. In markdown, write the id as code, between backticks. An id in code is an example. Or take its line out with a
    directive that says why, `tessr:ignore <reason>`, in a comment on that line, in any file (UG-8.7). Both work in the
-   commit that writes the line, and are the only ways for a finding your commit brings, with a pattern of point 3 that
-   landed before it.
+   commit that writes the line.
 2. Name that one finding in the ignore list, `.tessera/ignore.toml`, with a reason, when your Default branch already
    holds the finding. The item applies once that branch holds it too:
 
@@ -102,8 +101,8 @@ From the narrowest way to the widest:
    mkdir -p docs/history
    printf '# 2019 notes\n\nThe old project tracked this as DEC-41.\n' > docs/history/2019-notes.md
    printf 'schema = 1\n\n[[ignore]]\ncode = "E-CITE-UNKNOWN"\npath = "docs/history/2019-notes.md"\naddress = "DEC-41"\ncount = 1\nreason = "A quotation of a former project'"'"'s numbering, kept verbatim."\n' > .tessera/ignore.toml
+   git add docs/history && git commit -q --no-verify -m "2019 notes" && git push -q origin main
    git add .tessera/ignore.toml && git commit -q -m "Ignore a quoted id" && git push -q origin main
-   git add docs/history && git commit -q -m "2019 notes" && git push -q origin main
    -->
    <!-- replay: shows cat .tessera/ignore.toml -->
 

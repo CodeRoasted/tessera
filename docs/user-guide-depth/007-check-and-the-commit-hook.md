@@ -2148,12 +2148,14 @@ Its exit code is the first failing step's, else `check`'s.
 `--changed` refuses what `check --tree staged` refuses, less the findings that were there before in files you did not
 touch. A finding was there before when `check` of `HEAD` gives it too. What it is about decides, never its words:
 
-- a Citation or a link that `HEAD` already refuses, at the same place of a file you did not touch, was there before,
-  even if your commit changes its code or its message;
+- a Citation, a link or a directive that `HEAD` already refuses, at the same place of a file you did not touch, was
+  there before, even if your commit changes its code or its message;
 - so was any other finding with the same code at the same place;
+- so was a name declared twice, or a file whose name is not portable, that your commit leaves with no number once the
+  other row or file is gone, unless your commit also changes `.tessera/moves`;
 - so was a Registry over its `max_entries`, while your commit adds no entry to it.
 
-A finding in a file the commit changes always refuses it, whether or not it was there before.
+Any other finding in a file the commit changes refuses it, whether or not it was there before.
 
 An ignore item or an item of the outcome lists that waits to land does not make its finding new, so your next commit
 passes. An accepted finding was not there before. So these commits are refused:
@@ -2183,9 +2185,9 @@ What the commit changes decides how much is judged:
 | changes a file under `.tessera/`: the configuration, the Moves file or the ignore list | the whole tree; an older finding in an untouched file still stays out |
 | changes any other file | every Entry's file, name and number; the Citations and links of the changed files; each file an ignore item or a debt item names; each file that becomes a document's, or stops being one; in every other file, each Citation of an Entry, a section, a Draft or a name the commit changes, and each link to a file it changes |
 
-A commit of the first kind takes the time of a full `check`. One that edits or adds documents does not. Where an
-older finding stands in a file you did not touch, the hook also checks that file in `HEAD`, which takes a little longer,
-and so does a long list of ignore items or debt items.
+A commit of the first kind takes the time of a full `check`, and so does one made while `check` cannot judge `HEAD`. Any
+other takes the time of the files it judges: the more files your ignore items and debt items name, the longer. Where an
+older finding stands in a file you did not touch, the hook also checks that file in `HEAD`.
 
 #### 3.2.1. A storage change that takes in files already there
 
@@ -2212,7 +2214,8 @@ adopts it.
 On a terminal it colours that output as `check` does, and in a pipe it prints the plain bytes (UG-5.4).
 
 `tessr check --tree staged --changed`, run by hand, prints what a passing commit was judged on, with the stamp and each
-notice the hook prints. Here a passing commit holds a draft. Its stamp is left out, because the draft's file name differs
+notice the hook prints. It also lists the ignored findings of every file that an item names, in the commit or not. Here
+a passing commit holds a draft. Its stamp is left out, because the draft's file name differs
 from clone to clone:
 
 <!-- replay: in acme -->
@@ -2227,6 +2230,7 @@ $ tessr check --tree staged --changed 2>&1 | grep -v '^stamp:'
 ✓ 0 findings
 tessr: notice[draft]: branch draft holds 1 draft; a draft lands only through tessr sync
   next: tessr sync --plan
+ignored[E-CITE-UNKNOWN]: docs/history/2019-notes.md:3:28: DEC-41 is above this clone's view of the decisions ledger, last fetched at head 4a885fd14468; reason: A quotation of a former project's numbering, kept verbatim.
 $ git commit -m "Draft DEC on retries"
 ```
 
@@ -2246,6 +2250,7 @@ $ tessr check --tree staged --changed
 ✓ 0 findings
 tessr: notice[move]: branch mv moves and edits DEC-2: a merge or a squash will not follow it until tessr sync writes its relink line
   next: tessr sync
+ignored[E-CITE-UNKNOWN]: docs/history/2019-notes.md:3:28: DEC-41 is above this clone's view of the decisions ledger, last fetched at head 4a885fd14468; reason: A quotation of a former project's numbering, kept verbatim.
 stamp: staged 20a088afca5d, 1 path differs (04a2520e7249) · default branch 7f01898f6fa4 · ledgers 14a69ac4fd40
 $ git commit -m "edit DEC-2"
 ```
