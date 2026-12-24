@@ -565,6 +565,9 @@ def _read_or_none(path: Path) -> bytes | None:
 
 
 HIGH_WATER_FILE = "high-water.json"
+_MARKS = threading.Lock()
+"""Held from the read of the High-water file to the write that follows from it, and never while a git runs (ADR-2.2): one
+engine serves a clone, and each of its environments has a `Runtime` of its own."""
 """This clone's High-water mark of each Ledger (ADR-2.2), under `$GIT_DIR/tessera/`."""
 _JSON_KINDS = {list: "array", str: "string", int: "number", float: "number", bool: "boolean", type(None): "null"}
 
@@ -720,29 +723,58 @@ class Runtime:
 
     def rebuild_high_water(self, marks: dict[str, dict[str, Any]]) -> None:
         """Write `marks` in place of a High-water file that does not read (ADR-34.2.7), never one that reads."""
-        self._write_marks(marks, self._high_water_read()[1])
+        with _MARKS:
+            _, before, found = self._high_water_read()
+            if found is not None:
+                self._write_marks(marks, before)
 
     def set_high_water(self, registry: str, ledger: str, counter: int) -> None:
-        marks, before = self._marks()
-        if marks.get(registry) == {"ledger": ledger, "counter": counter}:
-            return
-        marks[registry] = {"ledger": ledger, "counter": counter}
-        self._write_marks(marks, before)
+        """The mark of `registry`, whatever it was: a reset's, which wrote the Ledger itself."""
+        with _MARKS:
+            marks, before = self._marks()
+            self._put_mark(marks, before, registry, {"ledger": ledger, "counter": counter})
+
+    def move_high_water(self, registry: str, judged: str | None, ledger: str, counter: int) -> bool:
+        """The mark of `registry` moved to `ledger`, only while it is still at `judged`, None for none; whether it was."""
+        with _MARKS:
+            marks, before = self._marks()
+            if marks.get(registry, {}).get("ledger") != judged:
+                return False
+            self._put_mark(marks, before, registry, {"ledger": ledger, "counter": counter})
+            return True
+
+    def _put_mark(self, marks: dict[str, dict[str, Any]], before: bytes | None, registry: str, mark: dict[str, Any]) -> None:
+        if marks.get(registry) != mark:
+            marks[registry] = mark
+            self._write_marks(marks, before)
 
     def record_fetch(self) -> None:
         """Leave the High-water file after a fetch of the ledgers, holding no mark where the remote holds no Ledger: that
         it is there shows that the remote was read (`has_fetched`, ADR-8.2)."""
-        if not clonefiles.exists(self.high_water_path):
-            self._write_marks({}, None)
+        with _MARKS:
+            if not clonefiles.exists(self.high_water_path):
+                self._write_marks({}, None)
 
     def has_fetched(self) -> bool:
         """Whether a fetch of the ledgers ever succeeded in this clone (ADR-8.2)."""
         return clonefiles.exists(self.high_water_path)
 
     def drop_high_water(self, registry: str) -> None:
-        marks, before = self._marks()
-        if marks.pop(registry, None) is not None:
+        """No mark of `registry`, whatever it was: a purge's, which ended the Ledger itself."""
+        with _MARKS:
+            marks, before = self._marks()
+            if marks.pop(registry, None) is not None:
+                self._write_marks(marks, before)
+
+    def end_high_water(self, registry: str, judged: str) -> bool:
+        """The mark of `registry` ended, only while it is still at `judged`; whether it was."""
+        with _MARKS:
+            marks, before = self._marks()
+            if marks.get(registry, {}).get("ledger") != judged:
+                return False
+            marks.pop(registry)
             self._write_marks(marks, before)
+            return True
 
     # The provisional sequence (UGD-15): {"next": k}, the `k` of this clone's next Provisional id, counting its
     # provisional mints across all its registries. It records no draft: the tree and the ledgers' maps are a draft's

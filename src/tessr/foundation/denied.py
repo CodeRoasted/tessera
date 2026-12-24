@@ -117,7 +117,7 @@ def aside(runtime: Path, path: str, owner: int) -> TesseraError:
     return fail(UNREACHABLE, path, "a file or a folder of another account is in the way", "one that your account may open "
                 "and write", f"{path}, which belongs to {account(owner)}",
                 _in_another(runtime) or f"once no tessr engine of {account(owner)} runs, by default 10 minutes after its last "
-                f"request: {_swapped(runtime)}, {AGAIN}")
+                f"request, put a copy of your own in its place, {AGAIN}: {_swapped(runtime)}")
 
 
 def _swapped(runtime: Path) -> str:
@@ -197,7 +197,7 @@ def killed(folder: Path, names: list[str]) -> TesseraError | None:
             whole = f"{place}.{max(copies)}.new"
             return fail("E-GIT", str(place), "a line that moves what is in the way was stopped between its two moves",
                         "the folder, or the file", f"none, and its whole copy at {whole}",
-                        f"mv {operand(whole)} {operand(str(place))}, {AGAIN}")
+                        f"end the copy that was stopped between its two moves, {AGAIN}: mv {operand(whole)} {operand(str(place))}")
     return None
 
 
@@ -363,9 +363,10 @@ def writable(git: Git) -> None:
     _, path, owner = places[0]
     raise fail("E-GIT", path, "another account's folder or file is in git's way", "one that your account may write",
                f"{path}, which belongs to {account(owner)}",
-               f"while no other git or tessr runs in this clone: ( cd {operand(str(common))} && for p in "
+               f"while no other git or tessr runs in this clone, put a copy of your own in their place, {AGAIN}: "
+               f"( cd {operand(str(common))} && for p in "
                f"{' '.join(operand(name) for name in names)}; do [ ! -e \"$p.{n}.new\" ] && cp -RP \"$p\" \"$p.{n}.new\" && "
-               f"mv \"$p\" \"$p.{n}\" && mv \"$p.{n}.new\" \"$p\" || exit 1; done ), {AGAIN}")
+               f"mv \"$p\" \"$p.{n}\" && mv \"$p.{n}.new\" \"$p\" || exit 1; done )")
 
 
 def before_ledger(git: Git, local: bool) -> None:
@@ -500,13 +501,13 @@ def last_answer(git: Git, path: str, owner: int) -> TesseraError:
         if (held := foreign(runtime, os.W_OK)) is not None:
             return aside(runtime, *held)
         steps.append(f"printf '%s\\n' {operand(str(copy))} > {operand(str(runtime / MARK))}")
-    then = f"Then: ( {'; '.join(steps)} ). " if steps else ""
+    then = f"then tie to the copy what names the old clone: ( {'; '.join(steps)} ); " if steps else ""
     there = moved(Path(os.path.realpath(git.worktree)))
     return fail("E-GIT", path, "the system denies a file or a folder that the command needs", "one that your account can use",
                 f"{path}, which belongs to {account(owner)}",
-                f"while no other git or tessr runs in this clone: ( cp -RP {operand(str(clone))} {operand(str(copy))} ). cp names "
-                f"each file that it may not read: go on without them. At any other error, delete {operand(str(copy))}, make room "
-                f"and copy again. {then}Then run the command again in {operand(str(there))}, and work no more in "
+                f"while no other git or tessr runs in this clone, copy it whole: ( cp -RP {operand(str(clone))} "
+                f"{operand(str(copy))} ); go on without each file that the copy names as one you may not read; at any other error, "
+                f"delete {operand(str(copy))}, make room and copy again; {then}run the command again in {operand(str(there))}, and work no more in "
                 f"{operand(str(clone))}")
 
 
@@ -521,11 +522,11 @@ def _left(common: Path) -> tuple[str, str] | None:
     except OSError:
         copy = ""
     clone = common.parent if common.name == ".git" else common
-    back = (f"or, if that copy was abandoned, delete {operand(str(mark))}, run git -C {operand(str(clone))} worktree repair, "
-            f"{AGAIN}")
+    back = (f"run it there; if that copy was abandoned: delete {operand(str(mark))}, then take the worktrees back, {AGAIN}: "
+            f"git -C {operand(str(clone))} worktree repair")
     if copy:
-        return copy, f"run it in {operand(copy)}, which took the place of this clone; {back}"
-    return f"{mark}, which names no copy", f"run it in the copy that took the place of this clone; {back}"
+        return copy, f"if {operand(copy)} took the place of this clone: {back}"
+    return f"{mark}, which names no copy", f"if a copy took the place of this clone: {back}"
 
 
 def is_left(git: Git) -> bool:

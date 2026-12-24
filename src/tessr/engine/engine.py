@@ -21,8 +21,8 @@ import time
 import traceback
 from collections import deque
 from collections.abc import Iterator
-from concurrent.futures import Future, wait
-from contextlib import contextmanager, nullcontext
+from concurrent.futures import Future
+from contextlib import contextmanager, nullcontext, suppress
 from datetime import datetime, timezone
 from functools import partial
 from http import HTTPStatus
@@ -633,15 +633,11 @@ class Engine:
         return True
 
     def advancing(self, seen: list[Any]) -> None:
-        """Move the marks `seen`, to heads a read read (ADR-2.2, rule 2), on the serial queue, and wait until they are on
-        the disk. A stop that closed the queue leaves them where they stood, for the next command to move."""
-        progress = Progress.own("marks")
-        progress.asked_by(caller())
-        future: Future = Future()
-        if self.queue.put((lambda: self.service.advance(seen), future, progress)):
-            wait([future])
-        else:
-            progress.done()
+        """Move the marks `seen`, to heads a read read (ADR-2.2, rule 2), on the disk once this returns, and never behind the
+        serial queue. A mark that cannot be written fails no read: the next command that fetches moves it first, or is
+        refused."""
+        with suppress(OSError):
+            self.service.advance(seen)
 
     def recalled(self, job: Callable[[], Any], progress: "Progress") -> Any:
         """Answer the engine's state, a read, from its memory on the request's thread (`ENGINE_STATE`)."""
@@ -854,7 +850,7 @@ class Engine:
 
     def _advanced(self, job: Callable[[], Any], moved: Callable[[list[Any]], Any]) -> Callable[[], Any]:
         """`job`, a command's read or side effect, then the move of the marks to the Ledger heads it read (ADR-2.2, rule
-        2), read on the command's own reader (`Service.seen`) and written on the serial queue before the command answers:
+        2), read on the command's own reader (`Service.seen`) and written before the command answers:
         by `moved`, `advancing` for a read, `Service.advance` for a side effect, which the queue runs. A command that
         raised read nothing it answers by."""
         def run() -> Any:

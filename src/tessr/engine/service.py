@@ -2334,7 +2334,7 @@ class Service:
                 for move in allocator_advances(self.git, self.runtime, remote, local_mode, heads)]
 
     def advance(self, moves: list[Any]) -> dict[str, Any]:
-        """Rule 2 of the High-water mark (ADR-2.2), a job of the serial queue, as every mark moves: each of `moves`
+        """Rule 2 of the High-water mark (ADR-2.2), on the thread of the command that read: each of `moves`
         (`seen`) written while its mark is still the one the read found (`allocator.advance`). It reads no network,
         no object, no Desired state and no working tree, answers no coordinate."""
         return {"moved": allocator_advance(self.runtime, moves), "coordinate": None}
@@ -5008,14 +5008,18 @@ class Service:
             allocator.accept(listed)
             return listed
 
+        def judged() -> tuple[dict[str, str], tuple[Absent, ...]]:
+            listed = fetch()
+            gone = allocator.gone(listed, word.returned)
+            if not gone:
+                allocator.accept(listed)
+            return listed, gone
+
         allocator.settle_published()
-        listed = fetch()
-        gone = allocator.gone(listed, word.returned)
+        listed, gone = allocator.fetched(judged)
         if gone:
-            listed = allocator.put_back(gone, accepted)
+            listed = allocator.put_back(gone, lambda: allocator.fetched(accepted))
             gone = tuple(item for item in gone if listed.get(allocator.view_ref(item.registry)) == item.head)
-        else:
-            allocator.accept(listed)
         self.pauses.end("lazy fetch")
         now = {kind: self.git.refs(prefix) for kind, prefix in namespaces.items()}
         return FetchRead(remote, branch, held, now, tracked,
@@ -5053,7 +5057,11 @@ class Service:
         view gives each, None for one the remote no longer holds: the plan computes against them (`gitio.overlaid`). A
         Ledger that is gone and that `word` speaks for is among them at the head it would be put back at.
         A failed read is `E-ALLOC-REMOTE`, its `next:` naming `again`."""
-        self.runtime.high_water()
+        allocator = self.allocator(state)
+        return allocator.fetched(lambda: self._read_remote_once(allocator, state, again, word))
+
+    def _read_remote_once(self, allocator: Allocator, state: DesiredState, again: str, word: converge.Word
+                          ) -> tuple[FetchRead, dict[str, str | None]]:
         remote, branch = state.remote, state.default_branch
         namespaces = _view_namespaces(remote)
         sources = {"ledgers": ledger.REF_PREFIX, "resets": ledger.RESET_PREFIX, "floors": ledger.FLOOR_PREFIX}
@@ -5087,7 +5095,6 @@ class Service:
                          if name.startswith(sources[kind])}
             read.update({name: None for name in held[kind] if name not in now[kind]})
             read.update(now[kind])
-        allocator = self.allocator(state)
         allocator.before = _by_key(held["ledgers"], namespaces["ledgers"])
         with gitio.overlaid(read):
             gone = allocator.gone(allocator.fetched_refs(), word.returned)
