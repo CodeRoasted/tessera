@@ -139,6 +139,27 @@ def test_the_row_left_alone_in_its_file_keeps_the_meaning_that_its_repair_gave_i
     assert scene.text(name) == text(3)
 
 
+@pytest.mark.parametrize("change", ["New taken back", "Alpha taken out"])
+def test_a_row_left_alone_is_followed_where_blame_finds_its_old_neighbour_in_place(world, change):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    """As above, one change by commit, to the row 2 of `Alpha.` that blame gives to `Beta.`. Then an item above `Beta.`
+    goes, and `Beta.` is at 2 again: blame refuses nothing, and the row of `HEAD` cites `Alpha.` all the same."""
+    scene = Scene(world, {"list.md": bare(1, 2)})
+    scene.items(*INSERTED)
+    scene.fix()
+    scene.commit("New, and the repair")
+    scene.write("list.md", bare(2))
+    scene.commit("the row of Beta out")
+    assert scene.found("HEAD") == []
+    scene.items(*(START if change == "New taken back" else (NEW, BETA, GAMMA)))
+    (found,) = scene.found()
+    assert (found.file, found.line) == ("list.md", 3)
+    if change == "New taken back":
+        assert (found.next, found.expected, found.found) == (FIX, at(1), at(2))
+        scene.fix()
+        assert scene.text("list.md") == bare(1)
+
+
 def test_a_row_keeps_its_meaning_when_the_item_of_the_row_it_stands_for_in_blame_is_taken_out(world):
     # refs: AC-draft-e3d8c0-1, ADR-6.2
     """The rows 1, 2, 3 are repaired to 1, 3, 4 and committed, and blame gives the 3 of `Beta.` to the first commit,
