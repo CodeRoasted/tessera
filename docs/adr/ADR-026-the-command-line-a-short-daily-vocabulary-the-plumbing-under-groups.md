@@ -1210,8 +1210,8 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
       ```
 
       `the amend is made` for an amend. Git shows the output to whoever ran the rebase, and ignores the exit, 1.
-    - **Lines alike that ADR-6.2 does not judge** get its `notice[rewrite]`, after the findings and before that line.
-      With no finding, the notice is all that is printed, and the exit is 0.
+    - **The order** is the findings, the notices of ADR-6.2, the Anchor's notice (below), then that line. With no
+      finding, the notice of the lines alike is all that is printed, and the exit is 0.
     - **Where `check` refuses the place too.** An Address that holds nothing in the rebased tree is refused by every
       later `check`, as `E-CITE-SECTION`, whose `next:` can only say to correct it. The hook still prints its own
       finding there, which names the section and its repair. Where every finding printed is of that kind, the last line

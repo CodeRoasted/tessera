@@ -2032,7 +2032,8 @@ once a rebase or an amend is made. Each hook runs its own command,
     progress, and where `HEAD` holds no configuration. An aborted rebase runs no hook.
   - When a cited item holds its Address by its position in a list, one more line, `tessr: notice[anchor]`, names the
     item and the Anchor that would keep its citations on it. The commit hook prints it too, when it refuses a squash.
-  - When several lines moved, `tessr: notice[rewrite]` says how to repair some of them and keep the others.
+  - When several lines moved, `tessr: notice[rewrite]` says how to repair some of them and keep the others. It
+    stands before the Anchor's.
   - A `tessr: notice[rewrite]` also names the lines alike that could not be checked, where one can be wrong
     (UGD-8.3). It comes alone when there is no finding.
   - When it cannot judge, it prints the refusal, then `tessr: the rebase is made, and what it moved is not checked: once
