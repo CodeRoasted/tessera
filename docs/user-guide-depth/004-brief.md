@@ -109,7 +109,8 @@ Step 2 applies only when your project declares a Global registry.
   alike. Its `next:` names the declaration, `tessr setup declare <folder> --prefix <prefix>`. `<folder>` is filled when
   exactly one folder of your Default branch, as this clone last fetched it, holds numbered names that state that prefix.
   Those are the folders `tessr init` would find (UG-2.1). Otherwise it is left as `<folder>`.
-- Text that is no Address under any prefix, such as `DEC 6`, is still refused as text that does not parse.
+- Text that is no Address under any prefix, such as `DEC 6`, is read as a name (step 2), and refused `E-BRIEF-TERM` when
+  it is none. `resolve` refuses it `E-RESOLVE-ADDRESS`, as text that does not parse.
 - An Address of a Registry whose Ledger is absent is read against its projection, as `check` judges it (UGD-7.1.19).
   Where the projection does not decide everything, `brief` is refused `E-CHECK-LEDGER`, exit 2, with the `found` and
   the `next:` `check` gives; where nothing shows the ledgers were fetched (the MCP door, a failed fetch), its `next:` is
@@ -343,7 +344,7 @@ excluded from citation scope: 0 files
 |---|---|
 | stamp | `stamp: <tree> · <configuration> · ledgers <12 hex>` (UGD-7.2) |
 | resolution | `resolved: address <address>`, or `resolved: name "<name>"`; a name the tree does not read active ends with its state, ` · retired`, ` · released` or ` · restored from <state>`, then ` · succeeded by "<name>"` when its successor is recorded |
-| node | `node: <address> "<title>" · <registry> (<registry title>) · <path>:<first line>-<last line> · <state>`; a retired or removed node has `no file in this tree` in place of the path, and no title when its document is gone; a Global entry's has its primary name in place of `<address> "<title>"` |
+| node | `node: <address> "<title>" · <registry> (<registry title>) · <path>:<first line>-<last line> · <state>`; a retired or removed node has no title and no lines, and `no file in this tree` in place of the path when its document is gone; a Global entry's has its primary name in place of `<address> "<title>"` |
 | successor | `superseded by: <address> "<title>" · <state>`, one per hop, then `next: tessr brief <last>` |
 | a cited node | `<address> "<title>" · <registry> · <path>:<line> · <state>`; a Global entry's, `<primary name> · <registry> · <path>:<line> · <state>` |
 | a cited Address | `<address>`, or a Global entry's primary name, alone on its line, under `== cited by` |
@@ -566,8 +567,8 @@ left out until the answer fits its bytes.
 
 ### 8.6. The text output, line by line
 
-1. Under `--plan`, each Registry's line, then `declared:` and one line per layer with the filters it gives. With
-   `--every-registry` and words, the rows of the stages follow.
+1. Under `--plan`, each Registry's line, then `declared:` and one line per layer with the filters it gives. For one
+   Registry, and with `--every-registry` and words, the rows of the stages follow.
 2. The rows of the stages: `stage`, `filter`, then the counts of `entries`, `parts` and `passages`, and what the row
    adds. Row 0 adds the Entries by state; row 3 `not written` and `off shape`; row 4 the count for any word and for
    each word.
