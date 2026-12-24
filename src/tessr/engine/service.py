@@ -14,7 +14,7 @@ import time
 import tomllib
 from concurrent.futures import Future
 from contextlib import ExitStack
-from functools import partial
+from functools import cache, partial
 from dataclasses import dataclass, field, replace
 from datetime import date
 from importlib import resources
@@ -6048,8 +6048,9 @@ class Service:
         `tree` with the stale Citations rewritten and the `relink` lines in the moves file, each draft named by its
         Provisional id, since another clone may take its number before the push: a line that names one is read through
         the Ledger's `map`. A citing line that rewriting introduces again needs none: the `section` line of a stale
-        Citation it rewrites is judged on `tree` as it stands, its title written as the sync leaves it. A landing's line
-        that gives a line of the moves file another target is refused `E-MOVES-CONFLICT`."""
+        Citation it rewrites is judged on `tree` as it stands, its title written as the sync leaves it, and left
+        out where it gives a line of the moves file another target, since the branch then lands without it. Any other
+        landing's line that does so is refused `E-MOVES-CONFLICT`."""
         if checking.checked_out_branch(self.git, state) is None:
             return [], []
         edits = _citation_edits(layout.stale)
@@ -6074,28 +6075,42 @@ class Service:
 
         again = {f"{path}:{line}" for path, line, _ in cited}
         landing = [item for item in judged(followed) if item["location"] not in again]
+        granted = cache(lambda: drafts.granted_all(state, heads))
+        lines = movesfile.read(tree, state.as_declared).through(granted)
         if layout.stale:
             moved = {citation.address: new for citation, new in layout.stale}
-            landing += [{**item, "line": _section_left(item["line"], moved)} for item in judged({})
-                        if item["kind"] == movesfile.SECTION]
+            rewriting = {(citation.address, f"{citation.path}:{citation.line}") for citation, _ in layout.stale}
+            left = [{**item, "line": _section_left(item["line"], moved)} for item in judged({})
+                    if item["kind"] == movesfile.SECTION]
+            landing += [item for item in left if (item["address"], item["location"]) not in rewriting
+                        or self._clash(lines, item["line"], granted) is None]
             landing = sorted({tuple(item.values()): item for item in landing}.values(),
                              key=lambda item: (item["address"].encode("utf-8"), item["location"].encode("utf-8")))
-        self._refuse_clash(movesfile.read(tree, state.as_declared), [item["line"] + "\n" for item in landing],
-                           lambda: drafts.granted_all(state, heads), "sync")
+        self._refuse_clash(lines, [item["line"] + "\n" for item in landing], granted, "sync")
         return relinks, landing
 
     @staticmethod
-    def _refuse_clash(held: movesfile.Moves, lines: list[str], granted: Callable[[], dict[str, str]],
+    def _clash(held: movesfile.Moves, line: str, granted: Callable[[], dict[str, str]]
+               ) -> tuple[movesfile.Line, movesfile.SectionMove | movesfile.Confirmation] | None:
+        """The first line of the moves file `held` that the `section` or `confirm` line `line` gives another target
+        (`movesfile.clashes`), and what `line` states; None when there is none. Both are read through the Ledgers' `map`
+        (`granted`, `movesfile.Moves.through`), `held` by its caller."""
+        for _, record in movesfile.parse(line.encode("utf-8")).through(granted).keyed_lines():
+            for other, move in held.keyed_lines():
+                if movesfile.clashes(record, move):
+                    return other, record
+        return None
+
+    def _refuse_clash(self, held: movesfile.Moves, lines: list[str], granted: Callable[[], dict[str, str]],
                       verb: str) -> None:
         """Refuse `E-MOVES-CONFLICT` the first of `lines`, the `section` and `confirm` lines `verb` would append to the
-        moves file `held`, that gives a line of it another target (`movesfile.clashes`), both read through the Ledgers'
-        `map` (`granted`, `movesfile.Moves.through`)."""
-        held = held.through(granted)
-        for _, record in movesfile.parse("".join(lines).encode("utf-8")).through(granted).keyed_lines():
-            clash = next((line for line, move in held.keyed_lines() if movesfile.clashes(record, move)), None)
+        moves file `held`, that gives a line of it another target (`_clash`)."""
+        for line in lines:
+            clash = self._clash(held, line, granted)
             if clash is not None:
+                other, record = clash
                 section = isinstance(record, movesfile.SectionMove)
-                raise _moves_conflict(clash.number, record.source if section else record.address,
+                raise _moves_conflict(other.number, record.source if section else record.address,
                                       f'{record.target if section else record.address} titled "{record.target_title}"',
                                       verb)
 
