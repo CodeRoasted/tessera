@@ -16643,8 +16643,10 @@ an older commit. The wanted ones come from a clone that holds every object.
   thirds, changed in its last bytes, then deleted with its index left. Its index is left empty, damaged in its middle
   and near its end, then deleted, then left empty with the pack damaged too. The wanted answers follow, and `git fsck`
   finds no fault. So they do with a path or a URL in the place of `origin`, with `origin` a relative path, in a SHA-256
-  clone, in a shallow one, which stays shallow, and in a `--shared` clone whose lender's pack is damaged, which does not
-  change.
+  clone, and in a shallow one, which stays shallow.
+  - **In a `--shared` clone whose lender's pack is damaged**, the wanted answers follow, and each file of the lender's
+    git directory holds the same bytes. Once the clone's `objects/info/alternates` is taken away, `git fsck` finds no
+    fault.
   - **Commits that were never pushed come through** where git can still read them. The clone has some, and what is
     damaged is an object that `origin` holds, or the index alone. Each of their objects is then in the store.
   - **An object that git cannot read and no remote holds** leaves the clone as it was: the line exits with another
@@ -16653,6 +16655,10 @@ an older commit. The wanted ones come from a clone that holds every object.
   - **An index alone is written again with no fetch**, `origin` being out of reach.
   - **In a partial clone**, made with `--filter=blob:none` and with `tree:0`, the line moves the pack that has a
     `.promisor` file, and the wanted answers follow. For a pack that has none, `next:` names the guide alone.
+  - **No fetch is started for an object in a damaged pack.** A partial clone has fetched every blob that it lacked, each
+    in a pack of its own. The `.pack` file of one that `check` reads is then damaged. The request is `E-GIT`, `found`
+    names the blob, and no git process of the request fetches. The line of `next:` moves that pack, and the wanted
+    answers follow.
   - **Stopped at any moment, it loses nothing.** The line is stopped after each of its commands, and killed while it
     fetches, repacks and moves. The next request's `next:` then repairs the clone. With `origin` out of reach, the line
     fails, and each file under `objects` holds the same bytes.
@@ -16662,7 +16668,12 @@ an older commit. The wanted ones come from a clone that holds every object.
   `next:` repairs the clone, whether git names it or not. So it does, in two turns at most, where an object was also
   taken away or left empty, and, with a git that writes them, for a chain of multi-pack-indexes.
 - **`next:` takes nothing away for good.** After each of these lines, every file that it took out of its place is in the
-  git directory that the worktrees share, with the same bytes, save the index of a whole pack and a Scope's store.
+  git directory that the worktrees share, with the same bytes, save the index of a whole pack and a Scope's store. No
+  later line changes a file that is kept there:
+  - where the same object's file, ref, multi-pack-index or pack is damaged a second time after its repair, the second
+    line moves it to `<name>.aside-2` or into `repair-2`;
+  - where `refs/heads/a/b` and then `refs/heads/a-b` are broken, the two files are `refs-heads-a-b.aside` and
+    `refs-heads-a-b.aside-2`.
 - **Each line runs as printed in bash, zsh and fish**, in a clone whose path holds a space and in a linked worktree.
 - **A broken `HEAD`.** `next:` names the file of the branch that the file of `HEAD` names, through another symbolic ref
   too, and never `HEAD`'s own. Where `HEAD` holds `ref: refs/../config` or `ref: refs/heads/../../config`, it names no
