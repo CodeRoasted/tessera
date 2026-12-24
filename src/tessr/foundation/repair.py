@@ -33,6 +33,27 @@ UNMAINTAINED = "--no-auto-maintenance"
 `git gc --auto` that a fetch can start deletes the packs of a store that it reads from a repository with no ref to them."""
 FIRST = (".pack", ".idx", ".promisor")
 """The files of a pack, in the order that a line names them; any other follows."""
+LEADING = ("GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_OBJECT_DIRECTORY",
+           "GIT_QUARANTINE_PATH", "GIT_REFERENCE_BACKEND", "GIT_WORK_TREE")
+"""The variables that lead the `git init` of a line, or a git after it, to another repository (ADR-29.2.5)."""
+
+
+class Unset(NamedTuple):
+    """What a line that runs `git init` says where the reader's shell can hold a variable of `LEADING`: `first`, before
+    every command, and `last`, after them all. Both are empty where none is set."""
+
+    first: str
+    last: str
+
+    @classmethod
+    def here(cls) -> Unset:
+        """Of the variables that this process holds."""
+        names = [name for name in LEADING if name in os.environ]
+        if not names:
+            return cls("", "")
+        if "GIT_DIR" in os.environ:
+            names.append("GIT_DIR")
+        return cls(f"unset {' '.join(sorted(names))} && ", "; in fish, set -e stands for unset")
 
 
 class Packs(NamedTuple):
@@ -206,21 +227,23 @@ def pack_line(git: Git, places: Places, damaged: list[str]) -> str:
     hiding = [*(path.name for path in sorted(packs.glob("pack-*.keep"))),
               *(f"{name}.idx" for name in unlisted if os.path.lexists(packs / f"{name}.idx"))]
     made = f"objects/{name_of_folder}"
-    stands = "" if places.within else f"{places.from_top()} "
+    stands, named = ("", "") if places.within else (f"{places.from_top()} ", f"--git-dir={operand(str(places.git_dir))} ")
+    unset = Unset.here()
     line = places.line(
         f"git init -q --bare {form}{folder}",
         f"git {stands}--git-dir={folder} -c include.path={configuration} fetch -q {source} '+refs/*:refs/all/*'",
         *(f"mv {places.path(f'objects/pack/{name}')} {folder}/" for name in hiding),
         f"mkdir -p {places.path(made)}",
-        f"GIT_ALTERNATE_OBJECT_DIRECTORIES={fetched} git {UNGRAPHED} pack-objects --all --keep-unreachable "
+        f"GIT_ALTERNATE_OBJECT_DIRECTORIES={fetched} git {named}{UNGRAPHED} pack-objects --all --keep-unreachable "
         f"{places.path(f'{made}/pack')} < /dev/null",
         f"mv {places.path('objects/pack')} {folder}/",
         f"mv {places.path(made)} {places.path('objects/pack')}")
     lost = "".join(f"; no list of what {name} held is left: to look in it, follow {guide}" for name in unlisted)
     none = ("" if remote is not None else "; <repository> is the path or URL of a repository that holds this history; where "
             f"there is none, follow {guide}")
-    return (f"while no other git runs in this clone, take again what is damaged: {line}; {places.path(f'{name_of_folder}/pack')}"
-            f" keeps the damaged pack; where the line stops at pack-objects, follow {guide}{lost}{none}")
+    return (f"while no other git runs in this clone, take again what is damaged: {unset.first}{line}; "
+            f"{places.path(f'{name_of_folder}/pack')} keeps the damaged pack; where the line stops at pack-objects, "
+            f"follow {guide}{lost}{unset.last}{none}")
 
 
 # -- one object ----------------------------------------------------------------------------------------------------
@@ -235,11 +258,13 @@ def object_line(git: Git, places: Places, lacked: list[str]) -> str:
         if os.path.lexists(stands):
             moves.append(aside(git, stands, lacked[0]))
     first = "".join(f"{move} && " for move in moves)
+    unset = Unset("", "")
     why = "move aside what can keep git from reading its objects, then " if moves else ""
     remote = bringing(git)
     source = "<repository>" if remote is None else operand(remote)
     fetch = f"git {UNGRAPHED} -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head {UNMAINTAINED} {source}"
     if refs_lack(git, places.git_dir):
+        unset = Unset.here()
         apart = operand(str(places.git_dir / "no-refs"))
         form = "" if git.object_format() == "sha1" else f"--object-format={git.object_format()} "
         fetch = (f"git init -q --bare {form}{apart} && GIT_OBJECT_DIRECTORY={operand(str(folder))} git {places.from_top()} "
@@ -248,8 +273,9 @@ def object_line(git: Git, places: Places, lacked: list[str]) -> str:
     other = ("<repository> the path or URL of a repository that holds the object" if remote is None else
              f"where {remote} does not hold the object, put in its place the path or URL of a repository that does")
     if lacked:
-        return f"{why}fetch the object: {first}{fetch} {lacked[0]}; {other}"
-    return f"{why}list the objects that are missing: {first}git fsck; then fetch each: {fetch} <id>; {other}"
+        return f"{why}fetch the object: {unset.first}{first}{fetch} {lacked[0]}; {other}{unset.last}"
+    return (f"{why}list the objects that are missing: {first}git fsck; then fetch each: {unset.first}{fetch} <id>; "
+            f"{other}{unset.last}")
 
 
 def refs_lack(git: Git, git_dir: Path) -> bool:
