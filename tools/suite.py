@@ -4,6 +4,8 @@ one is too old or was red, so no change lands on a selection while the default b
 
 usage: python3 tools/suite.py --base REV [--workers N] [--scratch memory|disk] [--decide] [-- PYTEST_ARGS...]
        python3 tools/suite.py --full [--workers N] [--decide] [-- PYTEST_ARGS...]
+       python3 tools/suite.py --preflight [--part K/N] [--seconds N] [--workers N] [--scratch memory|disk]
+               [--decide] [-- PYTEST_ARGS...]
 
 `--base` is the tree the change is measured against: for a landing, the main it lands on. The changed paths are
 `git diff --name-only --no-renames REV HEAD`.
@@ -52,17 +54,33 @@ session, before its first test, in which this process or a child would import an
 venv's editable install of another worktree). A run of pytest without this script, the tests workflow's, holds the
 same guarantee.
 
+The preflight (`--preflight`) is the tests that go red most, run before the rest; it proves nothing green, and it is
+never recorded. It runs the linter, then, in one run of pytest:
+
+  * the test functions that the working tree adds or changes since it left origin's default branch, `DEFAULT_BRANCH`
+    (`touched`);
+  * those that `PREFLIGHT` lists, in its order, the ones red in the most runs first;
+  * every other test marked `reads_repository`, by its mark (tests/support/preflight.py).
+
+It stops at `FAILURES` failures. `--part K/N` runs one of N parts of it. The tests marked `slow` run first, serially, in
+the part that holds them. The list cannot go stale in silence: a listed test that is in by no mark, and that no file
+defines or that skipped, is a failure. So is a run longer than `--seconds`, as the tests workflow runs it, when it had
+no changed test to pay for: the preflight has outgrown its time.
+
 Exit 0 only when every run that ran passed. `--decide` prints the decisions and the paths behind them, and runs
 nothing."""
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
+import xml.etree.ElementTree as ElementTree
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -95,6 +113,13 @@ PERIOD_COMMITS = 20
 """A landing carries one commit or more, so this many commits are this many landings at most."""
 PERIOD_SECONDS = 4 * 3600
 """Read on commit times, never on the clock: a default branch that has not moved has nothing new to judge."""
+
+PREFLIGHT = ROOT / "tools" / "preflight.tsv"
+"""The preflight's tests, a function a line, `<red runs>\t<seconds>\t<why>\t<file>::<name>`, written by
+tools/preflight_select.py. `<why>` is `marked`, in by its mark, so its line gives its place alone, or `caught`."""
+DEFAULT_BRANCH = "refs/remotes/origin/main"
+FAILURES = 10
+"""Of 142 red runs, 111 had this many red test functions or fewer: those show whole, and a broken build stops."""
 
 
 def git(*args: str) -> str:
@@ -234,16 +259,119 @@ def full(args: list[str], workers: str, head: str) -> int:
     return status
 
 
+def function_of(nodeid: str) -> str:
+    return nodeid.partition("[")[0]
+
+
+def defined(path: str, source: str) -> dict[str, str]:
+    """The test functions that `source`, the text of `path`, defines, as `<path>::<name>`, each with its own text, its
+    decorators included."""
+    lines = source.splitlines()
+    found = {}
+    for node in ast.parse(source, path).body:
+        if isinstance(node, ast.FunctionDef) and node.name.startswith("test_"):
+            first = min([node.lineno, *(each.lineno for each in node.decorator_list)])
+            found[f"{path}::{node.name}"] = "\n".join(lines[first - 1:node.end_lineno])
+    return found
+
+
+def touched(base: str) -> list[str]:
+    """The test functions of the working tree whose text is not the one they have at `base`, or that `base` lacks."""
+    names = [*git("diff", "--name-only", "--no-renames", "--diff-filter=d", "-z", base, "--", "tests").split("\0"),
+             *git("ls-files", "--others", "--exclude-standard", "-z", "--", "tests").split("\0")]
+    held = set(git("ls-tree", "-r", "--name-only", "-z", base, "--", "tests").split("\0"))
+    found = []
+    for path in sorted(set(names)):
+        name = path.rpartition("/")[2]
+        if name.startswith("test_") and name.endswith(".py"):
+            before = defined(path, git("show", f"{base}:{path}")) if path in held else {}
+            now = defined(path, (ROOT / path).read_text("utf-8"))
+            found += [test for test, text in now.items() if before.get(test) != text]
+    return found
+
+
+def listed() -> tuple[list[str], dict[str, float], set[str]]:
+    """The tests of `PREFLIGHT` in its order, the seconds of each, and those in by no mark; refused when no file defines
+    one of these any more. A marked test that is gone only loses its line's place."""
+    rows = [line.split("\t") for line in PREFLIGHT.read_text("utf-8").splitlines()]
+    caught = {test for _, _, why, test in rows if why != "marked"}
+    here: set[str] = set()
+    for path in {test.partition("::")[0] for test in caught}:
+        if (ROOT / path).is_file():
+            here |= set(defined(path, (ROOT / path).read_text("utf-8")))
+    if gone := sorted(caught - here):
+        raise SystemExit("suite.py: tools/preflight.tsv lists tests that no file defines: " + ", ".join(gone)
+                         + "\n  next: write each one's new name on its line, or delete the line of a test that is gone")
+    return [row[3] for row in rows], {row[3]: float(row[1]) for row in rows}, caught
+
+
+def skipped(report: Path) -> set[str]:
+    """The test functions of a JUnit report that skipped, every case of them."""
+    ran, skips = set(), set()
+    for case in ElementTree.parse(report).getroot().iter("testcase"):
+        name = function_of(case.get("name")).partition("@")[0]  # `@<group>`: pytest-xdist's, under `loadgroup`
+        (ran if case.find("skipped") is None else skips).add(f"{case.get('classname').replace('.', '/')}.py::{name}")
+    return skips - ran
+
+
+def preflight(args: list[str], workers: str, scratch: str, seconds: float | None, part: str, decide: bool) -> int:
+    began = time.time()
+    order, took, caught = listed()
+    base = git("merge-base", "HEAD", DEFAULT_BRANCH).strip()
+    changed = touched(base)
+    order = [*changed, *(test for test in order if test not in set(changed))]
+    print(f"suite.py: preflight, part {part}: {len(changed)} test functions changed since {base[:12]}, then those of "
+          f"tools/preflight.tsv and every test marked {READS_REPOSITORY}", flush=True)
+    if decide:
+        print("\n".join(order))
+        return 0
+    status = subprocess.run([sys.executable, "-m", "ruff", "check", "--no-cache", "src", "tests", "tools", "ci"],
+                            cwd=ROOT).returncode
+    # The files that can hold one of these tests: a mark is written in the file of its test.
+    files = {test.partition("::")[0] for test in [*changed, *caught]}
+    files |= {path.relative_to(ROOT).as_posix() for path in (ROOT / "tests").rglob("test_*.py")
+              if READS_REPOSITORY in path.read_text("utf-8")}
+    idle: set[str] = set()
+    with tempfile.TemporaryDirectory(prefix="tessera-preflight-") as folder:
+        plan = Path(folder) / "plan.json"
+        plan.write_text(json.dumps({"named": [*changed, *caught], "order": order, "seconds": took}), "utf-8")
+        common = ["--preflight", str(plan), "--preflight-part", part, "--maxfail", str(FAILURES), "-rfE",
+                  "--durations=15"]
+        report = Path(folder) / "junit.xml"
+        alone = pytest(args, *common, "-m", "slow", *sorted(files))
+        # The workers take the tests in the order given, where `worksteal` cuts it in slices.
+        beside = parallel(args, workers, scratch, *common, "--dist", "loadgroup", "--no-loadscope-reorder",
+                          "-m", "not slow", f"--junitxml={report}", *sorted(files))
+        status = status or (0 if alone == NO_TESTS else alone) or beside
+        idle = skipped(report) & caught if report.exists() else set()
+    if idle:
+        print("suite.py: tools/preflight.tsv lists tests that skip here, and prove nothing: " + ", ".join(sorted(idle))
+              + "\n  next: delete their lines", flush=True)
+    spent = time.time() - began
+    grown = seconds is not None and spent > seconds and not changed
+    if grown:
+        print(f"suite.py: the preflight has outgrown its {seconds:.0f} s\n  next: make tools/preflight.tsv again with "
+              "tools/preflight_select.py, or shorten the dearest tests above", flush=True)
+    status = status or int(bool(idle) or grown)
+    print(f"suite.py: preflight, part {part}: {'green' if status == 0 else 'red'} in {spent:.0f} s", flush=True)
+    return status
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="suite.py")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--base")
     mode.add_argument("--full", action="store_true")
+    mode.add_argument("--preflight", action="store_true")
+    parser.add_argument("--part", default="1/1")
+    parser.add_argument("--seconds", type=float)
     parser.add_argument("--workers", default=WORKERS)
     parser.add_argument("--scratch", choices=("memory", "disk"), default="memory")
     parser.add_argument("--decide", action="store_true")
     parser.add_argument("pytest_args", nargs="*")
     args = parser.parse_args()
+    if args.preflight:
+        return preflight(args.pytest_args, args.workers, args.scratch, args.seconds, args.part, args.decide)
     head = git("rev-parse", "--verify", "HEAD^{commit}").strip()
     if args.full:
         print(f"suite.py: full run at {head[:12]}, on disk", flush=True)

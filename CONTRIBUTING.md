@@ -162,8 +162,18 @@ native binary at the version `tests/fixtures/validated-claude-code-version.json`
 before it runs. That fixture records the version `claude plugin validate --strict` last passed at, and the suite fails
 when the workflow installs another one.
 
-**The linter runs before the suite.** The workflow's first check is `ruff check src tests tools ci`, at the version
-`.github/test-requirements.txt` pins and with the rules `pyproject.toml` states: defects only (an unused import or
+**The preflight runs first.** On every event, the job `preflight` runs `python3 tools/suite.py --preflight` on two
+runners, half on each, and no other test job starts unless both are green. It holds the tests that go red most: the test
+functions your branch adds or changes, every test marked `reads_repository`, and the tests of `tools/preflight.tsv`,
+which caught the most planted faults and the most red runs for each second they take. After the linter, it runs first
+what was red in the most runs, and it stops at ten failures. A green preflight lets nothing land: the whole suite still
+runs after it. When you rename or delete a test that the list names as `caught`, the preflight refuses to run until you
+correct its line. When such a test skips, or the preflight outgrows its time, the job is red: make the list again with
+`tools/preflight_select.py`, which reads the seconds of a recent green run, the faults of `tools/mutation/` and the last
+red runs.
+
+**The linter runs before the suite.** The first check of the preflight, and of each part, is
+`ruff check src tests tools ci`, at the version `.github/test-requirements.txt` pins and with the rules `pyproject.toml` states: defects only (an unused import or
 variable, an undefined name, a redefinition, an f-string with no placeholder, an invisible character written
 unescaped, a `noqa` that silences nothing), never style. Any finding fails the job before the suite starts. The
 configuration names its ruff version (`required-version`), so a ruff of another version refuses it on a desk too.
