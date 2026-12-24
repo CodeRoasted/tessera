@@ -2246,7 +2246,7 @@ path.
 | the Registry holds unbound entries | `withheld<TAB><path><TAB>(spec holds unbound SPEC-2, SPEC-3)` | `{"registry", "path", "unbound"}` |
 | the file of a retired Entry, moved | `withheld<TAB><path><TAB>(the file of SPEC-3, retired, moved from docs/spec/four.md)` | `{"registry", "path", "retired", "from"}` |
 | the document of an Entry, moved in a shift or an exchange | `withheld<TAB><path><TAB>(the document of SPEC-3, moved from docs/spec/four.md)` | `{"registry", "path", "moved", "from"}` |
-| the file holds the text of an Entry whose own file holds another | `withheld<TAB><path><TAB>(the text of SPEC-3, whose file docs/spec/four.md holds another)` | `{"registry", "path", "text"}` |
+| the file holds the text of an Entry whose own file holds another | `withheld<TAB><path><TAB>(the text of SPEC-3, whose file docs/spec/four.md holds another)` | `{"registry", "path", "text", "file"}` |
 | a file the branch did not create | `withheld<TAB><path><TAB>(main changed it since this branch forked)` | `{"registry", "path", "behind"}` |
 | a shallow clone | `withheld<TAB><path><TAB>(git cannot prove which entry it is: this clone is shallow)` | `{"registry", "path", "unproven"}` |
 | the commit changes the storage | `withheld<TAB>technical_docs/adr/003-c.md<TAB>(the commit changes registries.decisions.storage; adopt it once the change lands)` | `{"registry", "path", "storage"}` |
