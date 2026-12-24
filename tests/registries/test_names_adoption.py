@@ -85,6 +85,15 @@ def pushed(world, repo: Path, message: str) -> str:
     return sha
 
 
+def declared_past_the_hook(world, repo: Path) -> str:
+    """The declaring commit landed past the commit hook, which refuses it as the full check does: the duplicate row is a
+    finding it brings (AC-74)."""
+    world.git(repo, "add", "-A")
+    world.git(repo, "commit", "-q", "--no-verify", "-m", "Declare the global registry")
+    world.git(repo, "push", "-q", "origin", "main")
+    return world.git(repo, "rev-parse", "HEAD")
+
+
 def located(result) -> list[tuple[str, str]]:
     payload = result.json()
     assert "errors" in payload, f"expected a check outcome, got {result.out}{result.err}"
@@ -137,7 +146,7 @@ def test_ac438_init_plan_lists_every_name_the_creation_binds_and_writes_nothing(
 
 def test_ac438_the_creation_binds_the_declaring_rows_in_file_then_row_order_and_two_clones_build_one_object(world):
     repo, remote = declaring(world)
-    declared = pushed(world, repo, "Declare the global registry")
+    declared = declared_past_the_hook(world, repo)
     other = world.clone(remote, "other")
     planned = {}
     for clone in (repo, other):
@@ -165,7 +174,7 @@ def test_ac438_the_creation_binds_the_declaring_rows_in_file_then_row_order_and_
 
 def test_ac438_a_refused_row_keeps_its_finding_and_a_row_added_later_waits_for_an_act(world):
     repo, _ = declaring(world)
-    pushed(world, repo, "Declare the global registry")
+    declared_past_the_hook(world, repo)
     converged = world.tessr(repo, "setup", "converge")
     assert converged.code == 0, converged.out + converged.err
     world.git(repo, "add", "-A")
