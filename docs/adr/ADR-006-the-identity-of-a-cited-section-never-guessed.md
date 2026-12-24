@@ -281,8 +281,10 @@ stopped for editing a section nobody cites.
     `GIT_ICASE_PATHSPECS`, which `git --literal-pathspecs commit` and its like also hand to the hook.
 
   Each is fixed in the environment of the git processes Tessera starts, so no process gains an argument, but for the
-  merge form a listing needs. Every other setting reaches git as the user wrote it: a credential helper given with `git
-  -c` still serves.
+  merge form a listing needs. Every other setting still reaches git: one set in a file
+  as the file stands, and one given by the environment as the command that started the engine gave it. A credential
+  helper given with `git -c` serves the fetches of the engine that command starts, and does not reach an engine already
+  running.
   - **What breaks if this is wrong.** With signed commits and `log.showSignature`, git prints the verification among the
     fields read; another output encoding changes an author's name; a pathspec mode changes which files a listing names.
     The hook then judges, or refuses to judge, by how the commit was typed.

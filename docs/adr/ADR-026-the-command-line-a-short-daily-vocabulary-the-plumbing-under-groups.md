@@ -1120,8 +1120,13 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     - **Accepted.** A real conflict inside one code block passes, since nothing in the file tells it from one shown. A
       text that shows the three markers in three blocks is refused: it shows them in one block, or indents each marker
       line by a space, as the `next:` says (below).
-    - **What breaks if this is wrong.** A merge that conflicts on a fence's opening line passes `check` and the hook,
-      and git's markers land.
+    - **What it does not see.** Where markers of git's and markers of an example stand together in one block, and read
+      there as a whole conflict, they are set aside as one. Both sides change the opening line of a fence and the first
+      marker of the example shown under it: git's `=======` and `>>>>>>>` stand in the block with the example's
+      markers, its `<<<<<<<` is left alone in the prose, and the conflict passes `check` and the hook. Only a file that
+      shows a conflict can hold one.
+    - **What breaks if this is wrong.** In a file that shows no conflict, a merge that conflicts on a fence's opening
+      line passes `check` and the hook, and git's markers land.
   - **Its message:**
 
     ```
