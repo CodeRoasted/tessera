@@ -218,6 +218,21 @@ def test_ac393_the_hook_passes_a_debt_entry_beside_another_file_and_prints_nothi
     assert ran(world, tmp_path, clone, "git commit -q -m mixed") == (0, "")
 
 
+def test_ac393_the_hook_passes_a_debt_entry_staged_alone_one_commit_ahead_and_prints_nothing(world, tmp_path):
+    """The branch differs from the default branch by another commit, so the full check refuses the change for `old.md`'s
+    finding, which `HEAD` gives already."""
+    clone = outcomes_clone(world, tmp_path, "debt-ahead")
+    world.git(clone, "checkout", "-q", "-b", "topic")
+    write_lf(clone / "clean.md", "Still nothing cited.\n")
+    world.git(clone, "add", "-A")
+    assert ran(world, tmp_path, clone, "git commit -q -m ahead") == (0, "")
+    listed(clone, '[citations]\nhistory = []\ndebt = ["old.md"]\n')
+    world.git(clone, "add", CONFIG)
+    code, payload = staged(world, clone)
+    assert (code, located(payload["errors"])) == (1, [("E-CITE-UNKNOWN", "old.md")]), payload["errors"]
+    assert ran(world, tmp_path, clone, "git commit -q -m listed") == (0, "")
+
+
 def test_ac393_the_hook_that_refuses_a_debt_entry_prints_the_outcome_notice_before_the_finding(world, tmp_path):
     """The entry beside an edit of `old.md` itself, which keeps its finding: the commit changes the file, so its finding
     is not left out."""

@@ -291,14 +291,16 @@ max_lines = 2
 """
 
 
-RIVAL = "docs/rules/1-one.md"
+RIVAL, OTHER_RIVAL = "docs/rules/1-one.md", "docs/rules/1-two.md"
+RIVALS = {RIVAL: "# One\n\nText.\n", OTHER_RIVAL: "# Two\n\nOther.\n"}
 
 
 def rivals(world) -> Path:
-    """`RUL-1`, a row until `rules` becomes a folder, where two files state the number: neither is the Entry's."""
+    """`RUL-1`, a row until `rules` becomes a folder whose two files, `RIVALS`, state its number: neither is the
+    Entry's."""
     repo = landed(world, {"docs/rules.md": "# Rules\n\n## RUL-1 — One\n\nText.\n"}, REGISTRIES + ROWS)
     configure(world, repo, REGISTRIES + FILES)
-    committed(world, repo, {"docs/rules.md": None, RIVAL: "# One\n\nText.\n", "docs/rules/1-two.md": "# Two\n\nOther.\n"})
+    committed(world, repo, {"docs/rules.md": None, **RIVALS})
     return repo
 
 
@@ -306,7 +308,7 @@ def test_ac74_a_file_that_becomes_an_entrys_when_its_rival_goes_is_refused_with_
     repo = rivals(world)
     before = judged(world, repo)[1]
     assert not [error for error in before if error["code"].startswith("E-SHAPE-")], f"neither is an Entry: {before}"
-    staged(world, repo, {"docs/rules/1-two.md": None})
+    staged(world, repo, {OTHER_RIVAL: None})
     assert_refused_alike(world, repo, [("E-SHAPE-LINES", RIVAL)])
 
 
