@@ -127,7 +127,7 @@ def read_rows(old: Sequence[Line], new: Sequence[Line], leads: Leads, version: s
         for row, _ in moved:
             stands(row)
         return out
-    if as_repaired and not as_were or not unread and have <= repairs:
+    if as_repaired and not as_were:
         for row, to in moved:
             if places.get(to):
                 at = places[to].popleft()
@@ -137,7 +137,7 @@ def read_rows(old: Sequence[Line], new: Sequence[Line], leads: Leads, version: s
         return out
     entries = {entry_of(address) for row, to in moved for address, now in zip(row.addresses, to) if address != now}
     positions = sorted({at for row, to in moved for at, pair in enumerate(zip(row.addresses, to)) if pair[0] != pair[1]})
-    for at in unread if as_were and as_repaired else rest:
+    for at in rest:
         asked = tuple(position for position in positions if entry_of(new[at].addresses[position]) in entries)
         if asked:
             out[at] = replace(new[at], asked=asked, since=version)
@@ -154,9 +154,9 @@ def settled(read: Callable[[Sequence[Line]], list[Line]], new: Sequence[Line], l
     if not any(row.asked and row.since == version for row in again) \
             and [repaired(row, leads) for row in again if not row.asked] == [row.addresses for row in again if not row.asked]:
         return said
-    return [row if addresses == row.addresses else replace(
-        row, asked=tuple(at for at, pair in enumerate(zip(row.addresses, addresses)) if pair[0] != pair[1]), since=version)
-        for row, addresses in zip(said, after)]
+    return [row if row.asked or addresses == row.addresses and not then.asked else replace(
+        row, asked=tuple(at for at, pair in enumerate(zip(row.addresses, addresses)) if pair[0] != pair[1]) or then.asked,
+        since=version) for row, addresses, then in zip(said, after, again)]
 
 
 def repaired(row: Line, leads: Leads) -> tuple[str, ...]:
@@ -516,11 +516,10 @@ def rows_question(citation: Citation, title: str | None, lines: int, step: str |
     these = "this line" if lines == 1 else f"these {lines} lines"
     on, end = ("on this line" if lines == 1 else f"on each of these {lines} lines"), ""
     if step is None:
-        since = f"{_is(citation.address, title)} now, and in HEAD the lines alike cite other sections: nothing tells whether " \
-                f"{these} {'was' if lines == 1 else 'were'} repaired"
+        since = f"{_is(citation.address, title)} now, and nothing tells whether {these} {'was' if lines == 1 else 'were'} " \
+                "repaired since HEAD"
     else:
-        since = f"{_is(citation.address, title)} since {step}, and before it the lines alike cite other sections: nothing " \
-                f"tells whether that commit repaired {these}"
+        since = f"{_is(citation.address, title)} now, and nothing tells whether {step} repaired {these}"
         end = ", in a new commit"
     return Diagnostic("E-CITE-STALE", citation.location, since, "a line that tells", citation.address,
                       f"{on}, write the address you mean and a word that no such line holds{end}", path=citation.path)
