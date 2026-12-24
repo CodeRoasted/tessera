@@ -16804,6 +16804,9 @@ an older commit. The wanted ones come from a clone that holds every object.
   with a repository that holds the object in the place that the line says; for an empty file of an object; for a lost
   tree whose failure names only its commit; in a Scope's store; for each ref above; and for the commit hook, which then
   says what it said before the loss. The clone's configuration is the same bytes as before.
+  So it is for a blob beside a branch whose commit no repository holds, in a clone of more than 50 old packs, each of
+  which stays. With `origin` a relative path, that line and the damaged pack's below also repair the clone when they are
+  run from a folder below the top, in the main working tree and in a linked one.
 - **A damaged pack is repaired in one turn**, by the line of `next:` run as printed. The pack is the only one of a clone
   that has a linked worktree and `origin`. It is damaged near its start, in its middle and near its end, cut to two
   thirds, changed in its last bytes, then deleted with its index left. Its index is left empty, damaged in its middle
