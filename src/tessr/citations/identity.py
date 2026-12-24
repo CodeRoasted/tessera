@@ -56,7 +56,7 @@ from ..registries.moves import DROPPED as DROPPED_TARGET, Confirmation, SectionM
 from ..registries.trees import CommitTree, IndexTree, Tree, has_grafts, merge_heads, parse_raw
 from . import baseline as baselines
 from .citations import Citation, CitationTable, citation_table
-from .rewritten import CHOSEN, Alike, OldLine, OldLines, Question, Rewriting, old_lines
+from .rewritten import CHOSEN, Alike, OldLine, OldLines, Question, Rewriting, Told, old_lines
 
 GIT_FLOOR = (2, 34, 1)
 TREE = "tree"
@@ -1686,6 +1686,12 @@ class _Origin:
     """With `diff`, the introducing commit."""
     entering: str = ""
     """What a message calls the first step, where an old tip holds the introducing commit: the rewrite that made it."""
+    made: bool = False
+    """Whether that rewrite is made: a squash not committed is not."""
+
+    def enters_by(self, label: str) -> bool:
+        """Whether `label` is the step by which an old tip's line enters the timeline."""
+        return bool(self.entering and self.steps) and label == self.steps[0][0]
 
 
 def _is_commit(attribution: str) -> bool:
@@ -2035,7 +2041,7 @@ class CitationJudge:
                 origins[meeting] = self._origin(entry, introducing(attribution), merging)
         rewriting = self.rewriting
         old = self._old_lines(tree, cited, rewriting) if rewriting is not None else OldLines()
-        entered = {(entry.entry_id, line): self._entered_from(entry, line, rewriting.told.step(line.tip))
+        entered = {(entry.entry_id, line): self._entered_from(entry, line, rewriting.told)
                    for citation, _, entry in attributed
                    if (line := old.lines.get((citation.path, citation.line))) is not None
                    and self._reaches(tree, floors[citation], line.wrote)}
@@ -2391,10 +2397,10 @@ class CitationJudge:
                        ("diff-index", "--cached", introduced), f"{introduced}:{entry.index_state[0]}",
                        entry.index_owner, introduced)
 
-    def _entered_from(self, entry: _Entry, line: OldLine, step: str) -> _Origin:
+    def _entered_from(self, entry: _Entry, line: OldLine, told: Told) -> _Origin:
         """Where the commit of an old tip that wrote `line` enters the entry's timeline (ADR-6.2): the rewritten commit
         that brought the line, or where that one enters the chain; the uncommitted tree for a line not committed yet.
-        `step`, what the rewrite is called."""
+        `told`, what names the rewrite and says whether it is made."""
         if line.entered is None:
             origin = self._entered_uncommitted(entry, line.wrote)
         else:
@@ -2402,7 +2408,7 @@ class CitationJudge:
             point = line.entered if line.entered in entry.timeline.position \
                 else self.history.entry_point(tip, line.entered)
             origin = self._entered_at(entry, line.wrote, point)
-        return replace(origin, entering=step)
+        return replace(origin, entering=told.step(line.tip), made=not told.squash)
 
     def _start(self, entry: _Entry, origin: _Origin
                ) -> tuple[tuple[str, str] | None, list[tuple[str, tuple[str, str], Registry]], Registry]:
@@ -2498,8 +2504,9 @@ class CitationJudge:
         if lineage.followed and lineage.address == address:
             return Verdict(citation, RESOLVES, start.title, lineage.title)
         step = self._step_name(lineage.step, origin) if lineage.step else ""
+        under_way = lineage.step == CHANGE and not (origin.made and origin.enters_by(lineage.step))
         if lineage.kind == DROPPED:
-            dropped = "drops" if lineage.step == CHANGE else "dropped"
+            dropped = "drops" if under_way else "dropped"
             diagnostic = Diagnostic("E-CITE-DROPPED", citation.location,
                                     f"{address} cites {_quote(lineage.title)}, which {step} {dropped}",
                                     f"a section that holds {_quote(lineage.title)}", "none",
@@ -2520,12 +2527,12 @@ class CitationJudge:
                                     path=citation.path)
             return Verdict(citation, STALE, start.title, lineage.title, lineage.address, diagnostic)
         if lineage.followed:
-            what = {"renamed": f"renames in place to {_quote(lineage.title)} at {lineage.address}" if lineage.step == CHANGE
+            what = {"renamed": f"renames in place to {_quote(lineage.title)} at {lineage.address}" if under_way
                     else f"renamed in place to {_quote(lineage.title)} at {lineage.address}",
-                    "moved": f"{'moves' if lineage.step == CHANGE else 'moved'} unchanged to {lineage.address}",
-                    PAIRED: f"{'moves' if lineage.step == CHANGE else 'moved'} to {lineage.address}, as the moves file "
+                    "moved": f"{'moves' if under_way else 'moved'} unchanged to {lineage.address}",
+                    PAIRED: f"{'moves' if under_way else 'moved'} to {lineage.address}, as the moves file "
                             "records"}.get(
-                        lineage.kind, f"{'moves' if lineage.step == CHANGE else 'moved'} to {lineage.address}")
+                        lineage.kind, f"{'moves' if under_way else 'moved'} to {lineage.address}")
             diagnostic = Diagnostic("E-CITE-STALE", citation.location,
                                     f"{address} cites {_quote(start.title)}, which {step} {what}", lineage.address,
                                     address, STALE_NEXT,
@@ -2804,7 +2811,7 @@ class CitationJudge:
         """A step as a message names it: a commit by its id and author; the judged tree's own step `your change`, or
         during a merge `your merge of <MERGE_HEAD sha12>`, since the merge makes it (ADR-6.2, RUL-167.2); the step an
         old line of `origin` enters by, the rewrite that made it (`_Origin.entering`)."""
-        if origin is not None and origin.entering and origin.steps and label == origin.steps[0][0]:
+        if origin is not None and origin.enters_by(label):
             return origin.entering
         if label == CHANGE:
             return f"your merge of {self._merging[0][:12]}" if self._merging else "your change"

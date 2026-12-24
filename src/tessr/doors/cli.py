@@ -1700,7 +1700,8 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
 
 
 EACH_CHOICE = ("each choice above takes all of these lines: to repair some and keep the others, first write the "
-               "expected address in each line to repair, and stage it")
+               "expected address in each line to repair, and ")
+"""The notice's words before its ending, `stage it` for a squash not committed, `commit it` for any other work."""
 
 
 HOOK_ADOPT = {"staged_if_policy": True, "plan": False}
@@ -4246,7 +4247,7 @@ def missing_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
 def rewrite_notices(said: dict[str, Any], paint: _Paint) -> list[str]:
     """What `check` and the hooks say beside the findings of a work git rewrote (ADR-6.2): that each choice takes every
     line; the lines alike no order matches; the commits a squash lists that this clone lacks; the lines it keeps."""
-    out = [f"tessr: {paint.notice('rewrite')}: {EACH_CHOICE}"] if said.get("whole") else []
+    out = [f"tessr: {paint.notice('rewrite')}: {EACH_CHOICE}{said['whole']} it"] if said.get("whole") else []
     for item in said.get("alike", ()):
         count, was = len(item["lines"]), [commit[:12] for commit in item["was"]]
         why = (f"two of the {'squashed' if item['squash'] else 'rewritten'} branches hold such lines" if len(was) > 1

@@ -390,14 +390,15 @@ class Rewriting:
                 if (error.location, error.code) in said else error for error in errors]
 
     def notices(self, errors: Iterable[Diagnostic]) -> dict[str, Any]:
-        """What the answer says beside its `errors`, already `settled`: `whole`, that each choice takes every line;
+        """What the answer says beside its `errors`, already `settled`: `whole`, where each choice takes every line,
+        what the author does with a line he corrects by hand: `stage` it, for a squash not committed, else `commit` it;
         `alike`; `kept`, per old tip, how many lines a squash keeps as written; `absent`, the commits it lists that
         the clone lacks; and `positions`, the Addresses the findings name that a list position gives."""
         asked = self._asked(errors)
         choices = [question for question in asked if question.now is not None]
         out: dict[str, Any] = {}
         if choices and len({(question.path, question.line) for question in asked}) > 1:
-            out["whole"] = True
+            out["whole"] = "stage" if self.told.squash else "commit"
         if self.alike:
             out["alike"] = self.alike
         if self.kept:
