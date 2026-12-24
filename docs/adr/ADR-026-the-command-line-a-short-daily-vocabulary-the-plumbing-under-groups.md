@@ -3784,8 +3784,8 @@ Every answer has a written form (RUL-164.4).
   commit`.
 - **`--json`** adds `"debt"`, every debt finding of the run, under `--changed` those in the files the change holds, each
   an item of `errors`' shape, in `check`'s order, present whenever `citations.debt` lists a file, with or without
-  `--debt`; and `"debt_grown"`, `{"base", "files"}`, `base` the base commit's 40 hex digits and `files` one `{"path", "added", "before", "after"}` per notice line,
-  present whenever there is a base and `citations.debt` lists a file.
+  `--debt`; and `"debt_grown"`, `{"base", "files"}`, `base` the base commit's 40 hex digits and `files` one `{"path",
+  "added", "before", "after"}` per notice line, present whenever there is a base and `citations.debt` lists a file.
 - **History, renamed.** The `record:` line becomes `history: <n> citations in <m> files, <k> do not resolve (tessr check
   --json lists them)`; `--json`'s `records` becomes `history`, its items unchanged; `brief`'s `· record` becomes `·
   history`, and its JSON `"record"` field `"history"`. Two more outputs name the same thing, a Citation in a file
