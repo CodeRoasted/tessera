@@ -1021,6 +1021,7 @@ def test_the_install_line_a_hook_names_is_a_command_line_of_uv():
 
 
 def test_every_clause_of_a_next_carries_a_command_or_none_and_its_text_says_which():
+    # refs: AC-467
     """Over every `next:` text the collector reads, each clause: one that starts with a command word is a command
     line; one whose text after its last `: ` starts with a command word ends with a command line, its prose naming no
     command and offering no alternative, `, or ` outside quotes or a clause opening with `or `; any other names no

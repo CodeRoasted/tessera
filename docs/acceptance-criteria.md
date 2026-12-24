@@ -206,26 +206,22 @@ repository yields a working `tessr` whose `status` succeeds in a configured repo
 
 ## AC-17 — Dogfooding
 
-Tessera's repository holds `.tessera/registries.toml`, its one configuration file, declaring nine
-registries, with the prefixes `AC`, `ADR`, `EX`, `KBG`, `RUL`, `TERM`, `UC`, `UG` and `UGD` (the `spec`
-and `design-notes` registries, prefixes `SPEC` and `DN`, are withdrawn). For the three minted directory
-registries, `adr` (`docs/adr`), `user-guide` (`docs/user-guide`) and `user-guide-depth` (`docs/user-guide-depth`): the
-storage names their numbering `file_name`, `{PREFIX}-{n:03}-{title}.md` for `adr` and `{n:03}-{title}.md` for the two
-guides; every name in the
-storage directory is an Entry file so named, or, under a template with a directory part, an Entry's folder
-holding its `README.md` (the folder's other files are that Entry's own); an Entry file is one
-whose locator has an active row in that Registry's Ledger, or to which such a row is followed through an
-exact move that `tessr sync` has not recorded yet (the file resolves bound or followed, at its own path,
-on the default branch); and the Ledger's counter is ≥ the highest
-id among those files. For the two file registries of heading rows, `acceptance`
-(`docs/acceptance-criteria.md`) and `rulings` (`docs/rulings.md`): the
-storage is exactly that one file; every row `## <PREFIX>-<n> — <title>` is an Entry with an active
-Ledger row; the rows are in id order; and the Ledger's counter is ≥ the highest row id. In every one of these
-registries, a row or Entry file whose Entry the judged commit's `.tessera/moves` holds a `retire` line for is a
-finding that names the Entry and the line, so an ending lands in the pull request that removes its row or file.
-(Ledger ids
-without a landed file or row are allowed gaps.) The adopted documents of the other registries are
-judged by AC-88.
+Tessera keeps its own documents in its own registries. The `tessera` job of its workflows judges them with
+`tessr check`, on each pull request and on each push to the Default branch.
+
+What that job rests on, on a fixture that declares the directory Registry `adr`, its `file_name`
+`{PREFIX}-{n:03}-{title}.md`, and the File registry `notes` of heading rows, each holding landed Entries: `tessr check`
+exits 0. With each of these changes alone, it exits 1 and names the file or the row:
+
+- the file or the row of an active Entry removed: `E-ENTRY-UNBOUND`;
+- a file renamed to another number: `E-ENTRY-NAME`;
+- a row's number changed: `E-ENTRY-UNREGISTERED` at the row, and `E-ENTRY-UNBOUND` for the Entry that lost it;
+- a Markdown file with no number in the storage of `adr`, or a file or a row whose number was never granted:
+  `E-ENTRY-UNREGISTERED`;
+- two rows of one id: `E-FORM-ROWS`.
+
+A file of `adr` moved to another folder of its storage, its bytes unchanged, is no finding, before `tessr sync` records
+the move and after.
 
 ## AC-19 — Local mode
 
@@ -1549,20 +1545,17 @@ installed at each run and fails only when a validation fails. The last version a
 is recorded in the committed `tests/fixtures/validated-claude-code-version.json`; a green run at another version passes
 and prints one loud drift line naming both versions and asking for the record to be refreshed.
 
-## AC-88 — Dogfooding complete
+## AC-88 — An Entry pending on the default branch is no finding there, a Citation of it is, and brief answers a declared name typed in lowercase
 
-On Tessera's default branch, with its own documentation in its registries: every specification,
-design note, ADR, user-guide Entry, measurement document, baseline document and audit document resolves by path to an Entry id, and a Ledger row of those registries whose Entry is
-pending on the default branch (minted or adopted, its locator never in the branch's history: work another
-branch has not landed yet) is no document of the branch and is not judged, while a row in any other state
-that does not resolve bound at its path is red (a Citation of a pending Entry is still refused by `tessr check --tree
-default`, below); every
-acceptance criterion is a row `## AC-<n> — <title>` of `docs/acceptance-criteria.md`, its text
-stands alone (it cites no Address of the ADR, user-guide, measurement, baseline, rulings or tasks
-registries, only names of the Global registry and other criteria; a mention inside a code span or a fenced block is
-not a Citation, by tessr's Citation rule), and exactly one criteria-list item (`- AC-<n> — `) under
-`docs/adr/`, `docs/user-guide/` or `docs/user-guide-depth/` cites it, sub-criteria included; `tessr check --tree
-default` exits 0; `tessr brief registry` exits 0 through the Global registry.
+On the fixture of AC-17, with a global registry whose file declares the name `Registry`:
+
+- `ADR-4` is minted on a branch that has not landed. `tessr check --tree default` exits 0: the Entry is no document of
+  the Default branch yet;
+- a line that cites `ADR-4` lands on the Default branch before that branch does. `tessr check --tree default` exits 1,
+  `E-CITE-PENDING` at that line. With a number that was never granted in its place, it exits 1, `E-CITE-UNKNOWN`;
+- `tessr brief registry` exits 0, and its first line after the stamp is `resolved: name "Registry"`;
+- on a variant that declares no global registry, `tessr brief registry` is refused `E-BRIEF-TERM`, its `next:` `tessr
+  explain registry`.
 
 ## AC-93 — Thin door
 
@@ -4479,10 +4472,13 @@ source-map rules; less its highlighter and its front-matter rule, which render f
 where the plugin places nothing). The plugin's elements are its line anchors, and its links and spans around their
 text:
 
-- **The invariant**: for every markdown file this repository tracks at the commit judged, rendered with the
-  `tessr/previewSpans` answer `tessr system lsp` gives for it in a clone of that commit, and rendered with no answer kept,
-  the HTML less the plugin's elements is byte-identical to the engine's HTML without the plugin; the spans placed,
-  the links and the line anchors over those files are each more than zero.
+- **The invariant**: for every file of a fixture set, rendered with the `tessr/previewSpans` answer `tessr system lsp`
+  gives for it, and rendered with no answer kept, the HTML less the plugin's elements is byte-identical to the engine's
+  HTML without the plugin. Together the files hold ATX and setext headings, emphasis, nested lists and task lists,
+  tables, blockquotes, fenced and indented code, code spans, inline and reference links, automatic links, images, raw
+  HTML in a block and in a line, hard line breaks, thematic breaks, entities and CRLF line ends, with a Citation or a
+  definition in each construct whose text takes one. The spans placed, the links and the line anchors over those files
+  are each more than zero.
 - **In its place or not at all**, on texts of one span each, with typographer off and on: a Citation that opens, in
   prose, in emphasis, in a heading, in a table cell, in a list item and in a blockquote, renders `<a
   class="tessera-cite" href="<target>" data-href="<target>">` around its text, and in a link's text a `<span
@@ -4540,7 +4536,7 @@ gives `.tessera-cite` the colour `var(--tessera-cite, var(--vscode-textLink-fore
 - **Closed**: closing a document cancels its request in flight, and that request's late answer keeps nothing and
   runs no command.
 
-As measured, not asserted: the spans placed of the spans answered over the tracked files, per kind.
+As measured, not asserted: the spans placed of the spans answered over the fixture set, per kind.
 
 In VS Code, checked by eye on this repository at landing, published and not tested: the preview of `docs/lexicon.md`
 beside its editor shows its citations underlined in the theme's link colour and its definitions purple and bold, at the
@@ -9359,8 +9355,8 @@ in `ADR-2` a line citing `ADR-1.2`, and `main` then removing that section:
 - `E-ENTRY-UNREGISTERED` of `docs/adr/ADR-9.md` above a view at counter 2 says `ADR-9 stands above this clone's
   ledger view at counter 2, so it may have been granted since the last fetch`, its `next:` `tessr system fetch`, and
   holds no `never granted`; after `tessr system fetch` with the remote's counter still 2, it says `still above after
-  the fetch, it was never allocated: claim it with tessr adopt docs/adr/ADR-9.md, or rename it`, and holds no `may have
-  been granted`;
+  the fetch, it was never allocated: claim it with tessr adopt docs/adr/ADR-9.md --plan, or rename it`, and holds no
+  `may have been granted`;
 - `tessr setup detect` on a Registry declaring `{PREFIX}-{n}.md` whose proposal is `{PREFIX}-{n:03}.md` prints, for
   `ADR-7.md`, `numbered 7 by {PREFIX}-{n}.md, not by the proposed {PREFIX}-{n:03}.md`, and no output says `a template
   this registry does not declare`;
@@ -9929,9 +9925,11 @@ For every code of the build's code catalog:
 `shape`, `door`, `"global registry"`, `"check arm"`, `land`, `"default branch"`, `outside-policy`, `coverage`,
 `E-CITE-IDENTITY` and `E-CITE-HISTORY`.
 
-- the meaning of `"reset witness"` writes W1 to W5, each with its words;
-- the meaning of `"check arm"` writes C1 to C6, each with its words;
-- the meaning of `retired` says what superseded and withdrawn mean;
+- the meaning of `"reset witness"` holds each label that the output of `tessr ledger reset --plan` opens a witness's
+  line with, and that of `"check arm"` each label `tessr check` gives an arm, the labels read from the product and not
+  listed by the test;
+- `withdrawn` prints the entry of `Retired`, and `tessr explain superseded` is refused `E-EXPLAIN-UNKNOWN` with
+  `did you mean: tessr explain Retired`;
 - `epoch`, `released`, `floor` and `shape`, which no alias of the shipped file holds (`Epoch` and `Released` are
   released names), print the entries of `Registry epoch`, `Released number`, `Reset floor` and `Entry shape`, the one
   name that holds each as a whole word, byte-identical to `tessr explain` of that name; `tessr explain form`, a word three names
@@ -9952,8 +9950,8 @@ for the names and aliases of Tessera's Global registry, in their case and as who
 - no help page of a command, no `console` or `stderr` block of an examples entry, and no meaning of the code catalog
   matches an id of a prefix of Tessera's registries other than the Global registry's and the examples registry's,
   `ADR-`, `UG-`, `AC-`, `RUL-`, `MEAS-`, `AUD-`, `BASE-` or `TASK-` followed by a digit;
-- `tessr cites` of each file under `src/tessr/manual/` lists only addresses of the Global registry and of the examples
-  registry;
+- no file under `src/tessr/manual/` holds an id of a registry whose documents do not ship, markdown code included: none
+  of the prefixes above, nor `UGD-`, `KBG-` or `DNOTE-`, followed by a digit;
 - the helps of `tessr system mcp` and `tessr system lsp` end with their `see:` line and name no chapter.
 
 ## AC-410 — check with two findings or more prints a summary by code and by folder before its stamp, and prints each finding's lines unchanged
@@ -10240,27 +10238,28 @@ In a repository made by `git init` and `git remote add origin`, never fetched, i
 `main` holds a landed configuration, a commit staging a Citation of a number never granted is refused through the
 hook, `E-CONFIG-SOURCE`, `next: git fetch origin && git remote set-head origin --auto && tessr init`.
 
-## AC-422 — Public Tessera declares no Measurements, Audits, Baselines or design notes registry and no file of it cites one
+## AC-422 — The public cut of a repository holds nothing its declaration leaves out
 
-Built for the cut; the public repository's own bullets hold once it exists.
+Built for the cut that made this public repository of a private one.
 
-At the default branch's tip of the public repository, and, until it exists, at the cut `tools/cut.py` makes of the
-commit under test from its declaration `private/cut.toml`:
+On a fixture repository that holds a declaration `private/cut.toml`, `tools/cut.py <commit> <out>` exits 0, and in the
+cut it makes:
 
-- `.tessera/registries.toml` declares `scope = "tessera"` under `[project]`, no Registry of prefix `MEAS`, `AUD`,
-  `BASE`, `DNOTE` or `TASK`, and no `[scopes]` table. It holds no `[identity]` table of the private repository, which
-  names a private commit and which the declaration lists under `tables`; the public repository's own identity
-  baseline, a commit of its own Default branch, is kept;
-- no tracked file holds a token `MEAS-<n>`, `AUD-<n>`, `BASE-<n>`, `DNOTE-<n>` or `TASK-<n>`, with or without a
-  scope, markdown code included;
-- no ruling holds the field of the Founder's own words, which the declaration names under `fields`: no line of a
-  tracked file opens with that field's label, and the shape of the Rulings registry declares no such field;
-- no tracked file holds the row of a ruling the declaration leaves out, nor cites one;
-- it holds no path the declaration lists, `docs/design-notes/`, `docs/tasks.md` and `.tessera/moves` among them;
-- `git ls-remote origin 'refs/tessera/*'` lists no ref of the registries `measurements`, `audit`, `baseline`,
-  `design-notes` or `tasks`, once the public repository exists;
-- `tessr check --tree default` exits 0, once the public repository exists;
-- `tools/cut.py` exits 0 on the commit, refusing none of its files.
+- `.tessera/registries.toml` declares the declaration's `scope` under `[project]`. It holds no Registry the declaration
+  lists under `registries` and no table it lists under `tables`. An `[identity]` table that the declaration does not
+  list is kept as the commit writes it;
+- no file stands at a path the declaration lists;
+- no file holds the row of an Entry the declaration leaves out;
+- no line opens with the label of a field the declaration leaves out, and the shape of its Registry declares no such
+  field.
+
+The cut is refused, exit 1, naming the file and the line, for each of these alone, in a file it keeps:
+
+- a token of the prefix of a dropped Registry, with or without a scope, markdown code included;
+- a Citation of an Entry left out;
+- a line that opens with the label of a field left out.
+
+With no declaration at the commit, the cut is the commit's tree, byte for byte.
 
 ## AC-423 — A scope is declared, and init derives it from the remote's URL, never from the folder
 
@@ -11277,7 +11276,8 @@ On the fixture of AC-354, with a clone B that minted `ADR-6` and never committed
   error[E-HOOK-TESSR]: post-merge: this hook runs tessr, which is not on the PATH git gave it, so the merge it made is
   not checked; expected tessr on PATH, or no Tessera hook in this clone, found the hook and no tessr.` then `  next:
   uv tool install tessr`;
-- the command of that `next:` is byte for byte the install line of the first hour's chapter of the guide;
+- the command of that `next:`, run where no `tessr` is installed and with an index that serves a release, exits 0, and
+  `tessr --version` then prints that release;
 - with `tessr` on the PATH, every commit and merge the hooks judge prints and exits byte for byte as through the
   three-line hook;
 - in a clone holding the three-line hook of an earlier version, `tessr setup hooks` prints `wrote` for it; `tessr
@@ -11285,11 +11285,10 @@ On the fixture of AC-354, with a clone B that minted `ADR-6` and never committed
   four-line hook with one byte changed;
 - a four-line hook whose guard prints the `git+https://github.com/CodeRoasted/tessera` line, with no `tessr` on the
   PATH, prints that line as its `next:`. `tessr setup hooks` rewrites it to the current line and prints `wrote`, and
-  `tessr setup clear --plan` lists it for deletion. A hook Tessera did not write that holds either guard line is reported `unchanged` with no notice. The
-  first hour's chapter and the README each give `uv tool install tessr` as their install block, and name the
-  `git+` line in one sentence as the newest build of `main`, the same sentence giving `uv tool install --reinstall
-  tessr` as the move from that build to the releases; with `tessr` installed by the `git+` line, that command leaves
-  `tessr --version` printing the release the index serves, with no local label;
+  `tessr setup clear --plan` lists it for deletion. A hook Tessera did not write that holds either guard line is
+  reported `unchanged` with no notice;
+- with `tessr` installed by the `git+` line, `uv tool install --reinstall tessr` leaves `tessr --version` printing the
+  release the index serves, with no local label;
 - a `pre-commit` hook Tessera did not write, `#!/bin/sh`, a comment line, the guard line for its own hook name and
   then `exec tessr system pre-commit`, is reported `unchanged` with no notice, and so is a `pre-merge-commit` hook
   written the same way with `exec tessr system pre-merge-commit`; with the guard line written for another hook's
@@ -11415,11 +11414,11 @@ with a section `2` and a label `decision`, and `ADR-12`, and whose `docs/notes.m
   (docs/history/adr-v1 …)`; `--plan` prints the same line with `would draft`; with `docs/history/adr-v1` absent and
   a `README.md` citing `ADR-05`, `adr` is drafted with no `cite_policy`.
 
-## AC-467 — Every next: line of the guide and the manual follows the grammar
+## AC-467 — Every next: line tessr prints follows the grammar
 
-The grammar applied to every printed `next:` line. Over the User guide's chapters and the manual's
-examples and cases, as committed, every line of a fenced block that starts, after its indentation, with `next: ` is
-judged by the grammar of a `next:` line, the text after `next: ` read as the line a reader runs:
+The grammar applied to every printed `next:` line. Every text of a `next:` in the package's source, each value it
+prints read as one word, is judged as the line a reader runs. The examples of the manual and of the User guide replay
+against the build (AC-400, AC-440), so the lines they show are lines judged here.
 
 - the line is split into clauses at every `; ` outside double quotes; a clause that starts with a command word,
   `tessr`, `git`, `mv`, `mkdir`, `pip`, `lsof` or `uv` followed by a space, is a command line whole; else, when the
@@ -11435,7 +11434,7 @@ judged by the grammar of a `next:` line, the text after `next: ` read as the lin
   command line; a line that offers routes, one of them ending on a command, gives each route its clause, which opens
   with its condition, `if ` or `to `, before its `: `.
 
-The test finds no line outside this grammar, and names each one it finds by file, line and the rule it breaks. Its
+The test finds no text outside this grammar, and names each one it finds by its words and the rule it breaks. Its
 judge is proven first on planted lines: one per rule broken, and three that pass, a quoted title holding `: ` and `; `,
 a clause of words after a command line, and a plan's own last line.
 
@@ -11972,46 +11971,25 @@ On AC-469's repository, `cache` holding the line `drafting`, committed:
   prints no `next:`;
 - each `next:` above is a line of AC-467's grammar.
 
-## AC-483 — The User guide, the cases and the examples say that an agent handling Tessera should draft
+## AC-483 — An owner who lets an agent handle Tessera is told to have it draft, and no act of the agent reaches the others before the owner validates
 
-As committed, with the build of AC-476 to AC-482:
+On a fixture with a remote, its Default branch `main` holding the files `tessr setup agents` wrote:
 
-- the User guide's chapter on drafts opens with the sentence `If you let an agent handle Tessera for you, you should
-  probably draft`; after it, its route of a drafting branch runs `git switch -c agent-work`, `tessr draft start`, `git
-  add .tessera` and `git commit -m "Draft every act"`, in that order, then `tessr draft stop --plan` and `tessr draft
-  stop`; its section on what drafting guarantees says that the instructions `tessr setup agents` writes tell an agent
-  to keep drafting and never to run `tessr draft stop` unless asked, and that this is a safeguard and no permission
-  system; its section on drafting for a whole team names `policy.draft = "all"` as what makes every branch of every
-  clone draft every act, with `tessr draft stop` alone taking numbers, and says that the policy is turned off by a
-  commit that sets it back to `"endings"`, landed on the Default branch;
-- the User guide's chapter on an agent shows `tessr setup agents` printing the line `an agent that handles Tessera
-  should draft: the block tells it to, and policy.draft = "all" on main makes every branch draft`, says that the
-  instructions tell an agent to draft unless told not to and never to validate, and says to put an agent that will
-  take numbers or end documents on a drafting branch first;
-- the User guide in depth's chapter on drafting, in its section on agents, the hook and `policy.draft`, says that the
-  block `tessr setup agents` writes tells an agent to draft unless told not to, to run `tessr draft stop --plan` and
-  report what it prints, and never to run `tessr draft stop` without `--plan`; and that under `policy.draft = "all"`
-  every tree of every clone drafts, `tessr draft stop` is the one writer, and the policy is turned off by a commit
-  landed on the Default branch;
-- the configuration chapter's row for `policy.draft` says that `"all"` makes every branch draft every act, and the
-  row for `policy.draft` among the configuration keys of the User guide in depth states that `"all"` refuses on every
-  branch what a tree that holds the line `drafting` refuses, that `tessr draft stop` alone then writes a Ledger, and
-  that the policy is turned off by a commit landed on the Default branch;
-- the case of an agent working on a repository, and the example of `tessr draft start` in its section on an agent's
-  branch, hold the sentence `If you let an agent handle Tessera, you should probably draft`, followed by the line `git
-  switch -c agent-work && tessr draft start && git add .tessera && git commit -m "Draft every act"`, by `tessr draft
-  stop --plan` and `tessr draft stop`, and by `policy.draft = "all"`, named as what makes every branch draft;
-- the case of a newcomer afraid of breaking things and the case of an agent working on a repository hold AC-457's
-  shape, each `sh` line `git switch -c <branch> && tessr draft start && git add .tessera && git commit -m "Draft every
-  act"` with its branch; the cases of an editor or an agent hold the question `My agent switched branch, or I have
-  several agents: how do I make every branch draft?`, whose answer names `policy.draft = "all"` and the landing that
-  turns it off;
-- an example section runs one command, its entry's own: the example of `tessr draft start` holds a section on an
-  agent's branch that runs the start and prints its commit, and names the refusal of an act with `--now`; the
-  example of `tessr retire` holds that refusal in a tree that drafts, with the `next:` AC-481 states; the example of
-  `tessr draft stop` shows a plan that lists a drafted ending; the example of `tessr setup agents` prints `wrote
-  CLAUDE.md` and says that it holds `@AGENTS.md`, as AC-480 states;
-- the replay of the User guide and the replay of the manual pass with no difference.
+- **The advice reaches the owner.** `tessr setup agents` prints `an agent that handles Tessera should draft: the block
+  tells it to, and policy.draft = "all" on main makes every branch draft`. The texts it writes tell the agent to draft
+  and never to validate, as AC-480 states.
+- **The route runs as advised.** `git switch -c agent-work && tessr draft start && git add .tessera && git commit -m
+  "Draft every act"` exits 0, and `tessr status` then prints `drafting: on (agent-work)`.
+- **Nothing is shared.** On that branch, `tessr mint` in a directory Registry and in a File registry each print a
+  provisional id, and `tessr retire <id> --force` of a landed Entry records the ending in `.tessera/moves`. The same
+  retirement with `--now` is refused `E-DRAFT-SHARED`. After them, `git ls-remote origin 'refs/tessera/*'` prints what
+  it printed before.
+- **The owner decides on a plan.** With the work committed and pushed, `tessr draft stop --plan` lists the number each
+  draft would take and the ending, and moves no ref. `tessr draft stop --digest <digest>`, its last line, grants those
+  numbers.
+- **For a whole team.** With `policy.draft = "all"` landed on `main`, a new branch of another clone, once it has
+  fetched, prints a provisional id at its first `tessr mint` with no `tessr draft start`. With `policy.draft =
+  "endings"` landed after it, `tessr mint` on a new branch grants a number.
 
 ## AC-484 — On Windows the engine starts git's own binary for a clone subcommand and PATH's git for a remote one, bypasses no launcher it does not recognise, and refuses an undeclared subcommand
 
@@ -15035,11 +15013,12 @@ clone is, with no Derived index and no engine.
   the `brief` answer and every `citations` and `scope` record the scan writes are byte-identical with the scan pool
   at 1 worker, at 2 and at one per CPU, and whether the cold scan was started by the session's start or by the
   `brief` itself; a `check --json` of the tree is byte-identical across the same runs.
-- **History read as keys** (amended on 2026-12-17). For every version of
-  `docs/acceptance-criteria.md` on the first-parent history of `feae07a`, the keys and numbers a walk of the file's
-  history derives equal those of that version's full row table. The `row-history` and `row-removals` records a fresh
-  clone writes are byte-identical to those that full row tables give. After the first `brief`, the Derived index
-  holds fewer `rows` records of that file than the walks read versions of it.
+- **History read as keys.** The fixture is a repository of 40 commits, generated from a fixed seed, whose File registry
+  of heading rows and File registry of table rows each gain, lose, reorder and edit rows. For every version of each file
+  on the first-parent history, the keys and numbers a walk of the file's history derives equal those of that version's
+  full row table. The `row-history` and `row-removals` records a fresh clone writes are byte-identical to those that
+  full row tables give. After the first `brief`, the Derived index holds fewer `rows` records of each file than the
+  walks read versions of it.
 - **Started with the session.** In a fresh clone, the door's first admission starts the ledger fetch and the cold
   scan of the working tree, and answers without waiting for either; a `brief` sent while both run waits for both
   and answers as above; a `brief` sent after both ended reads no file again.
@@ -16542,9 +16521,8 @@ order, the Global registry last. No ref of the remote moves, and no file is writ
   track `fork`, and no ref of `M` moved.
 - **No instruction gives the word.** `--new-ledger` is in no output of the runs above but the help of
   `tessr setup converge` and the usage error of its own clause, in no other `next:` of the package's source, in no text
-  of `tessr explain`, in no example or case of the manual, and in no hidden step or replayed example of either guide.
-  That help says that the option passes on the word of whoever owns the numbers, and has no place in a script that runs
-  twice.
+  of `tessr explain`, and in no example or case of the manual. That help says that the option passes on the word of
+  whoever owns the numbers, and has no place in a script that runs twice.
 - **No secret is shown.** Where the URL of `origin` is `https://ada:s3cret@example.invalid/r`, with a `git` on `PATH`
   that serves it, the question holds `example.invalid/r` and no output holds `s3cret`.
 

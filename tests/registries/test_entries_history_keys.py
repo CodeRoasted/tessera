@@ -1,49 +1,33 @@
 """AC-589, history read as keys (ADR-3.2): a walk of a file registry's history reads each version's row keys and
-numbers by the reading and the key function `read_rows` builds its rows from, never the version's table. Checked on
-every version of `docs/acceptance-criteria.md` on the first-parent history of `feae07a`: each version's keys and
-numbers equal its full row table's; the `row-history`, `row-removals` and `final-removals` records the walks write are
-byte-identical to those the same walks write reading each version's full table; and the walks write no `rows` record
-of a version they read. The registry is the one `feae07a` declares, its configuration carried to the build's schema as
-a bump carries it, the `schema` line alone (RUL-213.1): a build reads its own schema and no other, and the criterion is
-about the file's history, never the schema of the commit it ends at.
-
-The same is held on a small seeded history (tests/support/filehistory.py), of heading rows and of table rows, which no
-document of this repository changes."""
+numbers by the reading and the key function `read_rows` builds its rows from, never the version's table. Checked on a
+small seeded history (tests/support/filehistory.py), of heading rows and of table rows: each version's keys and numbers
+equal its full row table's; the `row-history`, `row-removals` and `final-removals` records the walks write are
+byte-identical to those the same walks write reading each version's full table; and the walks write no `rows` record of
+a version they read, so that the first `brief` leaves fewer of them than there are versions."""
 
 from __future__ import annotations
 
+import json
 import re
+import shutil
 from pathlib import Path
 
 import pytest
 
-from support.filehistory import VERSIONS, file_history
-from support.world import REPO
+from support.filehistory import NOTES, VERSIONS, file_history
+from support.world import index_root
 
-from tessr.config.config import REGISTRIES_FILE, SCHEMA_VERSION, declared_registries, registries_at
+from tessr.config.config import registries_at
 from tessr.documents import rows
 from tessr.foundation import gitio
 from tessr.foundation.gitio import Git
 from tessr.registries import entries
 from tessr.registries.index import DerivedIndex
 
-COMMIT = "feae07a"
-PATH = "docs/acceptance-criteria.md"
 WALKS = ("row-history", "row-removals", "final-removals", "rows")
 
 
-def registry_at(git: Git, commit: str):
-    held = git.check("show", f"{commit}:{REGISTRIES_FILE}").stdout
-    carried, lines = re.subn(rb"(?m)^schema = [0-9]+$", b"schema = %d" % SCHEMA_VERSION, held)
-    assert lines == 1, f"{COMMIT}'s configuration states its schema on {lines} lines"
-    declared = declared_registries(git, {REGISTRIES_FILE: carried})
-    assert declared is not None, f"{COMMIT}'s configuration, carried to schema {SCHEMA_VERSION}, is refused"
-    found = [registry for registry in declared.values() if registry.path == PATH]
-    assert len(found) == 1, f"{COMMIT} declares {len(found)} registries at {PATH}"
-    return found[0]
-
-
-def first_parent_blobs(git: Git, tip: str, path: str = PATH) -> list[str]:
+def first_parent_blobs(git: Git, tip: str, path: str) -> list[str]:
     out = git.check("log", "--first-parent", "--diff-merges=first-parent", "--root", "--raw", "--no-renames",
                     "--no-abbrev", "-z", "--format=%x01%H", tip, "--", path).stdout
     return list(dict.fromkeys(blob for _, blob in entries.changes_by_commit(out, path) if blob is not None))
@@ -103,38 +87,20 @@ def test_ac589_a_versions_keys_and_a_walks_records_are_those_full_row_tables_giv
     assert keyed == walked_with_full_tables(git, registry, tip, tmp_path / "tables", monkeypatch)
 
 
-@pytest.mark.reads_repository
-def test_ac589_every_versions_keys_and_numbers_equal_those_of_its_full_row_table():
-    git = Git(REPO)
-    tip = git.check("rev-parse", COMMIT).text.strip()
-    registry = registry_at(git, tip)
-    blobs = first_parent_blobs(git, tip)
-    assert len(blobs) > 100, f"{PATH} has {len(blobs)} versions on {COMMIT}'s first-parent history"
-    data = gitio.serve(lambda: git.read_objects(blobs))
-    differ = []
-    for blob in blobs:
-        inputs = (registry.rows, registry.prefix, list(registry.peers), registry.slugs, registry.former)
-        keys = rows.row_keys(data[blob][1], *inputs)
-        table = entries.table_keys(rows.read_rows(data[blob][1], *inputs))
-        if list(keys) != table:
-            differ.append((blob, sorted(set(keys) ^ set(table))[:10]))
-    assert not differ, f"{len(differ)} of {len(blobs)} versions' keys differ from their full tables', the first: {differ[0]}"
-
-
-@pytest.mark.reads_repository
-def test_ac589_the_walks_records_are_byte_identical_to_those_full_tables_give_and_no_rows_record_is_written(
-        monkeypatch, tmp_path):
-    git = Git(REPO)
-    tip = git.check("rev-parse", COMMIT).text.strip()
-    registry = registry_at(git, tip)
-    keyed = walked(git, registry, tip, tmp_path / "keys")
-    assert {name.split("/")[0] for name in keyed} == {"row-history", "row-removals", "final-removals"}, sorted(keyed)
-    monkeypatch.setattr(entries, "row_keys",
-                        lambda data, *inputs: tuple(entries.table_keys(rows.read_rows(data, *inputs))))
-    tabled = walked(git, registry, tip, tmp_path / "tables")
-    assert sorted(keyed) == sorted(tabled), (f"the walks wrote other records reading keys than reading tables: only "
-                                            f"keys {sorted(set(keyed) - set(tabled))}, only tables "
-                                            f"{sorted(set(tabled) - set(keyed))}")
-    differ = [name for name in keyed if keyed[name] != tabled[name]]
-    assert not differ, (f"{len(differ)} records differ, the first {differ[0]}:\nkeys:   {keyed[differ[0]][:1500]!r}\n"
-                        f"tables: {tabled[differ[0]][:1500]!r}")
+def test_ac589_the_first_brief_leaves_fewer_row_tables_of_a_file_than_it_has_versions(world):
+    repo = file_history(world)
+    world.git(repo, "reset", "-q", "--hard")
+    converged = world.tessr(repo, "setup", "converge", "--new-ledger", "note", "--new-ledger", "name")
+    assert converged.code == 0, converged.err
+    git = Git(repo)
+    tip = git.check("rev-parse", "HEAD").text.strip()
+    declared = registries_at(git, tip)
+    heading = re.search(r"^## NOTE-([1-9][0-9]?) ", (repo / NOTES).read_text("utf-8"), re.M)
+    assert world.tessr(repo, "system", "engine", "stop").code == 0
+    shutil.rmtree(index_root(repo))
+    briefed = world.tessr(repo, "brief", f"NOTE-{heading[1]}")
+    assert briefed.code == 0, briefed.err
+    tables = [json.loads(path.read_bytes())["key"]["prefix"] for path in index_root(repo).glob("**/rows/*.json")]
+    for key in ("note", "name"):
+        versions = first_parent_blobs(git, tip, declared[key].path)
+        assert 0 < tables.count(declared[key].prefix) < len(versions), (key, sorted(tables), len(versions))

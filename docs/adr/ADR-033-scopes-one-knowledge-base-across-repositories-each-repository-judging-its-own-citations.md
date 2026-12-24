@@ -466,7 +466,7 @@ public repository exists.
   - **it refuses** a cut in which a file holds a token of a dropped registry's prefix, with or without a scope, code
     spans included; a cut in which a file cites an entry it left out; a cut in which a line of a file opens with the
     label of a field it left out; and a configuration that does not read as the original less what it drops. The rule "the public half cites nothing private" is thus judged by the tool that
-    makes the public half, at the commit it makes it from, and AC-422's test runs it on the commit under test.
+    makes the public half, at the commit it makes it from, and AC-422 proves each refusal on a fixture.
 
   The declaration lives in the private half because what is private is the private half's to say; with no
   declaration at a commit, the cut is that commit's tree, its configuration unchanged. A row is cut by its resolved
@@ -625,7 +625,7 @@ Decided (RUL-173), built with the verdicts of section 2.4 (slice 3).
 
 ## 6. Acceptance criteria
 
-- AC-422 — Public Tessera declares no Measurements, Audits, Baselines or design notes registry and no file of it cites one
+- AC-422 — The public cut of a repository holds nothing its declaration leaves out
 - AC-423 — A scope is declared, and init derives it from the remote's URL, never from the folder
 - AC-424 — A foreign Citation is one token, and an id written after :: is never a local Citation
 - AC-425 — A foreign scope the configuration does not declare is refused, so a repository cites only the scopes it declares
