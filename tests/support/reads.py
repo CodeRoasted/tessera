@@ -1,7 +1,9 @@
 """The audit of what a test reads of this repository: every test that reads a file of the repository outside `src/` and
-`tests/`, or runs a process in it, carries the `reads_repository` mark, or it fails. A landing that changes no path of
-`src/` or of the harness runs only the marked tests (`tools/suite.py`), so the mark is what the selection trusts; this
-audit is what keeps the mark true as tests change, so the selection cannot go stale silently.
+`tests/`, or runs a process in it, carries the `reads_repository` mark, or it fails; one that reads nothing there but
+scripts, of `SCRIPTS`, may carry `runs_scripts` in its place. A landing that changes no path of `src/` or of the harness
+runs only marked tests (`tools/suite.py`): a changed document those marked `reads_repository`, a changed script those
+of both marks. So the marks are what the selection trusts, and this audit is what keeps them true as tests change: the
+selection cannot go stale silently.
 
 A test reads the repository when, while it is set up, run or torn down, its process
 
@@ -27,8 +29,11 @@ What a test is charged with: its own setup, call and teardown; every fixture of 
 repository while it was set up (a module's clone of the repository, built once by its first test, is read by every
 test that uses it); and what its module read while it was imported, or imports of the repository (a scorer of
 `tools/measure/`), whichever test module imported it first. The mark is checked on the test
-(`@pytest.mark.reads_repository`, a class's or a module's `pytestmark` counting); a test charged and unmarked fails at
-its teardown, naming what it read.
+(a class's or a module's `pytestmark` counting); a test charged and unmarked fails at its teardown, naming what it
+read.
+
+A test that takes an earlier build out of the repository's history reads `src/` as it was, which no landing changes: its
+helper says so (`of_past_sources`), and is not charged.
 
 Two kinds of event are not reads of the repository: the import system's listing of each directory of `sys.path`, the
 working directory among them (a module it then loads is opened, and that open is audited); and a relative path opened
@@ -50,6 +55,9 @@ from pathlib import Path
 import pytest
 
 MARK = "reads_repository"
+SCRIPTS_MARK = "runs_scripts"
+SCRIPTS = frozenset({"tools", "ci"})
+"""The top-level directories of the repository's scripts (`tools/suite.py`'s `SCRIPT_PREFIXES`)."""
 REPO = Path(__file__).resolve().parents[2]
 EXEMPT = frozenset({"src", "tests"})
 """The top-level directories whose change selects every test (`tools/suite.py`), so whose reads the mark need not
@@ -68,11 +76,12 @@ GIT_VALUED = frozenset({"-C", "-c", "--git-dir", "--work-tree", "--namespace", "
 UNSET_UP = frozenset({"init", "clone", "version", "help"})
 """The git commands that find no repository from their working directory: `git init <dir>`, `git clone <from> <to>`
 (whose arguments are audited)."""
-UNREAD_ENVIRONMENT = frozenset({"PWD", "OLDPWD", "GITHUB_WORKSPACE"})
+UNREAD_ENVIRONMENT = frozenset({"PWD", "OLDPWD", "GITHUB_WORKSPACE", "TESSR_BUILD"})
 """The variables a process inherits that name a directory without making the process read it: the shell's working
 directories, and the checkout a GitHub-hosted runner names in every step's environment. Neither `src/` nor `ci/`
 reads that one; its one reader, `tools/measure/ci_clone_measure.sh`, is a script of `tools/`, whose run the audit
-charges by its arguments."""
+charges by its arguments. `TESSR_BUILD` names the checkout whose `src/` the action's validator runs
+(`ci/validator.py`), and nothing else of it is read."""
 
 _ROOT = str(REPO)
 _STDLIB = os.path.dirname(os.__file__)
@@ -82,7 +91,20 @@ _ENDS = frozenset(f" \t\n'\"={os.pathsep}")
 _entries: frozenset[str] = frozenset()
 """The repository's tracked top-level entries outside `EXEMPT`, and `.git`: read at configuration."""
 
-_sink: list[str] | None = None
+
+
+class Read(str):
+    """A read as a failure names it, and the mark it asks for: `SCRIPTS_MARK` for a script's, else `MARK`."""
+
+    mark: str
+
+    def __new__(cls, text: str, mark: str) -> Read:
+        read = super().__new__(cls, text)
+        read.mark = mark
+        return read
+
+
+_sink: list[Read] | None = None
 """Where a read is recorded now: the reads of the test, fixture or module being run, or None outside them."""
 
 
@@ -94,20 +116,24 @@ def tracked_entries() -> frozenset[str]:
     return frozenset((names | {".git"}) - EXEMPT)
 
 
-def _named(path: str) -> bool:
-    """Whether `path`, absolute, is the repository's root or lies under one of its audited entries."""
+def _named(path: str) -> str | None:
+    """The mark a read of `path`, absolute, asks for: `path` is the repository's root or lies under one of its audited
+    entries. None for any other."""
     if not path.startswith(_ROOT):
-        return False
+        return None
     tail = path[len(_ROOT):]
     if tail in ("", os.sep):
-        return True
+        return MARK
     if tail[0] != os.sep:
-        return False
+        return None
     relative = tail[1:].replace(os.sep, "/")
     directory, _, name = relative.rpartition("/")
     if directory == "__pycache__" or directory.endswith("/__pycache__"):
         relative = f"{directory.removesuffix('__pycache__')}{name.split('.', 1)[0]}.py"
-    return relative.split("/", 1)[0] in _entries and relative not in EXEMPT_FILES
+    top = relative.split("/", 1)[0]
+    if top not in _entries or relative in EXEMPT_FILES:
+        return None
+    return SCRIPTS_MARK if top in SCRIPTS else MARK
 
 
 def _within(path: str) -> bool:
@@ -121,19 +147,23 @@ def _text(value: object) -> str | None:
     return None
 
 
-def _mentions(value: str) -> bool:
-    """Whether `value`, an argument or an environment value, names an audited path of the repository anywhere in it:
-    `--git-dir=<the repository>/.git` as well as `<the repository>`."""
+def _mentions(value: str) -> str | None:
+    """The mark asked for by the audited paths of the repository that `value`, an argument or an environment value,
+    names anywhere in it, `--git-dir=<the repository>/.git` as well as `<the repository>`: `MARK` when one of them does.
+    None when it names none."""
+    found = None
     start = value.find(_ROOT)
     while start != -1:
         rest = value[start + len(_ROOT):]
         if rest == "" or not (rest[0] == os.sep or rest[0].isalnum() or rest[0] in "._-"):
-            return True
+            return MARK
         end = next((index for index, char in enumerate(rest) if char in _ENDS), len(rest))
-        if _named(_ROOT + rest[:end]):
-            return True
+        asked = _named(_ROOT + rest[:end])
+        if asked == MARK:
+            return MARK
+        found = found or asked
         start = value.find(_ROOT, start + 1)
-    return False
+    return found
 
 
 def _absolute(path: str) -> str | None:
@@ -217,26 +247,31 @@ def windows_arguments(line: str) -> list[str]:
     return arguments
 
 
-def _process(cwd: object, argv: object, env: object) -> str | None:
+def _process(cwd: object, argv: object, env: object) -> Read | None:
+    """The read a process makes as its working directory, its arguments and its environment show it: the first that asks
+    for `MARK`, else the first."""
     where = _absolute(_text(cwd) or ".")
     if where is None:
         return None
     arguments = [_text(arg) or repr(arg) for arg in argv] if isinstance(argv, (list, tuple)) else [_text(argv) or ""]
     shown = " ".join(arguments)
     if _runs_where(arguments if isinstance(argv, (list, tuple)) else [], where, cwd is None):
-        return f"ran `{shown}` in {where}"
+        return Read(f"ran `{shown}` in {where}", MARK)
+    found = None
     for arg in argv if isinstance(argv, (list, tuple)) else [argv]:
         text = _text(arg)
-        if text is not None and _mentions(text):
-            return f"ran `{shown}`, which names {text}"
+        asked = None if text is None else _mentions(text)
+        if asked is not None and (found is None or asked == MARK != found.mark):
+            found = Read(f"ran `{shown}`, which names {text}", asked)
     if isinstance(env, dict):
         for name, value in env.items():
             if _text(name) in UNREAD_ENVIRONMENT:
                 continue
             text = _text(value)
-            if text is not None and _mentions(text):
-                return f"ran `{shown}` with {_text(name)}={text}"
-    return None
+            asked = None if text is None else _mentions(text)
+            if asked is not None and (found is None or asked == MARK != found.mark):
+                found = Read(f"ran `{shown}` with {_text(name)}={text}", asked)
+    return found
 
 
 def _importing(frame: types.FrameType | None) -> bool:
@@ -272,25 +307,26 @@ def _audit(event: str, args: tuple) -> None:
             path = _absolute(path)
         elif path is not None and ".." in path:
             path = os.path.normpath(path)
-        if path is not None and _named(path):
-            found = f"{'opened' if event == 'open' else 'listed'} {path}"
+        asked = None if path is None else _named(path)
+        if asked is not None:
+            found = Read(f"{'opened' if event == 'open' else 'listed'} {path}", asked)
     elif event == "subprocess.Popen":
         found = _process(args[2], windows_arguments(args[1]) if isinstance(args[1], str) else args[1], args[3])
     elif event == "os.posix_spawn":
         found = _process(None, args[1], args[2])
     elif event == "os.system":
         found = _process(None, args[0], None)
-    if found is not None and len(sink) < 100:
+    if found is not None and (len(sink) < 100 or found.mark == MARK and all(read.mark != MARK for read in sink)):
         sink.append(found)
 
 
 class _Recording:
     """Records into `reads` while it is entered; restores the sink it found."""
 
-    def __init__(self, reads: list[str]) -> None:
+    def __init__(self, reads: list[Read] | None) -> None:
         self.reads = reads
 
-    def __enter__(self) -> list[str]:
+    def __enter__(self) -> list[Read] | None:
         global _sink
         self.outer, _sink = _sink, self.reads
         return self.reads
@@ -300,29 +336,38 @@ class _Recording:
         _sink = self.outer
 
 
-_FIXTURE_READS: dict[int, list[str]] = {}
+def of_past_sources() -> _Recording:
+    """Entered around the git of a helper that reads `src/` out of a commit of the repository's history, and nothing
+    else of it: what it reads is not charged, as a read of `src/` is not."""
+    return _Recording(None)
+
+
+_FIXTURE_READS: dict[int, list[Read]] = {}
 """The reads of each fixture of wider scope than a function, by the identity of its definition, while it was set up."""
-_MODULE_READS: dict[str, list[str]] = {}
+_MODULE_READS: dict[str, list[Read]] = {}
 """The reads of each test module while it was imported, and what it imports of the repository, by its path."""
-_TEST_READS = pytest.StashKey[list[str]]()
+_TEST_READS = pytest.StashKey[list[Read]]()
 
 
 def pytest_configure(config: pytest.Config) -> None:
     global _entries
     config.addinivalue_line("markers", f"{MARK}: the test reads this repository outside src/ and tests/ "
                                        "(tests/support/reads.py); a landing that changes only such paths runs these")
+    config.addinivalue_line("markers", f"{SCRIPTS_MARK}: the test reads scripts of tools/ or ci/ and nothing else of "
+                                       "this repository outside src/ and tests/ (tests/support/reads.py); a landing "
+                                       "that changes such a script runs these")
     if not _entries:
         _entries = tracked_entries()
         sys.addaudithook(_audit)
 
 
-def _imported(module: types.ModuleType) -> list[str]:
+def _imported(module: types.ModuleType) -> list[Read]:
     """The audited files of the repository that `module` reaches through what its namespace holds: a module, or an
     object defined in one, whose file is the repository's, followed through the repository's own modules (the
     harness's modules followed, the package's not). A second test module importing a module of `tools/` reads nothing when it does, the first
     having loaded it; this names it all the same."""
     seen: set[str] = set()
-    found: list[str] = []
+    found: list[Read] = []
     pending = [module]
     while pending:
         current = pending.pop()
@@ -333,8 +378,9 @@ def _imported(module: types.ModuleType) -> list[str]:
             if not isinstance(path, str) or path in seen or not _within(path):
                 continue
             seen.add(path)
-            if _named(path):
-                found.append(f"imported {path}")
+            asked = _named(path)
+            if asked is not None:
+                found.append(Read(f"imported {path}", asked))
                 pending.append(held)
             elif path.startswith(_TESTS):
                 pending.append(held)
@@ -351,7 +397,7 @@ def pytest_make_collect_report(collector: pytest.Collector) -> Generator[None, p
     with _Recording([]) as reads:
         report = yield
     if report.passed:
-        reads.extend(f"while its module was imported, {read}" for read in _imported(collector.obj))
+        reads.extend(Read(f"while its module was imported, {read}", read.mark) for read in _imported(collector.obj))
         if reads:
             _MODULE_READS[str(collector.path)] = reads
     return report
@@ -377,13 +423,13 @@ def pytest_runtest_protocol(item: pytest.Item) -> Generator[None, object, object
         return (yield)
 
 
-def _charged(item: pytest.Item) -> list[str]:
+def _charged(item: pytest.Item) -> list[Read]:
     reads = list(item.stash.get(_TEST_READS, []))
     reads.extend(_MODULE_READS.get(str(item.path), ()))
     info = getattr(item, "_fixtureinfo", None)
     for definitions in (info.name2fixturedefs.values() if info is not None else ()):
         for definition in definitions:
-            reads.extend(f"through its fixture `{definition.argname}`, {read}"
+            reads.extend(Read(f"through its fixture `{definition.argname}`, {read}", read.mark)
                          for read in _FIXTURE_READS.get(id(definition), ()))
     return reads
 
@@ -395,10 +441,15 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo) -> Gener
     if call.when != "teardown" or item.get_closest_marker(MARK) is not None:
         return report
     reads = _charged(item)
+    documents = [read for read in reads if read.mark == MARK]
+    if item.get_closest_marker(SCRIPTS_MARK) is not None:
+        reads = documents
     if reads and report.passed:
+        mark, changed = (MARK, "documents") if documents else (SCRIPTS_MARK, "scripts")
+        reads = documents or reads
         report.outcome = "failed"
         report.longrepr = (f"{item.nodeid} reads this repository outside src/ and tests/ and is not marked "
-                           f"`@pytest.mark.{MARK}` (tests/support/reads.py): a landing that changes only documents "
+                           f"`@pytest.mark.{mark}` (tests/support/reads.py): a landing that changes only {changed} "
                            f"would not run it. It {'; '.join(reads[:SHOWN])}"
                            + (f"; and {len(reads) - SHOWN} more" if len(reads) > SHOWN else ""))
     return report

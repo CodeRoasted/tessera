@@ -33,32 +33,38 @@ def suite() -> types.ModuleType:
                                   "pyproject.toml", ".github/test-requirements.txt", "tools/suite.py", "conftest.py"])
 def test_a_path_the_package_harness_or_configuration_holds_selects_every_test(suite, path):
     chosen = suite.selection([path, "docs/tasks.md", "tests/doors/test_lsp.py"], TESTS)
-    assert chosen.everything and not chosen.readers and chosen.files == [], chosen
+    assert chosen.everything and chosen.marks == () and chosen.files == [], chosen
 
 
 def test_a_changed_test_file_selects_itself_and_a_deleted_one_nothing(suite):
     chosen = suite.selection(["tests/doors/test_lsp.py", "tests/doors/test_gone.py"], TESTS)
-    assert (chosen.everything, chosen.readers, chosen.files) == (False, False, ["tests/doors/test_lsp.py"])
+    assert (chosen.everything, chosen.marks, chosen.files) == (False, (), ["tests/doors/test_lsp.py"])
     assert chosen.why["tests/doors/test_gone.py"] == "nothing: it is deleted"
 
 
 def test_another_file_under_tests_selects_its_directory(suite):
     chosen = suite.selection(["tests/citations/data.json"], TESTS)
-    assert (chosen.everything, chosen.readers) == (False, False)
+    assert (chosen.everything, chosen.marks) == (False, ())
     assert chosen.files == ["tests/citations/test_check.py", "tests/citations/test_links.py"]
 
 
 @pytest.mark.parametrize("path", ["docs/tasks.md", "README.md", "AGENTS.md", "editors/vscode/package.json",
-                                  "action.yml", ".github/workflows/tests.yml", "tools/measure/perf_rows.py",
-                                  "ci/clone.sh", ".tessera/registries.toml"])
+                                  "action.yml", ".github/workflows/tests.yml", ".tessera/registries.toml"])
 def test_any_other_path_selects_the_tests_that_read_the_repository(suite, path):
     chosen = suite.selection([path, "tests/doors/test_lsp.py"], TESTS)
-    assert (chosen.everything, chosen.readers, chosen.files) == (False, True, ["tests/doors/test_lsp.py"])
+    assert (chosen.everything, chosen.marks, chosen.files) == (False, ("reads_repository",), ["tests/doors/test_lsp.py"])
+
+
+@pytest.mark.parametrize("path", ["tools/measure/perf_rows.py", "ci/clone.sh"])
+def test_a_script_selects_the_tests_that_run_scripts_with_those_that_read_the_repository(suite, path):
+    for paths in ([path], [path, "docs/tasks.md"], ["docs/tasks.md", path]):
+        chosen = suite.selection(paths, TESTS)
+        assert (chosen.everything, chosen.marks, chosen.files) == (False, ("reads_repository", "runs_scripts"), [])
 
 
 def test_no_change_selects_nothing(suite):
     chosen = suite.selection([], TESTS)
-    assert (chosen.everything, chosen.readers, chosen.files) == (False, False, [])
+    assert (chosen.everything, chosen.marks, chosen.files) == (False, (), [])
 
 
 @pytest.mark.parametrize(("verdict", "seconds", "reason"), [
@@ -110,6 +116,11 @@ def test_a_landing_runs_the_full_suite_until_a_green_full_run_stands_near_its_ba
     assert "docs/c.md selects the tests marked reads_repository" in told, told
     assert "parallel half runs the tests marked reads_repository since" in told, told
     assert "slow criteria marked reads_repository run: 0 changed path(s)" in told, told
+    commit(repo, "tools/c.py", start + 180)
+    told = decide(repo, "--base", base)
+    assert "parallel half runs the tests marked reads_repository or runs_scripts since" in told, told
+    assert "slow criteria marked reads_repository or runs_scripts run: 0 changed path(s)" in told, told
+    run_bounded(["git", "reset", "-q", "--hard", "HEAD~1"], cwd=repo, check=True)
 
     write_lf(record, json.dumps({first: "green", base: "red"}))
     assert f"at {base[:12]}, was red: landings stop until a full run is green" in decide(repo, "--base", base)
