@@ -13,7 +13,7 @@ Status: running
 |---|---|---|---|
 | 1. Schema upgrade | **a pull request of the owner's side since 2026-12-24 00:30**; nothing more is pushed on its branch | `epic/check--ready-schema-upgrade` | 7c4bf796 |
 | 2. Renamed files | **a pull request of the owner's side since 2026-12-24 01:30 (its clock)**; nothing more is pushed on its branch. Asked for, after the hook: the judge's eight scripts turned into tests, on a branch of their own | `epic/check--ready-renamed-files` | 0edddc3f |
-| 3a. A conflict across a fence; git settings that change a verdict (findings 4, 38) | repaired; whole suite running (51473401408); its second judge finds that a git conflict over the opening line of a fence that shows a conflict still lands (main passes it too): the hole is in the contract's rule, a wider one is being tried for false alarms | `epic/check--ready-conflicts` | e16774d2 |
+| 3a. A conflict across a fence; git settings that change a verdict (findings 4, 38) | whole suite green at e16774d2 (run 51473401408); its second judge accepts the git settings and the code, and refuses two texts that claim too much: they are being narrowed (docs alone), then that judge's word on the new text and one more suite | `epic/check--ready-conflicts` | e16774d2 |
 | 3. What else falsifies a citation (1, 3, 6, the waiting line, a prefix changed twice) | contract final after two reviews; two testers (`--falsified-tests`, `--scope-tests`) | `epic/check--falsified` | 062a2115 |
 | 3b. Exchanged names | written upstream; second review at e5998882: 8 of 16 points closed, **four block** (`REVIEW-names-change-hands.md`). For its author; judged apart, after piece 2 | `contract/dated-places-2` | e5998882 |
 | 4. The hook's one verdict | whole suite green at da09e6af (run 51462227369), and **refused all the same by its judge: seven cases** where the hook and the full check part, from two roots: an old finding is recognised by its words and its place, which move with edits elsewhere; and what is judged again is drawn from names, not from what a verdict read. Two inventories are being made, then one general rule, tests, one repair, one more judge. **If that judge refuses too, the piece is handed off.** Not for dev7 | `epic/check--ready-hook` | da09e6af |
@@ -63,6 +63,8 @@ Status: running
 
 - **For the release notes of dev7,** from the second judge of piece 1, beside the points above: while the bump waits, some lines still name `sync`, `adopt`, `relink` or `ledger reset`, which wait too; after the upgrade, a horizon cannot be set at a commit of the older schema, and the refusal names one that passes; in a never-converged registry, undecided documents leave the tree for the bump, one refusal each, and a link to such a document must be taken out too; `tessr status` no longer knows the age of a debt older than the move.
 - Piece 1, left for after dev7: on a branch that holds the line `drafting`, over a default branch newer than the tool, `tessr draft stop` says `E-DRAFT-FINDINGS`, `next: tessr check`, where AC-draft-3b2d9d-2 asks for the upgrade line at once; five planted faults that no test sees, each found right by hand: `horizon-own-start`, `horizon-no-fallback`, `cap-drafted-kept`, `ledger-line-reach`, `ledger-foreign`; one not tried by hand: `draft-stop-unlocated`.
+
+- Piece 3a lands with a stated limit rather than with the wider rule its judge tried (`HANDOFF.md`): main has the same hole, the build narrows it, and the rule is intricate and refused 8 honest documents of 26,354.
 
 ## Whole suite on GitHub
 
