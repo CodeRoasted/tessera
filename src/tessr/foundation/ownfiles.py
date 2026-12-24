@@ -3,10 +3,10 @@ attributes files, and those that `tessr setup agents` manages. Their names come 
 of the tree nor from the person who types the command, so whoever writes a branch can put a link at one, and what the
 link's end holds would be shown, or committed, as the clone's own.
 
-Here alone is it decided whether such a file may be read or written: `_end` follows every link of its path, and refuses
-(`LeadsOut`) an end outside the working tree or in a git directory, whatever stands there and whether anything does. A
-file is then opened at the end so found, never through the link again, and its last name is not followed there. Before a
-byte of it is read, the system is asked where the open file stands, or, where it does not say, the path is judged again."""
+Here alone is it decided whether such a file may be read or written: `_end` follows the links of the folders on its path,
+and refuses (`LeadsOut`) an end outside the working tree or in a git directory, whatever stands there and whether
+anything does; and a link in the place of the file itself, wherever that leads (`_follows`). A file is then opened at the
+end so found, never through a link of its folders again, and its last name is not followed there. Before a byte of it is read, the system is asked where the open file stands, or, where it does not say, the path is judged again."""
 
 from __future__ import annotations
 
@@ -21,12 +21,15 @@ from .runtime import LINK_MET, UNFOLLOWED, leads_to_file, remove as _removed, wr
 GIT = ".git"
 FOLDER = ".tessera/"
 """The folder whose files are Tessera's own, whatever their names."""
+NAMED = (f"{FOLDER}registries.toml", f"{FOLDER}ignore.toml", f"{FOLDER}moves", f"{FOLDER}.gitattributes", f"{FOLDER}kb/trust.toml")
+"""The files of that folder that Tessera reads by name."""
 MAX_LINKS = 40
 """How many links `through` follows, as Linux does, so that links in a ring end it."""
 
 
 class LeadsOut(TesseraError):
-    """The refusal of a file whose path ends outside the clone, or in its git directory: `E-ENGINE-UNREACHABLE`."""
+    """The refusal of a file whose path ends outside the clone, or in its git directory, and of a link in the place of the
+    file: `E-ENGINE-UNREACHABLE`."""
 
 
 def _identity(path: str) -> tuple[int, int] | None:
@@ -62,12 +65,30 @@ def _within(end: str, root: str) -> bool:
     return True
 
 
-def _place(worktree: Path, path: str) -> tuple[str, str, bool]:
-    """The working tree with no link in its path, where `path`, relative to it with `/`, ends, and whether it ends there."""
-    root = os.path.realpath(worktree)
-    plain = os.path.join(root, *path.split("/"))
+def _follows(path: str) -> bool:
+    """Whether a link in the place of the file `path` is followed inside the clone: never for a file that Tessera names
+    itself, since the link of a branch can name an ignored secret there (ADR-draft-32c1f8-1.2.2); only for the others that
+    its folder holds."""
+    return path.startswith(FOLDER) and path not in NAMED
+
+
+def _folder(root: str, folder: str) -> tuple[str, bool]:
+    """Where the folder `folder` of the working tree `root` ends, its links followed, and whether it ends in the clone."""
+    plain = os.path.join(root, *folder.split("/")) if folder else root
     end = os.path.realpath(plain)
-    return root, end, end == plain or _within(end, root)
+    return end, end == plain or _within(end, root)
+
+
+def _place(worktree: Path, path: str) -> tuple[str, str, bool]:
+    """The working tree with no link in its path, where `path`, relative to it with `/`, stands, the links of its folders
+    followed, and its own where `_follows` says so, and whether it may be read and written there."""
+    root = os.path.realpath(worktree)
+    if _follows(path):
+        return root, *_folder(root, path)
+    folder, _, name = path.rpartition("/")
+    above, inside = _folder(root, folder)
+    end = os.path.join(above, name)
+    return root, end, inside and not _git_directory(end) and not os.path.islink(end)
 
 
 def _opened(fd: int) -> str | None:
@@ -79,25 +100,30 @@ def _opened(fd: int) -> str | None:
 
 
 def _refusal(worktree: Path, path: str) -> LeadsOut:
-    """Names `path`, the first link on it, and the text of that link, which the tree itself holds. The end of a chain of
-    links is not shown: a link outside the clone is the machine's own."""
-    parts = path.split("/")
-    link = next((at for at in ("/".join(parts[:count]) for count in range(1, len(parts) + 1))
-                 if os.path.islink(os.path.join(worktree, at))), path)
+    """Names `path`, the first link on it that leads out, or else its own, and the text of that link, which the tree itself
+    holds. The end of a chain of links is not shown: a link outside the clone is the machine's own."""
+    parts, root = path.split("/"), os.path.realpath(worktree)
+    link = next((at for at in ("/".join(parts[:count]) for count in range(1, len(parts)))
+                 if os.path.islink(os.path.join(worktree, at)) and not _folder(root, at)[1]), path)
     try:
         leads = f"a link to {escaped(os.readlink(os.path.join(worktree, link)))}"
     except OSError:
         leads = "a link"
-    kind = "file" if link == path else "folder"
-    found = f"{path} is {leads}" if link == path else f"{path} is reached through {link}, {leads}"
+    if link == path:
+        name = operand(path)
+        return LeadsOut(Diagnostic(
+            "E-ENGINE-UNREACHABLE", path, "this file is a link, and tessr reads and writes no file of its own through one",
+            "a file, not a link", f"{path} is {leads}",
+            f"if you made this link, put the text in {name} itself, then run the command again (another name may be a link to "
+            f"{name}); if someone else's change brought the link, remove it, and copy nothing from where it leads"))
     return LeadsOut(Diagnostic(
         "E-ENGINE-UNREACHABLE", path, "a link leads this file out of the clone or into its git directory, so tessr neither reads nor writes it",
-        "a file inside the working tree and outside its git directory", found,
-        f"make {operand(link)} a {kind} of the clone, not a link, then run the command again"))
+        "a file inside the working tree and outside its git directory", f"{path} is reached through {link}, {leads}",
+        f"make {operand(link)} a folder of the clone, not a link, then run the command again"))
 
 
 def _end(worktree: Path, path: str) -> Path:
-    """Where `path` ends, inside the clone; else `LeadsOut`."""
+    """Where the file `path` stands, inside the clone; else `LeadsOut`."""
     _, end, inside = _place(worktree, path)
     if not inside:
         raise _refusal(worktree, path)
@@ -110,7 +136,8 @@ def leads_out(worktree: Path, path: str) -> bool:
 
 
 def allow(worktree: Path, *paths: str) -> None:
-    """Refuse a command before it changes anything, where one of `paths`, which it will read or write, leads out."""
+    """Refuse a command before it changes anything, where one of the files `paths`, which it will read or write, leads out
+    or is a link."""
     for path in paths:
         _end(worktree, path)
 
@@ -210,7 +237,10 @@ def _spot(worktree: Path, path: str) -> Path:
     at that name is replaced, never followed (ADR-3)."""
     _end(worktree, path)
     folder, _, name = path.rpartition("/")
-    return (_end(worktree, folder) if folder else Path(os.path.realpath(worktree))) / name
+    above, inside = _folder(os.path.realpath(worktree), folder)
+    if not inside:
+        raise _refusal(worktree, path)
+    return Path(above) / name
 
 
 def write(worktree: Path, path: str, data: bytes, mode: int | None = 0o644) -> None:
@@ -235,10 +265,10 @@ def remove(worktree: Path, path: str) -> None:
 def through(worktree: Path, path: str) -> list[str]:
     """The paths of the working tree that `path` goes through, link after link, down to where it ends; none where no link is on
     it."""
-    root, end, _ = _place(worktree, path)
+    root = os.path.realpath(worktree)
     at = os.path.join(root, *path.split("/"))
     passed: list[str] = []
-    if end == at and not os.path.islink(at):
+    if os.path.realpath(at) == at and not os.path.islink(at):
         return passed
     for _ in range(MAX_LINKS):
         at = os.path.join(os.path.realpath(os.path.dirname(at)), os.path.basename(at))

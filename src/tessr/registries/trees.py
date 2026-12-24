@@ -461,8 +461,8 @@ class WorktreeTree(Tree):
                                       else read_regular(Path(self.git.worktree) / path))
 
     def followed(self, path: str) -> bytes | None:
-        """The bytes opening `path` reads, a symbolic link followed, or the editor buffer overlaying that file; None
-        when no file is there. Read once per tree: C1 reads the configuration file so (`config.worktree_files`), and a
+        """The bytes of `path`, a file that Tessera names itself, the links of its folders followed and none at its own
+        name (`ownfiles`), or the editor buffer overlaying that file; None when no file is there. Read once per tree: C1 reads the configuration file so (`config.worktree_files`), and a
         second judgement of the tree reads the bytes the first read (ADR-26.2.8). A regular file of the tree is read
         once for this, its judgement and its showing alike (`_disk`)."""
         if path not in self._followed:

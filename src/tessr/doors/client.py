@@ -419,7 +419,7 @@ def survey(cwd: Path, kb: str | None = None) -> Located | Below:
             from ..foundation import ownfiles
 
             for name in ownfiles.below(top, git_dir, folder):
-                ownfiles.allow(top, name, f"{name}/{folders.TRUST_FILE}")
+                ownfiles.allow(top, f"{name}/{folders.TRUST_FILE}")
 
     folder = None if below else folders.held(cwd, allow)
     return Below(below, top, git_dir) if folder is None else _knowledge(folder)

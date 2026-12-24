@@ -1932,27 +1932,14 @@ def _disk_item(full: bytes) -> tuple[bytes, bytes]:
     return (b"absent", b"") if mode == 0 else (b"other", b"%o" % stat.S_IFMT(mode))
 
 
-def _followed_item(worktree: Path, path: str) -> tuple[bytes, bytes]:
-    """The key's item for the file C1 opens, a symbolic link followed, as `WorktreeTree.followed` reads it: the bytes
-    of the regular file the path leads to, or its absence where it leads to none (nothing there, a dangling link, a
-    directory)."""
-    data = ownfiles.held(worktree, path)
-    return (b"absent", b"") if data is None else (b"followed", data)
-
-
-def _unfollowed_item(worktree: Path, path: str) -> tuple[bytes, bytes]:
-    """`_disk_item` of `path`, a file that Tessera names itself, refused where a link leads it out of the clone."""
-    ownfiles.allow(worktree, path)
-    return _disk_item(os.fsencode(worktree / path))
-
-
-def _named_item(worktree: Path, path: str, item: Callable[[Path, str], tuple[bytes, bytes]]) -> tuple[bytes, bytes]:
-    """The key's item for `path`, a file that Tessera names itself: `item`'s, or, where a link leads it out of the clone,
-    that it does, and nothing of what the link's end holds (ADR-draft-32c1f8-1.2.1)."""
+def _named_item(worktree: Path, path: str) -> tuple[bytes, bytes]:
+    """The key's item for `path`, a file that Tessera names itself: its bytes, or its absence, or that a link keeps it from
+    being read, and nothing of what the link's end holds (ADR-draft-32c1f8-1.2.2)."""
     try:
-        return item(worktree, path)
+        data = ownfiles.held(worktree, path)
     except ownfiles.LeadsOut:
-        return b"leads out", b""
+        return b"refused", b""
+    return (b"absent", b"") if data is None else (b"file", data)
 
 
 def _view_namespaces(remote: str) -> dict[str, str]:
@@ -3527,7 +3514,7 @@ class Service:
         the output of `symbolic-ref --quiet refs/remotes/<name>/HEAD`: the ref the record names, empty when the clone
         records none (the refs hold only the object the record resolves to, the same for two branches at one commit);
         the bytes of `shallow`, `info/grafts` and `objects/info/alternates`; the working tree's moves file
-        (`.tessera/moves`); the configuration file as C1 opens it, a symbolic link followed (`_followed_item`); the
+        (`.tessera/moves`) and the configuration file, each as C1 opens it (`_named_item`); the
         High-water file, whose marks a judgement reads (`Allocator.marked`, ADR-2.2); each buffer's path, bytes and
         whether the disk holds a regular file there, in path order; and each Scope's store
         (`_stores`): its name and its `HEAD`'s bytes or absence, then for each store holding a `HEAD`, every ref
@@ -3588,8 +3575,8 @@ class Service:
             _keyed(digest, b"head", done.stdout)
         for path in history_files:
             _keyed(digest, *_disk_item(os.fsencode(path)))
-        _keyed(digest, *_named_item(self.worktree, movesfile.MOVES_FILE, _unfollowed_item))
-        _keyed(digest, *_named_item(self.worktree, REGISTRIES_FILE, _followed_item))
+        _keyed(digest, *_named_item(self.worktree, movesfile.MOVES_FILE))
+        _keyed(digest, *_named_item(self.worktree, REGISTRIES_FILE))
         _keyed(digest, *_disk_item(os.fsencode(self.runtime.high_water_path)))
         for path, data in buffered:
             _keyed(digest, b"buffer", path)
