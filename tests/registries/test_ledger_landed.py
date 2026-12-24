@@ -1,4 +1,4 @@
-"""AC-draft-32b49e-1: no number is given below one that landed on the Default branch above the Ledger's counter (ADR-2.2).
+"""AC-621: no number is given below one that landed on the Default branch above the Ledger's counter (ADR-2.2).
 Every remote is a local bare repository.
 
 `Rewound`: DOC-1 to DOC-4 and DOC-7 landed, DOC-5 and DOC-6 were minted and never landed, then the Ledger of `adr` was
@@ -111,7 +111,7 @@ def state(world, repo: Path, remote: Path) -> tuple[str, str]:
 
 @pytest.mark.parametrize("option", [(), ("--plan",)], ids=["mint", "plan"])
 def test_a_mint_is_refused_below_a_landed_number_and_writes_nothing(world, option):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     case = rewound(world)
     fresh = case.fresh()
     before = state(world, fresh, case.remote)
@@ -124,7 +124,7 @@ def test_a_mint_is_refused_below_a_landed_number_and_writes_nothing(world, optio
 
 
 def test_another_registry_and_a_draft_are_given_their_numbers(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     case = rewound(world)
     fresh = case.fresh()
     assert mint(world, fresh, "x", registry="notes") == ["NOT-1"]
@@ -138,7 +138,7 @@ def test_another_registry_and_a_draft_are_given_their_numbers(world):
     ("006-six.md", "may adopt DOC-6\tdocs/adr/006-six.md\t(above this clone's ledger view at counter 4; it may have been "
                    "granted)")], ids=["loose.md", "006-six.md"])
 def test_an_adoption_below_a_landed_number_is_refused(world, name, line):
-    # refs: AC-draft-32b49e-1, AC-219
+    # refs: AC-621, AC-219
     """Its plan fetches nothing, so it reads as AC-219 says, right after the act's fetch too."""
     case = rewound(world)
     fresh = case.fresh()
@@ -154,7 +154,7 @@ def test_an_adoption_below_a_landed_number_is_refused(world, name, line):
 
 
 def test_a_commit_whose_hook_adopts_is_refused(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     case = rewound(world, registries=REGISTRIES + "\n[policy]\nadopt_on_commit = true\n")
     fresh = case.fresh()
     ok(world.tessr(fresh, "setup", "hooks"), "hooks")
@@ -169,7 +169,7 @@ def test_a_commit_whose_hook_adopts_is_refused(world):
 
 
 def test_check_takes_no_file_as_adopted_where_the_hook_is_refused(world):
-    # refs: AC-298, AC-draft-32b49e-1
+    # refs: AC-298, AC-621
     """The exit 0 of `tessr check` says that a commit of those bytes passes, and `notice[adopt]` counts what the hook
     adopts: neither is given over a file whose adoption is refused for a number that landed. Once nothing is lost, the
     control, both are."""
@@ -187,7 +187,7 @@ def test_check_takes_no_file_as_adopted_where_the_hook_is_refused(world):
 
 @pytest.mark.parametrize("drafting", [False, True], ids=["sync", "draft-stop"])
 def test_a_validation_below_a_landed_number_is_refused(world, drafting):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     case = rewound(world)
     fresh = case.fresh()
     world.git(fresh, "switch", "-qc", "work")
@@ -204,7 +204,7 @@ def test_a_validation_below_a_landed_number_is_refused(world, drafting):
 
 @pytest.mark.parametrize("act", ["mint", "loose.md", "007-other.md", "sync", "draft-stop"])
 def test_the_landed_number_itself_is_given_to_no_other_document(world, act):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     case = rewound(world, to=6)
     fresh = case.fresh()
     argv = [("mint", "adr", "x"), ("mint", "adr", "x", "--plan")]
@@ -233,7 +233,7 @@ def test_the_landed_number_itself_is_given_to_no_other_document(world, act):
 
 
 def test_the_landed_number_itself_is_claimed_by_the_file_that_landed(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     case = rewound(world, to=6)
     fresh = case.fresh()
     ok(world.tessr(fresh, "adopt", "docs/adr/007-seven.md"), "the claim of the very file that landed")
@@ -241,7 +241,7 @@ def test_the_landed_number_itself_is_claimed_by_the_file_that_landed(world):
 
 
 def test_a_landed_number_that_was_removed_is_refused_until_it_is_declared_reused(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     case = rewound(world, rewind=False)
     (case.a / "docs/adr/007-seven.md").unlink()
     removed = land(world, case.a, "DOC-7 removed")
@@ -258,7 +258,7 @@ def test_a_landed_number_that_was_removed_is_refused_until_it_is_declared_reused
 
 @pytest.mark.parametrize("act", ["mints", "mints-together", "adoption", "validation"])
 def test_no_act_gives_a_number_declared_reused_that_no_file_states(world, act):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     """The first Ledger is made on a history that removed DOC-2 before the Registry was declared with it `reused`."""
     seed = world.repo("seed")
     write_lf(seed / "docs/adr/001-one.md", "# One\n")
@@ -295,7 +295,7 @@ def test_no_act_gives_a_number_declared_reused_that_no_file_states(world, act):
 @pytest.mark.parametrize("debt", [False, True], ids=["plain", "listed-in-debt"])
 @pytest.mark.parametrize("deleted", [False, True], ids=["file-kept", "file-deleted"])
 def test_a_mistake_is_refused_until_it_is_excluded(world, debt, deleted):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     listed = '\n[citations]\ndebt = ["docs/adr/9000-x.md"]\n' if debt else ""
     remote, a = intact(world, REGISTRIES + listed)
     landed = land(world, a, "a mistake", {"docs/adr/9000-x.md": "# A mistake\n"})
@@ -312,7 +312,7 @@ def test_a_mistake_is_refused_until_it_is_excluded(world, debt, deleted):
 
 
 def test_a_mistake_deleted_alone_still_refuses(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     remote, a = intact(world)
     landed = land(world, a, "a mistake", {"docs/adr/9000-x.md": "# A mistake\n"})
     (a / "docs/adr/9000-x.md").unlink()
@@ -324,14 +324,14 @@ def test_a_mistake_deleted_alone_still_refuses(world):
 
 
 def test_a_date_states_no_number(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     remote, a = intact(world)
     land(world, a, "a dated note", {"docs/adr/2026-12-23-x.md": "# A note\n"})
     assert mint(world, world.clone(remote, "fresh"), "x") == ["DOC-5"]
 
 
 def test_a_row_written_by_hand_is_refused_and_a_name_never_is(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     names = "# Names\n\n| Id | Name | Aliases |\n|---|---|---|\n"
     remote = world.seeded_remote(REGISTRIES + IN_ONE_FILE, {"docs/tasks.md": "# Tasks\n", "docs/lexicon.md": names})
     a = world.clone(remote, "a")
@@ -355,7 +355,7 @@ def test_a_row_written_by_hand_is_refused_and_a_name_never_is(world):
 
 
 def test_the_claim_runs_as_printed(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     remote, a = intact(world)
     landed = land(world, a, "past the hook", {"docs/adr/007-by-hand.md": "# By hand\n", "docs/adr/loose.md": "# Loose\n"})
     fresh = world.clone(remote, "fresh")
@@ -369,7 +369,7 @@ def test_the_claim_runs_as_printed(world):
 
 
 def test_the_claim_of_a_checkout_that_is_behind_brings_the_record_first(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     remote, a = intact(world)
     fresh = world.clone(remote, "fresh")
     landed = land(world, a, "past the hook", {"docs/adr/007-by-hand.md": "# By hand\n"})
@@ -381,7 +381,7 @@ def test_the_claim_of_a_checkout_that_is_behind_brings_the_record_first(world):
 
 
 def test_one_validation_grants_a_drafted_claim_and_a_draft_above_it(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     """The draft's line comes first in the Moves file: the claim is taken first whatever the order."""
     remote, a = intact(world)
     land(world, a, "past the hook", {"docs/adr/007-by-hand.md": "# By hand\n"})
@@ -400,7 +400,7 @@ def test_one_validation_grants_a_drafted_claim_and_a_draft_above_it(world):
 
 
 def test_the_repair_ends_the_refusal(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     case = rewound(world)
     fresh = case.fresh()
     assert refused(world.tessr(fresh, "mint", "adr", "x"), refusal(case.landed)) is None, "the premise"
@@ -409,7 +409,7 @@ def test_the_repair_ends_the_refusal(world):
 
 
 def test_a_clone_idle_since_before_is_refused_and_brought_level(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     remote, a = intact(world)
     idle = world.clone(remote, "idle")
     ok(world.tessr(idle, "system", "fetch"), "its last fetch, at counter 4")
@@ -427,7 +427,7 @@ def test_a_clone_idle_since_before_is_refused_and_brought_level(world):
 
 
 def test_a_number_adopted_above_the_counter_and_its_gap_refuse_nobody(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     remote, a = intact(world)
     write_lf(a / "docs/adr/020-by-hand.md", "# By hand\n")
     ok(world.tessr(a, "adopt", "docs/adr/020-by-hand.md"), "the adoption")
@@ -437,7 +437,7 @@ def test_a_number_adopted_above_the_counter_and_its_gap_refuse_nobody(world):
 
 
 def test_the_files_moved_to_another_folder_refuse_nobody(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     remote, a = intact(world)
     ok(world.tessr(a, "registry", "move", "adr", "--path", "docs/decisions"), "registry move")
     land(world, a, "moved")
@@ -447,7 +447,7 @@ def test_the_files_moved_to_another_folder_refuse_nobody(world):
 
 @pytest.mark.parametrize("cover", ["a floor", "a clear's witness", "a horizon"])
 def test_numbers_that_something_covers_refuse_nobody(world, cover):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     """DOC-1 to DOC-4 are removed from the Default branch, whose history states them, and `adr` is started again."""
     remote, a = intact(world)
     declared = (a / CONFIG).read_text("utf-8")
@@ -511,7 +511,7 @@ def recorded_above(world, end: str, put_back: bool = True) -> tuple[Path, Path]:
 
 @pytest.mark.parametrize("end", ["a clear"])
 def test_a_ledger_put_back_by_the_lines_tessr_prints_gives_the_number_after_the_recorded_counter(world, end):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     """In the clone that saw counter 1: each `next:` a mint prints is run, its owner answering `y`, until one is given."""
     remote, b = recorded_above(world, end, put_back=False)
     world.git(b, "fetch", "-q", "origin")
@@ -543,7 +543,7 @@ def clauses_of(refused: Result) -> str:
 
 
 def test_a_purge_undone_by_the_lines_its_clone_prints_gives_the_number_after_the_deleted_counter(world):
-    # refs: AC-draft-32b49e-1, AC-450
+    # refs: AC-621, AC-450
     """In the clone that purged: the reset's plan of the deleted head, then the push that its `next:` names."""
     remote, _ = recorded_above(world, "a purge", put_back=False)
     a = world.root / "a"
@@ -566,7 +566,7 @@ def test_a_purge_undone_by_the_lines_its_clone_prints_gives_the_number_after_the
 @pytest.mark.parametrize("act", ["mint", "plan", "adoption", "validation"])
 @pytest.mark.parametrize("end", ["a purge", "a clear"])
 def test_a_ledger_put_back_below_the_counter_that_ended_it_gives_the_number_after_that_counter(world, end, act):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     remote, _ = recorded_above(world, end)
     fresh = world.clone(remote, "fresh")
     if act == "plan":
@@ -590,7 +590,7 @@ def test_a_ledger_put_back_below_the_counter_that_ended_it_gives_the_number_afte
 
 
 def test_a_horizon_past_the_purge_frees_the_numbers_its_floor_recorded(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     remote, _ = recorded_above(world, "a purge")
     fresh = world.clone(remote, "fresh")
     ok(world.tessr(fresh, "setup", "horizon", "HEAD"), "horizon")
@@ -617,7 +617,7 @@ def gits(world, repo: Path, *argv: str) -> int:
 @pytest.mark.parametrize("act", ["mint", "adoption", "validation"])
 @pytest.mark.parametrize("end, record", [("a purge", "refs/tessera/floor/DOC"), ("a clear", "refs/tessera/cleared")])
 def test_a_counter_on_record_costs_no_act_a_git_process(world, end, record, act):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     remote, _ = recorded_above(world, end)
     plain = world.root / "plain.git"
     shutil.copytree(remote, plain)
@@ -642,7 +642,7 @@ def test_a_counter_on_record_costs_no_act_a_git_process(world, end, record, act)
 
 @pytest.mark.parametrize("late", ["the checked-out branch", "origin/main"])
 def test_a_clone_that_is_behind_is_given_the_next_number(world, late):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     remote, a = intact(world)
     behind = world.clone(remote, "behind")
     assert mint(world, a, "Five", "Six") == ["DOC-5", "DOC-6"]
@@ -667,7 +667,7 @@ def later(world, remote: Path, titles: tuple[str, ...]) -> tuple[list[list[str]]
 
 @pytest.mark.parametrize("when", ["before", "between", "after"])
 def test_a_number_landed_while_the_run_reads_refuses_nobody(world, when):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     remote, _ = intact(world)
     fresh = world.clone(remote, "fresh")
     steps, given = later(world, remote, ("Meanwhile",))
@@ -695,7 +695,7 @@ def pushes_first(world, lands: tuple[str, ...], given: tuple[str, ...]) -> tuple
 @pytest.mark.parametrize("lands, given, greatest", [(("Seven",), ("Five", "Six", "Seven"), 7), (("Five",), ("Five",), 5)],
                          ids=["above-the-number-given", "the-number-given"])
 def test_a_mint_that_pushes_first_is_refused_before_it_prints(world, lands, given, greatest):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     remote, a, kept, landed = pushes_first(world, lands, given)
     before = world.git(a, "status", "--porcelain", "--untracked-files=all")
     ran = raced(world, a, remote, "mint", "adr", "x")
@@ -710,7 +710,7 @@ def test_a_mint_that_pushes_first_is_refused_before_it_prints(world, lands, give
 
 
 def test_a_number_that_lands_between_the_fetch_and_the_push_of_a_mint_is_not_given(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     remote, a = intact(world)
     fresh = world.clone(remote, "fresh")
     write_lf(a / "docs/adr/005-by-hand.md", "# By hand\n")
@@ -760,7 +760,7 @@ def landed_between(world, act: str) -> tuple[Path, Path, Path, Raced]:
 
 @pytest.mark.parametrize("act", ["adoption", "validation"])
 def test_a_number_that_lands_between_the_fetch_and_the_push_is_given_by_no_act(world, act):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     remote, a, fresh, ran = landed_between(world, act)
     said = ran.result.out + ran.result.err
     assert ran.result.code == 1 and said.count("error[") == 1, said
@@ -771,7 +771,7 @@ def test_a_number_that_lands_between_the_fetch_and_the_push_is_given_by_no_act(w
 
 
 def test_after_the_repair_the_validation_gives_its_draft_another_number(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     remote, a, fresh, ran = landed_between(world, "validation")
     assert ran.result.code == 1, ran.result.out + ran.result.err
     world.git(fresh, "fetch", "-q", "origin")
@@ -785,7 +785,7 @@ def test_after_the_repair_the_validation_gives_its_draft_another_number(world):
 
 
 def test_an_adoption_of_the_very_file_that_lands_meanwhile_exits_0(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     remote, a = intact(world)
     fresh = world.clone(remote, "fresh")
     late = by_hand(world, a)
@@ -797,7 +797,7 @@ def test_an_adoption_of_the_very_file_that_lands_meanwhile_exits_0(world):
 @pytest.mark.parametrize("landed_before, debt", [(False, False), (True, False), (True, True)],
                          ids=["adopted-on-a-branch", "adopted-file-landed", "adopted-file-landed-and-listed-in-debt"])
 def test_the_number_goes_back_to_the_file_that_landed(world, landed_before, debt):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     """`loose.md` is adopted as DOC-5 while `005-by-hand.md` lands; every command here is the one that is printed. Listed
     in `citations.debt`, it holds a broken link too, or its entry would be `E-DEBT-STALE` once the file is adopted (AC-392)."""
     text_of = "# Loose\n" + ("\nSee [a page](missing.md).\n" if debt else "")
@@ -835,7 +835,7 @@ def test_the_number_goes_back_to_the_file_that_landed(world, landed_before, debt
 
 
 def test_a_number_someone_wrote_in_a_later_file_stays_on_the_file_that_had_it(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     """`loose.md` was DOC-5 and landed; `005-by-hand.md` lands after it. The second action of the choice, done."""
     remote, a = intact(world)
     write_lf(a / LOOSE, "# Loose\n")
@@ -858,7 +858,7 @@ def test_a_number_someone_wrote_in_a_later_file_stays_on_the_file_that_had_it(wo
 
 @pytest.mark.parametrize("act", ["adoption", "a refused mint"])
 def test_a_clone_that_did_not_give_the_number_gets_the_choice_of_a_pending_entry(world, act):
-    # refs: AC-draft-32b49e-1, AC-30
+    # refs: AC-621, AC-30
     if act == "adoption":
         remote, _, _, ran = landed_between(world, act)
         named = ""
@@ -882,7 +882,7 @@ def test_a_clone_that_did_not_give_the_number_gets_the_choice_of_a_pending_entry
 
 
 def test_after_the_reset_that_joins_both_histories_the_validation_gives_its_draft_a_new_number(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     """The Ledger was rewound to counter 4, below the DOC-5 `a` gave; `a` lands it between a validation's fetch and its
     push, then resets the Ledger, which joins the two histories. DOC-5, given in both to two documents, is released
     (RUL-53): neither holds it."""
@@ -915,7 +915,7 @@ def test_after_the_reset_that_joins_both_histories_the_validation_gives_its_draf
 
 
 def test_after_a_refused_mint_the_relink_and_a_mint_give_the_next_number(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     remote, a = intact(world)
     fresh = world.clone(remote, "fresh")
     late = by_hand(world, a)
@@ -928,7 +928,7 @@ def test_after_a_refused_mint_the_relink_and_a_mint_give_the_next_number(world):
 
 @pytest.mark.parametrize("tree", ["not-stated", "stated-in-both", "drafting"])
 def test_the_number_goes_back_to_no_file_the_default_branch_does_not_show(world, tree):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     remote, a = intact(world)
     write_lf(a / LOOSE, "# DOC-5 — Loose\n" if tree == "stated-in-both" else "# Loose\n")
     ok(world.tessr(a, "adopt", LOOSE), "loose.md is DOC-5")
@@ -946,7 +946,7 @@ def test_the_number_goes_back_to_no_file_the_default_branch_does_not_show(world,
 
 
 def test_a_mint_that_pushes_first_exits_0_where_nothing_was_lost(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     """Another clone mints and lands DOC-6 between the run's push and its read-back."""
     remote, a = intact(world)
     twin = world.clone(remote, "twin")
@@ -980,7 +980,7 @@ def shallow(world, remote: Path) -> Path:
 
 
 def test_a_shallow_clone_is_refused_at_the_oldest_commit_it_holds(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     case = rewound(world)
     boundary = land(world, case.a, "a later commit", {"README.md": "Later.\n"})
     said = world.tessr(shallow(world, case.remote), "mint", "adr", "x")
@@ -988,7 +988,7 @@ def test_a_shallow_clone_is_refused_at_the_oldest_commit_it_holds(world):
 
 
 def test_a_number_removed_before_a_shallow_clones_boundary_refuses_nothing(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     case = rewound(world, rewind=False)
     (case.a / "docs/adr/007-seven.md").unlink()
     land(world, case.a, "DOC-7 removed")
@@ -997,7 +997,7 @@ def test_a_number_removed_before_a_shallow_clones_boundary_refuses_nothing(world
 
 
 def test_local_mode_reads_the_local_default_branch(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     repo = world.repo("local")
     world.write_config(repo, REGISTRIES, remote="")
     world.commit_all(repo, "configuration")
@@ -1024,7 +1024,7 @@ def test_local_mode_reads_the_local_default_branch(world):
 
 
 def test_explain_names_each_way_out(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     explained = " ".join(ok(world.tessr(world.repo("any"), "explain", "E-ALLOC-LANDED"), "explain").out.split())
     missing = [named for named in ("tessr system fetch", "E-ALLOC-REGRESSION", "tessr adopt", "tessr draft start",
                                    "registries.<key>.storage.exclude", "registries.<key>.reused") if named not in explained]

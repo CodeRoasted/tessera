@@ -323,7 +323,7 @@ def test_ac513_reused_that_is_no_id_of_the_registry_is_a_usage_error_naming_the_
 
 
 def test_a_ledger_that_could_not_start_is_asked_about_by_no_convergence_and_noticed_by_init(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     """On AC-512's variant landed past the hook: a word that leads to a refusal is not worth asking for (ADR-2.2)."""
     fixture = history(world)
     world.owned.discard(fixture.remote)

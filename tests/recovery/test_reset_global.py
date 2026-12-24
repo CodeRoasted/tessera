@@ -413,7 +413,7 @@ def test_ac448_a_name_and_an_entry_the_histories_differ_on_take_one_generation_a
 def test_ac273_the_plan_of_a_global_ledger_the_remote_lost_prints_the_next_of_its_refusal(world):
     # refs: AC-273
     """AC-273 states it of a Registry `tasks`; the Global registry's Ledger, lost the same way, has the same `next:`,
-    which the plan prints as the refusal does: the two actions, and no push (AC-draft-ac9003-2)."""
+    which the plan prints as the refusal does: the two actions, and no push (AC-628)."""
     remote = world.seeded_remote(REGISTRIES, {LEXICON: HEADER, "docs/decisions/.keep": ""})
     a = world.clone(remote, "a")
     mint(world, a, "One")

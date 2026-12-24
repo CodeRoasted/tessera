@@ -535,7 +535,7 @@ def test_ac473_another_ledgers_regression_found_by_the_read_back_refuses_the_min
 
 @pytest.mark.parametrize("first", [True, False], ids=["pushing first", "fetching first"])
 def test_ac473_every_ledger_cleared_by_another_clone_takes_no_ref(world, monkeypatch, tmp_path, first):
-    # refs: AC-473, AC-draft-ac9003-1
+    # refs: AC-473, AC-627
     """`b` clears every Ledger; `a`'s first push creates no ref, and its mint then ends as a mint that fetches first
     ends in that state, run here too: `a`'s configuration still declares the Registry, and nobody gave the word for
     its next Ledger."""

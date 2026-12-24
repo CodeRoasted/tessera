@@ -714,7 +714,7 @@ def test_ac479_the_validation_is_the_one_writer_on_a_branch_and_on_main(world):
 
 
 def test_ac479_a_registry_with_no_ledger_is_created_by_the_validation_alone(world):
-    # refs: AC-479, AC-draft-ac9003-1
+    # refs: AC-479, AC-627
     remote, a = policy_repo(world)
     declared_notes(world, a)
     land(world, a, "Declare notes")

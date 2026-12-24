@@ -994,7 +994,7 @@ def absent_refusal(git: Git, state: DesiredState, registry: Registry, evidence: 
 
 @dataclass(frozen=True)
 class Word:
-    """What whoever owns the numbers said (ADR-2.2, AC-draft-ac9003-1), each word of the Ledger it names alone:
+    """What whoever owns the numbers said (ADR-2.2, AC-627), each word of the Ledger it names alone:
     `answered`, the ledgers named by the question somebody answered `y`; `typed`, those `--new-ledger` names, which alone
     starts one where the clone sees that its numbers are taken; `returned`, the ledgers that are gone and that somebody
     answered `y` to put back, each with the head the question spoke of (`returning.Absent.word`), which starts none."""
@@ -1062,7 +1062,7 @@ def _prefixes(state: DesiredState) -> dict[str, str]:
 
 def require_word(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocator, missing: list[str],
                  starting: Starting) -> dict[str, Evidence | None]:
-    """The one gate every Ledger is started through (ADR-2.2, AC-draft-ac9003-1): `missing`, those a command would start.
+    """The one gate every Ledger is started through (ADR-2.2, AC-627): `missing`, those a command would start.
     A floor ref that refuses one (`Allocator.floor_refusal`) comes first, since no word lifts it; then
     `E-RESOLVE-SHALLOW` in a clone that lacks history down to the start in force, where a landed number may lie. Refused `E-ALLOC-ABSENT` where the history shows that another Ledger granted a number of one (`absent_evidence`) and
     nobody typed its word, before anybody is asked; so is a clone whose record of the remote's default branch is stale

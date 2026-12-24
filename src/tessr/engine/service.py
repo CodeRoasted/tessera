@@ -2494,7 +2494,7 @@ class Service:
         projection leaves it undecided, its counter null and `next` the one `check` gives its `E-CHECK-LEDGER`, the
         first such Registry's in key order. A Registry whose Ledger is lost (`Allocator.trusted`) has no counter, its
         `next` its refusal's, and no other Ledger is projected beside it, since what is shared then reads as absent; one
-        read at its mark is listed under `behind` (AC-draft-ac9003-2), one a landed number shows may be missing under
+        read at its mark is listed under `behind` (AC-628), one a landed number shows may be missing under
         `missing` (ADR-2.2)."""
         state, view, observed, listed = self._observed(refresh)
         read = ledger.read_heads(self.git, [view[key] for key in state.registries if view.get(key) is not None])
@@ -5425,7 +5425,7 @@ class Service:
         Ledger is read as the convergence the mint runs first would create it. With `--also` (RUL-193.4), each title
         is refused as the batch's mint refuses it, the first refusal refusing the plan, and each `--also` title's id,
         path and bytes, at the numbers after the first, are listed under `also`, in order. In a tree that drafts, whose mint
-        gives no number, no number that landed and no place an Entry holds refuses it (AC-draft-65e3d9-2)."""
+        gives no number, no number that landed and no place an Entry holds refuses it (AC-626)."""
         misnamed = _misnamed(state, request)
         if misnamed is not None:
             raise misnamed

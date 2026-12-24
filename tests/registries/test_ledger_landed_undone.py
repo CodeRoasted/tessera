@@ -18,7 +18,7 @@ RECORD = {"a purge": FLOOR, "a clear": CLEARED}
 
 @pytest.mark.parametrize("end", ["a purge", "a clear"])
 def test_a_mint_that_pushes_first_counts_from_what_a_purge_or_a_clear_recorded(world, end):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     remote, idle = undone(world, end)
     ran = raced(world, idle, remote, "mint", "adr", "Four", "--json")
     assert ran.count("push") and "push" in str(ran.network[0]), f"the premise: this mint pushes first: {ran.network}"
@@ -31,7 +31,7 @@ def test_a_mint_that_pushes_first_counts_from_what_a_purge_or_a_clear_recorded(w
 
 
 def test_a_batch_keeps_each_number_above_the_record_and_gives_the_others_new_ones(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     """`idle` pushes first on the Ledger at counter 4, beside a floor at 6 that it never fetched: the batch is given 5, 6 and
     7, of which 7 alone stands."""
     remote, idle = undone(world, "a purge", ("One", "Two", "Three", "Four"), ("Five", "Six"))
@@ -51,7 +51,7 @@ def test_a_batch_keeps_each_number_above_the_record_and_gives_the_others_new_one
 @pytest.mark.parametrize("act", ["mint", "adoption", "validation"])
 @pytest.mark.parametrize("end", ["a purge", "a clear"])
 def test_an_act_that_fetched_before_what_a_purge_or_a_clear_recorded_counts_from_it(world, end, act):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     """The record reaches the remote between the fetch and the push, the Ledger being at the same head then and before:
     what a purge or a clear, made and undone in that window, leaves."""
     remote, _ = undone(world, end)
@@ -83,7 +83,7 @@ def test_an_act_that_fetched_before_what_a_purge_or_a_clear_recorded_counts_from
 
 @pytest.mark.parametrize("act", ["mint", "validation"])
 def test_no_number_is_released_while_the_mark_cannot_be_written(world, act):
-    # refs: AC-draft-32b49e-1, AC-draft-fd2ea1-5
+    # refs: AC-621, AC-633
     """The read-back brings a floor that holds DOC-3, just given, and the mark cannot be written: no push follows that one,
     the release of DOC-3 included. Once there is room, a validation run again releases DOC-3 and gives DOC-4."""
     remote, _ = undone(world, "a purge")

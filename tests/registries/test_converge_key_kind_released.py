@@ -8,7 +8,7 @@ from support.world import World
 
 
 def test_a_global_registry_whose_reset_released_every_number_keeps_its_key(world: World):
-    # refs: AC-draft-63bdd2-3, ADR-1.2, ADR-34.2.4
+    # refs: AC-623, ADR-1.2, ADR-34.2.4
     author, _ = installed(world)
     with_names(world, author)
     options = ("--floor", "3", "--unknown", "released")

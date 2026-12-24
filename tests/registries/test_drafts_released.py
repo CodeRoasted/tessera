@@ -20,7 +20,7 @@ def validated(world, repo) -> str:
 
 @pytest.mark.parametrize("cites", [False, True], ids=["drafts alone", "with a Citation of each"])
 def test_a_draft_whose_number_a_reset_released_is_given_a_new_one(world, cites):
-    # refs: AC-draft-65e3d9-1
+    # refs: AC-625
     """DOC-5 is given to two drafts on two histories of one Ledger, and the reset that joins them releases it."""
     remote, a = intact(world)
     before = world.git(remote, "rev-parse", ADR)
@@ -54,7 +54,7 @@ def test_a_draft_whose_number_a_reset_released_is_given_a_new_one(world, cites):
 
 
 def test_a_draft_given_another_number_in_the_run_goes_to_that_numbers_path(world):
-    # refs: AC-draft-65e3d9-1
+    # refs: AC-625
     """The run reads the Ledger that gives the draft DOC-5, at `005-cache-reads.md`; the reset that releases DOC-5 lands
     before its push, which grants a second draft, so it reads the Ledger again and gives the first DOC-6."""
     remote, _ = intact(world)

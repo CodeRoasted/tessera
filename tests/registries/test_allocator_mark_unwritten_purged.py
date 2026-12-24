@@ -9,7 +9,7 @@ from support.racing import raced
 
 
 def test_a_batch_over_an_unseen_purge_names_each_number_it_gave_while_the_mark_cannot_be_written(world):
-    # refs: AC-draft-fd2ea1-5, AC-draft-32b49e-1
+    # refs: AC-633, AC-621
     """`idle` pushes first at counter 4, beside a floor at 6: its commit gives 5, 6 and 7, of which 7 alone stands."""
     remote, idle = undone(world, "a purge", ("One", "Two", "Three", "Four"), ("Five", "Six"))
     faults = FailingWrites(world)

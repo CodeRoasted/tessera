@@ -66,7 +66,7 @@ def refused(copy, command: str, fault: str):
 @pytest.mark.parametrize("command,fault", [*((command, "ENOSPC") for command in COMMANDS),
                                            *(("fix", fault) for fault in ("EDQUOT", *(WINDOWS if os.name == "nt" else ())))])
 def test_a_write_with_no_room_is_refused_as_a_limit_and_names_its_file(copy, command, fault):
-    # refs: AC-draft-fd2ea1-4
+    # refs: AC-632
     error, path = refused(copy, command, fault)
     assert (error["code"], error["location"]) == ("E-ENGINE-EXHAUSTED", "engine"), error
     assert error["message"] == "the disk has no room for a file the request writes"
@@ -78,14 +78,14 @@ def test_a_write_with_no_room_is_refused_as_a_limit_and_names_its_file(copy, com
 
 @each_command
 def test_a_write_that_fails_for_another_reason_stays_a_failure_and_names_its_file(copy, command):
-    # refs: AC-draft-fd2ea1-4
+    # refs: AC-632
     error, path = refused(copy, command, "EIO")
     assert error["code"] == "E-ENGINE-INTERNAL", error
     assert path in error["found"] and os.strerror(errno.EIO) in error["found"], error["found"]
 
 
 def test_a_fix_with_room_for_one_file_of_two_leaves_each_whole_and_finishes_once_there_is_room(copy):
-    # refs: AC-draft-fd2ea1-4
+    # refs: AC-632
     control = copy()
     control.faults.arm(control.clone, name=STALE)
     assert control.run("fix").code == 0
@@ -105,7 +105,7 @@ def test_a_fix_with_room_for_one_file_of_two_leaves_each_whole_and_finishes_once
 
 @pytest.mark.parametrize("error", ["ENOSPC", "EIO"])
 def test_a_read_whose_index_records_cannot_be_written_answers_as_without_a_failure(copy, error):
-    # refs: AC-draft-fd2ea1-4
+    # refs: AC-632
     pair, wrong = copy(), []
     index = pair.clone / ".git/tessera/index"
 
@@ -128,7 +128,7 @@ def test_a_read_whose_index_records_cannot_be_written_answers_as_without_a_failu
 
 @pytest.mark.parametrize("held", [True, False], ids=["holds-its-files", "holds-none"])
 def test_a_command_whose_engine_has_no_room_to_start_says_so_at_once(copy, held):
-    # refs: AC-draft-fd2ea1-4
+    # refs: AC-632
     """Every file under `.git/tessera/` is refused its room, in the client and in the engine: `clone-id`, the lock, the
     log and `engine.json` among them, those the clone does not hold yet."""
     pair = without_engine(copy, () if held else ENGINE_FILES)
@@ -150,7 +150,7 @@ def test_a_command_whose_engine_has_no_room_to_start_says_so_at_once(copy, held)
 
 
 def test_a_command_that_cannot_write_the_clone_id_says_so_at_once(copy):
-    # refs: AC-draft-fd2ea1-4
+    # refs: AC-632
     pair = without_engine(copy, ("clone-id",))
     pair.faults.arm(pair.clone, "EIO", WRITE, name="clone-id")
     refused, took = timed(pair, "status", "--json")

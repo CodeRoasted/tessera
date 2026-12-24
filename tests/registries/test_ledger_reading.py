@@ -1,4 +1,4 @@
-"""AC-draft-ac9003-2: while this clone's view of a Ledger is neither at nor after the newest head this clone saw, no
+"""AC-628: while this clone's view of a Ledger is neither at nor after the newest head this clone saw, no
 answer rests on it, and a fetch that brings one ends the refusal (ADR-2.2, rule 1). Every remote is a local bare
 repository.
 
@@ -160,7 +160,7 @@ def every(world, repo: Path, commands, then: str) -> dict[str, str]:
 @pytest.mark.parametrize("how", ["deleted", "replaced"])
 @pytest.mark.parametrize("shape", ["two-registries", "one-registry", "no-citation"])
 def test_a_lost_ledger_refuses_every_read_at_the_first_question_and_at_every_later_one(world, how, by, shape):
-    # refs: AC-draft-ac9003-2
+    # refs: AC-628
     case = lost(world, ONE if shape == "one-registry" else TWO, cites=shape != "no-citation")
     case.lose(how)
     case.moved(by)
@@ -175,7 +175,7 @@ def test_a_lost_ledger_refuses_every_read_at_the_first_question_and_at_every_lat
 
 @pytest.mark.parametrize("by", ["tessr", "git"])
 def test_in_a_tree_that_drafts_the_question_is_the_validations(world, by):
-    # refs: AC-draft-ac9003-2
+    # refs: AC-628
     case = lost(world)
     world.git(case.a, "switch", "-qc", "work")
     ok(world.tessr(case.a, "draft", "start"), "draft start")
@@ -199,7 +199,7 @@ UNFETCHED = [("check", "--fetched"), ("find", "adr", "two"), ("fix", "--plan"), 
 
 @pytest.mark.parametrize("how", ["deleted", "replaced"])
 def test_with_no_fetch_there_is_no_answer_through_any_door(world, how):
-    # refs: AC-draft-ac9003-2
+    # refs: AC-628
     case = lost(world)
     case.lose(how)
     case.moved("tessr")
@@ -232,7 +232,7 @@ def notice(view: str, mark: str, then: str = FETCH) -> str:
 
 
 def test_a_rewound_ledger_is_read_at_the_mark_and_said_once(world):
-    # refs: AC-draft-ac9003-2
+    # refs: AC-628
     case = lost(world)
     write_lf(case.a / "README.md", "Something staged, or the hook has nothing to judge.\n")
     world.git(case.a, "add", "README.md")
@@ -259,7 +259,7 @@ def test_a_rewound_ledger_is_read_at_the_mark_and_said_once(world):
 
 
 def test_a_view_a_mint_overtook_says_so_and_its_next_ends_it(world):
-    # refs: AC-draft-ac9003-2
+    # refs: AC-628
     case = lost(world)
     world.git(case.a, "update-ref", VIEW, case.parent)
     told = ok(world.tessr(case.a, "check"), "check")
@@ -271,7 +271,7 @@ def test_a_view_a_mint_overtook_says_so_and_its_next_ends_it(world):
 
 
 def test_a_mark_git_pruned_refuses_as_a_replaced_ledger(world):
-    # refs: AC-draft-ac9003-2
+    # refs: AC-628
     case = lost(world)
     case.lose("rewound")
     case.moved("tessr")
@@ -286,7 +286,7 @@ def test_a_mark_git_pruned_refuses_as_a_replaced_ledger(world):
 
 @pytest.mark.parametrize("repair", ["the push that restores", "the reset that joins"])
 def test_a_repair_ends_the_refusal_with_nothing_run_first(world, repair):
-    # refs: AC-draft-ac9003-2
+    # refs: AC-628
     case = lost(world)
     holder = world.clone(case.remote, "holder")
     ok(world.tessr(holder, "system", "fetch"), "a clone that saw S")
@@ -311,7 +311,7 @@ def reset(world, clone: Path) -> None:
 
 
 def test_a_clone_that_may_not_push_is_told_its_way_out(world):
-    # refs: AC-draft-ac9003-2
+    # refs: AC-628
     """The owner keeps the replaced ledger: nothing on the remote will ever descend from S again."""
     case = lost(world)
     case.lose("replaced")
@@ -330,7 +330,7 @@ def test_a_clone_that_may_not_push_is_told_its_way_out(world):
 
 
 def test_a_repair_that_never_held_the_mark_leaves_the_refusal_until_the_clones_own_reset(world):
-    # refs: AC-draft-ac9003-2
+    # refs: AC-628
     """`other` gave the numbers of the replaced Ledger and never saw S: its reset joins nothing of A's."""
     case = lost(world)
     case.lose("replaced")
@@ -356,7 +356,7 @@ def test_a_repair_that_never_held_the_mark_leaves_the_refusal_until_the_clones_o
 
 @pytest.mark.parametrize("how", ["deleted", "replaced", "rewound"])
 def test_what_repairs_or_drafts_is_not_refused(world, how):
-    # refs: AC-draft-ac9003-2
+    # refs: AC-628
     case = lost(world)
     case.lose(how)
     case.moved("tessr")
@@ -369,7 +369,7 @@ def test_what_repairs_or_drafts_is_not_refused(world, how):
 
 
 def test_a_mark_a_purge_covers_refuses_nothing(world):
-    # refs: AC-draft-ac9003-2
+    # refs: AC-628
     case = lost(world, cites=False)
     other = world.clone(case.remote, "other")
     declared = (case.a / ".tessera/registries.toml").read_bytes()
@@ -394,7 +394,7 @@ def test_a_mark_a_purge_covers_refuses_nothing(world):
 
 
 def test_a_deletion_that_gits_fetch_does_not_show_is_read_at_the_mark_until_a_fetch_of_tesseras(world):
-    # refs: AC-draft-ac9003-2
+    # refs: AC-628
     case = lost(world)
     write_lf(case.a / "README.md", "Something staged, or the hook has nothing to judge.\n")
     world.git(case.a, "add", "README.md")
@@ -423,7 +423,7 @@ FETCHING = [("system", "fetch"), ("mint", "adr", "x"), ("adopt", "docs/adr/new.m
 
 @pytest.mark.parametrize("way", ["a-remote-renamed-and-one-added", "another-url"])
 def test_a_clone_set_to_a_fork_is_led_back_to_its_ledger_and_copies_none_there(world, way):
-    # refs: AC-draft-ac9003-2
+    # refs: AC-628
     case = lost(world)
     fork = world.root / "fork.git"
     world.git(world.root, "clone", "-q", "--bare", str(case.remote), str(fork))
@@ -450,7 +450,7 @@ def test_a_clone_set_to_a_fork_is_led_back_to_its_ledger_and_copies_none_there(w
 
 
 def test_a_resets_plan_with_only_the_deleted_ledger_to_put_back_names_both_ways_out(world):
-    # refs: AC-draft-ac9003-2
+    # refs: AC-628
     """Where a floor records the Ledger's end, one action (tests/recovery/test_purge_undo.py)."""
     case = lost(world)
     case.lose("deleted")
@@ -467,7 +467,7 @@ def in_local_mode(world, clone: Path) -> None:
 
 
 def test_a_clone_of_a_remote_set_to_local_mode_is_refused_until_the_ledger_is_brought_over(world):
-    # refs: AC-draft-ac9003-2
+    # refs: AC-628
     case = lost(world, ONE)
     before = {argv: ran(world, case.a, *argv).code for argv in GATES}
     other = world.clone(case.remote, "other")
@@ -489,7 +489,7 @@ def test_a_clone_of_a_remote_set_to_local_mode_is_refused_until_the_ledger_is_br
 
 @pytest.mark.parametrize("how", ["deleted", "replaced", "rewound"])
 def test_local_mode_reads_by_the_same_rule(world, how):
-    # refs: AC-draft-ac9003-2
+    # refs: AC-628
     repo = world.repo("local")
     world.write_config(repo, TWO.replace(
         'name = "acme"\n', 'name = "acme"\ndefault_branch = "main"\n\n[allocator]\nremote = ""\n'), None)
@@ -522,7 +522,7 @@ def test_local_mode_reads_by_the_same_rule(world, how):
 
 
 def test_a_repository_in_order_answers_the_same_and_fetches_nothing(world):
-    # refs: AC-draft-ac9003-2
+    # refs: AC-628
     """What must not change: no refusal, no notice, no key, no fetch where the view is at the mark."""
     case = lost(world)
     case.offline()  # a fetch would fail here, and pause

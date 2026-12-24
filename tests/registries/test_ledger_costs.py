@@ -1,4 +1,4 @@
-"""The costs of AC-draft-65e3d9-1 and AC-draft-65e3d9-2: a check, a validation and a mint start no more git processes than
+"""The costs of AC-625 and AC-626: a check, a validation and a mint start no more git processes than
 they started before the rule that a place holds one Entry and that a draft is told by its title (ADR-2.2).
 
 Each bound is the contract's, the count measured on `main` at 9d125bac, before those rules, on this same fixture. The remote
@@ -102,7 +102,7 @@ def busy(world) -> Path:
 
 @pytest.mark.parametrize("act", sorted(BEFORE))
 def test_no_act_starts_more_git_processes_than_before(world, act):
-    # refs: AC-draft-65e3d9-1, AC-draft-65e3d9-2
+    # refs: AC-625, AC-626
     clone = busy(world)
     argv = {"check": ("check",), "mint dec": ("mint", "dec", "Minted"), "mint wip": ("mint", "wip", "Minted")}.get(act)
     if not act.startswith("mint"):

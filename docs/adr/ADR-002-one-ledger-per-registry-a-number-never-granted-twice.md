@@ -55,7 +55,7 @@ discover it at merge.
   remote's Ledger, and the mint returns it. The push's exit status never decides. Only after a won
   mint is the Entry written, so a number is never on disk before it is owned; a won number whose
   Entry is never committed is a gap, never a reuse. A won number whose Entry cannot be written, on a full disk for
-  instance, is refused `E-MINT-WRITE`, which names the number and what to write by hand (AC-draft-fd2ea1-3): said
+  instance, is refused `E-MINT-WRITE`, which names the number and what to write by hand (AC-631): said
   as an engine failure, it would leave its user a number they never saw, and a name bound to a row that no second mint
   can write.
 - **Contention** (RUL-19, RUL-201): every request waiting in the engine's queue when a cycle starts is
@@ -390,7 +390,7 @@ discover it at merge.
   converge, so it stays the way out. A declared Registry's ref holding anything but a Ledger, in a clone that never saw
   that Registry's Ledger, refuses only that Registry's side effects. The mark is on the disk, `fsync` included, before
   the command that moved it answers: a clone that forgot a number it had told would give it again.
-  - **A mark that cannot be written never hides a number, and is never passed over in silence** (AC-draft-fd2ea1-5).
+  - **A mark that cannot be written never hides a number, and is never passed over in silence** (AC-633).
     The read-back that judges a push also moves the mark. Where the mark cannot be written, on a full disk for
     instance, the push is judged all the same and the files of what landed are written. The command then stops at
     `E-ALLOC-MARK`, which names each number given and says that the mark is not written. A Ledger that lost the race is
@@ -481,7 +481,7 @@ discover it at merge.
   - **The mark keeps the view from going back, and follows it forward.** Tessera's own fetch forces the view too, and
     always has: what refuses a rewound Ledger is the mark (above), never the refspec. Two rules keep that true once git
     moves the view:
-    1. **No answer rests on a Ledger that lacks a grant this clone saw** (AC-draft-ac9003-2). The view is what the last
+    1. **No answer rests on a Ledger that lacks a grant this clone saw** (AC-628). The view is what the last
        fetch left, and the mark is the newest head this clone saw. Where the clone holds a mark of the Registry, the two
        decide what a command reads:
 
@@ -667,14 +667,14 @@ discover it at merge.
     - **What it costs.** Nothing where the tree states no draft whose id a `map` holds, which is every run but the one
       after another clone's validation. There, one walk of that Ledger's commits per such draft, and one `git log` of
       the file that states its id, and one batch read of its versions, where the title or the place differs.
-  - **A draft file is deleted last** (AC-draft-fd2ea1-2). The grant is on the remote before any file is written, so the
+  - **A draft file is deleted last** (AC-630). The grant is on the remote before any file is written, so the
     draft file is the only copy of its document until its final file is whole. Once a Registry's commit landed, sync
     writes that Registry's files in this order: every final file, or the file that holds the Registry's rows, then
     every other file whose Citations or links it rewrites, then the Moves file, then it deletes the Registry's draft
     files. A step that fails stops it there, `E-SYNC-CONFLICT`.
     - **What breaks if this is wrong.** Deleted as soon as its final file is created, a draft whose final file was cut
       short is in no file. Deleted before the links to it are rewritten, it leaves links no later sync repairs.
-  - **A sync or a validation killed after a grant ends at its next run** (AC-draft-fd2ea1-2). At the final path of a
+  - **A sync or a validation killed after a grant ends at its next run** (AC-630). At the final path of a
     draft the `map` file records, a file that is empty, or that holds byte for byte what the run would write there, is
     its own work: it completes the file, goes on, and deletes the draft file. The two are compared once every
     Provisional id that a `map` file gives one final id, and every link to a file named after one, is rewritten in both,
@@ -745,7 +745,7 @@ discover it at merge.
       row's day and finds none. Refused, a head Tessera did not write stops its Registry until its ref is restored, which
       is what `E-ALLOC-REGRESSION` asks; Tessera writes no such head, and none of the 1,208 commits of this
       repository's ten ledgers holds a `granted` file that departs from its rows.
-- **No Ledger starts without a person's word** (AC-draft-ac9003-1, AC-460): a repository's first or a later one, on a
+- **No Ledger starts without a person's word** (AC-627, AC-460): a repository's first or a later one, on a
   remote or in Local mode, whatever the evidence. A missing Ledger was never started, or stayed on the remote a fork or a
   copy came from, or was deleted, and nothing in a clone tells the three apart. In the last two, a new one gives again,
   in silence, each number that no file holds. Whoever owns the numbers knows, so that person is asked, once per Ledger.
@@ -813,7 +813,7 @@ discover it at merge.
     writes none, and a Registry that only a branch declares has none until its declaration lands (ADR-1.2). A schema
     bump, and a new prefix, title, folder or template, keep the Registry's key, so its Ledger, and a key is never renamed
     (ADR-1.2). A Scope is read from its own repository, and has no Ledger in this one.
-  - **A Ledger is put back on the same word** (AC-draft-ac9003-1). What a clone can put back is the head it last saw.
+  - **A Ledger is put back on the same word** (AC-627). What a clone can put back is the head it last saw.
     From a clone that was behind, that head is an old one, and the next grant gives again what the others saw given.
     Nothing in the clone shows it, so no line prints that push. `tessr setup converge` and `tessr draft stop` ask, for
     every such Ledger at once, whatever they write in, since one regression stops every write, and before the question
@@ -933,7 +933,7 @@ discover it at merge.
     first install whose configuration landed before other work would need the option in place of the question. So would a
     reinstall, if the counter of the clear's witness explained no number, as soon as a colleague lands one that the
     cleared Ledger granted (AC-461).
-- **No number is given below one that landed above the counter** (AC-draft-32b49e-1). A Ledger rewound or replaced on
+- **No number is given below one that landed above the counter** (AC-621). A Ledger rewound or replaced on
   the remote is whole in itself for a clone that never saw what it lost, and its next grant would give a lost number
   again. What such a clone does hold is the Default branch, so a number that stands there above the counter stops the
   grant.
@@ -1007,7 +1007,7 @@ discover it at merge.
   - **What breaks if this is wrong.** On a throwaway repository, its Ledger rewound past `ADR-3`, landed in
     `003-two.md`, a mint in a fresh clone gave `ADR-3` to `003-another.md` with exit 0, and so did one in a clone idle
     since before.
-- **A grant counts from the greatest counter on record** (AC-draft-32b49e-1): the Ledger's own, the floor of its prefix
+- **A grant counts from the greatest counter on record** (AC-621): the Ledger's own, the floor of its prefix
   and the one the clear's witness records for it, each read where the start in force reads it (ADR-13.2). A purge or a
   clear made by mistake is undone by a push of the head it deleted, and a reset can join one, so a Ledger may stand
   below either. A mint, an adoption of a file that states no number and a validation then take the number after the
@@ -1040,7 +1040,7 @@ discover it at merge.
     witness. Where the read-back finds such a number, one push more.
   - **What breaks if this is wrong.** On a throwaway repository, each line followed being one `tessr` printed, a purge
     undone left the Ledger at counter 1 beside a floor at 2, and the next mint gave `DEC-2` a second time.
-- **A place holds one Entry** (AC-draft-65e3d9-2). A place is a file's path, or a row's key in its file. Each new row's
+- **A place holds one Entry** (AC-626). A place is a file's path, or a row's key in its file. Each new row's
   place is compared with those of the Ledger commit it is built on, and with the other rows the same commit adds, at
   every attempt, under full case folding and NFC (ADR-4.2). Where the Ledger holds it, the act is refused, its `--plan`
   too, and gives nothing in that Registry: a mint `E-MINT-EXISTS`, an adoption `E-ADOPT-KNOWN`, and a validation
@@ -1386,18 +1386,18 @@ discover it at merge.
 - AC-273 — A Ledger that moved backwards stops every side effect of a clone that saw it, and a reset still runs
 - AC-274 — A mint never finalises a draft, and a draft never blocks a mint
 - AC-275 — sync grants each Provisional id its number once, from the working tree, and records it in the Ledger's map
-- AC-draft-fd2ea1-2 — A sync stopped after a grant, at any step, loses no document, and the next sync finishes what it began
-- AC-draft-fd2ea1-5 — A High-water mark that cannot be written after a grant is said with the number, and moves before the next fetch
-- AC-draft-fd2ea1-3 — A mint whose Entry cannot be written says which number was granted and what to write
+- AC-630 — A sync stopped after a grant, at any step, loses no document, and the next sync finishes what it began
+- AC-633 — A High-water mark that cannot be written after a grant is said with the number, and moves before the next fetch
+- AC-631 — A mint whose Entry cannot be written says which number was granted and what to write
 - AC-276 — sync rewrites every Citation of the drafts it grants, and every stale Citation
 - AC-277 — A draft's verdict in every tree: stale once the Ledger maps it, a notice on a branch, refused where it lands
 - AC-246 — A publish is judged by its read-back, and a publish that lands in part says what landed and what to do
 - AC-460 — A clone that finds no Ledger for a Registry whose history shows it granted numbers refuses before it grants, and names the draft
-- AC-draft-ac9003-1 — No Ledger starts without a person's word, the first or a later one, and no message gives that word for them
-- AC-draft-32b49e-1 — No number is given below one that landed above the Ledger's counter
-- AC-draft-ac9003-2 — While this clone's view of a Ledger is neither at nor after the newest head this clone saw, no answer rests on it, and a fetch that brings one ends the refusal
-- AC-draft-65e3d9-1 — Two documents under one Provisional id are given two numbers, and a draft validated twice is given one
-- AC-draft-65e3d9-2 — A place holds one Entry: no number is given for a path or a row key that the Ledger already holds
+- AC-627 — No Ledger starts without a person's word, the first or a later one, and no message gives that word for them
+- AC-621 — No number is given below one that landed above the Ledger's counter
+- AC-628 — While this clone's view of a Ledger is neither at nor after the newest head this clone saw, no answer rests on it, and a fetch that brings one ends the refusal
+- AC-625 — Two documents under one Provisional id are given two numbers, and a draft validated twice is given one
+- AC-626 — A place holds one Entry: no number is given for a path or a row key that the Ledger already holds
 - AC-464 — The first grant of a prefix whose tree shows another numbering of it is refused, its next: the move into the Registry, and classifying the evidence lifts it
 - AC-470 — No two refs Tessera writes differ only in case
 - AC-471 — A Ledger push takes effect only on the head it was built on: a remote that holds another head, or none, keeps its ref

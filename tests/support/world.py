@@ -848,7 +848,7 @@ ADOPT_NOTICE = "tessr: notice[adopt]: "
 """`tessr check`'s line for the candidates of the working tree the commit hook adopts under `policy.adopt_on_commit`
 (ADR-26.2.13), on standard output as every notice."""
 BEHIND_NOTICE = re.compile(r"tessr: notice\[ledger\]: \S+: this clone's view of the ledger, at [0-9a-f]{12}, is behind ")
-"""The notice of a Ledger read at the mark (AC-2, AC-draft-ac9003-2): `tessr check` in every tree, the commit hook and
+"""The notice of a Ledger read at the mark (AC-2, AC-628): `tessr check` in every tree, the commit hook and
 `tessr status` print it, and no other command."""
 CHECK_NOTICES = ("tessr: notice[draft]: ", "tessr: notice[move]: ", "tessr: notice[shape]: this change edits ",
                  "tessr: notice[sync]: ", HORIZON_NOTICE)
@@ -1012,7 +1012,7 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
 
 UNWORDED = re.compile(r"(this clone|[^\s\"]+) holds no ledger of ([a-z0-9, -]+), and nothing here shows that these numbers "
                       r"are new: ask the repository's owner")
-"""The refusal of a Ledger nobody gave the word for (ADR-2.2, AC-draft-ac9003-1): where the numbers are taken, and the
+"""The refusal of a Ledger nobody gave the word for (ADR-2.2, AC-627): where the numbers are taken, and the
 keys of the registries that wait."""
 
 
@@ -1165,7 +1165,7 @@ class World:
                 refused: Result) -> Result:
         """What `argv` answers once the owner of the numbers has given the word (ADR-2.2), `refused` when this world may
         not give it: "in every other criterion, each Ledger that a step creates is started on the word, given by the
-        harness, though the criterion does not say it" (AC-draft-ac9003-1).
+        harness, though the criterion does not say it" (AC-627).
 
         It is given only after the product asked for it by its whole refusal, in a repository this world owns, and once
         for each Ledger until a clear or a purge ends it: one lost otherwise is refused to the test, as to any user. A remote made with `started`
@@ -1335,7 +1335,7 @@ class World:
     def unseen(self, repo: Path, *keys: str, remote: str = "origin") -> None:
         """`repo` as a clone whose fetches never found the ledgers of `keys`: no ref in its view, and no mark in its
         High-water file. With the mark left, a Ledger is a lost one, refused `E-ALLOC-REGRESSION`
-        (AC-draft-ac9003-2)."""
+        (AC-628)."""
         marks = repo / ".git/tessera/high-water.json"
         held = json.loads(marks.read_text(encoding="utf-8"))
         for key in keys:

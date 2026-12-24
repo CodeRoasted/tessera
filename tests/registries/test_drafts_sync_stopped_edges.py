@@ -68,7 +68,7 @@ def deleted(site: Pair) -> set[str]:
 
 @each_command
 def test_a_draft_whose_title_was_edited_after_a_stop_is_refused_and_both_files_keep_their_bytes(stopped, command):
-    # refs: AC-draft-fd2ea1-2
+    # refs: AC-630
     """The new title gives another final path, where no file stands: the number's document is still the final file the
     stopped run wrote, and the edited draft is not it."""
     site = stopped(command, 0)
@@ -86,7 +86,7 @@ def test_a_draft_whose_title_was_edited_after_a_stop_is_refused_and_both_files_k
 @pytest.mark.parametrize("at", [1, -1], ids=["second-deletion", "last-deletion"])
 @each_command
 def test_the_next_line_of_the_run_that_finishes_commits_what_both_runs_wrote(stopped, command, at):
-    # refs: AC-draft-fd2ea1-2
+    # refs: AC-630
     site = stopped(command, at)
     again = site.run(*COMMANDS[command])
     assert again.code == 0, again.err
@@ -117,7 +117,7 @@ def retitled(world, command: str) -> tuple[Path, Path]:
 
 @each_command
 def test_a_draft_no_commit_holds_whose_title_was_edited_beside_its_final_file_takes_no_second_number(world, command):
-    # refs: AC-draft-fd2ea1-2
+    # refs: AC-630
     """The draft was never committed, so no earlier state gives its first title back. The final file the stopped run left,
     which no commit holds either, still says whose number it is."""
     clone, _ = retitled(world, command)
@@ -131,7 +131,7 @@ def test_a_draft_no_commit_holds_whose_title_was_edited_beside_its_final_file_ta
 @pytest.mark.parametrize("way", ["title-given-back", "final-file-committed"])
 @each_command
 def test_each_way_out_of_a_retitled_draft_ends_as_its_refusal_says(world, command, way):
-    # refs: AC-draft-fd2ea1-2
+    # refs: AC-630
     clone, draft = retitled(world, command)
     remote, kept, named = world.root / "remote.git", files(clone)[FINAL], draft.relative_to(clone).as_posix()
     refused = world.tessr(clone, *COMMANDS[command], "--json")

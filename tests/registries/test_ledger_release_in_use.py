@@ -37,7 +37,7 @@ def rows(world, remote) -> dict[str, str]:
 
 
 def test_a_clone_that_lacks_the_deleted_head_releases_no_number(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     """DOC-5 is a draft's, validated and not landed; another clone is given DOC-6, purges at 6, and the head at counter 5 is
     pushed back. The clone that validated never held the head at 6."""
     remote, a = intact(world)
@@ -63,7 +63,7 @@ def test_a_clone_that_lacks_the_deleted_head_releases_no_number(world):
 
 
 def test_a_number_above_the_record_stays_with_the_draft_that_landed_under_it(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     """One commit gives DOC-5, which a floor that arrives with it holds, and DOC-6. Before the first clone reads the remote
     back, another clone validates the same branch and lands it: its DOC-6 stays."""
     remote, a = intact(world)
@@ -116,7 +116,7 @@ def taken_back(world, remote, repo) -> None:
 
 
 def test_a_number_above_every_head_the_floor_lists_is_taken_back(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     """A stated limit: nobody can tell whose the number was, and it is given to nobody else. DOC-5 is a draft's. The remote is
     rewound below it, and a clone that saw it purges: the floor stands at 5, and the head deleted at counter 4. The clone
     that validated pushes its own head back."""
@@ -136,7 +136,7 @@ def test_a_number_above_every_head_the_floor_lists_is_taken_back(world):
 
 
 def test_a_number_is_taken_back_where_the_floor_lists_a_head_that_is_no_ledger(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     """The same limit: the floor's `purged` line names a commit that every clone holds and that is no Ledger."""
     remote, a = intact(world)
     b = world.clone(remote, "b")

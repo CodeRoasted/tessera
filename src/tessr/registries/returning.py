@@ -1,5 +1,5 @@
 """A Ledger that is gone from where its counters live, and that a person may put back (ADR-2.2, *A Ledger is put back on
-the same word*, AC-draft-ac9003-1).
+the same word*, AC-627).
 
 No refusal prints the push: from a clone that was behind it would give the numbers after its head again. The refusal
 names the command that asks, and the question names the last number this clone saw."""

@@ -36,7 +36,7 @@ def held_back(world, remote: Path, said, code: str) -> None:
 @pytest.mark.parametrize("sees", [False, True], ids=["behind", "level"])
 @pytest.mark.parametrize("older", [False, True], ids=["as this build leaves it", "with the ref an older tessr left"])
 def test_a_ledger_published_once_is_not_put_back_without_a_word(world, sees, older):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     remote, repo = published(world, sees)
     if older:
         seen = world.git(repo, "for-each-ref", "--format=%(objectname)", "refs/tessera/fetched/origin/adr")
@@ -53,7 +53,7 @@ def test_a_ledger_published_once_is_not_put_back_without_a_word(world, sees, old
 
 
 def test_a_ledger_published_once_is_a_missing_one_where_the_clone_lost_its_runtime_state(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     remote, repo = published(world, False)
     world.tessr(repo, "system", "engine", "stop")
     remove_tree(repo / ".git/tessera")
@@ -61,7 +61,7 @@ def test_a_ledger_published_once_is_a_missing_one_where_the_clone_lost_its_runti
 
 
 def test_the_ref_of_a_ledger_is_gone_from_the_clone_that_published_it(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     repo = local(world, "first", "One")
     remote = world.bare("shared.git", started=False)
     given_a_remote(world, repo, remote)
@@ -73,7 +73,7 @@ def test_the_ref_of_a_ledger_is_gone_from_the_clone_that_published_it(world):
 @pytest.mark.parametrize("starts", ["the same clone", "a fresh clone"])
 @pytest.mark.parametrize("end", ["a purge", "a clear"])
 def test_what_ended_a_ledger_in_local_mode_counts_on_the_remote_it_is_given(world, end, starts):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     """DOC-2 was given in Local mode and never landed; the Ledger ended at counter 2, then a remote was declared."""
     repo = local(world, "first", "One", "Two")
     ended(world, repo, end)
@@ -99,7 +99,7 @@ def test_what_ended_a_ledger_in_local_mode_counts_on_the_remote_it_is_given(worl
 @pytest.mark.parametrize("end, landed", [("a purge", "notes, floor DOC at 2"), ("a clear", "the clear's witness")],
                          ids=["a purge", "a clear"])
 def test_a_convergence_refused_for_a_missing_ledger_names_what_it_published_first(world, end, landed):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     """`adr` ended in Local mode and nobody gives the word for its new Ledger; the Ledger of `notes` waits where a purge
     left it."""
     repo = local(world, "first", "One", "Two")
@@ -119,7 +119,7 @@ def test_a_convergence_refused_for_a_missing_ledger_names_what_it_published_firs
 
 @pytest.mark.parametrize("already, stands", [(1, 2), (3, 3)], ids=["below", "above"])
 def test_the_greatest_floor_stands_where_the_remote_holds_one(world, already, stands):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     """The remote holds the floor of another repository's purge, at counter `already`; this clone's own stands at 2."""
     elsewhere = local(world, "elsewhere", *["One", "Two", "Three"][:already])
     ended(world, elsewhere, "a purge")

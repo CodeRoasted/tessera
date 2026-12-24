@@ -1,4 +1,4 @@
-"""AC-draft-65e3d9-1, *Once is once*: a draft whose document landed under its number, and was then moved on the default
+"""AC-625, *Once is once*: a draft whose document landed under its number, and was then moved on the default
 branch, keeps that number when a branch that still holds the draft is validated (ADR-2.2). Every remote is a local bare
 repository."""
 
@@ -46,7 +46,7 @@ def land(world, repo: Path) -> None:
 
 @pytest.mark.parametrize("then", ["unmoved", "moved", "moved-and-recorded", "moved-and-edited"])
 def test_a_draft_whose_landed_document_moved_keeps_its_number(world, then):
-    # refs: AC-draft-65e3d9-1
+    # refs: AC-625
     remote = world.seeded_remote(REGISTRIES)
     a = world.clone(remote, "a")
     ok(world.tessr(a, "setup", "converge"), "converge")

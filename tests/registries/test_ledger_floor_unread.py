@@ -10,7 +10,7 @@ from support.view import ok
 
 
 def test_a_floor_made_in_local_mode_outlives_a_floor_of_the_remote_that_does_not_read(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     repo = local(world, "first", "One", "Two")
     ended(world, repo, "a purge")
     mine = world.git(repo, "rev-parse", FLOOR)
@@ -26,7 +26,7 @@ def test_a_floor_made_in_local_mode_outlives_a_floor_of_the_remote_that_does_not
 
 
 def test_a_witness_made_in_local_mode_outlives_a_ref_of_the_remote_that_is_no_witness(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     repo = local(world, "first", "One", "Two")
     ended(world, repo, "a clear")
     mine = world.git(repo, "rev-parse", CLEARED)
@@ -41,7 +41,7 @@ def test_a_witness_made_in_local_mode_outlives_a_ref_of_the_remote_that_is_no_wi
 
 
 def test_a_witness_that_the_horizon_freed_stands_for_no_floor(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     """The remote's witness records 3, and the Horizon frees those numbers. In Local mode DOC-1 and DOC-2 are then given and
     purged: that floor is in force, and the witness is not."""
     remote = world.seeded_remote(REGISTRIES)
@@ -79,7 +79,7 @@ def test_a_witness_that_the_horizon_freed_stands_for_no_floor(world):
 
 
 def test_a_witness_whose_commit_this_clone_lacks_stops_no_publication(world):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     """The remote's witness is of a history that this clone does not hold."""
     elsewhere = local(world, "elsewhere", "One", "Two", "Three")
     ended(world, elsewhere, "a clear")

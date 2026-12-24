@@ -18,10 +18,10 @@ command or tree; and `notice[sync]` (AC-288), printed by the same two on any bra
 and `notice[unfinished]` (AC-350), printed by `tessr check` on the working tree, and by no other tree; and
 `notice[debt]` (AC-389), printed by `tessr check` and the commit hook on a tree that has a base, on standard error with
 the findings, as `notice[unfinished]` is. The two `notice[shape]` forms are told apart by the text after the tag, and
-neither command prints the other's. `notice[ledger]: <key>: this clone's view of the ledger …` (AC-draft-ac9003-2) and
+neither command prints the other's. `notice[ledger]: <key>: this clone's view of the ledger …` (AC-628) and
 `notice[ledger]: <key>: <remote> holds no ledger of <key>, though …` (AC-460) are printed by `tessr check` in every
 tree, by the commit hook and by `tessr status`, and by no other command; `notice[ledger]` with the refusal of a missing
-Ledger by `tessr init` alone (AC-draft-ac9003-1), and `notice[ledger]: <key>: a new ledger, though …` by `tessr setup
+Ledger by `tessr init` alone (AC-627), and `notice[ledger]: <key>: a new ledger, though …` by `tessr setup
 converge` alone (AC-460). No notice changes an exit code, and every notice but `notice[unfinished]` carries no error
 code: `notice[unfinished]` names, by its code, the finding a commit of the same bytes refuses.
 
@@ -88,7 +88,7 @@ minter whose push exits 0 while the read-back remote head is neither its own com
 
 Force-pushing the Ledger to an ancestor, or deleting it, makes the next `mint` exit 1 with `E-ALLOC-REGRESSION` naming
 the last-seen SHA. For the rewound one, its `next:` is the push `git push origin <last-seen>:refs/tessera/alloc/<key>`
-with no `--force`, which then succeeds; for the deleted one, it is the two actions of AC-draft-ac9003-2, and no line of
+with no `--force`, which then succeeds; for the deleted one, it is the two actions of AC-628, and no line of
 the output holds `git push`. When another clone has minted on the rewound Ledger, so that the remote head carries a
 commit the last-seen head lacks, the refusal's `next:` is `tessr ledger reset <key> --plan`, it names no `git push` and
 no `--force`, and the plan it names lists the numbers both histories granted; no `next:` of any `E-ALLOC-REGRESSION`
@@ -115,7 +115,7 @@ holds the four `remote.origin.fetch` values of AC-320, its mark of `adr` at the 
   the view held before.
 
 Where a command reads the mark in place of the view, `tessr check`, the commit hook and `tessr status` say so, and a
-view that is absent or carries another history is read by no command (AC-draft-ac9003-2).
+view that is absent or carries another history is read by no command (AC-628).
 
 ## AC-12 — Provisional
 
@@ -131,7 +131,7 @@ clone's view of the remote (`refs/tessera/fetched/<remote>/*`, `refs/tessera/fet
 clone saw rewound on the remote is refused by the validation, as AC-534 states. A directory Registry's draft is written at `<storage>/<id>.md`,
 whatever the file-name template. Without `--provisional`, the same mint with the
 remote reachable, and in Local mode, returns a final id where the Registry has its Ledger; where it has none, it is
-refused `E-ALLOC-ABSENT` (AC-draft-ac9003-1).
+refused `E-ALLOC-ABSENT` (AC-627).
 
 ## AC-13 — Mint output
 
@@ -695,11 +695,11 @@ Decided, not built: a `next:` is one action. Over every `next:` text the collect
 the package's source, none holds `, or `, `; or `, `; else`, `, else `, `; if `, `; to `, `either` or `; otherwise`,
 except a text of a named choice, `E-CITE-IDENTITY`, `E-RETIRE-STATE` for an Entry the Moves file relinks, `E-INIT-ASK`,
 `E-AGENTS-ASK`, `E-RETIRE-BY` for a successor that a `retire` line ends, `E-ENTRY-UNREGISTERED` of a candidate listed in
-`citations.debt`, `E-ALLOC-ABSENT` where nothing shows that the numbers are taken (AC-draft-ac9003-1), `E-ALLOC-LANDED`, `E-ALLOC-REGRESSION` where the remote holds no Ledger
-(AC-draft-ac9003-2), and `E-ENTRY-UNREGISTERED` of a candidate that states a pending Entry's id under another title or
-in another clone (AC-30), or the number of an Entry bound to another landed file (AC-draft-32b49e-1), which each hold
+`citations.debt`, `E-ALLOC-ABSENT` where nothing shows that the numbers are taken (AC-627), `E-ALLOC-LANDED`, `E-ALLOC-REGRESSION` where the remote holds no Ledger
+(AC-628), and `E-ENTRY-UNREGISTERED` of a candidate that states a pending Entry's id under another title or
+in another clone (AC-30), or the number of an Entry bound to another landed file (AC-621), which each hold
 exactly two actions, each after its condition, and of `E-CITE-STALE` for a Provisional id with several numbers
-(AC-draft-65e3d9-1), which holds one action per number, each with its condition; the judge is proven first on one
+(AC-625), which holds one action per number, each with its condition; the judge is proven first on one
 planted text per pattern, each refused, and on a planted one-action text, passed. A `next:` whose action is a command
 that runs as printed is that command line alone.
 
@@ -2225,7 +2225,7 @@ and a second clone that has fetched `plan`'s Ledger:
   it as it is; the floor refs/tessera/floor/PLN records its purge at counter 7, below this clone's mark at 9;
   expected <the mark's head> or a descendant, found no ref.` and `  next: raise the floor to this clone's mark: tessr
   ledger purge plan --plan`; a mark of another Registry, absent from every `purged` line, is refused, its `next:` the
-  one of a deleted Ledger (AC-draft-ac9003-2); in each case no line of the output holds `git push` or
+  one of a deleted Ledger (AC-628); in each case no line of the output holds `git push` or
   `git update-ref` with `refs/tessera/alloc/plan`;
 - a refused fetch moves no mark to a head that it brought. The mark it refuses is kept. Each other one is as it was, or
   at the head that the clone's view held before the fetch, where that head descends from it or where the Registry had no
@@ -5424,7 +5424,7 @@ the row marked `"global": true`, `"Names"`. Then, each change made alone on that
   `registries.tasks.title = "Tâches à faire"`;
 - `allocator.remote = ""` (Local mode): the first line reads `mode: local`. The clone holds no local Ledger, and its
   marks show that each one existed: every `COUNTER` reads `-`, no row is said absent, and the last line is `next: git
-  fetch origin refs/tessera/alloc/adr:refs/tessera/alloc/adr`, `adr` the first in key order (AC-draft-ac9003-2);
+  fetch origin refs/tessera/alloc/adr:refs/tessera/alloc/adr`, `adr` the first in key order (AC-628);
 - in Local mode, the command of that `next:` run, and of each that follows, until the counters read 2, 12 and 3 again;
   then `adr` reset once with its floor raised, so that the reset is not empty (`tessr ledger reset adr --floor 10
   --plan`, then `tessr ledger reset adr --floor 10 --confirm adr --digest <the digest the plan printed>`): an `EPOCH`
@@ -5768,7 +5768,7 @@ whose heading row `## JOB-2 — Ship` is released, it lists `step: docs/tasks.md
 states no released number, then adopt the row under its new key` (`{"path", "line", "rekey"}`). In Local mode, a
 local Ledger ref set back to a commit outside the last-seen head's history makes the next `mint` exit 1 with
 `E-ALLOC-REGRESSION`, its `next:` `tessr ledger reset <key> --plan`, never `git update-ref`; the ref deleted gives a `next:`
-that names no `git update-ref` (AC-draft-ac9003-2). A reset whose remote ref was rewound to an ancestor of
+that names no `git update-ref` (AC-628). A reset whose remote ref was rewound to an ancestor of
 the last-seen head plans two parents, never an empty plan.
 The released row `JOB-5` of `tasks`, keyed by slug as `#ship-it` and adopted again under its key as `JOB-<m>`,
 is bound: `tessr fix renumber JOB-5=JOB-<m>` rewrites `JOB-5` to `JOB-<m>`, and lists `JOB-5.notes` with the
@@ -5836,7 +5836,7 @@ AC-274's fixture, with a third Registry, a File registry `notes` of table rows k
   `adr`, the same commit passes the same way, printing the same notice (amended on 2026-12-08, to sign): the
   hook's own fetch finds no Ledger of `adr`, which is then judged as its initialisation (AC-134), and `tessr check
   --tree staged` exits 0. `tessr sync` is then refused `E-ALLOC-ABSENT` and grants nothing; once the Ledger is started
-  (AC-draft-ac9003-1), it gives the first line the same `DEC-<counter_start>`.
+  (AC-627), it gives the first line the same `DEC-<counter_start>`.
 - **Absent drafts.** A draft A minted and that its checked-out branch does not hold is no error: sync exits 0 and
   grants nothing for it.
 - **A text-keyed row.** `mint --provisional notes "<key>"` with the remote unreachable writes the row and appends the
@@ -6351,7 +6351,7 @@ In a clone of a repository with a remote `origin` whose default branch `main` th
   .tessera/registries.toml`, then the output of the validation, of the convergence (each declared Registry's Ledger
   ref created on the remote, its storage folder created) and of the hook's installation; afterwards
   `.git/hooks/pre-commit` exists; run again, it exits 0, and no ref and no file changes. This and each clause below
-  that creates a Ledger are read with the word given (AC-draft-ac9003-1);
+  that creates a Ledger are read with the word given (AC-627);
 - with a configuration on `main` that `tessr setup validate` refuses, `tessr init` exits 1 with that refusal's code
   and `next:`, creates no Ledger ref and writes no hook;
 - with a `.git/hooks/pre-commit` that Tessera did not write and that holds no line running the gate, `tessr init`
@@ -6845,7 +6845,7 @@ On a fixture with a directory Registry `adr`:
 
 No tick, and no exit 0, over a finding a commit refuses, but for what the commit alone shows of a candidate the commit
 hook adopts: its Document form, its Entry shape, a number another clone granted since the last fetch, and, as
-amended on 2026-12-24, a Ledger that waits for a person's word (AC-draft-ac9003-1). On the same fixture:
+amended on 2026-12-24, a Ledger that waits for a person's word (AC-627). On the same fixture:
 
 - an Unregistered file in `docs/adr`, untracked, and no other defect: `tessr check` exits 1, its first line `1
   unfinished finding in 1 file, which a commit refuses (1 untracked file checked)`, the finding printed as its notice;
@@ -9666,7 +9666,7 @@ entry writes them, each starting from the state the steps before it left:
   names, e-mails and dates, `TZ=UTC`, `LC_ALL=C.UTF-8`, no terminal on any stream, and `PATH` naming the build's
   `tessr` and the system's `git`, each line of the entry's Setup and of each example's `sh` block, run by `sh -e` in
   that folder, exits 0;
-- the one question that is answered is the one a new Ledger asks (AC-draft-ac9003-1): in each step and each command that
+- the one question that is answered is the one a new Ledger asks (AC-627): in each step and each command that
   asks it at a terminal, the replay answers `y`, on every system, and no page gives the word itself. Under an example's
   command, the question and the `y` after it are one line of its `stderr` block;
 - each example's command exits 0, or the `<n>` of its `  # exits <n>`;
@@ -9890,7 +9890,7 @@ In a clone of a remote whose configuration declares no Global registry:
 - `--plan` prints the tables and the file it would write, and `git status --porcelain` is the same before and after;
 - where the file's table holds no row, as when the command created it, its `next:` names no `tessr setup converge`; run
   as printed, it ends with the configuration landed. `tessr mint lexicon "Ledger"` is then refused `E-ALLOC-ABSENT`, and
-  binds `TERM-1` once the Ledger is started (AC-draft-ac9003-1);
+  binds `TERM-1` once the Ledger is started (AC-627);
 - where it holds one, the `next:` lands the configuration, then ends on `tessr setup converge`, which binds the rows and
   leaves nothing to adopt: run as printed, on the word given, it exits 0, and `tessr check` finds nothing. In a tree that
   drafts, it ends on the landing, as for a table with no row (AC-479). In a clone with no hook, both lines end on
@@ -11024,7 +11024,7 @@ in a clone F of the fork:
   `git remote rename origin fork && git remote rename upstream origin && tessr system fetch`, which runs as printed;
 - `tessr explain E-ALLOC-ABSENT` names that `next:` first, then `git push fork <branch>`, `tessr draft start`, `tessr
   setup converge` in the clone that saw the greatest number, and for the owner of a lost one `tessr setup converge
-  --help`, never `--new-ledger` (AC-draft-ac9003-1);
+  --help`, never `--new-ledger` (AC-627);
 - `tessr mint adr --provisional "Three"` and `tessr draft start` exit 0 in F, before and after the rename, and write no
   ref of either remote;
 - `tessr setup converge --new-ledger adr` creates the fork's Ledger, prints `created ledger` then `tessr:
@@ -11033,7 +11033,7 @@ in a clone F of the fork:
 - after `refs/tessera/alloc/adr` is deleted by hand on the upstream, with `ADR-4` landed since D, a mint in a fresh
   clone of the upstream refuses `E-ALLOC-ABSENT` naming `ADR-4`, and A, whose high-water mark names the deleted head,
   refuses `E-ALLOC-REGRESSION`, its `next:` ending on `tessr setup converge`, which puts the head back on a person's
-  word (AC-draft-ac9003-1);
+  word (AC-627);
 - in a clone of the fork of depth 1, `tessr mint adr "Three"`, `tessr adopt` of a new file, and `tessr setup converge`,
   at a terminal, with `--plan` and with `--new-ledger adr` too, each exit 2 with `E-RESOLVE-SHALLOW` at
   `refs/tessera/alloc/adr` and `next: git fetch --unshallow`, ask nothing and move no ref; `tessr init` prints that
@@ -11047,7 +11047,7 @@ No evidence where no Ledger granted a number since the declaration: a first inst
 document, a first install whose documents were committed before the configuration, a configuration that lands with its
 documents in one commit, the reinstall of the criterion on a clear's counter with a colleague's landed `ADR-3` at or
 below the recorded counter, and a fork taken before any number landed after D each create the Ledger with no notice, on
-a `y` or on the word typed (AC-draft-ac9003-1), and `tessr check` prints none before.
+a `y` or on the word typed (AC-627), and `tessr check` prints none before.
 
 ## AC-461 — A clear records each prefix's counter in its witness, and a reinstall grants above it
 
@@ -11674,7 +11674,7 @@ tree, two branches `cache` and `other`, and a checkout of `main`:
   validate; this repository drafts every act, as policy.draft says`, writes nothing and exits 0;
 - with a Registry declared on a branch and landed, which has no Ledger: `tessr setup converge` is refused
   `E-DRAFT-SHARED`; `tessr init`, at a terminal too, asks nothing, writes the hooks, names the Registry in its
-  `notice[ledger]` (AC-draft-ac9003-1) and exits 0; on a branch that holds a draft of that Registry, `tessr draft stop
+  `notice[ledger]` (AC-627) and exits 0; on a branch that holds a draft of that Registry, `tessr draft stop
   --plan` lists the Ledger it would create, in the words `tessr setup converge --plan` prints for it in a tree that does
   not draft, and `tessr draft stop`, on the word given, creates it; with no draft of it, neither asks, and none is
   created;
@@ -15993,7 +15993,7 @@ setup clear`, in its second run, and for `tessr ledger purge adr`; the code is `
   With the Horizon moved past that purge and `adr` numbering again from 1, the line holds `--floor 3`, for the purge and
   for a clear, and its plan releases nothing and ends on the push.
 
-## AC-draft-32b49e-1 — No number is given below one that landed above the Ledger's counter
+## AC-621 — No number is given below one that landed above the Ledger's counter
 
 A remote holds the Ledger of `adr` (directory `docs/adr`, `file_name = "{n:03}-{title}.md"`), its counter at 7, and the
 Ledger of `notes`. `ADR-1` to `ADR-4`, and `ADR-7`, are landed. `ADR-5` and `ADR-6` were minted and never landed. The
@@ -16108,7 +16108,7 @@ Ledger of `adr` is then rewound to the head `S`, at counter 4. Each clause runs 
   `E-ALLOC-REGRESSION` as the sign of a lost grant, the claim, `registries.<key>.storage.exclude`,
   `registries.<key>.reused`, and `tessr draft start`.
 
-## AC-draft-63bdd2-1 — A purge, a clear and a reset change nothing while the remote's default branch is another than the one the clone records
+## AC-622 — A purge, a clear and a reset change nothing while the remote's default branch is another than the one the clone records
 
 The remote's default branch `main` declares `adr`, its Ledger holding `ADR-1`. A clone `old` is made. `trunk` is then
 pushed from `main`, `main` drops its declaration, and the remote's `HEAD` is set to `trunk`. In `old`, which records
@@ -16133,7 +16133,7 @@ pushed from `main`, `main` drops its declaration, and the remote's `HEAD` is set
   mode, with a remote `origin` that does not answer, the purge, both runs of the clear and the reset work as with no
   remote. The second run of the clear alone may list that remote's branches.
 
-## AC-draft-63bdd2-3 — A key whose Ledger holds a number is never given to the other kind of Registry
+## AC-623 — A key whose Ledger holds a number is never given to the other kind of Registry
 
 A Registry `dec` (prefix `DEC`) granted `DEC-1` and `DEC-2`, both retired and recorded. A commit removes it and
 declares `[global]` with `key = "dec"` and the prefix `TERM`.
@@ -16160,7 +16160,7 @@ declares `[global]` with `key = "dec"` and the prefix `TERM`.
   name, reset by `--floor 3 --unknown released`, `tessr check` passes, `tessr mint lexicon "x"` gives the number 4, and
   mints in the other registries go on.
 
-## AC-draft-63bdd2-4 — A reset never starts below counter_start, and its plan never lists as released a number that an earlier reset released
+## AC-624 — A reset never starts below counter_start, and its plan never lists as released a number that an earlier reset released
 
 On a Registry `dec` whose Ledger is at counter 2, `DEC-1` and `DEC-2` landed:
 
@@ -16176,7 +16176,7 @@ On a Registry `dec` whose Ledger is at counter 2, `DEC-1` and `DEC-2` landed:
   `plan it again: tessr ledger reset dec --plan`, and writes nothing. The plan of a purge refuses `E-PURGE-MOVED` the
   same way.
 
-## AC-draft-65e3d9-1 — Two documents under one Provisional id are given two numbers, and a draft validated twice is given one
+## AC-625 — Two documents under one Provisional id are given two numbers, and a draft validated twice is given one
 
 A remote holds the Ledger of `dec` (directory `docs/dec`). Clones `a` and `b` have one clone part and one next `k`: `b`
 is `a`'s clone id written into a second clone, or `a` itself with its `.git/tessera` put back as it was before its
@@ -16216,7 +16216,7 @@ document `Shard writes`, both as `DEC-draft-<a6>-1`. `a` validates first and is 
   landed, and whose tree holds two drafts of each that no `map` names, `tessr check` and the engine it starts run at
   most 30 git processes, and the validation at most 259.
 
-## AC-draft-65e3d9-2 — A place holds one Entry: no number is given for a path or a row key that the Ledger already holds
+## AC-626 — A place holds one Entry: no number is given for a path or a row key that the Ledger already holds
 
 A remote holds the Ledger of `wip`, a table Registry keyed by its text in `docs/wip.md`, and that of `dec`, directory
 `docs/dec`. Each clause runs in clones `a` and `b`, both level with the remote.
@@ -16262,7 +16262,7 @@ A remote holds the Ledger of `wip`, a table Registry keyed by its text in `docs/
 - **The cost.** In a clone level with the remote, which gave a number in `dec` and in `wip` since anything landed, a
   mint and the engine it starts run at most 38 git processes in `dec`, and 36 in `wip`.
 
-## AC-draft-ac9003-1 — No Ledger starts without a person's word, the first or a later one, and no message gives that word for them
+## AC-627 — No Ledger starts without a person's word, the first or a later one, and no message gives that word for them
 
 The upstream `U` declares `adr` (prefix `ADR`, directory `docs/adr`) and `notes` (prefix `NOTE`, directory `docs/notes`)
 at D, and holds both ledgers. `ADR-1` landed with D. `ADR-2` and `ADR-3` were minted on branches that never landed. `M`
@@ -16403,7 +16403,7 @@ No ref of the remote moves, and no file is written.
 In every other criterion, each Ledger that a step creates is started on the word, given at a terminal, typed, or given by
 the harness, though the criterion does not say it.
 
-## AC-draft-ac9003-2 — While this clone's view of a Ledger is neither at nor after the newest head this clone saw, no answer rests on it, and a fetch that brings one ends the refusal
+## AC-628 — While this clone's view of a Ledger is neither at nor after the newest head this clone saw, no answer rests on it, and a fetch that brings one ends the refusal
 
 A remote holds the ledgers of `adr` and `notes`. Clone A's High-water mark of `adr` is the head `S`, where `ADR-1` is
 retired and `ADR-2` bound, both landed. The remote's Ledger of `adr` is then **deleted**, **replaced** by another
@@ -16467,7 +16467,7 @@ where the Ledger is deleted. Each clause holds for both.
 - **Nothing is written.** No command of these clauses moves the mark of `adr` off `S`, nor any ref of the remote, but the
   repairs.
 
-## AC-draft-fd2ea1-1 — A file Tessera writes holds its old bytes or all of its new ones, whatever step of the write fails
+## AC-629 — A file Tessera writes holds its old bytes or all of its new ones, whatever step of the write fails
 
 Each failure is caused inside the engine, by a function of the `os` module that a test replaces for one named file and
 its temporary file; no small disk is needed. The steps are: `os.write` that takes half of the bytes once and raises
@@ -16485,7 +16485,7 @@ that raises `EIO`; `os.replace` that raises `EIO`.
 - Both hold for the clone's `provisional.json`, `high-water.json`, `clone-id` and `engine.json`: once the failure is
   gone, the next command reads each of them, and no `mint --provisional` returns a Provisional id twice.
 
-## AC-draft-fd2ea1-2 — A sync stopped after a grant, at any step, loses no document, and the next sync finishes what it began
+## AC-630 — A sync stopped after a grant, at any step, loses no document, and the next sync finishes what it began
 
 A clone holds two drafts of a Directory registry, `DEC-draft-<a6>-1` and `DEC-draft-<a6>-2`, each with 6,000 bytes of
 prose, each citing the other and linking to its file; a `notes.md` that cites the first and links to its file; and a
@@ -16529,7 +16529,7 @@ file of the working tree that an undisturbed `tessr sync` makes after its push, 
   not refused for the `draft` line of that row, and the line is gone after it. With neither final file written and
   `tessr fix` run, it is not refused for the Citations that `tessr fix` rewrote.
 
-## AC-draft-fd2ea1-3 — A mint whose Entry cannot be written says which number was granted and what to write
+## AC-631 — A mint whose Entry cannot be written says which number was granted and what to write
 
 The Ledger of `adr` has granted three numbers. The write of the Entry raises `ENOSPC`, then `EACCES`, inside the engine,
 once the Ledger commit landed.
@@ -16552,7 +16552,7 @@ once the Ledger commit landed.
   The last one's `found` ends `; granted and written: ` and each Entry of the batch it wrote, as `DEC-5 in
   docs/adr/DEC-5.md`, joined by `, `, and has no such ending where it wrote none.
 
-## AC-draft-fd2ea1-4 — A full disk is refused E-ENGINE-EXHAUSTED naming the file, never as a defect
+## AC-632 — A full disk is refused E-ENGINE-EXHAUSTED naming the file, never as a defect
 
 `os.write` raises `ENOSPC` inside the engine for one named file; no small disk is needed.
 
@@ -16580,7 +16580,7 @@ once the Ledger commit landed.
 - `ENOSPC` on a file written for a number already granted gives `E-SYNC-CONFLICT` for a sync and `E-MINT-WRITE` for a
   mint, never `E-ENGINE-EXHAUSTED`.
 
-## AC-draft-fd2ea1-5 — A High-water mark that cannot be written after a grant is said with the number, and moves before the next fetch
+## AC-633 — A High-water mark that cannot be written after a grant is said with the number, and moves before the next fetch
 
 Clone A of a bare remote holds its High-water mark of `adr` at `ADR-3`. The write of `high-water.json` raises `ENOSPC`,
 then `EIO`, inside the engine, from the push on.

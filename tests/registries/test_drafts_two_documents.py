@@ -1,4 +1,4 @@
-"""AC-draft-65e3d9-1: two documents under one Provisional id are given two numbers, and a draft validated twice is given
+"""AC-625: two documents under one Provisional id are given two numbers, and a draft validated twice is given
 one (ADR-2.2). Every remote is a local bare repository.
 
 Clones `a` and `b` have one clone part and one next `k`: `a`'s clone part is written into `b` (`TWIN`), or `b` is `a`
@@ -139,7 +139,7 @@ def held(world, repo: Path, entry_id: str) -> str:
 
 @pytest.mark.parametrize("how", [TWIN, LOST])
 def test_two_documents_under_one_provisional_id_are_given_two_numbers(world, how):
-    # refs: AC-draft-65e3d9-1
+    # refs: AC-625
     two = begun(world, how)
     second(two, how)
     b = two.b
@@ -156,7 +156,7 @@ def test_two_documents_under_one_provisional_id_are_given_two_numbers(world, how
 
 
 def test_a_draft_validated_again_elsewhere_keeps_its_number(world):
-    # refs: AC-draft-65e3d9-1
+    # refs: AC-625
     two = begun(world)
     validate(world, two.a)
     third = world.clone(two.remote, "third")
@@ -168,7 +168,7 @@ def test_a_draft_validated_again_elsewhere_keeps_its_number(world):
 
 @pytest.mark.parametrize("merged", [False, True], ids=["on-its-branch", "by-a-merge"])
 def test_a_draft_retitled_in_a_later_commit_keeps_its_number(world, merged):
-    # refs: AC-draft-65e3d9-1
+    # refs: AC-625
     two = begun(world)
     validate(world, two.a)
     third = world.clone(two.remote, "third")
@@ -188,7 +188,7 @@ def test_a_draft_retitled_in_a_later_commit_keeps_its_number(world, merged):
 
 
 def test_a_draft_validated_again_after_a_reset_joined_the_histories_keeps_its_number(world):
-    # refs: AC-draft-65e3d9-1
+    # refs: AC-625
     """The remote loses the grant of DEC-1 and gives DEC-5 meanwhile; `a`, which saw it, joins both by a reset."""
     two = begun(world)
     validate(world, two.a)
@@ -213,7 +213,7 @@ def test_a_draft_validated_again_after_a_reset_joined_the_histories_keeps_its_nu
 
 
 def test_a_draft_retitled_before_its_first_commit_takes_a_second_number_elsewhere(world):
-    # refs: AC-draft-65e3d9-1
+    # refs: AC-625
     """The commit pushed as `cache` holds `Cache reads`; `a` validates it as `Cache every read`, never committed so."""
     two = begun(world)
     path = two.a / f"docs/dec/{two.draft}.md"
@@ -227,7 +227,7 @@ def test_a_draft_retitled_before_its_first_commit_takes_a_second_number_elsewher
 
 
 def test_merged_history_is_not_the_drafts(world):
-    # refs: AC-draft-65e3d9-1
+    # refs: AC-625
     two = begun(world)
     validate(world, two.a)
     world.git(two.a, "push", "-q", "origin", "HEAD:main")
@@ -265,7 +265,7 @@ def rows(world, remote: Path, ref: str = DEC) -> list[str]:
 
 @pytest.mark.parametrize("moved", ["", "moved", "moved-and-edited"], ids=["as-it-stands", "moved", "moved-and-edited"])
 def test_a_drafted_adoption_is_granted_once(world, moved):
-    # refs: AC-draft-65e3d9-1
+    # refs: AC-625
     remote, third, _ = loose(world)
     if moved:
         world.git(third, "mv", "docs/dec/loose.md", "docs/dec/other.md")
@@ -291,7 +291,7 @@ def test_a_drafted_adoption_is_granted_once(world, moved):
 
 
 def test_a_drafted_row_whose_title_and_line_changed_in_one_commit_is_granted_once(world):
-    # refs: AC-draft-65e3d9-1
+    # refs: AC-625
     remote = world.seeded_remote(REGISTRIES, {"docs/wip.md": TABLE})
     a = world.clone(remote, "a")
     ok(world.tessr(a, "setup", "converge"), "converge")
@@ -322,7 +322,7 @@ def test_a_drafted_row_whose_title_and_line_changed_in_one_commit_is_granted_onc
 
 
 def test_another_file_drafted_under_the_id_of_an_adoption_is_given_a_new_number(world):
-    # refs: AC-draft-65e3d9-1
+    # refs: AC-625
     remote, third, draft = loose(world)
     world.git(third, "switch", "-qc", "else", "--no-track", "origin/main")
     write_lf(third / "docs/dec/elsewhere.md", "# Elsewhere\n\nOther words.\n")
@@ -334,7 +334,7 @@ def test_another_file_drafted_under_the_id_of_an_adoption_is_given_a_new_number(
 
 
 def test_a_citation_of_an_id_with_two_numbers_is_a_choice_and_nothing_rewrites_it(world):
-    # refs: AC-draft-65e3d9-1
+    # refs: AC-625
     two = begun(world)
     second(two)
     third = world.clone(two.remote, "third")
@@ -357,7 +357,7 @@ def test_a_citation_of_an_id_with_two_numbers_is_a_choice_and_nothing_rewrites_i
 
 
 def test_two_rows_drafted_under_one_id_are_given_two_numbers(world):
-    # refs: AC-draft-65e3d9-1
+    # refs: AC-625
     remote = world.seeded_remote(REGISTRIES, {"docs/wip.md": TABLE})
     a, b = world.clone(remote, "a"), world.clone(remote, "b")
     ok(world.tessr(a, "setup", "converge"), "converge")
@@ -374,7 +374,7 @@ def test_two_rows_drafted_under_one_id_are_given_two_numbers(world):
 
 
 def test_one_title_in_both_clones_is_the_stated_limit(world):
-    # refs: AC-draft-65e3d9-1
+    # refs: AC-625
     two = begun(world)
     second(two, title="Cache reads")
     write_lf(two.b / f"docs/dec/{two.draft}.md", (two.b / f"docs/dec/{two.draft}.md").read_text("utf-8") + "\nOther.\n")
@@ -388,7 +388,7 @@ def test_one_title_in_both_clones_is_the_stated_limit(world):
 
 
 def test_one_path_adopted_in_both_clones_is_the_stated_limit(world):
-    # refs: AC-draft-65e3d9-1
+    # refs: AC-625
     remote = world.seeded_remote(REGISTRIES, {"docs/wip.md": TABLE})
     a, b = world.clone(remote, "a"), world.clone(remote, "b")
     ok(world.tessr(a, "setup", "converge"), "converge")

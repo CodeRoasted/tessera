@@ -156,7 +156,7 @@ def test_ac265_with_no_global_registry_its_block_is_absent_and_the_columns_narro
 
 def in_local_mode(world) -> tuple:
     """The fixture's clone switched to Local mode, and the head it saw of each Ledger: it holds their marks and no
-    Ledger of its own (AC-draft-ac9003-2)."""
+    Ledger of its own (AC-628)."""
     remote, clone = status_fixture(world)
     write_lf(clone / ".tessera/registries.toml", configuration(remote=""))
     world.commit_all(clone, "Local mode")

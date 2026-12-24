@@ -169,7 +169,7 @@ def told(step: tuple[str, str], at: int, wrong: list[str]) -> list[str]:
 
 @each_command
 def test_every_file_is_whole_and_synced_before_the_first_draft_is_deleted(sites, command):
-    # refs: AC-draft-fd2ea1-2
+    # refs: AC-630
     expected = undisturbed(sites, command)
     first = next(at for at, (step, path) in enumerate(expected.steps) if step == DELETE and path in expected.drafts)
     before = expected.steps[:first]
@@ -184,7 +184,7 @@ def test_every_file_is_whole_and_synced_before_the_first_draft_is_deleted(sites,
 @each_share
 @each_case
 def test_an_engine_that_dies_at_any_step_loses_no_document_and_the_next_run_finishes(sites, command, share):
-    # refs: AC-draft-fd2ea1-2
+    # refs: AC-630
     expected, wrong = undisturbed(sites, command), []
     stops = [(at, step, fault) for at, step in enumerate(expected.steps)
              for fault in ((EXIT, TORN) if step[0] == WRITE else (EXIT,))]
@@ -206,7 +206,7 @@ def test_an_engine_that_dies_at_any_step_loses_no_document_and_the_next_run_fini
 @each_share
 @each_case
 def test_a_step_that_fails_is_refused_and_the_next_run_finishes(sites, command, share, error):
-    # refs: AC-draft-fd2ea1-2
+    # refs: AC-630
     expected, wrong = undisturbed(sites, command), []
     for at, step in list(enumerate(expected.steps))[share::SHARES]:
         site = sites(command)
@@ -260,7 +260,7 @@ def left_by_a_stop(sites, command: str, expected: Undisturbed) -> tuple[Pair, di
 @pytest.mark.parametrize("kept", [None, 0, 1], ids=["both", "first", "second"])
 @each_command
 def test_the_drafts_a_stop_left_beside_their_final_files_are_finished(sites, command, kept, fixed):
-    # refs: AC-draft-fd2ea1-2
+    # refs: AC-630
     expected = undisturbed(sites, command)
     site, _ = left_by_a_stop(sites, command, expected)
     for index, path in enumerate(expected.drafts):
@@ -281,7 +281,7 @@ def stopped_early(sites, command: str) -> Pair:
 
 
 def test_the_file_of_a_registry_s_rows_is_written_before_the_files_that_cite_them(sites):
-    # refs: AC-draft-fd2ea1-2
+    # refs: AC-630
     expected = undisturbed(sites, "row")
     deleted = expected.steps.index((DELETE, expected.drafts[0]))
     after = [path for step, path in expected.steps[deleted + 1:] if step == PUBLISH and path in expected.tree]
@@ -302,7 +302,7 @@ def row_rewritten(sites, expected: Undisturbed) -> Pair:
 
 
 def test_a_stop_after_the_row_is_rewritten_is_finished(sites):
-    # refs: AC-draft-fd2ea1-2
+    # refs: AC-630
     expected = undisturbed(sites, "row")
     assert finished(row_rewritten(sites, expected), "row", expected) == []
 
@@ -310,7 +310,7 @@ def test_a_stop_after_the_row_is_rewritten_is_finished(sites):
 @pytest.mark.parametrize("stopped", ["none-written", "first-written", "second-written"])
 @each_case
 def test_a_stop_then_a_fix_is_finished_by_the_next_run(sites, command, stopped):
-    # refs: AC-draft-fd2ea1-2
+    # refs: AC-630
     """The run stops before its first step, before the first step of the second document's final file or row, or once
     that one is in place. `tessr fix` then rewrites the Citations of the numbers given, whether or not their files are
     written."""
@@ -332,7 +332,7 @@ def test_a_stop_then_a_fix_is_finished_by_the_next_run(sites, command, stopped):
 
 @pytest.mark.parametrize("rewritten", [False, True], ids=["control", "row-rewritten"])
 def test_a_citation_of_a_section_a_rewritten_row_does_not_have_still_refuses(sites, rewritten):
-    # refs: AC-draft-fd2ea1-2
+    # refs: AC-630
     """`control`: no run was stopped, and the Citation alone refuses the validation. The test above finishes the same
     stop without that Citation."""
     expected = undisturbed(sites, "row")
@@ -351,7 +351,7 @@ def test_a_citation_of_a_section_a_rewritten_row_does_not_have_still_refuses(sit
 @pytest.mark.parametrize("kept", [0, 1], ids=["first", "second"])
 @each_command
 def test_a_draft_minted_after_a_stop_is_granted_as_the_one_left_is_finished(sites, command, kept):
-    # refs: AC-draft-fd2ea1-2
+    # refs: AC-630
     expected = undisturbed(sites, command)
     site, _ = left_by_a_stop(sites, command, expected)
     (site.clone / expected.drafts[1 - kept]).unlink()
@@ -364,7 +364,7 @@ def test_a_draft_minted_after_a_stop_is_granted_as_the_one_left_is_finished(site
 
 @each_command
 def test_a_final_file_edited_before_the_second_is_written_is_named(sites, command):
-    # refs: AC-draft-fd2ea1-2
+    # refs: AC-630
     expected = undisturbed(sites, command)
     site = stopped_early(sites, command)
     (site.clone / FINALS[0]).write_bytes(expected.tree[FINALS[0]].replace(b"line 150 is kept", b"line 150 is Kept"))
@@ -377,7 +377,7 @@ def test_a_final_file_edited_before_the_second_is_written_is_named(sites, comman
 
 @each_command
 def test_an_empty_final_file_is_filled_by_the_next_run(sites, command):
-    # refs: AC-draft-fd2ea1-2
+    # refs: AC-630
     expected = undisturbed(sites, command)
     site = sites(command)
     site.faults.arm(site.clone, EXIT, at=0, after_push=True, lasting=False)
@@ -390,7 +390,7 @@ def test_an_empty_final_file_is_filled_by_the_next_run(sites, command):
 @pytest.mark.parametrize("edited", ["draft", "final"])
 @each_command
 def test_a_file_edited_after_a_stop_is_refused_and_both_files_keep_their_bytes(sites, command, edited):
-    # refs: AC-draft-fd2ea1-2
+    # refs: AC-630
     expected = undisturbed(sites, command)
     site, _ = left_by_a_stop(sites, command, expected)
     path = site.clone / (expected.drafts[1] if edited == "draft" else FINALS[1])
@@ -410,7 +410,7 @@ def test_a_file_edited_after_a_stop_is_refused_and_both_files_keep_their_bytes(s
 
 @pytest.mark.parametrize("left", ["nothing", "one-draft", "deleted-draft", "empty-final"])
 def test_a_dead_link_still_refuses_the_validation_of_a_stopped_run(sites, left):
-    # refs: AC-draft-fd2ea1-2
+    # refs: AC-630
     """`nothing` is the control: no run was stopped, and the dead link alone refuses the validation. In `deleted-draft`
     the link is to the file of the draft that is gone: no run repairs it in `notes.md`. The same link in the draft left
     refuses nothing (`test_the_drafts_a_stop_left_beside_their_final_files_are_finished`)."""
@@ -438,7 +438,7 @@ def test_a_dead_link_still_refuses_the_validation_of_a_stopped_run(sites, left):
 
 
 def test_a_file_that_appears_at_a_final_path_at_any_step_is_never_replaced(sites):
-    # refs: AC-draft-fd2ea1-2, AC-draft-fd2ea1-1
+    # refs: AC-630, AC-629
     expected, appeared = undisturbed(sites, "sync"), 0
     for at, step in enumerate(expected.steps):
         site = sites("sync")

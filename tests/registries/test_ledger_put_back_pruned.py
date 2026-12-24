@@ -15,7 +15,7 @@ from support.view import ok
 
 @pytest.mark.parametrize("plan", [False, True], ids=["run", "plan"])
 def test_a_mark_whose_commit_git_pruned_puts_nothing_back_and_asks_nothing(world, plan):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     remote, a = intact(world)
     before = world.git(remote, "rev-parse", ADR)
     assert mint(world, a, "Five") == ["DOC-5"]

@@ -1,4 +1,4 @@
-"""AC-draft-65e3d9-2: a place, a file's path or a row's key, holds one Entry, and no number is given for a place the
+"""AC-626: a place, a file's path or a row's key, holds one Entry, and no number is given for a place the
 Ledger already holds (ADR-2.2). Every remote is a local bare repository. `wip` is a table keyed by its text, `dec` a
 directory; clones `a` and `b` are level with the remote unless a test says so."""
 
@@ -116,7 +116,7 @@ def validated(world, repo: Path) -> Result:
 @pytest.mark.parametrize("fetched", [False, True], ids=["fetched-before", "fetched-after"])
 @pytest.mark.parametrize("end", ["on-its-branch", "landed", "retired"])
 def test_two_titles_of_one_key_are_given_one_number(world, end, fetched):
-    # refs: AC-draft-65e3d9-2
+    # refs: AC-626
     remote, a, b = two_clones(world)
     assert mint(world, a, "wip", "fix login") == "WIP-1"
     if end != "on-its-branch":
@@ -132,7 +132,7 @@ def test_two_titles_of_one_key_are_given_one_number(world, end, fetched):
 
 
 def test_a_row_a_reset_released_holds_its_place_no_more(world):
-    # refs: AC-draft-65e3d9-2
+    # refs: AC-626
     remote, a, b = two_clones(world)
     assert mint(world, a, "wip", "fix login") == "WIP-1"
     planned = ok(world.tessr(a, "ledger", "reset", "wip", "--floor", "5", "--plan"), "reset --plan")
@@ -142,7 +142,7 @@ def test_a_row_a_reset_released_holds_its_place_no_more(world):
 
 
 def test_of_two_mints_at_the_same_moment_one_is_given_a_number(world):
-    # refs: AC-draft-65e3d9-2
+    # refs: AC-626
     """`a`'s push lands between `b`'s fetch and `b`'s push."""
     remote, a, b = two_clones(world)
     before = world.git(remote, "rev-parse", WIP)
@@ -160,7 +160,7 @@ def test_of_two_mints_at_the_same_moment_one_is_given_a_number(world):
 @pytest.mark.parametrize("synced", [False, True], ids=["not-recorded", "recorded"])
 @pytest.mark.parametrize("mode", ["remote", "local"])
 def test_a_removed_row_keeps_its_place_and_the_task_takes_another_title(world, synced, mode):
-    # refs: AC-draft-65e3d9-2
+    # refs: AC-626
     if mode == "remote":
         remote, a, _ = two_clones(world, TEMPORARY)
     else:
@@ -210,7 +210,7 @@ def drafted_row(world, b: Path, committed: bool = True) -> None:
 
 @pytest.mark.parametrize("committed", [False, True], ids=["not-committed", "committed"])
 def test_a_drafted_row_at_a_key_another_clone_took_is_a_conflict_until_its_title_changes(world, committed):
-    # refs: AC-draft-65e3d9-2
+    # refs: AC-626
     remote, a, b = two_clones(world)
     drafted_row(world, b, committed)
     assert mint(world, a, "wip", "fix login") == "WIP-1"
@@ -234,7 +234,7 @@ def test_a_drafted_row_at_a_key_another_clone_took_is_a_conflict_until_its_title
 
 
 def test_a_key_taken_while_a_validation_runs_is_a_conflict(world):
-    # refs: AC-draft-65e3d9-2
+    # refs: AC-626
     """`a`'s push lands between the fetch and the push of `b`'s validation."""
     remote, a, b = two_clones(world)
     drafted_row(world, b)
@@ -252,7 +252,7 @@ def test_a_key_taken_while_a_validation_runs_is_a_conflict(world):
 
 
 def test_a_row_written_by_hand_at_a_key_another_clone_took_is_not_adopted(world):
-    # refs: AC-draft-65e3d9-2
+    # refs: AC-626
     remote, a, b = two_clones(world)
     assert mint(world, a, "wip", "fix login") == "WIP-1"
     before = ledgers(world, remote)
@@ -344,7 +344,7 @@ def changes_place(world, b: Path, key: str, edited: bool = False) -> None:
 @pytest.mark.parametrize("key, edited", [("wip", False), ("dec", False), ("dec", True), ("lexicon", False)],
                          ids=["a-row", "a-file-moved", "a-file-moved-and-edited", "a-name"])
 def test_a_draft_committed_before_its_place_changed_is_never_the_other_clones_entry(world, key, edited):
-    # refs: AC-draft-65e3d9-2
+    # refs: AC-626
     remote, a, b = two_clones(world, REGISTRIES + GLOBAL, NAMES)
     drafts(world, b, key)
     takes(world, a, key)
@@ -370,7 +370,7 @@ def test_a_draft_committed_before_its_place_changed_is_never_the_other_clones_en
 
 
 def test_the_row_of_the_other_clone_merged_then_deleted_is_unbound(world):
-    # refs: AC-draft-65e3d9-2
+    # refs: AC-626
     remote, a, b = two_clones(world)
     drafts(world, b, "wip")
     takes(world, a, "wip")
@@ -393,7 +393,7 @@ def test_the_row_of_the_other_clone_merged_then_deleted_is_unbound(world):
 
 @pytest.mark.parametrize("act, code", [("mint", "E-MINT-EXISTS"), ("adopt", "E-ADOPT-KNOWN")])
 def test_a_plan_at_a_held_place_is_refused_with_the_lines_of_its_act(world, act, code):
-    # refs: AC-draft-65e3d9-2
+    # refs: AC-626
     remote, a, b = two_clones(world)
     takes(world, a, "wip")
     if act == "adopt":
@@ -412,7 +412,7 @@ def test_a_plan_at_a_held_place_is_refused_with_the_lines_of_its_act(world, act,
 
 
 def test_in_a_tree_that_drafts_neither_the_mint_nor_its_plan_is_refused(world):
-    # refs: AC-draft-65e3d9-2
+    # refs: AC-626
     remote, a, b = two_clones(world)
     takes(world, a, "wip")
     before = ledgers(world, remote)
@@ -432,7 +432,7 @@ FILES_ALIKE = [("docs/dec/Straße.md", "docs/dec/STRASSE.md"),
 
 @pytest.mark.parametrize("act", ["adoption", "validation"])
 def test_two_rows_of_one_commit_with_one_folded_key_are_given_no_number(world, act):
-    # refs: AC-draft-65e3d9-2
+    # refs: AC-626
     remote, _, b = two_clones(world)
     before = ledgers(world, remote)
     write_lf(b / "docs/wip.md", TABLE + "".join(f"| {title} |  |\n" for title in FOLDED))
@@ -448,7 +448,7 @@ def test_two_rows_of_one_commit_with_one_folded_key_are_given_no_number(world, a
 @pytest.mark.parametrize("act", ["adoption", "validation"])
 @pytest.mark.parametrize("paths", FILES_ALIKE, ids=["case", "accents"])
 def test_two_files_of_one_commit_whose_paths_fold_alike_are_given_no_number(world, act, paths):
-    # refs: AC-draft-65e3d9-2
+    # refs: AC-626
     remote, _, b = two_clones(world)
     before = ledgers(world, remote)
     for path in paths:
@@ -465,7 +465,7 @@ def test_two_files_of_one_commit_whose_paths_fold_alike_are_given_no_number(worl
 
 @pytest.mark.parametrize("paths", FILES_ALIKE, ids=["case", "accents"])
 def test_a_file_whose_path_folds_as_one_another_clone_adopted_is_given_no_number(world, paths):
-    # refs: AC-draft-65e3d9-2
+    # refs: AC-626
     remote, a, b = two_clones(world)
     write_lf(a / paths[0], "# A document of a\n")
     assert "adopted DEC-1\t" in ok(world.tessr(a, "adopt", paths[0]), "adopt").out
@@ -480,7 +480,7 @@ def test_a_file_whose_path_folds_as_one_another_clone_adopted_is_given_no_number
 
 
 def test_a_mint_never_writes_the_path_another_entry_was_moved_to(world):
-    # refs: AC-draft-65e3d9-2
+    # refs: AC-626
     remote, a, b = two_clones(world)
     assert mint(world, a, "dec", "One") == "DEC-1"
     land(world, a)
@@ -499,7 +499,7 @@ def test_a_mint_never_writes_the_path_another_entry_was_moved_to(world):
 
 @pytest.mark.parametrize("tracked", [True, False], ids=["tracked", "untracked"])
 def test_a_file_equal_but_for_case_stops_a_validation_as_it_stops_a_mint(world, tracked):
-    # refs: AC-draft-65e3d9-2, AC-275
+    # refs: AC-626, AC-275
     registries = REGISTRIES.replace('path = "docs/dec"\n', 'path = "docs/dec"\nfile_name = "{PREFIX}-{n:03}-{title}.md"\nexclude = ["dec-*.md"]\n')
     remote, a, b = two_clones(world, registries)
     assert mint(world, a, "dec", "One") == "DEC-1"
@@ -528,7 +528,7 @@ def test_a_file_equal_but_for_case_stops_a_validation_as_it_stops_a_mint(world, 
 
 @pytest.mark.parametrize("act", ["mint", "validation"])
 def test_a_name_that_would_read_as_a_date_is_given_no_number(world, act):
-    # refs: AC-draft-65e3d9-2
+    # refs: AC-626
     remote, _, b = two_clones(world)
     before = ledgers(world, remote)
     if act == "mint":

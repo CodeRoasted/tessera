@@ -85,7 +85,7 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
 - **The floor** is the greatest of every counter and recorded number in the histories, the clone's
   high-water mark, every reset ref's history, the numbers the Registry's storage states at every
   branch tip the clone holds, and a human's `--floor` (which can only raise it: `--floor 0` changes nothing). It
-  is never below `counter_start − 1`, the least a new Ledger's counter starts at (AC-draft-63bdd2-4). A high-water mark
+  is never below `counter_start − 1`, the least a new Ledger's counter starts at (AC-624). A high-water mark
   pointing at a history no parent holds refuses `E-RESET-HISTORY`, unless `--unknown released` burns
   every unrecorded number up to the floor.
   - **A reset may stand below a purge's floor or a clear's counter**, and no number is given twice for it: a grant
@@ -104,7 +104,7 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   commits. `setup converge` never pushes a missing reset name on its own: the `next` gives the `git push`
   that does. Reset refs are listed by epoch, as a number, and the plan's `--include` commits come
   greatest ref first.
-- **Publishing the floors and the witness that Local mode wrote** (AC-draft-32b49e-1). Every floor of the clone and its
+- **Publishing the floors and the witness that Local mode wrote** (AC-621). Every floor of the clone and its
   `refs/tessera/cleared` are published in the same push as the ledgers that wait and their reset refs. Where no Ledger
   waits, they have a push of their own. No Ledger is started, and no number given, before the read-back shows them.
   - **Only what the remote does not hold is published.** A floor is covered by a remote floor that holds each of its
@@ -268,7 +268,7 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
        branch, so the ledgers stand again before the configuration lands; then `to free these numbers when Tessera
        is installed again, once tessr init has drafted its configuration: tessr setup horizon <P>`, P the commit
        this run read.
-    - **Both runs, a purge and a reset ask the remote which branch is its default** (AC-draft-63bdd2-1), the plan and
+    - **Both runs, a purge and a reset ask the remote which branch is its default** (AC-622), the plan and
       the apply each, as convergence asks before it writes a Ledger ref (ADR-1.2). Where the remote's `HEAD` names
       another branch than the clone records, or no branch the remote holds, they are refused `E-CONFIG-SOURCE` at
       `refs/remotes/<remote>/HEAD`, with convergence's message, and delete, stage and write nothing. Where it names
@@ -675,5 +675,5 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
 - AC-461 — A clear records each prefix's counter in its witness, and a reinstall grants above it
 - AC-462 — A clear deletes the ledgers only once the Default branch declares no Registry
 - AC-620 — A clear or a purge is refused once the Default branch has moved past its plan, in Local mode up to the deletion itself, and a Ledger deleted under a declaration comes back
-- AC-draft-63bdd2-1 — A purge, a clear and a reset change nothing while the remote's default branch is another than the one the clone records
-- AC-draft-63bdd2-4 — A reset never starts below counter_start, and its plan never lists as released a number that an earlier reset released
+- AC-622 — A purge, a clear and a reset change nothing while the remote's default branch is another than the one the clone records
+- AC-624 — A reset never starts below counter_start, and its plan never lists as released a number that an earlier reset released

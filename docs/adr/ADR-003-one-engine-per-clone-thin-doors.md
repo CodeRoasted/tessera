@@ -243,7 +243,7 @@ working tree), and each read must answer the same question the same way whicheve
 - **An internal failure says what completed.** An unexpected defect answers `E-ENGINE-INTERNAL`
   naming the phase that failed and whether the side effect had completed, so no reader retries a
   non-idempotent mint blind.
-- **A file is written whole, or not at all** (AC-draft-fd2ea1-1). A write that replaces a file fills a temporary file
+- **A file is written whole, or not at all** (AC-629). A write that replaces a file fills a temporary file
   beside it, to its last byte, syncs it, then renames it over the file. `os.write` may take fewer bytes than it was
   given and raise nothing, as a nearly full disk makes it do, so the write goes on until every byte is taken. A step
   that fails deletes the temporary file and is raised: the command never reports a write that did not happen. The rule
@@ -261,7 +261,7 @@ working tree), and each read must answer the same question the same way whicheve
     of kind. Written through, a command could change a file that no repository holds.
   - **What breaks if this is wrong.** A command cuts a document to the bytes that were free, prints that it wrote it,
     and exits 0: what the file held and no commit holds is lost.
-- **A full disk is a limit, never a defect** (AC-draft-fd2ea1-4). A write the disk has no room for (`ENOSPC`, `EDQUOT`;
+- **A full disk is a limit, never a defect** (AC-632). A write the disk has no room for (`ENOSPC`, `EDQUOT`;
   on Windows `ERROR_DISK_FULL` or `ERROR_HANDLE_DISK_FULL`) is refused `E-ENGINE-EXHAUSTED`, naming the file, as an
   engine out of descriptors is. A write that fails for another reason stays `E-ENGINE-INTERNAL`, naming the file. A
   file written for a number already granted has a refusal that names the grant instead: `E-SYNC-CONFLICT` for a sync,
@@ -1074,8 +1074,8 @@ client's build, its own and the package's. `shutdown` is served as before.
 - AC-241 — A client sends no body to and takes no answer from a peer that does not prove its engine's key
 - AC-242 — No refusal names a pid; an engine that keeps its lock is reported by the step that finds the lock's holder
 - AC-244 — An engine out of descriptors, threads or processes pauses its accepts, refuses with the limit, and logs a vanished peer in one line
-- AC-draft-fd2ea1-1 — A file Tessera writes holds its old bytes or all of its new ones, whatever step of the write fails
-- AC-draft-fd2ea1-4 — A full disk is refused E-ENGINE-EXHAUSTED naming the file, never as a defect
+- AC-629 — A file Tessera writes holds its old bytes or all of its new ones, whatever step of the write fails
+- AC-632 — A full disk is refused E-ENGINE-EXHAUSTED naming the file, never as a defect
 - AC-605 — The native parts give the Python path's bytes, and a part that runs in Python is named
 - AC-606 — find, brief and the Prompt hint take 1 ms in the engine and 10 ms for the whole command, warm
 - AC-608 — A read's answer states what it cost the engine, in its Server-Timing header

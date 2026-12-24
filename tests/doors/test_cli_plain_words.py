@@ -169,7 +169,7 @@ def test_the_next_of_a_declared_registry_names_the_convergence_only_before_a_fin
 
 
 def test_the_next_of_a_declared_registry_stops_at_the_convergence_with_no_terminal(world, tmp_path):
-    # refs: AC-414, AC-draft-ac9003-1
+    # refs: AC-414, AC-627
     repo = project(world, tmp_path, True)
     (repo / "docs/notes").mkdir(parents=True)
     write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8") + NOTES)

@@ -67,7 +67,7 @@ about which registries exist, and so about which numbers they own.
   that removes a Registry and declares, under another key, a prefix the removed Registry's Ledger records is refused
   `E-CONVERGE-PREFIX`, its message saying that the key is permanent, before any Ledger is required. A Registry's
   prefix, title, storage and forms may change under its key, and so may the Global registry's prefix.
-  - **A key keeps its kind** (AC-draft-63bdd2-3). A Ledger that holds a row, in any state, numbers documents or binds
+  - **A key keeps its kind** (AC-623). A Ledger that holds a row, in any state, numbers documents or binds
     names, and its key resumes it for that kind alone. A number released as unknown names no document and no name
     (ADR-13.2), so a Ledger whose rows are all such says no kind, as one with no row. A Ledger that binds a name is the
     Global registry's, whatever other rows it holds; any other is a Registry's. Where `[global]` takes the key of a
@@ -650,7 +650,7 @@ about which registries exist, and so about which numbers they own.
 - AC-216 — The view notice of tessr status
 - AC-272 — In remote mode the default branch is the remote's HEAD: init takes it from there, every verb reads it, and convergence asks the remote before it writes a Ledger ref
 - AC-282 — A former prefix reads as its Registry's and is refused as written, and a Registry's key is permanent
-- AC-draft-63bdd2-3 — A key whose Ledger holds a number is never given to the other kind of Registry
+- AC-623 — A key whose Ledger holds a number is never given to the other kind of Registry
 - AC-292 — A configuration declares names through the Global registry alone, and brief resolves an argument as an address or a name
 - AC-304 — In remote mode the configuration names no default branch and every verb reads the remote's HEAD, and in Local mode it names one
 - AC-509 — Every criterion of Tessera is cited by a test or holds the word postponed, never both
