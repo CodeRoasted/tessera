@@ -37,8 +37,9 @@ def test_a_citation_as_old_as_the_moved_horizon_is_spared(world):
 
 def test_the_same_line_written_after_the_moved_horizon_is_refused(world):
     # refs: AC-180, ADR-21.2, ADR-6.2
+    """In a text of its own: an exact copy of `page.md`, which the baseline holds, passes (ADR-21.2)."""
     repo, _ = tightened(world)
-    write_lf(repo / "later.md", LINE)
+    write_lf(repo / "later.md", f"# Later\n\n{LINE}")
     world.git(repo, "add", "-A")
     judged = world.tessr(repo, "check", "--tree", "staged", "--json")
     assert ("E-CITE-FROM", "later.md") in findings(judged), judged.out
