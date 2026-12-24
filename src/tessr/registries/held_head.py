@@ -36,9 +36,9 @@ class Said:
     minter: str | None
 
 
-@dataclass
+@dataclass(frozen=True)
 class Known:
-    """What an engine knows of the Ledger commits of its clone, for every command it serves: what each says of itself, which
+    """What an engine knows of the Ledger commits of its clone, in the stores it keeps for every command it serves: what each says of itself, which
     never changes; `listed`, those the last search found, with the state of the object store it read (`_store`); and `unserved`,
     the heads whose files the remote answered it no longer gives."""
 

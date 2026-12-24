@@ -74,7 +74,7 @@ from ..registries.converge import NO_WORD
 from ..registries.granting import Given, LandedAbove, LandedNumbers, Taken, following
 from ..registries import (adoption, converge, drafted, drafts, fetchlines, ledger, moves as movesfile,
                           mapped, names as naming_rows)
-from ..registries.held_head import Held, Known, Passed, numbers as giving, passed_over
+from ..registries.held_head import Held, Known, Passed, Said, numbers as giving, passed_over
 from ..registries.granted import committer_day, committer_instant
 from ..registries.allocator import (MARK_AGAIN, MARK_NEXT, Allocator, ConvergenceRefusal, Fetched, First, Gone, Granted, LedgerLost,
                                     Minted, Pace, Trusted, Wanting, in_key_order, mint_taken, nobody_told)
@@ -2179,7 +2179,10 @@ class Service:
         self.worktree = worktree
         self.retry_seconds = retry_seconds
         self.pace: dict[str, Pace] = {}
-        self.ledger_commits = Known()
+        self.ledger_commits: Memo[str, Said | None] = Memo()
+        self.ledger_search: Memo[str, tuple[tuple, tuple[str, ...]]] = Memo()
+        self.unserved_heads: Memo[str, bool] = Memo()
+        """With the two above, what `_known_heads` hands to each command (ADR-2.2)."""
         self.runtime = Runtime(self.git.git_dir())
         self.index = DerivedIndex(self.runtime.dir, cache_bytes=cache_bytes)
         self.limit = capacity()
@@ -2332,7 +2335,10 @@ class Service:
             seen = seen.setdefault((state.local_mode, state.remote), {})
         return Allocator(self.git if git is None else git, self.runtime, state, retry_seconds=self.retry_seconds, pace=self.pace, rng=self.rng,
                          sleep=self.sleep, clock=self.clock, seen=seen, lost=self.lost, landings=_Landings(self.git, self.index, state),
-                         known=self.ledger_commits)
+                         known=self._known_heads())
+
+    def _known_heads(self) -> Known:
+        return Known(self.ledger_commits, self.ledger_search, self.unserved_heads)
 
     def seen(self) -> list[Any]:
         """The marks the current operation's reads move (ADR-2.2, rule 2): each Ledger head it read that is not its
@@ -11865,7 +11871,7 @@ class Service:
         def standing() -> dict[str, ledger.LedgerHead | None]:
             """Every head, a lost Ledger's as it stands, since the reset is what repairs it (ADR-2.2, rule 1)."""
             return self._heads(state, {**allocator.fetched_view(), **allocator.local_view(allocator.trusted().refs)})
-        return resetting.Reset(self.git, self.runtime, state, self.index, standing, self.ledger_commits)
+        return resetting.Reset(self.git, self.runtime, state, self.index, standing, self._known_heads())
 
     def reset(self, body: dict[str, Any], plan_only: bool) -> dict[str, Any]:
         """`tessr ledger reset <registry> [--plan]`: the plan, which writes nothing, or the confirmed apply, each judging
