@@ -1,6 +1,7 @@
 """The floor of a reset, and what its plan says is released (ADR-13.2): `counter_start` raised after the first mint, a
 `--floor` that raises nothing, a number that an earlier reset released, and a ref forced to another history between the
-listing of a plan and its fetch, for a reset and for a purge."""
+listing of a plan and its fetch, for a reset and for a purge. The last case is a trace that the model
+`models/number-endings` finds: a reset planned in a clone that is behind a purge."""
 
 from __future__ import annotations
 
@@ -8,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from support.endings import done, git, granted, minted, pulled, purged, pushes_named, started
+from support.endings import land as declare
 from support.landed import DEC, HEAD, config, land, landed_repo, ran
 from support.recovery import diff_state, git_state
 from support.world import World, command_shim, path_first, run_bounded
@@ -116,3 +119,19 @@ def test_a_ref_forced_between_the_listing_and_the_fetch_is_planned_again(world, 
     world.git(remote, "update-ref", ALLOC, listed)
     changed = diff_state({**before, "runtime": None}, {**git_state(world, reader, remote), "runtime": None})
     assert not changed, changed
+
+
+def test_a_reset_planned_in_a_clone_that_is_behind_a_purge_repeats_no_number(world):
+    """ADR-13.2: a floor binds every later declaration of its prefix, so the next mint is above it."""
+    remote, a = started(world)
+    granted(world, a, "PLN-1")
+    b = world.clone(remote, "b")
+    done(world.tessr(b, "system", "fetch"), "fetch")
+    granted(world, a, "PLN-2")
+    declare(world, a, None)
+    purged(world, a)
+    declare(world, a)
+    plan = done(world.tessr(pulled(world, b), "ledger", "reset", "plan", "--plan"), "reset --plan")
+    for push in pushes_named(plan.out):
+        git(world, b, *push)
+    assert minted(world, b, 1) == ["PLN-3"]
