@@ -189,7 +189,7 @@ class Worker:
         self.suite = suite
         self.lock = open(f"{tree.resolve()}.lock", "w")
         fcntl.flock(self.lock, fcntl.LOCK_EX)  # an earlier run's pytest ends its last job first
-        self.copy, self.scratch = Copy(tree), scratch / tree.name
+        self.copy, self.scratch = Copy(tree), scratch.resolve() / tree.name
         shutil.rmtree(self.scratch, ignore_errors=True)
         self.scratch.mkdir(parents=True)
         self.process = self.slot = None
