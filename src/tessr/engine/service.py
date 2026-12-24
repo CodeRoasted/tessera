@@ -11664,9 +11664,8 @@ class Service:
                 push = f"git push {operand(remote)} {operand(branch)}" if remote else ""
                 first = "".join(f"{command} && " for command in (commit, push) if command)
             else:
-                how = "(merge or pull request)" if remote else "(merge or cherry-pick)"
-                landing = (f"land {'that commit' if commit else f'the commit of {named}'} on {branch} {how}, and run it "
-                           f"again: {fetch}tessr setup declare {operand(declared)}")
+                landing = self._landing_words("that commit" if commit else f"the commit of {named}", remote, branch,
+                                              fetch + f"tessr setup declare {operand(declared)}", "run it again")
                 line = f"{commit}; then {landing}" if commit else landing
                 return f"run each rename: line above; then: {line}" if renamed else line
         folders = [path for path in sorted({registry.path for registry in added if registry.path not in documents
@@ -11745,12 +11744,18 @@ class Service:
         if self._checked_out() == branch:
             push = f"git push {operand(remote)} {operand(branch)}" if remote else ""
             return " && ".join(command for command in (commit, push, then) if command) + once
-        how = "(merge or pull request)" if remote else "(merge or cherry-pick)"
-        landing = f"land {'that commit' if to_commit else f'the commit of {REGISTRIES_FILE}'} on {branch} {how}"
-        landing = f"{landing}, and {said}: {then}" if then else landing
+        landing = self._landing_words("that commit" if to_commit else f"the commit of {REGISTRIES_FILE}", remote, branch,
+                                      then, said)
         if not commit:
             return landing + once
         return (f"{commit}; then {landing}" if then else f"{commit}; {landing}") + once
+
+    @staticmethod
+    def _landing_words(what: str, remote: str, branch: str, then: str, said: str) -> str:
+        """The landing of `what` on the default branch `branch`, a step in words from another branch, then the command
+        line `then`, after `said`, when there is one."""
+        landing = f"land {what} on {branch} " + ("(merge or pull request)" if remote else "(merge or cherry-pick)")
+        return f"{landing}, and {said}: {then}" if then else landing
 
     def _agents_chained(self, remote: str, branch: str) -> list[str]:
         """The agent files a `declare` or `detect` write leaves stale (`_stale_agents`), which its `next` has `tessr
