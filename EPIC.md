@@ -198,6 +198,8 @@ With the check epic's pull request `epic/check--ready-audits` (`849941db`), trie
 
 **A third reader, and this one gives a number twice** (run by the ledger contract's first judge, on `977a3b90` and on the join; red test on `epic/numbers--join-judge`): `converge.stated_at` reads main's tree through replace refs. With DEC-2 landed, the Ledger rewound to 1 and `git replace` put on main's tip in a clone, `tessr mint` gives DEC-2 again, exit 0. It takes both faults at once. Being repaired on `epic/numbers--join-5-6`, with a sweep of every such reader.
 
+**The join with full disk (`aa6bf284`) is refused by the judge of full disk** for one promise that pieces 3 and 5 break together (`judges/piece-3.md`, third part): a draft never committed, granted by a run that a full disk stopped, then retitled, becomes a second document under a second number, exit 0. No text is lost. Red test `df53d873`; a builder repairs it on `epic/numbers--join-disk-fix`, with a refusal that names no number. Everything else of the piece held in the join. Piece 5 and the join of 5 and 6 are not concerned.
+
 ## Merging piece 3 with the ledger contract
 
 By its builder, who read their code and did not try it. Conflicts in `citations/scopes.py` (the helper's, not looked at), `engine/service.py`, `registries/allocator.py`, `registries/drafts.py`, the criteria, ADR-2 and UGD-20.

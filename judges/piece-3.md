@@ -121,3 +121,45 @@ no file left, the next command exits 0. RLIMIT_FSIZE of 32 KiB: exit 0. A quota 
   drafts.
 - This repository, three warm `sync --plan`, engine and git CPU: new 14.1 and 14.7 s, 6ef366d1 13.3 s, on a loaded
   machine; wall times too noisy to compare. A `sync` that writes was not timed there.
+
+# Third part: the merge aa6bf284 (epic/numbers--join-disk): REFUSED on one promise
+
+No prose was lost in any trial. One promise accepted at 173df364 is broken by the join.
+Red test: df53d873 on epic/numbers--full-disk-judge (2 fail on aa6bf284).
+
+## 1. A draft no commit holds, retitled after a stop, takes a second number (medium)
+Draft minted, never committed. `tessr sync` or `tessr draft stop` grants DEC-1, writes its final file, cannot delete the
+draft (ENOSPC). Title edited, same command: exit 0, DEC-2 granted to the edited text, `001-first-thing.md` left as DEC-1,
+both in the `next:`, `check` passes. With plain names (`DEC-1.md`) too. The same with two drafts whose titles are
+exchanged: four documents. A committed draft is still refused E-SYNC-CONFLICT, nothing pushed.
+Cause: the ledger contract tells a draft by its title now or in its file's history; here there is none. It accepts "a
+second number" before the first commit (ADR-2.2, *It errs towards a gap*), but this is no gap: the first number has a
+document, the old text. AC-draft-fd2ea1-2 and UGD-3 ask E-SYNC-CONFLICT.
+Smallest change: before a grant, for a draft whose id the `map` holds and reads as another document's, look at the path
+each of those numbers' rows records: a file there that HEAD does not hold is E-SYNC-CONFLICT. A document of another clone
+that landed is in HEAD, so it is not caught.
+With no final file written, the retitled draft takes a new number and the first is a gap: as the ledger contract says.
+
+## 2. A mint over a purge it never fetched, with the mark unwritable, tells no number (low, very rare)
+Clone at counter 4, floor at 6 unseen, `mint A --also B --also C` pushes first, high-water.json raises ENOSPC. Exit 2,
+E-ENGINE-EXHAUSTED only: DOC-5, 6, 7 are in the Ledger, none is named, no file written. DOC-7 is above the floor, so it
+is a granted number not told. `tessr status adr` lists the three as pending; the next mint gives DOC-8. DOC-5 and 6
+stay `active`, not released, in the later acts I ran. Cause: the grant counts as lost, so `_unmarked` sees nothing landed.
+Smallest change: where `_unsettled` holds a commit, name its numbers in that refusal.
+
+## Held on aa6bf284
+- Kills and ENOSPC in turn: `draft stop` 11 of 123 steps, `sync` 9 of 94: no prose lost, same tree, `next:` whole.
+- Title edited or exchanged, committed drafts: conflict beside a final file, else the recorded path.
+- Unwritten mark, remote rewound: mint, other Registry, name, adopt, sync, converge, fetch, mint after check or restart: all
+  E-ALLOC-REGRESSION, remote untouched; `sync --plan` and brief answer.
+- Number released by a reset, its draft validated again and killed at 4 places: finished as DOC-6, no third number.
+- A purge landing between a validation's fetch and its push, with ENOSPC on the file, a kill, or the mark unwritable: the
+  next run ends as DOC-4, DOC-3 released, `check` passes.
+- The same mint as in 2 with two files unwritable instead: both numbers told, the third listed as written.
+- A new Registry whose Ledger waits for a word, met by the finishing run: E-ALLOC-ABSENT, no file or ref moved; once the
+  owner starts it from another clone, the run finishes. I did not type the word at the validation's own question.
+- My three faults replanted: all caught (1, 2 and 1 tests). Unplanted, the 32 tests of three files pass (both files of the unwritten mark, the edges of a stop).
+- tests/support/pairs.py: no teeth lost. The word is given in the template's own world, in Local mode alone; each copy runs
+  in the test's world, which does not own it, so a Ledger lost there is still refused.
+- Read, not run: a number that landed above the counter (`overtaken`) while the mark cannot be written: the mark's refusal
+  comes first and names it as not landed. The listed limit (two documents, one id) was not run.
