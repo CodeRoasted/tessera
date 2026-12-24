@@ -234,7 +234,7 @@ def test_a_machine_lost_at_a_push_to_the_ledger_leaves_a_true_comment_on_every_l
                     assert (draft in granted) == (f"`{draft} \u2192" in told(pull)), (granted, told(pull))
     finally:
         ended.set()
-        thread.join()
+        thread.join(timeout=60)
         path.unlink(missing_ok=True)
     stage.validate(pulls[1])
     assert stage.numbers(stage.head(pulls[1])) == [1, 2, 3], stage.log()
