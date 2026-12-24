@@ -15313,8 +15313,7 @@ An earlier commit deleted `keps/sig-a/20200309-old/README.md`, and `exclude` hol
 
 On a second fixture, `path = "docs/adr"` with `file_name = "**/{PREFIX}-{n}.md"`, whose Ledger holds no row and whose
 tree holds `docs/adr/a/ADR-4.md` and `docs/adr/a/ADR-7.md`, landed after the Ledger was created, `tessr mint adr "New"
---in docs/adr/b` exits 1 with `E-MINT-NUMBERING`. Its `next:` is `tessr adopt docs/adr`. Run as printed, it adopts `ADR-4`
-and `ADR-7` where they stand, and the same mint then grants `ADR-8`.
+--in docs/adr/b` adopts `ADR-4` and `ADR-7` where they stand, then grants `ADR-8`.
 
 ## AC-draft-7a1c9d-4 — A number two folders state is never two entries, at adoption, by hand, or after two branches merge
 
@@ -15401,7 +15400,8 @@ no output prints. The pairs: a directory Registry at `.` with
 `**/{title}-{n}.md`, beside a File registry at `docs/risk-1.md`, or beside `docs/lex-1.md` in `[global] files`. With
 `docs/risks.md` and `docs/names.md` in their place, both are accepted.
 
-An `exclude` line on either side changes no verdict. Over 200 pairs that a generator makes from a fixed seed, the verdict
+An `exclude` line on either side changes no verdict of S3. One that covers an `include` line of its own Registry adds rule
+S21's own defect. Over 200 pairs that a generator makes from a fixed seed, the verdict
 equals a search of every path. Each template has at most four characters or fields before `.md`, over the alphabet `a`,
 `1`, `-` and `/`, half of them after the mark. The search tries every string of that alphabet, `.md` added, as long as
 both templates together plus one character for each `/`: a shortest common path has no character that a field or the mark
@@ -15450,8 +15450,8 @@ of AC-draft-7a1c9d-9 then lands.
 - `tessr adopt keps/sig-a/5-five/README.md` then gives it `KEP-5`;
 - run first instead of the mint, `tessr sync` and `tessr adopt keps/sig-a/5-five/README.md` each leave the counter at 6 and
   6 removed;
-- a second mint, in this clone and in a fresh one, prints no `read:` line, and starts as many git processes as a mint into
-  a Registry whose reach never changed;
+- a second mint, in this clone and in a fresh one, prints no `read:` line. A third starts as many git processes as the third
+  of a Registry whose reach never changed, in a clone that made the same mints;
 - adding a line to `exclude`, landed, makes the next mint read once more; removing it, landed, once more;
 - where 8 was stated by `keps/sig-a/8-x/README.md`, deleted, and later by `keps/sig-b/8-y/README.md`, another document, the
   mint exits 1 with `E-HISTORY-NUMBER` at `KEP-8`, no ref moves, and `[registries.keps.reused]` clears it;
@@ -15504,4 +15504,71 @@ printed, leaves `KEP-7` at `keps/sig-a/7-one/README.md`:
 - in the commit hook and in `tessr check` on branch two, before the merge, once it has fetched the Ledger;
 - in `tessr check` on the merged tree, in either order of the merges.
 
+A third case has no branch. `keps/net/3-here/README.md` stood on the Default branch before a widening brought `keps/net` into
+the Registry. A clone that had not fetched the widening then took `KEP-3` for `keps/node/3-late/README.md`. Before and after
+that file lands, `tessr check` on the widened Default branch names no `tessr relink` for `keps/net/3-here/README.md`, and
+each `next:` that names a command, run as printed, leaves `KEP-3` to `keps/node/3-late/README.md`.
+
 A file that is the Entry's own, renamed and edited in one commit, still gets its `tessr relink`.
+
+## AC-draft-7a1c9d-16 — Under the mark, a mint never takes a number that a file `exclude` leaves out still states
+
+Decided, not built: the skipped number, proved by a test through the command line.
+
+A Registry at `keps`, `**/{n}-{title}/README.md`, holds `KEP-7` and `KEP-8`. `keps/x/9-d/README.md` and
+`keps/y/9-e/README.md` both state 9, and `exclude` holds both paths, as `tessr setup detect` proposes.
+
+- `tessr mint keps "Third" --in keps/x` grants `KEP-10`, and prints one line that starts `skipped KEP-9:` and names
+  `keps/x/9-d/README.md`. Its plan prints the same number and the same line;
+- with `--also "Fourth"`, it grants 10 and 11. A draft that `tessr sync` grants first gets 10;
+- with `9-d` then taken out of `exclude`, landed, `tessr adopt keps/x/9-d/README.md` gives it `KEP-9`;
+- with both files deleted in place of that, landed, and the lines kept, a mint on the first state grants 9;
+- with `keps/x/20200309-old/README.md` added and excluded, the next number is the same as without it;
+- after a widening whose `exclude` holds `net/3-c/**`, with 3 the next number, the mint grants 4 and names
+  `keps/net/3-c/README.md`;
+- with an excluded file that is in the working tree alone, the number is skipped too.
+
+## AC-draft-7a1c9d-17 — On a branch that does not hold the change of storage, a grant is refused before any number, and its next merges the change
+
+Decided, not built: the branch behind a widening, proved by a test through the command line.
+
+A branch `late` is cut, then the widening of AC-draft-7a1c9d-9 lands. The clone has fetched it, and `late` has not merged it.
+
+- On `late`, `tessr mint keps "Next" --in keps/sig-node`, the same with `--provisional`, and `tessr adopt` of a new
+  `keps/sig-node/9-new/README.md` each exit 1 with `E-ALLOC-BEHIND`, write no file and move no ref of the remote. The
+  `next:` is `git merge origin/main`;
+- that line, run as printed, and the mint again: it grants, `tessr check` exits 0, and the commit passes the hook;
+- with a number that a clone took on `late` before it fetched the widening, `tessr check` and the hook give that file
+  the same `next:`, and no output holds `tessr relink` or `Change the storage`;
+- on a branch cut before a change of `exclude` alone, the mint grants;
+- on a branch cut before a change of storage between two templates without the mark, every output is that of the build
+  before the mark.
+
+## AC-draft-7a1c9d-18 — A refusal that `exclude` causes names the pattern, and its next line leads out
+
+Decided, not built: the way out of an `exclude` line, proved by a test through the command line.
+
+On the fixture of AC-draft-7a1c9d-3, where 6 is the next number:
+
+- with `**/6-*/**` in `exclude`, `tessr mint keps "Pod widget" --in keps/sig-a` exits 1 with `E-MINT-FOLDER`. The refusal
+  holds `**/6-*/**` and the number 6. Its `next:` takes that pattern out of `registries.keps.storage.exclude`, and names no
+  other folder. That done and landed, the same mint grants 6;
+- with `sig-a/**` in its place, the `next:` is to name another folder, and the same mint with `--in keps/sig-b` grants 6.
+
+With `proposals`, `**/{n:04}-{title}.md` and `exclude = ["testing/**"]`, beside a second Registry at `proposals/testing`,
+`{n:04}-{title}.md`, `tessr setup validate --worktree` exits 1 with `E-CONFIG-SEMANTIC`. The refusal names a path below
+`proposals/testing` and says that `exclude` is not read. Its `next:` takes `**/` out of the template of the first. That
+done, the command prints `valid (worktree)`.
+
+## AC-draft-7a1c9d-19 — An older configuration never replaces the reach that a newer one recorded
+
+Decided, not built: the order of two reaches, proved by a test through the command line.
+
+After the widening of AC-draft-7a1c9d-9, clone one has fetched it and clone two has not. They mint in turn, one, two, one, two,
+one.
+
+- The five numbers differ, and each is above every number that the new places state or removed;
+- `tessr mint` of clone one prints a `read:` line at its first turn alone, and the Ledger holds one commit whose act
+  records a reach;
+- once clone two has fetched the widening, its mint prints no `read:` line;
+- a change of `exclude` that lands after that makes the next mint read once, and replaces the record.

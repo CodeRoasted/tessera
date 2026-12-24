@@ -40,3 +40,20 @@ All four were wrong, and are corrected. **No test has to change**: each already 
 | 5 | `--in` without the mark is refused as before: `E-CLI-USAGE` with a Global registry, `E-MINT-REGISTRY` without (record 2.2), so 11 holds | `test_allocator_folder.py`, as it stands. It could add the case without `[global]` |
 | 8 | The rule is read in the defect that the validation returns; no output prints it | `test_config_shared_storage.py`, as it stands |
 | 14 | Each refusal names its template, and `candidates = "all"` where it needs it | `test_adoption_several_folders.py`, as it stands |
+
+## The judge's reserves
+
+Settled on paper. Nothing is built: `several-folders.md`, section 11, says what is left.
+
+| Reserve | Decision | Where |
+|---|---|---|
+| 1, a number that only excluded files state | A mint skips it while the file stands. **The counter is not raised**, your first way: a dated name that is left out would spend millions of numbers for good | Record 2.1, 2.5; 16; D6 |
+| 2, "read once" | False, corrected. A reach is replaced only from a Default branch that descends from the one it was read at | Record 2.8; 19 |
+| 3, a branch cut before the widening | A grant there is refused before any number, `E-ALLOC-BEHIND`, `next: git merge origin/main`; `check` says the same | Record 2.9; 17 |
+| 4, the dead end | The refusal names the pattern and the number; where the pattern bars every folder, the `next:` takes it out | Record 2.2; 18 |
+| 5, "both would hold" | False words, corrected. The `next:` drops the mark | Record 2.6; 18; design, 2 |
+| 6, texts | Corrected in the record and in criterion 3; the messages are listed for who lands it | Record 2.1, 2.8; 3; design, 11 |
+| 7, tests; 8, conflicts | Listed, one test for each survivor | Design, 11 |
+| Defect 1, case (b) | Added | 15 |
+
+This replaces two older answers: to R7, since a first mint adopts such files and is not refused; to B1, "for the team at each change".

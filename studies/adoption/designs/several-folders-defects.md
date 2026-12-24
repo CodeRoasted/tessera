@@ -57,6 +57,23 @@ doc docs/sub/notes.md N; git add -A; tessr check; tessr system engine stop
 ```
 `valid (worktree)`, then `docs/sub/notes.md` is reported as a candidate of `inner` and of `outer`. Rule: S3 as rewritten.
 
+## D6. A mint takes a number that an excluded file states, and `tessr` writes that `exclude`
+Found by the judge, in one folder as in several. `setup detect` excludes two files that state one number; a mint then gives it to a
+third. AC-draft-7a1c9d-16 closes it under the mark alone.
+```bash
+new d6; reg adr ADR docs/adr '{n}-{title}.md'; for f in 7-a 8-b 9-c 9-d; do doc docs/adr/$f.md "$f"; done; land
+tessr setup detect adr; land; tessr init >/dev/null 2>&1; tessr mint adr Third; tessr check; tessr system engine stop
+```
+`+exclude = ["9-c.md", "9-d.md"]`, then `ADR-9	docs/adr/9-third.md`, then `✓ 0 findings`.
+
+## D7. The plan of a first mint and the mint disagree
+```bash
+new d7; reg dec DEC docs/dec '{PREFIX}-{n}.md'; doc README.md R; land; tessr init >/dev/null 2>&1; doc docs/dec/DEC-4.md Four
+doc docs/dec/DEC-7.md Seven; land; tessr mint dec New --plan; tessr mint dec New; tessr system engine stop
+```
+`would mint DEC-1`, then `DEC-8`: the mint adopts 4 and 7 first. The act is right. Under the mark, the prototype's plan refuses
+`E-MINT-NUMBERING`, which is wrong too.
+
 ## Defect 1 of `defects.md`
-The `next:` that names `tessr relink` for another document. Its commands stand there. **No piece owns its repair.** Two folders
+The `next:` that names `tessr relink` for another document. Its commands stand there. **The piece `binding` owns its repair.** Two folders
 make it more frequent, since git reports no conflict. AC-draft-7a1c9d-15 states what the repair must give, and waits for it.
