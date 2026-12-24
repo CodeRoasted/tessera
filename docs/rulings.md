@@ -2409,7 +2409,6 @@ Every point is decided and not built.
 2. **In the window before the recording, every reader of the Default branch's tip reads its drafted endings.**
    - **The tip's own judgement** (`check`, `resolve`, `brief`) already reads
      them.
-   - **The dogfood test's raw Ledger read** sees no row, so nothing disagrees.
    - **A foreign judgement** (ADR-33.2.4) must read the same: the Scope's tip with the Scope's own Moves file,
      its drafted endings and relinks applied to the Scope's Ledger heads as the Scope's own judgement of its
      Default branch applies them. Today it reads them only to propose a rewrite.
