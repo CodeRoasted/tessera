@@ -75,9 +75,9 @@ The first state that applies, in this order, is the Entry's: `retired`, `release
 
 ### 1.1. Files that are no Entry yet
 
-An Unregistered file is a file in a Registry's folder that no Ledger row resolves to. Your working tree may hold one:
-`tessr check --tree worktree` lets it pass while you write. The staged tree and every commit refuse it,
-`E-ENTRY-UNREGISTERED`, and so does the commit hook (UGD-7.3).
+An Unregistered file is a file in a Registry's folder that no Ledger row resolves to. Your working tree may hold one
+while you write: `tessr check` counts it as an unfinished finding, exit 1 (UGD-7.2.2.1). The staged tree and every
+commit refuse it, `E-ENTRY-UNREGISTERED`, and so does the commit hook (UGD-7.3).
 
 Keep a document you are still writing outside every Registry's folder. There it is no candidate, no number is spent,
 and nothing is refused, on any branch. When it is ready, move it into the folder and adopt it. Inside the folder,
@@ -125,7 +125,7 @@ were fetched (UGD-17.2): after a mint in another clone, run `tessr system fetch`
 |---|---|
 | `--tree` | judges the tree it names. Without it, `tessr status <registry>` judges your working tree |
 | `--offset <n>` | starts the list at position `n`, counted from 0 |
-| `--verbose` | prints the stamp in full, as the block UGD-7.2 describes |
+| `--verbose` | prints the stamp in full: its `coordinate:` and `configuration:` lines as UGD-7.2 describes them, then `ledgers: <12 hex>` |
 | `--json` | prints the Tessera engine's answer (UGD-21) |
 
 In the JSON, `kind` holds the Registry's line, and `ledger_digest` the 12 hex digits. Each item of `entries` holds
@@ -137,10 +137,11 @@ effect, and `null` otherwise.
 Three uses are refused:
 
 - `--tree`, `--offset` or `--verbose` without a Registry: `E-CLI-USAGE`.
-- An undeclared key: `E-MINT-REGISTRY`, with
-  `next: declare the registry on the default branch, or use a declared key`.
-- A key your working tree declares and the Default branch does not yet. The refusal says so, and its `next:` names the
-  landing of the configuration, then `tessr status <key>`.
+- An undeclared key: `E-MINT-REGISTRY`, with `next: declare the registry on the default branch, or use a declared key`.
+  Where no Global registry is declared, the `next:` is `declare one: tessr setup declare docs/lexicon.md --global`.
+- A key your working tree declares and the Default branch does not yet, under `--tree` with any tree that does not
+  declare it. The refusal says so, and its `next:` names the landing of the configuration, then `tessr status <key>`.
+  Without `--tree`, the working tree declares it, and its line reads `counter 0 (absent, judged as its initialisation)`.
 
 ## 3. Which moves Tessera follows
 
@@ -285,15 +286,15 @@ since the Ledger now records that path. Commit the deletion, as above.
 ### 3.6. A shallow clone cannot follow a move
 
 A shallow clone lacks the history. An Entry whose recorded path is gone is then "cannot judge": `E-RESOLVE-SHALLOW`,
-exit 2, `next: git fetch --unshallow`. Tessera never guesses a state. The same holds after a Registry changed its
-storage kind (UGD-16.2), with no `next:` naming `tessr relink`. Run `tessr sync` after your moves land: once the Ledger
-records the new path, a shallow clone resolves the Entry again.
+exit 2, `next: git fetch --unshallow`. `tessr status <registry>` prints it `<id> · shallow`. Tessera never guesses a
+state. The same holds after a Registry changed its storage kind (UGD-16.2), with no `next:` naming `tessr relink`. Run
+`tessr sync` after your moves land: once the Ledger records the new path, a shallow clone resolves the Entry again.
 
 A repository holding `info/grafts` is not judged either, and its `next:` is `git replace --convert-graft-file`.
 
-In a shallow clone, the commit hook withholds each candidate of a Registry whose Entry needs that history, with
-`(git cannot prove which entry it is: this clone is shallow)`. The check of that commit is refused anyway,
-`E-CHECK-SHALLOW` (UGD-7.3): commit from a full clone.
+In a shallow clone, under `policy.adopt_on_commit`, the commit hook withholds each candidate of a Registry whose Entry
+needs that history, with `(git cannot prove which entry it is: this clone is shallow)`. The check of that commit is
+refused anyway, `E-CHECK-SHALLOW` (UGD-7.3): commit from a full clone.
 
 ## 4. The rule a move is judged by
 
