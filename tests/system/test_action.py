@@ -1627,6 +1627,7 @@ def test_the_apps_one_comment_says_what_the_apps_validation_granted_read_from_it
     name anyone else posts, or one naming another commit than the parent, grants nothing; a later clean update of the
     branch keeps the grants and names its own head."""
     module = validator_module()
+    monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
     repo = str(tmp_path)
     env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
                GIT_COMMITTER_EMAIL="t@t")
