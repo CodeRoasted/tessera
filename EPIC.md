@@ -212,7 +212,11 @@ Trial merge at `6af0e69e` with `44e941ef`; seven files conflict. In `recovery/re
 
 ## Follow-ups
 
-- Sync: four small faults that main has too stay open as red tests or in the report: C2 and C4 (`b68c6a33`, `epic/numbers--sync-landing-judge`), C3 and C5 (`judges/piece-4.md`). With many citations to rewrite, `sync --plan` takes twice the time (155 rewrites: 409 git processes for 77, 5.3 s for 2.6 s).
+- Sync, open faults for which its judge did not refuse the piece (`judges/piece-4.md`; only of C4 does he say that main does no better):
+  - C2, medium, silent: a section renamed in one commit and its file in another: `sync` says that nothing more is needed, and the merge is `E-CITE-IDENTITY`. Red test `b68c6a33`, `epic/numbers--sync-landing-judge`;
+  - C5, medium, rare: after a purge of a number written as a date and hour, the printed `tessr setup horizon`, and `ledger reset --unknown released`, walk a list of 2e11 numbers: under a 2.5 GB limit, `E-ENGINE-INTERNAL`; without a limit, not tried, probably all the memory;
+  - C3 and C4, low: loud or without effect on the landing. C4 has a red test in the same commit.
+- Sync's cost. With many citations to rewrite, `sync --plan` takes twice the time (155 rewrites: 409 git processes for 77, 5.3 s for 2.6 s).
 - Full disk, three small ones (`judges/piece-3.md`): a final file that the user moved into a subfolder after a stop is written again by `sync`; the finishing run's `git add` can name a file the user is editing, if it holds one of the numbers; it can leave one out when the user committed between the runs.
 - Ledger contract, from its first judge: `tessr fix` on a view not fetched rewrites a citation of an id that two documents had, in silence (ADR-2.4 names `sync` alone); a number minted while its registry was withdrawn on main is refused with a push that is rejected, where main accepts it (`tessr system fetch` leads out).
 - **For the release notes of the ledger contract:** after the upgrade, a stray number that landed above the counter and was deleted long ago stops every mint and adoption; `check` and `init` say nothing before. The printed way out works, but it has to land.
