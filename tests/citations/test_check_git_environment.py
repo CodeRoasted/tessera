@@ -8,7 +8,6 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import subprocess
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler
@@ -248,7 +247,7 @@ def test_no_git_process_gains_an_argument_for_a_setting_or_a_mode(world, repo):
     # refs: AC-draft-7099c5-1, ADR-6.2
     calls = world.root / "calls.log"
     real = shutil.which("git", path=world.env["PATH"])
-    version = subprocess.run([real, "--version"], capture_output=True, encoding="utf-8", check=True).stdout.split()[2]
+    version = run_bounded([real, "--version"], capture_output=True, encoding="utf-8", check=True).stdout.split()[2]
     command_shim(world.root / "recording", "git", OLD_GIT.format(calls=str(calls), version=version, real=real))
     checked = world.tessr(repo, "check", "--json", env={"PATH": path_first(world.root / "recording", world.env["PATH"])})
     assert checked.out == reference(repo)[AFTER], checked.out + checked.err
