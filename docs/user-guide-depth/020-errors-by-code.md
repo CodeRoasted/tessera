@@ -59,7 +59,7 @@ The codes of the configuration, of convergence and allocation, of the command li
 | `E-FORM-NAME` | a file name matches its Registry's template but states a number the template cannot render (UGD-16.1), or states 0, which is no id's number; location = the path | 1 |
 | `E-FORM-PORTABLE` | a candidate's or a bound Entry's Locator is not a portable name, or collides with another tracked path of its storage under case folding and NFC (UGD-16.1); location = the path | 1 |
 | `E-DETECT-MIXED` | `tessr setup detect`, without `--plan`, would add its proposal to a configuration change in flight and make it a mixed change `tessr check` refuses; nothing is written, and `next` names the change to land first (UG-15.1) | 1 |
-| `E-DECLARE-PATH` | `tessr setup declare` names a path that is no folder, a path under `.git` or `.tessera`, or a path holding a tab or a line break; with `--global`, a folder, or a file whose first table holds no `Name` or `Term` cell, nor the `--column` cell in any table (UG-12.1) | 1 |
+| `E-DECLARE-PATH` | `tessr setup declare` names a path that is neither a folder nor one markdown document, a path under `.git` or `.tessera`, or a path holding a tab or a line break; with `--global`, a folder, or a file whose first table holds no `Name` or `Term` cell, nor the `--column` cell in any table (UG-12.1) | 1 |
 | `E-DECLARE-PREFIX` | `tessr setup declare` on a folder `tessr init` does not recognise, without `--prefix`, or on a folder whose name gives no key; `next` the whole command, the prefix suggested (UG-2.1) | 1 |
 | `E-DECLARE-TAKEN` | `tessr setup declare` with a key or a prefix a Registry or the Global registry declares, or a Ledger records; location = `registries.<key>`, or `global` with `--global`; `next` the move of the Registry that holds them when it holds no Entry (UG-2.1); with `--global`, also a Global registry already declared, on the Default branch or in the working tree (UG-12.1) | 1 |
 | `E-DECLARE-KNOWN` | `tessr setup declare` on a folder a Registry of the working tree is declared at; location = the path; `next` the landing and the adoption, or `tessr status <key>` once landed (UG-2.1); given `--debt`, `--history` or `--exclude`, the hand edit of those lists first | 1 |
@@ -147,7 +147,7 @@ A read's Derived index records are a cache, not state, so a failed read changed 
 |---|---|---|
 | `E-FORM-ANCHOR` | Default form only: Anchor malformed, duplicated, ambiguous, doubled on one node, or on the title (UGD-8.1) | 1 |
 | `E-FORM-LABEL` | declared form: two rules on one node, two nodes with one Address, a required label missing, a label on the root title (UGD-8.1) | 1 |
-| `E-FORM-ROWS` | a File registry breaks UGD-12: a lower-level heading after the first row, another Registry's id as a Row key, an empty key cell, two rows with one key; or a mint into a file that ends inside an open code fence, comment or HTML block, refused before any number is allocated | 1 |
+| `E-FORM-ROWS` | a File registry breaks UGD-12: a lower-level heading after the first row, another Registry's id as a Row key, an empty key cell, two rows with one key; or a mint of a heading row into a file that ends inside an open code fence, comment or HTML block, refused before any number is allocated | 1 |
 | `E-MINT-NO-TABLE` | mint into a table-row Registry whose file holds no row table (UG-12.2), or a name's mint into a Declaring file holding no declaring table, or none with the aliases column `--alias` needs (UG-12.1); refused before any number is allocated | 1 |
 
 ### 3.3. Resolution
