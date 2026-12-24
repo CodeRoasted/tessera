@@ -20,6 +20,7 @@ $ tessr setup hooks
 wrote .git/hooks/pre-commit
 wrote .git/hooks/pre-merge-commit
 wrote .git/hooks/post-merge
+wrote .git/hooks/post-rewrite
 wrote remote.origin.fetch: 4 lines, so git fetch and git pull bring the ledgers
 next: tessr system fetch
 ```

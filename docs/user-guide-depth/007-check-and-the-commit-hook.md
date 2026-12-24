@@ -2113,6 +2113,7 @@ chmod +x .husky/pre-commit
 $ tessr setup hooks
 wrote .husky/pre-merge-commit
 wrote .husky/post-merge
+wrote .husky/post-rewrite
 tessr: notice[hook]: .husky/pre-commit: a pre-commit hook Tessera did not write, and tessr cannot see whether it runs tessr system pre-commit: commits are checked here only if it does
   next: make this line the first command of that hook, or add it to the configuration of the tool that runs it: "tessr system pre-commit || exit $?"
 wrote remote.origin.fetch: 4 lines, so git fetch and git pull bring the ledgers
@@ -2135,6 +2136,7 @@ $ tessr setup hooks
 unchanged .husky/pre-commit
 unchanged .husky/pre-merge-commit
 unchanged .husky/post-merge
+unchanged .husky/post-rewrite
 unchanged remote.origin.fetch
 next: tessr system fetch
 ```

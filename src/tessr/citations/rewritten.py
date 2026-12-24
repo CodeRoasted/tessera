@@ -13,7 +13,7 @@ and what it found out."""
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Collection, Iterable
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
@@ -67,9 +67,11 @@ class Told:
 NOTHING = Told((), BY_HAND)
 
 
-def told_by_hand(git: Git, written: Iterable[str], word: str = BY_HAND) -> Told | None:
+def told_by_hand(git: Git, written: Sequence[str], word: str = BY_HAND) -> Told | None:
     """What `"was"` names, None when it names nothing; refused `E-CLI-USAGE` for a commit the clone does not hold or that
     shares no history with `HEAD`, unless the clone is shallow, whose own refusal says why nothing is shared."""
+    if not written:
+        return None
     found = []
     head = git.resolve("HEAD")
     for name in written:
@@ -80,7 +82,7 @@ def told_by_hand(git: Git, written: Iterable[str], word: str = BY_HAND) -> Told 
                        f"{name}, which names no commit this clone holds" if commit is None
                        else f"{name}, which shares no history with HEAD", REFLOG_NEXT)
         found.append(commit)
-    return Told(tuple(git.heads(found)), word) if found else None
+    return Told(tuple(git.heads(found)), word)
 
 
 def told_by_squash(git: Git) -> Told:
