@@ -33,7 +33,8 @@ MANUAL = "manual"
 TEST_DIRECTORIES = frozenset({"system", "measure", "harness", "support", "fixtures"})
 SYSTEM_TESTS = frozenset({"test_action.py", "test_adoption_docs_repo_shape.py", "test_agent_drafting_docs.py",
                           "test_criteria_coverage.py", "test_cut.py", "test_dogfood.py", "test_drafts_use_cases.py",
-                          "test_guide_pointers.py", "test_guide_replay.py", "test_install.py", "test_kb_templates.py",
+                          "test_guide_pointers.py", "test_guide_replay.py", "test_guide_replay_tool.py",
+                          "test_install.py", "test_kb_templates.py",
                           "test_layout.py", "test_locality.py", "test_next_grammar.py", "test_readme_cast.py"})
 CONFTEST = "conftest"
 """What a file of `tests/harness/` may be named after besides a module of `tests/support/`: `tests/conftest.py`."""

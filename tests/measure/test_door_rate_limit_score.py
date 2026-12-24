@@ -38,7 +38,7 @@ WINDOW_CASES = [
 ]
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("label, times, width, expected", WINDOW_CASES, ids=[case[0] for case in WINDOW_CASES])
 def test_g9_the_window_counter_is_half_open(label, times, width, expected):
     found = door_rate_limit_score.most_in_window(times, width * SECOND)
@@ -57,7 +57,7 @@ def write_log(path: Path, sessions: dict[str, list[tuple[str, int]]]) -> Path:
     return path
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_g9_the_default_doubles_the_largest_counted_minute_and_rounds_up(tmp_path):
     burst = [("list", 0)] * 40 + [("call", 0)] * 23 + [("call", 61)] * 2
     steady = [("call", second * 5) for second in range(30)]

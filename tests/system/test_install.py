@@ -2370,7 +2370,7 @@ select.select([sys.stdin], [], [], 20)
 """
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_published_check_reports_an_error_the_door_answers_with_its_code_and_message(tmp_path):
     """A door that answers `initialize` with an error and stays up (as a refused start does, until its input closes or
     20 s pass) fails the step at that answer, naming its JSON-RPC code and the engine's code, message and `next:`
@@ -2383,7 +2383,7 @@ def test_the_published_check_reports_an_error_the_door_answers_with_its_code_and
                                  "with error -32000, E-CONFIG-SOURCE: no default branch; next: set it")
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_published_check_waits_for_the_index_to_serve_a_new_upload_and_says_so(capsys):
     """pip's and uv's words for a version the index does not serve yet are a lag: the step is tried again, each wait
     printed, until it passes or the wait is spent, and then it fails naming the wait and the last refusal."""
