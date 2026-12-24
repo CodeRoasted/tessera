@@ -483,13 +483,21 @@ its own refspec, as `git pull origin main` does, brings none of them.
   `tessr status` at the counter your clone last read, with `notice[ledger]`, and your next mint refuses it with
   `E-ALLOC-REGRESSION` (UG-17.5). A Ledger the pull removed, or replaced by another history, is refused with that code
   by every command that reads it. While a line of Tessera's stands under another remote, no mark moves.
-- **A number that your own `git fetch` brought is not given again**, though no command read it and a later fetch
-  replaced or pruned the Ledger head that gave it. The next number you are given is above it, exit 0, and
-  `notice[ledger]` names the number passed over and the head. If your remote's Ledger lost that head, its owner joins it
-  again with the reset that the `next:` prints. If it was taken back on purpose, you have nothing to do.
-  - Tessera finds those heads in git's log of the view, `git reflog refs/tessera/fetched/origin/<registry>`, once it has
-    searched every object of your clone. It makes that search at the first grant in a Ledger, after a prune of its view,
-    and every 90 days. It can take seconds in a large repository. A plan makes it each time until its command has run.
+- **Your clone does not give again a number that your own `git fetch` brought**, though no command read it and a later
+  fetch replaced or pruned the Ledger head that records it. It passes over that number alone, exit 0, and
+  `notice[ledger]` names it and the head when it does. If your remote's Ledger lost that head, its owner joins it again
+  with the reset that the `next:` prints. If it was taken back on purpose, you have nothing to do: a mistaken `9000`
+  costs you no number before 9000.
+  - Another clone, which does not hold that head, can give the number until yours has given a later one.
+  - A draft that the head granted keeps its number when you validate it. A file that states the number of another
+    document is refused `E-ADOPT-NUMBER-TAKEN` in your clone: rename it, or adopt it from a clone that never fetched
+    that head.
+  - A name of the Global registry that only that head bound can be bound again.
+  - None of this holds while a line of Tessera's stands under another remote, nor in Local mode.
+  - Tessera finds those heads in git's log of the view, `git reflog refs/tessera/fetched/origin/<registry>`, once it
+    has searched every object of your clone. It makes that search at the first grant in a Ledger, after a prune of its
+    view, and every 90 days. On a new Ledger, its second grant searches again. It can take seconds in a large
+    repository. A plan makes it each time until its command has run.
   - A head that git has thrown away is not found: by default, git expires such log entries after 30 days, and prunes an
     object that nothing names after two weeks.
   - A number can be passed over that nobody has: after `tessr setup clear`, one that your own refused `tessr mint` was

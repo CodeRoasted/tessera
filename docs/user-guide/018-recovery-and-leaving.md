@@ -56,7 +56,7 @@ history or holds two.
 
 It starts the Registry's bindings over. Each number is either kept, bound to its document as before, or released: the
 number stays taken for good and resolves to nothing, and its document is free to be adopted under a new one. It keeps
-every number a file's name states and every retired number retired, and it never gives a number twice. The plan lists
+every number a file's path states and every retired number retired, and it never gives a number twice. The plan lists
 each number kept and each Released number, and the citations of released ids on your Default branch.
 
 A reset cannot be undone.

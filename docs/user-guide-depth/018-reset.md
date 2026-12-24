@@ -9,8 +9,8 @@ A reset writes one reset commit on the Registry's Ledger. Its parents are every 
 this order, each once:
 
 1. the remote's Ledger head, when the remote holds one;
-2. the head this clone last saw, its High-water mark (UG-17.5), or the newest head after it that git still holds in the
-   clone (UGD-17.11), when that is another commit;
+2. the head this clone last saw, its High-water mark (UG-17.5), when that is another commit. Where the remote holds no
+   Ledger, the newest head after it that git still holds in the clone (UGD-17.11);
 3. each `--include` commit, in the order you gave them.
 
 A parent that is an ancestor of an earlier parent is left out, since its history is already joined. An `--include`
@@ -212,9 +212,11 @@ a file's do.
   reads a regressed Ledger, since it is the recovery.
 - It asks your remote first. Offline, the plan and the apply are each refused `E-ALLOC-REMOTE`, exit 2, and write
   nothing. In Local mode no remote is asked.
-- The plan reads this clone's High-water mark, and each newer head that git still holds in your clone, though no
-  command read it (UGD-17.11). It moves no mark. When it moves before you apply, the digest changes, and the apply
-  refuses `E-RESET-MOVED`.
+- The plan reads this clone's High-water mark, and moves none. It also reads each head that git still holds in your
+  clone, though no command read it (UGD-17.11). While one of them records a number that no joined history does, the
+  plan refuses `E-RESET-HISTORY`, naming the number and the head. Join it with `--include <commit>` where the Ledger
+  lost it. Leave it out with `--unknown released` where it was taken back on purpose: joined, its greatest number sets
+  the floor for good. When the mark moves before you apply, the digest changes, and the apply refuses `E-RESET-MOVED`.
 - The plan itself refuses `E-RESET-MOVED` when someone forces a ref it listed to another history before its fetch. Plan
   again.
 - `ledger reset` needs git 2.34.1 or later, and checks it first: `E-GIT-VERSION`.
@@ -271,7 +273,7 @@ witnesses. A Reset witness is a source of evidence about the numbers the Registr
 | Witness | Value |
 |---|---|
 | W1 the histories | each joined commit's counter, and the greatest number in its rows |
-| W2 the High-water mark | the counter this clone last saw (UG-17.5), even when its commit is gone from the clone, or the greatest number that a head git still holds there gave (UGD-17.11) |
+| W2 the High-water mark | the counter this clone last saw (UG-17.5), even when its commit is gone from the clone |
 | W3 the reset refs | the counters of every commit reachable from a `refs/tessera/reset/<registry>/*` ref, local or on the remote |
 | W4 the branch tips | the greatest number the Registry's storage states at the tip of each local branch and remote-tracking branch: file names its template numbers, ids of numbered rows. The Default branch's tip is read as it stands on the remote |
 | W5 `--floor` | the number you give with `--floor <n>`, which may only raise the floor |
