@@ -43,6 +43,7 @@ from ..documents.forms import form_key, node_table
 from ..documents.markdown import (REPLACEMENT, Block, Document, SourceLine, WrittenLink, conflicts, front_matter_end,
                                   inline, parse, split_lines, split_row, written_links)
 from ..documents.rows import ID_KEY, LOCATOR_MARK, TABLE as ROW_TABLE
+from ..foundation import clonefiles
 from ..foundation.errors import Rewrite, fail
 from ..foundation.gitio import Git
 from ..foundation.scope import SCOPE
@@ -941,10 +942,10 @@ def untracked_citations(git: Git, prefixes: list[str], relaxed: Collection[str],
     for raw in git.check("ls-files", "-z", "-o", "--exclude-standard").stdout.split(b"\0"):
         path = raw.decode("utf-8", "surrogateescape")
         full = root / path
-        if (not raw or path.startswith(TESSERA_DIR) or exclude(path) or path in scoped or full.is_symlink()
-                or not full.is_file()):
+        if (not raw or path.startswith(TESSERA_DIR) or exclude(path) or path in scoped
+                or not clonefiles.regular(full)):
             continue
-        data = full.read_bytes()
+        data = clonefiles.content(full)
         if b"\0" not in data[:BINARY_PROBE]:
             out.extend(scan_read(path, data, pattern))
     return out

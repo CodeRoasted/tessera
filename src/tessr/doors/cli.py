@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any, NoReturn
 
 from .. import Uninstalled, product_version, quantity
 from ..foundation import environment as environments
-from ..foundation import wire
+from ..foundation import clonefiles, wire
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, fail, operand, quoted,
                                  rendered)
 from ..foundation.gitio import INDEX_FILE_ENV, Git
@@ -4911,7 +4911,7 @@ def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], w
     if asked.returncode != 0:
         return False
     hook = worktree / asked.text.strip()
-    return not (hook.is_file() or hook.is_symlink())
+    return not (clonefiles.is_file(hook) or clonefiles.is_link(hook))
 
 
 def _notice_hook(command: str, args: argparse.Namespace, payload: dict[str, Any], worktree: Path,

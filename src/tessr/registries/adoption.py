@@ -15,6 +15,7 @@ from ..config.detect import Stated, stated_number
 from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, Outcome, is_year, parse_template,
                                unportable)
 from ..documents.rows import LOCATOR_MARK
+from ..foundation import clonefiles
 from ..foundation.errors import Diagnostic, TesseraError, fail, operand
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
 from .ledger import ACTIVE, RELEASED, RETIRED, VACATED, LedgerHead, Row, undo_first
@@ -244,7 +245,7 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
             errors.append(_error("E-ADOPT-SYMLINK", path, "the path is a symbolic link", "a regular file",
                                  "a symbolic link", "adopt the file the link points to, at its own path"))
             continue
-        if path == "" or full.is_dir():
+        if path == "" or clonefiles.is_folder(full):
             if registry is None:
                 errors.append(_outside(path or ROOT, "a directory outside every registry", declaring_next(path or ROOT))
                               if undeclarable(path) is None else
@@ -260,7 +261,7 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
                 else:
                     chosen.setdefault(registry.key, {})[candidate] = None
             continue
-        if not full.exists():
+        if not clonefiles.exists(full):
             errors.append(_error("E-ADOPT-MISSING", path, "the path does not exist in the working tree",
                                  "an existing file", "nothing", "check the path, or create the file first"))
             continue

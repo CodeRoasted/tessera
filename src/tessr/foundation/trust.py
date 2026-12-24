@@ -108,11 +108,10 @@ def open_tree(worktree: str) -> Folder | None:
 
 def _shared(own: Folder) -> list[Folder]:
     try:
-        fd = os.open("commondir", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=own.fd)
+        with opened.spot_below(own, f"{own.path}/commondir") as at, opened.stream_at(at) as file:
+            told = os.fsdecode(file.read()).rstrip("\n")
     except FileNotFoundError:
         return []
-    with open(fd, "rb") as file:
-        told = os.fsdecode(file.read()).rstrip("\n")
     return [opened.open_folder(os.path.realpath(os.path.join(own.path, told)))]
 
 
@@ -166,11 +165,18 @@ def nearest(folder: Path) -> Place | None:
         if not os.path.lexists(held):
             continue
         try:
-            told = "" if held.is_dir() else os.fsdecode(held.read_bytes()).partition("gitdir:")[2].strip()
+            told = "" if held.is_dir() else _git_dir_told(held)
         except OSError:
             told = ""
         return Place(top, Path(os.path.realpath(top / told if told else held)))
     return None
+
+
+def _git_dir_told(link: Path) -> str:
+    """What the file `.git` of a linked worktree or a submodule says, in a folder that no one has opened yet: a regular file
+    alone is read, since a named pipe there would hold the command."""
+    with open(os.open(link, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as file:
+        return os.fsdecode(file.read()).partition("gitdir:")[2].strip() if stat.S_ISREG(os.fstat(file.fileno()).st_mode) else ""
 
 
 def found(cwd: Path) -> tuple[Path, Path] | None:

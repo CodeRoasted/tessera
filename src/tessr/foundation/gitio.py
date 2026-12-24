@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple, TypeVar
 
 from . import environment as environments
-from . import opened
+from . import clonefiles, opened
 from .environment import Environment
 from .errors import Diagnostic, TesseraError, fail, literal, operand
 from .runtime import Runtime, read_bytes, remove, remove_tree, unseal, write_atomic
@@ -170,7 +170,7 @@ COMMANDS: dict[str, Runs] = {
     **dict.fromkeys(("fetch", "push", "ls-remote", "remote"), Runs(REMOTE_REACH, IN_CLONE)),
     **dict.fromkeys(("--version", "add", "check-attr", "check-ignore", "check-ref-format", "config", "diff",
                      "diff-files", "diff-index", "for-each-ref", "gc", "grep", "hash-object", "init", "ls-files", "mv",
-                     "rev-parse", "rm", "show-ref", "status", "symbolic-ref", "update-ref", "var"),
+                     "rev-parse", "rm", "show-ref", "status", "symbolic-ref", "update-index", "update-ref", "var"),
                     Runs(CLONE_REACH, IN_CLONE)),
 }
 """Every git subcommand Tessera runs. One not declared here is refused before any process starts."""
@@ -1386,9 +1386,10 @@ class Git:
         """The blob id `hash-object` (with `write`, `("-w",)` or nothing) gives each working-tree file of `paths`: by its
         path in one `--stdin-paths` batch, or from its bytes, `read(path)`, by `--stdin --path=<path>`, for a path one
         line of that batch cannot carry (`_path_line`), and for every path when git cannot open one of them
-        (`docs/nul.md` on Windows, whose git takes it for the device NUL; a file gone since its read)."""
+        (`docs/nul.md` on Windows, whose git takes it for the device NUL; a file gone since its read). For root every path is
+        hashed from its bytes: git follows a link at the path, and what it hashes can come back as the file's text."""
         oids: dict[str, str] = {}
-        listed = [path for path in paths if _path_line(path)]
+        listed = [path for path in paths if _path_line(path)] if not opened.is_root() else []
         if listed:
             names = "".join(f"{path}\n" for path in listed).encode("utf-8", "surrogateescape")
             batch = self.run("hash-object", *write, "--stdin-paths", input_bytes=names)
@@ -1399,6 +1400,30 @@ class Git:
                 oids[path] = self.check("hash-object", *write, "--stdin", f"--path={path}",
                                         input_bytes=read(path)).text.strip()
         return oids
+
+    def hashed_as_they_stand(self, paths: list[str]) -> list[str]:
+        """The blob id of each file of `paths` in the working tree, a failure of git's where one is not there."""
+        if not opened.is_root():
+            return self.check("hash-object", "--", *paths).text.split()
+        read = {path: read_private(self.worktree / path) for path in paths}
+        gone = next((path for path, data in read.items() if data is None), None)
+        if gone is not None:
+            raise _refused(Diagnostic("E-GIT", gone, "a file of the working tree cannot be read", "its bytes", "no file",
+                                      "run the command again"))
+        return [oid for _, oid in sorted(self.hashed(paths, read.__getitem__).items(), key=lambda item: paths.index(item[0]))]
+
+    def stage(self, paths: list[str]) -> None:
+        """The files `paths`, which the command has just written, put in the index. Root's command gives git their bytes, since
+        `git add` would store what a link at the path leads to; each keeps the mode that the index gives it."""
+        if not opened.is_root():
+            self.check("add", "--", *paths)
+            return
+        listed = self.check("ls-files", "-s", "-z", "--", *(f":(literal){path}" for path in paths)).stdout.split(b"\0")
+        modes = {os.fsdecode(path): os.fsdecode(meta.split()[0]) for meta, _, path in
+                 (record.partition(b"\t") for record in listed if record)}
+        oids = self.hashed(paths, lambda path: clonefiles.content(self.worktree / path), ("-w",))
+        self.check("update-index", "--add", "-z", "--index-info", input_bytes=b"".join(
+            os.fsencode(f"{modes.get(path, '100644')} {oids[path]}\t{path}\0") for path in paths))
 
     def _scratch_bytes(self, disk: dict[str, bytes], buffers: dict[str, bytes]) -> dict[str, tuple[str, bytes]]:
         """`committed_bytes` of blobs the repository does not hold, computed by `hash-object -w` in a scratch object
@@ -1503,7 +1528,7 @@ class Git:
             if known is None:
                 find = "; <id> the lost commit, listed as `dangling commit` by: git fsck --no-reflogs"
         file = self.git_path(ref)
-        if ref == "HEAD" or not os.path.lexists(file):
+        if ref == "HEAD" or not clonefiles.stands(file):
             return f"write the ref again: {again}{find}"
         return f"move the ref's file aside, then write the ref again: {repair.aside(self, file, ref.replace('/', '-'))} && {again}{find}"
 
@@ -1547,7 +1572,7 @@ class Git:
         data = zlib.compress(kind.encode("ascii") + b" %d\0" % len(data) + data)
         if opened.is_root():
             opened.make_folder(directory)
-            if not opened.stands(path):
+            if not clonefiles.stands(path):
                 write_atomic(path, data, mode=0o444, sync=False)
             return oid
         if path.exists():
@@ -1755,6 +1780,14 @@ def _refused(refusal: Diagnostic) -> ReaderFailed:
     scope = _SCOPE.get()
     if scope is not None:
         scope.record(failure)
+    return failure
+
+
+def refused_read(refusal: opened.Misplaced) -> ReaderFailed:
+    """The refusal of a read of root's as the failure of the request it is met in: a caller that catches it, to go on as
+    if no file stood there, changes no answer."""
+    failure = _refused(refusal.diagnostics[0])
+    failure.denied = True
     return failure
 
 

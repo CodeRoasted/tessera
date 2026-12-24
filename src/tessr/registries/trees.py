@@ -4,7 +4,6 @@ leaves the working tree, the git index and every ref unchanged (`GIT_OPTIONAL_LO
 
 from __future__ import annotations
 
-import os
 import re
 import threading
 from collections.abc import Iterable
@@ -16,10 +15,12 @@ from .. import quantity
 from ..config.config import ROOT
 from ..config.template import Folded
 from ..documents.markdown import line_texts
+from ..foundation import clonefiles
 from ..foundation.environment import Remembered
 from ..foundation.errors import fail
 from ..foundation.gitio import Git, Memo, failed
-from ..foundation.runtime import leads_to_file, read_bytes
+from ..foundation.clonefiles import leads_to_file
+from ..foundation.runtime import read_bytes
 
 if TYPE_CHECKING:
     from ..config.config import Registry
@@ -297,7 +298,7 @@ class WorktreeTree(Tree):
         self.proposed = proposed
         root = Path(git.worktree)
         self.overlay = {path: data for path, data in (overlay or {}).items()
-                        if path == proposed or ((root / path).is_file() and not (root / path).is_symlink())}
+                        if path == proposed or clonefiles.regular(root / path)}
 
     def _list(self, prefixes: list[str]) -> dict[str, dict[str, str | None]]:
         out = self.git.check("ls-files", "-z", "-s", "--cached", "--others", "--exclude-standard", "--",
@@ -324,7 +325,7 @@ class WorktreeTree(Tree):
         out = self.git.check("ls-files", "-z", "--cached", "--others", "--exclude-standard").stdout
         entries = self._index()
         names = sorted({record.decode("utf-8", "surrogateescape") for record in out.split(b"\0") if record})
-        return [path for path in names if (Path(self.git.worktree) / path).is_symlink()
+        return [path for path in names if clonefiles.is_link(Path(self.git.worktree) / path)
                 and (path not in entries or entries[path][0] in _REGULAR_MODES)]
 
     def tracked(self, path: str) -> bool:
@@ -332,8 +333,7 @@ class WorktreeTree(Tree):
         return path in self._index()
 
     def _on_disk(self, path: str) -> bool:
-        full = Path(self.git.worktree) / path
-        return full.is_file() and not full.is_symlink()
+        return clonefiles.regular(Path(self.git.worktree) / path)
 
     def index_entries(self) -> dict[str, tuple[str, str]]:
         """The index's stage-0 entries, path -> (mode, blob id), as this tree read them once: the listing its stamp
@@ -402,7 +402,7 @@ class WorktreeTree(Tree):
         any git failure when it holds nothing."""
         found = self.committed_blobs(paths)
         absent = sorted({path for path, oid in found.items() if oid is None})
-        hashed = dict(zip(absent, self.git.check("hash-object", "--", *absent).text.split())) if absent else {}
+        hashed = dict(zip(absent, self.git.hashed_as_they_stand(absent))) if absent else {}
         self._hashed.update(hashed)
         return {path: found[path] or hashed[path] for path in paths}
 
@@ -481,7 +481,7 @@ class WorktreeTree(Tree):
             elif path in self.overlay:
                 data = self.overlay[path]
             else:
-                data = self._disk(path) if self.regular(path) else full.read_bytes()
+                data = self._disk(path) if self.regular(path) else clonefiles.content(full)
             return self._followed.setdefault(path, data)
         return self._followed[path]
 
@@ -636,4 +636,4 @@ def shallow_short_of(git: Git, tip: str | None, start: str | None) -> bool:
 
 
 def symlink(git: Git, path: str) -> bool:
-    return os.path.islink(Path(git.worktree) / path)
+    return clonefiles.is_link(Path(git.worktree) / path)

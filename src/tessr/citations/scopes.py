@@ -19,10 +19,10 @@ from ..config.config import (REGISTRIES_FILE, SCHEMA_VERSION, STRICT, DesiredSta
 from ..documents import address as grammar
 from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_folder
 from ..foundation import environment as environments
-from ..foundation import gitio, objectview
+from ..foundation import clonefiles, gitio, objectview
 from ..foundation.gitio import Git, scope_repository
 from ..foundation.runtime import read_bytes, remove, remove_tree, write_atomic
-from ..foundation.opened import is_root, make_folder
+from ..foundation.opened import Misplaced, is_root, make_folder
 from ..foundation.slug import casefold
 from ..foundation.wire import SCOPE_TOO_LONG, ledger_digest
 from ..registries import drafted, drafts, ledger, moves as moving
@@ -116,8 +116,10 @@ def beside(git: Git, scope: str, suffix: str) -> Path:
 
 def forget_failures(git_dir: Path) -> None:
     """Delete each record of a failed fetch that an earlier build left beside a store: no file holds one (ADR-3.2.2)."""
-    for record in git_dir.joinpath(*STORES).glob(f"*.git{FORMER_FAILED}"):
-        if not record.is_dir() or record.is_symlink():
+    root = git_dir.joinpath(*STORES)
+    for name in clonefiles.names(root):
+        record = root / name
+        if name.endswith(f".git{FORMER_FAILED}") and (not clonefiles.is_folder(record) or clonefiles.is_link(record)):
             remove(record)
 
 
@@ -385,11 +387,11 @@ def _fetch(git: Git, scope: str, url: str, until: float | None, held_slot: Slot,
     path = store(git, scope)
     if until is not None and time.monotonic() >= until:
         return _failed(git, scope, TOO_LONG)
-    if not (path / "HEAD").is_file():
+    if not clonefiles.is_file(path / "HEAD"):
         make_folder(path.parent)
         if is_root():
             _empty_store(path)
-    if not (path / "HEAD").is_file():
+    if not clonefiles.is_file(path / "HEAD"):
         made = Git(path.parent, extra_env={"GIT_DIR": str(path)}).run("init", "--bare", "-q", str(path))
         if made.returncode != 0:
             return _failed(git, scope, first_error(made.stderr))
@@ -494,7 +496,8 @@ def _unlocked(path: Path) -> None:
     """The lock files a git fetch ended by its watch (`Watch`) leaves in the store at `path` deleted: its shallow
     file's, its packed refs' and its refs': the store is this clone's own, and its fetches run one at a time (`Slot`), so a lock
     no git holds would refuse every later fetch. Its partial pack is pruned with the next fetch that moves the store."""
-    for lock in (path / "shallow.lock", path / "packed-refs.lock", *(path / "refs").rglob("*.lock")):
+    locks = [below / name for below, _, names in clonefiles.walk(path / "refs") for name in names if name.endswith(".lock")]
+    for lock in (path / "shallow.lock", path / "packed-refs.lock", *locks):
         remove(lock)
 
 
@@ -565,10 +568,10 @@ def undeclared_stores(git: Git, state: DesiredState) -> list[str]:
     """Each store of a scope `state` declares no table for deleted, with its records, under its lock (ADR-33.2.3):
     deleting one loses nothing a fetch does not bring back. The scopes whose store was deleted, in order."""
     root = git.git_dir().joinpath(*STORES)
-    if not root.is_dir():
+    if not clonefiles.is_folder(root):
         return []
-    gone = sorted(child.name[:-len(".git")] for child in root.iterdir()
-                  if child.name.endswith(".git") and child.is_dir() and child.name[:-len(".git")] not in state.scopes)
+    gone = sorted(name[:-len(".git")] for name in clonefiles.names(root)
+                  if name.endswith(".git") and clonefiles.is_folder(root / name) and name[:-len(".git")] not in state.scopes)
     for scope in gone:
         with slot(store(git, scope)).lock:
             remove_tree(store(git, scope))
@@ -582,7 +585,7 @@ def coordinate(git: Git, scope: str) -> str | None:
     digest>`, None when it was never fetched.
     Two equal coordinates judge alike; a lazy fetch that leaves it equal moved nothing a judgement read of it."""
     path = store(git, scope)
-    if not (path / "HEAD").is_file():
+    if not clonefiles.is_file(path / "HEAD"):
         return None
     refs = held_refs(path)
     tip = refs.get(TIP_REF)
@@ -894,7 +897,7 @@ def opened(git: Git, index: DerivedIndex, scope: str) -> Foreign | None:
     """The scope's store read at its fetched tip (`Foreign`), the tip and Ledger heads the request read first
     (`held_refs`); None when it was never fetched."""
     path = store(git, scope)
-    if not (path / "HEAD").is_file():
+    if not clonefiles.is_file(path / "HEAD"):
         return None
     read = held_refs(path)
     tip = read.get(TIP_REF)
@@ -1198,8 +1201,8 @@ def unlanded(view: Foreign, registry: Registry, parsed: grammar.Address, path: s
     if view.clone is None:
         return False
     try:
-        data = (view.clone / path).read_bytes()
-    except OSError:
+        data = clonefiles.content_in(view.clone, path)
+    except (OSError, Misplaced):
         return False
     table = view.index.entry_addresses(registry, data, parsed.entry_id, key)
     return str(parsed) in {node[0] for node in table["nodes"]}
@@ -1237,8 +1240,8 @@ def definition(found: Card) -> dict[str, Any] | None:
         return None
     target = found.clone / found.path
     try:
-        held = target.read_text("utf-8", "surrogateescape").splitlines()
-    except OSError:
+        held = clonefiles.content_in(found.clone, found.path).decode("utf-8", "surrogateescape").splitlines()
+    except (OSError, Misplaced):
         return None
     line, heading = found.line, found.heading
     if heading is not None and not (0 < line <= len(held) and held[line - 1] == heading) and heading in held:

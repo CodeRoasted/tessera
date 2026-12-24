@@ -78,7 +78,7 @@ from typing import Any, Callable, Iterator
 
 from ..documents.forms import DocumentForm, FormError, form_key, node_table
 from ..documents.rows import FileRow, RowTable, read_rows
-from ..foundation import environment
+from ..foundation import clonefiles, environment
 from ..foundation.gitio import Git, failed, remembered
 from ..foundation.runtime import read_bytes, remove, remove_tree, rename, touch, write_atomic
 from ..foundation.opened import make_folder
@@ -278,11 +278,8 @@ class DerivedIndex:
         self._pruning: threading.Thread | None = None
 
     def _identity(self) -> tuple[int, int] | None:
-        try:
-            found = os.stat(self.root)
-        except FileNotFoundError:
-            return None
-        return found.st_dev, found.st_ino
+        found = clonefiles.seen(self.root)
+        return None if found is None else (found.st_dev, found.st_ino)
 
     def begin_request(self) -> bool:
         """A request starts on this thread (`RecordCache.begin`); empty the cache when the index directory was deleted
@@ -355,7 +352,7 @@ class DerivedIndex:
         encoded = canonical_json(key)
         path = self._file(kind, encoded)
         data = canonical_json({"key": key, "value": value}) + b"\n"
-        held = os.path.lexists(path)
+        held = clonefiles.stands(path)
         try:
             _write(path, data)
         except FileNotFoundError:
@@ -376,11 +373,16 @@ class DerivedIndex:
         """Delete the temporary files a killed writer left under the build's directory; only the engine writes
         records, so it runs this at start, once it holds the clone's engine lock and no writer can be mid-record.
         Those under any other entry of `index/` go with that entry (`prune`)."""
-        if not self.persist or not self.root.is_dir():
+        if not self.persist or not clonefiles.is_folder(self.root):
             return
-        for pattern in (f".*{TEMPORARY_SUFFIX}", f"*/.*{TEMPORARY_SUFFIX}"):
-            for path in self.root.glob(pattern):
+        for path in [*self._records(), *(self.root / name for name in clonefiles.names(self.root))]:
+            if path.name.startswith(".") and path.name.endswith(TEMPORARY_SUFFIX):
                 remove(path)
+
+    def _records(self) -> Iterator[Path]:
+        """Each file in a folder of the build's, a record's kind."""
+        for kind in clonefiles.names(self.root):
+            yield from (self.root / kind / name for name in clonefiles.names(self.root / kind))
 
     def prune(self, started: int) -> threading.Thread | None:
         """Prune the index (ADR-6.2), run by the engine at its start, once it holds the clone's engine lock and before
@@ -394,11 +396,7 @@ class DerivedIndex:
         if not self.persist:
             return None
         doomed = []
-        try:
-            names = sorted(os.listdir(self.folder))
-        except FileNotFoundError:
-            names = []
-        for name in names:
+        for name in sorted(clonefiles.names(self.folder)):
             if name == self.build:
                 continue
             if name.startswith(PRUNE_PREFIX):
@@ -424,29 +422,24 @@ class DerivedIndex:
         clock and file times advance by the same tick, a start in the tick that wrote `PRUNED` read its `st_mtime` up
         to a float's last digit after `time.time()`, a clock set back, in 1573 of 20000 writes (CPython 3.12.10,
         Windows 10.0.26300, 2026-12-07)."""
-        try:
-            written = (self.root / PRUNED_FILE).stat().st_mtime_ns
-        except (FileNotFoundError, NotADirectoryError):
-            return True
-        return not 0 <= time.time_ns() - written < PRUNE_INTERVAL_SECONDS * 1_000_000_000
+        found = clonefiles.seen(self.root / PRUNED_FILE)
+        return found is None or not 0 <= time.time_ns() - found.st_mtime_ns < PRUNE_INTERVAL_SECONDS * 1_000_000_000
 
     def _pruned(self, doomed: list[Path], due: bool, started: int) -> None:
         """The background half of `prune`: the renamed entries deleted, a file among them as a directory is, then the
         age pass when it is due, `PRUNED` written last (`_mark_pruned`)."""
         for path in doomed:
-            if path.is_dir() and not path.is_symlink():
+            if clonefiles.is_folder(path) and not clonefiles.is_link(path):
                 remove_tree(path, quiet=True)
             else:
                 remove(path)
         if not due:
             return
         cutoff = min(started, time.time_ns()) - PRUNE_AGE_SECONDS * 1_000_000_000
-        for record in self.root.glob("*/*.json"):
-            try:
-                if record.stat().st_mtime_ns < cutoff:
-                    remove(record)
-            except FileNotFoundError:
-                continue
+        for record in self._records():
+            found = clonefiles.seen(record) if record.name.endswith(".json") else None
+            if found is not None and found.st_mtime_ns < cutoff:
+                remove(record)
         self._mark_pruned()
 
     def _mark_pruned(self) -> None:
@@ -471,7 +464,7 @@ class DerivedIndex:
         if self._pruning is not None:
             self._pruning.join()
         remove_tree(self.root, quiet=True)
-        if self.root.exists():
+        if clonefiles.exists(self.root):
             remove(self.root)
         self.cache.clear()
         self._directory = self._identity()

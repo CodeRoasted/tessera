@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import NamedTuple
 
+from . import clonefiles
 from .errors import fail
 from .gitio import read_private
 from .opened import is_root, make_folder, spot
@@ -85,7 +86,7 @@ def write(path: Path, files: dict[str, bytes], folders: tuple[str, ...] = ("refs
         rename(made, path)
     except OSError:
         remove_tree(made)
-        if not path.is_dir():
+        if not clonefiles.is_folder(path):
             raise
 
 
@@ -127,14 +128,14 @@ def _is_there(path: Path) -> bool:
 def clear(git_dir: Path) -> None:
     """Delete every view of the repository at `git_dir`, for the engine at its start, which holds the clone's lock."""
     folder = git_dir.joinpath(*FOLDER)
-    if folder.is_symlink() or folder.is_file():
+    if clonefiles.is_link(folder) or clonefiles.is_file(folder):
         remove(folder)
-    elif folder.is_dir():
+    elif clonefiles.is_folder(folder):
         try:
             remove_tree(folder)
         except PermissionError:  # a view of root's, which its owner alone can empty: moved aside, and read by nobody
             at = 1
-            while os.path.lexists(aside := folder.with_name(f".{folder.name}.{at}")):
+            while clonefiles.stands(aside := folder.with_name(f".{folder.name}.{at}")):
                 at += 1
             rename(folder, aside)
 

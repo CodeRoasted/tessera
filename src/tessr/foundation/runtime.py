@@ -14,7 +14,7 @@ from contextlib import nullcontext, suppress
 from pathlib import Path, PurePath
 from typing import Any, Callable
 
-from . import opened
+from . import clonefiles, opened
 from .errors import TesseraError, fail
 from .wire import is_hex
 
@@ -65,22 +65,11 @@ def read_bytes(path: Path, anew: bool = False) -> bytes:
     file onto refuses its readers for that moment (`PermissionError [Errno 13]`, a derived-index record read while it
     was written again, hosted windows-2025, CPython 3.12.10, 2026-12-04). `anew`: a file that `tessr` makes again
     whatever stands there, so for root a link is no file (`opened.read`)."""
+    if anew and opened.is_root():
+        return opened.read(path, anew)[0]
     read: list[bytes] = []
-    _retried(lambda: read.append(opened.read(path, anew)[0] if opened.is_root() else path.read_bytes()))
+    _retried(lambda: read.append(clonefiles.content(path)))
     return read[0]
-
-
-def leads_to_file(path: str | os.PathLike[str]) -> bool:
-    """Whether opening `path`, symbolic links followed, reaches a regular file: `Path.is_file()`, less one refusal. On
-    Windows a symbolic link made for a file whose target is a directory is refused its stat (`PermissionError
-    [WinError 5]`) instead of answered with the directory's; it leads to a directory, so to no file. Every other
-    refusal is raised, as `Path.is_file()` raises it."""
-    try:
-        return Path(path).is_file()
-    except PermissionError:
-        if os.name == "nt" and os.path.islink(path) and os.path.isdir(os.path.realpath(path)):
-            return False
-        raise
 
 
 def remove(path: Path) -> None:
@@ -243,7 +232,7 @@ def write_whole(path: Path, data: bytes, create: Callable[[Path], int], sync: bo
 def write_atomic(path: Path, data: bytes, mode: int = 0o644, sync: bool = True,
                  place: Callable[[Path, Path], None] = rename, before: bytes | None = None) -> None:
     """`write_whole` with a temporary file of `mode`; the rename is retried for at most 2 s while another handle holds
-    `path` open (`rename`). `before`: the bytes that this write's caller read at `path`, which `data` rewrites. For root
+    `path` open (`rename`). In root's own cache, which holds whole documents, each file is root's alone. `before`: the bytes that this write's caller read at `path`, which `data` rewrites. For root
     the file must still hold them, and the new one takes its owner and its mode (`opened.replaced`); in a working tree,
     a new file is given to the owner of its folder."""
     with opened.spot(path) as at:
@@ -260,12 +249,14 @@ def write_atomic(path: Path, data: bytes, mode: int = 0o644, sync: bool = True,
                 above = os.fstat(at.folder)
                 opened.gift(fd, above.st_uid, above.st_gid)
 
-        write_whole(path, data, lambda tmp: _created_new(tmp, mode if old is None else 0o600), sync, place, given)
+        alone = old is not None or at.root.own
+        write_whole(path, data, lambda tmp: _created_new(tmp, 0o600 if alone else mode), sync, place, given)
 
 
 def rewrite(path: Path, before: bytes, after: bytes) -> None:
     """`after` in the place of `before`, what the file `path` held when it was read, its mode kept."""
-    write_atomic(path, after, stat.S_IMODE(os.stat(path).st_mode), before=before)
+    mode = 0o600 if opened.is_root() else stat.S_IMODE(os.stat(path).st_mode)  # root's takes that of the file it replaces
+    write_atomic(path, after, mode, before=before)
 
 
 def rewrite_text(path: Path, before: str, after: str) -> None:
@@ -307,7 +298,7 @@ def unseal() -> None:
 
 
 def _unsealed(mark: Path) -> None:
-    data, found = opened.read(mark)
+    data, found = opened.read(mark, anew=True)
     if found.st_uid == opened.ROOT and not found.st_mode & 0o044 and _PROMISED.fullmatch(data):
         write_atomic(mark, data, mode=0o444, sync=False)
 

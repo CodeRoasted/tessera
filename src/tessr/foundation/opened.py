@@ -1,6 +1,6 @@
 """The folders that root's `tessr` opened, and every name below them (ADR-3.2.2, "Another account"): another account can
-put a clone of its own, or a link, at a path that root is about to write. So root's process opens the folders of a clone
-once, reads their owner from what it opened, and names each file from there, following no link. Any other account's
+put a clone of its own, or a link, at a path that root is about to read or write. So root's process opens the folders of a
+clone once, reads their owner from what it opened, and names each file from there, following no link. Any other account's
 process names files by their path, as before: `spot` answers it the path alone."""
 from __future__ import annotations
 
@@ -17,8 +17,9 @@ from .errors import TesseraError, fail, operand
 
 ROOT = 0
 UNREACHABLE = "E-ENGINE-UNREACHABLE"
-LINK_REFUSED = frozenset({errno.ELOOP, errno.ENOTDIR, getattr(errno, "EMLINK", errno.ELOOP)})
-"""What the system answers where a link stands and none is followed: `ELOOP`, or `ENOTDIR` where a folder is asked for."""
+LINK_MET = frozenset({errno.ELOOP, errno.EMLINK})
+"""What the system answers where a link stands and none is followed. Where a folder is asked for, it can say `ENOTDIR`, as
+it does of a file."""
 _FOLDER = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
 _ABOVE = getattr(os, "O_PATH", 0) | _FOLDER
 """A folder on the way to one that is opened: on Linux, only the right to pass through it is asked."""
@@ -48,7 +49,8 @@ class Folder:
 
     def __init__(self, path: str, fd: int, gives: bool = False, own: bool = False):
         self.path, self.fd, self.gives, self.own = path, fd, gives, own
-        self.owner = os.fstat(fd).st_uid
+        found = os.fstat(fd)
+        self.owner, self.group = found.st_uid, found.st_gid
 
     def __del__(self) -> None:
         os.close(self.fd)
@@ -76,16 +78,17 @@ def hold(folders: list[Folder], owner: int) -> None:
     _readable(owner)
 
 
-def reach(path: str | os.PathLike[str]) -> None:
-    """The folder `path`, which git's configuration names, such as that of the hooks, held as the clone's are where it lies
-    outside them, or the nearest one above it that is there."""
-    if not is_root():
-        return
-    near = os.path.realpath(path)
-    if _held(near) is None:
+def reach(path: Path) -> Path:
+    """The folder `path`, which git's configuration names, such as that of the hooks, by the path that names it from an open
+    folder: where it lies outside the clone's, it is held as they are, or the nearest one above it that is there."""
+    if not is_root() or _held(os.path.abspath(path)) is not None:
+        return path
+    whole = near = os.path.realpath(path)
+    if _held(whole) is None:
         while not os.path.lexists(near):
             near = os.path.dirname(near)
         hold([open_folder(near)], CLONE.owner)
+    return Path(whole)
 
 
 def _readable(owner: int) -> None:
@@ -100,10 +103,37 @@ def repair(line: str) -> str:
     return line if not is_root() or CLONE.owner == ROOT else f"have {account(CLONE.owner)} run this: {line}"
 
 
-def _linked(path: str, kind: str) -> TesseraError:
-    return fail(UNREACHABLE, path, f"a link stands in the place of a {kind} that root's command writes",
-                f"a {kind} of the clone", f"{path} is a symbolic link",
-                repair(f"make {operand(path)} a {kind} of the clone, not a link, then run the command again"))
+class Misplaced(TesseraError):
+    """The refusal of what root's command does not use in the place of a file or a folder of the clone: a link, what is no
+    file, or a file that the clone's account may not read."""
+
+
+def linked(path: str, kind: str) -> Misplaced:
+    refused = fail(UNREACHABLE, path, f"a link stands in the place of a {kind} that root's command reads or writes",
+                   f"a {kind} of the clone", f"{path} is a symbolic link",
+                   repair(f"make {operand(path)} a {kind} of the clone, not a link, then run the command again"))
+    return Misplaced(refused.diagnostics[0])
+
+
+def _kept_from(path: str, owner: int, reader: int) -> Misplaced:
+    who = account(reader)
+    refused = fail(UNREACHABLE, path, f"root's command reads no file that {who}, whose clone it is, may not read",
+                   f"a file that {who} can read", f"{path}, which belongs to {account(owner)}", f"run it as {who}")
+    return Misplaced(refused.diagnostics[0])
+
+
+def _readable_by_owner(root: Folder, found: os.stat_result) -> bool:
+    """Whether the account of the clone `root` can read the open file `found`: it can give a second name in its clone to a
+    file that root alone may read. How many names a file has says nothing, since the account can take its own away."""
+    return (root.owner == ROOT or found.st_uid == root.owner or bool(found.st_mode & stat.S_IROTH)
+            or found.st_gid == root.group and bool(found.st_mode & stat.S_IRGRP))
+
+
+def _no_file(path: str, mode: int) -> Misplaced:
+    kind = _KINDS.get(stat.S_IFMT(mode), "no file")
+    refused = fail(UNREACHABLE, path, "root's command reads only a regular file", "a file of the clone", f"{path} is {kind}",
+                   repair(f"move {operand(path)} out of the way, then run the command again"))
+    return Misplaced(refused.diagnostics[0])
 
 
 def _moved(path: str) -> TesseraError:
@@ -118,13 +148,17 @@ def is_link(name: str, folder: int | None) -> bool:
         return False
 
 
+def _met_link(refusal: OSError, name: str, folder: int | None) -> bool:
+    return refusal.errno in LINK_MET or refusal.errno == errno.ENOTDIR and is_link(name, folder)
+
+
 def _entered(name: str, folder: int, path: str) -> int:
     """The folder `name` of `folder`, which stands at `path`, open; a link there refused."""
     try:
         return os.open(name, _FOLDER, dir_fd=folder)
     except OSError as refusal:
-        if refusal.errno in LINK_REFUSED and is_link(name, folder):
-            raise _linked(path, "folder") from None
+        if _met_link(refusal, name, folder):
+            raise linked(path, "folder") from None
         raise type(refusal)(refusal.errno, refusal.strerror, path) from None
 
 
@@ -138,8 +172,8 @@ def open_folder(path: str, gives: bool = False, own: bool = False) -> Folder:
             try:
                 entered = os.open(part, _FOLDER if at == len(parts) else _ABOVE, dir_fd=fd)
             except OSError as refusal:
-                if refusal.errno in LINK_REFUSED and is_link(part, fd):
-                    raise _linked(below, "folder") from None
+                if _met_link(refusal, part, fd):
+                    raise linked(below, "folder") from None
                 raise
             os.close(fd)
             fd = entered
@@ -179,18 +213,18 @@ class Spot:
 
 
 def _held(path: str) -> Folder | None:
-    """The open folder that `path` lies in or is, the deepest."""
+    """The open folder that `path` lies in or is, the deepest; the working tree as this command opened it before any other."""
     asking = environments.caller()
     tree = None if asking is None else asking.tree
-    held = [*CLONE.folders.values(), *([] if tree is None else [tree])]
+    held = [*([] if tree is None else [tree]), *CLONE.folders.values()]
     return max((folder for folder in held if path == folder.path or path.startswith(folder.path.rstrip("/") + "/")),
                key=lambda folder: len(folder.path), default=None)
 
 
 def _outside(path: str) -> None:
-    """A path that no open folder holds is one that root itself names, or a scratch file. An engine writes no other."""
+    """A path that no open folder holds is one that root itself names, or a scratch file. An engine uses no other."""
     if environments.serving() and CLONE.folders and not path.startswith(_scratch()):
-        raise fail("E-ENGINE-INTERNAL", path, "root's engine was about to write outside the clone that it opened",
+        raise fail("E-ENGINE-INTERNAL", path, "root's engine was about to read or write outside the clone that it opened",
                    "a path below an open folder", path, "report this defect with the engine log")
 
 
@@ -201,12 +235,6 @@ def from_folder(path: str, folder: str) -> str:
     return path if held is None else os.path.relpath(path, folder)
 
 
-def stands(path: str | os.PathLike[str]) -> bool:
-    """Whether something stands at `path`."""
-    with spot(path) as at:
-        return at.stat() is not None
-
-
 def _scratch() -> str:
     return os.path.realpath(environments.temporary_folder() if environments.caller() else environments.system_temporary_folder()) + "/"
 
@@ -214,7 +242,7 @@ def _scratch() -> str:
 def spot(path: str | os.PathLike[str], make: Callable[[str, int, str, Folder], None] | None = None) -> Spot:
     """Where `path` is named. For root, below a folder that it opened, each folder on the way opened in turn with no link
     followed; `make`, given, makes one that is not there."""
-    given = os.fspath(path)
+    given = os.fsdecode(path)
     if not is_root():
         return Spot(given, given)
     whole = os.path.abspath(given)
@@ -222,6 +250,21 @@ def spot(path: str | os.PathLike[str], make: Callable[[str, int, str, Folder], N
     if root is None:
         _outside(whole)
         return Spot(given, given)
+    return spot_below(root, whole, make)
+
+
+def spot_in(folder: str | os.PathLike[str], path: str) -> Spot:
+    """Where `path` is named in `folder`, another clone that root's configuration names: for root, no link is followed
+    below it."""
+    whole = os.path.join(folder, path)
+    if not is_root():
+        return Spot(whole, whole)
+    root = open_folder(os.path.realpath(folder))
+    return spot_below(root, os.path.normpath(os.path.join(root.path, path)))
+
+
+def spot_below(root: Folder, whole: str, make: Callable[[str, int, str, Folder], None] | None = None) -> Spot:
+    """Where `whole` is named from the open folder `root`, which it lies in or is."""
     parts = [part for part in whole[len(root.path):].split("/") if part]
     if not parts:
         return Spot(whole, ".", os.dup(root.fd), root)
@@ -245,7 +288,7 @@ def refuse_linked(paths: Iterable[Path]) -> None:
         try:
             with spot(path) as at:
                 if is_link(at.name, at.folder):
-                    raise _linked(at.path, "file")
+                    raise linked(at.path, "file")
         except FileNotFoundError:
             continue
 
@@ -313,8 +356,7 @@ def make_folder(path: str | os.PathLike[str], parents: bool = True) -> None:
 
 
 def read(path: str | os.PathLike[str], anew: bool = False) -> tuple[bytes, os.stat_result]:
-    """The bytes of the file `path`, and its owner and mode, both from the descriptor that read them. For root, a link
-    is refused; or, where `tessr` makes the file anew, is no file."""
+    """The bytes of the file `path`, and its owner and mode, both from the descriptor that read them (`stream_at`)."""
     with stream(path, anew) as file:
         return file.read(), os.fstat(file.fileno())
 
@@ -322,21 +364,39 @@ def read(path: str | os.PathLike[str], anew: bool = False) -> tuple[bytes, os.st
 def stream(path: str | os.PathLike[str], anew: bool = False) -> BinaryIO:
     """The file `path` open to be read, as `read` finds it."""
     with spot(path) as at:
-        if at.folder is None:
-            return open(path, "rb")
-        try:
-            fd = os.open(at.name, os.O_RDONLY | _FILE, dir_fd=at.folder)
-        except OSError as refusal:
-            if refusal.errno in LINK_REFUSED and is_link(at.name, at.folder):
-                if anew:
-                    raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), at.path) from None
-                raise _linked(at.path, "file") from None
+        return stream_at(at, anew)
+
+
+def stream_at(at: Spot, anew: bool = False) -> BinaryIO:
+    """The file at `at` open to be read. What is opened is what is judged: for root, a link is not followed, a named pipe is
+    not waited on, and nothing is read but a regular file that the clone's account may read too. `anew`: a file that `tessr`
+    makes again whatever stands there, and whose text it never shows, so whatever else stands there is no file."""
+    if at.folder is None:
+        return open(at.path, "rb")
+    try:
+        fd = os.open(at.name, os.O_RDONLY | _FILE, dir_fd=at.folder)
+    except OSError as refusal:
+        found = at.stat()
+        mode = stat.S_IFLNK if refusal.errno in LINK_MET else 0 if found is None else found.st_mode
+        if mode == 0 or stat.S_ISREG(mode):
             raise type(refusal)(refusal.errno, refusal.strerror, at.path) from None
-        found = os.fstat(fd)
-        if not stat.S_ISREG(found.st_mode):
-            os.close(fd)
-            raise OSError(errno.EINVAL, f"{_KINDS.get(stat.S_IFMT(found.st_mode), 'no file')} stands there", at.path)
+        raise _unread(at.path, mode, anew) from None
+    found = os.fstat(fd)
+    if stat.S_ISREG(found.st_mode) and (anew or _readable_by_owner(at.root, found)):
         return open(fd, "rb")
+    os.close(fd)
+    if stat.S_ISREG(found.st_mode):
+        raise _kept_from(at.path, found.st_uid, at.root.owner)
+    raise _unread(at.path, found.st_mode, anew)
+
+
+def _unread(path: str, mode: int, anew: bool) -> Exception:
+    """Why root's command does not read what stands at `path`, which is no regular file."""
+    if anew:
+        return FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), path)
+    if stat.S_ISDIR(mode):
+        return IsADirectoryError(errno.EISDIR, os.strerror(errno.EISDIR), path)
+    return linked(path, "file") if stat.S_ISLNK(mode) else _no_file(path, mode)
 
 
 def replaced(at: Spot, before: bytes | None) -> os.stat_result | None:
@@ -346,7 +406,7 @@ def replaced(at: Spot, before: bytes | None) -> os.stat_result | None:
     if before is None:
         found = at.stat() if at.gives else None
         if found is not None and stat.S_ISLNK(found.st_mode):
-            raise _linked(at.path, "file")
+            raise linked(at.path, "file")
         if found is not None:
             raise _moved(at.path)
         return None

@@ -44,7 +44,7 @@ from pathlib import Path
 
 from ..documents.address import provisional_prefix
 from ..foundation.errors import Diagnostic, TesseraError, fail, literal
-from ..foundation import denied
+from ..foundation import clonefiles, denied
 from ..foundation.gitio import Git
 from ..config.config import DRAFT_ALL, DesiredState, source_ref
 from ..foundation.wire import REGISTRIES_FILE
@@ -479,7 +479,7 @@ def drafting_of(git: Git, data: bytes | None, policy: str | None = None) -> Draf
 def worktree_drafting(git: Git, policy: str | None = None) -> Drafting:
     """The working tree's `Drafting`: its Moves file on the disk, and `HEAD`'s, under `policy`."""
     path = Path(git.worktree) / MOVES_FILE
-    return drafting_of(git, path.read_bytes() if path.is_file() else None, policy)
+    return drafting_of(git, clonefiles.held(path), policy)
 
 
 def drafting_policy(git: Git, state: DesiredState | None) -> str | None:

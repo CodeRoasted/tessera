@@ -24,9 +24,10 @@ from ..foundation import environment as environments
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.lock import held
+from ..foundation.clonefiles import leads_to_file
 from ..foundation.opened import is_root, open_private, read
 from ..foundation import denied, trust
-from ..foundation.runtime import (Runtime, Unwritten, leads_to_file, lock_holder_step, log_holder_step, no_room,
+from ..foundation.runtime import (Runtime, Unwritten, lock_holder_step, log_holder_step, no_room,
                                   no_room_refusal)
 from ..foundation.settings import RETRY_ENV, answer_seconds, engine_settings, mint_retry_seconds
 from ..kb import kbfolder as folders

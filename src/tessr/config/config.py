@@ -18,10 +18,11 @@ from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, SHA
                               parse_syntax)
 from ..documents.rows import DEFAULT_ROW_SYNTAX, HEADING, ID_KEY, TABLE, TEXT_KEY, RowForm, syntax_fields
 from ..documents.shapes import Shape, shape_of, skeleton
+from ..foundation import clonefiles
 from ..foundation.environment import Remembered
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
 from ..foundation.gitio import Git, Memo, Repository, failed, remembered, remote_fault, scope_url_fault
-from ..foundation.runtime import leads_to_file
+from ..foundation.clonefiles import leads_to_file
 from ..foundation.slug import DEFAULT_POLICY
 from ..foundation.wire import REGISTRIES_FILE
 from . import wildmatch
@@ -1705,7 +1706,7 @@ never declared registries, or declared none yet (ADR-37.2.1)."""
 def read_worktree_files(git: Git) -> dict[str, bytes]:
     """The working tree's configuration file, by path."""
     path = Path(git.worktree) / REGISTRIES_FILE
-    return worktree_files(git, path.read_bytes() if leads_to_file(path) else None)
+    return worktree_files(git, clonefiles.content(path) if leads_to_file(path) else None)
 
 
 def worktree_files(git: Git, data: bytes | None) -> dict[str, bytes]:
@@ -2222,7 +2223,7 @@ def first_landing(git: Git, remote: str, branch: str) -> str | None:
     if not leads_to_file(path):
         return None
     landing = landing_next(remote, branch, checked_out(git), tessera_to_commit(git),
-                           untracked_folders(git, path.read_text("utf-8"), remote, branch), remote_empty(git, remote),
+                           untracked_folders(git, clonefiles.text(path), remote, branch), remote_empty(git, remote),
                            merge_first(git, remote, branch))
     cleared = cleared_on(git, remote, branch)
     return clear_taken(remote, branch, cleared, landing) if cleared is not None else landing

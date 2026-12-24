@@ -40,6 +40,7 @@ from typing import NamedTuple
 from .. import product_version
 from ..config.config import REGISTRIES_FILE, DesiredState, GlobalRegistry
 from ..config.detect import unified_diff
+from ..foundation import clonefiles
 from ..foundation.opened import make_folder
 from ..foundation.runtime import rewrite_text, write_atomic
 from ..foundation.wire import canonical_json
@@ -378,7 +379,7 @@ def open_door(worktree: Path, landed: bytes | None) -> str:
     """Append `MCP_TABLE` to the working tree's configuration file when `mcp_answer` is `written`, every earlier byte
     kept; returns the answer. The configuration is Tessera's own, never asked about (ADR-26.2.24.4)."""
     path = worktree / REGISTRIES_FILE
-    current = path.read_bytes()
+    current = clonefiles.content(path)
     answer = mcp_answer(current, landed)
     if answer == MCP_WRITTEN:
         write_atomic(path, current + MCP_TABLE.encode("utf-8"), before=current)
@@ -462,7 +463,7 @@ def _planned(worktree: Path, state: DesiredState) -> list[_Planned]:
     block goes into `AGENTS.md`, `CLAUDE.md` holding the import alone comes after it (ADR-34.2.11.5), a file that does
     not exist as a managed one, so that only the first setup creates it; one that holds those bytes and nothing else is
     listed, never rewritten, so that a `next:` names it while it is not committed."""
-    present = [name for name in INSTRUCTION_FILES if (worktree / name).is_file()
+    present = [name for name in INSTRUCTION_FILES if clonefiles.is_file(worktree / name)
                and not (name == CLAUDE_PATH and imports_agents(_read(worktree / name) or ""))]
     new_block = block(state)
     planned: list[_Planned] = []
@@ -491,7 +492,7 @@ def _written(worktree: Path, state: DesiredState) -> list[_Planned]:
 
 
 def _read(path: Path) -> str | None:
-    return path.read_text("utf-8") if path.is_file() else None
+    return clonefiles.text(path) if clonefiles.is_file(path) else None
 
 
 def current(worktree: Path, state: DesiredState) -> bool:

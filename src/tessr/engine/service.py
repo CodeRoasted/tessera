@@ -60,9 +60,10 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnosti
 from ..foundation import gitio, wire
 from ..foundation import objectview
 from ..foundation.gitio import Git, Memo, failed
-from ..foundation import denied, trust
+from ..foundation import clonefiles, denied, trust
+from ..foundation.clonefiles import leads_to_file
 from ..foundation.opened import is_root, make_folder, reach, refuse_linked
-from ..foundation.runtime import Runtime, Unwritten, leads_to_file, read_bytes, remove, remove_folder, said, write_atomic
+from ..foundation.runtime import Runtime, Unwritten, read_bytes, remove, remove_folder, said, write_atomic
 from ..foundation.runtime import rewrite as rewrite_file
 from ..foundation.runtime import write_new as _write_new
 from ..foundation.slug import DEFAULT_POLICY, casefold
@@ -648,9 +649,9 @@ class _Readings:
                 if path.split("/", 1)[0] in RESERVED_FOLDERS:
                     continue
                 full = self.service.worktree / path
-                if full.is_symlink() or not full.is_file():
+                if not clonefiles.regular(full):
                     continue
-                found, title = self._reading(path, full.read_bytes())
+                found, title = self._reading(path, clonefiles.content(full))
                 if title is not None:
                     self._titles[path] = title
                 dashed.extend(found[0])
@@ -693,8 +694,8 @@ class _Readings:
             path = f"{found.path}/{name}"
             full = self.service.worktree / path
             title = self._titles.get(path)
-            if title is None and full.is_file():
-                title = root_title(parse_markdown(full.read_bytes(), tables=True))
+            if title is None and clonefiles.is_file(full):
+                title = root_title(parse_markdown(clonefiles.content(full), tables=True))
             out.append((name, title))
         return out
 
@@ -1408,7 +1409,7 @@ def _numbered(registry: Registry, grants: list[_Grant], head: ledger.LedgerHead)
 def _draft_source(root: Path, draft: drafts.Draft) -> tuple[bytes, str]:
     """A draft file's bytes on the disk and the title its first line gives, `E-SYNC-CONFLICT` when that line no longer
     carries its Provisional id: found before any grant, so nothing is granted in any registry."""
-    data = (root / draft.path).read_bytes()
+    data = clonefiles.content(root / draft.path)
     first = data.split(b"\n", 1)[0].decode("utf-8", "replace").rstrip("\r")
     lead = f"# {draft.written}"
     title = after_lead(first[len(lead):], True) if first.startswith(lead) else None
@@ -1609,7 +1610,7 @@ class Warm(NamedTuple):
 def _lstat_mode(full: bytes) -> int:
     """The mode of what the disk holds at a path, a link itself and not its target; 0 where it holds nothing."""
     try:
-        return os.lstat(full).st_mode
+        return os.lstat(full).st_mode if not is_root() else clonefiles.standing(full)
     except (FileNotFoundError, NotADirectoryError):
         return 0
 
@@ -1624,17 +1625,13 @@ def _stores(root: Path) -> list[tuple[bytes, Path, tuple[bytes, bytes], bool]]:
     order (UTF-8 bytes), with its name, its path, its `HEAD`'s key item (`_disk_item`: its bytes, or its absence) and
     whether it holds a `HEAD` file, as `scopes.opened` tests it: the build reads no store that does not, and no git
     process of the key runs in one."""
-    try:
-        with os.scandir(root) as entries:
-            names = sorted(os.fsencode(entry.name) for entry in entries
-                           if len(entry.name) > len(".git") and entry.name.endswith(".git") and entry.is_dir())
-    except (FileNotFoundError, NotADirectoryError):
-        return []
+    names = sorted(os.fsencode(name) for name in clonefiles.names(root)
+                   if len(name) > len(".git") and name.endswith(".git") and clonefiles.is_folder(root / name))
     found = []
     for name in names:
         path = root / os.fsdecode(name)
         head = path / "HEAD"
-        found.append((name, path, _disk_item(os.fsencode(head)), head.is_file()))
+        found.append((name, path, _disk_item(os.fsencode(head)), clonefiles.is_file(head)))
     return found
 
 
@@ -1644,10 +1641,9 @@ def _disk_item(full: bytes) -> tuple[bytes, bytes]:
     mode = _lstat_mode(full)
     try:
         if stat.S_ISLNK(mode):
-            return b"link", os.readlink(full)
+            return b"link", os.fsencode(clonefiles.target(full))
         if stat.S_ISREG(mode):
-            with open(full, "rb") as handle:
-                return b"file", handle.read()
+            return b"file", clonefiles.content(full)
     except (FileNotFoundError, NotADirectoryError):
         return b"absent", b""
     except IsADirectoryError:
@@ -1661,8 +1657,7 @@ def _followed_item(full: str) -> tuple[bytes, bytes]:
     directory)."""
     if not leads_to_file(full):
         return b"absent", b""
-    with open(full, "rb") as handle:
-        return b"followed", handle.read()
+    return b"followed", clonefiles.content(full)
 
 
 def _view_namespaces(remote: str) -> dict[str, str]:
@@ -2712,11 +2707,11 @@ class Service:
                     "planned": _plannable(finding) and inside(finding), "outside": not inside(finding)}
                    for finding in [*errors, *behind, *debt] if finding.rewrites]
         WorktreeTree(self.git, "worktree", head_commit(self.git)).rewritable(list(edits))
-        touched, before, after, diff = _planned(lambda path: (self.worktree / path).read_bytes(), edits)
+        touched, before, after, diff = _planned(lambda path: clonefiles.content(self.worktree / path), edits)
         if paid:
             from ..migrations import migrate as migration
 
-            declared = (self.worktree / REGISTRIES_FILE).read_bytes()
+            declared = clonefiles.content(self.worktree / REGISTRIES_FILE)
             text = declared.decode("utf-8")
             ending = detect.line_ending(text)
             dropped = detect.with_ending(detect.drop_citation_entries(detect.as_lf(text, ending), "debt", set(paid)),
@@ -3518,7 +3513,7 @@ class Service:
         crlf: list[str] = []
         for hook in HOOKS:
             path = self._hook_path(hook)
-            before = path.read_bytes() if path.exists() else None
+            before = clonefiles.content(path) if clonefiles.exists(path) else None
             shown = path.relative_to(self.worktree).as_posix() if path.is_relative_to(self.worktree) else path.as_posix()
             if before is not None and not before.startswith(_hook_marker(hook)):
                 gate = _gate(before, hook)
@@ -3533,7 +3528,6 @@ class Service:
                 continue
             script = hook_script(hook, product_version()).encode("utf-8")
             if before != script and not plan:
-                reach(path.parent)
                 make_folder(path.parent)
                 write_atomic(path, script, mode=0o755, before=before)
             hooks.append({"path": shown, "changed": before != script})
@@ -3565,15 +3559,15 @@ class Service:
     def _hook_path(self, hook: str) -> Path:
         """Where git runs `hook` from in this clone: under `git rev-parse --git-path hooks`."""
         folder = Path(self.git.check("rev-parse", "--git-path", "hooks").text.strip())
-        return (folder if folder.is_absolute() else self.worktree / folder) / hook
+        return reach(folder if folder.is_absolute() else self.worktree / folder) / hook
 
     def _hooked(self) -> bool:
         """Whether this clone's `pre-commit` hook runs the gate: one Tessera wrote (ADR-26.2.11's marker), or another
         that carries its verdict (`_gate`)."""
         path = self._hook_path(HOOKS[0])
-        if not path.is_file():
+        if not clonefiles.is_file(path):
             return False
-        script = path.read_bytes()
+        script = clonefiles.content(path)
         return script.startswith(_hook_marker(HOOKS[0])) or _gate(script, HOOKS[0]).recognised
 
     def renumber(self, plan_only: bool, pairs: list[tuple[str, str]]) -> dict[str, Any]:
@@ -3624,7 +3618,7 @@ class Service:
         lines = [record.line() for record in records] + [movesfile.released_line(*pair) for pair in adopted.released]
         if plan_only:
             tree.rewritable(list(edits))
-            touched, _, _, diff = _planned(lambda path: (self.worktree / path).read_bytes(), edits)
+            touched, _, _, diff = _planned(lambda path: clonefiles.content(self.worktree / path), edits)
         else:
             touched, diff = self._write_rewrites(tree, edits)
             if lines:
@@ -3888,7 +3882,7 @@ class Service:
         for citation, new in rewrites:
             edits.setdefault(citation.path, []).append((citation.line, citation.start, *citation.last, new))
         tree.rewritable(list(edits))
-        touched, before, after, diff = _planned(lambda path: (self.worktree / path).read_bytes(), edits, rewrite_spans)
+        touched, before, after, diff = _planned(lambda path: clonefiles.content(self.worktree / path), edits, rewrite_spans)
         if not plan_only:
             for path in touched:
                 rewrite_file(self.worktree / path, before[path], after[path])
@@ -4281,7 +4275,8 @@ class Service:
             self._shared(command)
         actions, _ = self._converge(state, apply=not plan_only, every=True, new_ledgers=frozenset(new_ledgers))
         path = self.worktree / attributes.ATTRIBUTES_FILE
-        before = path.read_bytes().decode("utf-8", "surrogateescape") if path.is_file() else None
+        found = clonefiles.held(path)
+        before = None if found is None else found.decode("utf-8", "surrogateescape")
         after, added = attributes.written(before, attributes.union_files(state))
         if added and not plan_only:
             write_atomic(path, after.encode("utf-8", "surrogateescape"),
@@ -4327,8 +4322,8 @@ class Service:
 
         path = self.worktree / name
         current = None
-        if path.is_file():
-            current = self.git.committed_bytes({name: path.read_bytes()}, {})[name][1].decode("utf-8", "surrogateescape")
+        if clonefiles.is_file(path):
+            current = self.git.committed_bytes({name: clonefiles.content(path)}, {})[name][1].decode("utf-8", "surrogateescape")
         held = committed(head)
         if attributes.block_lines(current) != attributes.block_lines(held):
             if current != attributes.written(held, files)[0]:
@@ -4459,7 +4454,7 @@ class Service:
         if self.runtime.high_water_found() is None:
             raise fail("E-CLI-USAGE", "--rebuild-marks", "this clone's high-water file reads: a mark is never lowered "
                        "on request", f"a {self.runtime.high_water_location()} that does not read",
-                       "a file that reads" if self.runtime.high_water_path.exists() else "no file, which reads empty",
+                       "a file that reads" if clonefiles.exists(self.runtime.high_water_path) else "no file, which reads empty",
                        "fetch as ever: tessr system fetch")
         view = self.allocator(state).fetched_view()
         read = ledger.read_heads(self.git, list(view.values())) if view else {}
@@ -5402,7 +5397,7 @@ class Service:
 
     def _worktree_bytes(self, path: str) -> bytes | None:
         full = self.worktree / path
-        return full.read_bytes() if full.is_file() and not full.is_symlink() else None
+        return clonefiles.content(full) if clonefiles.regular(full) else None
 
     def _write_declaring_row(self, registry: GlobalRegistry, path: str, row: bytes, owned: str) -> None:
         """Insert a minted row after the last body row of the declaring file's last declaring table."""
@@ -5484,7 +5479,7 @@ class Service:
             if located is not None:
                 refused[index] = located
                 continue
-            if full.exists() or full.is_symlink():
+            if clonefiles.exists(full) or clonefiles.is_link(full):
                 refused[index] = fail("E-MINT-EXISTS", path, f"a file is already at the path of {reg.entry_id(number)}, "
                                       "the number this mint expects; nothing is granted", "no file at the entry path",
                                       "an existing file",
@@ -5513,7 +5508,7 @@ class Service:
 
     def _file_bytes(self, reg: Registry) -> bytes | None:
         path = self.worktree / reg.path
-        return path.read_bytes() if path.is_file() and not path.is_symlink() else None
+        return clonefiles.content(path) if clonefiles.regular(path) else None
 
     def _check_row(self, reg: Registry, title: str, planned: set[str]):
         """Refuse a mint into a file registry before any number is allocated: a table-row file
@@ -5665,7 +5660,7 @@ class Service:
             self._write_file_row(reg, self._file_bytes(reg), entry_id, title, "")
         else:
             directory = self.worktree / reg.path
-            if directory.exists() and not directory.is_dir():
+            if clonefiles.exists(directory) and not clonefiles.is_folder(directory):
                 raise fail("E-CONVERGE-PATH", reg.key, "the storage path cannot be a directory",
                            f"a directory at {reg.path}", "a file", "move that file away or change the storage path")
             make_folder(directory)
@@ -5678,7 +5673,7 @@ class Service:
     @staticmethod
     def _leave_moves(full: Path, gone: set[int]) -> None:
         """The Moves file `full` without the lines `gone`, deleted where none is left."""
-        before = full.read_bytes()
+        before = clonefiles.content(full)
         left = movesfile.without(before, gone)
         rewrite_file(full, before, left) if left else remove(full)
 
@@ -5686,7 +5681,7 @@ class Service:
         """The lines of `lines` (each ending in LF) the working tree's moves file does not hold, once each, in order:
         what `_append_moves` would append (`migrate --plan` prints them, its apply writes them)."""
         full = self.worktree / movesfile.MOVES_FILE
-        held = set(full.read_bytes().split(b"\n")) if full.is_file() else set()
+        held = set((clonefiles.held(full) or b"").split(b"\n"))
         return [line for line in dict.fromkeys(lines) if line.encode("utf-8").rstrip(b"\n") not in held]
 
     def _append_moves(self, lines: list[str]) -> list[str]:
@@ -5697,7 +5692,7 @@ class Service:
         Answers the paths it wrote beside the moves file, for a command that lists what it wrote: that attributes
         file when this call created it, else none."""
         full = self.worktree / movesfile.MOVES_FILE
-        data = full.read_bytes() if full.is_file() else None
+        data = clonefiles.held(full)
         after = movesfile.appended(data, lines)
         if after != data:
             make_folder(full.parent)
@@ -5821,9 +5816,10 @@ class Service:
         of a drafted adoption or name whose Provisional id a Ledger's `map` grants. No other byte changes, and you commit the
         deletion. The lines deleted, `{"line"}` each, in file order."""
         full = self.worktree / movesfile.MOVES_FILE
-        if not full.is_file():
+        data = clonefiles.held(full)
+        if data is None:
             return []
-        held = movesfile.parse(full.read_bytes()).reading(state.as_declared)
+        held = movesfile.parse(data).reading(state.as_declared)
         if not drafted.lines_of(held) and not held.named_drafts:
             return []
         heads = self._act_heads(state, self.allocator(state).local_view())
@@ -5992,7 +5988,7 @@ class Service:
         """The line `drafting` deleted from the working tree's Moves file and nothing else, the file deleted when no
         line is left (ADR-34.2.9): the paths written and deleted; None when the file holds no such line."""
         full = self.worktree / movesfile.MOVES_FILE
-        data = full.read_bytes() if full.is_file() else None
+        data = clonefiles.held(full)
         if data is None or movesfile.parse(data).drafting_at is None:
             return None
         after = movesfile.without_drafting(data)
@@ -6047,7 +6043,7 @@ class Service:
         detached; `committed`, whether `HEAD`'s tree holds the line; `working_tree`, whether the working tree's does.
         `commit` and `branch` are `HEAD`'s, as `status` read them for its own tree."""
         path = self.worktree / movesfile.MOVES_FILE
-        drafting = movesfile.Drafting(movesfile.parse(path.read_bytes() if path.is_file() else None).drafting_at,
+        drafting = movesfile.Drafting(movesfile.parse(clonefiles.held(path)).drafting_at,
                                       movesfile.head_line(self.git, commit) if commit is not None else None,
                                       state.default_branch if state.draft_all else None)
         by = "policy" if drafting.policy is not None else "line" if drafting.on else None
@@ -6274,10 +6270,11 @@ class Service:
         recorded locator once `sync` has recorded `moved` (an id's new locator, as a `relink` line names it) against
         `heads`: such a line is inert, and `sync` deletes it (ADR-5.2, ADR-6.2)."""
         full = self.worktree / movesfile.MOVES_FILE
-        if not full.is_file():
+        data = clonefiles.held(full)
+        if data is None:
             return []
         recorded = checking.recorded_locators(state, heads)
-        held = movesfile.parse(full.read_bytes()).reading(state.as_declared)
+        held = movesfile.parse(data).reading(state.as_declared)
         return [(line, entry_id, path) for line, entry_id, path in held.relink_lines
                 if moved.get(entry_id, recorded(entry_id)) == path]
 
@@ -6351,7 +6348,7 @@ class Service:
         tree.rewritable(sorted(paths, key=lambda path: path.encode("utf-8", "surrogateescape")))
         for path, changes in [*edits.edits.items(), *_citation_edits(stale).items()]:
             # Computed here and thrown away: a rewrite that cannot be made fails before any number is granted.
-            rewrite((self.worktree / path).read_bytes(), changes)
+            rewrite(clonefiles.content(self.worktree / path), changes)
         paths.update(layout.final_path(grant, number) for key, items in grants.items()
                      for grant, (_, number, _) in zip(items, finals[key])
                      if grant.kind == movesfile.DRAFT and not grant.registry.is_file)
@@ -6363,10 +6360,17 @@ class Service:
 
     def _linked_documents(self, tree: WorktreeTree, granting: set[str]) -> list[Path]:
         """The links that stand in the place of a document which cites a draft of `granting`: the sync would rewrite the
-        document, and lists no link."""
+        document, and lists no link. Root reads nothing outside the clone, so a link that leads there counts as one."""
         named = [name.encode("utf-8") for name in granting]
-        return [path for path in map(self.worktree.joinpath, tree.links()) if path.is_file()
-                and any(name in data for data in [path.read_bytes()] for name in named)]
+
+        def cites(link: Path) -> bool:
+            document = Path(os.path.normpath(link.parent / clonefiles.target(link)))
+            if not document.is_relative_to(self.worktree):
+                return True
+            data = clonefiles.held(document)
+            return data is not None and any(name in data for name in named)
+
+        return [link for link in map(self.worktree.joinpath, tree.links()) if cites(link)]
 
     def _grants(self, state: DesiredState, tree: WorktreeTree, judgements: dict[str, Judgement]
                 ) -> tuple[dict[str, list[_Grant]], dict[str, set[int]]]:
@@ -6527,8 +6531,7 @@ class Service:
         layout = self._sync_layout(state, tree, heads)
         allocator = self.allocator(state)
         floors = allocator.floors()
-        moves_bytes = (self.worktree / movesfile.MOVES_FILE).read_bytes() if (
-            self.worktree / movesfile.MOVES_FILE).is_file() else None
+        moves_bytes = clonefiles.held(self.worktree / movesfile.MOVES_FILE)
         deleted: set[int] = set()
         mappings: dict[str, list[dict[str, Any]]] = {}
         written: set[str] = set()
@@ -6621,7 +6624,7 @@ class Service:
         if oversized is not None:
             raise oversized
         full = self.worktree / path
-        if path != grant.draft.path and (full.exists() or full.is_symlink()):
+        if path != grant.draft.path and (clonefiles.exists(full) or clonefiles.is_link(full)):
             raise fail("E-SYNC-CONFLICT", path, f"another file holds the final path of {grant.name}, {final}; nothing "
                        f"of {grant.registry.key} is granted", "no file at the final path", "an existing file",
                        f"move {path} away, then sync again: tessr sync")
@@ -6653,7 +6656,7 @@ class Service:
                 continue
             full = self.worktree / path
             try:
-                held = full.read_bytes()
+                held = clonefiles.content(full)
                 rewrite_file(full, held, rewrite(held, changes))
             except OSError as exc:
                 raise _unwritten(registry, path, path, said(exc)) from exc
@@ -6760,7 +6763,7 @@ class Service:
         changes more than its line endings (`WorktreeTree.rewritable`); the files written, in path order, and the
         diff."""
         tree.rewritable(list(edits))
-        touched, before, after, diff = _planned(lambda path: (self.worktree / path).read_bytes(), edits)
+        touched, before, after, diff = _planned(lambda path: clonefiles.content(self.worktree / path), edits)
         for path in touched:
             rewrite_file(self.worktree / path, before[path], after[path])
         return touched, diff
@@ -6873,7 +6876,7 @@ class Service:
         otherwise; its `next` lands that change first (`_config_landing`), then adopts again."""
         worktree = validate_worktree(self.git)
         desired = checking.plain_config(self.git, state.coordinate)[REGISTRIES_FILE]
-        written = tomllib.loads((self.worktree / REGISTRIES_FILE).read_text("utf-8"))
+        written = tomllib.loads(clonefiles.text(self.worktree / REGISTRIES_FILE))
         errors = []
         for path in paths:
             member = path.strip("/")
@@ -6967,7 +6970,7 @@ class Service:
                        "holds the line \"drafting\"", f"a branch other than {branch}", branch,
                        "to draft on a branch of your own: git switch -c <branch> && tessr draft start")
         full = self.worktree / movesfile.MOVES_FILE
-        data = full.read_bytes() if full.is_file() else None
+        data = clonefiles.held(full)
         after = movesfile.drafting_head(data)
         if after == (data or b""):
             return {"written": [], "drafting": True, "already": True, "next": self._start_next()}
@@ -8175,7 +8178,7 @@ class Service:
             edits.setdefault(item.citation.path, []).append(
                 (item.citation.line, item.citation.start, item.citation.end, item.citation.replacement(item.target)))
         for path, path_edits in edits.items():
-            before.setdefault(path, (self.worktree / path).read_bytes())
+            before.setdefault(path, clonefiles.content(self.worktree / path))
             after[path] = rewrite(after.get(path, before[path]), path_edits)
         documents = [change.path for change in changes.values() if change.path in after]
         others = sorted((path for path in after if path not in documents),
@@ -8219,7 +8222,7 @@ class Service:
                        f"registry {key} is a file registry, which has no file-name template", "a directory registry",
                        "a file registry", f"move its one file: tessr registry move {key} --path <path>")
         target = registry.path if path is None else (path[:-1] if path.endswith("/") else path)
-        files = {REGISTRIES_FILE: (self.worktree / REGISTRIES_FILE).read_bytes()}
+        files = {REGISTRIES_FILE: clonefiles.content(self.worktree / REGISTRIES_FILE)}
         registries = files[REGISTRIES_FILE].decode("utf-8")
         renamed = template is not None and template != registry.template.source
         head = self._view(state).get(key)
@@ -8265,8 +8268,8 @@ class Service:
         clashes = moving.duplicates(planned)
         if clashes:
             raise _occupied(clashes)
-        occupied = sorted(move.target for move in planned if (self.worktree / move.target).exists()
-                          or (self.worktree / move.target).is_symlink())
+        occupied = sorted(move.target for move in planned if clonefiles.exists(self.worktree / move.target)
+                          or clonefiles.is_link(self.worktree / move.target))
         if occupied:
             raise _occupied(occupied)
         patterns = moving.judge_patterns(
@@ -8311,9 +8314,9 @@ class Service:
             relocated = {move.source: move.target for move in planned}
             for path in edited:
                 full = self.worktree / relocated.get(path, path)
-                held = full.read_bytes()
+                held = clonefiles.content(full)
                 rewrite_file(full, held, rewrite(held, moving.edits(links, path)))
-            self.git.check("add", "--", *configs, *[relocated.get(path, path) for path in edited])
+            self.git.stage([*configs, *(relocated.get(path, path) for path in edited)])
         return _with_refusal({"plan": plan_only, "registry": key, "moves": [move.to_json() for move in planned],
                               "diff": diff, "patterns": [loss.to_json() for loss in patterns],
                               "links": [link.to_json() for link in links], "mentions": mentions,
@@ -8364,21 +8367,21 @@ class Service:
         """Whether the working tree holds a markdown file of `registry`: a directory registry's, tracked or untracked
         and not ignored (`_markdown_files`), or a file registry's one file."""
         if registry.is_file:
-            return (self.worktree / registry.path).is_file()
+            return clonefiles.is_file(self.worktree / registry.path)
         return bool(self._markdown_files(registry.path))
 
     def _holds_no_file(self, folder: Path) -> bool:
         """Whether `folder` is a folder of the working tree with no file below it, its own folders aside."""
         full = self.worktree / folder
-        return full.is_dir() and not full.is_symlink() and not any(
-            files for _, _, files in os.walk(full, followlinks=False))
+        return clonefiles.is_folder(full) and not clonefiles.is_link(full) and not any(
+            files for _, _, files in clonefiles.walk(full))
 
     def _remove_empty(self, folder: Path) -> None:
         """Remove `folder`, which holds no file (`_holds_no_file`), then its parents while that left them empty, up to
         the working tree's root (ADR-8.2: the old storage folder of a Registry that holds no Entry)."""
-        for below, _, _ in sorted(os.walk(self.worktree / folder, followlinks=False), key=lambda item: len(item[0]),
-                                  reverse=True):
-            remove_folder(Path(below))
+        for below in sorted((below for below, _, _ in clonefiles.walk(self.worktree / folder)),
+                            key=lambda path: len(str(path)), reverse=True):
+            remove_folder(below)
         self._prune(folder.parent)
 
     def _link_rewrites(self, current: DesiredState, planned: list[moving.Move], tree: Tree
@@ -8437,24 +8440,40 @@ class Service:
                     start = text.find(name, start + 1)
             return True
 
-        patterns = [part for path in paths for part in ("-e", path)]
+        out = [{"path": path, "line": line} for path, line, text in self._lines_naming(paths) if not covered(path, line, text)]
+        return sorted(out, key=lambda item: (item["path"].encode("utf-8", "surrogateescape"), item["line"]))
+
+    def _lines_naming(self, names: list[str]) -> Iterable[tuple[str, int, str]]:
+        """Each line of a tracked text file of the working tree that holds one of `names`: its path, its number and its text.
+        Git opens each file by its path, so root's command reads them itself."""
+        if is_root():
+            wanted = [os.fsencode(name) for name in names]
+            for path in self._tracked_paths():
+                data = clonefiles.content(self.worktree / path) if clonefiles.regular(self.worktree / path) else b""
+                for number, line in enumerate(data.split(b"\n") if b"\0" not in data else (), start=1):
+                    if any(name in line for name in wanted):
+                        yield path, number, line.decode("utf-8", "replace")
+            return
+        patterns = [part for name in names for part in ("-e", name)]
         found = self.git.run("grep", "-n", "-I", "-F", "-z", "--no-color", *patterns, "--")
         if found.returncode not in (0, 1):
             raise fail("E-GIT", "git grep", "a git command failed", "exit status 0 or 1",
                        f"exit status {found.returncode}: {found.stderr.decode('utf-8', 'replace').strip()}",
                        "run the command by hand in this clone to see why git refuses it")
-        out = []
         for record in found.stdout.split(b"\n"):
             fields = record.split(b"\0")
             if len(fields) >= 3:
-                path, line = fields[0].decode("utf-8", "surrogateescape"), int(fields[1])
-                if not covered(path, line, fields[2].decode("utf-8", "replace").replace("\0", "\ufffd")):
-                    out.append({"path": path, "line": line})
-        return sorted(out, key=lambda item: (item["path"].encode("utf-8", "surrogateescape"), item["line"]))
+                yield (fields[0].decode("utf-8", "surrogateescape"), int(fields[1]),
+                       fields[2].decode("utf-8", "replace").replace("\0", "\ufffd"))
+
+    def _tracked_paths(self) -> list[str]:
+        listed = self.git.check("ls-files", "-z").stdout.split(b"\0")
+        return [os.fsdecode(path) for path in dict.fromkeys(listed) if path]
 
     def _prune(self, directory: Path) -> None:
         """Remove `directory` and its parents while a move left them empty, up to the working tree's root."""
-        while directory != Path(".") and (self.worktree / directory).is_dir() and not any((self.worktree / directory).iterdir()):
+        while directory != Path(".") and clonefiles.is_folder(self.worktree / directory) \
+                and not clonefiles.names(self.worktree / directory):
             remove_folder(self.worktree / directory)
             directory = directory.parent
 
@@ -8467,7 +8486,7 @@ class Service:
             return False
         before = checking.plain_config(self.git, commit)
         try:
-            after = {REGISTRIES_FILE: tomllib.loads((self.worktree / REGISTRIES_FILE).read_text("utf-8"))}
+            after = {REGISTRIES_FILE: tomllib.loads(clonefiles.text(self.worktree / REGISTRIES_FILE))}
         except (UnicodeDecodeError, tomllib.TOMLDecodeError):
             return False
         keys = checking.relocated_keys(before, after)
@@ -8513,7 +8532,7 @@ class Service:
                 for entry in sorted(entries, key=lambda entry: entry.row.number)]
         after = migration.rows_file(target.title, rows)
         deleted = sorted((entry.path for entry in entries), key=lambda path: path.encode("utf-8", "surrogateescape"))
-        if (self.worktree / target.path).exists():
+        if clonefiles.exists(self.worktree / target.path):
             raise _occupied([target.path])
         dirty = self._refuse_dirty(deleted, MIGRATE_DIRTY.format(key=operand(registry.key)), plan_only)
         diff = migration.unified(target.path, b"", after) + "".join(
@@ -8944,9 +8963,9 @@ class Service:
             if stem is None and path not in anchored:
                 continue
             full = self.worktree / path
-            if full.is_symlink() or not full.is_file():
+            if not clonefiles.regular(full):
                 continue
-            data = full.read_bytes()
+            data = clonefiles.content(full)
             headings = heading_anchors(data)
             targeted = {link.fragment for link in anchored.get(path, [])}
             if stem is None and not any(anchor in targeted for _, anchor in headings):
@@ -9158,7 +9177,7 @@ class Service:
                        "no commit" if commit is None else f"commit {commit}, without it",
                        landing_next(remote, branch, self._checked_out(), self._tessera_to_commit(),
                                      self._untracked_folders(
-                                         (self.worktree / REGISTRIES_FILE).read_text("utf-8"), remote, branch),
+                                         clonefiles.text(self.worktree / REGISTRIES_FILE), remote, branch),
                                      remote_empty(self.git, remote), merge_first(self.git, remote, branch))
                 ).diagnostics[0])
         return self.validate("default")
@@ -9188,7 +9207,7 @@ class Service:
         return checked_out
 
     def _markdown_files(self, path: str) -> list[str]:
-        if not (self.worktree / path).is_dir():
+        if not clonefiles.is_folder(self.worktree / path):
             return []
         listed = WorktreeTree(self.git, WORKTREE, head_commit(self.git)).files(path)
         return sorted((name for name in listed if name.endswith(".md")),
@@ -9212,11 +9231,11 @@ class Service:
             texts = {**texts, REGISTRIES_FILE: detect.set_storage_key(texts[REGISTRIES_FILE], registry.key,
                                                                       detect.CANDIDATES_KEY, CANDIDATES_NAMED)}
             naming, exclude, judged = _naming(registry, files, held, records)
-        documents = [(path, (self.worktree / path).read_bytes()) for path in files if judged.is_candidate(path)]
+        documents = [(path, clonefiles.content(self.worktree / path)) for path in files if judged.is_candidate(path)]
         form = detect.propose_form(judged, documents)
         judged, included, evidence, withheld = self._reserved_documents(judged, registry.exclude, files, form.form,
                                                                         readings)
-        documents += [(path, (self.worktree / path).read_bytes()) for path in included]
+        documents += [(path, clonefiles.content(self.worktree / path)) for path in included]
         registries = texts[REGISTRIES_FILE]
         if judged.include != registry.include:
             registries = detect.set_storage_key(registries, registry.key, detect.INCLUDE_KEY, list(judged.include))
@@ -9275,7 +9294,7 @@ class Service:
         readings = readings if readings is not None else _Readings(self, self._candidate_paths(), [])
         links = readings.corpus()[2]
         for path in reserved:
-            table = node_table((self.worktree / path).read_bytes(), registry.entry_id(1), form, registry.slugs)
+            table = node_table(clonefiles.content(self.worktree / path), registry.entry_id(1), form, registry.slugs)
             nodes = [node for node in table.nodes if node.label is not None] if not table.errors and form else []
             citing = [link for link in links if link.target == path and link.path != path]
             item = declaring.reserved_evidence(registry.key, registry.locator(path), path, nodes, citing)
@@ -9295,7 +9314,7 @@ class Service:
         """Each file of the duplicate `item` of `registry` that is a redirect to another file of it, read in the working
         tree (ADR-26.2.21), to that file; paths from the repository root, in the order of the duplicate's."""
         paths = [registry.repo_path(locator) for locator in item.locators]
-        found = {path: redirect(path, (self.worktree / path).read_bytes(), paths) for path in paths}
+        found = {path: redirect(path, clonefiles.content(self.worktree / path), paths) for path in paths}
         return {path: to for path, to in found.items() if to is not None}
 
     def _duplicate(self, registry: Registry, item: detect.Duplicate, records: dict[int, str] | None) -> dict[str, Any]:
@@ -9486,7 +9505,7 @@ class Service:
         `init --plan`'s bytes saved with every table still commented declare (ADR-26.2.24.2); its `next` uncomments
         the tables. A file that does not parse is left to the validation that reads it."""
         try:
-            parsed = tomllib.loads((self.worktree / REGISTRIES_FILE).read_text("utf-8"))
+            parsed = tomllib.loads(clonefiles.text(self.worktree / REGISTRIES_FILE))
         except (UnicodeDecodeError, tomllib.TOMLDecodeError):
             return
         if parsed.get("registries") or parsed.get("global"):
@@ -9574,11 +9593,11 @@ class Service:
 
         def occupied(target: str) -> bool:
             full = self.worktree / target
-            return full.exists() or full.is_symlink() or fold_key(target) in tracked
+            return clonefiles.exists(full) or clonefiles.is_link(full) or fold_key(target) in tracked
 
         worktree = detect.Worktree(judgement.shallow_reason,
                                    lambda number: head is not None and head.row(number) is not None, heading, occupied,
-                                   lambda path: path in indexed, lambda directory: (self.worktree / directory).is_dir())
+                                   lambda path: path in indexed, lambda directory: clonefiles.is_folder(self.worktree / directory))
         moved, withheld = detect.renames(registry, self._markdown_files(registry.path), set(judgement.unregistered),
                                          worktree)
         held = any(item.reason == detect.SHALLOW for item in withheld)
@@ -9627,7 +9646,7 @@ class Service:
                                       else "name a registry declared in .tessera/registries.toml")
                            for key in unknown])
         selected = [key for key in state.registries if key in keys] if keys else list(state.registries)
-        raw = (self.worktree / REGISTRIES_FILE).read_bytes().decode("utf-8")
+        raw = clonefiles.content(self.worktree / REGISTRIES_FILE).decode("utf-8")
         ending = detect.line_ending(raw)
         before = detect.as_lf(raw, ending)
         commit = self.coordinate()
@@ -9672,7 +9691,7 @@ class Service:
         stale = {error.message.split(checking.STALE_LISTED, 1)[0] for error in outcome.errors
                  if error.code == "E-DEBT-STALE" and error.found == checking.NO_DEBT_FOUND}
         return [path for path in own.citation_debt
-                if path in stale or (self.worktree / path).is_file()
+                if path in stale or clonefiles.is_file(self.worktree / path)
                 and (own.citation_excluded(path) or own.in_history(path))]
 
     def _debt_renames(self, state: DesiredState) -> list[tuple[str, str]]:
@@ -9755,7 +9774,7 @@ class Service:
     def _undeclared_folder(self, state: DesiredState, operand_path: str) -> bool:
         """Whether `operand_path`, relative to the repository root, is a folder of the working tree a registry may hold
         that no declared registry's storage holds, itself or a folder above it."""
-        if declaring.undeclarable(operand_path) is not None or not (self.worktree / operand_path).is_dir():
+        if declaring.undeclarable(operand_path) is not None or not clonefiles.is_folder(self.worktree / operand_path):
             return False
         return not any((operand_path or ROOT) == registry.path or operand_path.startswith(registry.path + "/")
                        for registry in state.registries.values())
@@ -9863,7 +9882,7 @@ class Service:
                           outcomes: dict[str, list[str]], answers: list[str] | None, ended: str | None,
                           recorded: list[str], reused: list[str], candidates: str | None) -> dict[str, Any]:
         self._declarable(path)
-        single = path if path and (self.worktree / path).is_file() else None
+        single = path if path and clonefiles.is_file(self.worktree / path) else None
         if single is not None:
             path, _, document = single.rpartition("/")
             include: tuple[str, ...] = (document,)
@@ -9876,7 +9895,7 @@ class Service:
         if present:
             state = validate_worktree(self.git)
             _, commit, branch, remote = locate_coordinate(self.git)
-            raw = (self.worktree / REGISTRIES_FILE).read_bytes().decode("utf-8")
+            raw = clonefiles.content(self.worktree / REGISTRIES_FILE).decode("utf-8")
             ending = detect.line_ending(raw)
             before = base = detect.as_lf(raw, ending)
         else:
@@ -10050,18 +10069,18 @@ class Service:
                        f"drop them: {declaring.global_command(path, key, prefix, title, column)}")
         why = declaring.undeclarable(path)
         full = self.worktree / path
-        if why is None and full.is_dir():
+        if why is None and clonefiles.is_folder(full):
             why = "a folder, not a file"
         if why is not None:
             raise fail("E-DECLARE-PATH", path or ".", f"the path cannot hold the global registry's names: it is {why}",
                        "a file of the working tree, neither under .git nor .tessera, or a path to create one at",
                        path or ".", "name the declaring file: tessr setup declare docs/lexicon.md --global")
-        data = full.read_bytes() if full.is_file() else None
+        data = clonefiles.held(full)
         present = leads_to_file(self.worktree / REGISTRIES_FILE)
         if present:
             state = validate_worktree(self.git)
             _, commit, branch, remote = locate_coordinate(self.git)
-            raw = (self.worktree / REGISTRIES_FILE).read_bytes().decode("utf-8")
+            raw = clonefiles.content(self.worktree / REGISTRIES_FILE).decode("utf-8")
             ending = detect.line_ending(raw)
             before = base = detect.as_lf(raw, ending)
         else:
@@ -10280,12 +10299,12 @@ class Service:
         full = self.worktree / path
         if why is not None:
             message, found = f"the path cannot hold a registry: it is {why}", path or "."
-        elif not full.exists():
+        elif not clonefiles.exists(full):
             message, found = "the folder does not exist in the working tree", "nothing"
-        elif full.is_file() and not full.is_symlink() and path.endswith(".md") \
+        elif clonefiles.regular(full) and path.endswith(".md") \
                 and path.rsplit("/", 1)[-1] not in NEVER_ENTRIES:
             return
-        elif not full.is_dir():
+        elif not clonefiles.is_folder(full):
             message, found = "the path is a file, not a folder or a markdown document", "a file"
         else:
             return
@@ -10308,7 +10327,7 @@ class Service:
         for answer in ("debt", "history", "exclude"):
             items = outcomes.get(answer, [])
             if items:
-                words = [f"each file of {item} that holds a finding" if answer == "debt" and (self.worktree / item).is_dir()
+                words = [f"each file of {item} that holds a finding" if answer == "debt" and clonefiles.is_folder(self.worktree / item)
                          else f'"{item}"' for item in items]
                 lists.append(f"{' and '.join(words)} to citations.{answer}")
         if not lists:
@@ -10400,10 +10419,10 @@ class Service:
         working tree's own, which grants nothing and writes no Ledger; None when the working tree holds no
         configuration, or one validation refuses, so that the mint keeps the refusal of the default branch."""
         path = self.worktree / REGISTRIES_FILE
-        if not path.is_file():
+        if not clonefiles.is_file(path):
             return None
         try:
-            return self._worktree_state(path.read_text("utf-8"))
+            return self._worktree_state(clonefiles.text(path))
         except (TesseraError, UnicodeDecodeError):
             return None
 
@@ -10526,7 +10545,7 @@ class Service:
                        quoted(revision), "name a first-parent commit of the default branch: git log --first-parent "
                        f"--format=%H {state.default_ref}")
         path = self.worktree / REGISTRIES_FILE
-        raw = path.read_bytes().decode("utf-8")
+        raw = clonefiles.content(path).decode("utf-8")
         ending = detect.line_ending(raw)
         text = detect.as_lf(raw, ending)
         desired = checking.plain_config(self.git, state.coordinate)[REGISTRIES_FILE]
@@ -10893,7 +10912,7 @@ class Service:
         asked = agents.questions(self.worktree, rendered)
         self._agents_answers(asked, edit, leave)
         if plan:
-            mcp = agents.mcp_answer((self.worktree / REGISTRIES_FILE).read_bytes(), state.source)
+            mcp = agents.mcp_answer(clonefiles.content(self.worktree / REGISTRIES_FILE), state.source)
             files = [*agents.planned(self.worktree, rendered),
                      {"path": REGISTRIES_FILE, "changed": mcp == agents.MCP_WRITTEN}]
             return {"plan": True, "files": files, "questions": [item.to_json() for item in asked],
@@ -10936,7 +10955,7 @@ class Service:
         from ..registries import agents
 
         path = self.worktree / REGISTRIES_FILE
-        if state is not None and state.source is not None and path.is_file() and path.read_bytes() == state.source:
+        if state is not None and state.source is not None and clonefiles.is_file(path) and clonefiles.content(path) == state.source:
             return agents.stale(self.worktree, state)
         try:
             rendered = validate_worktree(self.git)
@@ -10958,9 +10977,9 @@ class Service:
         head = self.git.resolve("HEAD")
         committed = self.git.read_paths([f"{head}:{REGISTRIES_FILE}"])[f"{head}:{REGISTRIES_FILE}"] if head else None
         current = self.worktree / REGISTRIES_FILE
-        if committed is None or not current.is_file():
+        if committed is None or not clonefiles.is_file(current):
             return False
-        written = self.git.committed_bytes({REGISTRIES_FILE: current.read_bytes()}, {})[REGISTRIES_FILE][1]
+        written = self.git.committed_bytes({REGISTRIES_FILE: clonefiles.content(current)}, {})[REGISTRIES_FILE][1]
         return written == committed + agents.MCP_TABLE.encode("utf-8")
 
     def _agents_next(self, paths: list[str], state: DesiredState) -> str | None:

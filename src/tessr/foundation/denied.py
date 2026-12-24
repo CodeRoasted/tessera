@@ -12,6 +12,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from . import clonefiles
 from .environment import may
 from .errors import TesseraError, fail, operand
 from .opened import UNREACHABLE, account, is_root, make_folder
@@ -49,7 +50,7 @@ def _own(path: Path | str) -> bool:
 def shared(git_dir: Path) -> Path:
     """The git directory that the worktrees of `git_dir`'s repository share."""
     try:
-        told = (git_dir / "commondir").read_text("utf-8", "surrogateescape").rstrip("\n")
+        told = clonefiles.text(git_dir / "commondir", "surrogateescape").rstrip("\n")
     except OSError:
         return git_dir
     return Path(os.path.realpath(git_dir / told))
@@ -512,10 +513,10 @@ def _left(common: Path) -> tuple[str, str] | None:
     """What the mark of the git directory `common` says, by its `found` and its `next`; None where there is none. It counts
     by its presence: a full disk leaves an empty one."""
     mark = common / "tessera" / MARK
-    if not os.path.lexists(mark):
+    if not clonefiles.stands(mark):
         return None
     try:
-        copy = mark.read_text("utf-8", "surrogateescape").strip("\n")
+        copy = clonefiles.text(mark, "surrogateescape").strip("\n")
     except OSError:
         copy = ""
     clone = common.parent if common.name == ".git" else common
@@ -527,7 +528,7 @@ def _left(common: Path) -> tuple[str, str] | None:
 
 
 def is_left(git: Git) -> bool:
-    return os.path.lexists(shared(git.git_dir()) / "tessera" / MARK)
+    return clonefiles.stands(shared(git.git_dir()) / "tessera" / MARK)
 
 
 def left(git: Git) -> None:

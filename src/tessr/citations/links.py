@@ -32,6 +32,7 @@ from .. import quantity
 from ..config.config import DesiredState, Registry
 from ..documents.anchors import line_count, line_fragment, markdown_anchors
 from ..documents.destinations import Resolved, resolve
+from ..foundation import clonefiles
 from ..foundation.errors import Diagnostic, operand
 from ..foundation.gitio import Git, ignored_paths
 from ..registries.index import DerivedIndex
@@ -71,7 +72,7 @@ class TrackedPaths:
             if tree.kind == "worktree":
                 root = Path(git.worktree)
                 self.paths = {path: None for path in self.paths
-                              if (root / path).exists() or (root / path).is_symlink()}
+                              if clonefiles.stands(root / path)}
                 if tree.proposed is not None:
                     self.paths[tree.proposed] = None
                 self.paths.update(dict.fromkeys(untracked))

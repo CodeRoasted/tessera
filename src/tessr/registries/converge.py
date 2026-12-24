@@ -13,6 +13,7 @@ from ..config.config import ASK_SECONDS, GLOBAL_KEY, REGISTRIES_FILE, DesiredSta
 from ..config.template import NUMBERED, REFUSED, Outcome
 from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
+from ..foundation import clonefiles
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
 from ..foundation.gitio import Git
 from ..foundation.opened import make_folder
@@ -898,22 +899,23 @@ def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocato
             continue
         with converging(key):
             directory = Path(git.worktree) / registry.path
+            above = [parent for parent in directory.parents if parent.is_relative_to(git.worktree)]
             if registry.is_file:
-                blocker = next((parent for parent in directory.parents
-                                if parent.exists() and not parent.is_dir()), None)
-                if directory.is_dir() or blocker is not None:
+                blocker = next((parent for parent in above
+                                if clonefiles.exists(parent) and not clonefiles.is_folder(parent)), None)
+                if clonefiles.is_folder(directory) or blocker is not None:
                     raise fail("E-CONVERGE-PATH", key, "the file registry's file cannot be created at its storage path",
                                f"a file at {registry.path}, or nothing yet",
                                "a directory" if blocker is None else f"a file at {blocker.relative_to(git.worktree).as_posix()}",
                                "move that path away or change the storage path")
             else:
-                blocker = next((parent for parent in [directory, *directory.parents]
-                                if parent.exists() and not parent.is_dir()), None)
+                blocker = next((parent for parent in [directory, *above]
+                                if clonefiles.exists(parent) and not clonefiles.is_folder(parent)), None)
                 if blocker is not None:
                     raise fail("E-CONVERGE-PATH", key, "the storage path cannot be a directory",
                                f"a directory at {registry.path}", f"a file at {blocker.relative_to(git.worktree).as_posix()}",
                                "move that file away or change the storage path")
-                if not directory.exists():
+                if not clonefiles.exists(directory):
                     actions.append(Action("create-directory", key, {"path": registry.path}))
             def initialised() -> Action:
                 cleared = cleared_counter(git, state, registry.prefix)

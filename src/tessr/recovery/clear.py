@@ -32,7 +32,7 @@ from typing import Any
 
 from ..config.config import (REGISTRIES_FILE, DesiredState, checked_out, cleared_on, format_context, recorded_head,
                              source_ref, state_from, validate_documents, validate_worktree)
-from ..foundation import objectview
+from ..foundation import clonefiles, objectview
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.opened import reach
@@ -206,7 +206,7 @@ class Clear:
             return self.state.project
         path = self.worktree / REGISTRIES_FILE
         try:
-            name = tomllib.loads(path.read_text("utf-8")).get("project", {}).get("name") if path.is_file() else None
+            name = tomllib.loads(clonefiles.text(path)).get("project", {}).get("name") if clonefiles.is_file(path) else None
         except (UnicodeDecodeError, tomllib.TOMLDecodeError):
             name = None
         return name if isinstance(name, str) and name else self.worktree.name
@@ -231,7 +231,7 @@ class Clear:
 
     def _read(self, relative: str) -> str | None:
         path = self.worktree / relative
-        return path.read_text("utf-8") if path.is_file() else None
+        return clonefiles.text(path) if clonefiles.is_file(path) else None
 
     def _tessera_files(self) -> list[str]:
         listed = self.git.check("ls-files", "-z", "--", TESSERA_DIR).stdout
@@ -322,9 +322,9 @@ class Clear:
         removed = []
         for hook in HOOKS:
             path = self._hook_path(hook)
-            if not path.is_file():
+            if not clonefiles.is_file(path):
                 continue
-            text = path.read_bytes().decode("utf-8", "replace")
+            text = clonefiles.content(path).decode("utf-8", "replace")
             if hook_script(hook).fullmatch(text):
                 removed.append(path)
             else:
@@ -333,9 +333,10 @@ class Clear:
 
     def _runtime(self) -> bool:
         """Whether `$GIT_DIR/tessera/` holds state: anything but an engine's own files."""
-        if not self.runtime_dir.is_dir():
+        if not clonefiles.is_folder(self.runtime_dir):
             return False
-        return any(path.is_file() and not self._engine_file(path) for path in self.runtime_dir.rglob("*"))
+        return any(clonefiles.is_file(path) and not self._engine_file(path) 
+                   for below, _, names in clonefiles.walk(self.runtime_dir) for path in map(below.joinpath, names))
 
     def _engine_file(self, path: Path) -> bool:
         parts = path.relative_to(self.runtime_dir).parts
@@ -648,7 +649,7 @@ class Clear:
         for edit in plan.edits:
             path = self.worktree / edit.path
             if edit.after is None:
-                if path.is_file():
+                if clonefiles.is_file(path):
                     remove(path)
                 self._prune(path.parent)
             else:
@@ -656,10 +657,10 @@ class Clear:
                 if edit.tracked:
                     staged.append(edit.path)
         if staged:
-            self.git.check("add", "--", *staged)
+            self.git.stage(staged)
 
     def _prune(self, folder: Path) -> None:
-        while folder != self.worktree and folder.is_relative_to(self.worktree) and folder.is_dir() \
-                and not any(folder.iterdir()):
+        while folder != self.worktree and folder.is_relative_to(self.worktree) and clonefiles.is_folder(folder) \
+                and not clonefiles.names(folder):
             remove_folder(folder)
             folder = folder.parent

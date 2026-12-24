@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
+from . import clonefiles
 from .errors import TesseraError, operand
 from .opened import stream
 from .runtime import read_bytes
@@ -54,7 +55,7 @@ class Places:
         """`commands` as one line, each run once the one before it succeeded; a multi-pack-index is moved first."""
         first = [f"cd {operand(str(self.top))}"] if self.within else []
         moves = [f"mv {self.path(f'objects/pack/{name}')} {self.path(free(self.git_dir, name))}" for name in LISTINGS
-                 if os.path.lexists(self.git_dir / "objects/pack" / name)]
+                 if clonefiles.stands(self.git_dir / "objects/pack" / name)]
         return " && ".join([*first, *moves, *commands])
 
     def folder(self) -> str:
@@ -63,17 +64,17 @@ class Places:
         while True:
             name = "repair" if number == 1 else f"repair-{number}"
             path = self.git_dir / name
-            if not os.path.lexists(path) or path.is_dir() and not any(path.iterdir()):
+            if not clonefiles.stands(path) or clonefiles.is_folder(path) and not clonefiles.names(path):
                 return name
             number += 1
 
     def half_moved(self) -> str | None:
         """The folder of a repair that was stopped between its two moves: the store has no folder `pack`, the old packs
         lie in this one and the new ones still wait there."""
-        if os.path.lexists(self.git_dir / "objects/pack"):
+        if clonefiles.stands(self.git_dir / "objects/pack"):
             return None
-        return next((path.name for path in sorted(self.git_dir.glob("repair*"))
-                     if (path / "pack").is_dir() and (path / "objects/pack").is_dir()), None)
+        return next((path.name for path in (self.git_dir / name for name in sorted(clonefiles.names(self.git_dir)))
+                     if path.name.startswith("repair") and clonefiles.is_folder(path / "pack") and clonefiles.is_folder(path / "objects/pack")), None)
 
 
 def shared_dir(git: Git) -> Path:
@@ -92,7 +93,7 @@ def free(folder: Path, name: str) -> str:
     """`<name>.aside`, with a number after it where that name is taken in `folder`: no move takes the place of a file
     that an earlier one kept, and two names can be written alike."""
     kept, number = f"{name}.aside", 1
-    while os.path.lexists(folder / kept):
+    while clonefiles.stands(folder / kept):
         number += 1
         kept = f"{name}.aside-{number}"
     return kept
@@ -122,8 +123,8 @@ def damaged_packs(git: Git, folder: Path, named: str | None) -> Packs:
     two files is there without the other, or its index ends with a checksum that is not that of its bytes. The index
     alone is damaged where the pack ends with its own checksum."""
     files: dict[str, set[str]] = {}
-    for path in sorted(folder.iterdir()) if folder.is_dir() else ():
-        if (found := PACK_FILE.fullmatch(path.name)) is not None:
+    for listed in sorted(clonefiles.names(folder)):
+        if (found := PACK_FILE.fullmatch(listed)) is not None:
             files.setdefault(found.group(1), set()).add(found.group(2))
     algorithm = git.object_format()
     unindexed, damaged = [], []
@@ -173,7 +174,7 @@ def pack_line(git: Git, places: Places, name: str) -> str:
     name_of_folder = places.folder()
     if promisors(git):
         folder = places.git_dir / "objects/pack"
-        held = {path.suffix: path.name for path in sorted(folder.glob(f"{name}.*"))}
+        held = {Path(listed).suffix: listed for listed in sorted(clonefiles.names(folder)) if listed.startswith(f"{name}.")}
         if ".promisor" not in held:
             return f"follow {guide}"
         files = " ".join(places.path(f"objects/pack/{held[suffix]}")
@@ -205,10 +206,10 @@ def object_line(git: Git, places: Places, lacked: list[str]) -> str:
     """The object in `lacked` fetched, or, where git names none, each that `git fsck` lists; first, what keeps git from
     reading or writing it moved aside."""
     folder = places.git_dir / "objects"
-    moves = [aside(git, folder / "pack" / name, name) for name in LISTINGS if os.path.lexists(folder / "pack" / name)]
+    moves = [aside(git, folder / "pack" / name, name) for name in LISTINGS if clonefiles.stands(folder / "pack" / name)]
     if lacked:
         stands = git.objects_dir() / lacked[0][:2] / lacked[0][2:]
-        if os.path.lexists(stands):
+        if clonefiles.stands(stands):
             moves.append(aside(git, stands, lacked[0]))
     first = "".join(f"{move} && " for move in moves)
     why = "move aside what can keep git from reading its objects, then " if moves else ""
@@ -231,7 +232,9 @@ def refs_lack(git: Git, git_dir: Path) -> bool:
     """Whether a ref, or the detached `HEAD` of a worktree, names an object that the store lacks: a fetch into the clone
     then exits 1, though the object has come."""
     listed = git._run(("for-each-ref", "--format=%(objectname)"), None).text.split()
-    for head in (git_dir / "HEAD", *git_dir.glob("worktrees/*/HEAD")):
+    linked = git_dir / "worktrees"
+    trees = [linked / name for name in clonefiles.names(linked)]
+    for head in (git_dir / "HEAD", *(tree / "HEAD" for tree in trees)):
         try:
             listed.append(read_bytes(head).decode("ascii", "replace").strip())
         except OSError:
