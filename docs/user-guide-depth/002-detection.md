@@ -309,8 +309,8 @@ commit, the line stops before `;`.
 ## 7. The rename lines
 
 After each Registry's coverage, `tessr setup detect` prints one `rename:` line per file that needs one, with or
-without `--plan`. It moves nothing: each line is a command you run from the root of your repository. A second `--plan`
-then lists only the withheld files.
+without `--plan`. It moves nothing: each line is a command for you to run. A second `--plan` then lists only the
+withheld files.
 
 Here are the lines of three registries: `decisions` under the default template `{PREFIX}-{n}.md`, `notes` under
 `{n:04}-{title}.md` and `rfc` under `{PREFIX}-{n}/README.md`.

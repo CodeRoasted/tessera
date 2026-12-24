@@ -33,6 +33,8 @@ tessr: error[<CODE>]: <where>: <what is wrong>; expected <x>, found <y>.
 - `<where>` is a file with its line and column, a key of the configuration, a ref, or an argument.
 - `did you mean:` names near candidates. A suggestion is never the answer: read it before you write it in.
 - `next:` is the action to take first. UG-7 says how to read one.
+- From a subfolder, each command starts with `cd` and the top of your repository, so that it runs where you are. With
+  `--json`, run the commands from the top.
 - A refusal of a history read that finds numbers given to two documents ends with a `history:` line, which names the
   Horizon that would clear them all and what it leaves read.
 
