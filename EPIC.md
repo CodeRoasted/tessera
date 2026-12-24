@@ -19,7 +19,7 @@ Status: running
 
 ### What was proved
 
-Each of the six points was accepted by a judge who wrote none of the work, and each branch's whole suite is green on GitHub. Points 1 to 5 are joined with the pieces of the other epics on `claudia/dev7-train`, whose suite is green too (ecd8f7fe, run 51493939759).
+Each of the six points was accepted by a judge who wrote none of the work, and each branch's whole suite is green on GitHub. Points 1 to 5 are on main since 05:27 UTC, joined with the pieces of the other epics (#408); that join's suite was green too (ecd8f7fe, run 51493939759). Point 6 waits on its own branch.
 
 ### What was not proved
 
@@ -38,13 +38,13 @@ Each of the six points was accepted by a judge who wrote none of the work, and e
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 1. Schema upgrade | **a pull request of the owner's side since 2026-12-24 00:30**; nothing more is pushed on its branch | `epic/check--ready-schema-upgrade` | 7c4bf796 |
-| 2. Renamed files | **a pull request of the owner's side since 2026-12-24 01:30 (its clock)**; nothing more is pushed on its branch. The tests asked for are ready, on `epic/check--ready-renamed-tests` | `epic/check--ready-renamed-files` | 0edddc3f |
-| 3a. A conflict across a fence; git settings that change a verdict (findings 4, 38) | **a pull request of the owner's side since 2026-12-24 02:45 (its clock)**; nothing more is pushed on its branch | `epic/check--ready-conflicts` | 622848c1 |
+| 1. Schema upgrade | **on main** since 2026-12-24 05:27 UTC, by #408 | `epic/check--ready-schema-upgrade` | 7c4bf796 |
+| 2. Renamed files | **on main** since 2026-12-24 05:27 UTC, by #408; its ten added tests too | `epic/check--ready-renamed-files` | 0edddc3f |
+| 3a. A conflict across a fence; git settings that change a verdict (findings 4, 38) | **on main** since 2026-12-24 05:27 UTC, by #408 | `epic/check--ready-conflicts` | 622848c1 |
 | 3. What else falsifies a citation (1, 3, 6, the waiting line, a prefix changed twice) | contract final after two reviews; red tests written; not built: hand-off (`HANDOFF.md`) | `epic/check--falsified` | 062a2115 |
 | 3b. Exchanged names | written upstream; second review at e5998882: 8 of 16 points closed, **four block** (`REVIEW-names-change-hands.md`). For its author; judged apart, after piece 2 | `contract/dated-places-2` | e5998882 |
-| 4. The hook's one verdict | **ready**: accepted, whole suite green (run 51502669423), tried on both joins; not for dev7 | `epic/check--ready-hook` | 1589a227 |
-| 5a. The rest of the audits, nine findings | **a pull request of the owner's side since 2026-12-24 02:15 (its clock)**; nothing more is pushed on its branch. Its flaw on web addresses is in `HANDOFF.md`; its red test is on `epic/check--url-own-scope-test` 72f46f5b | `epic/check--ready-audits` | 849941db |
+| 4. The hook's one verdict | **ready**: accepted at 1589a227; brought up to main 14b9ff5f, last whole suite running (51519679010); not for dev7 | `epic/check--ready-hook` | 7364f953 |
+| 5a. The rest of the audits, nine findings | **on main** since 2026-12-24 05:27 UTC, by #408; its flaw on web addresses: `HANDOFF.md`, red test on `epic/check--url-own-scope-test` 72f46f5b | `epic/check--ready-audits` | 849941db |
 | 5c. The class of each configuration key, in a repair and a bump (r2675g 14, 15) | contract and red tests written, no build: hand-off (`HANDOFF.md`) | `epic/check--audits`, `epic/check--keys-tests` | 5076b707, 9f40ead7 |
 | 5b. The line of `setup declare` | contract written, not reviewed; not for dev7: hand-off | `epic/check--declaration` | 8ffb30a7 |
 | 6. Many registries | red tests written: 28 of 44 fail today, all 44 pass with the older patch d and the shallow boundary in its key; not built: hand-off | `epic/check--many-tests` | 7cdf61c4 |
@@ -178,15 +178,15 @@ The join's one red test at 21c3b1cb (a page of #405's test that #401 rightly spa
 
 ### 6. The commit hook and the full check give one verdict
 
-- **Branch and commit:** `epic/check--ready-hook` 1589a227, which holds main be154a71. **Before it:** the upgrade (#398), on which it is built. **Not for dev7 nor its two groups.**
-- **On the joins:** `epic/check--hook-on-train` 4181341a on `claudia/dev7-train` ecd8f7fe: no conflict, whole suite green (run 51503180749: 10925 and 24). `epic/check--hook-on-group2` 3c5bc1b7 on `claudia/dev7-group2` 7cbc4866: four mechanical conflicts in `citations/check.py` (the signature and docstring of `run`) and `engine/service.py` (its two calls), solved by the lead, whole suite: running (51514346915). No judge read that merge. One thing to settle in it: under `--changed --fetched` over a missing Ledger the base counts as one that no check can judge, so nothing is left out; `base_reach` takes `refreshed` where the tree takes `fetched and looked`. The hook never passes `--fetched`.
-- **Verdict:** accepted by a third judge, who wrote none of it and wrote their own oracle from the contract (`epic/check--judges`, `judges/hook/second/REPORT.md`). An earlier build had been refused with nine cases. 1,510 generated commits, 822 from a green `HEAD`: no new finding passed and no innocent commit was refused; main's hook missed a finding in 32 of the 507 that were compared. 308 more commits on the first join: no difference.
-- **Tests:** the whole suite on GitHub, run 51502669423: 10271 passed in the six parallel parts, 24 in the slow part, 26 skipped, 2 expected failures, none failed.
+- **Branch and commit:** `epic/check--ready-hook` 7364f953, which holds main 14b9ff5f, with the first group landed and validated. **Before it:** nothing more. **Not for dev7 nor its second group.** The judge read 1589a227; since then one merge of main, whose one conflict was a sentence of ADR-8.2 (the criterion's final number). On 7364f953: `tessr check` in a full clone, 0 findings; the 161 hook tests pass; whole suite: running (51519679010).
+- **With the second group,** `claudia/dev7-group2`: conflicts in `citations/check.py` (signature and docstring of `run`), `engine/service.py` (its two calls) and that sentence of ADR-8.2. `epic/check--hook-on-group2` 3c5bc1b7 shows how the code's four hunks are solved, on the group's older tip 7cbc4866; no judge read it. Its whole suite (run 51514346915): 11713 passed and 24 slow, 2 failed, neither by the hook: `test_ac17_dogfooding`, since #408 landed during the run and gave final numbers to drafts of that branch; and `test_ac238_a_peer_that_reads_no_answer…`, a 15 s wait on a slow runner, which passes twice here, with the hook and without. One thing to settle there: under `--changed --fetched` over a missing Ledger the base counts as one that no check can judge, so nothing is left out; `base_reach` takes `refreshed` where the tree takes `fetched and looked`. The hook never passes `--fetched`.
+- **Verdict:** accepted by a third judge, who wrote none of it and wrote their own oracle from the contract (`epic/check--judges`, `judges/hook/second/REPORT.md`). An earlier build had been refused with nine cases. 1,510 generated commits, 822 from a green `HEAD`: no new finding passed and no innocent commit was refused; main's hook missed a finding in 32 of the 507 that were compared. 308 more commits on the first join (`epic/check--hook-on-train` 4181341a, whole suite green, run 51503180749): no difference.
+- **Tests:** the whole suite on GitHub, run 51502669423 on 1589a227: 10271 passed in the six parallel parts, 24 in the slow part, 26 skipped, 2 expected failures, none failed.
 - **What it costs:** an ordinary commit costs what it did. **A commit that touches a file under `.tessera/` takes the time of a full check: in this repository 5.3 s, against 0.7 s.** With 500 files listed as debt, 0.47 s against 0.26 s; over an old unbound entry in this repository, 1.1 s against 0.7 s.
 - **Not proved:** the generated search ran `check --changed`, not the hook itself, which ran in the hand cases; `status` and `tessr fix` were not compared with main; accepted findings on a branch were covered by hand only; shallow clones; the 800-entry cost by the judge. Of 39 planted faults, 31 ran and 21 were caught; the ten others were tried on a few files only (`HANDOFF.md`).
 - **Small deviations, none blocks:** `HANDOFF.md`, "Left by the hook".
 - **Two of its merges,** 2fff7edc and 196259af, lack the attribution lines; left, since history is not rewritten.
-- **It holds no drafted criterion of its own** and no ruling. It amends ADR-8.2, ADR-11, AC-74, AC-122, AC-294, AC-345, AC-390, AC-392 and AC-393.
+- **It holds no drafted criterion of its own** and no ruling. It amends ADR-8.2, ADR-11, ADR-23, ADR-26.2.25.5, AC-74, AC-122, AC-294, AC-345, AC-392 and AC-393.
 
 For the pull request:
 
@@ -200,7 +200,7 @@ For the pull request:
 > 7. `check --changed --debt` lists the debt of the changed files alone.
 > 8. Judged on 1,510 generated commits against an independent oracle: no difference that lets something pass or refuses an innocent commit.
 > 9. An ordinary commit costs the same; one that changes `.tessera/` costs a full check.
-> 10. It lands after the upgrade.
+> 10. `citations/check.py` changes most; its judgement of what is old is one function, `caused`.
 
 ## For `epic/numbers`
 
@@ -224,6 +224,4 @@ Taken from `epic/numbers`, not begun and handed off (`HANDOFF.md`): finding 27 (
 
 ## Next step
 
-1. The whole suite of the hook on the second join ends: run 51514346915. Then `Status: done`.
-
-Nothing new is started: the Founder's order of 2026-12-23, night.
+The last whole suite of the hook ends: run 51519679010. Then `Status: done`.
