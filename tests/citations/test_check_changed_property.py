@@ -317,7 +317,7 @@ def merging(world: World, seed: int, commits: int) -> Counter[str]:
     pytest.param(lambda world, seed: generated(world, seed, True, 7), (214, 310), {"from red", "in other words"},
                  id="a-red-base"),
     pytest.param(lambda world, seed: generated(world, seed, False, 7), (300, 423), {"from green"}, id="a-green-base"),
-    pytest.param(lambda world, seed: merging(world, seed, 7), (515, 645), {"merges", "in other words"},
+    pytest.param(lambda world, seed: merging(world, seed, 7), (305, 528), {"merges", "in other words"},
                  id="a-drafting-branch")])
 def test_ac74_the_hook_refuses_what_the_full_check_gives_less_what_the_base_gives(world, commits, seeds, must):
     """The seeds are those of a search whose commits decide the most; `must` keeps them so."""
