@@ -1024,7 +1024,7 @@ def _parser() -> _Parser:
     commands["system post-rewrite"].add_argument("word", metavar="<word>", choices=("rebase", "amend"), kind=CHOICE,
                                                  help="what git made, as it tells the hook: rebase or amend")
     for told in ("check", "fix", "fix renumber"):
-        commands[told].add_argument("--was", metavar="commit", default=None, action=_Once, kind=TREE,
+        commands[told].add_argument("--was", metavar="commit", default=None, action=_Once, kind=REVISION,
                                     help="the commit your work was at before a rebase, an amend or a squash rewrote it: "
                                          "judge its lines as the merge of the two would")
     check.add_argument("--changed", action="store_true", help="judge only what a change relative to HEAD can affect")
