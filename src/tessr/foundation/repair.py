@@ -26,6 +26,9 @@ PACK_FILE = re.compile(r"(pack-(?:[0-9a-f]{64}|[0-9a-f]{40}))\.(pack|idx)")
 ID = re.compile(r"[0-9a-f]{64}|[0-9a-f]{40}")
 LISTINGS = ("multi-pack-index", "multi-pack-index.d")
 """The multi-pack-index and the folder of a chain of them, which git can write again."""
+UNMAINTAINED = "--no-auto-maintenance"
+"""On every fetch that a line prints (ADR-29.2.5): the `git gc --auto` that a fetch can start deletes the packs of a store
+that it reads from a repository with no ref to them."""
 FIRST = (".pack", ".idx", ".promisor")
 """The files of a pack, in the order that a line names them; any other follows."""
 
@@ -187,7 +190,7 @@ def pack_line(git: Git, places: Places, name: str) -> str:
     configuration = operand(str(places.git_dir / "config"))
     line = places.line(
         f"git init -q --bare {form}{folder}",
-        f"git --git-dir={folder} -c include.path={configuration} fetch -q {source} '+refs/*:refs/all/*'",
+        f"git --git-dir={folder} -c include.path={configuration} fetch -q {UNMAINTAINED} {source} '+refs/*:refs/all/*'",
         f"GIT_OBJECT_DIRECTORY={places.path(f'{name_of_folder}/objects')} "
         f"GIT_ALTERNATE_OBJECT_DIRECTORIES={places.path('objects')} git repack -a",
         f"mv {places.path('objects/pack')} {folder}/",
@@ -213,12 +216,12 @@ def object_line(git: Git, places: Places, lacked: list[str]) -> str:
     why = "move aside what can keep git from reading its objects, then " if moves else ""
     remote = bringing(git)
     source = "<repository>" if remote is None else operand(remote)
-    fetch = f"git -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head {source}"
+    fetch = f"git -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head {UNMAINTAINED} {source}"
     if refs_lack(git, places.git_dir):
         apart = operand(str(places.git_dir / "no-refs"))
         form = "" if git.object_format() == "sha1" else f"--object-format={git.object_format()} "
         fetch = (f"git init -q --bare {form}{apart} && GIT_OBJECT_DIRECTORY={operand(str(folder))} git --git-dir={apart} "
-                 f"-c include.path={operand(str(places.git_dir / 'config'))} fetch -q --no-tags {source}")
+                 f"-c include.path={operand(str(places.git_dir / 'config'))} fetch -q --no-tags {UNMAINTAINED} {source}")
     other = ("<repository> the path or URL of a repository that holds the object" if remote is None else
              f"where {remote} does not hold the object, put in its place the path or URL of a repository that does")
     if lacked:
