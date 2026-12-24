@@ -1036,16 +1036,23 @@ discover it at merge.
       and a forced push leaves nothing that tells which. With the head's numbers alone passed over, both cost what
       they must: `DEC-4`, lost, is not given twice, and `DEC-9000`, adopted by mistake and taken back, takes one
       number, when the Ledger reaches it. After it, the next number is still `DEC-4`.
-    - **Passed over, never refused.** A colleague whose git fetched a wrong head goes on, and needs no repair and no
-      right to push. A clone whose command read the head has it as its mark, and is refused as before. The run that
-      steps over a number says so once, on the error stream: `notice[ledger]: adr: DEC-4 is passed over: <12 hex>, a
-      ledger head this clone holds, records it, and origin's ledger does not`. It names each run of numbers that it
-      steps over, `DEC-4 to DEC-6 are passed over: <12 hex>, a ledger head this clone holds, records them, and origin's
-      ledger does not`, and none that it does not reach. Its `next:` is `if the ledger lost it, its owner joins it:
-      tessr ledger reset adr --include <sha> --plan; if it was taken back on purpose, nothing is left to do`, and for a
-      run of numbers `lost them`, `joins them` and `if they were`. `--json` holds `"passed_over"`, one `{"registry",
-      "remote", "first", "last", "head"}` for each notice: `first` and `last` are ids, and `head` is the whole commit
-      id. The command line writes the notice from it.
+    - **Passed over, never refused.** A colleague whose git fetched a wrong head, and fetched again once its owner had
+      taken it back, goes on, and needs no repair and no right to push. A clone whose command read the head has it as
+      its mark, and is refused as before. So is one whose git has not fetched since: its next command moves the mark to
+      the view before it fetches (rule 2). The run that steps over a number says so once, on the error stream:
+      `notice[ledger]: adr: DEC-4 is passed over: <12 hex>, a ledger head this clone holds, records it, and origin's
+      ledger does not`. It names each run of numbers that it steps over, `DEC-4 to DEC-6 are passed over: <12 hex>, a
+      ledger head this clone holds, records them, and origin's ledger does not`, and none that it does not reach. Its
+      `next:` is `if the ledger lost it, its owner joins it: tessr ledger reset adr --include <sha> --plan; if it was
+      taken back on purpose, nothing is left to do`, and for a run of numbers `lost them`, `joins them` and `if they
+      were`. **It names the greater numbers that the head records too**, since `--include` joins them all: `records it
+      and DEC-9000, and origin's ledger does not`. Its `next:` is then `if the ledger lost them all, its owner joins
+      them: tessr ledger reset adr --include <sha> --plan; if some were taken back on purpose, its owner joins the last
+      commit before those, which this lists: git log --oneline <sha>; if all were, nothing is left to do`. The subject
+      of a Ledger's commit tells a mint by its number, and an adoption by its count of files. `--json` holds
+      `"passed_over"`, one `{"registry", "remote", "first", "last", "head"}` for each notice: `first` and `last` are
+      ids, and `head` is the whole commit id. Where the head records greater numbers, `"beyond"` lists their runs, each
+      `{"first", "last"}`. The command line writes the notice from it.
     - **A draft that such a head granted keeps its number** (AC-625): its line in that head's `map` is obeyed, below the
       Ledger's counter too. Where the Ledger gave that number to another document since, or a floor covers it, the draft
       takes a new one.
@@ -1066,34 +1073,49 @@ discover it at merge.
       lost and others taken back, type --include for each lost one, and --unknown released`: a question about one head
       alone would leave the others out in silence. Joined unasked, a head taken back would set the floor above
       `DEC-9000` for good. Left out unasked, a lost number would be free again.
-    - **Where the heads are read.** In git's log of the view, `git log -g refs/tessera/fetched/<remote>/<key>`, and else
-      among the clone's objects, reachable or not. From the objects, only what another clone wrote is taken: a commit
-      of this one may have lost its push. From both, a head counts that descends from the view's head or from the mark,
-      or shares a grant with one of them. The commit that starts a Ledger is no grant: two Ledgers that number apart, as
-      a fork's and its upstream's, can start with the same one. A head whose end a purge or a clear recorded does not
-      count: it is judged by its counter, as a stale mark is (ADR-13.2).
+    - **Where the heads are read.** In git's log of the view, `git log -g refs/tessera/fetched/<remote>/<key>`, and
+      else among the clone's objects, reachable or not. From the objects, only what another clone wrote is taken: a
+      commit of this one may have lost its push. From both, a head counts that descends from the view's head or from
+      the mark, or shares a grant with one of them. Where a shallow fetch cut the history between the two, a row of the
+      same number, place and file in both is a shared grant. The commit that starts a Ledger is no grant: two Ledgers
+      that number apart, as a fork's and its upstream's, can start with the same one. A head whose end a purge or a
+      clear recorded does not count: it is judged by its counter, as a stale mark is (ADR-13.2).
+    - **In a partial clone, a head that cannot be read counts for nothing**, and nobody is refused: this is a safety,
+      never a lock. The clone holds every commit but not every file, and the remote may no longer give a file of a head
+      that it lost. Which heads descend from the view or the mark is therefore judged on commits alone, before any file
+      is read. The files of a head that git's log names are asked of the remote once: in one fetch for all, and, where
+      the remote refuses it, in one for each head, since one lost file fails the whole fetch. The search of the objects
+      fetches nothing, and takes the heads whose files the clone holds. A head that could not be read is saved as such,
+      and not asked for again. No notice says so: after a purge it would be a false alarm, and the clone cannot name
+      the numbers.
     - **None counts while a line of Tessera's stands under another remote**, or names another remote's view, as in rule
       2: the view may then hold what that remote served. In Local mode, git's own fetch writes no Ledger, and nothing is
       looked for.
     - **A log that exists proves nothing about what came before it.** git deletes it with a ref it prunes, and starts
-      it when it is asked, or by a setting of the user's. So the log is read alone only where it holds the entry that
-      Tessera wrote in it before its last search of the objects. The run that searches writes that entry first: it
-      moves the view to its head's parent and back, by two compare-and-swap updates with `--create-reflog`, and a read
-      between them answers from the mark (rule 1). It then searches, and saves in `$GIT_DIR/tessera/held.json` that
-      entry's name, and each head found with the numbers that the Ledger does not record. From then on git adds to the
-      log at every update, the user's own fetches included, and no setting changes. Where the entry, the log or the file
-      is gone, the next run searches again, and what the file says still counts.
+      it when it is asked, or by a setting of the user's. It also drops an entry that nothing leads to after 30 days,
+      and keeps the others 90. So the log is read alone only where it holds the entry that Tessera wrote in it before
+      its last search of the objects, and for 30 days after that search: until then, git has dropped no head that came
+      later. The run that searches writes that entry first: it moves the view to its head's parent and back, by two
+      compare-and-swap updates with `--create-reflog`, and a read between them answers from the mark (rule 1). It then
+      searches, and saves in `$GIT_DIR/tessera/held.json` that entry's name, the date, and each head found with the
+      numbers that the Ledger does not record. From then on git adds to the log at every update, the user's own fetches
+      included, and no setting changes. Where the entry, the log or the file is gone, the next run searches again, and
+      what the file says still counts.
     - **Which runs look.** One that gives a number, in the Ledger it gives it in, as it counts: `tessr mint`, `tessr
       adopt`, and `tessr sync` or `tessr draft stop` that grants a draft. One that asks whether to put a Ledger back.
-      And a reset. A plan of theirs looks, and writes no entry and no file, so it searches each time until its command
-      has run. No other command does: `check`, `status`, `system fetch`, a `sync` that grants nothing, `retire --now`
-      and `restore --now` cost what they cost.
-    - **What it costs.** For each Ledger granted in, one git process that reads the log, and for a validation one more,
-      which finds the heads that the Ledger does not descend from. What a commit says never changes, so an engine reads
-      each commit that the log names once in its life, and a long log slows no series of grants. The search lists every
-      object of the clone, so it grows with the repository. It is made at the first grant in a Ledger after an upgrade,
-      after a prune of its view, and once its entry has left the log, 90 days by default. A Ledger with no grant yet has
-      a head with no parent, so no entry is written there, and its second grant searches again.
+      And a reset. A plan of theirs looks, and writes no entry and no file. The engine keeps what its search found for
+      the commands that follow, as long as the clone gains no object. No other command does: `check`, `status`, `system
+      fetch`, a `sync` that grants nothing, `retire --now` and `restore --now` cost what they cost.
+    - **What it costs.** One search at most for a command, whatever the number of its Ledgers. It writes the entry
+      of every Ledger of the remote that the clone holds, searches once, and saves what it found for each. Without a
+      search, one git process for each Ledger granted in, which reads the log, and for a validation one more, which
+      finds the heads that the Ledger does not descend from. What a commit says never changes, so an engine reads each
+      commit that the log names once in its life, and a long log slows no series of grants. The search lists every
+      object of the clone, so it grows with the repository: 12 s for 1.2 million objects. Nothing is printed meanwhile,
+      and no interim answer is sent (UGD-21.4.1). A search longer than the client's bound, 90 s, ends `E-ENGINE-LOST`
+      though the number is given, and its `next:` reads what was given. It is made at the first grant after an upgrade,
+      after a prune of the view of the Ledger granted in, and 30 days after the last one. A Ledger with no grant yet
+      has a head with no parent, so no entry is written there, and its second grant searches again.
     - **A number that landed above the Ledger's own counter is refused as below** (`E-ALLOC-LANDED`), and never passed
       over in silence: an act that steps over a number is judged by the one it would have had without it.
     - **A gap for nothing.** A clone that lost its clone id, as `tessr setup clear` removes it, takes its own refused
@@ -1271,13 +1293,21 @@ discover it at merge.
   - **A rewound Ledger put back by the printed push, from a clone that was behind.** The push puts back the newest head
     that clone saw, and asks nothing: a fresh clone already grants on the rewound Ledger. What a third clone saw above
     that head is given again, unless it landed.
-  - **A clone whose command read a head that the owner took back.** It is refused, as one that saw a lost head is, until
-    a person takes a fresh clone: the owner's own clone too. Any command that reads the view is enough, `tessr status`
-    for one. What only git fetched stops nobody (section 2, *A Ledger head that git holds is on record too*).
+  - **A clone whose command read a head that the owner took back.** It is refused, as one that saw a lost head is,
+    until a person takes a fresh clone: the owner's own clone too. Any command that reads the view is enough, `tessr
+    status` for one. So does a command run after git fetched that head and before it fetched again. What git brought
+    and then replaced, with no command between, stops nobody (section 2, *A Ledger head that git holds is on record
+    too*).
   - **A Ledger head that git alone fetched, and has since thrown away** (section 2, *A Ledger head that git holds is on
     record too*). Nothing in the clone shows it, so what it gave is given again, unless it landed. git expires the
     entries of a log that lead nowhere after 30 days, and prunes an unreachable object after two weeks, or at once when
-    a person asks for it. A number that a run has already found stays on record.
+    a person asks for it. A shorter `gc.reflogExpireUnreachable`, set by the user, hides a head sooner. A number that a
+    run has already found stays on record in that clone alone: a lost Ledger is then put back without it, and another
+    clone gives it again.
+  - **A Ledger head whose files a partial clone lacks**, and that the remote no longer gives, or that no log names.
+    What it gave is given again, unless it landed.
+  - **A clone's own grant that the Ledger lost**, once that clone has lost both its file of marks and git's log of the
+    view. Among the objects its own commits do not count, since one of them may never have been pushed.
   - **A Ledger started again beside a lost one that no log names.** A head found among the objects does not count where
     it neither descends from the view or the mark nor shares a grant with them: a fork's upstream, or a Ledger set back
     to its first commit and granted on again before this clone read it.
