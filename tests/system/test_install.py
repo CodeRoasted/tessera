@@ -1112,6 +1112,9 @@ CONSTRUCTS = {
     "breaks": "A line, DOC-1  \nbroken by spaces\\\nand by a backslash, DOC-1\nand a soft one.\n\n***\n\n---\n\nAfter DOC-1.\n",
     "entities": "&copy; &amp; &#35; &quot;DOC-1&quot; \\*not emphasis\\* < DOC-1 > &nosuch;\n",
     "crlf": "# On DOC-1\r\n\r\nSee DOC-1  \r\nand *DOC-1*.\r\n\r\n- DOC-1\r\n\r\n| A | B |\r\n|---|---|\r\n| DOC-1 | b |\r\n",
+    "nested": "- a list, DOC-1\n\n  | A | B |\n  |---|---|\n  | DOC-1 | `b` |\n\n  ```text\n  DOC-1\n  ```\n\n  <div>DOC-1</div>\n\n"
+              "  - deeper\n    - and deeper, DOC-1\n\n      | A |\n      |---|\n      | DOC-1 |\n\n> ## Quoted, DOC-1\n>\n"
+              "> > - DOC-1\n>\n> 1. one\n>    2. two, DOC-1\n\n**A `code` in it, [`code`](a.md)\nand DOC-1**.\n",
     "names": "Text of the Gate, and of a *Gate*.\n",
 }
 """A file for each construct, holding a citation in each part of it whose text takes one. A paragraph that cites where
