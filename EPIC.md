@@ -1,4 +1,4 @@
-Status: running
+Status: done
 
 # For the owner: one page
 
@@ -292,7 +292,7 @@ Each is a strict expected failure: the suite turns red as soon as the repair is 
 
 **`epic/proof--ready`, `76ef374e`, on `main` `be154a71`.** It holds all that is judged: the maps, the red tests and the tests of the holes, three models, the generated search, the mutation tools with their last results, the tests of 105 holes that the campaign found, the audit of the suite. No product code; of the documents, AC-450's clause on a clear alone. **It lands after the two groups**; the section "Marks to remove" says which marks each group turns, and which two files meet.
 - The verdicts: the table "Pieces", each piece closed by a judge who had not written it.
-- The run: https://github.com/CodeRoasted/tessera/actions/runs/51518137386, all marks, Python 3.12, running at the time of writing. The run before it, on the same tests, failed for two causes of our own, repaired and seen green here, and for AC-244 (question 8), which can come again.
+- The run: https://github.com/CodeRoasted/tessera/actions/runs/51518137386, every mark, Python 3.12, ended 05:51 UTC: **green**, 9,949 passed, 50 strict expected failures, none failed. The two runs before it failed for causes of our own, repaired, and once for AC-244 (question 8), which can come again on any branch.
 - What is not proved: the page for the owner, and "Hand-offs".
 - **Never merge `epic/proof` itself:** its history holds `owner/answers`.
 
