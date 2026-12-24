@@ -416,6 +416,9 @@ plain text.
   session with `claude --plugin-dir <source clone>/editors/claude-code`.
 - `--plugin-dir` can be repeated, so one session loads the plugin and the mod:
   `claude --plugin-dir .claude/plugins/tessera --plugin-dir <source clone>/editors/claude-code`.
+- After an upgrade of `tessr`, run `git pull` in the source clone, then start the session again. The engine refuses a
+  mod that does not send its environment (UGD-21.4.3). The mod shows no refusal: each Address in a reply is then plain
+  text.
 
 In a VS Code terminal, the mod works beside the extension's terminal links:
 

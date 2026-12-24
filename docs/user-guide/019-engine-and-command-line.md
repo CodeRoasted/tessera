@@ -49,11 +49,21 @@ clone, the answer of the first can serve both.
 Run `tessr` as the account that owns the clone. `sudo tessr` is refused `E-ENGINE-UNREACHABLE` in every clone and
 knowledge folder, and so is `sudo git commit` by the commit hook: run the command without `sudo`.
 
-A container, a CI job or a cron job can run as root on a checkout of yours. `tessr` serves it there once root's git
-configuration names the checkout in `safe.directory`, and with it each folder of `.git/tessera/scopes/` that is yours.
-Until then it is refused `E-ENGINE-UNREACHABLE`, and the `next:` line gives the command. From then on, git and `tessr`
-run with root's rights any program that the checkout's git configuration names. So name a checkout there only where
-everyone who can write it may have those rights. Otherwise, run `tessr` there as the account that owns the checkout.
+A container, a CI job or a cron job can run as root on a checkout of yours. `tessr` refuses it `E-ENGINE-UNREACHABLE`,
+and says to run it as the account that owns the checkout. That is the safe way. To have root served there instead,
+root's git configuration must name the checkout. `tessr` never prints the command for it, since somebody can have put a
+checkout of their own at that path:
+
+1. Know what it grants. From then on, git and `tessr` run with root's rights any program that the checkout's git
+   configuration names. So everyone who can write in the checkout, or put another in its place, gets those rights.
+2. See whose it is: `ls -ld <path> <path>/.git`. If the owner is not the one that you expect, stop there.
+3. As root, run `git config --global --add safe.directory <path>`. `<path>` is the full path, in quotes where it holds a
+   space. Do not use a value that ends in `/*`: it names every folder below, and an older git does not read it.
+4. Do the same for each folder of `.git/tessera/scopes/` that another account owns.
+
+As root, `tessr` follows no link in a checkout, and in yours it reads no file that you could not read yourself. It
+refuses a checkout whose path holds a `:`. It leaves alone the hooks of a `core.hooksPath` that lies outside the
+checkout, and prints the line to add there.
 
 The entries that root's `tessr` writes in your checkout are yours. What it leaves in `.git/` is root's, and can stop
 your own commands. Each way out below needs none of root's rights, and none deletes your work.
