@@ -422,11 +422,11 @@ def unrestored_entry(judgement: NamesJudgement, bindings: dict[str, NameBinding]
 def changed_entries(judged: NamesJudgement, base: NamesJudgement) -> set[int]:
     """The global entries whose node a change from the tree `base` judged to the tree `judged` judged changes
     (ADR-23.2.8): each entry a row declares in one tree and none in the other, or whose rows' files or texts differ
-    between them; an entry's rows are those holding a name the ledger binds to it, read with `judged`'s ledger head in
-    both trees, so a ledger act changes no node."""
-    bindings = judged.bindings()
-
+    between them; an entry's rows are those holding a name the ledger binds to it, each tree read with the head it is
+    judged against: the one recorded head in both, so a ledger act changes no node, and where the Ledger is absent each
+    tree's own projection, which may give a name another number."""
     def nodes(judgement: NamesJudgement) -> dict[int, list[tuple[str, str]]]:
+        bindings = judgement.bindings()
         out: dict[int, list[tuple[str, str]]] = {}
         for row in judgement.rows:
             for number in sorted({bindings[declared.name].number for declared in row.names
@@ -555,7 +555,8 @@ def entry_unbound(judgement: NamesJudgement, number: int, remedy: str | None = N
     found = ", ".join(f'"{name}"' for name in names) + " declared nowhere" if names else "no name bound to it"
     return Diagnostic("E-ENTRY-UNBOUND", where, f"{entry} is unbound in the {judgement.label} tree: "
                       f"no {declarer} declares any of its names",
-                      f"a {holder} declaring one of its names", found, remedy, path=where)
+                      f"a {holder} declaring one of its names", found, remedy, path=where,
+                      about=("E-ENTRY-UNBOUND", registry.key, number))
 
 
 def _unbound_remedy(judgement: NamesJudgement, number: int, where: str) -> str:
@@ -653,7 +654,7 @@ def row_findings(state: DesiredState, judgement: NamesJudgement) -> tuple[list[D
                 out.append(Diagnostic("E-NAME-DUPLICATE", declared.location,
                                       f'the name "{declared.name}" collides with {duplicate[0]}', duplicate[1],
                                       f'"{declared.name}"', "remove this declaration, or declare another name",
-                                      path=declared.path))
+                                      path=declared.path, hides="E-NAME-UNREGISTERED"))
                 continue
             own.setdefault(key, declared)
             if bound is not None:
