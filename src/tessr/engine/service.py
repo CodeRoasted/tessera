@@ -2171,7 +2171,8 @@ class Service:
             stores = []
         for path in (git_dir, *stores):
             try:
-                cloneowner.store(path)
+                if path != git_dir:  # the clone's own was judged as this process opened it (`cloneowner.enter`)
+                    cloneowner.store(path)
                 objectview.clear(path)
             except TesseraError as refusal:  # root's: the command that needs the store is refused, and says it
                 print(f"tessr engine {os.getpid()}: views not deleted: {refusal.diagnostics[0].found}", file=sys.stderr,
