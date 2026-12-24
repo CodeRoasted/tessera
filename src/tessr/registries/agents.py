@@ -462,9 +462,11 @@ def imports_agents(text: str) -> bool:
 
 def linked(worktree: Path) -> frozenset[str]:
     """The one of `AGENTS.md` and `CLAUDE.md` that is a link to the other, directly (ADR-draft-32c1f8-1.2.2): one text under
-    two names, left alone always. None where the other is refused, as a link itself."""
-    return frozenset(path for path, other in (INSTRUCTION_FILES, INSTRUCTION_FILES[::-1])
-                     if ownfiles.through(worktree, path) == [path, other] and not ownfiles.leads_out(worktree, other))
+    two names, left alone always. None where each links to the other, so that both are refused;
+    where the other is a link to a third file, that other one is refused, whose link is at fault."""
+    found = [path for path, other in (INSTRUCTION_FILES, INSTRUCTION_FILES[::-1])
+             if ownfiles.through(worktree, path) == [path, other]]
+    return frozenset(found if len(found) == 1 else [])
 
 
 def _planned(worktree: Path, state: DesiredState, without: frozenset[str] = frozenset()) -> list[_Planned]:
