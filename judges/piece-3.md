@@ -184,3 +184,17 @@ Smallest change: where `_unsettled` holds a commit, name its numbers in that ref
 none of the three is given again, a DOC-7 written by hand is bound, the validation in the same case goes on under
 DOC-4. Exit 1 is E-ALLOC-MARK's own. Low: it names neither DOC-7's title nor its path, and `status` lists DOC-5 and
 DOC-6 as pending. No test held it: added, on epic/numbers--full-disk-judge.
+
+# Fifth part: e27cb4a8 (epic/numbers--train-disk): ACCEPTED
+- Read: the one code conflict (service.py) leaves no trace of the batch's helper; ruff passes. The refusal says E-MINT-WRITE.
+- Real tessr, `scope = "acme"`, `api` stored inside `adr`'s folder (`candidates = "named"`), ids cited bare, as `acme::<id>`,
+  in a link's text and in code: `draft stop` 13 of 63 steps and `sync` 7 of 62, killed and ENOSPC in turn, `tessr fix`
+  before every third: no prose lost, same tree, the scope kept.
+- Entry unwritable, with `--also`: Directory, nested Directory, heading rows: each number told, E-MINT-WRITE, exit 2; the
+  same for one table row; with the mark too, both refusals. A first line written by hand is bound in `adr` and in `api`.
+- Clear's way back: test_purge_undo, test_reset_way_back and _digest, 32 pass; no trial of my own.
+  The four files of unwritten mints and marks and of a stop's edges: 37 pass.
+- Low, comes from piece 3, not from this merge: a file that writes another scope before this clone's own Provisional id
+  (`other::DEC-draft-<this clone>-1`) stops a stopped validation from finishing: `drafts.settled` rewrites it in the copy
+  that is judged, which gives a false E-CITE-SCOPE, so E-DRAFT-FINDINGS until that text goes. Nobody has a reason to write
+  it; my trial did. Change: rewrite no id after `::` but the repository's own scope's, in `settled`.

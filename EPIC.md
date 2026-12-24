@@ -238,7 +238,7 @@ With the check epic's pull request `epic/check--ready-audits` (`849941db`), trie
 
 That join is now at `79fdeb7e`: four test files more than the suite's commit, the test of question 0b changed as the owner's side decided.
 
-**`epic/numbers--train-disk`, `e27cb4a8`: everything of this epic on the first batch, full disk included.** Whole suite: run 51497547852, since 03:07 UTC. One conflict, settled: where an Entry cannot be written after its grant, full disk's `E-MINT-WRITE` stays, in place of the batch's `E-ENGINE-EXHAUSTED`. No break found that git does not show.
+**`epic/numbers--train-disk`, `e27cb4a8`: everything of this epic on the first batch, full disk included.** Whole suite: run 51497547852, since 03:07 UTC. One conflict, settled: where an Entry cannot be written after its grant, full disk's `E-MINT-WRITE` stays, in place of the batch's `E-ENGINE-EXHAUSTED`. No break found that git does not show. **Its judge accepted `e27cb4a8`** (`judges/piece-3.md`, fifth part).
 
 **What is left of the full join (piece 3):** both repairs that its judge asked for are in `epic/numbers--join-disk` `c2657cba` with everything else of the epic (a retitled draft that no commit holds, beside its final file, is refused `E-SYNC-CONFLICT`, since nothing on disk tells it from a second document). Whole suite (run 51490436773): **10781 passed, 1 failed, `AGENTS.md`**; since then one test file, by the judge; its judge has accepted them and closed his verdict; tests of four small rules are being written (`--join-tests-3`). Then the join with `epic/numbers--train`: one conflict, in `service.py`.
 
@@ -260,6 +260,7 @@ Trial merge at `6af0e69e` with `44e941ef`; seven files conflict. In `recovery/re
 
 ## Follow-ups
 
+- Full disk, low (its judge's trial alone): a file that writes another scope before this clone's own Provisional id (`other::DEC-draft-<this clone>-1`) keeps a stopped validation refused `E-DRAFT-FINDINGS` until the text is removed. In `drafts.settled`: rewrite no id after `::` but after the repository's own scope.
 - **The way out of `E-ALLOC-LANDED` goes round in a circle on a drafting branch** (run through the CLI on `ebd0d9ab`, 03:02 UTC; asked by the owner's side). The case: `NOTE-5-x.md` landed on main by hand, renamed `NOTE-5-y.md` on a branch that drafts, edited, its adoption drafted.
   - Printed: `if it is a record written by hand, claim it: tessr adopt docs/notes --plan`. Followed: the adoption is only drafted, and was already; `tessr draft stop` prints the same refusal again.
   - Adopting on main and coming back is not enough: the validation is then refused `E-DRAFT-FINDINGS`, the file having been moved and edited.
