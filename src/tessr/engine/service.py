@@ -1362,6 +1362,16 @@ def _day_edits(registry: Registry, draft: drafts.Draft, piece: bytes, day: str
     return out
 
 
+_TEMPORARY = re.compile(r"(?:^|/)\.[^/]*\.\d+\.\d+\.tmp$")
+"""The temporary file of a write (`runtime.temporary_name`), which a killed process leaves and no commit takes."""
+_FINAL_ID = re.compile(rb"(?<![A-Za-z0-9_-])[A-Z][A-Z0-9]*-[0-9]+(?![A-Za-z0-9_-])")
+
+
+def _tokens(data: bytes) -> set[bytes]:
+    """Every final id written in `data`, wherever it stands."""
+    return set(_FINAL_ID.findall(data))
+
+
 def _recorded_path(registry: Registry, head: ledger.LedgerHead, number: int) -> str | None:
     """The path `head`'s row of `number` records in a directory registry, where a draft granted already goes whatever its
     title says now (ADR-2.2); None where no row records a file."""
@@ -5897,7 +5907,8 @@ class Service:
                 **({"endings": endings} if endings else {}),
                 "next": self._synced_next(state, written, follows, VALIDATE_COMMIT if validate else SYNC_COMMIT,
                                           _endings_then(len(endings), state.draft_all),
-                                          VALIDATE_WHY if validate and not state.draft_all else ""),
+                                          VALIDATE_WHY if validate and not state.draft_all else "",
+                                          self._heads(state, fetched)),
                 **reach}
 
     def _validation_plan(self, drafting: movesfile.Drafting, location: str) -> dict[str, Any]:
@@ -6096,7 +6107,8 @@ class Service:
         return paths
 
     def _synced_next(self, state: DesiredState, written: set[str], follows: set[str],
-                     message: str = SYNC_COMMIT, then: str = "", why: str = "") -> str | None:
+                     message: str = SYNC_COMMIT, then: str = "", why: str = "",
+                     heads: Mapping[str, ledger.LedgerHead | None] | None = None) -> str | None:
         """The `next` of a sync that wrote files, as `tessr fix`'s names every file it wrote: the commit of
         each path of `written`, and of `follows`, the paths whose change its rewrites follow (`Rewrite.follows`) not
         staged yet, git reports untracked, staged or changed, in path order, a draft file renamed by both its paths and the Moves file
@@ -6104,15 +6116,69 @@ class Service:
         (`_named_next`), `then` after the landing; None when git reports none of them, as for a sync that wrote nothing
         or deleted whole a file it never tracked. A rewrite committed without the change it follows would commit a Citation the commit's own
         tree cannot resolve, which the commit hook refuses. `why`, a clause after the commit saying why it is due, the
-        validation's (`VALIDATE_WHY`)."""
+        validation's (`VALIDATE_WHY`). With `heads`, the Ledger heads the sync began at, the commit holds what an earlier
+        run gave its number there and no commit holds yet too (`_left_uncommitted`): a stopped run named none of it."""
         written = written | follows
+        if written and heads is not None and any(head is not None and head.drafts for head in heads.values()):
+            dirty = set(self._changed_paths())
+            written = written | self._left_uncommitted(state, heads, dirty)
+        else:
+            dirty = self._dirty(sorted({*written, movesfile.ATTRIBUTES_FILE})) if written else set()
         if movesfile.MOVES_FILE in written:
             written = written | {movesfile.ATTRIBUTES_FILE}
-        dirty = self._dirty(sorted(written)) if written else set()
-        pending = sorted((path for path in written if path in dirty),
+        pending = sorted((path for path in written if path in dirty and not _TEMPORARY.search(path)),
                          key=lambda path: path.encode("utf-8", "surrogateescape"))
         return self._named_next(state, pending, message, landed=False, held="it", then=then, why=why) if pending \
             else None
+
+    def _left_uncommitted(self, state: DesiredState, heads: Mapping[str, ledger.LedgerHead | None],
+                          changed: set[str]) -> set[str]:
+        """The files among `changed`, those git reports changed, that a run wrote or deleted for the drafts the `map` of
+        `heads` holds and `HEAD` does not hold yet (ADR-2.2): each one's final file or its row's file, its draft file, the
+        Moves file, and each file that cites one or links to its file, or whose Citation of a draft was rewritten."""
+        from ..migrations import move as moving
+
+        commit = head_commit(self.git)
+        if commit is None:
+            return set()
+        paths = sorted(changed)
+        now: dict[str, bytes | None] = {}
+        before = CommitTree(self.git, "commit", commit).read_many(paths)
+        out: set[str] = set()
+        finals: dict[str, str] = {}
+        waiting: set[bytes] = set()
+        for key, registry in state.registries.items():
+            head = heads.get(key)
+            given = drafts.granted(registry, head) if head is not None else {}
+            finals.update(given)
+            rows = {registry.entry_id(row.number): row.locator for row in head.rows} if given else {}
+            for name, final in given.items():
+                path = registry.path if registry.is_file else self._recorded(registry, rows.get(final, ""))
+                if path not in before:
+                    continue
+                if path not in now:
+                    now[path] = self._worktree_bytes(path)
+                held, token = before[path], final.encode("ascii")
+                if now[path] is None or held is not None and (not registry.is_file or token in _tokens(held)) \
+                        or registry.is_file and token not in _tokens(now[path]):
+                    continue
+                waiting.add(token)
+                out |= {path, movesfile.MOVES_FILE, *(registry.repo_path(f"{prefix}{name[name.index('-draft-'):]}.md")
+                                                      for prefix in registry.prefixes if not registry.is_file)}
+        placed = moving.Relocated([moving.Move(path, f"{path}~") for path in out & now.keys()], sorted(out))
+        for path in paths:
+            held = before[path] or b""
+            if path in out or not (held or waiting) or path.startswith(".tessera/") or state.in_history(path) \
+                    or state.citation_excluded(path):
+                continue
+            data = self._worktree_bytes(path)
+            if data is None:
+                continue
+            rewritten = _tokens(drafts.settled(held, finals, state.as_declared)) - _tokens(held)
+            if _tokens(data) & (waiting | rewritten) or path.endswith(".md") and moving.link_rewrites(path, data, placed,
+                                                                                                      True):
+                out.add(path)
+        return out & changed
 
     def _drafted_names(self, state: DesiredState, refs: dict[str, str]) -> dict[str, tuple[str, str]]:
         """The drafted names sync binds against the Global registry's Ledger among `refs` (ADR-34.2.9): each `draft`
