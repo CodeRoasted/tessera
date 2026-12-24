@@ -246,9 +246,8 @@ the tool of the same name, here `brief` with `{"address": "DEC-5"}`.
 
 The door never writes (UG-6.4). No tool maps to a side-effecting endpoint. In a clone that never fetched its ledgers,
 its first read waits, 5 s at most, while the engine fetches them once from the clone's own remote, the session's fetch
-(UGD-6.8.5); its answer then reads them. Offline, `brief`, `resolve` and `check` answer `E-CHECK-LEDGER`, whose `next:`
-names the fetch, while `list` and `find` answer an empty list, which says nothing of the entries your files hold. The
-door's next read asks again once 60 s have passed.
+(UGD-6.8.5); its answer then reads them. Offline, the read is refused with the `next:` that names the fetch, and
+the door's next read asks again once 60 s have passed.
 
 `check`, `brief` and `resolve` read the ledgers as last fetched (UGD-7.2), where the same command would fetch them once
 (UGD-7.1). So the two can answer differently for a number above your clone's Ledger view. The command line fetches,

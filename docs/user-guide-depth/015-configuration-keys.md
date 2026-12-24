@@ -192,7 +192,7 @@ These are the keys every configuration holds, and the ones each Registry needs:
 | `registries.<key>.lifetime` | Optional: `"durable"` or `"temporary"`, default `"durable"` (UG-13). |
 | `registries.<key>.max_age` | Optional integer, 1 to 3,650 (days), temporary registries only: the age past which `tessr status` gives a notice (UG-13.4). |
 | `registries.<key>.cite_policy` | Optional: `"relaxed"` or `"strict"`, default `"relaxed"`: how a number written with leading zeros is read (UGD-8.2). |
-| `registries.<key>.reused` | Optional table: the numbers history gave to two documents. Each key is a number, each value the full 40-digit id of the commit that deleted its earlier document. `tessr setup declare --reused` writes it (UG-18). |
+| `registries.<key>.reused` | Optional table, directory registries only: the numbers history gave to two documents. Each key is a number, each value the full 40-digit id of the commit that deleted its earlier document. `tessr setup declare --reused` writes it (UG-18). |
 | `registries.<key>.document` | Optional table: a declared Document form. Without it, the Registry uses the Default form (UGD-8.1). When present, it holds `kind = "markdown"`, at least one `labels` entry, and optionally `unlabelled`, which is `"none"` (the default) or `"default"`. It is refused on a Registry of table rows. |
 | `registries.<key>.document.labels[]` | Required: `on` (`"heading"`, `"item"` or `"paragraph"`; a paragraph rule is of shape `code` and syntax `"{label}. "` at the start, and never `required`, S22), `shape` (`"number"`, `"section"`, `"code"`, `"token"`) and `syntax` (the format `tessera-label-syntax`, section 9). Optional: `at` (`"start"` or `"end"`), `scope` (`"entry"` or `"parent"`) and `required` (boolean, headings only; marked on one heading rule, it is marked on every heading rule of the form, S22). |
 | `registries.<key>.rows` | Required for a File registry, refused otherwise: `on = "heading"` with `level` (1 to 6) and `syntax` (default `"{id} — {title}"`), or `on = "table"` with `column`, `key` (`"id"` or `"text"`) and, with `key = "id"`, `title_column`. |
@@ -525,8 +525,8 @@ names. In two cases it refuses with `E-CONFIG-SOURCE`, located at `refs/remotes/
 A convergence with nothing to write, or in Local mode, asks nothing, so a mint in a converged clone makes no extra
 request.
 
-When your remote's Default branch is renamed, say from `master` to `main`, each clone still records `master`. There,
-`tessr mint`, `tessr sync` and `tessr setup converge` refuse `E-ALLOC-REMOTE`. After a fetch with `--prune`, the clone
+When your remote's Default branch is renamed, say from `master` to `main`, each clone still records `master`. In a
+converged clone, `tessr mint`, `tessr sync` and `tessr setup converge` then refuse `E-ALLOC-REMOTE`. After a fetch with `--prune`, the clone
 no longer holds `master`. `tessr check`, `tessr status` with no Registry and every command that writes a Ledger then
 refuse `E-CONFIG-SOURCE` at `refs/remotes/origin/HEAD`. `tessr brief` and `tessr resolve` still
 answer, from the tree you have checked out. Run `git fetch origin && git remote set-head origin --auto` in that clone:
