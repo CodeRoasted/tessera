@@ -16,7 +16,7 @@ import pytest
 
 from support.landing import landing_suite
 from support.order import WHOLE_FILES
-from support.preflight import SHARED, function, planned
+from support.preflight import LATER, SHARED, function, planned
 from support.world import REPO, run_bounded, write_lf
 
 OLD = "import pytest\n\n\n@pytest.mark.parametrize('n', [1])\ndef test_a(n):\n    pass\n\n\ndef test_b():\n    pass\n"
@@ -108,6 +108,13 @@ def test_the_parts_are_disjoint_and_together_the_whole_and_a_shared_build_lies_i
     assert all(parts) and sorted(test for part in parts for test in part) == sorted(whole)
     for together in (*(set(path.split()) for path in (*WHOLE_FILES, *SHARED)), slow):
         assert sum(any(test.startswith(tuple(together)) for test in part) for part in parts) == 1, together
+
+
+def test_the_files_that_would_take_its_whole_time_are_left_to_their_part():
+    dear = [SimpleNamespace(nodeid=f"{path}::test_a") for path in LATER]
+    taken = TAKEN | {item.nodeid for item in dear}
+    assert planned([*dear, *ITEMS], taken, ORDER, SECONDS, set(), (1, 1)) == planned(ITEMS, TAKEN, ORDER, SECONDS, set(), (1, 1))
+    assert all((REPO / path).is_file() for path in LATER), "a file of LATER was renamed or deleted"
 
 
 def test_a_function_skips_when_every_case_of_it_does(tmp_path):
