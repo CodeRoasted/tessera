@@ -86,7 +86,7 @@ def plan(name: str) -> str:
 def beside(number: int, held: str | None, name: str) -> str:
     """The choice for `name`, which holds the text `main` holds at the home of `number`, whose own file is `held`; None
     where git already follows the Entry elsewhere."""
-    clear = f"give {at(held)} another name, or delete it, then: " if held else ""
+    clear = f"rename or delete {at(held)}, then: " if held else ""
     return f"if it is DEC-{number}, moved: {clear}{relink(number, name)}; if it is a new document: {plan(name)}"
 
 
@@ -126,7 +126,7 @@ _PUT_OVER = re.compile(r"to put the name back: (git mv \S+ \S+); if the text is 
                        r"(tessr retire \S+ --by \S+)")
 _NEW_OR_REWRITTEN = re.compile(r"if (\S+) is a new document: (git mv \1 <a new name>); if it is \S+ rewritten: "
                                r"(git mv \S+ <a new name>)")
-_BESIDE = re.compile(r"if it is (\S+), moved: (?:give (\S+) another name, or delete it, then: )?(tessr relink \1 \S+); "
+_BESIDE = re.compile(r"if it is (\S+), moved: (?:rename or delete (\S+), then: )?(tessr relink \1 \S+); "
                      r"if it is a new document: (tessr adopt \S+) --plan")
 
 

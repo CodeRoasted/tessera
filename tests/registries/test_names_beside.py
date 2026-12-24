@@ -76,6 +76,21 @@ def test_a_move_of_main_not_yet_recorded_under_a_new_text_asks_at_the_moved_file
     asks(names, beside(5, "old", "fourth"), "fourth", 5)
 
 
+def test_a_document_that_main_moved_takes_its_number_once_the_new_text_has_another_name(world):
+    # refs: AC-28, ADR-5.2
+    names = Names(world)
+    names.on_main(lambda: names.renamed([("old", "fourth")]))
+    names.holds({"old": new_text("Arrivals")})
+    for line in actions(beside(5, "old", "fourth"), at("new"))[0]:
+        names.run(line)
+    assert names.lines() == {(UNREGISTERED, at("new")): plan("new")}
+    names.run(plan("new"))
+    ends = {**own(_5="fourth", _6="other"), "DEC-7": (at("new"), "Arrivals")}
+    assert (names.errors(), names.ends(5, 6, 7)) == ([], ends)
+    names.commit("settled")
+    names.lands("squash", ends)
+
+
 @pytest.mark.parametrize("how", ["merge", "squash"])
 def test_a_page_rewritten_keeps_its_number_and_its_old_text_takes_the_next(world, how):
     # refs: AC-28, ADR-5.2
