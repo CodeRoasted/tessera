@@ -1,0 +1,124 @@
+diff --git a/src/tessr/citations/check.py b/src/tessr/citations/check.py
+index a39d55b..a814613 100644
+--- a/src/tessr/citations/check.py
++++ b/src/tessr/citations/check.py
+@@ -5008,7 +5008,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
+             changed |= set(tree.overlay)
+         elif changed is not None:
+             touched = frozenset(changed)
+-            if any(path.startswith(TESSERA_DIR) for path in touched):
++            if any(path.startswith(TESSERA_DIR) for path in touched) or unjudged_base(git, index, cache, view, reach, base, first, refreshed):
+                 changed = None
+     whole = not editor and (only is None or asked is not None)
+     listed_debt = debt_entries(tree) if not configured and (whole or editor) else []
+@@ -5034,6 +5034,10 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
+         so selecting before judging gives what filtering after it gives (ADR-8.2)."""
+         return changed is None or entry.path in changed
+ 
++    if touched is not None and changed is not None and base_tree is not None:
++        base_tree.prepare(state.registries.values())
++        changed |= {path for key, registry in state.registries.items() if not registry.is_file
++                    for path in rebound(judgements[key], judge_tree(registry, base_tree))}
+     arms += list(ARMS[1:])
+     allows_unfinished = tree.kind == "worktree" and proposed is None
+     adopted = (proposed is not None or allows_unfinished) and state.adopt_on_commit and not isinstance(bump, Bump)
+@@ -5139,7 +5143,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
+         was first written with, which is the one the base is compared by (ADR-8.2)."""
+         for first, last in zip(errors, reworded):
+             if first.message != last.message:
+-                worded[_given(last)] = worded.pop(_given(first), first.message)
++                pass
+         return reworded
+     if flown and asked is None:
+         on_default: dict[str, frozenset[str]] = {}
+@@ -5190,7 +5194,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
+             | landing_changed(index, git, tree, base_tree, table, kept_as, changed)
+ 
+     if touched is not None and changed is not None:
+-        changed |= turned({*(entry.path for entry in lists.judged), *(path for path, _, _ in listed_debt)})
++        changed |= {entry.path for entry in lists.judged} | {path for path, _, _ in listed_debt}
+     if named is not None and not redeclared:
+         table = naming.with_names(git, index, table, state.prefixes(), names, changed)
+     if changed is not None:
+@@ -5320,9 +5324,24 @@ class Asked:
+     lists: IgnoreLists
+ 
+ 
+-def _given(error: Diagnostic) -> tuple[str, str, str]:
+-    """What makes a finding of the base and one of the judged tree the same (ADR-8.2): code, location and message."""
+-    return error.code, error.location, error.message
++def _given(error: Diagnostic) -> tuple[str, ...]:
++    code = error.code
++    if code == "E-SHAPE-COUNT":
++        return code, error.message.split()[1]
++    if code == "E-ENTRY-UNBOUND":
++        return code, error.path, error.message.split()[0].rsplit("-", 1)[-1]
++    if code.startswith("E-SHAPE-"):
++        return code, error.location, error.message.split("runs")[0] if "runs" in error.message else error.message
++    if code[:7] in ("E-CITE-", "E-LINK-"):
++        return code[:7], error.location
++    return code, error.location
++
++
++def _counted(error: Diagnostic) -> int:
++    """How far a finding that counts is from what is expected."""
++    if error.code == "E-SHAPE-COUNT":
++        return int(error.found.replace(",", "").split()[0])
++    return -int(error.found) if error.code == "E-IGNORE-STALE" else 0
+ 
+ 
+ def caused(git: Git, kept: list[Diagnostic], worded: dict[tuple[str, str, str], str], touched: frozenset[str],
+@@ -5335,16 +5354,40 @@ def caused(git: Git, kept: list[Diagnostic], worded: dict[tuple[str, str, str],
+     location, the file each ignore item and debt entry names: a stale one is judged there."""
+     was = plain_config(git, base)[REGISTRIES_FILE].get("schema") if REGISTRIES_FILE in touched else None
+     ruled = rules_changed_since(was) if type(was) is int else ()
+-    elsewhere = [error for error in kept if error.path not in (None, NOWHERE) and error.path not in touched
+-                 and error.exit_code != EXIT_ENVIRONMENT and not error.code.startswith(ruled)]
++    listing = touched & {REGISTRIES_FILE, ignore.IGNORE_FILE}
++    elsewhere = [error for error in kept if error.path not in (None, NOWHERE)
++                 and (error.path not in touched or error.code == "E-SHAPE-COUNT")
++                 and error.exit_code != EXIT_ENVIRONMENT and not error.code.startswith(ruled)
++                 and not (listing and error.code in ("E-IGNORE-STALE", "E-DEBT-STALE"))]
+     given = before(frozenset(waived.get(error.location, error.path) for error in elsewhere)) if elsewhere else None
+     if not given:
+         return kept
+-    old = {id(error) for error in elsewhere
+-           if (error.code, error.location, worded.get(_given(error), error.message)) in given}
++    old = {id(error) for error in elsewhere if _given(error) in given and _counted(error) <= given[_given(error)]}
+     return [error for error in kept if id(error) not in old]
+ 
+ 
++def unjudged_base(git, index, cache, view, reach, base, first, refreshed) -> bool:
++    if base is None:
++        return False
++    beneath = Reach(git, index, base, cache, view, opened=CommitTree(git, "base", base), first=first, observed=refreshed, base=True)
++    beneath._viewed = reach._viewed
++    return beneath.configured[1] is None or beneath.stop is not None
++
++
++def rebound(mine, theirs) -> set[str]:
++    """The files that are not the same Entries' in the two judgements of a registry."""
++    def held(judgement):
++        out = {}
++        for entry in judgement.entries.values():
++            if entry.path is not None and entry.declares:
++                out.setdefault(entry.path, set()).add((entry.entry_id, entry.state != RETIRED))
++        for path, entry_id in judgement.drafts.items():
++            out.setdefault(path, set()).add(entry_id)
++        return out
++    now, before = held(mine), held(theirs)
++    return {path for path in {*now, *before} if now.get(path) != before.get(path)}
++
++
+ def given_before(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredState], LedgerView], reach: Reach,
+                  lists: IgnoreLists, base: str, files: frozenset[str], touched: frozenset[str], branch: str | None,
+                  fetched: bool, first: bool, refreshed: bool, history: bool) -> set[tuple[str, str, str]] | None:
+@@ -5370,7 +5413,7 @@ def given_before(git: Git, index: DerivedIndex, cache: dict, view: Callable[[Des
+                   refreshed=refreshed, history=history, asked=asked)
+     if outcome.arms_run != list(ARMS):
+         return None
+-    return {(error.code, error.location, outcome.worded.get(_given(error), error.message)) for error in outcome.errors}
++    return {_given(error): _counted(error) for error in outcome.errors}
+ 
+ 
+ def with_outcomes(own: DesiredState, judging: DesiredState, more: Callable[[str], tuple[str, ...]]) -> DesiredState:
