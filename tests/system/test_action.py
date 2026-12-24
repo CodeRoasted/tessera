@@ -1400,13 +1400,13 @@ def the_tests_workflow(name: str = "tests") -> dict:
 
 @pytest.mark.reads_repository
 def test_the_tests_skip_on_the_apps_word_read_by_the_default_branchs_reader_and_never_skip_a_verdict_job_otherwise():
-    """Every Linux part waits for `drafting` and runs only on its `false`; `linux` runs unless it says `true`, so a
+    """The preflight and every Linux part wait for `drafting` and run only on its `false`; `linux` runs unless it says `true`, so a
     `drafting` job that failed leaves it to fail on parts that never ran, never skipped. The Windows and macOS legs
     run on no pull request and no push, every 6 hours and on dispatch (the Founder's decision of 2026-12-08: their
     parts held the runners every pull request waited for), so they have no reader to ask, since `drafting` answers a
     pull request alone; their schedules are off the hour and 20 min apart, and no run of theirs is ever cancelled."""
     linux = the_tests_workflow()["jobs"]
-    assert set(linux) == {"drafting", "part", "linux", "unicode-15"}, sorted(linux)
+    assert set(linux) == {"drafting", "preflight", "part", "linux", "unicode-15"}, sorted(linux)
     crons = []
     for leg in ("windows", "macos"):
         loaded = the_tests_workflow(f"tests-{leg}")
@@ -1426,7 +1426,7 @@ def test_the_tests_skip_on_the_apps_word_read_by_the_default_branchs_reader_and_
     assert 'echo "drafting=false" >> "$GITHUB_OUTPUT"' in reader["steps"][1]["run"], "a reader that fails runs every test"
     assert "drafting=true" not in reader["steps"][1]["run"], "only the reader says a head drafts"
     assert reader["permissions"] == {"checks": "read", "contents": "read"}, reader["permissions"]
-    for name in ("part", "unicode-15"):
+    for name in ("preflight", "part", "unicode-15"):
         assert "drafting" in linux[name]["needs"] and linux[name]["if"].startswith(
             "${{ needs.drafting.outputs.drafting == 'false' && ("), (name, linux[name]["if"])
     assert "drafting" in linux["linux"]["needs"] and linux["linux"]["if"].startswith(

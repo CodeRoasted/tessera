@@ -5,9 +5,8 @@ registry's key leaving the `cites` list of a kept registry's field, writes again
 wrote, drops an `[identity]` table the declaration lists and keeps any other, and refuses a public file that cites what
 it leaves out, holds a dropped registry's token or opens a line with a left-out field's label, naming the file and
 line; with no declaration, it is the commit's tree.
-No file of this repository holds a private registry's id (`ci/private_ids.py`, every one the private repository
-declares). The same token, read from the same script, is the `tessera` job's guard over what no file holds: a pull
-request whose title, body, head branch or commit message holds one is refused, naming where it stands, the branch read
+A private registry's token (`ci/private_ids.py`, every one the private repository declares) is the `tessera` job's guard
+over what no file holds, as `ci/own_documents.py` is over the files: a pull request whose title, body, head branch or commit message holds one is refused, naming where it stands, the branch read
 in any case and the rest in the case of an id, and one naming only public entries and ordinary words passes."""
 
 from __future__ import annotations
@@ -39,28 +38,6 @@ AGENT_FILES = ["AGENTS.md", "llms.txt", ".claude/skills/tessera/SKILL.md"]
 def cut(cwd: Path, out: Path, env: dict[str, str] | None = None):
     return run_bounded([sys.executable, str(CUT), "HEAD", str(out)], cwd=cwd, env=env, capture_output=True,
                        encoding="utf-8")
-
-
-def private_tokens(root: Path) -> list[str]:
-    """Each line of a file git tracks at `root` that holds a private registry's id, code included."""
-    listed = run_bounded(["git", "ls-files", "-z"], cwd=root, capture_output=True, encoding="utf-8")
-    assert listed.returncode == 0, listed.stderr
-    return [f"{rel}:{number}: {match[0]}" for rel in listed.stdout.split("\0") if rel and (root / rel).is_file()
-            for number, line in enumerate((root / rel).read_bytes().decode("utf-8", "replace").split("\n"), 1)
-            for match in TOKEN.finditer(line)]
-
-
-@pytest.mark.reads_repository
-def test_a_public_repositorys_files_hold_nothing_private(world):
-    """Goes when a script of the `tessera` job refuses a private registry's id in a file: until then nothing else does.
-    A file that holds one, in a code span, is found first."""
-    planted = world.repo("planted")
-    write_lf(planted / "notes.md", f"# Notes\n\nMeasured in `{held('AUD')}`.\n")
-    world.commit_all(planted, "a private id")
-    assert private_tokens(planted) == [f"notes.md:3: {held('AUD')}"]
-    declared = tomllib.loads((REPO / ".tessera/registries.toml").read_text("utf-8"))["registries"]
-    assert {registry["prefix"] for registry in declared.values()}.isdisjoint(PRIVATE_PREFIXES), sorted(declared)
-    assert private_tokens(REPO) == []
 
 
 SMALL = """\

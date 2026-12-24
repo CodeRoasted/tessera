@@ -1,7 +1,6 @@
-"""This repository's own files, read as committed, where no step of the `tessera` job judges them: its agent files are
-what `tessr setup agents` writes, the rows of its File registries stand in id order, and no row or file stands beside
-the line of `.tessera/moves` that retires its Entry (RUL-209). That `tessr check` passes on them is that job's verdict,
-on each pull request and each push to the Default branch (AC-17).
+"""This repository's agent files are what `tessr setup agents` writes. That `tessr check` passes on its documents, and
+that they keep the rules of `ci/own_documents.py`, is the verdict of the `tessera` job, on each pull request and each
+push to the Default branch (AC-17).
 The agent files are read in a clone of the commit under test, its default branch too, with the origin's ledgers
 fetched, which needs the network, as the allocator does. The default branch is the one the commit under test lands as
 (`landed_default_branch`): a drafting branch lands only once its draft is validated, so the clone validates it first,
@@ -11,7 +10,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import subprocess
 import sys
 import tomllib
@@ -19,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from support.world import REPO, clone_under_test, fetch_origin_ledgers, run_bounded, write_lf
+from support.world import REPO, clone_under_test, fetch_origin_ledgers, run_bounded
 
 ORIGIN_TIP = "refs/dogfood/origin-tip"
 """Where the clone holds the origin's default branch, fetched with its ledgers in one fetch (`fetch_origin_ledgers`)."""
@@ -111,67 +109,3 @@ def test_the_committed_agent_files_are_what_setup_agents_generates(clone):
     finally:
         git("checkout", "-q", "--", ".", cwd=clone)
         git("clean", "-q", "-fd", cwd=clone)
-
-
-def rows_and_files(root: Path) -> dict[str, list[tuple[int, str]]]:
-    """Each Registry's Entries as their File registry's heading rows or their storage's file names state them, a
-    prefix's numbers and places in the order they stand."""
-    found = {}
-    declared = tomllib.loads((root / ".tessera/registries.toml").read_text("utf-8"))["registries"]
-    for registry in declared.values():
-        prefix, storage = registry["prefix"], registry["storage"]
-        path = root / storage["path"]
-        if storage["kind"] == "file":
-            text = path.read_text("utf-8")
-            found[prefix] = [(int(number), storage["path"]) for number in
-                             re.findall(rf"^#+ {prefix}-([1-9][0-9]*) — ", text, re.M)]
-        else:
-            named = re.compile(rf"(?:{prefix}-)?([0-9]+)-.+")
-            found[prefix] = [(int(match[1]), child.relative_to(root).as_posix()) for child in sorted(path.glob("*"))
-                             if (match := named.fullmatch(child.name))]
-    return found
-
-
-def unordered_or_retired(root: Path) -> list[str]:
-    """Each row that stands after one of a higher number, and each row or file whose Entry a `retire` line of the same
-    tree's Moves file ends."""
-    entries = rows_and_files(root)
-    out = [f"{prefix}-{later[0]} stands after {prefix}-{earlier[0]} in {later[1]}" for prefix, held in entries.items()
-           for earlier, later in zip(held, held[1:]) if earlier[1] == later[1] and later[0] <= earlier[0]]
-    moves = root / ".tessera/moves"
-    for number, line in enumerate(moves.read_text("utf-8").split("\n") if moves.is_file() else [], 1):
-        kind, *fields = line.split("\t")
-        if kind == "retire":
-            out += [f"{fields[0]} stands in {place}, retired by .tessera/moves:{number}" for prefix, held in entries.items()
-                    for entry, place in held if fields[0] == f"{prefix}-{entry}"]
-    return out
-
-
-PLANTED_REGISTRIES = """\
-[registries.work]
-prefix = "WRK"
-storage = {kind = "file", path = "work.md"}
-
-[registries.plan]
-prefix = "PLN"
-storage = {kind = "directory", path = "plans"}
-"""
-
-
-@pytest.mark.reads_repository
-def test_no_row_of_ours_is_out_of_order_and_none_stands_beside_the_line_that_retires_it(tmp_path):
-    """Goes when a script of the `tessera` job refuses both: until then nothing else does, `tessr check` included. A
-    tree that holds each fault is found first."""
-    for folder in (".tessera", "plans"):
-        (tmp_path / folder).mkdir()
-    write_lf(tmp_path / ".tessera/registries.toml", PLANTED_REGISTRIES)
-    write_lf(tmp_path / ".tessera/moves", "retire\tWRK-3\t-\tdone\nretire\tPLN-2\t-\tdone\nretire\tWRK-9\t-\tdone\n")
-    write_lf(tmp_path / "work.md", "# Work\n\n## WRK-1 — One\n\n## WRK-3 — Three\n\n## WRK-2 — Two\n")
-    write_lf(tmp_path / "plans/PLN-001-one.md", "# PLN-1 — One\n")
-    write_lf(tmp_path / "plans/PLN-002-two.md", "# PLN-2 — Two\n")
-    assert unordered_or_retired(tmp_path) == [
-        "WRK-2 stands after WRK-3 in work.md", "WRK-3 stands in work.md, retired by .tessera/moves:1",
-        "PLN-2 stands in plans/PLN-002-two.md, retired by .tessera/moves:2"]
-    held = rows_and_files(REPO)
-    assert len(held["AC"]) > 100 and len(held["ADR"]) > 10, {prefix: len(entries) for prefix, entries in held.items()}
-    assert unordered_or_retired(REPO) == []
