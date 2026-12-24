@@ -236,7 +236,9 @@ With the check epic's pull request `epic/check--ready-audits` (`849941db`), trie
 
 **`epic/numbers--train`, `628c51a2`: the second join on the first batch** (`claudia/dev7-train` `21c3b1cb`). Whole suite: run 51493891157, since 02:42 UTC. It changes one text of the first batch, AC-298 (a Ledger that waits), and one fixture, `tests/support/upgrade.py`.
 
-That join is now at `ebd0d9ab`: two test files more than the suite's commit. One test stays red on purpose: question 0b.
+That join is now at `79fdeb7e`: four test files more than the suite's commit, the test of question 0b changed as the owner's side decided.
+
+**`epic/numbers--train-disk`, `e27cb4a8`: everything of this epic on the first batch, full disk included.** Whole suite: run 51497547852, since 03:07 UTC. One conflict, settled: where an Entry cannot be written after its grant, full disk's `E-MINT-WRITE` stays, in place of the batch's `E-ENGINE-EXHAUSTED`. No break found that git does not show.
 
 **What is left of the full join (piece 3):** both repairs that its judge asked for are in `epic/numbers--join-disk` `c2657cba` with everything else of the epic (a retitled draft that no commit holds, beside its final file, is refused `E-SYNC-CONFLICT`, since nothing on disk tells it from a second document). Whole suite (run 51490436773): **10781 passed, 1 failed, `AGENTS.md`**; since then one test file, by the judge; its judge has accepted them and closed his verdict; tests of four small rules are being written (`--join-tests-3`). Then the join with `epic/numbers--train`: one conflict, in `service.py`.
 
