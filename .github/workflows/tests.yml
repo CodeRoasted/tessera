@@ -19,14 +19,17 @@
 # while a nightly or a dispatch runs to its end, never cancelled by a push (the nightly of 2026-11-23, run
 # 45182845359, was cancelled after 8 s by a push sharing one group).
 #
+# The job `preflight` runs first, whatever the event, on two runners, and no other test job starts unless it is green (its
+# own comment, below).
+#
 # How it is split. The parallel half runs in `SHARDS` slices, one runner each (`part` 1 to 6): `--shard K/6`
 # (tests/support/shards.py) keeps the K-th slice of the selection, cut by node id, the longest tests dealt one slice
 # each, so the six are disjoint and together are the parallel half, on any runner. Each slice runs under pytest-xdist,
 # one worker per runner vCPU, `--dist worksteal`, as tools/suite.py runs it. The slow half runs serially on a runner of
 # its own (`part` slow), because those criteria load the machine themselves: it never shares a runner with a slice.
-# The Linux leg's last job, `linux`, is its verdict and the required check: it fails unless every part and
-# `unicode-15` passed, and unless the tests the parts report having run (each part's JUnit report, reduced to test names
-# and outcomes) are, each exactly once, the tests a collection of its own selects for the event's marks. So a slice
+# The Linux leg's last job, `linux`, is its verdict and the required check: it fails unless the preflight, every part
+# and `unicode-15` passed, and unless the tests the parts report having run (each part's JUnit report, reduced to test
+# names, outcomes and seconds) are, each exactly once, the tests a collection of its own selects for the event's marks. So a slice
 # lost, a test run twice, or a test no slice took reddens it.
 # Every part names each failure and error and why each skipped test skipped (`-rfEs`; `-rs` alone drops the first
 # two). Nothing here retries a test or forgives a run: a failure, a crashed worker or an empty slice reddens its part,
@@ -113,7 +116,7 @@ jobs:
   # seven for `all`. The `linux` job checks the parts it finds against MARKS.
   part:
     name: part ${{ matrix.part }}
-    needs: [drafting]
+    needs: [drafting, preflight]
     if: ${{ needs.drafting.outputs.drafting == 'false' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -125,14 +128,17 @@ jobs:
       PART: ${{ matrix.part }}
       DISABLE_AUTOUPDATER: "1"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      - &python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: ${{ env.PYTHON }}
-      - name: install the test tools
+      - &tools
+        name: install the test tools
         shell: bash
         run: >-
           python -m pip install --disable-pip-version-check --require-hashes --only-binary=:all:
@@ -142,7 +148,8 @@ jobs:
       # tests/fixtures/validated-claude-code-version.json records, checked against its sha256 before it runs: the
       # same bytes as the npm package @anthropic-ai/claude-code-linux-x64 at that version and the release manifest's
       # checksum (2026-11-21). Proprietary, used under Anthropic's terms, never redistributed.
-      - name: install Claude Code
+      - &claude
+        name: install Claude Code
         shell: bash
         env:
           CLAUDE_CODE_SHA256: 343c744baa14bfd38286a7cb90871051f04379956da6c5b803a9e66019a76ac9
@@ -161,7 +168,8 @@ jobs:
       # read from SHASUMS256.txt.asc, whose signature verifies against a key of github.com/nodejs/release-keys, and
       # from the downloaded bytes, the two agreeing (2026-11-24). Placed first on the PATH: the runner image's own
       # Node stays behind it, the one AC-218's refusal reads when it is older than 22.
-      - name: install Node and the extension's dependencies
+      - &node
+        name: install Node and the extension's dependencies
         shell: bash
         env:
           NODE_SHA256: cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8
@@ -181,7 +189,8 @@ jobs:
       # checks that `node` is 22), never given the job token (the test runs it in the world's environment, which
       # holds no GIT_CONFIG_* header), and offline (`npm ci` refuses on `engines` before it fetches anything). A use
       # beyond that refusal is not covered by this acceptance. Its sha256 read as Node 22's (2026-11-24).
-      - name: install Node 20 for AC-218's refusal
+      - &node-old
+        name: install Node 20 for AC-218's refusal
         shell: bash
         env:
           NODE_OLD_SHA256: df770b2a6f130ed8627c9782c988fda9669fa23898329a61a871e32f965e007d
@@ -196,7 +205,8 @@ jobs:
       # VS Code runs AC-218's last step, `code --install-extension`, into a sandbox's directories. VS Code 1.146.0
       # (2026-11-10), the linux-x64 archive: its sha256 read from the update service's release record and from the
       # downloaded bytes, the two agreeing (2026-11-24). Proprietary, used under Microsoft's terms, never redistributed.
-      - name: install VS Code
+      - &vscode
+        name: install VS Code
         shell: bash
         env:
           VSCODE_SHA256: cbdb7bde3d358c7297cf1d9d6adc16dfb1d0179501fb2c152df48593e39e3600
@@ -234,7 +244,8 @@ jobs:
           exit 1
       # AC-269 runs `tessr system engine status` in a pid namespace of its own (`unshare --user --pid`), which Ubuntu
       # 24.04's AppArmor refuses an unprivileged user by default; this throwaway runner allows it.
-      - name: allow unprivileged user namespaces
+      - &namespaces
+        name: allow unprivileged user namespaces
         shell: bash
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # The linter before the suite: a finding fails the job in seconds, before the suite's minutes are spent.
@@ -292,7 +303,7 @@ jobs:
           path: ${{ runner.temp }}/engine-logs
           if-no-files-found: ignore
           retention-days: 7
-      # What ran, for the `linux` job: each test's JUnit class name, name and outcome, and nothing else of the report
+      # What ran, for the `linux` job: each test's JUnit class name, name, outcome and seconds, and nothing else
       # (tools/tests_ran.py).
       - name: record the tests that ran
         shell: bash
@@ -304,25 +315,72 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           overwrite: true
-  # The Linux leg's one verdict, the required check: red unless every part and `unicode-15` passed and the parts ran,
-  # each exactly once, every test this job's own collection selects for MARKS. It runs whatever the parts did
-  # (`always()`), so a part cancelled or skipped reddens it rather than leaving it skipped, which a required check
+  # The preflight: the tests that go red most, before any part starts (`tools/suite.py --preflight`, CONTRIBUTING.md),
+  # on two runners, set up as a part is, but for fish and zsh: their archive once took 3 of a job's 14 minutes, and only
+  # a changed test of theirs would miss them. It skips here and runs in its part. Red, it stops the run there: `part`
+  # and `unicode-15` need it, so they are skipped, and `linux` is red. One half red leaves the other to run (`fail-fast:
+  # false`), so a run shows the faults of both. `--seconds` is the guard against a preflight that grows
+  # (tools/suite.py).
+  preflight:
+    name: preflight ${{ matrix.part }}
+    needs: [drafting]
+    if: ${{ needs.drafting.outputs.drafting == 'false' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["1/2", "2/2"]
+    env:
+      DISABLE_AUTOUPDATER: "1"
+    steps:
+      - *checkout
+      - *python
+      - *tools
+      - *claude
+      - *node
+      - *node-old
+      - *vscode
+      - *namespaces
+      - name: preflight
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PART: ${{ matrix.part }}
+        # The credential, the ledgers, the limit and Node 20 as in a part's pytest step, which says why.
+        run: |
+          basic="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$basic"
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $basic"
+          unset GH_TOKEN
+          remote="$(python -c 'import tomllib; print(tomllib.load(open(".tessera/registries.toml", "rb"))["allocator"]["remote"])')"
+          mapfile -t specs < <(PYTHONPATH=src python -c 'import sys; from tessr.registries.ledger import fetch_refspecs; print("\n".join(fetch_refspecs(sys.argv[1])))' "$remote")
+          git fetch -q --no-tags "$remote" "${specs[@]}"
+          git remote set-head "$remote" --auto
+          sudo prlimit --pid $$ --nofile=1048576:1048576
+          export PATH="$PATH:$RUNNER_TEMP/node-old/bin"
+          python tools/suite.py --preflight --part "$PART" --seconds 900 --workers "$(nproc)"
+  # The Linux leg's one verdict, the required check: red unless the preflight, every part and `unicode-15`
+  # passed, and the parts ran, each exactly once, every test this job's own collection selects for MARKS. It runs
+  # whatever the parts did (`always()`), so a part cancelled or skipped reddens it rather than leaving it skipped, which a required check
   # would read as passing. It is skipped itself only on a head the App's `drafts` says drafts acts, which `verdict`
   # holds back whatever this job says.
   linux:
     if: ${{ always() && needs.drafting.outputs.drafting != 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
-    needs: [drafting, part, unicode-15]
+    needs: [drafting, preflight, part, unicode-15]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - name: every part and unicode-15 passed
+      - name: the preflight, every part and unicode-15 passed
         shell: bash
         env:
+          PREFLIGHT: ${{ needs.preflight.result }}
           PARTS: ${{ needs.part.result }}
           UNICODE: ${{ needs.unicode-15.result }}
         run: |
-          echo "parts: $PARTS, unicode-15: $UNICODE"
-          test "$PARTS" = success && test "$UNICODE" = success
+          echo "preflight: $PREFLIGHT, parts: $PARTS, unicode-15: $UNICODE"
+          test "$PREFLIGHT" = success && test "$PARTS" = success && test "$UNICODE" = success
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -348,7 +406,7 @@ jobs:
   # that ships them (3.13 ships 15.1.0, 3.14 16.0.0). The parts run them too on the floor, 3.12, and skip them by
   # design on a dispatch of 3.13 or 3.14; this job runs them on 3.12 whatever the event's Python. A skip here fails.
   unicode-15:
-    needs: [drafting]
+    needs: [drafting, preflight]
     if: ${{ needs.drafting.outputs.drafting == 'false' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
