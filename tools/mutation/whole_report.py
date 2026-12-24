@@ -2,6 +2,7 @@
 
 usage: python3 tools/mutation/whole_report.py --mutants mutants.jsonl --results results.jsonl [--watch]
               [--tree COPY] [--file FILE] [--table | --survivors | --kills | --timeouts | --banned | --unsound | --against]
+              [--keep FOLDER | --restore FOLDER]
 
 With no view named it prints the counts and the table. `--watch` prints one line: how many mutants are done, the rate of
 the last hour, and the hours left of the first pass at that rate.
@@ -24,9 +25,26 @@ reach.
 `--against` compares with the verdicts of earlier campaigns (`replay` in whole_draw.py); a `timeout` is counted apart,
 neither a kill nor a survivor.
 
-`--keep tools/mutation` writes the compact form that the repository holds, under 2 MB: `whole-results.tsv.gz`, a row for
-each mutant that was judged (its strings escaped as in JSON, `start` and `end` its bytes in the file at the campaign's
-commit), and `whole-unreached.txt.gz`, the statements that no test reaches (whole_map.py).
+`--keep tools/mutation` writes the compact form that the repository holds, under 2 MB:
+- `whole-results.tsv.gz`: a row for each mutant that has a verdict, its strings escaped as in JSON; `start` and `end`
+  are its bytes in the file at the campaign's commit; `ran` and `beside` the tests it met alone and in a group, as
+  numbers and spans of numbers in `whole-tests.json.gz`;
+- `whole-tests.json.gz`: the campaign's `commit`, the names of the map's `tests` in their order, those `banned` and
+  why, and those `trusted` (whole_run.py);
+- `whole-ids.txt.gz`: the id of every mutant drawn, in their order; `whole-settled.jsonl.gz`: what the draw leaves out;
+- `whole-unreached.txt.gz`: the statements that no test reaches (whole_map.py).
+
+To go on with the campaign on another machine:
+1. two worktrees of the commit, detached (a copy for each worker), and a `slot` on the PATH (whole_run.py);
+2. the draw: `gunzip -k whole-settled.jsonl.gz`, then `whole_draw.py --tree COPY --settled whole-settled.jsonl --lean
+   doors/,config/,kb/ --out mutants.jsonl`. It draws 36,220 mutants, then leaves 2,181 out, one mutant a statement being
+   kept in those three domains, the least dangerous ones, so that the first pass ends in its hours: 34,039. Their ids
+   must be those of `whole-ids.txt.gz`;
+3. the map, about 5 hours of 4 processors: the suite under whole_lines.py, whose opening says how, then `whole_map.py share`
+   and `whole_map.py build`;
+4. `whole_report.py --mutants mutants.jsonl --results results.jsonl --restore tools/mutation` writes the rows again and,
+   beside them, the names of the tests they number, so that they hold with a map made elsewhere;
+5. `whole_run.py` with these files: it goes on with what has no row, then with the second pass.
 
 `--kills` prints a JSON object, one criterion a line: {"criterion", "test", "file", "line", "old", "new", "said", "id"}:
 one mutant that turned red a test which cites the criterion, on its `# refs:` line or by the `test_ac<n>_` of its name.
@@ -174,27 +192,88 @@ def against(mutants: list[dict], last: dict[str, dict]) -> None:
         print(f"known {known}, now {now}: {count}")
 
 
-def keep(mutants: list[dict], last: dict[str, dict], unreached: Path, folder: Path) -> int:
-    """The compact form for the repository: what is needed to read a verdict or to run the mutant again."""
-    columns = ("id", "file", "line", "function", "kind", "start", "end", "new", "verdict", "met", "company", "reach", "by")
-    rows = ["\t".join(columns)]
+COLUMNS = ("id", "file", "line", "function", "kind", "start", "end", "new", "verdict", "pass", "met", "company", "reach",
+           "by", "when", "ran", "beside")
+COMMIT = "1c8aa0b80384634030efd7f29163f3983e4181d1"
+"""The tree that the campaign of 2026-12-23 mutated and mapped."""
+
+
+def spans(numbers: set[int]) -> str:
+    """`3,7-9` for 3, 7, 8 and 9."""
+    found: list[list[int]] = []
+    for number in sorted(numbers):
+        if found and found[-1][1] == number - 1:
+            found[-1][1] = number
+        else:
+            found.append([number, number])
+    return ",".join(str(first) if first == last else f"{first}-{last}" for first, last in found)
+
+
+def numbers(text: str) -> list[int]:
+    found = []
+    for part in text.split(",") if text else ():
+        first, _, last = part.partition("-")
+        found += range(int(first), int(last or first) + 1)
+    return found
+
+
+def keep(mutants: list[dict], rows: list[dict], last: dict[str, dict], results: Path, folder: Path) -> int:
+    """The compact form for the repository: what is needed to read a verdict, or to go on elsewhere."""
+    maps = {path.stem: json.loads(path.read_text("utf-8")) for path in Path(f"{results}.maps").glob("*.json")}
+    stamp = next((row["map"] for row in reversed(rows) if row.get("map") in maps), "")
+    at = {test: number for number, test in enumerate(maps.get(stamp, ()))}
+    met = {name: collections.defaultdict(set) for name in ("ran", "beside")}
+    for row in rows:
+        for name in met if not ("together" in row and row.get("pass") == 2) else ():
+            met[name][row.get("id")] |= {at[maps[row["map"]][number]] for number in row.get(name, ())
+                                         if row.get("map") in maps and maps[row["map"]][number] in at}
+    lines = ["\t".join(COLUMNS)]
     for m in mutants:
         row = last.get(m["id"])
-        if row is None or row["verdict"] in ("implied", "unmapped"):
+        if row is None or row["verdict"] in ("implied", "unmapped") or row["verdict"] == "unreached" and row["map"] != stamp:
             continue
-        merged = m | {key: row.get(key, "") for key in columns[8:]}
-        rows.append("\t".join(json.dumps(merged[key], ensure_ascii=False)[1:-1] if isinstance(merged[key], str)
-                              else str(merged[key]) for key in columns))
-    size = 0
-    for name, text in (("whole-results.tsv.gz", "\n".join(rows) + "\n"),
-                       ("whole-unreached.txt.gz", unreached.read_text("utf-8"))):
-        data = gzip.compress(text.encode("utf-8"), 9, mtime=0)
-        size += len(data)
-        if size > 2_000_000:
-            print(f"{name}: {size} bytes in all, over 2 MB: not written", file=sys.stderr)
-            return 1
+        merged = m | {key: row.get(key, "") for key in COLUMNS[8:15]}
+        merged |= {"ran": spans(met["ran"][m["id"]]), "beside": spans(met["beside"][m["id"]] - met["ran"][m["id"]])}
+        lines.append("\t".join(json.dumps(merged[key], ensure_ascii=False)[1:-1] if isinstance(merged[key], str)
+                               else str(merged[key]) for key in COLUMNS))
+    tests = {"commit": COMMIT, "map": stamp, "tests": maps.get(stamp, []),
+             "banned": {row["banned"]: row.get("said", "") for row in rows if "banned" in row},
+             "trusted": [[row["trusted"], row["in"]] for row in rows if "trusted" in row]}
+    texts = {"whole-results.tsv.gz": "\n".join(lines) + "\n", "whole-tests.json.gz": json.dumps(tests, indent=0),
+             "whole-ids.txt.gz": "".join(f"{m['id']}\n" for m in mutants)}
+    for name, source in (("whole-settled.jsonl.gz", "settled.jsonl"), ("whole-unreached.txt.gz", "whole_unreached.txt")):
+        if (results.parent / source).exists():
+            texts[name] = (results.parent / source).read_text("utf-8")
+    packed = {name: gzip.compress(text.encode("utf-8"), 9, mtime=0) for name, text in texts.items()}
+    size = sum(map(len, packed.values()))
+    if size > 2_000_000:
+        print(f"{size} bytes in all, over 2 MB: nothing written", file=sys.stderr)
+        return 1
+    for name, data in packed.items():
         (folder / name).write_bytes(data)
-    print(f"{len(rows) - 1} verdicts, {size} bytes in {folder}")
+    print(f"{len(lines) - 1} verdicts, {size} bytes in {folder}")
+    return 0
+
+
+def restore(folder: Path, results: Path) -> int:
+    """The rows again, from the compact form; never over a file that stands."""
+    tests = json.loads(gzip.decompress((folder / "whole-tests.json.gz").read_bytes()))
+    lines = gzip.decompress((folder / "whole-results.tsv.gz").read_bytes()).decode("utf-8").splitlines()
+    clock = {"at": time.strftime("%d %H:%M:%S", time.gmtime())}
+    found = [{"banned": test, "said": why} | clock for test, why in tests["banned"].items()]
+    found += [{"trusted": test, "in": place} | clock for test, place in tests["trusted"]]
+    for line in lines[1:]:
+        cells = dict(zip(COLUMNS, line.split("\t")))
+        row = {key: json.loads(f'"{cells[key]}"') for key in ("id", "file", "function", "kind", "new", "verdict", "by", "when")}
+        row |= {key: int(cells[key]) for key in ("line", "pass", "met", "company", "reach") if cells[key]}
+        row |= {key: numbers(cells[key]) for key in ("ran", "beside")}
+        found.append({key: value for key, value in row.items() if value != "" and key != "new"} | {"map": tests["map"]} | clock)
+    with results.open("x", encoding="utf-8") as out:
+        out.writelines(json.dumps(row, ensure_ascii=False) + "\n" for row in found)
+    names = Path(f"{results}.maps")
+    names.mkdir(exist_ok=True)
+    (names / f"{tests['map']}.json").write_text(json.dumps(tests["tests"]), "utf-8")
+    print(f"{len(lines) - 1} verdicts in {results}, of the tree {tests['commit']}")
     return 0
 
 
@@ -207,7 +286,10 @@ def main() -> int:
     for view in ("watch", "table", "survivors", "kills", "timeouts", "banned", "unsound", "against"):
         parser.add_argument(f"--{view}", action="store_true")
     parser.add_argument("--keep", type=Path, metavar="FOLDER", help="write the compact form there")
+    parser.add_argument("--restore", type=Path, metavar="FOLDER", help="write the results again from the compact form")
     args = parser.parse_args()
+    if args.restore:
+        return restore(args.restore, args.results)
     mutants = [json.loads(line) for line in args.mutants.read_text("utf-8").splitlines()]
     rows = rows_of(args.results)
     known = {m["id"] for m in mutants}
@@ -215,7 +297,7 @@ def main() -> int:
     if args.file:
         mutants = [m for m in mutants if m["file"] == args.file]
     if args.keep:
-        return keep(mutants, last, args.results.parent / "whole_unreached.txt", args.keep)
+        return keep(mutants, rows, last, args.results, args.keep)
     if args.against:
         against(mutants, last)
     elif args.watch:

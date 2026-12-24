@@ -1,11 +1,11 @@
-"""Turns the raw line hits of a suite run under `mutcov` into one map: line -> tests, test -> seconds.
+"""Turns the raw line hits of a suite run under whole_lines.py into one map: line -> tests, test -> seconds.
 
 usage: python3 tools/mutation/whole_map.py share --tree COPY --hits DIR [--part list|build|modules]
        python3 tools/mutation/whole_map.py build --tree COPY --hits DIR [--hits DIR ...] --out map.sqlite
        python3 tools/mutation/whole_map.py show --map map.sqlite FILE:LINE
 
 COPY is a private copy of the commit the hits were made on; FILE is relative to `src/tessr/`. The first --hits is the
-whole suite's. `mutcov` and `mutcov_plugin` must be importable (they stand in site-packages).
+whole suite's. whole_lines.py and whole_lines_plugin.py must be importable, from the site-packages (the first says how).
 
 `share` makes a second, small set of hits for what the first charges to one test only: a fixture of a wider scope than a
 function, and a repository built once a session (`World.from_template`). Its lines, and those of an engine such a
@@ -61,7 +61,7 @@ if SHARE:
     _now = {"test": ""}
 
     def _shared(key: str, tests) -> None:
-        with open(os.environ["MUTCOV_OUT"] + "/shared", "a", encoding="utf-8") as told:
+        with open(os.environ["WHOLE_LINES_OUT"] + "/shared", "a", encoding="utf-8") as told:
             for test in tests:
                 told.write(json.dumps([key, test]) + "\n")
 
@@ -79,12 +79,12 @@ if SHARE:
                 pytest.skip("the template's key is known")
 
             def switched(world, at):
-                import mutcov
-                mutcov.switch(f"shared:template:{key}")
+                import whole_lines
+                whole_lines.switch(f"shared:template:{key}")
                 try:
                     return build(world, at)
                 finally:
-                    mutcov.switch(_now["test"])
+                    whole_lines.switch(_now["test"])
             return build_of(self, name, key, switched)
 
         World.from_template = from_template
@@ -100,10 +100,10 @@ if SHARE:
         if SHARE != "modules" or fixturedef.scope == "function" or fixturedef.baseid in ("", "tests"):
             yield
             return
-        import mutcov
-        mutcov.switch(f"shared:fixture:{fixturedef.baseid}::{fixturedef.argname}")
+        import whole_lines
+        whole_lines.switch(f"shared:fixture:{fixturedef.baseid}::{fixturedef.argname}")
         yield
-        mutcov.switch(_now["test"])
+        whole_lines.switch(_now["test"])
 
 
 def template_files(tree: Path) -> list[str]:
@@ -132,8 +132,8 @@ def share(args) -> int:
         with tempfile.TemporaryDirectory(prefix="whole-share-", dir=args.scratch) as scratch:
             return subprocess.call(
                 ["slot", sys.executable, "-m", "pytest", "-q", "-m", "not slow", "-p", "no:cacheprovider", "-p",
-                 "mutcov_plugin", "-p", "whole_map", "--tb=line", f"--basetemp={scratch}/t", *tests], cwd=tree,
-                env={**os.environ, "WHOLE_SHARE": mode, "MUTCOV_OUT": str(hits), "MUTCOV_SRC": f"{tree}/src/tessr/",
+                 "whole_lines_plugin", "-p", "whole_map", "--tb=line", f"--basetemp={scratch}/t", *tests], cwd=tree,
+                env={**os.environ, "WHOLE_SHARE": mode, "WHOLE_LINES_OUT": str(hits), "WHOLE_LINES_SRC": f"{tree}/src/tessr/",
                      "PYTHONPATH": str(Path(__file__).resolve().parent)})
 
     if args.part in (None, "list"):
