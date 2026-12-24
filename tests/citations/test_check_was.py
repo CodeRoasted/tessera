@@ -98,8 +98,9 @@ def test_a_line_that_main_holds_itself_is_not_the_authors(world):
 BODY = "# Notes\n\nOne line.\nAnother line.\nA third line.\nA fourth line.\n\n"
 
 
-@pytest.mark.parametrize("held", [BODY, BODY.replace("Another", "A second")], ids=["unchanged", "edited"])
-@pytest.mark.parametrize("path", ["renamed.md", "docs/moved/notes.md"])
+@pytest.mark.parametrize("held", [pytest.param(BODY, marks=pytest.mark.slow), BODY.replace("Another", "A second")],
+                         ids=["unchanged", "edited"])
+@pytest.mark.parametrize("path", [pytest.param("renamed.md", marks=pytest.mark.slow), "docs/moved/notes.md"])
 def test_the_file_renamed_on_main_is_followed(world, held, path):
     # refs: AC-draft-0b0003-1, ADR-6.2
     here = desk(world)
@@ -110,6 +111,7 @@ def test_the_file_renamed_on_main_is_followed(world, held, path):
     assert as_the_merge(here, old) == [("E-CITE-STALE", f"{path}:8:10", "DEC-1.2", "DEC-1.1")]
 
 
+@pytest.mark.slow
 def test_a_row_of_a_file_registry_of_headings_is_judged_too(world):
     # refs: AC-draft-0b0003-1
     here = desk(world, jobs=True)
@@ -121,6 +123,7 @@ def test_a_row_of_a_file_registry_of_headings_is_judged_too(world):
     assert (code, expected) == ("E-CITE-STALE", "DEC-1.2") and place.startswith(f"{JOBS}:"), place
 
 
+@pytest.mark.slow
 def test_a_linked_worktree_gives_the_same_finding(world):
     # refs: AC-draft-0b0003-1
     here, old = forked(world)
@@ -132,6 +135,7 @@ def test_a_linked_worktree_gives_the_same_finding(world):
     assert here.told(old, cwd=beside) == [STALE]
 
 
+@pytest.mark.slow
 def test_in_local_mode_the_finding_is_given_before_the_branch_lands_and_after(world):
     # refs: AC-draft-0b0003-1, ADR-6.2
     here, old = forked(world, local=True)
@@ -151,6 +155,7 @@ def test_once_the_rebased_branch_is_pushed_to_main_the_finding_is_given_still(wo
     assert here.told(old) == [STALE]
 
 
+@pytest.mark.slow
 def test_a_rebase_onto_another_base_is_judged(world):
     # refs: AC-draft-0b0003-1
     here = desk(world)
@@ -162,6 +167,7 @@ def test_a_rebase_onto_another_base_is_judged(world):
     assert here.told(old) == [STALE]
 
 
+@pytest.mark.slow
 def test_a_tree_that_drafts_gives_the_same_finding(world):
     # refs: AC-draft-0b0003-1
     here, old = forked(world)
@@ -172,7 +178,7 @@ def test_a_tree_that_drafts_gives_the_same_finding(world):
     assert here.told(old) == [STALE]
 
 
-@pytest.mark.parametrize("tree", ["staged", "worktree"])
+@pytest.mark.parametrize("tree", ["staged", pytest.param("worktree", marks=pytest.mark.slow)])
 def test_the_lines_not_yet_committed_are_read_with_the_old_tip_too(world, tree):
     # refs: AC-draft-0b0003-1, ADR-6.2
     here, old = forked(world)

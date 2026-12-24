@@ -122,9 +122,9 @@ def test_a_rebase_of_fifty_commits_costs_what_a_rebase_of_one_costs(world):
         if log.exists():
             shutil.rmtree(log)
         requests, processes = relayed(here, "rebase", "main", prints=4)
-        assert here.check_lines("--was", old, code=1)[0] == moved("rewrite", old)
         blamed = [argv for argv in recorded(log / "argv.jsonl") if "blame" in argv and "aside.md" in argv]
         assert blamed == [], "a file the branch did not change is not read line by line"
+        assert here.check_lines("--was", old, code=1)[0] == moved("rewrite", old)
         counted[commits] = (requests, processes)
     assert counted[50][0] == counted[1][0] != [], "the same requests"
     fifty, one = (sum(counted[commits][1].values()) for commits in (50, 1))

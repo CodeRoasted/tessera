@@ -136,7 +136,7 @@ def test_no_notice_where_no_title_of_the_rows_changed(world, after, notes):
 BODY = "# Notes\n\nOne line.\nAnother line.\nA third line.\nA fourth line.\n\n"
 
 
-@pytest.mark.parametrize("path, shown", [("renamed.md", "renamed.md"), ("two words.md", "'two words.md'")],
+@pytest.mark.parametrize("path, shown", [pytest.param("renamed.md", "renamed.md", marks=pytest.mark.slow), ("two words.md", "'two words.md'")],
                          ids=["plain", "a-space"])
 def test_the_command_names_a_file_that_main_renamed_by_both_its_names(world, path, shown):
     # refs: AC-draft-0b0003-1, ADR-6.2
