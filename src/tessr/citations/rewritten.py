@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..documents.markdown import split_lines
 from ..foundation.errors import Diagnostic, fail
-from ..foundation.gitio import SQUASHED, Git
+from ..foundation.gitio import Git, squash_waiting
 from ..registries.trees import BlobTree, CommitTree, Tree
 from .citations import Citation, CitationTable
 
@@ -31,10 +31,6 @@ if TYPE_CHECKING:
 
 REBASE, AMEND, SQUASH, BY_HAND = "rebase", "amend", "squash", "rewrite"
 """What git did, as a step names it: `your rebase of <O>`; `rewrite` where a person gave `--was`."""
-APPLYING = ("CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")
-"""What stands in the git directory while git applies commits, and writes in `MERGE_MSG` the message of the one it
-applies."""
-_LISTED = re.compile(rb"^commit ([0-9a-f]{40}|[0-9a-f]{64})$", re.MULTILINE)
 KEEP_SQUASHED = ('mv "$(git rev-parse --git-path SQUASH_MSG)" "$(git rev-parse --git-path MERGE_MSG)" '
                  "&& git commit --no-edit")
 """What keeps the lines of a squash as written: git's text under the name of a prepared message."""
@@ -95,26 +91,9 @@ def told_by_hand(git: Git, written: Sequence[str], word: str = BY_HAND) -> Told 
 
 
 def told_by_squash(git: Git) -> Told:
-    """What the squash not yet committed in this worktree tells: `SQUASH_MSG`, which git removes at the commit, or the
-    same text under `MERGE_MSG`, by which the author keeps the lines as written; `NOTHING` when no squash stands, a
-    merge is in progress, or git itself writes `MERGE_MSG` (`APPLYING`). These files are the worktree's own, so no
-    process asks git where they are."""
-    folder = git.git_dir()
-    if (folder / "MERGE_HEAD").is_file():
-        return NOTHING
-    message = folder / "SQUASH_MSG"
-    kept = not message.is_file()
-    if kept:
-        message = folder / "MERGE_MSG"
-        if not message.is_file() or any((folder / name).exists() for name in APPLYING):
-            return NOTHING
-    text = message.read_bytes()
-    if text.split(b"\n", 1)[0] != SQUASHED:
-        return NOTHING
-    listed = [commit.decode("ascii") for commit in _LISTED.findall(text)]
-    held = [commit for commit, found in zip(listed, git.objects(listed)) if found is not None and found[1] == "commit"]
-    absent = tuple(commit for commit in listed if commit not in set(held))
-    return Told(tuple(git.heads(held)), SQUASH, kept, absent)
+    """What the squash not yet committed in this worktree tells (`gitio.squash_waiting`); `NOTHING` when none stands."""
+    found = squash_waiting(git)
+    return NOTHING if found is None else Told(tuple(found.tips), SQUASH, found.kept, tuple(found.absent))
 
 
 # -- which lines are O's --------------------------------------------------------------------------------------

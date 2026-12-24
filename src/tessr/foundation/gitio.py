@@ -1096,6 +1096,44 @@ class Git:
         return oid
 
 
+APPLYING = ("CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")
+"""What stands in the git directory while git applies commits, and writes in `MERGE_MSG` the message of the one it
+applies."""
+_LISTED = re.compile(rb"^commit ([0-9a-f]{40}|[0-9a-f]{64})$", re.MULTILINE)
+
+
+@dataclass(frozen=True)
+class Squash:
+    """A squash git staged and nobody committed yet: `tips`, the heads of the commits it lists, `absent`, those the clone
+    does not hold, and `kept`, whether its author keeps the lines as written."""
+
+    tips: list[str]
+    absent: list[str]
+    kept: bool
+
+
+def squash_waiting(git: Git) -> Squash | None:
+    """The squash not yet committed in this worktree: `SQUASH_MSG`, which git removes at the commit, or the same text
+    under `MERGE_MSG`, by which the author keeps the lines as written; None when no squash stands, a merge is in
+    progress, or git itself writes `MERGE_MSG` (`APPLYING`). These files are the worktree's own, so no process asks git
+    where they are."""
+    folder = git.git_dir()
+    if (folder / "MERGE_HEAD").is_file():
+        return None
+    message = folder / "SQUASH_MSG"
+    kept = not message.is_file()
+    if kept:
+        message = folder / "MERGE_MSG"
+        if not message.is_file() or any((folder / name).exists() for name in APPLYING):
+            return None
+    text = message.read_bytes()
+    if text.split(b"\n", 1)[0] != SQUASHED:
+        return None
+    listed = [commit.decode("ascii") for commit in _LISTED.findall(text)]
+    held = [commit for commit, found in zip(listed, git.objects(listed)) if found is not None and found[1] == "commit"]
+    return Squash(git.heads(held), [commit for commit in listed if commit not in set(held)], kept)
+
+
 class StoredCommits:
     """The commits of a clone read from its own files, with no process: a loose object, or one of a pack its version-2
     index names, whole or as a delta, all documented formats. What it cannot read so, a commit of an alternate or that

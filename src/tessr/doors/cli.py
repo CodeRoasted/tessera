@@ -18,7 +18,7 @@ from .. import Uninstalled, product_version, quantity
 from ..foundation import wire
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, escaped, fail, operand, quoted,
                                  rendered)
-from ..foundation.gitio import INDEX_FILE_ENV, Git
+from ..foundation.gitio import INDEX_FILE_ENV, Git, squash_waiting
 from ..foundation.runtime import is_terminal, pid_space
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
                                agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, level_next, marked, shown_span,
@@ -1861,10 +1861,10 @@ def _squash_staged(reached: Callable[[], Client], git: Git, colour: _Colour) -> 
     """What a squash moved, said by the `post-merge` hook as soon as git staged it (ADR-26.2.18), while `SQUASH_MSG` names
     the old commits: the findings the staged tree gets when it is told them and not without them, the notices beside
     them, then `SQUASH_STAGED`. A squash that stopped on a conflict has no whole tree to judge, which is said."""
-    from ..citations.rewritten import SQUASH, told_by_squash
     from .rewrite_hook import brings_text, judged_tips
 
-    listed = list(told_by_squash(git).tips)
+    squash = squash_waiting(git)
+    listed = [] if squash is None else squash.tips
     tips = judged_tips(git, listed)
     if git.check("ls-files", "--unmerged", "-z").stdout:
         if tips or brings_text(git, listed):
@@ -1873,7 +1873,7 @@ def _squash_staged(reached: Callable[[], Client], git: Git, colour: _Colour) -> 
         return EXIT_OK
     if not tips:
         return EXIT_OK
-    answer, code = _judged_rewrite(reached, tips, SQUASH, colour, "tessr: what this squash moved is not checked: once the "
+    answer, code = _judged_rewrite(reached, tips, "squash", colour, "tessr: what this squash moved is not checked: once the "
                                    "above is settled, run: tessr check --tree staged --was {}")
     if answer is not None:
         said = answer.get("rewritten", {})
