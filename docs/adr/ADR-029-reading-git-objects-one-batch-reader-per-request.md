@@ -351,12 +351,12 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   user. The engine drops every other variable it inherited whose name starts with `GIT_`, save
   `GIT_ALTERNATE_OBJECT_DIRECTORIES`, which says only where objects are, and those that start with `GIT_TRACE`, which
   change no answer.
-- **A git that Tessera runs on a repository of its own is led to no other.** Such a repository is a view, that of a fetch
-  (below) or a Scope's store. `GIT_DIR` names it. The engine drops `GIT_NAMESPACE` and each variable that `git rev-parse
-  --local-env-vars` prints, save those that Tessera sets and, for a fetch, the caller's settings
-  (`GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT`). Else a `GIT_OBJECT_DIRECTORY` or a `GIT_COMMON_DIR` of the caller's
-  makes the `git gc --prune=now` of a Scope's store delete the clone's own objects, commits that were never pushed
-  included.
+- **A git that Tessera runs on a repository of its own is led to no other.** Such a repository is a view, that of a
+  fetch (below) or a Scope's store. `GIT_DIR` names it. The engine drops `GIT_NAMESPACE`, `GIT_QUARANTINE_PATH`,
+  `GIT_REFERENCE_BACKEND` and each variable that `git rev-parse --local-env-vars` prints, save those that Tessera sets
+  and, for a fetch, the caller's settings (`GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT`). Else a `GIT_OBJECT_DIRECTORY`
+  or a `GIT_COMMON_DIR` of the caller's makes the `git gc --prune=now` of a Scope's store delete the clone's own
+  objects, commits that were never pushed included.
 - **Eight commands always run in it**: `blame`, `cat-file`, `diff-tree`, `log`, `ls-tree`, `merge-base`, `rev-list` and
   `show`. None of them ever runs in the clone, where git fetches what it does not find. The table of git commands
   (section 2.3) says of each command whether it runs in the view or in the clone. One function starts git and reads that
@@ -517,11 +517,29 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   there, whose tree is not. Where it names none, `found` quotes what git says. `next:` repairs the store when it is run
   as printed, with git 2.34.1 or later. It deletes only what git or Tessera makes again: the index of a whole pack, and
   a Scope's store. Every other file that is in the way is moved into `<git dir>`, the git directory that all worktrees
-  share, so what it still holds is kept. Each line runs in bash, zsh and fish:
+  share, so what it still holds is kept. Each line runs in bash, zsh and fish, save the `unset` below:
   - **A line moves a file to a name that is free when the line is printed**: `<name>.aside`, else the first of
     `<name>.aside-2`, `<name>.aside-3` and so on that nothing in `<git dir>` has. So a second repair keeps what the
     first one kept. It also keeps apart `refs/heads/a/b` and `refs/heads/a-b`, whose `<name>` is the same. The folder
     of a pack's repair is chosen in the same way (below).
+  - **A line that runs `git init` first unsets each variable that would lead it elsewhere.** These are
+    `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_COMMON_DIR`, `GIT_NAMESPACE`, `GIT_OBJECT_DIRECTORY`,
+    `GIT_QUARANTINE_PATH`, `GIT_REFERENCE_BACKEND` and `GIT_WORK_TREE`.
+    - **Why.** Each can stop the line, and two also harm. Under `GIT_COMMON_DIR`, the `git init` of 2.56.1 sets
+      `core.bare=true` in the clone, and `tessr` then finds no working tree there. Under `GIT_REFERENCE_BACKEND`, the
+      fetch writes its refs in the clone.
+    - **What is printed.** Where one is set, the line starts with `unset <each that is set> && `. `GIT_DIR` is among
+      them if it is set too: left alone, it would tie the shell to the wrong working tree. Where none is set, the line
+      has no `unset`.
+    - **Who knows.** A variable counts where it is set for the command or for the engine. An engine has the variables of
+      the command that started it, not those of a later one. So each door sends, with its request, the names of those
+      that are set.
+    - **Nothing in the line depends on them.** Such a variable can name another clone, whose store is then the one that
+      `next:` repairs. So each git of the line runs from the top of that clone or names its git directory. Else, once
+      the variable is gone, `git pack-objects` would pack the objects of the folder that the shell is in, and the moves
+      take the other clone's packs away.
+    - **In fish**, `unset` is an unknown command, so the line stops there and has changed nothing. After its commands,
+      it says `; in fish, set -e stands for unset`.
   - **In the clone**,
     `git -c core.commitGraph=false -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head --no-auto-maintenance <remote> <id>`.
     It brings the object in a partial clone and in a whole one, there with all that lies below it, and changes no ref
@@ -557,9 +575,10 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
     - **Where the line puts things.** `<folder>` is the first of `repair`, `repair-2` and so on, in `<git dir>`, that
       does not exist or is empty, nor the folder of that name in the store, so nothing of an earlier repair is in it.
       The lines below show the first, `.git/repair`. In the main working tree, a line starts with `cd <its top>` and
-      writes each path from there, as below. In a linked worktree, it has no `cd`, writes each path in full, and fetches
-      with `git -C <its top>`, from which a relative URL counts. The configuration's path is always in full, since git
-      takes no other there. A `multi-pack-index` is moved just after the `cd`.
+      writes each path from there, as below. In a linked worktree, it has no `cd`, writes each path in full, gives `git
+      pack-objects` the option `--git-dir=<git dir>`, and fetches with `git -C <its top>`, from which a relative URL
+      counts. The configuration's path is always in full, since git takes no other there. A `multi-pack-index` is moved
+      just after the `cd`.
     - **The index alone.** Where an index is missing or has a wrong checksum, the engine reads its pack whole, and
       compares the pack's own checksum. If it is wrong, the pack is damaged too, and `next:` is one of the lines below.
       If it is right, `next:` writes the index again, and nothing is fetched:
@@ -601,10 +620,10 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
       - A clone that borrows from another repository, its lender, then holds its whole history itself. The lender's files
         are read and never changed. Where the damaged pack is the lender's, `git fsck` still reports it, since git reads
         the lender's packs too.
-      - The line goes on with `; <folder>/pack keeps the damaged pack; where the line stops at git pack-objects,
-        follow <guide>`. `<guide>` is UGD-20.5, written as `tessr explain` writes a page (ADR-32.2.6). For a pack whose
-        index is damaged or missing too, it also says `; git cannot list what <name> held: to look in it, follow
-        <guide>`, since nothing then tells that an object is lost.
+      - The line goes on with `; <folder>/pack keeps the damaged pack; where the line stops at pack-objects, follow
+        <guide>`. `<guide>` is UGD-20.5, written as `tessr explain` writes a page (ADR-32.2.6). For a pack whose index
+        is damaged or missing too, it also says `; no list of what <name> held is left: to look in it, follow <guide>`,
+        since nothing then tells that an object is lost.
     - **In a partial clone**, a pack that has a `.promisor` file holds only what the remote gave, and git fetches again
       what it lacks. `next:` moves that pack alone, naming those of its files that exist:
 
