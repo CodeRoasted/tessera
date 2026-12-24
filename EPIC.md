@@ -188,6 +188,10 @@ For the pull request:
   Evidence: `epic/numbers--audits-judge`. Contract, then a fresh builder, then the judge.
 - **Piece 6, item 1 (the renamed default branch, `c3b1df26`)**, 2026-12-23: **accepted, may land** after 1a. Tried with a HEAD that is changed, detached or names no branch, protocols 0, 1 and 2, plain HTTP, single-branch and shallow clones, odd branch names; no false refusal. The other items are still being judged.
 
+## Joins, in landing order
+
+`epic/numbers--ready-5` and `--ready-6` conflict (`citations/check.py`, the criteria): whichever lands second needs the join. A worker makes it since 00:47 UTC as `epic/numbers--join-5-6`, then adds sync (`--join-sync`), then full disk (`--join-disk`).
+
 ## Merging piece 3 with the ledger contract
 
 By its builder, who read their code and did not try it. Conflicts in `citations/scopes.py` (the helper's, not looked at), `engine/service.py`, `registries/allocator.py`, `registries/drafts.py`, the criteria, ADR-2 and UGD-20.
