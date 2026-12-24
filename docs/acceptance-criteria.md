@@ -15542,10 +15542,28 @@ that was never allocated.
   of the Derived index becomes a file, and the one it named is unchanged. A link at the place of a document that root's
   `tessr sync` rewrites, of `.tessera/moves` or of `high-water.json` is refused as a folder's is, `next` being `make
   <path> a file of the clone, not a link, then run the command again`.
-- **Root gives nobody a text that they could not read.** In the user's clone, which root's `safe.directory` names, a
-  `git` on `PATH` puts, in the place of a document that root's `tessr sync` is about to rewrite, a link to a file of
-  root's of mode 0600, then a second name of it. No file that the user can read holds a line of it, once the command has
-  ended and the engine too. A document that `tessr sync` rewrites keeps its owner and its mode.
+- **Root gives nobody a text that they could not read.** A file of root's, of mode 0600, lies outside the user's clone,
+  which root's `safe.directory` names. It holds a heading, a Citation and a line of random text. In turn, a link to it,
+  then a second name of it, stands in the place of a document, of `.tessera/registries.toml`, of `.tessera/moves`, of
+  `.git/shallow` and of `high-water.json`. A link to its folder then stands in the place of a Registry's.
+  - Each stands there before the command starts. Then a `git` on `PATH` puts it there during the command, just after
+    each git in turn, and takes it away just before the next. In a last case, a program changes the file and the link
+    without a pause while root runs 200 commands.
+  - Root runs `tessr check`, `check --tree staged`, `find`, `brief`, `status`, `mint` and `sync`, and a hover of the
+    language server. None of their outputs holds a line of the file, its heading or its Citation. Nor does any file that
+    the user can read, a git object included, once the engine has ended. No Ledger has a commit that holds one.
+  - A command that needs the text is refused `E-ENGINE-UNREACHABLE`. For a link, `next` is the line above. For a second
+    name, `found` names the path and root, and `next` is `run it as <owner>`. A command is answered with the same bytes
+    whether a link names a file that exists or not.
+  - A document of root's that everyone may read is read. So is one of a third account, of mode 0660, whose group is that
+    of the clone's folder. One of mode 0640 with another group is refused.
+  - In a clone of root's, a commit holds `.tessera/registries.toml` as a link to the file. Root's `tessr check` is
+    refused, `found` naming the link, and its output holds no line of the file.
+  - A clean filter converts an uncommitted document. A `git` on `PATH` records that no `hash-object -w` of root's names
+    a file by its path.
+  - A document that `tessr sync` rewrites keeps its owner and its mode.
+  - In a knowledge folder, each file that root's `tessr find` makes under `tessera/kb/` has mode 0600, under a umask of
+    0 and of 022.
 - **A log or a lock that is no regular file.** In place of `engine.log`, then of `engine.lock`, stand a link, a second
   name of a file outside, a folder and a named pipe. Root's command is refused `E-ENGINE-UNREACHABLE` within 1 s,
   `found` naming what stands there, and changes nothing outside. Once the test has done what `next` says, `once no tessr

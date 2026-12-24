@@ -612,12 +612,32 @@ setuid program of root's runs root's commands, whichever account started it.
   - **A file is replaced, never written in place**, save a log and a lock. The new file is made under a name that no
     file has, then renamed over the old one. A link in the place of one that `tessr` makes anew, such as `clone-id`,
     `engine.json` or a record of the Derived index, is replaced too.
-  - **A file that root rewrites is read there too**: a document, a file of `.tessera/`, or `high-water.json`, for
-    example. It is read from the folder that `tessr` opened, with no link followed, at its last name too. Its owner and
-    its mode are read from that descriptor, and the new file takes both. Read by its path, a link that the account puts
-    there for a moment would lead to a file that root alone may read, and its text would go into a file of the
-    account's. Where a link stands there, root's command is refused as above, `next` being `make <path> a file of the
-    clone, not a link, then run the command again`.
+  - **It reads there too.** Each file of the clone that root's `tessr` reads, each folder that it lists and each name
+    that it looks for is named from an open folder, with no link followed, at its last name either. So are the files of
+    the git directory and of a Scope's store, such as `shallow`, whose text goes into a view. An account can put a link
+    there for a moment, and a commit can hold one. Read by its path, it would lead to a file that root alone may read.
+    - **A link is a link, and `tessr` looks at nothing that it names**, not even whether it exists. Where root's command
+      needs the text of a file and meets a link, it is refused as above, `next` being `make <path> a file of the clone,
+      not a link, then run the command again`. So it is for `.tessera/registries.toml`, where any other account's
+      `tessr` follows a link.
+    - **In the clone of another account, root reads only what that account can read.** `tessr` asks the open file,
+      before it reads a byte: the owner of the folder that `tessr` opened must own it, or its mode must let everyone
+      read it, or let its group read it where that group is the folder's. Otherwise root's command fails
+      `E-ENGINE-UNREACHABLE`, `found` naming the path and the owner of the file, `next` being `run it as <owner>`, the
+      owner of the folder. So a second name of a file of root's gives nothing away. The number of its names is no proof,
+      since the account can delete its own once root has opened the file.
+    - **Two kinds of file are apart**, since they are root's own and mode 0600: `engine.json`, the locks and the logs,
+      whose text `tessr` never shows; and the mark of a pack that root's git fetched (`.promisor`), which `tessr` makes
+      readable only where it holds nothing but what git writes in one.
+    - **Nothing of what is refused comes out.** No byte of it is in a document, an answer, a message, a log, a view, a
+      scratch file, a record of the Derived index, a git object that `tessr` writes or a Ledger. A read that is refused
+      ends the command, and is never taken for a file that is absent.
+    - **Git gives no text that it read by a path.** Where root's `tessr` needs what git makes of a file, by a clean
+      filter for example, it reads the file itself, and gives git the text on standard input (`hash-object --stdin
+      --path=<path>`). A git that reads the working tree itself, such as `diff-files`, gives `tessr` ids, names and line
+      numbers alone.
+    - **A file that root rewrites** gives its owner and its mode to the new one, both read from the descriptor that gave
+      its text.
   - **A log or a lock is written only where it is a regular file with one name**, since another name can lie outside the
     clone. Root's command that meets anything else in the place of the engine's log or of a lock fails
     `E-ENGINE-UNREACHABLE` without waiting on it, as a named pipe would have it do. `found` says what stands there, and
@@ -639,15 +659,17 @@ setuid program of root's runs root's commands, whichever account started it.
   - **What it leaves.** A file outside the clone that root itself names, such as the call log of the MCP door, stands
     where root says. A link to another clone of root's, put in the place of a folder just before a git starts there,
     leads that git to the other clone. In the place of a Scope's store, its fetch then moves the refs under
-    `refs/tessera/` there and prunes objects that no ref reaches. A document that a command reads and does not rewrite
-    is read by its path. So where the clone is replaced while a command runs, a link in the place of a folder of
-    documents can lead that command to a file that root alone may read. Its headings and its citations then go into
-    records that the account can read. A `next` that root runs goes by path, as does each command that root types there.
+    `refs/tessera/` there and prunes objects that no ref reaches. The `git add` of a `tessr registry move` or of a
+    `tessr setup clear` reads by path. It runs in the folder whose owner git checked, so a link can mislead it only
+    where someone else can write in that clone, and git gives them root's rights there already. A `next` that root runs
+    goes by path, as does each command that root types there.
     And with a git that checks no owner, such as 2.34.1 as it was released, a clone that is put in the place of root's
     while a command runs can have its own programs run with root's rights.
 - **A knowledge folder has no git, and the same rules.** Its engine's files lie in the cache folder that the command's
   environment names (ADR-30.2.7), which is the account's where root holds the account's `HOME`. So for root,
-  `tessera/kb/<id>/` in that cache folder stands for `.git/tessera/` in the rules above. The cache folder must be root's
+  `tessera/kb/<id>/` in that cache folder stands for `.git/tessera/` in the rules above. The knowledge folder is one
+  that root names, so its files are read by their path. What is read there goes only into root's own answer and into
+  that cache folder, where each file that root's `tessr` makes has mode 0600. The cache folder must be root's
   own, since no `safe.directory` names one. Where it does not exist, the nearest folder above it that does must be.
   Otherwise root's command fails `E-ENGINE-UNREACHABLE` and writes nothing there, `found` naming the owner, `next` being
   `set XDG_CACHE_HOME to a folder of root's, then run the command again`.
