@@ -54,3 +54,20 @@ replaces the title is the merge base: who *adds* a number that is held. The reco
 | 7 the wordings | Row 0: its line and `an id's number is at least 1`. The pair: `withheld`, `1019`, both lines. The first `next:` begins with `keep` | may be tightened: `withheld` for the pair at `init`, `keep` as the first word |
 
 The mark "Decided, not built" of a criterion leaves with the change that builds it: the builder's, not mine.
+
+## Answers to the judge (`row-number-judge.md`) and to the builder
+
+On paper alone, 2026-12-24: nothing of it was run.
+
+| Point | Settled as | Where |
+|---|---|---|
+| 1 a changed column under a text key | Every active Entry is compared, whatever its key: its own row, by the form of the merge base, must be the row that binds it. A text table whose keys change with its column is refused, with no `relink` offered | Record 2; criterion 7 |
+| 2 split digits | The cell is refused, `E-FORM-ROWS`, so the search by digits is exact and criterion 9 stands. Reading the versions where a digit stands beside markup was the other way; it would read nearly all of them | Record 2, 3; criterion 9 |
+| 3 a row gone in the commit that changes the form | Not bound, and the history is read under the form each commit declares: unbound, never pending | Record 2; criterion 7 |
+| Criterion 9 and text keys | The title and the body say ids alone; the first missing text key reads every version once | Record 2, 4; criterion 9, retitled |
+| `ADR-3.2`, `AC-66` | The old and the new text | Design, 6 |
+| The reserves: the withheld line, the `next:` after a relink, the push of two commits | A clause each; the third is a stated limit | Record 2, 4; criteria 3 and 8 |
+| "No act" counts up to a number | The creation, an adoption, a mint and a check. The three places that count to a floor are named | Record 2, 4 |
+| The surviving faults | A clause for each but the staged file, which asks for a test | Design, 11 |
+
+**The tests that change**: those of criterion 4 that run `adopt --landed` run `tessr sync`, and its case `adopt-landed` goes. New ones: every clause named in section 11 of the design.

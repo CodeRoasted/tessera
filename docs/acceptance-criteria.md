@@ -15320,13 +15320,14 @@ On the coin fixture (AC-draft-4b6ca5-2) less the rows `tbd` and Zenotta, recorde
 - A clone that never ran `tessr` and holds no Ledger of its own adds `1505` Gamma by hand. In CI's read-only clone,
   `tessr check` exits 0 with one `notice[given]` that names `COIN-1505`.
 - Once it lands, the check of the Default branch's own commit exits 1, `E-ENTRY-UNRECORDED` at the row, and that of
-  another branch exits 0. After `tessr adopt --landed --at <that commit>`, or `tessr sync`, both exit 0 and the Ledger
-  holds `COIN-1505` at `#COIN-1505`. Two clones that record it at the same time make one Ledger row.
+  another branch exits 0. After a maintainer's `tessr sync`, both exit 0 and the Ledger holds `COIN-1505` at
+  `#COIN-1505`. Two clones that record it at the same time make one Ledger row.
 - **In the window**, a branch made after the landing is refused `E-ENTRY-UNRECORDED` when it deletes the row, empties
-  its name, or changes the Registry's `path`, `column`, `key` or `title_column` so that the row is no candidate.
+  its name, or changes the Registry's `path`, `column`, `key` or `title_column` so that the row is no candidate. A
+  direct push that deletes the row leaves the Default branch red until `tessr sync` records the number.
 - **An empty row filled.** `70` given the name Vault is a row added: it passes, lands and is recorded as `COIN-70`.
-- **Two rows landed with one number**, neither recorded: neither is granted, and `tessr adopt --landed` exits 1. A row
-  `1506` of the same commit is granted.
+- **Two rows landed with one number**, neither recorded: neither is granted, and `tessr sync` exits 1. Once one cell
+  of the pair changes, both are. A row `1506` of the same commit is granted.
 
 ## AC-draft-4b6ca5-5 — Of two pull requests that take one number for two rows, the second is refused once the first has landed, and git stops their merge
 
@@ -15391,7 +15392,9 @@ On the fixture of AC-draft-4b6ca5-4, recorded:
 - Once one cell of the pair changes, `tessr adopt docs/coins.md` adopts both rows.
 - **Unnumbered heading rows** with one slug are withheld the same way.
 - **An empty key cell**, and a cell that holds another Registry's id, keep their `E-FORM-ROWS` and withhold their own
-  row alone.
+  row alone. The adoption names each, with its line.
+- **A key that an Entry has.** Where `COIN-2` is active at `zeno` and a second Zeno is written above it, the finding
+  and the `withheld` line name `COIN-2`.
 - **Unchanged.** Under `key = "id"`, two rows with one id still make convergence exit 1, `E-CONVERGE-DUPLICATE`. A
   heading of a lower level after the first row still refuses the adoption of the file.
 
@@ -15407,6 +15410,17 @@ On the fixture of AC-draft-4b6ca5-4, recorded:
   declared, with `COIN-1` Alpha and `COIN-2` Beta. Where `New` holds the two ids exchanged, the commit that declares
   `column = "New"` is refused by the hook, `E-ENTRY-UNBOUND` for each id. Where `New` holds the same ids, it passes.
   So does a commit that renames the header `Old` to `New` in the file and in the declaration.
+- **The column changed under `key = "text"`.** `Old` holds Alpha, Beta and `New` holds Beta, Alpha. The commit that
+  declares `New` is refused, `E-ENTRY-UNBOUND` for each id, and no `next:` names `tessr relink`. So is one that also
+  declares `key = "id"`, and one where a single key of `New` is that of another row; there the Entry of that other row
+  is refused too. Where `New` repeats `Old`, it passes.
+- **A row that goes in the commit that changes the form.** From `"text"` to `"id"`, Alpha's row deleted, or its cell
+  retitled, and Beta's cell right: `COIN-1` alone is refused, `E-ENTRY-UNBOUND`, never pending, and a Citation of it
+  is not `E-CITE-PENDING`.
+- **A row that states no number.** From `"text"` to `"id"` where Alpha's cell is a word and another row states
+  `COIN-1`: `COIN-1` is unbound, and does not bind to that row.
+- **Which form is compared.** The refused commit, pushed to the Default branch, is refused by `tessr check --tree
+  HEAD` while it is the tip. A branch made before a sound change of form landed, and which does not hold it, passes.
 - Where the key `"number"` is built, the cases of the key hold from `"text"` to `"number"`, the cells then `2` and
   `1`, and those of the column hold under `"number"`.
 
@@ -15426,9 +15440,12 @@ clones A and B:
 - **A Ledger that already holds two.** Where `COIN-2` and `COIN-3` are both active at `#ether`, `tessr check` exits 1
   with one finding, `E-ENTRY-SHARED`, at the row, naming both. Its `next:` is `tessr retire COIN-3 --by COIN-2`, after
   which the check passes.
+- **The plan judges the key.** `tessr mint coins Ether --plan` in B is refused as the mint is.
+- **An Entry relinked, not recorded.** After `tessr relink COIN-2 'docs/coins.md#ether-classic'`, landed and not
+  recorded, a mint of Ether is refused, its `next:` `tessr sync`. After it, the mint is granted the next number.
 - After `COIN-2` is retired and its row removed, a mint of Ether is granted the next number.
 
-## AC-draft-4b6ca5-9 — A row Registry costs its rows and never the size of its numbers or the length of its history
+## AC-draft-4b6ca5-9 — A File registry never counts up to a number it states, and looks for a missing id only in the versions that hold its digits
 
 - **The size of a number.** On a table of the rows `COIN-1` and `COIN-2147483647` under `key = "id"`, and on a
   directory Registry with the files 1 and 2147483647, `tessr init`, `tessr adopt --plan` and `tessr check` each answer
@@ -15438,7 +15455,13 @@ clones A and B:
   1,500 lines.
 - **The history of the file.** On 200 versions of that table, with a number granted on another branch that no version
   held, the check of a tree without its row parses, beside the judged file, no version whose bytes do not hold that
-  number's digits.
+  number's digits. A version that holds them in a sentence alone is no version that held the row: the Entry is
+  pending.
+- **Asked twice.** After a check has answered that the file never held a number, its row lands and is deleted: the
+  next check says `E-ENTRY-UNBOUND`.
+- **Split digits.** The cells `COIN-1**5**` and `COIN-1&#53;`, and the heading `## COIN-1**5** — Gamma`, are refused
+  `E-FORM-ROWS` and withheld. `**COIN-15**` is the row of `COIN-15`.
+- **Not covered: a missing text key.** The first check that lacks one reads every version of the file, once.
 - **Who has none of these cases.** On a fixture with a directory Registry, a heading-row Registry and table-row
   registries under `"id"` and `"text"`, with no repeated key and no key held twice, `init --plan`, `check --json`,
   `status --json`, `adopt --plan` and `mint --plan` print the bytes they print without this change, but for the

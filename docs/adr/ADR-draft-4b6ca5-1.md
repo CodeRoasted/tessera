@@ -23,12 +23,13 @@ with no Ledger row is unrecorded. **This record depends on it.** It says only wh
   - **A cell that is not decimal digits** is refused `E-FORM-ROWS`, for its row alone.
   - **Two rows with one number** are refused `E-FORM-ROWS`, and neither is granted it. Every other row is.
 - **The grant, the mint and the window are those of the given numbers.** `tessr mint` is refused `E-MINT-GIVEN`. A row
-  at a free number passes with `notice[given]`. A landed row is recorded by `tessr adopt --landed` or `tessr sync`.
-  While it is unrecorded, a branch that drops it is refused `E-ENTRY-UNRECORDED`.
+  at a free number passes with `notice[given]`. A landed row is recorded by a maintainer's `tessr sync`. What is
+  unrecorded is read as there: since the last recording, each commit under its own form. While it is unrecorded, a
+  branch that drops it is refused `E-ENTRY-UNRECORDED`.
 - **A branch may not add a number that is held.** A tree adds the number `n` when one of its rows states it, with a
   title, and none does at the tree's merge base with the Default branch, or at the first parent for the Default
-  branch's own commit. It is refused `E-ENTRY-TAKEN` when the Ledger holds `n`, active or retired, or when the Default
-  branch's tip states it. Two rows are the Entry's own and pass:
+  branch's own commit. It is refused `E-ENTRY-TAKEN` when the Ledger holds `n`, active or retired, or when a landed
+  row that states it is unrecorded, at the tip or gone from it. Two rows are the Entry's own and pass:
   - **The same row**: equal to the tip's, cell for cell. For the tip itself, its bytes are the blob witness that the
     Ledger recorded.
   - **The row put back**: the Default branch lost the Entry's row, and this one equals, cell for cell, the row that
@@ -60,8 +61,8 @@ with no Ledger row is unrecorded. **This record depends on it.** It says only wh
 ## 4. Consequences
 
 - **Every way one number can still name two rows:**
-  1. **Before the recording**, a landed row leaves the Default branch past the check, by a forced push, a direct push,
-     or a change of the declaration merged on an old green, and another row lands with its number.
+  1. **Before the recording**, a landing that the record of given numbers does not see, as one that a forced push
+     dropped, and another row lands with its number. That record holds the list.
   2. **Before the recording**, two rows land with one number, at two places of the file, and the owner keeps the
      second.
   3. **A row replaced in place**: a commit that writes another title beside the number, two rows that exchange titles,

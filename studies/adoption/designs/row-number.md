@@ -40,7 +40,7 @@ key = "number"
 title_column = "Coin name"
 ```
 The applicant, from a fork, adds `| 1505 | FOO | Foo |` and runs nothing. His check: `notice[given]: slip-0044.md:… states COIN-1505, which no row holds at
-main …; it is granted once it lands`. The job of `given-number` records it after the merge.
+main …; it is granted once it lands`. A maintainer's `tessr sync` records it after the merge.
 
 **B. Whole ids in the cells** (`key = "id"`, today). slips rewrites 1,504 cells, and every program that reads the table breaks.
 
@@ -52,7 +52,7 @@ binds any row that states it elsewhere, so each grant needs a witness of its row
 | Opens | 1,400 and 55 rows, no edit | the same, all rewritten | the same, no edit |
 | The outside author | nothing to run, green | needs a pusher | needs a pusher, red until then |
 | New in the tool | one value, two checks at the merge base | nothing | an option, an insertion order, a witness, its renewal |
-| Unprotected | from the landing to the job | D1 to D3 of the defects | before the landing, unless the witness is sound |
+| Unprotected | from the landing to the `tessr sync` | D1 to D3 of the defects | before the landing, unless the witness is sound |
 
 **The choice: A.** It is smaller by everything a reservation needs, and serves the 22 of slips' 31 last commits that come from outside. What it loses: nobody can hold
 1505 before his merge. slips and riscv-isa do not promise that today.
@@ -76,7 +76,7 @@ Merged on its old green, git's conflict stops it, or, at another place of the fi
 
 | # | Case | Who sees it |
 |---|---|---|
-| 1 | In the window, a landed row leaves the Default branch: a forced push, a direct push, a declaration changed on an old green. Another lands | nobody |
+| 1 | In the window, a landing that `given-number` does not see (its record lists them: a forced push that dropped it, and the rest). Another lands | nobody |
 | 2 | In the window, two rows land with one number, at two places, and the owner keeps the second | both red first |
 | 3 | A row replaced in place; two rows that exchange names; a conflict resolved for the second applicant | `notice[row]` on the branch, and the diff |
 | 4 | A row deleted, then its number stated again **past a red check** | red while that commit is the tip; never, when a push of several commits adds it before its last one |
@@ -86,7 +86,7 @@ Cases 1, 2 and 5 are those of `given-number`. Case 3 is wider than for files, si
 
 ## 5. Should this record depend on the other?
 
-**Yes, wholly.** Alone it would restate the key, the refused mint, the recording, the job, the fork and the citation of a number nobody holds. The dependence costs that record one sentence: "A File
+**Yes, wholly.** Alone it would restate the key, the refused mint, the recording, the fork and the citation of a number nobody holds. The dependence costs that record one sentence: "A File
 registry cannot declare it" gains "unless its rows state their number (`rows.key = "number"`)", and its criterion 2 the same exception.
 - **If the owner keeps `RUL-13` as it is**, rows take that record's fallback: red until a maintainer's `tessr adopt`, before the merge. The number then binds
   a second branch's row until the first lands: defect D1, open there too. So in that case I would not build the key.
@@ -102,7 +102,19 @@ registry cannot declare it" gains "unless its rows state their number (`rows.key
 
 - **For the key**: `ADR-9` (a third key; the union line), `ADR-26.2.18` (converge removes a line), `UGD-9.1` (pending and unbound by the merge base, for this key), `UG-12.5`,
   `UGD-12.2`, `UGD-15` (S9, `counter_start`), `UGD-20`. `AC-64`, `AC-65` and `UGD-17.9.2` stand: the witness stays the row's bytes.
-- **For the repairs**: `ADR-9` (section 2, refusals), `ADR-8.2` (what a changed form binds), `UGD-9.5`, `UGD-12.2`, `UGD-20`, `AC-66` (the duplicate-key file no longer refuses whole).
+- **For the repairs**: `ADR-9` (section 2, refusals), `ADR-8.2` (what a changed form binds), `UGD-9.5`, `UGD-12.2` (a split number too), `UGD-20`, and the two below. The owner's change of `RUL-32` comes first.
+
+**`AC-66`**, new text: "Each row-form refusal (a level-1 heading after the first row of a level-2 form, another Registry's id as a Row key, an empty key cell, two rows with one
+key) exits 1 with `E-FORM-ROWS` at its `<path>:<line>:<col>` from `tessr check`. Adopting the file with the lower heading exits 1 and leaves the Ledger head unchanged. Adopting
+each of the three others exits 0, grants every sound row, and names each row it withholds; the withheld row named alone exits 1 and leaves the Ledger head unchanged." Its four tests change with it.
+
+**`ADR-3.2`**, "A file Registry's history is folded as keys":
+
+| Old | New |
+|---|---|
+| "That is read from the `row-history` record, the fold of every key each version of the file held." | "For a Locator that is a text key, that is read from the `row-history` record, the fold of every key each version of the file held, each read under the form its commit declares. For an id, only the versions whose bytes hold its digits are read, newest first, and the answer is kept under the commit it was asked at; a later commit asks again from there." |
+| "The fold reads no Ledger, so it starts at admission beside the fetch, in the pool." | the same, then: "It starts for a Registry whose Row keys are text alone." |
+| Not chosen: "Stopping the fold once every absent key is found: a key never held still walks the whole history, and the record would hold a partial fold that differs with the question asked." | the same, then: "For ids the digits remove both reasons: a version without them is not parsed, and the record holds the answer to one number." |
 
 ## 7. Left out
 
@@ -123,5 +135,53 @@ registry cannot declare it" gains "unless its rows state their number (`rows.key
 
 - **The merge base is as good as the last fetch.** A branch judged against an old Default branch is green; so is any check today.
 - **Case 3 is one careless conflict.** If owners find a notice too weak, the way on is to refuse a changed title until an act confirms it: 35 acts in slips' whole history, fills aside.
-- **Without the job**, every landing leaves the Default branch red until a `tessr sync`. For a check that slips already has in 132 lines, that may be too much; the Registry is then removed, and no byte had changed.
-- The neighbour's second review has three open points, all in the window. Rows inherit their answers.
+- **There is no job**: every landing leaves the Default branch red until a maintainer's `tessr sync`. For a check that slips already has in 132 lines, that may be too much; the Registry is then removed, and no byte had changed.
+- The neighbour's prototype was refused, on its window: section 10 says what a row inherits.
+
+## 10. What of this rests on `given-number`
+
+Its judge refused the prototype on 2026-12-24 and its designer is amending the contract. Until that is settled, criteria 2, 4, 5 and 6 are not to be built.
+
+| Of the row's contract | Rests on | If it moves |
+|---|---|---|
+| The pair `numbers_from` and `key = "number"`; no `counter_start`; `E-MINT-GIVEN`; `notice[given]`, `E-ENTRY-UNRECORDED`, `E-ENTRY-TAKEN` | its key and its codes | names alone |
+| When a row is unrecorded, and since when it is read | its read since the last recording. Its judge's cases 3, 4 and 5 (a key dropped before a first recording, a schema this build no longer reads, a forced push) would lose a row's number too (inferred) | case 1 of section 4 grows or shrinks with its list |
+| The commit that declares the key and changes the rows as well | his cases 1 and 2. For a row: `"text"` to `"number"` with a row renumbered in the same commit | criterion 4 needs that case |
+| Two rows landed with one number | its rule for a contested number. A row differs: `tessr adopt` cannot name one of two equal keys, so one cell changes first | criterion 4, last bullet |
+| Who records | a maintainer's `tessr sync`; `adopt --landed` and its job left on 2026-12-23, here too | criterion 4 |
+| The cost before a first recording | its read of every landing since the key was declared; each one parses the table | measure on slips |
+| `RUL-13` | the same change, for a row | the key is not built |
+
+**It does not rest on it**: what a row states and what is no number, the merge base that says who adds one, no union merge, `notice[row]`, the row put back, and the whole record of the repairs.
+
+## 11. For who lands it
+
+No code of the prototype is on the way to main. It was refused, and the contract has moved since: **criteria 3, 7, 8 and 9 hold clauses that no code meets and no test plays**, though their mark "Decided, not built" is gone from this
+branch. Put it back until they are built.
+
+**What the prototype does otherwise than the record now says**
+
+| The record | The prototype (`8be589d9`) |
+|---|---|
+| A changed column under a text key is judged for every Entry | Green, and the id moves; the key and the column together, with words in the new cells, the same |
+| Its own row deleted or retitled in the commit that changes the form is unbound | `pending`, green; `E-CITE-PENDING` says that the tree never held it |
+| History is read under each commit's form | Read under the new form alone |
+| Split digits are refused | Adopted, then their deletion is green where main is red |
+| No `next:` offers the key of another active Entry | It prints `tessr relink` to the other Entry's row |
+| A `relink` not recorded: the mint's `next:` is `tessr sync` | "Write it by hand", which moves the id |
+| The withheld line names the Entry that has the key | It says to change all but one, and the older row may be the one changed |
+
+**The planted faults that no test caught** (the judge's numbers), and the clause that now asks for the test
+
+| | Fault | Clause |
+|---|---|---|
+| 10 | An answer "not held" hides the versions that came later: a deletion is green | 9, asked twice |
+| 14 | An Entry whose row states no number binds to another row that states it | 7, a row that states no number |
+| 5, 6 | On the Default branch the form is compared with itself; on a branch, with the tip | 7, which form is compared |
+| 12 | Digits in a sentence make a number held | 9, the history of the file |
+| 13 | `mint --plan` does not judge the key | 8, the plan |
+| 1 | A row with no key is never named | 3, an empty key cell |
+| 11 | The staged file is not read | none asked: light, the hook's own run shows it. One test: a row staged, then taken out of the index, is not pending |
+
+**Also**: the red test of the ignore item lacks the line `schema = 1` in its file; the four tests of `AC-66`; the two tests that build a wheel need `pip`; `test_entries.py` and the whole suite were never run to their
+end; the times of ids on slips (13.7 s, 1.0 s of processor) were not run again by the judge.
