@@ -275,8 +275,8 @@ may filter on and what each filter leaves, with no text.
   names what is left to adopt.**
   - **One order before the first landing.** While the Default branch, as last fetched, holds no configuration, the
     `next:` of `tessr setup declare` is the row of the table above for the branch checked out, with the `git add`
-    operands of section 2.21: `.tessera/registries.toml`, then each declared folder that holds an untracked document,
-    documents with no number landed first (section 2.19).
+    operands of section 2.19: `.tessera/registries.toml`, then the documents that the declaration brings, those of a
+    Registry that brings one with no number landed first.
     On `main` with a remote it is `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" &&
     git push origin main && tessr init`. It names no adoption. The declaration, the commit hook's `notice[config]`,
     the draft and every refusal then end on one command.
@@ -1567,20 +1567,37 @@ a file.
   | on another branch or a detached `HEAD`, with a remote | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries"; then land that commit on <branch> (merge or pull request), and adopt its documents: git fetch <remote> && tessr setup converge && tessr adopt <path>… --plan` |
   | on another branch or a detached `HEAD`, in Local mode | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries"; then land that commit on <branch> (merge or cherry-pick), and adopt its documents: tessr setup converge && tessr adopt <path>… --plan` |
 
+  Each `git add` also names the documents that the declaration brings, below.
   `<path>…` is the storage path of each Registry the working tree declares and the default branch, as last fetched,
   does not, in key order. Committed but not landed, the line is the landing, then the adoption. When the proposal
   prints a `rename:` line, the `next:` starts `run each rename: line above, then `. `tessr setup converge` asks for the
   word that starts the Ledger (ADR-2.2) and adopts the numbered files under the numbers they state, then `tessr adopt`
-  plans the others (UG-2.1). `git fetch` comes first off the default branch: a pull request merged on the remote is not
-  in the clone, and `tessr setup converge` would find nothing to converge.
+  plans the others (UG-2.1). The `git fetch` of the other branches' rows is section 2.24.2's.
+  - **The line names documents, never a folder.** An agent runs it unread, and on the default branch it pushes. `git add
+    <folder>` would publish the `.env` that the folder holds, and for a Registry at the root the whole working tree. A
+    declaration **brings** the documents that the default branch, as last fetched, does not hold: the candidates
+    (ADR-5.2) of the registries it adds. `git add` names each one that git shows as untracked or changed, by the name
+    that the `rename:` lines give it, and no other file of the folder: neither its `README.md`, nor an edit under way
+    in a document that has landed.
+    - **More than ten.** For a Registry that brings more than ten, `git add` names `"<folder>/*.md"`, or `"*.md"` at the
+      root, where that takes fewer operands. `":(exclude)<path>"` follows for each other markdown file under the
+      folder that git shows as untracked or changed. Two hundred documents beside a new `README.md` read `git add
+      "docs/specs/*.md" ":(exclude)docs/specs/README.md"`.
+    - **What was staged stays staged.** Where the index holds a change to any other path, each `git commit` of the line
+      ends with ` -- ` and the operands of its `git add`, then the old name of each renamed document the index holds.
+      git then commits those paths alone. Elsewhere the line says `git commit -m "…"`, which commits the same.
+    - **Rejected:** the paths after every `git commit`. The line of two hundred words would double, and say nothing more
+      where nothing else is staged. Also rejected: a file of paths for `--pathspec-from-file`. The reader would commit
+      what the line does not show, from a list that ages.
+    - **What breaks if this is wrong.** One pasted line pushes a key, and no later commit takes it back.
   - **Documents with no number land before the declaration.** The commit hook refuses a commit that declares a Registry
-    and brings it an unnumbered document (AC-135). So when a declared folder holds an unnumbered document that the
-    default branch, as last fetched, does not hold, the line lands the folder first. On the default branch it starts
-    `git add <folder>… && git commit -m "Add the documents" && git push <remote> <branch> && `, then the row above,
-    whose `git add` no longer names that folder. On another branch, the declaration waits: `git add <folder>… && git commit -m
-    "Add the documents"; then land that commit on <branch> (merge or pull request), and run it again: git fetch <remote>
-    && tessr setup declare <path>`, whose refusal, `E-DECLARE-KNOWN`, gives the row above. In Local mode there is no
-    push and no fetch. Once the documents are committed, the line starts at their landing. The first landing's lines
+    and brings it an unnumbered document (AC-135). So when a Registry brings an unnumbered document, the line lands
+    every document that Registry brings first. On the default branch it starts `git add <document>… && git commit -m
+    "Add the documents" && git push <remote> <branch> && `, then the row above. On another branch, the declaration
+    waits: `git add <document>… && git commit -m "Add the documents"; then land that commit on <branch> (merge or pull
+    request), and run it again: git fetch <remote> && tessr setup declare <path>`, whose refusal, `E-DECLARE-KNOWN`,
+    gives the row above. In Local mode there is no push and no fetch. Once the documents are committed, the line starts
+    at their landing, `land the commit of the documents on <branch>` on another branch. The first landing's lines
     (section 2.12) start the same way. A branch with no commit keeps its one commit (ADR-8.2). **Rejected:** the
     configuration committed alone and the documents left untracked. The adoption then publishes `NOTE-1` for a file no
     other clone holds, what section 2.21 closed.
@@ -1849,10 +1866,10 @@ marked decided, not built.
     converges, installs the hooks and prints its own `next: tessr setup agents`, as on every route; with the hook
     installed, the line is section 2.19's, unchanged. The other rows of section 2.19's table gain the same tail.
     - *Amended* (built on 2026-11-24; AC-299): **the commit a declaration names holds the documents it adopts.**
-      Its `git add` names, after `.tessera/registries.toml`, each declared folder that holds an untracked document,
-      as the draft's does before a first commit (above), whatever the history, one with an unnumbered document landing
-      first where a commit exists (section 2.19): `git add .tessera/registries.toml
-      notes && git commit -m "Declare Tessera registries" && … && tessr adopt notes`. **What breaks if this is
+      Its `git add` names, after `.tessera/registries.toml`, each document that the declaration brings, whatever the
+      history, those of a Registry that brings one with no number landing first where a commit exists (section 2.19):
+      `git add .tessera/registries.toml notes/NOTE-1.md && git commit -m "Declare Tessera registries" && … && tessr
+      adopt notes`. **What breaks if this is
       wrong:** the adoption at the end of the line numbers an untracked document, `NOTE-1`, and publishes that
       number, while the commit before it holds the configuration alone: every other clone holds `NOTE-1` with no
       file, and nothing names the commit that would bring it.
@@ -2273,6 +2290,20 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
   configuration the default branch holds, and its `next:` names the diff that shows the change in flight against
   that branch, `git diff <default ref> -- .tessera/registries.toml`, `origin/main` with a remote, `main` in Local
   mode: `git diff -- <file>` shows nothing for an untracked file, nor for a staged or committed change.
+- **After a landing in words, the command starts with the fetch.** On another branch, a line says `land that commit on
+  main (merge or pull request), and <words>: `, then a command of Tessera. With a remote, the landing is made there, and
+  the clone does not hold it. So the function that writes the landing opens the command with `git fetch <remote> && `,
+  whichever command it is; `E-ADOPT-CONFIG` and the storage change's `adopt again:` take that function too. Two commands
+  need none, since each fetches the default branch before it reads it: `tessr sync` and `tessr ledger restore`. In Local
+  mode there is none. **What breaks if this is wrong:** the command reads the default branch from before the landing.
+  `tessr mint` is refused `E-MINT-REGISTRY` for a Registry that has landed, and `tessr adopt` `E-ADOPT-CONFIG`, whose
+  `next:` asks for the landing just made.
+- **`tessr setup converge` converges the default branch that its own fetch brings.** It fetches that branch beside the
+  ledgers. Where the fetch moves it, the same run converges what the branch now declares, and so does its `--plan`. So
+  `converged: no action` is true of the remote as that fetch read it, and a second run finds nothing to do. **What
+  breaks if this is wrong:** after a names file landed by a pull request, the run printed `converged: no action`, exit
+  0, and bound no name, while the fetch it had just made held the declaration; the same command, run again, started the
+  Ledger.
 - **`retire` of an Entry the working tree's moves file relinks** is refused `E-RETIRE-STATE` with a `next:` that names
   both routes and repeats the command as typed, each operand written as UG-20.1 writes an operand: `to retire it now,
   delete that line of .tessera/moves, then run again: tessr retire ADR-3 --reason obsolete --force; to keep the move,

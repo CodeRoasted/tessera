@@ -987,6 +987,14 @@ hosted agent session clones afresh every time, and a door its plugin starts by `
     (ADR-8.2): where that decides the tree, every read answers. Where it does not, an unnumbered file in its folder for
     instance, every read above is refused with `brief`'s own `next:`, which names that file, the convergence and the
     plan of its adoption.
+  - **A landed number shows that the view lacks a Ledger.** A `git pull` in a clone that `tessr setup hooks` never set
+    up, or a pull that names its branch, brings a colleague's Registry and leaves its Ledger behind. Where a number
+    landed after the declaration of a Registry with no Ledger in the view, `status` prints a notice (ADR-2.2). There,
+    and until the run itself fetched, every Ledger absent from that view is one this clone never fetched, the Global
+    registry's included: the reads above are refused, or fetch, as they do in a clone that fetched none, with the same
+    `next:`. Read as an initialisation, `SPEC-2` was `never allocated` though its Ledger granted it, and `Keel` was
+    `WORD-1` though it is `WORD-2`. Once the run's own fetch has brought no ref of that Ledger, the read answers from
+    the files, as in a fork.
   - **Three reads answer.** `check` gives the same code as a finding, `hint` says `unfetched` (section 2.4), and `kinds`
     lists what the configuration declares, with each `counter` `null`.
   - **On the command line**, `tessr find` is refused the same, since it never fetches (ADR-36.2). `tessr status <key>`
