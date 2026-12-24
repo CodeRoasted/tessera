@@ -1577,8 +1577,9 @@ def test_a_refused_pull_request_that_drops_its_draft_is_told_that_nothing_is_lef
     stage.approve(one)
     stage.settle()
     refused(stage, one, "DEC-900", "none was granted")
-    draft = next((stage.on("one") / "docs/decisions").glob("*draft*"))
-    draft.unlink()
+    assert "the validation of this head was refused" in stage.said(one), stage.said(one)
+    for path in [*(stage.on("one") / "docs/decisions").glob("*draft*"), stage.lane / "note.md"]:
+        path.unlink()
     stage.commit("No draft")
     stage.push("one")
     stage.settle()
@@ -1744,7 +1745,7 @@ def test_no_text_of_a_stranger_leaves_the_code_it_is_quoted_in(stage):
     hostile = "x`@octocat`<img/src=evil.example>!](evil.example)#1"
     lane = stage.on("one")
     evil = "````\n@octocat [a](//evil.example) ##[set-output name=next;]app \u202e"
-    (lane / "docs/decisions" / "`@octocat` ```.md").write_text(f"# DEC-77 \u2014 @octocat\n\n{evil}\n", "utf-8")
+    write_lf(lane / "docs/decisions" / "`@octocat` ```.md", f"# DEC-77 \u2014 @octocat\n\n{evil}\n")
     stage.commit("@octocat")
     stage.world.git(lane, "push", "-q", "--no-verify", "origin", f"HEAD:refs/heads/{hostile}")
     lane = stage.on("one")

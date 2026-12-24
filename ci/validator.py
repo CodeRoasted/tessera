@@ -1303,6 +1303,8 @@ def judge(api: Api, git_dir: str, layer: Layer, found: dict[int, Layer], held: s
         if not layer.approval:
             return "in_progress", None, f"waiting for the owner's approval: {held}", lines
         return "in_progress", None, f"approved, waiting for {'; '.join(waiting)}: {held}", lines
+    if blame(layer, [], refused or {}):
+        lines.append("the validation of this head was refused: the comment on this pull request says why")
     message = git(git_dir, "log", "-1", "--format=%B", layer.head).stdout
     runs = api.pages(api.repo(f"actions/runs?head_sha={layer.head}&event=pull_request"), "workflow_runs")
     required = required_now()

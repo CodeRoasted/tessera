@@ -1595,6 +1595,7 @@ def test_the_apps_one_comment_says_what_a_drafting_head_drafts_and_is_edited_in_
     monkeypatch.setenv("GITHUB_SERVER_URL", "https://github.com")
     monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
     monkeypatch.setenv("GITHUB_RUN_ID", "4242")
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "2")
     head = "c0ffee" + "0" * 34
     plan = {"head": head, "state": "drafts", "lines": ["ZZ-draft-0a0a0a-1 → ZZ-4"], "endings": [], "text": ""}
     body = module.drafts_comment(plan)
@@ -1605,7 +1606,7 @@ def test_the_apps_one_comment_says_what_a_drafting_head_drafts_and_is_edited_in_
     module.say_comment(first, 7, body, True)
     (check, comment) = first.writes
     assert check[1] == "repos/o/r/check-runs" and check[2]["conclusion"] == "neutral" and check[2]["external_id"] == "1"
-    assert check[2]["details_url"] == "https://github.com/o/r/actions/runs/4242", "the run that posted it, not the homepage"
+    assert check[2]["details_url"] == "https://github.com/o/r/actions/runs/4242/attempts/2", "the run that posted it, not the homepage"
     assert check[2]["output"]["title"] == "1 drafted act: approving the head validates it", check
     assert comment == ("POST", "repos/o/r/issues/7/comments", {"body": body}), "a drafting head starts the comment"
     standing = the_apps_comment(module, 5, body)
