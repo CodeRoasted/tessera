@@ -317,6 +317,10 @@ depends on what the clone holds:
 - **git still holds a head that no command read** (UGD-17.11): there is nothing to fetch, and the remote may no longer
   have it. The refusal names each such head and its numbers. Join each one that the Ledger lost with `--include <sha>`.
   If its owner took one back on purpose, add `--unknown released`, which leaves out every head you did not join.
+- **A head holds lost numbers and one taken back**, as a lost `DEC-4` and then a mistaken `DEC-9000`: `git log
+  --oneline <sha>` lists its commits, `Mint DEC-4`, then `Adopt 1 in decisions`. Join the last one before the mistake,
+  with `--unknown released`. If the mistake came first, join none: pass `--unknown released`, and `--floor` with a
+  number above every other one given.
 
 If a missing history is truly lost, `--unknown released` releases every number from 1 to the floor that no joined
 history records, with an empty file. Those numbers are given up for good, even to a numbered adoption: a document whose

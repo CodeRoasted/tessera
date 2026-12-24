@@ -167,8 +167,8 @@ Ask the Ledger's owner which of the two happened before you run anything:
   would bring the mistake back for everyone. Take a fresh clone, once your branches are pushed or copied. So does the
   owner, whose own clone is refused too.
 
-An agent stops there and asks its user. A clone in which git alone fetched that head, and no `tessr` command read it,
-is not refused (UGD-17.11).
+An agent stops there and asks its user. A clone is not refused where no `tessr` command ran between the `git fetch`
+that brought that head and one made after its owner took it back (UGD-17.11).
 
 When the remote holds no Ledger at all, `next:` gives two commands. In a fork or a copy, as after `gh repo fork`, run
 the first. If the Ledger was deleted, whoever owns the numbers runs the second, `tessr setup converge`, at a terminal,

@@ -16777,15 +16777,23 @@ until the one each clause names. Each clause holds where B's last grant wrote it
   Ledger is forced back: three mints in B give `DEC-4`, `DEC-5` and `DEC-6`, with no notice, and a mint in a fresh
   clone then gives `DEC-7`. Where `S` is the adoption of `DEC-5`, they give `DEC-4`, `DEC-6` and `DEC-7`, and the
   second alone prints the notice.
+- **The notice names all that its line would join.** `S` is the adoption of `9000-x.md` after the mint of `DEC-4`, and
+  the Ledger is set back: the mint in B gives `DEC-5`, and the notice reads `DEC-4 is passed over: <12 hex of S>, a
+  ledger head this clone holds, records it and DEC-9000, and origin's ledger does not`. Its item of `"passed_over"`
+  holds `"beyond": [{"first": "DEC-9000", "last": "DEC-9000"}]`. Its `next:` is `if the ledger lost them all, its owner
+  joins them: tessr ledger reset adr --include <S> --plan; if some were taken back on purpose, its owner joins the last
+  commit before those, which this lists: git log --oneline <S>; if all were, nothing is left to do`. That list says
+  `Mint DEC-4`, and the reset that joins this commit with `--unknown released` keeps `DEC-4` and `DEC-5`, and no
+  `DEC-9000`. Where `S` records no greater number, the item holds no `"beyond"`.
 - **Several numbers.** Where `S` records `DEC-4` to `DEC-6`, the mint in B gives `DEC-7`, and the notice reads `DEC-4
   to DEC-6 are passed over: <12 hex of S>, a ledger head this clone holds, records them, and origin's ledger does not`.
 - **A draft keeps its number.** `S` is the validation of a draft of `adr` in A, on a branch that B holds. The Ledger is
   set back. The validation in B gives that draft `DEC-4`, and so it does once a mint in B has given `DEC-5`. Where
   another clone was given `DEC-4` for another document since, the draft gets `DEC-5`.
 - **Nobody is stopped.** In B, before that mint, `tessr check`, `status`, `system fetch`, `sync --plan` and `setup
-  converge` exit 0. In A, whose mark is `S`, each act is refused `E-ALLOC-REGRESSION` as before, its `next:` naming the
-  push (AC-11). Once B's mint has given `DEC-5`, it names the reset, whose plan joins both histories, keeps `DEC-1` to
-  `DEC-5` and releases none.
+  converge` exit 0. In A, whose mark is `S`, and in a B where `tessr status` ran before its git fetched again, each act
+  is refused `E-ALLOC-REGRESSION` as before, its `next:` naming the push (AC-11). Once B's mint has given `DEC-5`, it
+  names the reset, whose plan joins both histories, keeps `DEC-1` to `DEC-5` and releases none.
 - **The mark went past it.** After the Ledger is set back, `DEC-1` is retired with `--now`, in B or in another clone
   whose head B then reads, or retired and restored in B: the next mint in B gives `DEC-5`. With the Ledger deleted
   after that retirement, `tessr setup converge` and its plan, in B, exit 1 with `E-ALLOC-REGRESSION`, ask nothing and
@@ -16832,16 +16840,26 @@ until the one each clause names. Each clause holds where B's last grant wrote it
 - **A file lost.** With `$GIT_DIR/tessera/held.json` deleted, or the file of marks, the mint of the first clause gives
   `DEC-5`, and so it does in a B whose view git alone ever wrote. A number found by a mint that the remote then refused
   stays passed over once git has thrown `S` away.
+- **A log whose entries expired.** Every line of that log is more than 30 days old, B's entry too, and git has dropped
+  the line that names `S`, whose commit is still among the objects: the mint of the first clause gives `DEC-5`.
+- **A shallow Ledger.** So it does where B's git fetched each head of `adr` with `--depth 1`.
+- **A partial clone.** B is made with `--filter=blob:none`, or `tree:0`, and its log names `S`. While the remote still
+  gives the files of `S`, the mint gives `DEC-5`, and so it does where the log names another head whose files the
+  remote no longer has. Once the remote has thrown `S` away, each mint, adoption, validation and plan of a reset exits
+  as in a clone that never held `S`: the mint gives `DEC-4`, with no notice, and the next one asks nothing about `S`
+  again. Where no log names `S`, the search starts no fetch, and the mint gives `DEC-4`. With `adr` withdrawn, purged
+  and declared again, a mint in B gives the number after the floor.
 - **Thrown away.** With the log and the commit `S` gone before any grant, `git reflog expire --expire=all --all && git
   gc --prune=now`, the mint of the first clause gives `DEC-4`: nothing is left in the clone that tells it.
 - **What it costs.** In a clone of two registries, `tessr check`, `status`, `system fetch`, `sync --plan`, `sync` with
   no draft, `setup converge`, `retire --now` and `ledger restore --now` start no git process that lists the clone's
-  objects or reads that log. The first mint in `adr` starts one that lists the objects; each later one starts none, and
-  one that reads the log. On a Ledger with no grant yet, the second mint lists them too. A validation starts one more
-  process for each Ledger. While a line of Tessera's stands under another remote, and in Local mode, none starts
-  either, and the mint of the first clause gives `DEC-4`. A plan leaves the log and every file under
-  `$GIT_DIR/tessera/` unchanged. No setting of B's git changes, and after a grant the view of B stands at the remote's
-  head.
+  objects or reads that log. The first mint in `adr` starts one that lists the objects. No later one does in 30 days,
+  in either registry once it has a grant, and each starts one that reads the log. A validation of drafts of both
+  registries, as B's first grant, starts one that lists the objects, and none where its plan ran before it in the same
+  engine. On a Ledger with no grant yet, the second mint lists them too. A validation starts one more process for each
+  Ledger. While a line of Tessera's stands under another remote, and in Local mode, none starts either, and the mint of
+  the first clause gives `DEC-4`. A plan leaves the log and every file under `$GIT_DIR/tessera/` unchanged. No setting
+  of B's git changes, and after a grant the view of B stands at the remote's head.
 
 ## AC-draft-63bdd2-5 — A reset judges by the commit the remote's default branch stands at, and a landing after that read voids its apply
 
