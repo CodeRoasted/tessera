@@ -28,8 +28,8 @@ from ..foundation.settings import DEFAULT_RETRY_SECONDS, RETRY_ENV
 from ..foundation.wire import FETCH_NEXT, level_next
 from . import fetchlines, ledger, moves
 from .granting import Given, LandedAbove, Landings, Places, Taken, following
-from .held_heads import Asked, Choice, Held, Holder, Passed, Said, before_each
-from .held_heads import numbers as giving
+from .held_head import Asked, Choice, Held, Holder, Passed, Said, before_each
+from .held_head import numbers as giving
 from .ledger import FETCHED_FLOOR_PREFIX, FETCHED_RESET_PREFIX, FLOOR_PREFIX, RESET_PREFIX
 from .returning import Absent, gone_next, held_elsewhere, question
 
@@ -415,7 +415,7 @@ class Allocator:
         it reads (a plan, the MCP door, the language server). `lost`, called once each attempt of a write has lost and
         the write goes on, so the engine tells the clients waiting on it (ADR-3.4). `landings`, what landed on the default
         branch, which every grant is judged against (`child`). `said`, what the engine read of each Ledger commit
-        (`held_heads.said_by`)."""
+        (`held_head.said_by`)."""
         self.asks = False
         """Whether the command asks a person before it puts a Ledger back, and so looks for the newest head of it that git
         holds (`_absent`)."""

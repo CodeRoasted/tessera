@@ -74,7 +74,7 @@ from ..registries.converge import NO_WORD
 from ..registries.granting import Given, LandedAbove, LandedNumbers, Taken, following
 from ..registries import (adoption, converge, drafted, drafts, fetchlines, ledger, moves as movesfile,
                           mapped, names as naming_rows)
-from ..registries.held_heads import PASSED_FIELDS, Held, Passed, Said, notices as passed_notices, numbers as giving
+from ..registries.held_head import PASSED_FIELDS, Held, Passed, Said, notices as passed_notices, numbers as giving
 from ..registries.granted import committer_day, committer_instant
 from ..registries.allocator import (MARK_AGAIN, MARK_NEXT, Allocator, ConvergenceRefusal, Fetched, First, Gone, Granted, LedgerLost,
                                     Minted, Pace, Trusted, Wanting, in_key_order, mint_taken, nobody_told)
