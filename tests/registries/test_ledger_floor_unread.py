@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import re
 
-from registries.test_ledger_landed import CONFIG, REGISTRIES, land, mint, write_lf
-from registries.test_ledger_published_once import CLEARED, FLOOR, ended, given_a_remote, local
+from support.ledgerlanded import CLEARED, CONFIG, FLOOR, REGISTRIES, ended, given_a_remote, land, local, mint, write_lf
 from support.question import answered
 from support.view import ok
 

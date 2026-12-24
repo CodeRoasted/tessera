@@ -8,54 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from support.ledgerlanded import ADR, CONFIG, REGISTRIES, configured, mint, write_lf
+from support.ledgerlanded import ADR, CLEARED, FLOOR, ended, given_a_remote, local, mint
 from support.question import answered, at_a_console
 from support.view import ok
 from support.world import remove_tree
-
-FLOOR, CLEARED = "refs/tessera/floor/DOC", "refs/tessera/cleared"
-
-
-def local(world, name: str, *titles: str) -> Path:
-    """A repository in Local mode whose first title is committed on `main` and whose others never land."""
-    repo = world.repo(name)
-    world.write_config(repo, REGISTRIES, "")
-    world.commit_all(repo, "configuration")
-    ok(answered(world, repo, "setup", "converge"), "the first ledgers")
-    first = mint(world, repo, titles[0])
-    world.commit_all(repo, "the first document")
-    assert first + mint(world, repo, *titles[1:]) == [f"DOC-{n + 1}" for n in range(len(titles))]
-    for path in (repo / "docs/adr").glob("*.md"):
-        if not path.name.startswith("001-"):
-            path.unlink()
-    return repo
-
-
-def given_a_remote(world, repo: Path, remote: Path) -> None:
-    """The configuration of `repo` declares every Registry again and names `remote`; landed there."""
-    world.git(repo, "remote", "add", "origin", str(remote))
-    world.write_config(repo, REGISTRIES)
-    world.commit_all(repo, "a remote")
-    world.git(repo, "push", "-q", "origin", "main")
-    world.git(repo, "remote", "set-head", "origin", "--auto")
-
-
-def ended(world, repo: Path, end: str) -> None:
-    """The Ledger of `adr` ended in Local mode by `end`, which records its counter; a purge's document is removed too,
-    since a file that states a number at or below a floor is refused (`E-ADOPT-FLOOR`)."""
-    if end == "a clear":
-        for _ in range(2):
-            plan = ok(world.tessr(repo, "setup", "clear", "--plan", "--json"), "clear plan").json()
-            ok(world.tessr(repo, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]), "clear")
-            if world.git(repo, "status", "--porcelain"):
-                world.commit_all(repo, "Clear Tessera")
-        return
-    table = REGISTRIES[REGISTRIES.index("[registries.adr]"):REGISTRIES.index("[registries.notes]")]
-    write_lf(repo / CONFIG, configured(repo, table, "")[CONFIG])
-    (repo / "docs/adr/001-one.md").unlink()
-    world.commit_all(repo, "adr is removed")
-    plan = ok(world.tessr(repo, "ledger", "purge", "adr", "--plan", "--json"), "purge plan").json()
-    ok(world.tessr(repo, "ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"]), "purge")
 
 
 def published(world, sees: bool) -> tuple[Path, Path]:

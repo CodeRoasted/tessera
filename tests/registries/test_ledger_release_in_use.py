@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 
-from registries.test_ledger_landed import ADR, CONFIG, REGISTRIES, configured, intact, land, mint
+from support.ledgerlanded import ADR, CONFIG, REGISTRIES, configured, intact, land, mint
 from support.view import ok
 from support.world import write_lf
 

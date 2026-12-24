@@ -193,7 +193,7 @@ def test_the_landed_number_itself_is_given_to_no_other_document(world, act):
     argv = [("mint", "adr", "x"), ("mint", "adr", "x", "--plan")]
     if act.endswith(".md"):
         write_lf(fresh / "docs/adr" / act, "# A document\n")
-        argv = [("adopt", f"docs/adr/{act}"), ("adopt", f"docs/adr/{act}", "--plan")]
+        argv = [("adopt", f"docs/adr/{act}")]  # its plan fetches nothing, and is refused for no landed number
     elif act != "mint":
         world.git(fresh, "switch", "-qc", "work")
         if act == "draft-stop":
@@ -206,6 +206,13 @@ def test_the_landed_number_itself_is_given_to_no_other_document(world, act):
         said = world.tessr(fresh, *command)
         assert refused(said, text) is None, (command, refused(said, text))
         assert state(world, fresh, case.remote) == before, command
+    if act.endswith(".md"):
+        planned = ok(world.tessr(fresh, "adopt", f"docs/adr/{act}", "--plan"), "the plan")
+        line = "would adopt DOC-7\tdocs/adr/loose.md" if act == "loose.md" else (
+            "may adopt DOC-7\tdocs/adr/007-other.md\t(above this clone's ledger view at counter 6; it may have been granted)")
+        assert [found for found in planned.out.splitlines() if " adopt DOC-" in found] == [line], planned.out
+        assert "E-ALLOC-LANDED" not in planned.out + planned.err, planned.out + planned.err
+        assert state(world, fresh, case.remote) == before
 
 
 def test_the_landed_number_itself_is_claimed_by_the_file_that_landed(world):
