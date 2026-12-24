@@ -1141,7 +1141,7 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
   at a tip.** Every reader of a tip reads its drafted endings, a foreign one included (ADR-33.2.4), so an Entry whose
   file or row leaves in the tree that drafts its retirement reads as retired from the landing on. No writer is added
   to record a landed ending before the next validation does. Tessera's source repository removes the ended Entry's
-  row or file in that same tree, which the review of the pull request holds (ADR-17.2).
+  row or file in that same tree, which the `tessera` job holds (ADR-17.2).
 - **What breaks if this is wrong.** The owner validates a plan that shows two grants, merges, and three documents are
   retired for every reader at the next sync, none of which the plan he approved named. A start never committed is
   the unprotected state of section 2.11.3, and nothing printed told its reader to commit it.

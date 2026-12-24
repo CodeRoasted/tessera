@@ -27,9 +27,16 @@ reads only beside the specification text cannot be read, tested or briefed on it
   each push to the default branch, runs `tessr check`, which holds the documents to their Ledgers. A test
   is tied to these documents by its `# refs:` line alone: it quotes no sentence of them, and does not run on these
   registries.
-- **What `tessr check` does not judge, the review of the pull request holds**: the rows of `docs/acceptance-criteria.md`
-  and `docs/rulings.md` stand in id order; a criterion cites no Address that this section forbids, and has exactly one
-  home; the pull request that ends an Entry removes its row or file.
+- **What `tessr check` does not judge of this repository, a script of the same job holds**, `ci/own_documents.py`. It
+  reads the commit from git alone and refuses, naming the file, the line and what to do:
+  - a heading row of a File registry that stands out of the order of the numbers;
+  - a criterion, or a labelled part of one, that no list item of an ADR or of the user guide names, or that two name,
+    and an item that names no criterion;
+  - a criterion that cites an Address this section forbids;
+  - an ended Entry whose row or file is kept beside the line that retires it (RUL-209);
+  - an id of a private registry in a tracked file or in its path, and a private registry declared.
+- **What no command can judge, the review of the pull request holds**: that a criterion's home is the decision it
+  proves, and that its text stands alone.
 
 ## 3. Why
 
