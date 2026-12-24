@@ -2127,11 +2127,11 @@ class Service:
         self._session_deadline = float("-inf")
         self._session_ended: Future[bool] | None = None
         self._session_fetched = False
-        self.history_git = self.git.history()
         self.worktree = worktree
         self.retry_seconds = retry_seconds
         self.pace: dict[str, Pace] = {}
         self.runtime = Runtime(self.git.git_dir())
+        self.history_git = self.git.history()
         self.index = DerivedIndex(self.runtime.dir, cache_bytes=cache_bytes)
         self.limit = capacity()
         identity.POOL.size(self.limit.workers)

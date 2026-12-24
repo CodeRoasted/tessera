@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Any
 from ..documents.markdown import split_lines
 from ..foundation.errors import Diagnostic, fail
 from ..foundation.gitio import Git
-from ..registries.trees import CommitTree, Tree, merge_heads
+from ..registries.trees import CommitTree, Tree
 from .citations import Citation, CitationTable
 
 if TYPE_CHECKING:
@@ -89,12 +89,15 @@ def told_by_hand(git: Git, written: Sequence[str], word: str = BY_HAND) -> Told 
 
 def told_by_squash(git: Git) -> Told:
     """What the squash not yet committed in this worktree tells: `SQUASH_MSG`, which git removes at the commit, or the
-    same text under `MERGE_MSG`, by which the author keeps the lines as written; `NOTHING` when no squash stands."""
-    beside = git.git_path("MERGE_HEAD")
-    message = beside.with_name("SQUASH_MSG")
+    same text under `MERGE_MSG`, by which the author keeps the lines as written; `NOTHING` when no squash stands, or a
+    merge is in progress. The three files are the worktree's own, so no process asks git where they are."""
+    folder = git.git_dir()
+    if (folder / "MERGE_HEAD").is_file():
+        return NOTHING
+    message = folder / "SQUASH_MSG"
     kept = not message.is_file()
     if kept:
-        message = beside.with_name("MERGE_MSG")
+        message = folder / "MERGE_MSG"
         if not message.is_file():
             return NOTHING
     text = message.read_bytes()
@@ -352,9 +355,8 @@ class Rewriting:
     def told(self) -> Told:
         """What the old commits are, `SQUASH_MSG` read once and only for a tree above `HEAD`, outside a merge."""
         if self._told is None:
-            self._told = self.by_hand if self.by_hand is not None else NOTHING \
-                if self.tree.kind == "commit" or self.tree.commit is None or merge_heads(self.git) \
-                else told_by_squash(self.git)
+            above = self.tree.kind != "commit" and self.tree.commit is not None
+            self._told = self.by_hand or (told_by_squash(self.git) if above else NOTHING)
         return self._told
 
     def ask(self, question: Question) -> Diagnostic:

@@ -669,18 +669,24 @@ class Git:
         """The same repository with `--no-replace-objects` on every invocation: the view the identity of
         cited sections reads, so files, attributions and meanings are judged on one
         history whatever replace refs the clone holds."""
-        return Git(self.worktree, (*self.options, "--no-replace-objects"), self.index_file, self.extra_env)
+        return self._as((*self.options, "--no-replace-objects"), self.index_file, self.extra_env)
 
     def noninteractive(self) -> "Git":
         """The same repository with no credential dialog either (ADR-22.2.5): Git Credential Manager non-interactive
         (`GCM_INTERACTIVE`), beside the terminal prompt and the askpass programs every invocation turns off
         (`_GIT_ENV_OVERRIDES`). A credential a configured helper gives silently is used; one that needs the user fails
         the git that asked for it."""
-        return Git(self.worktree, self.options, self.index_file, {**self.extra_env, NONINTERACTIVE_ENV: "never"})
+        return self._as(self.options, self.index_file, {**self.extra_env, NONINTERACTIVE_ENV: "never"})
 
     def with_index(self, index_file: str | None) -> "Git":
         """The same repository reading the index at `index_file` (None: the clone's own)."""
-        return Git(self.worktree, self.options, index_file, self.extra_env)
+        return self._as(self.options, index_file, self.extra_env)
+
+    def _as(self, options: tuple[str, ...], index_file: str | None, extra_env: dict[str, str]) -> "Git":
+        """The same worktree read in another way: its git directory, once known, is asked no second time."""
+        other = Git(self.worktree, options, index_file, extra_env)
+        other._git_dir = self._git_dir
+        return other
 
     def run(self, *args: str, input_bytes: bytes | None = None) -> Completed:
         """Run git; with no `input_bytes` its standard input is the null device, never the caller's: on Windows a door
