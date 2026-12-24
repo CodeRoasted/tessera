@@ -53,8 +53,8 @@ working tree), and each read must answer the same question the same way whicheve
     marks are kept: the copy saw the heads the original saw. A copy whose remote URL still names the original's
     remote still writes there: that is the copy's configuration, which `git remote -v` shows, and no check of the
     engine can change it.
-  - *The upgrade, before the first release.* Tessera has no release and no user but this repository, so this rule
-    keeps no earlier proof form (ADR-1.2): an engine of the build before it
+  - *The upgrade from an unreleased build.* No release carries the earlier proof form: the first one, 0.1.0.dev1,
+    carries this rule's. So this rule keeps no earlier form (ADR-1.2): an engine of the build before it
     answers a client of this rule with a proof the client does not take, and is stopped once by hand, `tessr
     engine stop` run with the build that started it, or left to its idle exit, 10 minutes after its last request.
   - **What breaks if this is wrong.** A copy, a common move when a user experiments, writes numbers into another
@@ -135,7 +135,7 @@ working tree), and each read must answer the same question the same way whicheve
   engine while the lock is held; past the deadline, `E-ENGINE-UNREACHABLE`, its `found` naming the
   port and how many answers did not prove the key. No token is drawn or admitted: an `engine.json` that
   names no key, no answer bound or no build, is an earlier build's, which a client treats as a peer that does not prove the
-  key (ADR-1.2, nothing kept for compatibility before the first release). A client's wait for the lock after any
+  key (ADR-1.2, nothing kept for compatibility with what no release has carried). A client's wait for the lock after any
   `shutdown`
   it sent also ends when `engine.json` names another engine than the one it sent the stop to (the
   file is there and its bytes are not those the client read before sending): that stop reached no
@@ -243,6 +243,40 @@ working tree), and each read must answer the same question the same way whicheve
 - **An internal failure says what completed.** An unexpected defect answers `E-ENGINE-INTERNAL`
   naming the phase that failed and whether the side effect had completed, so no reader retries a
   non-idempotent mint blind.
+- **A file is written whole, or not at all** (AC-629). A write that replaces a file fills a temporary file
+  beside it, to its last byte, syncs it, then renames it over the file. `os.write` may take fewer bytes than it was
+  given and raise nothing, as a nearly full disk makes it do, so the write goes on until every byte is taken. A step
+  that fails deletes the temporary file and is raised: the command never reports a write that did not happen. The rule
+  holds for the files of the working tree and for the clone's own state. A log, which is appended to, is outside it, and
+  the Derived index, a cache, is renamed without the sync (AC-194).
+  - **A file created where none may stand** never replaces one that appeared meanwhile, and a write of it that fails
+    leaves nothing at its path. A process killed there leaves an empty file at most, never a part of a document.
+  - **The directory is not synced.** The rule holds when a step fails and when the process dies. After a power cut, the
+    order in which a rename and a deletion reach the disk is the file system's.
+  - **What a kill leaves.** A process killed between the two steps leaves its temporary file,
+    `.<name>.<pid>.<thread>.tmp`, beside the document. Nothing removes it and git does not ignore it: `git status`
+    shows it, `git add -A` takes it, and it is deleted by hand.
+  - **A symbolic link is replaced, never followed.** Where the file to write is one, the whole file takes the link's
+    place, and the target, inside the repository or outside, keeps its bytes: nothing is lost, and git shows the change
+    of kind. Written through, a command could change a file that no repository holds.
+  - **What breaks if this is wrong.** A command cuts a document to the bytes that were free, prints that it wrote it,
+    and exits 0: what the file held and no commit holds is lost.
+- **A full disk is a limit, never a defect** (AC-632). A write the disk has no room for (`ENOSPC`, `EDQUOT`;
+  on Windows `ERROR_DISK_FULL` or `ERROR_HANDLE_DISK_FULL`) is refused `E-ENGINE-EXHAUSTED`, naming the file, as an
+  engine out of descriptors is. A write that fails for another reason stays `E-ENGINE-INTERNAL`, naming the file. A
+  file written for a number already granted has a refusal that names the grant instead: `E-SYNC-CONFLICT` for a sync,
+  `E-MINT-WRITE` for a mint (ADR-2.2).
+  - **A record of the Derived index is a cache**, so one that cannot be written, for any reason, is left out and the
+    read answers as it would have. Refused instead, `tessr check` and `tessr status` would answer nothing on a full
+    disk, where their reader most needs them.
+  - **An engine that has no room for its files cannot start**, and on a full disk it cannot say why in its log either.
+    So a client writes and deletes a file of 64 KiB beside `engine.json` before it starts one, and is refused
+    `E-ENGINE-EXHAUSTED` at once where the disk has no room for that file, or for `clone-id`, the lock or the log. An
+    `E-ENGINE-UNREACHABLE` 15 s later would send its reader to a log that says nothing.
+  - **A client that cannot write one of those files for another reason**, an I/O error on `clone-id` for instance, is
+    refused `E-ENGINE-UNREACHABLE` at that file, at once, its `found` the OS error, never a traceback.
+  - **Not chosen: a code for the full disk alone.** What the reader does is the same as for the other limits: free
+    what is short, then read the state and send the request again.
 - **Platforms** (RUL-116): Linux, macOS and Windows as a Python package, Windows by its own
   track ahead of the signed binaries, which add signing and distribution on all three. A minimal VS Code extension is built with the language server and published
   with distribution (RUL-48).
@@ -1040,6 +1074,8 @@ client's build, its own and the package's. `shutdown` is served as before.
 - AC-241 — A client sends no body to and takes no answer from a peer that does not prove its engine's key
 - AC-242 — No refusal names a pid; an engine that keeps its lock is reported by the step that finds the lock's holder
 - AC-244 — An engine out of descriptors, threads or processes pauses its accepts, refuses with the limit, and logs a vanished peer in one line
+- AC-629 — A file Tessera writes holds its old bytes or all of its new ones, whatever step of the write fails
+- AC-632 — A full disk is refused E-ENGINE-EXHAUSTED naming the file, never as a defect
 - AC-605 — The native parts give the Python path's bytes, and a part that runs in Python is named
 - AC-606 — find, brief and the Prompt hint take 1 ms in the engine and 10 ms for the whole command, warm
 - AC-608 — A read's answer states what it cost the engine, in its Server-Timing header

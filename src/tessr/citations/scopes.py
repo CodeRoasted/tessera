@@ -14,13 +14,13 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable
 
-from ..config.config import (REGISTRIES_FILE, SCHEMA_VERSION, STRICT, DesiredState, FormatContext, Registry, state_from,
-                             unreadable, validate_documents)
+from ..config.config import (REGISTRIES_FILE, SCHEMA_VERSION, STRICT, DesiredState, FormatContext, Registry,
+                             current_spelling, reads_schema, state_from, unreadable, validate_documents)
 from ..documents import address as grammar
 from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_folder
 from ..foundation import gitio
-from ..foundation.gitio import Git, scope_repository
-from ..foundation.runtime import remove_tree
+from ..foundation.gitio import Git, scope_repository, stripped
+from ..foundation.runtime import remove_tree, write_atomic
 from ..foundation.slug import casefold
 from ..foundation.wire import SCOPE_TOO_LONG, ledger_digest
 from ..registries import drafted, drafts, ledger, moves as moving
@@ -50,7 +50,9 @@ of error, credentials removed; deleted by the next fetch that succeeds. Runtime 
 `check`'s notice reads it, and the lazy fetch skips the scope while it is younger than `RETRY_SECONDS`."""
 UNREAD = ".unread"
 """Beside a store, the foreign tip the last fetch brought and kept out (ADR-33.2.3): its commit and the schema its
-configuration states, which this build does not read; deleted by the next fetch that brings a readable tip."""
+configuration states, which the build that fetched it did not read; deleted by the next fetch that brings a readable
+tip. It holds only while this build does not read that schema (`last_unread`); after that it is a reason to fetch
+(`outlived`)."""
 RETRY_SECONDS = 600
 """How long after a failed fetch of a scope the lazy fetch attempts none (ADR-33.2.3): ten minutes. `tessr system fetch`
 and `tessr sync` always try."""
@@ -94,7 +96,6 @@ VERIFIED = "verified"
 REFUSED = "refused"
 TIP_HEX = 12
 """The hex digits of a foreign tip the stamp's line for its scope writes (ADR-33.2.4)."""
-_CREDENTIALS = re.compile(r"(?<=://)[^/@\s'\"]+@")
 
 
 def store(git: Git, scope: str) -> Path:
@@ -112,12 +113,6 @@ def store_git(path: Path, tip: str | None = None) -> Git:
     """The store at `path` as git reads it: its own git directory named, whatever the environment says. `tip`, an
     object id the store holds, tells its object format, which git is then not asked."""
     return Git.bare(path, None if tip is None else "sha256" if len(tip) == 64 else "sha1")
-
-
-def stripped(line: str) -> str:
-    """`line` with the user and the password of every URL in it removed (ADR-33.2.3, ADR-33.2.8): a notice never
-    prints a credential the configuration or git wrote."""
-    return _CREDENTIALS.sub("", line)
 
 
 def first_error(stderr: bytes) -> str:
@@ -138,7 +133,7 @@ class Fetch:
 
     def to_json(self) -> dict[str, Any]:
         return {"scope": self.scope, "fetched": self.error is None, "error": self.error,
-                "unread": {"tip": self.unread.tip, "schema": self.unread.schema} if self.unread is not None else None,
+                "unread": self.unread.to_json(self.scope) if self.unread is not None else None,
                 "kept": self.kept}
 
 
@@ -298,9 +293,9 @@ def fetch(git: Git, scope: str, url: str, until: float | None = None, lazy: bool
     reset refs and floors whole and with them the foreign fingerprint (`ledger.IDENTITY_REF`, ADR-30.2.1: asked by a
     pattern, so a repository that holds none fails no fetch, and a ref the pattern brings under another name is
     dropped), then the foreign default branch's tip at depth 1, each landed under `INCOMING` and
-    moved into place only when the configuration at the new tip states no schema other than this build's; a tip that
-    states another keeps the store as it was, recorded beside it (`UNREAD`). A fetch that moved the store's refs, or
-    kept a tip out, prunes at once the objects no ref reaches, the previous refs it keeps under `PREVIOUS`
+    moved into place only when the configuration at the new tip states no schema this build does not read
+    (`unread_schema`); a tip that states one keeps the store as it was, recorded beside it (`UNREAD`). A fetch that
+    moved the store's refs, or kept a tip out, prunes at once the objects no ref reaches, the previous refs it keeps under `PREVIOUS`
     included. The clone's own object store and its `$GIT_DIR/shallow` are never written. Each git fetch waits for
     the remote as `Watch` says: its first answer within `ANSWER_SECONDS`, a next byte within `IDLE_SECONDS`, and
     nothing past `until`, the end of a lazy fetch (`TOO_LONG`), which a scope reached after it is not attempted for. A
@@ -381,7 +376,7 @@ def _fetch(git: Git, scope: str, url: str, until: float | None, held_slot: Slot,
     moved = False
     kept_out = Unread(tip, schema) if schema is not None else None
     if schema is not None:
-        unread.write_text(f"{tip} {schema}\n", "utf-8")
+        write_atomic(unread, f"{tip} {schema}\n".encode("utf-8"))
     else:
         unread.unlink(missing_ok=True)
         after = {name: oid for name, oid in (("refs/" + name[len(INCOMING):], oid) for name, oid in incoming.items())
@@ -399,7 +394,9 @@ def _fetch(git: Git, scope: str, url: str, until: float | None, held_slot: Slot,
     gitio.forget(_held_key(path))
     if moved or schema is not None:
         held.check("gc", "--quiet", "--prune=now")
-    return Fetch(scope, unread=kept_out, kept=before.get(TIP_REF) if kept_out is not None else None)
+    if kept_out is None:
+        return Fetch(scope)
+    return Fetch(scope, unread=kept_out, kept=held_refs(path).get(TIP_REF))
 
 
 def _previous(ref: str) -> str:
@@ -411,11 +408,38 @@ def _held_key(path: Path) -> tuple:
     return ("scope refs", str(path))
 
 
+@dataclass(frozen=True)
+class Generation:
+    """What a store holds as a request reads it first: its refs of `HELD`, by full name, without a tip this build does
+    not read, which counts as none (ADR-33.2.3); that tip, `unread`; and the bytes of the configuration at the tip."""
+
+    refs: dict[str, str]
+    unread: Unread | None
+    configuration: bytes | None
+
+
+def _generation(path: Path) -> Generation:
+    """The store at `path`, read once per request (`gitio.remembered`, ADR-33.2.3): a fetch beside the request may move
+    its refs, and every read of the request, its tip, its Ledger heads, its coordinate, is of one generation; a fetch
+    the request itself makes reads them again after it."""
+    def read() -> Generation:
+        held = store_git(path)
+        refs = held.refs(*HELD)
+        tip = refs.get(TIP_REF)
+        if tip is None:
+            return Generation(refs, None, None)
+        data = _configuration(store_git(path, tip), tip)
+        schema = _schema_unread(data)
+        if schema is None:
+            return Generation(refs, None, data)
+        return Generation({name: oid for name, oid in refs.items() if name != TIP_REF}, Unread(tip, schema), None)
+
+    return gitio.remembered(_held_key(path), read)
+
+
 def held_refs(path: Path) -> dict[str, str]:
-    """The refs of `HELD` the store at `path` holds, by full name, read once per request (`gitio.remembered`,
-    ADR-33.2.3): a fetch beside the request may move them, and every read of the request, its tip, its Ledger heads,
-    its coordinate, is of one generation; a fetch the request itself makes reads them again after it."""
-    return dict(gitio.remembered(_held_key(path), lambda: store_git(path).refs(*HELD)))
+    """The refs of `HELD` the store at `path` holds, a tip this build does not read left out (`_generation`)."""
+    return dict(_generation(path).refs)
 
 
 def _incoming(ref: str) -> str:
@@ -439,21 +463,29 @@ def _drop_incoming(held: Git) -> None:
 
 
 def unread_schema(held: Git, tip: str) -> int | None:
-    """The schema the foreign configuration at `tip` states when it is one this build does not read (ADR-33.2.3,
-    ADR-1.2: a build reads exactly one); None when it states this build's, or none can be read from it, which `opened`
-    then reports."""
+    """The schema the foreign configuration at `tip` states when it is one this build does not read (ADR-33.2.3): newer
+    than its own, or older and carried by no release (`reads_schema`); None when this build reads it, or none can be
+    read from it, which `opened` then reports."""
+    return _schema_unread(_configuration(held, tip))
+
+
+def _configuration(held: Git, tip: str) -> bytes | None:
     spec = f"{tip}:{REGISTRIES_FILE}"
-    data = held.read_paths([spec])[spec]
+    return held.read_paths([spec])[spec]
+
+
+def _schema_unread(data: bytes | None) -> int | None:
+    """`unread_schema` of a configuration's bytes."""
     try:
         plain = tomllib.loads(data.decode("utf-8")) if data is not None else {}
     except (UnicodeDecodeError, tomllib.TOMLDecodeError):
         return None
     schema = plain.get("schema")
-    return schema if type(schema) is int and schema != SCHEMA_VERSION else None
+    return schema if type(schema) is int and not reads_schema(schema) else None
 
 
 def _failed(path: Path, scope: str, error: str) -> Fetch:
-    path.write_text(f"{time.time():.3f}\n{error}\n", "utf-8")
+    write_atomic(path, f"{time.time():.3f}\n{error}\n".encode("utf-8"))
     return Fetch(scope, error)
 
 
@@ -472,14 +504,45 @@ def last_failure(git: Git, scope: str) -> Failure | None:
 
 @dataclass(frozen=True)
 class Unread:
-    """The foreign tip a fetch kept out (`UNREAD`): its commit and the schema its configuration states."""
+    """A foreign tip this build does not read: its commit and the schema its configuration states."""
 
     tip: str
     schema: int
 
+    def next(self, scope: str) -> str:
+        """What brings a verdict on `scope`'s citations (ADR-33.2.3), a fetch alone bringing the same tip again: for a
+        newer schema the upgrade of this build, whose own `check` names this project's bump, then fetches the scope; for
+        an older one no release carried, the scope's own move."""
+        if self.schema > SCHEMA_VERSION:
+            return (f"upgrade tessr to a build that reads schema {self.schema}; then see whether this project needs a "
+                    "schema bump too: tessr check")
+        return (f"move {scope}'s configuration to schema {SCHEMA_VERSION} in its own repository, then fetch it: "
+                f"{FETCH_NEXT}")
+
+    def to_json(self, scope: str) -> dict[str, Any]:
+        return {"tip": self.tip, "schema": self.schema, "next": self.next(scope)}
+
 
 def last_unread(git: Git, scope: str) -> Unread | None:
-    """The tip the last fetch of `scope` kept out for its schema; None when the last fetch brought a readable one."""
+    """The tip of `scope` this build does not read (ADR-33.2.3): the one its last fetch kept out, while this build does
+    not read its schema; with no record, the one its store holds, as another build fetched it. None when there is
+    none."""
+    record = _unread_record(git, scope)
+    if record is not None:
+        return None if reads_schema(record.schema) else record
+    path = store(git, scope)
+    return _generation(path).unread if (path / "HEAD").is_file() else None
+
+
+def outlived(git: Git, scope: str) -> bool:
+    """Whether the record of a tip kept out of `scope`'s store names a schema this build reads (ADR-33.2.3): written
+    before an upgrade, it is told by no command, and asks the lazy fetch for the scope, whatever its store holds."""
+    record = _unread_record(git, scope)
+    return record is not None and reads_schema(record.schema)
+
+
+def _unread_record(git: Git, scope: str) -> Unread | None:
+    """The record `UNREAD` of `scope` as it was written; None when there is none, or none this build can parse."""
     try:
         tip, schema = beside(git, scope, UNREAD).read_text("utf-8").split()
         return Unread(tip, int(schema))
@@ -829,11 +892,13 @@ def _ledgers(refs: dict[str, str]) -> dict[str, str]:
 
 def opened(git: Git, index: DerivedIndex, scope: str) -> Foreign | None:
     """The scope's store read at its fetched tip (`Foreign`), the tip and Ledger heads the request read first
-    (`held_refs`); None when it was never fetched."""
+    (`_generation`), its configuration one of a released schema through its reader (ADR-33.2.3); None when it was never
+    fetched, or holds no tip this build reads."""
     path = store(git, scope)
     if not (path / "HEAD").is_file():
         return None
-    read = held_refs(path)
+    generation = _generation(path)
+    read = generation.refs
     tip = read.get(TIP_REF)
     if tip is None:
         return None
@@ -843,18 +908,17 @@ def opened(git: Git, index: DerivedIndex, scope: str) -> Foreign | None:
     found = Foreign(scope, held, tip, refs, ledger_digest(ledgers), index.read_through(held), clone=local_clone(git, scope),
                     identity=ledger.read_identity(held, ledger.IDENTITY_REF)
                     if ledger.IDENTITY_REF in read else None)
-    spec = f"{tip}:{REGISTRIES_FILE}"
-    data = held.read_paths([spec])[spec]
+    data = generation.configuration
     if data is None:
         found.problem = f"{scope} holds no {REGISTRIES_FILE} at its tip"
         return found
     try:
-        plain = tomllib.loads(data.decode("utf-8"))
+        plain = current_spelling(tomllib.loads(data.decode("utf-8")))
     except (UnicodeDecodeError, tomllib.TOMLDecodeError):
         found.problem = f"{scope}'s {REGISTRIES_FILE} does not parse at its tip"
         return found
     remote = plain.get("allocator", {}).get("remote", "") if isinstance(plain.get("allocator"), dict) else ""
-    context = FormatContext(held, (remote,) if isinstance(remote, str) and remote else ())
+    context = FormatContext(held, (remote,) if isinstance(remote, str) and remote else (), released=True)
     documents, diagnostics = validate_documents({REGISTRIES_FILE: data}, context)
     if unreadable(diagnostics):
         found.problem = (f"{scope}'s configuration at its tip is one this build does not read "
@@ -998,7 +1062,7 @@ def name_verdict(named: ForeignName, view: Foreign, statuses: dict[str, NameStat
         return Diagnostic("E-CITE-PENDING", named.location,
                           f"{named.written} is declared at {scope}'s tip and its Ledger binds it to no Entry yet, in "
                           f"scope {scope} at {view.tip[:TIP_HEX]}", "a name bound to an Entry", "no Entry",
-                          f"cite it once {scope} binds it, then {FETCH_NEXT}", path=named.path)
+                          f"cite it once {scope} binds it to an Entry, then fetch it: {FETCH_NEXT}", path=named.path)
     if status.successor is not None:
         new = f"{scope}::{status.successor}"
         one_line = "\n" not in named.span
@@ -1043,8 +1107,8 @@ def _newer(citation: ForeignCitation, view: Foreign, fetched: bool, otherwise: s
     since the Address may be newer than the fetch; after, `otherwise` alone."""
     if fetched:
         return otherwise
-    return (f"if {citation.written} was written in {citation.scope} after its fetch at {view.tip[:TIP_HEX]}, "
-            f"{FETCH_NEXT}; else {otherwise}")
+    return (f"if {citation.written} was written in {citation.scope} after this clone's fetch at "
+            f"{view.tip[:TIP_HEX]}: {FETCH_NEXT}; if it was not: {otherwise}")
 
 
 def verdict(citation: ForeignCitation, view: Foreign, fetched: bool) -> Diagnostic | None:
@@ -1111,7 +1175,7 @@ def verdict(citation: ForeignCitation, view: Foreign, fetched: bool) -> Diagnost
         return _refusal("E-CITE-SECTION", citation, view, f"{parsed.entry_id} resolves, its section does not",
                         f"an address of {parsed.entry_id} ({held})",
                         f"{parsed} is in {view.clone}'s working tree, not at the fetched tip",
-                        f"land it in {citation.scope}, then {FETCH_NEXT}")
+                        f"land it in {citation.scope}, then fetch it: {FETCH_NEXT}")
     return _refusal("E-CITE-SECTION", citation, view, f"{parsed.entry_id} resolves, its section does not",
                     f"an address of {parsed.entry_id} ({held})", citation.written,
                     _newer(citation, view, fetched, f"correct the address, reading the entry first: tessr brief "
@@ -1230,41 +1294,47 @@ def section_move(citation: ForeignCitation, view: Foreign, parsed: grammar.Addre
 def name_number(citation: ForeignCitation, view: Foreign, names: NamesJudgement,
                 parsed: grammar.Address) -> Diagnostic:
     """`E-CITE-NAME-NUMBER` (ADR-33.2.11, RUL-172): a number of the scope's Global registry, its `next:` the name with
-    its scope, by ADR-23.2.10's three cases, at the whole token; no rewrite, since a name in place of a number is a
-    sentence's change."""
-    name = foreign_name_of_number(names, view.state, parsed.number)
-    written = f"{citation.scope}::{name}" if name is not None else None
+    its scope, or the successor's address with it, by ADR-23.2.10's cases, at the whole token; no
+    rewrite, since a name in place of a number is a sentence's change."""
+    name, address = foreign_named_by_number(names, view.state, parsed.number)
+    written = f"{citation.scope}::{name or address}" if name is not None or address is not None else None
     return Diagnostic("E-CITE-NAME-NUMBER", citation.location,
                       f"{citation.written} is a number of {citation.scope}'s Global registry {names.registry.key}; a "
                       "name is cited by writing it, never by its number", written or "the words you mean",
-                      citation.written, f"write the name {written} in its place" if written is not None
+                      citation.written, f"write the name {written} in its place" if name is not None
+                      else f"cite {written}" if written is not None
                       else "write the words you mean: a name is never cited by a number", path=citation.path)
 
 
-def foreign_name_of_number(names: NamesJudgement, state: DesiredState, number: int) -> str | None:
-    """The name a number of a foreign Global registry stands for (ADR-23.2.10): an active Entry's primary name; a
-    retired one's successor's; None otherwise."""
+def foreign_named_by_number(names: NamesJudgement, state: DesiredState, number: int) -> tuple[str | None, str | None]:
+    """What a number of a foreign Global registry stands for (ADR-23.2.10), as `(name, address)`: an active Entry's
+    primary name; a retired one's successor's, or its address where another Registry holds it; neither otherwise."""
     status = names.entries.get(number)
     if status == RETIRED:
         successor = ledger.successors(names.head, state.as_declared).get(number)
-        number = grammar.parse(successor).number if successor is not None else None
+        parsed = grammar.parse(successor) if successor is not None else None
+        if parsed is not None and parsed.prefix not in names.registry.prefixes:
+            return None, successor
+        number = parsed.number if parsed is not None else None
         status = names.entries.get(number) if number is not None else None
     row = names.row_of(number) if status == BOUND else None
-    return row.names[0].name if row is not None else None
+    return (row.names[0].name if row is not None else None), None
 
 
 @dataclass
 class Judged:
     """Every foreign Citation of one judgement, judged (ADR-33.2.4): the findings, each Citation's verdict by scope, the
     coordinate of each scope cited (`Foreign`, None for one never fetched or never fetched at a readable tip), each
-    scope's problem when its configuration cannot be read, each scope whose last fetch failed with its record, and each
-    scope whose last fetch kept a tip out for its schema with that tip."""
+    scope's problem when its configuration cannot be read, each scope whose last fetch failed with its record, each
+    scope with a tip this build does not read (`last_unread`), and the scopes whose record of one this build has
+    outlived (`outlived`)."""
 
     findings: list[Diagnostic] = field(default_factory=list)
     verdicts: dict[str, list[Verdict]] = field(default_factory=dict)
     views: dict[str, Foreign | None] = field(default_factory=dict)
     failures: dict[str, Failure] = field(default_factory=dict)
     unread: dict[str, Unread] = field(default_factory=dict)
+    outlived: frozenset[str] = frozenset()
 
     @property
     def unverified(self) -> list[Verdict]:
@@ -1272,19 +1342,21 @@ class Judged:
 
     @property
     def wants_fetch(self) -> bool:
-        """Whether a lazy fetch may change a verdict (ADR-33.2.3): a scope cited and never fetched, or a foreign
-        Citation refused at a fetched coordinate, whose Address may be newer than the fetch. A scope fetched only at
-        tips of a schema this build does not read is as fetched: a fetch brings it nothing until its tip moves."""
+        """Whether a lazy fetch may change a verdict (ADR-33.2.3): a scope cited and never fetched, or whose record of a
+        tip kept out names a schema this build reads (`outlived`), or a foreign Citation refused at a fetched
+        coordinate, whose Address may be newer than the fetch. A scope fetched only at tips of a schema this build does
+        not read is as fetched: a fetch brings it nothing until its tip moves."""
         return (any(view is None and scope not in self.unread for scope, view in self.views.items())
-                or bool(self.findings))
+                or bool(self.findings) or bool(self.outlived))
 
     def recorded(self, git: Git) -> Judged:
-        """These verdicts with each scope's records read (`last_failure`, `last_unread`), which `check`'s notice alone
-        reads: `check` reads them after its verdicts, and again after a lazy fetch that moved no coordinate, where the
-        verdicts stand and only what the fetch recorded is new (ADR-33.2.3)."""
+        """These verdicts with each scope's records read (`last_failure`, `last_unread`, `outlived`), which `check`'s
+        notice and its lazy fetch alone read: `check` reads them after its verdicts, and again after a lazy fetch that
+        moved no coordinate, where the verdicts stand and only what the fetch recorded is new (ADR-33.2.3)."""
         failures = {scope: found for scope in self.views if (found := last_failure(git, scope)) is not None}
         unread = {scope: found for scope in self.views if (found := last_unread(git, scope)) is not None}
-        return replace(self, failures=failures, unread=unread)
+        return replace(self, failures=failures, unread=unread,
+                       outlived=frozenset(scope for scope in self.views if outlived(git, scope)))
 
     def coordinates(self) -> dict[str, str | None]:
         """Each scope cited, by its coordinate (`coordinate`), which a lazy fetch compares."""
@@ -1293,8 +1365,8 @@ class Judged:
     def scopes_json(self) -> dict[str, Any]:
         """`check --json`'s `scopes` (ADR-33.4): per scope cited, its tip and Ledger digest, or both None when it was
         never fetched; git's first line of the last failure of its fetch, and while that failure is younger than
-        `RETRY_SECONDS`, `retry`, when the lazy fetch tries it again; the tip and schema its last fetch kept out,
-        `unread`; and each of its Citations with its verdict."""
+        `RETRY_SECONDS`, `retry`, when the lazy fetch tries it again; the tip this build does not read, its schema and
+        what brings a verdict, `unread`; and each of its Citations with its verdict."""
         out = {}
         now = time.time()
         for scope in sorted(self.views):
@@ -1303,7 +1375,7 @@ class Judged:
             out[scope] = {**(view.to_json() if view is not None else {"tip": None, "ledgers": None}),
                           "failed": failure.error if failure is not None else None,
                           "retry": failure.retry_text() if failure is not None and now < failure.retry else None,
-                          "unread": {"tip": unread.tip, "schema": unread.schema} if unread is not None else None,
+                          "unread": unread.to_json(scope) if unread is not None else None,
                           "problem": view.problem if view is not None else None,
                           "citations": [item.to_json() for item in self.verdicts.get(scope, [])]}
         return out
@@ -1373,19 +1445,19 @@ def own_argument(argument: str, state: DesiredState) -> str:
 
 def read_view(git: Git, index: DerivedIndex, state: DesiredState, scope: str) -> Foreign:
     """The scope a read names, read from its store (ADR-33.2.9): refused `E-CITE-SCOPE` for a scope `state` declares no
-    table for, and `E-SCOPE-UNFETCHED` for one never fetched, or whose configuration this build does not read at its
-    tip, its `next:` the fetch."""
+    table for, and `E-SCOPE-UNFETCHED` for one never fetched, its `next:` the fetch, or with no tip this build reads,
+    its `next:` what brings one (`Unread.next`)."""
     if scope not in state.scopes:
         raise fail("E-CITE-SCOPE", f"{scope}::", f"scope {scope} is one the configuration declares no table for",
                    f"a scope a [scopes] table declares ({', '.join(sorted(state.scopes)) or 'none'})", scope,
-                   f"to read {scope}, declare it in {REGISTRIES_FILE}: [scopes.{scope}] with its url, then "
-                   f"{UNFETCHED_NEXT}")
+                   f"to read {scope}, declare [scopes.{scope}] with its url in {REGISTRIES_FILE} on the default "
+                   f"branch, then fetch it: {UNFETCHED_NEXT}")
     view = opened(git, index, scope)
     unread = last_unread(git, scope) if view is None else None
     if unread is not None:
         raise fail("E-SCOPE-UNFETCHED", f"{scope}::", f"{scope}'s configuration at {unread.tip[:TIP_HEX]} is schema "
                    f"{unread.schema}, which this build does not read, and no readable tip was fetched before it",
-                   f"{scope}'s configuration at schema {SCHEMA_VERSION}", f"schema {unread.schema}", UNFETCHED_NEXT)
+                   f"{scope}'s configuration at schema {SCHEMA_VERSION}", f"schema {unread.schema}", unread.next(scope))
     if view is None:
         raise fail("E-SCOPE-UNFETCHED", f"{scope}::", f"scope {scope} was never fetched, so its store holds nothing to "
                    "read", f"{scope}'s store, fetched", "no store", UNFETCHED_NEXT)
@@ -1393,6 +1465,14 @@ def read_view(git: Git, index: DerivedIndex, state: DesiredState, scope: str) ->
         raise fail("E-SCOPE-UNFETCHED", f"{scope}::", view.problem, f"{scope}'s configuration, read at its tip",
                    view.problem, UNFETCHED_NEXT)
     return view
+
+
+def read_notice(git: Git, view: Foreign) -> dict[str, Any]:
+    """What a read of `view`'s scope says of its last fetch beside its answer (ADR-33.2.3), as `check` says it:
+    `{"scopes": {<scope>: …}}` in `check --json`'s form (`Judged.scopes_json`), no Citation listed; nothing when that
+    fetch left the scope at its tip."""
+    found = Judged(views={view.scope: view}).recorded(git)
+    return {"scopes": found.scopes_json()} if found.failures or found.unread else {}
 
 
 def foreign_name(view: Foreign, written: str) -> str | None:
@@ -1427,7 +1507,8 @@ def addressed(view: Foreign, written: str) -> str:
     if bound is None:
         raise fail("E-RESOLVE-UNKNOWN", f"{view.scope}::{written}", f'no name of scope {view.scope} is "{written}", at '
                    f"{view.tip[:TIP_HEX]}", f"a name or an address of {view.scope}", f'"{written}"',
-                   f"brief one of {view.scope}'s names or addresses, or {UNFETCHED_NEXT} if it is newer than the fetch")
+                   f'if "{written}" was declared in {view.scope} after this clone\'s fetch at {view.tip[:TIP_HEX]}: '
+                   f"{UNFETCHED_NEXT}; if it was not: ask for a name or an address of {view.scope}")
     return names.registry.entry_id(bound.number)
 
 

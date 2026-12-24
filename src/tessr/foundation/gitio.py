@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple, TypeVar
 
 from .errors import Diagnostic, TesseraError, fail, literal, operand
-from .runtime import Runtime, read_bytes, remove, remove_tree
+from .runtime import Runtime, read_bytes, remove, remove_tree, write_atomic
 from .wire import FETCHED_IDENTITY_PREFIX, LEDGER_PREFIX, VIEW_PREFIXES
 
 if TYPE_CHECKING:
@@ -42,7 +42,20 @@ _GIT_ENV_OVERRIDES = {
     "GIT_TERMINAL_PROMPT": "0",
     "GIT_ASKPASS": "",
     "SSH_ASKPASS": "",
+    "GIT_NO_REPLACE_OBJECTS": "1",
 }
+"""What every git that Tessera starts finds in its environment. No replace ref is read (ADR-5.2): one that hides a commit
+of the Default branch or of a Ledger would have a number given again, or a live Ledger deleted."""
+SETTINGS_ENV = "GIT_CONFIG_PARAMETERS"
+"""What `git -c` hands the processes it starts, a commit hook among them: git reads it after every file and after
+`GIT_CONFIG_COUNT`, and its last value wins."""
+_SETTINGS = ("'log.showSignature'='false' 'log.diffMerges'='separate' 'i18n.logOutputEncoding'='UTF-8' "
+             "'i18n.commitEncoding'='UTF-8'")
+"""The settings that would change what git answers about a tree, each at git's default (ADR-6.2), written after those
+`SETTINGS_ENV` holds, which reach git as the user wrote them."""
+_PATHSPEC_MODES = ("GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS")
+"""What `git --literal-pathspecs` and its like hand a commit hook: each changes which files a pathspec names, so none
+reaches a git Tessera starts (ADR-6.2)."""
 
 
 def _subcommand_at(args: tuple[str, ...]) -> int:
@@ -269,6 +282,15 @@ def scope_repository(url: str) -> Repository:
         raise fail("E-ENGINE-INTERNAL", "git fetch", "a scope's URL reached its fetch unchecked",
                    "an https or ssh URL, or an absolute local path", literal(url), "report this defect with the engine log")
     return Repository(url)
+
+
+_CREDENTIALS = re.compile(r"(?<=://)[^/@\s'\"]+@")
+
+
+def stripped(line: str) -> str:
+    """`line` with the user and the password of every URL in it removed (ADR-33.2.3, ADR-33.2.8, ADR-2.2): nothing
+    Tessera prints holds a credential the configuration or git wrote."""
+    return _CREDENTIALS.sub("", line)
 
 
 def operands_marked(args: tuple[str, ...]) -> tuple[str, ...]:
@@ -564,6 +586,12 @@ def _reaped(proc: subprocess.Popen) -> None:
     proc.wait()
 
 
+def named_lines(data: bytes) -> list[str]:
+    """The lines of `data`, which name refs, remotes or paths, parted at a line feed alone: such a name may hold any
+    other character that parts lines, and bytes that are no UTF-8, which stand as surrogates."""
+    return data.decode("utf-8", "surrogateescape").removesuffix("\n").split("\n") if data else []
+
+
 @dataclass(frozen=True)
 class Completed:
     returncode: int
@@ -573,6 +601,10 @@ class Completed:
     @property
     def text(self) -> str:
         return self.stdout.decode("utf-8")
+
+    @property
+    def lines(self) -> list[str]:
+        return named_lines(self.stdout)
 
 
 NO_OUTPUT = "no output from git"
@@ -684,8 +716,10 @@ class Git:
         self.index_file = index_file
         self.extra_env = dict(extra_env or {})
         env = dict(os.environ)
-        env.pop(INDEX_FILE_ENV, None)
+        for name in (INDEX_FILE_ENV, *_PATHSPEC_MODES):
+            env.pop(name, None)
         env.update(_GIT_ENV_OVERRIDES)
+        env[SETTINGS_ENV] = f"{env.get(SETTINGS_ENV, '')} {_SETTINGS}".lstrip()
         if index_file is not None:
             env[INDEX_FILE_ENV] = index_file
         env.update(self.extra_env)
@@ -994,7 +1028,7 @@ class Git:
 
     def _remotes(self) -> list[Repository]:
         named = []
-        for line in self.check("remote").text.splitlines():
+        for line in self.check("remote").lines:
             if line and remote_fault(line):
                 _skipped_remote(line)
             elif line:
@@ -1096,7 +1130,8 @@ class Git:
         if read is None:
             return found
         for name, oid in read.items():
-            if name.startswith(prefix) or name in more:
+            if any(name == asked or name.startswith(asked if asked.endswith("/") else f"{asked}/")
+                   for asked in (prefix, *more)):
                 if oid is None:
                     found.pop(name, None)
                 else:
@@ -1104,8 +1139,8 @@ class Git:
         return dict(sorted(found.items()))
 
     def _listed(self, *prefixes: str) -> dict[str, str]:
-        out = self.check("for-each-ref", "--format=%(refname) %(objectname)", *prefixes).text
-        return {name: oid for name, oid in (line.split(" ", 1) for line in out.splitlines() if line)}
+        out = self.check("for-each-ref", "--format=%(refname) %(objectname)", *prefixes).lines
+        return {name: oid for name, oid in (line.split(" ", 1) for line in out if line)}
 
     def is_ancestor(self, ancestor: str, descendant: str) -> bool:
         return self.run("merge-base", "--is-ancestor", ancestor, descendant).returncode == 0
@@ -1192,7 +1227,7 @@ class Git:
                 continue
             count = int(digits or 1)
             for _ in range(count if sign == "~" else min(count, 1)):
-                parents = self._parents(found)
+                parents = self.parents(found)
                 nth = 1 if sign == "~" else count
                 if len(parents) < nth:
                     return None
@@ -1218,7 +1253,7 @@ class Git:
                 return oid
         return found[0]
 
-    def _parents(self, commit: Found) -> list[str]:
+    def parents(self, commit: Found) -> list[str]:
         """The parents of `commit` as the view gives them: none for a commit that `shallow` lists, else those of its line
         in `info/grafts`, else its own."""
         view = self.view()
@@ -1228,8 +1263,7 @@ class Git:
         for line in (view.grafts or b"").splitlines():
             if line.startswith(oid):
                 return line.decode("ascii").split()[1:]
-        header = commit[2].partition(b"\n\n")[0]
-        return [line[len(b"parent "):].decode("ascii") for line in header.split(b"\n") if line.startswith(b"parent ")]
+        return recorded_parents(commit)
 
     def stored(self, names: list[str]) -> set[str]:
         """Those of the object names `names` whose object this store holds (ADR-29.2.5): a question of its own, whose no
@@ -1477,16 +1511,18 @@ class Git:
         if path.exists():
             return oid
         directory.mkdir(exist_ok=True)
-        tmp = directory / f".tmp-{os.getpid()}-{threading.get_ident()}-{oid[2:]}"
-        tmp.write_bytes(zlib.compress(kind.encode("ascii") + b" %d\0" % len(data) + data))
-        os.chmod(tmp, 0o444)
-        try:
-            os.replace(tmp, path)
-        except PermissionError:
-            if not path.exists():
-                raise
-            os.chmod(tmp, 0o644)
-            tmp.unlink()
+
+        def stored(tmp: Path, target: Path) -> None:
+            os.chmod(tmp, 0o444)
+            try:
+                os.replace(tmp, target)
+            except PermissionError:
+                os.chmod(tmp, 0o644)
+                if not target.exists():
+                    raise
+                tmp.unlink()
+
+        write_atomic(path, zlib.compress(kind.encode("ascii") + b" %d\0" % len(data) + data), sync=False, place=stored)
         return oid
 
 
@@ -1548,6 +1584,12 @@ def _tree_entry(tree: Found, name: bytes) -> tuple[int, str]:
             return int(data[at:space], 8), data[end + 1:end + 1 + size].hex()
         at = end + 1 + size
     return 0, ""
+
+
+def recorded_parents(commit: Found) -> list[str]:
+    """The parents that `commit`'s own bytes name, whatever cuts the history (`Git.parents`)."""
+    header = commit[2].partition(b"\n\n")[0]
+    return [line[len(b"parent "):].decode("ascii") for line in header.split(b"\n") if line.startswith(b"parent ")]
 
 
 def _committed_at(commit: bytes) -> int:
@@ -1823,14 +1865,14 @@ no longer holds: within `overlaid`, `Git.resolve` and `Git.refs` answer them in 
 class overlaid:
     """A context within which `Git.resolve` and `Git.refs` answer `read`, the refs a plan read from the remote
     (ADR-26.2.24.3), in place of the clone's, in this thread or task alone: a plan computes against the heads it read,
-    and the clone's refs stay where they were."""
+    and the clone's refs stay where they were. Within another one, its refs are read over that one's."""
 
     def __init__(self, read: dict[str, str | None]):
         self.read = read
         self._token: contextvars.Token | None = None
 
     def __enter__(self) -> "overlaid":
-        self._token = _OVERLAY.set(self.read)
+        self._token = _OVERLAY.set({**outer, **self.read} if (outer := _OVERLAY.get()) else self.read)
         return self
 
     def __exit__(self, *_: object) -> None:

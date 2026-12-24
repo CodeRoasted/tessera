@@ -11,14 +11,14 @@ about which registries exist, and so about which numbers they own.
 
 - **The configuration is declared, by hand, in TOML, and it is the Desired state** (RUL-148, RUL-2).
   Tessera converges to it and never deletes anything to get there: it creates a missing storage
-  directory and initialises a missing Ledger, adopting the numbered files of the default branch's
-  commit (ADR-5), so that Ledger is a function of the Desired state too, and
+  directory and, on a person's word (ADR-2.2), initialises a missing Ledger, adopting the numbered files of the default
+  branch's commit (ADR-5), so that Ledger is a function of the Desired state too, and
   refuses (`E-CONVERGE-REMOVED`) to drop a
   Registry that still owns an active number. Every convergence reads a committed Desired state:
   `tessr init` writes the configuration file and converges nothing (ADR-5).
 - **Every side effect converges every Registry**, not only the ones its arguments name, so that no side
   effect runs on a Desired state that does not converge; a refusal about a Registry it does not name
-  stops it, and says so.
+  stops it, and says so. A Ledger that waits for a person's word (ADR-2.2) is none: it stops only what writes in it.
 - **Withdrawing a Registry** (RUL-103). A Registry whose Ledger holds
   no active row (every row retired, released or removed) may leave the declaration: convergence accepts
   the undeclared Ledger, `status` lists it as withdrawn, and its ref stays on the remote, so every number
@@ -67,6 +67,19 @@ about which registries exist, and so about which numbers they own.
   that removes a Registry and declares, under another key, a prefix the removed Registry's Ledger records is refused
   `E-CONVERGE-PREFIX`, its message saying that the key is permanent, before any Ledger is required. A Registry's
   prefix, title, storage and forms may change under its key, and so may the Global registry's prefix.
+  - **A key keeps its kind** (AC-623). A Ledger that holds a row, in any state, numbers documents or binds
+    names, and its key resumes it for that kind alone. A number released as unknown names no document and no name
+    (ADR-13.2), so a Ledger whose rows are all such says no kind, as one with no row. A Ledger that binds a name is the
+    Global registry's, whatever other rows it holds; any other is a Registry's. Where `[global]` takes the key of a
+    Registry's Ledger, or `[registries.<key>]` that of the Global registry's, `check` and convergence refuse
+    `E-CONVERGE-REMOVED`, whether or not a row is active, and write nothing. The `next:` is another key for the new
+    table; while a row is active, it first restores the declaration. Where that Ledger already records the new table's
+    prefix, another key alone is refused `E-CONVERGE-PREFIX`: the table takes another prefix too, or the Ledger is
+    purged. A directory Registry and a File registry are one kind. A purge frees the key, and its floor keeps the
+    numbers taken (ADR-13.2). **What breaks if this is wrong:** a Registry `dec` is withdrawn with every Entry retired,
+    and `[global]` takes its key under the prefix `TERM`. `tessr resolve DEC-1` then gives `TERM-1` as its rewrite, a
+    name nobody declared. The other way round, `tessr check` finds nothing, and the retired name `TERM-1` reads as
+    `DEC-1`.
 - **A former prefix reads as the Registry's and is refused as written.** A prefix a Registry's Ledger records,
   in its `prefixes` record and owns, and that the configuration judging the tree no longer declares for it, is a
   **former prefix** of that Registry: on the default branch once a prefix change has landed, and in the tree that changes
@@ -103,19 +116,16 @@ about which registries exist, and so about which numbers they own.
   - *Read from the default branch until they land:* the keys that loosen judging, `check_links`, a Cite-from
     policy, a shape's `enforce`, `citations.exclude` and `citations.history`, `policy.*` and the ignore list.
     Such a change lands alone, as today, so a branch never grants itself leniency.
-  - *A Registry the tree declares and the default branch does not* has no Ledger until a grant needs one. It
-    is judged as its initialisation, as ADR-8.2 judges a declaration today, never `E-CHECK-LEDGER`, whatever
-    else the tree changes. `sync` creates its Ledger, adopting the numbered files of the working tree as convergence adopts those
-    of the default branch, then grants its drafts and `adopt` lines. When the default branch holds no
-    configuration at all, every declared Registry is such a Registry: `status`, `check`, `mint
-    --provisional` and `sync` read the working tree's configuration instead of refusing `E-CONFIG-SOURCE`,
-    and every other side effect, a final mint, `adopt` or `setup converge`, still refuses until it lands. A user
-    can therefore get the registries right before any Ledger exists, and the first Ledgers hold only what
+  - *A Registry the tree declares and the default branch does not* has no Ledger until its declaration lands (ADR-2.2).
+    It is judged as its initialisation, as ADR-8.2 judges a declaration today, never `E-CHECK-LEDGER`, whatever else the
+    tree changes. `tessr sync` and `tessr draft stop` grant nothing in it: with a draft of it in the tree, they are
+    refused, their `next:` the landing of the declaration. When the default branch holds no configuration at all, every
+    declared Registry is such a Registry: `status`, `check` and `mint --provisional` read the working tree's
+    configuration instead of refusing `E-CONFIG-SOURCE`, and every side effect, `sync` included, still refuses until it
+    lands. A user can therefore get the registries right before any Ledger exists, and the first Ledgers hold only what
     the landed configuration declares.
   - *Before a change lands, the Ledger gains only grants.* No prefix is stamped, no withdrawal accepted
     and no move recorded from a branch: convergence writes those once the change is on the default branch.
-    A Ledger that `sync` created for a branch that never lands stays, its numbers granted, as any abandoned
-    branch's numbers do; `tessr ledger purge` removes it.
   - *A prefix change* is read as it is today when it is the only change: the old prefix is a former prefix
     of the Registry (above), every token in it is `E-CITE-STALE` with its one rewrite, every binding survives
     and every file keeps its name, and a Registry's key is permanent. In a draft it may sit beside the other
@@ -239,28 +249,30 @@ about which registries exist, and so about which numbers they own.
   defect is refused or it is not a defect. A draft on a branch other than the default is no defect there,
   only work that has not landed (RUL-153): `check --tree staged` counts it in the draft notice, and the same
   draft is refused wherever it would land.
-- **One schema number names one shape.** `schema` states it, and a tool reads exactly one schema, refusing every
-  other with no compatibility path. A schema no release has carried absorbs a key added to it: every reader
-  refuses an unknown key, so an older tool of that schema refuses the new key and never misreads it. A key moved
-  or removed, or a configuration file added or removed, bumps the schema whether or not a release has carried it:
-  the tool that reads the new shape cannot read the old one, and only a new number lets it tell a bump in flight
-  from a broken configuration and judge the commit that makes it (ADR-8.2). **Schema 9** is the merge of
-  `storage.toml` into `registries.toml`; no release carried schema 8. **Schema 10** is schema 9 less
-  `project.lexicon`, and less `project.default_branch` in remote mode (item 8 below). **Schema 11** is schema 10
-  with the label syntax's identity fields and the Document form's `unlabelled` key (ADR-4.2). **Schema 12** is schema
-  11 with `[horizon] start` (ADR-6.2), **schema 13** is schema 12 with `project.scope` and `[scopes]`, and **schema
-  14** is schema 13 with `citations.record` renamed `citations.history` and `citations.debt` added (ADR-7.2).
+- **One schema number names one shape.** `schema` states it, and a tool judges with exactly one schema, refusing every
+  other with no compatibility path. In history and at a foreign tip alone, it also reads a released one (ADR-6.2,
+  ADR-33.2.3). A schema no release has carried absorbs a key added to it: every reader refuses an unknown key, so an
+  older tool of that schema refuses the new key and never misreads it. A key moved or removed, or a configuration file
+  added or removed, bumps the schema whether or not a release has carried it: the tool that reads the new shape cannot
+  read the old one, and only a new number lets it tell a bump in flight from a broken configuration and judge the commit
+  that makes it (ADR-8.2). **Schema 9** is the merge of `storage.toml` into `registries.toml`; no release carried
+  schema 8. **Schema 10** is schema 9 less `project.lexicon`, and less `project.default_branch` in remote mode (item 8
+  below).
+  **Schema 11** is schema 10 with the label syntax's identity fields and the Document form's `unlabelled` key (ADR-4.2).
+  **Schema 12** is schema 11 with `[horizon] start` (ADR-6.2), **schema 13** is schema 12 with `project.scope` and
+  `[scopes]`, and **schema 14** is schema 13 with `citations.record` renamed `citations.history` and `citations.debt`
+  added (ADR-7.2).
   Schema 14 also absorbs `registries.<key>.storage.candidates` (ADR-5.2), and `registries.<key>.cite_policy`
   with `global.cite_policy` (ADR-7.2), each optional with its default, since no release had carried schema 14 then
   (RUL-182). Schema 14 took the Entry shape's `max_bytes`, `section_max_bytes` and `max_sections`
   (ADR-21.2), after 0.1.0.dev6, which reads schema 14 and refuses each as an unknown key.
   **Schema 15** is schema 14 with the ratchet: under `enforce = "new"`, each cap but `section_max_bytes`
   judges an old Entry against the larger of the cap and its size in the baseline's tree, where schema 14 does not
-  judge it (ADR-21.2). It changes no key. It is a
+  judge it (ADR-21.2). It also changes which entries are old. It changes no key. It is a
   bump so that a build of 14, 0.1.0.dev6 included, which judges such an Entry as grandfathered whole, refuses a
   configuration of 15 at its `schema` key and never misreads it. `"new"` keeps its spelling, so the guide's text on it
-  changes once, after the bump lands, as a bump carries no document. Schema 15 also absorbs a new meaning of
-  `section_max_bytes`: what it counts, and how it judges an old text (ADR-21.2, RUL-215).
+  changes once, after the bump lands, as Tessera's own bump carries no document (RUL-213). Schema 15 also absorbs a new
+  meaning of `section_max_bytes`: what it counts, and how it judges an old text (ADR-21.2, RUL-215).
   - **A new meaning of a value already accepted bumps a schema a release has carried** (RUL-204, as
     RUL-205 amends it). A released build of the same number would read the file without a refusal and
     judge its documents another way, so no unknown key protects it, and only a new number makes it refuse the file
@@ -274,8 +286,10 @@ about which registries exist, and so about which numbers they own.
   builds land, so that no build waits for another to carry its key, and the commit that makes a bump holds one
   shape's change. A contract that names a schema's number names that order, and is amended when the order changes.
 - **A file of another schema gets one error, at its `schema` key.** When `schema` holds a value other than the one
-  this tool reads, validation reports that key alone, its `next:` setting the schema this tool reads, and reads no
-  other key of the file against its own shape. **Why**: every other finding would judge the file against a shape it does not declare,
+  this tool reads, validation reports that key alone, and reads no
+  other key of the file against its own shape. Its `next:` sets the schema this tool reads when the file's is older, and
+  asks for a newer `tessr` when the file's is newer (ADR-8.2; AC-615, decided, not built). **Why**: every
+  other finding would judge the file against a shape it does not declare,
   so one cause would read as many defects, one more per Registry, against the rule that one planted defect yields
   one error (AC-1); and a writer or an agent fixing them one by one would add schema-9 keys to a file that still
   says 8. **The cost**: a migration made by hand meets its own slips, a key left behind or misplaced, only on the
@@ -326,11 +340,13 @@ about which registries exist, and so about which numbers they own.
     the field from then on. The migration also rewords each sentence that says `not built` or `not yet built` of what a
     running engine does, since AC-510 refuses the words wherever they stand. The marks of decision records, rulings and
     guides leave only once AC-609 is built, so that a reader never loses the state.
-- **Nothing is kept for compatibility before the first release** (decided on 2026-11-12). No
-  release has shipped, so no history, file, Ledger or engine written by a pre-release build exists outside this
-  repository: no compatibility code, no legacy reader and no transition path is kept for one. This repository's own
-  history is settled by a one-time pass when such code leaves. Compatibility promises begin at the first release.
-  The code already built for pre-release states leaves before the first release, each item with its pass:
+- **Nothing is kept for compatibility with what no release has carried** (decided on 2026-11-12). The first release
+  is 0.1.0.dev1: a development version on the package index is a release, since anyone can install it. Each one, up to
+  0.1.0.dev6, carries schema 14. A history, file, Ledger or engine that only an earlier build wrote exists nowhere
+  outside this repository: no compatibility code, no legacy reader and no transition path is kept for one. This
+  repository's own history is settled by a one-time pass when such code leaves. What a release has carried is kept as
+  the decision on each part says, its schema by a reader (ADR-6.2).
+  The code already built for pre-release states leaves, each item with its pass:
   1. **The fallback for an unproven form step**, `citations/identity.py` (`_read_before`, `_first_form_step`, and
      the `unproven` loop of `_verdict`). A form step the follower cannot prove breaks there like any step:
      `E-CITE-IDENTITY` unless a confirmation or a section move covers it (ADR-8.2). **Pass:** none. Counted on
@@ -453,7 +469,7 @@ about which registries exist, and so about which numbers they own.
      (ADR-23.2.5.1).
 
      **If it is wrong:** a project holding a Lexicon would have no way to the Global registry but by hand. No release
-     has shipped, so no such project exists outside this repository, whose own conversion has landed.
+     has carried a Lexicon, so no such project exists outside this repository, whose own conversion has landed.
 
   Kept, as no compatibility with a pre-release state: the MCP door's legacy era (UGD-6), which follows the MCP
   protocol's own versions that external clients speak; the reading of a schema bump in flight (ADR-8.2), which every
@@ -634,6 +650,7 @@ about which registries exist, and so about which numbers they own.
 - AC-216 — The view notice of tessr status
 - AC-272 — In remote mode the default branch is the remote's HEAD: init takes it from there, every verb reads it, and convergence asks the remote before it writes a Ledger ref
 - AC-282 — A former prefix reads as its Registry's and is refused as written, and a Registry's key is permanent
+- AC-623 — A key whose Ledger holds a number is never given to the other kind of Registry
 - AC-292 — A configuration declares names through the Global registry alone, and brief resolves an argument as an address or a name
 - AC-304 — In remote mode the configuration names no default branch and every verb reads the remote's HEAD, and in Local mode it names one
 - AC-509 — Every criterion of Tessera is cited by a test or holds the word postponed, never both

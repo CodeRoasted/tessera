@@ -279,6 +279,12 @@ remote, and a scope's URL was checked only for being non-empty.
 - **A `next:` line carries only checked values.** Every operand of a command a `next:` line writes is fixed text or a
   value that passed this section's checks. A refused value is written only in the refusal's `found`, as a JSON
   string, so a control character in it is written escaped.
+- **No ref's name stops a command** (AC-610). A ref's name is written by whoever may push. Git lets it hold
+  U+0085, U+2028, U+2029 and bytes that are no UTF-8, so a list that git prints is cut at its line feeds and nowhere
+  else, and a name that is no UTF-8 is still read. A ref under `refs/tessera/` with such a name is judged as the same
+  commit under a name such as `x;y` is, and where a command names it, each character that is not printable is written as
+  its escape. **What breaks if this is wrong:** one push stops `fetch`, `status`, `check` and `mint` in every clone that
+  fetches it.
 - **A remote the clone lists and cannot name is skipped.** Where a command reads every remote the clone lists, as the
   search of the other remotes for a Ledger, a clear's default branches and the commit hook's reading of a clone made
   empty do, a name that fails the first check is read as if the clone did not have it, and the engine's log records
@@ -710,3 +716,4 @@ Inferred from the census of section 1, each `git cat-file` counted as one reader
 - AC-312 — A request whose git object reader failed leaves no record, graph or memo that a later request reads
 - AC-484 — On Windows the engine starts git's own binary for a clone subcommand and PATH's git for a remote one, bypasses no launcher it does not recognise, and refuses an undeclared subcommand
 - AC-561 — A configured remote name reaches git only once checked, and each remote command marks the end of its options
+- AC-610 — A ref's name stops no command, whatever bytes it holds

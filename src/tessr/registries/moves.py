@@ -27,7 +27,7 @@ so each Citation of the released id is `E-CITE-STALE` with its rewrite under `<i
 A line of another kind, or with another count of fields, or a drafted act whose generation is no decimal number, a
 git conflict marker included, is `E-MOVES-LINE`; two
 `section` or `confirm` lines with one address, title and body (a five-field `section` line agreeing on any body) and
-different targets, two `relink` lines with one `<id>` and different paths, or two `released` lines with one
+different target addresses, or one section of another entry under two titles (`clashes`), two `relink` lines with one `<id>` and different paths, or two `released` lines with one
 `<released id>` and different ids, are `E-MOVES-CONFLICT`, at both lines, and neither is followed. Identical lines
 count once. The file is no configuration: it is read from the judged tree, never from the default branch.
 `.tessera/.gitattributes` holds `moves merge=union` (`ATTRIBUTES`), written with the file by the command that creates
@@ -42,10 +42,10 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..documents.address import provisional_prefix
+from ..documents.address import PROVISIONAL_TOKEN, provisional_prefix
 from ..foundation.errors import Diagnostic, TesseraError, fail, literal
 from ..foundation.gitio import Git
-from ..config.config import DRAFT_ALL, DesiredState, source_ref
+from ..config.config import DRAFT_ALL, DesiredState, Registry, source_ref
 from ..foundation.wire import REGISTRIES_FILE
 from .trees import CommitTree, Tree, head_commit
 
@@ -138,10 +138,15 @@ def _keyed(move: SectionMove | Confirmation) -> tuple[str, str, str | None, tupl
 
 def clashes(one: SectionMove | Confirmation, other: SectionMove | Confirmation) -> bool:
     """Whether two `section` or `confirm` lines move one section two ways (`E-MOVES-CONFLICT`): one address and
-    title, bodies that agree (a line with no body agrees with any), and different targets."""
-    source, title, body, target = _keyed(one)
-    other_source, other_title, other_body, other_target = _keyed(other)
-    return ((source, title) == (other_source, other_title) and target != other_target
+    title, bodies that agree (a line with no body agrees with any), and different target addresses, or one section of
+    another entry under two titles. Two titles at one address of the same entry are two steps, each line covering
+    only the step that gives its title (ADR-6.2)."""
+    source, title, body, (target, target_title) = _keyed(one)
+    other_source, other_title, other_body, (other_target, other_target_title) = _keyed(other)
+    head, _, segments = target.partition(".")
+    left = bool(segments) and head != source.split(".", 1)[0]
+    return ((source, title) == (other_source, other_title)
+            and (target != other_target or left and target_title != other_target_title)
             and (body is None or other_body is None or body == other_body))
 
 
@@ -191,12 +196,13 @@ class Moves:
         return Moves(tuple(out))
 
     def through(self, granted: Callable[[], dict[str, str]]) -> "Moves":
-        """These lines with each `section` line's Address written with a Provisional id that the Ledger's `map` holds
-        read with its final id (ADR-6.2, ADR-2.2), as a former prefix is read with the declared one, so a grant orphans
-        no line; `granted()` gives the declared registries' `map` files, Provisional id -> final id, each in its
+        """These lines with each `section` line's Address and `<to-title>` written with a Provisional id that the
+        Ledger's `map` holds read with its final id (ADR-6.2, ADR-2.2), as a former prefix is read with the declared
+        one, so a grant orphans no line and two lines that name one title name one target (`clashes`); `granted()` gives the declared registries' `map` files, Provisional id -> final id, each in its
         registry's declared prefix (`drafts.granted_all`), and is read only when a line names a Provisional id."""
         named = {line.number for line in self.lines if line.kind == SECTION and line.fields is not None
-                 and any(provisional_prefix(line.fields[index].split(".", 1)[0]) is not None for index in (0, 2))}
+                 and (any(provisional_prefix(line.fields[index].split(".", 1)[0]) is not None for index in (0, 2))
+                      or PROVISIONAL_TOKEN.search(line.fields[3]) is not None)}
         if not named:
             return self
         finals = granted()
@@ -205,7 +211,12 @@ class Moves:
             head = address.split(".", 1)[0]
             return finals[head] + address[len(head):] if head in finals else address
 
-        return Moves(tuple(Line(line.number, line.kind, tuple(final(field) if index in (0, 2) else field
+        def read(index: int, field: str) -> str:
+            if index == 3:
+                return PROVISIONAL_TOKEN.sub(lambda found: finals.get(found[0], found[0]), field)
+            return final(field) if index in (0, 2) else field
+
+        return Moves(tuple(Line(line.number, line.kind, tuple(read(index, field)
                                                               for index, field in enumerate(line.fields)))
                            if line.number in named else line for line in self.lines))
 
@@ -503,10 +514,28 @@ def drafting_policy(git: Git, state: DesiredState | None) -> str | None:
     return state.default_branch if isinstance(policy, dict) and policy.get("draft") == DRAFT_ALL else None
 
 
+def taken_draft(registry: Registry, member: str, owner_id: str, provisional: str, line: int, location: str) -> Diagnostic:
+    """`E-DRAFT-CONFLICT` at `location` of the drafted adoption of `member`, whose place the Entry `owner_id` holds in the
+    Ledger (ADR-2.2, *A place holds one Entry*; ADR-34.2.9): line `line` of the Moves file drafts it."""
+    if registry.is_file:
+        return Diagnostic(
+            "E-DRAFT-CONFLICT", location, f"{owner_id} holds this place in the ledger, on this branch or another, so this "
+            "drafted row is not its row", f"a place no entry of {registry.key} holds, as {provisional} drafts it",
+            f"{owner_id} at {member}", "to give this row a number of its own, change its title, edit line "
+            f"{line} of {MOVES_FILE} to its new key, then grant it: tessr sync; if {owner_id} is this very row, delete "
+            "that line", path=registry.path)
+    return Diagnostic(
+        "E-DRAFT-CONFLICT", location, f"{owner_id} was recorded at this path meanwhile, so this drafted "
+        "adoption is not its file", f"a file no Ledger row records, as {provisional} drafts it",
+        f"{owner_id} at {member}", f"to give this file a number of its own, move it, edit line {line} of {MOVES_FILE} to "
+        f"its new path, then grant it: tessr sync; if {owner_id} is this very file, delete that line", path=member)
+
+
 def shared_refusal(location: str, drafting: Drafting, next_action: str) -> TesseraError:
     """`E-DRAFT-SHARED` (ADR-34.2.9, RUL-186): a command of a tree that drafts every act (`drafting`) would write a
-    Ledger or a ref of the remote. Its `next_action` never names the validation (ADR-34.2.11.6): the command as typed
-    without `--now`, which drafts the same act, or the words that tell its reader to stop."""
+    Ledger or a ref of the remote. Its `next_action` never runs the validation (ADR-34.2.11.6): the command as typed
+    without `--now`, which drafts the same act, the words that tell its reader to stop, or, for the one act no line can
+    draft, a number given back to the document that landed (ADR-2.2), the validation's plan."""
     return fail("E-DRAFT-SHARED", location, "this tree drafts, and this command writes what others share, which "
                 "nothing does before the draft is validated", SHARED_EXPECTED, drafting.found, next_action)
 

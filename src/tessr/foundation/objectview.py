@@ -14,7 +14,7 @@ from typing import NamedTuple
 
 from .errors import fail
 from .gitio import read_private
-from .runtime import remove, remove_tree, rename
+from .runtime import remove, remove_tree, rename, unwritten, write_atomic
 
 FOLDER = ("tessera", "view")
 """Where a repository's views lie, under its git directory."""
@@ -70,19 +70,24 @@ def _digest(files: dict[str, bytes]) -> str:
 
 
 def _write(path: Path, files: dict[str, bytes]) -> None:
-    """The view written beside `path`, then renamed into place; one written there meanwhile is kept."""
+    """The view written beside `path`, then renamed into place; one written there meanwhile is kept. Post: the view is at
+    `path`, whole; or `Unwritten`, and nothing of it is left."""
     made = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}")
-    for directory in (made, made / "refs"):
-        directory.mkdir()
-    for name, data in files.items():
-        (made / name).parent.mkdir(exist_ok=True)
-        (made / name).write_bytes(data)
     try:
-        rename(made, path)
-    except OSError:
-        remove_tree(made)
-        if not path.is_dir():
+        try:
+            for directory in (made, made / "refs"):
+                directory.mkdir()
+            for name, data in files.items():
+                (made / name).parent.mkdir(exist_ok=True)
+                write_atomic(made / name, data, sync=False)
+            rename(made, path)
+        except BaseException:
+            if made.is_dir():
+                remove_tree(made)
             raise
+    except OSError as refusal:
+        if not path.is_dir():
+            raise unwritten(path, refusal) from refusal
 
 
 def current(store: Store) -> View:
@@ -120,5 +125,6 @@ def environment(inherited: Mapping[str, str], view: View, objects: str) -> dict[
     env = {name: value for name, value in inherited.items()
            if not name.upper().startswith("GIT_") or name.upper().startswith(_KEPT)}
     env.update(LC_ALL="C", GIT_DIR=str(view.path), GIT_OBJECT_DIRECTORY=objects, GIT_CONFIG_NOSYSTEM="1",
-               GIT_CONFIG_GLOBAL=os.devnull, GIT_ATTR_NOSYSTEM="1", GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0")
+               GIT_CONFIG_GLOBAL=os.devnull, GIT_ATTR_NOSYSTEM="1", GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0",
+               GIT_NO_REPLACE_OBJECTS="1")
     return env

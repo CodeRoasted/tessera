@@ -81,7 +81,7 @@ def foreign(git: Git, remote: str) -> bool:
 
 
 def is_remote(git: Git, remote: str) -> bool:
-    return remote in git.run("remote").text.splitlines()
+    return remote in git.run("remote").lines
 
 
 def plan(git: Git, remote: str) -> Repair:

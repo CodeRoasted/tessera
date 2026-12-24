@@ -9,6 +9,7 @@ import re
 import tomllib
 from pathlib import Path
 
+from support.question import at_a_console
 from support.world import TESSR_SHIM, command_shim, git_shell, path_first, run_bounded, utc_day, write_lf
 
 CONFIG = ".tessera/registries.toml"
@@ -111,6 +112,12 @@ def configuration_by_hand(world, repo: Path, extra: str = "") -> None:
     assert hooked.code == 0, hooked.out + hooked.err
 
 
+def asks_nothing(result) -> None:
+    """Neither the refusal that asks for a word nor the question, in any form, is in what `result` printed."""
+    said = result.out + result.err
+    assert not any(words in said for words in ("E-ALLOC-ABSENT", "would ask: ", "[y/N]")), said
+
+
 def landed_past_the_hook(world, repo: Path, message: str = "declare notes") -> None:
     """The working tree's configuration committed as a clone without the hook commits it, and pushed."""
     hook = repo / ".git/hooks/pre-commit"
@@ -157,6 +164,7 @@ def test_ac512_setup_declare_refuses_every_number_given_to_two_documents_at_once
 
 def test_ac512_a_configuration_committed_by_hand_is_refused_once_by_the_hook_then_by_adopt_and_converge(world):
     fixture = history(world)
+    world.owned.discard(fixture.remote)  # no word is given: a Ledger that could not start is refused for that first
     clone = world.clone(fixture.remote, "by-hand")
     c = fixture.commits
     configuration_by_hand(world, clone)
@@ -179,6 +187,7 @@ def test_ac512_a_configuration_committed_by_hand_is_refused_once_by_the_hook_the
     for command in (("adopt", "docs/notes", "--plan"), ("setup", "converge", "--plan"), ("adopt", "docs/notes", "--plan")):
         refused = world.tessr(clone, *command)
         assert refused.code == 1, refused.out + refused.err
+        asks_nothing(refused)
         lines = [line for line in refused.err.splitlines() if not line.startswith("tessr: error[E-") or
                  "E-HISTORY-NUMBER" in line]
         assert [line.replace("while converging registry notes (not among your arguments): ", "") for line in lines] \
@@ -313,6 +322,30 @@ def test_ac513_reused_that_is_no_id_of_the_registry_is_a_usage_error_naming_the_
         "  next: tessr setup declare docs/notes --prefix NOTE --reused NOTE-2 --reused NOTE-5"], ran.stderr
 
 
+def test_a_ledger_that_could_not_start_is_asked_about_by_no_convergence_and_noticed_by_init(world):
+    # refs: AC-627
+    """On AC-512's variant landed past the hook: a word that leads to a refusal is not worth asking for (ADR-2.2)."""
+    fixture = history(world)
+    world.owned.discard(fixture.remote)
+    clone = world.clone(fixture.remote, "by-hand")
+    c = fixture.commits
+    configuration_by_hand(world, clone)
+    landed_past_the_hook(world, clone)
+    refused = at_a_console(world, clone, "setup", "converge", typed="y\n")
+    asks_nothing(refused)
+    first, second = finding(world, clone, 2, c["delete 2"], c["add 2 again"]), finding(world, clone, 5, c["delete 5"],
+                                                                                     c["add 5 again"])
+    assert refused.code == 1 and {first, second} <= set(refused.err.splitlines()), refused.out + refused.err
+    initialised = at_a_console(world, clone, "init", typed="y\n")
+    said = initialised.out + initialised.err
+    asks_nothing(initialised)
+    told = [line for line in said.splitlines() if "notice[ledger]" in line]
+    assert initialised.code == 0 and len(told) == 1, said
+    assert first.partition("]: ")[2].partition(";")[0] in told[0], said
+    assert "refs/tessera/alloc/notes" not in world.remote_refs(fixture.remote), world.remote_refs(fixture.remote)
+    assert not world.git(clone, "for-each-ref", "refs/tessera/alloc/notes"), "a Ledger was written"
+
+
 def hand_table(world, fixture: Fixture, name: str, table: dict[int, str], horizon: str | None = None) -> Path:
     """A clone whose configuration, written by hand and landed past the hook, declares `notes` with `table` as its
     reused table and, given, the horizon."""
@@ -326,6 +359,7 @@ def hand_table(world, fixture: Fixture, name: str, table: dict[int, str], horizo
 def test_ac513_a_table_naming_a_commit_that_deletes_no_file_stating_its_number_is_refused_wherever_the_read_runs(
         world):
     fixture = history(world)
+    world.owned.discard(fixture.remote)  # no word is given
     c = fixture.commits
     side = fixture.seed
     world.git(side, "checkout", "-q", "-b", "side")
@@ -350,6 +384,7 @@ def test_ac513_a_table_naming_a_commit_that_deletes_no_file_stating_its_number_i
         for command in (("adopt", "docs/notes", "--plan"), ("setup", "converge")):
             refused = world.tessr(clone, *command)
             assert refused.code == 1, refused.out + refused.err
+            asks_nothing(refused)
             lines = refused.err.splitlines()
             assert line in lines, f"tessr {' '.join(command)}\n{refused.err}"
             assert lines[lines.index(line) + 1] == (

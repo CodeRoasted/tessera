@@ -451,7 +451,7 @@ def test_ac282_a_registrys_key_is_permanent(world):
     and in a fresh clone that fetched none, never `E-CHECK-LEDGER` with a fetch."""
     remote, clone = landed(world)
     assert_key_refused(world, clone, REGISTRIES)
-    world.git(clone, "update-ref", "-d", "refs/tessera/fetched/origin/rul")
+    world.unseen(clone, "rul")
     assert_key_refused(world, clone, REGISTRIES)
     fresh = world.clone(remote, "fresh")
     assert not world.git(fresh, "for-each-ref", "refs/tessera/"), "a fresh clone has fetched no Ledger"

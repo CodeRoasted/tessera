@@ -164,7 +164,9 @@ RULES_AFTER = (
     "`--now`.\n"
     "- When your work is done, push the branch, run `tessr draft stop --plan` and report what it prints to the human. "
     "Never run `tessr draft stop` without `--plan`: that is the validation, and only the human runs it.\n"
-    "- Do what every `next:` line says, except one that names `tessr draft stop --digest`: that line is for the human.\n")
+    "- Do what every `next:` line says, except one that names `tessr draft stop --digest`: that line is for the human.\n"
+    "- When `tessr` asks to start the numbers of a registry, or refuses because nobody has, stop and ask the human: only "
+    "the owner of these numbers answers.\n")
 """ADR-26.2.12's rules after the first, in order: the Global registry's rule, when declared, stands between."""
 INTRO = "This repository's numbered documents are managed by Tessera (`tessr`).\n\n"
 TABLE_HEAD = "| Registry | Prefix | Title | Storage |\n|---|---|---|---|\n"
@@ -341,8 +343,8 @@ def description(repo) -> str:
     return next(line for line in front.splitlines() if line.startswith("description: "))
 
 
-def test_ac297_the_block_teaches_twelve_rules_and_the_skill_is_the_how_to(world):
-    """The block holds the twelve rules of ADR-26.2.12 and ADR-34.2.11.8 in order between the intro line and the table; the skill's
+def test_ac297_the_block_teaches_thirteen_rules_and_the_skill_is_the_how_to(world):
+    """The block holds the thirteen rules of ADR-26.2.12 and ADR-34.2.11.8 in order between the intro line and the table; the skill's
     description names the declared registries' titles in key order, its body is the decided how-to and repeats no
     rule of the block; `tessr check` then exits 0: nothing either file holds cites an id."""
     repo = world.clone(world.seeded_remote(DECISIONS), "decisions")
@@ -352,7 +354,7 @@ def test_ac297_the_block_teaches_twelve_rules_and_the_skill_is_the_how_to(world)
     rules = RULE_FIRST + RULES_AFTER
     block = (repo / "AGENTS.md").read_text("utf-8")
     assert block == f"{BEGIN}\n## Tessera registries\n\n{INTRO}{rules}\n{TABLE_HEAD}{rows}{END}\n", block
-    assert len(rules.splitlines()) == 12, rules
+    assert len(rules.splitlines()) == 13, rules
     assert description(repo) == (
         "description: \"Create, cite and check this repository's numbered documents (Architecture decision records, "
         "Design notes) through tessr. Use whenever a new entry is needed, before citing an id, and when a tessr "

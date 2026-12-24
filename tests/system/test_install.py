@@ -38,8 +38,8 @@ import pytest
 from support.builds import built_wheel, installed_from, loaded_modules
 from support.lsp import Session
 from support.required import REQUIRE, TOOLS, absent
-from support.world import (REPO, clone_under_test, executable, path_first, run_bounded, venv_executable,
-                           write_lf)
+from support.world import (EXAMPLE_REGISTRIES, REPO, clone_under_test, executable, path_first, run_bounded,
+                           venv_executable, write_lf)
 from tessr.citations.citations import scan_bytes, token_pattern
 
 
@@ -179,6 +179,13 @@ def test_ac16_uv_tool_install(world, tmp_path, launcher_environment):
     try:
         assert status.returncode == 0, status.stderr
         assert status.stdout.startswith("mode: remote (origin)\n"), status.stdout
+        unworded = subprocess.run([str(tessr), "mint", "dec", "Installed"], cwd=clone, env=run_env,
+                                  capture_output=True, encoding="utf-8", timeout=120)
+        assert unworded.returncode == 1 and "error[E-ALLOC-ABSENT]" in unworded.stderr, "no Ledger starts with no word"
+        word = [part for key in tomllib.loads(EXAMPLE_REGISTRIES)["registries"] for part in ("--new-ledger", key)]
+        start = subprocess.run([str(tessr), "setup", "converge", *word], cwd=clone, env=run_env,
+                               capture_output=True, encoding="utf-8", timeout=120)
+        assert start.returncode == 0, start.stderr
         mint = subprocess.run([str(tessr), "mint", "dec", "Installed"], cwd=clone, env=run_env,
                               capture_output=True, encoding="utf-8", timeout=120)
         assert mint.returncode == 0 and mint.stdout == "DEC-1\tdocs/dec/DEC-1.md\n", mint.stderr

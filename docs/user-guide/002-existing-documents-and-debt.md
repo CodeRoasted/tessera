@@ -82,11 +82,13 @@ its name states, and says how many:
 <!-- replay
 git add .tessera && git commit -q -m "Declare Tessera registries" && git push -q origin main
 -->
+<!-- replay: at a terminal -->
 
 ```
 $ tessr init
 unchanged .tessera/registries.toml
 valid (default)
+origin (../acme.git) holds no ledger of decisions. Start their numbers there? Answer no in a fork or a copy, or while a clone may hold a lost ledger: a new one gives its numbers again. Only the owner of these numbers answers: an agent stops and asks its user. [y/N] y
 created ledger decisions refs/tessera/alloc/decisions
 adopted 2 in decisions
 unchanged .git/hooks/pre-commit
@@ -117,7 +119,8 @@ Name one markdown file in place of the folder, and `setup declare` drafts a Regi
 It proposes the naming that fits your files and lists those with no number. Once the declaration is on your Default
 branch, `tessr init` adopts the files whose names state a number and lists the others on a `not adopted:` line; `tessr
 adopt <folder> --plan` shows the number each remaining file would get, and `tessr adopt <folder>` gives them. An
-adopted number is the document's for good, so read the plan.
+adopted number is the document's for good, so read the plan. Where one declared folder lies inside another, `tessr
+adopt` numbers each file in the innermost Registry that holds it (UG-15).
 
 ## 2. What debt is
 

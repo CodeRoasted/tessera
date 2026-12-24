@@ -69,6 +69,13 @@ def _bytes(text: str) -> bytes:
     return text.encode("utf-8", "surrogateescape")
 
 
+def recorded(head: LedgerHead, declared: frozenset[str]) -> Joined:
+    """The one history `head` as it records itself, for a deleted Ledger the reset has only to put back: nothing is
+    released, moved or voided. `declared`, as `join` takes it."""
+    return Joined(head.rows, head.granted, head.names, head.superseded, (), (), head.counter, (), (), (), (), (),
+                  tuple(sorted(declared - {bound.name for bound in head.names}, key=_bytes)))
+
+
 def join(registry: GlobalRegistry, heads: list[LedgerHead], floor: int, declared: frozenset[str]) -> Joined:
     """The epoch of the Global registry's histories `heads`, above `floor`; `declared`, the names the branch tips
     declare (rule 5). A row with no locator, a number released under `--unknown released`, is no Entry: it is released

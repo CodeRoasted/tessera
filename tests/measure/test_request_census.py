@@ -1,5 +1,5 @@
-"""AC-595, its second clause: on a configuration that declares no cap, `tools/measure/request_census.py` counts no more
-git processes, by subcommand, for each request and pass, and writes the same answers, the build's stamp aside, as on
+"""AC-595, its second clause: on a configuration that declares no cap, `tools/measure/request_census.py` counts no
+more git processes, for each subcommand, request and pass, and writes the same answers, the build's stamp aside, as on
 the build before the byte caps, recorded from main at 183b865 (`support.nocaps.RECORDED`)."""
 
 from __future__ import annotations
@@ -26,13 +26,15 @@ def census(world, repo):
 
 
 @pytest.mark.reads_repository
-def test_ac595_with_no_cap_declared_the_census_starts_no_more_git_processes_than_the_build_before(world):
-    by_subcommand, _ = census(world, nocaps_repo(world))
+def test_with_no_cap_declared_the_census_starts_no_more_git_processes_than_the_build_before(world):
+    # refs: AC-595
+    counted, _ = census(world, nocaps_repo(world))
     before = json.loads(recorded("census.json"))
-    assert set(by_subcommand) == set(before), "the census counts other requests and passes"
-    more = {request: {name: (count, before[request].get(name, 0)) for name, count in counted.items()
-                      if count > before[request].get(name, 0)} for request, counted in by_subcommand.items()}
-    assert {request: found for request, found in more.items() if found} == {}, "more than before, as (now, before)"
+    assert sorted(counted) == sorted(before) and all(counted.values())
+    more = {f"{request}: {command}": (number, before[request].get(command, 0))
+            for request, commands in counted.items() for command, number in commands.items()
+            if number > before[request].get(command, 0)}
+    assert more == {}, f"processes started, against the build before's: {more}"
 
 
 @pytest.mark.reads_repository

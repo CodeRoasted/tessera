@@ -79,6 +79,8 @@ _VERSION = re.compile(r"git version (\d+)\.(\d+)(?:\.(\d+))?")
 _HEADER = re.compile(rb"([0-9a-f]{40}|[0-9a-f]{64}) (\d+) (\d+)(?: \d+)?\Z")
 BLAME = ("-c", "diff.algorithm=myers", "-c", "diff.indentHeuristic=true", "blame", "--porcelain",
          "--no-ignore-revs-file", "--no-textconv", "--no-root")
+LANDING = "landing"
+"""The label of a judged tree read over an older commit, where a branch's landing starts (`check.landing_lines`)."""
 STALE_NEXT = "tessr fix"
 SHALLOW_NEXT = "git fetch --unshallow"
 
@@ -614,15 +616,16 @@ class Attributor:
 
     def _touched(self, last: str, tip: str) -> set[str]:
         """Files touched by any commit of the range, against any parent, both sides of a rename."""
-        out = self.git.check("log", "-m", "--name-only", "--no-renames", "-z", "--format=", f"{last}..{tip}").stdout
+        out = self.git.check("log", "--diff-merges=separate", "--name-only", "--no-renames", "-z", "--format=",
+                             f"{last}..{tip}").stdout
         return {token.lstrip(b"\n").decode("utf-8", "surrogateescape") for token in out.split(b"\0")
                 if token.strip(b"\n")}
 
-    def at_tree(self, tree: Tree, table: CitationTable, head_table: CitationTable | None,
+    def at_tree(self, tree: Tree, table: CitationTable, head_table: CitationTable | None, tips: tuple[str, ...],
                 keep: Callable[[Citation], bool] = has_segments) -> dict[str, dict[int, str]]:
         """The attribution of the lines of `table`'s citations that `keep` selects (by default those with segments,
         the identity judge's) in a judged tree; `head_table` is `HEAD`'s whole table beneath a staged or working tree,
-        and its text is blamed as a commit (`committed`). `HEAD`'s attributions are brought current for the
+        and its text is blamed as a commit on `tips`, `HEAD`'s and those of a merge in progress (`committed`). `HEAD`'s attributions are brought current for the
         lines of `head_table` in the judged paths alone: a line on
         the boundary at `HEAD` that the record lacks, a judged file renamed from another path, takes rule 2's
         fallback. A file `HEAD` cannot hold, an untracked candidate or the path `check --propose` writes untracked,
@@ -654,7 +657,7 @@ class Attributor:
                 continue
             blamed[path] = numbers
         if blamed:
-            with committed(self.git, tree, list(blamed)) as judged:
+            with committed(self.git, tree, list(blamed), tips) as judged:
                 result.update(self._run({
                     path: (lambda path=path, numbers=numbers:
                            self._ranged(path, numbers, [f"^{tree.commit}", judged.commit], tree.commit, head,
@@ -1507,13 +1510,19 @@ def body_identity(git: Git, body: bytes) -> str:
     return git.object_oid("blob", canonical_body(body))
 
 
+def _held_once(table: Any) -> list:
+    """The nodes a table's form still reads: every one, or where the form is refused each Address one node alone
+    holds (ADR-8.2, RUL-167.3)."""
+    held = Counter(node.address.lower() for node in table.nodes)
+    return [node for node in table.nodes if not table.errors or held[node.address.lower()] == 1]
+
+
 def node_facts(git: Git, data: bytes, entry_id: str, registry: Registry) -> list[NodeFacts] | None:
     """The nodes of a document under the registry's form as the desired state declares it. A document whose form is
     refused keeps the nodes its form still reads, each Address one node alone holds (ADR-8.2, RUL-167.3): a Citation
     of such a section is judged on that node, its identity included, so no finding waits for the repair."""
     table = node_table(data, entry_id, registry.form, registry.slugs, row=registry.is_file)
-    held = Counter(node.address.lower() for node in table.nodes)
-    nodes = [node for node in table.nodes if not table.errors or held[node.address.lower()] == 1]
+    nodes = _held_once(table)
     masked = _masked_titles(data, entry_id, registry, nodes)
     root = _root_level(registry)
     headings = top_headings(data)
@@ -1605,11 +1614,12 @@ def _masked_titles(data: bytes, entry_id: str, registry: Registry, nodes: list) 
     if form is None:
         return {}
     other = node_table(form, entry_id, registry.form, registry.slugs, row=registry.is_file)
-    if other.errors or [node.address for node in other.nodes] != [node.address for node in nodes]:
+    kept = _held_once(other)
+    if [node.address for node in kept] != [node.address for node in nodes]:
         raise fail("E-ENGINE-INTERNAL", entry_id, "masking a document's link destinations changed its nodes",
                    "the same addresses in the masked form", ", ".join(node.address for node in other.nodes),
                    "report this document to the Tessera maintainers")
-    return {node.address: masked.title for node, masked in zip(nodes, other.nodes) if "](" in node.title}
+    return {node.address: masked.title for node, masked in zip(nodes, kept) if "](" in node.title}
 
 
 # -- verdicts ---------------------------------------------------------------------------------------------
@@ -1978,10 +1988,13 @@ class CitationJudge:
         attributions: dict[str | None, dict[str, dict[int, str]]] = {}
         moved = self.moved(tree)
         carried: dict[str | None, dict[Citation, str]] = {}
+        # note: a landing is read over an older commit than `HEAD`, which `merging` names (`check.landing_lines`).
+        tips = merging if tree.label == LANDING else (tree.commit, *merging)
         for floor in sorted(set(floors.values()) - {TREE}, key=lambda floor: floor or ""):
             attributor = Attributor(self.git, self.index, self.state.prefixes(), self.shallow, self._bound(tree, floor),
                                     self.history.descends_from)
-            attributions[floor] = attributor.at_tree(tree, table, head_table, partial(self._floored, tree, floor))
+            attributions[floor] = attributor.at_tree(tree, table, head_table, tips,
+                                                      partial(self._floored, tree, floor))
             carried[floor] = attributor.carried(tree, table, head_table, attributions[floor], moved)
         self._prefetch(tree, cited, judgements)
         entries: dict[str, _Entry] = {}
@@ -2009,7 +2022,7 @@ class CitationJudge:
 
     def _unread_point(self, tree: Tree) -> bool:
         """Whether `tree`'s read point (`baseline.read_point`) is a commit whose configuration this build does not read,
-        one of another schema the advance carries to no tree this build reads (RUL-213.8, ADR-6.2)."""
+        one of a schema no release carried that the advance carries to no tree this build reads (RUL-213.8, ADR-6.2)."""
         located = self.baseline(tree)
         if located is None or located.read_at in (baselines.STAGED, baselines.WORKTREE) \
                 or located.read_at == tree.commit:
@@ -2060,7 +2073,8 @@ class CitationJudge:
         if tree.kind in ("index", "worktree"):
             states: list[tuple[tuple[str, str] | None, Registry | None]] = [(tip_state, registry)]
             index_state, index_owner = tip_state, registry
-            if tree.kind == "worktree":
+            # note: a landing makes one step of the branch, so the index is no step between it and the working tree.
+            if tree.kind == "worktree" and tree.label != LANDING:
                 index_state, index_owner = self._state_in(registry, number, self._beneath_tree(IndexTree, tree.commit))
                 states.insert(0, (index_state, index_owner))
             committed = (self._state_in(registry, number, self._beneath_tree(CommitTree, tree.commit))
@@ -2402,17 +2416,19 @@ class CitationJudge:
         """A Citation whose introducing commit the Entry's chain does not reach (ADR-6.2): its meaning is read at that
         commit, in the configuration it declares, at the Entry's file there. When that file holds a node at the
         Address, the lineage breaks at the chain's oldest step: the Citation resolves if the node at its Address now has
-        the title it had then, or a `confirm` line covers the break, and is `E-CITE-IDENTITY` otherwise; an Address that
-        held no node then keeps the rule for an Address that never held (`OUTSIDE`)."""
+        the title it had then, or a `confirm` line covers the break, every title compared as `follow` compares it
+        (`Granted`), and is `E-CITE-IDENTITY` otherwise; an Address that held no node then keeps the rule for an Address
+        that never held (`OUTSIDE`)."""
         address = citation.address
         changes = entry.timeline.changes
         then = self._node_in_commit(entry, attribution, address)
         if then is None or not changes or changes[-1].before is not None:
             return Verdict(citation, OUTSIDE)
-        key = (address, then.title, now.title if now is not None else None, then.body)
-        if now is not None and (now.title == then.title or any(
+        granted = Granted(lambda: drafts.granted_all(self.state, self.heads), self.state.as_declared)
+        key = (address, granted(then.title), granted(now.title) if now is not None else None, then.body)
+        if now is not None and (key[1] == key[2] or any(
                 isinstance(move, Confirmation)
-                and (move.address, move.source_title, move.target_title, move.source_body) == key
+                and (move.address, granted(move.source_title), granted(move.target_title), move.source_body) == key
                 for move in sections)):
             return Verdict(citation, RESOLVES, then.title, now.title)
         lineage = Lineage(False, address, then.title, changes[-1].commit, None, now.title if now else None,
@@ -2472,8 +2488,9 @@ class CitationJudge:
             state, _, owner = self._start(entry, origin)
             held = None if state is None else self._node_at(
                 state[1], entry, self._reader(owner, self._declared_by(entry, boundary)), address)
+        granted = Granted(lambda: drafts.granted_all(self.state, self.heads), self.state.as_declared)
         if held is not None and any(isinstance(move, Confirmation) and move.address == address
-                                    and move.source_title == move.target_title == held.title
+                                    and granted(move.source_title) == granted(move.target_title) == granted(held.title)
                                     and move.source_body == held.body for move in sections):
             if origin is None:
                 return Verdict(citation, RESOLVES, held.title, held.title)
