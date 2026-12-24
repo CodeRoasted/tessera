@@ -98,8 +98,8 @@ def test_ac426_the_fetch_a_refusal_names_brings_the_address_on_a_drafting_branch
     world.git(scopes.priv, "add", "docs/more.md")
     found = world.tessr(scopes.priv, "check", "--fetched", "--json")
     (refused,) = [error for error in found.json()["errors"] if error["location"].startswith("docs/more.md")]
-    expected = (f"if {spelled('pub::@-3')} was written in pub after its fetch at {old_tip[:12]}, tessr system fetch; "
-                "else correct it to an address pub allocated")
+    expected = (f"if {spelled('pub::@-3')} was written in pub after this clone's fetch at {old_tip[:12]}: tessr system "
+                "fetch; if it was not: correct it to an address pub allocated")
     assert (refused["code"], refused["next"]) == ("E-CITE-UNKNOWN", expected), refused
     ok(world.tessr(scopes.priv, "system", "fetch"), "the fetch the refusal names")
     again = world.tessr(scopes.priv, "check", "--fetched", "--json")

@@ -229,9 +229,14 @@ def floor_error(registry: Registry, location: str, number: int, floor: int, undo
 
 
 def owning_registry(state: DesiredState, path: str) -> Registry | None:
+    """The registry a file, a row member or a folder belongs to (ADR-5.2, rule S3): the innermost whose storage holds
+    it, whatever the order of the keys. A registry the path is a candidate of comes before one it is none of, so a file
+    only an outer registry's `include` lists is the outer's (ADR-26.2.26.3)."""
     file_path = path.split(LOCATOR_MARK, 1)[0]
-    return next((reg for reg in state.registries.values()
-                 if (reg.path == file_path if reg.is_file else (reg.contains(path) or reg.path == path))), None)
+    holding = [reg for reg in state.registries.values()
+               if (reg.path == file_path if reg.is_file else (reg.contains(path) or reg.path == path))]
+    return max(holding, key=lambda reg: (reg.is_file or reg.is_candidate(path), not reg.at_root, len(reg.path)),
+               default=None)
 
 
 def storage_changes(desired: dict[str, Any], worktree: dict[str, Any], keys: list[str]) -> list[str]:
@@ -415,7 +420,34 @@ def plan_unregistered(state: DesiredState, tree: Tree, judgements: dict[str, Jud
     the file of an entry that does not follow it (`Judgement.moved_files`); less every candidate whose name states an id of another numbering (`states_foreign`), withheld; and less every candidate of a registry of `in_flight`, whose `storage` table the committed
     configuration changes, withheld with the candidates that configuration gives it, its value (ADR-8.2), each once
     per registry. The withheld candidates come back in path order."""
-    in_flight = in_flight or {}
+    chosen, withheld = _chosen_unregistered(state, judgements, in_flight or {})
+    return _plans(state, tree, judgements, chosen, []), withheld
+
+
+def adoptable_unregistered(state: DesiredState, tree: Tree, judgements: dict[str, Judgement],
+                           in_flight: Iterable[str]) -> frozenset[str]:
+    """The candidates `plan_unregistered` would adopt in `tree`: neither withheld, those of the registries `in_flight`
+    among them, nor refused where they stand; no row of a file refused elsewhere."""
+    out: set[str] = set()
+    for key, members in _chosen_unregistered(state, judgements, {key: [] for key in in_flight})[0].items():
+        registry, judgement = state.registries[key], judgements[key]
+        errors: list[Diagnostic] = []
+        placed = {member: member for member in members}
+        if registry.is_file:
+            _row_plan(tree, registry, judgement, list(members), errors)
+            rows = {member: judgement.rows.find(registry.locator(member)[len(LOCATOR_MARK):]) for member in members}
+            placed = {member: f"{registry.path}:{row.key_line}:{row.key_column}" for member, row in rows.items()}
+        else:
+            errors = _check_names(registry, judgement, list(members))
+        refused = {error.location for error in errors}
+        if refused <= set(placed.values()):
+            out.update(member for member, place in placed.items() if place not in refused)
+    return frozenset(out)
+
+
+def _chosen_unregistered(state: DesiredState, judgements: dict[str, Judgement], in_flight: dict[str, list[str]]
+                         ) -> tuple[dict[str, dict[str, None]], list[Withheld]]:
+    """`plan_unregistered`'s candidates by registry, those it withholds apart."""
     chosen: dict[str, dict[str, None]] = {}
     withheld: list[Withheld] = []
     for key, members in unregistered_candidates(state, judgements).items():
@@ -449,7 +481,7 @@ def plan_unregistered(state: DesiredState, tree: Tree, judgements: dict[str, Jud
             else:
                 chosen.setdefault(key, {})[member] = None
     withheld.sort(key=lambda item: item.path.encode("utf-8", "surrogateescape"))
-    return _plans(state, tree, judgements, chosen, []), withheld
+    return chosen, withheld
 
 
 def _plans(state: DesiredState, tree: Tree, judgements: dict[str, Judgement], chosen: dict[str, dict[str, None]],

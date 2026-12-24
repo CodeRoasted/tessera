@@ -130,6 +130,8 @@ text layout never changes its bytes (UG-19.4). UG-5.4 says where colour applies.
   adoption: unknown for <n> files, beyond this clone's history)`, `(since adoption: unknown for <n> files, whose
   adoption commit cannot be judged)`, or, both present, `(since adoption: unknown for <n> files: <a> beyond this
   clone's history, <b> whose adoption commit cannot be judged)`.
+- After a move to a new schema, the age of a debt older than the move is not known: its adoption commit is of the
+  older schema, so it cannot be judged, and has no count.
 - `--json` adds `debt`: `{"judged", "findings", "files", "since_adoption", "commit", "by_file"}`. `judged` is false
   when C has no count; `findings` and `since_adoption` are then null. `since_adoption` is also null when any file's
   adoption count is unknown. `commit` is C's 40 hex digits. `by_file` holds one `{"path", "findings", "adopted",

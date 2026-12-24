@@ -37,7 +37,7 @@ def test_ac190_two_writers_of_one_loose_object_both_return_its_id(tmp_path):
         for writer in writers:
             joined(writer, f"a writer of round {round_number}")
         assert not failures and returned == [expected, expected], (round_number, returned, failures)
-    leftovers = sorted(path.name for path in (tmp_path / ".git/objects").rglob(".tmp-*"))
+    leftovers = sorted(path.name for path in (tmp_path / ".git/objects").rglob("*.tmp"))
     assert leftovers == [], f"temporary files left: {leftovers}"
     fsck = run_bounded(["git", "fsck", "--strict"], cwd=tmp_path, capture_output=True, encoding="utf-8")
     assert fsck.returncode == 0, fsck.stderr

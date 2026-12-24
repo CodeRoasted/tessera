@@ -36,7 +36,7 @@ from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, Tesser
 from ..foundation.wire import DEBT_ANSWERS as DECLARE_ANSWERS
 from ..foundation.lock import open_lock, try_lock, unlock
 from ..foundation.logstamp import stamp
-from ..foundation.runtime import pid_space, remove, write_private
+from ..foundation.runtime import no_room, no_room_refusal, pid_space, remove, write_private
 from ..foundation.settings import Settings, engine_settings
 from ..registries.allocator import Fetched
 from ..registries.index import deriving
@@ -1191,29 +1191,44 @@ def _internal_payload(progress: Progress) -> dict[str, Any]:
     return {"error": diag.to_json(), "exit": CATALOG["E-ENGINE-INTERNAL"].exit}
 
 
+def _phase(progress: Progress) -> str:
+    """How far a request that a limit refused had got, as its `found` says it."""
+    return {BEFORE: f"before {progress.verb} began, which changed nothing",
+            READ: "in a read, which changed nothing",
+            WHILE: f"while {progress.verb} ran (its effect may be partial)",
+            AFTER: f"after {progress.verb} completed (its effect happened)"}[progress.phase]
+
+
 def _exhausted_payload(refused: limits.Refusal, progress: Progress) -> dict[str, Any]:
     """`E-ENGINE-EXHAUSTED` for a request admitted, then refused a descriptor, a thread or a process
     (`E-ENGINE-EXHAUSTED` in full): `found`
     the OS error, the phase and the limits; `next` how to free or raise them, then to send the request again, or, for a
     side effect whose operation had begun, to read the state first."""
-    phase = {BEFORE: f"before {progress.verb} began, which changed nothing",
-             READ: "in a read, which changed nothing",
-             WHILE: f"while {progress.verb} ran (its effect may be partial)",
-             AFTER: f"after {progress.verb} completed (its effect happened)"}[progress.phase]
     diag = Diagnostic("E-ENGINE-EXHAUSTED", "engine",
                       "the engine has no free descriptor, thread or process to serve the request",
                       "a free descriptor, thread and process",
-                      f"{refused.error} ({refused.name}), {phase}; out of {refused.resource}; {limits.limits()}",
+                      f"{refused.error} ({refused.name}), {_phase(progress)}; out of {refused.resource}; {limits.limits()}",
                       limits.next_step(progress.phase in (BEFORE, READ)))
     return {"error": diag.to_json(), "exit": CATALOG["E-ENGINE-EXHAUSTED"].exit}
 
 
-def _failed_payload(exc: Exception, progress: Progress) -> tuple[int, dict[str, Any]]:
-    """An unexpected failure's answer: a limit is `E-ENGINE-EXHAUSTED` (503), anything else `E-ENGINE-INTERNAL`
-    (500), a defect."""
+def _full_payload(refused: OSError, progress: Progress, root: Path) -> dict[str, Any]:
+    """`E-ENGINE-EXHAUSTED` for a file the disk has no room for, named under `root`, the tree the engine serves, or
+    whole."""
+    path = Path(refused.filename)
+    refusal = no_room_refusal(path.relative_to(root).as_posix() if path.is_relative_to(root) else path.as_posix(),
+                              refused, _phase(progress), progress.phase in (BEFORE, READ))
+    return {"error": refusal.to_json(), "exit": refusal.exit_code}
+
+
+def _failed_payload(exc: Exception, progress: Progress, engine: Engine) -> tuple[int, dict[str, Any]]:
+    """An unexpected failure's answer: a limit, or a disk with no room, is `E-ENGINE-EXHAUSTED` (503), anything else
+    `E-ENGINE-INTERNAL` (500), a defect."""
     refused = limits.refusal(exc)
     if refused is not None:
         return 503, _exhausted_payload(refused, progress)
+    if no_room(exc):
+        return 503, _full_payload(exc, progress, engine.service.worktree)
     return 500, _internal_payload(progress)
 
 
@@ -1501,7 +1516,7 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
                 with deriving(pulse.derived):
                     status, payload = self._outcome(method, raw, progress)
             except Exception as exc:
-                status, payload = _failed_payload(exc, progress)
+                status, payload = _failed_payload(exc, progress, engine)
             finally:
                 pulse.close()
             payload.setdefault("coordinate", None)
@@ -1537,7 +1552,7 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
                     payload = {"error": exc.to_json(), "exit": exc.exit_code, **exc.extra,
                                **({} if clone is None else {"clone": clone})}
                 except Exception as exc:
-                    status, payload = _failed_payload(exc, progress)
+                    status, payload = _failed_payload(exc, progress, engine)
                 if "coordinate" not in payload:
                     with gitio.remembering(progress.memory), gitio.requesting(progress.request):
                         payload["coordinate"] = engine.service.coordinate()

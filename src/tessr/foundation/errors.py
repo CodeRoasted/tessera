@@ -784,7 +784,7 @@ CATALOG: dict[str, Code] = {
         "docs/user-guide/008-citing.md#1-where-an-id-is-a-citation"),
     "E-SCOPE-UNFETCHED": Code(
         EXIT_REFUSED,
-        "A read of another repository's Address or name, <scope>::<Address>, names a declared scope whose store was never fetched, or whose configuration this build does not read at its tip. Fetch it.",
+        "A read of another repository's Address or name, <scope>::<Address>, names a declared scope whose store was never fetched, or holds no tip whose configuration this build reads. Its next: brings one: the fetch, a newer tessr, or the scope's own move to this build's schema.",
         "docs/user-guide/008-citing.md#1-where-an-id-is-a-citation"),
     "E-CITE-UNKNOWN": Code(
         EXIT_REFUSED,
@@ -841,14 +841,15 @@ CATALOG: dict[str, Code] = {
     "E-CHECK-BUMP": Code(
         EXIT_REFUSED,
         (
-         "A change of the configuration's schema version is made with other changes, or not on an identity"
-         " baseline. A schema bump lands alone."),
+         "A change of the configuration's schema version also changes a key that lands apart, the identity baseline "
+         "among them, or moves from a schema no release carried with no identity baseline that reaches it. Its next: "
+         "gives the order of the landings."),
         "docs/user-guide-depth/007-check-and-the-commit-hook.md#1-check-arms-verdicts-and-the-configuration-that-judges"),
     "E-CHECK-BASELINE": Code(
         EXIT_REFUSED,
         (
          "The declared identity baseline is not a first-parent commit of the default branch, does not "
-         "descend from the current one, or does not judge cleanly."),
+         "descend from the current one, is of a schema this build judges no tree of, or does not judge cleanly."),
         "docs/user-guide-depth/007-check-and-the-commit-hook.md#1-check-arms-verdicts-and-the-configuration-that-judges"),
     "E-CHECK-RELOCATE": Code(
         EXIT_REFUSED,
@@ -871,7 +872,7 @@ CATALOG: dict[str, Code] = {
     "E-CHECK-CONFLICT": Code(
         EXIT_REFUSED,
         (
-         "A markdown file holds an unresolved git conflict, its markers outside code. Resolve the "
+         "A markdown file holds an unresolved git conflict, which no one code block shows whole. Resolve the "
          "conflict. Before the first edit, git checkout --conflict=diff3 -- <file> shows each side whole; "
          "after one, it would lose the resolution begun."),
         "docs/user-guide-depth/007-check-and-the-commit-hook.md#1-check-arms-verdicts-and-the-configuration-that-judges"),
@@ -1473,13 +1474,17 @@ def quoted(word: str) -> str:
     return f'"{word}"' if _DOUBLE_QUOTED_SPECIAL.search(word) is None else shlex.quote(word)
 
 
+def escaped(text: str) -> str:
+    """`text` with each character that is not printable written as its escape, a byte of a name that is no UTF-8
+    included."""
+    return "".join(char if char.isprintable() else char.encode("unicode_escape").decode("ascii") for char in text)
+
+
 def literal(text: str) -> str:
     """`text` between double quotes, as a message quotes a value it read and does not vouch for: a line of
     a file, a character, a path component. A backslash and a double quote are written after a backslash, and every
     character that is not printable as its escape, so the value never breaks the message's line."""
-    return '"' + "".join(char if char.isprintable() and char not in '\\"' else
-                         "\\" + char if char in '\\"' else char.encode("unicode_escape").decode("ascii")
-                         for char in text) + '"'
+    return '"' + "".join("\\" + char if char in '\\"' else escaped(char) for char in text) + '"'
 
 
 def sent(value: object) -> str:

@@ -265,8 +265,8 @@ class Settled:
 
 
 def in_key_order(keys: Iterable[str]) -> list[str]:
-    """`keys` in key order, by their UTF-8 bytes."""
-    return sorted(keys, key=lambda key: key.encode("utf-8"))
+    """`keys` in key order, by their bytes."""
+    return sorted(keys, key=lambda key: key.encode("utf-8", "surrogateescape"))
 
 
 def nobody_landed(*_: object) -> None:
@@ -762,14 +762,14 @@ class Allocator:
         listed = self.git.run("ls-remote", "--symref", self.remote, "HEAD")
         if listed.returncode != 0:
             raise self._remote_error("asking the remote for its HEAD failed", listed.stderr)
-        self.refuse_other_default(listed.text, self.remote, self.state.default_branch, set_head_next(self.remote))
+        self.refuse_other_default(listed.lines, self.remote, self.state.default_branch, set_head_next(self.remote))
 
     @staticmethod
-    def refuse_other_default(listed: str, remote: str, branch: str, repoint: str) -> None:
-        """Refuse `E-CONFIG-SOURCE` unless `listed`, what `git ls-remote --symref <remote> HEAD` printed, says that the
+    def refuse_other_default(listed: list[str], remote: str, branch: str, repoint: str) -> None:
+        """Refuse `E-CONFIG-SOURCE` unless `listed`, the lines `git ls-remote --symref <remote> HEAD` printed, says that the
         remote's HEAD names `branch`, the one the clone records, and that the remote holds it; `repoint` is the `next:`
         where it names another branch."""
-        records = [line.split("\t") for line in listed.splitlines()]
+        records = [line.split("\t") for line in listed]
         target = next((fields[0].removeprefix("ref: ") for fields in records
                        if len(fields) == 2 and fields[1] == "HEAD" and fields[0].startswith("ref: ")), None)
         resolved = any(len(fields) == 2 and fields[1] == "HEAD" and not fields[0].startswith("ref: ")

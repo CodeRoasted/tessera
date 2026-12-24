@@ -898,8 +898,8 @@ FLOOR_NOTICE_COMMANDS = (("check",), ("status",), ("mint",), ("adopt",), ("sync"
 """The commands that print `FLOOR_NOTICE`, each by its command words."""
 SCOPE_NOTICE = "tessr: notice[scope]: "
 """A foreign scope's notice (ADR-33.2.3): its Citations unverified, or its fetch failed. Printed on standard output by
-`check` on any tree and the commit hook, and by `tessr system fetch` and `tessr sync` for a scope they could not
-fetch."""
+`check` on any tree and the commit hook, by `tessr system fetch` and `tessr sync` for a scope they could not fetch, and
+by `tessr resolve` and `tessr brief` for one they answer at its last fetch, a later one having failed."""
 
 
 CONFIG_NOTICE = "tessr: notice[config]: "
@@ -989,7 +989,8 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
                 continue
             if line.startswith(FLOOR_NOTICE) and any(argv[:len(words)] == words for words in FLOOR_NOTICE_COMMANDS):
                 continue
-            if line.startswith(SCOPE_NOTICE) and (argv[:1] in (("check",), ("sync",)) or _gate(argv)
+            if line.startswith(SCOPE_NOTICE) and (argv[:1] in (("check",), ("sync",), ("resolve",), ("brief",))
+                                                  or _gate(argv)
                                                   or argv[:2] == ("system", "fetch")):
                 continue
             assert not line.startswith(CHECK_NOTICES), f"{told}: a notice of the staged tree's check: {line!r}"

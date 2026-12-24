@@ -22,7 +22,11 @@ per (tip, file path, the same keys), every row key the file held on the
   Citation scope, its tokens, its links and its root title (ADR-26.2.26; `service._Readings`), so a repeated draft
   parses no file it read;
 - `sizes`: per (document blob, or heading row bytes, and form key), an entry's sizes as its shape's caps count them,
-  read for the ratchet from the baseline's tree (`rollout.baseline_sizes`, ADR-21.2);
+  read for the ratchet from the baseline's tree (`held.Held.sizes`, ADR-21.2);
+- `baseline-texts`: per (commit, storage path), the digests each markdown file of the storage is compared by
+  (`held.Text`, ADR-21.2);
+- `ledger-records`: per registry, every locator and blob its Ledger recorded for each number, oldest first, up to the
+  head it names, from which the next read continues when that head stands on the new head's line (`held.recorded`);
 - the citation table's `citations` and the identity judge's records (`identity.py`, `citations.py`).
 
 Serialisation is canonical JSON (sorted keys, no insignificant whitespace) and one newline, so two clones
@@ -78,7 +82,7 @@ from typing import Any, Callable, Iterator
 from ..documents.forms import DocumentForm, FormError, form_key, node_table
 from ..documents.rows import FileRow, RowTable, read_rows
 from ..foundation.gitio import failed, remembered
-from ..foundation.runtime import read_bytes, rename, replace
+from ..foundation.runtime import read_bytes, rename, write_atomic
 from ..foundation.wire import build_digest, canonical_json
 from .history import Track
 
@@ -574,10 +578,9 @@ def _content_digest(data: bytes) -> str:
 
 
 def _write(path: Path, data: bytes) -> None:
-    """`data` at `path` by a rename of a temporary file in its directory, with no `fsync` (AC-194)."""
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}{TEMPORARY_SUFFIX}")
-    tmp.write_bytes(data)
-    replace(tmp, path)
+    """`data` at `path`, whole or not at all, with no `fsync` (AC-194); its temporary file's name ends in
+    `TEMPORARY_SUFFIX` (`runtime.temporary_name`)."""
+    write_atomic(path, data, sync=False)
 
 
 def _touch(path: Path) -> None:
