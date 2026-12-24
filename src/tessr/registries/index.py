@@ -84,7 +84,7 @@ from ..documents.forms import DocumentForm, FormError, form_key, node_table
 from ..documents.rows import FileRow, RowTable, read_rows
 from ..foundation import clonefiles, environment
 from ..foundation.gitio import Git, failed, remembered
-from ..foundation.runtime import read_bytes, remove, remove_tree, rename, touch, write_atomic
+from ..foundation.runtime import read_bytes, remove, remove_tree, rename, freshen, write_atomic
 from ..foundation.opened import make_folder
 from ..foundation.wire import build_digest, canonical_json
 from .history import Track
@@ -620,7 +620,7 @@ def _touch(path: Path) -> None:
     """`path`'s modification time set to now (ADR-6.2, a read refreshes its record); a record deleted since its read,
     by a prune racing the request, or a disk that refuses the write, is no failure: the read already holds its value."""
     try:
-        touch(path)
+        freshen(path)
     except OSError:
         pass
 

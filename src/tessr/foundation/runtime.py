@@ -87,7 +87,7 @@ def remove_folder(path: Path) -> None:
         os.rmdir(path if at.folder is None else at.name, dir_fd=at.folder)
 
 
-def touch(path: Path) -> None:
+def freshen(path: Path) -> None:
     """`path`'s modification time set to now; one that is gone is no failure."""
     with suppress(FileNotFoundError), opened.spot(path) as at:
         if at.folder is None:
