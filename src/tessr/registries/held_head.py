@@ -21,7 +21,7 @@ from . import fetchlines, ledger
 from .granting import following
 
 LOG_TRUSTED_SECONDS = 30 * 24 * 60 * 60
-"""How long git's log of a view is read alone after a search: git drops an entry that nothing leads to 30 days after it."""
+"""How long git's log of a view is read alone after a search: by default, git can drop an entry once it is 30 days old."""
 _READ_AT_ONCE = 4096
 _COMMITTED = b"\ncommitter " + ledger.IDENTITY + b"\n"
 
