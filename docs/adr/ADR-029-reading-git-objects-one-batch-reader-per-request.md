@@ -522,22 +522,24 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
     `<name>.aside-2`, `<name>.aside-3` and so on that nothing in `<git dir>` has. So a second repair keeps what the
     first one kept. It also keeps apart `refs/heads/a/b` and `refs/heads/a-b`, whose `<name>` is the same. The folder
     of a pack's repair is chosen in the same way (below).
-  - **A line that runs `git init` first unsets each variable that would lead it elsewhere.** These are
-    `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_COMMON_DIR`, `GIT_NAMESPACE`, `GIT_OBJECT_DIRECTORY`,
-    `GIT_QUARANTINE_PATH`, `GIT_REFERENCE_BACKEND` and `GIT_WORK_TREE`.
+  - **A line that runs `git init`, `git update-ref`, `git symbolic-ref`, `mv` or `rm` first unsets each variable that
+    would lead it elsewhere.** These are `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_COMMON_DIR`, `GIT_NAMESPACE`,
+    `GIT_OBJECT_DIRECTORY`, `GIT_QUARANTINE_PATH`, `GIT_REFERENCE_BACKEND` and `GIT_WORK_TREE`.
     - **Why.** Each can stop the line, and two also harm. Under `GIT_COMMON_DIR`, the `git init` of 2.56.1 sets
       `core.bare=true` in the clone, and `tessr` then finds no working tree there. Under `GIT_REFERENCE_BACKEND`, the
-      fetch writes its refs in the clone.
+      fetch of a pack's repair writes its refs in the clone. Where that variable names another clone, a command in a
+      linked worktree calls a healthy branch broken: the line would move its file aside, then write the branch in the
+      other clone.
     - **What is printed.** Where one is set, the line starts with `unset <each that is set> && `. `GIT_DIR` is among
       them if it is set too: left alone, it would tie the shell to the wrong working tree. Where none is set, the line
       has no `unset`.
-    - **Who knows.** A variable counts where it is set for the command or for the engine. An engine has the variables of
-      the command that started it, not those of a later one. So each door sends, with its request, the names of those
-      that are set.
-    - **Nothing in the line depends on them.** Such a variable can name another clone, whose store is then the one that
+    - **What the engine knows.** It names the variables that it holds, those of the command that started it. One that
+      was set since is not known: the line then has no `unset`.
+    - **Nothing in the line depends on them.** `GIT_COMMON_DIR` can name another clone, whose store is then the one that
       `next:` repairs. So each git of the line runs from the top of that clone or names its git directory. Else, once
       the variable is gone, `git pack-objects` would pack the objects of the folder that the shell is in, and the moves
-      take the other clone's packs away.
+      take the other clone's packs away. For a ref, that directory is the one that holds the file moved: `git rev-parse
+      --git-path` can name the other clone's, which the line then writes again as it was.
     - **In fish**, `unset` is an unknown command, so the line stops there and has changed nothing. After its commands,
       it says `; in fish, set -e stands for unset`.
   - **In the clone**,
