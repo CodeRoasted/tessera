@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import stat
 import threading
 from collections.abc import Iterator, Mapping
@@ -172,9 +173,18 @@ def _is_there(path: Path) -> bool:
     return False
 
 
+_ASIDE = re.compile(rf"\.{FOLDER[-1]}\.[1-9][0-9]*")
+"""The name of a folder of views put aside."""
+
+
 def clear(git_dir: Path) -> None:
-    """Delete every view of the repository at `git_dir`, for the engine at its start, which holds the clone's lock."""
+    """Delete every view of the repository at `git_dir`, for the engine at its start, which holds the clone's lock: those put
+    aside too, save what this account may not delete."""
     folder = git_dir.joinpath(*FOLDER)
+    for name in clonefiles.names(folder.parent):
+        aside = folder.with_name(name)
+        if _ASIDE.fullmatch(name) and clonefiles.is_folder(aside) and not clonefiles.is_link(aside):
+            remove_tree(aside, quiet=True)
     if clonefiles.is_link(folder) or clonefiles.is_file(folder):
         remove(folder)
     elif clonefiles.is_folder(folder):

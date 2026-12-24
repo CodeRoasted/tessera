@@ -111,13 +111,15 @@ def _opened(fd: int) -> str | None:
 
 def _refusal(worktree: Path, path: str) -> LeadsOut:
     """Names `path`, the first link on it, and the text of that link, which the tree itself holds. The end of a chain of
-    links is not shown: a link outside the clone is the machine's own."""
+    links is not shown: a link outside the clone is the machine's own. Root is told whole paths."""
     link = _link(worktree, path) or path
     try:
         leads = f"a link to {escaped(clonefiles.target(os.path.join(worktree, link)))}"
     except (OSError, Misplaced):
         leads = "a link"
     kind = "file" if link == path else "folder"
+    if is_root():
+        path, link = os.path.join(worktree, path), os.path.join(worktree, link)
     found = f"{path} is {leads}" if link == path else f"{path} is reached through {link}, {leads}"
     return LeadsOut(Diagnostic(
         "E-ENGINE-UNREACHABLE", path, "a link leads this file out of the clone or into its git directory, so tessr neither reads nor writes it"
