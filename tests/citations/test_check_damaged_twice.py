@@ -163,6 +163,31 @@ def of_three_versions(world: World) -> tuple[Path, dict, str, str, dict[str, Pat
     return repo, wanted, middle, oldest, packs
 
 
+def spoilt_start(pack: Path) -> None:
+    """The type of the one object of `pack` made one that git does not know: git calls the object missing."""
+    data = pack.read_bytes()
+    pack.unlink()
+    pack.write_bytes(data[:12] + bytes([data[12] & 0x8F]) + data[13:])
+
+
+@pytest.mark.parametrize("spoil", [spoilt_start, spoilt_end])
+@pytest.mark.parametrize("path", ["docs/bad.md", ".tessera/registries.toml"])
+def test_no_fetch_is_started_for_a_document_of_the_default_branch_in_a_damaged_pack(world, path, spoil):
+    # refs: AC-draft-5017b5-1
+    """The object reader asks for it by its id, and git can only say that it is missing."""
+    repo, _, _, _, packs = of_three_versions(world)
+    wanted = ask(world, repo, CHECKS[2:])
+    forgotten(world, repo)
+    lost = world.git(repo, "rev-parse", f"HEAD:{path}")
+    spoil(packs[lost])
+    answer, fetched = asked(world, repo, *CHECKS[2])
+    assert fetched == 0, f"{fetched} fetches: {answer}"
+    error = egit(answer)
+    assert error is not None and lost in error["found"], answer
+    repaired(world, repo, error["next"])
+    assert ask(world, repo, CHECKS[2:]) == wanted
+
+
 @pytest.mark.parametrize("beside", ["alone", "beside one that the clone lacks"])
 def test_no_fetch_is_started_for_an_object_in_a_damaged_pack(world, beside):
     # refs: AC-draft-5017b5-1
@@ -193,3 +218,70 @@ def test_the_client_s_question_fetches_nothing_that_lies_in_a_damaged_pack(world
     assert fetched == 0, f"{fetched} fetches: {answer}"
     error = egit(answer)
     assert error is not None and lost in error["found"] and commands(error["next"]), answer
+
+
+# -- which remote, which line --------------------------------------------------------------------------------------
+
+def test_the_object_is_asked_of_the_promisor_remote_before_origin(world):
+    # refs: AC-draft-5017b5-1
+    source = hiding_fixture(world)
+    repo = partial_clone(world, source, "partial", "blob:none")
+    asks = (("check", "--tree", "HEAD~2"),)
+    wanted = ask(world, whole_clone(world, source, "healthy"), asks)
+    world.git(repo, "remote", "rename", "origin", "hub")
+    world.git(repo, "remote", "add", "origin", str(world.bare("empty.git")))
+    source.rename(world.root / "away")
+    line = refused(world, repo, asks)["next"]
+    (world.root / "away").rename(source)
+    assert " hub " in commands(line)[0], line
+    repaired(world, repo, line)
+    assert ask(world, repo, asks) == wanted
+
+
+def test_a_lost_commit_that_a_branch_names_is_brought_by_a_line_that_succeeds(world):
+    # refs: AC-draft-5017b5-1
+    """`git fetch` into a clone whose ref names a lost commit exits 1, though the object has come."""
+    repo = whole_clone(world, hiding_fixture(world), "lossy")
+    wanted = ask(world, repo, CHECKS)
+    forgotten(world, repo)
+    loose(world, repo / ".git")[world.git(repo, "rev-parse", "HEAD")].unlink()
+    line = refused(world, repo)["next"]
+    for command in commands(line):
+        done = run_bounded(["sh", "-c", command], cwd=repo, env=world.env, capture_output=True)
+        assert done.returncode == 0, f"{command}: {done.stderr!r}"
+    assert ask(world, repo, CHECKS) == wanted
+
+
+@pytest.mark.parametrize("clone", ["whole", "partial"])
+def test_the_line_of_a_damaged_pack_first_moves_the_multi_pack_index_that_names_it(world, clone):
+    # refs: AC-draft-5017b5-1
+    source = hiding_fixture(world)
+    repo = whole_clone(world, source, "lossy") if clone == "whole" else partial_clone(world, source, "lossy", "blob:none")
+    wanted = ask(world, repo, CHECKS)
+    world.git(repo, "multi-pack-index", "write")
+    forgotten(world, repo)
+    listing = repo / ".git/objects/pack/multi-pack-index"
+    held = listing.read_bytes()
+    commit = world.git(repo, "rev-parse", "HEAD")
+    (pack,) = [path for path in listing.parent.glob("*.pack") if commit in run_bounded(
+        ["git", "show-index"], cwd=repo, env=world.env, input=path.with_suffix(".idx").read_bytes(),
+        capture_output=True, check=True).stdout.decode()]
+    changed(pack, 0)
+    ran = repaired(world, repo, refused(world, repo)["next"])
+    assert (repo / ".git/multi-pack-index.aside").read_bytes() == held, ran
+    assert ask(world, repo, CHECKS) == wanted, ran
+
+
+def test_an_object_whose_pack_has_a_damaged_index_is_fetched_again(world):
+    # refs: AC-draft-5017b5-1
+    """Git names the index alone and does not find the object there, so its fetch ends: the answer is the wanted one, or
+    the line of `next:` repairs the clone."""
+    repo, wanted, _, oldest, packs = of_three_versions(world)
+    index = packs[oldest].with_suffix(".idx")
+    index.unlink()
+    index.write_bytes(b"")
+    answer, fetched = asked(world, repo, *CHECKS[0])
+    assert 1 <= fetched < 20, f"{fetched} fetches: {answer}"
+    if (error := egit(answer)) is not None:
+        repaired(world, repo, error["next"])
+    assert ask(world, repo, CHECKS) == wanted
