@@ -1,5 +1,5 @@
 """What the fourth hook costs (ADR-26.2.18, AC-draft-0b0003-2), counted and never timed: an ordinary commit runs no git
-process more but those that read the reflog, a line that a rebase brings back is looked for in the commits that changed its
+process more, a line that a rebase brings back is looked for in the commits that changed its
 file and nowhere else, an amend that moves nothing judged asks the engine nothing, and the number of commits rebased adds no
 request, nor a git process for each.
 
@@ -29,8 +29,8 @@ hook and of its engine (measured on its base, 617f4d5d)."""
 EVERY_LINE_ITS_OWN = 37
 """The git processes of the engine for the rebase below, before an earlier commit of the old work was ever read (measured
 on 2b8126ab)."""
-REFLOG = 2
-"""The git processes more that read whether the branch went back (ADR-6.2): the reflog of `HEAD`, and the branch's."""
+REFTABLE = 2
+"""The git processes more that read whether the branch went back, in a clone whose reflogs are no files (ADR-6.2)."""
 
 
 def by_git(here, name: str = "recording") -> Path:
@@ -55,11 +55,8 @@ def subcommands(log: Path) -> Counter:
     return Counter(name for name in found if name not in ("maintenance", "gc"))
 
 
-@pytest.mark.parametrize("before", [1, 60])
-def test_an_ordinary_commit_runs_no_git_process_more_but_to_read_the_reflog(world, before):
-    # refs: AC-draft-0b0003-2, ADR-26.2.18
-    """However many commits the reflog holds."""
-    here = desk(world)
+def _ordinary(here, before: int) -> Counter:
+    """The git processes of a commit that brings a citing file, after `before` others."""
     assert (here.repo / ".git/hooks/post-rewrite").is_file(), "the four hooks are installed"
     for number in range(before):
         here.must("commit", "-q", "--no-verify", "--allow-empty", "-m", f"before {number}")
@@ -69,9 +66,30 @@ def test_an_ordinary_commit_runs_no_git_process_more_but_to_read_the_reflog(worl
         here.must("add", "-A")
         write_lf(log, "")
         assert here.said("commit", "-m", "cite") == []
-    counted = subcommands(log)
-    more = {name: count - ORDINARY.get(name, 0) for name, count in counted.items() if count > ORDINARY.get(name, 0)}
-    assert sum(more.values()) <= REFLOG, f"git processes started beyond the build before's: {more}, of {counted}"
+    return subcommands(log)
+
+
+@pytest.mark.parametrize("before", [1, 60])
+def test_an_ordinary_commit_runs_no_git_process_more_however_many_commits_the_reflog_holds(world, before):
+    # refs: AC-draft-0b0003-2, AC-draft-0b0003-3, ADR-26.2.18, ADR-6.2
+    counted = _ordinary(desk(world), before)
+    more = counted - Counter(ORDINARY)
+    assert not more, f"git processes started beyond the build before's: {more}, of {counted}"
+
+
+def test_a_clone_whose_refs_are_a_reftable_pays_two_processes_and_is_told_of_its_reset(world):
+    # refs: AC-draft-0b0003-3, ADR-6.2
+    here = desk(world)
+    if here.git("refs", "migrate", "--ref-format=reftable").returncode != 0:
+        pytest.skip("this git keeps no reflog in a reftable")
+    counted = _ordinary(here, 1)
+    more = counted - Counter(ORDINARY)
+    assert sum(more.values()) <= REFTABLE, f"git processes started beyond the build before's: {more}, of {counted}"
+    old = here.topic({"n0.md": None, "n1.md": None}, {NOTES: CITING})
+    here.must("reset", "-q", "HEAD~")
+    here.write({DEC_1: SHIFTED})
+    here.must("add", "-A")
+    assert any(f"in {old[:12]}, which you left" in line for line in here.said("commit", "-m", "again"))
 
 
 def relayed(here, *argv: str, prints: int | None = 0) -> tuple[list[bytes], Counter]:

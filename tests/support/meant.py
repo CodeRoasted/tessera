@@ -41,6 +41,8 @@ def _addresses(texts: dict[str, str]) -> dict[str, tuple[str, str]]:
     """By item, the address that names it in a tree, and its title there."""
     out = {}
     for at, line in enumerate([line for line in texts[LISTED].split("\n") if line.startswith("- ")], 1):
+        if line.split()[2] in out:
+            raise Skipped("git merged the list with an item twice: two addresses are right")
         out[line.split()[2]] = f"DEC-1.{at}", line[2:]
     for title in re.findall(r"^## (.*)$", texts[HEADED], re.MULTILINE):
         out[title.split()[1]] = "DEC-2." + title.lower().replace(" ", "-"), title
@@ -252,6 +254,17 @@ class Twins:
             of_main = set(commit) != {"0"} and self.here.git("merge-base", "--is-ancestor", commit, "main", cwd=root).returncode == 0
             named.append(of_main)
         return named == [True, False]
+
+    def rows_as_many(self, line: Line, tree: str) -> bool:
+        """Whether the lines of the shape of `line` that the judged tree does not have from the default branch, by git's
+        blame, are none, or as many as those that the old work wrote: the two sides then match, or nothing is judged."""
+        shape, counts = CITED.sub("", self.here.read(line.path).split("\n")[line.line - 1]), []
+        for revision in ((), ("old",)) if tree == "staged" else ((tree,), ("old",)):
+            blamed = self.here.must("blame", "-s", "-l", "--root", *revision, "--", line.path).split("\n")
+            rows = [row.split()[0].lstrip("^") for row in blamed if CITED.sub("", row.split(") ", 1)[-1]) == shape]
+            counts.append(sum(set(commit) == {"0"} or self.here.git(
+                "merge-base", "--is-ancestor", commit, "main").returncode != 0 for commit in rows))
+        return counts[0] in (0, counts[1])
 
 
 def play(twins: Twins, seed: int, operation: str) -> History:

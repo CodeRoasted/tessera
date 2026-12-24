@@ -259,6 +259,24 @@ def test_a_squash_that_moves_no_citation_commits_in_one_attempt_and_prints_nothi
     assert here.said("commit", "--no-edit") == [] and message(here) == text
 
 
+def test_the_rows_of_a_branch_squashed_twice_are_all_counted_beside_a_repaired_row(world):
+    # refs: AC-draft-0b0003-3, ADR-6.2, UGD-8
+    """`main` repaired the row of the first squash to `- DEC-1.2`, the bytes of the row that the branch adds next: blame
+    gives that one to `main`'s commit, and it is the branch's, for Beta."""
+    here, _ = squashed(world, "- DEC-1.1\n")
+    here.write({NOTES: "- DEC-1.2\n"})
+    here.must("add", "-A")
+    assert here.said("commit", "--no-edit") == []
+    here.must("switch", "-q", "topic")
+    old = here.commit({NOTES: ROWS}, "the second row")
+    here.must("switch", "-q", "main")
+    here.must("merge", "-q", "--squash", "-X", "theirs", "topic")
+    assert here.read() == ROWS
+    before = here.at()
+    assert here.said("commit", "--no-edit") == [*alike(old, 2), anchor("DEC-1.1", 1)]
+    assert here.at("HEAD~1") == before and here.read() == ROWS, "made in one attempt, and nothing is written"
+
+
 def test_a_row_alike_added_before_the_commit_leaves_the_rows_to_the_notice(world):
     # refs: AC-draft-0b0003-3, AC-draft-0b0003-1
     here, old = squashed(world, ROWS)
