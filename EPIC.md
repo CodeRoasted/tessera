@@ -60,7 +60,7 @@ never built is handed off below.
   a rule beside S21. No red test exists as a test; the case to copy: registries at `docs` (`include = ["specs/2-s.md"]`) and `docs/specs`,
   both `{n}-{title}.md`; `tessr setup validate` accepts it today, and `tessr adopt docs` gives the file a second number, `check` green.
 - **`given-number`**, `epic/adoption--given-number`, refused by its judge (`given-number-judge.md`). Next: a tester for his seven cases and
-  the two surviving faults that touch the promise, then a fresh builder on the contract as its designer closes it tonight.
+  the three surviving faults that break the promise, then a fresh builder on the contract as its designer closes it tonight.
 - **`spelling`**, `epic/adoption--spelling` at 8fe7b883, refused by its judge (`spelling-judge.md`). To change: (1) `tessr fix` writes a
   joined id moved to another entry without its width or its registry's form, so nothing reads it and `check` is green; (2) an
   exported file writes `E-277` for an entry outside the view, against `AC-526`; (3) no rule says what a changed width does to old
