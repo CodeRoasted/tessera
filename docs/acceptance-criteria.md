@@ -16816,6 +16816,10 @@ an older commit. The wanted ones come from a clone that holds every object.
     ref names another that the store lacks. With none exported, no line holds `unset`.
     - Where `GIT_COMMON_DIR` names another clone, whose pack is damaged, the line repairs that one, which keeps a commit
       that it alone holds.
+    - The lines for a broken branch and for a broken `HEAD` start with the same `unset`. Two clones have a branch of one
+      name at two commits. `GIT_REFERENCE_BACKEND` names the other clone, in a linked worktree and in the main one, then
+      `GIT_COMMON_DIR` does while this clone's branch is broken. Run as printed, the line leaves each `HEAD` and each
+      healthy branch of both clones at its commit. What is still broken then has a line that repairs it.
     - It is so in bash and zsh. In fish, the line as printed changes no file, and repairs with `set -e` in the place of
       `unset`, as it says.
   - **An object that git cannot read and no remote holds**, one that nothing names included, leaves the clone as it was:
