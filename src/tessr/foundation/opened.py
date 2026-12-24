@@ -129,7 +129,7 @@ def _readable_by_owner(root: Folder, found: os.stat_result) -> bool:
             or found.st_gid == root.group and bool(found.st_mode & stat.S_IRGRP))
 
 
-def _no_file(path: str, mode: int) -> Misplaced:
+def no_file(path: str, mode: int) -> Misplaced:
     kind = _KINDS.get(stat.S_IFMT(mode), "no file")
     refused = fail(UNREACHABLE, path, "root's command reads only a regular file", "a file of the clone", f"{path} is {kind}",
                    repair(f"move {operand(path)} out of the way, then run the command again"))
@@ -397,7 +397,7 @@ def _unread(path: str, mode: int, anew: bool) -> Exception:
         return FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), path)
     if stat.S_ISDIR(mode):
         return IsADirectoryError(errno.EISDIR, os.strerror(errno.EISDIR), path)
-    return linked(path, "file") if stat.S_ISLNK(mode) else _no_file(path, mode)
+    return linked(path, "file") if stat.S_ISLNK(mode) else no_file(path, mode)
 
 
 def replaced(at: Spot, before: bytes | None) -> os.stat_result | None:

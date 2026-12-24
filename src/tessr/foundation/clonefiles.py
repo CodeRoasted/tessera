@@ -26,7 +26,7 @@ from typing import TypeVar
 
 from .environment import may
 from .errors import TesseraError
-from .opened import Misplaced, is_root, leads_out, read, spot, spot_in, stream_at
+from .opened import Misplaced, is_root, leads_out, no_file, read, spot, spot_in, stream_at
 
 Name = str | bytes | os.PathLike[str]
 T = TypeVar("T")
@@ -159,7 +159,14 @@ def content(path: Name) -> bytes:
     if not is_root():
         with open(path, "rb") as file:
             return file.read()
-    return _read(lambda: read(path)[0])
+
+    def only_a_file() -> bytes:
+        try:
+            return read(path)[0]
+        except IsADirectoryError as refusal:
+            raise no_file(os.fsdecode(path), stat.S_IFDIR) from refusal
+
+    return _read(only_a_file)
 
 
 def text(path: Name, errors: str = "strict") -> str:
@@ -174,7 +181,7 @@ def held(path: Name) -> bytes | None:
         _within(path)
         return Path(path).read_bytes() if Path(path).is_file() else None
     try:
-        return content(path)
+        return _read(lambda: read(path)[0])
     except (FileNotFoundError, IsADirectoryError, NotADirectoryError):
         return None
 
