@@ -2,24 +2,31 @@ Status: running
 
 # For the owner: one page
 
-**What a user gains.** Sixteen defects of Tessera are now known, each run with the real tool, most with a red test that turns green when it is repaired. Four could cost a user their work or their trust: a full disk that cuts a document while the command says that it succeeded (1); one number given to two documents by doing what `tessr` prints (5); a colleague with an old clone who deletes the team's live ledgers (6); and `tessr fix` that turns a right citation into a wrong one, with a green check (8). The coming landing, `claudia/dev7-train`, repairs 1 and 6. **5 and 8 are open: repair them before the release.**
+**What a user gains.** Sixteen defects of Tessera are now known, each run with the real tool, and each with a red test but the ones that say otherwise. Four could cost a user their work or their trust:
+- a full disk cuts a document short, and the command says that it succeeded (1);
+- one number is given to two documents, by doing what `tessr` prints (5);
+- a colleague whose clone is old deletes the team's live ledgers (6);
+- `tessr fix` turns a right citation into a wrong one, and the check is green (8).
+
+The two groups that land next repair 1, 6, 4 and parts of 9 and 11 (tried on them). **Open, and for the release: 5, 8, and questions 16 and 21,** four ways to a number given twice or a wrong citation behind a green check.
 
 **What was proved.**
-- 2,635 promises are listed: the README, the user guide, the cases, and the criteria AC-1 to AC-514. 2,147 are held by a test that was seen to fail when the promise was broken on purpose. Of the 1,472 about lost work or a wrong citation, 1,328 are held so, 121 are sentences of the guide that rest on a criterion, and 23 are not wholly held; each says why.
-- 121 new test functions in 76 files. Some hold a promise that nothing held, and were seen red on a planted fault; the others are the red tests of the defects, marked as expected failures.
-- Three new models, checked by two releases of TLC: the engine that ends or is replaced, the numbers after a reset, a purge or a clear, and a draft validated by two people at once. What they found was run again with the real tool.
-- Every piece was judged by somebody who had not written it. The judges refused or cut nearly all of them once, and were right.
+- **The promises.** 2,635 are listed: the README, the user guide, the cases, and the criteria AC-1 to AC-514. 2,147 are held by a test that was seen to fail when the promise was broken on purpose. Of the 1,472 about lost work or a wrong citation, 1,328 are held so, 121 are sentences of the guide that rest on a criterion, 23 are not wholly held, and each says why.
+- **The tests.** 10,927 faults were planted in the code: 5,092 were caught. 184 got past every test that reaches them; 173 of these were judged, and 105 were true holes, each now closed.
+- **187 new test functions in 117 new files**, and five old tests that could not fail as they said.
+- **Three models**, checked by two releases of TLC: the engine that ends or is replaced, the numbers after a reset, a purge or a clear, and a draft validated by two people at once. What they found was run again with the real tool.
+- **A search** of 1,171 invented histories of a team, with crashes, full disks and lying remotes, in 6 hours: one new defect (7).
+- Every piece was judged by somebody who had not written it. Nearly all were cut or refused once.
 
 **What was not proved.**
 - **The numbers model passes only with our proposals built in.** The design as built does not pass it.
-- AC-515 to AC-609, the guide in depth and the knowledge base guide were not read.
-- A criterion can have clauses that no line of the map names.
-- The mutation campaign did not reach all the files that can lose data, and left the others to a hand-off.
+- AC-515 to AC-609, the guide in depth and the knowledge base guide were not read. A criterion can have clauses that no line of the map names.
+- 4,291 of the planted faults met only a part of their tests, and 16,139 outside the dangerous files were not planted.
 - Windows and macOS were not run.
 
-**The first open risk.** A lost Ledger that is put back from a clone that is behind (5). It is open on `main` and in the coming release, where the owner's own "yes" does it. A repair was tried and works: look in the clone for the newer Ledger that git still holds, before asking.
+**The first open risk.** A lost Ledger that is put back from a clone that is behind (5). It is open on `main` and in the second group, where the owner's own "yes" does it. A repair was tried and works: look in the clone for the newer Ledger that git still holds, before asking.
 
-**What we ask of you:** the questions below, 7 to 21. The three that matter first: repair 5 and 8 before the release; the sentence of ADR-34.2.11.3 on a late draft (11); the five cheaper tests (question 9).
+**What we ask of you.** Questions 7 to 22 are answered. Left: question 16 is before the Founder; the sentence of ADR-34.2.11.3 on a late draft (defect 11) needs a designer; and the five cheaper tests wait for whoever applies them.
 
 # Epic: the proof
 
@@ -238,11 +245,7 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 
 ## Next step
 
-**The Founder's order, 2026-12-23, night (`owner/answers`, "To all"): start nothing new, finish and judge what is open, bring it to a `--ready` branch, then stop.** So:
-1. AC-515 to AC-609, the guide in depth and the knowledge base guide are **not started**, and will not be: hand-off at the end.
-2. The open pieces end, each judged by somebody who did not write it, the nearest to its end first: guide map, engine model, criteria maps, the two models with red tests, the suite's audit, the search's 6 hours, the proposal on a draft's section.
-3. The mutation campaign is cut to the files whose fault loses data or passes a wrong citation; the rest is a hand-off with the command that resumes it.
-4. What is accepted goes together on `epic/proof--ready`, brought up to main, its whole suite run on GitHub.
+None by this session. Whoever goes on: land `epic/proof--ready` after the two groups, with "Marks to remove"; then "Hand-offs".
 
 ## Hand-offs
 
