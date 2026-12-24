@@ -124,3 +124,8 @@ Not started. What exists: `tools/counterexample_search.py` on `kleio/search-main
 ## Piece 3b: exchanged names
 
 Not this epic's to write: `contract/dated-places-2`. Its second review, with four blocking points at e5998882, is `REVIEW-names-change-hands.md` beside this file.
+
+## Two defects seen while the hook was designed, neither repaired
+
+- **One tree, two verdicts:** the full `check --tree staged` was seen to differ between a used index and a fresh one, on whether two entries are unbound. Seen with the hook's build (3bf29fd2); not tried on main. Script: `prototypes/hook-two-rules/dbg.py` on `epic/check--judges`; its repository is one of the generated ones.
+- **`E-ENGINE-INTERNAL`** from `check --tree staged` in remote mode, where a landed registry never converged and a debt file cites a number above it. Main does the same: `prototypes/hook-two-rules/crash.py`.
