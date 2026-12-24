@@ -17,8 +17,8 @@ with, including on the commits that change the configuration itself.
     allowed in the working tree (drafting);
   - **C4 citations**: every Citation of the scope, exactly one verdict each, and every unresolved git conflict of a
     markdown file of the scope, but one shown whole in a code block (`E-CHECK-CONFLICT`, in every tree, ADR-26.2.18),
-    and every markdown file of the scope nested too deep to be read whole (`E-CHECK-DEPTH`, ADR-draft-32c1f8-1.2.1) or
-    holding a NUL byte (`E-CHECK-BINARY`, ADR-draft-32c1f8-1.2.8);
+    and every markdown file of the scope nested too deep to be read whole (`E-CHECK-DEPTH`, ADR-draft-32c1f8-13.2.1) or
+    holding a NUL byte (`E-CHECK-BINARY`, ADR-draft-32c1f8-13.2.8);
   - **C5 links** (RUL-113): every relative markdown link and its `#anchor`,
     below;
   - **C6 shapes** (RUL-115): every Entry of a

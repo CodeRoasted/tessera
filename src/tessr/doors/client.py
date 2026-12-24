@@ -26,10 +26,10 @@ from ..foundation.runtime import (CLONE_ID_FILE, Runtime, leads_to_file, lock_ho
                                   nameless, no_room, no_room_refusal, remove, said, unwritten, write_whole)
 from ..foundation.settings import engine_settings
 from ..kb import kbfolder as folders
-from ..foundation.wire import (BUILD_HEADER, CLONE_HEADER, GIT_DIR_HEADER, KEY_BYTES, NAMED_CLONES, NONCE_BYTES,
-                               NONCE_HEADER, PACKAGE, PROOF_HEADER, PROOF_SCHEME, REGISTRIES_FILE, SEARCH_ENTRIES,
-                               SEARCHED, STOPPING_MESSAGE, build_digest, client_proof, clone_value, disk_build,
-                               engine_proof, git_dir_header, is_hex, is_read, own_build, same_proof)
+from ..foundation.wire import (BUILD_HEADER, CLONE_HEADER, FETCH_NEXT, GIT_DIR_HEADER, KEY_BYTES, LEDGER_WRITES,
+                               NAMED_CLONES, NONCE_BYTES, NONCE_HEADER, PACKAGE, PROOF_HEADER, PROOF_SCHEME,
+                               REGISTRIES_FILE, SEARCH_ENTRIES, SEARCHED, STOPPING_MESSAGE, build_digest, client_proof,
+                               clone_value, disk_build, engine_proof, git_dir_header, is_hex, is_read, own_build, same_proof)
 
 START_TIMEOUT_SECONDS = 15.0
 START_INTERVAL_SECONDS = 2.0
@@ -398,12 +398,14 @@ def survey(cwd: Path, kb: str | None = None) -> Located | Below:
     The folder `kb`, the command's `--kb`, names is read first, wherever `cwd` lies, inside a clone too, whose engine
     is then neither started nor read (ADR-30.2.7). Outside a clone a knowledge folder is read in the clone's place,
     in this order: the one `TESSR_KB_DIR` names, else the clone found below `cwd`, else `.tessera/kb/` in `cwd` or its
-    nearest ancestor that holds one. Inside a clone `TESSR_KB_DIR` is not read."""
+    nearest ancestor that holds one. Inside a clone `TESSR_KB_DIR` is not read. `.tessera/kb/` is a name that Tessera
+    gives, so in a git working tree it is refused where a link leads it, or its trust file, out of that tree; a folder that a
+    person names is not."""
     if kb:
         return _knowledge(cwd / kb)
     found = _toplevel(cwd)
     top, git_dir = found if found is not None else (None, None)
-    if top is not None and (_declares(top) or _committed(top)):
+    if top is not None and (declares(top) or _committed(top)):
         return Located(top, git_dir=git_dir)
     named = folders.named(dict(os.environ))
     if named is not None:
@@ -413,6 +415,11 @@ def survey(cwd: Path, kb: str | None = None) -> Located | Below:
         return Located(Path(os.path.realpath(cwd / below[0])), below[0])
     folder = None if below else folders.held(cwd)
     if folder is not None:
+        if top is not None and folder.is_relative_to(top):
+            from ..foundation import ownfiles
+
+            held = folder.relative_to(top).as_posix()
+            ownfiles.allow(top, held, f"{held}/{folders.TRUST_FILE}")
         return _knowledge(folder)
     return Below(below, top, git_dir)
 
@@ -472,9 +479,14 @@ def _no_repository(cwd: Path) -> TesseraError:
                 "git init")
 
 
-def _declares(worktree: Path) -> bool:
-    """Whether `worktree`'s root holds the configuration file."""
-    return leads_to_file(worktree / REGISTRIES_FILE)
+def declares(worktree: Path) -> bool:
+    """Whether `worktree`'s root holds the configuration file, or a link in its place, which the engine refuses where it leads
+    out of the clone. It opens nothing; a clone whose file stands, as almost every one does, loads no more code for it."""
+    if leads_to_file(worktree / REGISTRIES_FILE):
+        return True
+    from ..foundation import ownfiles
+
+    return ownfiles.leads_out(worktree, REGISTRIES_FILE)
 
 
 def _committed(worktree: Path) -> bool:
@@ -1390,8 +1402,9 @@ def _failed(what: str, when: str, exc: BaseException) -> str:
 
 def _lost(method: str, path: str, body: dict[str, Any] | None, lost: Lost) -> TesseraError:
     """`E-ENGINE-LOST`: a request whose answer was lost after it was sent, not sent again. Lost before the
-    bound, it is a side effect, and `next` names the state to read before sending it again; at the bound, it may be
-    any request, still served, and `next` names `tessr system engine stop` first, which ends it, then that state, or for a
+    bound, it is a side effect, and `next` names the state to read before sending it again, after a fetch when it may
+    have written a Ledger (`LEDGER_WRITES`), which `tessr status` reads as last fetched; at the bound, it may be any
+    request, still served, and `next` names `tessr system engine stop` first, which ends it, then that state, or for a
     read the command again; at the bound before a side effect's go-ahead, its body was not sent, and `next` names
     `tessr system engine stop`, then the command again."""
     if lost.unsent:
@@ -1403,11 +1416,12 @@ def _lost(method: str, path: str, body: dict[str, Any] | None, lost: Lost) -> Te
     if path == MINT_PATH:
         registry = (body or {}).get("registry", "")
         state = ("before minting again, read every number granted and the entry the mint wrote: "
-                 f"tessr status {operand(registry)} && git status")
+                 f"{FETCH_NEXT} && tessr status {operand(registry)} && git status")
     elif is_read(method, path, body):
         state = "run the command again"
     else:
-        state = "read the state before sending it again: tessr status && git status"
+        fetched = f"{FETCH_NEXT} && " if path in LEDGER_WRITES else ""
+        state = f"read the state before sending it again: {fetched}tessr status && git status"
     if lost.late:
         return fail("E-ENGINE-LOST", path, "no answer within the answer bound the engine names, so the request may "
                     "still be served; it was not sent again", "the engine's whole answer within its answer bound",

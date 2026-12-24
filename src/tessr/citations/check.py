@@ -75,6 +75,7 @@ from ..documents.forms import MIGRATED_PAIRS, MISSING_LABEL, outline, supported_
 from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE, TEXT_KEY, FileRow
 from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding, Shape, Sizes, judge_caps, judge_entry,
                                 judge_row_bytes, shape_of, tightens)
+from ..foundation import ownfiles
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
                                  TesseraError, operand, quoted)
 from ..foundation.gitio import Git, failed, kept_property
@@ -239,8 +240,7 @@ def worktree_differs(git: Git, commit: str, ignore_list: bool = False) -> list[s
     committed = git.read_paths([f"{commit}:{label}" for label in labels])
     differs = []
     for label in sorted(labels, key=lambda label: label.encode("utf-8")):
-        path = Path(git.worktree) / label
-        if (path.read_bytes() if path.is_file() else None) != committed[f"{commit}:{label}"]:
+        if ownfiles.held(git.worktree, label) != committed[f"{commit}:{label}"]:
             differs.append(label)
     return differs
 

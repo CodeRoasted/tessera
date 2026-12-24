@@ -206,7 +206,7 @@ be missing from the brief.
   guess. The adoption corpus of 2026-12-10 writes 91 such references, and no tree measured writes `§` after an
   Address.
 - **One scope.** Citations are read in every tracked text file of the Judged tree (git's own binary
-  test; a `.md` file that it calls binary is a finding, ADR-draft-32c1f8-1.2.8), and in the working tree also in its
+  test; a `.md` file that it calls binary is a finding, ADR-draft-32c1f8-13.2.8), and in the working tree also in its
   unmerged paths and in the untracked candidates of the declared Registries (ADR-26.2.17), except files matched by
   `citations.exclude`, `.tessera/`, and, inside markdown files, **code**: code spans, fenced and indented code blocks
   and raw HTML blocks (RUL-44). Other text files are read whole: a test that names a criterion cites it.
