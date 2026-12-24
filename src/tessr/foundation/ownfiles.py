@@ -141,12 +141,6 @@ def is_file(worktree: Path, path: str) -> bool:
     return leads_to_file(_end(worktree, path))
 
 
-def stands(worktree: Path, path: str) -> bool:
-    """Whether a file stands at `path`, or a link that leads out: a door that looks for a clone by its configuration finds it
-    either way, and the engine gives the refusal."""
-    return leads_out(worktree, path) or is_file(worktree, path)
-
-
 def held(worktree: Path, path: str) -> bytes | None:
     """The bytes of the file `path`; None where no file stands there."""
     end = _end(worktree, path)

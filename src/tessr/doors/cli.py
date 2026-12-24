@@ -20,8 +20,7 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFU
                                  rendered)
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.runtime import is_terminal, pid_space
-from ..kb.kbfolder import POLICY_FILE
-from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
+from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, POLICY_FILE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
                                agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, level_next, marked, shown_span,
                                withheld_reason, yes_no)
 
@@ -5344,7 +5343,11 @@ def _run(argv: list[str] | None) -> int:
             return _post_merge(client, colour)
         if command == "kb export":
             from ..kb.export import export
-            return export(args, _graph_read(client), client.worktree)
+            if args.policy == POLICY_FILE:  # a name of Tessera's own, where no option names another
+                from ..foundation import ownfiles
+                ownfiles.allow(client.worktree, *ownfiles.below(client.worktree, client.worktree / ownfiles.GIT,
+                                                                Path.cwd() / POLICY_FILE))
+            return export(args, _graph_read(client))
         if command == "init" and not (args.json or args.plan or args.defaults) and is_terminal(sys.stdin) \
                 and is_terminal(sys.stdout):
             return _asked_init(client, args, colour)

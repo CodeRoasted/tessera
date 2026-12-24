@@ -16,8 +16,6 @@ DEFAULT = ".tessera/kb"
 """The knowledge folder a directory holds when no option and no variable names one."""
 TRUST_FILE = "trust.toml"
 SUFFIX = ".kb.zip"
-POLICY_FILE = "views.toml"
-"""The view policy file that `tessr kb export` reads when the command names none (ADR-30.2.4)."""
 ID_DIGITS = 16
 
 

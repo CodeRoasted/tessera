@@ -18,10 +18,8 @@ from typing import Any
 from .refusal import refused
 from .archive import members, zipped
 from .container import MANIFEST, TEXT, required
-from .kbfolder import POLICY_FILE
 from .policy import Selection, View, load
 from .view import NO_TARGET, Cut, Leaving, Residue, cut, named
-from ..foundation import ownfiles
 from ..foundation.errors import literal
 from ..foundation.runtime import write_atomic
 
@@ -143,14 +141,11 @@ def sidecar(out: Path) -> Path:
     return out.with_name(name + ".manifest.json")
 
 
-def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]], worktree: Path) -> int:
+def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]]) -> int:
     """The export, the graph at `args.tree` read by `read`; its exit status. Refused in ADR-30.2.8's order: the policy,
     then, past `--plan`, which reads every tree, a tree that names no commit, a commit `check` refuses, a repository
-    with no fingerprint, an open scope never fetched, a Citation leaving a `block` view, and a residue. The policy file is
-    refused where a link leads it out of the clone, unless the command names another than the default one."""
+    with no fingerprint, an open scope never fetched, a Citation leaving a `block` view, and a residue."""
     policy_path = Path(args.policy)
-    if args.policy == POLICY_FILE:
-        ownfiles.allow(worktree, *ownfiles.below(worktree, worktree / ownfiles.GIT, Path.cwd() / policy_path))
     try:
         policy = policy_path.read_bytes()
     except OSError as cause:
