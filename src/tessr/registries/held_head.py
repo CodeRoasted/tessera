@@ -4,7 +4,9 @@ counter stays the Ledger's own: only the numbers they record are passed over."""
 
 from __future__ import annotations
 
+import os
 import secrets
+import time
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
@@ -18,6 +20,8 @@ from ..foundation.runtime import Runtime
 from . import fetchlines, ledger
 from .granting import following
 
+LOG_TRUSTED_SECONDS = 30 * 24 * 60 * 60
+"""How long git's log of a view is read alone after a search: git drops an entry that nothing leads to 30 days after it."""
 _READ_AT_ONCE = 4096
 _COMMITTED = b"\ncommitter " + ledger.IDENTITY + b"\n"
 
@@ -30,6 +34,17 @@ class Said:
     registry: str
     counter: int
     minter: str | None
+
+
+@dataclass
+class Known:
+    """What an engine knows of the Ledger commits of its clone, for every command it serves: what each says of itself, which
+    never changes; `listed`, those the last search found, with the state of the object store it read (`_store`); and `unserved`,
+    the heads whose files the remote answered it no longer gives."""
+
+    said: gitio.Memo[str, Said | None] = field(default_factory=gitio.Memo)
+    listed: gitio.Memo[str, tuple[tuple, tuple[str, ...]]] = field(default_factory=gitio.Memo)
+    unserved: gitio.Memo[str, bool] = field(default_factory=gitio.Memo)
 
 
 @dataclass(frozen=True)
@@ -46,11 +61,24 @@ class Head:
 
 @dataclass(frozen=True)
 class Passed:
-    """A run of consecutive numbers, `first` to `last`, that a grant steps over, all recorded by `head`."""
+    """A run of consecutive numbers, `first` to `last`, that a grant steps over, all recorded by `head`; `beyond`, the runs of
+    greater numbers that `head` records and the Ledger does not."""
 
     first: int
     last: int
     head: str
+    beyond: tuple[tuple[int, int], ...] = ()
+
+
+def spans(numbers: Iterable[int]) -> tuple[tuple[int, int], ...]:
+    """`numbers` as runs of consecutive ones, each its first and its last."""
+    out: list[tuple[int, int]] = []
+    for number in sorted(numbers):
+        if out and out[-1][1] == number - 1:
+            out[-1] = (out[-1][0], number)
+        else:
+            out.append((number, number))
+    return tuple(out)
 
 
 @dataclass(frozen=True)
@@ -83,14 +111,14 @@ class Held:
         return frozenset(number for number in self.by_number if start < number < last and number not in given)
 
     def runs(self, passed: Iterable[int]) -> tuple[Passed, ...]:
-        out: list[Passed] = []
-        for number in sorted(passed):
-            head = self.by_number[number].commit
-            if out and out[-1].last == number - 1 and out[-1].head == head:
-                out[-1] = Passed(out[-1].first, number, head)
-            else:
-                out.append(Passed(number, number, head))
-        return tuple(out)
+        """`passed`, a run for each stretch that one head records, in order."""
+        by_head: dict[str, list[int]] = {}
+        for number in passed:
+            by_head.setdefault(self.by_number[number].commit, []).append(number)
+        recorded = {head.commit: head.numbers for head in self.heads}
+        return tuple(sorted((Passed(first, last, commit, spans(number for number in recorded[commit] if number > last))
+                             for commit, stepped in by_head.items() for first, last in spans(stepped)),
+                            key=lambda run: run.first))
 
 
 def before_each(runs: Iterable[Passed], given: Iterable[int]) -> dict[int, tuple[Passed, ...]]:
@@ -133,21 +161,20 @@ class Choice:
 
     def _listed(self, numbers: frozenset[int]) -> str:
         """The ids, three consecutive ones or more as a run."""
-        runs: list[list[int]] = []
-        for number in sorted(numbers):
-            if runs and runs[-1][-1] == number - 1:
-                runs[-1].append(number)
-            else:
-                runs.append([number])
-        return ", ".join(f"{self.prefix}-{run[0]} to {self.prefix}-{run[-1]}" if len(run) > 2 else
-                         ", ".join(f"{self.prefix}-{number}" for number in run) for run in runs)
+        return ", ".join(f"{self.prefix}-{first} to {self.prefix}-{last}" if last - first > 1 else
+                         ", ".join(f"{self.prefix}-{number}" for number in range(first, last + 1))
+                         for first, last in spans(numbers))
 
 
 def passed_over(remote: str, stepped: Iterable[tuple[Registry | GlobalRegistry, Iterable[Passed]]]) -> dict[str, Any]:
     """The field `passed_over` of an answer whose act steps over the runs of each Registry of `stepped`; none where nothing
     is stepped over."""
-    listed = [{"registry": registry.key, "remote": remote, "first": registry.entry_id(run.first),
-               "last": registry.entry_id(run.last), "head": run.head} for registry, runs in stepped for run in runs]
+    def told(registry: Registry | GlobalRegistry, first: int, last: int) -> dict[str, Any]:
+        return {"first": registry.entry_id(first), "last": registry.entry_id(last)}
+
+    listed = [{"registry": registry.key, "remote": remote, **told(registry, run.first, run.last), "head": run.head,
+               **({"beyond": [told(registry, *span) for span in run.beyond]} if run.beyond else {})}
+              for registry, runs in stepped for run in runs]
     return {"passed_over": listed} if listed else {}
 
 
@@ -174,6 +201,80 @@ def _ledger_commits(git: Git) -> list[str]:
     return [commit for at in range(0, len(commits), _READ_AT_ONCE)
             for commit, found in zip(commits[at:at + _READ_AT_ONCE], git.objects(commits[at:at + _READ_AT_ONCE]))
             if found is not None and _COMMITTED in found[2].split(b"\n\n", 1)[0] + b"\n"]
+
+
+def _store(git: Git) -> tuple:
+    """What changes when the clone, or a store it borrows objects from, gains an object: the packs, and each folder of loose
+    objects with its time and its count."""
+    folders, out = [str(git.objects_dir())], []
+    for folder in folders:
+        out.append((folder, tuple(sorted(name for name in _names(os.path.join(folder, "pack")) if name.endswith(".idx")))))
+        for name in sorted(name for name in _names(folder) if len(name) == 2):
+            loose = os.path.join(folder, name)
+            try:
+                changed = os.stat(loose).st_mtime_ns
+            except FileNotFoundError:
+                continue
+            out.append((loose, changed, len(_names(loose))))
+        borrowed = [os.path.normpath(os.path.join(folder, line)) for line in _borrowed(folder)]
+        folders.extend(path for path in dict.fromkeys(borrowed) if path not in folders)
+    return tuple(out)
+
+
+def _names(folder: str) -> list[str]:
+    try:
+        return os.listdir(folder)
+    except (FileNotFoundError, NotADirectoryError):
+        return []
+
+
+def _borrowed(folder: str) -> list[str]:
+    try:
+        with open(os.path.join(folder, "info", "alternates"), "rb") as lines:
+            return [os.fsdecode(line) for line in lines.read().splitlines() if line and not line.startswith(b"#")]
+    except FileNotFoundError:
+        return []
+
+
+def _lacking(git: Git, commits: Collection[str]) -> dict[str, frozenset[str]]:
+    """The files each of `commits` has and this clone lacks, its tree alone where that is what lacks: asked of the clone, and of
+    no remote. A commit that git cannot read is left out."""
+    order = sorted(commits)
+
+    def absent(asked: list[str]) -> set[str] | None:
+        listed = git.run("rev-list", "--no-walk", "--objects", "--no-object-names", "--missing=print", "--stdin",
+                         input_bytes="".join(f"{commit}\n" for commit in asked).encode("ascii"))
+        return {line[1:] for line in listed.lines if line.startswith("?")} if listed.returncode == 0 else None
+
+    whole = absent(order) if order else set()
+    if whole is None:
+        by_commit = {commit: found for commit in order if (found := absent([commit])) is not None}
+    else:
+        by_commit = dict.fromkeys(order, whole)
+    if not any(by_commit.values()):
+        return dict.fromkeys(by_commit, frozenset())
+    trees = {commit: found[2].split(b"\n", 1)[0].removeprefix(b"tree ").decode("ascii")
+             for commit, found in zip(by_commit, git.objects(list(by_commit))) if found is not None}
+    held = [tree for tree in dict.fromkeys(trees.values()) if not any(tree in gone for gone in by_commit.values())]
+    files = {tree: _files_of(found[2], len(tree) // 2) for tree, found in zip(held, git.objects(held)) if found is not None}
+    return {commit: frozenset(files.get(tree, {tree}) & by_commit[commit]) for commit, tree in trees.items()}
+
+
+def _files_of(tree: bytes, width: int) -> set[str]:
+    """The ids that the bytes of a tree name, each of `width` bytes after the name's end."""
+    out, at = set(), 0
+    while at < len(tree):
+        start = tree.index(b"\0", at) + 1
+        at = start + width
+        out.add(tree[start:at].hex())
+    return out
+
+
+def _brought(git: Git, remote: str, files: Collection[str]) -> bool:
+    """Whether one fetch by id brought every one of `files`: the remote refuses it whole for one it no longer has."""
+    return git.run("-c", "fetch.negotiationAlgorithm=noop", "fetch", "--quiet", "--no-tags", "--no-write-fetch-head",
+                   "--no-auto-maintenance", "--no-write-commit-graph", "--recurse-submodules=no", "--refmap=", "--no-filter",
+                   "--stdin", remote, input_bytes="".join(f"{one}\n" for one in sorted(files)).encode("ascii")).returncode == 0
 
 
 @dataclass(frozen=True)
@@ -221,14 +322,32 @@ class _Apart:
                     return True
             level = [parent for parent in parents if parent in self.parents and parent not in read]
             read.update(level)
-        return False
+        return git.is_shallow() and (_is_cut(git, commit) or _is_cut(git, self.base)) and _shares_a_row(git, commit, self.base)
 
 
 def _gave(git: Git, commit: str) -> bool:
+    """Whether `commit` gave a number, or a Ledger's earlier one did; read from the commit alone where a partial clone lacks its
+    files, as one that does not start a Ledger."""
     if ledger.first_parent(git, commit) is None:
         return False
+    if fetchlines.partial(git) and _lacking(git, (commit,)).get(commit) != frozenset():
+        return True
     head = ledger.read_head(git, commit)
     return head is not None and bool(head.rows)
+
+
+def _is_cut(git: Git, commit: str) -> bool:
+    """Whether a shallow fetch cut the history of `commit`: git walks no parent of a commit whose object names one."""
+    ends = [words[0] for words in (line.split() for line in git.run("rev-list", "--parents", commit).lines) if len(words) == 1]
+    return any(ledger.first_parent(git, end) is not None for end in ends)
+
+
+def _shares_a_row(git: Git, commit: str, base: str) -> bool:
+    """Whether both heads record one number at one place for one file."""
+    heads = ledger.read_heads(git, [commit, base])
+    ours, theirs = ({(row.number, row.locator, row.blob) for row in head.rows if row.locator} if head is not None else set()
+                    for head in heads.values())
+    return not ours.isdisjoint(theirs)
 
 
 def _apart(git: Git, base: str, commits: Collection[str]) -> list[_Apart]:
@@ -265,44 +384,120 @@ class Asked:
     """The commits this clone held in its view when the run began, which its own fetch may have pruned."""
 
 
+@dataclass(frozen=True)
+class _Search:
+    """What a run that gives a number did before it read any head: the name of its entry in git's log of each view, None where it
+    wrote none, and then the Ledger commits it found."""
+
+    entries: Mapping[str, str | None]
+    commits: tuple[str, ...]
+
+
 class Holder:
     """The heads of every Ledger of one remote that this clone holds. `writes`: whether the run gives a number, and so
-    writes the entry in git's log and what it found; a plan writes neither, and searches each time."""
+    writes the entry in git's log and what it found; a plan writes neither. `every`, what each Ledger that the clone holds is
+    judged by, which one search serves."""
 
-    def __init__(self, git: Git, runtime: Runtime, remote: str, said: gitio.Memo[str, Said | None]):
-        self.git, self.runtime, self.remote, self.said = git, runtime, remote, said
+    def __init__(self, git: Git, runtime: Runtime, remote: str, known: Known, every: Callable[[], Iterable[Asked]]):
+        self.git, self.runtime, self.remote, self.known, self.every = git, runtime, remote, known, every
         self.writes = False
-        self._searched: dict[str, frozenset[str]] = {}
-        self._entered: dict[str, str | None] = {}
 
     def held(self, asked: Asked, above: int | None = None) -> Held:
         """The heads that count beside `asked.head`, those alone that recorded a number above `above` when it is given."""
-        base = asked.head.commit if asked.head is not None and asked.head.commit else asked.mark
-        if base is None or not self.git.has_commit(base) or fetchlines.foreign(self.git, self.remote):
+        if self._base(asked) is None:
             return Held()
+        if self._log_is_trusted(asked.ref):
+            return self._judged(asked, above)
+        return self._judged(asked, None, self._searched(asked) if self.writes else _Search({}, self._ledger_commits()))
+
+    def _base(self, asked: Asked) -> str | None:
+        """The commit the heads of `asked` are judged against; None where nothing is looked for."""
+        base = asked.head.commit if asked.head is not None and asked.head.commit else asked.mark
+        return None if base is None or not self.git.has_commit(base) or fetchlines.foreign(self.git, self.remote) else base
+
+    def _log_is_trusted(self, ref: str) -> bool:
+        """Whether git's log of the view `ref` tells every head that came since the last search: it holds Tessera's entry, and
+        git has dropped none of them yet."""
+        saved = self.runtime.held_read().get(ref, {})
+        return (0 <= time.time() - saved.get("at", 0) < LOG_TRUSTED_SECONDS
+                and saved.get("log") in _logged(self.git, ref).entries)
+
+    def _searched(self, asked: Asked) -> _Search:
+        """The one search of a command that gives a number: the entry of every Ledger first, then the search, then the record of
+        each Ledger but `asked`, which its caller judges."""
+        def made() -> _Search:
+            every = {one.registry: one for one in (*self.every(), asked)}
+            entries = {key: self._enter(one) for key, one in every.items()}
+            search = _Search(entries, self._ledger_commits())
+            for key, one in every.items():
+                if key != asked.registry and self._base(one) is not None:
+                    self._judged(one, None, search)
+            return search
+
+        return gitio.remembered((self.git.reader_key, "ledger-search", self.remote), made)
+
+    def _ledger_commits(self) -> tuple[str, ...]:
+        """The Ledger commits among the clone's objects whose files it holds, listed again once it gained an object."""
+        store = _store(self.git)
+        listed = self.known.listed.get("clone")
+        if listed is None or listed[0] != store:
+            commits = _ledger_commits(self.git)
+            if fetchlines.partial(self.git):
+                commits = [commit for commit, files in _lacking(self.git, commits).items() if not files]
+            listed = self.known.listed.keep("clone", (store, tuple(commits)))
+        return listed[1]
+
+    def _judged(self, asked: Asked, above: int | None, search: _Search | None = None) -> Held:
+        """The heads of `asked` that count, among those that git's log, the record of earlier runs and `search` name; what a run
+        that gives a number found is recorded."""
+        base = self._base(asked)
+        assert base is not None
         saved = self.runtime.held_read().get(asked.ref, {})
-        logged = _logged(self.git, asked.ref)
-        trusted = saved.get("log") in logged.entries
-        found, searched = {*logged.commits, *asked.also}, False
-        if not trusted:
-            if asked.registry not in self._searched or self.writes and asked.registry not in self._entered:
-                if self.writes:
-                    self._entered[asked.registry] = self._enter(asked)
-                self._searched[asked.registry] = self._search(asked.registry)
-                searched = self.writes
-            found |= self._searched[asked.registry]
+        named = {*_logged(self.git, asked.ref).commits, *asked.also}
         kept = {head["head"]: head for head in saved.get("heads", ())}
         gone = [head for commit, head in kept.items() if not self.git.has_commit(commit)] if kept else []
-        found |= kept.keys() - {head["head"] for head in gone}
-        heads = self._counted(asked, base, found, None if searched else above)
-        heads += self._thrown_away(asked, gone)
+        found = named | (kept.keys() - {head["head"] for head in gone})
+        if search is not None:
+            found |= self._of_others(asked.registry, search.commits)
+        unread = frozenset(saved.get("unread", ()))
+        readable, unserved = self._readable(base, found, unread)
+        searches = self.writes and search is not None
+        heads = [*self._counted(asked, base, readable, None if searches else above), *self._thrown_away(asked, gone)]
         held = Held(tuple(sorted(heads, key=lambda head: (-head.counter, head.commit))))
-        if self.writes and (searched or any(head.commit not in kept for head in held.heads)):
-            self._save(asked, saved, held, searched)
+        if self.writes and (searches or unserved - unread or any(head.commit not in kept for head in held.heads)):
+            record = {head.commit: {"head": head.commit, "counter": head.counter, "numbers": sorted(head.numbers)}
+                      for head in held.heads}
+            self.runtime.held_write(asked.ref, {
+                **({"log": search.entries.get(asked.registry), "at": int(time.time())} if searches and search is not None else
+                   {"log": saved.get("log"), "at": saved.get("at", 0)}),
+                "heads": [*(record if searches else {**record, **kept}).values()],
+                "unread": sorted(unserved | unread & named)})
         return held
 
+    def _readable(self, base: str, commits: set[str], unread: Collection[str]) -> tuple[set[str], frozenset[str]]:
+        """Those of `commits` whose files can be read, and those whose files the remote no longer gives. In a partial clone, only
+        a commit that `base` does not descend from is read, and the files it lacks are asked of the remote once: none of
+        `unread`, which an earlier run asked for."""
+        if not commits or not fetchlines.partial(self.git):
+            return commits, frozenset()
+        apart = {commit for one in _apart(self.git, base, commits) for commit in one.parents if commit in commits}
+        lacking = _lacking(self.git, apart)
+        asked = {commit: files for commit, files in lacking.items()
+                 if files and commit not in unread and commit not in self.known.unserved}
+        if asked:
+            if not _brought(self.git, self.remote, frozenset().union(*asked.values())) and len(asked) > 1:
+                for files in asked.values():
+                    _brought(self.git, self.remote, files)
+            lacking.update(_lacking(self.git, asked))
+            refused = [commit for commit in asked if lacking[commit]]
+            if refused and self.git.run("ls-remote", self.remote, "HEAD").returncode == 0:
+                for commit in refused:
+                    self.known.unserved.keep(commit, True)
+        return ({commit for commit, files in lacking.items() if not files},
+                frozenset(commit for commit, files in lacking.items() if files and commit in self.known.unserved))
+
     def _counted(self, asked: Asked, base: str, commits: set[str], above: int | None) -> list[Head]:
-        said = said_by(self.git, commits, self.said)
+        said = said_by(self.git, commits, self.known.said)
         mine = [commit for commit in commits if (one := said[commit]) is not None and one.registry == asked.registry
                 and commit != base and (above is None or one.counter > above)]
         recorded = asked.head.by_number() if asked.head is not None else {}
@@ -349,20 +544,12 @@ class Holder:
         gitio.forget(_log_key(self.git, asked.ref))
         return name
 
-    def _search(self, registry: str) -> frozenset[str]:
-        """The commits of the Ledger `registry` that another clone wrote, among the clone's objects."""
-        said = said_by(self.git, _ledger_commits(self.git), self.said)
+    def _of_others(self, registry: str, commits: Collection[str]) -> frozenset[str]:
+        """Those of `commits` that are of the Ledger `registry` and that another clone wrote."""
+        said = said_by(self.git, commits, self.known.said)
         found = [commit for commit, one in said.items() if one is not None and one.registry == registry]
         own = self.runtime.clone_id() if found else None
         return frozenset(commit for commit in found if said[commit].minter != own)
-
-    def _save(self, asked: Asked, saved: dict[str, Any], held: Held, searched: bool) -> None:
-        """Record what the run found. A file that cannot be written leaves the next run to search again."""
-        name = self._entered.get(asked.registry) if searched else saved.get("log")
-        found = {head.commit: {"head": head.commit, "counter": head.counter, "numbers": sorted(head.numbers)}
-                 for head in held.heads}
-        kept = {} if searched else {head["head"]: head for head in saved.get("heads", ())}
-        self.runtime.held_write(asked.ref, {"log": name, "heads": [*{**found, **kept}.values()]})
 
 
 def numbers(counter: int, registry: Registry | GlobalRegistry, held: Held, stated: Collection[int] = ()

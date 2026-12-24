@@ -422,9 +422,16 @@ HELD_FILE = "held.json"
 """This clone's High-water mark of each Ledger (ADR-2.2), under `$GIT_DIR/tessera/`."""
 
 
+def _is_commit(found: Any) -> bool:
+    return is_hex(found, 40) or is_hex(found, 64)
+
+
 def _is_held(found: Any) -> bool:
-    return isinstance(found, dict) and isinstance(found.get("log"), str | None) and isinstance(found.get("heads"), list) and all(
-        isinstance(head, dict) and (is_hex(head.get("head"), 40) or is_hex(head.get("head"), 64))
+    if not (isinstance(found, dict) and isinstance(found.get("log"), str | None) and type(found.get("at", 0)) in (int, float)
+            and isinstance(found.get("heads"), list) and isinstance(found.get("unread", []), list)):
+        return False
+    return all(map(_is_commit, found.get("unread", []))) and all(
+        isinstance(head, dict) and _is_commit(head.get("head"))
         and type(head.get("counter")) is int and isinstance(head.get("numbers"), list)
         and all(type(number) is int for number in head["numbers"]) for head in found["heads"])
 
@@ -557,8 +564,9 @@ class Runtime:
 
     def held_read(self) -> dict[str, dict[str, Any]]:
         """What this clone's runs found of the Ledger heads git holds, by the ref of the view (ADR-2.2): `log`, the text of
-        the entry written in git's log of that view before the last search, and `heads`, each `{"head", "counter",
-        "numbers"}`. An entry in any other form is left out, and a file that does not read holds none: the next run that
+        the entry written in git's log of that view before the last search, `at`, the date of that search in seconds,
+        `heads`, each `{"head", "counter", "numbers"}`, and `unread`, the heads whose files a partial clone lacks and the remote
+        no longer gives. An entry in any other form is left out, and a file that does not read holds none: the next run that
         gives a number searches again."""
         try:
             read = self._read_json(HELD_FILE, {})

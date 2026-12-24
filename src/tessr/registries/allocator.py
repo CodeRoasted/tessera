@@ -22,13 +22,13 @@ from typing import Any, Callable, TypeVar
 
 from ..config.config import ASK_SECONDS, DesiredState, GlobalRegistry, Registry, describe, head_ref, set_head_next, source_ref
 from ..foundation.errors import TesseraError, fail, operand
-from ..foundation.gitio import Completed, Git, Memo, push_refusal, reads_overlaid
+from ..foundation.gitio import Completed, Git, push_refusal, reads_overlaid
 from ..foundation.runtime import Runtime, said
 from ..foundation.settings import DEFAULT_RETRY_SECONDS, RETRY_ENV
 from ..foundation.wire import FETCH_NEXT, level_next
 from . import fetchlines, ledger, moves
 from .granting import Given, LandedAbove, Landings, Places, Taken, following
-from .held_head import Asked, Choice, Held, Holder, Passed, Said, before_each
+from .held_head import Asked, Choice, Held, Holder, Known, Passed, before_each
 from .held_head import numbers as giving
 from .ledger import FETCHED_FLOOR_PREFIX, FETCHED_RESET_PREFIX, FLOOR_PREFIX, RESET_PREFIX
 from .returning import Absent, gone_next, held_elsewhere, question
@@ -410,12 +410,12 @@ class Allocator:
                  rng: random.Random | None = None, sleep: Callable[[float], None] = time.sleep,
                  clock: Callable[[], float] = time.monotonic, today: Callable[[], str] = ledger.today,
                  seen: dict[str, str] | None = None, lost: Callable[[], None] = nobody_told,
-                 landings: Landings | None = None, said: Memo[str, Said | None] | None = None):
+                 landings: Landings | None = None, known: Known | None = None):
         """`seen`, where the heads the current command read are recorded (`marked`), None when no mark moves by what
         it reads (a plan, the MCP door, the language server). `lost`, called once each attempt of a write has lost and
         the write goes on, so the engine tells the clients waiting on it (ADR-3.4). `landings`, what landed on the default
-        branch, which every grant is judged against (`child`). `said`, what the engine read of each Ledger commit
-        (`held_head.said_by`)."""
+        branch, which every grant is judged against (`child`). `known`, what the engine knows of the Ledger commits of
+        its clone."""
         self.asks = False
         """Whether the command asks a person before it puts a Ledger back, and so looks for the newest head of it that git
         holds (`_absent`)."""
@@ -435,7 +435,7 @@ class Allocator:
         self._kept: dict[str, dict[str, int]] = {}
         self._releasing: dict[str, tuple[list[int], str]] = {}
         self._listing: dict[str, str] | None = None
-        self._holder = Holder(git, runtime, state.remote, Memo() if said is None else said)
+        self._holder = Holder(git, runtime, state.remote, Known() if known is None else known, self._every)
         self._held: dict[tuple[str, str | None, int | None], Held] = {}
         self.before: dict[str, str] = {}
         """The Ledger heads of the view as a plan found them, before its own fetch pruned any (`_absent`): an act has moved
@@ -540,12 +540,19 @@ class Allocator:
     def beside(self, key: str, head: ledger.LedgerHead | None, listed: dict[str, str], above: int | None = None) -> Held:
         """The heads of the Ledger `key` that git still holds beside `head`, None where it is gone, its records and its view
         read from `listed`; none in Local mode, where git's own fetch writes no Ledger."""
-        if self.state.local_mode:
-            return Held()
+        return Held() if self.state.local_mode else self._holder.held(self._asked(key, head, listed), above)
+
+    def _asked(self, key: str, head: ledger.LedgerHead | None, listed: dict[str, str]) -> Asked:
         ref, viewed = self.view_ref(key), self.before.get(key)
-        return self._holder.held(Asked(
-            key, head, ref, listed.get(ref), (self.runtime.high_water_read() or {}).get(key, {}).get("ledger"),
-            partial(self._ended, key, listed), frozenset() if viewed is None else frozenset({viewed})), above)
+        return Asked(key, head, ref, listed.get(ref), (self.runtime.high_water_read() or {}).get(key, {}).get("ledger"),
+                     partial(self._ended, key, listed), frozenset() if viewed is None else frozenset({viewed}))
+
+    def _every(self) -> list[Asked]:
+        """What each Ledger that the view holds is judged by, at the head it stands at."""
+        listed = self.listed()
+        read = ledger.read_heads(self.git, list(self._ledgers_of(listed).values()))
+        return [self._asked(key, head, listed) for key, commit in self._ledgers_of(listed).items()
+                if (head := read[commit]) is not None and head.registry == key]
 
     def _ended(self, key: str, listed: dict[str, str], commit: str, counter: int) -> bool:
         """Whether a purge or a clear recorded the end of the head `commit`, judged as a mark is (`_covered`)."""

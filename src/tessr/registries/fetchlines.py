@@ -10,6 +10,7 @@ every command from moving a mark by what it read (`foreign`)."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -18,6 +19,7 @@ from ..foundation.wire import VIEW_PREFIXES, names_view_of, refspec_destination
 from . import ledger
 
 _KEY_START, _KEY_END = "remote.", ".fetch"
+_PARTIAL = re.compile(r"extensions\.partialclone|remote\..*\.promisor", re.DOTALL)
 
 
 @dataclass(frozen=True)
@@ -59,24 +61,42 @@ def is_tesseras(value: str) -> bool:
     return refspec_destination(value).startswith(VIEW_PREFIXES)
 
 
-def _lines_key(git: Git) -> tuple:
+@dataclass(frozen=True)
+class _Read:
+    """What one read of the clone's configuration says: its fetch lines, and whether the clone is a partial one."""
+
+    lines: tuple[Line, ...]
+    partial: bool
+
+
+def _read_key(git: Git) -> tuple:
     return git.reader_key, "fetch-lines"
 
 
+def _read(git: Git) -> _Read:
+    """The clone's configuration, read once a request and again once the request changed a line (`apply`, `remove`)."""
+    return remembered(_read_key(git), lambda: _listed(git))
+
+
 def lines(git: Git) -> tuple[Line, ...]:
-    """Every value of every `remote.<name>.fetch` of the clone's configuration, in git's order, read once a request and again
-    once the request changed one (`apply`, `remove`)."""
-    return remembered(_lines_key(git), lambda: tuple(_listed(git)))
+    """Every value of every `remote.<name>.fetch` of the clone's configuration, in git's order."""
+    return _read(git).lines
 
 
-def _listed(git: Git) -> list[Line]:
-    listed = git.run("config", "--null", "--get-regexp", r"^remote\..*\.fetch$")
-    out = []
+def partial(git: Git) -> bool:
+    """Whether the clone may lack files that a remote promised to give it (`git clone --filter`)."""
+    return _read(git).partial
+
+
+def _listed(git: Git) -> _Read:
+    listed = git.run("config", "--null", "--get-regexp", r"^(remote\..*\.(fetch|promisor)|extensions\.partialclone)$")
+    out, promised = [], False
     for record in listed.stdout.split(b"\0"):
         key, newline, value = record.decode("utf-8", "surrogateescape").partition("\n")
         if newline and key.startswith(_KEY_START) and key.endswith(_KEY_END):
             out.append(Line(key[len(_KEY_START):-len(_KEY_END)], value))
-    return out
+        promised = promised or _PARTIAL.fullmatch(key) is not None
+    return _Read(tuple(out), promised)
 
 
 def tesseras(git: Git) -> list[Line]:
@@ -117,7 +137,7 @@ def apply(git: Git, repair: Repair) -> None:
                   line.value)
     for value in repair.wrote:
         git.check("config", "--local", "--add", f"{_KEY_START}{repair.remote}{_KEY_END}", value)
-    forget(_lines_key(git))
+    forget(_read_key(git))
 
 
 def remove(git: Git, found: list[Line]) -> None:
@@ -125,4 +145,4 @@ def remove(git: Git, found: list[Line]) -> None:
     for line in dict.fromkeys(found):
         git.check("config", "--local", "--fixed-value", "--unset-all", f"{_KEY_START}{line.remote}{_KEY_END}",
                   line.value)
-    forget(_lines_key(git))
+    forget(_read_key(git))

@@ -4162,8 +4162,16 @@ def passed_lines(payload: dict[str, Any], paint: _Paint) -> list[str]:
         key, first, last, head = item["registry"], item["first"], item["last"], item["head"]
         several = first != last
         passed, them, were = (f"{first} to {last} are", "them", "they were") if several else (f"{first} is", "it", "it was")
-        then = (f"if the ledger lost {them}, its owner joins {them}: tessr ledger reset {operand(key)} --include {head} --plan; "
-                f"if {were} taken back on purpose, nothing is left to do")
+        joins = f"tessr ledger reset {operand(key)} --include {head} --plan"
+        then = (f"if the ledger lost {them}, its owner joins {them}: {joins}; if {were} taken back on purpose, nothing is left "
+                "to do")
+        if item.get("beyond"):
+            greater = ", ".join(run["first"] if run["first"] == run["last"] else f"{run['first']} to {run['last']}"
+                                for run in item["beyond"])
+            them = f"{them} and {greater}"
+            then = (f"if the ledger lost them all, its owner joins them: {joins}; if some were taken back on purpose, its owner "
+                    "joins the last commit before those, which this lists: git log --oneline "
+                    f"{head}; if all were, nothing is left to do")
         lines.append(f"tessr: {paint.notice('ledger')}: {key}: {passed} passed over: {head[:12]}, a ledger head this clone "
                      f"holds, records {them}, and {item['remote']}'s ledger does not\n{paint.next(then, '  ')}")
     return lines

@@ -30,7 +30,7 @@ from ..foundation.runtime import Runtime
 from ..foundation.wire import canonical_json
 from ..registries import ledger, moves
 from ..registries.allocator import Allocator, lease, restoring
-from ..registries.held_head import Choice
+from ..registries.held_head import Choice, Known
 from ..registries.entries import judge, proven_path, stated_number
 from ..registries.granted import committer_day, stamped_days
 from ..registries.index import DerivedIndex
@@ -217,12 +217,14 @@ def _stated_counter(git: Git, commit: str) -> int | None:
 
 class Reset:
     def __init__(self, git: Git, runtime: Runtime, state: DesiredState, index: DerivedIndex,
-                 view: Callable[[], dict[str, LedgerHead | None]]):
+                 view: Callable[[], dict[str, LedgerHead | None]], known: Known | None = None):
+        """`known`, what the engine knows of the Ledger commits of its clone."""
         self.git = git
         self.runtime = runtime
         self.state = state
         self.index = index.reading()
         self.view = view
+        self.known = known
         self._records: dict[str, str] = {}
         self._above: dict[str, tuple[str, ...]] = {}
         """The parents of each commit that a history read so far reaches (`_histories`)."""
@@ -233,6 +235,15 @@ class Reset:
         if self._ended(key):
             return restoring(self.state, key, seen, None)
         return gone_next(self.git, self.state, key)
+
+    @staticmethod
+    def _raising(key: str, request: Request, greatest: int) -> str:
+        """The `next` of a plan whose `--floor` stands at or below `greatest`, a number it reads: the command typed, with a
+        greater one."""
+        typed = [*(f"--include {operand(name)}" for name in request.include),
+                 *(["--unknown released"] if request.unknown == "released" else []), f"--floor <a number above {greatest}>", "--plan"]
+        return (f"raise --floor above {greatest}, the greatest number this plan reads: tessr ledger reset {operand(key)} "
+                f"{' '.join(typed)}")
 
     def _ended(self, key: str) -> bool:
         """Whether a purge or a clear recorded the end of `key`'s Ledger: by the remote's own records as `_remote` read them,
@@ -248,7 +259,7 @@ class Reset:
         back. `--include` joins one, and `--unknown released` leaves out the others."""
         if request.unknown == "released":
             return
-        allocator = Allocator(self.git, self.runtime, self.state)
+        allocator = Allocator(self.git, self.runtime, self.state, known=self.known)
         held = allocator.beside(registry.key, ledger.read_head(self.git, remote_head) if remote_head is not None else None,
                                 {allocator.view_of(ref): commit for ref, commit in self._records.items()})
         left = tuple((head.commit, unjoined) for head in held.heads if head.rows and head.commit not in history
@@ -463,10 +474,12 @@ class Reset:
         set_by = next((WITNESSES[index][0] for index, (value, _) in enumerate(witnesses) if value == floor),
                       "counter_start")
         others = max([registry.counter_start - 1, *(value for value, _ in witnesses[:-1] if value is not None)])
-        gone = remote_head is None and bool(parents) and not self._ended(key)
-        stopped = gone and (request.floor is None or request.floor <= others)
-        lost = (remote_head is None and not parents and mark is not None and not self._ended(key)
-                and request.floor is not None and request.floor > others)
+        absent = remote_head is None and (bool(parents) or mark is not None) and not self._ended(key)
+        raising = (self._raising(key, request, others) if absent and request.floor is not None and request.floor <= others
+                   else None)
+        gone = absent and bool(parents)
+        stopped = gone and (request.floor is None or raising is not None)
+        lost = absent and not parents and request.floor is not None and raising is None
         epoch = 1 + max([0, *(item[1] for item in history.values()), *(item[1] for item in reset_history.values()),
                          *(epoch for _, epoch in resets.values() if epoch is not None)])
 
@@ -481,7 +494,7 @@ class Reset:
                   "floor": floor, "floor_set_by": set_by}
         if joining:
             return self._joined(request, registry, common, remote_head, parents, unread, read_from, heads, floor,
-                                epoch, gone, stopped, lost)
+                                epoch, gone, stopped, lost, raising)
         rows, kept, retired, removed, released, carried, by_path = self._rows(
             registry, heads, history, numbers, _only_deleted(remote_head, parents, floor))
         if request.unknown == "released":
@@ -519,7 +532,7 @@ class Reset:
                          for number, reason in released],
             "already_released": [registry.entry_id(number) for number in carried],
             "citations": self._citations({registry.entry_id(number) for number, _ in released}),
-            "next": ([self._put_back(key, parents[0][0]) if restorable else "nothing to do"] if empty else
+            "next": ([raising or (self._put_back(key, parents[0][0]) if restorable else "nothing to do")] if empty else
                      ([f"tessr adopt {operand(registry.path)} --plan"] if any(rows[number].locator
                                                                              for number, _ in released) else [])
                      + ["tessr check --tree default"]),
@@ -537,12 +550,13 @@ class Reset:
     def _joined(self, request: Request, registry: GlobalRegistry, common: dict[str, Any], remote_head: str | None,
                 parents: list[tuple[str, str, LedgerHead | None]], unread: dict[str, tuple[str, ...]],
                 read_from: list[str], heads: list[LedgerHead], floor: int, epoch: int, gone: bool, stopped: bool,
-                lost: bool) -> Plan:
+                lost: bool, raising: str | None) -> Plan:
         """The plan of a reset of the Global registry (ADR-34.2.4): the join of its histories by their names
         (`join.join`) in place of the rows rule, which would release every global entry for stating no number. The
         branch tips' declarations give rule 5's names; `--unknown released` releases each number at or below the floor
         no history records, as for any Registry. `gone`, `stopped` and `lost`, a deleted Ledger whose history this clone
-        holds no more and that `--floor` starts above every number it knows of, are `plan`'s."""
+        holds no more and that `--floor` starts above every number it knows of, are `plan`'s, and so is `raising`, the
+        `next` where `--floor` is too low."""
         from ..registries.names import declared_at
         from . import join as joining
 
@@ -589,7 +603,7 @@ class Reset:
             "nameless": [registry.entry_id(number) for number in joined.nameless],
             "declared": list(joined.declared),
             "citations": self._citations({registry.entry_id(number) for number, _ in released}),
-            "next": ([self._put_back(registry.key, parents[0][0]) if restorable else "nothing to do"]
+            "next": ([raising or (self._put_back(registry.key, parents[0][0]) if restorable else "nothing to do")]
                      if empty else ["tessr check --tree default"]),
             "steps": [], "empty": empty, **(self._unseen(registry, heads, rows, counter) if gone and not stopped else {}),
         }
