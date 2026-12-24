@@ -348,12 +348,15 @@ class Oracle:
                 return "" if state == "held" and marker == wanted else "wrong when introduced"
         return "wrong when introduced"
 
-    def wrong_at_adoption(self, clone: str, ident: str, label: str, wanted: str) -> bool:
+    def wrong_at_adoption(self, clone: str, judged: str, ident: str, label: str, wanted: str) -> bool:
         """Whether the line already named another section at the commit that declared its registry again, from which
-        its sections are judged, never before (ADR-6.2)."""
+        its sections are judged, never before; a tree that does not hold that commit stands for it, and is judged as
+        it is (ADR-6.2, RUL-162.2)."""
         commit = self.adopted.get(ident.split("-")[0].lower())
         if commit is None:
             return False
+        if self.world.git(clone, "merge-base", "--is-ancestor", commit, judged, check=False, quiet=True)[0]:
+            return True
         then = Tree(committed(self.world, clone, commit))
         return any(self.meant(then, one, more) != ("held", wanted) for _, _, name, _, one, more in then.cites()
                    if name == label)
@@ -425,7 +428,7 @@ class Oracle:
             if state == "held" and (why := self.written_wrong(clone, commit, path, number, label, wanted)):
                 self.limits[why] += 1
                 continue
-            if state == "held" and self.wrong_at_adoption(clone, ident, label, wanted):
+            if state == "held" and self.wrong_at_adoption(clone, commit or "HEAD", ident, label, wanted):
                 self.limits["wrong before its registry was declared again (RUL-162.2)"] += 1
                 continue
             if label in tree.twin_labels:
