@@ -136,16 +136,35 @@ def committed(world: World, where: str, commit: str) -> dict[str, bytes]:
     return found
 
 
+def refs(git_dir: Path, *under: str) -> dict[str, str]:
+    """The refs under the prefixes given, read from the files git keeps them in."""
+    found = {}
+    packed = git_dir / "packed-refs"
+    if packed.exists():
+        for line in packed.read_text().splitlines():
+            if line[:1] not in "#^" and line.split(" ", 1)[1].startswith(under):
+                found[line.split(" ", 1)[1]] = line.split(" ", 1)[0]
+    for prefix in under:
+        top = git_dir / prefix
+        for path in [top] if top.is_file() else sorted(top.rglob("*")):
+            if path.is_file() and not path.name.endswith(".lock"):
+                found[str(path.relative_to(git_dir))] = path.read_text().strip()
+    return found
+
+
 class Snapshot:
     """What a command must leave as it found it, in one clone and on the remote's branches."""
 
-    def __init__(self, world: World, clone: str):
+    def __init__(self, world: World, clone: str, since: Snapshot | None = None):
+        git_dir = world.root / clone / ".git"
         self.files = worktree(world, clone)
-        self.index = world.git(clone, "ls-files", "-s", quiet=True)
-        self.refs = world.git(clone, "for-each-ref", "refs/heads", "refs/stash", "refs/tags", quiet=True)
-        self.head = (world.root / clone / ".git/HEAD").read_text()
-        self.stash = world.git(clone, "stash", "list", "--format=%H", quiet=True)
-        self.shared = world.git("r.git", "for-each-ref", "refs/heads", "refs/tags", quiet=True)
+        index, stash = git_dir / "index", git_dir / "logs/refs/stash"
+        self.raw = index.read_bytes() if index.exists() else b""
+        self.index = since.index if since and since.raw == self.raw else world.git(clone, "ls-files", "-s", quiet=True)
+        self.refs = refs(git_dir, "refs/heads", "refs/stash", "refs/tags")
+        self.head = (git_dir / "HEAD").read_text()
+        self.stash = stash.read_text() if stash.exists() else ""
+        self.shared = refs(world.remote, "refs/heads", "refs/tags")
 
 
 def plain(line: str) -> str:
@@ -180,6 +199,11 @@ class Oracle:
         self.counts: Counter = Counter()
         self.limits: Counter = Counter()
         self.purged = False
+
+    KEPT = ("given", "ids", "retired", "ending", "freed")
+
+    def state(self) -> dict:
+        return {name: getattr(self, name) for name in self.KEPT}
 
     # -- assertion 1 ------------------------------------------------------------------------------------------------
     def grant(self, ident: str, token: str, how: str) -> None:
@@ -234,13 +258,16 @@ class Oracle:
         for name in ("refs", "head", "stash", "shared"):
             if getattr(before, name) != getattr(after, name):
                 raise Broken(2, f"moved-{name}", f"{name} {getattr(before, name)!r} -> {getattr(after, name)!r} {said}")
-        if before.index != after.index:
+        staging = ran.argv[1:3] in (["registry", "move"], ["setup", "clear"])  # AC-131, ADR-13.2
+        if before.index != after.index and not staging:
             raise Broken(2, "index", f"the staged tree changed {said}")
         if lost := lost_lines(before.files, after.files):
             raise Broken(2, "lost-lines", f"{lost[:6]} {said}")
         gone = sorted(path for path in before.files if path not in after.files)
         kept = {plain(data.decode("utf-8", "replace")) for data in after.files.values()}
         for path in gone:
+            if re.search(r"(?:^|/)\.[^/]+\.\d+\.\d+\.tmp$", path):
+                continue  # a temporary file of tessr's own, left by a write that a fault ended
             if path != MOVES and plain(before.files[path].decode("utf-8", "replace")) not in kept \
                     and not path.endswith(".md"):
                 raise Broken(2, "file-gone", f"{path} {said}")
@@ -307,7 +334,11 @@ class Oracle:
         unbound = {ident for finding in found for ident in re.findall(rf"\b{IDENT}\b", finding["message"])
                    if finding["code"].startswith(("E-ENTRY", "E-MOVES"))}
         tree = Tree(files)
+        declared = files.get(".tessera/registries.toml", b"").decode("utf-8", "replace")
         for path, number, label, wanted, ident, rest in tree.cites():
+            if f'prefix = "{ident.split("-")[0]}"' not in declared:
+                self.limits["an id no registry of the tree declares is plain text (UG-8.1)"] += 1
+                continue
             self.counts["citations judged"] += 1
             state, marker = self.meant(tree, ident, rest)
             if state == "unknown" or (state == "held" and marker == wanted
@@ -315,6 +346,14 @@ class Oracle:
                 continue
             if (path, str(number)) in located:
                 self.counts["wrong citations refused"] += 1
+                continue
+            if "-draft-" in ident and rest:
+                self.limits["a draft's section keeps no identity (ADR-34.2.11.1)"] += 1
+                continue
+            relinked = f"relink\t{ident}\t".encode()
+            if commit is None and relinked in files.get(MOVES, b"") and not self.world.git(
+                    clone, "show", f"HEAD:{MOVES}", check=False, quiet=True)[1].count(relinked.decode()):
+                self.limits["known: a relink not committed yet hides a broken citation"] += 1
                 continue
             if ident in self.retired | self.ending or ident in unbound:
                 self.counts["wrong citations of an ended document"] += 1
@@ -349,9 +388,15 @@ class Oracle:
 
     def rewritten(self, clone: str, before: dict[str, bytes], after: dict[str, bytes], ran) -> None:
         """A command that rewrites a citation keeps what its line means, where it still named it before."""
+        if all(after.get(path) == data for path, data in before.items()):
+            return
         old, new = Tree(before), Tree(after)
+        copies = Counter(label for tree in (old, new) for _, _, label, *_ in tree.cites())
         was = {label: (wanted, ident, rest) for _, _, label, wanted, ident, rest in old.cites()}
         for path, number, label, wanted, ident, rest in new.cites():
+            if copies[label] > 2:  # a merge kept two copies of the line: which one became which is not known
+                self.limits["not judged: a citing line that stands twice"] += 1
+                continue
             if label not in was or was[label][1:] == (ident, rest) or ident not in self.given:
                 continue
             self.counts["citations rewritten"] += 1
@@ -360,19 +405,23 @@ class Oracle:
                 continue
             broke = (f"{label} at {path}:{number} means {wanted}: {was[label][1]}{was[label][2]} became {ident}{rest}, "
                      f"which is {marker or 'nothing'}, by {' '.join(ran.argv)}")
-            if state == "held" and self.meant(old, *was[label][1:]) == ("held", wanted):
-                raise Broken(3, "rewritten-wrong", broke)
+            if "-draft-" in was[label][1]:
+                self.limits["a draft's section keeps no identity (ADR-34.2.11.1)"] += 1
+                continue
+            right_before = self.meant(old, *was[label][1:]) == ("held", wanted)
             head = Tree(committed(self.world, clone, "HEAD"))
             line = next((at for where, at, name, _, one, more in head.cites()
                          if where == path and name == label and (one, more) == was[label][1:]), None)
-            if state != "held" or line is None or self.written_wrong(clone, "HEAD", path, line, label, wanted):
+            wrong = self.written_wrong(clone, "HEAD", path, line, label, wanted) if line else ""
+            if state != "held" or wrong or (line is None and not right_before):
                 self.limits["rewritten, never committed right"] += 1
                 continue
             raise Broken(3, "rewritten-wrong", broke)
 
     # -- assertion 6 ------------------------------------------------------------------------------------------------
     def sound(self, ran, slack: float = 0.0, full: bool = False) -> None:
-        if full and ("[Errno 28]" in ran.text or "No space left" in ran.text):
+        if full and any(
+                said in ran.text for said in ("[Errno 28]", "No space left", "No usable temporary directory")):
             self.limits["known: a full disk answers E-ENGINE-INTERNAL"] += 1
             return
         if "Traceback (most recent call last)" in ran.text:

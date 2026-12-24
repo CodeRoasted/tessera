@@ -12,24 +12,25 @@ Status: running
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 0. Which test reaches which line, whole suite | done 20:49 UTC: all 9,651 parallel tests of `1c8aa0b`; the slow ones are being added | none, in the container (`/opt/proof/cov`) | |
-| 1a. Map of the promises, AC-1 to AC-102 | running | `epic/proof--map-ac-1` | |
-| 1b. AC-103 to AC-221 | running | `epic/proof--map-ac-2` | |
-| 1c. AC-222 to AC-321 | running | `epic/proof--map-ac-3` | |
-| 1d. README, user guide, cases: 250 promises, 11 new tests, 12 false sentences | done by its author, being judged | `epic/proof--map-guide` | `7c6b8bce` |
-| 1e. AC-322 to AC-418 | running | `epic/proof--map-ac-4` | |
-| 1f. AC-419 to AC-514 | running | `epic/proof--map-ac-5` | |
-| 1g. AC-515 to AC-609, guide in depth, knowledge base guide | to start when a worker ends | | |
-| 2. Mutation of every file: the campaign | first pass over 36,220 mutants of `1c8aa0b`; 1,813 lines of results at 20:35 UTC; its runner is being made faster, results in the container (`/opt/proof/mutation`) | `epic/proof--mutation-tool` | |
-| 2b. Judging the survivors, by domain | waits for 2 | | |
-| 3a. Generated search over clones, git and faults | 45 minutes of finished search by 19:22 UTC, 31 cases; no new defect; purge, clear and slow remotes have never really happened in it, and its assertion on `next:` lines is not proved able to fail | `epic/proof--search-team` | `30581e8a` |
+| 1a. Map of the promises, AC-1 to AC-102: 425 promises, 424 held, 1 weak (AC-16, `uv`, cannot be judged behind this proxy) | **closed**: accepted by its judge, merged | `epic/proof--map-ac-1` | `c875263e` |
+| 1b. AC-103 to AC-221: 536 promises, 532 held, 4 of Windows alone not; 18 new tests | **closed**: accepted by its judge, merged | `epic/proof--map-ac-2` | `10029df2` |
+| 1c. AC-222 to AC-321: 510 promises, 486 held, 23 weak (output and time alone), 1 not built; 14 new tests | **closed**: accepted by its judge, his two corrections made, merged | `epic/proof--map-ac-3` | `ed7d832e` |
+| 1d. README, user guide, cases: 260 promises, 9 weak and 17 with nothing behind them (false sentences among them), 13 new test functions | **closed**: accepted by its judge, merged | `epic/proof--map-guide` | `9cac933e` |
+| 1e. AC-322 to AC-418: 451 promises, 338 held, 113 weak (output and time by reading, their faults written and not planted; 3 gates) | **closed**: its judge's three last lines repaired and shown, merged | `epic/proof--map-ac-4` | `7d47ac5b` |
+| 1f. AC-419 to AC-514: 449 promises, 335 held | judged: accepted but for 2 tests that repeat older ones and 11 lines, 4 of 25 sampled; with a fresh repairer, who reads the other faults again | `epic/proof--map-ac-5` | `e0d1f62d` |
+| 1g. AC-515 to AC-609, guide in depth, knowledge base guide | not started, by the Founder's order | | |
+| 2. Mutation: the tools | done; soundness: 152 of 152 the same verdict forked and fresh, 60 known mutants replayed (4 killed ones survived a partial set of tests, not confirmed why) | `epic/proof--mutation-tool` | `4200ded4` |
+| 2a. Mutation: the campaign | runs alone until 05:57 UTC over the files that can lose data, a number or a citation; about 740 mutants an hour, so it will not cover them all. 16,139 mutants outside them are a hand-off | the same | |
+| 2b. Judging the survivors | only what survives every reaching test, after the second pass | | |
+| 3a. Generated search over clones, git and faults | judged: a good finder, whose clean runs prove less than they say (three excuses too wide, one assertion never seen red). Its author repairs the oracle; the hours go on until 03:00 UTC. Its red tests are **closed**: `epic/proof--search-tests` `285b557a`, the judge's two last edits made and his two reruns shown, merged | `epic/proof--search-team` | `1e19689e` |
 | 3b. Generated search with the editor and agent doors open | to start | | |
-| 4a. Model: numbers with reset, purge, clear | running | `epic/proof--model-numbers` | |
-| 4b. Model: a draft validated by two people | running | `epic/proof--model-validation` | |
-| 4c. Models: the kept answer against today's engine; the engine that ends or is replaced, 26 configurations, both releases of TLC agree | done by its author, being judged | `epic/proof--model-kept` | `65899f65` |
-| 5. The suite itself: audit, then repairs | running | `epic/proof--suite-audit` | |
+| 4a. Model: numbers with reset, purge, clear: 34 configurations; 11 red tests from 5 causes. The model's passing files hold with the gaps **closed by proposals**: the design as built does not pass, and each file says so | **closed**: its judge's two last edits made word for word, merged | `epic/proof--model-numbers` | `965437f1` |
+| 4b. Model: a draft validated by two people, 23 configurations; 7 red cases | judged, repaired on every point, back with its judge | `epic/proof--model-validation` | `dd5b00ec` |
+| 4c. Model: the engine that ends or is replaced, 32 configurations; the inputs tool, 72 inputs, 0 wrong (24 of them prove nothing of what the engine keeps, and the tool says which) | **closed**: accepted by its judge, merged | `epic/proof--model-kept` | `5ed876fd` |
+| 5. The suite itself: 5 tests repaired, 5 cheaper forms proposed and not applied (about 1,080 s, 1.6 % of the test time), no deletion proposed. Its two passes met a part of the suite only | **closed**: accepted by its judge, merged | `epic/proof--suite-audit` | `ab1a1de1` |
 | 6. Judges for each piece | the guide's map is being judged | | |
-| 6b. Red tests of answers 5 and 6 | running | `epic/proof--answers-red` | |
-| 7. A rule for a citation of a draft's section (answer 6) | being designed | `epic/proof--draft-sections` | |
+| 6b. Red tests of answers 5 and 6, and of defect 5: 11 strict expected failures and 4 controls | **closed**: accepted by its judge, who saw the test of defect 5 turn green with a true repair, merged | `epic/proof--answers-red` | `96e17cc8` |
+| 7. A rule for a citation of a draft's section (answer 6): `tools/measure/proposals/draft-sections.md` | **closed**: reviewed, amended on every point, merged. It waits for the repair of defect 8, for `contract/ledger-trust-2`, then for the owner's signature of its section 5 | `epic/proof--draft-sections` | `13d29016` |
 
 ## Decisions
 
@@ -44,7 +45,8 @@ Status: running
 ## Failures of the suite in this container
 
 11 of the last 4,120 tests failed in the coverage run. None shows a defect of `tessr`:
-- 3 by time, on a machine loaded four times over (AC-244, AC-245, AC-287's 5 s bound, which took 10.4 s): being run again with less load.
+- 2 by time, on a machine loaded three to four times over. AC-287's 5 s bound took 10.4 s, and passed when run again. AC-245's 2 s bound was missed by 0.1 to 0.5 s when run again at a load of 12; it waits for a quiet machine.
+- 1 because AC-244 contradicts itself: question 8.
 - 4 of `test_doorlog.py` (AC-271): the container runs as root, for whom no directory is unwritable. The test should not depend on it: with the suite's audit.
 - 4 of `test_install.py`: `uv` refuses the certificate of this container's proxy, and `npm ci` crashes here. Not a verdict on the install steps: only GitHub's runners say.
 
@@ -63,23 +65,92 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
      - **`tessr sync` and `tessr draft stop`, 60 KB free: a draft of 37,925 bytes is granted, exit 0, the entry holds 8,192 bytes (`draft stop`: 4,096) and the draft file is deleted.** The document is in no file any more. Cause: `_write_new` (`service.py:991`), then the delete (`service.py:6491`). With 36 to 52 KB free (6 runs) both commands failed and the draft stayed whole.
      - `mint` of a new entry file: 7 runs, no cut file seen (203 bytes fit in one block).
    - The clone's own state files, cut by a shim in 4 trials and not by a real disk: no number was given twice. `provisional.json` cut: every later `mint --provisional` ends `E-ENGINE-INTERNAL` and no repair is printed. `high-water.json` cut: refused `E-ALLOC-MARK` with its repair, as designed. `clone-id` cut: 4 mints refused, then the clone works again. `engine.json`: not read yet.
-   - Test: `tests/foundation/test_runtime_short_write.py`, 3 strict expected failures, seen red by the lead without the mark, and green on a private copy where the two functions write in a loop until every byte is written. **Recommendation: repair this first, it is a few lines.**
+   - Test: `tests/foundation/test_runtime_short_write.py`, 3 strict expected failures, seen red by the lead without the mark, and green on a private copy where the two functions write in a loop until every byte is written. **Repaired by the owner's side** in `kleio/whole-writes` `e05ceffe`, a pull request: the lead ran our three tests on that commit, without their marks, and all three pass. **Whoever lands second removes the three marks**: they are strict, so the suite fails with the repair in and the marks still there.
 
-2. **After a lost mint, the command that `next:` names does not show the number that was granted.** (found by `model-kept`, not judged yet)
+2. **After a lost mint, the command that `next:` names does not show the number that was granted.** (found by `model-kept`; replayed by hand by its judge, and the accepted repair turns the test green)
    - Steps: the push of a `mint` lands, and the engine is killed before it reads the push back. The client ends `E-ENGINE-LOST` and says "before minting again, read every number granted ...: tessr status rulings && git status".
    - Expected: counter 3. Found (run, by the worker): counter 2, since `status` reads the Ledger as last fetched. The user mints again and spends a second number. None is granted twice.
    - Cause (read, by the worker and the lead): `src/tessr/doors/client.py`, `_lost`. With `tessr system fetch && ` before the status, in a private copy, the test is green (worker).
-   - Test: `tests/doors/test_client_lost_mint.py`, on `epic/proof--model-kept`.
+   - Test, merged: `tests/doors/test_client_lost_mint.py`.
+
+3. **A killed engine leaves a copy of the document in the working tree, and `git add -A` commits it.** (found by `search-team`; replayed by hand by its judge, who calls it a gap in the records and no broken promise)
+   - Steps: kill the engine between the write and the rename of a document (`src/tessr/foundation/runtime.py:131-145`). `.notes.md.<pid>.<thread>.tmp` stays beside it.
+   - Found (run): eight commands left it there; `git add -A` stages it, `check --tree staged` says 0 findings. AC-190 and AC-194 forbid leftover temporary files for the index alone; no record covers the working tree. No text is lost. Test: `tests/foundation/test_runtime_killed_write.py`. Not repaired by `kleio/whole-writes` `e05ceffe` (run by the lead: still red there); the owner's side has it on the list of the full-disk contract.
+4. **In a clone that has not fetched a purge, a mint gives wrong advice, or brings the purged numbering back.** (found by `search-team`; replayed by hand by its judge, who found the second half)
+   - Steps: a Registry is withdrawn and purged by one person; another, who has not fetched, mints in another Registry. Refused `E-ADOPT-FLOOR`, "drop the number it states and adopt it unnumbered".
+   - Expected: `next: tessr system fetch`, after which the mint passes (run). The refusal itself is documented (ADR-1.2). 
+   - **When the purged Registry has no document left on the Default branch, that mint exits 0 and creates its Ledger again on the remote** (run by the judge).
+   - `heph/ledger-trust` `e7be3d7d` closes both (run by the judge). Tests, merged: `tests/recovery/test_purge_stale_clone.py`, one for each half.
+
+5. **ONE NUMBER GRANTED TWICE, by doing what `next:` prints.** (found by the judge of the guide's map, run again by the lead on `main`: DEC-3 twice)
+   - Steps: clone A mints DEC-3. Clone B runs `git fetch`, and no `tessr` command. The Ledger's ref is lost on the remote, and `git fetch --prune` (or `remote.origin.prune = true`) takes B's copy of it too. B mints: `E-ALLOC-REGRESSION`, `next: git push origin <head>:refs/tessera/alloc/dec`, where `<head>` is older than DEC-3. B runs that line and mints: DEC-3 again. The same with `git push --mirror` from B, the accident that UG-17.5 names (run once by the judge).
+   - Not so when B keeps its copy: `next:` then names the newer head and the mint gives DEC-4 (run).
+   - Cause: B's High-water mark lags, since `git fetch` moves none (AC-11), and the view that knew better is gone. `src/tessr/registries/allocator.py:630`, `_regression`, prints the push all the same.
+   - **The coming release does not close it** (`heph/ledger-trust` `e7be3d7d`, replayed by the judge, `y` typed at a terminal). It prints no push and asks the owner. In that clone the owner's `y` puts the older head back, and the next mint grants DEC-3 again. The question says "which this clone saw up to DEC-2", which is false there: this clone's own `git fetch` had brought DEC-3. It never says that `y` can give a number twice.
+   - For its builder: the commit of DEC-3 is still in the clone until git collects it (`git fsck --unreachable` lists it), so a descendant of the mark could be looked for before asking. The least change is a sentence in the question (`src/tessr/registries/returning.py`): a later number may exist that this clone no longer shows, and `y` would give it again.
+   - It is the class of trace 4.1 of `claude/tlaplus-number-grants-hl62wr`, met with an ordinary `git fetch --prune`. Test, merged: `tests/registries/test_allocator_put_back.py`. A judge's trial repair turned it green on both trees: look with `git fsck --unreachable` for the newest descendant of the mark, and put that one back.
+
+6. **LIVE LEDGERS DELETED by a colleague whose clone is behind.** (cause B of `model-numbers`; confirmed by its judge, by hand, on our branch and on `heph/ledger-trust` `e7be3d7d`)
+   - Steps, documented commands only: alice clears Tessera from the repository, both runs, landed; bob's clone has read that state. Alice declares the Registry again, converges and mints. Bob, who has not fetched since, runs `tessr setup clear --plan`, then `--confirm` with its digest, the command that UG-18.6 gives to each colleague after a pull; bob's pull is an old one.
+   - Expected: nothing is deleted while the Default branch declares a Registry (ADR-13.2, AC-462). Found: exit 0, both live ledgers deleted on the remote. `tessr ledger purge` has the same fault, where `E-PURGE-DECLARED` should refuse.
+   - Damage: the rows go (retirements, names, the drafts' map). The way back is printed while a clone holds the head. No number was given twice in these replays; with the Horizon moved past the clear too, and no document landed, one is (run by the judge, on both trees).
+   - Cause: the plan fetches `refs/tessera/*` and never the Default branch (`src/tessr/recovery/clear.py:138`, `src/tessr/engine/service.py:10502`). The plan names the commit it read, and nothing says that it is old.
+   - Tests: `tests/recovery/test_clear_numbers.py`, `test_purge_numbers.py`, on `epic/proof--model-numbers`. **Recommendation: before the release.**
+
+7. **The check made before a commit passes a wrong citation that the check of that commit refuses.** (found by `search-team`, case 2004:28; replayed by its judge, the real commit hook included)
+   - Steps: a committed line cites `SPEC-1.1` "Header". One commit moves `SPEC-1.md` and inserts a section before Header. Then `tessr relink SPEC-1 <new path>`, as UGD-9.3.4 prescribes after a squash, and `git add`.
+   - Found (run): `check` and `check --tree staged` exit 0 with 0 findings, though `SPEC-1.1` is now "Purpose". The same tree committed: `check --tree HEAD` exits 1, `E-CITE-IDENTITY`. It is refused from the next check on, so it does not last. The hook itself was not run.
+   - Record: ADR-6.2. **Two causes.** `src/tessr/citations/identity.py:2407`, `_unreached`: `HEAD` does not bind the Entry, so the judge answers that nothing changed. And the hook, which runs `--changed`: `check.py:4654`, `changed_nodes`, looks only at entries whose file changed, never at a relinked one. A trial repair of the first alone leaves the hook green.
+   - Ordinary after a squash that moved a document and shifted a cited section. The next full check finds it. Tests, merged: `tests/citations/test_identity_relinked_later.py`, one for each cause. **Recommendation:** after the release.
+
+8. **A RIGHT CITATION MADE WRONG, by running `tessr fix` as `tessr` asks, with a green check at the end.** (found by the designer of `draft-sections`, run again by the lead on `main`)
+   - Steps, final numbers, no draft: `notes.md` holds "See DEC-1.1 for it." and "See DEC-1.2 for it.", committed and pushed. A rule is inserted before both in `DEC-1`. `tessr check` refuses both lines, `next: tessr fix`. The first `fix` writes 1.2 and 1.3, which is right. `git add`, and the staged check refuses the first line again, `next: tessr fix`. The second `fix` writes 1.3 on both.
+   - Expected: 0 findings after the first `fix`. Found (run): the first line, right before, now cites another rule, and the staged check says 0 findings.
+   - It needs two lines that differ by the number alone. Run one by one: repeated sentences, three twins (two spoiled), rows of a table, items of a list, numbered headings, an item added or removed. Twins in two files are right, and so are lines that differ by a word.
+   - **The commit hook leads there too:** it refuses, `fix`, refuses again, `fix`, and the wrong text is committed with a green check. When each `fix` is committed at once, `check --tree HEAD` refuses the right line.
+   - Cause, seen in a private copy: git's blame credits the line that `fix` wrote to the committed twin that held the same bytes (`src/tessr/citations/identity.py:652`), `Attributor.read` (`:454`) gives it that line's meaning, and `_verdict` (`:2293`) offers one sure rewrite.
+   - Smallest repair, not built: a line that differs from the line at the same place on the other side of the step by its citation alone, whose section moved in that step to the address now written, is `fix`'s own rewrite and resolves. `carried` (`:658`) does this kind of match already.
+   - Tests, merged: `tests/citations/test_identity_twin_lines.py`, 3 strict expected failures and a control, read and run by the lead. **Recommendation: before the release, with defects 1, 5 and 6.**
+
+9. **Four rarer ways to grant a number twice, all after a red button.** (causes A, C, D, E of `model-numbers`; each replayed by hand by its judge, on our branch and on `heph/ledger-trust` `e7be3d7d`)
+   - **A. Closed by `heph/ledger-trust`.** A colleague who is behind a purge and a clear is told to put an old Ledger back.
+   - **C.** The server is set back from a backup after a Registry was purged and started again: the purge's line drops the mark that would have refused it (`src/tessr/registries/allocator.py:578`, `:587`). ADR-2.4 promises the refusal, ADR-13.2 rule 1 orders the drop: two records disagree. **Recommendation:** ADR-2.4 decides: refuse while the remote holds an ancestor of the mark's head.
+   - **D.** Numbers purged while the repository had no remote can be granted again once it has one, if their documents were never committed (`allocator.py:776`). Ordinary commands alone.
+   - **E.** After a ref was set back by hand, a clear prints "PLN-2 pending … the number stays taken", and the next mint gives PLN-2.
+   - **Recommendation:** C, D and E after the release.
+
+10. **`tessr status --json` dates a debt from a commit older than the horizon.** (found by `map-ac-4`; replayed by hand by its judge) AC-391 and ADR-26.2.25.6 say that it is the horizon's commit. A wrong statement, nothing lost. Cause: `debt_adoptions`, `src/tessr/citations/check.py:5228`, takes no horizon. Test: `tests/registries/test_adoption_debt_horizon_promises.py`. **Recommendation:** after the release.
+
+11. **Three ways a validation by two people goes wrong.** (found by `model-validation`; each replayed with the real tool by its judge, on our branch and on `heph/ledger-trust` `e7be3d7d`)
+   - **A colleague's late draft merged into a validated branch ends drafting without a word:** `status` says `drafting: off`, `mint` spends a number at once, and the advised `tessr sync` numbers the draft with no review. After an ordinary merge the hook does say that CI will refuse it, so it does not land unseen. The code does what ADR-34.2.11.3 says: the record has the gap. Ordinary where two people share a branch that drafts by its line; not where `policy.draft = "all"` (from the record, not run).
+   - **An interrupted validation does not resume with the same command** in its own clone (`src/tessr/citations/check.py:3827`), against ADR-34.2.9. `tessr check`, `tessr fix`, `tessr draft stop` get out of it, but the last `next:` leaves the renamed files out of the commit. Uncommon: a locked file, a full disk, a crash. **Said by the repairer, being judged:** stopped at the second draft, the printed `next:` lines go round, 12 commands and no commit.
+   - **`draft stop --digest` reads the remote again after it judged its plan** (`src/tessr/engine/service.py:5807`), so an act that landed in that instant is applied too. Rare; this repository's validator runs that command.
+   - **Recommendation:** the second before or with the full-disk contract; the first to a designer, for ADR-34.2.11.3; the third after the release.
+
+12. **`tessr setup clear` can leave two engines on one clone.** (found by the repairer of `model-kept`; replayed by hand by its judge)
+   - Steps: the clear stops the engine, then deletes `$GIT_DIR/tessera/` whole, the lock file with it. A command that starts an engine between the two holds a deleted lock file; the next command starts a second engine. `tessr system engine stop` ends the second alone; the first ends when idle, after 10 minutes. ADR-3.2: a second engine never serves. No wrong number was seen; whether two engines can harm numbers was not tried.
+   - Rare: it needs a command during a clear. The test holds that moment open.
+   - Cause: `_cleared`, `src/tessr/doors/cli.py`, about line 2141. Test, merged: `tests/recovery/test_clear_engine_lock.py`. **It fits a repair that lets the other command start its engine during the deletion;** a repair that holds the lock while it deletes ends the test in `FileNotFoundError`, and the test must then change.
+
+13. **The first `tessr setup agents` does nothing useful in a project that has its own `llms.txt`.** (found by the repairer of `map-ac-2`; run by the lead with both answers)
+   - Steps: a project with an `llms.txt` of its own and no file of Tessera's; `tessr setup agents --leave llms.txt`, or `--edit`.
+   - Expected: `AGENTS.md`, `CLAUDE.md`, the skills and the plugin, as without that file. Found: exit 0, none of them written, and an output that says to load the plugin `.claude/plugins/tessera`, which is not there.
+   - Cause: `src/tessr/registries/agents.py:476`: any `llms.txt` counts as a file that Tessera manages, so the first setup is taken for a later one, which writes no file back. ADR-26.2.21 says "when none exists", of the files it manages.
+   - Test: `tests/registries/test_agents_own_llms.py`, written by the lead, accepted by a judge. With `--leave`, a second run still writes none, and `tessr init` goes on naming `tessr setup agents`: a loop with no way out. **Recommendation:** count it only when it holds Tessera's block, and say so in ADR-26.2.21, whose letter allows what happens today. A new user meets it on the first day.
+
+14. **`tessr find --every-registry` counts wrong.** (found by `map-ac-5`; replayed by hand by its judge) It counts entries by their number alone, so `ADR-1` and `RUL-1` count as one: `total.entries` says 1 where the hits name 2. The hits are right. AC-499, ADR-36.2.1. Cause: `src/tessr/citations/find.py`, `_Run.content_row` and `_Run.row`. **Recommendation:** after the release.
 
 ### Claimed by their authors, not judged yet
 
+
 Each has a strict expected failure on its branch. A fresh judge replays each before it moves to the list above.
 
-- `epic/proof--model-numbers`, eleven tests: a number is granted again, or a wrong Ledger is deleted, after a purge or a clear by a clone that is behind, by a push that starts a Ledger late, by a reset planned behind a purge, and by a number purged in Local mode once a remote is declared. All need a red button.
-- `epic/proof--model-validation`, three tests: `draft stop --digest` writes although the remote moved after its digest was judged; a validation refused between two files does not resume with the same command; a validated branch that merges a late draft passes the commit hook.
+### Sentences of the documents that are false of today's tool (judged)
 
-- `epic/proof--map-guide`, sentences that are false of today's tool, run in throwaway repositories by the author:
-  UC-7.10 (a number "may be given again" after a clear; the counter was kept); UC-6.15 (one push puts every Ledger back); UG-3.2 (no command writes a ref of the remote while drafting; `system identity` does); UG-7, UG-1.2, UC-3.7 (every merge is checked before it is made; a clean merge is reported after); UC-3.4 (`fix confirm` for a renamed section; it is refused, the command is `fix renumber`); UC-4.7 (`git pull` never brings the numbers; after `setup hooks` it does); UC-6.1 (`sync --plan` alone reads the remote; `check` does too); UG-17.1 (the MCP door never fetches; its first read does); UG-19.4 (list without `--json` omits three commands); README (three examples in every help page; one has one).
+The author's list was cut by its judge, who ran each: 9 lines are false, 4 true with an exception that the text should name, 2 true, 1 not judged.
+- **False:** UG-3.2 (no command writes a ref of your remote while drafting: `tessr system identity` does); UC-6.1 (`sync --plan` alone reads the remote: `check` and `status` fetch too); UC-6.15 (one push puts every Ledger back: the first run deletes none, its way back is `git restore … && tessr setup hooks`); UC-7.10 (a number "may be given again" after a clear: only after `setup horizon`); UC-3.7 (its own example is what a clean merge does not refuse); UC-4.7 (`git pull` never brings the numbers: it does once `setup hooks` ran); UG-19.4 (its list of commands without `--json` leaves out three); README ("three examples" in every help page: 19 pages have three, 24 two, 10 one).
+- **True, with an exception to name:** UG-7 (a clean merge is made, then reported), UG-17.1, UC-3.4 (`fix confirm` is refused for a plain heading), UC-7.3.
+- Not judged: README says Neovim 0.11, UG-5.2 says 0.11.5.
 
 ## Questions for the owner
 
@@ -91,19 +162,59 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 2. AC-237: accepted, with `tessr system fetch` first. **Not amended here:** the criterion would state what the build does not do yet. The builder of defect 2 changes `_lost` in `src/tessr/doors/client.py`, the criterion and its test together. AC-238 quotes the same words and changes with it. New text: "its `next` naming `tessr system fetch`, `tessr status <registry>` and `git status`".
 3. `models/kept-answer`: its opening comment now says that the method is decided, not built.
 4. AC-450 against AC-462: AC-450 is amended here. Its test already proved AC-462's way.
-5. A remote out of reach: exit 2, as UG-1.3 says. Today it is 1: a red test is to be written, and it waits for a builder.
+5. A remote out of reach: exit 2, as UG-1.3 says. Today it is 1 when the clone records no HEAD of the remote: 6 red tests, merged, for a builder (`src/tessr/config/config.py:2010` and `:2060`). AC-272 and the table of UGD-20 say 1 and change with it: the sentences are in the reply kept below.
 6. A citation of a draft's section that ends on another section: to be refused. The smallest rule is being designed (`epic/proof--draft-sections`), as a proposal with its cost, for a reviewer.
 
 ### Open
 
 7. A killed engine's `git push` goes on, and can land after the client read the state (run; the late number is not granted again). No record states it. **Recommendation:** ADR-3.3.3 states it as a limit: no client can call back a push that the remote may already hold.
+8. AC-244 contradicts itself, and its test fails on a slow machine for that reason (3 of 3 runs here, the log read in 2). It allows "at most three lines in any 60 s", and it asks for one line for each admitted request whose body is cut short. During the flood the engine writes its two count lines, and two `tessr status` that were cut short write one each: four. The engine did what both clauses say. **Recommendation:** "the log gains at most three lines about the shortage and the closed connections in any 60 s", and the test counts those alone.
+
+9. **Five cheaper forms of existing tests, about 1,080 s of the suite's 66,569 s of test time** (1.6 %; shares, recorded under load). Each is a diff in `tools/measure/suite_audit_trials/`, tried, and red on its fault; the first, `facts.diff`, takes the dearest test from 312 to 65 s. Our brief lets us change an existing test only when it cannot fail, so none is applied. Their judge accepts all five, in the form that stands now. **Recommendation:** apply them, `facts.diff` first; then `scene.diff` (about 700 s more, computed, not tried on whole files).
+10. `test_index_history.py` takes 2.8 % of the suite's time and grows with each commit of the repository. **Recommendation:** recent versions and a sample, decided after `facts.diff`, since a bound weakens it.
+11. AC-249's test tries every limit above 1,024. **Recommendation:** one in ten, once the criterion says so.
+
+12. Defect 6 before the release: a purge and a clear fetch the Default branch first. Defect 9, C, D and E, after it: a purge's line drops no mark while the remote holds an ancestor of it (and ADR-13.2 rule 1 says so), a publication pushes the floors and the witness too, a clear keeps a mark that nothing covers. **Recommendation:** as said.
+13. AC-119 refuses a schema bump that adds any shape table; ADR-8.2, the tool and `test_check.py` let a shape that only tightens ride the bump. **Recommendation:** amend AC-119 to refuse only a shape that loosens. The new test holds either way.
+
+14. Answer 5, the sentences to change with the code. AC-272, init: "each of the three runs exits 1 with `E-CONFIG-SOURCE`" becomes "exits 2 with"; AC-272, no HEAD recorded: "each exits 1 with" becomes "each exits 2 with"; UGD-20, the row `E-CONFIG-SOURCE`: "1" becomes "1; 2 when the remote, asked, does not answer". `tests/config/test_config_remote_head.py:205` asserts 1 and changes too. **And** `fix`, `fix renumber`, `fix confirm` and `relink` exit 1 when the ledgers were never fetched and the remote is out of reach. **Recommendation:** 2 there too.
+15. In a drafting tree whose ledgers were never created, `tessr draft stop` refuses with `next: tessr check`, and `tessr check` says 0 findings (seen once, no test). **Recommendation:** its `next:` names `tessr setup converge`.
+16. A branch rebased or squash-merged onto a renumbering of the sections that it cites ends green with the wrong section, for final numbers too (run by the designer for one commit and for a rebase). **Recommendation:** a question of its own, for every id, after the release.
+
+17. **Withdrawn.** It asked whether AC-237 or the engine is right about a body with a bad `plan`. RUL-211 decided it on 2026-12-13: AC-237 is the text to come, decided and not built. What is left: AC-237 does not say so itself, as AC-563 to AC-565 do. **Recommendation:** add the mark to that clause.
+18. `tessr setup clear` and the lock file (above). **Recommendation:** it keeps `engine.lock` and deletes the rest.
+
+19. AC-129 says "of the withdrawn registry idle"; the tool and its test say "of registry idle, no longer declared". **Recommendation:** amend the criterion.
+
+20. AC-290 says that a reset through a pipe is refused "found no name"; the tool and its test say "no key". **Recommendation:** amend the criterion.
+
+21. AC-11 lets a mint grant on a Ledger that was set back, when no `tessr` command ran between two `git fetch`: a number is then granted twice (run: DEC-4 twice). It is close to defect 5, and here the criterion allows it, with no refusal and no warning. **Recommendation:** the repair of defect 5 takes that clause out, and changes `test_ac11_with_no_command_between_the_fetches_the_mint_grants_on_the_rewound_head` (`tests/registries/test_fetchlines.py`) with it.
 
 ## Changes outside the files owned
 
+- Five existing tests, repaired because they could not fail as they said: those of AC-37, AC-271, AC-295, AC-496 and `tests/kb/test_trust.py`.
 - `EPIC.md`.
 - `docs/acceptance-criteria.md`, AC-450, its clause on a clear alone (answer 4).
 - `models/kept-answer/KeptAnswer.tla`, three lines of its opening comment (answer 3).
 
 ## Next step
 
-Read each worker's reply, give its result to a judge who did not write it, merge the piece into `epic/proof`, start the next one. The formats of the promise map are in the head of each `tools/measure/promises/*.jsonl` worker's brief, kept here: one JSON object per line with id, says, quote, harm, by, verdict (held, weak, nothing, criterion), fault, red, note.
+**The Founder's order, 2026-12-23, night (`owner/answers`, "To all"): start nothing new, finish and judge what is open, bring it to a `--ready` branch, then stop.** So:
+1. AC-515 to AC-609, the guide in depth and the knowledge base guide are **not started**, and will not be: hand-off at the end.
+2. The open pieces end, each judged by somebody who did not write it, the nearest to its end first: guide map, engine model, criteria maps, the two models with red tests, the suite's audit, the search's 6 hours, the proposal on a draft's section.
+3. The mutation campaign is cut to the files whose fault loses data or passes a wrong citation; the rest is a hand-off with the command that resumes it.
+4. What is accepted goes together on `epic/proof--ready`, brought up to main, its whole suite run on GitHub.
+
+## Marks to remove when another branch lands
+
+Each is a strict expected failure: the suite turns red as soon as the repair is in and the mark is still there.
+- `kleio/whole-writes`: the 3 of `tests/foundation/test_runtime_short_write.py`.
+- `heph/ledger-trust`: the 2 of `tests/recovery/test_purge_stale_clone.py`, and four of the numbers tests, named at the head of `tests/support/endings.py`: three must first run `setup converge`, as a person starts the first Ledger there, and the case `undone` only loses its mark.
+
+## A possible flake
+
+`tests/foundation/test_runtime_short_write.py`, the case of `notes.md`: once in 33 runs on `kleio/whole-writes`, on a loaded machine, it failed aloud with "no write was cut". Its judge guesses that an engine started without the shim took over. It cannot pass falsely; it can redden a run.
+
+## Ready
+
+Nothing yet.

@@ -1,0 +1,15 @@
+diff --git a/tests/engine/test_engine.py b/tests/engine/test_engine.py
+index 2052754c..045a11f3 100644
+--- a/tests/engine/test_engine.py
++++ b/tests/engine/test_engine.py
+@@ -652,7 +652,9 @@ def test_ac183_an_engine_that_dies_at_every_start_ends_the_wait(world):
+     starts = int(found.group(1) or found.group(2))
+     assert 1 <= starts <= 7, f"{starts} engine starts within 15 s, expected 1 to 7 (one every 2 s at most, none in the last 2 s)"
+     assert ".git/tessera/engine.log" in error["next"], error
+-    time.sleep(2)
++    exited = time.monotonic()
++    while _engines_of(repo) and time.monotonic() < exited + 2:
++        time.sleep(0.05)
+     assert _engines_of(repo) == [], f"engines of the clone still run 2 s after the exit: {_engines_of(repo)}"
+     log = (repo / ".git/tessera/engine.log").read_text("utf-8", "replace")
+     assert log.count("Traceback") == starts, f"engine.log holds {log.count('Traceback')} start failures, " \
