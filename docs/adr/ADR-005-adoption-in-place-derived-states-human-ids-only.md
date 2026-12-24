@@ -96,7 +96,7 @@ guessing which file a vanished one became.
         outer Registry, so each file of the inner one would be a candidate of two registries and could be given two
         ids.
       - **A path belongs to the innermost Registry whose storage holds it**, whatever the order of the keys. A path
-        that only an outer Registry's `include` lists stays the outer's (ADR-26.2.26.3).
+        that is a candidate of an outer Registry alone, by its `include`, stays the outer's (ADR-26.2.26.3).
       - **What breaks if this is wrong.** A nested numbering is adopted only by a configuration written by hand,
         against the rule that an agent declares through `tessr setup declare` alone; or its files are adopted by the
         outer Registry under the counter's next numbers, ids their names deny.

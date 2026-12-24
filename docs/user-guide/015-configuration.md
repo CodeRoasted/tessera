@@ -128,7 +128,8 @@ When the Registry shares its folder with files that are not its own, set `candid
 only the files the template names are then candidates. The repository root takes that setting alone. `tessr setup
 declare <folder> --candidates named` writes it, and `setup declare` writes it by itself where a folder below holds a
 numbering of its own, so a Registry inside another's folder is declared by two commands, in either order. A
-file then belongs to the innermost Registry whose folder holds it, unless only an outer one lists it in `include`.
+file then belongs to the innermost Registry whose folder holds it, unless it is a candidate of an
+outer one alone, which lists it in `include`.
 
 ## 5. When the schema changes
 
