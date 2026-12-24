@@ -51,7 +51,7 @@ inferred from a record, not run.
 | 6 | a name released by mistake | — | none: its row put back is `E-NAME-RELEASED`, a mint `E-NAME-TAKEN`, an adoption `E-ADOPT-KNOWN` | no | R | 2.3 |
 | 7 | a relink by mistake | before it lands: delete its line of the Moves file. Once `tessr sync` recorded it: remove the wrong file in one commit, `tessr relink <id> <right file>`, land, `tessr sync` | a Global entry is bound by its names, and has no relink | yes | R | — |
 | 8 | a sync by mistake | its grants are mints (row 1), its recorded relinks row 7, its rewrites of the tree are undone by git; the order of its grants is final | as a mint | yes, by design | I | 2.9 |
-| 9 | a Ledger ref deleted on the remote | `E-ALLOC-REGRESSION`, whose `next:` is the plain push that puts the head back | the same refusal and push | yes | R, and I for the Global registry | — |
+| 9 | a Ledger ref deleted on the remote | `E-ALLOC-REGRESSION`, whose `next:` ends on `tessr setup converge`, which puts the head back on a person's word (ADR-2.2) | the same refusal and command | yes | R, and I for the Global registry | — |
 | 10 | a Ledger ref rewound, and another clone minted on it | `E-ALLOC-REGRESSION`, `next: tessr ledger reset <key> --plan`, which joins both histories and lists each number granted twice | none: the reset refuses the key, `E-MINT-REGISTRY` | numbered: yes | R | 2.4 |
 | 11 | a Ledger ref holding a commit that is no Ledger commit | a head with rows and no `granted` file: `E-ALLOC-REGRESSION`, whose `next:` names no command, and `ledger reset --plan` refuses `E-RESET-INCLUDE`. A head whose `entries` file holds a line that is not four fields: `E-ENGINE-INTERNAL` from `mint`, `sync`, `ledger reset --plan`, and from `check` in a fresh clone | the same reader | no | R, C | 2.5 |
 | 12 | two histories on one remote, after two clones ran Local mode | `E-ALLOC-PUBLISH`, then `tessr ledger reset --plan` | none, as row 10 | numbered: yes | G | 2.4 |
@@ -257,7 +257,8 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
 
 - **One reader of a head decides what a Ledger commit is** (ADR-2.2). It refuses, as it refuses a head with rows
   and no `granted` file, a commit whose `entries` file holds a line that is not a number, one of the four states,
-  a locator and a blob id, tab-separated; and a commit any of whose files it reads does not parse. The refusal
+  a locator and a blob id, tab-separated, the last two empty in no row but a released one; and a commit any of whose
+  files it reads does not parse. The refusal
   is `E-ALLOC-REGRESSION` at the ref, `not a Tessera ledger commit`, in every command that reads that Ledger, and
   no other Registry is refused for it. No command answers `E-ENGINE-INTERNAL` for the bytes of a ref.
 - **Its `next:` is the reset's plan**, `tessr ledger reset <key> --plan`, in place of `restore … with git push`,
@@ -286,8 +287,9 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
   confirmations and epochs.
 - **`tessr ledger reset <key> --plan --include <that head>` and `--floor <counter>`**, with the Registry declared again
   and no Ledger on the remote, prints the rows of that head and ends on the plain push that puts it back, `next: git
-  push <remote> <head>:refs/tessera/alloc/<key>`, as it does for a Ledger ref deleted with nothing else changed
-  (UG-17.5). Git refuses that push if a Ledger arrived there meanwhile. The floor stays: it holds the same counter.
+  push <remote> <head>:refs/tessera/alloc/<key>`, a push that no question precedes, since the floor holds every
+  counter the purge deleted and a grant counts from there (ADR-2.2). Git refuses that push if a Ledger arrived there
+  meanwhile. The floor stays: it holds the same counter.
 - **Each line that names it is right as printed, and carries the recorded counter**: `--floor <counter>`, the
   recorded counter of ADR-13.2. The purge's plan, outside its digest, and its apply print `if this purge
   was a mistake: declare <key> again and land it; then, in a clone that holds this Ledger: git pull <remote> <branch> &&
@@ -370,7 +372,8 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     breaks otherwise**: a name's release is a line on the Default branch, not recorded yet, and its prose keeps
     the words as plain words; another clone restores the name at once; the line no longer applies, the name reads
     retired on the Default branch, and each of those lines is refused there, by a Ledger act alone.
-  - **`tessr relink --now` is refused `E-RELINK-BOUND` while the Default branch's tree binds the Entry** at its
+  - **Except where ADR-2.2 gives the number to the landed document, `tessr relink --now` is refused
+    `E-RELINK-BOUND` while the Default branch's tree binds the Entry** at its
     recorded locator, its `next:` the same command without `--now`. Recorded before the move lands, the new
     locator leaves the Default branch with a pending Entry and its file an Unregistered file. `--now` serves the
     Entry the Default branch holds pending, a number minted on a branch that never landed.
@@ -407,6 +410,10 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
   - Below the Ledger's generation, a line is **inert** when the act the Ledger recorded at that generation is the
     act the line states: it was recorded, or another clone made the same act. Two branches that draft one act
     write one line.
+  - A line whose id, or whose successor's, is above this clone's Ledger view may name a number granted since the last
+    fetch. It is a finding that starts the one fetch of ADR-26.2.8. Where the run made none, the message says that the
+    id is above the view, and the `next:` is the fetch, then the check again: only after a fetch,
+    under `--fetched`, which states one, or in Local mode, does it say that the number was never allocated (AC-456).
   - Any other line is **contradicted**, `E-DRAFT-CONFLICT` (below). Two lines of one generation, not below the
     Ledger's, that state two acts are `E-MOVES-CONFLICT`, and neither is read, even where the Ledger's state
     lets one of them be made and not the other: that says nothing of which one the drafter meant, so the drafter
@@ -454,13 +461,24 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
   green: the drafter's Citations of the number then mean the drafter's document and the other clone's its own, two
   meanings of one number (ADR-2.2). So the drafting command writes `draft<TAB><Provisional id><TAB><path>`, or
   `<path>#<key>` for a row of a file Registry, and the line reads as a name's does:
-  - The `map` grants the line's id: the file is that Entry's, and the line is inert, deleted by sync.
+  - The `map` grants the line's id at that path, now or at an earlier path of the line (ADR-2.2): the file is that
+    Entry's, and the line is inert, deleted by sync. A file moved as it stands is followed (ADR-5.2). One moved and
+    edited in one step is `E-ENTRY-UNBOUND`, and `tessr relink` binds it.
   - The `map` does not grant it, and no Ledger row records the locator: a drafted adoption, counted in the
     `notice[draft]`, whose Provisional id cites it in that tree as a draft file's does.
   - The `map` does not grant it, and a Ledger row records the locator, adopted, minted or relinked there by
     another act: `E-DRAFT-CONFLICT` at the file, which is never read as that Entry's; its `next:` to move the file
     and edit its line, so that sync grants it a number of its own, or, where that Entry is this very file, to
-    delete the line.
+    delete the line. For a row keyed by its
+    text, the `next:` changes its title and the key in its line (ADR-2.2).
+  - **A commit that holds a place under a `draft` line shows the draft there, not the Entry**, for a file, a row and a
+    declared name alike, unless the `map` gives the line's id that Entry's number. The index reads the same. An Entry
+    that the history shows at its place in no other way is pending in that tree, neither unbound nor followed (ADR-5.2).
+    The Moves file's history is read only for an Entry gone from a place that the history held.
+    **What breaks if this is wrong:** a draft of `docs/dec/loose.md` is committed, another clone adopts its own file
+    there as `DEC-1`, and the drafter does what the `next:` says. The moved file is then read as `DEC-1`, `tessr check`
+    finds nothing, and the validation gives it no number: `DEC-1` means two documents. For a row, the check refuses
+    `E-ENTRY-UNBOUND`, and its `next:` offers to relink the other clone's number to the drafter's row.
   - An act with `--now` that grants a locator a `draft` line of its own tree names grants that line's
     Provisional id and writes its `map` line, for a name too: a teammate who adopts the drafter's file on the
     drafter's branch leaves the line inert, not in conflict.
@@ -550,7 +568,7 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     |---|---|
     | an act with `--now`: `retire`, `retire --name`, `relink`, `ledger restore` | refused at `--now` |
     | `tessr ledger reset`, `tessr ledger purge`, `tessr setup clear`, applied | refused at the command; each plan prints as in any tree |
-    | `tessr setup converge`, applied; `tessr init`, where it would create a Ledger or bind a name | refused at the command; `setup converge --plan` prints |
+    | `tessr setup converge`, applied; `tessr init`, where it would write in a Ledger that is started | refused at the command; `setup converge --plan` prints |
     | `tessr sync --digest <digest>` | refused at `--digest` |
     | `tessr sync`, `tessr sync --plan` | prints the validation's plan, `tessr draft stop --plan`'s lines, writes nothing, exit 0 |
 
@@ -569,14 +587,14 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     before it grants anything else of the Global registry, by the signed commit `bind <n> <name>` the rename writes as
     built. Another clone that bound `"<new>"` meanwhile makes that line `E-DRAFT-CONFLICT` at its line, whose `next:`
     is to name another successor, in the line and in the row.
-  - **What still works there**: every command that only reads, plans, or writes this clone: its working tree, its
-    index, its own refs, its high-water marks and its engine. `status`, `check`, `brief`, `resolve`, `explain`, `fix`,
-    `fix renumber`, `fix confirm` and `fix name`; every `--plan`; every drafted act, `mint`, `adopt`, `retire`,
-    `relink` and `ledger restore` without `--now`; `registry move` and `registry migrate`; `setup declare`, `detect`,
-    `validate`, `hooks`, `agents` and `horizon`; `tessr init` where it writes neither a Ledger nor a binding; `system
-    fetch`, which moves this clone's copies of the remote's refs and its marks, never the remote; every `system`
-    command; `draft start`; and `draft stop`, the validation. `git push` of the branch is git's, not Tessera's: it is
-    how the draft reaches its review.
+  - **What still works there**: every command that only reads, plans, or writes this clone: its working tree, its index,
+    its own refs, its high-water marks and its engine. `status`, `check`, `brief`, `resolve`, `explain`, `fix`, `fix
+    renumber`, `fix confirm` and `fix name`; every `--plan`; every drafted act, `mint`, `adopt`, `retire`, `relink` and
+    `ledger restore` without `--now`; `registry move` and `registry migrate`; `setup declare`, `detect`, `validate`,
+    `hooks`, `agents` and `horizon`; `tessr init` where it writes in no started Ledger, a missing one left to wait
+    (ADR-2.2); `system fetch`, which moves this clone's copies of the remote's refs and its marks, never the remote;
+    every `system` command; `draft start`; and `draft stop`, the validation. `git push` of the branch is git's, not
+    Tessera's: it is how the draft reaches its review.
   - **The guard sits in the engine, twice.** Each command is refused before its first write, as the table says. And
     the engine's writers of a Ledger and of a remote ref (the allocator's push and its Local-mode `update-ref`, the
     pushes of reset, purge and clear) refuse `E-DRAFT-SHARED` themselves in a drafting tree, so a command the table
@@ -716,11 +734,12 @@ User guide gains no chapter for it.
    | a number minted by mistake: `<id> · pending` | `tessr status <registry>` | `tessr retire <id>` |
    | documents adopted under wrong numbers | `tessr status <registry>` | `tessr ledger reset <registry> --plan` |
    | a file tied to the wrong id: `<id> … · bound · <wrong path>` | `tessr status <registry>` | remove the file in one commit, then `tessr relink <id> <right file>` |
-   | `E-ALLOC-REGRESSION`, with a `git push` | any command that writes | that push, as printed |
-   | `E-ALLOC-REGRESSION`, `carries another history` or `not a Tessera ledger commit` | any command that writes | `tessr ledger reset <registry> --plan` |
+   | `E-ALLOC-REGRESSION`, with `tessr system fetch` | a command that reads and did not fetch | that fetch: it answers, or prints one of the next two rows |
+   | `E-ALLOC-REGRESSION`, with a `git push` | any command that fetches | that push, as printed; in a fork, the route printed before it |
+   | `E-ALLOC-REGRESSION`, `carries another history` or `not a Tessera ledger commit` | any command that fetches | `tessr ledger reset <registry> --plan` |
    | `E-ALLOC-PUBLISH` | `tessr setup converge` | `tessr ledger reset <registry> --plan` |
    | `notice[view]: … above this clone's ledger view` | `tessr status` | `tessr system fetch` |
-   | `E-ALLOC-MARK` | any command that writes | `tessr system fetch --rebuild-marks` |
+   | `E-ALLOC-MARK` | any command that writes | `tessr system fetch --rebuild-marks`; after a grant, `tessr system fetch` |
    | `E-ADOPT-FLOOR` or `E-CHECK-LEDGER` after a purge you regret | `tessr setup converge`, `tessr check` | `tessr ledger reset <registry> --plan --include <deleted head> --floor <counter>` |
    | a clear you regret, not yet committed | the last lines of `tessr setup clear` | the `git restore` and the push those lines print |
    | `E-SYNC-CONFLICT` | `tessr sync` | restore the first line or move the file away, then `tessr sync` |
@@ -925,14 +944,14 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
 
 #### 2.11.4. `policy.draft = "all"` is the repository's guarantee: every tree drafts
 
-- **The rule.** Where the Default branch's configuration sets `policy.draft = "all"`, every tree of every clone
-  drafts every act, with or without a line: each branch, the Default branch's own checkout and a detached `HEAD`.
-  Section 2.9's table of refusals holds in each of them, by both guards: an act with `--now`, an applied `tessr
-  ledger reset`, `tessr ledger purge` or `tessr setup clear`, an applied `tessr setup converge` or `tessr init` that
-  would create a Ledger, and `tessr sync --digest` are refused `E-DRAFT-SHARED`; `tessr sync` and `tessr sync --plan`
-  print the validation's plan. The policy
-  and the line mean the same, and RUL-189 makes the policy the form of the guarantee that covers a repository.
-  Its `found` reads `policy.draft = "all" in the configuration of <branch>`, `<branch>` the Default branch.
+- **The rule.** Where the Default branch's configuration sets `policy.draft = "all"`, every tree of every clone drafts
+  every act, with or without a line: each branch, the Default branch's own checkout and a detached `HEAD`. Section 2.9's
+  table of refusals holds in each of them, by both guards: an act with `--now`, an applied `tessr ledger reset`, `tessr
+  ledger purge` or `tessr setup clear`, an applied `tessr setup converge`, a `tessr init` that would write in a started
+  Ledger, and `tessr sync --digest` are refused `E-DRAFT-SHARED`; `tessr sync` and `tessr sync --plan` print the
+  validation's plan. The policy and the line mean the same, and RUL-189 makes the policy the form of the guarantee that
+  covers a repository. Its `found` reads `policy.draft = "all" in the configuration of <branch>`, `<branch>` the Default
+  branch.
 - **The policy has no exit in a working tree.** It is read from the Default branch's commit, as every act reads its
   configuration, never from the working tree: a tree that edits `policy.draft` drafts until that edit lands. There
   is no line to delete and no branch to switch to.
@@ -946,9 +965,10 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
   remote, where RUL-188 sets a mint's budget.
 - **The validation is the one writer, in every tree.** `tessr draft stop [--plan | --digest <digest>]` grants the
   tree's drafts, binds its drafted names and successors, records the lines the Default branch holds and, by sync's
-  convergence, creates the Ledger of each Registry the Default branch declares that has none; its plan lists each
-  Ledger it would create, in the words of `tessr setup converge --plan`. It deletes the line if the tree holds one. On
-  the Default branch's checkout after a landing, it is what records the endings that landed.
+  convergence, creates the missing Ledger of each Registry it writes in, once the person who runs it answers the
+  question of ADR-2.2; its plan prints that question and lists each such Ledger, in the words of `tessr setup converge
+  --plan`. It deletes the line if the tree holds one. On the Default branch's checkout after a landing, it is what
+  records the endings that landed.
   With no line, its line reads `drafting: validated; this repository drafts every act, as policy.draft says`, and
   with nothing to write, `drafting: nothing to validate; this repository drafts every act, as policy.draft says`.
   `tessr draft start` writes nothing there and prints `drafting: this repository drafts every act, as policy.draft
@@ -991,8 +1011,9 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
     nothing it runs while drafting reaches what others share; they list the acts that rule covers, mint, adopt,
     retire, relink and restore, and the fingerprint is not among them.
 - **What it costs.** No final number before a validation: a writer cites the Provisional id until then. A new
-  Registry's Ledger is created by the first validation after its declaration lands, where `tessr init` created it. A
-  repair waits for two landings. A repository adopts Tessera first and turns the policy on afterwards: the first
+  Registry's Ledger is created by the first validation that writes in it, on the word of who runs it (ADR-2.2), where
+  `tessr init` created it. A repair waits for two landings, and so does a Ledger over a landed number, which only
+  `--new-ledger` starts (ADR-2.2). A repository adopts Tessera first and turns the policy on afterwards: the first
   ledgers are created before any policy has landed, as built.
 - **What breaks if this is wrong.** With `--now`, the red buttons and `tessr sync` left to write under the policy, as
   section 2.9 ruled, `policy.draft = "all"` promises nothing, and a line is one branch's: the run of 2026-12-02
@@ -1133,13 +1154,14 @@ say plainly that an agent handling Tessera should draft. The texts an agent read
 they are written in plain English, outside the house wording rule (ADR-23.2.5.1).
 
 - **The block** `tessr setup agents` writes holds, after its line on `tessr retire`, `tessr ledger reset` and
-  `tessr ledger purge`, four lines:
+  `tessr ledger purge`, five lines:
 
   ```
   - Draft, unless the human told you not to: before you mint, adopt, retire, relink or restore anything, run `tessr status`. If it prints `drafting: off`, run `tessr draft start` and do what its `next:` line says. While you draft, nothing you run reaches what others share, and `tessr mint` prints a provisional id, `<PREFIX>-draft-<clone>-<k>`: cite it as printed.
   - While you draft, never edit `.tessera/moves` by hand, never switch branch to get a final number, and never add `--now`.
   - When your work is done, push the branch, run `tessr draft stop --plan` and report what it prints to the human. Never run `tessr draft stop` without `--plan`: that is the validation, and only the human runs it.
   - Do what every `next:` line says, except one that names `tessr draft stop --digest`: that line is for the human.
+  - When `tessr` asks to start the numbers of a registry, or refuses because nobody has, stop and ask the human: only the owner of these numbers answers.
   ```
 
   Its line `Run tessr check before you commit. When a tessr command refuses, do what its next: line says.` stays.

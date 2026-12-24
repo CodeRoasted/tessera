@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import http.client
 import io
 import json
@@ -21,8 +22,8 @@ from .. import API_VERSION, product_version, quantity
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.lock import held
-from ..foundation.runtime import (Runtime, Unwritten, leads_to_file, lock_holder_step, log_holder_step, no_room,
-                                  no_room_refusal)
+from ..foundation.runtime import (CLONE_ID_FILE, Runtime, leads_to_file, lock_holder_step, log_holder_step,
+                                  nameless, no_room, no_room_refusal, remove, said, unwritten, write_whole)
 from ..foundation.settings import engine_settings
 from ..kb import kbfolder as folders
 from ..foundation.wire import (BUILD_HEADER, CLONE_HEADER, GIT_DIR_HEADER, KEY_BYTES, NAMED_CLONES, NONCE_BYTES,
@@ -38,6 +39,8 @@ bound."""
 POLL_SECONDS = 0.05
 """The longest pause between two looks at the engine lock and `engine.json`; a pause ends sooner once what it waits on
 says the look would find a change (`_Waker.pause`)."""
+ROOM_BYTES = 64 * 1024
+"""What a client writes beside `engine.json`, and deletes, before it starts an engine (ADR-3.2, `_room`)."""
 SHUTDOWN_PATH = "/v1/shutdown"
 STARTING = "starting"
 """Why `Client.within` got no answer: no engine of this build served before its deadline (ADR-22.2.4)."""
@@ -556,16 +559,20 @@ class Client:
         self.worktree = worktree
         self.kb = kb
         self.headers = dict(headers or {})
-        self.runtime = (Runtime(git_dir if git_dir is not None else Git(worktree).git_dir()) if kb is None
-                        else Runtime.at(folders.cache_dir(kb, dict(os.environ)), folders.resolved(kb)))
+        directory = (folders.cache_dir(kb, dict(os.environ)) if kb is not None
+                     else git_dir if git_dir is not None else Git(worktree).git_dir())
+        try:
+            self.runtime = Runtime(directory) if kb is None else Runtime.at(directory, folders.resolved(kb))
+        except OSError as refused:
+            raise self._unwritable(directory, refused) from refused
         # The engines this client started (`_start`), and the pid of the engine whose answer it last returned
         # (`request`): what a door's log reads to say which engine serves it (UGD-5, the log's `engine` line).
         self.engines_started = 0
         self.answered_by: int | None = None
         # The last overlay encoded (`_encoded`): its items, and their JSON as UTF-8 bytes.
         self._overlay: tuple[tuple[tuple[str, str], ...], bytes] | None = None
-        # This clone's id and its `$GIT_DIR` as `X-Tessera-Git-Dir` names it, which every proof carries (`_send`,
-        # ADR-3.2): read at the first request, which draws a copied clone's id.
+        # This clone's id and its `$GIT_DIR` as `X-Tessera-Git-Dir` names it, which every proof carries (`_identity`,
+        # ADR-3.2): read at the first request or engine start, which draws a copied clone's id.
         self._clone: tuple[str, str] | None = None
 
     def _encoded(self, body: dict[str, Any]) -> bytes:
@@ -607,6 +614,45 @@ class Client:
         except (FileNotFoundError, PermissionError, IsADirectoryError):
             return None
 
+    def _unwritable(self, path: Path, refusal: OSError) -> TesseraError:
+        """The refusal of a file of the clone's `.git/tessera/` this client cannot write, met before any request
+        (ADR-3.2): `E-ENGINE-EXHAUSTED` when the disk has no room for it, else `E-ENGINE-UNREACHABLE` at that file. It is
+        the file `refusal` names, `path` when it names none, written from the working tree's root, or whole outside."""
+        refusal = unwritten(Path(refusal.filename or path), refusal)
+        path = Path(refusal.filename)
+        shown = next((path.relative_to(root) for root in (self.worktree, self.worktree.resolve())
+                      if path.is_relative_to(root)), path).as_posix()
+        if no_room(refusal):
+            return no_room_refusal(shown, refusal, "before the request was sent, which changed nothing", resend=True)
+        step = f"repair the disk that holds {shown}" if refusal.errno == errno.EIO else f"let this command write {shown}"
+        return fail("E-ENGINE-UNREACHABLE", shown, "a file tessr needs to reach its engine cannot be written",
+                    "the file written whole", said(refusal), f"{step}, then run the command again")
+
+    def _identity(self) -> tuple[str, str]:
+        """This clone's id and its `X-Tessera-Git-Dir` value (`_clone`); a `clone-id` that cannot be read or drawn is
+        refused as `_unwritable` says."""
+        if self._clone is None:
+            try:
+                clone_id = self.runtime.clone_id()
+            except OSError as refused:
+                raise self._unwritable(self.runtime.dir / CLONE_ID_FILE, refused) from refused
+            self._clone = (clone_id, git_dir_header(self.runtime.git_dir))
+        return self._clone
+
+    def _room(self) -> None:
+        """The clone's folder of the engine's files takes `ROOM_BYTES`, or the start is refused at once (`_unwritable`):
+        an engine a full disk stops cannot say so in its log. The bytes are written beside `engine.json`, to a file that
+        has lost its name before it holds any (`nameless`), so a process killed here leaves none of them. A limit on one
+        file's size (`EFBIG`) says nothing of the disk's room, and an engine's `engine.json` is far shorter: it refuses
+        no start."""
+        path = self.runtime.endpoint_path
+        try:
+            write_whole(path, bytes(ROOM_BYTES), nameless, sync=False, place=lambda written, _: remove(written))
+        except OSError as refused:
+            if refused.errno == errno.EFBIG:
+                return
+            raise self._unwritable(path, refused) from refused
+
     def _send(self, endpoint: dict[str, Any], method: str, path: str, body: dict[str, Any] | None,
               door: bool = True, timeout: float | None = None,
               ending: _Waker | None = None, deadline: float | None = None) -> tuple[int, dict[str, Any]]:
@@ -639,16 +685,7 @@ class Client:
         data = self._encoded(body or {}) if method == "POST" or body is not None else None
         two_steps = data is not None and path != SHUTDOWN_PATH
         key, port = endpoint["key"], endpoint["port"]
-        if self._clone is None:
-            try:
-                clone_id = self.runtime.clone_id()
-            except Unwritten as refused:
-                if not no_room(refused):
-                    raise
-                raise no_room_refusal(Path(refused.filename).as_posix(), refused, "before the request was sent, which "
-                                      "changed nothing", resend=True) from refused
-            self._clone = (clone_id, git_dir_header(self.runtime.git_dir))
-        clone_id, git_dir = self._clone
+        clone_id, git_dir = self._identity()
         nonce = secrets.token_hex(NONCE_BYTES)
         proof = engine_proof(key, nonce, clone_id, git_dir)
         headers = {
@@ -728,9 +765,10 @@ class Client:
         there, read in CPython 3.12's `subprocess`), in a process
         group of its own, so the client's Ctrl+C never reaches it, with no console window, and out of the client's job
         object, so a host that closes the job keeps the engine; a job that forbids breaking away keeps it inside. A stale client starts none (`_current`).
-        The OS refusing the start, the engine log not opened for appending or the process not created, fails
-        `E-ENGINE-UNREACHABLE` at once, `found` naming the refusal, for every caller: no later start could succeed
-        where this one could not even begin, and the refusal reaches each door in the one message shape. A setting the
+        The OS refusing the process fails `E-ENGINE-UNREACHABLE` at once, `found` naming the refusal, for every caller:
+        no later start could succeed where this one could not even begin, and the refusal reaches each door in the one
+        message shape. So does a file the engine needs that cannot be written, looked at first: the room beside
+        `engine.json` (`_room`), `clone-id`, drawn here when there is none, and the log (`_unwritable`). A setting the
         engine would read that is not of its kind is refused `E-CONFIG-ENV` first, and no engine is started (ADR-3.2):
         it inherits the client's environment.
 
@@ -742,12 +780,18 @@ class Client:
         of a clone that never fetched its ledgers once it serves, by the rule the session's request follows (ADR-22.2.5)."""
         self._current()
         engine_settings(os.environ)
+        self._room()
+        self._identity()
+        try:
+            log = _appending(self.runtime.log_path)
+        except OSError as refused:
+            raise self._unwritable(self.runtime.log_path, refused) from refused
         env = {key: value for key, value in os.environ.items() if key != INDEX_FILE_ENV}
         argv = [_engine_interpreter(env), *ENGINE_FLAGS, "-m", "tessr.engine.engine",
                 "--repo" if self.kb is None else "--kb", str(self.worktree), *(["--session"] if session else [])]
         ready: tuple[int, int] | None = None
         try:
-            with _appending(self.runtime.log_path) as log:
+            with log:
                 options = {"stdin": subprocess.DEVNULL, "stdout": log, "stderr": log, "close_fds": True,
                            "cwd": str(self.worktree), "env": env}
                 if os.name != "nt":
@@ -791,8 +835,12 @@ class Client:
                        "start the command again")
 
     def engine_running(self) -> bool:
-        """The engine lock is the liveness truth: held means an engine serves this clone."""
-        return held(self.runtime.lock_path)
+        """The engine lock is the liveness truth: held means an engine serves this clone. A lock file that cannot be
+        opened, or created where there is none, is refused as `_unwritable` says."""
+        try:
+            return held(self.runtime.lock_path)
+        except OSError as refused:
+            raise self._unwritable(self.runtime.lock_path, refused) from refused
 
     def refuse_directory(self, running: bool | None = None) -> None:
         """`E-ENGINE-UNREACHABLE` at `engine.json` when a directory stands there, which no engine start and no later look
@@ -937,7 +985,7 @@ class Client:
         lost, is `LATE`; no engine of this build served by it, `STARTING`, an answer `E-ENGINE-VERSION` or `the engine is
         stopping` read after it included, since neither was served by an engine of this build. `UNREACHABLE` when no
         request can reach an engine: no socket can be created, a directory stands in place of
-        `engine.json`, the OS refuses the start (`E-ENGINE-UNREACHABLE`), or,
+        `engine.json`, the OS refuses the start or a file it needs (`E-ENGINE-UNREACHABLE`, `E-ENGINE-EXHAUSTED`), or,
         at the deadline, the engine `engine.json` names did not prove its key at the last look, by its answer
         (`Unproven`) or by a record that names no key (`keyed`). `session`: the start it requests carries the session
         start's request (`_start`)."""
@@ -954,8 +1002,7 @@ class Client:
                 if not self.engine_running():
                     if not started:
                         started = True
-                        if not self._started(waker, session):
-                            return UNREACHABLE
+                        self._start(waker, session)
                     waker.pause()
                     continue
                 endpoint = self.endpoint()
@@ -998,19 +1045,12 @@ class Client:
             return absent
         except Uncreated:
             return UNREACHABLE
+        except TesseraError as error:
+            if error.diagnostics[0].code in ("E-ENGINE-UNREACHABLE", "E-ENGINE-EXHAUSTED"):
+                return UNREACHABLE
+            raise
         finally:
             waker.close()
-
-    def _started(self, waker: _Waker, session: bool = False) -> bool:
-        """The engine start `within` requests, the engine given `waker`'s pipe (`_start`): False when the OS refuses it
-        (`E-ENGINE-UNREACHABLE`); any other refusal propagates."""
-        try:
-            self._start(waker, session)
-        except TesseraError as error:
-            if [diagnostic.code for diagnostic in error.diagnostics] == ["E-ENGINE-UNREACHABLE"]:
-                return False
-            raise
-        return True
 
     def _stop_once(self, endpoint: dict[str, Any], waker: _Waker, deadline: float) -> bool:
         """`shutdown` sent to an engine of another build, not waited for past `deadline`, its connection's end watched

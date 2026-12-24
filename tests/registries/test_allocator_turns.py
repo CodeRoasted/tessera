@@ -427,7 +427,8 @@ def forced_back(world, remote, held):
 
 def deleted(world, remote, held):
     world.git(remote, "update-ref", "-d", REF, held)
-    return f"restore it with: git push origin {held}:{REF}"
+    return ("if origin is a fork or a copy: tessr explain E-ALLOC-ABSENT; if its ledger was deleted, the owner of these "
+            "numbers puts it back at a terminal: tessr setup converge")
 
 
 def another_history(world, remote, held):
@@ -534,25 +535,21 @@ def test_ac473_another_ledgers_regression_found_by_the_read_back_refuses_the_min
 
 @pytest.mark.parametrize("first", [True, False], ids=["pushing first", "fetching first"])
 def test_ac473_every_ledger_cleared_by_another_clone_takes_no_ref(world, monkeypatch, tmp_path, first):
+    # refs: AC-473, AC-draft-ac9003-1
     """`b` clears every Ledger; `a`'s first push creates no ref, and its mint then ends as a mint that fetches first
-    ends in that state, run here too: on `a`'s configuration, which still declares the Registries, convergence
-    creates their Ledgers again, and the mint is granted the number after the files it adopts."""
+    ends in that state, run here too: `a`'s configuration still declares the Registry, and nobody gave the word for
+    its next Ledger."""
     remote, a, b, engine, _ = owned(world, monkeypatch, tmp_path)
     if not first:
         engine.clock.now -= CYCLE
     cleared(world, b, remote)
     left = world.remote_refs(remote)
     assert REF not in left, left
-    seen: list[dict[str, str]] = []
-    engine.before_push = lambda: seen.append(world.remote_refs(remote))
     outcome, network = engine.attempt("after the clear")
-    engine.before_push = None
-    assert network[:2] == (["push", "fetch"] if first else ["fetch", "push"]), network
-    if first:
-        assert seen[1] == left, "the first push changed the remote"
-    assert outcome["id"] == "DEC-3", outcome
-    created = {f"refs/tessera/alloc/{key}" for key in ("acceptance", "dec", "design-notes", "roadmap", "rulings", "wip")}
-    assert set(world.remote_refs(remote)) == {*left, *created}, world.remote_refs(remote)
+    assert network[:2] == (["push", "fetch"] if first else ["fetch"]), network
+    assert not isinstance(outcome, dict) and outcome.diagnostics[0].code == "E-ALLOC-ABSENT", outcome
+    assert outcome.diagnostics[0].location == REF, outcome
+    assert world.remote_refs(remote) == left, "a refused mint started a Ledger"
 
 
 # -- AC-520: a lost race is refused only once the retry budget has passed and eight attempts have lost ----------------

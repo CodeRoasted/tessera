@@ -151,14 +151,16 @@ CATALOG: dict[str, Code] = {
         (
          "This clone's High-water file, its record of the Ledger heads it saw, does not read. Every command "
          "that writes refuses it before any fetch: rebuild it from this clone's Ledger view with tessr system "
-         "fetch --rebuild-marks."),
+         "fetch --rebuild-marks. Or it could not be written after a grant: each number the message names is yours, "
+         "but those it says are not; fix the cause, then run what the next: line says."),
         "docs/user-guide/017-the-ledger.md#6-when-your-clone-seems-confused"),
     "E-ALLOC-REGRESSION": Code(
         EXIT_REFUSED,
         (
          "A Registry's Counter ref is absent, does not descend from the last head this clone saw, holds a "
          "commit that is not a Tessera Ledger commit, or holds another Registry's Ledger. Numbers already "
-         "granted could be granted again, so nothing is granted."),
+         "granted could be granted again, so nothing is granted, and nothing is read from it either, until the "
+         "Ledger this clone saw is put back or its owner resets it."),
         "docs/user-guide/017-the-ledger.md#5-when-the-ledger-on-the-remote-moves-backwards"),
     "E-ALLOC-CONTENTION": Code(
         EXIT_ENVIRONMENT,
@@ -169,14 +171,29 @@ CATALOG: dict[str, Code] = {
     "E-ALLOC-ABSENT": Code(
         EXIT_REFUSED,
         (
-         "The remote holds no Ledger of a Registry whose history shows a Ledger granted its numbers, as a fork's "
-         "remote holds none of its upstream's, so a new Ledger would grant again every number granted there and never "
-         "landed. Run the next: line, which makes the repository that holds the ledgers your configuration's remote; "
-         "in a fork, push your branches to the fork with git push fork <branch>, and without push rights draft with "
-         "tessr draft start. If another clone of this repository still holds the Ledger, tessr system fetch there "
-         "refuses E-ALLOC-REGRESSION with the push that puts it back, and tessr setup converge --new-ledger <key> "
-         "starts a new Ledger all the same."),
+         "A command would write in a Registry that has no Ledger, and nobody has said that its numbers may start: the "
+         "Ledger may be one nobody started, one that a fork or a copy did not take along, or one that was lost, and in "
+         "the last two a new one gives again every number the other gave. In a fork or a copy, make the repository "
+         "that holds the ledgers your configuration's remote with git remote rename origin fork && git remote add "
+         "origin <the URL of the repository you forked> && git fetch origin && git remote set-head origin --auto && "
+         "tessr system fetch, then push your branches with git push fork <branch>, or, with no push rights on that "
+         "repository, draft with tessr draft start. If another clone of this repository still holds the Ledger, tessr "
+         "system fetch there refuses E-ALLOC-REGRESSION and says how to put it back; if none does, whoever owns the "
+         "numbers starts one, at a terminal with tessr setup converge, which asks, or, where a landed number leaves "
+         "nothing to ask, as tessr setup converge --help says, and an agent stops and asks its user."),
         "docs/user-guide/017-the-ledger.md#1-where-numbers-live"),
+    "E-ALLOC-LANDED": Code(
+        EXIT_REFUSED,
+        (
+         "A number of a Registry landed on the default branch above its Ledger's counter, and the act would give one "
+         "at or below it, which may be given already: either the Ledger lost its grants, or the number was written by "
+         "hand. Whoever landed it runs tessr system fetch in the clone that did it: refused E-ALLOC-REGRESSION there, "
+         "the Ledger lost grants, and that refusal's next: line repairs it; answered there, the number was written by "
+         "hand. A record written by hand is claimed for good by tessr adopt, as the refusal's next: line plans it, and "
+         "a mistake is taken out and that landed, its file listed in registries.<key>.storage.exclude, its row "
+         "corrected or removed in a Registry kept in one file, or, where the file is already gone, its number declared "
+         "in registries.<key>.reused, while a draft waits for none of this: tessr draft start."),
+        "docs/user-guide/017-the-ledger.md#5-when-the-ledger-on-the-remote-moves-backwards"),
     "E-ALLOC-PUBLISH": Code(
         EXIT_REFUSED,
         (
@@ -250,10 +267,18 @@ CATALOG: dict[str, Code] = {
     "E-MINT-EXISTS": Code(
         EXIT_REFUSED,
         (
-         "The file a mint would write already exists, or a tracked path equals it once case is folded. "
+         "The file a mint would write already exists, a tracked path equals it once case is folded, or an Entry of "
+         "the Ledger, on any branch, holds that path or that row's key. "
          "Found before the grant, nothing is granted; found after, the number is granted and that file is "
          "its document."),
         "docs/user-guide-depth/020-errors-by-code.md#2-the-general-codes"),
+    "E-MINT-WRITE": Code(
+        EXIT_ENVIRONMENT,
+        (
+         "The number is granted, and its file, or its row, cannot be written: a full disk, or a folder that cannot be "
+         "written. Fix the cause, then write by hand the first line, or the row, that the message expects. Do not mint "
+         "again: a second mint takes another number, or is refused."),
+        "docs/user-guide-depth/016-changing-a-registry-in-depth.md#1-file-names-templates-slugs-and-portable-names"),
     "E-NAME-SHAPE": Code(
         EXIT_REFUSED,
         (
@@ -329,14 +354,15 @@ CATALOG: dict[str, Code] = {
         (
          "A drafted act of .tessera/moves is contradicted by the Ledger: another act was recorded at its "
          "generation, its Entry or name cannot take it there, or its successor was retired. Edit or delete "
-         "the line."),
+         "the line. Or an Entry of the Ledger holds the path or the row's key of a draft, which takes another."),
         "docs/user-guide/003-drafts-and-agents.md#1-the-route-of-a-drafting-branch"),
     "E-SYNC-CONFLICT": Code(
         EXIT_REFUSED,
         (
          "tessr sync cannot give a draft its number: the draft's first line no longer carries its "
-         "Provisional id, or the final path is held by another file. What was granted is recorded, and "
-         "nothing else is."),
+         "Provisional id, or the final path is held by another file, or a file cannot be written once the number is "
+         "granted. What was granted is recorded, and nothing else is: each document stays whole in its draft file or "
+         "its final file. Leave both, and run the same command again."),
         "docs/user-guide/003-drafts-and-agents.md"),
     "E-ENGINE-UNREACHABLE": Code(
         EXIT_ENVIRONMENT,
@@ -420,8 +446,9 @@ CATALOG: dict[str, Code] = {
     "E-ENGINE-EXHAUSTED": Code(
         EXIT_ENVIRONMENT,
         (
-         "The engine admitted the request, then could not get a file descriptor, a thread or a process to "
-         "serve it. Raise or free the limits, then send it again."),
+         "The engine admitted the request, then could not get a file descriptor, a thread, a process or the disk space "
+         "to serve it. Raise or free the limits, or free the disk that holds the file found names, then do what the "
+         "next: line says."),
         "docs/user-guide/019-engine-and-command-line.md#1-the-engine"),
     "E-ADOPT-OUTSIDE": Code(
         EXIT_REFUSED,
@@ -481,12 +508,14 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         (
          "tessr relink --now would record a new locator while the default branch still binds the Entry at "
-         "its recorded file, leaving it pending there. Draft the relink instead. Nothing is written."),
+         "its recorded file, leaving it pending there. Draft the relink instead, unless it gives a number back to the document "
+         "that landed with it. Nothing is written."),
         "docs/user-guide/003-drafts-and-agents.md#1-the-route-of-a-drafting-branch"),
     "E-RELINK-STATE": Code(
         EXIT_REFUSED,
         (
-         "The Entry is neither unbound nor pending, so there is nothing to relink."),
+         "The Entry is neither unbound nor pending, and its number did not land in the file named, so there is "
+         "nothing to relink."),
         "docs/user-guide/009-moving-replacing-ending.md#2-renaming-or-moving-a-file"),
     "E-RELINK-TARGET": Code(
         EXIT_REFUSED,
@@ -657,7 +686,8 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         (
          "The cited section moved to another Address, or the Citation is written in a former prefix or "
-         "names a Provisional id that has its number. tessr fix rewrites it."),
+         "names a Provisional id that has its number. tessr fix rewrites it, unless two documents had that "
+         "Provisional id: the next: line then says which number means which."),
         "docs/user-guide-depth/008-citing-in-depth.md#3-identity-of-cited-sections"),
     "E-CITE-IDENTITY": Code(
         EXIT_REFUSED,
@@ -1029,12 +1059,12 @@ CATALOG: dict[str, Code] = {
     "E-CITE-RELEASED": Code(
         EXIT_REFUSED,
         (
-         "A Citation names an id a reset released: the number no longer names the document it named."),
+         "A Citation names a released id: the number no longer names the document it named."),
         "docs/user-guide/018-recovery-and-leaving.md#2-reset-an-adoption-gone-wrong-or-a-ledger-with-two-histories"),
     "E-RESOLVE-RELEASED": Code(
         EXIT_REFUSED,
         (
-         "The id asked for was released by a reset, so it names no document."),
+         "The id asked for was released, so it names no document."),
         "docs/user-guide/018-recovery-and-leaving.md#2-reset-an-adoption-gone-wrong-or-a-ledger-with-two-histories"),
     "E-CITE-REMOVED": Code(
         EXIT_REFUSED,

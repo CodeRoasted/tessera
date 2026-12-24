@@ -22,3 +22,14 @@ def test_a_successor_whose_landed_retirement_is_not_recorded_is_refused(world, e
     assert second.code == 1, f"{OLD}, retired, is accepted as the successor of {NEW}:\n{second.out}"
     assert second.error()["code"] == "E-RETIRE-BY", second.out
     assert (repo / ".tessera/moves").read_bytes() == moves, "a refused retire wrote its line"
+
+
+def test_two_entries_of_one_tree_never_retire_each_other(world):
+    # refs: ADR-5.2
+    repo = landed_repo(world)
+    ran(world.tessr(repo, "retire", OLD, "--by", NEW))
+    moves = (repo / ".tessera/moves").read_bytes()
+    second = world.tessr(repo, "retire", NEW, "--by", OLD, "--json")
+    assert second.code == 1, f"the chain closes on itself: {OLD} by {NEW}, then {NEW} by {OLD}:\n{second.out}"
+    assert second.error()["code"] == "E-RETIRE-BY", second.out
+    assert (repo / ".tessera/moves").read_bytes() == moves, "a refused retire wrote its line"

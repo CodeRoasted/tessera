@@ -207,6 +207,7 @@ def repository(world, mode: str, schema: int, *, name: str = "repo", baseline: b
     if mode == "remote":
         bare = (path / CARRIED).rename(world.root / f"{name}.git")
         world.git(path, "remote", "set-url", "origin", str(bare))
+    world.owned.add(bare or path)
     return Repository(world, path, mode, bare)
 
 

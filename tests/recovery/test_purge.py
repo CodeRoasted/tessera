@@ -25,6 +25,9 @@ from support.terminal import interrupted_at_prompt
 from tessr.engine.service import Service
 from tessr.foundation.gitio import Completed
 
+STUCK = ("; if you may not push, ask the repository's owner to repair it, and take a fresh clone if they leave it as it "
+         "is")
+"""What each refusal of a mark that a fetch gives says after `or a descendant of it` (AC-draft-ac9003-2)."""
 ALLOC = "refs/tessera/alloc/plan"
 RESET = "refs/tessera/reset/plan/1"
 FLOOR = "refs/tessera/floor/PLN"
@@ -320,12 +323,14 @@ def test_ac130_a_mark_this_clone_cannot_place_is_dropped_up_to_its_purged_counte
     ADR-13.2, *A stale mark is judged by its counter*, rule 1). A mark above it names numbers the floor does not hold (rule 3):
     refused `E-ALLOC-REGRESSION` on every fetch, the mark kept, its message naming the floor and both counters, its
     `next:` the purge that raises the floor, and no line pushing the purged Ledger back. A mark of another Registry
-    is no purge the floor records (rule 5): refused as before. The mark is written by hand, as a clone that saw a
-    head the remote was rewound from would hold it."""
+    is no purge the floor records (rule 5): refused, its `next:` the one of a deleted Ledger. The refused fetch moves no
+    mark to a head it brought, and writes one alone: `plan`'s, which has none there, at the head the view held. The mark
+    is written by hand, as a clone that saw a head the remote was rewound from would hold it."""
     _, b, seen = stale_mark_after_purge(world)
     held = {name: mark for name, mark in marks(b).items() if name != "plan"}
     written = {**held, key: {**seen, "counter": counter}}
     write_lf(b / ".git/tessera/high-water.json", json.dumps(written))
+    assert world.git(b, "rev-parse", "refs/tessera/fetched/origin/plan") == seen["ledger"], "the premise: the view's head"
     fetched = world.tessr(b, "system", "fetch", "--json")
     if dropped:
         ok(fetched, f"b's fetch, its mark of {key} at {counter}")
@@ -333,18 +338,21 @@ def test_ac130_a_mark_this_clone_cannot_place_is_dropped_up_to_its_purged_counte
         return
     error = refused(fetched, "E-ALLOC-REGRESSION", f"a mark of {key} at {counter}")
     assert error["location"] == f"refs/tessera/alloc/{key}", error
-    assert marks(b) == written, ("the refused fetch keeps the mark", marks(b))
+    assert marks(b) == (written if key == "plan" else {**written, "plan": seen}), \
+        ("the refused fetch keeps the mark", marks(b))
     again = world.tessr(b, "system", "fetch")
     assert again.code == 1 and recreating(again.out + again.err) == [], again.out + again.err
     if key != "plan":
-        assert error["next"] == f"restore it with: git push origin {seen['ledger']}:refs/tessera/alloc/other", error
+        assert error["next"] == ("if origin is a fork or a copy: tessr explain E-ALLOC-ABSENT; if its ledger was deleted, "
+                                 "the owner of these numbers puts it back at a terminal: tessr setup converge"), error
+        assert recreating(again.out + again.err, "refs/tessera/alloc/other") == [], again.out + again.err
         return
-    assert error["message"] == ("the ledger regressed: it is not the last-seen head or a descendant of it; the floor "
-                                f"{FLOOR} records its purge at counter 7, below this clone's mark at 9"), error
+    assert error["message"] == ("the ledger regressed: it is not the last-seen head or a descendant of it"
+                                f"{STUCK}; the floor {FLOOR} records its purge at counter 7, below this clone's mark at 9"), error
     assert error["next"] == "raise the floor to this clone's mark: tessr ledger purge plan --plan", error
     assert again.err.splitlines()[-2:] == [
         f"tessr: error[E-ALLOC-REGRESSION]: {ALLOC}: the ledger regressed: it is not the last-seen head or a descendant "
-        f"of it; the floor {FLOOR} records its purge at counter 7, below this clone's mark at 9; expected "
+        f"of it{STUCK}; the floor {FLOOR} records its purge at counter 7, below this clone's mark at 9; expected "
         f"{seen['ledger']} or a descendant, found no ref.",
         "  next: raise the floor to this clone's mark: tessr ledger purge plan --plan"], again.err
 
@@ -385,6 +393,7 @@ def test_ac130_a_purge_raises_the_floor_a_mark_outruns_and_the_next_fetch_drops_
     text = plan_text(world, b, "plan")
     assert f"floor PLN at 9: {FLOOR}, child of {floor} (at 7)" in text.splitlines(), text
     assert f"no ledger held: raise the floor to this clone's mark, {seen['ledger']} at counter 9" in text.splitlines()
+    assert "no number granted" not in text and plan["granted"] is True, "a floor is raised for the numbers it granted"
     read = world.git(b, "rev-parse", "origin/main")
     ok(applied(world, b, plan), "the raise")
     raised = world.remote_refs(remote)[FLOOR]
@@ -873,10 +882,11 @@ def test_ac130_every_reader_ignores_a_floor_ref_whose_name_is_no_prefix(world, n
     write_lf(repo / "docs/plan/PLN-5.md", "# PLN-5 — Plan 5\n\nBody.\n")
     argvs = [("setup", "converge", "--plan"), ("check", "--verbose"), ("status",), ("mint", "plan", "Next", "--plan"),
              ("adopt", "docs/plan/PLN-5.md", "--plan"), ("sync", "--plan"), ("setup", "horizon", "HEAD", "--plan")]
+    world.owned.discard(repo)  # no word is given while the answers of a Registry with no Ledger are compared
     without = answers(world, repo, argvs)
     world.git(repo, "update-ref", f"refs/tessera/floor/{name}", stray_commit(world, repo, kind, name))
     assert answers(world, repo, argvs) == without, f"a reader read refs/tessera/floor/{name}"
-    ok(world.tessr(repo, "setup", "converge", "--json"), "converge plan again")
+    world.first_ledgers(repo, "plan")
     assert world.ledger_file(repo, "refs/tessera/alloc/plan", "counter") == "3\n"
     assert ok(world.tessr(repo, "mint", "plan", "Next", "--json"), "mint")["id"] == "PLN-4"
 

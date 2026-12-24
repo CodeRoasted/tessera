@@ -35,9 +35,11 @@ from ..documents.markdown import (TableCell, cells_under, parse, plain_text, pla
 from ..foundation.errors import Diagnostic, TesseraError, literal, operand, quoted
 from ..foundation.gitio import Git, failed
 from ..foundation.slug import nfc, slug, word_character
+from . import moves as moving
 from .entries import BOUND, PENDING, UNBOUND
 from .index import DerivedIndex
 from .ledger import ACTIVE, RELEASED, RETIRED, BuiltCommit, LedgerHead, NameBinding, Row, with_names
+from .shown import History, drafted_places
 from .trees import DEFAULT, CommitTree, Tree, index_beneath, merge_heads, parse_raw
 
 NAME_MIN = 2
@@ -368,6 +370,9 @@ def judge_names(git: Git, state: DesiredState, head: LedgerHead | None, tree: Tr
                    if bound.state in (ACTIVE, RETIRED) and bound.name not in declared]
     if absent or held_absent:
         judgement.seen = names_seen(git, registry, tree, index)
+        for name in _drafted_names(git, state, head, tree, [
+                bound for bound in bindings.values() if bound.name in judgement.seen and bound.name not in declared]):
+            del judgement.seen[name]
         judgement.seen.update(registries_seen(git, tree, index, head))
     gone = {name for name in held_absent if bindings[name].state == ACTIVE and name in judgement.seen}
     landing = gone & default_declared(git, state, registry) if gone else set()
@@ -431,6 +436,21 @@ def changed_entries(judged: NamesJudgement, base: NamesJudgement) -> set[int]:
 
     before, after = nodes(base), nodes(judged)
     return {number for number in before.keys() | after.keys() if before.get(number) != after.get(number)}
+
+
+def _drafted_names(git: Git, state: DesiredState, head: LedgerHead, tree: Tree, gone: list[NameBinding]) -> set[str]:
+    """The names `gone` from `tree` that its history shows only in rows a `draft` line names, under an id the `map` does not
+    give the name's Entry (ADR-34.2.9): another document's, so that Entry stays pending."""
+    registry = state.names
+
+    def rows(path: str, data: bytes) -> dict[str, str]:
+        return {declared.name: name_key(row.names[0].name, state.slugs)
+                for row in declaring_rows(path, data, registry)[0] for declared in row.names}
+
+    found = drafted_places(History.of(git, tree, linear=False), {
+        (path, bound.name): registry.entry_id(bound.number) for path in registry.files for bound in gone},
+        head.drafts, state.as_declared, rows) if gone else {}
+    return {name for _, name in found} - {name for (_, name), own in found.items() if own is not None}
 
 
 def _tips(git: Git, tree: Tree) -> tuple[str, ...]:
@@ -815,11 +835,13 @@ def creation_rows(git: Git, state: DesiredState, judgement: NamesJudgement, tree
     """The declaring rows the global ledger's creation binds after its registries (ADR-23.2.6, RUL-178.1): every row
     the declaring files of `tree` hold, in the order of `files`, then of the rows in each file, each to the next number
     from `counter` (the last a registry took), as `tessr adopt <file>` binds a row: its names in the order the row
-    writes them, each once, its ledger row located at `<file>#<primary name's key>`, its blob the row's line. A row the
+    writes them, each once, its ledger row located at `<file>#<primary name's key>`, its blob the row's line. A row that a
+    `draft` line of `tree` names is left out, drafted as beside a Ledger (ADR-8.2), and `tessr sync` binds it. A row the
     tree refuses (`row_findings`, `judgement` read against the registries' bindings) is not bound: it keeps its own
     finding, and is bound by `tessr adopt <file>#<name>` once corrected."""
     _, refused = row_findings(state, judgement)
     skipped = refused_rows(refused)
+    drafted = {member for _, _, member in moving.read(tree, state.as_declared).named_drafts}
     registry = judgement.registry
     contents = tree.read_many(list(registry.files))
     rows: list[Row] = []
@@ -828,11 +850,12 @@ def creation_rows(git: Git, state: DesiredState, judgement: NamesJudgement, tree
         lines = split_lines(contents[path]) if contents.get(path) is not None else []
         for row in sorted((row for row in judgement.rows if row.registry is None and row.path == path),
                           key=lambda row: row.line):
-            if (row.path, row.line) in skipped:
+            member = f"{path}#{name_key(row.names[0].name, state.slugs)}"
+            if (row.path, row.line) in skipped or member in drafted:
                 continue
             counter += 1
             source = lines[row.line - 1]
-            rows.append(Row(counter, ACTIVE, f"{path}#{name_key(row.names[0].name, state.slugs)}",
+            rows.append(Row(counter, ACTIVE, member,
                             git.object_oid("blob", contents[path][source.start:source.end_with_newline])))
             bound.extend(NameBinding(name, counter, ACTIVE) for name in dict.fromkeys(
                 declared.name for declared in row.names))
