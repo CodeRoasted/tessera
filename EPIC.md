@@ -27,7 +27,7 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 | `binding` (ninth, added) | the promise: descent, then evidence; stops 5 of 11,199 real edits, 4 rightly; evidence, not a contract | settled on paper | none, by the owner | none | closed: `contract/number-names-document` takes its evidence |
 | `nested` (tenth, asked by the owner) | `defects-2.md` 7: `owning_registry` takes the innermost registry; from `main`, alone | | 31, 13 red | built (defe5f74); whole suite on GitHub, run 51465236985: green but for one missing `# refs:` line, since added (b5347a15) | **accepted with reserves** (`nested-judge.md`), the two that touch the piece repaired; `epic/adoption--ready-nested` e7b1a559 |
 | `first-minute` | yes, choose or no, three bars, each printed | settled | 143, 129 red | built (45963e75): Enter right in 17 of 30, was 11 | **refused** (b7a2ae56) for three small changes, one on the promise; holdout 7 of 12 right, the same share as the thirty; last short round running |
-| `given-number` | the Ledger alone holds; a maintainer runs `tessr sync` after the merge (owner, answer 3) | settled, two rounds | 122 | built (cf39c55e): over five projects refused commits fall from 14 to 2, for one `sync` a new document | judging |
+| `given-number` | the Ledger alone holds; a maintainer runs `tessr sync` after the merge (owner, answer 3) | settled, two rounds | 122 | built (cf39c55e): over five projects refused commits fall from 14 to 2, for one `sync` a new document | **refused**: the core holds, no Ledger held a number twice; five cases lose a number before its recording. The contract is being closed on paper, the build handed off |
 | `address-citation` | declared URL templates, a link edge | settled | 105, 103 red | built (b7439c66): rust-rfcs 35 to 563 places read of 1,344, ember-rfcs 25 to 271 of 607 | **accepted with reserves** (2ad37083): three projects become usable; its smaller rule for section 2.5 is in the contract (5aaf14b2) |
 | `several-folders` | `**/` in the template; must wait for the binding repair | settled | 71, 67 red | built (77716016): k8s-keps 139 to 681 documents, mastg 75 to 1,005 | **accepted with reserves** (b1277e52): no number twice in 665 random acts; eight points before a release, being written into the contract |
 | `row-number` | four repairs for all rows; then the key `rows.key = "number"`, resting on `given-number` | settled | 98, 82 red | repairs built (8be589d9): slips 1,503 of 1,505 rows, main 0; the key not started, by order | **refused** (d8021e34): handed off |
@@ -49,7 +49,8 @@ never built is handed off below.
 
 ## Ready
 
-- **`epic/adoption--ready-nested`** e7b1a559, on main be154a71. Run: the whole suite on GitHub, 51474947656, not finished. Frozen: nothing more is pushed on it. Verdict:
+- **`epic/adoption--ready-nested`** e7b1a559, on main be154a71. Run: 51474947656, the whole suite on GitHub, green, its ten jobs.
+  Frozen: nothing more is pushed on it. Verdict:
   accepted with reserves; the false sentence and the missing test are repaired since. Not proved: question 5 above; `tessr adopt
   <inner folder>` skips a file that the outer registry includes there. Its draft criterion waits for the validation.
 
@@ -58,6 +59,8 @@ never built is handed off below.
 - **An `include` that takes a file an inner registry already numbers** (`nested-judge.md`, section 5). The configuration refuses it, by
   a rule beside S21. No red test exists as a test; the case to copy: registries at `docs` (`include = ["specs/2-s.md"]`) and `docs/specs`,
   both `{n}-{title}.md`; `tessr setup validate` accepts it today, and `tessr adopt docs` gives the file a second number, `check` green.
+- **`given-number`**, `epic/adoption--given-number`, refused by its judge (`given-number-judge.md`). Next: a tester for his seven cases and
+  the two surviving faults that touch the promise, then a fresh builder on the contract as its designer closes it tonight.
 - **`spelling`**, `epic/adoption--spelling` at 8fe7b883, refused by its judge (`spelling-judge.md`). To change: (1) `tessr fix` writes a
   joined id moved to another entry without its width or its registry's form, so nothing reads it and `check` is green; (2) an
   exported file writes `E-277` for an entry outside the view, against `AC-526`; (3) no rule says what a changed width does to old
