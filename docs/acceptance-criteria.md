@@ -441,8 +441,9 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   its title kept. `tessr relink ADR-5 docs/adr/new.md` writes the bytes it wrote the first time. That line, or the old
   one still in the tree, or one typed by hand, binds `ADR-5` there before the landing and after it, with no notice, and
   `tessr sync` records it and deletes it. So it is for a row of a File registry. Where the document has no title and was
-  edited, `tessr relink` exits 1 with `E-RELINK-TARGET`, its `next:` `git mv docs/adr/new.md <a new name>`, and writes
-  nothing. After that `git mv`, the relink to the new name is accepted, and lands as above.
+  edited, and another file stands at `docs/adr/other.md`, `tessr relink` exits 1 with `E-RELINK-TARGET`, its `next:`
+  `git mv docs/adr/new.md <a new name>`, and writes nothing. After that `git mv`, the relink to the new name is
+  accepted, and lands as above.
 - **Retire.** `tessr retire ADR-5` in a working tree whose moves file relinks `ADR-5` exits 1 with `E-RETIRE-STATE`,
   and no Ledger ref moves; with the line deleted, it retires `ADR-5`.
 - **Under the hook.** On `refactor` with the commit hook installed, the staged move-and-edit is refused

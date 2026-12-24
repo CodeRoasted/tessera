@@ -556,9 +556,8 @@ guessing which file a vanished one became.
     tessr: notice[moves]: .tessera/moves:4 puts ADR-5 at docs/adr/old.md, where the Ledger had it before; ADR-5 is at docs/adr/other.md now, so the line counts for nothing, and tessr sync deletes it
     ```
 
-    `relink` writes no line that would be an old one. It is refused `E-RELINK-TARGET`, and so is what a finding would
-    offer: the `next:` is `git mv <path> <a new name>`, a name that the Entry never had. Only a document with neither a
-    recorded text nor a recorded title gets that answer.
+    `relink` writes no line that would be an old one: it is refused `E-RELINK-TARGET`. Its `next:`, and that of the finding, is `git mv <path> <a new name>`, for a name that the Entry never had. Only a document with neither a
+    recorded text nor a recorded title gets that answer, while another file stands at the recorded path.
   - Two lines, neither an old one, that relink one Entry to two paths, as a union merge of two branches can leave them, are
     `E-MOVES-CONFLICT` and neither is followed; while they stand, every finding of that Entry or of a file a line
     names gives the conflict's `next:`, keep one line, never `relink`, which would add a third; a line whose Entry
