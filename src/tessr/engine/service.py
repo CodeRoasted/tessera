@@ -37,10 +37,10 @@ from ..config import declare as declaring
 from ..documents import address as grammar
 from ..config import debt as owed, wildmatch
 from ..config import detect
-from ..config.config import (CANDIDATES_ALL, CANDIDATES_NAMED, DURABLE, NEVER_ENTRIES, REGISTRIES_FILE, RESERVED_FOLDERS, ROOT, STRICT, REWRITTEN_LISTS, DefaultUnlocated, DesiredAbsent, DesiredElsewhere, DesiredRefused,
+from ..config.config import (CANDIDATE_SUFFIX, CANDIDATES_ALL, CANDIDATES_NAMED, DURABLE, NEVER_ENTRIES, REGISTRIES_FILE, RESERVED_FOLDERS, ROOT, STRICT, REWRITTEN_LISTS, DefaultUnlocated, DesiredAbsent, DesiredElsewhere, DesiredRefused,
                              DesiredState,
                              GlobalRegistry, Registry, SCHEMA_VERSION, bump_in_flight, coordinate_state, fetch_coordinate,
-                             checked_out, checked_remote, fetch_and_record_next, head_pointers, head_ref, landing_next, recorded_head, source_ref, tessera_to_commit,
+                             checked_out, checked_remote, fetch_and_record_next, SET_UP, first_commit, head_pointers, head_ref, landing_next, recorded_head, source_ref, tessera_to_commit,
                              hook_reading, merge_first, remote_empty, unfetched_refusal, untracked_folders,
                              worktree_pointers,
                              load_desired, locate_coordinate, declared_registries, format_context, make_registry, parse_toml, state_from,
@@ -57,7 +57,8 @@ from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, ske
 from ..foundation.continuation import continued
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, escaped, fail, operand,
                                  from_folder, quoted, sent)
-from ..foundation import gitio, wire
+from ..foundation.errors import command as suggested
+from ..foundation import gitio, landing as landings, wire
 from ..foundation.gitio import Git, Memo, failed
 from ..foundation.runtime import Runtime, leads_to_file, said, write_atomic
 from ..foundation.runtime import write_new as _write_new
@@ -164,6 +165,10 @@ MARKS_LOST = "a head this clone saw after its last fetch is no longer protected"
 """What `tessr system fetch --rebuild-marks` says it lost (ADR-34.2.7)."""
 GLOBAL_DECLARE_NEXT = "declare one: tessr setup declare docs/lexicon.md --global"
 """The `next` of every refusal that needs a global registry the project lacks (ADR-32.2.12)."""
+NAMED_DOCUMENTS = 10
+"""The most documents of one Registry that a declaration's `git add` always names one by one (ADR-26.2.19)."""
+Documents = list[tuple[Registry, list[str]]]
+"""Documents by the Registry they are candidates of, each by its path (`Service._brought`)."""
 INIT_TAIL = "tessr init"
 """The command a declaration's `next` names last, in a clause of its own after the adoption's plan, `; then, once
 adopted: tessr init` (ADR-26.2.24.7's rule 1), while the default branch holds no configuration, or the clone has no
@@ -1697,6 +1702,10 @@ def _refusal(refused: dict[str, TesseraError]) -> TesseraError:
                                                      fuller.extra, fuller.listing)
 
 
+class _Moved(Exception):
+    """A convergence's own fetch moved the default branch past the commit it began at, before it wrote anything."""
+
+
 def _landed_beside(refused: TesseraError, actions: list[converge.Action]) -> TesseraError:
     """`refused`, the `E-ALLOC-ABSENT` of a convergence that wrote `actions` first, its message ending with what landed, as a
     push of several ledgers says it (`allocator.Landing.refuse`): the ledgers in key order, the floors, the witness."""
@@ -2336,7 +2345,8 @@ class Service:
         """`_converge`, and the refusal of each Registry that did not converge. Before anything is written, a missing
         Ledger that waits (`converge.Waiting`) refuses the command, but for `every`, which converges the others first;
         with `asks`, it refuses where there is a question to ask in its place. A Ledger that is gone and that `word` speaks
-        for is put back first (ADR-2.2), as a `put-back-ledger` action, once no question is left to ask."""
+        for is put back first (ADR-2.2), as a `put-back-ledger` action, once no question is left to ask. For `every`,
+        `_Moved` before anything is written where its own fetch moved the default branch past `state`."""
         allocator = self.allocator(state)
 
         def planned(heads: dict[str, str]) -> tuple[list[converge.Action], dict[str, TesseraError]]:
@@ -2353,6 +2363,8 @@ class Service:
                 heads = allocator.local_view()
             elif every:
                 heads, gone = self._returning(state, allocator, word, apply)
+                if self.git.resolve(source_ref(state.default_branch, state.remote)) != state.coordinate:
+                    raise _Moved()
                 with gitio.overlaid({allocator.view_ref(item.registry): item.head for item in gone}):
                     if gone:
                         actions, refused = planned(allocator.local_view())
@@ -2628,7 +2640,8 @@ class Service:
         """`status`'s `next` (ADR-26.2.4 as amended on 2026-12-08): where nothing shows the ledgers were fetched, the
         fetch, then `again`, the `status` asked, whose own fetch the fetch does not stand for, so the line never leads
         back to itself; else, a Ledger the projection leaves undecided, the `next:` `check` gives its
-        `E-CHECK-LEDGER`, the first such Registry's in key order; else none."""
+        `E-CHECK-LEDGER`, the first such Registry's in key order, before that check's own fetch where a landed number
+        shows a missing Ledger (ADR-2.2); else none."""
         if unfetched:
             return {"next": f"{FETCH_NEXT} && {again}"}
         undecided = sorted(key for key in (projection.undecided if projection is not None else {})
@@ -2637,7 +2650,10 @@ class Service:
             return {}
         key = undecided[0]
         undo = self._ledgers_read(state).undo.get(key)
-        return {"next": checking.undecided_error(key, projection.undecided[key], False, undo).next}
+        item = projection.undecided[key]
+        if item.unfetched is not None:
+            item = replace(item, landed=item.unfetched)
+        return {"next": checking.undecided_error(key, item, False, undo).next}
 
     def _moves_waiting(self, state: DesiredState) -> dict[str, Any]:
         """`notice[moves]`'s count (ADR-26.2.24.13): the lines of the Default branch's Moves file, as last fetched,
@@ -3156,8 +3172,8 @@ class Service:
     def hint(self, text: str, tree_label: str) -> dict[str, Any]:
         """`POST /v1/hint` (ADR-22): the declared addresses a prompt names, in the judged tree (the working
         tree), stamped with that tree's coordinate; reads the ledgers as last fetched, writes nothing, and never
-        writes or logs the prompt's text. A clone that shows no fetch of the ledgers (`checking.fetched`) gets the
-        `unfetched` answer before any projection; a Global registry whose creation is not read yet gets `reading`
+        writes or logs the prompt's text. A clone that shows no fetch of the ledgers (`checking.fetched`), or of one
+        (`checking.never_fetched`), gets the `unfetched` answer before any projection; a Global registry whose creation is not read yet gets `reading`
         (`_hint_creation`, ADR-22.2.4)."""
         with self._hint_prompts:
             self._hint_answering += 1
@@ -3165,7 +3181,7 @@ class Service:
             tree, state, _ = self.judged(tree_label, read=True)
             coordinate = checking.stamp(self.git, tree, state)
             view = self._ledgers_read(state)
-            if not checking.fetched(state, view.refs):
+            if not checking.fetched(state, view.refs) or checking.never_fetched(self.git, self.index, state, view):
                 return {"coordinate": coordinate, **hints.unfetched(text)}
             creation, named = self._hint_creation(state, tree, view, coordinate)
             projection = checking.project(self.git, self.index, state, tree, view, creation=creation)
@@ -3318,11 +3334,14 @@ class Service:
     def kinds(self) -> dict[str, Any]:
         """`GET /v1/kinds` (the MCP door's `kinds`): every declared registry in key order, with its counter
         and row counts by state from its ledger as last fetched (or local), the address forms it serves, and
-        `highest`, the last Address `list` gives of it in the default tree (ADR-12.2); reads only."""
+        `highest`, the last Address `list` gives of it in the default tree (ADR-12.2), null, as its counter, where this
+        clone never fetched its Ledger (`checking.never_fetched`, ADR-22.2.5); reads only."""
         state, configuration = self.read_desired()
         tree, judging, _ = self.judged(self.default_tree, read=True)
         graph = briefing.Graph(self.git, self.index, judging, tree, self._judged_view(judging, tree))
-        return {"registries": _with_highest(self._kind_rows(state), graph), "configuration": configuration}
+        unread = checking.never_fetched(self.git, self.index, state, self._ledgers_read(state))
+        return {"registries": [{**row, "highest": None} if row["registry"] in unread else row
+                               for row in _with_highest(self._kind_rows(state), graph)], "configuration": configuration}
 
     def _kind_rows(self, state: DesiredState) -> list[dict[str, Any]]:
         """Each Registry `state` declares, the Global registry last, as `kinds` lists it."""
@@ -3361,19 +3380,19 @@ class Service:
         """`tessr status <registry> [--tree …] [--offset n]` (`POST /v1/registry`, ADR-26.2.4): the Registry's row as
         `kinds` lists it, as `kind`, then its numbers as `list` lists them, both read from the one configuration the
         judged tree selects, under one stamp, whose `ledger_digest` names the Ledger heads its counter and its states
-        were read from (ADR-26.2.20). `refresh`, the CLI door's lazy fetch, is run once when nothing shows the ledgers
-        were fetched (`checking.Reach.unfetched`), and a fetch that answers shows it (ADR-26.2.4 as amended on
+        were read from (ADR-26.2.20). `refresh`, the CLI door's lazy fetch, is run once when the view shows that this
+        clone never fetched the Registry's Ledger (`checking.Reach.never_fetched`), and a fetch that answers shows it (ADR-26.2.4 as amended on
         2026-12-08); where nothing does, the counter is unknown, `null`, the counts `null`, no number is listed,
         `fetched` is false and `next` the fetch, then this `status` again. A Registry whose Ledger is absent is read
         as its projection (ADR-8.2): its counter the projection's and `"projected": true`; where the projection leaves
         it undecided, the counter and the counts `null`, no number listed, and `next` the one `check` gives its
         `E-CHECK-LEDGER`."""
         reach = self._reach(tree_label, read=True)
-        if reach.readable and reach.unfetched and refresh is not None and refresh() is not None:
+        if reach.readable and reach.never_fetched(key) and refresh is not None and refresh() is not None:
             reach = self._reach(tree_label, observed=True, read=True)
         tree, state, configuration = self._configured(reach)
         again = f"tessr status {operand(key)}"
-        if reach.unfetched:
+        if reach.never_fetched(key):
             listed = self._entries(tree, state, configuration, key, offset, reach.projection.heads)
             kind = next(row for row in self._kind_rows_in(state, reach.projection.heads) if row["registry"] == key)
             return {**listed, "entries": [], "kind": {**kind, "counter": None, "counts": None, "fetched": False,
@@ -4698,7 +4717,7 @@ class Service:
                  asks: bool = False, answered: frozenset[str] = frozenset(), returned: frozenset[str] = frozenset(),
                  waits: bool = False) -> dict[str, Any]:
         """`tessr setup converge [--plan] [--new-ledger <key>]…` (ADR-26.2.18): every Registry's convergence,
-        then the `merge-union` action of each table-row file whose line the block of `.gitattributes` lacks
+        on the default branch as this run's own fetch brings it (ADR-26.2.24.2), then the `merge-union` action of each table-row file whose line the block of `.gitattributes` lacks
         (`attributes.written`), each Registry in key order, then the Global registry. `next` is the commit of
         `.gitattributes` while the file is not committed as written (`_attributes_next`); a plan writes nothing and
         names none. In a tree that drafts, `tessr init` leaves a missing Ledger to the validation and asks nothing
@@ -4722,8 +4741,13 @@ class Service:
         drafting = not plan_only and self._drafting() is not None
 
         def run(word: converge.Word) -> tuple[list[converge.Action], dict[str, str], dict[str, TesseraError]]:
-            return self._converged(state, not plan_only and not drafting, None, False, True, word,
-                                   frozenset(state.ledger_keys()), True, asks and not drafting)
+            nonlocal state
+            while True:
+                try:
+                    return self._converged(state, not plan_only and not drafting, None, False, True, word,
+                                           frozenset(state.ledger_keys()), True, asks and not drafting)
+                except _Moved:
+                    state = self.desired()
 
         asked: dict[str, str] = {}
         with _asking(asks and not drafting, returning=not waits):
@@ -5442,8 +5466,8 @@ class Service:
         else:
             brought = [home]
         landing = self._landing_then(f"Number the {reg.prefix} records in {reg.key}", state.remote,
-                                     state.default_branch, "tessr setup converge", folders=brought,
-                                     said="adopt them", written=True)
+                                     state.default_branch, "tessr setup converge", landings.Files(tuple(brought)),
+                                     said="and adopt them", written=True)
         joined = " && ".join(steps)
         line = f"{joined} && {landing}" if landing.startswith(("git ", "tessr ")) else f"{joined}; then {landing}"
         return f"number those records in {reg.key}, each under the number its name states: {line}"
@@ -7975,24 +7999,25 @@ class Service:
             changes = adoption.storage_changes(desired, written, sorted(key for key in owners if key in state.registries
                                                                          and key in worktree.registries))
             if changes:
-                errors.append(adoption.config_error(member, changes, self._config_landing(state), paths))
+                errors.append(adoption.config_error(member, changes, partial(self._config_landing, state), paths))
         if errors:
             raise TesseraError(errors)
 
-    def _config_landing(self, state: DesiredState) -> str:
+    def _config_landing(self, state: DesiredState, then: str) -> str:
         """The act that lands the working tree's configuration change on the default branch (ADR-8.2): its commit when
         the configuration file differs from `HEAD`'s, then, on the default branch, its push when there is a remote; on
-        another branch or a detached `HEAD`, its landing on the default branch."""
+        another branch or a detached `HEAD`, its landing on the default branch (`landings.land`); then `then`, the
+        adoption again."""
         branch, remote = state.default_branch, state.remote
+        said = "then adopt again"
         changed = self.git.check("status", "--porcelain=v1", "-z", "--", REGISTRIES_FILE).stdout != b""
         if self._checked_out() != branch:
-            how = "(merge or pull request)" if remote else "(merge or cherry-pick)"
-            subject = f"commit the change to {REGISTRIES_FILE} and land it" if changed else \
-                f"land the commit that changes {REGISTRIES_FILE}"
-            return f"{subject} on {branch} {how}"
-        if not changed:
-            return f"push the commit that changes {REGISTRIES_FILE} to {remote} {branch}"
-        return f"commit the change to {REGISTRIES_FILE}" + (f" and push it to {remote} {branch}" if remote else "")
+            what = "it" if changed else f"the commit that changes {REGISTRIES_FILE}"
+            lead = f"commit the change to {REGISTRIES_FILE} and " if changed else ""
+            return lead + landings.land(what, remote, branch, then, said)
+        landing = (f"push the commit that changes {REGISTRIES_FILE} to {remote} {branch}" if not changed else
+                   f"commit the change to {REGISTRIES_FILE}" + (f" and push it to {remote} {branch}" if remote else ""))
+        return f"{landing}, {said}: {then}"
 
     def _drafted_locators(self, state: DesiredState, registry: Registry) -> dict[str, str]:
         """The Provisional id of each drafted adoption of `registry` the working tree's Moves file states, by the
@@ -9833,8 +9858,8 @@ class Service:
             return _noticed({"steps": steps, "next": converged, **named}, waiting)
         if named:
             adopted = [*folders, *(item["path"] for item in foreign)]
-            return _noticed({"steps": steps, **named, "next": f"tessr adopt {' '.join(operand(path) for path in adopted)} "
-                                                              f"--plan; then, once adopted: {INIT_TAIL}"}, waiting)
+            return _noticed({"steps": steps, **named, "next": f"{suggested('tessr adopt', adopted, '--plan')}"
+                                                              f"; then, once adopted: {INIT_TAIL}"}, waiting)
         try:
             rendered = validate_worktree(self.git)
         except TesseraError:
@@ -9906,8 +9931,9 @@ class Service:
         (self.worktree / REGISTRIES_FILE).parent.mkdir(exist_ok=True)
         write_atomic(self.worktree / REGISTRIES_FILE, text.encode("utf-8"))
         validate_worktree(self.git)
-        landing = landing_next(decided.remote, decided.branch, decided.checked_out, self._tessera_to_commit(),
-                               self._untracked_folders(text, decided.remote, decided.branch),
+        landing = landing_next(decided.remote, decided.branch, decided.checked_out, first_commit(
+                                   self._tessera_to_commit(),
+                                   self._untracked_folders(text, decided.remote, decided.branch)),
                                remote_empty(self.git, decided.remote), merge_first(self.git, decided.remote, decided.branch))
         return {"drafted": True, **told, "files": [REGISTRIES_FILE],
                 "next": landing + "".join(f"; then, before its first mint, number the other {item['prefix']} records "
@@ -10359,9 +10385,9 @@ class Service:
                 "E-CONFIG-SOURCE", ref, "the default branch holds no configuration, which every later step of "
                        "init reads", f"{REGISTRIES_FILE} committed on {branch}",
                        "no commit" if commit is None else f"commit {commit}, without it",
-                       landing_next(remote, branch, self._checked_out(), self._tessera_to_commit(),
-                                     self._untracked_folders(
-                                         (self.worktree / REGISTRIES_FILE).read_text("utf-8"), remote, branch),
+                       landing_next(remote, branch, self._checked_out(), first_commit(
+                                         self._tessera_to_commit(), self._untracked_folders(
+                                             (self.worktree / REGISTRIES_FILE).read_text("utf-8"), remote, branch)),
                                      remote_empty(self.git, remote), merge_first(self.git, remote, branch))
                 ).diagnostics[0])
         return self.validate("default")
@@ -11117,7 +11143,7 @@ class Service:
                        f"land it or undo it, and declare again: {declaring.rerun(path, key, prefix, title, key in taken.keys, prefix in taken.prefixes)}",
                        path=REGISTRIES_FILE)
         if owner is not None:
-            landing = self._declaring_next(state, landed, remote, branch, False, single or path)
+            landing = self._declaring_next(state, landed, remote, branch, [], single or path)
             raise self._known(path, owner, f"{edit}; {landing}" if edit is not None else landing)
         stated = declaring.root_prefix(self._candidate_paths()) if path == ROOT and single is None else None
         chosen, chosen_prefix, chosen_title = self._declaration(single or path, key, prefix, title, taken, stated)
@@ -11167,7 +11193,7 @@ class Service:
                 (self.worktree / REGISTRIES_FILE).parent.mkdir(exist_ok=True)
                 write_atomic(self.worktree / REGISTRIES_FILE, text.encode("utf-8"))
         hooks = self.hooks_install() if not (plan_only or present) else None
-        renamed = any(report.get("renames") for report in reports)
+        renamed = [rename for report in reports for rename in report.get("renames", ())]
         return {"plan": plan_only, "diff": detect.unified_diff(REGISTRIES_FILE, before, text), "written": not plan_only,
                 **({"hooks": hooks} if hooks is not None else {}),
                 "registries": reports, "configuration": {"source": WORKTREE, "declared_from": commit},
@@ -11329,7 +11355,10 @@ class Service:
                 (self.worktree / REGISTRIES_FILE).parent.mkdir(exist_ok=True)
                 write_atomic(self.worktree / REGISTRIES_FILE, text.encode("utf-8"))
         then = INIT_TAIL if not self._hooked() else CONVERGE if rows and self._drafting() is None else ""
-        added = "" if data is not None or plan_only else f" {operand(path)}"
+        index, tip = landings.changes(self.git), self.git.resolve(source_ref(branch, remote))
+        landed_file = tip is not None and self.git.object_ids([f"{tip}:{path}"])[f"{tip}:{path}"] is not None
+        brought = landings.Files((landings.literal(path),), frozenset({path})) \
+            if data is None or (path in index.changed and not landed_file) else landings.Files()
         return {"plan": plan_only, "diff": detect.unified_diff(REGISTRIES_FILE, before, text), "written": not plan_only,
                 "created": None if data is not None else path,
                 "file": None if data is not None else NEW_DECLARING_TABLE.decode("utf-8"),
@@ -11337,8 +11366,8 @@ class Service:
                 "declared": {"global": True, "key": chosen[0], "prefix": chosen[1], "title": chosen[2], "path": path,
                              "column": named, "aliases": aliases},
                 "next": None if plan_only else self._landing_then(
-                    "Declare the global registry", remote, branch, then, added,
-                    said="set up this clone" if then == INIT_TAIL else "bind its names")}
+                    "Declare the global registry", remote, branch, then, brought,
+                    said=SET_UP if then == INIT_TAIL else "and bind its names", index=index)}
 
     @staticmethod
     def _declaring_column(path: str, data: bytes | None, column: str | None) -> tuple[str, str | None, int]:
@@ -11633,75 +11662,101 @@ class Service:
         return command if request.provisional else self._started_first(command)
 
     def _declaring_next(self, state: DesiredState, landed: dict[str, Any], remote: str, branch: str,
-                        renamed: bool, declared: str) -> str:
+                        renames: list[dict[str, Any]], declared: str) -> str:
         """The `next` of a declaration (ADR-26.2.19), by the rule of `init`'s (ADR-26.2.12): the configuration's
         commit when `git add` has a change to stage, its landing on the default branch `branch` (its push from it, or
         its merge from another branch or a detached `HEAD`), then the convergence that starts the
         ledgers (ADR-2.2) and the adoption of the storage path of each registry the working tree declares and the default
-        branch does not, in key order; after the renames when detection
+        branch does not, in key order; after the `renames` when detection
         proposed any. While the default branch holds no configuration, the line is the first landing's, as every
         `next:` of that state names it (`landing_next`, ADR-26.2.3): its commit of `.tessera/registries.toml`, its
         landing, then `tessr init`, which names the adoption still to plan. Once one has landed, in a clone with no
         `pre-commit` hook that runs the gate (`_hooked`), the adoption's plan is followed by the clause `; then, once
         adopted: tessr init` (`INIT_TAIL`, ADR-26.2.21, ADR-26.2.24.7's rule 1): joined by ` && `, it would run before
         anything is granted. The commit
-        holds, after the configuration, each folder the declaration adds that holds an untracked document, whatever the
-        history, so that the documents the adoption numbers land with it (ADR-26.2.21); but a folder that holds an
-        unnumbered document the default branch does not hold (`_unlanded_documents`) lands first, in a commit of its
+        holds, after the configuration, each document the declaration brings (`_brought`) that git shows untracked or
+        changed, so that the documents the adoption numbers land with it (ADR-26.2.21); but the documents of a Registry
+        that brings one with no number land first, in a commit of their
         own, since the commit hook refuses one commit that declares the registry and brings it that document (AC-135):
-        on another branch, the declaration, of `declared`, waits for that landing. Off the default branch a fetch
-        comes before the convergence, since a landing merged on the remote is not in the clone."""
+        on another branch, the declaration, of `declared`, waits for that landing."""
         added = [registry for key, registry in state.registries.items() if key not in landed and not registry.is_file]
-        documents = self._unlanded_documents(added, remote, branch)
+        index = landings.changes(self.git)
+        renamed = {rename["from"]: rename["to"] for rename in renames}
+        head = self.git.resolve("HEAD")
+        specs = {f"{head}:{rename['from']}": rename for rename in renames if head is not None and rename["tracked"]}
+        gone = {**index.renamed, **{specs[spec]["to"]: specs[spec]["from"]
+                                    for spec, found in self.git.object_ids(list(specs)).items() if found is not None}}
+        first, beside = self._brought(added, remote, branch, renamed)
         here = self._checked_out() == branch
-        fetch = f"git fetch {operand(remote)} && " if remote and not here else ""
-        first = ""
-        if documents:
-            named = " ".join(map(operand, documents))
-            commit = f'git add {named} && git commit -m "Add the documents"' if self.git.check(
-                "status", "--porcelain=v1", "--untracked-files=all", "--", *documents).stdout else ""
-            if here:
-                push = f"git push {operand(remote)} {operand(branch)}" if remote else ""
-                first = "".join(f"{command} && " for command in (commit, push) if command)
-            else:
-                landing = self._landing_words("that commit" if commit else f"the commit of {named}", remote, branch,
-                                              fetch + f"tessr setup declare {operand(declared)}", "run it again")
-                line = f"{commit}; then {landing}" if commit else landing
-                return f"run each rename: line above; then: {line}" if renamed else line
-        folders = [path for path in sorted({registry.path for registry in added if registry.path not in documents
-                                            and not (documents and registry.path == ROOT)},
-                                           key=lambda path: path.encode("utf-8", "surrogateescape"))
-                   if any(record.endswith(b".md") for record in self.git.check(
-                       "ls-files", "-z", "--others", "--exclude-standard", "--", path).stdout.split(b"\0"))]
+        lead = "run each rename: line above; then: " if renames else ""
+        documents = ""
+        if first:
+            files = self._to_commit(first, index, renamed, gone)
+            commit = landings.commit("Add the documents", [], files, index) if files.named else ""
+            if not here:
+                landing = landings.land("that commit" if commit else "the commit of the documents", remote, branch,
+                                        suggested("tessr setup declare", [declared]))
+                return lead + (f"{commit}; then {landing}" if commit else landing)
+            push = f"git push {operand(remote)} {operand(branch)}" if remote else ""
+            documents = "".join(f"{command} && " for command in (commit, push) if command)
+        files = self._to_commit(beside, index, renamed, gone)
         if self._unlanded():
-            line = landing_next(remote, branch, self._checked_out(), self._tessera_to_commit(), folders,
-                                remote_empty(self.git, remote),
-                                merge_first(self.git, remote, branch), REGISTRIES_FILE, first)
-        else:
-            adopt = "tessr adopt " + " ".join(operand(state.registries[key].path)
-                                              for key in sorted(state.registries) if key not in landed) + " --plan"
-            line = first + self._landing_then(
-                "Declare Tessera registries", remote, branch, fetch + self._started_first(adopt), folders=folders,
-                said="adopt its documents", adopted="" if self._hooked() else INIT_TAIL)
-        return f"run each rename: line above; then: {line}" if renamed else line
+            commit = landings.commit("Declare Tessera registries", [REGISTRIES_FILE], files, index) \
+                if files.named or REGISTRIES_FILE in index.changed else ""
+            return lead + landing_next(remote, branch, self._checked_out(), commit, remote_empty(self.git, remote),
+                                       merge_first(self.git, remote, branch), documents)
+        adopt = suggested("tessr adopt", [state.registries[key].path for key in sorted(state.registries)
+                                          if key not in landed], "--plan")
+        return lead + documents + self._landing_then(
+            "Declare Tessera registries", remote, branch, self._started_first(adopt), files,
+            said="and adopt its documents", adopted="" if self._hooked() else INIT_TAIL, index=index)
 
-    def _unlanded_documents(self, registries: list[Registry], remote: str, branch: str) -> list[str]:
-        """What lands before the declaration of `registries` (ADR-26.2.19), in byte order: the storage path of each that
-        holds a candidate its template does not number and the default branch `branch`, as last fetched, does not hold;
-        for one at the repository root, whose folder is the whole working tree, each of its candidates that branch does
-        not hold. None before a first commit, which holds everything (ADR-8.2)."""
-        if not registries or self.git.resolve("HEAD") is None:
-            return []
+    def _brought(self, registries: list[Registry], remote: str, branch: str, renamed: dict[str, str]
+                 ) -> tuple[Documents, Documents]:
+        """The documents the declaration of `registries` brings (ADR-26.2.19): their candidates in the working tree, each
+        by the name its rename in `renamed` gives it, that the default branch `branch`, as last fetched, does not hold,
+        by Registry, in byte order. First those of each Registry that brings one its template does not number, which land
+        before the declaration, none before a first commit, which holds everything (ADR-8.2); then the others'."""
+        first: Documents = []
+        beside: Documents = []
+        if not registries:
+            return first, beside
         tip = self.git.resolve(source_ref(branch, remote))
         listed = self.git.check("ls-tree", "-r", "-z", "--name-only", "--full-tree", tip).stdout if tip else b""
         held = {record.decode("utf-8", "surrogateescape") for record in listed.split(b"\0")}
-        brought = [path for path in self._candidate_paths() if path not in held]
-        found: set[str] = set()
-        for registry in registries:
-            candidates = [path for path in brought if registry.is_candidate(path)]
-            if any(registry.template.parse(registry.locator(path)).kind != NUMBERED for path in candidates):
-                found.update(candidates if registry.at_root else [registry.path])
-        return sorted(found, key=lambda path: path.encode("utf-8", "surrogateescape"))
+        standing = {renamed.get(path, path): path for path in self._candidate_paths()}
+        names = sorted(standing.keys() - held, key=lambda path: path.encode("utf-8", "surrogateescape"))
+        unborn = self.git.resolve("HEAD") is None
+        for registry in sorted(registries, key=lambda registry: registry.path.encode("utf-8", "surrogateescape")):
+            own = [name for name in names if registry.is_candidate(name) and leads_to_file(self.worktree / standing[name])]
+            waits = any(registry.template.parse(registry.locator(name)).kind != NUMBERED for name in own)
+            if own:
+                (first if waits and not unborn else beside).append((registry, own))
+        return first, beside
+
+    @staticmethod
+    def _to_commit(brought: Documents, index: landings.Changes, renamed: dict[str, str],
+                   gone: dict[str, str]) -> landings.Files:
+        """What a declaration's `git add` names of the documents `brought` (ADR-26.2.19): each one that git shows untracked
+        or changed in `index`, or that a rename still to run names; for a Registry that brings more than
+        `NAMED_DOCUMENTS`, the pattern of its folder's markdown files, less every other one git shows so, where that
+        takes fewer operands. `gone`, the name in `HEAD` of each document whose rename the index holds or will hold."""
+        targets = set(renamed.values())
+        pending = [(registry, names, [name for name in names if name in index.changed or name in targets])
+                   for registry, names in brought]
+        paths = frozenset(name for _, _, changed in pending for name in changed)
+        left = paths | gone.keys() | set(gone.values()) | renamed.keys()
+        others = sorted((path for path in index.changed - left if path.endswith(CANDIDATE_SUFFIX)),
+                        key=lambda path: path.encode("utf-8", "surrogateescape"))
+        named: list[str] = []
+        for registry, names, changed in pending:
+            pattern = None
+            if len(names) > NAMED_DOCUMENTS:
+                folder = "" if registry.at_root else registry.path
+                pattern = landings.folder_documents(folder, [path for path in others
+                                                             if registry.at_root or path.startswith(f"{folder}/")])
+            named += pattern if pattern is not None and len(pattern) < len(changed) else map(landings.literal, changed)
+        return landings.Files(tuple(named), paths, tuple(gone[name] for name in sorted(paths & gone.keys())))
 
     def _restore_commit(self, state: DesiredState, restored: str) -> str:
         """The `next:` of a drafted `tessr ledger restore` (ADR-26.2.24.13): the commit of the Moves file, its message
@@ -11712,50 +11767,42 @@ class Service:
         branch, remote = state.default_branch, state.remote
         if self._checked_out() == branch:
             return f"{commit} && git push {operand(remote)} {operand(branch)}" if remote else commit
-        how = "(merge or pull request)" if remote else "(merge or cherry-pick)"
-        return f"{commit}, then land that commit on {branch} {how}"
+        return f"{commit}, then {landings.land('that commit', remote, branch)}"
 
-    def _landing_then(self, message: str, remote: str, branch: str, then: str, added: str = "",
-                      folders: list[str] = (), said: str = "run it again", written: bool = False,
-                      adopted: str = "") -> str:
+    def _landing_then(self, message: str, remote: str, branch: str, then: str, files: landings.Files = landings.Files(),
+                      said: str = landings.AGAIN, written: bool = False, adopted: str = "",
+                      index: landings.Changes | None = None) -> str:
         """The working tree's configuration landed on the default branch `branch`, then `then` (ADR-26.2.19's table),
         a command line; where the landing is a step in words, on another branch, the line is two clauses, the second
-        opening with `then` and ending on `then` after `said` and `: `, or, with no `then`, ending on the landing's
-        words and opening with none, since only a clause that ends on a command opens with `then` (ADR-26.2.24.7);
+        opening with `then` and ending on `then` after `said` and `: ` (`landings.land`), or, with no `then`, ending on
+        the landing's words and opening with none, since only a clause that ends on a command opens with `then`
+        (ADR-26.2.24.7);
         `adopted`, a command that must follow the grant of the adoption plan `then` names, is a last clause of its
         own, `; then, once adopted: <adopted>`:
         its commit with `message` when `git add` has a change to stage, then its push from `branch`, or its merge from
         another branch or a detached `HEAD`. When that commit would leave an agent file naming another configuration
-        (`_agents_chained`), the line starts with `tessr setup agents && `, and its `git add` adds each such file after
-        the configuration file, in the order `setup agents` prints them (ADR-26.2.21): one commit holds the
-        configuration and the agent files that name it, the rest of the line unchanged. `added`, ` <path>…` already
-        written as operands, is staged in that commit after the configuration: the declaring file a global
-        registry's declaration created (ADR-32.2.12); `folders`, staged right after the configuration file, each a
-        folder holding an untracked document the commit brings, or such a document at the repository root, whose
-        folder is the whole working tree (ADR-26.2.21); `written`, whether the steps before the landing write the
-        configuration, so that the commit is made whatever the working tree holds now."""
-        to_commit = written or bool(folders) or self.git.check("status", "--porcelain=v1", "--",
-                                                               REGISTRIES_FILE).stdout != b""
+        (`_agents_chained`), the line starts with `tessr setup agents && `, and its `git add` adds each such file last,
+        in the order `setup agents` prints them (ADR-26.2.21): one commit holds the
+        configuration and the agent files that name it, the rest of the line unchanged. `files`, staged in that commit
+        after the configuration: the documents a declaration brings (ADR-26.2.19), the declaring file of a
+        global registry's among them, created or found untracked (ADR-32.2.12). `index`, what the index holds, given for a line that keeps what
+        was staged for something else out of its commit (`landings.commit`). `written`, whether the steps before the
+        landing write the configuration, so that the commit is made whatever the working tree holds now."""
+        to_commit = written or bool(files.named) or self.git.check("status", "--porcelain=v1", "--",
+                                                                   REGISTRIES_FILE).stdout != b""
         stale = self._agents_chained(remote, branch) if to_commit else []
-        added = " ".join(operand(path) for path in [REGISTRIES_FILE, *folders, *stale]) + added
-        commit = (f"{AGENTS_NEXT} && " if stale else "") + f"git add {added} && git commit -m {operand(message)}" \
+        brought = landings.Files((*files.named, *map(landings.literal, stale)), files.paths | set(stale), files.gone)
+        commit = (f"{AGENTS_NEXT} && " if stale else "") + landings.commit(message, [REGISTRIES_FILE], brought, index) \
             if to_commit else ""
         once = f"; then, once adopted: {adopted}" if adopted else ""
         if self._checked_out() == branch:
             push = f"git push {operand(remote)} {operand(branch)}" if remote else ""
             return " && ".join(command for command in (commit, push, then) if command) + once
-        landing = self._landing_words("that commit" if to_commit else f"the commit of {REGISTRIES_FILE}", remote, branch,
-                                      then, said)
+        landing = landings.land("that commit" if to_commit else f"the commit of {REGISTRIES_FILE}", remote, branch,
+                                then, said)
         if not commit:
             return landing + once
         return (f"{commit}; then {landing}" if then else f"{commit}; {landing}") + once
-
-    @staticmethod
-    def _landing_words(what: str, remote: str, branch: str, then: str, said: str) -> str:
-        """The landing of `what` on the default branch `branch`, a step in words from another branch, then the command
-        line `then`, after `said`, when there is one."""
-        landing = f"land {what} on {branch} " + ("(merge or pull request)" if remote else "(merge or cherry-pick)")
-        return f"{landing}, and {said}: {then}" if then else landing
 
     def _agents_chained(self, remote: str, branch: str) -> list[str]:
         """The agent files a `declare` or `detect` write leaves stale (`_stale_agents`), which its `next` has `tessr
@@ -12155,18 +12202,17 @@ class Service:
         path = registry.repo_path(row.locator) if registry.kind == "directory" else row.locator.split("#", 1)[0]
         last = (self.git.run("rev-list", "-1", state.coordinate, "--", path) if state.coordinate is not None
                 else None)
-        how = "(merge or pull request)" if state.remote else "(merge or cherry-pick)"
+        landing = landings.land("that commit", state.remote, state.default_branch, f"{command} --plan",
+                                "and restore again", fetches=True)
         if registry.kind == "directory" and last is not None and last.returncode == 0 and last.text.strip():
             put = (f"git checkout {last.text.strip()[:12]}^ -- {operand(path)} && git commit -m "
                    f"{operand(f'Put back {found.entry_id} at {path}')}")
             remedy = (f"put its file back at its recorded path, land it and restore again: {put} && git push "
                       f"{operand(state.remote)} {operand(state.default_branch)} && {command} --plan"
                       if self._checked_out() == state.default_branch and state.remote else
-                      f"put its file back at its recorded path: {put}; then land that commit on "
-                      f"{state.default_branch} {how}, and restore again: {command} --plan")
+                      f"put its file back at its recorded path: {put}; then {landing}")
         else:
-            remedy = (f"commit {found.entry_id}'s document at {path}, land that commit on {state.default_branch} "
-                      f"{how}, and restore again: {command} --plan")
+            remedy = f"commit {found.entry_id}'s document at {path}, {landing}"
         raise fail("E-RESTORE-UNBOUND", found.entry_id, f"{state.default_ref} holds no document of {found.entry_id} at "
                    f"{path} or at a path it followed, so the restored entry would bind nothing",
                    f"its document at {path} on {state.default_branch}", "no such file", remedy)
@@ -12350,15 +12396,14 @@ class Service:
         the landing's clause; `why`, a clause of words after the commit's, saying why it is due."""
         branch, remote = state.default_branch, state.remote
         on_default = self._checked_out() == branch
-        how = "(merge or pull request)" if remote else "(merge or cherry-pick)"
         if pending:
             commit = f"git add {' '.join(operand(path) for path in pending)} && git commit -m {operand(message)}"
             if on_default:
                 return commit + (f" && git push {operand(remote)} {operand(branch)}" if remote else "") \
                     + (f"; {why}" if why else "")
-            return f"{commit}; {why + '; ' if why else ''}land that commit on {branch} {how}{then}"
+            return f"{commit}; {why + '; ' if why else ''}{landings.land('that commit', remote, branch)}{then}"
         if landed:
             return None
         if on_default:
             return f"git push {operand(remote)} {operand(branch)}" if remote else None
-        return f"land the commit that holds {held} on {branch} {how}"
+        return landings.land(f"the commit that holds {held}", remote, branch)
