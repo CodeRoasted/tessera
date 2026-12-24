@@ -348,7 +348,7 @@ class Outcome:
     debt: list[Diagnostic] | None = None
     """The findings counted as debt (ADR-7.2, ADR-8.2): a finding of C4 or C5 located in a file `citations.debt` lists,
     `DEBT_EXCEPT` aside, after the ignore list, in the order of `errors`; never among `errors`, so they change no exit
-    code. None when the configuration lists no debt; on the wire whenever it lists one."""
+    code. Under `--changed`, those of the changed files alone, though every listed file is judged (AC-390). None when the configuration lists no debt; on the wire whenever it lists one."""
     debt_grown: dict[str, Any] | None = None
     unobserved: bool = False
     """Whether the run stopped at `E-CHECK-LEDGER` because no declared Ledger of the view showed the ledgers were
@@ -5262,6 +5262,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
             git, index, cache, view, beneath, lists, base, files, touched, judging_branch(), first, refreshed, history))
     grown = debt_growth(git, index, cache, view, reach, tree, state, bump, debt, tokens, fetched, coordinate, history) \
         if only is None and not editor and debt is not None else None
+    if touched is not None and changed is not None and debt is not None:
+        debt = [error for error in debt if error.path in touched]
     foreign_findings = foreign.findings
     allowed = [error for error in kept if allows_unfinished and allowed_unfinished(error, drafted)
                and error not in foreign_findings]
@@ -5336,11 +5338,15 @@ def base_reach(git: Git, index: DerivedIndex, cache: dict, view: Callable[[Desir
                base: str | None, touched: frozenset[str], first: bool, refreshed: bool) -> Reach | None:
     """The reading of `base`, the commit the tree of `reach` changes the paths `touched` of, or None where no check can
     judge it (ADR-8.2): with the configuration that judges its own tree, one a released schema wrote included, and that
-    tree's outcome lists (`outcomes_before`)."""
-    judged, state = reach.configured[:2]
+    tree's outcome lists (`outcomes_before`). Where the two trees hold the default branch's own bytes, that configuration
+    is the one already read."""
+    judged, state, errors, _, bump = reach.configured
     tree = CommitTree(git, "base", base)
     beneath = Reach(git, index, base, cache, view, opened=tree, first=first, observed=refreshed, base=True)
     beneath._viewed = reach._viewed
+    if REGISTRIES_FILE not in touched and not errors and bump is None and judged.read(REGISTRIES_FILE) == state.source:
+        beneath.__dict__["configured"] = (tree, state, [], True, None)
+        return beneath if beneath.stop is None else None
     _, own, refused, readable, form = beneath.configured
     if own is not None:
         own = outcomes_before(own, state, tree, judged) if REGISTRIES_FILE in touched \
