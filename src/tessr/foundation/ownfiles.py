@@ -1,4 +1,4 @@
-"""The files that Tessera names itself (ADR-draft-32c1f8-1.2.1): its configuration, its ignore list, its Moves file, the
+"""The files that Tessera names itself (ADR-39.2.1): its configuration, its ignore list, its Moves file, the
 attributes files, and those that `tessr setup agents` manages. Their names come from this product, neither from git's list
 of the tree nor from the person who types the command, so whoever writes a branch can put a link at one, and what the
 link's end holds would be shown, or committed, as the clone's own.
@@ -68,7 +68,7 @@ def _within(end: str, root: str) -> bool:
 
 def _follows(path: str) -> bool:
     """Whether a link in the place of the file `path` is followed inside the clone: never for a file that Tessera names
-    itself, since the link of a branch can name an ignored secret there (ADR-draft-32c1f8-1.2.2); only for its folder,
+    itself, since the link of a branch can name an ignored secret there (ADR-39.2.2); only for its folder,
     where git lists that as one link, and for the others that it holds."""
     return f"{path}/".startswith(FOLDER) and path not in NAMED
 

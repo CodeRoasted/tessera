@@ -1057,7 +1057,7 @@ CONFIGURATION = ".tessera/registries.toml"
 @pytest.mark.parametrize("where", ["scratch/registries.toml", "docs/registries.toml", "../registries.toml"],
                          ids=["ignored", "tracked", "outside"])
 def test_ac225_key_17_a_configuration_that_is_a_link_is_refused_whatever_its_target_holds(world, doors, where):
-    # refs: AC-draft-5a18af-1, AC-draft-32c1f8-12
+    # refs: AC-635, AC-634
     """`.tessera/registries.toml` becomes a link to a file that holds the committed configuration's bytes: one that git
     ignores, one that it tracks, or one outside the working tree. The graph kept before is not served: each read is
     refused, in the same bytes whether that file holds the configuration, another text or nothing. The first answers come

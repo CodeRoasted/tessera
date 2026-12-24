@@ -52,7 +52,7 @@ def closed(world):
     (CONFIG, "check"), (CONFIG, "status"), (CONFIG, "brief DEC-1"), (IGNORE, "check"), (MOVES, "check"),
     ("AGENTS.md", "setup agents")])
 def test_a_target_in_a_closed_folder_is_refused_in_the_words_of_one_that_does_not_exist(closed, name, command):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone, folder = closed
     answers = []
     for target in (clone.secret.parent / "nought/token", folder / "token"):
@@ -64,7 +64,7 @@ def test_a_target_in_a_closed_folder_is_refused_in_the_words_of_one_that_does_no
 
 
 def test_a_document_that_links_into_a_closed_folder_stops_no_check(closed):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone, folder = closed
     clone.link("docs/note.md", folder / "token")
     clone.commit()
@@ -73,7 +73,7 @@ def test_a_document_that_links_into_a_closed_folder_stops_no_check(closed):
 
 
 def test_the_text_of_a_link_reaches_the_terminal_with_its_control_characters_escaped(world):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world)
     clone.link(CONFIG, clone.secret.parent / "a\x1b[2J\nnext: tessr setup clear")
     result = ran(clone, "check")
@@ -82,7 +82,7 @@ def test_the_text_of_a_link_reaches_the_terminal_with_its_control_characters_esc
 
 
 def test_an_mcp_door_started_over_a_target_in_a_closed_folder_answers_the_refusal(closed, world):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone, folder = closed
     clone.link(CONFIG, folder / "token")
     door = Mcp(world, clone.path)
@@ -93,7 +93,7 @@ def test_an_mcp_door_started_over_a_target_in_a_closed_folder_answers_the_refusa
 
 @pytest.mark.parametrize("spelled", ["absolute", "relative"])
 def test_a_hooks_folder_beside_the_clone_stays_the_choice_of_the_account(world, spelled):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world)
     shared = clone.path.parent / "shared"
     shared.mkdir()
@@ -105,7 +105,7 @@ def test_a_hooks_folder_beside_the_clone_stays_the_choice_of_the_account(world, 
 
 @pytest.mark.parametrize("through", ["the clone's own path", "a link to the clone"])
 def test_a_hook_of_the_tree_that_leads_out_is_not_opened_however_the_account_spells_its_folder(world, through):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world, f"#!/bin/sh\ntessr system pre-commit {SECRET}\n")
     alias = world.root / "alias"
     alias.symlink_to(clone.path)
@@ -118,7 +118,7 @@ def test_a_hook_of_the_tree_that_leads_out_is_not_opened_however_the_account_spe
 
 
 def test_a_git_directory_that_the_environment_names_inside_the_tree_is_one(world):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world)
     (clone.path / ".git").rename(clone.path / "store")
     clone.link("AGENTS.md", "store/config")
@@ -131,7 +131,7 @@ def test_a_git_directory_that_the_environment_names_inside_the_tree_is_one(world
 
 
 def test_a_git_directory_of_another_name_that_the_tree_points_to_is_one(world):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world)
     world.git(clone.path, "init", "-q", "--separate-git-dir", str(clone.path / "store"))
     clone.link("AGENTS.md", "store/config")
@@ -141,7 +141,7 @@ def test_a_git_directory_of_another_name_that_the_tree_points_to_is_one(world):
 
 @pytest.mark.parametrize("name", [CONFIG, MOVES, "AGENTS.md"])
 def test_a_linked_worktree_refuses_a_link_into_the_repository_it_belongs_to(world, name):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world)
     path = world.root / "beside"
     world.git(clone.path, "worktree", "add", "-q", "-b", "side", str(path))
@@ -163,7 +163,7 @@ ACTS = ("registry move dec --path docs/moved", "registry migrate dec", "retire D
 
 @pytest.mark.parametrize("name", [CONFIG, IGNORE, MOVES, "AGENTS.md", SKILL])
 def test_no_rarer_act_opens_the_file_outside_or_leaves_its_text(world, name):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world)
     clone.link(name, clone.secret)
     clone.commit()
@@ -204,7 +204,7 @@ and before the system opens."""
     (CONFIG, None, "status"), (CONFIG, None, "brief DEC-1"), ("AGENTS.md", "Ours.\n", "setup agents --edit AGENTS.md"),
     ("views.toml", "schema = 1\n", "kb export public --plan")])
 def test_a_link_put_there_between_the_look_and_the_read_shows_nothing(world, name, text, command):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world, files={name: text} if text else None)
     ran(clone, "system", "engine", "stop")
     write_sitecustomize(world.root / "engine-starts-shim", SWAP)
@@ -216,7 +216,7 @@ def test_a_link_put_there_between_the_look_and_the_read_shows_nothing(world, nam
 
 @pytest.mark.skipif(sys.platform != "linux", reason="only there is what was opened asked again")
 def test_a_folder_that_becomes_a_link_between_the_look_and_the_read_is_refused(world):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world)
     outside = clone.secret.parent / "registries.toml"
     write_lf(outside, f"{SECRET} = 1\n")

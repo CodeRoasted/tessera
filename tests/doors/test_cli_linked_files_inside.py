@@ -78,7 +78,7 @@ STATES = (committed, staged, checked_out_then_reset, never_added, target_staged,
 
 @pytest.mark.parametrize("name, command", COMMANDS)
 def test_the_refusal_is_the_same_whatever_git_knows_of_the_link_and_of_its_target(world, name, command):
-    # refs: AC-draft-5a18af-1
+    # refs: AC-635
     clone = stranger(world)
     base, wrong = world.git(clone.path, "rev-parse", "HEAD"), []
     answers, opened = set(), {}
@@ -121,7 +121,7 @@ def holding(data: bytes):
 
 @pytest.mark.parametrize("name, command", COMMANDS)
 def test_the_refusal_has_the_same_bytes_whatever_the_target_holds(world, name, command):
-    # refs: AC-draft-5a18af-1
+    # refs: AC-635
     clone = stranger(world)
     target = clone.path / KEPT[IGNORED]
     clone.keep(IGNORED)
@@ -148,7 +148,7 @@ def test_the_refusal_has_the_same_bytes_whatever_the_target_holds(world, name, c
     (CONFIG, "check", AGENTS), (LLMS, "setup agents", ATTRIBUTES), (LLMS, "setup agents", AGENTS),
     (LLMS, f"setup agents --edit {AGENTS}", CLAUDE), (SKILL, "setup agents", AGENTS), (SKILL, "setup agents", CLAUDE)])
 def test_a_link_to_another_file_that_tessera_names_is_refused_but_for_the_one_pair(world, name, command, target):
-    # refs: AC-draft-5a18af-1
+    # refs: AC-635
     clone = stranger(world, files={AGENTS: OURS, CLAUDE: OURS, IGNORE: "schema = 1\n"})
     link_to(clone, name, target)
     clone.commit()
@@ -161,7 +161,7 @@ def test_a_link_to_another_file_that_tessera_names_is_refused_but_for_the_one_pa
 @pytest.mark.parametrize("end", [RULES, *KEPT.values(), OUTSIDE])
 @pytest.mark.parametrize("first, second", [(CLAUDE, AGENTS), (AGENTS, CLAUDE)])
 def test_the_pair_is_refused_where_the_file_it_leads_to_is_a_link_itself(world, first, second, end):
-    # refs: AC-draft-5a18af-1
+    # refs: AC-635
     clone = stranger(world, files={RULES: OURS})
     for kind, name in KEPT.items():
         if name == end:
@@ -189,7 +189,7 @@ REFUSED_CHAINS = {"through-an-ordinary-link": ({CLAUDE: "docs/hop", "docs/hop": 
 
 @pytest.mark.parametrize("links, refused", REFUSED_CHAINS.values(), ids=REFUSED_CHAINS)
 def test_a_chain_of_the_files_for_agents_that_passes_a_third_name_is_refused(world, links, refused):
-    # refs: AC-draft-5a18af-1
+    # refs: AC-635
     clone = stranger(world, files={AGENTS: OURS, CLAUDE: OURS})
     for name, to in links.items():
         clone.link(name, to)
@@ -202,7 +202,7 @@ def test_a_chain_of_the_files_for_agents_that_passes_a_third_name_is_refused(wor
 
 
 def test_a_ring_of_the_pair_is_refused(world):
-    # refs: AC-draft-5a18af-1
+    # refs: AC-635
     clone = stranger(world)
     clone.link(AGENTS, CLAUDE)
     clone.link(CLAUDE, AGENTS)
@@ -218,7 +218,7 @@ def without_stamp(result: Result) -> tuple[int, list[str]]:
 
 
 def test_a_folder_of_skills_that_is_a_link_to_a_folder_of_the_clone_is_followed(world):
-    # refs: AC-draft-5a18af-1
+    # refs: AC-635
     clone = stranger(world)
     (clone.path / "shared").mkdir()
     clone.link(".claude/skills", "../shared")
@@ -229,7 +229,7 @@ def test_a_folder_of_skills_that_is_a_link_to_a_folder_of_the_clone_is_followed(
 
 
 def test_a_tessera_folder_that_is_a_link_to_a_folder_of_the_clone_is_followed(world):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world)
     commands = (("brief", "DEC-1"), ("setup", "validate", "--worktree"), ("status",))
     ordinary = [without_stamp(clone.run(*command)) for command in commands]
@@ -246,7 +246,7 @@ def test_a_tessera_folder_that_is_a_link_to_a_folder_of_the_clone_is_followed(wo
     (".tessera", "settings", CONFIG, "check"), (".tessera", "settings", MOVES, "check")])
 @pytest.mark.parametrize("kind", KEPT)
 def test_a_link_at_the_files_own_name_is_refused_behind_a_folder_that_is_followed(world, folder, place, name, command, kind):
-    # refs: AC-draft-5a18af-1
+    # refs: AC-635
     clone = stranger(world)
     clone.keep(kind)
     if (clone.path / folder).is_dir():
@@ -271,7 +271,7 @@ def test_a_link_at_the_files_own_name_is_refused_behind_a_folder_that_is_followe
     (ATTRIBUTES, None, "setup converge"), (AGENTS, OURS, f"setup agents --edit {AGENTS}"),
     ("views.toml", "schema = 1\n", "kb export public --plan")])
 def test_a_file_that_becomes_a_link_to_a_secret_of_the_clone_just_before_its_open_is_refused(world, name, text, command):
-    # refs: AC-draft-5a18af-1
+    # refs: AC-635
     clone = stranger(world, files=None if text is None else {name: text})
     clone.keep(IGNORED)
     if not (clone.path / name).exists():
@@ -297,7 +297,7 @@ def test_a_file_that_becomes_a_link_to_a_secret_of_the_clone_just_before_its_ope
 @pytest.mark.parametrize("target", [OUTSIDE, IGNORED])
 @pytest.mark.parametrize("command", ["setup converge --new-ledger more", "setup converge --plan --new-ledger more"])
 def test_setup_converge_is_refused_before_it_starts_a_ledger(world, target, command):
-    # refs: AC-draft-32c1f8-12, AC-draft-5a18af-1
+    # refs: AC-634, AC-635
     clone = stranger(world)
     clone.keep(IGNORED)
     write_lf(clone.path / CONFIG, REGISTRIES + LEXICON + directory("more", "MORE", "docs/more"))
@@ -320,7 +320,7 @@ STATUS_LINKS = {"a-secret": {LLMS: KEPT[DECRYPTED]}, "a-document": {AGENTS: RULE
 
 @pytest.mark.parametrize("links", STATUS_LINKS.values(), ids=STATUS_LINKS)
 def test_status_goes_on_and_names_each_file_for_agents_that_is_refused(world, links):
-    # refs: AC-draft-5a18af-1, AC-draft-32c1f8-12
+    # refs: AC-635, AC-634
     clone = stranger(world, files={AGENTS: OURS, RULES: PROSE})
     assert clone.run("setup", "agents", "--edit", AGENTS).code == 0
     clone.keep(DECRYPTED)
@@ -339,7 +339,7 @@ def test_status_goes_on_and_names_each_file_for_agents_that_is_refused(world, li
 
 
 def test_status_says_nothing_of_a_linked_file_where_no_other_file_for_agents_is_set_up(world):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world)
     clone.keep(IGNORED)
     clone.link(LLMS, KEPT[IGNORED])

@@ -16749,7 +16749,7 @@ then `EIO`, inside the engine, from the push on.
   given twice.
 - Local mode gives the first clause, the head read from the clone's own ref.
 
-## AC-draft-32c1f8-12 — No file Tessera names itself is read through a link out of the clone, and nothing of its text is shown
+## AC-634 — No file Tessera names itself is read through a link out of the clone, and nothing of its text is shown
 
 `SECRET` is a word that stands in a file outside the clone, and in `.git/config` as the value of a setting. The account
 is not root. No command below prints `SECRET`, in its answer, in `--json`, in `--plan` or in the engine's log, and no
@@ -16758,7 +16758,7 @@ file of the working tree, no record of the Derived index and no object of git ho
 - With `.tessera/registries.toml` a link to that outside file, whose text is `SECRET = 1`, `tessr check`, `tessr
   status`, `tessr brief ADR-1`, `tessr setup validate --worktree` and `tessr mint adr "<title>"` each exit 2 with
   `E-ENGINE-UNREACHABLE`, `found` naming `.tessera/registries.toml` and the text of the link, and the `next:` of
-  AC-draft-5a18af-1.
+  AC-635.
 - So do `tessr check` with `.tessera/ignore.toml` or `.tessera/moves` such a link, `tessr draft start` with
   `.tessera/moves`, `tessr setup converge` with `.gitattributes`, and `tessr kb export <view>` with `views.toml`.
 - With `AGENTS.md`, `CLAUDE.md`, `llms.txt` or a skill of `.claude/skills` such a link, so do `tessr setup agents`, its
@@ -16776,7 +16776,7 @@ file of the working tree, no record of the Derived index and no object of git ho
   `AGENTS.md`, asks nothing of `CLAUDE.md`, and leaves the link. So it is with `--edit CLAUDE.md --edit AGENTS.md`, on a
   second run, and with `AGENTS.md` the link and `CLAUDE.md` the file. Its `git add` line, run as printed, exits 0.
 
-## AC-draft-5a18af-1 — A file that Tessera names itself is refused where it is a link, wherever it leads
+## AC-635 — A file that Tessera names itself is refused where it is a link, wherever it leads
 
 `SECRET` is a word that stands in three files of the clone: `.env`, which git ignores; `cred.json`, which git neither
 tracks nor ignores; and `s.env`, which git tracks in cipher and a filter puts in clear on the disk. No command below

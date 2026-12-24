@@ -29,7 +29,7 @@ def refused(result: Result, name: str) -> bool:
 
 
 def test_setup_clear_plans_over_a_tessera_folder_that_is_a_link_to_a_folder_of_the_clone(world):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world)
     shutil.move(clone.path / ".tessera", clone.path / "settings")
     clone.link(".tessera", "settings")
@@ -39,7 +39,7 @@ def test_setup_clear_plans_over_a_tessera_folder_that_is_a_link_to_a_folder_of_t
 
 
 def test_setup_clear_plans_over_a_file_of_the_tessera_folder_that_tessera_does_not_name(world):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world, files={"docs/plain.md": "# Plain\n"})
     clone.link(".tessera/notes.md", "../docs/plain.md")
     clone.commit()
@@ -49,7 +49,7 @@ def test_setup_clear_plans_over_a_file_of_the_tessera_folder_that_tessera_does_n
 
 @pytest.mark.parametrize("act", ["draft start", "retire DEC-2 --reason gone --force"])
 def test_an_act_refused_for_the_attributes_beside_the_moves_file_has_written_nothing(world, act):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world)
     clone.link(".tessera/.gitattributes", clone.secret)
     clone.commit()
@@ -73,7 +73,7 @@ def spellings(clone) -> dict[str, str]:
 @pytest.mark.parametrize("way", ["plain", "dot", "slash", "up", "past-git", "absent", "beside", "absolute", "two-slashes",
                                  "alias", "farm", "alias-past-git", "in-the-git-directory"])
 def test_a_linked_hook_of_the_tree_is_not_opened_however_its_folder_is_spelled(world, way):
-    # refs: AC-draft-32c1f8-12, AC-draft-5a18af-1
+    # refs: AC-634, AC-635
     clone = stranger(world, HOOK)
     clone.link("hk/pre-commit", clone.secret)
     world.git(clone.path, "config", "core.hooksPath", spellings(clone)[way])
@@ -85,7 +85,7 @@ def test_a_linked_hook_of_the_tree_is_not_opened_however_its_folder_is_spelled(w
 
 @pytest.mark.parametrize("name", ["hk/post-merge", CONFIG])
 def test_setup_hooks_refused_for_its_last_hook_or_for_the_configuration_has_written_none(world, name):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world, HOOK)
     (clone.path / "hk").mkdir()
     clone.link(name, clone.secret)
@@ -97,7 +97,7 @@ def test_setup_hooks_refused_for_its_last_hook_or_for_the_configuration_has_writ
 
 
 def test_a_hooks_folder_spelled_past_a_link_is_the_one_that_the_system_opens(world):
-    # refs: AC-draft-32c1f8-12, AC-draft-5a18af-1
+    # refs: AC-634, AC-635
     clone = stranger(world, HOOK)
     (clone.path / "deep/er").mkdir(parents=True)
     clone.link("way", "deep/er")
@@ -108,7 +108,7 @@ def test_a_hooks_folder_spelled_past_a_link_is_the_one_that_the_system_opens(wor
 
 
 def test_a_hooks_folder_outside_that_a_link_of_the_tree_leads_to_is_refused(world):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world, HOOK)
     beside = clone.secret.parent.parent / "beside"
     beside.mkdir()
@@ -121,7 +121,7 @@ def test_a_hooks_folder_outside_that_a_link_of_the_tree_leads_to_is_refused(worl
 
 
 def test_the_hooks_folder_of_the_git_directory_may_be_the_accounts_link_out_of_the_clone(world):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world)
     shared = world.root / "shared"
     shared.mkdir()
@@ -133,7 +133,7 @@ def test_the_hooks_folder_of_the_git_directory_may_be_the_accounts_link_out_of_t
 
 
 def test_a_hook_that_the_account_links_in_its_own_folder_outside_the_clone_is_read(world):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world, "#!/bin/sh\ntessr system pre-commit || exit $?\n")
     shared = world.root / "shared"
     shared.mkdir()
@@ -147,7 +147,7 @@ def test_a_hook_that_the_account_links_in_its_own_folder_outside_the_clone_is_re
 
 @pytest.mark.parametrize("name", FOR_AGENTS)
 def test_each_file_for_agents_is_refused_by_its_own_name_and_status_names_it(world, name):
-    # refs: AC-draft-32c1f8-12, AC-draft-5a18af-1
+    # refs: AC-634, AC-635
     clone = stranger(world, files={"AGENTS.md": "# Ours\n"})
     assert clone.run("setup", "agents", "--edit", "AGENTS.md").code == 0
     clone.commit("the files for agents")
@@ -164,7 +164,7 @@ def test_each_file_for_agents_is_refused_by_its_own_name_and_status_names_it(wor
 
 @pytest.mark.parametrize("link, file", [("CLAUDE.md", "AGENTS.md"), ("AGENTS.md", "CLAUDE.md")])
 def test_setup_clear_takes_the_block_out_of_the_one_file_of_the_pair(world, link, file):
-    # refs: AC-draft-32c1f8-12, AC-draft-5a18af-1
+    # refs: AC-634, AC-635
     clone = stranger(world, files={file: "# Ours\n"})
     clone.link(link, file)
     assert clone.run("setup", "agents", "--edit", file).code == 0
@@ -175,7 +175,7 @@ def test_setup_clear_takes_the_block_out_of_the_one_file_of_the_pair(world, link
 
 
 def test_setup_declare_does_not_open_a_linked_hook_of_the_tree(world):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world, HOOK)
     clone.link("hk/pre-commit", clone.secret)
     world.git(clone.path, "config", "core.hooksPath", "hk")
@@ -184,7 +184,7 @@ def test_setup_declare_does_not_open_a_linked_hook_of_the_tree(world):
 
 
 def test_the_pair_is_refused_where_its_text_passes_a_folder_that_is_a_link(world):
-    # refs: AC-draft-5a18af-1
+    # refs: AC-635
     clone = stranger(world, files={"AGENTS.md": "# Ours\n", "deep/AGENTS.md": "# Others\n", "deep/er/note.md": "# Note\n"})
     clone.link("way", "deep/er")
     clone.link("CLAUDE.md", "way/../AGENTS.md")
@@ -194,7 +194,7 @@ def test_the_pair_is_refused_where_its_text_passes_a_folder_that_is_a_link(world
 
 
 def test_a_configuration_never_committed_that_links_to_nothing_is_refused_as_one_that_links_to_a_file(world):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world)
     path = world.repo("fresh")
     fresh, answers = Clone(world, path, clone.secret), []
@@ -211,7 +211,7 @@ def test_a_configuration_never_committed_that_links_to_nothing_is_refused_as_one
 @pytest.mark.parametrize("folder, command", [(".tessera", "check"), (".tessera", "status"), (".tessera", "mint dec T"),
                                              (".claude", "setup agents --plan"), (".claude/skills", "setup agents")])
 def test_a_folder_that_leads_out_gives_one_answer_whatever_stands_at_its_end(world, folder, command):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world)
     outside = clone.secret.parent
     closed = outside / "closed"
