@@ -324,10 +324,11 @@ def test_a_drafted_adoption_whose_name_states_a_number_is_old_by_the_document_th
     notes.service.adopt([notes.at("NOTE-5-y")], False)
     notes.commit("drafted")
     notes.is_old("NOTE-5-y", fifth, "fifth", landed=False)
-    notes.service.draft_stop(False, notes.service.draft_stop(True)["sync"]["digest"])
-    notes.commit("Validate the draft")
-    assert notes.number("NOTE-5-y") == 5
-    notes.is_old("NOTE-5-y", fifth, "fifth", landed=False)
+    before = notes.git("status", "--porcelain"), world.remote_refs(notes.repo, "refs/")
+    for argv in (("draft", "stop", "--plan"), ("draft", "stop")):
+        refused = world.tessr(notes.repo, *argv, "--json")
+        assert refused.code == 1 and refused.error()["code"] == "E-ALLOC-LANDED", refused.out + refused.err
+        assert (notes.git("status", "--porcelain"), world.remote_refs(notes.repo, "refs/")) == before
 
 
 # -- The baseline moved ----------------------------------------------------------------------------------------------
