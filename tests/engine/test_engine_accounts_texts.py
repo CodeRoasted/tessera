@@ -1,6 +1,7 @@
 """Root gives nobody a text that they could not read (ADR-3.2.2, "Another account"). The user can put a link, or a second
 name, of a file of root's in the place of any file of their clone, at any moment. Here it stands there before the command
-starts, then between two gits of the command and nowhere else, so what git itself reads is always the user's own file.
+starts, then between two gits of the command and nowhere else, so what git itself reads is always the user's own file, then
+at the moment when root's own process opens the user's file, and for that opening alone.
 
 No text of root's file may be in what root's command prints, nor in a file or a git object that the user can read."""
 
@@ -12,7 +13,7 @@ import shlex
 
 import pytest
 
-from support.accountgits import Between, Kept
+from support.accountgits import AtOpen, Between, Kept
 from support.accounts import PYTHON, ROOT, Accounts, refused
 
 DOCUMENT, CONFIGURATION, MOVES = "docs/notes.md", ".tessera/registries.toml", ".tessera/moves"
@@ -167,6 +168,39 @@ def test_a_text_of_root_s_that_stands_there_between_two_gits_reaches_nobody(two,
     else:
         raise AssertionError("no run came to the end of the command")
     assert refusals or (place, kind) == (DOCUMENT, "a link"), f"the premise: {command} reads {place} between two of its gits: {said}"
+
+
+OPENED = {"status": (CONFIGURATION, MOVES, SHALLOW, MARKS, FOLDER), "find": (CONFIGURATION, SHALLOW, MARKS),
+          "mint": (CONFIGURATION, MOVES, SHALLOW, MARKS, FOLDER)}
+"""What each command opens itself. None of the three opens a document: git tells them its text."""
+OPENINGS = [(command, place, kind) for command, places in OPENED.items() for place in places
+            for kind in (("a link to its folder",) if place == FOLDER else ("a link", "a second name"))]
+
+
+@pytest.mark.parametrize("command, place, kind", OPENINGS)
+def test_a_text_of_root_s_met_at_the_opening_of_a_file_reaches_nobody(two, command, place, kind):
+    # refs: AC-draft-6aa761-1
+    """Each opening of the place meets it. A refusal ends a command, so the next run leaves alone the openings of the runs
+    before it, until one is answered or opens the place no more."""
+    made = Secret(two, place)
+    opening = AtOpen(two, made.clone / place, made.clones / "aside", made.folder if place == FOLDER else made.file, kind)
+    kept, first = Kept(two, made.clones), 1
+    for _ in range(40):
+        kept.back()
+        opening.ready(first)
+        said = two.tessr(ROOT, made.clone, *READ[command])
+        stopped, changes = made.judged(said, place, kind), opening.changes()
+        two.kill_engines()
+        opening.end()
+        two.as_root("sh", "-c", made.back(place))
+        found = made.held()
+        assert not found, f"the user reads root's text, met from the opening {first} on: {found}\n{said}"
+        assert changes or first > 1, f"the premise: {command} opens {place}: {said}"
+        if not stopped or not changes:
+            break
+        first += changes
+    else:
+        raise AssertionError("no run came to the end of the command")
 
 
 # -- what root may read, and what it may not --------------------------------------------------------------------------------

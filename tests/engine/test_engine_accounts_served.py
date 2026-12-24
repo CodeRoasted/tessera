@@ -133,7 +133,7 @@ def test_the_engine_of_another_account_receives_nothing_and_goes_on(two):
     clone, told = two.clone(two.user), two.open_log("reached")
     two.trusts(clone)
     assert refuses_the_document(two.tessr(two.user, clone, "check"))
-    running = two.engines()
+    running = [two.serving(clone)]
     refused_at_once(lambda: two.tessr(ROOT, clone, "check", seconds=30), found=str(two.user))
     assert two.engines() == running, "the user's engine was stopped, or root started another"
     endpoint = clone / ".git/tessera/engine.json"
@@ -153,8 +153,7 @@ def test_a_user_s_command_where_root_s_engine_runs_is_refused_until_it_ends(two)
     clone = two.clone(two.user)
     two.trusts(clone)
     assert two.tessr(ROOT, clone, "status").code == 0
-    running = two.engines()
-    assert running, "the premise: root's engine runs"
+    running = [two.serving(clone)]
     endpoint = clone / ".git/tessera/engine.json"
     assert two.run(two.user, "cat", str(endpoint)).code != 0, "the user reads root's engine.json, and its key"
     refused_at_once(lambda: two.tessr(two.user, clone, "check", seconds=30), found="root", following=ENDED)
@@ -177,7 +176,7 @@ def test_a_user_who_may_not_open_root_s_lock_is_given_the_way_out(two, engine):
     assert two.tessr(ROOT, clone, "status").code == 0
     if engine == "has ended":
         two.kill_engines()
-    running = two.engines()
+    running = [two.serving(clone)] if engine == "runs" else []
     following = refused_at_once(lambda: two.tessr(two.user, clone, "check", seconds=30), found="root")
     assert SET_ASIDE.fullmatch(following), f"`next` is the user's own way out: {following!r}"
     assert two.engines() == running, "the user's command stopped root's engine, or started another"

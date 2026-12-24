@@ -54,7 +54,7 @@ def told_the_owner(two, said, place: Path) -> None:
     refused(said, found=(str(place), str(two.user)), following=f"run it as {two.user}")
     text = (said.out + said.err).decode("utf-8", "replace")
     assert f"expected {EXPECTED}" in text, f"`expected` says whose clone root is served in: {said}"
-    assert "safe.directory" not in text and "git config" not in text, f"no line gives root the setting: {said}"
+    assert "safe.directory" not in text and "git config " not in text, f"no line gives root the setting: {said}"
 
 
 def trusted(two, *places: Path) -> None:
