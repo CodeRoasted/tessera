@@ -1162,9 +1162,9 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
   hook`, whose gate line is `exec tessr system post-merge`, and `# Tessera post-rewrite hook`, whose gate line is `exec
   tessr system post-rewrite $1`; each holds its guard line before the gate line (below).
   - **Each hook names itself by its command.** Git tells a hook nothing about which hook it is. `AUTO_MERGE`,
-    `ORIG_HEAD` equal to `HEAD` and `GIT_REFLOG_ACTION` are what git leaves behind, not an interface, and this
-    section does not read them. **What breaks otherwise:** one command for two hooks would have to guess, and a wrong
-    guess either drops the history verdicts from every commit or reads every merge as a squash.
+    `ORIG_HEAD` equal to `HEAD` and `GIT_REFLOG_ACTION` are what git leaves behind, not an interface, and no
+    hook tells a merge from a commit by them. **What breaks otherwise:** one command for two hooks would have to guess,
+    and a wrong guess either drops the history verdicts from every commit or reads every merge as a squash.
   - **`pre-merge-commit` gives the verdicts its tree decides.** `tessr system pre-merge-commit` judges the index git
     will record, which during the merge holds its result, with `--changed` against `HEAD`, the merge's first parent,
     so every path the merge changes is judged; under `policy.adopt_on_commit` it adopts as for a commit. It gives a
@@ -1199,7 +1199,17 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
   - **`post-rewrite` says what a rebase or an amend moved** (AC-draft-0b0003-2). Git runs this hook once a rebase or an
     amend is made, and gives it the word `rebase` or `amend` and one line `<old commit> <new commit>` for each commit
     rewritten. It is the one moment git names the old commits. `tessr system post-rewrite` judges `HEAD` with the
-    rule of ADR-6.2, O being the heads of the old commits listed.
+    rule of ADR-6.2.
+    - **O is the tip git kept.** The list names no merge that a rebase dropped, nor a commit dropped after the last one
+      kept, so its heads can miss the commit that corrected a line. Git keeps the tip the branch had: in `orig-head`,
+      under `rebase-merge` or `rebase-apply`, while the hook runs, and in `ORIG_HEAD`. O is the first of these whose
+      history holds every old commit listed. Neither file is an interface, so the list judges them: a tip that does not
+      hold the whole list is not used, and each head of the commits listed is then an O. For an amend, O is the one
+      commit listed.
+    - **With no list, git's own record stands for it.** A hook that already read its input, or a tool that hides it,
+      gives the command nothing. O is then `orig-head` for a rebase, and `HEAD@{1}` for an amend, where it has the
+      parents of `HEAD`, as an amended commit has. Checked on git 2.34.1, 2.43.0 and 2.56.1. A rebase that ends in one
+      go under `--apply` leaves no `orig-head`, and is then not checked, which is said (below).
     - **What it prints.** Each finding that `tessr check --tree HEAD` does not give with the same code and the same
       `next:`, and no other finding, then one line:
 
@@ -1211,7 +1221,8 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
 
       `the amend is made` for an amend. Git shows the output to whoever ran the rebase, and ignores the exit, 1.
     - **The order** is the findings, the notices of ADR-6.2, the Anchor's notice (below), then that line. With no
-      finding, the notice of the lines alike is all that is printed, and the exit is 0.
+      finding, the notices of ADR-6.2 are all that is printed, the Anchor's line after that of the lines alike, and the
+      exit is 0.
     - **Where `check` refuses the place too.** An Address that holds nothing in the rebased tree is refused by every
       later `check`, as `E-CITE-SECTION`, whose `next:` can only say to correct it. The hook still prints its own
       finding there, which names the section and its repair. Where every finding printed is of that kind, the last line
@@ -1221,18 +1232,20 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     - **When it says nothing.** No finding differs from `check`'s, and no notice of ADR-6.2 is due; the rebase was
       aborted, or rewrote nothing, for which git runs no hook; the amend is a step of a rebase still in progress, since
       the hook runs again at its end; `HEAD` holds no configuration, or shares no history with the old commits.
-    - **When it cannot judge**, in a shallow clone, with a broken configuration or an absent Ledger, silence would read
-      as a pass. It prints the refusal and its `next:`, then `tessr: the rebase is made, and what it moved is not
-      checked: once the above is settled, run: tessr check --was <old tip>`, one such line for each head. A tool that
-      runs the command and does not pass git's lines on is refused `E-CLI-USAGE`: `git gives this hook one line per
-      rewritten commit, and none came: what the rebase or the amend moved is not checked`, its `next:` `have the tool
-      that runs this hook pass its standard input to the command`.
+    - **When it cannot judge**, in a shallow clone, with a broken configuration, an absent Ledger or an engine that
+      cannot start or be reached, silence would read as a pass. It prints the refusal and its `next:`, then `tessr: the
+      rebase is made, and what it moved is not checked: once the above is settled, run: tessr check --was <old tip>`,
+      one such line for each O. With no list and no record of git's either, it is refused `E-CLI-USAGE`: `git gives this
+      hook one line per rewritten commit, and none came: what the rebase or the amend moved is not checked`. Its `next:`
+      is `tessr check --was ORIG_HEAD` for a rebase, and for an amend `have the tool that runs this hook pass its
+      standard input to the command`.
     - **An Anchor is offered where a list position moved.** When the item a finding names holds its Address by its
       position in a list, one line follows the findings of the `post-rewrite` hook, and of the commit hook that refuses
       a squash: `tessr: notice[anchor]: DEC-1.2 is a position in a list, so an item inserted above moves it: an Anchor,
       written {#<name>} before the item's text, keeps its citations on it`. For several items it opens `DEC-1.2 and 1
-      more are positions in lists`, still one line. No other check prints it: it answers a surprise, and is no rule on
-      how a list is written.
+      more are positions in lists`, still one line. Any check prints it after a notice of the lines alike (ADR-6.2),
+      where nothing could be proved. No other check does: it answers a surprise, and is no rule on how a list is
+      written.
     - **What it costs.** It compares the old tip and `HEAD` with git first, and asks the engine nothing when no path
       that ADR-6.2 judges differs between them or changed on the way. Otherwise it reads the files the rewritten commits
       change, never the whole tree. The number of commits rebased adds no request.
@@ -1305,6 +1318,7 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     - the gate line's words, its indentation aside, are exactly `exec tessr system <hook>` or exactly `tessr system
       <hook> || exit $?`, `<hook>` the hook's own name, then nothing, or a comment, a word beginning with `#` and
       the rest of the line. For `post-rewrite`, `<hook>` is followed by `$1` or `"$1"`, the word git gives that hook.
+      For the two hooks git runs once the work is made, the line printed (below) is a third form.
 
     The first command of a script the named shell runs is reached, and either form carries its verdict to the
     hook's exit, whatever follows: `exec` replaces the shell, and `|| exit $?` leaves with the gate's code when it
@@ -1331,6 +1345,15 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
       with `  next: make this line the first command of that hook, or add it to the configuration of the tool that runs
       it: "tessr system <hook> || exit $?"`. The line to write stands between double quotes in both `next:` lines, as a
       value does (section 2.24.7).
+
+    **A hook that git runs once the work is made keeps its own work.** Git ignores the exit of `post-merge` and of
+    `post-rewrite`, so Tessera's verdict has nothing to stop there, and `|| exit $?` would only end the project's own
+    hook at each finding. Both `next:` lines give `tessr system post-merge || true` for the first, and `tessr system
+    post-rewrite $1 </dev/null || true` for the second: read from `/dev/null`, the command leaves the project's hook the
+    list git gives it, and finds O in git's own record. Under `set -e` the hook goes on too. The hooks Tessera writes
+    keep `exec`, and read the list. **What breaks if this is wrong:** put first as told, the line ended a project's
+    `post-rewrite` hook at each finding, and with none left it an empty list, so whatever that hook carries from the
+    old commits to the new was lost in silence.
 
     No notice names a line that ends the script. **A hook a tool generates** (the pre-commit
     framework's, husky's from version 9, lefthook's) is rewritten by that tool, so a line put in it does not last:
@@ -2789,7 +2812,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   | `E-ENTRY-UNREGISTERED`, a candidate that states a pending Entry's id, under another title than its number was given under, or in a clone that did not give the number | `tessr relink <id> <path>`, the id taken out and `tessr adopt <its path> --plan` | whether it is that Entry's document is the writer's knowledge; a wrong relink gives another clone's number to this file |
   | `E-ENTRY-UNREGISTERED`, a landed candidate that states the number of an Entry bound to another landed file that does not state it | `tessr relink <id> <path> --now`, the id taken out and `tessr adopt <its path> --plan` | whether the number was written by hand before the other file was given it, or after, is the knowledge of who landed it (ADR-2.2) |
   | `E-CITE-STALE`, a Provisional id that has two final ids | the rewrite to one, the rewrite to the other | which document the Citation means is the writer's knowledge; a wrong rewrite names another document and passes every check (ADR-2.2) |
-  | `E-CITE-STALE` and `E-CITE-IDENTITY`, of a line that a rebase, an amend or a squash rewrote (ADR-6.2) | the repair, `tessr fix` or `tessr fix renumber --plan <address>=<its new address>`, with `--was <O sha12>` but in a squash; what keeps the line, `nothing to do`, or in a squash the `mv` and the commit of ADR-6.2, where no finding of a number's document stands | the old commit held one section there and the new one holds another, and the author saw both: which he meant is his knowledge, and a wrong repair moves a Citation he placed. For one line the conditions name the two titles, `if you meant "<old title>"` and `if you meant "<new title>"`. For several, each says what it takes: `to repair all 3 lines`, `to repair each line that has a rewrite` or `to repair the citations of <address>`, then `to keep all 3 as written, <address> being "<new title>" now`. Where the Address holds nothing now, the first action stands alone |
+  | `E-CITE-STALE`, `E-CITE-IDENTITY` and `E-CITE-DROPPED`, of a line that a rebase, an amend or a squash rewrote (ADR-6.2) | the repair, `tessr fix` or `tessr fix renumber --plan <address>=<its new address>`, with `--was <O sha12>` but in a squash, or `correct or remove the citation` for a section that was dropped; what keeps the line, `nothing to do`, or in a squash the `mv` and the commit of ADR-6.2, where no finding of a number's document stands | the old commit held one section there and the new one holds another, and the author saw both: which he meant is his knowledge, and a wrong repair moves a Citation he placed. For one line the conditions name the two titles, `if you meant "<old title>"` and `if you meant "<new title>"`. For several, each says what it takes: `to repair all 3 lines`, `to repair each line that has a rewrite` or `to repair the citations of <address>`, then `to keep all 3 as written, <address> being "<new title>" now`. Where the Address holds nothing now, the first action stands alone, `if the section moved:` before a `tessr fix renumber` |
   | `E-ENTRY-UNREGISTERED`, a candidate listed in `citations.debt` | `tessr adopt <path> --plan`, the exclusion in `registries.<key>.storage.exclude` | the owner declared the file older material, kept as it is, and whether it is a record is his knowledge; each wrong answer is recorded: a page numbered for good, one retired row; or a record excluded, one line of the configuration's diff (the amendment below) |
 
 - *Amended* (decided and built on 2026-12-01): **`E-ENTRY-UNREGISTERED` of a file listed in

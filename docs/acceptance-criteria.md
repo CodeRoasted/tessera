@@ -693,7 +693,8 @@ code: exit 1 for `E-ADOPT-OUTSIDE`,
 
 Decided, not built: a `next:` is one action. Over every `next:` text the collector of this criterion's test reads from
 the package's source, none holds `, or `, `; or `, `; else`, `, else `, `; if `, `; to `, `either` or `; otherwise`,
-except a text of a named choice, `E-CITE-IDENTITY`, `E-RETIRE-STATE` for an Entry the Moves file relinks, `E-INIT-ASK`,
+except a text of a named choice, `E-CITE-IDENTITY`, `E-CITE-STALE` and `E-CITE-DROPPED` of a line that a rebase, an
+amend or a squash rewrote (ADR-6.2), `E-RETIRE-STATE` for an Entry the Moves file relinks, `E-INIT-ASK`,
 `E-AGENTS-ASK`, `E-RETIRE-BY` for a successor that a `retire` line ends, `E-ENTRY-UNREGISTERED` of a candidate listed in
 `citations.debt`, `E-ALLOC-ABSENT` where nothing shows that the numbers are taken (AC-627), `E-ALLOC-LANDED`, `E-ALLOC-REGRESSION` where the remote holds no Ledger
 (AC-628), and `E-ENTRY-UNREGISTERED` of a candidate that states a pending Entry's id under another title or
@@ -7549,9 +7550,13 @@ the configuration and the block on the default branch:
   post-merge: merge commits are checked here only if it does`; one whose first command is `tessr system post-merge ||
   exit $?` is reported `unchanged` with no notice;
 - a `post-rewrite` hook the user wrote with no gate line is kept, and named by the same notice, `rebases are checked
-  here only if it does`, its `next:` ending `"tessr system post-rewrite $1 || exit $?"`; one whose first command is that
-  line, with `$1` or `"$1"`, is reported `unchanged` with no notice. A husky 9 layout whose `.husky/post-rewrite` holds
-  `tessr system post-rewrite $1` prints the findings of AC-draft-0b0003-2 after a rebase;
+  here only if it does`, its `next:` ending `"tessr system post-rewrite $1 </dev/null || true"`; one whose first command
+  is that line, with `$1` or `"$1"`, is reported `unchanged` with no notice, and so is a `post-merge` hook whose first
+  command is the line its own `next:` ends with, `"tessr system post-merge || true"`. With that line first in a
+  `post-rewrite` hook that writes its input to a file, `set -e` above it or not, a rebase prints what
+  AC-draft-0b0003-2 says, and the file holds the list git gives, whether a Citation moved or not. With its line first in
+  a `post-merge` hook, the commands after it run where the merge holds a finding. A husky 9 layout whose
+  `.husky/post-rewrite` holds `tessr system post-rewrite $1` prints the findings of AC-draft-0b0003-2 after a rebase;
 - `tessr setup clear --plan` lists the `post-rewrite` hook Tessera wrote for deletion, as it lists the other three;
 - two branches each set `RISK-1`'s `Owner` cell to another value: `git merge` of one into the other exits 1, prints
   `E-FORM-ROWS` located in `docs/risks.md`, then git's line `Not committing merge; use 'git commit' to complete the
@@ -16819,8 +16824,9 @@ second fixture is the same with a `notes.md` of two rows, `- DEC-1.1` and `- DEC
 - **Rows alike that are not checked.** On the second fixture, with a third row `- DEC-1.1` committed after the rebase,
   `tessr check --was <O>` exits 0 and prints `tessr: notice[rewrite]: notes.md: 3 lines alike are not checked: their
   number differs from <O sha12>'s`, `  next: compare them by hand: git diff <O sha12> -- notes.md docs/dec/DEC-1.md`.
-  The command, run as printed, shows the added row and the inserted item. With one row left of the two, the notice opens
-  `1 line alike is not checked: the number of such lines differs from`.
+  The command, run as printed, shows the added row and the inserted item. The Anchor's line of AC-draft-0b0003-2
+  follows, `DEC-1.1 and 1 more are positions in lists`, and not where the rows cite headings. With one row left of the
+  two, the notice opens `1 line alike is not checked: the number of such lines differs from`.
   - With `main` unchanged, or changed in a document that no such row cites, no notice is printed. Nor is one where the
     rows added hold an Address that O does not hold, and each other Address of the rows keeps its title, nor where O
     wrote no row of that shape.
@@ -16828,9 +16834,31 @@ second fixture is the same with a `notes.md` of two rows, `- DEC-1.1` and `- DEC
 - **Followed.** The same finding is given when `main` renamed or moved the file that `topic` cites from, unchanged or
   edited; for a Citation in a row of a File registry of heading rows; in a linked worktree; in Local mode, before the
   branch lands and after; after a rebase with `--onto`; and in a tree that drafts.
+- **A correction that git drops.** `topic` merges the changed `main` and corrects its line to `DEC-1.2` in the merge
+  commit itself, then commits another file. After `git rebase --force-rebase main` the line reads `DEC-1.1` again.
+  `tessr check --tree HEAD --was <O>` gives the finding of the first fixture, `tessr fix --was <O>` writes `DEC-1.2`,
+  and a second run writes nothing. The finding is the same:
+  - with the correction in a commit of its own that `git rebase -i` drops, whether it is the branch's last or not;
+  - where the merge also reworded the line, put it in another file, or removed it;
+  - where `main` had renamed the citing file before that merge;
+  - on the second fixture, for each of its two rows, both corrected in the merge.
+- **What it leaves alone.** On the fixture of that correction:
+  - a rebase onto a `main` whose list holds no `- New.` gives no finding;
+  - a line that the author writes while he solves a conflict, and that no commit of `topic` held, gives none;
+  - where the merge also added a row `- DEC-1.1` to the second fixture's file, no row is refused, and the
+    `notice[rewrite]` below names 2 lines;
+  - where `topic` wrote the line, corrected it and wrote it again, and `git rebase -i` drops the last correction, it
+    gives none, and the notice reads `1 line alike is not checked: <O sha12>'s history wrote it twice`;
+  - a squash whose staged line is one that only an earlier commit of `topic` held is not refused.
+- **A right line that `check` refuses.** `topic` inserts `- New.` above `- Alpha.` in one commit and adds `Alpha is
+  DEC-1.2.` in the next, and `git rebase -i` puts the second first. `tessr check --tree HEAD` refuses the line, expected
+  `DEC-1.3`. `tessr check --tree HEAD --was <O>` exits 0 and prints `tessr: notice[rewrite]: notes.md:1:10: DEC-1.2
+  still names "Alpha.", as in <O sha12>, but every later check refuses it and tessr fix would make it wrong: your
+  rewrite put this line before the change that gives "Alpha." that address`, `  next: write this line with one more
+  word, and commit it`. With the line so written and committed, `tessr check --tree HEAD` exits 0.
 - **The repair.** `tessr fix --was <O>` writes `DEC-1.2` at that line and changes nothing else, and `tessr check --was
   <O>` then exits 0. `tessr fix --plan --was <O>` prints that rewrite and writes nothing.
-- With the Address holding nothing in N, the `next:` is `tessr fix renumber --was <O sha12> --plan
+- With the Address holding nothing in N, the `next:` is `if the section moved: tessr fix renumber --was <O sha12> --plan
   DEC-1.3=<its new address>` alone.
 - **What `--was` takes.** `--was main`, `--was HEAD` and `--was` of an ancestor give the plain verdict. `--was nosuch`,
   and a commit of an unrelated history, exit 1 with `E-CLI-USAGE` and `next: find it in the branch's reflog: git
@@ -16869,7 +16897,17 @@ On the fixture of AC-draft-0b0003-1, the four hooks installed:
 - with `main` renaming a heading that `topic` cites by its slug, the rebase prints `E-CITE-STALE` with `next: tessr fix
   --was <O sha12>`, and its last line is `tessr: the rebase is made: settle this before you push`;
 - with a row dropped from the second fixture's `notes.md` by the solution of a conflict, the rebase prints the
-  `notice[rewrite]` of AC-draft-0b0003-1 for the row left, no finding and no last line, and the hook exits 0;
+  `notice[rewrite]` of AC-draft-0b0003-1 for the row left and the Anchor's line, no finding and no last line, and the
+  hook exits 0;
+- where git drops a correction with the merge or the commit that held it (AC-draft-0b0003-1), the rebase prints the
+  finding, and `<O sha12>` is the tip the branch had, a merge or a dropped commit included;
+- where `topic` merged a branch a colleague began from it, a flat rebase prints the finding once, `<O sha12>` that
+  merge, and so does one of two merged branches that each hold such a line, one finding for each line;
+- on the reordered commits of AC-draft-0b0003-1, the rebase prints that `notice[rewrite]`, `your rebase put`, no finding
+  and no last line, and the hook exits 0;
+- where `main` ended `- Alpha.` with `tessr fix renumber DEC-1.1=-` and `- New.` holds its place, the finding is
+  `E-CITE-DROPPED`, its `next:` `if you meant "Alpha.": correct or remove the citation; if you meant "New.": nothing to
+  do`;
 - nothing is printed by an amend that adds a row alike where every cited title is unchanged;
 - but for that notice, nothing is printed by a rebase or an amend that moves no Citation, by one whose only findings
   `tessr check --tree HEAD` gives too, by an amend of the first commit, and in a repository whose `HEAD` holds no
@@ -16878,9 +16916,12 @@ On the fixture of AC-draft-0b0003-1, the four hooks installed:
   second rebase; `tessr check --was <O>` prints the finding again, `your rewrite of <O sha12>`;
 - **cannot judge**: in a shallow clone, the hook prints the refusal `tessr check` gives and its `next:`, then `tessr:
   the rebase is made, and what it moved is not checked: once the above is settled, run: tessr check --was <O sha12>`;
-  after `git fetch --unshallow`, that command gives the finding;
-- `tessr system post-rewrite rebase` with an empty standard input exits 1 with `E-CLI-USAGE`, and its message says that
-  what the rebase or the amend moved is not checked;
+  after `git fetch --unshallow`, that command gives the finding. Where the engine's folder cannot be written, the
+  hook prints that refusal, then the same line;
+- **with no input**, run from `/dev/null` in the hook, the command prints what it prints with the list git gives, after
+  a rebase, a rebase that stopped on a conflict, with `--apply` or not, and an amend. After a rebase under `--apply`
+  that did not stop, it exits 1 with `E-CLI-USAGE`, its message says that what the rebase or the amend moved is not
+  checked, and its `next:` is `tessr check --was ORIG_HEAD`, which gives the finding;
 - **cost**: a rebase or an amend after which no judged path differs from O's, nor changed on the way, sends the engine
   no request. Any other sends the same number of requests for 200 commits as for one, and reads no file but those the
   rewritten commits change and the entries they cite.
@@ -16922,6 +16963,16 @@ On the fixture of AC-draft-0b0003-1, on `main` after `git merge --squash topic`,
   alike to one file, none of these rows is refused, whatever the order of the two in the command, and the hook prints
   `tessr: notice[rewrite]: notes.md: 2 lines alike are not checked: two of the squashed branches hold such lines`, its
   `next:` one `git diff` for each of the two heads, joined by `&&`;
+- a squash of a branch and of one a colleague began from it, both holding the line by the same commit, gives the finding
+  once;
+- **a section that was dropped**: where `main` ended `- Alpha.` with `tessr fix renumber DEC-1.1=-` and `- New.` holds
+  its place, the finding is `E-CITE-DROPPED`, its `next:` `if you meant "Alpha.": correct or remove the citation; if you
+  meant "New.": ` and the same command, which makes the commit;
+- **a part of the squash**: with a second file `z.md` on `topic`, `git commit -m part z.md` makes the commit, and the
+  hook prints `tessr: notice[squash]: this commit leaves out a part of the squash, and git then forgets the squash: what
+  it moved in that part is not checked`, `  next: before you commit that part: tessr check --tree staged --was <O
+  sha12>`. That command then gives the finding, `your rewrite of <O sha12>`. After `git restore --staged notes.md`, a
+  plain `git commit` prints the same notice. A commit of the whole squash prints none;
 - a squash that stopped on a conflict in another file gives the same finding once it is solved;
 - a squash that moves no Citation commits in one attempt, and prints nothing but the notice that follows where it is
   due;
@@ -16931,5 +16982,7 @@ On the fixture of AC-draft-0b0003-1, on `main` after `git merge --squash topic`,
   `tessr: notice[squash]: this squash lists <sha12>, which this clone does not hold: what it moved in the citations of
   that work is not checked`;
 - a `SQUASH_MSG` whose first line is not `Squashed commit of the following:`, such as the one `git rebase -i` writes for
-  a `squash` step, changes no verdict, nor does any `SQUASH_MSG` while a merge is in progress. After `git reset --hard`,
+  a `squash` step, changes no verdict, nor does any `SQUASH_MSG` while a merge is in progress. A cherry-pick of a
+  committed squash that stops on a conflict prints no `notice[squash]`, before `git cherry-pick --continue` and during
+  it. After `git reset --hard`,
   or `git switch` to another branch, no verdict reads the squash.

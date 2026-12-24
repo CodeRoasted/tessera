@@ -348,6 +348,7 @@ Sections 13 to 15 give each endpoint's request and answer.
 | `POST /v1/citers` | read | MCP | |
 | `POST /v1/brief` | read | MCP | `tessr brief [--short] [--list <list>] [--offset n]` |
 | `POST /v1/check` | read | MCP | `tessr check` |
+| `POST /v1/rewritten` | read | | `tessr system post-rewrite` |
 | `POST /v1/graph` | read | | `tessr system graph [--tree <tree>]`, `worktree` by default |
 | `POST /v1/hint` | read | MCP, Prompt hint | `tessr system hint`, the MCP door's `hint` |
 | `POST /v1/session` | read | Prompt hint | `tessr system hint --session` |
@@ -964,6 +965,31 @@ verdict is `exit`.
 | `"unfinished"` | the working tree holds an unfinished finding: its unfinished findings, each as an error (UGD-7.2) |
 | `"repair": {"code", "key", "next"}` | the Default branch's configuration is refused and the Judged tree's own repairs it: the notice `notice[config]` prints (UGD-7.3) |
 | `"first": {"next"}` | the Judged tree declares the first configuration: the other `notice[config]` (UGD-7.3) |
+| `"rewritten"` | a work that git wrote again has something to say beside its findings (section 16.3) |
+
+### 16.3. `"rewritten"`, and `POST /v1/rewritten`
+
+`"rewritten"` holds what `check` prints beside its findings once it is told an old tip (UGD-8.3), each field present
+only when it applies:
+
+| Field | What it holds |
+|---|---|
+| `"whole"` | `"stage"` for a squash not yet committed, else `"commit"`: each choice takes several lines |
+| `"alike": [{"path", "lines", "was", "squash", "twice", "files"}]` | the lines alike not judged: their file and numbers, the old tips, whether a squash brought them, whether the old commits wrote them twice, and the files to compare |
+| `"right": [{"location", "address", "title", "was", "word"}]` | the right lines that every later check refuses, with the title they name, the old tip, and `word`: `rebase`, `amend` or `rewrite` |
+| `"kept": [{"was", "lines"}]` | per old tip, how many lines of a squash are kept as written |
+| `"part": [<commit>…]` | the old tips of a squash of which the staged tree leaves out a part |
+| `"absent": [<commit>…]` | the commits a squash lists that the clone does not hold |
+| `"positions": [<address>…]` | the Addresses that hold by a position in a list, named by a finding or cited by lines alike not judged |
+| `"unproved": [<address>…]` | those of `positions` that the lines alike cite |
+
+`POST /v1/rewritten` takes `{"was": [<commit>…], "rewrite"}`, `rewrite` being `"rebase"` or `"amend"`, and judges
+`HEAD`. The answer is `{"judged", "errors", "exit", "once"?, "rewritten"?}`:
+
+- `errors` holds the findings that `/v1/check` does not give for `HEAD` when it is told nothing. When `judged` is
+  `false`, it holds what stopped the judgement.
+- `once` is `true` when one of them stands where no later check finds anything.
+- An empty `was`, a commit the clone does not hold, or one that shares no history with `HEAD`, is refused `E-CLI-USAGE`.
 
 ## 17. `/v1/brief` with `"list"`
 

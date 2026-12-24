@@ -56,6 +56,9 @@ Only you know which item you meant:
 With several lines moved, the first command repairs them all. To repair some and leave others, write the expected
 Address in those yourself.
 
+The same message comes when the rebase drops a merge, or a commit, in which you had corrected the line: the old line is
+back.
+
 **The message is given once.** The next check reads your lines as they stand. To ask again, run `tessr check --was
 <commit>` with the tip your branch had: `ORIG_HEAD` just after a rebase, and else a line of `git reflog`.
 
@@ -74,6 +77,9 @@ The commit takes git's message, not one you gave with `-m`. To give your own, pu
 It keeps every line that you have not repaired, so repair the others first. The hook then says how many it kept, and
 every other check still runs.
 
+When you commit a part of a squash and leave the rest for later, the hook gives you the command to run before you commit
+the rest.
+
 What no message reaches:
 
 - the squash and rebase buttons of your git host, and CI, which never sees the commits you had before. A line can so
@@ -82,8 +88,9 @@ What no message reaches:
 - a clone without the hook, and a tool that hides what hooks print;
 - a cherry-pick, a revert, `git am`, `git filter-repo`, and a `git reset --soft` with a new commit. Run `tessr check
   --was <commit>` after it, with the commit the lines came from;
-- a refused squash committed with `--no-verify`, a dropped commit that had removed the line, and an amend of the first
-  commit of a repository;
+- a squash you put aside with `git stash`. After `git stash pop`, run `tessr check --tree staged --was <branch>`, with
+  the branch you squashed;
+- a refused squash committed with `--no-verify`, and an amend of the first commit of a repository;
 - a line older than your branch, that a colleague changed and you put back while solving the conflict: it counts as
   yours, where a merge would refuse it. So does a line you moved to another file in the same work.
 
@@ -95,9 +102,14 @@ they name has changed, you are told so, and the command shows both sides:
 ```
 tessr: notice[rewrite]: notes.md: 3 lines alike are not checked: their number differs from 27c950ae529a's
   next: compare them by hand: git diff 27c950ae529a -- notes.md docs/dec/DEC-1.md
+tessr: notice[anchor]: DEC-1.1 and 1 more are positions in lists, so an item inserted above moves them: an Anchor, written {#<name>} before the item's text, keeps its citations on it
 ```
 
 It refuses nothing. Read the rows, and correct any that names the wrong item.
+
+When `git rebase -i` puts a line before the commit that gives its item the number it cites, the line is right and
+`tessr check` refuses it. The hook names it. Do not run `tessr fix` then: write the line with one more word, and commit
+it.
 
 To avoid the question, give a list item you cite an Anchor (UG-8.3): its Address then stays on it wherever the item
 goes.

@@ -1261,7 +1261,8 @@ Each of these writes your lines again, in commits whose history no longer holds 
 - a line that a rewritten commit N brings, and that is one of O's lines unchanged, is introduced by the commit that
   wrote it in O. That commit and N are compared as one step, labelled `your rebase of <12 hex>`, `your amend of`, `your
   squash of`, or `your rewrite of` under `--was`;
-- any other line is your new writing. It means what its Address holds in N;
+- any other line is your new writing, unless an earlier commit of the old work wrote it (below). It means what its
+  Address holds in N;
 - the rewritten commits are those of the Judged tree's history that neither O nor the Default branch holds.
 
 A line is one of O's by its place among the lines alike, never by its bytes alone, since the repair of `- DEC-1.1`
@@ -1270,12 +1271,26 @@ hold. In one file, the lines alike that the rewritten commits brought are matche
 commits wrote, and a line is O's when its bytes are its match's. When the two are not as many, because you added or
 dropped a line alike, no line of that shape is matched there, and each is read as your new writing. One dropped and one
 added leave as many: the question can then come for a line you have just written. When your branch itself repaired lines
-alike before the rebase, blame can give one the meaning of its neighbour, and a wrong line can pass, as in the merge.
+alike before the rebase, blame can give one the meaning of its neighbour. A wrong line can then pass, or a right one be
+refused, as in the merge.
 
-Lines alike that are not matched are named by a `notice[rewrite]` when an Address they hold has another title, or none,
-in the Judged tree than in O. It gives the file, how many lines, and the `git diff` that shows the file and the
-documents these lines cite. It names no Address and changes no exit code. `check --was` finds nothing more on them. When
-no title changed, nothing is printed.
+A rebase drops a merge, and `git rebase -i` any commit you take out. What that merge or commit had corrected comes back
+as it was. So a line that O does not hold is looked for in the earlier commits of the old work, in the same file under
+each name it had, by its bytes and its place among the lines alike. When one of them wrote it, that commit is the one
+that introduces it. When two did, or when O holds another number of such lines and one commit does not account for all
+of them, the line is not judged, and the notice below says so. After a squash no earlier commit is read, since a squash
+writes O's last tree.
+
+Lines alike that are not matched are named by a `notice[rewrite]` when an Address they hold has another title in the
+Judged tree, or none, than in O or in the old commit that wrote one of them. It gives the file, how many lines, and the
+`git diff` that shows the file and the documents these lines cite. It changes no exit code, and `check --was` finds
+nothing more on them. When one of these Addresses is a position in a list, a `notice[anchor]` follows and offers the
+Anchor that would settle it. When no title changed, nothing is printed.
+
+A line can also be right and refused. `git rebase -i` can put it before the change that gives its section the Address it
+holds: `check` then follows another section, and its `tessr fix` would make the line wrong. Told O, `check` gives no
+finding there and prints a `notice[rewrite]` that names the line. Write that line with one more word, and commit it:
+every later check then reads it as it stands.
 
 A line older than your branch, that the other side changed and you put back, counts as your new writing. The merge of
 the same work refuses it, and `check` told O does not.
@@ -1285,16 +1300,22 @@ O is told in one of three ways:
 | What tells it | Which trees |
 |---|---|
 | `--was <commit>`, given once, on `tessr check`, `tessr fix` and `tessr fix renumber` | the tree the command judges, its lines not yet committed included |
-| the `post-rewrite` hook, from the list git gives it (UGD-7.3) | `HEAD`, once, when the rebase or the amend is made |
+| the `post-rewrite` hook, from what git tells it and keeps: the tip your branch had, dropped commits included (UGD-7.3) | `HEAD`, once, when the rebase or the amend is made |
 | `SQUASH_MSG`, which `git merge --squash` writes, its first line `Squashed commit of the following:` | the staged tree and the working tree, until a commit, a switch of branch or a `git reset` with no path; never during a merge |
 
 Each head of the commits `SQUASH_MSG` lists is an O of its own. A shape that two of them hold in one file is matched for
-neither, and the notice gives that as its reason. A commit it lists that your clone does not hold cannot be read, and a
-`notice[squash]` says that what it moved is not checked. `git restore` and `git checkout HEAD -- .` do not remove the
-file.
+neither, and the notice gives that as its reason, unless both hold the same lines, written by the same commits. A commit
+it lists that your clone does not hold cannot be read, and a `notice[squash]` says that what it moved is not checked.
+`git restore` and `git checkout HEAD -- .` do not remove the file.
 
 The same text under the name `MERGE_MSG`, where the choice of a refused squash puts it, says that you keep the lines as
-written: they are read as your new writing, and a `notice[squash]` says how many, with the command that asks again.
+written: they are read as your new writing, and a `notice[squash]` says how many, with the command that asks again. It
+says nothing while a cherry-pick, a revert or a rebase is in progress, when git writes that file itself.
+
+A commit that takes only a part of a squash makes git forget the rest. The commit hook lets it through and prints a
+`notice[squash]`, with the command to run before you commit the part left: `tessr check --tree staged --was <12 hex>`.
+`git stash` makes git forget the squash too, and runs no hook: after `git stash pop`, run that command with the name of
+the branch you squashed.
 
 Told nothing, `check` reads the commits as they stand: a line means what its Address held in the commit that now brings
 it. CI reads them so, and so does your clone after a cherry-pick, a revert, `git am` or a `git reset --soft` and a new
