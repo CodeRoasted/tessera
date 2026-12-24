@@ -124,7 +124,7 @@ For the pull request: the lines of pieces 5, 6 and 4 below, and these, which non
 2. One line in `foundation/gitio.py`, which is not this epic's file; no git process more.
 3. For users: when `HEAD` itself is replaced, `git status` and `tessr` may differ; a user's own pre-push hook, started by Tessera's push, inherits the setting.
 4. **Stated limits, old:** a non-empty `.git/info/grafts` with a rewound ledger can still have a number given again; so can a default branch renamed on the remote while the old one is kept. ADR-2.4 has both, with the way out.
-5. The pull requests of `--ready-5`, `--ready-6` and `--ready-4` are all in this branch, and `--ready-5` alone lacks point 1.
+5. This branch holds the commits of `--ready-5` and `--ready-6`, and of piece 4 the same files as `--ready-4` under other commits (`d93643b4`): GitHub will not close that pull request by itself; close it by hand, never merge it after this one. `--ready-5` alone lacks point 1.
 
 **4. A sync finds every sentence that it must fix (findings 2, 19, 20).** Branch `epic/numbers--ready-4`, commit `69f9d2fe`: three commits on main `be154a71`. Its tree is, file for file, that of `epic/numbers--sync-landing` `d93643b4`, on which the whole suite ran on GitHub, run 51482563678: **9811 passed, 0 failed, 26 skipped, 2 xfailed**. `tessr check`: 0 findings. Judge: accepted (`judges/piece-4.md`), with the last small commit that he chose. **It needs no other piece**, but conflicts with pieces 5 and 6 (`engine/service.py`, UGD-20, `tests/support/landed.py`): `epic/numbers--join-sync` holds that join.
 
