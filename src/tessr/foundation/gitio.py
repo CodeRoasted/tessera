@@ -34,6 +34,11 @@ INDEX_FILE_ENV = "GIT_INDEX_FILE"
 environments.PROCESS.read = lambda: dict(os.environ)
 OBJECT_DIRECTORY_ENV = "GIT_OBJECT_DIRECTORY"
 ALTERNATES_ENV = "GIT_ALTERNATE_OBJECT_DIRECTORIES"
+ELSEWHERE = frozenset({ALTERNATES_ENV, "GIT_COMMON_DIR", "GIT_CONFIG", "GIT_GRAFT_FILE", "GIT_IMPLICIT_WORK_TREE",
+                       INDEX_FILE_ENV, "GIT_NAMESPACE", OBJECT_DIRECTORY_ENV, "GIT_PREFIX", "GIT_QUARANTINE_PATH",
+                       "GIT_REFERENCE_BACKEND", "GIT_REPLACE_REF_BASE", "GIT_SHALLOW_FILE", "GIT_WORK_TREE"})
+"""The variables that lead git from the repository that `GIT_DIR` names to another. A git that runs on one of Tessera's
+own, a Scope's store above all, inherits none (ADR-29.2.5): it would write, and delete, in its caller's."""
 SCRATCH_PREFIX = "tessr-objects-"
 """The name's prefix of every scratch entry an object read makes in the temporary directory, each deleted before the
 read returns: a converted blob's object directory (`Git.committed_bytes`), a reader's standard error (`_Reader`), the
@@ -53,6 +58,7 @@ of the Default branch or of a Ledger would have a number given again, or a live 
 SETTINGS_ENV = "GIT_CONFIG_PARAMETERS"
 """What `git -c` hands the processes it starts, a commit hook among them: git reads it after every file and after
 `GIT_CONFIG_COUNT`, and its last value wins."""
+SETTINGS_COUNT_ENV = "GIT_CONFIG_COUNT"
 _SETTINGS = ("'log.showSignature'='false' 'log.diffMerges'='separate' 'i18n.logOutputEncoding'='UTF-8' "
              "'i18n.commitEncoding'='UTF-8' 'core.commitGraph'='false'")
 """The settings that would change what git answers about a tree, each at git's default (ADR-6.2), and no commit-graph,
@@ -786,7 +792,8 @@ class Git:
         """What git starts in: the variables of the command it serves (ADR-3.2.2), less the author's date, which one git
         alone is given (`signer`), and those Tessera sets for every git."""
         env = dict(self.environment.variables)
-        for name in (INDEX_FILE_ENV, environments.AUTHOR_DATE, *_PATHSPEC_MODES):
+        led = (*ELSEWHERE, SETTINGS_ENV, SETTINGS_COUNT_ENV) if self._own else (INDEX_FILE_ENV,)
+        for name in (*led, environments.AUTHOR_DATE, *_PATHSPEC_MODES):
             env.pop(name, None)
         env.update(_GIT_ENV_OVERRIDES)
         env[SETTINGS_ENV] = f"{env.get(SETTINGS_ENV, '')} {_SETTINGS}".lstrip()
@@ -794,6 +801,16 @@ class Git:
             env[INDEX_FILE_ENV] = self.index_file
         env.update(self.extra_env)
         return env
+
+    @property
+    def _own(self) -> bool:
+        """Whether this is a repository of Tessera's own, whose git directory it names."""
+        return "GIT_DIR" in self.extra_env
+
+    def _settings(self) -> dict[str, str]:
+        """The settings that the command brings, for a fetch into a repository of Tessera's own alone: its login can be one."""
+        given = self.environment.variables if self._own else {}
+        return {name: given[name] for name in (SETTINGS_ENV, SETTINGS_COUNT_ENV) if name in given}
 
     def signer(self, author_date: str | None) -> Completed:
         """The author that git names for a signed Ledger act, at `author_date`, its command's."""
@@ -1194,7 +1211,10 @@ class Git:
             return list(args), objectview.environment(self._env, view, self._objects()), view.path
         subcommand = _subcommand(args)
         after = args.index(subcommand) + 1
-        return [*self.options, *args[:after], *CLONE_ARGUMENTS.get(subcommand, ()), *args[after:]], self._env, None
+        env = self._env
+        if subcommand in REPOSITORY_SUBCOMMANDS and (settings := self._settings()):
+            env = {**env, **settings, SETTINGS_ENV: f"{settings.get(SETTINGS_ENV, '')} {_SETTINGS}".lstrip()}
+        return [*self.options, *args[:after], *CLONE_ARGUMENTS.get(subcommand, ()), *args[after:]], env, None
 
     @staticmethod
     def finish(proc: subprocess.Popen, input_bytes: bytes | None = None) -> Completed:
@@ -1295,10 +1315,17 @@ class Git:
         broken."""
         done = self.run("rev-parse", "--verify", "--quiet", ref)
         if done.returncode == 0:
-            return done.text.strip()
+            return self._given(ref, done.text.strip())
         if ref == "HEAD":
             return self._unborn()[0]
         return self._listed(ref).get(ref)
+
+    def _given(self, ref: str, oid: str) -> str:
+        """`oid`, the id that git gives for `ref`; a file that holds zeros alone, which git reads as an id, is a broken
+        ref (ADR-29.2.5)."""
+        if not oid.strip("0"):
+            raise self._broken(ref, "")
+        return oid
 
     def _unborn(self) -> tuple[str | None, str]:
         """No id and the branch that `HEAD` names, where git gives no id for `HEAD`: proved to have no commit yet. The id
@@ -1315,6 +1342,7 @@ class Git:
         found = self.run("rev-parse", "HEAD", "--symbolic-full-name", "HEAD")
         if found.returncode == 0:
             oid, name = found.text.split()
+            self._given("HEAD", oid)
         else:
             oid, name = self._unborn()
         branch = name.removeprefix("refs/heads/") if name.startswith("refs/heads/") else None
@@ -1322,17 +1350,64 @@ class Git:
 
     def revision(self, written: str) -> str | None:
         """The commit that `written`, a revision the user wrote, names; None, which its reader refuses, when git gives it
-        no id or this clone does not hold the id it is (`stored`)."""
+        no id or this clone does not hold the id it is (`stored`). Git gives in the clone the id of the name that it
+        starts with, and reads no object for it; the way from there is read in the view, as every object is
+        (ADR-29.2.5)."""
         read = _OVERLAY.get()
-        if written == "HEAD" or written.startswith("refs/") or read is not None and written in read:
+        if written == "HEAD" or read is not None and written in read:
             return self.resolve(written)
         if written.startswith("-"):
             return None
         if OBJECT_NAME.match(written):
             return self.resolve(written) if self.stored([f"{written}^{{commit}}"]) else None
-        done = self.run("rev-parse", "--verify", "--quiet", written)
-        named = done.text.strip()
-        return self.resolve(named) if done.returncode == 0 and _NAMED_ID.fullmatch(named) else None
+        if written.startswith(":/"):
+            return self._youngest(written[2:], [oid for oid in (self._named("HEAD"), *self._listed().values()) if oid])
+        parts = _REVISION.match(written)
+        if parts is None:
+            return None
+        named, way = parts["named"], parts["way"]
+        if named == "HEAD" or named.startswith("refs/"):
+            oid = read[named] if read is not None and named in read else self._named(named)
+        else:
+            oid = self._written(named)
+        while oid is not None and (search := _SEARCH.search(way)) is not None:
+            start = self._walked(oid, way[:search.start()])
+            oid, way = None if start is None else self._youngest(search[1], [start]), way[search.end():]
+        return None if oid is None else self._walked(oid, way)
+
+    def _written(self, name: str) -> str | None:
+        """The id that git gives the short name `name` of a ref, a place in a reflog, a short id or a name of
+        `git describe`; None when it gives none."""
+        done = self.run("rev-parse", "--verify", "--quiet", name)
+        oid = done.text.strip()
+        if done.returncode != 0 or not _NAMED_ID.fullmatch(oid):
+            return None
+        if oid.strip("0"):
+            return oid
+        ref = self.run("rev-parse", "--symbolic-full-name", name).text.strip()
+        return self._given(ref, oid) if ref and "@{" not in name else None
+
+    def _walked(self, oid: str, way: str) -> str | None:
+        """The commit that the operators `way` lead to from `oid`; None too for one that names no commit."""
+        question = oid + _PEELED.sub("", way)
+        return self.resolve(question) if OBJECT_NAME.match(question) else None
+
+    def _youngest(self, text: str, starts: list[str]) -> str | None:
+        """The youngest commit that `starts` reach whose message matches `text`, as git reads it after `:/`."""
+        inverted = text.startswith("!-")
+        if text.startswith("!"):
+            if text[1:2] not in ("-", "!"):
+                return None
+            text = text[2:] if inverted else text[1:]
+        args = ("rev-list", "--max-count=1", "--extended-regexp", *(("--invert-grep",) if inverted else ()),
+                f"--grep={text}", "--stdin")
+        asked = _lines_of(starts)
+        done = self._run(args, asked)
+        if done.returncode != 0 and not _named_objects(_words(done)):
+            return None  # no regular expression
+        if _unanswered(args, done):
+            done = self._fetched(args, asked, done)
+        return done.text.strip() or None
 
     def head_holds(self, path: str) -> bool:
         """Whether the commit of `HEAD` holds `path`: the question of a client, which has no engine, asked through a view of
@@ -1804,6 +1879,10 @@ OBJECT_NAME = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})(?![0-9a-f])(?:\^\{(?:bl
 """A question the object reader is asked (ADR-29.2.1): a full object id, then any of `^{<type>}`, `^<n>` and `~<n>`,
 then optionally `:<path>`. Never a ref name, `HEAD`, an abbreviated id or an index path: its answer depends only on
 the objects the repository holds."""
+_REVISION = re.compile(r"(?P<named>(?:@\{[^}]*\}|[^\^~:])+)(?P<way>.*)\Z", re.DOTALL)
+"""A revision that a user writes: the name that it starts with, then the operators that lead from there."""
+_SEARCH = re.compile(r"\^\{/([^}]*)\}")
+_PEELED = re.compile(r"\^\{(?:object)?\}")
 _QUESTION = re.compile(r"(?P<oid>[0-9a-f]+)(?P<chain>[^:]*)(?::(?P<path>.*))?\Z", re.DOTALL)
 _OPERATOR = re.compile(r"\^\{(\w+)\}|([\^~])([0-9]*)")
 """One operator of a question's chain: `^{<type>}`, or `^<n>` or `~<n>`."""

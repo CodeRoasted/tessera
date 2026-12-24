@@ -286,7 +286,7 @@ public repository exists.
   s, then fetches, since that other fetch may have no access where this one has. The 60 s of a lazy fetch stays: it
   bounds a `check`, not the queue.
 - **A store holds only what its refs reach.** After a fetch that moved a store's refs, the objects no ref of the store
-  reaches are pruned, `git gc --prune=now` on that store alone, which holds one tree and its Ledgers. Its refs
+  reaches are pruned, `git gc --prune=now` on that store alone (ADR-29.2.5), which holds one tree and its Ledgers. Its refs
   include the previous fetch's: before a fetch moves `refs/tessera/tip` and the foreign Ledger
   refs, it copies each to `refs/tessera/previous/`, so the pruning keeps exactly the current and the previous tip and
   Ledger heads, and a read that began before the fetch reads on. A date-based keep was rejected: git dates a dropped

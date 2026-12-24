@@ -17,7 +17,7 @@ from typing import NamedTuple
 
 from . import clonefiles
 from .errors import fail
-from .gitio import read_private
+from .gitio import ELSEWHERE, read_private
 from .opened import beyond, is_root, make_folder, spot, stream
 from .runtime import move, remove, remove_tree, rename, unseal_mark, unwritten, write_atomic
 
@@ -27,9 +27,6 @@ SHALLOW = "shallow"
 GRAFTS = "info/grafts"
 _KEPT = ("GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_TRACE")
 _HEAD = b"ref: refs/heads/none\n"
-_ELSEWHERE = frozenset({"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_GRAFT_FILE", "GIT_INDEX_FILE",
-                        "GIT_NAMESPACE", "GIT_OBJECT_DIRECTORY", "GIT_SHALLOW_FILE", "GIT_WORK_TREE"})
-"""The variables that lead git to a file outside its git directory."""
 _PACKS = ("objects", "objects/pack")
 TEMPORARY = "tmp_"
 """What the name of a file that git's own upkeep deletes starts with, in a folder of packs."""
@@ -260,31 +257,49 @@ def _quoted(text: str) -> str:
 
 def fetch_environment(inherited: Mapping[str, str], made: Path) -> dict[str, str]:
     """What a `git fetch` into `made` starts in: `inherited`, with its login, and no way to another repository."""
-    return {**{name: value for name, value in inherited.items() if name.upper() not in _ELSEWHERE}, "GIT_DIR": str(made)}
+    return {**{name: value for name, value in inherited.items() if name.upper() not in ELSEWHERE}, "GIT_DIR": str(made)}
 
 
 def take(made: Path, objects: Path, object_format: str) -> None:
     """The packs fetched into `made` moved into the store `objects`, each index last, so that git never finds half a
-    pack there. No file of the store is replaced: a pack whose name is taken goes by the checksum at its own end."""
+    pack there. No file of the store is replaced: a pack whose name is taken goes by the checksum at its own end, and one
+    that an earlier move left without its index is completed."""
     digest_bytes = hashlib.new(object_format).digest_size
     fetched = made.joinpath(_PACKS[-1])
     listed = sorted(clonefiles.names(fetched))
     for stem in (name.removesuffix(".pack") for name in listed if name.startswith("pack-") and name.endswith(".pack")):
         name = stem
-        if _taken(objects, name):
+        if _taken(objects, name, fetched / f"{stem}.pack"):
             with stream(fetched / f"{stem}.pack") as file:
                 file.seek(-digest_bytes, os.SEEK_END)
                 name = f"pack-{file.read().hex()}"
-            if _taken(objects, name):
+            if _taken(objects, name, fetched / f"{stem}.pack"):
                 continue
         for file in sorted((one for one in listed if one.startswith(f"{stem}.")), key=lambda one: one.endswith(".idx")):
+            target = objects / "pack" / f"{name}{file.removeprefix(stem)}"
+            if clonefiles.stands(target):
+                continue
             if is_root() and file.endswith(".promisor"):
                 unseal_mark(fetched / file)
-            move(fetched / file, objects / "pack" / f"{name}{file.removeprefix(stem)}", TEMPORARY)
+            move(fetched / file, target, TEMPORARY)
 
 
-def _taken(objects: Path, name: str) -> bool:
-    return any(clonefiles.stands(objects / "pack" / f"{name}{suffix}") for suffix in (".pack", ".idx"))
+def _taken(objects: Path, name: str, pack: Path) -> bool:
+    """Whether the store holds a pack `name` that is not the first half of `pack`: the same bytes, and no index."""
+    held = objects / "pack" / f"{name}.pack"
+    if clonefiles.stands(held.with_suffix(".idx")):
+        return True
+    return clonefiles.stands(held) and not (clonefiles.is_file(held) and _same(held, pack))
+
+
+def _same(one: Path, other: Path) -> bool:
+    with stream(one) as left, stream(other) as right:
+        if os.fstat(left.fileno()).st_size != os.fstat(right.fileno()).st_size:
+            return False
+        while read := left.read(1 << 20):
+            if read != right.read(len(read)):
+                return False
+    return True
 
 
 def alternate(path: str) -> str:

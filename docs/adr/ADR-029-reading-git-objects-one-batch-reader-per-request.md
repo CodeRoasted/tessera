@@ -353,6 +353,12 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   the system and the user. The engine drops every other variable of the command's (ADR-3.2.2) whose name starts with
   `GIT_`, save `GIT_ALTERNATE_OBJECT_DIRECTORIES`, which says only where objects are, and those that start with
   `GIT_TRACE`, which change no answer.
+- **A git that Tessera runs on a repository of its own is led to no other.** Such a repository is a view, that of a fetch
+  (below) or a Scope's store. `GIT_DIR` names it. The engine drops `GIT_NAMESPACE` and each variable that `git rev-parse
+  --local-env-vars` prints, save those that Tessera sets and, for a fetch, the caller's settings
+  (`GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT`). Else a `GIT_OBJECT_DIRECTORY` or a `GIT_COMMON_DIR` of the caller's
+  makes the `git gc --prune=now` of a Scope's store delete the clone's own objects, commits that were never pushed
+  included.
 - **Eight commands always run in it**: `blame`, `cat-file`, `diff-tree`, `log`, `ls-tree`, `merge-base`, `rev-list` and
   `show`. None of them ever runs in the clone, where git fetches what it does not find. The table of git commands
   (section 2.3) says of each command whether it runs in the view or in the clone. One function starts git and reads that
@@ -576,11 +582,11 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
     looks for the last two itself, in the clone's own store, before it prints any line here but the last move's: git can
     read a damaged index and say only that an object is missing.
     - **Where the line puts things.** `<folder>` is the first of `repair`, `repair-2` and so on, in `<git dir>`, that
-      does not exist or is empty, so nothing that an earlier repair kept is in it. The lines below show the first,
-      `.git/repair`. In the main working tree, a line starts with `cd <its top>` and writes each path from
-      there, as below. In a linked worktree, it has no `cd`, writes each path in full, and fetches with
-      `git -C <its top>`, from which a relative URL counts. The configuration's path is always in full, since git takes
-      no other there. A `multi-pack-index` is moved just after the `cd`.
+      does not exist or is empty, nor the folder of that name in the store, so nothing of an earlier repair is in it.
+      The lines below show the first, `.git/repair`. In the main working tree, a line starts with `cd <its top>` and
+      writes each path from there, as below. In a linked worktree, it has no `cd`, writes each path in full, and fetches
+      with `git -C <its top>`, from which a relative URL counts. The configuration's path is always in full, since git
+      takes no other there. A `multi-pack-index` is moved just after the `cd`.
     - **The index alone.** Where an index is missing or has a wrong checksum, the engine reads its pack whole, and
       compares the pack's own checksum. If it is wrong, the pack is damaged too, and `next:` is one of the lines below.
       If it is right, `next:` writes the index again, and nothing is fetched:
@@ -598,19 +604,23 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
       ```sh
       cd <top> && git init -q --bare .git/repair &&
       git --git-dir=.git/repair -c include.path=<top>/.git/config fetch -q <remote> '+refs/*:refs/all/*' &&
-      GIT_OBJECT_DIRECTORY=.git/repair/objects GIT_ALTERNATE_OBJECT_DIRECTORIES=.git/objects git -c core.commitGraph=false repack -a &&
+      mkdir -p .git/objects/repair &&
+      GIT_ALTERNATE_OBJECT_DIRECTORIES=.git/repair/objects git -c core.commitGraph=false pack-objects --all --keep-unreachable .git/objects/repair/pack < /dev/null &&
       mv .git/objects/pack .git/repair/ &&
-      mv .git/repair/objects/pack .git/objects/
+      mv .git/objects/repair .git/objects/pack
       ```
 
       - The first two commands bring all that the remote holds into an empty repository, with the clone's own settings,
         so with its login. Git compares nothing with the damaged store there. In a SHA-256 clone, `git init` also takes
         `--object-format=sha256`.
-      - `git repack -a` then writes a pack of all that the clone's refs, reflogs and indexes reach. It reads both
-        places, so a commit that was never pushed is in it too, where git can still read it.
-      - Of a merge in progress, `MERGE_HEAD` alone can name the other commit. So for each id that a `MERGE_HEAD` of the
-        clone or of a linked worktree holds, the line runs `git update-ref refs/repair/<id> <id>` before the repack.
-        That ref stays, and keeps the commit.
+      - `git pack-objects` then writes a pack of every object that the clone's packs hold, and of all that its refs
+        reach. It reads what it needs in either place. It writes in the store, in a folder with the name of `<folder>`,
+        since git cannot move a pack to another disk.
+      - **The line takes no object out of the store that the new pack lacks**, whatever names it: a branch, a merge, a
+        rebase or a cherry-pick in progress, or nothing. Where git can read one in neither place, `pack-objects` names
+        it and fails, so the line stops before its two moves.
+      - Git passes over a pack that has a `.keep` file, and stops at an index that it cannot read. So the line first
+        moves into `<folder>` each `.keep` file, and the index of each pack that is damaged with its index.
       - A path that holds a `:`, which separates the folders of `GIT_ALTERNATE_OBJECT_DIRECTORIES` (`;` on Windows),
         stands there in double quotes, as git reads it. So does each folder that the engine itself puts in that
         variable.
@@ -618,9 +628,10 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
       - A clone that borrows from another repository, its lender, then holds its whole history itself. The lender's files
         are read and never changed. Where the damaged pack is the lender's, `git fsck` still reports it, since git reads
         the lender's packs too.
-      - The line goes on with `; <folder>/pack keeps the damaged pack; where the line stops at the repack, follow
-        <guide>`. `<guide>` is UGD-20.5, written as `tessr explain` writes a page (ADR-32.2.6). The line stops there
-        where git can no longer read an object that the remote does not hold, and the clone is then as it was.
+      - The line goes on with `; <folder>/pack keeps the damaged pack; where the line stops at git pack-objects,
+        follow <guide>`. `<guide>` is UGD-20.5, written as `tessr explain` writes a page (ADR-32.2.6). For a pack whose
+        index is damaged or missing too, it also says `; git cannot list what <name> held: to look in it, follow
+        <guide>`, since nothing then tells that an object is lost.
     - **In a partial clone**, a pack that has a `.promisor` file holds only what the remote gave, and git fetches again
       what it lacks. `next:` moves that pack alone, naming those of its files that exist:
 
@@ -632,14 +643,15 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
       A pack with no such file holds the clone's own commits: `next:` is then `follow <guide>`.
     - **With no remote**, `<repository>` stands in the place of `<remote>`, and the line ends with `; <repository> is
       the path or URL of a repository that holds this history; where there is none, follow <guide>`.
-    - **A line that is stopped can be run again.** Until its two moves, it has changed nothing in the store. A killed
-      `git fetch` can leave a lock in `<folder>`: the line that the next request prints takes a new one. Between the two
-      moves, the store has no folder `pack`. Where it has none, and a `<folder>` holds both `pack` and `objects/pack`,
-      `next:` is the last move alone: `mv <folder>/objects/pack <git dir>/objects/`.
-    - **What it costs.** The download of a whole clone, one `git repack -a`, and the room of three copies of the history
-      until `<folder>` is deleted and `git gc` has run. On a history of 50 000 objects and 52 MB, the fetch took 5 to 8
-      s where a clone takes 4 to 6, and the rest 1.2 s (2026-12-23, 8 cores under load). A shallow clone downloads the
-      whole history too, and stays shallow.
+    - **A line that is stopped can be run again.** Until its two moves, it has taken nothing out of the store but a
+      multi-pack-index, a `.keep` file or a damaged index, and added at most temporary files and its own folder there,
+      which git never reads. A killed `git fetch` can leave a lock in `<folder>`: the line that the next request prints
+      takes a new one. Between the two moves, the store has no folder `pack`. Where it has none, and a `<folder>` holds
+      `pack` while the store holds the folder of the same name, `next:` is the last move alone.
+    - **What it costs.** The download of a whole clone, one `git pack-objects`, and the room of three copies of the
+      history until `<folder>` is deleted and `git gc` has run. On a history of 50 000 objects and 52 MB, the fetch took
+      5 to 8 s where a clone takes 4 to 6, and the rest 1.2 s (2026-12-23, 8 cores under load). A shallow clone
+      downloads the whole history too, and stays shallow.
   - **Where git names neither a pack nor an id that the store lacks**, the engine reads each pack of the clone's store
     and compares its checksum. Git 2.56.1 can crash on a damaged object, and then says nothing. For a damaged pack,
     `next:` is one of the lines above. With none, it is `git fsck`, then the first line above with each id that it lists
@@ -713,6 +725,12 @@ no part of the index and stays.
   damage of AC-draft-5017b5-1 with git 2.34.1 and 2.56.1, in SHA-1 and SHA-256 clones. It was also
   killed about 1,000 times, at random moments, and the next line then run (2026-12-23). The clone was repaired each time
   but one: in an early run, `git fsck` failed after it. That failure was not reproduced, and its cause is not known.
+- **Every object of the old packs, not those that something names.** `git repack -a` takes what refs, reflogs and indexes
+  reach. It left out the commit that `CHERRY_PICK_HEAD` alone names, and the changes that a stopped `git rebase
+  --autostash` had put away: `git rebase --continue` then said `Successfully rebased` without them. A list of the files
+  that name a commit would miss the next one. With `git pack-objects`, a cherry-pick, a rebase and a merge so stopped
+  each went on with every change, on both gits, and it takes the same time (2026-12-24). The price: a damaged object
+  that no repository holds stops the line even where nothing uses it.
 - **A fetch apart, not an object command in the clone.** In a partial clone, an object command that finds a damaged
   object fetches it. Git names a pack that it fetched for one object by what it holds, so the new pack has the damaged
   one's name, git keeps the old one, and the fetch, which reads that object too, starts the next. Git 2.34.1 goes on

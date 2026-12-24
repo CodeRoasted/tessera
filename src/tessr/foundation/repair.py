@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from . import clonefiles, ownfiles
 from .errors import TesseraError, operand
-from .gitio import read_private
 from .objectview import alternate
 from .opened import stream
 from .runtime import read_bytes
@@ -73,22 +72,24 @@ class Places:
         return f"-C {operand(str(self.top))}"
 
     def folder(self) -> str:
-        """The first of `repair`, `repair-2` and so on that does not exist or is empty."""
+        """The first of `repair`, `repair-2` and so on that does not exist or is empty, here and in the store, where the
+        line writes the new pack under the same name: git cannot move a pack to another disk."""
         number = 1
         while True:
             name = "repair" if number == 1 else f"repair-{number}"
-            path = self.git_dir / name
-            if not clonefiles.stands(path) or clonefiles.is_folder(path) and not clonefiles.names(path):
+            if all(not clonefiles.stands(path) or clonefiles.is_folder(path) and not clonefiles.names(path)
+                   for path in (self.git_dir / name, self.git_dir / "objects" / name)):
                 return name
             number += 1
 
     def half_moved(self) -> str | None:
         """The folder of a repair that was stopped between its two moves: the store has no folder `pack`, the old packs
-        lie in this one and the new ones still wait there."""
+        lie in this one and the new one still waits in the store's folder of that name."""
         if clonefiles.stands(self.git_dir / "objects/pack"):
             return None
-        return next((path.name for path in (self.git_dir / name for name in sorted(clonefiles.names(self.git_dir)))
-                     if path.name.startswith("repair") and clonefiles.is_folder(path / "pack") and clonefiles.is_folder(path / "objects/pack")), None)
+        return next((name for name in sorted(clonefiles.names(self.git_dir)) if name.startswith("repair")
+                     and clonefiles.is_folder(self.git_dir / name / "pack")
+                     and clonefiles.is_folder(self.git_dir / "objects" / name)), None)
 
 
 def aside(git: Git, path: Path, name: str) -> str:
@@ -113,15 +114,16 @@ def store_line(git: Git, said: str, lacked: list[str]) -> str:
     places = Places(git)
     stopped = places.half_moved()
     if stopped is not None:
-        packs = operand(str(places.git_dir / stopped / "objects/pack"))
-        return f"end the repair that was stopped before its last move: mv {packs} {operand(str(places.git_dir / 'objects'))}/"
+        store = places.git_dir / "objects"
+        return ("end the repair that was stopped before its last move: "
+                f"mv {operand(str(store / stopped))} {operand(str(store / 'pack'))}")
     named = NAMED_PACK.search(said)
     packs = damaged_packs(git, places.git_dir / "objects/pack", None if named is None else f"pack-{named.group(1)}",
                           named is None and not lacked)
     if packs.unindexed:
         return index_line(places, packs.unindexed[0])
     if packs.damaged:
-        return pack_line(git, places, packs.damaged[0])
+        return pack_line(git, places, packs.damaged)
     return object_line(git, places, lacked)
 
 
@@ -179,14 +181,16 @@ def index_line(places: Places, name: str) -> str:
     return f"write the index of a pack again: {line}"
 
 
-def pack_line(git: Git, places: Places, name: str) -> str:
-    """The history taken again from a remote, with what git can still read of the clone's own; in a partial clone, the
-    damaged pack moved aside where all that it holds came from the remote, which gives it again."""
+def pack_line(git: Git, places: Places, damaged: list[str]) -> str:
+    """The history taken again from a remote, with every object of the clone's own packs; in a partial clone, the first
+    of the `damaged` packs moved aside where all that it holds came from the remote, which gives it again. Post: a line
+    that moves the packs away has first written each object that git finds in them, or has stopped."""
     guide = page(PACK_GUIDE)
     name_of_folder = places.folder()
+    packs = places.git_dir / "objects/pack"
     if git.promisors():
-        folder = places.git_dir / "objects/pack"
-        held = {Path(listed).suffix: listed for listed in sorted(clonefiles.names(folder)) if listed.startswith(f"{name}.")}
+        name = damaged[0]
+        held = {Path(listed).suffix: listed for listed in sorted(clonefiles.names(packs)) if listed.startswith(f"{name}.")}
         if ".promisor" not in held:
             return f"follow {guide}"
         files = " ".join(places.path(f"objects/pack/{held[suffix]}")
@@ -199,30 +203,27 @@ def pack_line(git: Git, places: Places, name: str) -> str:
     folder = places.path(name_of_folder)
     form = "" if git.object_format() == "sha1" else f"--object-format={git.object_format()} "
     configuration = operand(str(places.git_dir / "config"))
-    both = (f"GIT_OBJECT_DIRECTORY={places.path(f'{name_of_folder}/objects')} "
-            f"GIT_ALTERNATE_OBJECT_DIRECTORIES={operand(alternate(places.written('objects')))}")
+    fetched = operand(alternate(places.written(f"{name_of_folder}/objects")))
+    unlisted = [name for name in damaged if clonefiles.stands(packs / f"{name}.pack")
+                and not (clonefiles.stands(packs / f"{name}.idx") and whole(packs / f"{name}.idx", git.object_format()))]
+    hiding = [*(name for name in sorted(clonefiles.names(packs)) if name.startswith("pack-") and name.endswith(".keep")),
+              *(f"{name}.idx" for name in unlisted if clonefiles.stands(packs / f"{name}.idx"))]
+    made = f"objects/{name_of_folder}"
     stands = "" if places.within else f"{places.from_top()} "
     line = places.line(
         f"git init -q --bare {form}{folder}",
         f"git {stands}--git-dir={folder} -c include.path={configuration} fetch -q {source} '+refs/*:refs/all/*'",
-        *(f"{both} git update-ref refs/repair/{oid} {oid}" for oid in merging(places.git_dir)),
-        f"{both} git {UNGRAPHED} repack -a",
+        *(f"mv {places.path(f'objects/pack/{name}')} {folder}/" for name in hiding),
+        f"mkdir -p {places.path(made)}",
+        f"GIT_ALTERNATE_OBJECT_DIRECTORIES={fetched} git {UNGRAPHED} pack-objects --all --keep-unreachable "
+        f"{places.path(f'{made}/pack')} < /dev/null",
         f"mv {places.path('objects/pack')} {folder}/",
-        f"mv {places.path(f'{name_of_folder}/objects/pack')} {places.path('objects')}/")
+        f"mv {places.path(made)} {places.path('objects/pack')}")
+    lost = "".join(f"; no list of what {name} held is left: to look in it, follow {guide}" for name in unlisted)
     none = ("" if remote is not None else "; <repository> is the path or URL of a repository that holds this history; where "
             f"there is none, follow {guide}")
     return (f"while no other git runs in this clone, take again what is damaged: {line}; {places.path(f'{name_of_folder}/pack')}"
-            f" keeps the damaged pack; where the line stops at the repack, follow {guide}{none}")
-
-
-def merging(git_dir: Path) -> list[str]:
-    """The commits that a merge in progress names, in the clone or in a linked worktree: `MERGE_HEAD` alone can keep one,
-    and `git repack` does not read it."""
-    found: list[str] = []
-    linked = git_dir / "worktrees"
-    for tree in (git_dir, *(linked / name for name in sorted(clonefiles.names(linked)))):
-        found += (read_private(tree / "MERGE_HEAD") or b"").decode("ascii", "replace").split()
-    return [oid for oid in dict.fromkeys(found) if ID.fullmatch(oid)]
+            f" keeps the damaged pack; where the line stops at pack-objects, follow {guide}{lost}{none}")
 
 
 # -- one object ----------------------------------------------------------------------------------------------------
