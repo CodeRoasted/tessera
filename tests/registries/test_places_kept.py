@@ -244,8 +244,9 @@ def test_a_draft_retitled_before_its_validation_is_never_asked_about(world, kind
         a.save("drafted")
         a.write(storage(kind), a.text(storage(kind)).replace("Gamma", "Renamed"))
     a.save("retitled")
-    drafting = a.answer("worktree")  # `HEAD` is judged as a tree that lands, which drafts nothing
-    assert (drafting["errors"], drafting.get("retitled", [])) == ([], [])
+    for tree in ("worktree", "staged"):
+        drafting = a.answer(tree)
+        assert (drafting["errors"], drafting.get("retitled", [])) == ([], []), tree
     a.service.draft_stop()
     a.save("validated")
     assert (said(a), a.ends(3)[3][1]) == (([], []), "Renamed")
@@ -329,15 +330,19 @@ def moved_title_column(b: Clone) -> None:
 
 
 def moved_prefix(b: Clone) -> None:
-    """In a File registry alone: a folder's file is then renamed and its first line edited in one step, which git does
-    not follow, whatever this rule says."""
+    """Each id in the text changes with it, and a folder's files keep their names (UG-16.4)."""
     b.put(2, "Omega", "b")
-    b.stage()
-    b.write("docs/coins.md", b.text("docs/coins.md").replace("COIN-", "MON-"))
+    prefixed(b)
+
+
+def prefixed(b: Clone) -> None:
+    """The prefix `MON` in the configuration and in every document's text."""
+    for path in [place("file", number) for number, _, _ in b.rows()] if b.kind == "file" else [storage(b.kind)]:
+        b.write(path, b.text(path).replace("COIN-", "MON-"))
     b.write(".tessera/registries.toml", b.text(".tessera/registries.toml").replace('prefix = "COIN"', 'prefix = "MON"'))
 
 
-CONFIGURED = [*[(kind, moved_path) for kind in KINDS], ("table", moved_prefix), ("heading", moved_prefix),
+CONFIGURED = [*[(kind, act) for act in (moved_path, moved_prefix) for kind in KINDS],
               ("table", moved_title_column)]
 
 
@@ -352,3 +357,62 @@ def test_a_configuration_that_changes_takes_no_document_from_its_number(world, k
     assert b.found() == []
     b.land("squash")
     assert b.found("default") == []
+
+
+def synced(b: Clone) -> None:
+    """The branch landed by a squash: `main` passes, `tessr sync` there deletes every relink line, and it still does."""
+    b.land("squash")
+    assert b.found("default") == []
+    b.git("checkout", "-q", "main")
+    b.sync()
+    assert b.moves() == []
+    b.save("what sync wrote")
+    b.push("main")
+    assert b.found("default") == []
+
+
+def test_files_renamed_with_the_prefix_are_each_relinked_once(world):
+    # refs: AC-draft-753603-2
+    """A move and an edit in one step, which git does not follow: refused, and each line is run as printed."""
+    b = Coins(world, "file").b
+    b.branch("work")
+    moved_prefix(b)
+    b.stage()
+    for number in (1, 2):
+        b.git("mv", place("file", number), f"docs/coins/MON-{number}.md")
+    b.save("the prefix, a title and the names")
+    printed = {error["location"].split(":")[0]: error["next"] for error in b.errors()
+               if error["code"] == "E-ENTRY-UNREGISTERED"}
+    lines = [f"tessr relink MON-{number} docs/coins/MON-{number}.md" for number in (1, 2)]
+    assert set(printed) == {"docs/coins/MON-1.md", "docs/coins/MON-2.md"}
+    assert printed["docs/coins/MON-1.md"] == lines[0]
+    choice = printed["docs/coins/MON-2.md"]
+    assert choice.startswith("if it is ") and f": {lines[1]}; if it is a new document: " in choice, choice
+    for line in lines:
+        b.run(line)
+    b.save("the lines")
+    assert b.found() == []
+    synced(b)
+    for number, title in ((1, "Alpha"), (2, "Omega")):
+        path = b.service.resolve(f"MON-{number}", "HEAD")["path"]
+        assert (path, title in b.text(path)) == (f"docs/coins/MON-{number}.md", True)
+
+
+@every_kind
+def test_the_relink_asked_under_a_new_prefix_runs_as_printed_to_its_landing(world, kind):
+    # refs: AC-draft-753603-2, ADR-5.2
+    a = minting(world, kind)
+    a.put(3, "Renamed", HERS)
+    prefixed(a)
+    a.save("the prefix and a title")
+    a.squash()
+    stands = place(kind, 3) if kind == "file" else f"{storage(kind)}#MON-3"
+    line = f"tessr relink MON-3 {stands}"
+    printed = [error["next"] for error in a.errors() if error["code"] == "E-ENTRY-UNREGISTERED"]
+    assert len(printed) == 1 and printed[0].startswith(f'if it is MON-3, "Gamma": {line}; if it is a new document: '), printed
+    a.run(line)
+    a.save("the line")
+    assert a.found() == []
+    synced(a)
+    node = a.service.resolve("MON-3", "HEAD")
+    assert "Renamed" in a.text(node["path"]).split("\n")[node["lines"][0] - 1]
