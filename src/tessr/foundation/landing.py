@@ -82,13 +82,13 @@ def commit(message: str, paths: Iterable[str], files: Files = Files(), index: Ch
 
 
 def literal(path: str) -> str:
-    """The pathspec of the one file `path`."""
-    return f":(literal){path}" if path.startswith(":") or _PATHSPEC_SPECIAL.intersection(path) else path
+    """The pathspec of the one file `path`, which git reads neither as a pattern nor as an option."""
+    return f":(literal){path}" if path.startswith((":", "-")) or _PATHSPEC_SPECIAL.intersection(path) else path
 
 
 def folder_documents(folder: str, others: Iterable[str]) -> list[str] | None:
     """The pathspecs of every markdown file below `folder`, `""` for the repository root, less the files `others`; None
-    where the folder's name holds a character a pathspec reads as a pattern."""
+    where the folder's name is not its own pathspec (`literal`)."""
     if folder and literal(folder) != folder:
         return None
     excluded = [f":(exclude,literal){path}" if literal(path) != path else f":(exclude){path}" for path in others]

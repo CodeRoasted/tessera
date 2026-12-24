@@ -2174,6 +2174,9 @@ class Undecided:
     """The refusal's findings `found` joins, in order, when it is a refusal convergence would make (`_refusal`); none
     for a candidate or a citation left undecided (ADR-26.2.25.2)."""
     bump: str | None = None
+    unfetched: str | None = None
+    """The fetch, then the check it lets judge, where a landed number shows that the remote may hold the Ledger: what
+    `landed` says of it before the run's own fetch (ADR-2.2). None elsewhere."""
 
 
 def _reused_next(key: str, history: dict[str, Any]) -> str:
@@ -2274,6 +2277,29 @@ def fetched(state: DesiredState, refs: dict[str, str]) -> bool:
     return state.local_mode or any(key in refs for key in state.registries)
 
 
+def landed_evidences(git: Git, index: DerivedIndex, state: DesiredState, view: LedgerView) -> dict[str, Evidence]:
+    """By key, the number that landed after the declaration of each Registry with no Ledger in `view`, which shows that
+    one may be missing (`absent_evidence`, ADR-2.2); none of a Registry whose prefix another Ledger guards."""
+    if state.coordinate is None:
+        return {}
+    guarded = prefix_guards(git, state, view.refs)
+    found = {key: absent_evidence(git, index, state, registry, view.floors.get(registry.prefix),
+                                  cleared_counter(git, state, registry.prefix))
+             for key, registry in state.registries.items()
+             if key not in view.refs and prefix_error(key, registry.prefix, guarded) is None}
+    return {key: evidence for key, evidence in found.items() if evidence is not None}
+
+
+def never_fetched(git: Git, index: DerivedIndex, state: DesiredState, view: LedgerView) -> frozenset[str]:
+    """The key of each Ledger absent from `view` that nothing shows this clone ever fetched (ADR-22.2.5): every one
+    where it fetched none (`fetched`), or where a landed number shows that the view lacks one (`landed_evidences`), as
+    `Reach.never_fetched` tells a read that projects; read here before any projection."""
+    absent = frozenset(state.ledger_keys()) - view.refs.keys()
+    if state.local_mode or not absent:
+        return frozenset()
+    return absent if not fetched(state, view.refs) or landed_evidences(git, index, state, view) else frozenset()
+
+
 def held_on_default(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry) -> frozenset[str]:
     """The candidates of `registry` the default branch's tree holds, as `judge` lists them (files, or a file
     registry's rows `<file>#<key>`): none without a coordinate."""
@@ -2334,7 +2360,7 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
     projecting = bool(absent) and (drafting or observed or fetched(state, view.refs))
     base = adoption_base(git, state.coordinate, tree.commit) if projecting else None
     shallow: Diagnostic | None = None
-    evidences: dict[str, Evidence] = {}
+    evidences = landed_evidences(git, index, state, view) if projecting and not drafting else {}
     drafts_acts = projecting and (state.draft_all or moves.drafting or tree.kind in ("worktree", "index")
                                   and moving.head_line(git) is not None)
     guarded = prefix_guards(git, state, view.refs) if projecting else {}
@@ -2345,10 +2371,6 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
             undecided[key] = _refusal(refusal)
             continue
         cleared = cleared_counter(git, state, registry.prefix)
-        evidence = None if drafting or state.coordinate is None else absent_evidence(
-            git, index, state, registry, view.floors.get(registry.prefix), cleared)
-        if evidence is not None:
-            evidences[key] = evidence
         try:
             first = initial(git, index, registry, tree, view.floors.get(registry.prefix), base, state.horizon,
                             cleared=cleared)
@@ -2415,9 +2437,9 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
     lacks = bool(evidences) and not observed and not state.local_mode
     for key in undecided.keys() & evidences.keys():
         evidence = evidences.pop(key)
-        brought = (f"{fetch_next(state)} && tessr check" if lacks else
-                   absent_refusal(git, state, state.registries[key], evidence).diagnostics[0].next)
-        undecided[key] = replace(undecided[key], landed=brought)
+        unfetched = None if state.local_mode else f"{fetch_next(state)} && tessr check"
+        undecided[key] = replace(undecided[key], unfetched=unfetched, landed=unfetched if lacks else absent_refusal(
+            git, state, state.registries[key], evidence).diagnostics[0].next)
     return Projection(heads, projected, undecided, judgements, table,
                       {key: members for key, members in held.items() if members and key not in undecided}, shallow,
                       evidences, overlay, shielded, lacks)
@@ -3324,9 +3346,10 @@ def landed_ahead(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
         if registry.is_file:
             rows = ", ".join(registry.locator(member)[1:] for member in alone)
             noun, them = ("row", "it") if len(alone) == 1 else ("rows", "them")
-            change = lands_as(where, f"this change without the {noun} {rows} of {operand(registry.path)}")
-            out[key] = (f"{change}, then write {them} back and adopt {them}: tessr adopt "
-                        f"{' '.join(map(operand, alone))} --plan")
+            change = f"this change without the {noun} {rows} of {operand(registry.path)}"
+            said, adopt = f"then write {them} back and adopt {them}", f"tessr adopt {' '.join(map(operand, alone))} --plan"
+            out[key] = f"{lands_as(where, change)}, {said}: {adopt}" if where.on_default else \
+                land(change, where.remote, where.branch, adopt, said)
             continue
         patterns = ", ".join(detect.toml_string(wildmatch.literal(registry.locator(member))) for member in alone)
         out[key] = split_next(where, [(f"the patterns {patterns} added to registries.{key}.storage.exclude", frozenset()),

@@ -18,6 +18,7 @@ from .. import Uninstalled, product_version, quantity
 from ..foundation import wire
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, escaped, fail, operand, quoted,
                                  rendered)
+from ..foundation.errors import command as suggested
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.runtime import is_terminal, pid_space
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
@@ -3839,7 +3840,7 @@ def _with_apply(payload: dict[str, Any], args: argparse.Namespace) -> dict[str, 
         and not _in_flight(payload)
     if not payload.get("plan") or not (named or any(report["adopted"] for report in payload.get("registries", ()))):
         return payload
-    return {**payload, "apply": " ".join(["tessr adopt", *map(operand, args.paths)])}
+    return {**payload, "apply": suggested("tessr adopt", args.paths)}
 
 
 def _drafted_lines(payload: dict[str, Any]) -> list[str]:
