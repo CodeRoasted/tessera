@@ -17,7 +17,7 @@ import sys
 
 import pytest
 
-from support.drafted import EVERY_COMMAND, IDENTITY, cache, fingerprint_alone, moves_lines, second, untouched
+from support.drafted import EVERY_COMMAND, IDENTITY, READ_STDIN, cache, fingerprint_alone, moves_lines, second, untouched
 from support.mcp import Mcp, declare_mcp, engine_post
 from support.question import at_a_console
 from support.restore import SCHEMA_VERSION, land
@@ -631,7 +631,7 @@ def test_ac479_the_engine_s_writers_and_every_command_move_no_shared_ref(world):
         moved = []
         for command, argv in EVERY_COMMAND.items():
             lines = moves_lines(a)
-            world.tessr(a, *argv, stdin=b"" if argv[:2] in (("system", "lsp"), ("system", "mcp")) else None)
+            world.tessr(a, *argv, stdin=b"" if argv[:2] in READ_STDIN else None)
             after = shared()
             if command == "tessr system identity" and after != before:
                 fingerprint_alone(before, after)

@@ -19,6 +19,7 @@ import pytest
 from support.interjecting import Interjecting
 from support.recording_git import recorded, recording, subcommand_at
 from support.rewritten import CITING, DEC_1, NOTES, SHIFTED, desk, moved
+from support.world import write_lf
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="a folder of links stands for git's folder of programs")
 ORDINARY = {"commit": 1, "rev-parse": 13, "ls-files": 3, "remote": 2, "symbolic-ref": 4, "cat-file": 3, "for-each-ref": 4,
@@ -57,7 +58,7 @@ def test_an_ordinary_commit_runs_no_git_process_more(world):
     for number in range(2):  # the first starts the engine
         here.write({f"n{number}.md": CITING})
         here.must("add", "-A")
-        log.write_text("", "utf-8")
+        write_lf(log, "")
         assert here.said("commit", "-m", "cite") == []
     counted = subcommands(log)
     more = {name: (count, ORDINARY.get(name, 0)) for name, count in counted.items() if count > ORDINARY.get(name, 0)}
@@ -70,7 +71,7 @@ def relayed(here, *argv: str, prints: int | None = 0) -> tuple[list[bytes], Coun
     assert here.tessr("system", "engine", "stop").code == 0
     started = here.world.tessr(here.repo, "check", env=env)
     assert started.code in (0, 1), started.out + started.err
-    log.write_text("", "utf-8")
+    write_lf(log, "")
     proxy = Interjecting(here.repo)
     try:
         said = here.said(*argv)

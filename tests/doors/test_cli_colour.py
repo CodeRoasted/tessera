@@ -245,7 +245,7 @@ COMMAND_NAMES = (b"init", b"setup", b"status", b"sync", b"mint", b"retire", b"ad
                  b"find", b"resolve", b"explain", b"fix", b"draft", b"registry", b"ledger", b"kb", b"system")
 SUBCOMMAND_NAMES = (b"declare", b"detect", b"validate", b"converge", b"hooks", b"agents", b"horizon", b"clear", b"renumber",
                     b"confirm", b"name", b"start", b"move", b"migrate", b"reset", b"purge", b"restore", b"mcp", b"lsp", b"hint", b"graph", b"identity", b"engine",
-                    b"index", b"fetch", b"pre-commit", b"pre-merge-commit", b"post-merge", b"completion", b"complete", b"export", b"merge", b"import", b"verify", b"text")
+                    b"index", b"fetch", b"pre-commit", b"pre-merge-commit", b"post-merge", b"post-rewrite", b"completion", b"complete", b"export", b"merge", b"import", b"verify", b"text")
 ACTION_NAMES = (b"close", b"open", b"status", b"stop", b"rebuild")
 """The short help's three headings and the names `tessr help --all` lists at the start of their lines (AC-283), its
 subcommands' actions included (ADR-26.2.24.11)."""

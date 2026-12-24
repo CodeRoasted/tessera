@@ -21,8 +21,8 @@ from support.brief import brief_repo
 from support.builds import build_of
 from support.lsp import Session
 from support.serving import local_clone, serve_in_thread
-from support.world import (SRC, WAIT_SECONDS, World, engines_left, knowledge_engines_left, package_copy,
-                           starts_in_flight, within, windows_environment, write_lf)
+from support.world import (SRC, WAIT_SECONDS, World, command_shim, engines_left, git_shell, knowledge_engines_left,
+                           package_copy, path_first, run_bounded, starts_in_flight, within, windows_environment, write_lf)
 from tessr.doors.client import SHUTDOWN_PATH, Client
 from tessr.foundation.lock import held, open_lock, try_lock
 
@@ -269,6 +269,18 @@ def test_an_engine_spawned_whose_interpreter_has_not_run_yet_is_waited_for_and_s
             waited_for(lambda: not starts_in_flight(world.starts), "settled engine start")
             world.stop_all()
         spawn.wait(timeout=WAIT_SECONDS)
+
+
+def test_the_tessr_a_hook_finds_on_its_path_records_the_engine_it_starts(world, tmp_path):
+    """A leak met once in some three hundred tests of the hooks: the `tessr` of the world's `PATH`, a script and no
+    `python -m tessr`, started an engine with no spawn record, so `stop_all` returned before the engine's interpreter
+    ran. The class such a process creates its children with is the one that writes the record."""
+    shown = "import subprocess\nprint(subprocess.Popen.__name__)\n"
+    for name, creates in (("tessr", "_Spawned"), ("other", "Popen")):
+        shim = command_shim(tmp_path / name, name, shown)
+        ran = run_bounded([git_shell("sh"), "-c", name], cwd=tmp_path, capture_output=True, encoding="utf-8",
+                          env={**world.env, "PATH": path_first(shim.parent, world.env["PATH"])})
+        assert (ran.returncode, ran.stdout.strip()) == (0, creates), (name, ran.stdout, ran.stderr)
 
 
 def test_an_engine_a_command_of_another_build_starts_records_its_start_in_the_world(world):
