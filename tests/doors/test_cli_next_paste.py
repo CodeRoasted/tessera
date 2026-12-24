@@ -53,9 +53,9 @@ PROSE = frozenset({"a", "again", "an", "and", "as", "before", "by", "each", "for
                    "on", "once", "or", "so", "that", "the", "then", "this", "to", "when", "which", "with"})
 """Words of English no operand of a command is: one among a command's words is prose after the command, though the
 command line takes any word where it takes a list of operands (`tessr fix renumber <from>=<to>…`)."""
-FILES = ("cd", "mkdir", "mv")
-"""The programs of a repair line that take any word: a folder or a file."""
-HEAD = re.compile(r"(?<![\w/.<{-])(?:(tessr|git) (?=[a-z-])|(cd|mkdir|mv) (?=\S))")
+FILES = ("cd", "mkdir", "mv", "unset")
+"""The programs of a repair line that take any word: a folder, a file or a variable."""
+HEAD = re.compile(r"(?<![\w/.<{-])(?:(tessr|git) (?=[a-z-])|(cd|mkdir|mv|unset) (?=\S))")
 """Where a command may start: the program, then a space and a word, not inside a path or a placeholder; `tessr` and
 `git` start one only when that word is one of their commands (`_command_at`), so "git refuses it" is prose."""
 CLAUSE_END = re.compile(r", |; |: | then | or | && |\.$|\. ")

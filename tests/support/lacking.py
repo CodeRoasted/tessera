@@ -113,7 +113,7 @@ def commands(line: str) -> list[str]:
         at += 1
     ends.append(len(line))
     clauses = [line[start:end].strip() for start, end in zip(ends[::2], ends[1::2])]
-    return [clause for clause in clauses if re.match(r"(?:[A-Z_]+=\S+ )*(git|cd|mkdir|mv|rm|tessr) ", clause)
+    return [clause for clause in clauses if re.match(r"(?:[A-Z_]+=\S+ )*(git|cd|mkdir|mv|rm|tessr|unset) ", clause)
             and not clause.startswith("git fsck --no-reflogs")]  # said of a lost commit, to find its id: no repair
 
 
@@ -140,11 +140,11 @@ def standing(repo: Path) -> dict[Path, bytes]:
 
 
 def repaired(world: World, repo: Path, line: str, lent: str | None = None, branch: str = "", shell: str = "sh",
-             where: Path | None = None) -> list[str]:
+             where: Path | None = None, env: dict[str, str] | None = None) -> list[str]:
     """The commands of the `next:` `line`, run by `shell` in `where`, or `repo`, each as it is printed. `lent` stands
     where the line says that another repository can, `branch` for `<branch>`, and for `<id>` what the command before it
     says is missing, or the commit that `git fsck` finds dangling. Of each file that stands no more as it did, the git
-    directory still holds the bytes. The commands run, as they were."""
+    directory still holds the bytes. The commands run, as they were, with `env` exported to them."""
     ran: list[str] = []
     before, kept = standing(repo), kept_files(repo)
     missing: list[str] = []
@@ -165,7 +165,7 @@ def repaired(world: World, repo: Path, line: str, lent: str | None = None, branc
             missing = re.findall(rf"^dangling commit ({ID})$", told.stdout.decode("utf-8", "replace"), re.MULTILINE)
         for oid in missing if "<id>" in command else [""]:
             one = command.replace("<id>", oid)
-            done = run_bounded([shell, "-c", one], cwd=where or repo, env=world.env, capture_output=True)
+            done = run_bounded([shell, "-c", one], cwd=where or repo, env={**world.env, **(env or {})}, capture_output=True)
             words = done.stdout.decode("utf-8", "replace") + done.stderr.decode("utf-8", "replace")
             if one.endswith("git fsck"):  # it exits with the kinds of damage it found
                 missing = re.findall(rf"^missing \w+ ({ID})$", words, re.MULTILINE)
