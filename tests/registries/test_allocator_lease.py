@@ -198,13 +198,15 @@ def test_ac471_another_clones_commit_between_the_fetch_and_the_push_is_built_on(
 
 
 def test_ac471_the_push_that_creates_a_ledger_expects_no_ref(world):
+    """The word is typed (ADR-2.2): the world gives it once for a Ledger, and `b`'s took it."""
     remote = world.seeded_remote()
     b = world.clone(remote, "b")
     assert world.tessr(b, "mint", "dec", "b's first").code == 0
     created = world.remote_refs(remote)[REF]
     world.git(remote, "update-ref", "-d", REF, created)
     a = world.clone(remote, "a")
-    between = under_change(world, a, remote, [["update-ref", REF, created, ""]], "setup", "converge", "--json")
+    between = under_change(world, a, remote, [["update-ref", REF, created, ""]], "setup", "converge", "--new-ledger",
+                           "dec", "--json")
     push = between.first
     assert push["after"] == push["changed"] and push["changed"][REF] == created, push
     assert between.result.code == 0, between.result.out

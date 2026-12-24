@@ -30,6 +30,30 @@ ACTION = REPO / "ci/action.sh"
 ALLOC = "refs/tessera/alloc/"
 RUNNER_OS = "Windows" if os.name == "nt" else "Linux"
 INTERPRETER = "python" if os.name == "nt" else "python3"
+FIRST_LEDGERS = """\
+schema = 15
+
+[project]
+name = "acme"
+
+[registries.adr]
+prefix = "DOC"
+title = "Decisions"
+counter_start = 1
+
+[registries.adr.storage]
+kind = "directory"
+path = "docs/adr"
+
+[registries.notes]
+prefix = "NOT"
+title = "Notes"
+counter_start = 1
+
+[registries.notes.storage]
+kind = "directory"
+path = "docs/notes"
+"""
 
 
 def remote_with_ledgers(world, remote_name: str = "origin") -> Path:
@@ -366,6 +390,82 @@ def test_ac216_the_judge_step_prints_no_view_notice_and_keeps_its_exit_code(worl
     baseline = f'::notice title=identity baseline::{head} can be the identity baseline: [identity] baseline = "{head}"'
     assert [line for line in (judged.stdout + judged.stderr).splitlines() if "notice" in line] == [baseline], \
         judged.stdout + judged.stderr
+
+
+MISSING = ("::warning title=missing ledger::{key}: this job found no ledger of {key}, though {landed} landed at {commit} "
+           "after its declaration: it judged the files alone, where a retired entry reads as bound; see tessr explain "
+           "E-ALLOC-ABSENT")
+
+
+def landed_since(world, lose: tuple[str, ...]) -> tuple[Path, dict[str, tuple[str, str]]]:
+    """An upstream with two registries, a number of each landed after their declaration, its ledgers `lose` deleted; and
+    the number and the commit, at 12 digits, by key."""
+    remote = world.seeded_remote(FIRST_LEDGERS, {"docs/adr/DOC-1.md": "# DOC-1 \u2014 One\n"})
+    author = world.clone(remote, "author")
+    landed = {}
+    for key, title in (("adr", "Two"), ("notes", "First")):
+        minted = world.tessr(author, "mint", key, title, "--json")
+        assert minted.code == 0, minted.out + minted.err
+        commit = world.commit_all(author, title)
+        landed[key] = (minted.json()["id"], commit[:12])
+    world.git(author, "push", "-q", "origin", "main")
+    for key in lose:
+        world.git(remote, "update-ref", "-d", ALLOC + key)
+    return remote, landed
+
+
+def warned(result: subprocess.CompletedProcess) -> list[str]:
+    return [line for line in (result.stdout + result.stderr).splitlines() if line.startswith("::warning")]
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("on_findings", ["fail", "report"])
+@pytest.mark.parametrize("where", ["a-fork", "one-deleted"])
+def test_a_job_with_a_ledger_missing_passes_with_one_warning_for_each(world, where, on_findings):
+    # refs: AC-460
+    remote, landed = landed_since(world, ("adr",) if where == "one-deleted" else ())
+    if where == "a-fork":
+        fork = world.root / "fork.git"
+        world.git(world.root, "clone", "-q", "--bare", str(remote), str(fork))
+        remote = fork
+    done = job(world, runner_checkout(world, remote), on_findings=on_findings)
+    assert done.returncode == 0, done.stdout + done.stderr
+    keys = ("adr",) if where == "one-deleted" else ("adr", "notes")
+    assert warned(done) == [MISSING.format(key=key, landed=landed[key][0], commit=landed[key][1]) for key in keys]
+
+
+@pytest.mark.reads_repository
+def test_a_job_with_a_ledger_missing_still_fails_on_a_number_it_cannot_judge(world):
+    # refs: AC-460
+    remote, _ = landed_since(world, ("adr",))
+    clone = runner_checkout(world, remote)
+    write_lf(clone / "NOTES.md", "See DOC-7.\n")
+    world.commit_all(clone, "a citation above every landed number")
+    for on_findings in ("fail", "report"):
+        done = job(world, clone, on_findings=on_findings)
+        assert done.returncode == 2 and "error[E-CHECK-LEDGER]" in done.stderr, done.stdout + done.stderr
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("state", ["the-first-ledger-waits", "every-ledger-held"])
+def test_a_job_warns_of_no_ledger_where_none_is_missing(world, state):
+    # refs: AC-460, AC-134
+    if state == "every-ledger-held":
+        remote, _ = landed_since(world, ())
+    else:  # a repository of one Registry: nothing but the job's own fetch shows that no Ledger is there
+        remote = world.seeded_remote(FIRST_LEDGERS[:FIRST_LEDGERS.index("[registries.notes]")],
+                                     {"docs/adr/DOC-1.md": "# DOC-1 \u2014 One\n"}, started=False)
+    done = job(world, runner_checkout(world, remote))
+    assert done.returncode == 0 and warned(done) == [], done.stdout + done.stderr
+
+
+@pytest.mark.reads_repository
+def test_a_warning_of_a_missing_ledger_is_escaped_as_an_error_is(world):
+    # refs: AC-460
+    report = {"errors": [], "missing": [{"registry": "a%b", "landed": "DOC-2\r\n::error::x", "commit": "c" * 40}]}
+    done = run_bounded([sys.executable, str(REPO / "ci/annotate.py")], input=json.dumps(report).encode("utf-8"),
+                       capture_output=True)
+    assert done.stdout.decode("utf-8").splitlines() == [MISSING.format(key="a%25b", landed="DOC-2%0D%0A::error::x", commit="c" * 12)]
 
 
 @pytest.mark.reads_repository

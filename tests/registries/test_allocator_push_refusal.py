@@ -246,6 +246,7 @@ def test_a_refused_local_mint_quotes_git_the_same_way(world):
 
 LEDGER = "refs/tessera/alloc/dec"
 RESET = "refs/tessera/reset/dec/1"
+KEPT = "refs/kept/ledger"
 REASON = "ledger updates are frozen here"
 LANDS_RESET = f"""#!/bin/sh
 env -u GIT_QUARANTINE_PATH git update-ref {RESET} refs/held/reset || exit 2
@@ -282,8 +283,10 @@ done
 
 def publishing(world, reset: bool, *held: str) -> tuple[Path, Path]:
     """A local-mode repository (its registry `dec` reset when `reset`), a bare remote added and declared, main pushed
-    to it with each `held` refspec; no hook yet."""
+    to it with each `held` refspec; no hook yet. `KEPT` holds the Ledger's head: the clone's own ref is deleted once the
+    remote is seen to hold it (ADR-2.2)."""
     repo = local_clone(world, reset)
+    world.git(repo, "update-ref", KEPT, LEDGER)
     remote = world.bare()
     world.git(repo, "remote", "add", "origin", str(remote))
     world.write_config(repo, REGISTRIES)
@@ -304,6 +307,11 @@ def set_hook(remote: Path, name: str, script: str | None) -> None:
 
 def local_ref(world, repo: Path, ref: str) -> str:
     return world.git(repo, "rev-parse", ref)
+
+
+def published_head(world, repo: Path) -> str:
+    """The Ledger's head as `repo` held it before its publication (`publishing`)."""
+    return world.git(repo, "rev-parse", KEPT)
 
 
 def read_back_of(world, remote: Path, found: str, reset: bool = True) -> None:
@@ -342,7 +350,7 @@ def test_ac246_the_reset_ref_lands_and_the_ledger_does_not(world):
     set_hook(remote, "pre-receive", None)
     ok(world.tessr(repo, "setup", "converge", "--json"), "converge once the hook is gone")
     refs = world.remote_refs(remote)
-    assert (refs.get(LEDGER), refs.get(RESET)) == (local_ref(world, repo, LEDGER), local_ref(world, repo, RESET)), refs
+    assert (refs.get(LEDGER), refs.get(RESET)) == (published_head(world, repo), local_ref(world, repo, RESET)), refs
 
 
 def test_ac246_the_ledger_lands_and_the_reset_ref_does_not(world):
@@ -350,7 +358,7 @@ def test_ac246_the_ledger_lands_and_the_reset_ref_does_not(world):
     set_hook(remote, "pre-receive", LANDS_LEDGER)
     error = error_of(world.tessr(repo, "setup", "converge", "--json"), "a publish whose ledger alone landed")
     refs = world.remote_refs(remote)
-    assert (refs.get(LEDGER), RESET in refs) == (local_ref(world, repo, LEDGER), False), refs
+    assert (refs.get(LEDGER), RESET in refs) == (published_head(world, repo), False), refs
     assert error["code"] == "E-ALLOC-REMOTE", f"expected the partial push's E-ALLOC-REMOTE, found {error}"
     message = error["message"]
     assert "the publish push did not complete as one transaction" in message, error
@@ -399,7 +407,7 @@ def test_ac246_the_ledger_lands_and_is_built_on_before_the_read_back(world, rese
     set_hook(remote, "post-receive", BUILDS_ON)
     ok(world.tessr(repo, "setup", "converge", "--json"), "a publish built on before its read-back")
     landed = world.remote_refs(remote)[LEDGER]
-    assert world.git(remote, "rev-parse", f"{landed}^") == local_ref(world, repo, LEDGER), \
+    assert world.git(remote, "rev-parse", f"{landed}^") == published_head(world, repo), \
         "the hook did not build on the published ledger"
 
 
@@ -407,7 +415,7 @@ def test_ac246_a_ledger_alone_that_lands_is_published_never_a_partial_push(world
     repo, remote = publishing(world, False, f"{LEDGER}:refs/held/ledger")
     set_hook(remote, "pre-receive", LANDS_LEDGER)
     ok(world.tessr(repo, "setup", "converge", "--json"), "a publish whose ledger landed though the push was declined")
-    assert world.remote_refs(remote) == {LEDGER: local_ref(world, repo, LEDGER)}
+    assert world.remote_refs(remote) == {LEDGER: published_head(world, repo)}
 
 
 # -- AC-246: a reset name the remote holds at another commit (UGD-18, *A reset ref of another history on the remote*) -
@@ -457,7 +465,7 @@ def converge_finds_it_published(world, repo: Path, remote: Path, commit: str) ->
     converged = ok(world.tessr(repo, "setup", "converge", "--json"), "converge after the publish that left out a held name")
     assert "publish-ledger" not in json.dumps(converged), f"the ledger is published already: {converged}"
     refs = world.remote_refs(remote)
-    assert (refs.get(LEDGER), refs.get(RESET)) == (local_ref(world, repo, LEDGER), commit), \
+    assert (refs.get(LEDGER), refs.get(RESET)) == (published_head(world, repo), commit), \
         f"the remote's ledger is not the local head, or its reset name moved from {commit}: {refs}"
 
 
@@ -470,7 +478,7 @@ def test_ac246_the_ledger_lands_and_the_reset_ref_is_held_at_another_commit(worl
     error = error_of(result, "a publish whose ledger landed and whose reset name another history holds")
     assert (result.code, error["code"]) == (2, "E-ALLOC-REMOTE"), f"exit {result.code}: {error}"
     refs = world.remote_refs(remote)
-    assert (refs.get(LEDGER), refs.get(RESET)) == (local_ref(world, repo, LEDGER), commit), refs
+    assert (refs.get(LEDGER), refs.get(RESET)) == (published_head(world, repo), commit), refs
     message = error["message"]
     assert "the publish push did not complete as one transaction" in message, error
     assert message.index(LEDGER) < message.index("landed") < message.index(RESET), \
@@ -492,7 +500,7 @@ def assert_left_out(world, result, repo: Path, remote: Path, commit: str) -> dic
     assert error["expected"] == ("no reset ref of another history of this registry on the remote, before or after "
                                  "the push"), error
     refs = world.remote_refs(remote)
-    assert (refs.get(LEDGER), refs.get(RESET)) == (local_ref(world, repo, LEDGER), commit), \
+    assert (refs.get(LEDGER), refs.get(RESET)) == (published_head(world, repo), commit), \
         f"the remote's ledger is not the local head, or its reset name moved from {commit}: {refs}"
     read_back_of(world, remote, error["found"])
     quotes_no_git(error)
@@ -601,7 +609,7 @@ def ordered(world, deleted: bool) -> tuple[dict, str, str, Path, Path]:
     p2, p10 = local_ref(world, other, f"{LEDGER}~1"), other_head
     assert p2 != p10
     repo, remote = publishing(world, True)
-    head = local_ref(world, repo, LEDGER)
+    head = published_head(world, repo)
     world.git(repo, "update-ref", TWO, local_ref(world, repo, f"{LEDGER}~1"))
     world.git(repo, "update-ref", TEN, head)
     world.git(other, "push", "-q", str(remote), f"{p2}:{TWO}", f"{p10}:{TEN}")
@@ -718,6 +726,7 @@ def counted_remote(world, name: str, refused: int, words: str, like: Path | None
     else:
         remote = world.root / f"{name}.git"
         world.git(world.root, "clone", "-q", "--bare", str(like), str(remote))
+        world.owned.add(remote)
     clone = world.clone(remote, name)
     ok(world.tessr(clone, "setup", "converge", "--json", env=env), "converge")
     count = remote / "pushes"
@@ -836,7 +845,7 @@ def test_ac246_a_publish_that_lands_nothing_and_moves_nothing_is_pushed_once_mor
     error = judged(result, count, words, expected_pushes, refusal, "a publish the remote refuses")
     refs = world.remote_refs(remote)
     if error is None:
-        assert (refs.get(LEDGER), refs.get(RESET)) == (local_ref(world, repo, LEDGER), local_ref(world, repo, RESET)), \
+        assert (refs.get(LEDGER), refs.get(RESET)) == (published_head(world, repo), local_ref(world, repo, RESET)), \
             f"the second push landed both refs at the local commits: {refs}"
     else:
         assert error["found"].startswith("git said: "), error

@@ -1,5 +1,5 @@
-"""`detect` proposes the renames a proposed template needs (UGD-2), and an adoption plan lists what a
-ledger creation adopts, an argument it satisfies never refused `E-ADOPT-KNOWN`; AC-213, the lines run as
+"""`detect` proposes the renames a proposed template needs (UGD-2), and a convergence's plan lists what a
+ledger creation adopts; AC-213, the lines run as
 printed and what could be false is withheld."""
 
 from __future__ import annotations
@@ -42,9 +42,9 @@ LINES = [
     "  rename: git mv -- docs/dec/DEC-7.md docs/dec/DEC-7-replay-order.md",
     "  rename: docs/dec/DEC-8.md: states 8; no-title",
 ]
-CREATION = [{"id": "DEC-1", "number": 1, "path": "docs/dec/DEC-1-one.md", "at": "creation"},
-            {"id": "DEC-2", "number": 2, "path": "docs/dec/DEC-2-two.md", "at": "creation"},
-            {"id": "DEC-6", "number": 6, "path": "docs/dec/DEC-6-six.md", "at": "creation"}]
+CREATION = [{"id": "DEC-1", "path": "docs/dec/DEC-1-one.md"},
+            {"id": "DEC-2", "path": "docs/dec/DEC-2-two.md"},
+            {"id": "DEC-6", "path": "docs/dec/DEC-6-six.md"}]
 
 
 def write(repo: Path, files: dict[str, str]) -> None:
@@ -80,7 +80,7 @@ def staged_repo(world, name: str, committed: dict[str, str], staged: dict[str, s
     return repo
 
 
-def test_detect_proposes_renames_and_adopt_lists_the_creation(world):
+def test_detect_proposes_renames_and_converge_lists_the_creation(world):
     repo = staged_repo(world, "renames", CREATED, STAGED)
     untouched = snapshot(world, repo)
     plan = world.tessr(repo, "setup", "detect", "dec", "--plan", "--json")
@@ -109,22 +109,19 @@ def test_detect_proposes_renames_and_adopt_lists_the_creation(world):
     (repo / ".tessera/registries.toml").write_bytes(untouched["files"][".tessera/registries.toml"])
     assert snapshot(world, repo) == untouched, "neither --plan nor --apply may move a file"
 
-    adopt_plan = world.tessr(repo, "adopt", "docs/dec/DEC-1-one.md", "--plan", "--json")
-    assert adopt_plan.code == 0, f"an argument the ledger creation adopts is satisfied, never refused\n{adopt_plan.out}"
-    dec = dec_report(adopt_plan.json())
-    assert dec["adopted"] == CREATION, dec
-    human_plan = world.tessr(repo, "adopt", "docs/dec/DEC-1-one.md", "--plan")
-    expected = [f"would adopt {row['id']}\t{row['path']}\t(at ledger creation)" for row in CREATION]
-    assert human_plan.code == 0 and human_plan.out.splitlines()[:3] == expected, human_plan.out
-    *listed, apply = human_plan.out.splitlines()
-    assert "\n".join(listed).count("DEC-1-one.md") == 1, f"the satisfied argument is listed once\n{human_plan.out}"
-    assert apply == "next: tessr adopt docs/dec/DEC-1-one.md", "the plan ends on its apply, as typed"
-    assert snapshot(world, repo) == untouched, "adopt --plan wrote"
-    adopt_apply = world.tessr(repo, "adopt", "docs/dec/DEC-1-one.md")
+    plan = world.tessr(repo, "setup", "converge", "--plan", "--json")
+    assert plan.code == 0, plan.out
+    created = next(action for action in plan.json()["actions"] if (action["action"], action["registry"]) == ("init-ledger", "dec"))
+    assert [{name: row[name] for name in ("id", "path")} for row in created["adopted"]] == CREATION, created
     skipped = "DEC-3 to DEC-5: tessr mint never grants them; a file that states one is still adopted at it"
+    human_plan = world.tessr(repo, "setup", "converge", "--plan")
+    listed = human_plan.out.splitlines()
+    assert "would adopt 3 in dec" in listed, human_plan.out
     assert f"would skip {skipped}" in listed, f"the creation skips DEC-3 to DEC-5 (ADR-5.2)\n{human_plan.out}"
-    expected_apply = [*(line.replace("would adopt", "adopted") for line in expected), f"skipped {skipped}"]
-    assert (adopt_apply.code, adopt_apply.out.splitlines()) == (0, expected_apply), adopt_apply.out + adopt_apply.err
+    assert snapshot(world, repo) == untouched, "setup converge --plan wrote"
+    applied = world.tessr(repo, "setup", "converge")
+    assert applied.code == 0 and {"adopted 3 in dec", f"skipped {skipped}"} <= set(applied.out.splitlines()), \
+        applied.out + applied.err
     rows = [tuple(line.split("\t")[:3]) for line in world.ledger_file(repo, "refs/tessera/alloc/dec",
                                                                        "entries").splitlines()]
     assert rows == [("1", "active", "DEC-1-one.md"), ("2", "active", "DEC-2-two.md"), ("6", "active", "DEC-6-six.md")]

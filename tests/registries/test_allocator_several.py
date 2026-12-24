@@ -322,7 +322,8 @@ def test_ac535_convergence_runs_one_push_per_ledger(world, monkeypatch, tmp_path
     remote = world.seeded_remote(SEVERAL, KEEP)
     a = stopped(world, world.clone(remote, "a"))
     engine = Engine(a, monkeypatch, tmp_path / "a.trace")
-    outcome, network, _, carried = engine.run(lambda service: service.converge(plan_only=False, new_ledgers=[]))
+    outcome, network, _, carried = engine.run(lambda service: service.converge(plan_only=False,
+                                                                               new_ledgers=["adr", "notes", "tasks"]))
     assert not isinstance(outcome, TesseraError), outcome
     assert carried == [("adr",), ("notes",), ("tasks",)], carried
 

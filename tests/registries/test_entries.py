@@ -135,9 +135,9 @@ def test_ac23_an_adoption_plan_names_the_numbers_it_skips(world):
 
 
 def test_ac23_a_ledger_creation_names_the_numbers_it_skips(world):
-    """ADR-5.2: the creation's skipped numbers count, in `setup converge --plan` and in the plan of an adoption that
-    creates the Ledger, and in the apply's own words."""
-    remote = world.seeded_remote(PADDED, {"docs/dec/0001-a.md": "# a\n", "docs/dec/0004-d.md": "# d\n"})
+    """ADR-5.2: the creation's skipped numbers count, in `setup converge --plan` and in the apply's own words. An
+    adoption creates no Ledger, so its plan is refused and names none (ADR-2.2)."""
+    remote = world.seeded_remote(PADDED, {"docs/dec/0001-a.md": "# a\n", "docs/dec/0004-d.md": "# d\n"}, started=False)
     clone = world.clone(remote, "created")
     converged = world.tessr(clone, "setup", "converge", "--plan", "--json")
     assert converged.code == 0 and [action.get("skipped") for action in converged.json()["actions"]
@@ -146,9 +146,10 @@ def test_ac23_a_ledger_creation_names_the_numbers_it_skips(world):
     printed = world.tessr(clone, "setup", "converge", "--plan")
     assert ("would skip DEC-2 to DEC-3: tessr mint never grants them; a file that states one is still adopted at it"
             in printed.out.splitlines()), printed.out
-    planned = world.tessr(clone, "adopt", "docs/dec", "--plan", "--json")
-    assert planned.code == 0 and planned.json()["registries"][0]["skipped"] == [{"from": "DEC-2", "to": "DEC-3"}], \
+    planned = world.tessr(clone, "adopt", "docs/dec", "--plan")
+    assert planned.code == 1 and "error[E-ALLOC-ABSENT]" in planned.err and "skip" not in planned.out + planned.err, \
         planned.out + planned.err
+    world.owned.add(remote)  # the owner gives the word
     applied = world.tessr(clone, "setup", "converge")
     assert applied.code == 0 and ("skipped DEC-2 to DEC-3: tessr mint never grants them; a file that states one is "
                                   "still adopted at it") in applied.out.splitlines(), applied.out + applied.err

@@ -312,6 +312,8 @@ def paste_defects(template: Template) -> list[str]:
         if isinstance(words, str):
             defects.append(f"{words}: {stated!r}")
             continue
+        if not words:
+            continue  # what follows the `&& ` of a fragment that another text completes: that text is judged
         if whole and any(word.endswith((",", ";", ":", ".")) for word in words):
             defects.append(f"prose in a command line: {stated!r}")
             continue
@@ -768,6 +770,24 @@ def test_each_of_the_routed_lines_is_a_choice_the_package_prints_and_its_first_c
         parsed = run_bounded([shell, "-n", "-c", PLACEHOLDER.sub(FILLED, command)], capture_output=True,
                              encoding="utf-8")
         assert parsed.returncode == 0, (shell, command, parsed.stderr)
+
+
+OF_THE_LEDGER = (
+    "if a ledger ever gave numbers of adr: tessr explain E-ALLOC-ABSENT; if none did, the owner of these numbers starts "
+    "one at a terminal: tessr setup converge",
+    "if origin is a fork or a copy: tessr explain E-ALLOC-ABSENT; if its ledger was deleted, the owner of these numbers "
+    "puts it back at a terminal: tessr setup converge",
+)
+"""The choices AC-39 adds whose words no value splits: a missing Ledger and a deleted one. The three others are built of
+parts that hold ids, so no text of the package holds their line: the tests that make a command print each, whole, are
+tests/registries/test_ledger_landed.py and tests/registries/test_entries_stated_pending.py."""
+
+
+@pytest.mark.parametrize("line", OF_THE_LEDGER, ids=["absent", "deleted"])
+def test_each_choice_of_the_ledger_holds_two_actions_each_after_its_condition(line):
+    # refs: AC-39
+    assert held(line), f"no text of the package prints {line!r}"
+    assert (len(routes_of(line)), route_defects(line)) == (2, []), route_defects(line)
 
 
 def test_each_routed_line_opens_as_a_text_of_the_package_does():

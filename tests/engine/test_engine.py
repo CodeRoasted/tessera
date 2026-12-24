@@ -367,6 +367,11 @@ def _send(engine, method, path, body):
     return response.status, payload
 
 
+STARTING = {"plan": False, "new_ledger": ["acceptance", "dec", "design-notes", "roadmap", "rulings", "wip"]}
+"""A convergence's request that carries the word for each Registry of `EXAMPLE_REGISTRIES`, as `--new-ledger` types it: no
+Ledger starts without it (ADR-2.2)."""
+
+
 def _minted(world, repo) -> list[str]:
     entries = world.ledger_file(repo, "refs/tessera/alloc/dec", "entries") or ""
     return [line for line in entries.splitlines() if line]
@@ -376,7 +381,7 @@ def test_ac14b_internal_failure_phases(world, monkeypatch):
     repo = local_clone(world)
     engine, serving = _real_engine(repo)
     try:
-        status, payload = _send(engine, "POST", "/v1/converge", {"plan": False})
+        status, payload = _send(engine, "POST", "/v1/converge", STARTING)
         assert status == 200, payload
         service = engine.service
 
@@ -446,7 +451,7 @@ def test_a_response_carries_the_coordinate_its_operation_read(world, monkeypatch
     engine, serving = _real_engine(repo)
     try:
         monkeypatch.setattr(engine.service, "coordinate", lambda: "f" * 40)
-        for method, path, body in (("GET", "/v1/status", {}), ("POST", "/v1/converge", {"plan": False})):
+        for method, path, body in (("GET", "/v1/status", {}), ("POST", "/v1/converge", STARTING)):
             status, payload = _send(engine, method, path, body)
             assert status == 200 and payload["coordinate"] == head, (path, payload["coordinate"], head)
     finally:
