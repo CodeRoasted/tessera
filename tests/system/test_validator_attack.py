@@ -9,7 +9,7 @@ import sys
 import pytest
 
 from support.approvals import DRAFT, LAYERS, PLAIN, Stage, minted
-from support.hosted import APP, DEFAULT, OWNER, Lost
+from support.hosted import APP, DEFAULT, OWNER, Denied, Lost
 from support.world import run_bounded, write_lf
 
 pytestmark = [pytest.mark.reads_repository,
@@ -575,6 +575,64 @@ def test_an_approval_of_the_second_in_which_the_base_was_changed_by_hand_counts_
 
 
 
+def test_a_first_reading_of_the_head_takes_back_no_refusal_that_was_not_for_a_finding(stage):
+    """GitHub refuses to move the branch before `verdict` ever read the head, whose plan `tessr` accepts."""
+    one = stage.open("one")
+    stage.approve(one)
+    stage.actions.queue.clear()
+
+    def denied(method, path, body):
+        if "/git/refs/" in path:
+            raise Denied
+
+    stage.hosted.before_write = denied
+    stage.actions.dispatch_alone("validator", pull_request=one.number)
+    stage.hosted.before_write = lambda method, path, body: None
+    assert "refused to move the branch" in stage.said(one, "validation"), stage.log()
+    stage.actions.ring(one, "identity")
+    stage.settle()
+    assert "drafted act" in stage.said(one, "drafts"), "the premise: the head was read since"
+    assert told(one).startswith("**Not validated: GitHub refused to move the branch"), told(one)
+
+
+def test_a_change_of_a_workflow_that_drafts_nothing_is_told_no_refusal(stage):
+    review = stage.on("plain-one") / ".github/workflows/review.yml"
+    write_lf(review, review.read_text("utf-8") + "# changed\n")
+    stage.commit("A change of a workflow")
+    stage.push("plain-one")
+    [one] = stage.stack("plain-one", read=False)
+    stage.settle()
+    assert not one.comments, told(one)
+    stage.approve(one)
+    stage.settle()
+    assert stage.verdict(one) == "success" and not one.comments, stage.said(one)
+
+
+def named_below(stage: Stage) -> list:
+    """#1 names something and is validated alone; #2, cut from it before, drafts nothing of its own."""
+    lexicon(stage)
+    named(stage, "topic", DEFAULT, "Portal")
+    lane = stage.on("topic")
+    stage.world.git(lane, "switch", "-q", "-C", "above")
+    write_lf(lane / "other.md", "Other.\n")
+    stage.commit("Another file")
+    stage.push("above")
+    stage.edit(DEFAULT, 35, "main moved")
+    stage.merge("above", DEFAULT)
+    one, two = stage.stack("topic", "above", read=False)
+    stage.settle()
+    stage.approve(one)
+    stage.settle()
+    stage.validate(one)
+    assert '"Portal" \u2192 LEX-2' in told(one), told(one)
+    return [one, two]
+
+
+def test_the_number_of_a_layer_validated_alone_is_not_told_as_the_next_ones(stage):
+    _, two = named_below(stage)
+    assert "no act of its own" in told(two) and "LEX-2" not in told(two), told(two)
+
+
 # -- counterexamples, each red until ci/validator.py is repaired --------------------------------------------------------
 
 @pytest.mark.parametrize("run", ["verdict", "validator"])
@@ -654,3 +712,37 @@ def test_a_refusal_that_is_gone_leaves_the_comment_though_verdict_read_the_head_
     stage.settle()
     stage.validate(one)
     assert stage.verdict(one) == "success" and not told(one).startswith("**Not validated"), told(one)
+
+
+def test_the_number_of_a_layer_that_landed_is_not_told_as_the_next_ones(stage):
+    one, two = named_below(stage)
+    stage.land(one)
+    stage.settle()
+    assert "LEX-2" not in told(two), told(two)
+    stage.approve(two)
+    stage.settle()
+    message = stage.hosted.git("log", "-1", "--format=%B", stage.head(two))
+    assert told(two).startswith("**Validated") and "LEX-2" not in told(two) + message, (told(two), message)
+
+
+def test_a_refusal_that_comes_after_the_head_was_read_is_not_taken_back_by_that_reading(stage):
+    """`verdict` reads the head; `main` brings a finding, for which the validator refuses; only then does `verdict` say
+    what it had read."""
+    armed = refusing(stage)
+    armed.unlink()
+    one = stage.open("one")
+    stage.approve(one)
+    stage.actions.queue.clear()
+
+    def between(name):
+        if name == "verdict":
+            stage.actions.before_token = lambda name: None
+            armed.touch()
+            stage.actions.dispatch_alone("validator", pull_request=one.number)
+            stage.actions.current = "verdict"
+
+    stage.actions.before_token = between
+    stage.actions.ring(one, "identity")
+    stage.settle()
+    assert armed.exists() and "finds a mistake" in stage.said(one, "validation"), "the premise: the refusal holds"
+    assert told(one).startswith("**Not validated: tessr finds a mistake"), told(one)
