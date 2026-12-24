@@ -4,8 +4,12 @@
 # override it. Only a run that holds the App's key can post `verdict`, and the key lives in the environment
 # `validation`, which only the Default branch's workflows enter. This file runs as the Default branch holds it, on
 # `workflow_run` alone: when a workflow of the event `pull_request` completes, since any of its jobs is a check the
-# ruleset may require, or when the review bell or the base bell (base.yml, a change of the pull request's base) does. tests/system/test_action.py refuses a list that misses one, or
-# names a workflow that is not. A new head's `verdict` and `drafts` are first posted when its fastest workflow,
+# ruleset may require, or when the review bell does; `tessera` runs on a change of a pull request's base too.
+# It runs too when `validator` completes without success, or once somebody ran it by hand: that run may have died without
+# a word, and the App's comment says then why nothing was validated. That start needs no job `drafts`: nothing was pushed.
+# tests/system/test_action.py refuses a list that misses one, or names a workflow that is not. Each run judges every
+# layer of the stack, since nothing on a layer starts a run on the ones above, so one queue holds every run, none
+# cancelled. A new head's `verdict` and `drafts` are first posted when its fastest workflow,
 # `tessera`, completes, within about a minute of the push; until then the ruleset reads `verdict` as expected, which
 # blocks a merge as a pending check does. There is no `pull_request_target` trigger: GitHub refuses it on a public
 # repository unless an Actions policy allows it, and every run it started here, from 2026-12-05, failed at startup.
@@ -15,7 +19,8 @@
 # checks the base branch's rules require (read at each run, `verdict` itself aside) ran on it as jobs of this pull
 # request's workflow runs and passed, and, when the
 # change touches an owned path, an owner's approval covers the head: the approved commit itself, the App's attested
-# validation commit on it, or a clean merge of the Default branch into it.
+# validation commit on it, or a clean merge of the Default branch or of the layer below into it; and when the layer
+# below, if any, is linked, contained in the head and a success itself.
 #
 # What a head drafts is read first, by the job `drafts`, which holds no credential and enters no environment: it runs
 # the build of `tessr` that TESSR_COMMIT pins (the same commit as validator.yml's) on the pull request's tree, which is
@@ -31,7 +36,7 @@
 name: verdict
 on:
   workflow_run:
-    workflows: [base, identity, review, tessera, tests]
+    workflows: [identity, review, tessera, tests, validator]
     types: [completed]
 permissions:
   actions: read
@@ -39,7 +44,8 @@ permissions:
   contents: read
   pull-requests: read
 concurrency:
-  group: verdict-${{ github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.head_branch }}
+  group: verdict
+  queue: max
   cancel-in-progress: false
 jobs:
   drafts:
@@ -55,7 +61,7 @@ jobs:
     outputs:
       plans: ${{ steps.drafts.outputs.plans }}
     env:
-      TESSR_COMMIT: 543b82039c22c4e482f750cad28462bfbbf86406
+      TESSR_COMMIT: 71e74380dcb9a6467b0f4f2f2e45ff948075f72f
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -73,7 +79,11 @@ jobs:
     needs: [drafts]
     if: >-
       ${{ !cancelled() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (
-      github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.event == 'pull_request_review') }}
+      github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.event == 'pull_request_review' ||
+      github.event.workflow_run.path == '.github/workflows/validator.yml' &&
+      github.event.workflow_run.head_branch == github.event.repository.default_branch && (
+      github.event.workflow_run.conclusion != 'success' || github.event.workflow_run.event == 'workflow_dispatch' ||
+      github.event.workflow_run.run_attempt != 1) && github.event.workflow_run.conclusion != 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: validation
