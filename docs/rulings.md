@@ -1291,9 +1291,9 @@ label is the first yellow span).
 5. **`tessr sync` is the merge.** It grants each Provisional id the working tree states the next number, renames
    its file, rewrites every Citation of it, and records the pair. A recorded draft keeps its number if it has,
    or had in an earlier commit of its branch that this clone holds, the title it was granted under, or, for a
-   file drafted for adoption, its path or row. Any other draft under that id gets a new number. Sync also
-   rewrites every Citation that a move of the tree's moves file covers. It never changes what a granted id
-   means. This replaces `RUL-35`.
+   file drafted for adoption, its path or row, unless the Ledger released that number. Any other draft under that
+   id gets a new number. Sync also rewrites every Citation that a move of the tree's moves file covers. It never
+   changes what a granted id means. This replaces `RUL-35`.
 6. **`tessr renumber <from>=<to>` records a section move in the moves file.** A User guide section may be
    renumbered, emptied or split, provided the restructure lands with its `tessr renumber`. This replaces decision
    17 of RUL-151 for renumbering; its retitle rule stands.
@@ -1856,6 +1856,7 @@ section "Two towers".
 2. **The budget holds at any number of registries,** not at one alone: a criterion measures it with several registries declared. The first slice reads every Ledger of `refs/tessera/` in one listing per ref state, the whole namespace and never a list of prefixes.
 3. **One operation that writes several ledgers pushes them in one push,** each ref with its own lease, without an all-or-nothing atomic push, then reads them back once and judges each ref from the read-back, never from git's exit status. This amends ADR-2.2 and RUL-67's order of landing.
 4. **Batch mint:** `tessr mint <registry> "<title>" --also "<title>"…` grants several numbers in one Registry, in the order typed, whole or not at all.
+   Where a purge or a clear, found once the numbers are given, already recorded some of them, those titles alone take later numbers, and the others keep theirs.
 5. **A draft mint makes no fetch,** since it grants nothing until the draft is validated.
 6. **The read-back after every push stays on every path.** Dropping it would save about 0.6 s and let two clones own one number.
 
