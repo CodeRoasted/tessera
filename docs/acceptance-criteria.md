@@ -7089,8 +7089,8 @@ amended on 2026-12-24, a Ledger that waits for a person's word (AC-627). On the 
 - In a repository with no commit whose only document is `notes/a.md`, after `init`'s
   `E-INIT-EMPTY`, `tessr setup declare notes --prefix NOTE` prints a `next:` whose `git add` names
   `.tessera/registries.toml` then `notes`; run as printed, it exits 0, the Ledger of `notes` binds `NOTE-1` to
-  `notes/a.md`, and `git ls-files` lists `notes/a.md`. With history, a declared folder holding an untracked document
-  is named the same way.
+  `notes/a.md`, and `git ls-files` lists `notes/a.md`. With history, a declared folder whose untracked documents each state a
+  number is named the same way.
 
 ## AC-300 — On a terminal, check's verdict, next lines, status and help are coloured, and stripping the colour gives the plain bytes
 
@@ -7443,7 +7443,15 @@ On a fixture whose default branch declares `adr` and holds `docs/specs/wire-form
   SPEC-1` and `adopted SPEC-2`, and `tessr check` then exits 0;
 - in Local mode the `next:` is `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" &&
   tessr setup converge && tessr adopt docs/specs --plan`, and it runs the same way; on another branch it names the
-  landing on the default branch before `and adopt its documents: tessr setup converge && tessr adopt docs/specs --plan`;
+  landing on the default branch before `and adopt its documents: git fetch origin && tessr setup converge && tessr adopt
+  docs/specs --plan`, with no `git fetch` in Local mode;
+- on a variant where both documents are untracked, the commit hook installed, the `next:` on the default branch starts
+  `git add docs/specs && git commit -m "Add the documents" && git push origin main && ` and goes on with the line above;
+  on another branch it is `git add docs/specs && git commit -m "Add the documents"; then land that commit on main (merge
+  or pull request), and run it again: git fetch origin && tessr setup declare docs/specs`, whose `next:` is the line
+  above for that branch. Followed to its last `next:`, each landing merged on the remote, in a commit or squashed, each
+  route ends with both documents adopted, `tessr check --tree default` exiting 0 and no file untracked. The same holds
+  in Local mode, and where the default branch holds no configuration, the line then ending on `tessr init`;
 - `--plan` prints `would declare specs at docs/specs: prefix SPEC, title "Specifications"`, the diff and the
   coverage, no `next:`, and writes nothing;
 - with `docs/specs/wire-format.md` linking to a missing file, the same declaration writes `check_links = false`
@@ -13518,9 +13526,11 @@ a space, and 34 links `[ADR <n>](<the record's file>)`, each naming its own file
   ["roadmap.md"]` at `docs` holds `docs/roadmap.md` as its one candidate: `tessr adopt docs/roadmap.md` adopts it, and
   `tessr check` raises no `E-ENTRY-UNREGISTERED` for any other file of `docs`. A path that `exclude` also covers is
   refused `E-CONFIG-SEMANTIC`, located at the `include` key. A listed path the tree does not hold raises no finding.
-  A listed path that is the file of a File registry is refused `E-CONFIG-SEMANTIC`, rule S8, and one that is a file of
-  the Global registry, rule S14. Paths are compared as rule S3 compares them, so `Rulings.md` is refused beside
-  `docs/rulings.md`. Each refusal is located at that entry of `include`, and its `next:` removes it from there.
+  A listed path that is the file of a File registry is refused `E-CONFIG-SEMANTIC`, rule S8, one that is a file of the
+  Global registry, rule S14, and one that another directory Registry holds, by its storage or by its own `include`, rule
+  S3: `rulings/RUL-1.md` beside `docs/rulings`. Paths are compared as rule S3 compares them, so `Rulings.md`
+  is refused beside `docs/rulings.md`. Each refusal is located at that entry of `include`, and its `next:` removes it
+  from there.
 - **The draft.** The fixture holds `docs/roadmap.md`, with 30 headings `## <n>. <Title>`, and 28 links of other files
   of the form `[roadmap §6](../roadmap.md#6-<slug>)`. `tessr init --plan` asks `docs/roadmap.md: a document cited by
   section. Declare it as a registry? [Y/n]` with the key `roadmap` and the prefix `RM`. It declares it with

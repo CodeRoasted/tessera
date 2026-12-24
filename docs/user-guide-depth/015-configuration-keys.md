@@ -295,7 +295,8 @@ These rules are checked after the schema. Each break is refused with `E-CONFIG-S
   a file name is matched (UGD-16.1), matches that storage's first component below it. So `adr` at `.` with
   `adr-{n:03}-{title}.md` and `rulings`
   at `docs/rulings` both validate, and `{title}/{PREFIX}-{n}.md` at `.` beside `docs/rulings` is refused. A storage at
-  `.` declares `candidates = "named"`.
+  `.` declares `candidates = "named"`. No path `include` lists is a file another directory Registry holds, by its
+  storage or by its own `include`.
 - S5. `file_name`, `exclude`, `candidates` and `include` are refused on a file storage.
 - S6. A Registry has a `rows` table if and only if its storage is a file.
 - S8. A File registry's path is not a candidate of any directory Registry, by its folder or by `include`, compared as in
