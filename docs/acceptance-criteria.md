@@ -1119,8 +1119,8 @@ and after deleting `$GIT_DIR/tessera/index/`.
 ## AC-74 — `--changed` is the full verdict, restricted
 
 Over a scripted sequence of 30 edits on the AC-71 fixture, after each edit the errors of `check --changed` equal, byte
-for byte, the full check's errors less the old ones, by the rule of ADR-8.2. An old error is in a file the edit does not
-change, and the check of the base, the commit the change is measured against, gives it there too. Two errors are one:
+for byte, the full check's errors less the old ones. An old error is in a file the edit does not change, and the check
+of the base, the commit the change is measured against, gives it there too. Two errors are one:
 - of two Citations, or of two links, at the same line and column of the same file, whatever their codes;
 - of two `E-ENTRY-UNBOUND`, for the same number of the same Registry; of two `E-SHAPE-COUNT`, for the same Registry,
   wherever each is located;
