@@ -1,8 +1,9 @@
 # Judge 5b on the ledger contract
 Trials: /dev/shm/p5-judge2/t*.sh, logs beside them. main = be154a71. Load 13 to 20 all along: times are rough.
 
-# VERDICT: ACCEPTED, for my points (3, 5, 6, 7), on the code of ce286e18
-The tip 7c3c0381 adds 13 lines in `_counters` of recovery/clear.py, which I read and did not run. No finding below loses or
+# VERDICT: ACCEPTED, for my points (3, 5, 6, 7), on the code of 7c3c0381
+Condition: a green whole run of the joined tip de405b29 (src equal to 7c3c0381), but for AGENTS.md. My trials ran on ce286e18;
+the change since, in `_counters` of recovery/clear.py, I read, and saw one test of it green. No finding below loses or
 doubles a number on this code, but for the mark that cannot be written (2 below), which is main's too.
 
 ## Open on the accepted code, all low
@@ -47,8 +48,14 @@ check 46/46, not level 67/67; mint 33/30 then 31/28, not level 41/43; mint --pla
 sync --plan 108/122; adopt 39/34, not level 47/43; adopt --plan 16/29; draft stop --plan 846/855, not level 254/260;
 applied 528/528. test_ledger_costs.py (30, 38, 36, 259): 4 passed.
 
+## The last whole run I found, 51464908961 at 04a46322: 16 failed
+It lacks ce286e18 and 7c3c0381. AC-246 and AC-19 read the clone's own ref after a publication, which the contract now deletes;
+two cases of `landed_number_itself` expected the adoption's plan refused; AC-472 and reset_way_back [clear] were the code's,
+repaired since; AC-138 is the layout of the tests; AGENTS.md is left red on purpose. At de405b29 I ran a selection of these
+(29 passed, 0 failed): all but AGENTS.md and those AC-246 cases whose name does not hold `the_ledger_lands`.
+
 ## Not tried
-The clear.py change of 7c3c0381; Windows, macOS, other Pythons; times on a quiet machine; a hosted remote; the hook's
+A clear by hand on 7c3c0381; Windows, macOS, other Pythons; times on a quiet machine; a hosted remote; the hook's
 adopt_on_commit in item A; a remote with a separate push address; the validation's fault for attack c.
 The whole suite was not run here.
 

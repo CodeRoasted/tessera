@@ -141,6 +141,8 @@ For the pull request:
 
 ## Verdicts
 
+- **The ledger contract, second judge**, 2026-12-24, 00:10 UTC: **accepted** (code `7c3c0381`, which is the code of the final tree `de405b29`), on condition of a green whole run but for `AGENTS.md`. Ordinary work holds: upgrade from main's build, both builds on one remote, fork, read mirror, shallow clone, Local mode and back, first install, a deleted Ledger put back. Git processes, main / new: check 46 / 46, mint 33 / 30, sync 118 / 121, adopt 39 / 34, validation's plan 846 / 855; `adopt --plan` 16 / 29. 12 of his 13 faults planted against the repaired tests were caught. Report: `judges/ledger-second-judge.md`.
+
 - **Piece 1**, 2026-12-23. Recovery, registries and 23 related files, `-m "not slow"`: 2241 passed, 4 failed, 7 skipped, 2 xfailed; the 4 fail on main too (findings 6 and 26, not repaired here). `tessr check`: 0 findings. One more network call for a clear or a purge; `mint` and `check` unchanged. Without the repair, a test goes red for each, but for two halves that no test holds yet: a commit read by its own configuration (A4), and the drafts of one group of requests (A21).
 
 - **Piece 6**, 2026-12-23, 22:10 UTC, at `953ba2a4`. Items 1 (the renamed default branch), 3 (acts above the clone's view), 5 (horizon, plans, circles) and 6 (group A): **accepted**. **Refused:**
@@ -165,6 +167,11 @@ Trial merge at `6af0e69e` with `44e941ef`; seven files conflict. In `recovery/re
 
 ## Follow-ups
 
+- **For the release notes of the ledger contract:** after the upgrade, a stray number that landed above the counter and was deleted long ago stops every mint and adoption; `check` and `init` say nothing before. The printed way out works, but it has to land.
+- Ledger contract, left open by its second judge, none a number given twice but the third, which main has too:
+  - a badly named file of a registry that waits for its Ledger also stops `adopt` and `sync` in the other registries (`mint` goes on); tested by nothing;
+  - a title freed by a `relink` is refused until `tessr sync` records it, and the message does not say so;
+  - a High-water mark that cannot be written: a read answers and says nothing, and after a rewind DEC-2 is given again (piece 3 repairs the writes that follow a grant).
 - **Piece 6, item 4, a regression that its judge lets wait** (run): the same name adopted as WORD-1 from two files on two histories, joined by a reset, and no other name bound: every mint of the repository is refused `E-CONVERGE-REMOVED`; main mints. No number is lost, and the printed lines lead out in two steps. Repair: the reset's epoch records that it is the Global registry's. Recipe: the judge's report, copied to `judges/piece-6.md` on this branch.
 - Ledger contract: AC-386 says that `setup converge --plan` prints `would adopt NOTE-1` and `NOTE-2`; ADR-26.2.24.9, the code and the test have `would adopt 2 in notes`: amend the criterion. ADR-10.2 still speaks of "a row of another term minted under the same key", which ADR-2.2 now refuses.
 - For `epic/check` (`citations/identity.py`, `_paired`): one `section` line into another entry is followed without comparing its title with the one standing there, against ADR-6.2, so `sync` can rewrite a citation to a section that now means something else, and `check` is green. Read in the code, not tried.
