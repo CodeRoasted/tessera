@@ -1288,6 +1288,10 @@ Judged tree, or none, than in O or in the old commit that wrote one of them. It 
 nothing more on them. When one of these Addresses is a position in a list, a `notice[anchor]` follows and offers the
 Anchor that would settle it. When no title changed, nothing is printed.
 
+After a branch is squashed a second time, the notice also counts its rows that read the same as a row of the Default
+branch, as when you repaired the first squash there. When you added or dropped a row too, the two sides can hold as many
+again. Such a row can then be wrong with no notice: compare the list yourself.
+
 A line can also be right and refused. `git rebase -i` can put it before the change that gives its section the Address it
 holds: `check` then follows another section, and its `tessr fix` would make the line wrong. Told O, `check` gives no
 finding there and prints a `notice[rewrite]` that names the line. Write that line with one more word, and commit it:
@@ -1319,7 +1323,8 @@ of it, `git stash`, `git switch` and a `git reset` with no path remove that file
 writing, unless you run `tessr check --tree staged --was <branch>`, with the branch you squashed.
 
 After a `git reset`, the reflog is read by its commit ids alone. Without one, on a detached `HEAD`, or once a rebase has
-followed the reset, nothing is told, and `--was` asks.
+followed the reset, nothing is told, and `--was` asks. The message names the Address to write in each line. `tessr fix
+--was <O>` repairs them all at once, the lines you chose to keep included.
 
 Told nothing, `check` reads the commits as they stand: a line means what its Address held in the commit that now brings
 it. CI reads them so, and so does your clone after a cherry-pick, a revert or `git am`. UG-10.2 gives the command for
