@@ -15521,6 +15521,74 @@ Ledger of `adr` is then rewound to the head `S`, at counter 4. Each clause runs 
   `E-ALLOC-REGRESSION` as the sign of a lost grant, the claim, `registries.<key>.storage.exclude`,
   `registries.<key>.reused`, and `tessr draft start`.
 
+## AC-draft-63bdd2-1 — A purge, a clear and a reset change nothing while the remote's default branch is another than the one the clone records
+
+The remote's default branch `main` declares `adr`, its Ledger holding `ADR-1`. A clone `old` is made. `trunk` is then
+pushed from `main`, `main` drops its declaration, and the remote's `HEAD` is set to `trunk`. In `old`, which records
+`main`, has pulled it by `git pull origin main` and never fetched `trunk`:
+
+- `tessr setup clear --plan` and `tessr ledger purge adr --plan` (in a repeat where `ADR-1` was retired
+  before `main` dropped the declaration) each exit 1 with `E-CONFIG-SOURCE` at `refs/remotes/origin/HEAD`, its found
+  naming `trunk`, its expected naming `main`, its `next:` exactly `git fetch origin && git remote set-head origin
+  --auto`, which runs as printed. In a clone made with `--single-branch`, it begins `git remote set-branches --add
+  origin '*' && `, and runs as printed. No ref of the remote moves, and the working tree, the index and the
+  refs of `old` are byte-unchanged;
+- the applies refuse the same way where the remote's `HEAD` was changed between the plan and the apply;
+- where `main` still declares `adr`, the first run of a clear and `tessr ledger reset adr --plan` refuse the same way:
+  nothing is staged, and no epoch is written;
+- with a remote that does not answer, each exits 2 with `E-ALLOC-REMOTE`, its `next:` naming the plan again and never
+  `--provisional`;
+- with the remote's `HEAD` naming a branch it does not hold, each refuses the same way, as AC-272 states for
+  convergence;
+- after the `next:` of the first clause, the purge is refused `E-PURGE-DECLARED`, and the plan
+  of the clear deletes no ref of the remote;
+- where the clone and the remote name one branch, the three answer as AC-103, AC-130 and AC-462 state, and in Local
+  mode, with a remote `origin` that does not answer, the purge, both runs of the clear and the reset work as with no
+  remote. The second run of the clear alone may list that remote's branches.
+
+## AC-draft-63bdd2-3 — A key whose Ledger holds a number is never given to the other kind of Registry
+
+A Registry `dec` (prefix `DEC`) granted `DEC-1` and `DEC-2`, both retired and recorded. A commit removes it and
+declares `[global]` with `key = "dec"` and the prefix `TERM`.
+
+- `tessr check --tree staged` exits 1 with `E-CONVERGE-REMOVED` at `.tessera/registries.toml`, its message saying that
+  `dec` names the Ledger of `[registries.dec]`, its `next:` `give [global] another key`. Landed past the hook, `tessr
+  setup converge` and every mint refuse it with that code at `refs/tessera/alloc/dec`, and no Ledger ref moves.
+- With `key = "names"` in its place, the tree passes, and once its Ledger is started, the first name minted
+  is `TERM-1`.
+- The other way round, with a Global registry of the key `dec` whose one Entry is retired and whose removal has landed,
+  the declaration of `[registries.dec]`, a commit of its own, is refused the same way, its `next:` `give
+  [registries.dec] another key`. Where one commit removes `[global]` and declares `[registries.dec]`, `tessr check
+  --tree staged` refuses it `E-CHECK-DECLARE` first, and landed past the hook, `tessr setup converge` refuses it with
+  `E-CONVERGE-REMOVED` at `refs/tessera/alloc/dec`.
+- While a row is active, the `next:` first restores the declaration.
+- Once `dec` is withdrawn and purged, `[global]` declared with `key = "dec"` passes, and once its Ledger is started, the
+  first name minted is `TERM-1`.
+- In a repository where `[global]` had taken the key before this rule, its prefix `TERM` recorded in the Ledger of `dec`
+  and no name bound, `key = "names"` with the prefix `TERM` is refused `E-CONVERGE-PREFIX` by `tessr
+  check --tree staged` and, landed past the hook, by `tessr setup converge`. With the prefix `WORD` it passes. With a
+  name bound there, the Ledger is the Global registry's, and `[global]` keeps the key.
+- `[registries.dec]` declared again resumes its Ledger (AC-129), as a directory Registry or as a File registry.
+- A Ledger whose rows are all numbers released as unknown says no kind. With a Global registry `lexicon` that binds no
+  name, reset by `--floor 3 --unknown released`, `tessr check` passes, `tessr mint lexicon "x"` gives the number 4, and
+  mints in the other registries go on.
+
+## AC-draft-63bdd2-4 — A reset never starts below counter_start, and its plan never lists as released a number that an earlier reset released
+
+On a Registry `dec` whose Ledger is at counter 2, `DEC-1` and `DEC-2` landed:
+
+- with `counter_start` changed from 1 to 100 and landed, `tessr mint dec "Three"` still gives `DEC-3`, while `tessr
+  ledger reset dec --plan` prints `floor 99 (set by counter_start)`, and applied, the next mint gives `DEC-100`;
+- `--floor 0` is accepted and changes no byte of the plan but its `W5` line and its digest, and `--floor -1` is refused
+  `E-CLI-USAGE`;
+- in a repeat, with `loose.md` adopted as `DEC-3` and a reset that released it, the plan of a second one prints
+  `released 0` and `already released, unchanged: DEC-3`, its `--json` lists `DEC-3` under `already_released` and not
+  under `released`, and no later epoch writes a `release` op for it;
+- where the ref of `dec` is forced, between the plan's listing of the remote and its fetch, to a history that does not
+  hold the listed commit, and the remote no longer sends that commit, the plan exits 1 with `E-RESET-MOVED`, its `next:`
+  `plan it again: tessr ledger reset dec --plan`, and writes nothing. The plan of a purge refuses `E-PURGE-MOVED` the
+  same way.
+
 ## AC-draft-65e3d9-1 — Two documents under one Provisional id are given two numbers, and a draft validated twice is given one
 
 A remote holds the Ledger of `dec` (directory `docs/dec`). Clones `a` and `b` have one clone part and one next `k`: `b`
@@ -15811,74 +15879,6 @@ where the Ledger is deleted. Each clause holds for both.
   of any remote, the `next:` is `the owner of these numbers puts it back at a terminal: tessr setup converge`.
 - **Nothing is written.** No command of these clauses moves the mark of `adr` off `S`, nor any ref of the remote, but the
   repairs.
-
-## AC-draft-63bdd2-1 — A purge, a clear and a reset change nothing while the remote's default branch is another than the one the clone records
-
-The remote's default branch `main` declares `adr`, its Ledger holding `ADR-1`. A clone `old` is made. `trunk` is then
-pushed from `main`, `main` drops its declaration, and the remote's `HEAD` is set to `trunk`. In `old`, which records
-`main`, has pulled it by `git pull origin main` and never fetched `trunk`:
-
-- `tessr setup clear --plan` and `tessr ledger purge adr --plan` (in a repeat where `ADR-1` was retired
-  before `main` dropped the declaration) each exit 1 with `E-CONFIG-SOURCE` at `refs/remotes/origin/HEAD`, its found
-  naming `trunk`, its expected naming `main`, its `next:` exactly `git fetch origin && git remote set-head origin
-  --auto`, which runs as printed. In a clone made with `--single-branch`, it begins `git remote set-branches --add
-  origin '*' && `, and runs as printed. No ref of the remote moves, and the working tree, the index and the
-  refs of `old` are byte-unchanged;
-- the applies refuse the same way where the remote's `HEAD` was changed between the plan and the apply;
-- where `main` still declares `adr`, the first run of a clear and `tessr ledger reset adr --plan` refuse the same way:
-  nothing is staged, and no epoch is written;
-- with a remote that does not answer, each exits 2 with `E-ALLOC-REMOTE`, its `next:` naming the plan again and never
-  `--provisional`;
-- with the remote's `HEAD` naming a branch it does not hold, each refuses the same way, as AC-272 states for
-  convergence;
-- after the `next:` of the first clause, the purge is refused `E-PURGE-DECLARED`, and the plan
-  of the clear deletes no ref of the remote;
-- where the clone and the remote name one branch, the three answer as AC-103, AC-130 and AC-462 state, and in Local
-  mode, with a remote `origin` that does not answer, the purge, both runs of the clear and the reset work as with no
-  remote. The second run of the clear alone may list that remote's branches.
-
-## AC-draft-63bdd2-3 — A key whose Ledger holds a number is never given to the other kind of Registry
-
-A Registry `dec` (prefix `DEC`) granted `DEC-1` and `DEC-2`, both retired and recorded. A commit removes it and
-declares `[global]` with `key = "dec"` and the prefix `TERM`.
-
-- `tessr check --tree staged` exits 1 with `E-CONVERGE-REMOVED` at `.tessera/registries.toml`, its message saying that
-  `dec` names the Ledger of `[registries.dec]`, its `next:` `give [global] another key`. Landed past the hook, `tessr
-  setup converge` and every mint refuse it with that code at `refs/tessera/alloc/dec`, and no Ledger ref moves.
-- With `key = "names"` in its place, the tree passes, and once its Ledger is started, the first name minted
-  is `TERM-1`.
-- The other way round, with a Global registry of the key `dec` whose one Entry is retired and whose removal has landed,
-  the declaration of `[registries.dec]`, a commit of its own, is refused the same way, its `next:` `give
-  [registries.dec] another key`. Where one commit removes `[global]` and declares `[registries.dec]`, `tessr check
-  --tree staged` refuses it `E-CHECK-DECLARE` first, and landed past the hook, `tessr setup converge` refuses it with
-  `E-CONVERGE-REMOVED` at `refs/tessera/alloc/dec`.
-- While a row is active, the `next:` first restores the declaration.
-- Once `dec` is withdrawn and purged, `[global]` declared with `key = "dec"` passes, and once its Ledger is started, the
-  first name minted is `TERM-1`.
-- In a repository where `[global]` had taken the key before this rule, its prefix `TERM` recorded in the Ledger of `dec`
-  and no name bound, `key = "names"` with the prefix `TERM` is refused `E-CONVERGE-PREFIX` by `tessr
-  check --tree staged` and, landed past the hook, by `tessr setup converge`. With the prefix `WORD` it passes. With a
-  name bound there, the Ledger is the Global registry's, and `[global]` keeps the key.
-- `[registries.dec]` declared again resumes its Ledger (AC-129), as a directory Registry or as a File registry.
-- A Ledger whose rows are all numbers released as unknown says no kind. With a Global registry `lexicon` that binds no
-  name, reset by `--floor 3 --unknown released`, `tessr check` passes, `tessr mint lexicon "x"` gives the number 4, and
-  mints in the other registries go on.
-
-## AC-draft-63bdd2-4 — A reset never starts below counter_start, and its plan never lists as released a number that an earlier reset released
-
-On a Registry `dec` whose Ledger is at counter 2, `DEC-1` and `DEC-2` landed:
-
-- with `counter_start` changed from 1 to 100 and landed, `tessr mint dec "Three"` still gives `DEC-3`, while `tessr
-  ledger reset dec --plan` prints `floor 99 (set by counter_start)`, and applied, the next mint gives `DEC-100`;
-- `--floor 0` is accepted and changes no byte of the plan but its `W5` line and its digest, and `--floor -1` is refused
-  `E-CLI-USAGE`;
-- in a repeat, with `loose.md` adopted as `DEC-3` and a reset that released it, the plan of a second one prints
-  `released 0` and `already released, unchanged: DEC-3`, its `--json` lists `DEC-3` under `already_released` and not
-  under `released`, and no later epoch writes a `release` op for it;
-- where the ref of `dec` is forced, between the plan's listing of the remote and its fetch, to a history that does not
-  hold the listed commit, and the remote no longer sends that commit, the plan exits 1 with `E-RESET-MOVED`, its `next:`
-  `plan it again: tessr ledger reset dec --plan`, and writes nothing. The plan of a purge refuses `E-PURGE-MOVED` the
-  same way.
 
 ## AC-draft-ec0212-1 — A clear or a purge is refused once the Default branch has moved past its plan, in Local mode up to the deletion itself, and a Ledger deleted under a declaration comes back
 
