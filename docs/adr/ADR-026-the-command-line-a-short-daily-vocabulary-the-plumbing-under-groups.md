@@ -10,7 +10,7 @@ clone's view of the ledgers (`kinds`, `list`, `fetch`). Four preview shapes coex
 --apply`, one required; `--plan` then `--digest`; `--plan`, then a typed key and `--digest`. And every `next:` that
 meets a number above the clone's Ledger view sends the user to a separate fetch, then back to the command they ran.
 
-There is no release yet, so no installed base holds the current names: a rename keeps no alias.
+No release existed when these names were decided, so no installed base held the former ones: a rename keeps no alias.
 
 ## 2. Decision
 

@@ -175,31 +175,81 @@ with, including on the commits that change the configuration itself.
   - *Amended* on 2026-12-09 (RUL-208): **a fetch is no side effect on what others
     read.** It writes this clone's view alone, so it reads the Coordinate before it fetches and, while a bump is still
     in flight after it, the configuration the bump is judged with (the schema bump, below).
-- **The schema bump** (RUL-77): when this tool cannot read the Desired state (another schema, only
-  while a bump is in flight), C2–C4 judge a `staged`, `worktree` or `<rev>` tree with that tree's
+- **The schema bump** (RUL-77): when the Desired state is of an older schema than this tool's, which happens only
+  while a bump is in flight, C2–C4 judge a `staged`, `worktree` or `<rev>` tree with that tree's
   own configuration, and the stamp says so. A bump that also changes the Registry set,
-  `citations.exclude` or a Document form is refused `E-CHECK-BUMP`: a bump lands alone. So is one that
+  `citations.exclude` or a Document form is refused `E-CHECK-BUMP`: those keys land apart. So is one that
   differs from the Desired state in `citations.history`, `check_links`, `links.untracked` or an Entry shape,
   `cited_from` included (RUL-115), unless the difference only tightens: a commit judged by its own configuration
   never loosens it. A row-form
   change is not refused (RUL-78). The comparison reads the Desired state's `registries.toml` as plain TOML, since
-  this tool cannot load it. A `storage` table is not compared: a storage a bump changes is judged as a relocation's
+  this tool cannot load it. A bump that changes the horizon is refused `E-CHECK-START` (ADR-6.2), and one that changes a
+  Registry's storage path, kind, template or `candidates` `E-CHECK-RELOCATE`, each `next:` landing the bump first, but
+  for a start removed or moved back, which keeps ADR-6.2's refusal and its `next:`, `tessr fix`. The rest of a
+  `storage` table is not compared: a storage a bump changes is judged as a relocation's
   is, by the tree's own configuration, where an Entry that no longer binds is refused.
+  - **A bump from a released schema may carry documents** (AC-draft-3b2d9d-1; decided, not built). ADR-6.2 defines a
+    released schema and reads its history, so a document changed beside the bump is judged as in any commit: a section
+    it rewrites is `E-CITE-IDENTITY`, a file with no number `E-ENTRY-UNREGISTERED`. The bump itself is one line,
+    `schema`. The documents may ride for one reason: a rule the new schema tightens can refuse an Entry the old one
+    passed, and the new build can commit its repair neither before the bump, where it judges no tree, nor after a bump
+    it refuses. The keys listed above still land apart, since a configuration never loosens its own judging. Tessera's
+    own bump carries no document (RUL-213).
+  - **The number only rises** (AC-draft-3b2d9d-2; decided, not built). A build that meets a schema newer than its own,
+    in the Judged tree or on the Default branch, is the one out of date: its `next:` asks for a newer `tessr` and leaves
+    the file as it is. On a newer Default branch no bump is in flight and nothing is to repair, so every command that
+    reads the Desired state refuses, after any fetch it makes, whatever schema the tree states. A tree older than the
+    build gets that one finding too, never `set schema` beside it: the bump comes after the upgrade, to the number the
+    Default branch holds. **What breaks without it:** a colleague's older build says `set schema = <old>`, then passes
+    the commit that does so wherever an identity baseline is declared, and every up-to-date clone is refused until the
+    number is raised again.
   - *Amended* on 2026-12-09 (RUL-208): **what the other verbs read while a bump is
     in flight.**
     - **The fetch.** `tessr system fetch`, the lazy fetch and the fetch `tessr sync` starts locate the remote and
       the Default branch from the working tree's pointers, read as plain TOML, and fetch the Default branch, the
       ledgers, the reset refs and the floors, and check each Ledger head against its High-water mark, before any
       configuration is validated.
-    - **After the fetch.** When the Desired state is still of another schema, the working tree's own configuration
+    - **After the fetch.** When the Desired state is still of an older schema, the working tree's own configuration
       stands for it, if this tool validates it. The fetch reads its foreign scopes and its configuration line from
       it, the line in this item's form with `worktree` as the tree. When this tool validates neither configuration,
       what the fetch brought stays fetched, no Scope is fetched and no store is deleted, and the verb exits 1 with
       `E-CONFIG-SCHEMA`.
     - **Every writer waits for the landing.** A verb that writes or plans a write of a Ledger or a tracked file from
       the Desired state is refused `E-CONFIG-SCHEMA` at its `schema` key, after any fetch it starts.
-    - **The refusal names the bump, never a repair.** It names both schemas and two routes: the bump landed alone,
-      or the verb run with a tool of the Default branch's schema until the bump lands.
+    - **The refusal names the bump, never a repair.** It names both schemas and one route: `the default branch is at
+      schema <n> and this tool reads schema <m>: land the schema bump alone, judged by its own configuration: tessr
+      check --tree staged`. It offers no tool of the older schema: on the bump's branch, that tool refuses the tree and
+      asks for the old number back.
+    - **A verb that waits never answers as if there were nothing to do** (AC-draft-3b2d9d-1; decided, not built). A
+      verb that needs `policy.draft`, or any other key of a Desired state this tool does not judge with, is refused
+      like the rest, the staged adoption of the commit hook aside, which writes nothing and says nothing (RUL-208):
+      read as its default, the key turns a waiting draft into `holds no line "drafting"`, exit 0. A command that reads
+      the Default branch's file alone, as `tessr init` and `tessr setup validate` do, says to land the bump, never to
+      set the number that the working tree already holds.
+    - **No line offers a route the bump has closed.** Until the bump lands, three kinds of route are refused: a change
+      to a key that lands apart, a verb that waits, and an item of the ignore list landed alone. The `next:` of a
+      finding or a notice is written for that state, whichever door prints it.
+      - **An alternative that changes such a key leaves the line** when another repairs the same finding
+        (AC-draft-3b2d9d-1 for a cap, AC-draft-1d70a7-1 for the rest; decided, not built). An Entry over its cap is to
+        be shortened, never its cap raised. It is the one action ADR-26.2.24.7 keeps in any state. **What breaks
+        without it:** the schema tightens a cap, `check` offers to raise it, `E-CHECK-BUMP` refuses that and asks for
+        the bump alone, and the bump alone is refused for the cap: a loop.
+      - **Any other closed route says when it opens** (AC-draft-1d70a7-1; decided, not built): `once the schema bump
+        has landed: tessr sync --plan`. This one is a detour and no loop. A finding already on the Default branch does
+        not stop the commit hook from passing the bump, and a new one leaves with its document, for a commit after the
+        landing. The full check of CI still refuses it: there, the bump's commit takes the document out, and a commit
+        after the landing puts it back and adopts it.
+      - **A document that a Registry's first Ledger would not adopt leaves the tree first** (AC-draft-3b2d9d-1;
+        decided, not built). Where the Registry landed and never converged, that document stops every check at
+        `E-CHECK-LEDGER`, the commit hook's of the bump included, and `tessr setup converge` waits for the bump: a
+        loop. The `next:` takes the document out of the tree, lands the bump, then puts it back and adopts it.
+      - **A number its history gave twice is declared reused in the bump's commit** (AC-draft-3b2d9d-1; decided, not
+        built). The other way out, a move of the horizon, waits for the bump. `registries.<key>.reused` may ride
+        because it loosens nothing there: its owner writes it, the read that needs it verifies its commit (ADR-5.2,
+        RUL-199), and before the Registry's first Ledger nothing else reads it. Once a Ledger stands, that reason is
+        gone, and the key's class alone decides.
+      - **The state ends when the bump reaches the Default branch**, by a merge, a squash or a rebase alike: the line
+        is then the one of any tree. A merge commit that has not landed is still judged with the bump waiting.
     - **`[allocator]`, `[project]` and `[scopes]` are compared too**, as plain TOML after the bump's own renames, so
       a bump that `check` accepts declares the Coordinate and the scopes its fetch read.
     - **What breaks if this is wrong.** Every bump's pull request fails at the shipped Action's `tessr system
@@ -874,8 +924,8 @@ with, including on the commits that change the configuration itself.
     read from git's own marker, and its `next:` told the user to make git's text a row heading.
 - **A commit that repairs a refused Desired state is judged by its own configuration** (built on 2026-11-18;
   RUL-167.2, RUL-167.10). When the configuration of the default branch, as last fetched, is refused by validation, or
-  its bytes are not TOML (decided, not built: RUL-174.3), and no schema bump is in flight (a bump keeps its rule,
-  above), `check --tree staged`, `check --tree worktree`, the commit hook
+  its bytes are not TOML (decided, not built: RUL-174.3), and its schema is neither older than this tool's, a bump in
+  flight, nor newer (both keep their rule, above), `check --tree staged`, `check --tree worktree`, the commit hook
   and CI judge a tree whose own configuration validates by that configuration, as they judge a declaration, and
   report the default branch's refusal as one notice, `tessr: notice[config]: the default branch's configuration is
   refused (<code> at <key>), and this tree repairs it: land it`, `  next: ` the landing of ADR-26.2.19's table. The
@@ -1122,7 +1172,18 @@ with, including on the commits that change the configuration itself.
   hook would need to know its branch, and the default branch could still receive them by merge.
 - **Judge every tree with its own configuration.** A branch would judge itself by rules it grants
   itself.
-- **Read the previous schema during a bump.** A compatibility path, kept correct forever.
+- **Judge with the previous schema during a bump.** A compatibility path for every key, kept correct forever. Reading
+  a released schema in history (ADR-6.2) and at a foreign tip (ADR-33.2.3) is not this path: it asks where the sections
+  of that commit stand, and judges none of its documents by an old rule.
+- **A bump that declares its own identity baseline.** One commit, but no build checks it: the new one cannot read the
+  history the declaration vouches for. A section rewritten on the Default branch by a commit no check judged is then
+  taken as what every older Citation meant, and the finding the old build gave is gone for good.
+- **A new build that accepts a commit declaring the baseline alone, at the old schema.** The same blind declaration,
+  in two landings.
+- **An identity baseline written by `tessr init`.** It reaches a bump only until the first commit that edits a
+  document, and no repository set up before it gains one.
+- **A command that writes the bump.** It would write one line, `schema`, and its commit would meet the same judgement:
+  it repairs nothing that the reader does not, and needs it all the same.
 - **Land a relocation's configuration first.** The default branch reds until the files follow.
 - **`converge --desired <rev>`**, converging against a commit not yet on the default branch. It writes a
   shared Ledger for a declaration nobody has merged; if that commit never lands, an undeclared Ledger
@@ -1176,6 +1237,8 @@ with, including on the commits that change the configuration itself.
 - AC-76 — No Ledger, no verdict
 - AC-119 — Judging a schema bump
 - AC-537 — The fetch during a schema bump in flight
+- AC-draft-3b2d9d-2 — A build older than the configuration's schema names its own upgrade, and never asks for nor accepts a lower number
+- AC-draft-1d70a7-1 — While a schema bump waits to land, no line of a finding or a notice offers a route the bump has closed
 - AC-125 — Relocating a Registry's storage
 - AC-126 — A directory Registry becomes a File registry
 - AC-131 — Moving a Registry's files

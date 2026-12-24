@@ -2007,7 +2007,7 @@ class CitationJudge:
 
     def _unread_point(self, tree: Tree) -> bool:
         """Whether `tree`'s read point (`baseline.read_point`) is a commit whose configuration this build does not read,
-        one of another schema the advance carries to no tree this build reads (RUL-213.8, ADR-6.2)."""
+        one of a schema no release carried that the advance carries to no tree this build reads (RUL-213.8, ADR-6.2)."""
         located = self.baseline(tree)
         if located is None or located.read_at in (baselines.STAGED, baselines.WORKTREE) \
                 or located.read_at == tree.commit:

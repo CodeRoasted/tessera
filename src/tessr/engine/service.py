@@ -41,7 +41,7 @@ from ..config.config import (CANDIDATES_ALL, CANDIDATES_NAMED, DURABLE, NEVER_EN
                              checked_out, checked_remote, fetch_and_record_next, head_pointers, head_ref, landing_next, recorded_head, source_ref, tessera_to_commit,
                              hook_reading, merge_first, remote_empty, unfetched_refusal, untracked_folders,
                              worktree_pointers,
-                             load_desired, locate_coordinate, format_context, make_registry, registries_at, state_from,
+                             load_desired, locate_coordinate, declared_registries, format_context, make_registry, parse_toml, state_from,
                              read_worktree_files, validate_documents, validate_worktree)
 from ..config.template import (COMPONENT_MAX_BYTES, NOT_NUMBERED, NUMBERED, REFUSED, Folded, after_lead, fold_key, name_title,
                                oversized_component, unportable)
@@ -2386,13 +2386,16 @@ class Service:
         """`tessr setup validate [--worktree]` (Q1): the configuration alone, each defect of the default
         branch's at its own key and with its own `next`, the validation asked for; every tree judgement is
         `check`'s. The default branch's validation carries its `configuration`, the line's default form, which names a
-        working tree's configuration that differs and takes effect once it lands (ADR-32.2.11)."""
+        working tree's configuration that differs and takes effect once it lands (ADR-32.2.11). A schema bump that the
+        working tree holds is refused as a side effect is, its `next` the landing (ADR-8.2)."""
         if source == "worktree":
             validate_worktree(self.git)
         elif source == "default":
             try:
                 state = self.desired()
             except DesiredRefused as refused:
+                if bump_in_flight(self.git) is not None and self._worktree_bumped():
+                    raise
                 raise TesseraError(refused.refused) from None
             if state.coordinate is not None:
                 return {"valid": True, "source": source,
@@ -2401,6 +2404,11 @@ class Service:
             raise fail("E-CLI-USAGE", "source", "unknown validation source", '"default" or "worktree"',
                        f'"{source}"', "pass source default or worktree")
         return {"valid": True, "source": source}
+
+    def _worktree_bumped(self) -> bool:
+        """Whether the working tree's configuration states this build's schema."""
+        document, _ = parse_toml(REGISTRIES_FILE, read_worktree_files(self.git)[REGISTRIES_FILE])
+        return isinstance(document, dict) and document.get("schema") == SCHEMA_VERSION
 
     def _citation_judge(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None]) -> identity.CitationJudge:
         """The identity judge of `state` at `heads`, each Registry judged once per tree it reads, as `check` judges it
@@ -2697,7 +2705,7 @@ class Service:
                 global_.append(state.names)
                 judging.append(view.state)
                 return {**foreign_scopes.briefed(view, foreign[1], fetched, short, graph),
-                        "configuration": configuration}
+                        **foreign_scopes.read_notice(self.git, view), "configuration": configuration}
             bare = foreign_scopes.own_argument(argument, state)
             heads = self._read_view(reach, bare, f"tessr brief {operand(argument)}")
             refused = resolution.former_refusal(state, bare, "brief", lambda: drafts.granted_all(state, heads),
@@ -2716,9 +2724,10 @@ class Service:
 
         global_: list[GlobalRegistry | None] = []
         judging: list[DesiredState] = []
-        answer = self._lazily(tree_label, _buffers(overlay), refresh, True, built)
-        answer = brief_shaped(answer, listed, short, offset,
-                              lambda key: briefing.row_node(judging[-1], key))
+        answer = self._lazily(argument, tree_label, _buffers(overlay), refresh, True, built)
+        noticed = {"scopes": answer["scopes"]} if "scopes" in answer else {}
+        answer = {**brief_shaped(answer, listed, short, offset,
+                                 lambda key: briefing.row_node(judging[-1], key)), **noticed}
         names = global_[-1] if global_ else None
         if named and names is not None:
             answer = {**answer, "global": {"key": names.key, "prefixes": [names.prefix, *names.former]}}
@@ -3928,34 +3937,40 @@ class Service:
     def resolve(self, address: str, tree_label: str, refresh: Refresh | None = None) -> dict[str, Any]:
         """One address against one judged tree; reads the ledgers as last fetched, or as the CLI door's lazy
         fetch brings them (`_lazily`), writes nothing."""
-        return self._lazily(tree_label, None, refresh, False,
+        return self._lazily(address, tree_label, None, refresh, False,
                             lambda reach, configuration, fetched: {
                                 **self._resolved(reach, address, fetched), "configuration": configuration})
 
-    def _lazily(self, tree_label: str, overlay: dict[str, bytes] | None, refresh: Refresh | None, stamped: bool,
+    def _lazily(self, argument: str, tree_label: str, overlay: dict[str, bytes] | None, refresh: Refresh | None,
+                stamped: bool,
                 answer: Callable[[checking.Reach, dict[str, Any], bool], dict[str, Any]]) -> dict[str, Any]:
-        """`brief`'s or `resolve`'s answer (ADR-26.2.8): `answer` of what `check` reads of the judged tree
+        """`brief`'s or `resolve`'s answer of `argument` (ADR-26.2.8): `answer` of what `check` reads of the judged tree
         (`checking.Reach`), the configuration's line, and whether the ledgers were just fetched, the second reading
         counting the fetch as observed (`observed`, ADR-8.2). When it refuses with a finding whose `next:` names the
-        refresh (`checking.asks_fetch`) and `refresh`, the CLI door's lazy fetch, fetched them, the same tree is
-        judged again, as an answer after a fetch, and that answer alone is given; else the first. Never for the staged
-        tree; and a stamped answer's tree is judged again only when no write changed it during the fetch
+        refresh (`checking.asks_fetch`), or `argument` names a scope whose record of a tip kept out this build has
+        outlived (`scopes.outlived`, ADR-33.2.3), and `refresh`, the CLI door's lazy fetch, fetched them, the same tree
+        is judged again, as an answer after a fetch, and that answer alone is given; else the first. Never for the
+        staged tree; and a stamped answer's tree is judged again only when no write changed it during the fetch
         (`checking.unwritten`), else the first is given.
         `stamped` adds the tree's stamp, computed once, before the first answer. Every answer ends with the ledger
         clause of its stamp (`_ledger_stamp`)."""
         reach = self._reach(tree_label, overlay, read=True)
         tree, state, configuration = self._configured(reach)
         coordinate = {"coordinate": checking.stamp(self.git, tree, state)} if stamped else {}
+        foreign = foreign_scopes.foreign_argument(argument, state)
+        wants = foreign is not None and foreign[0] in state.scopes and foreign_scopes.outlived(self.git, foreign[0])
+        found, refused = {}, None
         try:
             found = answer(reach, configuration, False)
         except TesseraError as refusal:
-            if (refresh is None or overlay or not checking.asks_fetch(refusal.diagnostics)
-                    or refresh() is None or stamped and not checking.unwritten(self.git, tree, state,
-                                                                           coordinate["coordinate"])):
-                raise
+            refused, wants = refusal, wants or checking.asks_fetch(refusal.diagnostics)
+        if (wants and refresh is not None and not overlay and refresh() is not None
+                and (not stamped or checking.unwritten(self.git, tree, state, coordinate["coordinate"]))):
             reach = self._reach(tree_label, overlay, opened=tree, observed=True, read=True)
             _, state, configuration = self._configured(reach)
             return {**coordinate, **answer(reach, configuration, True), **self._ledger_stamp(state, True)}
+        if refused is not None:
+            raise refused
         return {**coordinate, **found, **self._ledger_stamp(state, False)}
 
     def _ledger_stamp(self, state: DesiredState, fetched: bool) -> dict[str, Any]:
@@ -4179,7 +4194,8 @@ class Service:
         foreign = foreign_scopes.foreign_argument(address, state)
         if foreign is not None:
             view = foreign_scopes.read_view(self.git, self.index, state, foreign[0])
-            return foreign_scopes.resolved(view, foreign[1], fetched)
+            return {**foreign_scopes.resolved(view, foreign[1], fetched),
+                    **foreign_scopes.read_notice(self.git, view)}
         heads = self._read_view(reach, bare, f"tessr resolve {operand(typed)}")
         try:
             found = resolve_address(
@@ -5949,9 +5965,17 @@ class Service:
         was drafted since, and with nothing to write answers `"validated"` and the `next` of that commit, writing
         nothing. Under `policy.draft = "all"` (ADR-34.2.11.4) it is the one writer of every tree, line or none, and with
         nothing to write answers `"validated"` with no `next`. The answer holds sync's under `"sync"`, `"committed"`,
-        whether `HEAD`'s tree holds the line, so that the tree drafts until the validation's commit, and `"policy"`."""
+        whether `HEAD`'s tree holds the line, so that the tree drafts until the validation's commit, and `"policy"`.
+        A Default branch whose configuration this build refuses, one that waits for a schema bump among them, is refused
+        before anything answers that the tree drafts nothing: that configuration may hold the policy (ADR-8.2)."""
         drafting = movesfile.worktree_drafting(self.git, self._policy())
         if not drafting.on:
+            try:
+                self.desired()
+            except DesiredRefused:
+                raise
+            except TesseraError:
+                pass
             return {"written": [], "deleted": [], "drafting": False, "already": True}
         if plan_only:
             planned = self._validation_plan(drafting, STOP)
@@ -9520,16 +9544,14 @@ class Service:
         declared = committed.get("registries") if isinstance(committed.get("registries"), dict) else {}
         return [key for key in selected if key not in declared]
 
-    def _form_next(self, proposed: Registry, commit: str | None) -> str | None:
-        """The document form's next (AC-279, AC-280) when the default branch's commit (`commit`, as last fetched)
-        declares the `proposed` registry's key with a document form other than the proposed one, read as the desired
-        state reads it: `tessr registry migrate <key> --plan` for a pair a migration rewrites, else the form change
-        landed in its own commit and the citations corrected after it (UGD-7.1); None when the branch has no commit,
-        its configuration is absent or holds a defect, or it does not declare the key: a registry it does not declare
-        has no address to move."""
+    def _form_next(self, proposed: Registry, committed: dict[str, Registry] | None) -> str | None:
+        """The document form's next (AC-279, AC-280) when the default branch's configuration (`committed`,
+        `_detection`) declares the `proposed` registry's key with a document form other than the proposed one: `tessr
+        registry migrate <key> --plan` for a pair a migration rewrites, else the form change landed in its own commit
+        and the citations corrected after it (UGD-7.1); None when the branch has no commit, its configuration is absent
+        or holds a defect, or it does not declare the key: a registry it does not declare has no address to move."""
         from ..migrations import migrate as migration
 
-        committed = registries_at(self.git, commit) if commit is not None else None
         if committed is None or proposed.key not in committed or committed[proposed.key].form == proposed.form:
             return None
         if supported_pair(committed[proposed.key].form, proposed.form) is None:
@@ -9697,7 +9719,8 @@ class Service:
                    ) -> tuple[str, list[dict[str, Any]]]:
         """`detect`'s proposal for the registries `selected` of `state`, read from the configuration `text` (its line
         ends LF): the text with each proposal written into it, and one report per registry. `commit` is the default
-        branch's, as last fetched, None when it has none. `records`, by key, the file a terminal answered is the
+        branch's, as last fetched, None when it has none; its configuration is read as the Desired state's is, one of
+        another schema than this build's declaring nothing. `records`, by key, the file a terminal answered is the
         record of each number two files state (`_naming`). The Entry shape of a Registry that declares none is
         proposed only under `shape` (`tessr setup detect --shape`, ADR-26.2.24.12), and its report then holds no
         `shape`; a declared shape keeps its report of the entries each rule refuses."""
@@ -9708,6 +9731,9 @@ class Service:
                    for number, day in head.granted}
         tracked = {fold_key(record.decode("utf-8", "surrogateescape"))
                    for record in self.git.check("ls-files", "-z").stdout.split(b"\0") if record}
+        spec = f"{commit}:{REGISTRIES_FILE}"
+        committed = (declared_registries(self.git, {REGISTRIES_FILE: self.git.read_paths([spec])[spec]})
+                     if commit is not None else None)
         reports = []
         for key in selected:
             registry = state.registries[key]
@@ -9724,7 +9750,7 @@ class Service:
             reports.append({**report, "kind": "directory", **({"shape": found} if shaping else {}),
                             "renames": [rename.to_json() for rename in moved],
                             "withheld": [item.to_json() for item in withheld], "renames_next": unshallow,
-                            "form_next": self._form_next(proposed, commit)})
+                            "form_next": self._form_next(proposed, committed)})
         return self._links_rule(texts[REGISTRIES_FILE], self._undeclared(selected, commit)), reports
 
     def declare_registry(self, path: str, key: str | None, prefix: str | None, title: str | None,
@@ -10438,9 +10464,9 @@ class Service:
         """`tessr setup horizon <commit> [--plan]` (ADR-26.2.22, ADR-6.2): the move of the repository's horizon to the
         commit `revision` names, written as `[horizon] start = "<sha>"` in the working tree's configuration, with what
         the move frees (`horizon.freed`) and the `next` that commits and lands it alone. Refused before any write, as
-        the gate would refuse it: `E-CHECK-START` for a commit that is no first-parent commit of the default branch or
-        does not descend from the current start, `E-HORIZON-MIXED` for a working tree whose configuration holds another
-        change. While the default branch holds no configuration, as after a clear (ADR-13.2), the working tree's
+        the gate would refuse it: `E-CHECK-START` for a commit that is no first-parent commit of the default branch,
+        does not descend from the current start, or holds a tree this build does not judge, `E-HORIZON-MIXED` for a
+        working tree whose configuration holds another change. While the default branch holds no configuration, as after a clear (ADR-13.2), the working tree's
         draft is the first configuration: the move is written into it and lands with it, so no other change of it is
         refused. `plan_only` prints the same and writes nothing."""
         try:
@@ -10479,6 +10505,10 @@ class Service:
             raise TesseraError(horizons.unlisted_error(commit, state))
         if start is not None and commit != start and not self.git.is_ancestor(start, commit):
             raise TesseraError(horizons.back_error(commit, start, None, state))
+        unread = checking.unread_at(self.git, commit) if not first and commit != start else None
+        if unread is not None:
+            raise TesseraError(horizons.stale_error(self.git, state, commit, unread, lambda named: checking.lineage_at(
+                self.git, self.index, named, self._cache, self._ledgers_read)))
         floors = horizons.floors_in_view(self.git, state, view)
         frees = [item.to_json(commit) for item in horizons.freed(self.git, self.index, state, heads, floors.held, start,
                                                                  commit)]

@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import re
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -171,7 +171,7 @@ def rests_on(git: Git, state: DesiredState | None) -> list[tuple[str, str]]:
 
 def _cleared_by(git: Git, remote: str, branch: str) -> tuple[DesiredState, str] | None:
     """`cleared_state` for one default branch: the configuration of the first parent of the commit that deleted it,
-    when it validates and locates that remote and branch."""
+    when it validates, a released schema's included (`FormatContext.released`), and locates that remote and branch."""
     removed = cleared_on(git, remote, branch)
     if removed is None:
         return None
@@ -179,7 +179,7 @@ def _cleared_by(git: Git, remote: str, branch: str) -> tuple[DesiredState, str] 
     data = git.read_paths([spec])[spec]
     if data is None:
         return None
-    documents, diagnostics = validate_documents({REGISTRIES_FILE: data}, format_context(git))
+    documents, diagnostics = validate_documents({REGISTRIES_FILE: data}, replace(format_context(git), released=True))
     if diagnostics:
         return None
     state = state_from(documents, git.resolve(source_ref(branch, remote)), data, branch if remote else None)

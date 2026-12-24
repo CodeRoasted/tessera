@@ -1,0 +1,248 @@
+{
+ "release": "tessr 0.1.0.dev6, build f6314593ec60",
+ "schema": 14,
+ "next": 15,
+ "held": {
+  "arms_run": [
+   "C1",
+   "C2",
+   "C3",
+   "C4",
+   "C5",
+   "C6"
+  ],
+  "baseline_candidate": null,
+  "configuration": {
+   "baseline": null,
+   "branch": "origin/main",
+   "commit": "ba618b784f77942b5b5602c7ab230bc30efa1214",
+   "source": "default",
+   "worktree_differs": []
+  },
+  "coordinate": {
+   "differ": 0,
+   "digest": null,
+   "head": "ba618b784f77942b5b5602c7ab230bc30efa1214",
+   "tree": "worktree"
+  },
+  "directives": [],
+  "engine_version": "0.1.0.dev6",
+  "errors": [
+   {
+    "code": "E-CITE-UNKNOWN",
+    "expected": "an id up to ADR-2",
+    "found": "pub::ADR-9",
+    "location": "docs/notes.md:3:31",
+    "message": "pub::ADR-9: ADR-9 was never allocated in pub's registry adr, in scope pub at 3cde6b986338",
+    "next": "if pub::ADR-9 was written in pub after its fetch at 3cde6b986338, tessr system fetch; else correct it to an address pub allocated"
+   }
+  ],
+  "exit": 1,
+  "fetched": "stated",
+  "ledgers": {
+   "adr": "957aeff1b4a7dd39fe003c4440c4d53f50c24e02",
+   "design-notes": "ae07efbb1e1db0f99ff3dc10df6956790a81e230"
+  },
+  "scopes": {
+   "pub": {
+    "citations": [
+     {
+      "location": "docs/notes.md:3:5",
+      "token": "pub::ADR-1",
+      "verdict": "verified"
+     },
+     {
+      "location": "docs/notes.md:3:17",
+      "token": "pub::ADR-1.2",
+      "verdict": "verified"
+     },
+     {
+      "location": "docs/notes.md:3:31",
+      "token": "pub::ADR-9",
+      "verdict": "refused"
+     },
+     {
+      "location": "docs/notes.md:3:46",
+      "token": "pub::ADR-2",
+      "verdict": "verified"
+     }
+    ],
+    "failed": null,
+    "ledgers": "3fba7e0c68a9",
+    "problem": null,
+    "retry": null,
+    "tip": "3cde6b9863389369f2beae64d2578a2439654c99",
+    "unread": null
+   }
+  },
+  "unverified": []
+ },
+ "held-kept-out": {
+  "arms_run": [
+   "C1",
+   "C2",
+   "C3",
+   "C4",
+   "C5",
+   "C6"
+  ],
+  "baseline_candidate": null,
+  "configuration": {
+   "baseline": null,
+   "branch": "origin/main",
+   "commit": "ba618b784f77942b5b5602c7ab230bc30efa1214",
+   "source": "default",
+   "worktree_differs": []
+  },
+  "coordinate": {
+   "differ": 0,
+   "digest": null,
+   "head": "ba618b784f77942b5b5602c7ab230bc30efa1214",
+   "tree": "worktree"
+  },
+  "directives": [],
+  "engine_version": "0.1.0.dev6",
+  "errors": [
+   {
+    "code": "E-CITE-UNKNOWN",
+    "expected": "an id up to ADR-2",
+    "found": "pub::ADR-9",
+    "location": "docs/notes.md:3:31",
+    "message": "pub::ADR-9: ADR-9 was never allocated in pub's registry adr, in scope pub at 3cde6b986338",
+    "next": "if pub::ADR-9 was written in pub after its fetch at 3cde6b986338, tessr system fetch; else correct it to an address pub allocated"
+   }
+  ],
+  "exit": 1,
+  "fetched": "stated",
+  "ledgers": {
+   "adr": "957aeff1b4a7dd39fe003c4440c4d53f50c24e02",
+   "design-notes": "ae07efbb1e1db0f99ff3dc10df6956790a81e230"
+  },
+  "scopes": {
+   "pub": {
+    "citations": [
+     {
+      "location": "docs/notes.md:3:5",
+      "token": "pub::ADR-1",
+      "verdict": "verified"
+     },
+     {
+      "location": "docs/notes.md:3:17",
+      "token": "pub::ADR-1.2",
+      "verdict": "verified"
+     },
+     {
+      "location": "docs/notes.md:3:31",
+      "token": "pub::ADR-9",
+      "verdict": "refused"
+     },
+     {
+      "location": "docs/notes.md:3:46",
+      "token": "pub::ADR-2",
+      "verdict": "verified"
+     }
+    ],
+    "failed": null,
+    "ledgers": "3fba7e0c68a9",
+    "problem": null,
+    "retry": null,
+    "tip": "3cde6b9863389369f2beae64d2578a2439654c99",
+    "unread": {
+     "schema": 15,
+     "tip": "4a0e373c2264066c622a4d4a174b9f1f616086b7"
+    }
+   }
+  },
+  "unverified": []
+ },
+ "empty-kept-out": {
+  "arms_run": [
+   "C1",
+   "C2",
+   "C3",
+   "C4",
+   "C5",
+   "C6"
+  ],
+  "baseline_candidate": null,
+  "configuration": {
+   "baseline": null,
+   "branch": "origin/main",
+   "commit": "ba618b784f77942b5b5602c7ab230bc30efa1214",
+   "source": "default",
+   "worktree_differs": []
+  },
+  "coordinate": {
+   "differ": 0,
+   "digest": null,
+   "head": "ba618b784f77942b5b5602c7ab230bc30efa1214",
+   "tree": "worktree"
+  },
+  "directives": [],
+  "engine_version": "0.1.0.dev6",
+  "errors": [],
+  "exit": 0,
+  "fetched": "stated",
+  "ledgers": {
+   "adr": "957aeff1b4a7dd39fe003c4440c4d53f50c24e02",
+   "design-notes": "ae07efbb1e1db0f99ff3dc10df6956790a81e230"
+  },
+  "scopes": {
+   "pub": {
+    "citations": [
+     {
+      "location": "docs/notes.md:3:5",
+      "token": "pub::ADR-1",
+      "verdict": "unverified"
+     },
+     {
+      "location": "docs/notes.md:3:17",
+      "token": "pub::ADR-1.2",
+      "verdict": "unverified"
+     },
+     {
+      "location": "docs/notes.md:3:31",
+      "token": "pub::ADR-9",
+      "verdict": "unverified"
+     },
+     {
+      "location": "docs/notes.md:3:46",
+      "token": "pub::ADR-2",
+      "verdict": "unverified"
+     }
+    ],
+    "failed": null,
+    "ledgers": null,
+    "problem": null,
+    "retry": null,
+    "tip": null,
+    "unread": {
+     "schema": 15,
+     "tip": "4a0e373c2264066c622a4d4a174b9f1f616086b7"
+    }
+   }
+  },
+  "unverified": [
+   {
+    "location": "docs/notes.md:3:5",
+    "scope": "pub",
+    "token": "pub::ADR-1"
+   },
+   {
+    "location": "docs/notes.md:3:17",
+    "scope": "pub",
+    "token": "pub::ADR-1.2"
+   },
+   {
+    "location": "docs/notes.md:3:31",
+    "scope": "pub",
+    "token": "pub::ADR-9"
+   },
+   {
+    "location": "docs/notes.md:3:46",
+    "scope": "pub",
+    "token": "pub::ADR-2"
+   }
+  ]
+ }
+}
