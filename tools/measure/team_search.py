@@ -24,7 +24,26 @@ without it a shim stands in. The search is no part of the test suite.
     6 --plant crash --seed 7
 
 A seed names one case only while the generator stands: a change to `team_steps.py` draws other cases. The replays above
-are for the commit that printed them."""
+are for the commit that printed them.
+
+What it does not see:
+- Defect 8 of EPIC.md never came up in 122 blocks of twin lines. A twin line that goes wrong, by naming another
+  section, is excused and not reported; one that names no section at all is reported.
+- `.tessera/registries.toml` is not compared: a line that a command loses there is not seen.
+- An id swapped for another in plain prose is not seen: assertion 2 reads the lines with their ids aside.
+
+When a defect is repaired, take its excuse out, or its return stays silent: at most it is counted in the last
+lines. Each excuse, and where it stands:
+- defect 7, a relink not committed: `Oracle.citations` in team_oracle.py, `Team.commit_judged` in team_steps.py
+- defect 8, twin lines: `Oracle.citations` and `Oracle.rewritten` in team_oracle.py
+- EPIC question 6, a draft's address: `Oracle.citations` and `Oracle.rewritten` in team_oracle.py
+- a full disk answers E-ENGINE-INTERNAL: `Oracle.sound` in team_oracle.py
+- D1 to D6 of kleio/search-main, `--changed` passes what `check` refuses: `Team.commit_judged` in team_steps.py
+- a short write leaves a cut file, which ends the case: `Team.run` in team_steps.py
+- `relink_next`, a `next:` line that relinks a number to another document: `Team.choices` in team_steps.py
+- a purge not fetched, whose `next:` line does not say to fetch: `Team.goes_on` in team_steps.py
+- a reset, a clear, a purge or a registry move after a purge is not run: `Team.do_clear`, `Team.steps` in team_steps.py
+"""
 
 from __future__ import annotations
 

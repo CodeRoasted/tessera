@@ -1217,11 +1217,24 @@ class Team:
         one, two = ({(code, place) for code, place in held if place not in drafts and code != "E-MOVES-DRAFTING"}
                     for held in (staged[1], landed[1]))
         if one != two:
-            if set(moved) - set(was):
+            if one < two and self.cite_relinked(c, two - one, set(moved) - set(was)):
                 self.oracle.limits["known: defect 7 of EPIC.md, a relink not committed hides a broken citation"] += 1
                 return
             raise Broken(5, "commit-differs", f"only staged: {sorted(one - two)[:4]}; only committed: "
                                               f"{sorted(two - one)[:4]}")
+
+    def cite_relinked(self, c: str, findings: set[tuple[str, str]], relinked: set[str]) -> bool:
+        """Whether each finding is of a citation, on a line of HEAD that cites one of the entries relinked."""
+        for code, place in findings:
+            path, _, at = place.partition(":")
+            number = at.split(":")[0]
+            if not relinked or not code.startswith("E-CITE-") or not number.isdigit():
+                return False
+            text = self.world.git(c, "show", f"HEAD:{path}", check=False, quiet=True, raw=True)[1]
+            line = text.split("\n")[int(number) - 1:int(number)]
+            if not relinked & set(re.findall(rf"\b{IDENT}\b", "".join(line))):
+                return False
+        return True
 
     # -- assertion 5 ------------------------------------------------------------------------------------------------
     def verdict(self, c: str, tree: str) -> tuple:

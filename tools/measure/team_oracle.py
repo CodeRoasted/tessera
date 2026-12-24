@@ -431,7 +431,7 @@ class Oracle:
             if state == "held" and self.wrong_at_adoption(clone, commit or "HEAD", ident, label, wanted):
                 self.limits["wrong before its registry was declared again (RUL-162.2)"] += 1
                 continue
-            if label in tree.twin_labels:
+            if state == "held" and label in tree.twin_labels:
                 self.limits["known: defect 8 of EPIC.md, blame credits a line to its twin"] += 1
                 continue
             kind = "wrong-section" if state == "held" and rest else "wrong-document" if state == "held" else "dangling"
@@ -482,7 +482,7 @@ class Oracle:
                     raise Broken(3, "rewritten-wrong", broke)
                 self.limits["EPIC question 6: a draft's address passes to another item with no finding"] += 1
                 continue
-            if label in old.twin_labels:
+            if state == "held" and label in old.twin_labels:
                 self.limits["known: defect 8 of EPIC.md, a twin line rewritten to another section"] += 1
                 continue
             head = Tree(committed(self.world, clone, "HEAD"))
