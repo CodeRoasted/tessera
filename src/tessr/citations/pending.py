@@ -303,17 +303,26 @@ class Lists:
             return [replace(line, number=now.number) for line, now in zip(found, lines)]
         return read_rows(found, lines, self.leads(node[0]), node[0], False)
 
+    @property
+    def several(self) -> bool:
+        """Whether a version read holds more than one line of the shape."""
+        return any(len(lines) > 1 for lines in self._credited.values())
+
     def _cut(self, node: Node) -> list[bytes]:
         return [line for line in self.versions.lines(node) if self._line.fullmatch(line)]
 
     def _read(self, node: Node, parents: list[Node]) -> list[Line]:
-        """The lines of `node`: its one parent's where it wrote none of them, and then its text is not scanned."""
+        """The lines of `node`: its one parent's where it wrote none of them, and then its text is not scanned. A line
+        alone in `node` and in each parent is a parent's as it is, or else its author's word."""
         if len(parents) == 1 and self._cut(parents[0]) == self._cut(node):
             return self._credited[parents[0]]
         lines = self.written(node)
         if not parents:
             return lines
         before = [self._credited[parent] for parent in parents]
+        if all(len(rows) < 2 for rows in (lines, *before)):
+            same = (rows for rows in before if [row.addresses for row in rows] == [line.addresses for line in lines])
+            return next(same, lines)
         if len(before) > 1:
             return read_merge(before, lines, self.leads(node[0]), node[0], False)
         return read_rows(before[0], lines, self.leads(node[0]), node[0], False)
@@ -388,6 +397,9 @@ class _File:
         judged, leads, merging = sections.uncommitted, sections.leads(sections.uncommitted), bool(sections.merging)
         beneath = [commit for commit in (self.tree.commit, *sections.merging) if self._lines(commit, shape)]
         alone = len(held) == 1 and bool(beneath) and len(self._lines(beneath[0], shape)) == 1
+        if alone and refused and not uncommitted and not merging:
+            row = replace(self._committed(beneath[0], shape)[0], number=held[0][0])
+            return self._readings(held, [row], lambda row, _: self._alike([row], row, 1))
         if not beneath or alone and not uncommitted or not alone and (
                 merging and not refused or len(held) == 1 and (merging or self.tree.kind == "commit")):
             return {}
@@ -396,7 +408,9 @@ class _File:
         if alone:
             row = read_lone(old[0], new[0], leads, lambda was, to, now: not merging and entry_of(was) == entry_of(now)
                             and sections.title(now, judged) is not None)
-            return self._readings(held, [row], lambda row, at: self._lone(old[0], row, at))
+            left = tuple(at for at in old[0].asked if row.addresses[at] == old[0].addresses[at])
+            return self._readings(held, [replace(row, asked=(*row.asked, *left))], lambda row, at: (
+                self._alike(old, old[0], 1) if at in left else self._lone(old[0], row, at)))
         parents = [old, *(self._committed(commit, shape) for commit in beneath[1:])]
         against = partial(read_merge, parents) if merging else partial(read_rows, old)
         rows = settled(lambda lines: against(lines, leads, judged, True), new, leads, judged)
@@ -446,19 +460,21 @@ class _File:
         return self._older[(commit, path)].get(shape, [])
 
     def _committed(self, commit: str, shape: Shape) -> list[Line]:
-        """The lines of the shape in `commit`, credited: by blame, or where it leaves one of several refused there, by the
-        history of the file."""
+        """The lines of the shape in `commit`, credited: by blame, or by the history of the file where blame leaves
+        one refused there that is, or was in an older version, alike to another."""
         lines, numbers = self._lines(commit, shape), self._git_lines[(commit, self.path)]
         credited = self.sections.blamed(commit, self.path, [(numbers[number], addresses) for number, addresses in lines])
         rows = [Line(number, addresses, credits) for (number, addresses), credits in zip(lines, credited)]
         leads = self.sections.leads(commit)
-        if len(rows) == 1 or all(leads(address, credit) in (None, address) for row in rows
-                                 for address, credit in zip(row.addresses, row.credits)):
+        if all(leads(address, credit) == address for row in rows for address, credit in zip(row.addresses, row.credits)):
             return rows
         node = self.versions.newest(commit, self.path)
         if node is None:
             return rows
-        found = self._history(shape, [address for _, addresses in lines for address in addresses]).at(node)
+        history = self._history(shape, [address for _, addresses in lines for address in addresses])
+        found = history.at(node)
+        if len(rows) == 1 and not history.several:
+            return rows
         return [replace(row, number=number) for row, (number, _) in zip(found, lines, strict=True)]
 
     def _history(self, shape: Shape, addresses: list[str]) -> Lists:
