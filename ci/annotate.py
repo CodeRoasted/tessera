@@ -3,7 +3,8 @@ workflow command, `::error file=<path>,line=<line>,col=<col>,title=<code>::<mess
 the finding's location carries them, in check's order. A format only: it reads the report and changes no exit
 code, so an empty or unreadable report prints nothing. When the report names a `baseline_candidate` (UGD-7.1), the
 identity baseline notice follows the findings: `::notice title=identity baseline::<commit> can be the identity
-baseline: [identity] baseline = "<commit>"`. With `--count`, it prints the number of findings instead
+baseline: [identity] baseline = "<commit>"`. Each entry of its `missing`, a Registry whose Ledger may be missing (ADR-2.2),
+follows as a `::warning`. With `--count`, it prints the number of findings instead
 (ignored ones are not findings), which the judge step's `on-findings: report` line names; with
 `--configuration`, the number of them that are a configuration `check` cannot read (an `E-CONFIG-*` code), which
 fails the job under either `on-findings`."""
@@ -32,6 +33,14 @@ def annotation(finding: dict) -> str:
     return f"::error {','.join(fields)}::{escaped(str(finding.get('message', '')), False)}"
 
 
+def missing_warning(item: dict) -> str:
+    key = item.get("registry", "")
+    message = (f"{key}: this job found no ledger of {key}, though {item.get('landed', '')} landed at "
+               f"{str(item.get('commit', ''))[:12]} after its declaration: it judged the files alone, where a retired "
+               "entry reads as bound; see tessr explain E-ALLOC-ABSENT")
+    return f"::warning title=missing ledger::{escaped(message, False)}"
+
+
 def main(argv: list[str]) -> int:
     try:
         report = json.loads(sys.stdin.read())
@@ -50,6 +59,8 @@ def main(argv: list[str]) -> int:
     if isinstance(proposed, str):
         print(f'::notice title=identity baseline::{proposed} can be the identity baseline: '
               f'[identity] baseline = "{proposed}"')
+    for item in report.get("missing", []) if isinstance(report, dict) else []:
+        print(missing_warning(item))
     return 0
 
 
