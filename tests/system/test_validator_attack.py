@@ -1,0 +1,425 @@
+"""Attacks on the owner's approval (`ci/validator.py`) through what a stranger names, a host that answers badly and a run
+that dies, each judged by what a person reads on the pull request, held against the Ledger and the branches."""
+
+from __future__ import annotations
+
+import re
+import sys
+
+import pytest
+
+from support.approvals import DRAFT, LAYERS, PLAIN, Stage, minted
+from support.hosted import APP, DEFAULT
+from support.world import run_bounded, write_lf
+
+pytestmark = [pytest.mark.reads_repository,
+              pytest.mark.skipif(sys.platform != "linux", reason="these workflows run on ubuntu alone")]
+MOST = 65536
+"""The characters GitHub takes in a comment; a check run's summary holds one less."""
+
+
+@pytest.fixture
+def stage(world):
+    made = Stage(world)
+    with made.hosted:
+        yield made
+        print(made.log())
+    made.end()
+
+
+def told(pull) -> str:
+    [comment] = [comment for comment in pull.comments if comment["user"]["login"] == f"{APP}[bot]"]
+    return comment["body"].partition("\n")[2]
+
+
+def hurried(stage: Stage) -> None:
+    """`main`'s validator asks GitHub again at once, so a host that never answers costs a test no minute."""
+    path = stage.on(DEFAULT) / "ci/validator.py"
+    source = path.read_text("utf-8")
+    assert source.count("PAUSES = (2, 8, 20)\n") == 1
+    write_lf(path, source.replace("PAUSES = (2, 8, 20)\n", "PAUSES = (0, 0, 0)\n"))
+    stage.commit("No pause")
+    stage.push(DEFAULT)
+
+
+def lexicon(stage: Stage) -> None:
+    from support.restore import HEADER, LEXICON, NAMES_REGISTRIES
+    lane = stage.on(DEFAULT)
+    configuration = lane / ".tessera/registries.toml"
+    names = NAMES_REGISTRIES[NAMES_REGISTRIES.index("[global]"):]
+    drafting = configuration.read_text("utf-8")
+    write_lf(configuration, drafting.replace('draft = "all"\n', "") + "\n" + names)
+    write_lf(lane / LEXICON, HEADER)
+    stage.commit("A registry of names")
+    stage.push(DEFAULT)
+    stage.world.first_ledgers(lane, "lexicon")
+    done = stage.world.tessr(lane, "mint", "lexicon", "Gate")
+    assert done.code == 0, done.out + done.err
+    write_lf(configuration, drafting + "\n" + names)
+    stage.commit("Gate")
+    stage.push(DEFAULT)
+
+
+def named(stage: Stage, branch: str, onto: str, *names: str) -> None:
+    """`branch`, cut from `onto`, drafts each of `names`."""
+    lane = stage.on(onto)
+    stage.world.git(lane, "switch", "-q", "-C", branch)
+    for name in names:
+        done = stage.world.tessr(lane, "mint", "lexicon", name)
+        assert done.code == 0, (done.out + done.err)[:600]
+    stage.commit("Names")
+    stage.push(branch)
+
+
+def workflow_below(stage: Stage) -> tuple:
+    """A stack whose lower layer changes a workflow and drafts nothing, and whose upper one drafts; both approved."""
+    review = stage.on("plain-one") / ".github/workflows/review.yml"
+    write_lf(review, review.read_text("utf-8") + "# changed\n")
+    stage.commit("A change of a workflow")
+    stage.push("plain-one")
+    lane = stage.on("plain-one")
+    stage.world.git(lane, "switch", "-q", "-C", "above")
+    minted(stage.world, lane, "Above")
+    stage.commit("A draft above")
+    stage.push("above")
+    pulls = stage.stack("plain-one", "above", read=False)
+    ledger = stage.ledger()
+    stage.approve(*pulls)
+    stage.settle()
+    return (*pulls, stage.ledger() != ledger)
+
+
+def test_a_draft_above_a_layer_that_changes_a_workflow_is_refused_before_any_number(stage):
+    one, two, granted = workflow_below(stage)
+    assert not granted and not stage.hosted.moves and told(two).startswith("**Not validated:"), stage.log()
+    assert stage.verdict(one) == "success", stage.said(one)
+
+
+def test_a_comment_somebody_deleted_forged_or_edited_is_one_true_comment_again(stage):
+    one = stage.stack("one")[0]
+    one.comments.append({"id": 1, "user": {"login": "stranger"}, "body": "<!-- tessera: what this pull request drafts -->\n**Validated**"})
+    one.comments += [{"id": 2 + at, "user": {"login": "stranger"}, "body": "hello"} for at in range(130)]
+    stage.settle()
+    assert told(one).startswith("**Not validated yet")
+    one.comments[:] = [comment for comment in one.comments if comment["user"]["login"] == "stranger"]
+    stage.approve(one)
+    stage.settle()
+    assert told(one).startswith("**Validated"), told(one)
+    assert one.comments[0]["body"].endswith("**Validated**") and len(one.comments) == 132
+    [mine] = [comment for comment in one.comments if comment["user"]["login"] != "stranger"]
+    mine["body"] = mine["body"].replace("Validated", "Refused")
+    stage.finish(one, "linux", "success")
+    stage.settle()
+    assert told(one).startswith("**Validated"), told(one)
+
+
+def test_two_runs_at_once_grant_once_and_the_comment_is_true(stage):
+    pulls = stage.stack(*LAYERS[:2])
+    drafted = stage.heads()
+    stage.approve(*pulls)
+    stage.actions.queue.clear()
+
+    def another(name):
+        if name == "validator":
+            stage.actions.before_token = lambda name: None
+            stage.actions.dispatch_alone("validator", pull_request=pulls[1].number)
+            stage.actions.current = "validator"
+
+    stage.actions.before_token = another
+    stage.actions.dispatch_alone("validator", pull_request=pulls[1].number)
+    stage.settle()
+    assert stage.hosted.parents(stage.head(pulls[0])) == [drafted["one"]]
+    assert (stage.numbers(stage.head(pulls[1])), len(stage.hosted.moves)) == ([1, 2, 3], 2), stage.hosted.moves
+    assert all(told(pull).startswith("**Validated") for pull in pulls), [told(pull) for pull in pulls]
+
+
+def answers(stage: Stage, workflow: str, at: int, wrong) -> list:
+    """The host answers the request number `at` of the next run of `workflow`, by `wrong(status, body)`, None for a
+    request it goes on answering 503 from then on; what was asked, in order."""
+    asked: list = []
+    real = type(stage.hosted).answer
+
+    def answer(method, target, body, credential):
+        if stage.actions.current != workflow:
+            return real(stage.hosted, method, target, body, credential)
+        asked.append((method, target.split("?")[0]))
+        if wrong is None and len(asked) >= at:
+            return 503, {"message": "Service unavailable"}
+        found = real(stage.hosted, method, target, body, credential)
+        return wrong(*found) if len(asked) == at else found
+
+    stage.hosted.answer = answer
+    return asked
+
+
+WRONG = {"down": None, "empty-object": lambda status, body: (status, {}), "empty-list": lambda status, body: (status, []),
+         "null": lambda status, body: (status, None), "page": lambda status, body: (status, "<html>"),
+         "list-of-null": lambda status, body: (status, {key: [None] for key in body} if isinstance(body, dict) else [None])}
+
+
+@pytest.mark.parametrize("how", WRONG)
+def test_a_host_that_answers_badly_at_any_request_grants_once_and_the_comment_is_true(stage, how):
+    hurried(stage)
+    [one] = stage.stack("one")
+    stage.settle()
+    drafted, ledger = stage.head(one), stage.ledger()
+    stage.approve(one)
+    stage.actions.queue.clear()
+    wrongs = []
+    for at in range(1, 60):
+        asked = answers(stage, "validator", at, WRONG[how])
+        ran = stage.actions.dispatch_alone("validator", pull_request=one.number)
+        del stage.hosted.answer
+        stage.settle()
+        granted, moved, body = stage.ledger() != ledger, stage.head(one) != drafted, told(one)
+        where = f"{at} {asked[at - 1] if at <= len(asked) else 'none'} granted={granted} moved={moved} ran={ran.jobs}"
+        print("SWEEP", where, "|", body.splitlines()[0], "|", re.findall(r"\*\*Numbers:.*", body))
+        if stage.verdict(one) == "success" and not moved:
+            wrongs.append(f"green: {where}")
+        if moved != body.startswith("**Validated") or not moved and (
+                not body.startswith("**Not validated:") or granted != ("already granted" in body)):
+            wrongs.append(f"{where}: {body[:400]}")
+        if moved:
+            break
+    assert not wrongs, "\n".join(wrongs)
+    assert {move[0] for move in stage.hosted.moves} == {"one"} and len(stage.hosted.moves) == 1
+    assert stage.numbers(stage.head(one)) == [1, 2] and stage.hosted.parents(stage.head(one)) == [drafted]
+
+
+@pytest.mark.parametrize("hook", ["pre-receive", "post-receive"])
+def test_a_machine_lost_at_a_push_to_the_ledger_leaves_a_true_comment_on_every_layer(stage, hook):
+    import threading
+    import time
+    pulls = stage.stack(*LAYERS[:2])
+    stage.settle()
+    drafted = stage.heads()
+    marker, count, ended = stage.world.root / "pushed", stage.world.root / "count", threading.Event()
+    path = stage.bare / "hooks" / hook
+    path.parent.mkdir(exist_ok=True)
+
+    def killing():
+        while not ended.is_set():
+            if marker.exists() and not stage.actions.stopped and stage.actions.current == "validator":
+                stage.actions.stop()
+                marker.unlink()
+            time.sleep(0.05)
+
+    thread = threading.Thread(target=killing, daemon=True)
+    thread.start()
+    try:
+        for nth in (1, 2):
+            write_lf(count, "")
+            write_lf(path, f"#!/bin/sh\ngrep -q refs/tessera/alloc || exit 0\necho x >> {count}\n"
+                           f"[ $(wc -l < {count}) -eq {nth} ] || exit 0\ntouch {marker}\n"
+                           f"while [ -e {marker} ]; do sleep 0.05; done\nexit 1\n")
+            path.chmod(0o755)
+            before = stage.ledger()
+            if nth == 1:
+                stage.approve(*pulls)
+                stage.actions.queue[1:] = []
+            else:
+                stage.actions.dispatch_alone("validator", pull_request=pulls[1].number)
+            stage.settle()
+            path.unlink()
+            pushes = len(count.read_text().splitlines())
+            print("PUSH", nth, pushes, stage.ledger() != before, [told(pull) for pull in pulls])
+            if pushes < nth:
+                break
+            assert stage.heads() == drafted, stage.hosted.moves
+            granted = stage.hosted.git("show", "refs/tessera/alloc/decisions:map", check=False)
+            for pull in pulls:
+                assert "stopped before its end" in told(pull), told(pull)
+                for draft in set(DRAFT.findall(stage.hosted.git("grep", "-h", "DEC-draft", stage.head(pull), "--", "docs"))):
+                    assert (draft in granted) == (f"`{draft} \u2192" in told(pull)), (granted, told(pull))
+    finally:
+        ended.set()
+        thread.join()
+        path.unlink(missing_ok=True)
+    stage.validate(pulls[1])
+    assert stage.numbers(stage.head(pulls[1])) == [1, 2, 3], stage.log()
+    assert all(told(pull).startswith("**Validated") for pull in pulls)
+
+
+def pin(stage: Stage, source: str) -> None:
+    """`main` pins a build of `tessr` that runs `source` first, a commit of its own history."""
+    lane, git = stage.on(DEFAULT), stage.world.git
+    files = [lane / f".github/workflows/{name}.yml" for name in ("validator", "verdict")]
+    [pinned] = set(re.findall(r"TESSR_COMMIT: ([0-9a-f]{40})", "".join(path.read_text("utf-8") for path in files)))
+    git(lane, "switch", "-q", "--detach", pinned)
+    module = lane / "src/tessr/__init__.py"
+    write_lf(module, source + module.read_text("utf-8"))
+    made = stage.commit("Another build")
+    stage.on(DEFAULT)
+    git(lane, "merge", "-q", "-s", "ours", "--no-ff", "--no-verify", "--no-edit", made)
+    for path in files:
+        write_lf(path, path.read_text("utf-8").replace(pinned, made))
+    stage.commit("The pin moves")
+    stage.push(DEFAULT)
+
+
+@pytest.mark.parametrize("how", ["down", "null", "list-of-null"])
+def test_a_host_that_answers_verdict_badly_at_any_request_turns_no_drafting_head_green(stage, how):
+    hurried(stage)
+    [one] = stage.stack("one")
+    stage.settle()
+    honest = told(one)
+    wrongs = []
+    for at in range(1, 80):
+        asked = answers(stage, "verdict", at, WRONG[how])
+        stage.actions.ring(one, "identity")
+        stage.settle()
+        del stage.hosted.answer
+        stage.hosted.server.errors.clear()
+        where = f"{at} {asked[at - 1] if at <= len(asked) else 'none'}: {stage.verdict(one)}: {len(one.comments)}"
+        print("SWEEP", where, told(one).splitlines()[0])
+        if stage.verdict(one) == "success" or len(one.comments) != 1 or "**Validated" in told(one):
+            wrongs.append(where)
+        if at > len(asked):
+            break
+    assert not wrongs and told(one) == honest, (wrongs, told(one))
+
+
+def test_no_name_of_a_stranger_acts_in_the_comment_or_in_the_log(stage):
+    """A branch, an adopted file and a drafted ending, named to mention, link, close the code or command the runner."""
+    evil = "a`@octocat`](evil.example)<b>#7"
+    lane = stage.on(DEFAULT)
+    stage.world.git(lane, "switch", "-q", "-C", "one")
+    name = "docs/decisions/##[error]@octocat `` ![x](evil.example) #7 \u2028 \u202e.md"
+    write_lf(lane / name, "# Old\n\nBody.\n")
+    done = stage.world.tessr(lane, "adopt", name)
+    print("ADOPT", done.code, done.out, done.err)
+    stage.commit("@octocat")
+    for ref, commit in ((evil, "one"), (evil + "2", "one")):
+        stage.world.git(lane, "push", "-q", "--no-verify", "origin", f"{commit}:refs/heads/{ref}")
+    lane = stage.on("one") if stage.hosted.head("one") else lane
+    pulls = stage.stack(evil, evil + "2", read=False)
+    stage.settle()
+    moved = stage.hosted.head(evil)
+    tree = stage.hosted.tree(moved)
+    made = stage.hosted.git("-c", "user.name=x", "-c", "user.email=x@x", "commit-tree", tree, "-p", moved, "-m", "x").strip()
+    stage.hosted.git("update-ref", f"refs/heads/{evil}", made)
+    stage.hosted.moved(evil, moved, made, "stranger")
+    stage.settle()
+    stage.approve(*pulls)
+    stage.settle()
+    bodies = [comment["body"] for pull in pulls for comment in pull.comments]
+    assert any("octocat" in body for body in bodies), bodies
+    for text in bodies + [check["output"]["summary"] or "" for check in stage.hosted.checks if check["app"]["slug"] == APP]:
+        assert not re.search("[\u2028\u202e]", text) and len(text) <= MOST, text
+        fences = re.sub(r"(?ms)^(`{3,})$.*?^\1$", "", text)
+        bare = re.sub(r"`[^`\n]*`", "", fences)
+        assert not re.search(r"octocat|evil|<b>|`", bare), (bare, text)
+    printed = stage.log()
+    assert "##[" not in printed and not re.search(r"(?m)^\s*::", printed), printed
+
+
+OLD = {"query": ("a&b=1;c#d", "a&b=1;c"), "percent": ("na%2Fme\u00e9", "na/me")}
+
+
+@pytest.mark.parametrize("name", OLD)
+def test_only_the_branch_of_that_very_name_moves(stage, name):
+    branch, other = OLD[name]
+    lane = stage.on("one")
+    for ref, commit in ((other, f"origin/{DEFAULT}"), (branch, "one")):
+        stage.world.git(lane, "push", "-q", "--no-verify", "origin", f"{commit}:refs/heads/{ref}")
+    before = stage.hosted.head(other)
+    [pull] = stage.stack(branch)
+    drafted = stage.head(pull)
+    stage.approve(pull)
+    stage.settle()
+    assert stage.hosted.parents(stage.head(pull)) == [drafted] and stage.hosted.head(other) == before, stage.log()
+    assert [move[0] for move in stage.hosted.moves] == [branch] and told(pull).startswith("**Validated")
+
+
+def test_strangers_of_every_shape_on_a_layer_keep_no_word_from_its_stack(stage):
+    """A root that shares no history, a path with a line's end and a byte that is no letter, and a third above them."""
+    pulls = stage.stack(*PLAIN[:2])
+    lane = stage.on("plain-two")
+    blob = stage.world.git(lane, "hash-object", "-w", "wide.txt")
+    run_bounded(["git", "update-index", "-z", "--add", "--index-info"], cwd=lane, env=stage.world.env,
+                input=f"100644 {blob}\t::error::\n".encode() + b"\xff\xfe\0")
+    tree = stage.world.git(lane, "write-tree")
+    alone = stage.world.git(lane, "commit-tree", tree, "-m", "[skip ci] @octocat")
+    stage.world.git(lane, "push", "-q", "--no-verify", "origin", f"{alone}:refs/heads/alone")
+    number = len(stage.hosted.pulls) + 1
+    from support.hosted import Pull
+    stage.hosted.git("update-ref", f"refs/pull/{number}/head", alone)
+    stage.hosted.pulls[number] = Pull(number, "alone", "plain-two", stage.hosted.head("plain-two"), title="x", fork="stranger")
+    stage.approve(*pulls)
+    stage.settle()
+    assert [stage.verdict(pull) for pull in pulls] == ["success"] * 2, stage.log()
+    assert stage.hosted.check("verdict", alone)["conclusion"] == "failure"
+
+
+def test_a_refusal_of_every_layer_in_letters_of_four_bytes_still_fits_what_a_job_hands_on(stage):
+    for branch in LAYERS[:2]:
+        lane = stage.on(branch)
+        write_lf(lane / f"{branch}.md", "".join(f"See DEC-{number} \U0001f600.\n\n" for number in range(900, 1900)))
+        stage.commit("Many citations of nothing")
+        stage.push(branch)
+    pulls = stage.stack(*LAYERS[:2], read=False)
+    stage.approve(*pulls)
+    stage.settle()
+    for pull in pulls:
+        assert stage.verdict(pull) != "none" and told(pull).startswith("**Not validated"), stage.log()[-2000:]
+        assert max(len(comment["body"]) for comment in pull.comments) <= MOST
+
+
+@pytest.mark.parametrize("state", ["DISMISSED", "CHANGES_REQUESTED"])
+def test_an_approval_withdrawn_as_the_last_reading_begins_grants_none(stage, state):
+    one, two = stage.stack(*LAYERS[:2])
+    ledger, reads = stage.ledger(), []
+
+    def reading(path):
+        if stage.actions.current == "validator" and path.endswith(f"pulls/{one.number}/reviews"):
+            reads.append(path)
+            if len(reads) == 2:
+                if state == "DISMISSED":
+                    one.reviews[-1]["state"] = state
+                else:
+                    one.reviews.append({**one.reviews[-1], "id": stage.hosted.next_id(), "state": state})
+
+    stage.approve(one, two)
+    stage.actions.queue[:-1] = []
+    stage.hosted.before_read = reading
+    stage.settle()
+    assert len(reads) >= 2 and stage.ledger() == ledger and not stage.hosted.moves, stage.log()
+    assert told(two).startswith("**Not validated yet") and f"The owner reads #{one.number}" in told(two), told(two)
+
+
+def test_a_comment_after_the_approval_withdraws_nothing_and_a_strangers_approval_gives_nothing(stage):
+    [one] = stage.stack("one")
+    ledger = stage.ledger()
+    for review in (("APPROVED", "stranger"), ("COMMENTED", "coderoast-dev"), ("APPROVED", APP + "[bot]")):
+        stage.review(one, *review)
+    stage.settle()
+    stage.validate(one)
+    assert stage.ledger() == ledger and not stage.hosted.moves, stage.log()
+    assert "owner's approval of" in told(one), told(one)
+    stage.review(one)
+    stage.review(one, "COMMENTED")
+    stage.settle()
+    assert told(one).startswith("**Validated"), told(one)
+
+
+def test_an_approval_of_the_head_before_the_last_push_validates_nothing_even_by_hand(stage):
+    [one] = stage.stack("one")
+    older, ledger = stage.head(one), stage.ledger()
+    stage.edit("one", 30, "pushed after")
+    stage.review(one, commit=older)
+    ran = next(ran for ran in stage.validate(one) if ran.workflow == "validator")
+    assert ran.jobs == {"validate": "failure"} and stage.ledger() == ledger and not stage.hosted.moves, stage.log()
+    assert "owner's approval of" in told(one), told(one)
+
+
+def test_this_mornings_change_of_the_gate_beside_drafts_is_validated_or_says_why(stage):
+    """What #409 was: a file of `ci/` changed, and drafts. Nothing of `.github/workflows/`: it is validated."""
+    path = stage.on("one") / "ci/annotate.py"
+    write_lf(path, path.read_text("utf-8") + "# changed\n")
+    stage.commit("A gate change")
+    stage.push("one")
+    [one] = stage.stack("one")
+    drafted = stage.head(one)
+    stage.approve(one)
+    stage.settle()
+    assert stage.hosted.parents(stage.head(one)) == [drafted] and told(one).startswith("**Validated"), told(one)
