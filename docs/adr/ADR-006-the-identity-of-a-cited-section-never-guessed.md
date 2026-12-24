@@ -207,7 +207,9 @@ stopped for editing a section nobody cites.
     - **No proof, no word**: a detached `HEAD`, a clone that keeps no reflog, a rebase, a merge, a squash, a cherry-pick
       or a revert in progress.
     - **What it can say too much.** A branch moved by hand with `git branch -f` leaves the same ids as a reset followed
-      by `git switch -c`. The notice stays true there: the line is O's, unchanged.
+      by `git switch -c`. So does a reset to the very commit `main` is at, followed by `git switch main`. An amend of the
+      commit reset to reads as a plain commit, since git does not tell the hook. The notice stays true in the three: the
+      line is O's, unchanged, and is written again.
     - **Each line is told once**, by the commit that writes it, so work cut into several commits is told part by part.
   - **No trace is kept.** O is not pushed, no ref names it, and no Ledger, Moves file or clone state records it. Git
     keeps it for as long as the clone's reflog does.

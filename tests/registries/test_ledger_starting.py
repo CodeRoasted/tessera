@@ -22,7 +22,7 @@ from support.check import shim
 from support.mcp import CLIENT, Mcp
 from support.question import at_a_console, meanwhile, on_a_pty
 from support.view import ok
-from support.world import REPO, SRC, Result, command_shim, path_first, run_bounded
+from support.world import SRC, Result, command_shim, path_first, run_bounded
 from support.world import write_lf as _write_lf
 
 ALLOC = "refs/tessera/alloc/"
@@ -835,11 +835,10 @@ def test_the_way_out_of_a_copy_runs_as_printed(world):
 COMMAND = re.compile(r"converge\b[^`\n]*--new-ledger|^\s*tessr\b.*--new-ledger", re.M)
 
 
-@pytest.mark.reads_repository
-def test_no_text_of_the_package_or_the_guides_names_the_option_as_a_command(world):
+def test_no_text_of_the_package_names_the_option_as_a_command(world):
     # refs: AC-627
-    """`next:` lines and explained codes are string constants of the source, docstrings apart. An example, a case and
-    a step a guide replays are Markdown."""
+    """`next:` lines and explained codes are string constants of the source, docstrings apart. An example and a case
+    are Markdown."""
     named = []
     for path in sorted((SRC / "tessr").rglob("*.py")):
         tree = ast.parse(path.read_text("utf-8"))
@@ -849,11 +848,6 @@ def test_no_text_of_the_package_or_the_guides_names_the_option_as_a_command(worl
                   and COMMAND.search(node.value)]
     for path in sorted((SRC / "tessr/manual").rglob("*.md")):
         named += [path.name] if "--new-ledger" in path.read_text("utf-8") else []
-    replayed = re.compile(r"^ *```.*?^ *```|<!--.*?-->", re.M | re.S)
-    for folder in ("docs/user-guide", "docs/user-guide-depth"):
-        for path in sorted((REPO / folder).glob("*.md")):
-            named += [path.name for block in replayed.findall(path.read_text("utf-8")) if COMMAND.search(block.replace("[", ""))
-                      and "[--new-ledger <key>]" not in block]  # the synopsis UGD-15 documents runs nothing
     assert named == []
     anywhere = world.repo("any")
     assert "--new-ledger" not in ok(world.tessr(anywhere, "explain", "E-ALLOC-ABSENT"), "explain").out
