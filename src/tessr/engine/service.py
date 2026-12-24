@@ -8483,7 +8483,7 @@ class Service:
         Git opens each file by its path, so root's command reads them itself."""
         if is_root():
             wanted = [os.fsencode(name) for name in names]
-            for path in self._tracked_paths():
+            for path in self._indexed_paths():
                 data = clonefiles.content(self.worktree / path) if clonefiles.regular(self.worktree / path) else b""
                 for number, line in enumerate(data.split(b"\n") if b"\0" not in data else (), start=1):
                     if any(name in line for name in wanted):
@@ -8501,7 +8501,7 @@ class Service:
                 yield (fields[0].decode("utf-8", "surrogateescape"), int(fields[1]),
                        fields[2].decode("utf-8", "replace").replace("\0", "\ufffd"))
 
-    def _tracked_paths(self) -> list[str]:
+    def _indexed_paths(self) -> list[str]:
         listed = self.git.check("ls-files", "-z").stdout.split(b"\0")
         return [os.fsdecode(path) for path in dict.fromkeys(listed) if path]
 
