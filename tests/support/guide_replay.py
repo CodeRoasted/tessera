@@ -199,6 +199,27 @@ def printed_schema(printed: tuple[str, ...]) -> tuple[str, ...]:
     return tuple(PRINTED_SCHEMA.sub(rf"schema\1 {SCHEMA}", line) for line in printed)
 
 
+STATED_SCHEMA = re.compile(r"\bschema(?: =)? [0-9]+\b")
+"""`schema = <n>` or `schema <n>`, `<n>` a number: what no chapter says of the configuration (AC-586)."""
+OTHER_FORMAT = re.compile(r"\bschema = 1\b")
+OTHER_FILE = re.compile(r"\bignore\.toml\b|\btrust file\b")
+"""The files of the guide that carry a format number of their own, `schema = 1`, which is not the configuration's and
+stays (AC-586): the ignore list and a knowledge folder's trust file."""
+
+
+def stated_schemas(text: str) -> list[int]:
+    """The numbers of the lines of `text` that state the configuration's schema as a number: every `schema = <n>` and
+    `schema <n>`, but a `schema = 1` whose own line, or a line above it with no blank line between, names a file of
+    `OTHER_FILE`."""
+    out, run = [], []
+    for number, line in enumerate(text.split("\n"), 1):
+        run = [*run, line] if line.strip() else []
+        own = any(OTHER_FILE.search(above) for above in run)
+        if STATED_SCHEMA.search(OTHER_FORMAT.sub("", line) if own else line):
+            out.append(number)
+    return out
+
+
 def _commands(body: list[str], where: str) -> tuple[tuple[Command, ...], list[str]]:
     commands: list[Command] = []
     defects: list[str] = []

@@ -235,10 +235,11 @@ last fetched. A `check_links` you wrote is never changed or removed. To have the
 For each Registry, the coverage prints:
 
 - the proposed template, with the declared one in parentheses, or `(unchanged)`;
-- one line per outcome that holds a file, in the order of the table below, with its count: `<n> numbered, <first id>
-  to <last id>`; `<n> excluded`; for every other outcome, its first file, then ` …` when it counts more than one, as
-  `9 not numbered (unregistered until adopted): text/3392-x/a.md …`. With `--verbose`, `tessr init`, `tessr setup
-  declare` and `tessr setup detect` print one line per file in their place, with its id or its outcome, and `tessr
+- one line per outcome that holds a file, in the order of the table below, with its count: `<n> numbered, <first id> to
+  <last id>`; `<n> excluded`; for every other outcome, its first file, then ` …` when it counts more than one, as `9 not
+  numbered (unregistered until adopted): text/3392-x/a.md …`. Each file whose name states an id of another numbering
+  (UGD-16.1) comes before that first file, as `ERCS/eip-1.md (states EIP-1)`. With `--verbose`, `tessr init`, `tessr
+  setup declare` and `tessr setup detect` print one line per file in their place, with its id or its outcome, and `tessr
   setup converge` one line per range of numbers it skips. The lines below, which name a defect, ask a decision or are
   run, print with the option and without it, and `--json` is the same bytes either way. Each outcome:
 

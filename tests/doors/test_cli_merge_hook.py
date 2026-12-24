@@ -253,13 +253,16 @@ def test_ac320_with_the_commit_hook_alone_no_daily_command_names_the_hooks(world
 
 
 @pytest.mark.reads_repository
-def test_ac463_the_hooks_install_line_is_the_first_hours_and_every_form_a_build_wrote_is_recognised(world):
-    """AC-463: the `next:` of a hook that finds no `tessr` is the install line of the first hour's chapter; `setup
-    clear` deletes a three-line hook and a four-line hook of any version and keeps one with a byte changed; a hook
-    Tessera did not write that holds the guard for its own name before the gate is recognised, and one holding the
-    other hook's guard is named, its gate line lost."""
+def test_ac463_the_hooks_install_line_is_the_first_hours():
+    """AC-463: the `next:` of a hook that finds no `tessr` is the install line of the first hour's chapter."""
     chapter = (REPO / "docs/user-guide/001-start-here.md").read_text("utf-8")
     assert f"```\n{INSTALL_LINE}\n```" in chapter, "the first hour's install block is not the hook's next: line"
+
+
+def test_ac463_every_form_of_a_hook_a_build_wrote_is_recognised(world):
+    """AC-463: `setup clear` deletes a three-line hook and a four-line hook of any version and keeps one with a byte
+    changed; a hook Tessera did not write that holds the guard for its own name before the gate is recognised, and one holding the
+    other hook's guard is named, its gate line lost."""
     repo = clone(world)
     assert world.tessr(repo, "setup", "hooks").code == 0
     earlier = (b"#!/bin/sh\n# Tessera pre-commit hook (tessr 0.0.1); edits are replaced.\n"

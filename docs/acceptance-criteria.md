@@ -656,7 +656,7 @@ on the default branch) the former `markdown-anchored` form: a heading rule of sh
 `migrate adr --plan` leaves the tree, index and refs unchanged; the apply's `git diff` equals the
 plan's diff; a second plan is empty; every nested Citation listed in the plan is rewritten and
 resolves afterwards; a cited list position with no item label makes the plan exit 1 with
-`E-MIGRATE-ORPHAN` naming the citing site; a second fixture migrating `{#d4}` → `D4.` (a change of
+`E-MIGRATE-ORPHAN` naming the citing site; a second fixture migrating `{#d4}` → `d4.` (a change of
 label syntax alone) rewrites every label and no Citation, and every Address resolves to the same range as
 before.
 
@@ -16816,9 +16816,17 @@ those three files aside.
   itself, then run the command again (another name may be a link to AGENTS.md); if someone else's change brought the
   link, remove it, and copy nothing from where it leads`. With a link that leads out of the clone, the `next:` is the
   same. `AGENTS.md` and `docs/rules.md` are as before.
-- **Who made the link does not count.** The answers are the same with the link staged and not committed, and with the
-  branch that carries it checked out and then `git reset` to its base, so that git tracks no link. So they are with a
-  link to a tracked copy of the configuration.
+- **Who made the link does not count.** The error and the exit code are the same with the link committed, with the link
+  staged and not committed, and with the branch that carries it checked out and then `git reset` to its base, so that
+  git tracks no link. So they are with a link to a tracked copy of the configuration. Standard output may differ from
+  one state to the next, as in the stamp of `tessr check`.
+- **One pair, and no other.** With `CLAUDE.md` a link to `AGENTS.md`, or the reverse, and an ordinary file at the other
+  name, `tessr setup agents` exits 0 and leaves the link. It is refused, and writes nothing, with `CLAUDE.md` a link to
+  `docs/hop`, itself a link to `AGENTS.md`; with `llms.txt` or a skill a link to `AGENTS.md`, or to `CLAUDE.md`; and
+  with `AGENTS.md` and `CLAUDE.md` each a link to the other.
+- **`tessr status`** exits 0 where the skill `tessera` is set up and `AGENTS.md`, `CLAUDE.md` or `llms.txt` is a link
+  that is refused, one that ends inside the clone, one that leads out of it, or a ring of the two first.
+  `notice[agents]` names the file, and nothing of what the link leads to is read.
 - **The way out.** With the text of `docs/rules.md` moved into `AGENTS.md`, and `docs/rules.md` and `CLAUDE.md` links to
   `AGENTS.md`, `tessr setup agents --edit AGENTS.md` exits 0, and both links stay.
 - With `.claude/skills` a link to a folder of the clone, `tessr setup agents` exits 0, on a second run too, before

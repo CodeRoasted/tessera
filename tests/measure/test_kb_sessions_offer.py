@@ -134,7 +134,7 @@ SEEDS = range(8)
 DRAWS = 4000
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("seed", SEEDS)
 def test_a_sentence_offers_exactly_when_the_contract_says_it_does(seed):
     """AC-576 step 6: across seeded sentences of signal words, words holding their letters, separators and cases, the
@@ -150,7 +150,7 @@ def test_a_sentence_offers_exactly_when_the_contract_says_it_does(seed):
     assert not disagree, disagree[:10]
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("seed", SEEDS)
 def test_an_answer_is_cut_into_what_it_asserts_and_offers_as_the_contract_cuts_it(seed):
     """AC-576 step 6: across seeded answers of sentences, items, blank lines and lines that are no item, the grader's
@@ -179,7 +179,7 @@ PARTS = [{"scope": "tessera", "commit": "a" * 40, "addresses": [],
           "kinds": [{"registry": "adr", "prefix": "ADR", "declared": {"former": []}}]}]
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("seed", SEEDS)
 def test_the_sheet_lets_a_reader_review_every_exemption(tmp_path, seed):
     """AC-576 step 6: the results record each offering sentence beside the Addresses it offers. On seeded answers,
