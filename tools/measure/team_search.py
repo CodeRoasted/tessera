@@ -1,22 +1,37 @@
 #!/usr/bin/env python3
 """A generated search over what a team does with tessr: several clones, git history, and faults.
 
-    python3 tools/measure/team_search.py --seed 1 --minutes 60 [--log FILE] [--scratch DIR]
-    python3 tools/measure/team_search.py --replay 1:17 [--shrink] [--steps FILE]
-    python3 tools/measure/team_search.py --plant twice --seed 1 --cases 40
+    python3 tools/measure/team_search.py --seed 1 --minutes 60 --log DIR     search for an hour
+    python3 tools/measure/team_search.py --replay 1:17 --no-shrink           one case again
+    python3 tools/measure/team_search.py --replay DIR/1-17.small.json        its shrunk steps again
 
-Each case is drawn from the printed seed `<seed>:<case>` alone and runs in a throwaway folder. After each command the
-bookkeeping of `team_oracle.py`, which calls no function of tessr, asserts: 1 no number is given twice and none
-reported is lost; 2 no byte a user wrote is lost; 3 every citation still means what its writer meant, or `check`
-refuses it; 4 after a fault work goes on within 5 `next:` lines; 5 one tree has one verdict; 6 no traceback, no
-E-ENGINE-INTERNAL, no command above 30 s. A failure is shrunk and its steps are printed. The search is no part of the
-test suite; `--plant` proves that each assertion can fail."""
+Each case is drawn from the printed seed `<seed>:<case>` alone and runs in a throwaway folder, on Linux, with this
+tree's `src` or the one `--src` names. A case starts from one of 8 ready teams of 2 or 3 clones and a bare remote. After
+each command the bookkeeping of `team_oracle.py`, which calls no function of tessr, asserts: 1 no number is given twice
+and none reported is lost; 2 no line a user wrote is lost or moved; 3 every citation still means what its writer meant,
+or `check` refuses it; 4 after a fault work goes on within 5 `next:` lines; 5 one tree has one verdict, in every clone,
+warm or cold, staged or committed; 6 no traceback, no E-ENGINE-INTERNAL, no command above 30 s. A failure is shrunk and
+its steps are printed; `--log` keeps its transcript. The last lines count the steps that happened, the faults that hit,
+and each excuse used, with the record or the known defect it stands on. The full-disk fault needs the right to mount;
+without it a shim stands in. The search is no part of the test suite.
+
+`--plant` proves that each assertion can fail. The option after each name keeps the proof short:
+
+    1 --plant twice                                2 --plant lost-line --seed 9 --only mint_draft,sync,shift_fix,cite
+    3 --plant silent-citation --seed 8 --faults 0 --only section_insert=20,commit=20,cite=20,check=15,land
+    4 --plant stuck --seed 8 --faults 0.7 --only mint=10,sync,check,commit,cite,adopt
+    5 --plant warm --seed 8 --length 4 6 --faults 0 --only compare=6,section_insert=10,cite=10
+    6 --plant crash
+
+A seed names one case only while the generator stands: a change to `team_steps.py` draws other cases. The replays above
+are for the commit that printed them."""
 
 from __future__ import annotations
 
 import argparse
 import json
 import sys
+import tempfile
 import time
 import traceback
 from collections import Counter
@@ -171,7 +186,8 @@ def main() -> int:
     parser.add_argument("--shrink-seconds", type=float, default=900.0)
     parser.add_argument("--plant", choices=sorted(PLANTS), default="")
     parser.add_argument("--src", type=Path, help="another tree's src to test")
-    parser.add_argument("--scratch", type=Path, default=Path("/work/tmp/search-team"))
+    parser.add_argument("--scratch", type=Path, default=Path(tempfile.gettempdir()) / "tessera-team-search",
+                        help="where the throwaway folders go")
     parser.add_argument("--log", type=Path, help="a folder for one transcript and one file of steps per failure")
     parser.add_argument("--keep", action="store_true", help="leave the last case's folder")
     asked = parser.parse_args()
