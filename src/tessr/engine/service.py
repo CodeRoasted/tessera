@@ -25,8 +25,8 @@ from .. import product_version, quantity
 from ..citations import check as checking, identity, released, scanpool
 from ..citations import brief as briefing, hints, navigation, rollout, suggestions as suggesting
 from ..citations import find as finder, knowledge, links as linking, parts as finder_parts
-from ..citations.citations import (Citation, CitationTable, ForeignCitation, NameCitation, Parsed, citation_table,
-                                   evidence_of, other_width, read_parse, rewrite, rewrite_spans, scan_bytes,
+from ..citations.citations import (Citation, CitationTable, ForeignCitation, NameCitation, Parsed, byte_offset, citation_table,
+                                   evidence_of, markdown_links, other_width, read_parse, rewrite, rewrite_spans, scan_bytes,
                                    token_pattern, untracked_citations)
 from ..citations import horizon as horizons
 from ..citations import resolution, scopes as foreign_scopes
@@ -1365,6 +1365,14 @@ def _day_edits(registry: Registry, draft: drafts.Draft, piece: bytes, day: str
 _TEMPORARY = re.compile(r"(?:^|/)\.[^/]*\.\d+\.\d+\.tmp$")
 """The temporary file of a write (`runtime.temporary_name`), which a killed process leaves and no commit takes."""
 _FINAL_ID = re.compile(rb"(?<![A-Za-z0-9_-])[A-Z][A-Z0-9]*-[0-9]+(?![A-Za-z0-9_-])")
+
+
+def _destinations(data: bytes) -> list[tuple[int, int]]:
+    """Where the destination of each link of the markdown file `data` stands, in bytes, in order."""
+    lines = {line.number: line for line in split_lines(data)}
+    return sorted({(line.start + byte_offset(data[line.start:line.end], link.destination_start),
+                    line.start + byte_offset(data[line.start:line.end], link.destination_end))
+                   for link in markdown_links(data) for line in [lines[link.destination_line]]})
 
 
 def _tokens(data: bytes) -> set[bytes]:
@@ -6741,8 +6749,9 @@ class Service:
     def _settling(self, state: DesiredState, heads: dict[str, ledger.LedgerHead], but: set[str],
                   own: tuple[drafts.Draft, str, str] | None = None) -> Callable[[str, bytes, bool], bytes]:
         """How the bytes of a file read once each Provisional id a `map` of `heads` gives one final id, those of `but`
-        aside, is rewritten to it, and, where asked, each link to a file named after one to its final file: `own`, a draft,
-        its final id and its final path, over what the ledgers say of it."""
+        aside, is rewritten to it, and, where asked, each link to a file named after one to its final file, else no link's
+        destination, which no run rewrites: `own`, a draft, its final id and its final path, over what the ledgers say of
+        it."""
         from ..migrations import move as moving
 
         finals: dict[str, set[str]] = {}
@@ -6769,7 +6778,10 @@ class Service:
                 listed.extend(() if listed else [*self._listed(), *(move.source for move in renamed)])
                 data = rewrite(data, moving.edits(moving.link_rewrites(path, data, moving.Relocated(renamed, listed), True),
                                                   path))
-            return drafts.settled(data, ids, state.as_declared)
+            out, at = b"", 0
+            for start, end in [] if links or not path.endswith(".md") else _destinations(data):
+                out, at = out + drafts.settled(data[at:start], ids, state.as_declared) + data[start:end], end
+            return out + drafts.settled(data[at:], ids, state.as_declared)
         return settled
 
     def _listed(self) -> list[str]:
