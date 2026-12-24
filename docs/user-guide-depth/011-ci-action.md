@@ -66,7 +66,7 @@ unchanged on pull requests from forks, whose token is read-only.
 |---|---|---|
 | 0: no finding | the job passes | the job passes |
 | 1, findings, none `E-CONFIG-*` | the job fails | the job passes, after `tessera: N findings reported, not failing (on-findings: report)` |
-| 1, with an `E-CONFIG-*` code: a configuration `check` cannot read | the job fails | the job fails |
+| 1, with an `E-CONFIG-*` code: a configuration or a `.tessera/ignore.toml` that breaks its schema | the job fails | the job fails |
 | 2: it cannot judge (a shallow clone, ledgers never fetched, a missing one its files do not decide) | the job fails | the job fails |
 
 - `N` is the number of findings `check --json` lists under `errors`. The line reads `1 finding` for one.
