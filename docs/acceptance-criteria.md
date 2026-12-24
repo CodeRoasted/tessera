@@ -399,10 +399,10 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   next, `tessr sync --plan` lists `would relink ADR-5 docs/adr/new.md` and `tessr sync` appends that line, printing
   `relinked ADR-5 docs/adr/new.md (line in .tessera/moves)` and listing `{"id": "ADR-5", "path":
   "docs/adr/new.md"}` under its JSON `"relinks"`; the branch
-  squash-merged onto `main` binds `ADR-5` at `docs/adr/new.md`. A branch whose move needs no line, or whose moved
-  file is the same Entry as its file on `main`, gets none. Squashed without the line, `main` reads `ADR-5` unbound and
-  `docs/adr/new.md` unregistered, and `tessr relink ADR-5 docs/adr/new.md` on `main` writes the line whose commit
-  binds it.
+  squash-merged onto `main` binds `ADR-5` at `docs/adr/new.md`. A branch whose move needs no line gets none: its moved
+  file is the same Entry as its file on `main`, and `main` holds no file at the new path. Squashed without the line,
+  `main` reads `ADR-5` unbound and `docs/adr/new.md` unregistered, and `tessr relink ADR-5 docs/adr/new.md` on `main`
+  writes the line whose commit binds it.
 - **Two branches.** Two branches relinking `ADR-5` to `docs/adr/new.md` and to `docs/adr/other.md`, merged into one
   tree, make `check` exit 1 with two `E-MOVES-CONFLICT`, at `.tessera/moves:<line>:1` of each line, and `ADR-5`
   judged as with neither line; two identical lines count as one. `tessr relink ADR-5 docs/adr/other.md` on a tree
@@ -430,6 +430,13 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   Entry as its file on `main` under the move rule's two forms, canonical and masked: a move whose only other
   change flips line endings or rewrites link destinations gets no notice and no line. Several notices come in the
   order of their Registry's prefix (UTF-8 bytes), then of the number.
+- **Moved to a name `main` still holds.** `main` holds `docs/adr/other.md`, which is no Entry. A branch deletes it in
+  one commit and moves `docs/adr/old.md` there, unedited, in the next: `tessr check --tree staged` exits 0 and prints
+  `tessr: notice[move]: branch refactor moves ADR-5 to a name main still holds: a merge or a squash will not follow it
+  until tessr sync writes its relink line` then `  next: tessr sync`, and its item of `"unfollowed"` also holds
+  `"held": true`. Landed without the line by a merge or a squash, `ADR-5` is refused `E-ENTRY-UNBOUND`. After `tessr
+  sync` on the branch, or the validation of a branch that drafts, the notice is gone and both bind `ADR-5` at
+  `docs/adr/other.md`. A fast-forward or a rebase needs no line.
 - **Left pending by an earlier build.** In a repository whose Ledger records `ADR-5` at `docs/adr/new.md`, a file
   `main` never held (a relink written to the Ledger from a branch since abandoned), `check --tree default` refuses
   each Citation of `ADR-5` `E-CITE-PENDING`, its message naming `docs/adr/new.md` and saying it was minted or
@@ -2923,6 +2930,20 @@ grandfathered,
 prints the notice with `"baseline"` that commit. A `README.md` line of P citing `NOTE-1` and a section `DEC-1.decision`
 of another Registry, `decisions`, whose heading and text a change then rewrites, stays grandfathered once `tessr fix
 renumber DEC-1.decision=DEC-1.outcome` has rewritten that line: `check --tree staged` then exits 0.
+
+**An unedited text is never refused for `cited_from`.** P also holds, each citing `NOTE-1` on one line:
+`docs/pages/a.md`, an Entry of another Registry; `docs/free.md`, in no Registry; and `JOB-1`, a row of the heading-row
+registry `jobs`, shorter than the row `JOB-2` below it. `docs/pages/held.md` and `docs/held.md` cite nothing. Each case
+starts from B, and `check --tree default` gives no `E-CITE-FROM` once it has landed: `held.md` of `docs/pages` deleted
+in one commit and `a.md` moved to its name in the next, with the line `tessr sync` writes, landed by a merge, a squash
+or a rebase; `a.md` deleted, then its bytes put back in a later commit; `JOB-1` moved below `JOB-2`; `docs/free.md`
+moved onto `docs/held.md` in one commit; an exact copy of `docs/free.md` at `docs/copy.md`; and the squashed move and
+the copy again, with `\r\n` line endings or two blank lines added at the end. `tessr status` counts each such Citation
+in the notice of `notes`, and `enforce = "all"` refuses it. Refused `E-CITE-FROM`: the squashed move, the file put
+back, the moved row, the page moved onto `docs/held.md` and the copy, each with one word changed on the line that
+cites; the line alone copied into `docs/held.md`; and a page first written after B, then deleted and put back. `JOB-1`
+copied within its file is refused `E-FORM-ROWS`. Where blame leaves no Citation refused, `check` starts as many git
+processes as without this rule.
 
 ## AC-181 — detect proposes an Entry shape
 
@@ -10282,7 +10303,7 @@ created by the first convergence:
 - the same tasks on a fixture whose first commit holds them with no configuration and whose second commit declares
   `tasks` with `enforce = "new"` grandfather the same 11 entries, the second commit being the adoption;
 - a commit after the adoption that sets `enforce = "new"` on a Registry declared earlier grandfathers what the commit
-  before it bound, as before;
+  before it held (AC-draft-26e73e-2);
 - with `docs/tasks.md` listed in `citations.debt`, its citation findings are debt and its entries' shapes are
   grandfathered, never debt; removing it from `citations.debt` changes no shape verdict;
 - deleting the Derived index changes no verdict: the adoption commit is derived, never stored.
@@ -14814,10 +14835,11 @@ then commit B declaring `[registries.notes.shape]` with `enforce = "new"`, `max_
   the baseline. An old Entry of 300 bytes at the baseline grown to 401 is refused the same way: its size at the
   baseline is below the cap, so the cap alone bounds it.
 - **The rest stays grandfathered.** No commit above is refused for `Owner`, which neither old Entry holds.
-- **A move keeps the size.** A commit moving `NOTE-1`'s file inside its Registry's folder, its bytes unchanged,
-  passes. One byte added in a later commit is refused `E-SHAPE-BYTES` at the new path, naming 400, 600 and 601. One
-  byte added in the commit of the move is refused `E-ENTRY-UNBOUND` at the old path and `E-ENTRY-UNREGISTERED` at the
-  new one, with no `E-SHAPE-BYTES`: `NOTE-1` is bound to no file there, so no size is judged.
+- **A move keeps the size.** A commit moving `NOTE-1`'s file inside its Registry's folder, its bytes unchanged, passes.
+  One byte added in a later commit is refused `E-SHAPE-BYTES` at the new path, naming 400, 600 and 601, the file's name
+  stating the number or not. One byte added in the commit of the move is refused `E-ENTRY-UNBOUND` at the old path and
+  `E-ENTRY-UNREGISTERED` at the new one, with no `E-SHAPE-BYTES`: `NOTE-1` is bound to no file there, so no size is
+  judged.
 - **Under `enforce = "all"`** landed after B, `NOTE-1` is refused at 400, naming no size at the baseline.
 - **One verdict.** Two clones at one coordinate print the same bytes for `tessr check --json`. `tessr status` prints
   `notice[shape]` for `notes` counting `NOTE-1` and `NOTE-2` among the entries `enforce = "all"` would refuse.
@@ -14831,9 +14853,15 @@ With a build reading schema 15:
 - **A configuration of schema 14 is refused at one key.** `tessr setup validate --worktree` and `tessr check`'s C1
   each report one error, `E-CONFIG-SCHEMA` at `.tessera/registries.toml#schema`, expecting 15, its `next:` `set
   schema = 15`. The same configuration with `schema = 15` validates, and every key schema 14 accepts is accepted.
-- **The bump with no cap under `"new"`.** On a default branch at schema 14 whose shapes declare no cap under
-  `enforce = "new"` and no `section_max_bytes`, the bump of AC-119, the `schema` line alone changed to 15, passes, and
-  `tessr check --tree default --json` lists the same findings, by code and location, before and after it lands.
+- **The bump with no cap under `"new"`.** The shapes of a default branch at schema 14 declare no cap under
+  `enforce = "new"` and no `section_max_bytes`. Each Entry of the Registry is one of two kinds. It stands where the
+  Ledger records it, and was the same Entry there in the baseline. Or the baseline holds no document with its number, its
+  text or a text recorded for it, and none at a place recorded for it. The bump of AC-119, the `schema` line alone
+  changed to 15, then passes, and `tessr check --tree default --json` lists the same findings, by code and location,
+  before and after it lands.
+- **The bump where an Entry changed place or number since the baseline** is judged by who is old under schema 15
+  (AC-draft-26e73e-2). With a required field `Owner` that no document holds, an unchanged document adopted under a new
+  number, refused `E-SHAPE-FIELD` on the build before the bump, passes on it.
 - **The bump over an old Entry that grew.** On a default branch at schema 14 whose history is P and B of AC-592,
   then a commit C that grows `NOTE-1` from 600 to 650 bytes, which the build before the bump passes, since a build
   of schema 14 grandfathers an old Entry whole and the ratchet lands in the bump's own commit, the bump
@@ -14843,7 +14871,7 @@ With a build reading schema 15:
   refuses a configuration of schema 15 at its `schema` key, so no build judges a configuration of 15 with its old
   entries grandfathered whole.
 
-## AC-594 — A draft is held to its Registry's caps as a new Entry, never to a size at the baseline
+## AC-594 — A draft is judged by its Registry's caps as the Entry its grant would make
 
 On a repository with `policy.draft = "all"` whose registry `notes` declares `enforce = "new"`, `max_bytes = 400`
 and `max_sections = 3` over a baseline whose tree holds `NOTE-1` of 600 bytes:
@@ -14852,14 +14880,17 @@ and `max_sections = 3` over a baseline whose tree holds `NOTE-1` of 600 bytes:
   check --tree staged`, `E-SHAPE-BYTES` at its title naming 400 and 401 and no size at the baseline, and `tessr
   draft stop --plan` refuses `E-DRAFT-FINDINGS` and prints no digest. At 400 bytes and three sections, both pass and
   the plan prints.
-- A draft holding a copy of `NOTE-1`'s 600 bytes is refused at 400: a draft is new, whatever it holds.
+- A draft holding an exact copy of `NOTE-1`'s 600 bytes passes: what the baseline held is never refused as it was
+  (AC-draft-26e73e-2). With one byte of the copy changed, it is refused at 400, naming no size at the baseline.
+- A drafted adoption of a document that the baseline held takes its size there as its limit, as its grant would
+  (AC-draft-26e73e-2).
 - A drafted row of a heading-row registry declaring `max_bytes` is judged the same way.
 - In a repository whose root commit, staged and not landed, declares `notes` under those caps and holds a draft of
   600 bytes, the tree stands for the adoption commit (AC-439): every Entry is old, the draft included, and its
   size at the baseline is its size in that tree. `tessr check --tree staged` reports no `E-SHAPE-BYTES` and no
   `E-SHAPE-SECTIONS` for it, and its findings are those of the same tree with the caps removed.
 
-## AC-595 — A configuration that declares no cap is judged as the build before the byte caps judged it, with the same git processes
+## AC-595 — A configuration that declares no cap is judged as the build before the byte caps judged it, with no more git processes
 
 The build before is the parent of the first commit that adds `max_bytes` to the configuration's schema file. The
 fixture declares no `max_bytes`, `section_max_bytes`, `max_sections` or `max_lines`: a directory registry of 40
@@ -14869,8 +14900,9 @@ staged. The build under test and the build before:
 
 - print the same bytes for `tessr check --json` with `--tree worktree`, `--tree staged`, `--tree staged --changed`
   and `--tree default`, and for `tessr status --json`, the build's stamp aside;
-- start the same git processes, by subcommand, for each request and each pass that `tools/measure/request_census.py`
-  serves on the fixture, and its answers file holds the same bytes for both builds, the build's stamp aside.
+- answer each request and each pass that `tools/measure/request_census.py` serves on the fixture with the same bytes in
+  its answers file, the build's stamp aside. The build under test starts, for each subcommand of git, no more processes
+  than the build before.
 
 ## AC-596 — With no cap declared, each timed row of the build with the byte caps stays within 3 % of the build before them
 
@@ -14954,8 +14986,10 @@ and names every finding it gives, each a new Entry's (AC-597), with no size at t
   bytes, or one text twice, at P passes untouched.
 - **A new text takes the cap.** `## Gamma` with an own text of 101 is refused, and of 100 passes.
 - **A larger cap refuses nothing more.** Each tree above that passes also passes at each cap from 100 to 309.
-- **New entries, drafts and `"all"`.** `NOTE-3`, added after B with the text of `NOTE-1`, and a draft holding it, are
-  each refused at Alpha and at the two `### Why`. Under `enforce = "all"`, so is `NOTE-1`, and `NOTE-2` at line 1.
+- **New entries, drafts and `"all"`.** `NOTE-3`, added after B with the text of `NOTE-1` under a title of its own, and a
+  draft holding the same, are each refused at Alpha and at the two `### Why`: a new Entry has no text in the baseline to
+  excuse its own. An exact copy of `NOTE-1`'s file, title included, passes in both (AC-draft-26e73e-2). Under
+  `enforce = "all"`, `NOTE-1` is refused at the same three headings, and `NOTE-2` at line 1.
 
 ## AC-599 — No address-shaped span makes the Prompt hint fail or changes its other items
 
@@ -15338,6 +15372,111 @@ Local mode.
   defect new in the bump's commit, the hook passes the bump without it.
 - **Landed, the words are gone.** `tessr check --tree default` once the bump has landed prints no `once the schema
   bump has landed`.
+
+## AC-draft-26e73e-2 — Under enforce new, a text its Registry held at the baseline is never refused, and an Entry is old when the baseline held its number, or a text or a place recorded for it
+
+Commit P of a default branch holds, in the directory registry `notes`, `NOTE-1` in `NOTE-1.md` and `NOTE-2` in `a.md`,
+whose name states no number, and `loose.md`, which is no Entry. Each holds 600 bytes, no two are alike, and no heading
+states a number. Commit B, after it, declares the shape: `enforce = "new"`, `max_bytes = 400`, `section_max_bytes = 100`
+and a required field `Owner` that no document holds. P is the baseline. "Refused as new" means `E-SHAPE-BYTES` naming
+400, and no size at the baseline, and `E-SHAPE-FIELD`. Each clause starts from B, each document that a clause adds is
+adopted, and each edit keeps every heading's own text as the baseline held it or within 100 bytes.
+
+- **What the baseline held passes as it was**, with no finding of the shape: `loose.md` adopted; `NOTE-1`'s file deleted
+  in one commit, then its bytes put back as `NOTE-9.md` and adopted; an exact copy of it adopted beside it; a draft
+  holding its text; `loose.md` moved to `m.md` and adopted there; each with `\r\n` line endings, and with two blank
+  lines added at its end. With one letter changed before the adoption, each is refused as new, but `loose.md` at its
+  place.
+- **No Ledger refuses it.** The clause above holds where every ref of Tessera was deleted after B and the Ledger begun
+  again.
+- **Its number alone makes it old.** `a.md` and `loose.md` are deleted after B. In a new clone that holds no ref of
+  Tessera, where no Ledger is begun, `NOTE-1.md` edited to 600 bytes passes `tessr check --tree default`, and at 601 is
+  refused naming 600. With either file still there, `check` gives no verdict: its name states no number, so the run
+  stops at `E-CHECK-LEDGER`.
+- **Old by its number.** `NOTE-1` and `NOTE-2`, edited to 600 bytes, pass. At 601, each is refused `E-SHAPE-BYTES`
+  naming 400, 600 and 601. So it is once its file was moved with its bytes unchanged and `tessr sync` recorded the move.
+  So it is for `NOTE-1` deleted in one commit and put back, edited, in a later one.
+- **Old by a recorded text.** `loose.md` moved to `m.md`, adopted there as it was, then edited, passes at
+  600 and is refused at 601 naming 600. So are `NOTE-9` and the exact copy of `NOTE-1`, and a copy committed with
+  `\r\n` line endings. A copy adopted with two blank lines added at its end is refused as new once edited.
+  Not edited, it passes, and `tessr status` counts it in the notice of `notes`, among the entries that `"all"` would
+  refuse.
+- **Old by its place.** `loose.md`, edited where it stands and then adopted, passes at 600 and is
+  refused at 601 naming 600.
+- **Everything else is new.** Refused as new: `loose.md` moved to `m.md` and edited, then adopted; `NOTE-1`'s document put
+  back as `NOTE-9.md` with a heading that states 9; a new document of 401 bytes at `n.md`. Each of the first two passes
+  once its text is put back as it was.
+- **In a draft.** On a branch that drafts, each of the two clauses on `loose.md` at its place and at `m.md` gives before
+  the validation, under the Provisional id, the findings it gives after it. The edited one at `m.md` makes `tessr draft
+  stop --plan` refuse `E-DRAFT-FINDINGS`. With its text put back, the plan prints. Once it is validated, an edit to 600
+  bytes passes. A draft that `tessr mint` wrote, of 401 bytes, is refused at 400.
+- **The baseline moved.** From the tree where `m.md` is refused, a commit that removes the shape and the next one that
+  declares it again are each landed with no finding of the shape. `m.md` is then old at the size it has there.
+- **What it lets pass.** Another text of 600 bytes written over the file of `NOTE-1` passes, and one of 601 is refused
+  naming 600. So it is for a new document adopted at `a.md`, once `NOTE-2` moved to `z.md` and `tessr sync` recorded the
+  move.
+- **Rows.** On a heading-row Registry and on a table-row one, each row at P over the caps: a row moved in its file
+  passes; edited within its size it passes, and past it, it is refused naming that size; a row whose id changed is
+  refused as new, its text holding its id.
+- **A branch and what it lands.** A branch that deletes `NOTE-1`, puts it back edited to 601 bytes in its next commit
+  and moves `NOTE-2` is refused naming 600, and has, in `tessr check --tree staged`, the findings by code and location
+  that `tessr check --tree default` gives once the branch has landed: by a merge, by a squash and by a rebase.
+- **It fails on the code before it**: there `loose.md` moved to `m.md` and adopted unchanged is refused.
+
+## AC-draft-26e73e-3 — An Entry whose file states no number is found at the baseline by the texts and places recorded for it, the oldest first, and no record takes room away
+
+In the directory registry `notes`, `NOTE-1` is adopted at `a.md`, then edited to another text of 600 bytes. `loose.md`,
+of 500 bytes and no number, stands beside it. The next commit, P, changes no document. Commit B, after it, declares the
+shape of AC-draft-26e73e-2, so P is the baseline. A move is "recorded" once it has landed and `tessr sync` has run. "Old
+at 600" means that an Entry passes at 600 bytes and is refused at 601 naming 600. "New" means refused at 401, naming 400
+and no size at the baseline, and passing with its text put back.
+
+- **By the place of its grant.** `NOTE-1` is old at 600, also once moved to `c.md` and recorded.
+- **By the text of its grant.** Never edited, and moved to `b.md` before P with no record, `NOTE-1` is old at 600.
+- **By the text of a move.** Moved to `b.md` before P, after its edit, `NOTE-1` is old at 600 once that move is
+  recorded, before P or after B. So it is when a later move with the same text is the one recorded. Before any record it
+  is new.
+- **By the place of a move.** Moved to `b.md`, recorded, then edited to 600 bytes, all before P, `NOTE-1` is old at 600.
+  With that move not recorded, and the file moved again and edited after B, then relinked and recorded, it is new.
+- **Another document takes the number.** After B, `a.md` is deleted and `tessr relink` gives `NOTE-1` the file
+  `loose.md`. `NOTE-1` is old at 600 on the branch that then edits it, once that branch has landed, and once `tessr
+  sync` has recorded `loose.md`.
+- **A name that another document had.** After B, `loose.md` is deleted, and the next commit moves `a.md` to `loose.md`.
+  `NOTE-1` is old at 600 on the branch that makes the move, once it has landed, and once it is recorded. A merge or a
+  squash needs the relink line that `tessr sync` writes on that branch (AC-28). An Entry adopted after B at `n.md`, then
+  moved to `loose.md` instead, is new until that move is recorded, and old at 500 after.
+- **A place used twice before the baseline.** Before P, `NOTE-1` is moved to `b.md` and recorded, then a second document
+  of 500 bytes stands at `a.md`. `NOTE-1` is held to 500, before that document is adopted after B, and after. That
+  document, adopted as `NOTE-2` before P or after B and edited, is old at 500. With `NOTE-1` never edited, it is old at
+  600 and `NOTE-2` at 500.
+- **A draft that waits.** On a branch, `loose.md` is edited and drafted. It is old at 500, before the validation and
+  after it. So it is when another clone has adopted, on the Default branch, a copy of the text that P holds there.
+- **Two files that state one number.** Under `file_name = "{PREFIX}-{n}-{title}.md"`, by which `NOTE-1-x.md` states 1:
+  with that file of 450 bytes and `NOTE-1-y.md` of 550 beside `a.md` at P, `NOTE-1` is old at 600.
+- **A file name that states another number.** Never edited, in `NOTE-80.md` at P by a recorded move, and moved to `c.md`
+  after B, `NOTE-1` is old at 600, whether the Ledger granted 80 since or not.
+- **The storage moved.** With the Registry's storage moved to another folder after B, every file with it, `NOTE-1` is old
+  at 600.
+- **A reset that joins two histories.** Before P, `NOTE-1` is moved to `b.md` after its edit, and one parent alone of
+  the reset recorded that move. A reset keeps a number only where every history records it at one place, whose name
+  states it. So after B the file is moved to `NOTE-1.md` with another text, and each parent records that place: the
+  reset keeps `NOTE-1`, which is then old at 600, whichever parent its commit names first, and new on the other parent's
+  Ledger. With the file left at `b.md`, the reset releases the number, and its document adopted again as P holds it is
+  old at 600. Edited between the reset and its adoption at `c.md`, it is new.
+- **The order of the commits.** P holds no document at `a.md`, and two others, of 450 and 550 bytes. Each of the two
+  parents of a reset records a move of `NOTE-1` with the text of one of them, at one distance from the start. `NOTE-1`
+  is old at the size of the one whose record's commit id sorts first. In a Ledger with no reset, a commit that is no
+  Ledger commit, put between two others, changes no answer.
+- **No record takes room away.** In drawn sequences of up to eight acts that adopt, move, edit, delete, copy, relink,
+  retire or draft up to three documents, with the baseline after any act, each Entry and each draft that is old before a
+  `tessr sync`, an adoption, a retirement or a validation has the same limit after it. A draft is left out when another
+  clone grants its file with another text, or when a file name at P states a number that nothing had granted.
+- **A Default branch rewritten** from P on, each commit's tree unchanged: `NOTE-1` is old at 600, and no command fails.
+- **A Ledger begun after the baseline.** In a second repository, no command wrote a Ledger before B landed: `NOTE-1`,
+  then adopted at `a.md` as P holds it, is old at 600.
+- **One answer.** A full clone, a clone whose history ends at the Horizon, a clone whose Derived index was deleted, and
+  one whose Ledger objects came in one fetch print the same bytes for `tessr check --tree default --json`.
+- **What is read.** With every Entry within the shape or unchanged since P, `check` reads no Ledger commit but the head.
 
 ## AC-draft-3b2d9d-1 — A repository at a released schema moves to the next with the new build alone, in one bump judged through the history the released schema wrote
 

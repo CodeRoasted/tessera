@@ -22,6 +22,7 @@ from support.before import build_before, package_at
 from support.capped import TITLE_COLUMN, count, lines_of, names
 from support.ratchetbump import (CAPS, NEW, NOTE_1, NOTE_2, NO_CAPS, ONE, TWO, at_identity, commit, errors_of, history,
                                  located, staged_bump)
+from support.view import ok
 
 AT_TITLE = f"{NOTE_1}:1:{TITLE_COLUMN}"
 GROWN = ONE.replace("p p", "p p" + "g" * 50, 1)
@@ -45,6 +46,55 @@ def test_ac593_with_no_cap_under_new_the_bump_passes_and_the_default_tree_lists_
     world.git(repo, "commit", "-q", "--no-verify", "-m", "the schema bump")
     landed = world.tessr(repo, "check", "--tree", "default", "--json")
     assert located(landed) == old, f"before the bump {old}, after it {landed.out}"
+
+
+@pytest.mark.reads_repository
+def test_an_entry_no_trace_of_which_is_at_the_baseline_is_refused_the_same_before_and_after_the_bump(world, tmp_path):
+    # refs: AC-593
+    """The two kinds of Entry the criterion lets through beside each other: two that stand where they stood, and one
+    adopted after B, of which the baseline holds no number, no text and no place."""
+    before = {"PYTHONPATH": str(package_at(build_before(NEW), tmp_path / "before"))}
+    repo = history(world, "with-a-new-one", NO_CAPS, {NOTE_1: "# One\n\nOld.\n", NOTE_2: TWO})
+    third = "docs/notes/NOTE-3-three.md"
+    commit(world, repo, {third: "# Three\n\nNew.\n\n## Context\n\nHere.\n"}, "a third note")
+    ok(world.tessr(repo, "adopt", third, env=before), "adopt by the build before")
+    at_identity(world, repo, NO_CAPS)
+    judged = world.tessr(repo, "check", "--tree", "default", "--json", env=before)
+    world.tessr(repo, "system", "engine", "stop", env=before)
+    assert located(judged) == [("E-SHAPE-FIELD", f"{third}:1:3")], judged.out
+    staged_bump(world, repo)
+    world.git(repo, "commit", "-q", "--no-verify", "-m", "the schema bump")
+    landed = world.tessr(repo, "check", "--tree", "default", "--json")
+    assert located(landed) == located(judged), landed.out
+
+
+OWNER_ALONE = """
+[registries.notes.shape]
+enforce = "new"
+
+[[registries.notes.shape.fields]]
+name = "Owner"
+"""
+
+
+@pytest.mark.reads_repository
+def test_an_unchanged_document_adopted_under_a_new_number_is_refused_before_the_bump_and_passes_on_it(world, tmp_path):
+    # refs: AC-593, AC-draft-26e73e-2
+    before = {"PYTHONPATH": str(package_at(build_before(NEW), tmp_path / "before"))}
+    text = "# One\n\nOld.\n"
+    repo = history(world, "renumbered", OWNER_ALONE, {NOTE_1: text, NOTE_2: TWO})
+    ninth = "docs/notes/NOTE-9-one.md"
+    commit(world, repo, {ninth: text}, "the text of NOTE-1 under another number")
+    ok(world.tessr(repo, "adopt", ninth, env=before), "adopt by the build before")
+    at_identity(world, repo, OWNER_ALONE)
+    judged = world.tessr(repo, "check", "--tree", "default", "--json", env=before)
+    world.tessr(repo, "system", "engine", "stop", env=before)
+    assert located(judged) == [("E-SHAPE-FIELD", f"{ninth}:1:3")], judged.out
+    bumped = staged_bump(world, repo)
+    assert (bumped.code, errors_of(bumped)) == (0, []), bumped.out
+    world.git(repo, "commit", "-q", "--no-verify", "-m", "the schema bump")
+    landed = world.tessr(repo, "check", "--tree", "default", "--json")
+    assert (landed.code, errors_of(landed)) == (0, []), landed.out
 
 
 README = "README.md"
