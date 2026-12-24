@@ -83,7 +83,7 @@ def ledger_begun_again(notes: Notes) -> None:
                                           ("begun-again", "two-blank-lines-more")])
 @pytest.mark.parametrize("place", PLACES, ids=lambda place: place.__name__)
 def test_what_the_baseline_held_passes_as_it_was(world, place, ledger, form):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     notes = notes_at_b(world)
     if ledger == "begun-again":
         ledger_begun_again(notes)
@@ -96,7 +96,7 @@ def test_what_the_baseline_held_passes_as_it_was(world, place, ledger, form):
 @pytest.mark.parametrize("ledger", ["kept", "begun-again"])
 @pytest.mark.parametrize("place", PLACES, ids=lambda place: place.__name__)
 def test_with_one_letter_changed_before_its_adoption_it_is_new_unless_it_stands_at_its_place(world, place, ledger):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     notes = notes_at_b(world)
     if ledger == "begun-again":
         ledger_begun_again(notes)
@@ -108,7 +108,7 @@ def test_with_one_letter_changed_before_its_adoption_it_is_new_unless_it_stands_
 # -- Its number alone makes it old -----------------------------------------------------------------------------------
 
 def test_with_no_ledger_the_number_alone_makes_an_entry_old(world):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     notes = notes_at_b(world)
     notes.delete("a")
     notes.delete("loose")
@@ -120,7 +120,7 @@ def test_with_no_ledger_the_number_alone_makes_an_entry_old(world):
 
 @pytest.mark.parametrize("left", ["a", "loose"])
 def test_with_no_ledger_a_file_whose_name_states_no_number_stops_the_check(world, left):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     notes = notes_at_b(world)
     notes.delete("loose" if left == "a" else "a")
     notes.without_ledger()
@@ -132,13 +132,13 @@ def test_with_no_ledger_a_file_whose_name_states_no_number_stops_the_check(world
 
 @pytest.mark.parametrize("name, was", [("NOTE-1", ONE), ("a", TWO)], ids=["name-states-it", "name-states-none"])
 def test_an_old_entry_is_edited_up_to_its_size_at_the_baseline(world, name, was):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     notes_at_b(world).is_old(name, was, "one" if was is ONE else "two")
 
 
 @pytest.mark.parametrize("name, was", [("NOTE-1", ONE), ("a", TWO)], ids=["name-states-it", "name-states-none"])
 def test_an_old_entry_stays_old_once_its_move_is_recorded(world, name, was):
-    # refs: AC-draft-26e73e-2, AC-592
+    # refs: AC-612, AC-592
     notes = notes_at_b(world)
     number = notes.number(name)
     notes.move(name, "z")
@@ -149,7 +149,7 @@ def test_an_old_entry_stays_old_once_its_move_is_recorded(world, name, was):
 
 
 def test_an_old_entry_deleted_then_put_back_edited_is_still_old(world):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     notes = notes_at_b(world)
     notes.delete("NOTE-1")
     notes.land("NOTE-1", doc("one", 600, take=1))
@@ -162,14 +162,14 @@ def test_an_old_entry_deleted_then_put_back_edited_is_still_old(world):
     (loose_moved, "as-it-was", LOOSE), (note_1_under_9, "as-it-was", ONE), (a_copy, "as-it-was", ONE),
     (a_copy, "crlf", ONE)], ids=["moved", "under-9", "copy", "copy-crlf"])
 def test_a_document_adopted_as_the_baseline_held_it_is_then_edited_up_to_its_size_there(world, place, form, was):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     notes = notes_at_b(world)
     name = place(notes, FORMS[form])
     notes.is_old(name, was, "loose" if was is LOOSE else "one")
 
 
 def test_a_copy_adopted_with_two_blank_lines_more_passes_and_is_new_once_edited(world):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     notes = notes_at_b(world)
     name = a_copy(notes, FORMS["two-blank-lines-more"])
     notes.passes(name, "default")
@@ -177,7 +177,7 @@ def test_a_copy_adopted_with_two_blank_lines_more_passes_and_is_new_once_edited(
 
 
 def test_status_counts_an_entry_that_passes_only_because_its_text_is_unchanged(world):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     notes = notes_at_b(world)
     before = notes.shape_notice()
     assert before["refused"]["entries"] == 2, before
@@ -196,7 +196,7 @@ def test_status_counts_an_entry_that_passes_only_because_its_text_is_unchanged(w
 # -- Old by its place ------------------------------------------------------------------------------------------------
 
 def test_a_document_edited_where_it_stood_then_adopted_is_old(world):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     notes = notes_at_b(world)
     notes.land("loose", doc("loose", 600, take=1))
     notes.adopt("loose")
@@ -207,7 +207,7 @@ def test_a_document_edited_where_it_stood_then_adopted_is_old(world):
 # -- Everything else is new ------------------------------------------------------------------------------------------
 
 def test_a_document_moved_and_edited_before_its_adoption_is_new_until_its_text_is_put_back(world):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     notes = notes_at_b(world)
     notes.move("loose", "m")
     notes.land("m", doc("loose", 600, take=1))
@@ -219,7 +219,7 @@ def test_a_document_moved_and_edited_before_its_adoption_is_new_until_its_text_i
 
 
 def test_a_document_put_back_with_its_new_number_in_its_heading_is_new_until_its_text_is_put_back(world):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     notes = notes_at_b(world)
     notes.delete("NOTE-1")
     notes.land("NOTE-9", ONE.replace("# Subject one", "# NOTE-9 — Subject one"))
@@ -231,7 +231,7 @@ def test_a_document_put_back_with_its_new_number_in_its_heading_is_new_until_its
 
 @pytest.mark.parametrize("size", [400, 401])
 def test_a_new_document_meets_the_whole_shape(world, size):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     notes = notes_at_b(world)
     notes.land("n", doc("n", size, kept=False, owner=size == 400))
     notes.adopt("n")
@@ -247,7 +247,7 @@ def without_ids(found: list[dict], own: str) -> list[dict]:
 @pytest.mark.parametrize("name", ["loose", "m"])
 @pytest.mark.parametrize("size", [600, 601])
 def test_a_drafted_adoption_is_judged_as_the_entry_its_grant_makes(world, name, size):
-    # refs: AC-draft-26e73e-2, AC-594
+    # refs: AC-612, AC-594
     """The same edit is drafted in one clone and granted in another, and the two are refused alike."""
     found = {}
     for act in ("drafted", "granted"):
@@ -267,7 +267,7 @@ def test_a_drafted_adoption_is_judged_as_the_entry_its_grant_makes(world, name, 
 
 
 def test_a_draft_refused_as_new_stops_the_validation_until_its_text_is_put_back_and_is_then_old(world):
-    # refs: AC-draft-26e73e-2, AC-594
+    # refs: AC-612, AC-594
     notes = notes_at_b(world)
     drafting(notes)
     notes.move("loose", "m")
@@ -284,7 +284,7 @@ def test_a_draft_refused_as_new_stops_the_validation_until_its_text_is_put_back_
 
 
 def test_a_draft_edited_at_its_place_is_old_before_its_validation_and_after_it(world):
-    # refs: AC-draft-26e73e-2, AC-594
+    # refs: AC-612, AC-594
     notes = notes_at_b(world)
     drafting(notes)
     notes.land("loose", doc("loose", 600, take=1))
@@ -299,7 +299,7 @@ def test_a_draft_edited_at_its_place_is_old_before_its_validation_and_after_it(w
 
 @pytest.mark.parametrize("size", [400, 401])
 def test_a_draft_that_mint_wrote_meets_the_whole_shape(world, size):
-    # refs: AC-draft-26e73e-2, AC-594
+    # refs: AC-612, AC-594
     notes = notes_at_b(world)
     drafting(notes)
     minted = ok(world.tessr(notes.repo, "mint", "notes", "Three", "--json"), "mint a draft").json()
@@ -333,7 +333,7 @@ def test_a_drafted_adoption_whose_name_states_a_number_is_old_by_the_document_th
 # -- The baseline moved ----------------------------------------------------------------------------------------------
 
 def test_removing_the_shape_then_declaring_it_again_makes_every_entry_that_stands_old(world):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     notes = notes_at_b(world)
     notes.move("loose", "m")
     now = doc("loose", 650, take=1)
@@ -350,7 +350,7 @@ def test_removing_the_shape_then_declaring_it_again_makes_every_entry_that_stand
 # -- What it lets pass -----------------------------------------------------------------------------------------------
 
 def test_another_text_written_over_an_old_file_takes_its_room(world):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     notes = notes_at_b(world)
     for size in (600, 601):
         notes.land("NOTE-1", doc("other", size, kept=False))
@@ -358,7 +358,7 @@ def test_another_text_written_over_an_old_file_takes_its_room(world):
 
 
 def test_a_new_document_adopted_at_the_name_of_an_old_one_that_moved_takes_its_room(world):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     notes = notes_at_b(world)
     notes.move("a", "z")
     notes.sync()
@@ -374,7 +374,7 @@ def test_a_new_document_adopted_at_the_name_of_an_old_one_that_moved_takes_its_r
 
 @pytest.mark.parametrize("landing", ["merge", "squash", "rebase"])
 def test_a_branch_gives_the_findings_the_default_branch_gives_once_it_has_landed(world, landing):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     notes = notes_at_b(world)
     notes.git("checkout", "-q", "-b", "work")
     notes.delete("NOTE-1")

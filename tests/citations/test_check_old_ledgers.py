@@ -79,7 +79,7 @@ def two_histories(world) -> tuple[Notes, str, str]:
 
 @pytest.mark.parametrize("first", ["told", "untold"])
 def test_after_a_reset_that_keeps_the_number_the_record_of_either_parent_finds_the_entry(world, first):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     notes, told, untold = two_histories(world)
     ours, theirs = (told, untold) if first == "told" else (untold, told)
     at_ledger(notes, ours)
@@ -103,7 +103,7 @@ def test_after_a_reset_that_keeps_the_number_the_record_of_either_parent_finds_t
 
 @pytest.mark.parametrize("history, old", [("told", True), ("untold", False)])
 def test_before_the_reset_each_history_gives_the_answer_of_its_own_records(world, history, old):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     notes, told, untold = two_histories(world)
     at_ledger(notes, told if history == "told" else untold)
     if old:
@@ -115,7 +115,7 @@ def test_before_the_reset_each_history_gives_the_answer_of_its_own_records(world
 
 @pytest.mark.parametrize("edited", [False, True], ids=["as-p-holds-it", "edited-at-c"])
 def test_after_a_reset_that_releases_the_number_the_document_adopted_again_is_judged_by_its_text(world, edited):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     notes = Notes(world, {"a": GRANT, "loose": LOOSE}, adopt=("a",))
     grant = head(notes)
     notes.land("a", EDITED)
@@ -152,7 +152,7 @@ SMALL, LARGE = doc("small", 450), doc("large", 550)
 @pytest.mark.parametrize("first", ["small", "large"])
 @pytest.mark.parametrize("parents", ["in-order", "swapped"])
 def test_of_two_records_at_one_distance_from_the_start_the_first_commit_id_answers(world, first, parents):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     """P holds no `a.md`, and two documents of 450 and 550 bytes. Each parent of the join records a move of NOTE-1 with
     the text of one of them; the commit that is to sort first is drawn by its message."""
     notes = Notes(world, {"a": GRANT, "loose": LOOSE}, adopt=("a",))
@@ -184,7 +184,7 @@ def test_of_two_records_at_one_distance_from_the_start_the_first_commit_id_answe
 
 @pytest.mark.parametrize("parents", ["long-first", "short-first"])
 def test_a_reset_that_joins_a_long_history_and_a_short_one_comes_after_every_commit_of_both(world, parents):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     """One parent of the join is three commits from the grant, the other one. The last commit of the long side records
     the text of 450 bytes, and the join itself the text of 550: by its longest path the join is the later of the two, by
     its shortest it would be the earlier."""
@@ -215,7 +215,7 @@ def test_a_reset_that_joins_a_long_history_and_a_short_one_comes_after_every_com
 
 
 def test_a_commit_that_is_no_ledger_commit_put_between_two_changes_no_answer(world):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     notes = Notes(world, {"a": GRANT, "loose": LOOSE}, adopt=("a",))
     grant = head(notes)
     notes.land("a", EDITED)
@@ -234,7 +234,7 @@ def test_a_commit_that_is_no_ledger_commit_put_between_two_changes_no_answer(wor
 # -- One answer in every clone ---------------------------------------------------------------------------------------
 
 def test_every_clone_prints_the_same_bytes_with_an_engine_and_without(world):
-    # refs: AC-draft-26e73e-3, AC-592
+    # refs: AC-613, AC-592
     """NOTE-1, moved and recorded, is old at 601 bytes, and a new Entry of 401 stands beside it: a verdict with a
     finding of each. The clone cut at the Horizon has its first commit there."""
     notes = Notes(world, {"a": GRANT, "loose": LOOSE}, adopt=("a",))
@@ -277,7 +277,7 @@ def test_every_clone_prints_the_same_bytes_with_an_engine_and_without(world):
 
 @pytest.mark.parametrize("needed", [False, True], ids=["none-needs-it", "one-does"])
 def test_check_reads_no_ledger_commit_but_the_head_unless_an_entry_needs_one(world, needed):
-    # refs: AC-draft-26e73e-3
+    # refs: AC-613
     """The oldest Ledger commit's object is taken out of the clone. With every Entry within the shape or unchanged since
     P, the verdict is the same; one Entry moved and edited cannot be judged, which shows that the object was gone."""
     notes = Notes(world, {"a": GRANT, "loose": LOOSE}, adopt=("a",))

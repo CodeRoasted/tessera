@@ -157,7 +157,7 @@ def came_back(world: World, repo: Path) -> None:
 @pytest.mark.parametrize("rewound", [False, True], ids=["a sound remote", "a rewound remote"])
 @buttons
 def test_the_plan_and_the_apply_print_the_way_back_with_the_recorded_counter(world, button, rewound):
-    # refs: AC-draft-ec0212-1, AC-450, ADR-34.2.6
+    # refs: AC-620, AC-450, ADR-34.2.6
     fx = deleted(world, button, rewound=rewound)
     line = way_back(button, f"git pull origin main && {reset_of(fx.head)}")
     for printed in (fx.plan, fx.apply):
@@ -166,7 +166,7 @@ def test_the_plan_and_the_apply_print_the_way_back_with_the_recorded_counter(wor
 
 @buttons
 def test_in_local_mode_the_way_back_holds_no_pull(world, button):
-    # refs: AC-draft-ec0212-1, AC-450, ADR-34.2.6
+    # refs: AC-620, AC-450, ADR-34.2.6
     repo = world.repo("local")
     world.write_config(repo, HEAD + DIRECTORY + JOBS, remote="")
     world.commit_all(repo, "Declare")
@@ -182,7 +182,7 @@ def test_in_local_mode_the_way_back_holds_no_pull(world, button):
 
 
 def test_the_way_back_holds_the_floor_that_another_purge_had_raised(world):
-    # refs: AC-draft-ec0212-1, ADR-34.2.6
+    # refs: AC-620, ADR-34.2.6
     fx = deleted(world, PURGE, floor="holds")
     purged = world.git(fx.remote, "show", f"{FLOOR}:purged").splitlines()
     assert [line.split("\t")[:3] for line in purged if line.startswith("adr\t")] == [["adr", fx.head, "3"]], purged
@@ -193,7 +193,7 @@ def test_the_way_back_holds_the_floor_that_another_purge_had_raised(world):
 
 @buttons
 def test_a_floor_that_a_horizon_freed_is_left_out_of_the_way_back(world, button):
-    # refs: AC-draft-ec0212-1, ADR-34.2.6
+    # refs: AC-620, ADR-34.2.6
     # With --floor 9, the plan would write an epoch, and release DEC-2, whose file states no number.
     fx = deleted(world, button, UNSTATED, floor="freed")
     line = way_back(button, f"git pull origin main && {reset_of(fx.head)}")
@@ -210,7 +210,7 @@ def test_a_floor_that_a_horizon_freed_is_left_out_of_the_way_back(world, button)
 @pytest.mark.parametrize("kind", [STATED, UNSTATED, KEYED])
 @buttons
 def test_where_no_ledger_stands_nothing_is_released_and_the_plan_ends_on_the_push(world, button, kind):
-    # refs: AC-draft-ec0212-1, ADR-13.2
+    # refs: AC-620, ADR-13.2
     fx = deleted(world, button, kind)
     plan = ran(world, fx.repo, f"git pull -q origin main && {reset_of(fx.head)}")
     assert "released 0" in plan.splitlines(), plan
@@ -223,7 +223,7 @@ def test_where_no_ledger_stands_nothing_is_released_and_the_plan_ends_on_the_pus
 
 @buttons
 def test_where_a_new_ledger_started_the_apply_joins_the_old_one_to_it(world, button):
-    # refs: AC-draft-ec0212-1, ADR-13.2
+    # refs: AC-620, ADR-13.2
     # After a purge, a convergence refuses each file at or below the floor: a new Ledger starts once the files are gone.
     fx = deleted(world, button)
     if button == PURGE:
@@ -237,14 +237,14 @@ def test_where_a_new_ledger_started_the_apply_joins_the_old_one_to_it(world, but
 
 @buttons
 def test_from_a_rewound_remote_a_number_is_never_given_again(world, button):
-    # refs: AC-draft-ec0212-1, ADR-13.2
+    # refs: AC-620, ADR-13.2
     fx = deleted(world, button, rewound=True)
     applied(world, fx.repo, fx.head, ran(world, fx.repo, f"git pull -q origin main && {reset_of(fx.head)}"))
     came_back(world, fx.repo)
 
 
 def test_the_refusal_at_the_floor_names_the_same_reset(world):
-    # refs: AC-draft-ec0212-1, AC-450, ADR-34.2.6
+    # refs: AC-620, AC-450, ADR-34.2.6
     fx = deleted(world, PURGE, rewound=True)
     world.git(fx.repo, "pull", "-q", "origin", "main")
     refused = world.tessr(fx.repo, "setup", "converge", "--json").error()
@@ -255,7 +255,7 @@ def test_the_refusal_at_the_floor_names_the_same_reset(world):
 
 
 def test_a_clear_made_by_mistake_pushes_back_no_ledger_below_its_recorded_counter(world):
-    # refs: AC-draft-ec0212-1, AC-450, ADR-34.2.6
+    # refs: AC-620, AC-450, ADR-34.2.6
     # A Ledger pushed back at counter 2 where DEC-3 was given would give it again.
     fx = deleted(world, CLEAR, rewound=True, landed=False)
     [line] = [line.split(": ", 1)[1] for line in fx.apply.splitlines() if line.startswith("if this clear was a mistake: ")]
@@ -269,7 +269,7 @@ def test_a_clear_made_by_mistake_pushes_back_no_ledger_below_its_recorded_counte
 # -- with the terminal closed -----------------------------------------------------------------------------------------
 
 def test_after_a_purge_the_remote_holds_the_old_head_and_the_counter(world):
-    # refs: AC-draft-ec0212-1, ADR-13.2
+    # refs: AC-620, ADR-13.2
     fx = deleted(world, PURGE, rewound=True)
     lines = ran(world, fx.colleague, f"git fetch -q origin {FLOOR} && git show FETCH_HEAD:purged FETCH_HEAD:counter"
                 ).splitlines()
@@ -277,7 +277,7 @@ def test_after_a_purge_the_remote_holds_the_old_head_and_the_counter(world):
 
 
 def test_after_a_second_clear_the_remote_holds_the_last_head_and_the_counter(world):
-    # refs: AC-draft-ec0212-1, ADR-13.2
+    # refs: AC-620, ADR-13.2
     fx = deleted(world, CLEAR)
     world.git(fx.repo, "pull", "-q", "origin", "main")
     ok(world, fx.repo, "setup", "converge")

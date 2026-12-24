@@ -1,4 +1,4 @@
-"""AC-draft-7099c5-1: what `tessr check` answers takes nothing from a user's git settings nor from git's pathspec modes,
+"""AC-617: what `tessr check` answers takes nothing from a user's git settings nor from git's pathspec modes,
 however they reach it (ADR-6.2). One repository, built once and copied: signed commits by an author named `José`, a File
 registry's file renamed, a merge that takes back a citing line its first parent rewrote, and Citations that are
 `E-CITE-IDENTITY` for a commit of that author."""
@@ -130,7 +130,7 @@ def repo(world) -> Path:
 
 
 def test_the_reference_names_the_author_of_the_commit_that_replaced_a_section(repo):
-    # refs: AC-draft-7099c5-1
+    # refs: AC-617
     """What the other tests compare with: the lines each commit holds, refused with the author's name whole."""
     answers = {at: json.loads(reference(repo)[at]) for at in (BEFORE, AFTER)}
     assert {at: [(error["code"], error["location"]) for error in answer["errors"]]
@@ -159,13 +159,13 @@ def judged_alike(world: World, repo: Path, env: dict[str, str]) -> None:
 
 @pytest.mark.parametrize("setting", SETTINGS)
 def test_a_setting_given_by_git_c_changes_no_answer(world, repo, setting):
-    # refs: AC-draft-7099c5-1, ADR-6.2
+    # refs: AC-617, ADR-6.2
     judged_alike(world, repo, parameters(setting))
 
 
 @pytest.mark.parametrize("way", ["the clone's configuration", "the user's configuration", "GIT_CONFIG_COUNT"])
 def test_signatures_shown_change_no_answer_however_the_setting_is_given(world, repo, way):
-    # refs: AC-draft-7099c5-1, ADR-6.2
+    # refs: AC-617, ADR-6.2
     env = {}
     if way == "GIT_CONFIG_COUNT":
         env = counted("user.email=other@example.invalid", SIGNATURE)
@@ -176,12 +176,12 @@ def test_signatures_shown_change_no_answer_however_the_setting_is_given(world, r
 
 @pytest.mark.parametrize("mode", MODES)
 def test_a_pathspec_mode_changes_no_answer(world, repo, mode):
-    # refs: AC-draft-7099c5-1, ADR-6.2
+    # refs: AC-617, ADR-6.2
     judged_alike(world, repo, {mode: "1"})
 
 
 def test_an_engine_started_without_a_setting_answers_alike_under_each(world, repo):
-    # refs: AC-draft-7099c5-1, ADR-6.2
+    # refs: AC-617, ADR-6.2
     assert world.tessr(repo, "check", "--json").out == reference(repo)[AFTER]
     endpoint = repo / ".git/tessera/engine.json"
     started = endpoint.read_bytes()
@@ -196,7 +196,7 @@ def test_an_engine_started_without_a_setting_answers_alike_under_each(world, rep
     ("-c", "i18n.commitEncoding=ISO-8859-1"), ("--literal-pathspecs",), ("--glob-pathspecs",), ("--noglob-pathspecs",),
     ("--icase-pathspecs",)], ids=" ".join)
 def test_the_hook_judges_a_commit_alike_however_it_was_typed(world, repo, options):
-    # refs: AC-draft-7099c5-1, ADR-6.2
+    # refs: AC-617, ADR-6.2
     """The hook of the first commit starts the engine, which the last check then finds as any other command would."""
     refused = refused_commit(repo, world.env, *options)
     assert list(refused) == reference(repo)["hook"], "a commit refused by `git commit`:\n" + refused[1] + refused[2]
@@ -223,7 +223,7 @@ class Unauthorized(BaseHTTPRequestHandler):
 
 @pytest.mark.parametrize("way", ["git -c", "GIT_CONFIG_COUNT"])
 def test_a_credential_helper_given_for_one_command_is_the_one_the_fetch_asks(world, repo, way):
-    # refs: AC-draft-7099c5-1, ADR-6.2
+    # refs: AC-617, ADR-6.2
     asked = world.root / "asked"
     write_lf(world.root / "helper.py", f"import pathlib, sys\npathlib.Path({str(asked)!r}).write_bytes(b'asked')\nsys.exit(1)\n")
     helper = f'credential.helper=!"{Path(sys.executable).as_posix()}" "{(world.root / "helper.py").as_posix()}"'
@@ -244,7 +244,7 @@ def test_a_credential_helper_given_for_one_command_is_the_one_the_fetch_asks(wor
 
 
 def test_no_git_process_gains_an_argument_for_a_setting_or_a_mode(world, repo):
-    # refs: AC-draft-7099c5-1, ADR-6.2
+    # refs: AC-617, ADR-6.2
     calls = world.root / "calls.log"
     real = shutil.which("git", path=world.env["PATH"])
     version = run_bounded([real, "--version"], capture_output=True, encoding="utf-8", check=True).stdout.split()[2]

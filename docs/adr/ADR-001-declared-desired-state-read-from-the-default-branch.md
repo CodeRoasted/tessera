@@ -278,7 +278,7 @@ about which registries exist, and so about which numbers they own.
 - **A file of another schema gets one error, at its `schema` key.** When `schema` holds a value other than the one
   this tool reads, validation reports that key alone, and reads no
   other key of the file against its own shape. Its `next:` sets the schema this tool reads when the file's is older, and
-  asks for a newer `tessr` when the file's is newer (ADR-8.2; AC-draft-3b2d9d-2, decided, not built). **Why**: every
+  asks for a newer `tessr` when the file's is newer (ADR-8.2; AC-615, decided, not built). **Why**: every
   other finding would judge the file against a shape it does not declare,
   so one cause would read as many defects, one more per Registry, against the rule that one planted defect yields
   one error (AC-1); and a writer or an agent fixing them one by one would add schema-9 keys to a file that still

@@ -1,4 +1,4 @@
-"""AC-draft-3b2d9d-2: a build older than the configuration's schema names its own upgrade, and never asks for nor
+"""AC-615: a build older than the configuration's schema names its own upgrade, and never asks for nor
 accepts a lower number (ADR-1.2, ADR-8.2). This tool reads M; K is the next number. One section per clause, in the
 criterion's order, each in Remote mode and in Local mode, on a branch other than the Default branch.
 
@@ -44,7 +44,7 @@ def newer_default(world, mode: str, baseline: bool = False):
 @BOTH
 @pytest.mark.parametrize("default", [TOOL, NEWER], ids=["default-at-M", "default-at-K"])
 def test_a_newer_file_asks_for_a_newer_tessr_at_the_tree_alone(world, mode, default):
-    # refs: AC-draft-3b2d9d-2
+    # refs: AC-615
     if default == NEWER:
         repo = newer_default(world, mode)
     else:
@@ -71,7 +71,7 @@ def unchanged(repo) -> tuple:
 @BOTH
 @pytest.mark.parametrize("command", READERS)
 def test_a_command_that_reads_a_newer_default_branch_is_refused_and_writes_nothing(world, mode, command):
-    # refs: AC-draft-3b2d9d-2
+    # refs: AC-615
     repo = newer_default(world, mode)
     repo.write({CONFIG: at_schema(repo.read(CONFIG), TOOL)})
     before = unchanged(repo)
@@ -81,7 +81,7 @@ def test_a_command_that_reads_a_newer_default_branch_is_refused_and_writes_nothi
 
 @BOTH
 def test_a_command_that_judges_the_newer_default_branchs_own_file_is_refused_at_that_file(world, mode):
-    # refs: AC-draft-3b2d9d-2
+    # refs: AC-615
     repo = newer_default(world, mode)
     repo.write({CONFIG: at_schema(repo.read(CONFIG), TOOL)})
     before = unchanged(repo)
@@ -93,7 +93,7 @@ def test_a_command_that_judges_the_newer_default_branchs_own_file_is_refused_at_
 # -- A fetch that brings the newer schema says so ---------------------------------------------------------------------
 
 def test_a_fetch_that_brings_the_newer_schema_moves_the_default_branch_then_refuses(world):
-    # refs: AC-draft-3b2d9d-2
+    # refs: AC-615
     repo = repository(world, "remote", TOOL)
     repo.git("switch", "-q", "-c", "work")
     colleague = world.clone(repo.bare, "colleague")
@@ -108,7 +108,7 @@ def test_a_fetch_that_brings_the_newer_schema_moves_the_default_branch_then_refu
 
 @pytest.mark.parametrize("command", ["fetch", "sync"])
 def test_a_fetch_over_a_default_branch_already_newer_still_brings_what_landed_since(world, command):
-    # refs: ADR-8.2, AC-draft-3b2d9d-2
+    # refs: ADR-8.2, AC-615
     """The refusal comes after the fetch, never in its place: the clone that waits for its upgrade is not left behind."""
     repo = newer_default(world, "remote")
     colleague = world.clone(repo.bare, "colleague")
@@ -126,7 +126,7 @@ def test_a_fetch_over_a_default_branch_already_newer_still_brings_what_landed_si
 @pytest.mark.parametrize("baseline", [False, True], ids=["no-baseline", "baseline"])
 @pytest.mark.parametrize("how", ["lowered", "forked"])
 def test_a_tree_below_the_default_branchs_schema_is_refused_in_every_tree_and_by_the_hook(world, mode, baseline, how):
-    # refs: AC-draft-3b2d9d-2
+    # refs: AC-615
     repo = newer_default(world, mode, baseline)
     if how == "forked":
         repo.git("switch", "-q", "forked")
@@ -148,7 +148,7 @@ def test_a_tree_below_the_default_branchs_schema_is_refused_in_every_tree_and_by
 @BOTH
 @pytest.mark.parametrize("default", ["older", "own"])
 def test_control_an_older_file_is_still_raised_to_the_tools_schema(world, mode, default):
-    # refs: AC-draft-3b2d9d-2
+    # refs: AC-615
     """Green before this criterion: the `next:` of a file older than the tool, its Default branch there too or at M."""
     older = RELEASED[-1]
     repo = repository(world, mode, older if default == "older" else TOOL)
@@ -167,7 +167,7 @@ OLDER = pytest.mark.parametrize("older", [RELEASED[-1], UNRELEASED], ids=["relea
 @BOTH
 @OLDER
 def test_an_older_file_under_a_newer_default_branch_is_told_to_upgrade_alone(world, mode, older):
-    # refs: AC-draft-3b2d9d-2
+    # refs: AC-615
     repo = newer_default(world, mode)
     repo.stage({CONFIG: configuration(mode, older)})
     at = f"{repo.default}:{SCHEMA_AT}"
@@ -183,7 +183,7 @@ def test_an_older_file_under_a_newer_default_branch_is_told_to_upgrade_alone(wor
 
 @pytest.mark.parametrize("schema", [RELEASED[-1], NEWER], ids=["older-tree", "newer-tree"])
 def test_a_command_that_reads_a_newer_default_branch_is_refused_whatever_schema_the_tree_states(world, schema):
-    # refs: ADR-8.2, AC-draft-3b2d9d-2
+    # refs: ADR-8.2, AC-615
     """`check` reads the tree's own file first, and has its clauses above. Where the tree is at K too, the contract does
     not say which of the two files a command names: either is accepted, and one finding alone."""
     repo = newer_default(world, "local")

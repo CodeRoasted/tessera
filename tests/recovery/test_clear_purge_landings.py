@@ -78,7 +78,7 @@ def test_a_configuration_landed_after_the_last_read_and_before_the_push_keeps_it
 
 @pytest.mark.parametrize("button", BUTTONS)
 def test_a_configuration_landed_between_the_plan_and_the_apply_keeps_its_ledger(world, button):
-    # refs: AC-draft-ec0212-1, ADR-13.2
+    # refs: AC-620, ADR-13.2
     repo, remote, colleague = undeclared(world, button)
     plan, head = planned(world, repo, button), world.remote_refs(remote)[ALLOC]
     world.git(colleague, "push", "-q", "origin", "main")
@@ -92,7 +92,7 @@ def test_a_configuration_landed_between_the_plan_and_the_apply_keeps_its_ledger(
 
 @pytest.mark.parametrize("button", BUTTONS)
 def test_an_unrelated_landing_between_the_plan_and_the_apply_deletes_nothing(world, button):
-    # refs: AC-draft-ec0212-1, ADR-13.2
+    # refs: AC-620, ADR-13.2
     # What the person confirmed read another commit: the plan is made again, and that one lands.
     repo, remote, colleague = undeclared(world, button)
     plan = planned(world, repo, button)
@@ -112,7 +112,7 @@ def test_an_unrelated_landing_between_the_plan_and_the_apply_deletes_nothing(wor
 
 @pytest.mark.parametrize("button", BUTTONS)
 def test_a_configuration_committed_before_a_local_mode_transaction_keeps_its_ledger(world, button):
-    # refs: AC-draft-ec0212-1, AC-462, AC-130, ADR-13.2
+    # refs: AC-620, AC-462, AC-130, ADR-13.2
     # Local mode deletes in one `git update-ref --stdin` transaction, which can verify the default branch exactly.
     repo = world.repo("local")
     world.git(repo, "checkout", "-q", "-B", "main")

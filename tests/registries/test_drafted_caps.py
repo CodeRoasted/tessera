@@ -93,7 +93,7 @@ def test_ac594_a_draft_of_400_bytes_and_three_sections_passes_and_its_plan_print
 
 
 def test_a_draft_holding_an_exact_copy_of_an_old_entry_passes_and_is_new_once_a_byte_changes(world):
-    # refs: AC-594, AC-draft-26e73e-2
+    # refs: AC-594, AC-612
     _, a, note = capped(world)
     draft = drafted(world, a, "notes", "Draft")
     copy = (a / note).read_text("utf-8")

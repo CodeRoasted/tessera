@@ -1,4 +1,4 @@
-"""AC-draft-3b2d9d-1, *No line of a cap loops* (ADR-8.2, ADR-26.2.24.7): while a schema bump waits to land, a finding of
+"""AC-614, *No line of a cap loops* (ADR-8.2, ADR-26.2.24.7): while a schema bump waits to land, a finding of
 a cap offers its shortening alone, since the bump may not carry a raised cap; landed, or in a tree of no bump, it offers
 both ways as before.
 
@@ -84,7 +84,7 @@ def nexts(payload: dict) -> list[tuple[str, str]]:
 @EACH_CAP
 def test_while_the_bump_waits_a_cap_offers_its_shortening_alone_in_every_tree_and_followed_the_bump_lands(
         world, mode, cap):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     repo = grown(world, mode, cap)
     alone = [(cap.code, cap.shorten)]
     repo.write({CONFIG: at_schema(repo.read(CONFIG), TOOL)})
@@ -110,7 +110,7 @@ def test_while_the_bump_waits_a_cap_offers_its_shortening_alone_in_every_tree_an
 @EACH_CAP
 def test_a_bump_committed_with_the_grown_entry_offers_the_shortening_alone_until_it_lands_then_both_ways(
         world, mode, cap):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     repo = grown(world, mode, cap)
     repo.stage_bump()
     repo.commit({}, "the one-line bump")
@@ -125,7 +125,7 @@ def test_a_bump_committed_with_the_grown_entry_offers_the_shortening_alone_until
 @BOTH
 @EACH_CAP
 def test_control_a_tree_of_no_bump_keeps_both_ways(world, mode, cap):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     repo = grown(world, mode, cap, TOOL)
     both = [(cap.code, cap.shorten + cap.raised)]
     assert nexts(repo.check("--tree", "HEAD")) == both
@@ -139,7 +139,7 @@ NEW_BOTH = f"shorten SPEC-2, or raise max_lines {TABLE}"
 
 @BOTH
 def test_a_new_entry_over_its_cap_is_to_be_shortened_alone_while_the_bump_waits(world, mode):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     repo = repository(world, mode, TOOL)
     repo.commit({CONFIG: repo.read(CONFIG) + NEW_CAP}, "the shape, on new entries")
     minted = repo.tessr("mint", "spec", "Second")

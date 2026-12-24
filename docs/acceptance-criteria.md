@@ -1749,7 +1749,7 @@ its tip, reached from it by configuration-only commits (AC-125), so no Citation 
   Ledger ref, and its request, `POST /v1/adopt` with `staged_if_policy` sent alone, answers `{"plan": false,
   "policy": false, "registries": []}`; the same commit with one unregistered Entry file also staged is refused
   by the hook with `E-CHECK-BUMP` before C2, the file being a change to a judged path that the bump's identity
-  baseline does not cross, where no release has carried schema N (AC-draft-3b2d9d-1 states a released one), and no
+  baseline does not cross, where no release has carried schema N (AC-614 states a released one), and no
   Ledger ref moves; with the default branch's
   `.tessera/registries.toml` replaced by bytes that are not TOML, the commit holding the bump is judged as a repair
   is (AC-381), by its own configuration, with `notice[config]` naming `E-CONFIG-SYNTAX` at the default branch's line
@@ -1965,7 +1965,7 @@ elsewhere:
   1 with `E-CHECK-BUMP`, its `next:` `declare [identity] baseline = <the default branch's tip> and land it alone, then
   stage the bump on it`; so does a bump that also changes the identity baseline, and a bump staged on a default
   branch that declares no identity baseline, before C2, with no `E-CITE-HISTORY` reported. No release has
-  carried schema 8. AC-draft-3b2d9d-1 states the bump of a released schema, and for this one the `next:` of each of
+  carried schema 8. AC-614 states the bump of a released schema, and for this one the `next:` of each of
   these refusals in its new words (decided, not built).
 
 During the relocation, before it
@@ -10344,7 +10344,7 @@ created by the first convergence:
 - the same tasks on a fixture whose first commit holds them with no configuration and whose second commit declares
   `tasks` with `enforce = "new"` grandfather the same 11 entries, the second commit being the adoption;
 - a commit after the adoption that sets `enforce = "new"` on a Registry declared earlier grandfathers what the commit
-  before it held (AC-draft-26e73e-2);
+  before it held (AC-612);
 - with `docs/tasks.md` listed in `citations.debt`, its citation findings are debt and its entries' shapes are
   grandfathered, never debt; removing it from `citations.debt` changes no shape verdict;
 - deleting the Derived index changes no verdict: the adoption commit is derived, never stored.
@@ -14662,7 +14662,7 @@ constant changed) and the commit hook installed:
   makes the Citation in `README.md` `E-CITE-IDENTITY`, naming that commit.
 - **A judged path beside it is still refused.** The same commit changing `docs/spec/SPEC-1.md` too, or
   `.tessera/moves`, is refused `E-CHECK-BUMP` at `.tessera/registries.toml#identity.baseline`, exit 1, before C2, where
-  no release has carried schema N. AC-draft-3b2d9d-1 states a released one.
+  no release has carried schema N. AC-614 states a released one.
 - **Outside a bump, the same step is crossed.** On a Default branch of this tool's schema, a commit changing
   `citations.history` and `src/x.py` moves `effective` past it.
 - **A read point of a schema no release has carried covers nothing.** With that refused commit landed on the Default
@@ -14904,7 +14904,7 @@ With a build reading schema 15:
   changed to 15, then passes, and `tessr check --tree default --json` lists the same findings, by code and location,
   before and after it lands.
 - **The bump where an Entry changed place or number since the baseline** is judged by who is old under schema 15
-  (AC-draft-26e73e-2). With a required field `Owner` that no document holds, an unchanged document adopted under a new
+  (AC-612). With a required field `Owner` that no document holds, an unchanged document adopted under a new
   number, refused `E-SHAPE-FIELD` on the build before the bump, passes on it.
 - **The bump over an old Entry that grew.** On a default branch at schema 14 whose history is P and B of AC-592,
   then a commit C that grows `NOTE-1` from 600 to 650 bytes, which the build before the bump passes, since a build
@@ -14925,9 +14925,9 @@ and `max_sections = 3` over a baseline whose tree holds `NOTE-1` of 600 bytes:
   draft stop --plan` refuses `E-DRAFT-FINDINGS` and prints no digest. At 400 bytes and three sections, both pass and
   the plan prints.
 - A draft holding an exact copy of `NOTE-1`'s 600 bytes passes: what the baseline held is never refused as it was
-  (AC-draft-26e73e-2). With one byte of the copy changed, it is refused at 400, naming no size at the baseline.
+  (AC-612). With one byte of the copy changed, it is refused at 400, naming no size at the baseline.
 - A drafted adoption of a document that the baseline held takes its size there as its limit, as its grant would
-  (AC-draft-26e73e-2).
+  (AC-612).
 - A drafted row of a heading-row registry declaring `max_bytes` is judged the same way.
 - In a repository whose root commit, staged and not landed, declares `notes` under those caps and holds a draft of
   600 bytes, the tree stands for the adoption commit (AC-439): every Entry is old, the draft included, and its
@@ -15032,7 +15032,7 @@ and names every finding it gives, each a new Entry's (AC-597), with no size at t
 - **A larger cap refuses nothing more.** Each tree above that passes also passes at each cap from 100 to 309.
 - **New entries, drafts and `"all"`.** `NOTE-3`, added after B with the text of `NOTE-1` under a title of its own, and a
   draft holding the same, are each refused at Alpha and at the two `### Why`: a new Entry has no text in the baseline to
-  excuse its own. An exact copy of `NOTE-1`'s file, title included, passes in both (AC-draft-26e73e-2). Under
+  excuse its own. An exact copy of `NOTE-1`'s file, title included, passes in both (AC-612). Under
   `enforce = "all"`, `NOTE-1` is refused at the same three headings, and `NOTE-2` at line 1.
 
 ## AC-599 — No address-shaped span makes the Prompt hint fail or changes its other items
@@ -15372,7 +15372,7 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
 - A declared field of another kind, such as a `date`, stands in none of these answers.
 - Over an import of the fixture, each answer is the same. Where the view withholds the field's line, no value is.
 
-## AC-draft-055d29-1 — A ref's name stops no command, whatever bytes it holds
+## AC-610 — A ref's name stops no command, whatever bytes it holds
 
 On a remote whose clone has converged and holds a granted number, a ref whose name holds U+0085, U+2028, U+2029 or, on
 Linux, the byte 0xFF is pushed, at each of three places: a commit of the default branch under `refs/tessera/alloc/`, one
@@ -15384,11 +15384,11 @@ under `refs/tessera/floor/`, and the head of a Ledger that granted no number und
 - `status` names the ref as often as it names `x;y`, and every character it prints is printable;
 - the ref is on the remote after them, at the commit pushed.
 
-## AC-draft-1d70a7-1 — While a schema bump waits to land, no line of a finding or a notice offers a route the bump has closed
+## AC-611 — While a schema bump waits to land, no line of a finding or a notice offers a route the bump has closed
 
 Decided, not built.
 
-In the fixture of AC-draft-3b2d9d-1, from schema 14 to 15, the bump waits: it is in the working tree, in the index, or
+In the fixture of AC-614, from schema 14 to 15, the bump waits: it is in the working tree, in the index, or
 committed on a branch that has not landed. A route is closed when it is refused only because the bump waits. Three
 kinds are:
 
@@ -15429,7 +15429,7 @@ Local mode.
 - **Landed, the words are gone.** `tessr check --tree default` once the bump has landed prints no `once the schema
   bump has landed`.
 
-## AC-draft-26e73e-2 — Under enforce new, a text its Registry held at the baseline is never refused, and an Entry is old when the baseline held its number, or a text or a place recorded for it
+## AC-612 — Under enforce new, a text its Registry held at the baseline is never refused, and an Entry is old when the baseline held its number, or a text or a place recorded for it
 
 Commit P of a default branch holds, in the directory registry `notes`, `NOTE-1` in `NOTE-1.md` and `NOTE-2` in `a.md`,
 whose name states no number, and `loose.md`, which is no Entry. Each holds 600 bytes, no two are alike, and no heading
@@ -15479,11 +15479,11 @@ adopted, and each edit keeps every heading's own text as the baseline held it or
   that `tessr check --tree default` gives once the branch has landed: by a merge, by a squash and by a rebase.
 - **It fails on the code before it**: there `loose.md` moved to `m.md` and adopted unchanged is refused.
 
-## AC-draft-26e73e-3 — An Entry whose file states no number is found at the baseline by the texts and places recorded for it, the oldest first, and no record takes room away
+## AC-613 — An Entry whose file states no number is found at the baseline by the texts and places recorded for it, the oldest first, and no record takes room away
 
 In the directory registry `notes`, `NOTE-1` is adopted at `a.md`, then edited to another text of 600 bytes. `loose.md`,
 of 500 bytes and no number, stands beside it. The next commit, P, changes no document. Commit B, after it, declares the
-shape of AC-draft-26e73e-2, so P is the baseline. A move is "recorded" once it has landed and `tessr sync` has run. "Old
+shape of AC-612, so P is the baseline. A move is "recorded" once it has landed and `tessr sync` has run. "Old
 at 600" means that an Entry passes at 600 bytes and is refused at 601 naming 600. "New" means refused at 401, naming 400
 and no size at the baseline, and passing with its text put back.
 
@@ -15534,7 +15534,7 @@ and no size at the baseline, and passing with its text put back.
   one whose Ledger objects came in one fetch print the same bytes for `tessr check --tree default --json`.
 - **What is read.** With every Entry within the shape or unchanged since P, `check` reads no Ledger commit but the head.
 
-## AC-draft-3b2d9d-1 — A repository at a released schema moves to the next with the new build alone, in one bump judged through the history the released schema wrote
+## AC-614 — A repository at a released schema moves to the next with the new build alone, in one bump judged through the history the released schema wrote
 
 A released schema is one that a version of `tessr` on the package index has carried: schema 14, in 0.1.0.dev1 to
 0.1.0.dev6. In the fixture, the Default branch's configuration is of a released schema N and declares no identity
@@ -15664,7 +15664,7 @@ released schema N, in Remote mode and in Local mode.
 - **It fails on the build before it.** On that build, the first clause's commit is refused `E-CHECK-BUMP`, and the
   commit that its `next:` asks for is refused `E-CONFIG-SCHEMA`.
 
-## AC-draft-3b2d9d-2 — A build older than the configuration's schema names its own upgrade, and never asks for nor accepts a lower number
+## AC-615 — A build older than the configuration's schema names its own upgrade, and never asks for nor accepts a lower number
 
 The tool reads schema M, and K is a newer schema. The refusal R exits 1 with one finding, `E-CONFIG-SCHEMA`, expecting M
 and finding K, its `next:` `upgrade tessr to a build that reads schema <K>, and leave schema = <K> as it is`. R is
@@ -15702,9 +15702,9 @@ checkout is a branch other than the Default branch. Each clause holds in both mo
 - **It fails on the build before it.** On that build, the first clause's `next:` is `set schema = <M>`, and a tree that
   lowered the number over a Default branch whose identity baseline reaches it passes `tessr check --tree staged`.
 
-## AC-draft-6e5bb0-1 — A newer build judges a foreign tip of a released schema as the release does, and the notice of a tip it cannot read names what brings it
+## AC-616 — A newer build judges a foreign tip of a released schema as the release does, and the notice of a tip it cannot read names what brings it
 
-On the scopes fixture AC-423 describes, with `pub` and `priv` both at a released schema N (AC-draft-3b2d9d-1). The tool
+On the scopes fixture AC-423 describes, with `pub` and `priv` both at a released schema N (AC-614). The tool
 reads a schema T, later than N. The test holds the finding that a release of schema N gives in `priv`, taken from the
 release: `E-CITE-UNKNOWN` at `pub::ADR-9`.
 
@@ -15750,7 +15750,7 @@ release: `E-CITE-UNKNOWN` at `pub::ADR-9`.
 - **It fails on the build before it.** On that build, the first clause's `check` exits 0 with the four Citations
   unverified, and the `next:` of each notice is `tessr system fetch`.
 
-## AC-draft-7099c5-1 — No git setting or pathspec mode of the user changes what check answers
+## AC-617 — No git setting or pathspec mode of the user changes what check answers
 
 On a clone whose history holds commits signed through a `gpg.program` of the test, a merge that rewrote a citing line, a
 File registry's file renamed, and an author named `José`, and whose tree holds an `E-CITE-IDENTITY` that names that
@@ -15774,7 +15774,7 @@ author's commit. The reference is `tessr check --json` with none of the settings
 - **No argument is added** to a git process for the settings and modes above, but for the merge form of a listing that
   names a merge's files.
 
-## AC-draft-afeeb4-3 — A conflict is text only where one code block holds it whole
+## AC-618 — A conflict is text only where one code block holds it whole
 
 In a markdown file of the Citation scope, under `--tree worktree`, `staged` and `HEAD`, a conflict is git's three marker
 lines, `<<<<<<<`, `=======` and `>>>>>>>`, each at column 1:
@@ -15815,7 +15815,7 @@ lines, `<<<<<<<`, `=======` and `>>>>>>>`, each at column 1:
   `<<<<<<<` and a `=======`, a conflict in prose is one finding, at its own first line. In one block, an unfinished
   example then a whole one give none.
 
-## AC-draft-d3bced-1 — A path belongs to the innermost Registry whose storage holds it, whatever the order of the keys
+## AC-619 — A path belongs to the innermost Registry whose storage holds it, whatever the order of the keys
 
 On a fixture whose directory Registry `outer`, prefix `OUTR`, at `docs`, holds a directory Registry `inner`, prefix
 `INNR`, at `docs/specs`, both with `candidates = "named"` and `file_name = "{n}-{title}.md"`, each holding one bound
@@ -15833,7 +15833,7 @@ Entry. Each clause holds whichever of the two keys sorts first:
 - **A file that the outer one alone includes.** With `include = ["specs/notes.md"]` in `outer`, whose name the template
   of `inner` does not name, `docs/specs/notes.md` is adopted as `OUTR-2`.
 
-## AC-draft-ec0212-1 — A clear or a purge is refused once the Default branch has moved past its plan, in Local mode up to the deletion itself, and a Ledger deleted under a declaration comes back
+## AC-620 — A clear or a purge is refused once the Default branch has moved past its plan, in Local mode up to the deletion itself, and a Ledger deleted under a declaration comes back
 
 A remote's `main` no longer declares `adr`, by a commit whose revert a colleague holds unpushed. The Ledger of `adr`
 stands at the head `H`, counter 3, `ADR-1` retired by `ADR-2` in it, `ADR-3` never landed. Each clause runs for `tessr

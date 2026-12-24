@@ -64,7 +64,7 @@ READ = {
 
 @pytest.mark.parametrize("case", [*UNREAD, *READ])
 def test_a_document_the_storage_held_passes_unedited_whatever_the_configuration_read_there(world, case):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     notes, end = adopted(world, *{**UNREAD, **READ}[case])
     notes.passes(end)
     notes.passes(end, "default")
@@ -72,14 +72,14 @@ def test_a_document_the_storage_held_passes_unedited_whatever_the_configuration_
 
 @pytest.mark.parametrize("case", ["named-exclude, moved", "named-exclude, exclude removed, moved", "all-exclude, moved"])
 def test_the_same_document_moved_and_edited_before_its_adoption_is_new(world, case):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     notes, end = adopted(world, *{**UNREAD, **READ}[case], edit=one_letter_changed)
     notes.judged(end, None, "default")
 
 
 @pytest.mark.parametrize("case", ["named-exclude, moved", "named-exclude, all now, in place"], ids=["text", "place"])
 def test_an_entry_is_not_old_by_the_text_or_the_place_of_a_document_an_exclude_left_out(world, case):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     """What the Ledger records of the Entry is, at B, the text of the document left out, or its place alone: adopted as
     it was where it moved, then edited; or edited where it stands, then adopted."""
     by_place = UNREAD[case][3] is None
@@ -91,7 +91,7 @@ def test_an_entry_is_not_old_by_the_text_or_the_place_of_a_document_an_exclude_l
 
 
 def test_a_file_that_is_not_markdown_was_no_document_of_the_storage(world):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     """Every `.md` file under the storage path is a candidate (ADR-5.2), and no other is."""
     notes, end = adopted(world, PLAIN, (ALL,), to=TARGET)
     notes.judged(end, None, "default")
@@ -99,6 +99,6 @@ def test_a_file_that_is_not_markdown_was_no_document_of_the_storage(world):
 
 @pytest.mark.parametrize("lines", [(NAMED, EXCLUDE), (ALL,)], ids=["named-exclude", "all"])
 def test_a_document_that_stood_outside_the_storage_is_new_though_nobody_edited_it(world, lines):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     notes, end = adopted(world, "docs/other/old.md", lines, to=TARGET)
     notes.judged(end, None, "default")

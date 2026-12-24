@@ -286,7 +286,7 @@ def shaped(result) -> list[tuple[str, str]]:
 
 
 def test_a_new_entry_holding_an_exact_copy_of_an_old_file_passes(world):
-    # refs: AC-598, AC-draft-26e73e-2
+    # refs: AC-598, AC-612
     repo = notes_at_p(world)
     minted = ok(world.tessr(repo, "mint", "notes", "Three", "--json"), "mint NOTE-3").json()
     assert minted["path"] == note(3)
@@ -326,7 +326,7 @@ def drafting(world) -> tuple[Path, dict]:
 
 
 def test_a_draft_holding_an_exact_copy_of_an_old_file_passes(world):
-    # refs: AC-598, AC-594, AC-draft-26e73e-2
+    # refs: AC-598, AC-594, AC-612
     a, draft = drafting(world)
     write_lf(a / draft["path"], ONE)
     world.git(a, "add", "-A")

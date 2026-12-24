@@ -1,4 +1,4 @@
-"""AC-draft-3b2d9d-1, *The number already set is not asked for again*: a command that reads the Default branch's file
+"""AC-614, *The number already set is not asked for again*: a command that reads the Default branch's file
 alone, `tessr init` or `tessr setup validate`, says to land the bump once the working tree holds the number (ADR-8.2),
 and to set it while the working tree does not."""
 
@@ -33,7 +33,7 @@ def refused(repo, command: tuple[str, ...]) -> tuple[str, str]:
 @COMMANDS
 @pytest.mark.parametrize("bump", ["worktree", "branch"])
 def test_a_bump_that_waits_is_to_be_landed_and_its_number_not_set_again(world, mode, schema, command, bump):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     repo = repository(world, mode, schema)
     repo.git("switch", "-q", "-c", "bump")
     if bump == "branch":
@@ -48,7 +48,7 @@ def test_a_bump_that_waits_is_to_be_landed_and_its_number_not_set_again(world, m
 @FROM_RELEASED
 @COMMANDS
 def test_control_a_working_tree_at_the_older_number_is_asked_to_set_it(world, mode, schema, command):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     assert refused(repository(world, mode, schema), command) == ("E-CONFIG-SCHEMA", SET_TOOL)
 
 
@@ -56,7 +56,7 @@ def test_control_a_working_tree_at_the_older_number_is_asked_to_set_it(world, mo
 @FROM_RELEASED
 @COMMANDS
 def test_control_once_the_bump_has_landed_the_command_passes(world, mode, schema, command):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     repo = repository(world, mode, schema)
     repo.stage_bump()
     repo.passes_hook()
