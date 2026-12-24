@@ -66,6 +66,26 @@ def test_ac429_the_hint_lists_a_foreign_address(world):
     assert spelled("pub::@-1") in addresses and spelled("@-1") not in addresses, found
 
 
+def test_a_read_of_a_scope_no_table_declares_names_the_declaration_then_the_fetch(world):
+    # refs: ADR-33.2.9
+    scopes = scopes_fixture(world)
+    error = world.tessr(scopes.priv, "resolve", spelled("nope::@-1"), "--json").error()
+    assert (error["code"], error["next"]) == (
+        "E-CITE-SCOPE", "to read nope, declare [scopes.nope] with its url in .tessera/registries.toml on the default "
+        "branch, then fetch it: tessr system fetch"), error
+
+
+def test_a_read_of_a_name_the_scope_does_not_hold_names_the_fetch_then_another_name(world):
+    # refs: ADR-33.2.11
+    scopes = names_fixture(world)
+    ok(world.tessr(scopes.priv, "system", "fetch"), "fetch")
+    error = world.tessr(scopes.priv, "resolve", "pub::Ledgr", "--json").error()
+    assert (error["code"], error["next"]) == (
+        "E-RESOLVE-UNKNOWN", f"if \"Ledgr\" was declared in pub after this clone's fetch at "
+        f"{world.git(scopes.pub, 'rev-parse', 'HEAD')[:12]}: tessr system fetch; if it was not: ask for a name or an "
+        "address of pub"), error
+
+
 def test_ac437_brief_and_resolve_take_a_foreign_name_and_brief_lists_a_foreign_name_cited(world):
     scopes = names_fixture(world)
     ok(world.tessr(scopes.priv, "system", "fetch"), "fetch")

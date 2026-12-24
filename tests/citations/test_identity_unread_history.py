@@ -250,8 +250,9 @@ def test_ac125_with_the_bump_staged_on_no_identity_baseline_it_is_e_check_bump(w
     payload = result.json()
     assert (result.code, [error["code"] for error in payload["errors"]], payload["arms_run"]) == (
         1, ["E-CHECK-BUMP"], ["C1"]), result.out
-    assert payload["errors"][0]["next"] == (f"declare [identity] baseline = {p} and land it alone, then stage the bump "
-                                            "on it"), payload
+    # Its new words: the value quoted, and the build that can commit it named (AC-125, AC-614).
+    assert payload["errors"][0]["next"] == (f'with a tessr that reads schema 8, set baseline = "{p}" under [identity] '
+                                            "and land it alone, then stage the bump on it"), payload
 
 
 def test_ac125_with_head_unreadable_the_boundary_is_your_change(world):

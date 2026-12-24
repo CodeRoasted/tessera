@@ -41,7 +41,7 @@ from ..config.config import (CANDIDATES_ALL, CANDIDATES_NAMED, DURABLE, NEVER_EN
                              checked_out, checked_remote, fetch_and_record_next, head_pointers, head_ref, landing_next, recorded_head, source_ref, tessera_to_commit,
                              hook_reading, merge_first, remote_empty, unfetched_refusal, untracked_folders,
                              worktree_pointers,
-                             load_desired, locate_coordinate, format_context, make_registry, registries_at, state_from,
+                             load_desired, locate_coordinate, declared_registries, format_context, make_registry, parse_toml, state_from,
                              read_worktree_files, validate_documents, validate_worktree)
 from ..config.template import (COMPONENT_MAX_BYTES, NOT_NUMBERED, NUMBERED, REFUSED, Folded, after_lead, fold_key, name_title,
                                oversized_component, unportable)
@@ -53,11 +53,12 @@ from ..documents.markdown import parse as parse_markdown, split_lines
 from ..documents.forms import SAME, DocumentForm, node_table, outline, root_title, supported_pair
 from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, fail, operand,
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, escaped, fail, operand,
                                  from_folder, quoted, sent)
 from ..foundation import gitio, wire
 from ..foundation.gitio import Git, Memo, failed
-from ..foundation.runtime import BINARY, Runtime, leads_to_file, write_atomic
+from ..foundation.runtime import Runtime, Unwritten, leads_to_file, said, write_atomic
+from ..foundation.runtime import write_new as _write_new
 from ..foundation.slug import DEFAULT_POLICY, casefold
 from ..foundation.spelling import distance
 from ..foundation.wire import (AGENTS_NEXT, BRIEF_LISTS, FETCH_NEXT, NEIGHBOUR_LISTS, UNANSWERED, agents_ask_refusal, answered_yes,
@@ -405,14 +406,17 @@ def _spread(found: dict[int, TesseraError], owners: list[int], pending: list[int
 
 def _folded(requests: list[MintRequest], owners: list[int],
             outcomes: list[dict[str, Any] | TesseraError | None]) -> list[dict[str, Any] | TesseraError]:
-    """One outcome per request from its units' outcomes (`_batches`): the first refusal among them; else, without
+    """One outcome per request from its units' outcomes (`_batches`): the first refusal among them, or every one
+    where files of numbers already granted could not be written (`Undelivered`); else, without
     `--also`, its one Entry; else the Entry of its own title with `also`, the Entries of its `--also` titles in
     order."""
     folded: list[dict[str, Any] | TesseraError] = []
     for index, request in enumerate(requests):
         mine = [outcome for outcome, owner in zip(outcomes, owners) if owner == index]
         refused = next((outcome for outcome in mine if isinstance(outcome, TesseraError)), None)
-        if refused is not None:
+        if isinstance(refused, Undelivered):
+            folded.append(_every_undelivered(mine))
+        elif refused is not None:
             folded.append(refused)
         elif request.also:
             folded.append({**mine[0], "also": mine[1:]})
@@ -977,23 +981,6 @@ def provisional_text(entry_id: str, title: str, reg: Registry) -> bytes:
     return (f"# {entry_id} — {title}\n" + skeleton(reg.shape, None, entry_id, reg.form)).encode("utf-8")
 
 
-def _write_new(path: Path, data: bytes) -> bool:
-    """Create `path` with `data`, and its missing parent directories; False when it already exists."""
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-    except (FileExistsError, NotADirectoryError):
-        return False
-    try:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | BINARY, 0o644)
-    except FileExistsError:
-        return False
-    try:
-        os.write(fd, data)
-    finally:
-        os.close(fd)
-    return True
-
-
 def _afar(refused: ConvergenceRefusal) -> TesseraError:
     """A convergence refusal about a registry a side effect's arguments do not name, each message prefixed with
     it."""
@@ -1119,10 +1106,35 @@ def _unwritten(registry: Registry, source: str, target: str, found: str) -> Tess
     """A write sync could not make after a registry's commit was pushed (AC-275): its numbers stay granted and
     recorded in the map, sync stops there, and the next sync renames each draft to its recorded number."""
     draft = registry.draft_of(source)
-    what = f"the draft {draft} could not be written at {target}" if draft is not None else f"{source} could not be rewritten"
+    what = (f"the draft {draft}, whose text is still in {source}, could not be written at {target}" if draft is not None
+            else f"{source}, which keeps its text, could not be rewritten")
     return fail("E-SYNC-CONFLICT", draft or source, f"{what} after the numbers of {registry.key} were granted; they stay "
                 "granted and sync stops here", f"a writable {target} with no file at it" if draft else f"a writable {source}",
                 found, "fix the cause, then sync again, which renames each draft to its recorded number: tessr sync")
+
+
+class Undelivered(TesseraError):
+    """The refusal of a file whose number was granted just before (`_undelivered`)."""
+
+
+def _undelivered(entry_id: str, path: str, data: bytes, refused: Unwritten, row: bool) -> Undelivered:
+    """A mint whose number was granted and whose Entry `data`, its file or its `row`, could not be written: no second
+    mint writes it, so the refusal holds what to write by hand."""
+    first = data.decode("utf-8").splitlines()[0]
+    return Undelivered(Diagnostic(
+        "E-ENGINE-EXHAUSTED", path, f"{entry_id} is granted, and {path} could not be written",
+        f'in {path}, the row "{first}"' if row else f'a file at {path} whose first line is "{first}"', said(refused),
+        f"fix the cause, then write the row expected above in {path} by hand" if row
+        else f"fix the cause, then write {path} by hand with the first line expected above"))
+
+
+def _every_undelivered(units: list[dict[str, Any] | TesseraError]) -> TesseraError:
+    """One batch's refusal: each number granted whose Entry was not written, then, on the last, the Entries written."""
+    told = [diag for unit in units if isinstance(unit, Undelivered) for diag in unit.diagnostics]
+    written = ", ".join(f"{unit['id']} in {unit['path']}" for unit in units if isinstance(unit, dict))
+    if written:
+        told[-1] = replace(told[-1], found=f"{told[-1].found}; granted and written: {written}")
+    return _single(told)
 
 
 def _moves_conflict(line: int, source: str, target: str, verb: str = "renumber") -> TesseraError:
@@ -1689,7 +1701,7 @@ def _fetch_answer(remote: str, branch: str, keys: tuple[str, ...], held: dict[st
     def moves(kind: str, field: str, named: str = "", keys: list[str] | tuple[str, ...] = ()) -> list[dict[str, Any]]:
         prefix = namespaces[kind]
         names = sorted({*keys, *(name[len(prefix):] for name in (*held[kind], *now[kind]))},
-                       key=lambda name: name.encode("utf-8"))
+                       key=lambda name: name.encode("utf-8", "surrogateescape"))
         return [{field: named + name, "before": held[kind].get(prefix + name), "after": now[kind].get(prefix + name)}
                 for name in names]
 
@@ -2074,8 +2086,9 @@ class Service:
         view = allocator.view_refs()
         refs = allocator.local_view(view)
         floors = allocator.floors(view)
-        undo = {key: found for key, registry in state.registries.items() if key not in refs
-                and (found := ledger.held_purge(self.git, floors.get(registry.prefix), key)) is not None}
+        undo = {key: found for key, registry in state.registries.items() if key not in refs and registry.prefix in floors
+                and (found := ledger.held_purge(self.git, floors, registry.prefix, key,
+                                                converge.cleared_counter(self.git, state, registry.prefix))) is not None}
         return checking.LedgerView(refs, self._heads(state, refs),
                                    {prefix: floor.counter for prefix, floor in floors.items()}, view, undo)
 
@@ -2154,7 +2167,7 @@ class Service:
                 undeclared.append({"registry": key, "ref": ledger.ledger_ref(key), "ledger": head,
                                    "counter": info.counter if info else None, "is_ledger": info is not None,
                                    "status": withdrawal, "prefixes": list(info.prefixes) if info else [],
-                                   "next": f"tessr ledger purge {key}" if withdrawal == converge.EMPTY else None})
+                                   "next": f"tessr ledger purge {escaped(operand(key))}" if withdrawal == converge.EMPTY else None})
         debt = self._status_debt(state, observed) if state.declares_debt and state.coordinate is not None else None
         return {"mode": "local" if state.local_mode else "remote", "remote": state.remote,
                 "drafting": self._drafting_status(state, checked_commit, checked_branch),
@@ -2385,13 +2398,16 @@ class Service:
         """`tessr setup validate [--worktree]` (Q1): the configuration alone, each defect of the default
         branch's at its own key and with its own `next`, the validation asked for; every tree judgement is
         `check`'s. The default branch's validation carries its `configuration`, the line's default form, which names a
-        working tree's configuration that differs and takes effect once it lands (ADR-32.2.11)."""
+        working tree's configuration that differs and takes effect once it lands (ADR-32.2.11). A schema bump that the
+        working tree holds is refused as a side effect is, its `next` the landing (ADR-8.2)."""
         if source == "worktree":
             validate_worktree(self.git)
         elif source == "default":
             try:
                 state = self.desired()
             except DesiredRefused as refused:
+                if bump_in_flight(self.git) is not None and self._worktree_bumped():
+                    raise
                 raise TesseraError(refused.refused) from None
             if state.coordinate is not None:
                 return {"valid": True, "source": source,
@@ -2400,6 +2416,11 @@ class Service:
             raise fail("E-CLI-USAGE", "source", "unknown validation source", '"default" or "worktree"',
                        f'"{source}"', "pass source default or worktree")
         return {"valid": True, "source": source}
+
+    def _worktree_bumped(self) -> bool:
+        """Whether the working tree's configuration states this build's schema."""
+        document, _ = parse_toml(REGISTRIES_FILE, read_worktree_files(self.git)[REGISTRIES_FILE])
+        return isinstance(document, dict) and document.get("schema") == SCHEMA_VERSION
 
     def _citation_judge(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None]) -> identity.CitationJudge:
         """The identity judge of `state` at `heads`, each Registry judged once per tree it reads, as `check` judges it
@@ -2696,7 +2717,7 @@ class Service:
                 global_.append(state.names)
                 judging.append(view.state)
                 return {**foreign_scopes.briefed(view, foreign[1], fetched, short, graph),
-                        "configuration": configuration}
+                        **foreign_scopes.read_notice(self.git, view), "configuration": configuration}
             bare = foreign_scopes.own_argument(argument, state)
             heads = self._read_view(reach, bare, f"tessr brief {operand(argument)}")
             refused = resolution.former_refusal(state, bare, "brief", lambda: drafts.granted_all(state, heads),
@@ -2715,9 +2736,10 @@ class Service:
 
         global_: list[GlobalRegistry | None] = []
         judging: list[DesiredState] = []
-        answer = self._lazily(tree_label, _buffers(overlay), refresh, True, built)
-        answer = brief_shaped(answer, listed, short, offset,
-                              lambda key: briefing.row_node(judging[-1], key))
+        answer = self._lazily(argument, tree_label, _buffers(overlay), refresh, True, built)
+        noticed = {"scopes": answer["scopes"]} if "scopes" in answer else {}
+        answer = {**brief_shaped(answer, listed, short, offset,
+                                 lambda key: briefing.row_node(judging[-1], key)), **noticed}
         names = global_[-1] if global_ else None
         if named and names is not None:
             answer = {**answer, "global": {"key": names.key, "prefixes": [names.prefix, *names.former]}}
@@ -3114,7 +3136,7 @@ class Service:
         files = self._warm_files
         if files is None:
             located = self.git.check("rev-parse", *(arg for name in WARM_GIT_FILES for arg in ("--git-path", name)))
-            files = tuple(Path(self.worktree) / line for line in located.text.splitlines())
+            files = tuple(Path(self.worktree) / line for line in located.lines)
             if not failed():
                 self._warm_files = files
         index_file, *history_files = files
@@ -3394,11 +3416,11 @@ class Service:
     def _revisions(self) -> list[tuple[str, str]]:
         """`tree`'s candidates (ADR-31.2.5): the three named trees, `HEAD`, then the local branches and the tags,
         each group in byte order, with their descriptions."""
-        listed = self.git.check("for-each-ref", "--format=%(refname)", "refs/heads", "refs/tags").text.splitlines()
+        listed = self.git.check("for-each-ref", "--format=%(refname)", "refs/heads", "refs/tags").lines
         branches = sorted((ref[len("refs/heads/"):] for ref in listed if ref.startswith("refs/heads/")),
-                          key=lambda name: name.encode("utf-8"))
+                          key=lambda name: name.encode("utf-8", "surrogateescape"))
         tags = sorted((ref[len("refs/tags/"):] for ref in listed if ref.startswith("refs/tags/")),
-                      key=lambda name: name.encode("utf-8"))
+                      key=lambda name: name.encode("utf-8", "surrogateescape"))
         return [*NAMED_TREES, ("HEAD", "HEAD"), *((name, "branch") for name in branches),
                 *((name, "tag") for name in tags)]
 
@@ -3927,34 +3949,40 @@ class Service:
     def resolve(self, address: str, tree_label: str, refresh: Refresh | None = None) -> dict[str, Any]:
         """One address against one judged tree; reads the ledgers as last fetched, or as the CLI door's lazy
         fetch brings them (`_lazily`), writes nothing."""
-        return self._lazily(tree_label, None, refresh, False,
+        return self._lazily(address, tree_label, None, refresh, False,
                             lambda reach, configuration, fetched: {
                                 **self._resolved(reach, address, fetched), "configuration": configuration})
 
-    def _lazily(self, tree_label: str, overlay: dict[str, bytes] | None, refresh: Refresh | None, stamped: bool,
+    def _lazily(self, argument: str, tree_label: str, overlay: dict[str, bytes] | None, refresh: Refresh | None,
+                stamped: bool,
                 answer: Callable[[checking.Reach, dict[str, Any], bool], dict[str, Any]]) -> dict[str, Any]:
-        """`brief`'s or `resolve`'s answer (ADR-26.2.8): `answer` of what `check` reads of the judged tree
+        """`brief`'s or `resolve`'s answer of `argument` (ADR-26.2.8): `answer` of what `check` reads of the judged tree
         (`checking.Reach`), the configuration's line, and whether the ledgers were just fetched, the second reading
         counting the fetch as observed (`observed`, ADR-8.2). When it refuses with a finding whose `next:` names the
-        refresh (`checking.asks_fetch`) and `refresh`, the CLI door's lazy fetch, fetched them, the same tree is
-        judged again, as an answer after a fetch, and that answer alone is given; else the first. Never for the staged
-        tree; and a stamped answer's tree is judged again only when no write changed it during the fetch
+        refresh (`checking.asks_fetch`), or `argument` names a scope whose record of a tip kept out this build has
+        outlived (`scopes.outlived`, ADR-33.2.3), and `refresh`, the CLI door's lazy fetch, fetched them, the same tree
+        is judged again, as an answer after a fetch, and that answer alone is given; else the first. Never for the
+        staged tree; and a stamped answer's tree is judged again only when no write changed it during the fetch
         (`checking.unwritten`), else the first is given.
         `stamped` adds the tree's stamp, computed once, before the first answer. Every answer ends with the ledger
         clause of its stamp (`_ledger_stamp`)."""
         reach = self._reach(tree_label, overlay, read=True)
         tree, state, configuration = self._configured(reach)
         coordinate = {"coordinate": checking.stamp(self.git, tree, state)} if stamped else {}
+        foreign = foreign_scopes.foreign_argument(argument, state)
+        wants = foreign is not None and foreign[0] in state.scopes and foreign_scopes.outlived(self.git, foreign[0])
+        found, refused = {}, None
         try:
             found = answer(reach, configuration, False)
         except TesseraError as refusal:
-            if (refresh is None or overlay or not checking.asks_fetch(refusal.diagnostics)
-                    or refresh() is None or stamped and not checking.unwritten(self.git, tree, state,
-                                                                           coordinate["coordinate"])):
-                raise
+            refused, wants = refusal, wants or checking.asks_fetch(refusal.diagnostics)
+        if (wants and refresh is not None and not overlay and refresh() is not None
+                and (not stamped or checking.unwritten(self.git, tree, state, coordinate["coordinate"]))):
             reach = self._reach(tree_label, overlay, opened=tree, observed=True, read=True)
             _, state, configuration = self._configured(reach)
             return {**coordinate, **answer(reach, configuration, True), **self._ledger_stamp(state, True)}
+        if refused is not None:
+            raise refused
         return {**coordinate, **found, **self._ledger_stamp(state, False)}
 
     def _ledger_stamp(self, state: DesiredState, fetched: bool) -> dict[str, Any]:
@@ -3976,7 +4004,8 @@ class Service:
         (`lazy_fetch_scopes`). `{"fetched": None}` in local mode declaring no scope,
         offline or past the deadline, `E-ALLOC-REGRESSION` for a regressed ledger; in local mode declaring scopes, the
         view as it stands. A None answer pauses the lazy fetch (`pause_lazy_fetch`): offline or past the deadline, since
-        in local mode no run asks for one, no finding there naming the fetch (`checking.fetch_next`). A job the queue
+        in local mode no run asks for one, no finding there naming the fetch (`checking.fetch_next`). Nor is there an
+        answer where no configuration is read after the fetch: the run keeps its first judgement (ADR-8.2). A job the queue
         starts past its deadline runs no git: it reads no desired state, and its answer carries its own null
         coordinate, so the queue locates none; it pauses nothing, the run that gave up on it having paused the lazy
         fetch then, and a `tessr sync` it waited behind may have ended that pause since. The Ledgers are fetched from
@@ -3987,7 +4016,7 @@ class Service:
         located = fetch_coordinate(self.git)
         allocator = self.allocator(located)
         if located.local_mode:
-            scopes = self._fetched_configuration()[0].scopes
+            scopes = self._lazy_scopes()
             if not scopes:
                 return {"fetched": None}
             return {"fetched": Fetched(allocator.view_refs()), "scopes": scopes}
@@ -3995,7 +4024,15 @@ class Service:
         if fetched is None:
             self.pause_lazy_fetch()
             return {"fetched": None}
-        return {"fetched": fetched, "scopes": self._fetched_configuration()[0].scopes}
+        scopes = self._lazy_scopes()
+        return {"fetched": None} if scopes is None else {"fetched": fetched, "scopes": scopes}
+
+    def _lazy_scopes(self) -> dict[str, str] | None:
+        """The foreign scopes of the configuration `_fetched_configuration` reads, None where it reads none."""
+        try:
+            return self._fetched_configuration()[0].scopes
+        except TesseraError:
+            return None
 
     def lazy_fetch_scopes(self, fetched: Fetched, declared: dict[str, str]) -> Fetched:
         """The lazy fetch's foreign scopes (ADR-33.2.3), on the request's thread, beside the serial queue, once its
@@ -4178,7 +4215,8 @@ class Service:
         foreign = foreign_scopes.foreign_argument(address, state)
         if foreign is not None:
             view = foreign_scopes.read_view(self.git, self.index, state, foreign[0])
-            return foreign_scopes.resolved(view, foreign[1], fetched)
+            return {**foreign_scopes.resolved(view, foreign[1], fetched),
+                    **foreign_scopes.read_notice(self.git, view)}
         heads = self._read_view(reach, bare, f"tessr resolve {operand(typed)}")
         try:
             found = resolve_address(
@@ -4364,7 +4402,9 @@ class Service:
 
     def _fetched_configuration(self) -> tuple[DesiredState, dict[str, Any], bool]:
         """The configuration a fetch reads once it has fetched (RUL-208, point 2): the Desired state, its configuration
-        line, False; while a schema bump is in flight (`bump_in_flight`), the working tree's own configuration in its
+        line, False; while the working tree changes the mode or repairs a refused Desired state (ADR-8.2), the
+        configuration `check` judges it by and its line, True, the Desired state's refusal where it judges it by none;
+        while a schema bump is in flight (`bump_in_flight`), the working tree's own configuration in its
         place, where this tool validates it, with the line `check` prints for a bump of the working tree (`Bump`),
         True. A fetch writes this clone's view alone, so reading a configuration that has not landed shares nothing;
         the bump's `check` refuses one whose Coordinate or scopes differ (`check._bump_changes`). Where this tool
@@ -4372,13 +4412,17 @@ class Service:
         cannot be located (`DefaultUnlocated`, ADR-1.2), the working tree's own, as a read judges it, True."""
         try:
             state = self.desired()
-        except DefaultUnlocated:
+        except (DefaultUnlocated, DesiredElsewhere):
             _, state, configuration = self.judged(WORKTREE, read=True)
             return state, configuration, True
         except DesiredRefused as refused:
             bump = bump_in_flight(self.git)
             if bump is None:
-                raise
+                try:
+                    _, state, configuration = self.judged(WORKTREE, read=True)
+                except TesseraError:
+                    raise refused from None
+                return state, configuration, True
             contents = read_worktree_files(self.git)
             documents, diagnostics = validate_documents(contents, format_context(self.git))
             if diagnostics:
@@ -4479,7 +4523,7 @@ class Service:
         if listed.returncode != 0:
             raise _unreached(remote, "reading the default branch and the ledgers failed", listed, again)
         found: dict[str, str] = {}
-        for line in listed.text.splitlines():
+        for line in listed.lines:
             oid, _, name = line.partition("\t")
             if name == f"refs/heads/{branch}" or any(name.startswith(prefix) for prefix in sources.values()):
                 found[name] = oid
@@ -4569,7 +4613,8 @@ class Service:
                 try:
                     for count, index in enumerate(members):
                         self._check_title(reg, requests[index].title)
-                        self._check_count(reg, groups.get(request.registry, []) + members[:count])
+                        self._check_count(reg, groups.get(request.registry, []) + members[:count] + [
+                            other for other in drafting if requests[other].registry == request.registry])
                         if reg.is_file:
                             renders[reg.key] = self._check_row(reg, requests[index].title,
                                                                planned.setdefault(reg.key, set()))
@@ -5017,6 +5062,8 @@ class Service:
             self._write_declaring_row(registry, target, row, f"; {entry_id} stays owned")
         except TesseraError as exc:
             return exc
+        except Unwritten as refused:
+            return _undelivered(entry_id, target, row, refused, row=True)
         return {"plan": False, "id": entry_id, "number": number, "address": entry_id, "path": target,
                 "provisional": False, "ledger": commit, "names": [item.to_json() for item in previews]}
 
@@ -5413,7 +5460,12 @@ class Service:
         oversized = _oversized_error(path, f"; {minted.entry_id} stays owned")
         if oversized is not None:
             return oversized
-        if not _write_new(self.worktree / path, reg.entry_bytes(minted.number, title, minted.day)):
+        data = reg.entry_bytes(minted.number, title, minted.day)
+        try:
+            created = _write_new(self.worktree / path, data)
+        except Unwritten as refused:
+            return _undelivered(minted.entry_id, path, data, refused, row=False)
+        if not created:
             return fail("E-MINT-EXISTS", path, f"{minted.entry_id} is granted, and the file already at its path is now "
                         f"its document", "no file at the entry path", "an existing file",
                         f"keep it as {minted.entry_id}, or move it away and retire {minted.entry_id}")
@@ -5427,9 +5479,11 @@ class Service:
     def _check_row(self, reg: Registry, title: str, planned: set[str]):
         """Refuse a mint into a file registry before any number is allocated: a table-row file
         without a row table (`E-MINT-NO-TABLE`), a text key the file or this group already holds
-        (`E-MINT-EXISTS`). Returns the rendering of the rows this registry's mint writes."""
+        (`E-MINT-EXISTS`), a row the file would not read back as an entry (`_check_read_back`). Returns the rendering of
+        the rows this registry's mint writes."""
         form = reg.rows
         if form.on == rowform.HEADING:
+            self._check_read_back(reg, self._file_bytes(reg), title)
             return lambda number, title, day: (rowform.LOCATOR_MARK + reg.entry_id(number),
                                                self._heading_row(reg, reg.entry_id(number), title, day))
         data = self._file_bytes(reg)
@@ -5448,6 +5502,7 @@ class Service:
                            "a title whose key no row of the file has", f"the key {key}",
                            "mint another title, or use the existing row")
             planned.add(key)
+        self._check_read_back(reg, data, title)
 
         def render(number: int, title: str, day: str) -> tuple[str, bytes]:
             entry_id = reg.entry_id(number)
@@ -5455,6 +5510,33 @@ class Service:
             return rowform.LOCATOR_MARK + locator, rowform.table_row_bytes(form, names, entry_id, title)
 
         return render
+
+    def _check_read_back(self, reg: Registry, data: bytes | None, title: str) -> None:
+        """Refuse a mint whose row the file would not read back as an entry, before a number or a draft is spent on it
+        (ADR-9.2): the file's bytes with the row in place are read as every reader reads them, under a number no row
+        holds. Where a plain title is not read back either, the file is at fault, `E-FORM-ROWS`: it ends inside a block
+        that holds whatever is appended. Else the title is, `E-MINT-TITLE`: its text leaves the row with no key or no
+        title."""
+        def read(data: bytes | None) -> rowform.RowTable:
+            return rowform.read_rows(data, reg.rows, reg.prefix, list(reg.peers), reg.slugs, reg.former)
+
+        before = read(data)
+        entry_id = reg.entry_id(max([reg.counter_start - 1, *(row.number or 0 for row in before.rows)]) + 1)
+
+        def reads(title: str) -> bool:
+            after, key, _ = self._with_row(reg, data, entry_id, title, "", None)
+            table = read(after)
+            return key != "" and table.find(key) is not None and len(table.errors) <= len(before.errors)
+
+        if reads(title):
+            return
+        if reg.rows.on == rowform.HEADING and not reads("Title"):
+            raise fail("E-FORM-ROWS", reg.path, "a row appended to the file would be read as no entry; nothing is granted",
+                       "a file whose last block is closed", "a code fence, a comment or an HTML block still open at its "
+                       "end", f"close it at the end of {reg.path}, then mint again")
+        raise fail("E-MINT-TITLE", "title", "the title is not acceptable",
+                   f"a title whose row {reg.path} reads back as an entry", f"{sent(title)}, whose row states no title",
+                   "write markup as code, or pass a title in plain words")
 
     def _write_row(self, reg: Registry, minted: Minted, title: str) -> dict[str, Any] | TesseraError:
         """Write a minted row into the registry's file: a heading row appended at its end (the
@@ -5475,7 +5557,8 @@ class Service:
 
     def _check_count(self, reg: Registry, planned: list[int]) -> None:
         """`E-MINT-COUNT` before any number is allocated: the working tree already holds `max_entries`
-        entries of the registry, counting the mints this group already plans into it."""
+        entries of the registry, its drafts counted as `check` counts them (`checking.counted_members`), and the mints
+        this group already plans into it."""
         cap = reg.shape.max_entries if reg.shape is not None else None
         if cap is None:
             return
@@ -5483,7 +5566,7 @@ class Service:
             held = len(self.index.rows(self._file_bytes(reg), reg).rows)
         else:
             held = sum(1 for path in WorktreeTree(self.git, "worktree", head_commit(self.git)).files(reg.path)
-                       if reg.is_candidate(path))
+                       if reg.is_candidate(path) or reg.draft_of(path) is not None)
         count = held + len(planned)
         if count >= cap:
             raise fail("E-MINT-COUNT", reg.key,
@@ -5496,30 +5579,39 @@ class Service:
                         granted: str | None = None) -> str:
         """Write one row carrying `entry_id` (final or provisional) and return its key; a heading row carries its
         shape's skeleton, a `granted` field filled with `granted` (None for a provisional row)."""
-        form = reg.rows
         full = self.worktree / reg.path
         keys = set(self.index.rows(data, reg).keys())
-        if form.on == rowform.HEADING:
-            key = entry_id
-            row = self._heading_row(reg, entry_id, title, granted)
-            after = row if data is None else data + b"\n" + row
-        else:
-            header = rowform.table_header(data, form) if data is not None else None
-            if header is None:
-                raise fail("E-MINT-NO-TABLE", reg.path, f"the registry's file holds no row table{owned}",
-                           f"a table whose header holds the column {form.column}", "no such table",
-                           f"write the table's header row and delimiter row in {reg.path}")
-            names, line = header
-            key = entry_id if form.key == rowform.ID_KEY else rowform.row_text_key(title, reg.slugs)
-            row = rowform.table_row_bytes(form, names, entry_id, title, rowform.line_terminator(data, line))
-            after = rowform.insert_after_line(data, line, row)
+        after, key, row = self._with_row(reg, data, entry_id, title, owned, granted)
         if key in keys:
             raise fail("E-MINT-EXISTS", f"{reg.path}#{key}", f"a row with this key already exists{owned}",
                        "a key no row of the file has", f"the row {key}", "remove or rename the existing row")
         full.parent.mkdir(parents=True, exist_ok=True)
         mode = stat.S_IMODE(full.stat().st_mode) if full.exists() else 0o644
-        write_atomic(full, after, mode=mode)
+        try:
+            write_atomic(full, after, mode=mode)
+        except Unwritten as refused:
+            if not owned:
+                raise
+            raise _undelivered(entry_id, reg.path, row, refused, row=True) from refused
         return key
+
+    def _with_row(self, reg: Registry, data: bytes | None, entry_id: str, title: str, owned: str,
+                  granted: str | None) -> tuple[bytes, str, bytes]:
+        """The file's bytes `data` with the row of `entry_id` in place, as a mint writes it, that row's key, and the
+        row."""
+        form = reg.rows
+        if form.on == rowform.HEADING:
+            row = self._heading_row(reg, entry_id, title, granted)
+            return row if data is None else data + b"\n" + row, entry_id, row
+        header = rowform.table_header(data, form) if data is not None else None
+        if header is None:
+            raise fail("E-MINT-NO-TABLE", reg.path, f"the registry's file holds no row table{owned}",
+                       f"a table whose header holds the column {form.column}", "no such table",
+                       f"write the table's header row and delimiter row in {reg.path}")
+        names, line = header
+        key = entry_id if form.key == rowform.ID_KEY else rowform.row_text_key(title, reg.slugs)
+        row = rowform.table_row_bytes(form, names, entry_id, title, rowform.line_terminator(data, line))
+        return rowform.insert_after_line(data, line, row), key, row
 
     def _provisional_outcome(self, reg: Registry, title: str) -> dict[str, Any] | TesseraError:
         try:
@@ -5913,9 +6005,17 @@ class Service:
         was drafted since, and with nothing to write answers `"validated"` and the `next` of that commit, writing
         nothing. Under `policy.draft = "all"` (ADR-34.2.11.4) it is the one writer of every tree, line or none, and with
         nothing to write answers `"validated"` with no `next`. The answer holds sync's under `"sync"`, `"committed"`,
-        whether `HEAD`'s tree holds the line, so that the tree drafts until the validation's commit, and `"policy"`."""
+        whether `HEAD`'s tree holds the line, so that the tree drafts until the validation's commit, and `"policy"`.
+        A Default branch whose configuration this build refuses, one that waits for a schema bump among them, is refused
+        before anything answers that the tree drafts nothing: that configuration may hold the policy (ADR-8.2)."""
         drafting = movesfile.worktree_drafting(self.git, self._policy())
         if not drafting.on:
+            try:
+                self.desired()
+            except DesiredRefused:
+                raise
+            except TesseraError:
+                pass
             return {"written": [], "deleted": [], "drafting": False, "already": True}
         if plan_only:
             planned = self._validation_plan(drafting, STOP)
@@ -6040,12 +6140,13 @@ class Service:
 
     def _branch_relinks(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None]) -> list[dict[str, str]]:
         """The `relink` lines sync writes on a branch other than the default (ADR-5.2): one per entry the working
-        tree follows by a proven move to a file that is not the same entry as its file on the default branch
-        (`check.unfollowed`), so the line lands with a squash; none on the default branch or a detached `HEAD`."""
+        tree follows by a proven move that a squash would not follow, to a file that is not the same entry as its file
+        on the default branch or to a path that branch still holds (`check.unfollowed`), so the line lands with it; none on the default branch or a detached `HEAD`."""
         if checking.checked_out_branch(self.git, state) is None:
             return []
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
-        return checking.unfollowed(self.git, state, self._judge(state, heads, tree))
+        return [{"id": item["id"], "path": item["path"]}
+                for item in checking.unfollowed(self.git, state, self._judge(state, heads, tree))]
 
     def _branch_landing(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: Tree | None = None,
                         resolved: Callable[[identity.Verdict], bool] | None = None) -> list[dict[str, str]]:
@@ -6254,6 +6355,9 @@ class Service:
         if any(grant.lines for items in grants.values() for grant in items) or consumed:
             paths.add(movesfile.MOVES_FILE)
         tree.rewritable(sorted(paths, key=lambda path: path.encode("utf-8", "surrogateescape")))
+        for path, changes in [*edits.edits.items(), *_citation_edits(stale).items()]:
+            # Computed here and thrown away: a rewrite that cannot be made fails before any number is granted.
+            rewrite((self.worktree / path).read_bytes(), changes)
         layout.edits, layout.stale = edits, stale
         return layout
 
@@ -6530,7 +6634,7 @@ class Service:
                 if created:
                     full.unlink()
             except OSError as exc:
-                raise _unwritten(registry, source, target, f"{type(exc).__name__}: {exc.strerror or exc}") from exc
+                raise _unwritten(registry, source, target, said(exc)) from exc
             if not created:
                 raise _unwritten(registry, source, target, "an existing file")
         for path, changes in edits.edits.items():
@@ -6540,7 +6644,7 @@ class Service:
             try:
                 write_atomic(full, rewrite(full.read_bytes(), changes), mode=stat.S_IMODE(full.stat().st_mode))
             except OSError as exc:
-                raise _unwritten(registry, path, path, f"{type(exc).__name__}: {exc.strerror or exc}") from exc
+                raise _unwritten(registry, path, path, said(exc)) from exc
         out = []
         for grant, (final, number, _) in zip(items, numbered):
             draft = grant.kind == movesfile.DRAFT
@@ -6633,7 +6737,7 @@ class Service:
                                self._judge(state, self._view(state), tree), former)
         scanned = [*table.citations, *table.former,
                    *untracked_citations(self.git, [*state.prefixes(), *former], state.relaxed(),
-                                        state.citation_excluded, table.untracked)]
+                                        state.citation_excluded, table.untracked, state.scope)]
         return [citation for citation in scanned
                 if state.as_declared(citation.address.split(".", 1)[0]) in ids
                 and not state.in_history(citation.path)]
@@ -7924,7 +8028,8 @@ class Service:
         """The successor `--by` names, as the address it resolves to: bound in the default branch's tree, of
         any declared registry, the global registry's included (judged in that tree against its head in `heads`),
         neither the entry nor an address inside it; otherwise E-RETIRE-BY. Since a retired entry is never bound, no
-        chain of successors can close on itself."""
+        chain of successors can close on itself: the retirements that tree's own Moves file drafts count, landed and
+        not recorded in a Ledger yet (`checking.drafted_acts`, ADR-34.2.9)."""
         entry_id = registry.entry_id(number)
         expected = f"an address bound in the default branch's tree, other than {entry_id} and its sections"
 
@@ -7936,6 +8041,7 @@ class Service:
             raise refused(f"{by}, the entry itself" if not parsed.segments else f"{by}, an address inside {entry_id}",
                           "name another entry as the successor")
         tree = CommitTree(self.git, DEFAULT, state.coordinate)
+        heads = checking.drafted_acts(self.git, self.index, state, tree, heads).heads
         try:
             found = resolve_address(
                 state, tree, by, self.index,
@@ -8178,7 +8284,8 @@ class Service:
             if path in entries and path in moved_from:
                 moving.prove_same_entry(path, contents[path], links)
         diff = "".join(migration.unified(label, files[label], rewritten[label]) for label in configs)
-        mentions = self._mentions([move.source for move in planned], links)
+        mentions = self._mentions([move.source for move in planned], links, detect.moved_strings(
+            files[REGISTRIES_FILE].decode("utf-8"), key, registry.path, target))
         untracked = [] if registry.is_file else tree.untracked(registry.path)
         stays: list[str] = []
         if unentered and target != registry.path:
@@ -8302,12 +8409,16 @@ class Service:
             title = name_title(root[6], (registry.prefix,), entry.row.number)
         return moving.Entry(entry.row.number, locator, title)
 
-    def _mentions(self, paths: list[str], links: list[moving.LinkRewrite]) -> list[dict[str, Any]]:
+    def _mentions(self, paths: list[str], links: list[moving.LinkRewrite],
+                  strings: list[tuple[int, int, int]]) -> list[dict[str, Any]]:
         """Every line of a tracked text file of the working tree that names one of `paths` literally, listed,
-        never rewritten: a line whose every such name lies in a link destination the move rewrites is no mention."""
+        never rewritten: a line whose every such name lies in a link destination the move rewrites, or in one of the
+        configuration's `strings` it rewrites (`detect.moved_strings`), is no mention."""
         if not paths:
             return []
         rewritten: dict[tuple[str, int], list[tuple[int, int]]] = {}
+        for line, start, end in strings:
+            rewritten.setdefault((REGISTRIES_FILE, line), []).append((start, end))
         for link in links:
             if link.rewritten:
                 rewritten.setdefault((link.path, link.destination_line), []).append((link.start, link.end))
@@ -8588,7 +8699,7 @@ class Service:
                 self._worktree_state(text)
             return {"drafted": False, "plan": True, **told, "questions": questions, "draft": text, "next": None}
         (self.worktree / REGISTRIES_FILE).parent.mkdir(exist_ok=True)
-        (self.worktree / REGISTRIES_FILE).write_bytes(text.encode("utf-8"))
+        write_atomic(self.worktree / REGISTRIES_FILE, text.encode("utf-8"))
         validate_worktree(self.git)
         landing = landing_next(decided.remote, decided.branch, decided.checked_out, self._tessera_to_commit(),
                                self._untracked_folders(text, decided.remote, decided.branch),
@@ -9479,16 +9590,14 @@ class Service:
         declared = committed.get("registries") if isinstance(committed.get("registries"), dict) else {}
         return [key for key in selected if key not in declared]
 
-    def _form_next(self, proposed: Registry, commit: str | None) -> str | None:
-        """The document form's next (AC-279, AC-280) when the default branch's commit (`commit`, as last fetched)
-        declares the `proposed` registry's key with a document form other than the proposed one, read as the desired
-        state reads it: `tessr registry migrate <key> --plan` for a pair a migration rewrites, else the form change
-        landed in its own commit and the citations corrected after it (UGD-7.1); None when the branch has no commit,
-        its configuration is absent or holds a defect, or it does not declare the key: a registry it does not declare
-        has no address to move."""
+    def _form_next(self, proposed: Registry, committed: dict[str, Registry] | None) -> str | None:
+        """The document form's next (AC-279, AC-280) when the default branch's configuration (`committed`,
+        `_detection`) declares the `proposed` registry's key with a document form other than the proposed one: `tessr
+        registry migrate <key> --plan` for a pair a migration rewrites, else the form change landed in its own commit
+        and the citations corrected after it (UGD-7.1); None when the branch has no commit, its configuration is absent
+        or holds a defect, or it does not declare the key: a registry it does not declare has no address to move."""
         from ..migrations import migrate as migration
 
-        committed = registries_at(self.git, commit) if commit is not None else None
         if committed is None or proposed.key not in committed or committed[proposed.key].form == proposed.form:
             return None
         if supported_pair(committed[proposed.key].form, proposed.form) is None:
@@ -9656,7 +9765,8 @@ class Service:
                    ) -> tuple[str, list[dict[str, Any]]]:
         """`detect`'s proposal for the registries `selected` of `state`, read from the configuration `text` (its line
         ends LF): the text with each proposal written into it, and one report per registry. `commit` is the default
-        branch's, as last fetched, None when it has none. `records`, by key, the file a terminal answered is the
+        branch's, as last fetched, None when it has none; its configuration is read as the Desired state's is, one of
+        another schema than this build's declaring nothing. `records`, by key, the file a terminal answered is the
         record of each number two files state (`_naming`). The Entry shape of a Registry that declares none is
         proposed only under `shape` (`tessr setup detect --shape`, ADR-26.2.24.12), and its report then holds no
         `shape`; a declared shape keeps its report of the entries each rule refuses."""
@@ -9667,6 +9777,9 @@ class Service:
                    for number, day in head.granted}
         tracked = {fold_key(record.decode("utf-8", "surrogateescape"))
                    for record in self.git.check("ls-files", "-z").stdout.split(b"\0") if record}
+        spec = f"{commit}:{REGISTRIES_FILE}"
+        committed = (declared_registries(self.git, {REGISTRIES_FILE: self.git.read_paths([spec])[spec]})
+                     if commit is not None else None)
         reports = []
         for key in selected:
             registry = state.registries[key]
@@ -9683,7 +9796,7 @@ class Service:
             reports.append({**report, "kind": "directory", **({"shape": found} if shaping else {}),
                             "renames": [rename.to_json() for rename in moved],
                             "withheld": [item.to_json() for item in withheld], "renames_next": unshallow,
-                            "form_next": self._form_next(proposed, commit)})
+                            "form_next": self._form_next(proposed, committed)})
         return self._links_rule(texts[REGISTRIES_FILE], self._undeclared(selected, commit)), reports
 
     def declare_registry(self, path: str, key: str | None, prefix: str | None, title: str | None,
@@ -10397,9 +10510,9 @@ class Service:
         """`tessr setup horizon <commit> [--plan]` (ADR-26.2.22, ADR-6.2): the move of the repository's horizon to the
         commit `revision` names, written as `[horizon] start = "<sha>"` in the working tree's configuration, with what
         the move frees (`horizon.freed`) and the `next` that commits and lands it alone. Refused before any write, as
-        the gate would refuse it: `E-CHECK-START` for a commit that is no first-parent commit of the default branch or
-        does not descend from the current start, `E-HORIZON-MIXED` for a working tree whose configuration holds another
-        change. While the default branch holds no configuration, as after a clear (ADR-13.2), the working tree's
+        the gate would refuse it: `E-CHECK-START` for a commit that is no first-parent commit of the default branch,
+        does not descend from the current start, or holds a tree this build does not judge, `E-HORIZON-MIXED` for a
+        working tree whose configuration holds another change. While the default branch holds no configuration, as after a clear (ADR-13.2), the working tree's
         draft is the first configuration: the move is written into it and lands with it, so no other change of it is
         refused. `plan_only` prints the same and writes nothing."""
         try:
@@ -10438,6 +10551,10 @@ class Service:
             raise TesseraError(horizons.unlisted_error(commit, state))
         if start is not None and commit != start and not self.git.is_ancestor(start, commit):
             raise TesseraError(horizons.back_error(commit, start, None, state))
+        unread = checking.unread_at(self.git, commit) if not first and commit != start else None
+        if unread is not None:
+            raise TesseraError(horizons.stale_error(self.git, state, commit, unread, lambda named: checking.lineage_at(
+                self.git, self.index, named, self._cache, self._ledgers_read)))
         floors = horizons.floors_in_view(self.git, state, view)
         frees = [item.to_json(commit) for item in horizons.freed(self.git, self.index, state, heads, floors.held, start,
                                                                  commit)]
@@ -10490,47 +10607,112 @@ class Service:
         return purging.Purge(self.git, self.runtime, state)
 
     def purge(self, body: dict[str, Any], plan_only: bool) -> dict[str, Any]:
-        """`tessr ledger purge <registry> [--plan]`: the plan, which writes nothing, or the confirmed apply.
-        The git floor is checked before any other git call, as for `reset` (UGD-18)."""
+        """`tessr ledger purge <registry> [--plan]`: the plan, which writes nothing, or the confirmed apply, each
+        judging what is declared by the default branch as the remote holds it now (`_default_now`). The git floor is
+        checked before any other git call, as for `reset` (UGD-18)."""
         from ..recovery import purge as purging
 
         identity.check_git_version(self.git, purging.GIT_NEEDS)
         request = purging.request_of(body)
-        state = self.desired()
-        purger = self.purger(state)
-        if plan_only:
-            return {**purger.plan(request).json, "configuration": self._configuration(state)}
-        self._shared("tessr ledger purge")
-        confirm, digest = body.get("confirm"), body.get("digest")
-        return purger.apply(request, None if confirm is None else str(confirm), None if digest is None else str(digest))
+        _, _, branch, remote = locate_coordinate(self.git)
+        again = f"tessr ledger purge {operand(request.registry)} --plan"
+        read = self._default_now(remote, branch, again)
+        with gitio.overlaid(read):
+            state = self.desired()
+            purger = self.purger(state)
+            if plan_only:
+                return {**purger.plan(request).json, "configuration": self._configuration(state)}
+            self._shared("tessr ledger purge")
+            confirm, digest = body.get("confirm"), body.get("digest")
+            landed = purger.apply(request, None if confirm is None else str(confirm),
+                                  None if digest is None else str(digest))
+        self._take(read)
+        return landed
+
+    def _default_now(self, remote: str, branch: str, again: str) -> dict[str, str | None]:
+        """The default branch `branch` of `remote` as the remote holds it now, for a red button that deletes a Ledger
+        once its Registry is no longer declared (ADR-13.2): listed by `git ls-remote`, its objects brought by a fetch
+        that moves no ref and writes no `FETCH_HEAD`, and answered by the name of its remote-tracking ref, for
+        `gitio.overlaid`. The clone's own view may be older than a landing that declares the Registry again, and nothing
+        is deleted on its word: a remote that does not answer is refused `E-ALLOC-REMOTE`, its `next:` naming `again`,
+        and a branch it no longer holds `E-CONFIG-SOURCE`. Nothing in Local mode, whose default branch is the clone's
+        own."""
+        self.runtime.high_water()  # refused before the remote is read (AC-451), as `_read_remote` refuses it
+        if remote == "":
+            return {}
+        name = f"refs/heads/{branch}"
+        what = "reading the default branch failed"
+        listed = self.git.run("ls-remote", remote, name)
+        if listed.returncode != 0:
+            raise _unreached(remote, what, listed, again)
+        tip = next((oid for oid, _, found in (line.partition("\t") for line in listed.lines)
+                    if found == name), None)
+        if tip is None:
+            raise fail("E-CONFIG-SOURCE", head_ref(remote), f"the clone's record of the remote's HEAD names {branch}, a "
+                       "branch the remote no longer holds", f"{name} on {operand(remote)}", "no ref",
+                       fetch_and_record_next(self.git, remote))
+        if not self.git.has_commit(tip):
+            brought = self.git.run("fetch", "--no-auto-maintenance", "--no-write-fetch-head", "--refmap=", remote, name)
+            if brought.returncode != 0:
+                raise _unreached(remote, what, brought, again)
+            if not self.git.has_commit(tip):
+                raise fail("E-ALLOC-REMOTE", name, "the default branch moved while the plan read it", tip,
+                           "another commit after the fetch", f"plan it again: {again}")
+        return {_tracking(remote, branch): tip}
 
     def clear(self, body: dict[str, Any], plan_only: bool) -> dict[str, Any]:
         """`tessr setup clear [--plan]` (ADR-13, ADR-26.2.22): the plan, which writes nothing, or the confirmed apply,
         in two runs (ADR-13.2). While the Default branch declares a Registry, its configuration, located by the working
         tree's, makes the first run, the tree part; once a commit of it removed the configuration, the configuration
         that commit removed (`clear.cleared_state`) makes the second, the ledgers and the clone's part; with neither,
-        only the clone's part is read."""
+        only the clone's part is read. Which run it is follows from the default branch as the remote holds it now
+        (`_default_now`), never from the clone's last fetch: a configuration that landed again since declares its
+        ledgers live."""
         from ..recovery import clear as clearing
 
         identity.check_git_version(self.git, clearing.GIT_NEEDS)
-        state, removed = None, None
-        pointers = None if leads_to_file(self.worktree / REGISTRIES_FILE) else clearing.declaring(self.git)
-        if pointers is not None or leads_to_file(self.worktree / REGISTRIES_FILE):
+        read: dict[str, str | None] = {}
+        while True:
+            with gitio.overlaid(read):
+                state, removed = self._clears()
+                unread = [(remote, branch) for remote, branch in clearing.rests_on(self.git, state)
+                          if _tracking(remote, branch) not in read]
+            if not unread:
+                break
+            for remote, branch in unread:
+                read.update(self._default_now(remote, branch, "tessr setup clear --plan"))
+        with gitio.overlaid(read):
+            clearer = clearing.Clear(self.git, self.index, self.worktree, self.runtime.dir, state, removed,
+                                     self.runtime.high_water())
+            if plan_only:
+                return clearer.plan().json
+            self._shared("tessr setup clear")
+            confirm, digest = body.get("confirm"), body.get("digest")
+            applied = clearer.apply(None if confirm is None else str(confirm), None if digest is None else str(digest))
+        if not applied["nothing"]:
+            self._take(read)
+        return applied
+
+    def _take(self, read: dict[str, str | None]) -> None:
+        """The clone's view of each default branch moved to what an apply that landed read (`_default_now`), as a fetch
+        moves it: what the apply prints names that commit, and a later command locates it by this view."""
+        lines = [f"update {name} {tip}\n" for name, tip in read.items() if tip is not None]
+        if lines:
+            self.git.check("update-ref", "--stdin", input_bytes="".join(lines).encode("utf-8"))
+
+    def _clears(self) -> tuple[DesiredState | None, str | None]:
+        """The configuration a clear reads, and the commit that removed it from the default branch: None and None for
+        a clone whose default branch locates none, the commit None while the default branch still holds it."""
+        from ..recovery import clear as clearing
+
+        held = leads_to_file(self.worktree / REGISTRIES_FILE)
+        pointers = None if held else clearing.declaring(self.git)
+        if held or pointers is not None:
             try:
-                state = self.desired(pointers)
+                return self.desired(pointers), None
             except DesiredAbsent:
-                state = None
-        if state is None:
-            found = clearing.cleared_state(self.git)
-            if found is not None:
-                state, removed = found
-        clearer = clearing.Clear(self.git, self.index, self.worktree, self.runtime.dir, state, removed,
-                                 self.runtime.high_water())
-        if plan_only:
-            return clearer.plan().json
-        self._shared("tessr setup clear")
-        confirm, digest = body.get("confirm"), body.get("digest")
-        return clearer.apply(None if confirm is None else str(confirm), None if digest is None else str(digest))
+                pass
+        return clearing.cleared_state(self.git) or (None, None)
 
     def restore(self, body: dict[str, Any], plan_only: bool) -> dict[str, Any]:
         """`tessr ledger restore <id> | --name "<name>" [--plan]` (ADR-34.2.3): an ending returned to the same

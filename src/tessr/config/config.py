@@ -11,7 +11,7 @@ import unicodedata
 from dataclasses import dataclass, field, replace
 from importlib import resources
 from pathlib import Path
-from typing import Any, Iterable, Iterator
+from typing import Any, Callable, Iterable, Iterator
 
 from .. import quantity
 from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, SHAPES, UNLABELLED_NONE, DocumentForm, LabelRule,
@@ -30,6 +30,14 @@ from .template import (DEFAULT_TEMPLATE, NOT_NUMBERED, NUMBERED, BoundTemplate, 
 STORAGE_KEYS = ("kind", "path", "file_name", "exclude", "candidates", "include")
 SCHEMA_VERSION = 15
 SCHEMA_FILE = f"schema/tessera-config-{SCHEMA_VERSION}.json"
+RELEASED_SCHEMAS: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {
+    14: lambda document: {**document, "schema": SCHEMA_VERSION},
+}
+"""The reader of each released schema before this build's (ADR-6.2): a configuration of it, as `SCHEMA_VERSION` spells
+the same one. A released schema is one that a `tessr` on the package index has carried; no reader is ever dropped, and
+the build that raises `SCHEMA_VERSION` past a released one adds its entry here. A commit of the history and a foreign
+tip alone are read through it (`current_spelling`), never the tree a build judges, nor the Desired state (ADR-1.2).
+Schema 15 accepts every key of 14, whose reader changes the number alone."""
 
 _SUPPORTED_KEYWORDS = {
     "$schema", "$id", "$defs", "$ref", "title", "description", "type", "const", "pattern",
@@ -145,6 +153,9 @@ class FormatContext:
     git: Git
     remotes: tuple[str, ...]
     branch_names: dict[str, bool] = field(default_factory=dict, compare=False, hash=False)
+    released: bool = False
+    """Whether what is validated is a commit of the history or a foreign tip, where a configuration of a released schema
+    is read too (`RELEASED_SCHEMAS`, ADR-6.2): never for the tree a build judges, nor the Desired state."""
 
     def valid_branch_name(self, name: str) -> bool:
         if name not in self.branch_names:
@@ -368,7 +379,7 @@ class SchemaValidator:
             return
         if "const" in node and value != node["const"]:
             yield self._diag(path, "const", "unsupported value", describe(node["const"]), describe(value),
-                             self._const_next(path, node["const"]))
+                             self._const_next(path, node["const"], value))
         if isinstance(value, str):
             yield from self._validate_string(node, value, path, name)
         if isinstance(value, int) and not isinstance(value, bool) and "minimum" in node and value < node["minimum"]:
@@ -468,8 +479,11 @@ class SchemaValidator:
         return f"[{dotted(path)}]" if path else self._file
 
     @staticmethod
-    def _const_next(path: tuple[str, ...], const: Any) -> str:
-        """The next action for a value other than the schema's constant."""
+    def _const_next(path: tuple[str, ...], const: Any, value: Any) -> str:
+        """The next action for a value other than the schema's constant: the constant, but for a `schema` newer than
+        this tool's, which is never lowered (`newer_next`)."""
+        if path == ("schema",) and type(value) is int and value > SCHEMA_VERSION:
+            return newer_next(value)
         return f"set {dotted(path)} = {describe(const)}"
 
     def _unknown_key_next(self, key: str, path: tuple[str, ...]) -> str:
@@ -1035,11 +1049,26 @@ def _sort_key(diag: Diagnostic) -> tuple:
     return (file_label != REGISTRIES_FILE, path, diag.rule)
 
 
+def reads_schema(schema: int) -> bool:
+    """Whether this build reads a configuration of `schema` in history and at a foreign tip (ADR-6.2, ADR-33.2.3): its
+    own, or a released one (`RELEASED_SCHEMAS`)."""
+    return schema == SCHEMA_VERSION or schema in RELEASED_SCHEMAS
+
+
+def current_spelling(document: dict[str, Any]) -> dict[str, Any]:
+    """`document`, a configuration of the history or of a foreign tip, as this build's schema spells it: one of a
+    released schema through its reader (`RELEASED_SCHEMAS`), any other as it stands."""
+    schema = document.get("schema")
+    return RELEASED_SCHEMAS[schema](document) if type(schema) is int and schema in RELEASED_SCHEMAS else document
+
+
 def validate_documents(contents: dict[str, bytes | None], ctx: FormatContext
                        ) -> tuple[dict[str, dict[str, Any]], list[Diagnostic]]:
     """Validate the configuration file, `contents[REGISTRIES_FILE]`; returns the parsed document and every defect, sorted
     (file, key path, rule). A file whose `schema` is another value than this tool's gets that one defect, at its
-    `schema` key (ADR-1): no other key is read against a shape the file does not declare."""
+    `schema` key (ADR-1): no other key is read against a shape the file does not declare. In a context of the history
+    or of a foreign tip (`FormatContext.released`), a file of a released schema is read as this build spells it
+    (`current_spelling`), then validated as any other (ADR-6.2)."""
     schema = load_schema()
     documents: dict[str, dict[str, Any]] = {}
     diagnostics: list[Diagnostic] = []
@@ -1047,6 +1076,7 @@ def validate_documents(contents: dict[str, bytes | None], ctx: FormatContext
     document, syntax = parse_toml(REGISTRIES_FILE, contents[REGISTRIES_FILE])
     diagnostics.extend(syntax)
     if document is not None:
+        document = current_spelling(document) if ctx.released else document
         documents[REGISTRIES_FILE] = document
         validator = SchemaValidator(schema, REGISTRIES_FILE, ctx)
         if "schema" in document and not (type(document["schema"]) is int and document["schema"] == SCHEMA_VERSION):
@@ -1856,8 +1886,8 @@ def no_record(git: Git, remote: str) -> tuple[str, str]:
     remote HEAD, as on a remote `git init --bare` left naming a branch it does not hold: the one branch the clone holds
     of `remote`, and `<branch>`, the user's choice, when it holds several."""
     prefix = f"refs/remotes/{remote}/"
-    held = [ref.removeprefix(prefix) for ref in git.check("for-each-ref", "--format=%(refname)", prefix).text
-            .splitlines() if ref and ref != head_ref(remote)]
+    held = [ref.removeprefix(prefix) for ref in git.check("for-each-ref", "--format=%(refname)", prefix).lines
+            if ref and ref != head_ref(remote)]
     if not held:
         checked_out = git.run("symbolic-ref", "--quiet", "--short", "HEAD")
         own = operand(checked_out.text.strip()) if checked_out.returncode == 0 else "<branch>"
@@ -1878,7 +1908,7 @@ remote's first answer to check's fetch (ADR-33.2.3), the whole answer being a fe
 def unfetched(git: Git, remote: str) -> bool:
     """Whether the clone holds no ref under `refs/remotes/<remote>/` (ADR-26.2.3): a remote added and never fetched,
     or cloned empty."""
-    return remote != "" and not git.check("for-each-ref", "--format=%(refname)", f"refs/remotes/{remote}/").text
+    return remote != "" and not git.check("for-each-ref", "--format=%(refname)", f"refs/remotes/{remote}/").stdout
 
 
 NOT_LISTED = "this clone lists no remote of that name"
@@ -1911,7 +1941,7 @@ def ask_remote(git: Git, remote: str) -> Answer | str:
         if done.returncode != 0:
             said = [line for line in done.stderr.decode("utf-8", "replace").splitlines() if line.strip()]
             return said[0].strip() if said else f"git ls-remote exited {done.returncode}"
-        lines = done.stdout.decode("utf-8", "replace").splitlines()
+        lines = done.stdout.decode("utf-8", "replace").split("\n")
         branches = tuple(sorted(line.split("\t", 1)[1][len("refs/heads/"):] for line in lines
                                 if "\trefs/heads/" in line and not line.startswith("ref:")))
         named = [line[len("ref: refs/heads/"):-len("\tHEAD")] for line in lines
@@ -2027,18 +2057,18 @@ def fetch_and_record_next(git: Git, remote: str) -> str:
     return then if covered else f"git remote set-branches --add {operand(remote)} '*' && {then}"
 
 
-_KEPT: Memo[tuple[str, str], tuple[tuple[str, str], str]] = Memo()
+_KEPT: Memo[tuple[str, str], tuple[tuple[bytes, bytes], str]] = Memo()
 """The kept answers (ADR-1.2): for a clone's worktree and a remote it records no HEAD for, the branch the remote's
 `HEAD` named when asked, a branch the clone held, with what it was asked over (`_asked_over`). It outlives the request,
 so a request whose reader failed keeps nothing in it (ADR-29.2.2); each slot is replaced, never piled up."""
 
 
-def _asked_over(git: Git, remote: str) -> tuple[str, str]:
+def _asked_over(git: Git, remote: str) -> tuple[bytes, bytes]:
     """What a kept answer holds for (ADR-1.2): the clone's refs under `refs/remotes/<remote>/`, each with its object,
     which a fetch that moves, adds or prunes one changes, and the URLs the clone configures for `remote`, so that a
     remote pointed elsewhere is asked afresh."""
-    return (git.check("for-each-ref", "--format=%(refname) %(objectname)", f"refs/remotes/{remote}/").text,
-            git.run("config", "--get-all", f"remote.{remote}.url").text)
+    return (git.check("for-each-ref", "--format=%(refname) %(objectname)", f"refs/remotes/{remote}/").stdout,
+            git.run("config", "--get-all", f"remote.{remote}.url").stdout)
 
 
 def asked_head(git: Git, remote: str) -> str | None:
@@ -2181,10 +2211,10 @@ def cleared_on(git: Git, remote: str, branch: str) -> str | None:
     """The newest first-parent commit of the default branch `branch` that deleted the configuration file, read while
     its tip holds none: the clear that commit landed (ADR-26.2.22), which a tree still declaring a configuration has
     not taken. None when the default branch has no commit or never held the file."""
-    ref = source_ref(branch, remote)
-    if git.resolve(ref) is None:
+    tip = git.resolve(source_ref(branch, remote))
+    if tip is None:
         return None
-    found = git.run("log", "--first-parent", "-1", "--format=%H", "--diff-filter=D", ref, "--", REGISTRIES_FILE)
+    found = git.run("log", "--first-parent", "-1", "--format=%H", "--diff-filter=D", tip, "--", REGISTRIES_FILE)
     return found.text.strip() or None
 
 
@@ -2251,12 +2281,12 @@ def locate_coordinate(git: Git, pointers: tuple[str | None, str] | None = None) 
     return ref, commit, branch, remote
 
 
-def coordinate_state(git: Git) -> DesiredState:
-    """The Coordinate alone (RUL-208, point 1): the allocator remote and the Default branch the working tree's pointers
-    locate, read as plain TOML (`locate_coordinate`), as a state that declares no Registry and validated no
+def coordinate_state(git: Git, pointers: tuple[str | None, str] | None = None) -> DesiredState:
+    """The Coordinate alone (RUL-208, point 1): the allocator remote and the Default branch `pointers`, or else the
+    working tree's, locate, read as plain TOML (`locate_coordinate`), as a state that declares no Registry and validated no
     configuration. A fetch reads it before it fetches, so that what it fetches depends on no schema; every other read
     of a configuration takes the Desired state."""
-    _, commit, branch, remote = locate_coordinate(git)
+    _, commit, branch, remote = locate_coordinate(git, pointers)
     return DesiredState(commit, "", branch, remote, {})
 
 
@@ -2264,11 +2294,25 @@ def fetch_coordinate(git: Git) -> DesiredState:
     """The Coordinate the ledger fetch of a read reads (`coordinate_state`): the session's fetch, the lazy fetch and
     `tessr system fetch`. Where the default branch cannot be located (`DefaultUnlocated`), the remote alone, no commit
     and no branch: that fetch needs the remote alone, and fetches its ledgers and no branch (ADR-1.2, as amended on
-    2026-12-17). `tessr sync`, a side effect, reads `coordinate_state`, and refuses there."""
+    2026-12-17). While the working tree changes the mode (ADR-8.2), the default branch it locates naming another
+    remote, the Coordinate of the mode it leaves, `HEAD`'s, by which `check` judges it. `tessr sync`, a side effect,
+    reads `coordinate_state`, and refuses there."""
     try:
-        return coordinate_state(git)
+        located = coordinate_state(git)
     except DefaultUnlocated as unlocated:
         return DesiredState(None, "", "", unlocated.remote, {})
+    left = head_pointers(git)
+    if left is None or left[1] == located.remote:
+        return located
+    spec = f"{located.coordinate}:{REGISTRIES_FILE}"
+    data = git.read_paths([spec])[spec]
+    landed = None if data is None else _named_pointers({REGISTRIES_FILE: data})
+    if landed is None or landed[1] == located.remote:
+        return located
+    try:
+        return coordinate_state(git, left)
+    except TesseraError:
+        return located
 
 
 REPAIR_NEXT = (f"repair {REGISTRIES_FILE} and land it: the commit hook judges a repair by its own configuration")
@@ -2276,13 +2320,18 @@ REPAIR_NEXT = (f"repair {REGISTRIES_FILE} and land it: the commit hook judges a 
 lands, and the commit hook lets the repair through."""
 
 
+def newer_next(schema: int) -> str:
+    """The `next:` of a configuration of a newer schema than this tool's, the Judged tree's or the default branch's
+    (ADR-8.2): the tool is the one out of date, and the number only rises."""
+    return f"upgrade tessr to a build that reads schema {schema}, and leave schema = {schema} as it is"
+
+
 def bump_next(default_schema: int) -> str:
-    """The `next:` of a Desired state of another integer schema than this tool reads (RUL-208, point 5): a bump in
-    flight is no defect to repair. It names both schemas and the two routes: the bump landed alone, judged by its own
-    configuration, or the verb run with a tool of the Default branch's schema until the bump lands."""
+    """The `next:` of a Desired state of an older integer schema than this tool's (RUL-208, point 5): a bump in
+    flight is no defect to repair. It names both schemas and the one route, the bump landed alone, judged by its own
+    configuration."""
     return (f"the default branch is at schema {default_schema} and this tool reads schema {SCHEMA_VERSION}: land the "
-            f"schema bump alone, judged by its own configuration (tessr check --tree staged), or run this command with "
-            f"a tool of schema {default_schema} until the bump lands")
+            "schema bump alone, judged by its own configuration: tessr check --tree staged")
 
 
 @dataclass(frozen=True)
@@ -2302,7 +2351,7 @@ class DesiredRefused(TesseraError):
     """The Desired state's configuration, which parses as TOML, refused by validation (ADR-8.2): bytes that are no
     TOML stay `E-CONFIG-SYNTAX`, which every verb and the commit hook's adoption refuse as before (AC-119). Each defect located
     `<default ref>:<file>#<key>` with `REPAIR_NEXT`, so that no `next:` names a key the working tree holds right, or,
-    for a file of another integer schema, a bump in flight, with `bump_next` (RUL-208); it carries the commit refused
+    for a file of an older integer schema, a bump in flight, with `bump_next` (RUL-208); it carries the commit refused
     and the default branch located, which a repair is judged against."""
 
     def __init__(self, diagnostics: list[Diagnostic], commit: str, branch: str, remote: str, next_action: str):
@@ -2321,10 +2370,20 @@ class DesiredRefused(TesseraError):
         return Repair(first.code, first.location.partition("#")[2] or first.location, _lenient_from(git, self.commit))
 
 
+class DesiredNewer(DesiredRefused):
+    """The Desired state's configuration at `schema`, newer than this tool's (ADR-8.2): neither a bump in flight nor a
+    defect to repair, so every command that reads it refuses, whatever schema the judged tree states, with
+    `newer_next`."""
+
+    def __init__(self, diagnostics: list[Diagnostic], commit: str, branch: str, remote: str, schema: int):
+        super().__init__(diagnostics, commit, branch, remote, newer_next(schema))
+        self.schema = schema
+
+
 def _lenient_from(git: Git, tip: str) -> str | None:
-    """The newest commit of `tip`'s first-parent history whose configuration file validates (ADR-8.2); None when none
-    does. Each distinct file is validated once."""
-    ctx = format_context(git)
+    """The newest commit of `tip`'s first-parent history whose configuration file validates (ADR-8.2), a released
+    schema's included (`RELEASED_SCHEMAS`); None when none does. Each distinct file is validated once."""
+    ctx = replace(format_context(git), released=True)
     judged: dict[bytes, bool] = {}
     for commit in git.check("rev-list", "--first-parent", tip).text.split():
         spec = f"{commit}:{REGISTRIES_FILE}"
@@ -2392,6 +2451,8 @@ def load_desired(git: Git, cache: dict[tuple, DesiredState] | None = None,
         raise TesseraError(diagnostics)
     if diagnostics:
         schema = documents[REGISTRIES_FILE].get("schema")
+        if type(schema) is int and schema > SCHEMA_VERSION:
+            raise DesiredNewer(diagnostics, commit, branch, remote, schema)
         raise DesiredRefused(diagnostics, commit, branch, remote,
                              bump_next(schema) if type(schema) is int and schema != SCHEMA_VERSION else REPAIR_NEXT)
     state = state_from(documents, commit, contents[REGISTRIES_FILE], branch if remote != "" else None)
@@ -2412,8 +2473,9 @@ def load_desired(git: Git, cache: dict[tuple, DesiredState] | None = None,
 
 def bump_in_flight(git: Git) -> tuple[str, str, int, dict[str, Any]] | None:
     """A schema bump in flight (UGD-7.1): the desired state's commit, the default branch located, the schema its
-    registries file declares and that file read as plain TOML, when that schema is an integer other than the one this
-    tool reads; else None (the desired state is absent, unparseable, or of this tool's schema)."""
+    registries file declares and that file read as plain TOML, when that schema is an integer below the one this tool
+    reads; else None (the desired state is absent, unparseable, of this tool's schema, or of a newer one,
+    `DesiredNewer`)."""
     try:
         _, commit, branch, _ = locate_coordinate(git)
     except TesseraError:
@@ -2427,7 +2489,7 @@ def bump_in_flight(git: Git) -> tuple[str, str, int, dict[str, Any]] | None:
     except (UnicodeDecodeError, tomllib.TOMLDecodeError):
         return None
     schema = document.get("schema")
-    if type(schema) is not int or schema == SCHEMA_VERSION:
+    if type(schema) is not int or schema >= SCHEMA_VERSION:
         return None
     return commit, branch, schema, document
 
@@ -2440,7 +2502,8 @@ def declared_registries(git: Git, contents: dict[str, bytes | None],
                         ctx: FormatContext | None = None) -> dict[str, Registry] | None:
     """The registries a configuration declares (`contents` by path, `REGISTRIES_FILE` among them), read as this tool
     reads them (validated in `ctx`, else in a fresh `format_context`); None when the configuration file is absent or the
-    configuration holds a defect (one of another schema included)."""
+    configuration holds a defect (one of another schema included, but a released one where `ctx` reads it,
+    `FormatContext.released`)."""
     if contents.get(REGISTRIES_FILE) is None:
         return None
     documents, diagnostics = validate_documents(contents, ctx if ctx is not None else format_context(git))
@@ -2448,8 +2511,8 @@ def declared_registries(git: Git, contents: dict[str, bytes | None],
 
 
 def registries_at(git: Git, commit: str) -> dict[str, Registry] | None:
-    """The registries the configuration committed at `commit` declares (`declared_registries`), memoised per
-    commit: a commit's configuration never changes."""
+    """The registries the configuration committed at `commit` declares (`declared_registries`), a released schema's
+    included (`RELEASED_SCHEMAS`), memoised per commit: a commit's configuration never changes."""
     return registries_at_many(git, [commit])[commit]
 
 
@@ -2462,7 +2525,7 @@ def registries_at_many(git: Git, commits: list[str]) -> dict[str, dict[str, Regi
     unread = [commit for commit in dict.fromkeys(commits) if commit not in out]
     if unread:
         found = git.read_paths([f"{commit}:{REGISTRIES_FILE}" for commit in unread])
-        ctx = format_context(git)
+        ctx = replace(format_context(git), released=True)
         validated: dict[bytes | None, dict[str, Registry] | None] = {}
         for commit in unread:
             data = found[f"{commit}:{REGISTRIES_FILE}"]
@@ -2507,10 +2570,10 @@ def _defect_table(diagnostic: Diagnostic) -> str | None:
 def readable_at(git: Git, commits: list[str]) -> dict[str, bool | None]:
     """What each of `commits` declares, for the readable boundary (ADR-6.2): None when its tree holds no registries
     file, which declares no configuration of its own; True when that file is readable as `check` reads its own
-    (`unreadable`); False when it is not, a configuration this build does not read. Until the first release a build
-    reads its own schema alone. One `git cat-file --batch` for every commit's configuration file."""
+    (`unreadable`), one of a released schema through its reader (`RELEASED_SCHEMAS`); False when it is not, a
+    configuration this build does not read. One `git cat-file --batch` for every commit's configuration file."""
     found = git.read_paths([f"{commit}:{REGISTRIES_FILE}" for commit in commits])
-    ctx = format_context(git)
+    ctx = replace(format_context(git), released=True)
     out: dict[str, bool | None] = {}
     for commit in commits:
         contents = {REGISTRIES_FILE: found[f"{commit}:{REGISTRIES_FILE}"]}
