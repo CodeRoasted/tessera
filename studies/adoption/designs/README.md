@@ -19,6 +19,12 @@ Not designed, with the reason: multi-part numbers (two projects), editions and t
 each works), renumbering (against the promise), the house form of a minted file (21 projects, never decisive; it is a
 question for the owner).
 
+## Copies
+
+The files `<piece>*.md` here are copies, so that one branch holds all that there is to read. The original, the draft record, the
+criteria, the tests and the prototype are on `epic/adoption--<piece>`. A provisional id is in backticks here: it is
+an entry of that branch alone.
+
 ## The roles
 
 For each piece, five people who never hold two roles: the designer, the reviewer of the knowledge, the tester, the
