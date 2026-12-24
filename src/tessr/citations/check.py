@@ -101,7 +101,7 @@ from . import baseline as baselines, identity, ignore, naming, released, rollout
 from .citations import (TESSERA_DIR, Citation, CitationTable, Conflict, ForeignCitation, NameCitation, Width, citation_table,
                         other_width, scan_bytes, token_pattern)
 from .directives import FIXTURE_CLAUSE, NUMBERING_CLAUSE, REASON_NEXT, UNUSED_NEXT, Directive
-from .links import Untracked, judge_links, landing_changed, unjudged
+from .links import Untracked, judge_links, unjudged
 from .resolution import (above_view, above_view_after, above_view_before, above_view_found,
                          above_view_fresh, claim, fetched_unknown, former_reading, hop_title, listing_debt, refetch,
                          superseded_by, uncommitted, unknown_expected, unknown_message, unknown_next, vacant_next)
@@ -380,9 +380,6 @@ class Outcome:
     directives: list[Directive] | None = None
     """The directives of the files C4 read (ADR-8.2), history's included, in path, line and column order, each with
     its reason and what it takes out; None when C4 did not run. On the wire as `directives` whenever C4 ran."""
-    worded: dict[tuple[str, str, str], str] = field(default_factory=dict)
-    """The message each finding reworded for a change in flight, or for a tree that drafts, was first written with, by
-    what the finding now gives (`_given`): what `--changed` compares (ADR-8.2). Never on the wire."""
 
     adopts: int = 0
     """The Unregistered candidates of the working tree the commit hook adopts before it judges, under
@@ -2743,8 +2740,9 @@ def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, 
             unbound = unbound_error(registry, entry, tree.label, sole_candidate(registry, judgement, entry),
                                     state.default_ref if landed else None, judgement.staged_moves.get(number))
             conflict = (relinking or {}).get(entry.entry_id)
-            out.extend(unbound.diagnostics if conflict is None
-                       else [replace(diagnostic, next=conflict) for diagnostic in unbound.diagnostics])
+            out.extend(replace(diagnostic, about=(diagnostic.code, registry.key, number),
+                               next=diagnostic.next if conflict is None else conflict)
+                       for diagnostic in unbound.diagnostics)
         elif entry.state == SHALLOW:
             out.append(shallow_state_error(registry, judgement, entry))
     if registry.is_file:
@@ -2759,7 +2757,8 @@ def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, 
                 out.append(form_name_error(registry, path, outcome))
             portable = portability_error(registry, path, files)
             if portable is not None:
-                out.append(portable)
+                out.append(replace(portable, hides="E-ENTRY-UNREGISTERED") if path in judgement.unregistered
+                           else portable)
     resolving = [(number, judgement.entries[number]) for number in sorted(judgement.entries)
                  if judgement.entries[number].resolves]
     contents = {} if registry.is_file else tree.read_many([entry.path for _, entry in resolving])
@@ -3315,7 +3314,8 @@ def shape_findings(state: DesiredState, registry: Registry, judgement: Judgement
 def _diagnostic(path: str, finding: Finding) -> Diagnostic:
     return Diagnostic(finding.code, f"{path}:{finding.line}:{finding.column}", finding.message, finding.expected,
                       finding.found, finding.next,
-                      rewrites=() if finding.rewrite is None else (Rewrite(path, *finding.rewrite),), path=path)
+                      rewrites=() if finding.rewrite is None else (Rewrite(path, *finding.rewrite),), path=path,
+                      about=(finding.code, path, finding.line, finding.column, finding.rule))
 
 
 def shaped_document(registry: Registry, path: str, piece: bytes, shift: int, facts: EntryFacts,
@@ -3449,7 +3449,8 @@ def count_error(registry: Registry, judgement: Judgement, tree: Tree) -> Diagnos
                       "over its shape's max_entries", f"at most {quantity(cap, 'entry', 'entries')}",
                       quantity(count, "entry", "entries"),
                       f"close entries of {registry.key} (remove each finished one, UG-13.2) until at most {cap} stand",
-                      path=registry.path if registry.is_file else past)
+                      path=registry.path if registry.is_file else past, about=("E-SHAPE-COUNT", registry.key),
+                      excess=count)
 
 
 def counted_members(registry: Registry, judgement: Judgement) -> list[str]:
@@ -3484,18 +3485,18 @@ def directive_error(directive: Directive) -> Diagnostic | None:
     `E-IGNORE-UNUSED` for one that takes nothing out, read as if no other directive named its line, whatever its
     reason, since a reason would not keep it; else `E-IGNORE-REASON` for one whose reason is empty. Both are located at
     the directive's word."""
-    word = directive.word
+    word, about = directive.word, ("directive", directive.location)
     if not directive.unread:
         why = ("it stands on the last line of its file, so it names no line" if directive.target is None
                else f"line {directive.target} holds no citation, name or link it would take out")
         return Diagnostic("E-IGNORE-UNUSED", directive.location, f"the directive {word} takes nothing out: {why}",
                           "a directive on the line before, or on the line of, a citation, a name or a link",
-                          "a directive that takes nothing out", UNUSED_NEXT, path=directive.path)
+                          "a directive that takes nothing out", UNUSED_NEXT, path=directive.path, about=about)
     if not directive.reason:
         return Diagnostic("E-IGNORE-REASON", directive.location,
                           f"the directive {word} states no reason, so nothing says why its line cites nothing",
                           f"{word} <reason>, the reason holding a letter or a digit", "no reason", REASON_NEXT,
-                          path=directive.path)
+                          path=directive.path, about=about)
     return None
 
 
@@ -4470,7 +4471,7 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
                       historic: bool = False, lasting: bool | None = None, named: NamesJudgement | None = None,
                       branch: Callable[[], bool] = lambda: False, fetched: bool = False,
                       located: dict[tuple[str, str | None], baselines.Baseline | None] | None = None,
-                      ignoring: bool = False, history: bool = True) -> list[Diagnostic]:
+                      ignoring: bool = False, skipped: set[tuple[str, str]] | None = None) -> list[Diagnostic]:
     """C4: one verdict per address citation of `table`, `entry_verdict`'s, the routed ones judged by
     `routed_verdicts`; the refusals. With `historic`, the verdicts history's citations would have had: a
     provisional id is one in every tree, and no cite-from policy judges. `lasting` (by default, a staged tree or a
@@ -4483,8 +4484,8 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
     `located`: the identity baselines the request has located (`identity.CitationJudge`). A section citation refused
     `E-CITE-FROM` is judged by the identity of cited sections too, in the working tree and wherever an ignore list
     applies (`ignoring`): its `E-CITE-FROM` carries the verdicts after it (`Diagnostic.then`) and the `E-CITE-STALE`
-    rewrite among them (ADR-8.2). Without `history`, the merge hook's judgement (ADR-26.2.18), the `ROUTED` citations
-    get no verdict: every verdict the identity of cited sections gives reads the commit that wrote a line, a Citation
+    rewrite among them (ADR-8.2). With `skipped`, the merge hook's judgement (ADR-26.2.18), the `ROUTED` citations
+    get no verdict and are added to it, each its path and its Address: every verdict the identity of cited sections gives reads the commit that wrote a line, a Citation
     naming no node of the tree among them, whose code depends on when its line was written."""
     prefixes = {registry.prefix: registry for registry in state.registries.values()}
     out: list[Diagnostic] = []
@@ -4610,7 +4611,9 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
 
         out += name_verdicts(table, named, lasting, chain)
     judged, after = routed_verdicts(git, index, state, heads, tree, table, judgements, judge_tree, routed, located,
-                                    list(behind)) if history else ([], {})
+                                    list(behind)) if skipped is None else ([], {})
+    if skipped is not None:
+        skipped |= {(citation.path, citation.address) for citation in [*routed, *behind]}
     for citation, then in after.items():
         rewrites = tuple(item for verdict in then if verdict.code == "E-CITE-STALE" for item in verdict.rewrites)
         out[behind[citation]] = replace(out[behind[citation]], rewrites=rewrites, then=tuple(then))
@@ -4777,38 +4780,30 @@ def base_state(git: Git, state: DesiredState, commit: str) -> DesiredState:
 
 
 def changed_declarations(git: Git, index: DerivedIndex, state: DesiredState, named: NamesJudgement | None,
-                         base_tree: Tree | None, changed: set[str] | None) -> tuple[set[str], NamesJudgement | None]:
-    """The ids of the global entries whose declaring row `--changed`'s change adds, removes or edits (ADR-23.2.8), and
-    the Global registry judged in the base: read only when a changed file is a declaring file. A declaring row's edit
-    changes its entry's node, and so the verdict of a name citation in any file (a retired name the tree stops declaring
-    is refused there), so `--changed` judges every citation of such an entry, by name and by address, wherever it
-    stands."""
+                         base_tree: Tree | None, changed: set[str] | None) -> set[str]:
+    """The ids of the global entries whose declaring row `--changed`'s change adds, removes or edits (ADR-23.2.8): read
+    only when a changed file is a declaring file. A declaring row's edit changes its entry's node, and
+    so the verdict of a name citation in any file (a retired name the tree stops declaring is refused there), so
+    `--changed` judges every citation of such an entry, by name and by address, wherever it stands."""
     if named is None or changed is None or base_tree is None or not (REGISTRIES_FILE in changed
                                                                      or any(map(state.names.declares_in, changed))):
-        return set(), None
+        return set()
     base = judge_names(git, base_state(git, state, base_tree.commit), named.head, base_tree, index)
-    return {state.names.entry_id(number) for number in changed_entries(named, base)}, base
+    return {state.names.entry_id(number) for number in changed_entries(named, base)}
 
 
 @dataclass
 class Edited:
     """What a change does to the nodes a Citation names (ADR-8.2): `nodes`, each Address it adds, removes or edits;
-    `turned`, those among them it adds, removes or retitles, or that have no title, since a verdict reads a node's title and never
-    the body under it;
     `whole`, each id whose every Address may read otherwise, a missing one included: an Entry or a Draft one of the two
     trees alone resolves, or whose form one of them refuses, and a Global entry whose row changes."""
 
     nodes: set[str] = field(default_factory=set)
-    turned: set[str] = field(default_factory=set)
     whole: set[str] = field(default_factory=set)
 
     def holds(self, address: str | None) -> bool:
         """Whether the change adds, removes or edits what `address` names."""
         return address is not None and (address in self.nodes or address.split(".", 1)[0] in self.whole)
-
-    def turns(self, address: str | None) -> bool:
-        """Whether the change can turn the verdict of a Citation of `address` in a file it leaves as it was."""
-        return address is not None and (address in self.turned or address.split(".", 1)[0] in self.whole)
 
     def compare(self, index: DerivedIndex, registry: Registry, entry_id: str, now: tuple[str | None, bytes],
                 before: tuple[str | None, bytes]) -> None:
@@ -4817,8 +4812,6 @@ class Edited:
         previous, was_refused = _nodes(index, registry, entry_id, *before)
         differing = {address for address in set(current) | set(previous) if current.get(address) != previous.get(address)}
         self.nodes |= differing
-        self.turned |= {address for address in differing if address not in current or address not in previous
-                        or not current[address][0] or current[address][0] != previous[address][0]}
         if differing and (refused or was_refused):
             self.whole.add(entry_id)
 
@@ -4826,7 +4819,8 @@ class Edited:
 def changed_nodes(index: DerivedIndex, state: DesiredState, tree: Tree, base_tree: Tree | None, changed: set[str],
                   judgements: dict[str, Judgement], judge_tree: Callable[[Registry, Tree], Judgement]) -> Edited:
     """What the change of the paths `changed` does to each Entry and each Draft (`Edited`), the Entry's state read in both
-    trees: an exact move changes no node's bytes. With no base, every Address of each is added."""
+    trees: an exact move changes no node's bytes. A Draft is cited under its Provisional id, and a drafted adoption by
+    the number its file or its row states too (ADR-34.2.11.1). With no base, every Address of each is added."""
     out = Edited()
     if base_tree is not None:
         base_tree.prepare(state.registries.values())
@@ -4848,24 +4842,40 @@ def changed_nodes(index: DerivedIndex, state: DesiredState, tree: Tree, base_tre
                     if judged is not None else {} for judged in (tree, base_tree))
     for entry_id in {*mine, *theirs}:
         now, before = mine.get(entry_id), theirs.get(entry_id)
+        draft = now or before
+        number = stated_number(draft) if draft.member is not None else None
+        cited = {entry_id} if number is None else {entry_id, draft.registry.entry_id(number)}
         if now is None or before is None:
-            draft = now or before
-            number = stated_number(draft) if draft.member is not None else None
-            out.whole |= {entry_id} if number is None else {entry_id, draft.registry.entry_id(number)}
+            out.whole |= cited
         elif now.path in changed or before.path in changed:
-            out.compare(index, now.registry, entry_id,
-                        (now.row.key if now.row is not None else None, tree.read(now.path)),
-                        (before.row.key if before.row is not None else None, base_tree.read(before.path)))
+            for name in cited:
+                out.compare(index, now.registry, name,
+                            (now.row.key if now.row is not None else None, tree.read(now.path)),
+                            (before.row.key if before.row is not None else None, base_tree.read(before.path)))
     return out
 
 
+def rebound(judgement: Judgement, base: Judgement) -> set[str]:
+    """The files that are an Entry's or a Draft's of a registry in one of the two trees judged, and not the same one's in
+    the other (ADR-8.2): what a file is decides the shape it is judged by and what it may cite."""
+    def held(judged: Judgement) -> dict[str, set[str]]:
+        out: dict[str, set[str]] = {path: {entry_id} for path, entry_id in judged.drafts.items()}
+        for entry in judged.entries.values():
+            if entry.path is not None and entry.declares:
+                out.setdefault(entry.path, set()).add(entry.entry_id)
+        return out
+
+    now, before = held(judgement), held(base)
+    return {path for path in {*now, *before} if now.get(path) != before.get(path)}
+
+
 def _nodes(index: DerivedIndex, registry: Registry, entry_id: str, key: str | None, data: bytes
-           ) -> tuple[dict[str, tuple[str, bytes]], bool]:
-    """Each Address of a document with its title and its bytes, and whether its form is refused."""
+           ) -> tuple[dict[str, bytes], bool]:
+    """Each Address of a document with its bytes, and whether its form is refused."""
     if key is not None and index.rows(data, registry).find(key) is None:
         return {}, False
     table = index.entry_addresses(registry, data, entry_id, key)
-    return ({node[0]: (node[6], data[node[4]:node[5]]) for node in [table["root"], *table["nodes"]]},
+    return ({node[0]: data[node[4]:node[5]] for node in [table["root"], *table["nodes"]]},
             bool(table["errors"]))
 
 
@@ -4925,12 +4935,12 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     bytes in `overlay` is judged as the staged tree would be once they were written and staged: no allowance of an unfinished finding
     (C3, C6 and `E-CITE-FROM` refused, a provisional id too), judged as `--changed` judges, and, under
     `policy.adopt_on_commit` outside a schema bump, no unregistered candidate refused, since the commit would adopt
-    it. `changed_only`, `--changed` (ADR-8.2): the full check's findings less the old ones, those located outside the
-    changed paths that the check of the base gives too (`caused`). A change that touches a file under `.tessera/` is
-    judged whole. Any other is judged from what it touches: C1 to C3 and the Moves file's lines over the whole tree, C4
-    and C5 at the changed files, at each Citation of a node the change edits (`Edited`) and each link to a changed path,
-    C6 at the entries of the changed files alone; and each file an ignore item or a debt entry names, whole, where the
-    change can turn a verdict in it. `editor`, the LSP door's diagnostics (ADR-25.2.6.1): the full check's
+    it. `changed_only`, `--changed` (ADR-8.2): the full check's findings less the old ones, those that the check of the
+    base gives too (`caused`). A change that touches a file under `.tessera/`, or whose base no check can judge, is
+    judged whole. Any other is judged from what it touches: C1 to C3, the Moves file's lines and the counts over the
+    whole tree, then C4 to C6 over whole files, the changed ones, each a list names, and each that becomes an Entry's,
+    another's or nobody's (`rebound`), and in every other file C4 at each Citation of a node the change edits (`Edited`)
+    and C5 at each link to such a file. `editor`, the LSP door's diagnostics (ADR-25.2.6.1): the full check's
     findings located in the open buffers, which `overlay` holds, changed or not, and in the changed paths, never the full
     check itself; the base is asked nothing. `asked`, the judgement of a base (`given_before`), at the files `only`
     names. `fetched` (`check --fetched`) turns an id above the fetched counter from one to fetch into
@@ -4998,7 +5008,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     table = foreign_scopes.with_foreign_names(git, index, state, table)
     changed: set[str] | None = None
     touched: frozenset[str] | None = None
-    base = None
+    base = beneath = None
     if only is not None:
         changed = set(only)
     elif changed_only:
@@ -5008,7 +5018,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
             changed |= set(tree.overlay)
         elif changed is not None:
             touched = frozenset(changed)
-            if any(path.startswith(TESSERA_DIR) for path in touched):
+            beneath = base_reach(git, index, cache, view, reach, base, touched, first, refreshed)
+            if beneath is None or any(path.startswith(TESSERA_DIR) for path in touched):
                 changed = None
     whole = not editor and (only is None or asked is not None)
     listed_debt = debt_entries(tree) if not configured and (whole or editor) else []
@@ -5019,7 +5030,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     base_tree = CommitTree(git, "base", base) if changed is not None and base is not None else None
     lists = asked.lists if asked is not None else ignore_lists(git, state, tree, tree_label)
     errors += lists.errors
-    redeclared, named_before = changed_declarations(git, index, state, named, base_tree, changed)
+    redeclared = changed_declarations(git, index, state, named, base_tree, changed)
     tokens = {citation.location: citation for citation in [*table.citations, *table.former]}
     tokens.update({lookalike.location: lookalike for lookalike in table.padded})
 
@@ -5030,8 +5041,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         return whole or changed is None or error.path is None or error.path in changed
 
     def judged_entry(entry: EntryState) -> bool:
-        """Whether C6 reads, outlines and judges `entry`: a change turns the shape of the entries of its own files alone,
-        so selecting before judging gives what filtering after it gives (ADR-8.2)."""
+        """Whether C6 reads, outlines and judges `entry`: a change turns the shape of the entries of the files judged whole
+        alone, so selecting before judging gives what filtering after it gives (ADR-8.2)."""
         return changed is None or entry.path in changed
 
     arms += list(ARMS[1:])
@@ -5124,6 +5135,11 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         recorded = names_head(git, state, refs) if renamed and state.names is not None else None
         renames = [line for line in renamed if recorded is not None and recorded.binding(line.successor) is None]
         return len(facts.stated - set(facts.granted) - facts.lined) + len(adopting) + len(drafted_rows) + len(renames)
+    if touched is not None and changed is not None:
+        base_tree.prepare(state.registries.values())
+        changed |= {*(entry.path for entry in lists.judged), *(path for path, _, _ in listed_debt), *state.citation_debt}
+        for key, registry in state.registries.items():
+            changed |= rebound(judgements[key], judge_tree(registry, base_tree))
     shaped = [error for key, registry in state.registries.items()
               for error in shape_errors(git, index, state, registry, judgements[key], tree, heads[key],
                                         judged_entry)]
@@ -5132,15 +5148,6 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     if isinstance(bump, Bump):
         shaped = [replace(error, next=CAP_RAISED.sub("", error.next)) for error in shaped]
     errors = [error for error in errors + shaped if in_scope(error)]
-    worded: dict[tuple[str, str, str], str] = {}
-
-    def saying(reworded: list[Diagnostic]) -> list[Diagnostic]:
-        """`errors` in the words a change in flight, or a tree that drafts, puts on them: `worded` keeps the message each
-        was first written with, which is the one the base is compared by (ADR-8.2)."""
-        for first, last in zip(errors, reworded):
-            if first.message != last.message:
-                worded[_given(last)] = worded.pop(_given(first), first.message)
-        return reworded
     if flown and asked is None:
         on_default: dict[str, frozenset[str]] = {}
 
@@ -5156,12 +5163,12 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
             return after is not None and not after.is_file and not after.is_candidate(member)
 
         staged = tree.kind == "index"
-        errors = saying(in_flight_nexts(errors, flown, landing(git, tree, state.remote, state.default_branch)
+        errors = in_flight_nexts(errors, flown, landing(git, tree, state.remote, state.default_branch)
                                  if staged else None, landed, left_out,
                                  placed_in(git, index, tree) if staged else None,
                                  landed_ahead(git, index, state, tree, judgements, [
                                      flown[error.location] for error in errors
-                                     if error.code == "E-ENTRY-UNREGISTERED" and error.location in flown])))
+                                     if error.code == "E-ENTRY-UNREGISTERED" and error.location in flown]))
     planned_shapes = shaped if allows_unfinished and plan_shapes else []
     for key, registry in state.registries.items():
         counted = count_error(registry, judgements[key], tree)
@@ -5171,26 +5178,9 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     names = naming.name_set(state, named) if named is not None else None
     if redeclared:
         table = naming.with_names(git, index, table, state.prefixes(), names)
-    edited = changed_nodes(index, state, tree, base_tree, changed, judgements, judge_tree) \
-        if base_tree is not None else Edited()
+    edited = changed_nodes(index, state, tree, base_tree, changed if touched is None else touched, judgements,
+                           judge_tree) if base_tree is not None else Edited()
     edited.whole |= redeclared
-
-    def turned(files: Iterable[str]) -> set[str]:
-        """Those of `files` the change leaves as they were and in which it can turn a verdict of C4 or C5: they write a
-        Citation, by address or, in either tree, by name, of what it adds, removes or retitles, or a link whose landing
-        it changes."""
-        kept_as = {path for path in files if path in table.blobs and path not in changed}
-        if base_tree is None or not kept_as:
-            return set()
-        cited = [*table.citations, *table.names]
-        if named_before is not None:
-            cited += naming.with_names(git, index, table, state.prefixes(), naming.name_set(state, named_before),
-                                       kept_as).names
-        return {citation.path for citation in cited if citation.path in kept_as and edited.turns(citation.address)} \
-            | landing_changed(index, git, tree, base_tree, table, kept_as, changed)
-
-    if touched is not None and changed is not None:
-        changed |= turned({*(entry.path for entry in lists.judged), *(path for path, _, _ in listed_debt)})
     if named is not None and not redeclared:
         table = naming.with_names(git, index, table, state.prefixes(), names, changed)
     if changed is not None:
@@ -5215,10 +5205,11 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                                     table.foreign_names).recorded(git)
     errors += foreign.findings
     taken = replace(taken, scopes=foreign.coordinates()) if taken is not None else None
+    skipped: set[tuple[str, str]] | None = None if history else set()
     errors += citation_verdicts(git, index, state, heads, tree, table, judgements, unaddressable, judge_tree, drafted,
                                 lasting=True, named=named, branch=lambda: judging_branch() is not None, fetched=fetched,
                                 located={(tree.kind, tree.commit): located}, ignoring=bool(lists.applies),
-                                history=history)
+                                skipped=skipped)
     if moves.present:
         errors += moves_errors(state, moves, drafted(), judgements)
     if projection.drafted is not None:
@@ -5238,7 +5229,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     if state.declares_history or state.carried is not None and state.carried.declares_history:
         would = citation_verdicts(git, index, state, heads, tree, historic, judgements, unaddressable, judge_tree,
                                   drafted, historic=True, lasting=not allows_unfinished, named=named, fetched=fetched,
-                                  located={(tree.kind, tree.commit): located}, history=history)
+                                  located={(tree.kind, tree.commit): located}, skipped=None if history else set())
         would += [former_error(state, citation, lambda: drafted().granted, named) for citation in historic.former]
         listed = history_listing(historic, would)
     declared = declared_finding(state, bump, tokens)
@@ -5248,10 +5239,12 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                                else checked_out_branch(git, state) if tree.kind in ("worktree", "index") else None,
                                ungranted)
     if tree.kind in ("worktree", "index") and (state.draft_all or moving.read(tree, state.as_declared).drafting):
-        errors = saying([drafted_stale_said(drafted_adoption_said(error)) for error in errors])
+        errors = [drafted_stale_said(drafted_adoption_said(error)) for error in errors]
     kept, ignored = ignore.apply(_sorted(errors), tokens, lists.applies, lists.judged,
                                  lambda entry: whole and (changed is None or not entry.code.startswith("E-CITE-")
-                                                          or entry.path in changed))
+                                                          or entry.path in changed)
+                                 and not (skipped and entry.code in (*LINEAGE_CODES, "E-CITE-SECTION")
+                                          and (entry.path, entry.address) in skipped))
     lineage = None if changed is not None else any(error.code in LINEAGE_CODES
                                                    for error in [*kept, *(item.finding for item in ignored)])
     def is_debt(error: Diagnostic) -> bool:
@@ -5261,15 +5254,14 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     holds_debt = state.declares_debt or state.carried is not None and state.carried.declares_debt
     debt = [as_debt(error, tree.label) for error in kept if is_debt(error)] if holds_debt else None
     kept = [error for error in kept if not is_debt(error)]
-    kept += stale_debt(state, tree, listed_debt, [*(debt or []), *kept], changed)
-    if touched is not None:
+    kept += stale_debt(state, tree, listed_debt, [*(debt or []), *kept], changed, {path for path, _ in skipped or ()})
+    if beneath is not None:
         waived = {entry.location: entry.path for entry in lists.judged}
         waived.update((_debt_at(line, column), path) for path, line, column in listed_debt)
-        kept = caused(git, kept, worded, touched, waived, base, lambda files: given_before(
-            git, index, cache, view, reach, lists, base, files, touched, judging_branch(), fetched, first, refreshed,
-            history))
-    grown = debt_growth(git, index, cache, view, reach, tree, state, bump, debt, tokens, changed, fetched, coordinate,
-                        turned) if only is None and debt is not None else None
+        kept = caused(git, kept, touched, waived, base, lambda files: given_before(
+            git, index, cache, view, beneath, lists, base, files, touched, judging_branch(), first, refreshed, history))
+    grown = debt_growth(git, index, cache, view, reach, tree, state, bump, debt, tokens, fetched, coordinate, history) \
+        if only is None and not editor and debt is not None else None
     foreign_findings = foreign.findings
     allowed = [error for error in kept if allows_unfinished and allowed_unfinished(error, drafted)
                and error not in foreign_findings]
@@ -5307,7 +5299,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                    horizon=horizon_notices(git, index, state, lambda _: reach.ledgers),
                    projected_rows=named is not None and state.names.key in projection.projected
                    and not (isinstance(bump, Declaration) and state.names.key in bump.declares)
-                   and projected_only(git, state, named), worded=worded)
+                   and projected_only(git, state, named))
 
 
 @dataclass(frozen=True)
@@ -5320,57 +5312,59 @@ class Asked:
     lists: IgnoreLists
 
 
-def _given(error: Diagnostic) -> tuple[str, str, str]:
-    """What makes a finding of the base and one of the judged tree the same (ADR-8.2): code, location and message."""
-    return error.code, error.location, error.message
-
-
-def caused(git: Git, kept: list[Diagnostic], worded: dict[tuple[str, str, str], str], touched: frozenset[str],
-           waived: dict[str, str], base: str, before: Callable[[frozenset[str]], set[tuple[str, str, str]] | None]
-           ) -> list[Diagnostic]:
+def caused(git: Git, kept: list[Diagnostic], touched: frozenset[str], waived: dict[str, str], base: str,
+           before: Callable[[frozenset[str]], dict[tuple[Any, ...], int]]) -> list[Diagnostic]:
     """`kept`, the findings of a tree that changes the paths `touched` of `base`, less the old ones (ADR-8.2): each
-    located at another path, that `before`, asked only when there is one and at its file alone, gives too, by its code,
-    its location and its message as first written (`worded`). Never old: one located at no path, or that leaves the run
-    unable to judge (exit 2), and, in a schema bump, one of a rule changed since the base's schema. `waived` names, by
-    location, the file each ignore item and debt entry names: a stale one is judged there."""
+    located at another path, or that counts the entries of a registry, that `before`, asked only when there is one and
+    at its file alone, gives too, by its subject and its count, never by its words. Never old: one located at no path,
+    or that leaves the run unable to judge (exit 2), a stale entry where the change touches a list, and, in a schema
+    bump, one of a rule changed since the base's schema. `waived` names, by location, the file each ignore item and debt
+    entry names: a stale one is judged there."""
     was = plain_config(git, base)[REGISTRIES_FILE].get("schema") if REGISTRIES_FILE in touched else None
-    ruled = rules_changed_since(was) if type(was) is int else ()
-    elsewhere = [error for error in kept if error.path not in (None, NOWHERE) and error.path not in touched
-                 and error.exit_code != EXIT_ENVIRONMENT and not error.code.startswith(ruled)]
-    given = before(frozenset(waived.get(error.location, error.path) for error in elsewhere)) if elsewhere else None
-    if not given:
-        return kept
-    old = {id(error) for error in elsewhere
-           if (error.code, error.location, worded.get(_given(error), error.message)) in given}
+    never = rules_changed_since(was) if type(was) is int else ()
+    if touched & {REGISTRIES_FILE, ignore.IGNORE_FILE}:
+        never += ("E-IGNORE-STALE", "E-DEBT-STALE")
+    asked = [error for error in kept if error.path not in (None, NOWHERE)
+             and (error.path not in touched or error.code == "E-SHAPE-COUNT")
+             and error.exit_code != EXIT_ENVIRONMENT and not error.code.startswith(never)]
+    given = before(frozenset(waived.get(error.location, error.path) for error in asked)) if asked else {}
+    old = {id(error) for error in asked if error.subject in given and error.excess <= given[error.subject]}
     return [error for error in kept if id(error) not in old]
 
 
-def given_before(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredState], LedgerView], reach: Reach,
-                 lists: IgnoreLists, base: str, files: frozenset[str], touched: frozenset[str], branch: str | None,
-                 fetched: bool, first: bool, refreshed: bool, history: bool) -> set[tuple[str, str, str]] | None:
-    """What the check of `base` gives (`_given`), C4 to C6 at `files` alone, or None where no check can judge it
-    (ADR-8.2): `base` is the commit the tree of `reach` changes the paths `touched` of. It is judged as a commit under
-    that tree's name, with that tree's lists (`outcomes_before`, `ignores_before`), `branch` and fetch state, and with
-    the configuration that judges its own tree, one a released schema wrote included."""
+def base_reach(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredState], LedgerView], reach: Reach,
+               base: str | None, touched: frozenset[str], first: bool, refreshed: bool) -> Reach | None:
+    """The reading of `base`, the commit the tree of `reach` changes the paths `touched` of, or None where no check can
+    judge it (ADR-8.2): with the configuration that judges its own tree, one a released schema wrote included, and that
+    tree's outcome lists (`outcomes_before`)."""
     judged, state = reach.configured[:2]
-    tree = CommitTree(git, judged.label, base)
+    tree = CommitTree(git, "base", base)
     beneath = Reach(git, index, base, cache, view, opened=tree, first=first, observed=refreshed, base=True)
     beneath._viewed = reach._viewed
     _, own, refused, readable, form = beneath.configured
-    if own is None:
-        return None
-    if REGISTRIES_FILE in touched:
-        own = outcomes_before(own, state, tree, judged)
-    else:
-        own = with_outcomes(own, state, lambda name: ())
-    beneath.__dict__["configured"] = (tree, own, refused, readable, form)
+    if own is not None:
+        own = outcomes_before(own, state, tree, judged) if REGISTRIES_FILE in touched \
+            else with_outcomes(own, state, lambda name: ())
+        beneath.__dict__["configured"] = (tree, own, refused, readable, form)
+    return beneath if beneath.stop is None else None
+
+
+def given_before(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredState], LedgerView], beneath: Reach,
+                 lists: IgnoreLists, base: str, files: frozenset[str], touched: frozenset[str], branch: str | None,
+                 first: bool, refreshed: bool, history: bool) -> dict[tuple[Any, ...], int]:
+    """What the check of `base`, read by `beneath` (`base_reach`), gives, C4 to C6 at `files` alone (ADR-8.2): how far
+    each finding is from what is expected (`Diagnostic.excess`), by its subject, and the finding each one hides, where the
+    change leaves the Moves file as it was. It is judged with the ignore lists `lists` of the judged tree
+    (`ignores_before`), and on its `branch`."""
+    tree, own = beneath.configured[:2]
     asked = Asked(branch, ignores_before(lists, ignore_lists(git, own, tree, base))
                   if ignore.IGNORE_FILE in touched else lists)
-    outcome = run(git, index, base, False, cache, view, fetched=fetched, reach=beneath, only=files, first=first,
-                  refreshed=refreshed, history=history, asked=asked)
-    if outcome.arms_run != list(ARMS):
-        return None
-    return {(error.code, error.location, outcome.worded.get(_given(error), error.message)) for error in outcome.errors}
+    errors = run(git, index, base, False, cache, view, reach=beneath, only=files, first=first, refreshed=refreshed,
+                 history=history, asked=asked).errors
+    given = {error.subject: error.excess for error in errors}
+    if moving.MOVES_FILE not in touched:
+        given.update({(error.hides, error.location): 0 for error in errors if error.hides})
+    return given
 
 
 def with_outcomes(own: DesiredState, judging: DesiredState, more: Callable[[str], tuple[str, ...]]) -> DesiredState:
@@ -5441,18 +5435,9 @@ def debt_identity(error: Diagnostic, tokens: dict[str, Any], path: str) -> tuple
     return error.code, path, written
 
 
-def _debt_identities(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredState], LedgerView],
-                     reach: "Reach | None", tree: Tree, state: DesiredState, bump: Form | None, files: list[str],
-                     fetched: bool, renamed: dict[str, str]) -> dict[str, Counter]:
-    """The identities of the debt findings located in `files`, each file judged whole in `tree` with `state`
-    (`_debt_judgement`), by the path `renamed` maps each to, its own when absent."""
-    return _identities(_debt_judgement(git, index, cache, view, reach, tree, state, bump, files, fetched, False),
-                       files, renamed)
-
-
 def _debt_judgement(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredState], LedgerView],
                     reach: "Reach | None", tree: Tree, state: DesiredState, bump: Form | None, files: list[str],
-                    fetched: bool, observed: bool) -> Outcome:
+                    fetched: bool, observed: bool, history: bool = True) -> Outcome:
     """The judgement of `files`, each judged whole in `tree` with `state` (`run`'s `only`): against the Ledger view and
     projection `reach` read, and whether its run's own fetch showed the ledgers were fetched (`Reach.observed`), so a
     Ledger it projects is projected here too; or, with no `reach`, those `view` reads for `state` on `tree`,
@@ -5462,7 +5447,8 @@ def _debt_judgement(git: Git, index: DerivedIndex, cache: dict, view: Callable[[
     inner.__dict__.update(shallow=False, configured=(tree, state, [], True, bump))
     if reach is not None:
         inner.__dict__["projection"] = replace(reach.projection, judgements=None, table=None)
-    return run(git, index, tree.label, False, cache, view, fetched=fetched, reach=inner, only=frozenset(files))
+    return run(git, index, tree.label, False, cache, view, fetched=fetched, reach=inner, only=frozenset(files),
+               history=history)
 
 
 def _identities(judged: Outcome, files: list[str], renamed: dict[str, str]) -> dict[str, Counter]:
@@ -5477,35 +5463,27 @@ def _identities(judged: Outcome, files: list[str], renamed: dict[str, str]) -> d
 
 def debt_growth(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredState], LedgerView],
                 reach: "Reach", tree: Tree, state: DesiredState, bump: Form | None, debt: list[Diagnostic],
-                tokens: dict[str, Any], changed: set[str] | None, fetched: bool, coordinate: dict[str, Any],
-                turned: Callable[[Iterable[str]], set[str]]) -> dict[str, Any] | None:
-    """Debt that grows (ADR-8.2): with a base (`base_commit`), each debt file holding a debt finding the run judges,
-    judged whole in the judged tree and at the base, both with the state and Ledger view that judge the judged tree,
+                tokens: dict[str, Any], fetched: bool, coordinate: dict[str, Any],
+                history: bool) -> dict[str, Any] | None:
+    """Debt that grows (ADR-8.2): with a base (`base_commit`), each debt file holding a debt finding `debt`,
+    judged whole in the judged tree, as `run` judges every file a list names, and at the base, both with the state and Ledger view that judge the judged tree,
     a file moved whole read at its old path there; the findings it adds are the multiset difference of their
     identities (`debt_identity`), the judged tree's less the base's. `{"base", "files"}`, `files` one `{"path",
     "added", "before", "after"}` per file that adds one, in path order; None with no base. Read from the trees on
     every run, never stored. A judged tree that reads as its base adds none, judged with the same state and view, and
     the base is not judged again: a staged or working tree whose stamp, `coordinate`, counts no path differing from
-    `HEAD`, a commit that changes no path of its first parent (`changed_paths`). Under `--changed`, neither does a file
-    the change leaves as it was and in which it turns no verdict (`turned`): many debt files that cite one section are
-    judged again only when the change can turn those Citations, never at each edit of its text."""
+    `HEAD`, a commit that changes no path of its first parent (`changed_paths`)."""
     base = base_commit(git, tree)
     if base is None:
         return None
     files = sorted({error.path for error in debt}, key=lambda path: path.encode("utf-8", "surrogateescape"))
     unchanged = coordinate.get("differ") == 0 if tree.kind in ("index", "worktree") \
         else not changed_paths(git, tree, base)
-    if changed is not None and not unchanged:
-        reached = changed | turned(files)
-        files = [path for path in files if path in reached]
     if not files or unchanged:
         return {"base": base, "files": []}
-    if changed is None:
-        after: dict[str, Counter] = {path: Counter() for path in files}
-        for error in debt:
-            after[error.path][debt_identity(error, tokens, error.path)] += 1
-    else:
-        after = _debt_identities(git, index, cache, view, reach, tree, state, bump, files, fetched, {})
+    after: dict[str, Counter] = {path: Counter() for path in files}
+    for error in debt:
+        after[error.path][debt_identity(error, tokens, error.path)] += 1
     source = tree.read(REGISTRIES_FILE)
     try:
         documents = {REGISTRIES_FILE: tomllib.loads(source.decode("utf-8"))} if source is not None else {}
@@ -5521,8 +5499,8 @@ def debt_growth(git: Git, index: DerivedIndex, cache: dict, view: Callable[[Desi
     def listing(judging: DesiredState | None) -> DesiredState | None:
         return None if judging is None else replace(judging, citation_debt=tuple(held), carried=listing(judging.carried))
 
-    before = _debt_identities(git, index, cache, view, reach, at_base, listing(state), bump, held, fetched,
-                              {old: new for new, old in olds.items()}) if held else {}
+    before = _identities(_debt_judgement(git, index, cache, view, reach, at_base, listing(state), bump, held, fetched,
+                                         False, history), held, {old: new for new, old in olds.items()}) if held else {}
     grown = []
     for path in files:
         was, now = before.get(olds[path], Counter()), after[path]
@@ -5689,14 +5667,15 @@ def moved_whole(git: Git, listed: list[str]) -> dict[str, str]:
 
 
 def stale_debt(state: DesiredState, tree: Tree, listed: list[tuple[str, int, int]], judged: list[Diagnostic],
-               changed: set[str] | None) -> list[Diagnostic]:
+               changed: set[str] | None, skipped: set[str]) -> list[Diagnostic]:
     """`E-DEBT-STALE` (ADR-8.2): each entry of the judged tree's own `citations.debt`, `listed`, naming a file that holds
     no finding debt takes (`debt_code`) among `judged`, the findings the run counts as debt and those of its verdict,
     located at the entry's string. A finding of the verdict keeps an entry: it is one the entry does not count yet,
     since the lists that judge the tree are the Default branch's until the entry lands on its own (the outcome-only
     change), and the commit is refused for that finding, never for the entry. Under `--changed`, `changed`, only when
     the change set holds the configuration or the file the entry names: either change can make the entry stale, and
-    the run then judges all of that file's findings. The reason is the first that holds of: the entry names a folder
+    the run then judges all of that file's findings. No entry is stale whose file is among `skipped`, those that hold a
+    Citation the merge hook gives no verdict. The reason is the first that holds of: the entry names a folder
     (`folder_debt_next`), the file is gone, `citations.exclude` or `citations.history` matches it, it holds no such
     finding. A file gone that the working tree holds unchanged at a new path (`moved_whole`) names `tessr setup
     detect`, which carries the entry there. For a file that stands, the removal is a rewrite the engine has proven,
@@ -5709,7 +5688,7 @@ def stale_debt(state: DesiredState, tree: Tree, listed: list[tuple[str, int, int
     renamed = moved_whole(tree.git, [path for path in absent if path not in folders])
     out = []
     for path, line, column in listed:
-        if path in holding or changed is not None and REGISTRIES_FILE not in changed and path not in changed:
+        if path in holding or path in skipped or changed is not None and REGISTRIES_FILE not in changed and path not in changed:
             continue
         if path in folders:
             found, next_action = "a folder", folder_debt_next(path, folders[path], holding, listed)

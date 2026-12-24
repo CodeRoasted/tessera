@@ -1348,6 +1348,22 @@ class Diagnostic:
     exit: int | None = field(default=None, compare=False)
     """The exit code this finding gives when it is not its code's (`CATALOG`): `E-CHECK-START` gives 2 when the
     records of the horizon are not one chain (ADR-6.2), 1 otherwise. Never on the wire."""
+    about: tuple[Any, ...] = field(default=(), compare=False)
+    """What this finding is about when its code and its location alone do not say it (`subject`). Never on the wire."""
+    hides: str = field(default="", compare=False)
+    """The code of the finding this one hides at its place: the name or the file waits for its number too, which is said
+    once this refusal goes (ADR-8.2). Never on the wire."""
+    excess: int = field(default=0, compare=False)
+    """How far a finding that counts is from what is expected, the greater the worse; 0 for one that counts nothing.
+    Never on the wire."""
+
+    @property
+    def subject(self) -> tuple[Any, ...]:
+        """What makes a finding of the base and one of the judged tree the same, never its words (ADR-8.2): `about` where
+        its producer states it; else its place, with its code, or for a Citation or a link, which has one verdict, the
+        family of its codes."""
+        family = next((family for family in ("E-CITE-", "E-LINK-") if self.code.startswith(family)), self.code)
+        return self.about or (family, self.location)
 
     @property
     def exit_code(self) -> int:

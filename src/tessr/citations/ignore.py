@@ -221,5 +221,5 @@ def apply(errors: list[Diagnostic], tokens: dict[str, Citation], applies: dict[F
                 + (f" at {entry.address}" if entry.address is not None else "")
                 + f" matches {matched} of its {quantity(entry.count, 'finding', 'findings')}",
                 quantity(entry.count, "matching finding", "matching findings"),
-                f"{matched}", "remove the item or lower its count", path=IGNORE_FILE))
+                f"{matched}", "remove the item or lower its count", path=IGNORE_FILE, excess=-matched))
     return kept, ignored
