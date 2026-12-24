@@ -16680,17 +16680,19 @@ until the one each clause names. Each clause holds where B's last grant wrote it
   log of the view after `S` had gone from it.
 - **Deleted.** The remote's Ledger is deleted, and `git fetch --prune` run in B. `tessr setup converge --plan` asks
   about `adr`, `which this clone saw up to DEC-4`, and moves no mark. At a terminal, `y` to `tessr setup converge`
-  prints `put back ledger adr at <12 hex of S>`, and the next mint gives `DEC-5`. So it is in a B that holds no mark of
-  `adr`, since no command ever read that Ledger.
+  prints `put back ledger adr at <12 hex of S>`, and the next mint gives `DEC-5`. In a B that holds neither mark nor
+  view of `adr`, each is refused `E-ALLOC-ABSENT`, exit 1, and starts no Ledger.
 - **Two newer heads.** The Ledger set back after `S`, a clone C is given `DEC-5` and `DEC-6`, B fetches with git, and
   the Ledger is deleted: the question in B says `up to DEC-6`. Of two heads that gave the same greatest number, the one
   put back is the one whose commit id sorts first.
 - **What the remote never held does not count.** B's own mint was refused by the remote after its commit was built: the
-  next mint gives `DEC-4`. A Ledger of `adr` that another clone wrote, that shares no history with B's view and that
-  lies among B's objects, counts for nothing either.
+  next mint gives `DEC-4`. A Ledger of `adr` that another clone wrote, that shares no grant with B's view and that lies
+  among B's objects, counts for nothing either.
 - **A number that a document states.** With `file_name = "{PREFIX}-{n}-{title}.md"` and the Ledger set back, `tessr
   adopt docs/adr/DEC-4-another.md`, with `--plan` and without, exits 1 with `E-ADOPT-NUMBER-TAKEN`, naming the file
   that `S` records. The document that `S` records is adopted as `DEC-4`.
+- **Set back to its start.** The Ledger is forced back to the commit that started it, after `DEC-1` was its first
+  grant: the mint in B gives `DEC-2`.
 - **Landed and lost.** With the file of `DEC-4` landed and the Ledger set back, the mint in B is refused
   `E-ALLOC-LANDED`, as in a clone that holds no `S`.
 - **A reset reads it.** After the first clause's fetches, `tessr ledger reset adr --plan` in B prints two parents,
@@ -16699,7 +16701,8 @@ until the one each clause names. Each clause holds where B's last grant wrote it
   and once one has read the floor, the plan of a reset prints `W2 high-water mark: none`. After a clear made while the
   remote's Ledger was set back, the reset that the clear's own line names still joins its `--include` and applies.
 - **A file lost.** With `$GIT_DIR/tessera/held.json` deleted, or the file of marks, the mint of the first clause gives
-  `DEC-5`. A number found by a mint that the remote then refused stays passed over once git has thrown `S` away.
+  `DEC-5`, and so it does in a B whose view git alone ever wrote. A number found by a mint that the remote then refused
+  stays passed over once git has thrown `S` away.
 - **Thrown away.** With the log and the commit `S` gone before any grant, `git reflog expire --expire=all --all && git
   gc --prune=now`, the mint of the first clause gives `DEC-4`: the limit that ADR-2.4 states.
 - **What it costs.** In a clone of two registries, `tessr check`, `status`, `system fetch`, `sync --plan`, `sync` with

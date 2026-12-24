@@ -493,7 +493,8 @@ its own refspec, as `git pull origin main` does, brings none of them.
   - A head that git has thrown away is not found: by default, git expires such log entries after 30 days, and prunes an
     object that nothing names after two weeks.
   - A number can be passed over that nobody has: after `tessr setup clear`, one that your own refused `tessr mint` was
-    about to give; in a clone made from a local path, one that the other clone has not pushed.
+    about to give; in a clone made from a local path, one that the repository it was made from holds and its Ledger
+    does not.
 - **They follow your git's pruning.** A Ledger deleted on the remote stays in the view after a pull, unless
   `remote.origin.prune` is true, which also prunes the remote's deleted branches. Until a command of Tessera's
   fetches, your reads answer at the newest head your clone saw. Every fetch of Tessera's prunes: the next one refuses
