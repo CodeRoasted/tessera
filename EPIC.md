@@ -234,7 +234,7 @@ With the check epic's pull request `epic/check--ready-audits` (`849941db`), trie
 - With `adopt_on_commit`, `tessr check` said that all was well where the commit was refused `E-ALLOC-LANDED`: repaired in `9d96786f`. The same with a Ledger that waits for a word: `check` exits 0 and the commit is refused `E-ALLOC-ABSENT`. That stays: ADR-2.2 says that no tree is refused for a missing Ledger. AC-298 of the first batch is amended to name it.
 - **For whoever merges the two sides: `src/tessr/manual/words.md` merges by union, so git keeps a row twice with no conflict (`E-NAME-DUPLICATE`). Run `tessr check` after the merge.**
 
-**`epic/numbers--train`, `628c51a2`: the second join on the first batch** (`claudia/dev7-train` `21c3b1cb`). Whole suite: run 51493891157, since 02:42 UTC. It changes one text of the first batch, AC-298 (a Ledger that waits), and one fixture, `tests/support/upgrade.py`.
+**`epic/numbers--train`, `628c51a2`: the second join on the first batch** (`claudia/dev7-train` `21c3b1cb`). Whole suite (run 51493891157): **11315 passed, 5 failed**: `AGENTS.md`, and four tests repaired since (`test_check_old_found.py` twice, `test_check_old_held.py`, `test_rollout_moved_horizon.py`; each passes alone at the tip, by its worker). It changes one text of the first batch, AC-298 (a Ledger that waits), and one fixture, `tests/support/upgrade.py`.
 
 That join is now at `79fdeb7e`: four test files more than the suite's commit, the test of question 0b changed as the owner's side decided.
 
