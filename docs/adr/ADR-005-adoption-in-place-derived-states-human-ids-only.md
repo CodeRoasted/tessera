@@ -582,9 +582,10 @@ guessing which file a vanished one became.
   number. With no rule, ADR-6 would name ADR-5's document, each Citation of it would lead there, and `check` would pass.
   - **Whose a document is, the Ledger says.** A document is an Entry's **by the record** when its text is one that the
     Ledger recorded for that Entry, else when its title is. The titles are those the number was given under and those of
-    its recorded texts. A text or a title recorded for two entries says nothing. No commit is asked: a commit says which
-    file stood at a name, and here the names move. A recorded text that this clone does not hold, as that of a page
-    minted elsewhere, is compared by its blob's id alone, and is never `E-GIT`.
+    its recorded texts. A text or a title recorded for two entries, as that of a retired page adopted again, says only
+    that the document is no third one's. At the home of one of the two, that text is that one's document. No commit is
+    asked: a commit says which file stood at a name, and here the names move. A recorded text that this clone does not
+    hold, as that of a page minted elsewhere, is compared by its blob's id alone, and is never `E-GIT`.
   - **Where a document should be.** An Entry's **home** is the path where the default branch's commit binds it, and its
     document is the text there. The Ledger's path and text are read instead in three cases: another Entry's document
     stands at that home by the record, while the other's own home has lost it; the default branch does not hold the
@@ -645,8 +646,8 @@ guessing which file a vanished one became.
     Entry's own stands elsewhere, is no move of that Entry. Where that file stands at its own Entry's home, that Entry
     gets its relink there. No move leads an Entry to a file that a line gives another. The Entry whose move it is not is
     unbound, with the relink to its own document, or the restore of its file, and the name it left is free. `sync`
-    records no move to a file that is another Entry's document by the record: its text would be recorded for both
-    entries, and say nothing of either. Nor is that file a retired Entry's, moved: `adopt` of it is accepted.
+    records no move to a file that is another Entry's document by the record: its text would then be recorded for both.
+    Nor is that file a retired Entry's, moved: `adopt` of it is accepted.
   - **A text left beside its home.** An unregistered file holds the document of one active Entry, under the move rule's
     two forms, while the Entry's own file holds another. A document renamed under a new text leaves that tree, and so
     does a page rewritten, its old text kept elsewhere. The `next:` is `if it is <id>, moved: rename or delete <its

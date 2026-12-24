@@ -666,6 +666,9 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
     the same `next:` before `tessr sync` and after it, `git mv docs/adr/fourth.md docs/adr/last.md`, and `tessr sync`
     records no move of `ADR-5`. After that `git mv`, `ADR-5` alone is unbound, and once `old.md` is put back `check`
     finds nothing.
+  - `ADR-5` retired, its file moved to `third.md` and adopted there as `ADR-7`, then put over `other.md` on `main` with
+    no check. On a branch, after `git mv docs/adr/other.md docs/adr/third.md`, `ADR-6` alone is unbound, no `next:`
+    names `third.md`, and once `other.md` is put back `check` finds nothing.
   - After the shift, `main` also edited the two documents: on that branch `docs/adr/old.md`, edited there or not, is
     refused `E-ENTRY-UNREGISTERED` with `next: git merge main`. `tessr adopt docs/adr` and the hook with
     `policy.adopt_on_commit` withhold it, its reason `(main changed it since this branch forked)`, and `--json` lists it
