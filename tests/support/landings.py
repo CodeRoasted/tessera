@@ -20,7 +20,7 @@ from tessr.foundation.errors import TesseraError
 HOMES = ("old", "other", "last")
 NAMES = (*HOMES, "third", "fourth")
 MOVES = ".tessera/moves"
-STEPS = 14
+STEPS = 24
 FILE = r"[^\s;,]+"
 
 
@@ -36,8 +36,12 @@ class History:
     told: list[str] = field(default_factory=list)
     faults: list[tuple[str, str]] = field(default_factory=list)
     marks: set[str] = field(default_factory=set)
+    over: bool = False
+    """Whether git, merging with no conflict, gave a document another's text: no author wrote what stands from there."""
 
     def fault(self, kind: str, words: str) -> None:
+        if self.over:
+            return
         if (kind, words) not in self.faults:
             self.faults.append((kind, words))
             self.told.append(f"!! {kind}: {words}")
@@ -182,6 +186,9 @@ class Landings:
             self.new(key, free[0])
             said += f" {free[0]}"
         elif kind == "over" and len(names) > 1:
+            if held[names[0]] not in self.truth[key].values():
+                # a page with no number, written over a numbered one: that one is rewritten in place
+                self.truth[key].update({n: held[names[0]] for n, own in self.truth[key].items() if own == held[names[1]]})
             self.rename(key, {names[0]: names[1]})
             said += f" {names[0]}>>{names[1]}"
         elif kind == "retire" and len(names) > 1:
@@ -223,7 +230,8 @@ class Landings:
     def judged(self, key: str, errors: list[dict]) -> None:
         """Each line of `errors` that gives a number to another document, or a second number to a document that has one."""
         history, held, truth = self.histories[key], self.files(key), self.truth[key]
-        numbered = {document: n for n, document in truth.items() if n not in self.ended[key]}
+        ended = self.ended[key] | self.main_ended.get(key, set())
+        numbered = {document: n for n, document in truth.items() if n not in ended}
         for error in errors:
             line = error["next"]
             for number, path in re.findall(rf"tessr relink T[A-Z]{{2}}-(\d+) ({FILE})", line):
@@ -374,7 +382,7 @@ class Landings:
                 if acts == [("merge",)]:
                     behind.add(key)
                     continue
-                if (seen := (error["location"], error["next"], str(sorted(self.files(key).items())))) in self.met[key]:
+                if (seen := (error["location"], error["next"], str(sorted(self.files(key).items())), len(self.moves()))) in self.met[key]:
                     history.fault("no end", f"again {error['code']} {error['location']}: {error['next']}")
                     going.discard(key)
                     continue
@@ -426,6 +434,7 @@ class Landings:
 
     def merge(self, other: str, truth, ended, squash: bool = False) -> set[str]:
         """`other` merged into the checked-out branch. A Registry whose files conflict keeps those of `other`."""
+        before = self.held("HEAD"), self.held(other)
         done = self.raw("merge", "-q", *(["--squash"] if squash else ["--no-ff", "-m", "merge"]), other)
         clash = set()
         if done.returncode:
@@ -447,10 +456,24 @@ class Landings:
         self.git("add", "-A")
         if done.returncode or squash:
             self.git("commit", "-q", "--allow-empty", "-m", "landed")
+        self.mixed(before, clash)
         for key in set(self.keys) - clash:
             self.truth[key] = {**truth[key], **self.truth[key]}
             self.ended[key] |= ended[key]
         return clash
+
+    def held(self, revision: str) -> dict[str, str]:
+        """The document at each path of `revision`."""
+        found = self.git("grep", "^# ", revision, "--", "docs/")
+        return {line[len(revision) + 1:].split(":", 1)[0]: line.split(":# ", 1)[1] for line in found.splitlines()}
+
+    def mixed(self, before: tuple[dict[str, str], dict[str, str]], clash: set[str]) -> None:
+        for path, document in self.held("HEAD").items():
+            key = path.split("/")[1]
+            if key not in clash and document not in (before[0].get(path), before[1].get(path)):
+                self.histories[key].told.append(f"  git merged \"{document}\" into {path}, as neither side had it")
+                self.histories[key].marks.add("mixed by git's merge")
+                self.histories[key].over = True
 
     def snapshot(self) -> tuple[dict, dict]:
         return {k: dict(v) for k, v in self.truth.items()}, {k: set(v) for k, v in self.ended.items()}
@@ -462,6 +485,7 @@ class Landings:
         clash: set[str] = set()
         mine = self.snapshot()
         if way == "rebase":
+            before = self.held("HEAD"), self.held("main")
             done = self.raw("rebase", "-q", "main")
             if done.returncode:
                 self.git("rebase", "--abort")
@@ -469,6 +493,7 @@ class Landings:
         self.git("checkout", "-q", "main")
         if way == "rebase":
             self.git("merge", "-q", "--ff-only", branch)
+            self.mixed(before, set())
         else:
             self.truth, self.ended = self.main_truth, self.main_ended
             clash = {key for key in self.merge_landing(branch, mine, way == "squash")}
@@ -585,6 +610,7 @@ class Landings:
         for key in self.keys:
             if key not in done and begun[key]:
                 self.histories[key].marks.add("landed red")
+                self.histories[key].told.append("landed red")
         self.on_main(done)
         if synced[0]:
             self.sync()
@@ -603,6 +629,7 @@ class Landings:
         for key in both - followed:
             if left[key]:
                 self.histories[key].marks.add("landed red")
+                self.histories[key].told.append("landed red")
         self.land("side", second)
         self.on_main(set())
         if synced[1]:

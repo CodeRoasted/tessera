@@ -8,8 +8,7 @@ import pytest
 from support.landings import Landings
 
 
-@pytest.mark.slow
-@pytest.mark.parametrize("seed", range(101, 113))
+@pytest.mark.parametrize("seed", range(201, 217))
 def test_campaign(world, seed):
     started = time.time()
     search = Landings(world, 45, seed, edits=seed % 4 == 0)
