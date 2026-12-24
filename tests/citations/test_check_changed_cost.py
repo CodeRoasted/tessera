@@ -11,7 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from support.caused import (IGNORE, README, REC_1, REC_2, TWO, committed, ignoring, item, landed, placed, staged)
+from support.caused import (IGNORE, README, REC_1, REC_2, REGISTRIES, TWO, committed, ignoring, item, landed,
+                            listed_debt, placed, staged)
 from tessr.citations import check as checking
 from tessr.engine.service import Service
 
@@ -123,3 +124,21 @@ def test_ac74_no_verdict_is_given_to_an_unchanged_citation_of_an_unchanged_node(
         "a commit gave a verdict to a Citation neither whose file nor whose node it changes"
     assert in_process(world, repo, changed=False) == []
     assert (CITING_TWO, "REC-2") in seen.citations[STAGED], "the recorder sees that verdict under the full check"
+
+
+@pytest.mark.parametrize("listed", ["item", "debt"])
+@pytest.mark.parametrize("cited", ["REC-1.9", "REC-2.9"], ids=["cites-the-edited-entry", "cites-another"])
+def test_ac74_a_file_a_list_names_is_judged_at_each_commit(world, seen, listed, cited):
+    """An item of the ignore list, or an entry of `citations.debt`, names `old.md`, whose Citation names a section that
+    never was; the change edits `REC-1.1`. No other unchanged file is judged for the list's sake."""
+    code = "E-CITE-SECTION"
+    accepted = {IGNORE: ignoring(item(code, "old.md", cited))} if listed == "item" else {}
+    repo = landed(world, {**FILES, "old.md": f"See {cited}.\n", **accepted},
+                  REGISTRIES + ("" if accepted else listed_debt("old.md")))
+    committed(world, repo, {"plain.md": "See REC-1.8.\n"})
+    staged(world, repo, EDITS["an-entry-edited"])
+    assert in_process(world, repo) == []
+    assert ("old.md", cited) in seen.citations[STAGED], \
+        f"the file the list names, whose Citation is {cited}: {sorted(seen.citations[STAGED])}"
+    assert not {path for path, _ in seen.citations[STAGED]} & {"plain.md", CITING_TWO}, \
+        f"a file no list names is judged for the Entry the change edits: {sorted(seen.citations[STAGED])}"
