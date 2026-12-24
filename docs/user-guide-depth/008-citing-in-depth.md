@@ -1390,7 +1390,8 @@ is `-`, it ends dropped.
   follows and that step breaks, they print `tessr: notice[move]: branch <branch> renames <address>, which
   <path>:<line> cites: a merge or a squash will not follow it until tessr sync writes its confirm line`, then
   `next: tessr sync`; for a Citation the branch followed to another Address, `moves <address>` and `section line`.
-  `tessr sync` on the branch appends that line, whose titles and body are those of the one step, and `tessr sync
+  `tessr sync` on the branch appends that line, whose titles and body are those of the one step, a Provisional id in
+  it kept as written and read through the Ledger's `map`, and `tessr sync
   --plan` lists it as `would append to .tessera/moves for the landing of <address>: <line>`. The validation of a
   draft runs `sync`, so it writes them too. `tessr fix confirm` on a branch appends, after its own lines, the line
   the landing of each Address it confirms needs. A body edit after the step changes no line.
@@ -1432,7 +1433,7 @@ its Citation at that commit (section 3.2.1).
 | `diff.indentHeuristic` | pinned to `true`, git's default | `-c diff.indentHeuristic=true` |
 | a `textconv` driver on the citing files | not applied | `--no-textconv` |
 | `blame.showRoot` | not applied | `--no-root`: `true` would attribute every shallow-boundary line to the cut commit |
-| replace refs, `git replace` | ignored by every git call that reads an object | `--no-replace-objects`, a git-level option |
+| replace refs, `git replace` | ignored by every git that Tessera starts (ADR-5.2) | `GIT_NO_REPLACE_OBJECTS=1` in its environment |
 | `log.showSignature` | pinned to `false`: `true` would print a signed commit's verification among the fields read | the environment |
 | `log.diffMerges` | pinned to `separate`, git's default | the environment, and `--diff-merges` where a merge's files are listed |
 | `i18n.logOutputEncoding`, `i18n.commitEncoding` | pinned to `UTF-8`, git's default: another one changes the author's name a finding gives | the environment |

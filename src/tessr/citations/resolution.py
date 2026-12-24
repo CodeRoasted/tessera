@@ -270,14 +270,23 @@ def claim(git: Git, index: DerivedIndex, state: DesiredState, stated: dict[str, 
     claimed by `tessr adopt` alone: C has nothing of it to bring. The merge reads the fetched C and no network, so the
     command is a function of `HEAD`, C and the view. `read`, kept by a caller that claims many numbers in one run,
     holds the numbers each commit's storage states, by (commit, registry key), so each is read once."""
-    adopt = "tessr adopt " + " ".join(operand(item) for item in operands) + " --plan"
+    adopt = f"tessr adopt {' '.join(operand(item) for item in operands)} --plan"
+    return adopt if state.local_mode else brought(git, index, state, stated, adopt, read)
+
+
+def brought(git: Git, index: DerivedIndex, state: DesiredState, stated: dict[str, set[int]], act: str,
+            read: dict[tuple[str, str], set[int]] | None = None) -> str:
+    """`act`, a command on the files or rows that state the numbers `stated`, by registry key, after what brings them into
+    the working tree: nothing where `HEAD` holds them, or the default branch's commit C does not; else the fast-forward
+    to C, from the default branch, switched to first from any other checkout. `read` as `claim` keeps it."""
     read = {} if read is None else read
     head = git.resolve("HEAD")
-    if state.local_mode or state.coordinate is None \
-            or head is not None and _states(git, index, state, head, stated, read) \
+    if state.coordinate is None or head is not None and _states(git, index, state, head, stated, read) \
             or not _states(git, index, state, state.coordinate, stated, read):
-        return adopt
-    merge = f"git merge --ff-only {operand(state.default_ref)} && {adopt}"
+        return act
+    if state.local_mode:
+        return f"git switch {operand(state.default_branch)} && {act}"
+    merge = f"git merge --ff-only {operand(state.default_ref)} && {act}"
     current = git.run("symbolic-ref", "--quiet", "--short", "HEAD")
     if current.returncode == 0 and current.text.strip() == state.default_branch:
         return merge

@@ -11,14 +11,14 @@ about which registries exist, and so about which numbers they own.
 
 - **The configuration is declared, by hand, in TOML, and it is the Desired state** (RUL-148, RUL-2).
   Tessera converges to it and never deletes anything to get there: it creates a missing storage
-  directory and initialises a missing Ledger, adopting the numbered files of the default branch's
-  commit (ADR-5), so that Ledger is a function of the Desired state too, and
+  directory and, on a person's word (ADR-2.2), initialises a missing Ledger, adopting the numbered files of the default
+  branch's commit (ADR-5), so that Ledger is a function of the Desired state too, and
   refuses (`E-CONVERGE-REMOVED`) to drop a
   Registry that still owns an active number. Every convergence reads a committed Desired state:
   `tessr init` writes the configuration file and converges nothing (ADR-5).
 - **Every side effect converges every Registry**, not only the ones its arguments name, so that no side
   effect runs on a Desired state that does not converge; a refusal about a Registry it does not name
-  stops it, and says so.
+  stops it, and says so. A Ledger that waits for a person's word (ADR-2.2) is none: it stops only what writes in it.
 - **Withdrawing a Registry** (RUL-103). A Registry whose Ledger holds
   no active row (every row retired, released or removed) may leave the declaration: convergence accepts
   the undeclared Ledger, `status` lists it as withdrawn, and its ref stays on the remote, so every number
@@ -67,6 +67,19 @@ about which registries exist, and so about which numbers they own.
   that removes a Registry and declares, under another key, a prefix the removed Registry's Ledger records is refused
   `E-CONVERGE-PREFIX`, its message saying that the key is permanent, before any Ledger is required. A Registry's
   prefix, title, storage and forms may change under its key, and so may the Global registry's prefix.
+  - **A key keeps its kind** (AC-623). A Ledger that holds a row, in any state, numbers documents or binds
+    names, and its key resumes it for that kind alone. A number released as unknown names no document and no name
+    (ADR-13.2), so a Ledger whose rows are all such says no kind, as one with no row. A Ledger that binds a name is the
+    Global registry's, whatever other rows it holds; any other is a Registry's. Where `[global]` takes the key of a
+    Registry's Ledger, or `[registries.<key>]` that of the Global registry's, `check` and convergence refuse
+    `E-CONVERGE-REMOVED`, whether or not a row is active, and write nothing. The `next:` is another key for the new
+    table; while a row is active, it first restores the declaration. Where that Ledger already records the new table's
+    prefix, another key alone is refused `E-CONVERGE-PREFIX`: the table takes another prefix too, or the Ledger is
+    purged. A directory Registry and a File registry are one kind. A purge frees the key, and its floor keeps the
+    numbers taken (ADR-13.2). **What breaks if this is wrong:** a Registry `dec` is withdrawn with every Entry retired,
+    and `[global]` takes its key under the prefix `TERM`. `tessr resolve DEC-1` then gives `TERM-1` as its rewrite, a
+    name nobody declared. The other way round, `tessr check` finds nothing, and the retired name `TERM-1` reads as
+    `DEC-1`.
 - **A former prefix reads as the Registry's and is refused as written.** A prefix a Registry's Ledger records,
   in its `prefixes` record and owns, and that the configuration judging the tree no longer declares for it, is a
   **former prefix** of that Registry: on the default branch once a prefix change has landed, and in the tree that changes
@@ -103,19 +116,16 @@ about which registries exist, and so about which numbers they own.
   - *Read from the default branch until they land:* the keys that loosen judging, `check_links`, a Cite-from
     policy, a shape's `enforce`, `citations.exclude` and `citations.history`, `policy.*` and the ignore list.
     Such a change lands alone, as today, so a branch never grants itself leniency.
-  - *A Registry the tree declares and the default branch does not* has no Ledger until a grant needs one. It
-    is judged as its initialisation, as ADR-8.2 judges a declaration today, never `E-CHECK-LEDGER`, whatever
-    else the tree changes. `sync` creates its Ledger, adopting the numbered files of the working tree as convergence adopts those
-    of the default branch, then grants its drafts and `adopt` lines. When the default branch holds no
-    configuration at all, every declared Registry is such a Registry: `status`, `check`, `mint
-    --provisional` and `sync` read the working tree's configuration instead of refusing `E-CONFIG-SOURCE`,
-    and every other side effect, a final mint, `adopt` or `setup converge`, still refuses until it lands. A user
-    can therefore get the registries right before any Ledger exists, and the first Ledgers hold only what
+  - *A Registry the tree declares and the default branch does not* has no Ledger until its declaration lands (ADR-2.2).
+    It is judged as its initialisation, as ADR-8.2 judges a declaration today, never `E-CHECK-LEDGER`, whatever else the
+    tree changes. `tessr sync` and `tessr draft stop` grant nothing in it: with a draft of it in the tree, they are
+    refused, their `next:` the landing of the declaration. When the default branch holds no configuration at all, every
+    declared Registry is such a Registry: `status`, `check` and `mint --provisional` read the working tree's
+    configuration instead of refusing `E-CONFIG-SOURCE`, and every side effect, `sync` included, still refuses until it
+    lands. A user can therefore get the registries right before any Ledger exists, and the first Ledgers hold only what
     the landed configuration declares.
   - *Before a change lands, the Ledger gains only grants.* No prefix is stamped, no withdrawal accepted
     and no move recorded from a branch: convergence writes those once the change is on the default branch.
-    A Ledger that `sync` created for a branch that never lands stays, its numbers granted, as any abandoned
-    branch's numbers do; `tessr ledger purge` removes it.
   - *A prefix change* is read as it is today when it is the only change: the old prefix is a former prefix
     of the Registry (above), every token in it is `E-CITE-STALE` with its one rewrite, every binding survives
     and every file keeps its name, and a Registry's key is permanent. In a draft it may sit beside the other
@@ -640,6 +650,7 @@ about which registries exist, and so about which numbers they own.
 - AC-216 — The view notice of tessr status
 - AC-272 — In remote mode the default branch is the remote's HEAD: init takes it from there, every verb reads it, and convergence asks the remote before it writes a Ledger ref
 - AC-282 — A former prefix reads as its Registry's and is refused as written, and a Registry's key is permanent
+- AC-623 — A key whose Ledger holds a number is never given to the other kind of Registry
 - AC-292 — A configuration declares names through the Global registry alone, and brief resolves an argument as an address or a name
 - AC-304 — In remote mode the configuration names no default branch and every verb reads the remote's HEAD, and in Local mode it names one
 - AC-509 — Every criterion of Tessera is cited by a test or holds the word postponed, never both

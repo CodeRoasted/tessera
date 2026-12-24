@@ -255,7 +255,7 @@ def test_a_validation_never_loses_a_draft_and_is_finished_as_its_next_says(disk)
     disk.leave(5 * BLOCK)
     error = refusal(disk.tessr("draft", "stop", "--digest", plan["digest"], "--json"))
     assert files(disk.tree) == before
-    assert path in error["message"] and NO_ROOM in error["found"] and error["next"].endswith(": tessr sync"), error
+    assert path in error["message"] and NO_ROOM in error["found"] and error["next"].endswith(": tessr draft stop --plan"), error
     disk.empty()
     again = disk.tessr("sync", "--json").json()
     assert "tessr draft stop --digest" in again["next"], again

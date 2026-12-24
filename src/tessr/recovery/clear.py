@@ -396,19 +396,22 @@ class Clear:
     def _counters(self, refs: dict[str, str]) -> tuple[dict[str, int], dict[str, tuple[int, frozenset[str]]]]:
         """The counter each prefix reached in the refs the clear deletes (ADR-13.2): the greatest of each Ledger's
         counter, its reset refs', the counter the clone's High-water mark holds for it, for each prefix its `prefixes`
-        record names, or the head the mark names does, and each floor's for its prefix. A Ledger that granted no
+        record names, or the head the mark names does, and each floor's for its prefix, where the start in force reads it
+        (ADR-6.2): recorded anew, a counter that a horizon freed would be taken again. A Ledger that granted no
         number, by the purge's test (`converge.granted_nothing`, and no mark at another head, which a Ledger rewound to
         its first commit leaves) or at counter 0, adds none. A mark whose Ledger the remote no longer holds is the last
         record of the numbers it granted, and the clear deletes the marks too, so it counts as well. Then, for each key
         that adds one, the counter its own Ledger, reset refs and mark reached, and its prefixes."""
         state = self.state
         assert state is not None
+        behind = ledger.behind(self.git, state.horizon)
         found: dict[str, int] = {}
         own: dict[str, tuple[int, frozenset[str]]] = {}
         heads: dict[str, ledger.LedgerHead | None] = {}
         for name, oid in sorted(refs.items()):
             if name.startswith(ledger.FLOOR_PREFIX):
                 floor = ledger.read_floor(self.git, oid)
+                floor = floor.in_force(behind) if floor is not None else None
                 if floor is not None:
                     found[floor.prefix] = max(found.get(floor.prefix, floor.counter), floor.counter)
             elif name.startswith(ledger.REF_PREFIX):

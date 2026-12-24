@@ -19,7 +19,7 @@ from ..config.config import (REGISTRIES_FILE, SCHEMA_VERSION, STRICT, DesiredSta
 from ..documents import address as grammar
 from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_folder
 from ..foundation import gitio
-from ..foundation.gitio import Git, scope_repository
+from ..foundation.gitio import Git, scope_repository, stripped
 from ..foundation.runtime import remove_tree, write_atomic
 from ..foundation.slug import casefold
 from ..foundation.wire import SCOPE_TOO_LONG, ledger_digest
@@ -96,7 +96,6 @@ VERIFIED = "verified"
 REFUSED = "refused"
 TIP_HEX = 12
 """The hex digits of a foreign tip the stamp's line for its scope writes (ADR-33.2.4)."""
-_CREDENTIALS = re.compile(r"(?<=://)[^/@\s'\"]+@")
 
 
 def store(git: Git, scope: str) -> Path:
@@ -113,12 +112,6 @@ def beside(git: Git, scope: str, suffix: str) -> Path:
 def store_git(path: Path) -> Git:
     """The store at `path` as git reads it: its own git directory named, whatever the environment says."""
     return Git(path, extra_env={"GIT_DIR": str(path)})
-
-
-def stripped(line: str) -> str:
-    """`line` with the user and the password of every URL in it removed (ADR-33.2.3, ADR-33.2.8): a notice never
-    prints a credential the configuration or git wrote."""
-    return _CREDENTIALS.sub("", line)
 
 
 def first_error(stderr: bytes) -> str:

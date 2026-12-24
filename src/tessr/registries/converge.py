@@ -5,24 +5,32 @@ refused convergence leaves the working tree and every ref unchanged."""
 
 from __future__ import annotations
 
+import tomllib
+from functools import partial
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
-from ..config.config import ASK_SECONDS, GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry, registries_at_many
+from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry
 from ..config.template import NUMBERED, REFUSED, Outcome
 from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
-from ..foundation.gitio import Git
+from ..foundation.gitio import Git, overlaid, stripped
 from . import ledger
-from .adoption import floor_error, portability_error, refused_name_error
+from .adoption import AdoptionPlan, floor_error, portability_error, refused_name_error
 from .allocator import Allocator, ConvergenceRefusal, converging
-from .entries import judge, shallow_error, stated_numbers
+from .entries import first_line_number, history_digest, judge, shallow_error, stated_numbers, stated_places
+from .forks import forked_next, holder_next
 from .granted import committer_day, next_commit_day
+from .granting import LandedNumbers
 from .index import DerivedIndex
 from .names import Creation
 from .trees import DEFAULT, CommitTree, Tree, history_cut
+
+
+RECORDS = "publish-floors"
+"""The action that publishes a floor or the clear's witness that Local mode wrote (ADR-13.2)."""
 
 
 @dataclass
@@ -159,6 +167,20 @@ def cleared_counter(git: Git, state: DesiredState, prefix: str) -> int | None:
     return witness.in_force(prefix, ledger.behind(git, state.horizon)) if witness is not None else None
 
 
+def records(git: Git, state: DesiredState, registry: Registry) -> tuple[int, list[str]]:
+    """The greatest counter that the floor of `registry`'s prefix and the clear's witness record, as this clone last saw them
+    and as the horizon reads them, 0 for none, and every head of its Ledger that a floor or the witness lists as deleted."""
+    base = ledger.FLOOR_PREFIX if state.local_mode else f"{ledger.FETCHED_FLOOR_PREFIX}{state.remote}/"
+    witness = ledger.cleared_ref(state.remote)
+    listed = git.refs(base, witness)
+    floors, lies_behind = ledger.read_floors(git, listed, base).held, ledger.behind(git, state.horizon)
+    cleared = ledger.read_cleared(git, listed[witness]) if witness in listed else None
+    floor = floors[registry.prefix].in_force(lies_behind) if registry.prefix in floors else None
+    recorded = cleared.in_force(registry.prefix, lies_behind) if cleared is not None else None
+    return (max(floor.counter if floor is not None else 0, recorded or 0),
+            ledger.deleted_heads(registry.key, floors.values(), cleared))
+
+
 def initial(git: Git, index: DerivedIndex, registry: Registry, tree: Tree, floor: int | None,
             base: str | None, start: str | None = None, undo: str | None = None,
             cleared: int | None = None) -> Initial:
@@ -189,17 +211,10 @@ def initial(git: Git, index: DerivedIndex, registry: Registry, tree: Tree, floor
 def skipped_runs(base: int, held: Iterable[int]) -> list[tuple[int, int]]:
     """The numbers an act moves a counter standing at `base` past with no row holding them (ADR-5.2): each number above
     `base` and below the greatest of `held` that `held` does not hold, `tessr mint` never granting it, as runs of
-    consecutive numbers, `(first, last)`, ascending."""
-    numbers = set(held)
-    runs: list[tuple[int, int]] = []
-    for number in range(base + 1, max(numbers, default=base)):
-        if number in numbers:
-            continue
-        if runs and runs[-1][1] == number - 1:
-            runs[-1] = (runs[-1][0], number)
-        else:
-            runs.append((number, number))
-    return runs
+    consecutive numbers, `(first, last)`, ascending. Read from one held number to the next, never number by number: a
+    file's name may state a time, twelve digits long."""
+    numbers = [base, *sorted({number for number in held if number > base})]
+    return [(before + 1, after - 1) for before, after in zip(numbers, numbers[1:]) if after - before > 1]
 
 
 def skipped_json(registry: Registry, runs: Iterable[tuple[int, int]]) -> list[dict[str, str]]:
@@ -235,8 +250,8 @@ def removed_rows(git: Git, index: DerivedIndex, registry: Registry, base: str, h
     that stated it, its blob that path's in the first parent of the removing commit, the commit recorded
     (`Row.removed_by`). A number `base` itself still states is removed by the adopted tree, a removal no commit holds
     yet: its locator and blob are `base`'s. A file registry records none: its history's rows would need every past
-    version of its file parsed. In a clone whose history down to the horizon is shallow, or cut by info/grafts or a
-    replace ref, refuses `E-RESOLVE-SHALLOW`. A number above `floor` that history gave two documents across a gap
+    version of its file parsed. In a clone whose history down to the horizon is shallow, or cut by info/grafts,
+    refuses `E-RESOLVE-SHALLOW`. A number above `floor` that history gave two documents across a gap
     refuses `E-HISTORY-NUMBER`, whatever the adopted tree holds (RUL-159.4); one at or below it the floor already
     refuses."""
     if registry.is_file:
@@ -265,7 +280,7 @@ def removed_rows(git: Git, index: DerivedIndex, registry: Registry, base: str, h
 
 
 def stated_history(git: Git, index: DerivedIndex, registry: Registry, base: str,
-                   start: str | None = None) -> dict[str, dict[int, Any]]:
+                   start: str | None = None, cut: str | None = None) -> dict[str, dict[int, Any]]:
     """What `base`'s first-parent history, down to the horizon `start` and never behind it (the root when None),
     stated under a directory registry's storage path, by its template and `exclude`: `removed`, each number no file of
     `base` states, with its removing commit, its last path and that path's blob in the removing commit's first parent;
@@ -292,17 +307,12 @@ def stated_history(git: Git, index: DerivedIndex, registry: Registry, base: str,
     under the storage path, its files stated from the start; one more batch read only when two blobs across a gap
     differ, their bytes compared under the forms. A horizon `base` does not descend from is behind nothing it reads:
     the history is empty. Kept in the derived index under `base`, the horizon and the storage table, so a later read
-    at the same `base` starts none."""
-    key = {"base": base, "path": registry.path, "template": registry.template.source,
-           "prefixes": list(registry.prefixes), "exclude": list(registry.exclude),
-           **({"start": start} if start is not None else {}),
-           **({"reused": [[number, commit] for number, commit in registry.reused]} if registry.reused else {})}
-    stored = index.get(REMOVED_KIND, key)
+    at the same `base` starts none; `cut`, the digest of what cuts the history of a caller that reads it all the same
+    (`landed`), is part of that key."""
+    key = _history_key(registry, base, start, cut)
+    stored = _kept(index, key)
     if stored is not None:
-        return {"removed": {int(number): tuple(found) for number, found in stored["removed"].items()},
-                "present": {int(number): path for number, path in stored["present"].items()},
-                "conflicts": {int(number): tuple(found) for number, found in stored.get("conflicts", {}).items()},
-                "unwaived": {int(number): commit for number, commit in stored.get("unwaived", {}).items()}}
+        return stored
     view = git.history()
     held: dict[int, set[str]] = {}
     cuts: dict[str, list[int]] = {}
@@ -369,6 +379,90 @@ def stated_history(git: Git, index: DerivedIndex, registry: Registry, base: str,
         if not _same_document(contents[left][1], contents[right][1], before, after):
             conflicts[number] = (before, ended, after, began)
     return _stored(index, key, removed, present, conflicts, unwaived)
+
+
+def landed(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, tip: str) -> LandedNumbers:
+    """What `tip` shows of `registry`. Each read is kept in the derived index, the tree's by its object, the history's by
+    `tip`, and by what cuts it in a shallow or grafted clone, where it shows what it holds: so a grant pays the reads once
+    per commit that lands. A history read whole is asked for first, since `tip` names it whatever the clone holds now."""
+    stated = stated_at(git, index, registry, tip)
+    if registry.is_file:
+        return LandedNumbers(tip, stated)
+    start = _held_start(git, state)
+    history = _kept(index, _history_key(registry, tip, start))
+    if history is None:
+        cut = history_digest(git) if history_cut(git, tip, state.horizon) is not None else None
+        history = stated_history(git, index, registry, tip, start, cut)
+    return LandedNumbers(tip, stated, {number: commit for number, (commit, _, _) in history["removed"].items()})
+
+
+STATED_KIND = "stated-places"
+"""The derived index's record of a directory registry's storage tree (`stated_at`), keyed by its object and by what the
+declaration numbers its files with."""
+
+
+def stated_at(git: Git, index: DerivedIndex, registry: Registry, commit: str) -> dict[int, tuple[str, ...]]:
+    """Every number the tree of `commit` states in `registry`'s storage, with the locators that state it
+    (`stated_places`); a directory's kept in the derived index."""
+    spec = f"{commit}:{registry.object_path}"
+    found = git.object_ids([spec])[spec]
+    if found is None:
+        return {}
+    if registry.is_file:
+        return stated_places(git, index, registry, *found)
+    key = {"tree": found[0], "path": registry.path, "template": registry.template.source,
+           "prefixes": list(registry.prefixes), "exclude": list(registry.exclude), "include": list(registry.include),
+           "candidates": registry.candidates}
+    stored = index.get(STATED_KIND, key)
+    if stored is None:
+        stored = {str(number): places for number, places in sorted(stated_places(git, index, registry, *found).items())}
+        index.put(STATED_KIND, key, stored)
+    return {int(number): tuple(places) for number, places in stored.items()}
+
+
+def landed_instead(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, row: ledger.Row,
+                   member: str) -> bool:
+    """Whether the default branch's tree states the number of `row` in the document `member` and not at the place the Ledger
+    records (ADR-2.2, *The number then goes to the document that landed*): what lets `tessr relink --now` give a number
+    that this tree binds back to `member`. The recorded document states it in its name, its row or its first line."""
+    if state.coordinate is None:
+        return False
+    places = stated_at(git, index, registry, state.coordinate).get(row.number, ())
+    if registry.locator(member) not in places or row.locator in places:
+        return False
+    recorded = f"{state.coordinate}:{registry.repo_path(row.locator)}"
+    return registry.is_file or first_line_number(registry, git.read_paths([recorded])[recorded]) != row.number
+
+
+def added_by(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, number: int, tip: str) -> str:
+    """The oldest first-parent commit of `tip`, after the start in force, whose storage states `number`; `tip` when none
+    does, a number the start's own tree states."""
+    return additions(git, index, registry, _held_start(git, state), tip).get(number, tip)
+
+
+def _held_start(git: Git, state: DesiredState) -> str | None:
+    """The start in force where this clone holds it; None in a shallow clone cut above it, whose boundary ends each read
+    before it would."""
+    return state.horizon if state.horizon is not None and git.has_commit(state.horizon) else None
+
+
+def _history_key(registry: Registry, base: str, start: str | None, cut: str | None = None) -> dict[str, Any]:
+    """The key of `stated_history`'s record."""
+    return {"base": base, "path": registry.path, "template": registry.template.source,
+            "prefixes": list(registry.prefixes), "exclude": list(registry.exclude),
+            **({"start": start} if start is not None else {}), **({"cut": cut} if cut is not None else {}),
+            **({"reused": [[number, commit] for number, commit in registry.reused]} if registry.reused else {})}
+
+
+def _kept(index: DerivedIndex, key: dict[str, Any]) -> dict[str, dict[int, Any]] | None:
+    """`stated_history`'s answer as the derived index keeps it under `key` (`_stored`), None when it keeps none."""
+    stored = index.get(REMOVED_KIND, key)
+    if stored is None:
+        return None
+    return {"removed": {int(number): tuple(found) for number, found in stored["removed"].items()},
+            "present": {int(number): path for number, path in stored["present"].items()},
+            "conflicts": {int(number): tuple(found) for number, found in stored.get("conflicts", {}).items()},
+            "unwaived": {int(number): commit for number, commit in stored.get("unwaived", {}).items()}}
 
 
 def _stored(index: DerivedIndex, key: dict[str, Any], removed: dict[int, tuple[str, str, str]],
@@ -535,10 +629,24 @@ def taken_over(state: DesiredState, key: str, head: ledger.LedgerHead) -> str | 
     """The table of `state` that declares `key` for the other kind of registry than the one `head` was written by, the
     global registry's Ledger, which binds names, or a Registry's, which binds none: that declaration drops the Registry
     the Ledger numbers as its removal does (ADR-1.2), and would write one Ledger over the other's. None where the kinds
-    agree, where `state` declares no such key, and for a Ledger with no row, which is of neither kind yet."""
-    if not head.rows or not state.declares_ledger(key) or head.binds_names == (key not in state.registries):
+    agree, where `state` declares no such key, and for a Ledger of neither kind yet: one with no row, or whose every
+    row is a number released as unknown, the one row with no locator, which names no document and no name."""
+    if not any(row.locator for row in head.rows):
+        return None
+    if not state.declares_ledger(key) or head.binds_names == (key not in state.registries):
         return None
     return "[global]" if key not in state.registries else f"[registries.{key}]"
+
+
+def taken_message(key: str, head: ledger.LedgerHead) -> str:
+    """What `E-CONVERGE-REMOVED` says of a key given to the other kind of registry (`taken_over`) once no row of its
+    Ledger is active (ADR-1.2, *A key keeps its kind*)."""
+    return (f"the key {key} names the ledger of {declaring_table(key, head)}, whose numbers would read as those of "
+            "another kind of registry")
+
+
+def taken_next(taker: str) -> str:
+    return f"give {taker} another key"
 
 
 def removal_next(key: str, head: ledger.LedgerHead, active: str, taker: str | None = None) -> str:
@@ -730,6 +838,9 @@ def check_unaccepted(git: Git, state: DesiredState, registry: str, commit: str) 
                    f"{table} declared, or every row retired",
                    f"{', '.join(names)} active" + (f", and the key {registry} given to {taker}" if taker else ""),
                    removal_next(registry, head, names[0], taker))
+    if taker is not None:
+        raise fail("E-CONVERGE-REMOVED", ref, taken_message(registry, head), "a key whose Ledger holds no row",
+                   f"the key {registry} given to {taker}", taken_next(taker))
     if withdrawal(git, head) == UNACCEPTED:
         raise fail("E-CONVERGE-REMOVED", ref,
                    "an undeclared registry's ledger records no prefix, so no longer declaring it could not guard it",
@@ -768,11 +879,6 @@ def _floor_way_out(held: ledger.Floor) -> str:
     return f"if nothing cites the purged ids: tessr setup horizon {read}; if something does: choose another prefix"
 
 
-ABSENT_URL = "<the URL of the repository you forked>"
-"""The placeholder of `E-ALLOC-ABSENT`'s `next:` for the remote that holds the ledgers (ADR-2.2), which no record of the
-clone names."""
-
-
 @dataclass(frozen=True)
 class Evidence:
     """A number a Ledger granted that no Ledger this clone can read holds (ADR-2.2): `number`, the greatest a commit
@@ -784,20 +890,42 @@ class Evidence:
     declared: str
 
 
+def _registry_tables(git: Git, commits: list[str]) -> dict[str, frozenset[str] | None]:
+    """The key of each table `[registries.<key>]` in the configuration of each of `commits`, none where it holds no
+    configuration; None where the file is no TOML."""
+    found = git.read_paths([f"{commit}:{REGISTRIES_FILE}" for commit in commits])
+    read = {data: _tables_of(data) for data in set(found.values())}
+    return {commit: read[found[f"{commit}:{REGISTRIES_FILE}"]] for commit in commits}
+
+
+def _tables_of(data: bytes | None) -> frozenset[str] | None:
+    if data is None:
+        return frozenset()
+    try:
+        tables = tomllib.loads(data.decode("utf-8")).get("registries")
+    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return None
+    return frozenset(key for key, table in tables.items() if isinstance(table, dict)) if isinstance(tables, dict) \
+        else frozenset()
+
+
 def declared_at(git: Git, state: DesiredState, key: str) -> str | None:
     """D of ADR-2.2: the newest first-parent commit of the Default branch, from the start in force, whose configuration
     declares `key` while its first parent's does not; the start, or the root with none, when every commit down to it
-    declares it. None while the Default branch has no commit."""
+    declares it. A commit declares `key` where its configuration holds the table, whatever its schema and whether or not
+    this build reads the rest; one that is no TOML says neither and is passed over. None where no commit declares `key`,
+    as a branch that declares it finds before it lands, and while the Default branch has no commit."""
     if state.coordinate is None:
         return None
     walked = git.check("rev-list", "--first-parent", state.coordinate).text.split()
     if state.horizon is not None and state.horizon in walked:
         walked = walked[:walked.index(state.horizon) + 1]
-    declared = registries_at_many(git, walked)
-    for commit, parent in zip(walked, walked[1:]):
-        if key in (declared[commit] or {}) and key not in (declared[parent] or {}):
+    tables = _registry_tables(git, walked)
+    said = [commit for commit in walked if tables[commit] is not None]
+    for commit, before in zip(said, said[1:]):
+        if key in tables[commit] and key not in tables[before]:
             return commit
-    return walked[-1]
+    return walked[-1] if not said or key in tables[said[-1]] else None
 
 
 def absent_evidence(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, floor: int | None,
@@ -810,20 +938,7 @@ def absent_evidence(git: Git, index: DerivedIndex, state: DesiredState, registry
     if declared is None:
         return None
     above = max(held for held in (floor, cleared, 0) if held is not None)
-
-    def stated(commit: str) -> set[int]:
-        spec = f"{commit}:{registry.object_path}"
-        found = git.object_ids([spec])[spec]
-        return stated_numbers(git, index, registry, *found) if found is not None else set()
-
-    seen = stated(declared)
-    added: dict[int, str] = {}
-    later = git.check("rev-list", "--first-parent", "--reverse", f"{declared}..{state.coordinate}", "--",
-                      registry.path).text.split()
-    for commit in later:
-        for number in stated(commit) - seen:
-            added.setdefault(number, commit)
-        seen |= set(added)
+    added = additions(git, index, registry, declared, state.coordinate)
     above_all = [number for number in added if number > above]
     if not above_all:
         return None
@@ -831,42 +946,168 @@ def absent_evidence(git: Git, index: DerivedIndex, state: DesiredState, registry
     return Evidence(number, added[number], declared)
 
 
+def additions(git: Git, index: DerivedIndex, registry: Registry, since: str | None, tip: str) -> dict[int, str]:
+    """Each number a first-parent commit of `tip` after `since`, or after nothing when None, adds to the storage of
+    `registry` and `since`'s tree does not state, with the oldest such commit."""
+
+    def stated(commit: str) -> set[int]:
+        spec = f"{commit}:{registry.object_path}"
+        found = git.object_ids([spec])[spec]
+        return stated_numbers(git, index, registry, *found) if found is not None else set()
+
+    seen = stated(since) if since is not None else set()
+    added: dict[int, str] = {}
+    later = git.check("rev-list", "--first-parent", "--reverse", f"{since}..{tip}" if since is not None else tip, "--",
+                      registry.path).text.split()
+    for commit in later:
+        for number in stated(commit) - seen:
+            added.setdefault(number, commit)
+        seen |= set(added)
+    return added
+
+
+ABSENT_EXPLAINED = "tessr explain E-ALLOC-ABSENT gives the other ways out"
+
+
 def absent_refusal(git: Git, state: DesiredState, registry: Registry, evidence: Evidence) -> TesseraError:
     """`E-ALLOC-ABSENT` (ADR-2.2): no Ledger of `registry` on the remote, or in Local mode in the clone, though the
-    history shows one granted `evidence`'s number. Its `next:` brings the ledgers first: the rename of the remote that
-    holds them, read by one bounded `ls-remote` per other remote in name order (`Git.remotes`, which skips a name that fails
-    the check), a remote that does not answer passed over; else the rename of the fork and the addition of the repository forked, fetched and its HEAD recorded by git,
-    which records a remote's refs itself (ADR-26.2.3); in Local mode, the clone that holds them."""
+    history shows one granted `evidence`'s number. Its `next:` brings the ledgers first (`forks.holder_next`), else the rename
+    of the fork and the addition of the repository forked, fetched and its HEAD recorded by git, which records a remote's
+    refs itself (ADR-26.2.3); in Local mode, the clone that holds them."""
     entry_id = registry.entry_id(evidence.number)
     ref = ledger.ledger_ref(registry.key)
     history = (f"the default branch added {entry_id} at {evidence.added[:12]} after declaring the registry at "
                f"{evidence.declared[:12]}")
     if state.local_mode:
         return fail("E-ALLOC-ABSENT", ref, f"this clone holds no ledger of registry {registry.key}, though {history}: "
-                    "a new ledger would grant again every number granted there and never landed",
+                    "a new ledger would grant again every number granted there and never landed; if no clone holds them, "
+                    f"{ABSENT_EXPLAINED}",
                     f"the ledger that granted {entry_id}", f"no ref of registry {registry.key} in this clone",
                     "work in the clone that holds this repository's ledgers")
     remote = state.remote
-    holder = None
-    for other in git.remotes():
-        if other == remote:
-            continue
-        answered = git.run_within(ASK_SECONDS, "ls-remote", other, ref)
-        if answered is not None and answered.returncode == 0 and answered.text.strip():
-            holder = other
-            break
-    brought = (f"git remote rename {remote} fork && git remote rename {holder} {remote} && tessr system fetch"
-               if holder is not None else
-               f"git remote rename {remote} fork && git remote add {remote} {ABSENT_URL} && git fetch {remote} && "
-               f"git remote set-head {remote} --auto && tessr system fetch")
     return fail("E-ALLOC-ABSENT", ref, f"{remote} holds no ledger of registry {registry.key}, though {history}: a "
                 "ledger granted it on another remote, as a fork's upstream holds its ledgers, and a new ledger would "
-                "grant again every number granted there and never landed", f"the ledger that granted {entry_id}",
-                f"no ref of registry {registry.key} on {remote}", brought)
+                f"grant again every number granted there and never landed; if {remote} is no fork, {ABSENT_EXPLAINED}",
+                f"the ledger that granted {entry_id}",
+                f"no ref of registry {registry.key} on {remote}", holder_next(git, state, ref) or forked_next(remote))
+
+
+@dataclass(frozen=True)
+class Word:
+    """What whoever owns the numbers said (ADR-2.2, AC-627), each word of the Ledger it names alone:
+    `answered`, the ledgers named by the question somebody answered `y`; `typed`, those `--new-ledger` names, which alone
+    starts one where the clone sees that its numbers are taken; `returned`, the ledgers that are gone and that somebody
+    answered `y` to put back, each with the head the question spoke of (`returning.Absent.word`), which starts none."""
+
+    answered: frozenset[str] = frozenset()
+    typed: frozenset[str] = frozenset()
+    returned: frozenset[str] = frozenset()
+
+
+NO_WORD = Word()
+
+
+@dataclass(frozen=True)
+class Starting:
+    """The ledgers a command starts where they are missing: `keys`, those it would write in, every other one left to
+    wait; `word`, what was said of them; `asks`, the command that asks for it at a terminal, computed for a refusal
+    alone."""
+
+    keys: frozenset[str]
+    word: Word
+    asks: Callable[[], str]
+
+
+class Waiting(TesseraError):
+    """The missing ledgers `keys` a command would start and may not (ADR-2.2), none of them started: the refusal of every
+    command that would write in one; `question`, what a terminal is asked in its place, None where the clone sees that
+    their numbers are taken."""
+
+    def __init__(self, refused: TesseraError, keys: list[str], question: str | None = None):
+        super().__init__(refused.diagnostics if refused.is_list else refused.diagnostics[0], refused.extra, refused.listing)
+        self.keys, self.question = keys, question
+
+    def asked(self) -> dict[str, list[str]]:
+        return {"ledgers": self.keys}
+
+    def answered(self, word: Word) -> Word:
+        return replace(word, answered=word.answered | set(self.keys))
+
+
+def _unworded(git: Git, state: DesiredState, keys: list[str], asks: str) -> Waiting:
+    """`E-ALLOC-ABSENT` for the missing ledgers `keys`, located at the first, and its question, unless another remote of
+    the clone holds one, whose `next:` then brings the ledgers and leaves nothing to ask."""
+    where = "this clone" if state.local_mode else state.remote
+    named = ", ".join(keys)
+    refs = [ledger.ledger_ref(key) for key in keys]
+    held = None if state.local_mode else holder_next(git, state, *refs)
+    refused = fail("E-ALLOC-ABSENT", refs[0], f"{where} holds no ledger of {named}, and nothing here shows that these "
+                   "numbers are new: ask the repository's owner", f"a ledger of {named} on {where}",
+                   f"no ref of {named} on {where}",
+                   held or f"if a ledger ever gave numbers of {named}: tessr explain E-ALLOC-ABSENT; if none did, the "
+                           f"owner of these numbers starts one at a terminal: {asks}")
+    if held is not None:
+        return Waiting(refused, keys)
+    url = "" if state.local_mode else f" ({stripped(git.check('remote', 'get-url', '--', state.remote).text.strip())})"
+    there = "here" if state.local_mode else "there"
+    return Waiting(refused, keys, f"{where}{url} holds no ledger of {named}. Start their numbers {there}? Answer no in a "
+                    "fork or a copy, or while a clone may hold a lost ledger: a new one gives its numbers again. Only the owner "
+                    "of these numbers answers: an agent stops and asks its user. [y/N]")
+
+
+def _prefixes(state: DesiredState) -> dict[str, str]:
+    return {**{key: registry.prefix for key, registry in state.registries.items()},
+            **({state.names.key: state.names.prefix} if state.names is not None else {})}
+
+
+def require_word(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocator, missing: list[str],
+                 starting: Starting) -> dict[str, Evidence | None]:
+    """The one gate every Ledger is started through (ADR-2.2, AC-627): `missing`, those a command would start.
+    A floor ref that refuses one (`Allocator.floor_refusal`) comes first, since no word lifts it; then
+    `E-RESOLVE-SHALLOW` in a clone that lacks history down to the start in force, where a landed number may lie. Refused `E-ALLOC-ABSENT` where the history shows that another Ledger granted a number of one (`absent_evidence`) and
+    nobody typed its word, before anybody is asked; so is a clone whose record of the remote's default branch is stale
+    (`Allocator.confirm_default_branch`); then those nobody gave a word for, what their initialisation would be refused for
+    first (`initial`), since a word that leads to a refusal is not worth asking for. Each refusal is `Waiting`. Returned, the evidence of
+    each, for the notice of a word typed over it."""
+    floor_refs = allocator.floor_refs()
+    prefixes = _prefixes(state)
+    for key in missing:
+        blocked = allocator.floor_refusal(key, prefixes[key], read=floor_refs)
+        if blocked is not None:
+            raise blocked
+    cut = history_cut(git, state.coordinate, state.horizon)
+    if cut is not None:
+        raise Waiting(TesseraError(shallow_error(ledger.ledger_ref(missing[0]),
+                                                 f"whether the numbers of {', '.join(missing)} are taken", cut)), missing)
+    floors = allocator.floors(read=floor_refs)
+    evidences: dict[str, Evidence | None] = {}
+    for key in missing:
+        registry = state.registries.get(key)
+        floor = floors.get(registry.prefix) if registry is not None else None
+        evidences[key] = None if registry is None else absent_evidence(
+            git, index, state, registry, floor.counter if floor is not None else None,
+            cleared_counter(git, state, registry.prefix))
+        if evidences[key] is not None and key not in starting.word.typed:
+            raise Waiting(absent_refusal(git, state, registry, evidences[key]), missing)
+    waiting = [key for key in missing if key not in starting.word.typed | starting.word.answered]
+    if waiting:
+        committed = CommitTree(git, DEFAULT, state.coordinate)
+        for registry in [state.registries[key] for key in waiting if key in state.registries]:
+            floor = floors.get(registry.prefix)
+            try:
+                cleared = cleared_counter(git, state, registry.prefix)
+                initial(git, index, registry, committed, floor.counter if floor is not None else None, state.coordinate,
+                        state.horizon, ledger.held_purge(git, floors, registry.prefix, registry.key, cleared), cleared)
+            except TesseraError as refused:
+                raise Waiting(refused, missing) from refused
+        if not state.local_mode:
+            allocator.confirm_default_branch()
+        raise _unworded(git, state, waiting, starting.asks())
+    return evidences
 
 
 def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocator, heads: dict[str, str],
-         create_global: Callable[[int | None], Creation] | None, new_ledgers: frozenset[str], confirm: bool = True
+         create_global: Callable[[int | None], Creation] | None, starting: Starting, confirm: bool = True
          ) -> tuple[list[Action], dict[str, TesseraError]]:
     """The actions convergence takes, and the refusal of each declared registry whose ref holds no ledger head
     of it (`ledger.foreign_head`, ADR-1.2): that registry is planned nothing, every other one converges, so the refusal
@@ -875,7 +1116,29 @@ def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocato
     pushes first*) reads no network, and takes any action planned as a reason to fetch first. `create_global` computes
     the global ledger's creation on the default branch's commit from the prefix's floor (ADR-23.2.6); None when the
     configuration declares no global registry. A Registry a floor ref holding no floor commit of its prefix, or of a
-    prefix its Ledger records, refuses (ADR-13.2) is refused the same way, every other one converging."""
+    prefix its Ledger records, refuses (ADR-13.2) is refused the same way, every other one converging. Of the
+    missing ledgers, those of `starting` alone are started, through `require_word`: where it refuses, none is, and its
+    refusal (`Waiting`) is that of each. A Registry whose Ledger waits is planned nothing. A word typed for a Ledger that
+    is not missing is refused `E-CLI-USAGE`; a probe asks nobody. The floors and the clear's witness this clone made in Local
+    mode are read with the remote's, and published first (`Allocator.unpublished`)."""
+    own = allocator.own_refs() if not state.local_mode else {}
+    carried = allocator.carried(own)
+    records = [Action(RECORDS, "", {"ref": ref, "prefix": floor.prefix, "counter": floor.counter})
+               if (floor := ledger.read_floor(git, commit)) is not None else Action(RECORDS, "", {"ref": ref})
+               for ref, (commit, _) in carried.items()]
+    with overlaid({allocator.view_of(ref): commit for ref, (commit, _) in carried.items()}):
+        actions, refused = _planned(git, index, state, allocator, heads, create_global, starting, confirm,
+                                    {name[len(ledger.REF_PREFIX):]: oid for name, oid in own.items()
+                                     if name.startswith(ledger.REF_PREFIX)})
+    if records and confirm and all(action.kind == "create-directory" for action in actions):
+        allocator.confirm_default_branch()
+    return records + actions, refused
+
+
+def _planned(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocator, heads: dict[str, str],
+             create_global: Callable[[int | None], Creation] | None, starting: Starting, confirm: bool,
+             local_ledgers: dict[str, str]) -> tuple[list[Action], dict[str, TesseraError]]:
+    """`plan` on the refs it reads, `local_ledgers` this clone's own ledgers where it has a remote."""
     _check_undeclared(git, state, heads)
     witness = ledger.cleared_start(git, state.remote)
     if witness is not None and witness != state.horizon and (state.horizon is None
@@ -889,10 +1152,26 @@ def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocato
     floor_refs = allocator.floor_refs()
     held = allocator.floors(read=floor_refs)
     floors = {prefix: floor.counter for prefix, floor in held.items()}
-    local_ledgers = allocator.local_ledgers() if not state.local_mode else {}
+    held_already = sorted(key for key in starting.word.typed if key in heads or key in local_ledgers)
+    if held_already:
+        again = " ".join(f"--new-ledger {key}" for key in held_already)
+        raise fail("E-CLI-USAGE", "--new-ledger", f"{', '.join(held_already)} already has its ledger, and --new-ledger "
+                   "starts a missing one", "a registry with no ledger", ", ".join(held_already),
+                   f"run it again without {again}")
+    prefixes = _prefixes(state)
+    absent = [key for key in state.ledger_keys() if key not in heads and key not in local_ledgers]
+    missing = [key for key in absent if key in starting.keys
+               and allocator.floor_refusal(key, prefixes[key], heads, local_ledgers, read=floor_refs) is None]
+    refused: dict[str, TesseraError] = {}
+    evidences: dict[str, Evidence | None] = {}
+    if confirm and missing:
+        try:
+            evidences = require_word(git, index, state, allocator, missing, starting)
+        except Waiting as waiting:
+            refused.update((key, waiting) for key in missing)
+            missing = []
     committed = CommitTree(git, DEFAULT, state.coordinate)
     actions: list[Action] = []
-    refused: dict[str, TesseraError] = {}
 
     def blocked(key: str, prefix: str) -> bool:
         """Whether a floor ref holding no floor commit refuses the Registry `key` (`Allocator.floor_refusal`,
@@ -922,13 +1201,11 @@ def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocato
                     raise fail("E-CONVERGE-PATH", key, "the storage path cannot be a directory",
                                f"a directory at {registry.path}", f"a file at {blocker.relative_to(git.worktree).as_posix()}",
                                "move that file away or change the storage path")
-                if not directory.exists():
+                if not directory.exists() and (key in missing or key not in absent):
                     actions.append(Action("create-directory", key, {"path": registry.path}))
             def initialised() -> Action:
                 cleared = cleared_counter(git, state, registry.prefix)
-                evidence = absent_evidence(git, index, state, registry, floors.get(registry.prefix), cleared)
-                if evidence is not None and key not in new_ledgers:
-                    raise absent_refusal(git, state, registry, evidence)
+                evidence = evidences.get(key)
                 first = initial(git, index, registry, committed, floors.get(registry.prefix), state.coordinate,
                                 state.horizon, ledger.held_purge(git, held, registry.prefix, key, cleared), cleared)
                 detail = {"ref": ledger.ledger_ref(key), "commit": first.built.commit, "counter": first.counter,
@@ -949,7 +1226,8 @@ def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocato
                                         "elsewhere: a number granted there and never landed may be granted again")
                 return Action("init-ledger", key, detail, first.built, first)
 
-            head = _ledger_actions(git, actions, refused, key, heads, local_ledgers, initialised)
+            head = _ledger_actions(git, actions, refused, key, heads, local_ledgers,
+                                   initialised if key in missing else None)
             if head is not None and never_granted(git, state, registry, head):
                 first = grantless_projection(git, index, state, registry, committed, floors.get(registry.prefix),
                                              state.coordinate, cleared_counter(git, state, registry.prefix))
@@ -978,7 +1256,8 @@ def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocato
                                                          "counter": first.counter, "adopted": adopted,
                                                          "names": first.bound()}, first.built)
 
-            head = _ledger_actions(git, actions, refused, names.key, heads, local_ledgers, created)
+            head = _ledger_actions(git, actions, refused, names.key, heads, local_ledgers,
+                                   created if names.key in missing else None)
             if head is not None and names.prefix not in head.prefixes:
                 raised = _floor_binding(names.key, names.prefix, 1, head, held.get(names.prefix), "global")
                 detail = {"ref": ledger.ledger_ref(names.key), "prefix": names.prefix,
@@ -1010,9 +1289,10 @@ def _start_stamp(git: Git, actions: list[Action], key: str, head: ledger.LedgerH
 
 
 def _ledger_actions(git: Git, actions: list[Action], refused: dict[str, TesseraError], key: str,
-                    heads: dict[str, str], local_ledgers: dict[str, str], initialised) -> ledger.LedgerHead | None:
+                    heads: dict[str, str], local_ledgers: dict[str, str],
+                    initialised: Callable[[], Action] | None) -> ledger.LedgerHead | None:
     """Plan the ledger `key`'s publication (a local ledger the remote does not hold yet) or its creation
-    (`initialised()`, when no head exists), appending to `actions`; returns the head the later stamps judge, None when
+    (`initialised()`, when no head exists; None for a Ledger that waits for a word), appending to `actions`; returns the head the later stamps judge, None when
     this plan writes the ledger or no head exists. A ref that holds no ledger head of `key`, a head with rows and no
     `granted` file among them (ADR-1.2), records its refusal in `refused` (`ledger.foreign_head`) and returns None."""
     ref = ledger.ledger_ref(key)
@@ -1028,7 +1308,7 @@ def _ledger_actions(git: Git, actions: list[Action], refused: dict[str, TesseraE
                        "the remote holds a different history of this registry's ledger",
                        f"the local ledger {local_head} or a descendant of it", f"remote ledger {remote_head}",
                        f"the reset's plan joins both histories: tessr ledger reset {key} --plan --include {local_head}")
-    elif remote_head is None:
+    elif remote_head is None and initialised is not None:
         actions.append(initialised())
     writes = any(action.registry == key and action.kind in ("init-ledger", "publish-ledger") for action in actions)
     if remote_head is None or writes:
@@ -1042,6 +1322,13 @@ def _ledger_actions(git: Git, actions: list[Action], refused: dict[str, TesseraE
 
 
 def apply(git: Git, allocator: Allocator, actions: list[Action], heads: dict[str, str]) -> dict[str, str]:
+    """`heads` after `actions`, each written in order; with floors or a witness to publish, the ledgers that wait go first,
+    the first one's push carrying them, and with none they have a push of their own, before any Ledger starts."""
+    if any(action.kind == RECORDS for action in actions):
+        waiting = [action for action in actions if action.kind == "publish-ledger"]
+        if not waiting:
+            allocator.publish_records()
+        actions = waiting + [action for action in actions if action.kind not in ("publish-ledger", RECORDS)]
     for action in actions:
         with converging(action.registry):
             heads = _apply_one(git, allocator, action, heads)
@@ -1083,7 +1370,9 @@ def _adopt_projection(allocator: Allocator, key: str, first: Initial, heads: dic
         numbers = [row.number for row in first.rows if row.state == ledger.ACTIVE]
         built = allocator.child(head, first.counter, list(first.rows), ledger.adopt_op(numbers),
                                 f"Adopt {', '.join(first.adopted)} into {key}\n",
-                                dates={row.number: first.day for row in first.rows if first.day is not None})
+                                dates={row.number: first.day for row in first.rows if first.day is not None},
+                                claimed=frozenset(row.number for row in first.rows),
+                                taken=partial(AdoptionPlan(first.registry, []).refused_place, head))
         return built, built.commit
 
     commit, _ = allocator.write({key: compute}, heads)[key]
