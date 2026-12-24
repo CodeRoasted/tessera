@@ -222,6 +222,7 @@ class Oracle:
         self.retired: set[str] = set()       # ids whose retirement was reported as recorded
         self.returned: set[str] = set()      # ids a restore returned: a clone behind still reads them as retired
         self.freed: set[str] = set()         # ids a reset released, or whose registry was purged
+        self.adopted: dict[str, str] = {}    # a registry declared again -> the commit of main that did it
         self.counts: Counter = Counter()
         self.limits: Counter = Counter()
         self.purged = False
@@ -347,6 +348,16 @@ class Oracle:
                 return "" if state == "held" and marker == wanted else "wrong when introduced"
         return "wrong when introduced"
 
+    def wrong_at_adoption(self, clone: str, ident: str, label: str, wanted: str) -> bool:
+        """Whether the line already named another section at the commit that declared its registry again, from which
+        its sections are judged, never before (ADR-6.2)."""
+        commit = self.adopted.get(ident.split("-")[0].lower())
+        if commit is None:
+            return False
+        then = Tree(committed(self.world, clone, commit))
+        return any(self.meant(then, one, more) != ("held", wanted) for _, _, name, _, one, more in then.cites()
+                   if name == label)
+
     def ended(self, ident: str, files: dict[str, bytes]) -> bool:
         """Whether the entry is ended for this tree: its row is not active, its retirement stands in the tree's Moves
         file, or it was returned, which a clone that has not fetched since still reads as retired."""
@@ -413,6 +424,9 @@ class Oracle:
                 continue
             if state == "held" and (why := self.written_wrong(clone, commit, path, number, label, wanted)):
                 self.limits[why] += 1
+                continue
+            if state == "held" and self.wrong_at_adoption(clone, ident, label, wanted):
+                self.limits["wrong before its registry was declared again (RUL-162.2)"] += 1
                 continue
             if label in tree.twin_labels:
                 self.limits["known: defect 8 of EPIC.md, blame credits a line to its twin"] += 1

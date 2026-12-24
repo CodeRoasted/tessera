@@ -1074,6 +1074,7 @@ class Team:
         if "tmp" not in self.tables and (declare or r.random() < 0.7):
             if self.configure(c, lambda text: text.rstrip("\n") + "\n" + TEMPORARY):
                 self.tables.add("tmp")
+                self.oracle.adopted["tmp"] = self.ask(c, "rev-parse", "HEAD")
                 self.done["a registry declared"] += 1
                 ran = self.run(c, "setup", "converge")
                 self.follow(c, ran)
@@ -1149,6 +1150,7 @@ class Team:
         self.save(c, ".tessera/registries.toml", text)
         self.git(c, "add", "-A")
         self.git(c, "commit", "-qm", "Come back", "--no-verify")
+        self.oracle.adopted = dict.fromkeys(self.tables, self.ask(c, "rev-parse", "HEAD"))
         self.git(c, "push", "-q", "origin", "HEAD:main")
         self.git(c, "fetch", "-q", "origin")
         ran = self.run(c, "setup", "converge")
