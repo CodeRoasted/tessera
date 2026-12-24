@@ -39,6 +39,14 @@ KEEP = ('mv "$(git rev-parse --git-path SQUASH_MSG)" "$(git rev-parse --git-path
 """What keeps the lines of a refused squash as written."""
 HOOKS = ("pre-commit", "pre-merge-commit", "post-merge", "post-rewrite")
 SETTLE = "no later check repeats this: settle it before you push"
+GATES = {"pre-commit": "tessr system pre-commit || exit $?", "pre-merge-commit": "tessr system pre-merge-commit || exit $?",
+         "post-merge": "tessr system post-merge || true", "post-rewrite": "tessr system post-rewrite $1 </dev/null || true"}
+"""The line `tessr setup hooks` gives a project's own hook to begin with."""
+STAGED = ("tessr: the squash is staged: settle this before you reset, stash or switch branch, since git then forgets the "
+          "squash and no later check repeats this")
+"""The last line that the `post-merge` hook prints of a squash that moved a Citation."""
+UNHOOKED = ("-c", "core.hooksPath=/dev/null")
+"""Git's options that leave every hook of the clone unrun."""
 
 
 def listing(*items: str, number: int = 1, title: str = "Rules") -> str:
@@ -85,6 +93,27 @@ def alike(old: str, count: int, *shown: str, path: str = NOTES) -> list[str]:
              "1 line alike is not checked: the number of such lines differs from")
     return [f"tessr: notice[rewrite]: {path}: {lines} {old[:12]}'s",
             f"  next: compare them by hand: git diff {old[:12]} -- {' '.join(shown or (path, DEC_1))}"]
+
+
+def many(old: str, count: int = 1, path: str = NOTES) -> str:
+    """The notice of lines that the old work wrote for more than one section."""
+    lines = "1 line is" if count == 1 else f"{count} lines are"
+    return (f"tessr: notice[rewrite]: {path}: {lines} not checked: the history of {old[:12]} cites more than one section on "
+            f"{'it' if count == 1 else 'each'}")
+
+
+def right_yet_refused(old: str, step: str, at: str = "notes.md:1:10", address: str = "DEC-1.2",
+                      title: str = "Alpha.") -> list[str]:
+    """The notice of a right line that every later check refuses."""
+    return [f'tessr: notice[rewrite]: {at}: {address} still names "{title}", as in {old[:12]}, but every later check refuses '
+            f'it and tessr fix would make it wrong: your {step} put this line before the change that gives "{title}" that '
+            "address", "  next: write this line with one more word, and commit it"]
+
+
+def unchecked(old: str, step: str = "rebase") -> str:
+    """The last line of the `post-rewrite` hook where it could not judge."""
+    return (f"tessr: the {step} is made, and what it moved is not checked: once the above is settled, run: tessr check "
+            f"--was {old[:12]}")
 
 
 def every(old: str | None, address: str, now: str, count: int = 2) -> str:
@@ -285,6 +314,37 @@ def forked(world: World, notes: str = CITING, after: str = SHIFTED, local: bool 
     old = here.topic({NOTES: notes})
     here.land({DEC_1: after})
     return here, old
+
+
+def corrected(world: World, notes: str = CITING, right: str = "Alpha is DEC-1.2.\n",
+              beside: dict[str, str | None] | None = None,
+              after: tuple[dict[str, str | None], ...] = ({"other.md": "Not cited.\n"},)) -> tuple[Desk, str]:
+    """`forked`, then `topic` merges `main` and corrects its lines to `right` in the merge commit itself, the files
+    `beside` with them, then makes the commits `after`: the desk, and O, the tip."""
+    here, _ = forked(world, notes)
+    here.must(*UNHOOKED, "merge", "-q", "--no-ff", "--no-commit", "main")
+    here.write({NOTES: right, **(beside or {})})
+    here.must("add", "-A")
+    here.must("commit", "-q", "--no-verify", "--no-edit")
+    for number, change in enumerate(after):
+        here.commit(change, f"after {number}")
+    return here, here.at()
+
+
+def replayed_flat(here: Desk, onto: str = "main") -> None:
+    """Every commit of `topic` written again on `onto`, its merges dropped, with no hook."""
+    here.must(*UNHOOKED, "rebase", "-q", "--force-rebase", onto)
+
+
+def dropping(here: Desk, *subjects: str) -> None:
+    """The next `git rebase -i` of `here` drops the commits of these subjects."""
+    here.env.update(GIT_EDITOR="true", GIT_SEQUENCE_EDITOR="sed -i.bak " + " ".join(
+        f"-e '/ {subject}$/s/^pick/drop/'" for subject in subjects))
+
+
+def swapping(here: Desk) -> None:
+    """The next `git rebase -i` of `here` puts its second commit first."""
+    here.env.update(GIT_EDITOR="true", GIT_SEQUENCE_EDITOR="sed -i.bak -e '1{h;d;}' -e '2{G;}'")
 
 
 def squashed(world: World, notes: str = CITING, after: str = SHIFTED, local: bool = False) -> tuple[Desk, str]:

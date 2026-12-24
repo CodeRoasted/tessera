@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from support.rewritten import (BEFORE, CITING, DEC_1, DEC_2, NOTES, ROWS, ROWS_STALE, SCOPE, SHIFTED, SOME, STALE, alike, desk,
+from support.rewritten import (BEFORE, CITING, DEC_1, DEC_2, NOTES, ROWS, ROWS_STALE, SCOPE, SHIFTED, SOME, STALE, alike, anchor, desk,
                                either, forked, listing, rebased)
 
 UNHOOKED = ("-c", "core.hooksPath=/dev/null")
@@ -92,7 +92,7 @@ def test_a_row_alike_added_after_the_rebase_leaves_the_rows_to_the_notice(world)
     here.commit({NOTES: ROWS + "- DEC-1.1\n\nAlpha is DEC-1.1.\n"}, "a third row")
     lines = here.check_lines("--tree", "HEAD", "--was", old, code=1)
     assert here.told(old) == [("E-CITE-STALE", "notes.md:5:10", "DEC-1.2", "DEC-1.1")], "the sentence is alone in its shape"
-    assert sorted(lines[2:]) == sorted(alike(old, 3)), lines
+    assert lines[2:] == [*alike(old, 3), anchor("DEC-1.1", 1)], lines
     run(here, f"tessr fix --was {old[:12]}")
     assert here.read() == ROWS + "- DEC-1.1\n\nAlpha is DEC-1.2.\n", "no row was moved"
 
@@ -102,7 +102,7 @@ def test_the_notice_of_three_rows_accuses_none_and_its_command_shows_both_sides(
     here, old = rebased(world, ROWS)
     here.commit({NOTES: ROWS + "- DEC-1.1\n"}, "a third row")
     lines = here.check_lines("--tree", "HEAD", "--was", old)
-    assert lines == alike(old, 3), "the exit is 0, and the notice is all that is said"
+    assert lines == [*alike(old, 3), anchor("DEC-1.1", 1)], "the exit is 0, and the notice is all that is said"
     shown = here.sh(lines[1].split("by hand: ")[1])
     assert shown.returncode == 0 and "+- DEC-1.1\n" in shown.stdout and "+- New.\n" in shown.stdout, shown.stdout
 
@@ -111,7 +111,7 @@ def test_one_row_left_of_two_is_named_in_the_words_for_one(world):
     # refs: AC-draft-0b0003-1
     here, old = rebased(world, ROWS)
     here.commit({NOTES: "- DEC-1.2\n"}, "a row dropped")
-    assert here.check_lines("--tree", "HEAD", "--was", old) == alike(old, 1)
+    assert here.check_lines("--tree", "HEAD", "--was", old) == [*alike(old, 1), anchor("DEC-1.2")]
 
 
 @pytest.mark.parametrize("after, notes", [
@@ -146,8 +146,9 @@ def test_the_command_names_a_file_that_main_renamed_by_both_its_names(world, pat
     here.land({DEC_1: SHIFTED, NOTES: None, path: BODY})
     here.must(*UNHOOKED, "rebase", "-q", "main")
     here.commit({path: BODY + ROWS + "- DEC-1.1\n"}, "a third row")
-    said, step = here.check_lines("--tree", "HEAD", "--was", old)
+    said, step, offered = here.check_lines("--tree", "HEAD", "--was", old)
     assert said == alike(old, 3, path=path)[0]
+    assert offered == anchor("DEC-1.1", 1)
     command = step.split("by hand: ")[1]
     assert command.startswith(f"git diff {old[:12]} -- ") and command.endswith(f" {DEC_1}"), command
     assert NOTES in command and shown in command.replace('"', "'"), command

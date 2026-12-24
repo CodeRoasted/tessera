@@ -1,6 +1,6 @@
 """Counterexamples to the rule that no verdict on a Citation depends on the git operation that brought the work (ADR-6.2,
-ADR-26.2.18): ordinary histories where a rebase or a squash still says less than the merge, or where a printed line harms.
-Each strict expected failure states what is due, and turns once it is repaired; the case beside it already holds."""
+ADR-26.2.18): ordinary histories where a rebase or a squash said less than the merge, or where a printed line harmed, and
+the operations that the criteria do not name."""
 
 from __future__ import annotations
 
@@ -8,15 +8,11 @@ import re
 
 import pytest
 
-from support.rewritten import (BEFORE, CITING, DEC_1, KEEP, NOTES, REGISTRIES, SHIFTED, SOME, STALE, Desk, anchor, desk,
-                               either, every, forked, listing, moved, said)
+from support.rewritten import (BEFORE, CITING, DEC_1, KEEP, NOTES, REGISTRIES, SETTLE, SHIFTED, SOME, STALE, Desk, anchor, desk,
+                               either, every, forked, listing, moved, said, unchecked)
 from support.world import write_lf
 
 POST_REWRITE = ".git/hooks/post-rewrite"
-
-
-def due(reason: str):
-    return pytest.mark.xfail(strict=True, raises=AssertionError, reason=reason)
 
 
 # -- a branch that holds a merge -------------------------------------------------------------------------------------------
@@ -38,18 +34,19 @@ def _repaired_in_the_merge(world, *after: dict[str, str]):
 def test_a_repair_that_a_rebase_drops_with_the_merge_that_held_it_is_told(world):
     # refs: AC-draft-0b0003-2, ADR-6.2
     here, first = _repaired_in_the_merge(world)
+    old = here.at()
     lines = here.said("rebase", "main")
     assert here.read() == CITING, "a flat rebase drops the merge, and the repair with it"
-    assert lines[0] == moved("rebase", first)
+    assert old != first and lines[0] == moved("rebase", old), "the tip the branch had"
 
 
-@due("one more commit after the merge, and the same lost repair is said by nothing: the line is wrong and green")
 def test_the_same_with_one_more_commit_after_the_merge_is_told_too(world):
     # refs: AC-draft-0b0003-2, ADR-6.2
     here, _ = _repaired_in_the_merge(world, {"other.md": "Not cited.\n"})
+    old = here.at()
     lines = here.said("rebase", "--force-rebase", "main")
     assert here.read() == CITING, "a flat rebase drops the merge, and the repair with it"
-    assert any(NOTES in line for line in lines), lines
+    assert lines[:2] == [moved("rebase", old), either(old)], lines
 
 
 def _colleague(world):
@@ -73,18 +70,16 @@ def test_a_branch_that_merged_a_colleagues_is_refused_when_it_is_squashed(world)
     assert here.said("commit", code=1) == [moved("squash", old), either(None), anchor()]
 
 
-@due("the two old tips hold the line by the same commit, and the hook says that it is not checked")
 def test_a_branch_that_merged_a_colleagues_is_judged_when_it_is_rebased(world):
     # refs: AC-draft-0b0003-1, AC-draft-0b0003-2, ADR-6.2
     here, old = _colleague(world)
     lines = here.said("rebase", "main")
     assert here.told(old) == [STALE], "told the tip the branch had, check finds it"
-    assert any("error[E-CITE-STALE]" in line for line in lines), lines
+    assert lines == [moved("rebase", old), either(old), anchor(), f"tessr: the rebase is made, and {SETTLE}"]
 
 
 # -- the author who means the new section ----------------------------------------------------------------------------------
 
-@due("E-CITE-DROPPED offers no choice, and the line that keeps a squash as written keeps nothing of it")
 def test_the_new_section_at_an_address_whose_old_one_was_dropped_can_be_meant(world):
     # refs: AC-draft-0b0003-3, ADR-6.2, ADR-26.2.24.7
     here = desk(world)
@@ -104,9 +99,7 @@ def test_the_new_section_at_an_address_whose_old_one_was_dropped_can_be_meant(wo
 # -- a printed line that harms -----------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("after", [
-    pytest.param(listing("Alpha.", "Beta.", "Gamma."), id="nothing-moved",
-                 marks=due("the line leaves the project's own hook none of the commits git lists")),
-    pytest.param(SHIFTED, id="moved", marks=due("the line ends the project's own hook at each finding"))])
+    pytest.param(listing("Alpha.", "Beta.", "Gamma."), id="nothing-moved"), pytest.param(SHIFTED, id="moved")])
 def test_the_line_printed_for_a_projects_own_hook_leaves_that_hook_its_input(world, after):
     # refs: ADR-26.2.18
     here, old = forked(world, after=after)
@@ -123,7 +116,6 @@ def test_the_line_printed_for_a_projects_own_hook_leaves_that_hook_its_input(wor
 
 # -- what is said ------------------------------------------------------------------------------------------------------------
 
-@due("the refusal stands alone: nothing says that what the rebase moved is not checked, nor names the old tip")
 def test_a_hook_that_cannot_reach_its_engine_names_the_command_that_asks_again(world):
     # refs: AC-draft-0b0003-2, ADR-26.2.18
     here, old = forked(world)
@@ -137,10 +129,9 @@ def test_a_hook_that_cannot_reach_its_engine_names_the_command_that_asks_again(w
         folder.unlink()
         aside.rename(folder)
     assert lines and "error[" in lines[0], lines
-    assert any(f"tessr check --was {old[:12]}" in line for line in lines), lines
+    assert lines[-1] == unchecked(old), lines
 
 
-@due("a message git wrote for a squash is read as its author's choice in a cherry-pick stopped on a conflict")
 def test_a_cherry_pick_of_a_squash_is_not_called_a_squash_kept_as_written(world):
     # refs: AC-draft-0b0003-3, ADR-6.2
     here = desk(world)
@@ -368,11 +359,13 @@ def test_an_amend_that_takes_the_insertion_back_is_told_of_the_line_written_besi
 
 def test_a_flat_rebase_of_two_merged_branches_is_told_of_the_lines_of_both(world):
     # refs: AC-draft-0b0003-2, ADR-6.2
-    """Git lists no merge commit among the rewritten ones, so the hook is given two old tips."""
+    """Git lists no merge commit among the rewritten ones, and the old tip is that merge."""
     here = desk(world)
-    side = here.topic({"side.md": CITING}, name="side")
-    tip = here.topic({NOTES: CITING})
+    here.topic({"side.md": CITING}, name="side")
+    here.topic({NOTES: CITING})
     here.must("merge", "-q", "--no-ff", "--no-verify", "--no-edit", "side")
+    old = here.at()
     here.land({DEC_1: SHIFTED})
     lines = here.said("rebase", "main")
-    assert moved("rebase", tip) in lines and moved("rebase", side, at="side.md:1:10") in lines, lines
+    assert lines == [moved("rebase", old), every(old, "DEC-1.1", "New."), moved("rebase", old, at="side.md:1:10"),
+                     every(old, "DEC-1.1", "New."), SOME, anchor(), f"tessr: the rebase is made, and {SETTLE}"], lines

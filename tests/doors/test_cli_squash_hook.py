@@ -225,7 +225,8 @@ def test_rows_alike_of_two_branches_in_one_file_are_told_by_neither(world, order
     here.land({DEC_1: SHIFTED})
     here.must("switch", "-q", "main")
     here.must("merge", "-q", "--squash", *order)
-    said, step = here.said("commit", "--no-edit")
+    said, step, offered = here.said("commit", "--no-edit")
+    assert offered == anchor("DEC-1.1")
     assert said == ("tessr: notice[rewrite]: notes.md: 2 lines alike are not checked: two of the squashed branches hold such "
                     "lines")
     command = step.removeprefix("  next: compare them by hand: ")
@@ -261,7 +262,7 @@ def test_a_row_alike_added_before_the_commit_leaves_the_rows_to_the_notice(world
     here, old = squashed(world, ROWS)
     here.write({NOTES: ROWS + "- DEC-1.1\n"})
     here.must("add", NOTES)
-    assert here.said("commit", "--no-edit") == alike(old, 3)
+    assert here.said("commit", "--no-edit") == [*alike(old, 3), anchor("DEC-1.1", 1)]
 
 
 def test_a_listed_commit_the_clone_does_not_hold_is_said_and_the_others_are_judged(world):

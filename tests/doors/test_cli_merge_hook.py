@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from support.rewritten import GATES
 from support.union import fetched_clone, git_run, landed_remote, merge_head, shown, union_remote
 from support.world import REPO, write_lf
 from tessr.foundation.wire import INSTALL_LINE, INSTALL_LINES_WRITTEN, hook_guard
@@ -26,7 +27,7 @@ NOT_COMMITTING = "Not committing merge; use 'git commit' to complete the merge."
 def gate_next(hook: str) -> str:
     """The `next:` of the notice at a `hook` Tessera did not write that it cannot see running its command."""
     return ("make this line the first command of that hook, or add it to the configuration of the tool that runs it: "
-            f'"tessr system {hook} || exit $?"')
+            f'"{GATES[hook]}"')
 
 
 
@@ -147,7 +148,7 @@ def test_ac320_a_merge_hook_the_user_wrote_running_the_commit_gate_is_named_as_l
     assert kept.out.splitlines()[:6] == [
         f"wrote {PRE_COMMIT}", f"wrote {POST_MERGE}", f"wrote {POST_REWRITE}",
         f"tessr: notice[hook]: {PRE_MERGE}:2: this line runs tessr system pre-commit, but only the hook's first "
-        "command, in one of two exact forms, is known to run with its verdict",
+        "command, in an exact form, is known to run with its verdict",
         '  next: make it the first command of that hook, after its #! line: "tessr system pre-merge-commit || exit $?"',
         WROTE_FETCH], shown(kept)
     assert world.tessr(repo, "setup", "hooks", "--json").json()["lost"] == [{"path": PRE_MERGE, "line": 2, "runs": "tessr system pre-commit"}]
@@ -163,7 +164,7 @@ def test_ac320_a_post_merge_hook_the_user_wrote_is_kept_and_named_or_recognised(
         f"tessr: notice[hook]: {POST_MERGE}: a post-merge hook Tessera did not write, and tessr cannot see whether it "
         "runs tessr system post-merge: merge commits are checked here only if it does",
         f"  next: {gate_next('post-merge')}"], shown(kept)
-    write_lf(repo / POST_MERGE, "#!/bin/sh\ntessr system post-merge || exit $?\nexit 0\n")
+    write_lf(repo / POST_MERGE, "#!/bin/sh\ntessr system post-merge || exit $?\n")
     recognised = world.tessr(repo, "setup", "hooks")
     assert recognised.out.splitlines()[:4] == [*(f"unchanged {hook}" for hook in HOOK_PATHS)], shown(recognised)
     assert "notice[hook]" not in recognised.out + recognised.err, shown(recognised)
@@ -378,5 +379,5 @@ def test_adr26_2_18_the_lost_notice_is_printed_from_the_answer_and_reads_no_hook
     item = {"path": PRE_MERGE, "line": 2, "runs": "tessr system pre-commit"}
     assert foreign_hook_notice(PRE_MERGE, _Colour.decided("never").out, {PRE_MERGE: item}).splitlines() == [
         f"tessr: notice[hook]: {PRE_MERGE}:2: this line runs tessr system pre-commit, but only the hook's first "
-        "command, in one of two exact forms, is known to run with its verdict",
+        "command, in an exact form, is known to run with its verdict",
         '  next: make it the first command of that hook, after its #! line: "tessr system pre-merge-commit || exit $?"']

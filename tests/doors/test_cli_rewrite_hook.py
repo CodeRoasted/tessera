@@ -9,7 +9,7 @@ import subprocess
 import pytest
 
 from support.rewritten import (BEFORE, CITING, CONFIGURATION, DEC_1, DEC_2, NOTES, ROWS, SCOPE, SETTLE, SHIFTED, SOME, STALE,
-                               Desk, alike, anchor, desk, either, every, forked, listing, moved, said)
+                               Desk, alike, anchor, desk, either, every, forked, listing, moved, said, unchecked)
 from support.world import run_bounded
 
 QUIET = ("-c", "core.hooksPath=/dev/null")
@@ -18,11 +18,6 @@ QUIET = ("-c", "core.hooksPath=/dev/null")
 def told(old: str, step: str = "rebase") -> list[str]:
     """What the hook says of the first fixture."""
     return [moved(step, old), either(old), anchor(), f"tessr: the {step} is made, and {SETTLE}"]
-
-
-def unchecked(old: str, step: str = "rebase") -> str:
-    return (f"tessr: the {step} is made, and what it moved is not checked: once the above is settled, run: tessr check "
-            f"--was {old[:12]}")
 
 
 # -- each operation, once ----------------------------------------------------------------------------------------------------
@@ -168,9 +163,10 @@ def test_a_row_dropped_by_the_solution_of_a_conflict_is_a_notice_and_no_finding(
     here.write({NOTES: "The rows.\n- DEC-1.2\n"})
     here.must("add", "-A")
     here.env["GIT_EDITOR"] = "true"
-    assert here.said("rebase", "--continue") == alike(old, 1)
+    assert here.said("rebase", "--continue") == [*alike(old, 1), anchor("DEC-1.2")]
     direct = post_rewrite(here, "rebase", f"{old} {here.at()}\n")
-    assert direct.returncode == 0 and said(direct.stdout + "\n" + direct.stderr) == alike(old, 1), "the hook exits 0"
+    assert direct.returncode == 0 and said(direct.stdout + "\n" + direct.stderr) == [
+        *alike(old, 1), anchor("DEC-1.2")], "the hook exits 0"
 
 
 def post_rewrite(here: Desk, word: str, lines: str):
@@ -277,12 +273,13 @@ def test_a_broken_configuration_is_refused_and_what_the_rebase_moved_is_not_chec
 def test_a_tool_that_passes_no_line_on_is_refused(world):
     # refs: AC-draft-0b0003-2, ADR-26.2.18
     here = desk(world)
-    for word in ("rebase", "amend"):
+    for word, step in (("rebase", "tessr check --was ORIG_HEAD"),
+                       ("amend", "have the tool that runs this hook pass its standard input to the command")):
         done = post_rewrite(here, word, "")
         assert done.returncode == 1 and "tessr: error[E-CLI-USAGE]: " in done.stderr, done.stdout + done.stderr
         assert "git gives this hook one line per rewritten commit, and none came: what the rebase or the amend moved is not " \
                "checked" in done.stderr, done.stderr
-        assert "  next: have the tool that runs this hook pass its standard input to the command\n" in done.stderr
+        assert f"  next: {step}\n" in done.stderr, done.stderr
 
 
 def test_the_repair_the_hook_prints_and_its_commit_end_it(world):
