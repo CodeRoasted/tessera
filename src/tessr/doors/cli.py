@@ -20,6 +20,7 @@ from ..foundation import clonefiles, wire
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, fail, operand, quoted,
                                  rendered)
 from ..foundation.gitio import INDEX_FILE_ENV, Git
+from ..foundation.opened import beyond
 from ..foundation.runtime import is_terminal, pid_space
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
                                agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, marked, shown_span,
@@ -4898,7 +4899,8 @@ def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], w
     """Whether this run names `tessr setup hooks` after its output (ADR-26.2.16, ADR-26.2.24.5): a command of
     `HOOK_WRITES` that wrote, whatever standard error is; one of `HOOK_READS`, `check` not on the staged tree, or of
     `HOOK_WRITES` under `--plan`, with standard error a terminal; never under `--json` or after a refusal; in a clone
-    where `git rev-parse --git-path hooks/pre-commit` names no file, nor where that git fails: the act is done (ADR-3.2.2). The line is the CLI door's: no engine request
+    where `git rev-parse --git-path hooks/pre-commit` names no file, nor where that git fails, the act being done, or
+    where root leaves that folder alone (ADR-3.2.2). The line is the CLI door's: no engine request
     carries it."""
     if args.json or "error" in payload or command not in HOOK_READS | HOOK_WRITES:
         return False
@@ -4907,11 +4909,14 @@ def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], w
         return False
     if command == "check" and args.tree == "staged":
         return False
-    asked = Git(worktree).run("rev-parse", "--git-path", HOOK_PATH)
+    try:
+        asked = Git(worktree).run("rev-parse", "--git-path", HOOK_PATH)
+    except TesseraError:
+        return False
     if asked.returncode != 0:
         return False
     hook = worktree / asked.text.strip()
-    return not (clonefiles.is_file(hook) or clonefiles.is_link(hook))
+    return not (beyond(hook) or clonefiles.is_file(hook) or clonefiles.is_link(hook))
 
 
 def _notice_hook(command: str, args: argparse.Namespace, payload: dict[str, Any], worktree: Path,

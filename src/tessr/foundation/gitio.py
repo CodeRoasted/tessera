@@ -344,26 +344,25 @@ launcher when either no longer starts."""
 _RESOLVING = threading.Lock()
 _REPORT: list[Callable[[str], None]] = []
 """The engine's log, once `look_behind_launcher` named it: only the engine looks behind a launcher (ADR-29.2.3), and
-only the engine names a remote it skips (`_skipped_remote`)."""
+only the engine says that it skipped a remote (`_skipped_remote`)."""
 _SKIPPED: set[str] = set()
 _SKIPPING = threading.Lock()
 
 
 def _skipped_remote(name: str) -> None:
-    """Name `name`, a remote the clone lists whose name fails the check, in the engine's log, once per engine
-    (ADR-29.2.4)."""
+    """Say once in the engine's log that it skipped a remote, `name`, whose name fails the check (ADR-29.2.4), and not its
+    name, which a variable can give (ADR-3.2.2)."""
     with _SKIPPING:
-        if name in _SKIPPED:
-            return
+        first = not _SKIPPED
         _SKIPPED.add(name)
-    if _REPORT:
-        _REPORT[0](f"skipped the remote {literal(name)}: its name begins with - or is no valid ref component, so "
-                   "Tessera reads this clone as if it did not have it (ADR-29.2.4)")
+    if first and _REPORT:
+        _REPORT[0]("skipped a remote: its name begins with - or is no valid ref component, so Tessera reads this clone as "
+                   "if it did not have it (ADR-29.2.4)")
 
 
 def look_behind_launcher(report: Callable[[str], None]) -> None:
-    """Make this process, the engine, start Git for Windows' own binary for a `clone` subcommand (`started_by`), naming
-    the launcher and the binary to `report`, its log, when it resolves them."""
+    """Make this process, the engine, start Git for Windows' own binary for a `clone` subcommand (`started_by`), saying
+    by which it starts git to `report`, its log, when it resolves them."""
     _REPORT[:] = [report]
 
 
@@ -409,7 +408,7 @@ def started_by(path: str | None, args: tuple[str, ...], env: dict[str, str]) -> 
             except OSError as exc:
                 raise SpawnRefused(exc) from exc
             _REAL_BINARIES[launcher] = real
-            _REPORT[0](f"git is {launcher} for a remote subcommand and {real} for a clone subcommand")
+            _REPORT[0]("a clone subcommand starts git by " + ("the file that PATH names" if real == launcher else "its own binary"))
     return (launcher, env) if real == launcher else (real, without_msystem(env))
 
 
@@ -642,9 +641,30 @@ _COMMITTER_DATE = re.compile(rb"^committer [^\n]*>[^\S\n]*(\d+)", re.MULTILINE)
 _BROKEN_REF = re.compile(r"ignoring broken ref (\S+)")
 
 
+OWNER_SETTING = b"safe.directory"
+"""What git names where it refuses the owner of a clone, in whatever language it speaks."""
+
+
 def _named_objects(words: str) -> list[str]:
     """The ids of the objects that git names in `words`, each once, in their order."""
     return list(dict.fromkeys(_NAMED_ID.findall(words)))
+
+
+def _answered(proc: subprocess.Popen, stdout: bytes, stderr: bytes, finding: bool = False) -> Completed:
+    """What the git `proc` answered. One of root's that refuses the owner of the folder it started in fails its request, save
+    where it looks for a clone (`finding`): its own words give the command that trusts that owner, and nothing repeats them."""
+    if proc.returncode != 0 and not finding and opened.is_root() and OWNER_SETTING in stderr:
+        raise _disowned(proc.args[2])
+    return Completed(proc.returncode, stdout, stderr)
+
+
+def _disowned(folder: str) -> TesseraError:
+    from . import trust  # a refusal's alone
+
+    refusal = trust.disowned(folder)
+    failure = _refused(refusal.diagnostics[0])
+    failure.denied = True
+    return failure
 
 
 def _words(done: Completed) -> str:
@@ -863,7 +883,7 @@ class Git:
                 proc.kill()
                 raise
         self._ended(args)
-        return Completed(proc.returncode, stdout, stderr)
+        return _answered(proc, stdout, stderr, self._finding)
 
     def _ended(self, args: tuple[str, ...]) -> None:
         if _subcommand(args) in CUTTING:
@@ -892,7 +912,7 @@ class Git:
             self._ended(args)
             out.seek(0)
             err.seek(0)
-            return Completed(proc.returncode, out.read(), err.read())
+            return _answered(proc, out.read(), err.read())
 
     def run_watched(self, watch: Callable[[], str | None], *args: str) -> tuple[Completed | None, str | None]:
         """Run git, asking `watch` every `WATCH_SECONDS` while it runs: its answer and None; or, once `watch` gives a
@@ -920,7 +940,7 @@ class Git:
             self._ended(args)
             out.seek(0)
             err.seek(0)
-            return Completed(proc.returncode, out.read(), err.read()), None
+            return _answered(proc, out.read(), err.read()), None
 
     def start(self, *args: str, piped_input: bool = False) -> subprocess.Popen:
         """Start git and return without waiting for it, so that the processes a caller starts one after another run
@@ -998,7 +1018,7 @@ class Git:
     def finish(proc: subprocess.Popen, input_bytes: bytes | None = None) -> Completed:
         """Wait for a process `start` started, writing `input_bytes` to its standard input first when it is a pipe."""
         stdout, stderr = proc.communicate(input_bytes)
-        return Completed(proc.returncode, stdout, stderr)
+        return _answered(proc, stdout, stderr)
 
     def check(self, *args: str, input_bytes: bytes | None = None) -> Completed:
         result = self.run(*args, input_bytes=input_bytes)
@@ -1783,9 +1803,9 @@ def _refused(refusal: Diagnostic) -> ReaderFailed:
     return failure
 
 
-def refused_read(refusal: opened.Misplaced) -> ReaderFailed:
-    """The refusal of a read of root's as the failure of the request it is met in: a caller that catches it, to go on as
-    if no file stood there, changes no answer."""
+def refused_read(refusal: TesseraError) -> ReaderFailed:
+    """The refusal of a read as the failure of the request it is met in: a caller that catches it, to go on as if no file
+    stood there, changes no answer."""
     failure = _refused(refusal.diagnostics[0])
     failure.denied = True
     return failure
@@ -2144,6 +2164,9 @@ class _Reader:
         _end_tree(self._proc)
         said = self._said()
         self._close_pipes()
+        if opened.is_root() and OWNER_SETTING in said.encode("utf-8"):
+            self._ended = True
+            raise _disowned(self._proc.args[2])
         try:
             lacked = self._git._lacking(_named_objects(said))[:1]
             refused = self._git._denied(lacked)
@@ -2186,7 +2209,9 @@ class _Reader:
             said = self._said()
             self._close_pipes()
             told = said if said == NO_OUTPUT else "git wrote to its standard error"
-            if reason is not None:
+            if reason is not None and opened.is_root() and OWNER_SETTING in said.encode("utf-8"):
+                _disowned(proc.args[2])
+            elif reason is not None:
                 self._scope.record(ReaderFailed(f"{reason}; {said}"))
             if late and _LATE_READERS:
                 served = f" serving {self._scope.request}" if self._scope.request is not None else ""

@@ -35,7 +35,7 @@ from ..config.config import (REGISTRIES_FILE, DesiredState, checked_out, cleared
 from ..foundation import clonefiles, objectview
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import Completed, Git, push_refusal
-from ..foundation.opened import reach
+from ..foundation.opened import beyond
 from ..foundation.runtime import remove, remove_folder, rewrite_text
 from ..foundation.wire import HOOK_CHECKS, hook_guards
 from ..registries import agents, attributes, fetchlines, ledger, moves
@@ -322,7 +322,7 @@ class Clear:
         removed = []
         for hook in HOOKS:
             path = self._hook_path(hook)
-            if not clonefiles.is_file(path):
+            if beyond(path) or not clonefiles.is_file(path):
                 continue
             text = clonefiles.content(path).decode("utf-8", "replace")
             if hook_script(hook).fullmatch(text):
@@ -543,7 +543,6 @@ class Clear:
                 f"delete {name} {oid}\n" for name, oid in plan.local_refs).encode("utf-8"))
         self._worktree_part(plan)
         for path in plan.hooks:
-            reach(path.parent)
             remove(path)
         state = self.state
         then = None

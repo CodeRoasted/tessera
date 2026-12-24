@@ -62,7 +62,7 @@ from ..foundation import objectview
 from ..foundation.gitio import Git, Memo, failed
 from ..foundation import clonefiles, denied, trust
 from ..foundation.clonefiles import leads_to_file
-from ..foundation.opened import is_root, make_folder, reach, refuse_linked
+from ..foundation.opened import Misplaced, beyond, is_root, make_folder, refuse_misplaced
 from ..foundation.runtime import Runtime, Unwritten, read_bytes, remove, remove_folder, said, write_atomic
 from ..foundation.runtime import rewrite as rewrite_file
 from ..foundation.runtime import write_new as _write_new
@@ -1127,17 +1127,27 @@ def _unwritten(registry: Registry, source: str, target: str, found: str) -> Tess
                 found, "fix the cause, then sync again, which renames each draft to its recorded number: tessr sync")
 
 
+def _unsynced(refused: Misplaced) -> TesseraError:
+    """The refusal of a file that sync could not read or write once it had begun to take numbers: the next sync writes what
+    this one left."""
+    told = refused.diagnostics[0]
+    return gitio.refused_read(fail(
+        "E-SYNC-CONFLICT", told.location, "sync stops at this file; each number that it granted stays granted", told.expected,
+        told.found, "fix the cause, then sync again, which writes what this sync left: tessr sync"))
+
+
 class Undelivered(TesseraError):
     """The refusal of a file whose number was granted just before (`_undelivered`)."""
 
 
-def _undelivered(entry_id: str, path: str, data: bytes, refused: Unwritten, row: bool) -> Undelivered:
+def _undelivered(entry_id: str, path: str, data: bytes, refused: Unwritten | Misplaced, row: bool) -> Undelivered:
     """A mint whose number was granted and whose Entry `data`, its file or its `row`, could not be written: no second
     mint writes it, so the refusal holds what to write by hand."""
     first = data.decode("utf-8").splitlines()[0]
     return Undelivered(Diagnostic(
         "E-ENGINE-EXHAUSTED", path, f"{entry_id} is granted, and {path} could not be written",
-        f'in {path}, the row "{first}"' if row else f'a file at {path} whose first line is "{first}"', said(refused),
+        f'in {path}, the row "{first}"' if row else f'a file at {path} whose first line is "{first}"',
+        said(refused) if isinstance(refused, Unwritten) else refused.diagnostics[0].found,
         f"fix the cause, then write the row expected above in {path} by hand" if row
         else f"fix the cause, then write {path} by hand with the first line expected above"))
 
@@ -3513,8 +3523,11 @@ class Service:
         crlf: list[str] = []
         for hook in HOOKS:
             path = self._hook_path(hook)
-            before = clonefiles.content(path) if clonefiles.exists(path) else None
             shown = path.relative_to(self.worktree).as_posix() if path.is_relative_to(self.worktree) else path.as_posix()
+            if beyond(path):
+                foreign.append(shown)
+                continue
+            before = clonefiles.content(path) if clonefiles.exists(path) else None
             if before is not None and not before.startswith(_hook_marker(hook)):
                 gate = _gate(before, hook)
                 if gate.recognised:
@@ -3559,12 +3572,14 @@ class Service:
     def _hook_path(self, hook: str) -> Path:
         """Where git runs `hook` from in this clone: under `git rev-parse --git-path hooks`."""
         folder = Path(self.git.check("rev-parse", "--git-path", "hooks").text.strip())
-        return reach(folder if folder.is_absolute() else self.worktree / folder) / hook
+        return (folder if folder.is_absolute() else self.worktree / folder) / hook
 
     def _hooked(self) -> bool:
         """Whether this clone's `pre-commit` hook runs the gate: one Tessera wrote (ADR-26.2.11's marker), or another
-        that carries its verdict (`_gate`)."""
+        that carries its verdict (`_gate`). Root says so of a hook outside the clone, which it leaves alone."""
         path = self._hook_path(HOOKS[0])
+        if beyond(path):
+            return True
         if not clonefiles.is_file(path):
             return False
         script = clonefiles.content(path)
@@ -5075,7 +5090,8 @@ class Service:
         (number, commit), _ = allocator.write({registry.key: compute}, heads)[registry.key]
         entry_id = registry.entry_id(number)
         try:
-            self._write_declaring_row(registry, target, row, f"; {entry_id} stays owned")
+            with clonefiles.told_as(lambda refused: _undelivered(entry_id, target, row, refused, row=True)):
+                self._write_declaring_row(registry, target, row, f"; {entry_id} stays owned")
         except TesseraError as exc:
             return exc
         except Unwritten as refused:
@@ -5434,7 +5450,7 @@ class Service:
         """Refuse a command that will write the files `paths` before it takes a number, where a link stands in root's way, or a
         folder of another account's in any other's (ADR-3.2.2)."""
         places = [self.worktree / path for path in paths]
-        refuse_linked(places)
+        refuse_misplaced(places)
         denied.folders(self.git, places)
 
     def _locator_refusal(self, reg: Registry):
@@ -5496,7 +5512,10 @@ class Service:
             return oversized
         data = reg.entry_bytes(minted.number, title, minted.day)
         try:
-            created = _write_new(self.worktree / path, data)
+            with clonefiles.told_as(lambda refused: _undelivered(minted.entry_id, path, data, refused, row=False)):
+                created = _write_new(self.worktree / path, data)
+        except Undelivered as undelivered:
+            return undelivered
         except Unwritten as refused:
             return _undelivered(minted.entry_id, path, data, refused, row=False)
         if not created:
@@ -5546,9 +5565,15 @@ class Service:
         """Write a minted row into the registry's file: a heading row appended at its end (the
         file created with the row alone when absent), a table row inserted after the last body row of its
         last row table."""
+        def undelivered(refused: Misplaced) -> Undelivered:
+            row = (self._heading_row(reg, minted.entry_id, title, minted.day) if reg.rows.on == rowform.HEADING
+                   else f"| {minted.entry_id} | {title} |".encode("utf-8"))
+            return _undelivered(minted.entry_id, reg.path, row, refused, row=True)
+
         try:
-            data = self._file_bytes(reg)
-            self._write_file_row(reg, data, minted.entry_id, title, f"; {minted.entry_id} stays owned", minted.day)
+            with clonefiles.told_as(undelivered):
+                data = self._file_bytes(reg)
+                self._write_file_row(reg, data, minted.entry_id, title, f"; {minted.entry_id} stays owned", minted.day)
         except TesseraError as exc:
             return exc
         return {"id": minted.entry_id, "number": minted.number, "address": minted.entry_id, "path": reg.path,
@@ -5911,36 +5936,37 @@ class Service:
             self._signer()
             self._sync_layout(state, WorktreeTree(self.git, "worktree", head_commit(self.git)),
                               self._act_heads(state, self.allocator(state).local_view()))
-        successors = self._bind_drafted_successors(state) if validate else []
-        mappings, written = self._sync_drafts(state, self.allocator(state).local_view() if landed.wrote or successors
-                                              else fetched)
-        bound = successors + self._sync_drafted_names(state)
-        stale, follows = self._stale_apply()
-        written |= {item["path"] for item in stale}
-        relinks = self._branch_relinks(state, self._heads(state, fetched))
-        if relinks:
-            written |= {movesfile.MOVES_FILE, *self._append_moves([movesfile.relink_line(item["id"], item["path"])
-                                                                   for item in relinks])}
-        landing = self._branch_landing(state, self._heads(state, fetched))
-        if landing:
-            written |= {movesfile.MOVES_FILE, *self._append_moves([item["line"] + "\n" for item in landing])}
-        moves, removed = self._record_moves(state), self._record_removals(state)
-        deleted = self._delete_recorded_relinks(state) + self._delete_inert(state)
-        if deleted:
-            written.add(movesfile.MOVES_FILE)
-        stopped = self._stop_drafting() if validate else None
-        if stopped is not None:
-            written.add(movesfile.MOVES_FILE)
-        endings = self._endings(state, self._heads(state, self.allocator(state).local_view()), set()) if validate else []
-        return {"mappings": mappings, "stale": stale, "relinks": relinks, "landing": landing,
-                "moves": landed.relinks + moves,
-                "removed": removed, "acts": landed.acts, "refused": landed.refused, "bound": bound,
-                "deleted_lines": deleted, **({"stopped": stopped} if stopped is not None else {}),
-                **({"endings": endings} if endings else {}),
-                "next": self._synced_next(state, written, follows, VALIDATE_COMMIT if validate else SYNC_COMMIT,
-                                          _endings_then(len(endings), state.draft_all),
-                                          VALIDATE_WHY if validate and not state.draft_all else ""),
-                **reach}
+        with clonefiles.told_as(_unsynced):
+            successors = self._bind_drafted_successors(state) if validate else []
+            mappings, written = self._sync_drafts(state, self.allocator(state).local_view() if landed.wrote or successors
+                                                  else fetched)
+            bound = successors + self._sync_drafted_names(state)
+            stale, follows = self._stale_apply()
+            written |= {item["path"] for item in stale}
+            relinks = self._branch_relinks(state, self._heads(state, fetched))
+            if relinks:
+                written |= {movesfile.MOVES_FILE, *self._append_moves([movesfile.relink_line(item["id"], item["path"])
+                                                                       for item in relinks])}
+            landing = self._branch_landing(state, self._heads(state, fetched))
+            if landing:
+                written |= {movesfile.MOVES_FILE, *self._append_moves([item["line"] + "\n" for item in landing])}
+            moves, removed = self._record_moves(state), self._record_removals(state)
+            deleted = self._delete_recorded_relinks(state) + self._delete_inert(state)
+            if deleted:
+                written.add(movesfile.MOVES_FILE)
+            stopped = self._stop_drafting() if validate else None
+            if stopped is not None:
+                written.add(movesfile.MOVES_FILE)
+            endings = self._endings(state, self._heads(state, self.allocator(state).local_view()), set()) if validate else []
+            return {"mappings": mappings, "stale": stale, "relinks": relinks, "landing": landing,
+                    "moves": landed.relinks + moves,
+                    "removed": removed, "acts": landed.acts, "refused": landed.refused, "bound": bound,
+                    "deleted_lines": deleted, **({"stopped": stopped} if stopped is not None else {}),
+                    **({"endings": endings} if endings else {}),
+                    "next": self._synced_next(state, written, follows, VALIDATE_COMMIT if validate else SYNC_COMMIT,
+                                              _endings_then(len(endings), state.draft_all),
+                                              VALIDATE_WHY if validate and not state.draft_all else ""),
+                    **reach}
 
     def _validation_plan(self, drafting: movesfile.Drafting, location: str) -> dict[str, Any]:
         """The validation's plan in a tree that drafts by its line (`drafting`, ADR-34.2.9): `tessr sync --plan`'s,
@@ -6354,7 +6380,7 @@ class Service:
                      if grant.kind == movesfile.DRAFT and not grant.registry.is_file)
         self._may_write(sorted(paths))
         if is_root():
-            refuse_linked(self._linked_documents(tree, {grant.name for grant, _, _ in layout.drafted()}))
+            refuse_misplaced(self._linked_documents(tree, {grant.name for grant, _, _ in layout.drafted()}))
         layout.edits, layout.stale = edits, stale
         return layout
 
@@ -6649,6 +6675,8 @@ class Service:
                     remove(full)
             except OSError as exc:
                 raise _unwritten(registry, source, target, said(exc)) from exc
+            except Misplaced as refused:
+                raise _unwritten(registry, source, target, refused.diagnostics[0].found) from refused
             if not created:
                 raise _unwritten(registry, source, target, "an existing file")
         for path, changes in edits.edits.items():
@@ -6660,6 +6688,8 @@ class Service:
                 rewrite_file(full, held, rewrite(held, changes))
             except OSError as exc:
                 raise _unwritten(registry, path, path, said(exc)) from exc
+            except Misplaced as refused:
+                raise _unwritten(registry, path, path, refused.diagnostics[0].found) from refused
         out = []
         for grant, (final, number, _) in zip(items, numbered):
             draft = grant.kind == movesfile.DRAFT

@@ -11,11 +11,12 @@ from typing import NamedTuple
 
 from . import environment as environments
 from . import opened
-from .errors import TesseraError, fail, operand
+from .errors import TesseraError, fail
 from .gitio import Git, remembered
 from .opened import ROOT, UNREACHABLE, Folder, account, is_root
 
 SETTING = "safe.directory"
+_SERVED = "a clone that root owns, or one that root's own git configuration trusts"
 _NEEDED = ("open", "mkdir", "rename", "rmdir", "stat", "unlink")
 _OF_THE_CLONE = frozenset({"local", "worktree"})
 
@@ -73,14 +74,34 @@ def _names(value: str, place: str) -> bool:
 
 def untrusted(place: str, found: str, owner: int) -> TesseraError:
     """The refusal of the clone or the store `place`, whose folder `found` belongs to `owner`."""
-    who, path = account(owner), operand(place)
-    alone = f"run it as {who}"
-    grant = (f"{alone}; or, only if everyone who can write in {path} may have root's rights, since git runs with them "
-             f"each program that the configuration there names: git config --global --add {SETTING} {path}, then run the "
-             "command again")
-    return fail(UNREACHABLE, place, "root's command in the clone of another account", f"a folder of root's, or one that "
-                f"root's {SETTING} names", f"{found}, which belongs to {who}",
-                alone if os.path.basename(place) == "*" else grant)
+    who = account(owner)
+    return fail(UNREACHABLE, place, "root's command in the clone of another account", _SERVED,
+                f"{found}, which belongs to {who}", f"run it as {who}")
+
+
+def disowned(place: str) -> TesseraError:
+    """The refusal of the folder `place`, whose owner a git of root's has just refused: its owner by now can be root."""
+    try:
+        owner = os.lstat(place).st_uid
+    except OSError:
+        owner = ROOT
+    if owner != ROOT:
+        return untrusted(place, place, owner)
+    return fail(UNREACHABLE, place, "git refused the owner of a folder of the clone", _SERVED, place,
+                "run it as an account that is not root")
+
+
+def _refuse_colon(folders: list[Folder]) -> None:
+    """Root's command is refused where the path of a folder of the clone holds a `:`, which separates the folders above which
+    git looks for none (`GIT_CEILING_DIRECTORIES`): from an empty store, it would go up to another clone."""
+    held = next((folder.path for folder in folders if ":" in folder.path), None)
+    if held is None:
+        return
+    owner = next((folder.owner for folder in folders if folder.owner != ROOT), ROOT)
+    raise fail(UNREACHABLE, held, "root's command keeps git below the clone with a list of folders that a : separates",
+               "a path that holds no :", held,
+               'move the clone to a path that holds no ":", then run the command again' if owner == ROOT
+               else f"run it as {account(owner)}")
 
 
 def enter(worktree: Path, git_dir: Path) -> None:
@@ -94,6 +115,7 @@ def enter(worktree: Path, git_dir: Path) -> None:
     own = opened.open_folder(str(git_dir))
     folders = [tree, own, *_shared(own)]
     _allowed(str(worktree), [(folder.path, folder.owner) for folder in folders] + _git_file(tree))
+    _refuse_colon(folders)
     opened.hold(folders, own.owner)
 
 

@@ -78,17 +78,10 @@ def hold(folders: list[Folder], owner: int) -> None:
     _readable(owner)
 
 
-def reach(path: Path) -> Path:
-    """The folder `path`, which git's configuration names, such as that of the hooks, by the path that names it from an open
-    folder: where it lies outside the clone's, it is held as they are, or the nearest one above it that is there."""
-    if not is_root() or _held(os.path.abspath(path)) is not None:
-        return path
-    whole = near = os.path.realpath(path)
-    if _held(whole) is None:
-        while not os.path.lexists(near):
-            near = os.path.dirname(near)
-        hold([open_folder(near)], CLONE.owner)
-    return Path(whole)
+def beyond(path: str | os.PathLike[str]) -> bool:
+    """Whether `path`, which git's configuration names, such as that of the hooks, lies below no folder that root's process
+    opened, so that root's command leaves it alone."""
+    return is_root() and _held(os.path.abspath(path)) is None
 
 
 def _readable(owner: int) -> None:
@@ -104,14 +97,21 @@ def repair(line: str) -> str:
 
 
 class Misplaced(TesseraError):
-    """The refusal of what root's command does not use in the place of a file or a folder of the clone: a link, what is no
-    file, or a file that the clone's account may not read."""
+    """The refusal of what a command does not use in the place of a file or a folder of the clone: a link, what is no file, a
+    file that the clone's account may not read, or, where it writes, a file that changed since it was read."""
 
 
 def linked(path: str, kind: str) -> Misplaced:
     refused = fail(UNREACHABLE, path, f"a link stands in the place of a {kind} that root's command reads or writes",
                    f"a {kind} of the clone", f"{path} is a symbolic link",
                    repair(f"make {operand(path)} a {kind} of the clone, not a link, then run the command again"))
+    return Misplaced(refused.diagnostics[0])
+
+
+def leads_out(path: str) -> Misplaced:
+    refused = fail(UNREACHABLE, path, "a link leads out of the clone from the place of one of its files", "a file of the clone",
+                   f"{path} leads to a file outside the clone through a symbolic link",
+                   f"make {operand(path)} a file of the clone, not a link, then run the command again")
     return Misplaced(refused.diagnostics[0])
 
 
@@ -136,9 +136,10 @@ def _no_file(path: str, mode: int) -> Misplaced:
     return Misplaced(refused.diagnostics[0])
 
 
-def _moved(path: str) -> TesseraError:
-    return fail(UNREACHABLE, path, "a file changed between the moment root's command read it and the one it writes it",
-                "the file that was read", f"other bytes at {path}", "run the command again")
+def _moved(path: str, left: str = "holds other text") -> Misplaced:
+    refused = fail(UNREACHABLE, path, "the file changed after this command read it", "the text that the command read",
+                   f"{path}, which {left}", "run the command again")
+    return Misplaced(refused.diagnostics[0])
 
 
 def is_link(name: str, folder: int | None) -> bool:
@@ -279,17 +280,17 @@ def spot_below(root: Folder, whole: str, make: Callable[[str, int, str, Folder],
     return Spot(whole, parts[-1], fd, root)
 
 
-def refuse_linked(paths: Iterable[Path]) -> None:
-    """Root's command is refused where a link stands at one of `paths`, files that it will write, or at a folder on the way
-    to one: called before a number is granted for it. Any other account's opens none."""
+def refuse_misplaced(paths: Iterable[Path]) -> None:
+    """Root's command is refused where one of `paths`, files that it will write, is no file that it may read (`stream_at`), or
+    where a link stands at a folder on the way: called before a number is granted for it. Any other account's opens none."""
     if not is_root():
         return
     for path in paths:
         try:
             with spot(path) as at:
-                if is_link(at.name, at.folder):
-                    raise linked(at.path, "file")
-        except FileNotFoundError:
+                if at.folder is not None:
+                    stream_at(at).close()
+        except (FileNotFoundError, NotADirectoryError, IsADirectoryError):
             continue
 
 
@@ -413,7 +414,7 @@ def replaced(at: Spot, before: bytes | None) -> os.stat_result | None:
     try:
         held, found = read(at.path)
     except FileNotFoundError:
-        raise _moved(at.path) from None
+        raise _moved(at.path, "is gone") from None
     if held != before:
         raise _moved(at.path)
     return found

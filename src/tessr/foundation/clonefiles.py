@@ -1,7 +1,8 @@
 """What a command reads of a clone's files, and of the folders beside them (ADR-3.2.2, "Another account"): the one way to
 look at a path or to read it, as `runtime` holds the one way to write.
 
-An account that is not root reads by path, links followed, as `pathlib` does. Root names each file from the folders that it
+An account that is not root reads by path, links followed, as `pathlib` does. Only a link that leads the configuration,
+or another file that a command looks for by its name, out of the clone is refused (`held`, `leads_to_file`). Root names each file from the folders that it
 opened (`opened.spot`), since another account can put a link there between a look and a read:
 
 - a look (`is_file`, `is_folder`, `exists`, `is_link`, `stands`, `seen`) never leaves the clone. A link is a link, neither a
@@ -14,18 +15,37 @@ opened (`opened.spot`), since another account can put a link there between a loo
 So a look decides what a command does, and never what it may read."""
 from __future__ import annotations
 
+import contextvars
 import io
 import os
 import stat
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import TypeVar
 
 from .environment import may
-from .opened import Misplaced, is_root, read, spot, spot_in, stream_at
+from .errors import TesseraError
+from .opened import Misplaced, is_root, leads_out, read, spot, spot_in, stream_at
 
 Name = str | bytes | os.PathLike[str]
 T = TypeVar("T")
+
+
+_TOLD: contextvars.ContextVar[Callable[[Misplaced], TesseraError] | None] = contextvars.ContextVar("told", default=None)
+
+
+@contextmanager
+def told_as(told: Callable[[Misplaced], TesseraError]) -> Iterator[None]:
+    """Within it, a file that the command may not read or write is refused as `told` says: once a number is granted, a refusal
+    that says to run the command again would take a second one."""
+    held = _TOLD.set(told)
+    try:
+        yield
+    except Misplaced as refusal:
+        raise told(refusal) from None
+    finally:
+        _TOLD.reset(held)
 
 
 def _read(read: Callable[[], T]) -> T:
@@ -33,9 +53,29 @@ def _read(read: Callable[[], T]) -> T:
     try:
         return read()
     except Misplaced as refusal:
-        from .gitio import refused_read  # a refusal's alone
+        told = _TOLD.get()
+        raise (_ended(refusal) if told is None else told(refusal)) from None
 
-        raise refused_read(refusal) from None
+
+def _ended(refusal: TesseraError) -> TesseraError:
+    from .gitio import refused_read  # a refusal's alone
+
+    return refused_read(refusal)
+
+
+def _within(path: Name) -> None:
+    """For an account that is not root, `path` refused where a link leads it out of the clone that it lies in: a commit can
+    hold such a link, and what the file that it names holds would be shown as the clone's own. A link below `.git`, which
+    no commit holds, is the account's own, and so is a path in no clone."""
+    whole = os.path.abspath(os.fsdecode(path))
+    real = os.path.realpath(whole)
+    if real == whole:
+        return
+    top = next((folder for folder in Path(whole).parents if os.path.lexists(folder / ".git")), None)
+    if top is None or ".git" in Path(whole).relative_to(top).parts:
+        return
+    if not Path(real).is_relative_to(os.path.realpath(top)):
+        raise _ended(leads_out(whole))
 
 
 def seen(path: Name) -> os.stat_result | None:
@@ -100,6 +140,7 @@ def leads_to_file(path: Name) -> bool:
     refusal is raised, as `Path.is_file()` raises it. Root follows none: a link is refused, never read as no file."""
     if is_root():
         return held(path) is not None
+    _within(path)
     try:
         return Path(path).is_file()
     except PermissionError:
@@ -130,6 +171,7 @@ def held(path: Name) -> bytes | None:
     """The bytes of the file `path`, None where no file stands there: an answer, such as that no Move is recorded. So for root
     a link is refused, and no file is looked for before it is read."""
     if not is_root():
+        _within(path)
         return Path(path).read_bytes() if Path(path).is_file() else None
     try:
         return content(path)
