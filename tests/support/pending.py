@@ -136,7 +136,9 @@ class Scene:
     def fix(self, *paths: str) -> bool:
         """`tessr fix`, and whether it changed a file."""
         before = self.contents()
-        self.tessr("fix", *paths)
+        said = self.tessr("fix", *paths)
+        if "fixed: " not in said.out:
+            raise RuntimeError(f"`tessr fix` did not run: {said}")
         return self.contents() != before
 
     def contents(self) -> dict[str, bytes]:
@@ -177,9 +179,16 @@ class Reading:
     asked: frozenset[int]
 
 
+def doubled(before: tuple[str, ...], old_rows: tuple[int, ...], now: tuple[str, ...], rows: tuple[int, ...]) -> bool:
+    """Whether a row whose item has not moved stands more often in `rows` than in `HEAD`."""
+    return any(rows.count(number) > old_rows.count(number) for number in old_rows
+               if before[number - 1] in now and now.index(before[number - 1]) + 1 == number)
+
+
 def read(before: tuple[str, ...], old_rows: tuple[int, ...], now: tuple[str, ...], rows: tuple[int, ...]) -> Reading:
     """ADR-6.2 for lines alike, and for one with no other alike: `HEAD` holds the items `before` and the rows
-    `old_rows`, the tree the items `now` and `rows`. Every item that `old_rows` cite is still there."""
+    `old_rows`, the tree the items `now` and `rows`. Every item that `old_rows` cite is still there, and `rows` hold no
+    second copy of a row whose item has not moved (`doubled`): ADR-6.2 does not say whether that copy is asked about."""
     place = {item: number for number, item in enumerate(now, 1)}
     goes = {number: place[before[number - 1]] for number in old_rows}
     moved = [number for number in old_rows if goes[number] != number]
@@ -198,6 +207,8 @@ def read(before: tuple[str, ...], old_rows: tuple[int, ...], now: tuple[str, ...
     if as_it_was:
         return Reading({row: goes[number] for row, number in enumerate(rows) if number in was}, frozenset())
     left = [row for row, number in enumerate(rows) if number not in goes or number in was]
-    if repaired or not any(rows[row] in was for row in left) and all(rows[row] in written for row in left):
+    beside = Counter(rows[row] for row in left)  # one row at most for each that `tessr fix` writes
+    if repaired or not any(number in was for number in beside) and all(
+            count <= written[number] for number, count in beside.items()):
         return Reading({}, frozenset())
     return Reading({}, frozenset(left))

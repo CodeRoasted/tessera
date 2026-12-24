@@ -1,0 +1,178 @@
+"""Lines alike once they are committed (ADR-6.2): the history tells what each row means, a commit that folds a repair and
+a row added later is asked about until a new commit answers, and a merge reads each row against the parent it is of."""
+
+from __future__ import annotations
+
+import pytest
+
+from support.pending import (ALPHA, BETA, FIX, GAMMA, NEW, TWO, Scene, at, bare, lines_of, numbers_of)
+
+START = (ALPHA, BETA, GAMMA)
+INSERTED = (NEW, *START)
+SENTENCE = "See {} for the cache.\n"
+NEXT = "on each of these 2 lines, write the address you mean and a word that no such line holds, in a new commit"
+
+
+def squashed(world) -> tuple[Scene, str]:
+    """A branch whose first commit inserts an item and repairs the two rows, and whose second adds a row for the new
+    item, green at each commit; then squashed on `main`: the scene there, and the squash."""
+    scene = Scene(world, {"list.md": bare(1, 2)})
+    scene.git("checkout", "-q", "-b", "work")
+    scene.items(*INSERTED)
+    scene.fix()
+    assert scene.text("list.md") == bare(2, 3)
+    scene.commit("New, and the repair")
+    assert scene.found("HEAD") == [], "the branch, repaired"
+    scene.write("list.md", bare(1, 2, 3))
+    scene.commit("a row for New")
+    assert scene.found("HEAD") == [], "the branch, with its row added"
+    scene.git("checkout", "-q", "main")
+    scene.git("merge", "-q", "--squash", "work")
+    return scene, scene.commit("the work, squashed")
+
+
+def questions(scene: Scene, commit: str, tree: str = "HEAD") -> None:
+    """The first two rows are asked about, in the words for `commit`."""
+    asked = scene.asked(tree)
+    assert [(one.location, one.next) for one in asked] == [("list.md:3:3", NEXT), ("list.md:4:3", NEXT)]
+    for question, number, item in zip(asked, (1, 2), (NEW, ALPHA)):
+        assert question.message == (
+            f'{at(number)} is "{item}" since commit {commit[:12]} (Test), and before it the lines alike cite other '
+            "sections: nothing tells whether that commit repaired these 2 lines")
+
+
+def test_a_squash_that_folds_a_repair_and_an_added_row_is_asked_about_and_so_is_a_later_commit(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    scene, squash = squashed(world)
+    questions(scene, squash)
+    assert not scene.fix(), "`tessr fix` moved a row that is asked about"
+    scene.write("other.md", "A file that cites nothing.\n")
+    scene.commit("another file")
+    questions(scene, squash)
+
+
+ANSWERS = {"the rows as the branch meant them": (1, 2), "the rows as they were before": (2, 3)}
+
+
+@pytest.mark.parametrize("meant", ANSWERS)
+def test_a_new_commit_that_answers_every_row_ends_the_question(world, meant):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    scene, squash = squashed(world)
+    first, second = ANSWERS[meant]
+    scene.write("list.md", f"# List\n\n- {at(first)}, one\n- {at(second)}, two\n- {at(3)}\n")
+    assert scene.found() == []
+    assert not scene.fix()
+    scene.commit("answered")
+    assert scene.found("HEAD") == []
+    scene.items(TWO, *INSERTED)
+    scene.fix()
+    assert numbers_of(scene.text("list.md")) == (first + 1, second + 1, 4), "the answered rows are followed again"
+
+
+def test_a_word_on_the_second_row_alone_leaves_the_first_asked_about_in_a_new_commit(world):
+    # refs: ADR-6.2
+    scene, squash = squashed(world)
+    scene.write("list.md", f"# List\n\n- {at(1)}\n- {at(2)}, two\n- {at(3)}\n")
+    scene.commit("answered in part")
+    assert "list.md:3:3" in [one.location for one in scene.asked("HEAD")]
+
+
+def test_a_question_on_lines_alike_committed_past_the_hook_lasts(world):
+    # refs: ADR-6.2
+    scene = Scene(world, {"list.md": bare(1, 2)})
+    scene.items(*INSERTED)
+    scene.write("list.md", bare(1, 2, 3))
+    assert len(scene.asked()) == 2
+    commit = scene.commit("past the hook")
+    questions(scene, commit)
+    assert not scene.fix()
+
+
+def test_a_repair_a_commit_later_and_a_row_added_a_commit_later_are_green_at_each_commit(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    scene = Scene(world, {"list.md": bare(1, 2), "notes.md": SENTENCE.format(at(1))})
+    scene.items(*INSERTED)
+    scene.commit("New, and no repair")
+    assert {one.next for one in scene.found("HEAD")} == {FIX}
+    scene.fix()
+    assert scene.text("list.md") == bare(2, 3)
+    scene.commit("the repair")
+    assert scene.found("HEAD") == []
+    scene.write("list.md", bare(1, 2, 3))
+    assert scene.found() == []
+    scene.commit("a row for New")
+    assert scene.found("HEAD") == []
+    assert not scene.fix()
+
+
+def test_an_insertion_taken_back_after_its_repair_was_committed_is_followed_back(world):
+    # refs: AC-draft-e3d8c0-1
+    scene = Scene(world, {"list.md": bare(1, 2)})
+    scene.items(*INSERTED)
+    scene.fix()
+    scene.commit("New, and the repair")
+    scene.items(*START)
+    scene.fix()
+    assert scene.text("list.md") == bare(1, 2)
+    assert scene.found() == []
+
+
+def two_authors(world, onto: str) -> Scene:
+    """One branch adds the row 3, for `Gamma.`; another inserts `New.` and repairs the two rows. The merge of the other
+    into `onto` is in progress, its list written 2, 3, 3, and staged."""
+    scene = Scene(world, {"list.md": bare(1, 2)})
+    scene.git("branch", "added")
+    scene.git("checkout", "-q", "-b", "inserted")
+    scene.items(*INSERTED)
+    scene.fix()
+    scene.commit("New, and the repair")
+    scene.git("checkout", "-q", "added")
+    scene.write("list.md", bare(1, 2, 3))
+    scene.commit("a row for Gamma")
+    scene.git("checkout", "-q", onto)
+    scene.world.git(scene.repo, "merge", "-q", "--no-commit", "--no-ff", {"added": "inserted", "inserted": "added"}[onto],
+                    check=False)
+    scene.items(*INSERTED)
+    scene.write("list.md", bare(2, 3, 3))
+    scene.add()
+    return scene
+
+
+@pytest.mark.parametrize("onto", ["added", "inserted"])
+def test_the_rows_of_two_authors_are_each_read_against_their_own_side_of_the_merge(world, onto):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2, AC-243
+    scene = two_authors(world, onto)
+    during = scene.found("staged")
+    assert [(one.line, one.expected, one.next) for one in during] == [(5, at(4), FIX)]
+    scene.git("commit", "-q", "-m", "merged")
+    after = scene.found("HEAD")
+    assert [(one.location, one.expected, one.next) for one in after] == [
+        (one.location, one.expected, one.next) for one in during]
+    scene.fix()
+    assert scene.text("list.md") == bare(2, 3, 4)
+    scene.commit("the row of Gamma")
+    assert scene.found("HEAD") == []
+
+
+@pytest.mark.parametrize("onto", ["added", "inserted"])
+def test_a_merge_repaired_in_progress_is_green_during_and_after(world, onto):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2, AC-243
+    scene = two_authors(world, onto)
+    scene.fix()
+    assert scene.text("list.md") == bare(2, 3, 4)
+    assert not scene.fix()
+    scene.add()
+    assert scene.found("staged") == []
+    scene.git("commit", "-q", "-m", "merged")
+    assert scene.found("HEAD") == []
+
+
+def test_the_question_is_of_the_file_that_holds_it_alone(world):
+    # refs: ADR-6.2
+    scene = Scene(world, {"list.md": bare(1, 2), "other.md": bare(1, 2)})
+    scene.items(*INSERTED)
+    scene.write("list.md", bare(1, 2, 3))
+    scene.write("other.md", bare(2, 3))
+    scene.commit("one commit")
+    asked = scene.asked("HEAD")
+    assert [(one.file, one.line) for one in asked] == [("list.md", line) for line in lines_of(bare(1, 2, 3), 1, 2)]
