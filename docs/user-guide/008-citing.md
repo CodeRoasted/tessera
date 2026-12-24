@@ -110,10 +110,11 @@ next: git add docs/decisions/DEC-1.md docs/decisions/DEC-2.md
 
 Sometimes nothing tells which section a line means: a section moved twice before you commit, or, in a list of bare ids,
 a row added with a repair. `tessr check` then asks, and `tessr fix` leaves the line. Do what the `next:` line says, and
-answer all the rows it counts in one edit. To avoid the question, commit after each `tessr fix`, or anchor the items.
+answer all the rows it counts in one edit. Anchored items avoid the question.
 
-Some changes leave the same text as another one, and Tessera says nothing. Look at the lines yourself when you take back
-a move after `tessr fix`, or when you take a row out of such a list and add another. UGD-8.3.2.8 lists every case.
+`tessr check` compares your files with your last commit, and sees nothing of what you did in between. So make one
+change, run `tessr fix`, and commit before the next one: two changes in one commit can read as another one, with nothing
+said.
 
 When Tessera cannot follow the change, because you changed the heading and the text in one go, or deleted the section,
 you say what happened. Here the heading is reworded and its first item rewritten in the same change:
