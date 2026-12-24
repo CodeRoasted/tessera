@@ -106,8 +106,9 @@ def test_ac74_a_pattern_added_over_an_ignore_item_makes_the_item_stale(world, ke
     assert_refused_alike(world, repo, [("E-IGNORE-STALE", IGNORE)])
 
 
-@pytest.mark.parametrize("edited", [OTHER, "d/a.md"], ids=["another-file", "the-listed-file"])
-def test_ac74_a_debt_entry_that_waits_to_land_and_turns_stale_by_the_lists_alone_passes(world, edited):
+@pytest.mark.parametrize("change", [{OTHER: "Any other file.\n"}, {"d/a.md": "See REC-9.\n\nOne line more.\n"}],
+                         ids=["another-file", "the-listed-file"])
+def test_ac74_a_debt_entry_that_waits_to_land_and_turns_stale_by_the_lists_alone_passes(world, change):
     """The control: a branch narrows a landed pattern and lists as debt the file it no longer covers, alone. The next
     commit, which touches no list, ends that change, so the landed pattern covers the file again: the entry is stale by the
     lists that judge the tree, and the base judged with them gives the same finding."""
@@ -117,7 +118,7 @@ def test_ac74_a_debt_entry_that_waits_to_land_and_turns_stale_by_the_lists_alone
     configure(world, repo, excluding + '["d/b.md"]\ndebt = ["d/a.md"]\n')
     committed(world, repo, {}, "the pattern narrowed, the file listed as debt")
     clean(world, repo)
-    staged(world, repo, {edited: "See REC-9.\n\nOne line more.\n"})
+    staged(world, repo, change)
     assert_left_out(world, repo, [("E-DEBT-STALE", CONFIGURATION)])
 
 
