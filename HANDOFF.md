@@ -78,7 +78,7 @@ Written for a successor who knows nothing of the session. Each piece has its con
 ## Left by the renamed files (piece 2, ready)
 
 - **Two readers part** (belongs to piece 7): a clone shallow at the horizon refuses `E-CITE-FROM` an old line in an edited page that the full clone passes, against ADR-6.2, "a clone fetched to the start judges as a full one". Cause, by reading: `grandfathered_citations` skips every line that blame gives to a shallow boundary; a boundary at or behind the baseline would prove the line old. Main does the same.
-- **The tests of its judge's scripts are written:** `epic/check--renamed-more-tests` d265e6de, ten faults, each caught. Two of them hold what the build does where ADR-21.2 decides nothing (an excluded text or place at the baseline): if it is ruled otherwise, they change.
+- **The tests of its judge's scripts are written:** `epic/check--ready-renamed-tests` d265e6de, ten faults, each caught. Two of them hold what the build does where ADR-21.2 decides nothing (an excluded text or place at the baseline): if it is ruled otherwise, they change.
 - **For the contract:** a row of the global registry that cites, moved in its file, is refused for `cited_from`; an entry whose recorded text lay in an excluded folder at the baseline, brought back and then edited, is old under `"all"` and new under `"named"`: ADR-21.2 decides neither.
 
 ## Left by the nine findings of the audits (piece 5a)
