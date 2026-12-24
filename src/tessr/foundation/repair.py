@@ -215,12 +215,12 @@ def object_line(git: Git, places: Places, lacked: list[str]) -> str:
     why = "move aside what can keep git from reading its objects, then " if moves else ""
     remote = bringing(git)
     source = "<repository>" if remote is None else operand(remote)
-    fetch = f"git -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head {source}"
+    fetch = f"git -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head --no-auto-maintenance {source}"
     if refs_lack(git, places.git_dir):
         apart = operand(str(places.git_dir / "no-refs"))
         form = "" if git.object_format() == "sha1" else f"--object-format={git.object_format()} "
         fetch = (f"git init -q --bare {form}{apart} && GIT_OBJECT_DIRECTORY={operand(str(folder))} git --git-dir={apart} "
-                 f"-c include.path={operand(str(places.git_dir / 'config'))} fetch -q --no-tags {source}")
+                 f"-c include.path={operand(str(places.git_dir / 'config'))} fetch -q --no-tags --no-auto-maintenance {source}")
     other = ("<repository> the path or URL of a repository that holds the object" if remote is None else
              f"where {remote} does not hold the object, put in its place the path or URL of a repository that does")
     if lacked:
