@@ -636,7 +636,8 @@ discover it at merge.
     one image that holds a clone share its clone part. Read by the id alone, the second document takes the first one's
     number.
     - **What is compared.** The Ledger commit that gave the number states the title of a mint, in its `mint <n> <title>`
-      line, and the place of a drafted adoption, in the row it writes. The draft is the same one where the line that
+      line, and the place of a drafted adoption, in the row it writes. The `title` line of an adoption (ADR-5.2) is not
+      read here: a file drafted for adoption is told by its place alone. The draft is the same one where the line that
       states its id has that title or that place, now or in an earlier state. That line is the first of a draft's file,
       a row, or a `draft` line of the Moves file. Its earlier states are read by following that line back from `HEAD`:
       at each commit that touches its file, to the first parent that holds the line as it stands, else to the first that
