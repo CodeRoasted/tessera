@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 from .errors import Diagnostic, TesseraError, fail, literal
-from .runtime import remove, remove_tree
+from .runtime import remove, remove_tree, write_atomic
 
 INDEX_FILE_ENV = "GIT_INDEX_FILE"
 OBJECT_DIRECTORY_ENV = "GIT_OBJECT_DIRECTORY"
@@ -38,6 +38,16 @@ _GIT_ENV_OVERRIDES = {
     "GIT_ASKPASS": "",
     "SSH_ASKPASS": "",
 }
+SETTINGS_ENV = "GIT_CONFIG_PARAMETERS"
+"""What `git -c` hands the processes it starts, a commit hook among them: git reads it after every file and after
+`GIT_CONFIG_COUNT`, and its last value wins."""
+_SETTINGS = ("'log.showSignature'='false' 'log.diffMerges'='separate' 'i18n.logOutputEncoding'='UTF-8' "
+             "'i18n.commitEncoding'='UTF-8'")
+"""The settings that would change what git answers about a tree, each at git's default (ADR-6.2), written after those
+`SETTINGS_ENV` holds, which reach git as the user wrote them."""
+_PATHSPEC_MODES = ("GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS")
+"""What `git --literal-pathspecs` and its like hand a commit hook: each changes which files a pathspec names, so none
+reaches a git Tessera starts (ADR-6.2)."""
 
 
 def _subcommand_at(args: tuple[str, ...]) -> int:
@@ -536,6 +546,12 @@ def _reaped(proc: subprocess.Popen) -> None:
     proc.wait()
 
 
+def named_lines(data: bytes) -> list[str]:
+    """The lines of `data`, which name refs, remotes or paths, parted at a line feed alone: such a name may hold any
+    other character that parts lines, and bytes that are no UTF-8, which stand as surrogates."""
+    return data.decode("utf-8", "surrogateescape").removesuffix("\n").split("\n") if data else []
+
+
 @dataclass(frozen=True)
 class Completed:
     returncode: int
@@ -545,6 +561,10 @@ class Completed:
     @property
     def text(self) -> str:
         return self.stdout.decode("utf-8")
+
+    @property
+    def lines(self) -> list[str]:
+        return named_lines(self.stdout)
 
 
 NO_OUTPUT = "no output from git"
@@ -615,8 +635,10 @@ class Git:
         self.index_file = index_file
         self.extra_env = dict(extra_env or {})
         env = dict(os.environ)
-        env.pop(INDEX_FILE_ENV, None)
+        for name in (INDEX_FILE_ENV, *_PATHSPEC_MODES):
+            env.pop(name, None)
         env.update(_GIT_ENV_OVERRIDES)
+        env[SETTINGS_ENV] = f"{env.get(SETTINGS_ENV, '')} {_SETTINGS}".lstrip()
         if index_file is not None:
             env[INDEX_FILE_ENV] = index_file
         env.update(self.extra_env)
@@ -812,7 +834,7 @@ class Git:
 
     def _remotes(self) -> list[Repository]:
         named = []
-        for line in self.check("remote").text.splitlines():
+        for line in self.check("remote").lines:
             if line and remote_fault(line):
                 _skipped_remote(line)
             elif line:
@@ -848,8 +870,8 @@ class Git:
     def refs(self, prefix: str, *more: str) -> dict[str, str]:
         """Every ref under `prefix` and each of `more`, by full name, in one `git for-each-ref`; within a plan that
         reads the remote (`overlaid`), each ref it read in place of the clone's."""
-        out = self.check("for-each-ref", "--format=%(refname) %(objectname)", prefix, *more).text
-        pairs = (line.split(" ", 1) for line in out.splitlines() if line)
+        out = self.check("for-each-ref", "--format=%(refname) %(objectname)", prefix, *more).lines
+        pairs = (line.split(" ", 1) for line in out if line)
         found = {name: oid for name, oid in pairs}
         read = _OVERLAY.get()
         if read is None:
@@ -1022,16 +1044,18 @@ class Git:
         if path.exists():
             return oid
         directory.mkdir(exist_ok=True)
-        tmp = directory / f".tmp-{os.getpid()}-{threading.get_ident()}-{oid[2:]}"
-        tmp.write_bytes(zlib.compress(kind.encode("ascii") + b" %d\0" % len(data) + data))
-        os.chmod(tmp, 0o444)
-        try:
-            os.replace(tmp, path)
-        except PermissionError:
-            if not path.exists():
-                raise
-            os.chmod(tmp, 0o644)
-            tmp.unlink()
+
+        def stored(tmp: Path, target: Path) -> None:
+            os.chmod(tmp, 0o444)
+            try:
+                os.replace(tmp, target)
+            except PermissionError:
+                os.chmod(tmp, 0o644)
+                if not target.exists():
+                    raise
+                tmp.unlink()
+
+        write_atomic(path, zlib.compress(kind.encode("ascii") + b" %d\0" % len(data) + data), sync=False, place=stored)
         return oid
 
 

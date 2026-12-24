@@ -1,4 +1,4 @@
-"""AC-draft-6e5bb0-1 (ADR-33.2.3, ADR-33.2.4, ADR-1.2, ADR-6.2): two repositories upgrade Tessera at different times.
+"""AC-616 (ADR-33.2.3, ADR-33.2.4, ADR-1.2, ADR-6.2): two repositories upgrade Tessera at different times.
 This tool judges a foreign tip of a released schema as the release does, and the notice of a tip it cannot read names
 what brings a verdict. The release is 0.1.0.dev6, recorded (`support.scopesrecorded`): none runs here.
 
@@ -69,7 +69,7 @@ def unread_json(world, clone, pub: dict, tip: str, schema: int, following: str) 
 # -- what the release said --------------------------------------------------------------------------------------------
 
 def test_control_the_recorded_release_refuses_the_wrong_id_alone():
-    # refs: AC-draft-6e5bb0-1
+    # refs: AC-616
     """The fixture is the one the criterion describes: a published release of schema N, its one finding at `pub`'s 9."""
     assert SAID["release"].startswith("tessr 0.1.0.dev6,") and N == 14 and N < T, SAID["release"]
     assert FINDINGS == [("E-CITE-UNKNOWN", "docs/notes.md:3:31")]
@@ -79,7 +79,7 @@ def test_control_the_recorded_release_refuses_the_wrong_id_alone():
 
 
 def test_control_both_repositories_at_this_schema_give_the_finding_of_the_release(world, scopes):
-    # refs: AC-draft-6e5bb0-1
+    # refs: AC-616
     """What the red tests below ask for is reachable from this fixture: with `pub` upgraded too, the verdicts are the
     release's."""
     moved_to(world, scopes.priv, T)
@@ -89,7 +89,7 @@ def test_control_both_repositories_at_this_schema_give_the_finding_of_the_releas
 
 
 def test_control_a_citing_repository_not_yet_moved_is_still_refused_at_its_schema_key(world, scopes):
-    # refs: AC-draft-6e5bb0-1
+    # refs: AC-616
     """ADR-1.2: a released schema is read at a foreign tip, and judges no tree of this repository."""
     refused = world.tessr(cloned(world, scopes, "old", HELD), "check", "--json")
     assert refused.code == 1, refused.out
@@ -101,7 +101,7 @@ def test_control_a_citing_repository_not_yet_moved_is_still_refused_at_its_schem
 
 @BOTH_CLONES
 def test_the_citing_repository_upgrades_first_and_check_gives_the_finding_of_the_release(world, scopes, store):
-    # refs: AC-draft-6e5bb0-1
+    # refs: AC-616
     moved_to(world, scopes.priv, T)
     clone = cloned(world, scopes, "clone", store)
     code, findings, citations, pub = checked(world, clone)
@@ -113,7 +113,7 @@ def test_the_citing_repository_upgrades_first_and_check_gives_the_finding_of_the
 
 @BOTH_CLONES
 def test_the_reads_answer_at_the_tip_of_a_released_schema(world, scopes, store):
-    # refs: AC-draft-6e5bb0-1
+    # refs: AC-616
     moved_to(world, scopes.priv, T)
     clone, tip = cloned(world, scopes, "clone", store), tip_of(world, scopes.pub)
     for argv in (("resolve", spelled("pub::@-1.2")), ("brief", spelled("pub::@-1"))):
@@ -125,7 +125,7 @@ def test_the_reads_answer_at_the_tip_of_a_released_schema(world, scopes, store):
 
 @BOTH_CLONES
 def test_system_fetch_fetches_a_tip_of_a_released_schema(world, scopes, store):
-    # refs: AC-draft-6e5bb0-1
+    # refs: AC-616
     moved_to(world, scopes.priv, T)
     clone = cloned(world, scopes, "clone", store)
     said = fetched(world, clone)
@@ -134,7 +134,7 @@ def test_system_fetch_fetches_a_tip_of_a_released_schema(world, scopes, store):
 
 
 def test_the_next_of_the_wrong_id_is_run_and_ends_on_a_clean_check(world, scopes):
-    # refs: AC-draft-6e5bb0-1
+    # refs: AC-616
     """The correction alone once the run fetched by itself; over a store fetched before it, two arms: the fetch, which
     `pub` has nothing newer for, then the correction."""
     moved_to(world, scopes.priv, T)
@@ -153,7 +153,7 @@ def test_the_next_of_the_wrong_id_is_run_and_ends_on_a_clean_check(world, scopes
 
 
 def test_a_foreign_configuration_of_a_released_schema_holds_its_defects_as_one_of_this_schema(world, scopes):
-    # refs: AC-draft-6e5bb0-1
+    # refs: AC-616
     """ADR-6.2: once mapped, a configuration of N is read as any other. A key neither schema holds leaves the tip
     unreadable for that key, never for its number, and `check` says of N what it says of T. `pub` holds the key from
     its first move on."""
@@ -186,14 +186,14 @@ def kept_out_with_no_tip(world, clone, tip: str, schema: int, following: str) ->
 
 
 def test_the_scope_upgrades_first_and_a_fresh_clone_is_told_to_upgrade(world, scopes):
-    # refs: AC-draft-6e5bb0-1
+    # refs: AC-616
     moved_to(world, scopes.priv, T)
     tip = moved_to(world, scopes.pub, NEWER)
     kept_out_with_no_tip(world, cloned(world, scopes, "fresh"), tip, NEWER, UPGRADE)
 
 
 def test_control_the_scope_upgrades_first_and_a_fresh_clone_leaves_its_citations_unverified(world, scopes):
-    # refs: AC-draft-6e5bb0-1
+    # refs: AC-616
     """The half of the clause above that holds already: the exit, the verdicts, and the notice's line."""
     moved_to(world, scopes.priv, T)
     tip = moved_to(world, scopes.pub, NEWER)
@@ -206,7 +206,7 @@ def test_control_the_scope_upgrades_first_and_a_fresh_clone_leaves_its_citations
 
 @pytest.mark.parametrize("by", ["the-release", "this-tool"])
 def test_the_scope_upgrades_first_and_a_clone_that_holds_a_readable_tip_judges_there(world, scopes, by):
-    # refs: AC-draft-6e5bb0-1
+    # refs: AC-616
     moved_to(world, scopes.priv, T)
     readable = tip_of(world, scopes.pub)
     clone = cloned(world, scopes, "clone", HELD if by == "the-release" else None)
@@ -235,7 +235,7 @@ def bumped_by_its_next_lines(world, clone, tip: str, schema: int, env: dict[str,
 
 
 def test_the_next_of_a_newer_scope_is_followed_to_the_verdict(world, scopes):
-    # refs: AC-draft-6e5bb0-1
+    # refs: AC-616
     """The upgrade that the `next:` asks for is a copy of this build that reads K. A test cannot give that copy a reader
     of T without knowing how this build writes one, so `priv` declares an identity baseline at its tip, as a bump from
     a schema that a build holds no reader of needs. The test after this one runs the same path through a real reader."""
@@ -250,7 +250,7 @@ def test_the_next_of_a_newer_scope_is_followed_to_the_verdict(world, scopes):
 
 @pytest.mark.parametrize("store", [HELD_KEPT_OUT, EMPTY_KEPT_OUT, None], ids=lambda store: store or "fresh")
 def test_an_upgraded_build_names_the_project_s_own_bump_then_fetches_the_scope_itself(world, scopes, store):
-    # refs: AC-draft-6e5bb0-1
+    # refs: AC-616
     """The same two checks with this build as the upgrade, over what the release left: `priv` still at N, not bumped,
     and `pub` at T, the tip that the release kept out."""
     tip = moved_to_the_kept_out_tip(world, scopes)
@@ -261,7 +261,7 @@ def test_an_upgraded_build_names_the_project_s_own_bump_then_fetches_the_scope_i
 
 @KEPT_OUT
 def test_the_upgrade_is_enough_and_the_first_check_judges_the_tip_the_release_kept_out(world, scopes, store):
-    # refs: AC-draft-6e5bb0-1
+    # refs: AC-616
     moved_to(world, scopes.priv, T)
     tip = moved_to_the_kept_out_tip(world, scopes)
     clone = cloned(world, scopes, "clone", store)
@@ -290,21 +290,21 @@ def outlived_by_nothing(world, scopes, store: str, argv: tuple[str, ...]) -> Non
 
 @KEPT_OUT
 def test_no_record_written_before_an_upgrade_outlives_its_first_check(world, scopes, store):
-    # refs: AC-draft-6e5bb0-1
+    # refs: AC-616
     outlived_by_nothing(world, scopes, store, ("check",))
 
 
 @KEPT_OUT
 @pytest.mark.parametrize("argv", READS, ids=lambda argv: argv[0])
 def test_control_no_record_written_before_an_upgrade_outlives_its_first_read(world, scopes, store, argv):
-    # refs: AC-draft-6e5bb0-1
+    # refs: AC-616
     """Green before the criterion for a reason the criterion removes: a build with no reader of N refuses the store's
     tip, and that refusal asks for the fetch. A build that reads N answers at that tip, and must fetch all the same."""
     outlived_by_nothing(world, scopes, store, argv)
 
 
 def test_the_record_of_a_build_that_did_not_read_the_released_schema_does_not_outlive_it(world, scopes):
-    # refs: AC-draft-6e5bb0-1
+    # refs: AC-616
     """The same record, of the released schema N: the one a build of T with no reader of N writes for `pub`'s tip."""
     moved_to(world, scopes.priv, T)
     clone, tip = cloned(world, scopes, "clone"), tip_of(world, scopes.pub)
@@ -322,7 +322,7 @@ FAILED = r"tessr: notice\[scope\]: pub: {}fetching failed \(.+\){}(; not fetched
 @KEPT_OUT
 @pytest.mark.parametrize("argv", [("check",), *READS], ids=lambda argv: argv[0])
 def test_a_record_older_than_the_upgrade_is_not_told_when_the_fetch_fails(world, scopes, store, argv):
-    # refs: AC-draft-6e5bb0-1
+    # refs: AC-616
     """ADR-33.2.3: with the remote gone, each command reads the scope as after any failed fetch, at the tip held or at
     none. Each runs first in a clone of its own, so that no other command's record of the failure helps it."""
     moved_to(world, scopes.priv, T)
@@ -350,7 +350,7 @@ def test_a_record_older_than_the_upgrade_is_not_told_when_the_fetch_fails(world,
 
 @KEPT_OUT
 def test_control_no_fetch_that_fails_tells_a_record_older_than_the_upgrade(world, scopes, store):
-    # refs: AC-draft-6e5bb0-1
+    # refs: AC-616
     """Green before the criterion: a fetch that fails tells its failure, and reads no record."""
     moved_to(world, scopes.priv, T)
     clone = cloned(world, scopes, "clone", store)
@@ -370,7 +370,7 @@ ANOTHER_BUILD = pytest.mark.parametrize("another", [False, True], ids=["fresh", 
 
 @ANOTHER_BUILD
 def test_an_older_schema_no_release_carried_stays_unverified_and_names_the_scope_s_own_move(world, scopes, another):
-    # refs: AC-draft-6e5bb0-1
+    # refs: AC-616
     moved_to(world, scopes.priv, T)
     tip = moved_to(world, scopes.pub, OLDER)
     clone = cloned(world, scopes, "clone")
@@ -381,7 +381,7 @@ def test_an_older_schema_no_release_carried_stays_unverified_and_names_the_scope
 
 @ANOTHER_BUILD
 def test_control_an_older_schema_no_release_carried_is_judged_by_no_reader(world, scopes, another):
-    # refs: AC-draft-6e5bb0-1
+    # refs: AC-616
     """The half of the clause above that holds already: a reader of N reads N alone."""
     moved_to(world, scopes.priv, T)
     moved_to(world, scopes.pub, OLDER)
@@ -393,7 +393,7 @@ def test_control_an_older_schema_no_release_carried_is_judged_by_no_reader(world
 
 @pytest.mark.parametrize("schema", [OLDER, NEWER])
 def test_the_fetch_never_names_one_commit_twice(world, scopes, schema):
-    # refs: AC-draft-6e5bb0-1
+    # refs: AC-616
     """A tip in the store that this build cannot read counts as none: the fetch keeps nothing at it."""
     moved_to(world, scopes.priv, T)
     tip = moved_to(world, scopes.pub, schema)
@@ -406,7 +406,7 @@ def test_the_fetch_never_names_one_commit_twice(world, scopes, schema):
 
 
 def test_a_newer_tip_another_build_fetched_counts_as_none(world, scopes):
-    # refs: AC-draft-6e5bb0-1
+    # refs: AC-616
     """ADR-33.2.3: every answer over such a store is the one of a store with no readable tip."""
     moved_to(world, scopes.priv, T)
     tip = moved_to(world, scopes.pub, NEWER)
@@ -417,7 +417,7 @@ def test_a_newer_tip_another_build_fetched_counts_as_none(world, scopes):
 
 @pytest.mark.parametrize("argv", [("check",), *READS], ids=lambda argv: argv[0])
 def test_a_newer_tip_another_build_fetched_is_told_when_no_fetch_can_record_it(world, scopes, argv):
-    # refs: ADR-33.2.3, AC-draft-6e5bb0-1
+    # refs: ADR-33.2.3, AC-616
     """With no record beside the store, and the remote gone so that no fetch writes one, the store's own tip says what
     brings a verdict: the upgrade, never a fetch that would bring the same tip."""
     moved_to(world, scopes.priv, T)
@@ -436,7 +436,7 @@ def test_a_newer_tip_another_build_fetched_is_told_when_no_fetch_can_record_it(w
 
 
 def test_the_next_of_an_older_scope_is_run_and_brings_the_verdict(world, scopes):
-    # refs: AC-draft-6e5bb0-1
+    # refs: AC-616
     """`pub`'s configuration moved to T in its own repository, then the fetch: `pub` is judged at its new tip."""
     moved_to(world, scopes.priv, T)
     tip = moved_to(world, scopes.pub, OLDER)

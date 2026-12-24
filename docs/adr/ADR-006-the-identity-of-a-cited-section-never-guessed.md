@@ -273,6 +273,21 @@ stopped for editing a section nobody cites.
       not yet granted (the UG-20.1 split: about 255 citations) takes two landings, the chapter first, its sections'
       citations left `E-CITE-IDENTITY` meanwhile; and read through nothing, every line naming a draft would cover
       nothing from the grant on, its citations `E-CITE-IDENTITY` again.
+- **A verdict takes nothing from git's environment.** An answer about a tree is the same bytes whatever git's settings
+  and pathspec modes say to the user's own commands, and whichever command started the engine:
+  - `log.showSignature`, `log.diffMerges`, `i18n.logOutputEncoding` and `i18n.commitEncoding`, set in any file git
+    reads, by `GIT_CONFIG_COUNT`, or by `git -c`, which reaches a commit hook as `GIT_CONFIG_PARAMETERS`;
+  - the pathspec modes, `GIT_LITERAL_PATHSPECS`, `GIT_GLOB_PATHSPECS`, `GIT_NOGLOB_PATHSPECS` and
+    `GIT_ICASE_PATHSPECS`, which `git --literal-pathspecs commit` and its like also hand to the hook.
+
+  Each is fixed in the environment of the git processes Tessera starts, so no process gains an argument, but for the
+  merge form a listing needs. Every other setting still reaches git: one set in a file
+  as the file stands, and one given by the environment as the command that started the engine gave it. A credential
+  helper given with `git -c` serves the fetches of the engine that command starts, and does not reach an engine already
+  running.
+  - **What breaks if this is wrong.** With signed commits and `log.showSignature`, git prints the verification among the
+    fields read; another output encoding changes an author's name; a pathspec mode changes which files a listing names.
+    The hook then judges, or refuses to judge, by how the commit was typed.
 - **Messages speak at commit time to the commit's author**: "your change" in the hook and the
   working tree, `commit <sha> (<author>)` on a commit.
 - **A cited node's history crosses a relocation, and a Citation older than the history Tessera can read is never
@@ -291,7 +306,7 @@ stopped for editing a section nobody cites.
   - **History this build cannot read is never judged as if it were absent** (amended on the implementation's
     findings). A build judges with a configuration of its own
     schema alone (ADR-1.2). In history, and at a foreign tip (ADR-33.2.3), it also reads a configuration of every
-    released schema (AC-draft-3b2d9d-1; decided, not built).
+    released schema (AC-614; decided, not built).
     - **A released schema** is one that a version of `tessr` on the package index has carried, a development version
       included, since a user can install it. Schema 14 is the first, in 0.1.0.dev1 to 0.1.0.dev6. A schema no release
       has carried gets no reader: only the history of Tessera's source repository holds one.
@@ -309,7 +324,7 @@ stopped for editing a section nobody cites.
       build can judge, so the bump needs an identity baseline only the older build can verify, and a user who has only
       the new one goes round between two refusals. A mapping that changes what a key means would read an old section
       wrongly in silence, so a mapping is proved by one history judged by a release of the old schema before the bump
-      and by the new build after it, verdict for verdict (AC-draft-3b2d9d-1).
+      and by the new build after it, verdict for verdict (AC-614).
     The **readable boundary** of a Citation is the oldest commit of the Entry's chain from which every commit to the
     Judged tree declares a configuration this build reads; when none does, it is the Judged tree itself. It is a commit
     of the chain, so when the chain starts after the oldest such commit (a move and an edit relinked in one step,
@@ -473,7 +488,7 @@ stopped for editing a section nobody cites.
     a bump committed on a branch that has not landed, as much as a bump staged. A
     line present at C is present at the read point and means the same there, and this build reads the read point
     even when C's configuration, or D's, is of a schema it does not read. A bump from a released schema needs none of
-    this (AC-draft-3b2d9d-1; decided, not built): its history is read, so each Citation is judged through it, with a
+    this (AC-614; decided, not built): its history is read, so each Citation is judged through it, with a
     baseline or without. A bump from a schema no release has carried
     is refused `E-CHECK-BUMP` when the Desired state declares no identity baseline, or when its effective identity
     baseline C, advanced as above, does not reach the bump's tree as its read point, its
@@ -953,6 +968,7 @@ stopped for editing a section nobody cites.
 - AC-52 — Only cited nodes are judged
 - AC-53 — Meaning by plain blame
 - AC-53.a — Incremental equals full
+- AC-617 — No git setting or pathspec mode of the user changes what check answers
 - AC-243 — A tree judged during a merge gets the verdict of the merge commit it becomes
 - AC-54 — Renamed in place, Address kept
 - AC-55 — Followed to a new Address
@@ -967,7 +983,7 @@ stopped for editing a section nobody cites.
 - AC-295 — The Derived index holds the records of one build, under its build digest, and the engine prunes the rest without changing an answer
 - AC-313 — A full check asks whether the identity baseline is an ancestor in two git processes per request, whatever the commits since it
 - AC-585 — A schema bump carries the files no judged path holds, and the advance crosses it once it lands
-- AC-draft-3b2d9d-1 — A repository at a released schema moves to the next with the new build alone, in one bump judged through the history the released schema wrote
+- AC-614 — A repository at a released schema moves to the next with the new build alone, in one bump judged through the history the released schema wrote
 - AC-352 — The horizon bounds every read of Tessera, is moved by tessr setup horizon, verified and landed alone, never moves back, and names every number it frees
 - AC-353 — A Registry restarts its numbers from 1 by the purge of its Ledger and a move of the horizon past it, and every next line of the route runs as printed
 - AC-384 — E-CITE-SECTION says the section did not exist where the line was written only when the line's own commit held none, and a merge's step names the merge

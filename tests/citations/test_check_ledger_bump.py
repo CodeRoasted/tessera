@@ -82,7 +82,7 @@ def stopped_everywhere(repo: Repository, said: str) -> None:
 @pytest.mark.parametrize("case", CASES.values(), ids=CASES)
 def test_what_the_first_ledger_would_not_adopt_leaves_the_tree_then_comes_back_once_the_bump_has_landed(
         world, mode, schema, case):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     repo = declared(world, mode, schema, case.note, case.files)
     repo.stage_bump()
     stopped_everywhere(repo, case.said)
@@ -103,7 +103,7 @@ def test_what_the_first_ledger_would_not_adopt_leaves_the_tree_then_comes_back_o
 @BOTH
 @pytest.mark.parametrize("schema", RELEASED)
 def test_a_citation_the_first_ledger_would_not_decide_is_to_be_corrected_then_the_bump_landed(world, mode, schema):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     repo = declared(world, mode, schema, FOLDER, {**FIRST, CITING: "As NOTE-9 says.\n"})
     repo.stage_bump()
     stopped_everywhere(repo, "cite a number that the initialisation of note adopts, then land the schema bump")
@@ -116,7 +116,7 @@ def test_a_citation_the_first_ledger_would_not_decide_is_to_be_corrected_then_th
 @BOTH
 @pytest.mark.parametrize("schema", RELEASED)
 def test_control_a_registry_whose_every_document_states_its_number_is_judged_by_its_projection(world, mode, schema):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     repo = declared(world, mode, schema, FOLDER, FIRST)
     repo.stage_bump()
     clean(repo.check("--tree", "staged"), "the bump staged")
@@ -129,7 +129,7 @@ def test_control_a_registry_whose_every_document_states_its_number_is_judged_by_
 @BOTH
 @pytest.mark.parametrize("case", CASES.values(), ids=CASES)
 def test_control_with_no_bump_the_line_converges_and_adopts_at_once(world, mode, case):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     repo = declared(world, mode, TOOL, case.note, case.files)
     repo.stage({"src/y.py": "y = 1\n"})
     assert nexts(repo.check("--tree", "staged")) == [("E-CHECK-LEDGER", adoption(case.adopts))]
@@ -158,7 +158,7 @@ def landed_twice(world, mode: str, schema: int, numbers: int) -> tuple[Repositor
 @pytest.mark.parametrize("numbers", [1, 2])
 def test_a_number_given_to_two_documents_is_declared_reused_in_the_bump_s_commit_then_adopted(
         world, mode, schema, numbers):
-    # refs: AC-draft-3b2d9d-1, AC-513
+    # refs: AC-614, AC-513
     repo, ended = landed_twice(world, mode, schema, numbers)
     repo.stage_bump()
     stopped_everywhere(repo, reused(ended))
@@ -181,7 +181,7 @@ def test_a_number_given_to_two_documents_is_declared_reused_in_the_bump_s_commit
 @BOTH
 @pytest.mark.parametrize("schema", RELEASED)
 def test_a_number_deleted_twice_is_declared_reused_at_its_last_deletion(world, mode, schema):
-    # refs: AC-draft-3b2d9d-1, AC-513
+    # refs: AC-614, AC-513
     repo = repository(world, mode, schema)
     given_twice(repo)
     (repo.path / NOTE_1).unlink()
@@ -196,7 +196,7 @@ def test_a_number_deleted_twice_is_declared_reused_at_its_last_deletion(world, m
 @BOTH
 @pytest.mark.parametrize("schema", RELEASED)
 def test_control_a_number_declared_reused_at_another_commit_is_refused_beside_the_bump_too(world, mode, schema):
-    # refs: AC-draft-3b2d9d-1, AC-513
+    # refs: AC-614, AC-513
     repo, _ = landed_twice(world, mode, schema, 1)
     wrong = repo.git("rev-parse", "HEAD~1")
     repo.stage_bump()

@@ -706,7 +706,8 @@ A Citation of another repository is written `<scope>::<Address>`: a Scope, which
   Scope word included. So `logcraft::DEC-10` never cites your own `DEC-10`.
 - It is read where a Citation is, a markdown link's destination included. In markdown code it cites nothing.
 - Written with your repository's own Scope, it cites your own Entry: `tessr::DEC-1`, in a repository whose Scope is
-  `tessr`, is a Citation of your `DEC-1`.
+  `tessr`, is a Citation of your `DEC-1`. A padded id or a Provisional id after it gets the finding the bare id gets,
+  located at the id, and a rewrite keeps the `tessr::`.
 
 A repository cites only the scopes its `[scopes]` tables declare (UGD-15). Any other is refused:
 
@@ -810,7 +811,7 @@ A name of another repository is written `<scope>::<name>` in markdown prose: `lo
   successor's name with its Scope, else `write the words you mean`), `E-CITE-PENDING` (declared and not yet bound),
   or `E-CITE-UNKNOWN` at its head, whose `did you mean:` lists the Scope's names within an edit distance of 2.
 - A name's number written with its Scope, `logcraft::TERM-3`, is refused `E-CITE-NAME-NUMBER`. Its `next:` is the
-  name with its Scope.
+  name with its Scope, or `cite logcraft::DEC-1` where an entry of another Registry succeeded the name.
 - Written after your own Scope, a name is your own name, matched case folded the same way.
 - A bare `tessr brief <name>` that no name of yours holds names `tessr brief <scope>::<name>` for each fetched Scope
   that declares it.
@@ -929,7 +930,8 @@ $ tessr brief DEC-1 | grep README
   fixtures, list it in `citations.exclude` and land that change on your Default branch first (section 10.5, steps 1
   and 2).
 
-`tessr fix --plan` prints, as a diff, the rewrite of each finding that has exactly one, and writes nothing. An example
+`tessr fix --plan` prints, as a diff, the rewrite of each finding that has exactly one, and writes nothing. `git apply`
+applies that diff to files that are UTF-8; it shows any other byte as U+FFFD, so it is then only to be read. An example
 is `DEC-001` to `DEC-1` in a markdown file's body under a `{n:03}` template and `cite_policy = "strict"`. Under
 `relaxed`, `DEC-001` cites `DEC-1` and is no finding. Write each rewrite with `tessr fix`, or edit by hand.
 
@@ -1417,9 +1419,11 @@ is `-`, it ends dropped.
 
 ### 3.6. Git settings that never change a verdict
 
-Each git input that changes blame's answer is fixed on the command line, so a verdict depends on the repository
-alone. A `.git-blame-ignore-revs` file that lists your formatting commits is not read, and there is nothing to do: a
-commit that rewraps a citing line re-affirms its Citation at that commit (section 3.2.1).
+Each git input that changes the judgement's answer is fixed on the command line, or in the environment of the git
+processes Tessera starts, so a verdict depends on the repository alone, however you set yours: in a file git reads, by
+`GIT_CONFIG_COUNT`, or by `git -c <setting> commit`, which reaches the commit hook. A `.git-blame-ignore-revs` file that
+lists your formatting commits is not read, and there is nothing to do: a commit that rewraps a citing line re-affirms
+its Citation at that commit (section 3.2.1).
 
 | Your setting | What the judgement does | Pinned by |
 |---|---|---|
@@ -1429,6 +1433,10 @@ commit that rewraps a citing line re-affirms its Citation at that commit (sectio
 | a `textconv` driver on the citing files | not applied | `--no-textconv` |
 | `blame.showRoot` | not applied | `--no-root`: `true` would attribute every shallow-boundary line to the cut commit |
 | replace refs, `git replace` | ignored by every git call that reads an object | `--no-replace-objects`, a git-level option |
+| `log.showSignature` | pinned to `false`: `true` would print a signed commit's verification among the fields read | the environment |
+| `log.diffMerges` | pinned to `separate`, git's default | the environment, and `--diff-merges` where a merge's files are listed |
+| `i18n.logOutputEncoding`, `i18n.commitEncoding` | pinned to `UTF-8`, git's default: another one changes the author's name a finding gives | the environment |
+| the pathspec modes, `GIT_LITERAL_PATHSPECS`, `GIT_GLOB_PATHSPECS`, `GIT_NOGLOB_PATHSPECS` and `GIT_ICASE_PATHSPECS`, which `git --literal-pathspecs commit` and its like also set | not applied | the environment, which holds none of them |
 | `blame.blankBoundary`, `blame.showEmail`, `blame.date`, `blame.markUnblamableLines`, `blame.markIgnoredLines`, `diff.renames`, `diff.renameLimit`, `core.autocrlf` | no effect on an attribution | nothing |
 
 A shallow clone is refused (section 3.2.7). A repository holding a non-empty `$GIT_DIR/info/grafts` is not judged

@@ -1265,7 +1265,7 @@ class Server:
         with self.state_lock:
             if clone in self.git_dirs:
                 return self.git_dirs[clone]
-        own, common = Git(clone).check("rev-parse", "--absolute-git-dir", "--git-common-dir").text.splitlines()
+        own, common = Git(clone).check("rev-parse", "--absolute-git-dir", "--git-common-dir").lines
         found = Path(own), Path(os.path.normpath(clone / common))
         with self.state_lock:
             self.git_dirs[clone] = found

@@ -1,4 +1,4 @@
-"""A repository on its way to the next configuration schema (AC-draft-3b2d9d-1, AC-draft-3b2d9d-2, ADR-6.2, ADR-8.2):
+"""A repository on its way to the next configuration schema (AC-614, AC-615, ADR-6.2, ADR-8.2):
 the criterion's repository built at any schema, in Remote mode and in Local mode, its bump, its landing, and the
 repositories a published release set up and judged, replayed from `tests/fixtures/schema_upgrade/` with no network.
 

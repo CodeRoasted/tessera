@@ -174,7 +174,7 @@ def test_ac585_once_landed_the_advance_crosses_the_bump_and_a_later_rewrite_is_e
 # -- A judged path beside it is still refused -------------------------------------------------------------------------
 
 def test_ac585_a_bump_that_also_changes_a_judged_path_is_refused_e_check_bump_before_c2(world):
-    # From a schema no release has carried: a bump from a released one may carry a document (AC-draft-3b2d9d-1).
+    # From a schema no release has carried: a bump from a released one may carry a document (AC-614).
     for name, beside in {"spec": {SPEC: EDITED}, "moves": {".tessera/moves": ""}}.items():
         repo, t = remote_repository(world, f"judged-{name}", schema=UNRELEASED)
         staged_bump(world, repo, t, {**BESIDE, **beside}, UNRELEASED)
@@ -198,7 +198,7 @@ def test_ac585_outside_a_bump_a_policy_change_committed_with_a_source_file_is_cr
 # -- A read point of another schema covers nothing --------------------------------------------------------------------
 
 def test_ac585_a_read_point_of_another_schema_covers_nothing_the_citation_is_e_cite_history(world):
-    # From a schema no release has carried: this build reads the history of a released one (AC-draft-3b2d9d-1).
+    # From a schema no release has carried: this build reads the history of a released one (AC-614).
     repo, t = remote_repository(world, "uncovered", schema=UNRELEASED)
     staged_bump(world, repo, t, {**BESIDE, SPEC: EDITED}, UNRELEASED)
     world.git(repo, "commit", "-q", "--no-verify", "-m", "the schema bump, with the spec edited")

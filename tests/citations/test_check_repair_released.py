@@ -81,7 +81,7 @@ def repair_passes(repo: Repository, good: str) -> None:
 @KINDS
 def test_a_defect_landed_with_the_bump_is_repaired_under_the_leniency_the_released_schema_declared(
         world, mode, extra, files):
-    # refs: AC-draft-3b2d9d-1, AC-381
+    # refs: AC-614, AC-381
     """The newest valid configuration is the one before the bump. Unread, the repair is refused on a file its own
     configuration excludes, or, for an id above the counter, told to repair and land what it repairs."""
     repo = loosened(world, mode, extra, files)
@@ -93,7 +93,7 @@ def test_a_defect_landed_with_the_bump_is_repaired_under_the_leniency_the_releas
 @BOTH
 @KINDS
 def test_control_the_same_defect_is_repaired_once_a_clean_bump_has_landed(world, mode, extra, files):
-    # refs: AC-draft-3b2d9d-1, AC-381
+    # refs: AC-614, AC-381
     repo = loosened(world, mode, extra, files)
     good = at_schema(repo.read(CONFIG), TOOL)
     repo.commit({CONFIG: good}, "the bump")
@@ -103,7 +103,7 @@ def test_control_the_same_defect_is_repaired_once_a_clean_bump_has_landed(world,
 
 @BOTH
 def test_control_a_repair_takes_no_leniency_the_newest_valid_configuration_does_not_give(world, mode):
-    # refs: AC-draft-3b2d9d-1, AC-381
+    # refs: AC-614, AC-381
     """The exclusion stood in the first configuration of the released schema, and the newest one dropped it: the repair
     that brings it back is judged without it."""
     repo = loosened(world, mode, EXCLUDE, {README: "# Readme\n"})
@@ -118,7 +118,7 @@ def test_control_a_repair_takes_no_leniency_the_newest_valid_configuration_does_
 
 @BOTH
 def test_control_a_configuration_of_a_schema_no_release_carried_gives_a_repair_nothing(world, mode):
-    # refs: AC-draft-3b2d9d-1, AC-381
+    # refs: AC-614, AC-381
     """No reader of it: only the history of Tessera's source holds one (ADR-6.2). Every configuration of the history
     is of that schema, so the file is judged as the defaults judge it."""
     repo = released(world, mode)

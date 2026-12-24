@@ -21,7 +21,7 @@ the configuration your Default branch holds (UG-15.1). Section 1.10 says which o
 | C3 unregistered | every candidate no row resolves to, and every declared name no Ledger row binds (UGD-12); refused in `staged` and in a commit, allowed in `worktree` (unfinished, printed as a notice: UGD-7.2) | `E-ENTRY-UNREGISTERED`, `E-NAME-UNREGISTERED` |
 | C4 citations | every Citation of the scope (UGD-8.2), exactly one verdict each (sections 1.5 and 1.7) | `E-CITE-UNKNOWN`, `E-CITE-PADDED`, `E-CITE-WIDTH`, `E-CITE-SECTION`, `E-CITE-PENDING`, `E-CITE-PROVISIONAL`, `E-CITE-STALE`, `E-CITE-IDENTITY`, `E-CITE-HISTORY`, `E-CITE-DROPPED`, `E-RESOLVE-SHALLOW`; `E-CITE-RELEASED`, `E-CITE-REMOVED`, `E-CITE-FROM`; `E-CITE-NAME-RETIRED`; and every unresolved git conflict of a markdown file of the scope, `E-CHECK-CONFLICT` |
 | C5 links | every relative markdown link, image and reference definition in a markdown file of the scope, outside code, not in a history file: its target path, and its `#anchor` | `E-LINK-TARGET`, `E-LINK-ANCHOR` |
-| C6 shapes | every Entry of a Registry declaring an Entry shape (UGD-14): its sections and fields, its caps in lines, bytes and sections, the cap on each heading's own text, and the Registry's Entry count; refused in `staged` and in a commit, allowed in `worktree` (unfinished, printed as a notice: UGD-7.2), read with the configuration C2 to C4 use; under `enforce = "new"`, a grandfathered Entry is judged by its caps alone (UGD-14.5.3, UGD-14.5.4) | `E-SHAPE-SECTION`, `E-SHAPE-FIELD`, `E-SHAPE-LINES`, `E-SHAPE-BYTES`, `E-SHAPE-SECTIONS`, `E-SHAPE-COUNT` |
+| C6 shapes | every Entry of a Registry declaring an Entry shape (UGD-14): its sections and fields, its caps in lines, bytes and sections, the cap on each heading's own text, and the Registry's Entry count; refused in `staged` and in a commit, allowed in `worktree` (unfinished, printed as a notice: UGD-7.2), read with the configuration C2 to C4 use; under `enforce = "new"`, a text unchanged since the baseline is not refused, and a grandfathered Entry is judged by its caps alone (UGD-14.5) | `E-SHAPE-SECTION`, `E-SHAPE-FIELD`, `E-SHAPE-LINES`, `E-SHAPE-BYTES`, `E-SHAPE-SECTIONS`, `E-SHAPE-COUNT` |
 
 ### 1.2. C4: unresolved merge conflicts
 
@@ -91,9 +91,16 @@ A conflict is three lines in order:
 A `|||||||` line between the first two, git's `diff3` style, belongs to the conflict. Each conflict is one finding, at
 its first line.
 
-Only markdown files of the Citation scope are read, outside markdown code. A conflict shown in a code block, as a
-guide to merging shows one, is text. A test fixture or a source file that holds markers is not read. A line of seven
-`=` under a paragraph, with no marker around it, is a heading's underline and no conflict.
+Only markdown files of the Citation scope are read, whole, code included. A conflict is text only where one fenced code
+block, or one raw HTML block, holds its three marker lines, as a guide to merging shows one. A conflict with a marker
+outside that block, or in another one, is refused: git writes its markers on a line that opens or closes a fence as on
+any other. One case passes. In a file that itself shows a conflict, or one of its marker lines, one block can hold
+markers of git's beside the example's, and together they can read as a whole conflict. After a merge that stops on such
+a file, look for the markers yourself.
+
+Where one of the markers stands in a code block, the `next:` begins `if the markers are text, show all three in one code
+block, or indent each by one space; else `. A test fixture or a source file that holds markers is not read. A line of
+seven `=` under a paragraph, with no marker around it, is a heading's underline and no conflict.
 
 In the file of a File registry of heading rows, each side's rows are many lines. The `next:` then reads `keep both
 sides' rows, each heading with its own lines, delete the marker lines, then stage the file: git add docs/tasks.md`.
@@ -1361,7 +1368,8 @@ unfinished finding is printed on standard error after the findings, as the stage
 `unfinished`, each as its finding, and the key is present only when it holds one; it keeps `errors` empty while `exit`
 is 1.
 
-So `✓ 0 findings` and exit 0 mean a commit of those bytes passes:
+So `✓ 0 findings` and exit 0 mean a commit of those bytes passes, but for what the commit alone shows of a file the
+commit hook adopts (section 3.3):
 
 <!-- replay
 cd ..
@@ -2263,9 +2271,17 @@ then gives a number to each Unregistered file or row the commit stages that no e
 `adopted` line each. With the key absent or `false` it writes nothing and prints nothing, and the check refuses the
 file.
 
-Under the policy, outside a schema bump, `tessr check` of your working tree neither counts nor lists those candidates
-as unfinished. It prints one line for them all, which changes no exit: `tessr: notice[adopt]: the commit hook adopts 1
-candidate of this tree (policy.adopt_on_commit)`.
+Under the policy, outside a schema bump, `tessr check` of your working tree neither counts nor lists the candidates the
+hook would adopt as unfinished. It prints one line for them all, which changes no exit: `tessr: notice[adopt]: the
+commit hook adopts 1 candidate of this tree (policy.adopt_on_commit)`.
+
+A candidate the hook would not adopt stays an unfinished finding, exit 1: one it withholds (section 3.3.1) or whose
+number is taken or stated by two files, every one of a tree that drafts, and every one while the Default branch's
+configuration is refused or the tree changes the mode. `check` decides it from this clone's view of the ledgers.
+
+Three things show at the commit alone: a number another clone granted since your last fetch, and, of a candidate the
+hook adopts, a refused Document form and a broken Entry shape. The hook adopts that candidate, then refuses the commit,
+with `E-FORM-LABEL` or `E-SHAPE-FIELD` for instance.
 
 The policy is read from the Desired state, never from the staged `.tessera/`, so a branch cannot grant itself the
 consent. Turning it on or off never requires reinstalling the hook.
@@ -2491,6 +2507,12 @@ history whose configuration validated. The repair therefore grants itself no len
 
 A tree whose own configuration is refused too is refused at its own key. The Default branch's refusal is located at its
 ref, `origin/main:.tessera/registries.toml#registries.decisions.title`.
+
+`tessr system fetch`, and the lazy fetch of `check`, `brief` and `resolve`, read the configuration that judges your
+working tree, so both run during a repair. They run during a move between Local mode and a remote too, whose tree is
+judged by the mode it leaves: a move to Local mode still fetches from the remote, and a move to a remote fetches no
+Ledger. Where the tree is judged by neither configuration, `tessr system fetch` gives the refusal, and a lazy fetch
+counts as failed: the run gives its first answer.
 
 #### 3.4.5. A move staged, then an edit not staged
 
@@ -2757,7 +2779,8 @@ Every other code is refused `E-IGNORE-CODE`, at the item's `code` key:
 - a configuration code (`E-CONFIG-*`, C1);
 - a code of a cannot-judge exit 2 (`E-CHECK-LEDGER`, `E-CHECK-SHALLOW`, `E-RESOLVE-SHALLOW`, `E-GIT-VERSION`);
 - `E-CHECK-BUMP`;
-- `E-CHECK-CONFLICT`: a conflict is never a false positive, and markers meant as text belong in a code block;
+- `E-CHECK-CONFLICT`: a conflict is never a false positive, and markers meant as text belong in one code
+  block that holds them all;
 - `E-FORM-PORTABLE`: a name that is not portable, or that collides, breaks a checkout on another system, so it is never
   a false positive (UGD-16.1);
 - a code of C5 or C6;

@@ -1896,8 +1896,8 @@ def no_record(git: Git, remote: str) -> tuple[str, str]:
     remote HEAD, as on a remote `git init --bare` left naming a branch it does not hold: the one branch the clone holds
     of `remote`, and `<branch>`, the user's choice, when it holds several."""
     prefix = f"refs/remotes/{remote}/"
-    held = [ref.removeprefix(prefix) for ref in git.check("for-each-ref", "--format=%(refname)", prefix).text
-            .splitlines() if ref and ref != head_ref(remote)]
+    held = [ref.removeprefix(prefix) for ref in git.check("for-each-ref", "--format=%(refname)", prefix).lines
+            if ref and ref != head_ref(remote)]
     if not held:
         checked_out = git.run("symbolic-ref", "--quiet", "--short", "HEAD")
         own = operand(checked_out.text.strip()) if checked_out.returncode == 0 else "<branch>"
@@ -1918,7 +1918,7 @@ remote's first answer to check's fetch (ADR-33.2.3), the whole answer being a fe
 def unfetched(git: Git, remote: str) -> bool:
     """Whether the clone holds no ref under `refs/remotes/<remote>/` (ADR-26.2.3): a remote added and never fetched,
     or cloned empty."""
-    return remote != "" and not git.check("for-each-ref", "--format=%(refname)", f"refs/remotes/{remote}/").text
+    return remote != "" and not git.check("for-each-ref", "--format=%(refname)", f"refs/remotes/{remote}/").stdout
 
 
 NOT_LISTED = "this clone lists no remote of that name"
@@ -1951,7 +1951,7 @@ def ask_remote(git: Git, remote: str) -> Answer | str:
         if done.returncode != 0:
             said = [line for line in done.stderr.decode("utf-8", "replace").splitlines() if line.strip()]
             return said[0].strip() if said else f"git ls-remote exited {done.returncode}"
-        lines = done.stdout.decode("utf-8", "replace").splitlines()
+        lines = done.stdout.decode("utf-8", "replace").split("\n")
         branches = tuple(sorted(line.split("\t", 1)[1][len("refs/heads/"):] for line in lines
                                 if "\trefs/heads/" in line and not line.startswith("ref:")))
         named = [line[len("ref: refs/heads/"):-len("\tHEAD")] for line in lines
@@ -2067,18 +2067,18 @@ def fetch_and_record_next(git: Git, remote: str) -> str:
     return then if covered else f"git remote set-branches --add {operand(remote)} '*' && {then}"
 
 
-_KEPT: Memo[tuple[str, str], tuple[tuple[str, str], str]] = Memo()
+_KEPT: Memo[tuple[str, str], tuple[tuple[bytes, bytes], str]] = Memo()
 """The kept answers (ADR-1.2): for a clone's worktree and a remote it records no HEAD for, the branch the remote's
 `HEAD` named when asked, a branch the clone held, with what it was asked over (`_asked_over`). It outlives the request,
 so a request whose reader failed keeps nothing in it (ADR-29.2.2); each slot is replaced, never piled up."""
 
 
-def _asked_over(git: Git, remote: str) -> tuple[str, str]:
+def _asked_over(git: Git, remote: str) -> tuple[bytes, bytes]:
     """What a kept answer holds for (ADR-1.2): the clone's refs under `refs/remotes/<remote>/`, each with its object,
     which a fetch that moves, adds or prunes one changes, and the URLs the clone configures for `remote`, so that a
     remote pointed elsewhere is asked afresh."""
-    return (git.check("for-each-ref", "--format=%(refname) %(objectname)", f"refs/remotes/{remote}/").text,
-            git.run("config", "--get-all", f"remote.{remote}.url").text)
+    return (git.check("for-each-ref", "--format=%(refname) %(objectname)", f"refs/remotes/{remote}/").stdout,
+            git.run("config", "--get-all", f"remote.{remote}.url").stdout)
 
 
 def asked_head(git: Git, remote: str) -> str | None:
@@ -2221,10 +2221,10 @@ def cleared_on(git: Git, remote: str, branch: str) -> str | None:
     """The newest first-parent commit of the default branch `branch` that deleted the configuration file, read while
     its tip holds none: the clear that commit landed (ADR-26.2.22), which a tree still declaring a configuration has
     not taken. None when the default branch has no commit or never held the file."""
-    ref = source_ref(branch, remote)
-    if git.resolve(ref) is None:
+    tip = git.resolve(source_ref(branch, remote))
+    if tip is None:
         return None
-    found = git.run("log", "--first-parent", "-1", "--format=%H", "--diff-filter=D", ref, "--", REGISTRIES_FILE)
+    found = git.run("log", "--first-parent", "-1", "--format=%H", "--diff-filter=D", tip, "--", REGISTRIES_FILE)
     return found.text.strip() or None
 
 
@@ -2291,12 +2291,12 @@ def locate_coordinate(git: Git, pointers: tuple[str | None, str] | None = None) 
     return ref, commit, branch, remote
 
 
-def coordinate_state(git: Git) -> DesiredState:
-    """The Coordinate alone (RUL-208, point 1): the allocator remote and the Default branch the working tree's pointers
-    locate, read as plain TOML (`locate_coordinate`), as a state that declares no Registry and validated no
+def coordinate_state(git: Git, pointers: tuple[str | None, str] | None = None) -> DesiredState:
+    """The Coordinate alone (RUL-208, point 1): the allocator remote and the Default branch `pointers`, or else the
+    working tree's, locate, read as plain TOML (`locate_coordinate`), as a state that declares no Registry and validated no
     configuration. A fetch reads it before it fetches, so that what it fetches depends on no schema; every other read
     of a configuration takes the Desired state."""
-    _, commit, branch, remote = locate_coordinate(git)
+    _, commit, branch, remote = locate_coordinate(git, pointers)
     return DesiredState(commit, "", branch, remote, {})
 
 
@@ -2304,11 +2304,25 @@ def fetch_coordinate(git: Git) -> DesiredState:
     """The Coordinate the ledger fetch of a read reads (`coordinate_state`): the session's fetch, the lazy fetch and
     `tessr system fetch`. Where the default branch cannot be located (`DefaultUnlocated`), the remote alone, no commit
     and no branch: that fetch needs the remote alone, and fetches its ledgers and no branch (ADR-1.2, as amended on
-    2026-12-17). `tessr sync`, a side effect, reads `coordinate_state`, and refuses there."""
+    2026-12-17). While the working tree changes the mode (ADR-8.2), the default branch it locates naming another
+    remote, the Coordinate of the mode it leaves, `HEAD`'s, by which `check` judges it. `tessr sync`, a side effect,
+    reads `coordinate_state`, and refuses there."""
     try:
-        return coordinate_state(git)
+        located = coordinate_state(git)
     except DefaultUnlocated as unlocated:
         return DesiredState(None, "", "", unlocated.remote, {})
+    left = head_pointers(git)
+    if left is None or left[1] == located.remote:
+        return located
+    spec = f"{located.coordinate}:{REGISTRIES_FILE}"
+    data = git.read_paths([spec])[spec]
+    landed = None if data is None else _named_pointers({REGISTRIES_FILE: data})
+    if landed is None or landed[1] == located.remote:
+        return located
+    try:
+        return coordinate_state(git, left)
+    except TesseraError:
+        return located
 
 
 REPAIR_NEXT = (f"repair {REGISTRIES_FILE} and land it: the commit hook judges a repair by its own configuration")

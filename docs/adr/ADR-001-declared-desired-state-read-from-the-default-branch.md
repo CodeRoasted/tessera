@@ -258,7 +258,7 @@ about which registries exist, and so about which numbers they own.
   (ADR-21.2), after 0.1.0.dev6, which reads schema 14 and refuses each as an unknown key.
   **Schema 15** is schema 14 with the ratchet: under `enforce = "new"`, each cap but `section_max_bytes`
   judges an old Entry against the larger of the cap and its size in the baseline's tree, where schema 14 does not
-  judge it (ADR-21.2). It changes no key. It is a
+  judge it (ADR-21.2). It also changes which entries are old. It changes no key. It is a
   bump so that a build of 14, 0.1.0.dev6 included, which judges such an Entry as grandfathered whole, refuses a
   configuration of 15 at its `schema` key and never misreads it. `"new"` keeps its spelling, so the guide's text on it
   changes once, after the bump lands, as Tessera's own bump carries no document (RUL-213). Schema 15 also absorbs a new
@@ -278,7 +278,7 @@ about which registries exist, and so about which numbers they own.
 - **A file of another schema gets one error, at its `schema` key.** When `schema` holds a value other than the one
   this tool reads, validation reports that key alone, and reads no
   other key of the file against its own shape. Its `next:` sets the schema this tool reads when the file's is older, and
-  asks for a newer `tessr` when the file's is newer (ADR-8.2; AC-draft-3b2d9d-2, decided, not built). **Why**: every
+  asks for a newer `tessr` when the file's is newer (ADR-8.2; AC-615, decided, not built). **Why**: every
   other finding would judge the file against a shape it does not declare,
   so one cause would read as many defects, one more per Registry, against the rule that one planted defect yields
   one error (AC-1); and a writer or an agent fixing them one by one would add schema-9 keys to a file that still

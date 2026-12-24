@@ -40,7 +40,7 @@ from typing import Any, BinaryIO, Callable, Iterator, NamedTuple
 from .. import product_version
 from ..foundation.errors import TesseraError, fail, rendered, sent
 from ..foundation.lock import exclusive
-from ..foundation.runtime import BINARY, is_terminal
+from ..foundation.runtime import BINARY, is_terminal, write_all
 from ..foundation.wire import (BRIEF_LISTS, CLIENT_HEADER, DOOR_HEADER, FIND_KINDS, FIND_ORDERS, MCP_DOOR, build_digest,
                                canonical_json)
 from ..kb import kbfolder as folders
@@ -547,7 +547,7 @@ class Server:
                   "tool": name if method == "tools/call" and name in _BY_NAME else None,
                   "outcome": self.outcome, "bytes": size}
         with exclusive(self.call_log):
-            os.write(self.call_log, canonical_json(record) + b"\n")
+            write_all(self.call_log, canonical_json(record) + b"\n")
 
     def _read(self, inbox: queue.Queue) -> None:
         """The input, line by line, onto `inbox`; a cancellation is taken here, so that it reaches a request the
