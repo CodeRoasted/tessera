@@ -1,5 +1,26 @@
 Status: running
 
+# For the owner: one page
+
+**What a user gains.** Fourteen defects of Tessera are now known, each run with the real tool, most with a red test that turns green when it is repaired. Four could cost a user their work or their trust: a full disk that cuts a document while the command says that it succeeded (1); one number given to two documents by doing what `tessr` prints (5); a colleague with an old clone who deletes the team's live ledgers (6); and `tessr fix` that turns a right citation into a wrong one, with a green check (8). The coming landing, `claudia/dev7-train`, repairs 1 and 6. **5 and 8 are open: repair them before the release.**
+
+**What was proved.**
+- 2,635 promises are listed: the README, the user guide, the cases, and the criteria AC-1 to AC-514. 2,147 are held by a test that was seen to fail when the promise was broken on purpose. Of the 1,472 about lost work or a wrong citation, 1,328 are held so, 121 are sentences of the guide that rest on a criterion, and 23 are not wholly held; each says why.
+- 121 new test functions in 76 files. Some hold a promise that nothing held, and were seen red on a planted fault; the others are the red tests of the defects, marked as expected failures.
+- Three new models, checked by two releases of TLC: the engine that ends or is replaced, the numbers after a reset, a purge or a clear, and a draft validated by two people at once. What they found was run again with the real tool.
+- Every piece was judged by somebody who had not written it. The judges refused or cut nearly all of them once, and were right.
+
+**What was not proved.**
+- **The numbers model passes only with our proposals built in.** The design as built does not pass it.
+- AC-515 to AC-609, the guide in depth and the knowledge base guide were not read.
+- A criterion can have clauses that no line of the map names.
+- The mutation campaign did not reach all the files that can lose data, and left the others to a hand-off.
+- Windows and macOS were not run.
+
+**The first open risk.** A lost Ledger that is put back from a clone that is behind (5). It is open on `main` and in the coming release, where the owner's own "yes" does it. A repair was tried and works: look in the clone for the newer Ledger that git still holds, before asking.
+
+**What we ask of you:** the questions below, 7 to 21. The three that matter first: repair 5 and 8 before the release; the sentence of ADR-34.2.11.3 on a late draft (11); the five cheaper tests (question 9).
+
 # Epic: the proof
 
 **Goal.** Tessera's promises are held by tests that can fail and by models that were checked, so that the large changes of the next days cannot break one unseen. This epic writes tests, models and tools, never product code. A defect gets a red test, marked as an expected failure with its reason, and a line below.
