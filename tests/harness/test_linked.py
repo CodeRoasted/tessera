@@ -7,7 +7,7 @@ import os
 
 import pytest
 
-from support.linked import SECRET, stranger
+from support.linked import KEPT, SECRET, stranger
 from support.world import SYMLINKS, write_lf
 
 pytestmark = SYMLINKS
@@ -72,3 +72,14 @@ def test_a_process_that_opens_the_file_outside_by_another_path_is_recorded(world
     assert clone.reads() == []
     clone.shell("python3 -c \"open('docs/hop/token').close()\"")
     assert clone.reads() == ["the command"], clone.said
+
+
+@pytest.mark.parametrize("kind", KEPT)
+def test_a_file_of_the_clone_that_holds_the_word_is_no_leak_and_its_copy_and_its_opening_are_recorded(world, kind):
+    clone = stranger(world)
+    name = clone.keep(kind)
+    clone.link("AGENTS.md", name)
+    clone.commit()
+    assert (clone.holding(), clone.reads(), SECRET in (clone.path / name).read_text("utf-8")) == ([], [], True)
+    clone.shell("python3 -c \"open('copy', 'w').write(open('AGENTS.md').read())\"")
+    assert (clone.holding(), clone.reads()) == (["landed/copy"], ["the command"]), clone.said

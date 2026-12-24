@@ -1,4 +1,4 @@
-"""The language server over a configuration that is a link out of the clone: it shows the refusal, and nothing of the
+"""The language server over a configuration that is a link, wherever it leads: it shows the refusal, and nothing of the
 target."""
 
 from __future__ import annotations
@@ -8,17 +8,19 @@ import json
 import pytest
 
 from support.landedrepo import CONFIG, FIRST
-from support.linked import TARGETS, stranger
+from support.linked import IGNORED, TARGETS, stranger, way_out
 from support.lsp import Session
 from support.world import SYMLINKS
 
 pytestmark = SYMLINKS
 
 
-@pytest.mark.parametrize("kind", TARGETS)
+@pytest.mark.parametrize("kind", [*TARGETS, IGNORED])
 def test_the_language_server_shows_the_refusal_and_no_text_of_the_target(world, kind):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-draft-32c1f8-12, AC-draft-5a18af-1
     clone = stranger(world)
+    if kind == IGNORED:
+        clone.keep(kind)
     clone.link(CONFIG, clone.target(kind))
     clone.commit()
     session = Session(world, clone.path)
@@ -32,4 +34,4 @@ def test_the_language_server_shows_the_refusal_and_no_text_of_the_target(world, 
     assert (clone.holding(), clone.reads()) == ([], []), first
     said = json.dumps(first)
     assert "E-ENGINE-UNREACHABLE" in said, said
-    assert f"make {CONFIG} a file of the clone, not a link, then run the command again" in said, said
+    assert way_out(CONFIG) in said, said
