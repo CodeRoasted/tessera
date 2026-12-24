@@ -16780,8 +16780,9 @@ row is gone. The answers are those of `check`, `find` and `brief` at the Default
 an older commit. The wanted ones come from a clone that holds every object.
 
 - **A partial clone**, made with `--filter=blob:none`, `tree:0`, `tree:1` or `tree:2`, gives the wanted answers. So it
-  does with `log.follow=true`, `log.showRoot=false` and a replace ref over a commit, a tree and a blob that it lacks. So
-  does one that borrows with `--reference` from a partial mirror, and holds no pack from its promisor remote.
+  does where the URL of `origin` is a relative path, in a linked worktree too, and with `log.follow=true`,
+  `log.showRoot=false` and a replace ref over a commit, a tree and a blob that it lacks. So does one that borrows with
+  `--reference` from a partial mirror, and holds no pack from its promisor remote.
 - **Each object in turn.** Each object of the clone's store is taken away, then left as an empty file, and the Derived
   index emptied. `check` of the working tree, of the staged tree and of the Default branch, `brief`, `find` and `status`
   each answer as with the object, or `E-GIT`, exit 2, whose `found` names the id or quotes git. The fixture is on a

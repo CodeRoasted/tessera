@@ -461,8 +461,9 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
     then asks again. After a second no, the refusal says `not in this clone` and asks for a rewrite by hand. That is
     safe while the remote cannot be reached: the refusal stays one, and the next request asks again.
 - **To fetch, git runs in an empty repository of the engine's own, never in the clone.** It lies beside the views, holds
-  a copy of the view's `shallow`, and is deleted after the fetch. The engine runs there, for each promisor remote of the
-  clone until one gives the objects:
+  a copy of the view's `shallow`, and is deleted after the fetch. An engine that starts deletes one that was left. For
+  each promisor remote of the clone, until one gives the objects, the engine runs the line below. `GIT_DIR` names that
+  repository. The command starts in the working tree, so a remote whose URL is a relative path is the clone's own:
 
   ```sh
   git -c include.path=<shared git dir>/config -c remote.<remote>.promisor=true -c fetch.negotiationAlgorithm=noop fetch -q \
