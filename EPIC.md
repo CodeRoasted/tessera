@@ -211,6 +211,10 @@ Each is a strict expected failure: the suite turns red as soon as the repair is 
 - `kleio/whole-writes`: the 3 of `tests/foundation/test_runtime_short_write.py`.
 - `heph/ledger-trust`: the 2 of `tests/recovery/test_purge_stale_clone.py`, and four of the numbers tests, named at the head of `tests/support/endings.py`: three must first run `setup converge`, as a person starts the first Ledger there, and the case `undone` only loses its mark.
 
+## A merge that went wrong, and what it asks
+
+At 00:32 UTC the merge `467cae34` took in the branch `owner/answers` beside `epic/proof--map-ac-1`: the lead's script read git's `FETCH_HEAD`, which a worker's fetch had written in the same instant. Its three files are removed by the next commit; nothing else came in. The history of `epic/proof` now holds the commits of `owner/answers`, which is never to be merged, and a force-push is forbidden. **So `epic/proof` itself must not be merged into `main`. `epic/proof--ready` is built from `a3a870dc`, the commit before, and holds none of it.**
+
 ## A possible flake
 
 `tests/foundation/test_runtime_short_write.py`, the case of `notes.md`: once in 33 runs on `kleio/whole-writes`, on a loaded machine, it failed aloud with "no write was cut". Its judge guesses that an engine started without the shim took over. It cannot pass falsely; it can redden a run.
