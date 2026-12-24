@@ -1,6 +1,6 @@
 # What `epic/check` hands off
 
-Written for a successor who knows nothing of the session. Each piece has its contract; none here is built. `EPIC.md` holds the decisions and the questions; `epic/check--judges` holds the judges' instruments.
+Written for a successor who knows nothing of the session. Each piece has its contract; none here is built. `EPIC.md` holds the state and the questions, `HISTORY.md` the decisions; `epic/check--judges` holds the judges' instruments.
 
 ## Piece 3, the rest: what else falsifies a citation
 
