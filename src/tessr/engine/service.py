@@ -2232,20 +2232,28 @@ class Service:
                               opened=opened, observed=observed, read=read)
 
     def _read_view(self, reach: checking.Reach, address: str, read: str) -> dict[str, ledger.LedgerHead | None]:
-        """The ledger heads `resolve` or `brief` reads `address` against, as `check` judges the tree of `reach`: its
-        projection (`checking.Reach.projection`), the run's own fetch counted as the observation (ADR-8.2). A clone
-        that lacks the history an absent ledger's initialisation reads refuses `E-RESOLVE-SHALLOW` (ADR-5.2); an
-        Address of a Registry whose Ledger is neither in the view nor projected refuses with the finding `check`
-        gives that Ledger (`checking.Reach.ledger_refusal`), `read` the read as typed, never `E-RESOLVE-UNKNOWN` with a
-        counter nothing decided (ADR-8.2 as amended on 2026-12-08)."""
+        """The ledger heads `resolve`, `brief`, `cites` or `citers` reads `address` against (`_needed_view`), the
+        Ledger of the Registry it names needed; `read`, the read as typed."""
         state = reach.configured[1]
         key = _asked_registry(state, relaxed_reading(state, address) or address)
+        return self._needed_view(reach, [] if key is None else [key], read)
+
+    def _needed_view(self, reach: checking.Reach, keys: Iterable[str], read: str | None
+                     ) -> dict[str, ledger.LedgerHead | None]:
+        """The ledger heads a read whose answer needs the Ledgers of `keys` reads, as `check` judges the tree of
+        `reach`: its projection (`checking.Reach.projection`), the run's own fetch counted as the observation
+        (ADR-8.2). A clone that lacks the history an absent ledger's initialisation reads refuses `E-RESOLVE-SHALLOW`
+        (ADR-5.2); the first of `keys` whose Ledger is neither in the view nor projected refuses with the finding
+        `check` gives that Ledger (`checking.Reach.ledger_refusal`), so no answer states a fact nothing decided
+        (ADR-22.2.5, ADR-8.2 as amended on 2026-12-08). `read` is what the `next:` runs after the fetch, None for the
+        fetch alone."""
         projection = reach.projection
         if projection.shallow is not None:
             raise TesseraError(projection.shallow)
-        refused = reach.ledger_refusal(key, read) if key is not None else None
-        if refused is not None:
-            raise TesseraError(refused)
+        for key in keys:
+            refused = reach.ledger_refusal(key, read)
+            if refused is not None:
+                raise TesseraError(refused)
         return projection.heads
 
     def _configured(self, reach: checking.Reach) -> tuple[Tree, DesiredState, dict[str, Any]]:
@@ -3376,9 +3384,12 @@ class Service:
     def list_entries(self, key: str, tree_label: str, offset: int) -> dict[str, Any]:
         """`POST /v1/list` (the MCP door's `list`): every allocated number of one registry, ascending, with its
         title, its state as `resolve` judges it in that tree, its path and the line of its root; `offset` drops the
-        numbers before that position (a bounded request's offset is the bounds' own)."""
-        tree, state, configuration = self.judged(tree_label, read=True)
-        return self._entries(tree, state, configuration, key, offset, self._judged_view(state, tree))
+        numbers before that position (a bounded request's offset is the bounds' own). It needs the Ledger of `key`
+        (`_needed_view`)."""
+        reach = self._reach(tree_label, read=True)
+        tree, state, configuration = self._configured(reach)
+        heads = self._needed_view(reach, [key] if state.declares_ledger(key) else [], None)
+        return self._entries(tree, state, configuration, key, offset, heads)
 
     def _entries(self, tree: Tree, state: DesiredState, configuration: dict[str, Any], key: str,
                  offset: int, heads: dict[str, ledger.LedgerHead | None]) -> dict[str, Any]:
@@ -3426,12 +3437,20 @@ class Service:
         declarations before any Ledger or document is (`find.parsed`): a Registry, a field, a value or a section they
         do not declare is refused with the tree's configuration alone read. The tree is then judged as `list` judges
         it, and the answer carries its stamp. `bounds`, a door's, are the outer ones (ADR-12.2): no more results than
-        its `max_results`, and the last hits left out until the answer fits its `max_bytes`. Reads only: it writes no
-        file, no Ledger and no ref, and never fetches."""
-        tree, state, configuration = self.judged(str(body.get("tree", self.default_tree)), read=True)
-        source = finder_parts.Cloned(state, tree, lambda: briefing.Graph(
-            self.git, self.index, state, tree, self._judged_view(state, tree)))
-        return find_answer(body, _declarations(state), state.slugs, source,
+        its `max_results`, and the last hits left out until the answer fits its `max_bytes`. It needs the Ledger of
+        the Registry it names, or every declared one's (`_needed_view`, ADR-22.2.5). Reads only: it writes no file, no
+        Ledger and no ref, and never fetches."""
+        reach = self._reach(str(body.get("tree", self.default_tree)), read=True)
+        tree, state, configuration = self._configured(reach)
+        declarations = _declarations(state)
+
+        def graph() -> briefing.Graph:
+            named = [row for row in declarations if body.get("registry") in (row["registry"], row["prefix"])]
+            keys = [row["registry"] for row in named[:1] or declarations]
+            return briefing.Graph(self.git, self.index, state, tree, self._needed_view(reach, keys, None))
+
+        source = finder_parts.Cloned(state, tree, graph)
+        return find_answer(body, declarations, state.slugs, source,
                            lambda: _with_highest(self._kind_rows_in(state, source.graph.heads), source.graph),
                            lambda: {"coordinate": checking.stamp(self.git, tree, state), "configuration": configuration,
                                     **self._ledger_digest(state)}, state.scope, clone_measure(state))
@@ -3486,6 +3505,16 @@ class Service:
         """The working tree with the editor buffers overlaid, its entries and its citation table."""
         tree, state, _ = self.judged(WORKTREE, _buffers(overlay), read=True)
         return briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree))
+
+    def _asked_graph(self, address: str, overlay: dict[str, str] | None) -> briefing.Graph:
+        """`_graph` for a read of `address`, which needs the Ledger of the Registry it names (`_read_view`), refused
+        as `brief` of it is; an Address of a foreign scope names none here."""
+        reach = self._reach(WORKTREE, _buffers(overlay), read=True)
+        tree, state, _ = self._configured(reach)
+        heads = (self._judged_view(state, tree) if foreign_scopes.foreign_argument(address, state) is not None
+                 else self._read_view(reach, foreign_scopes.own_argument(address, state),
+                                      f"tessr brief {operand(address)}"))
+        return briefing.Graph(self.git, self.index, state, tree, heads)
 
     def _lenient_graph(self, overlay: dict[str, str] | None) -> tuple[briefing.Graph | None, checking.Reach]:
         """The warm graph (AC-225): `_build_lenient_graph`'s graph and reach, answered from the slot when the key
@@ -3721,10 +3750,16 @@ class Service:
         (`navigation.reference_target`: no address on a citation that does not resolve, AC-83), an address written
         with this repository's own scope read bare (`own_argument`, ADR-30.2.6). `stamped` (an
         answer through the MCP door, UGD-21) carries the coordinate stamp of the tree it read
-        in place of the default-branch commit, and refuses an unreadable working-tree configuration;
+        in place of the default-branch commit, refuses an unreadable working-tree configuration, and needs the Ledger
+        of the Registry its address names (`_asked_graph`);
         the LSP door's answer is read as `_lenient_graph` reads, `{UNANSWERED: True}` when no configuration can
         be read."""
-        graph = self._graph(body.get("overlay")) if stamped else self._lenient_graph(body.get("overlay"))[0]
+        if not stamped:
+            graph = self._lenient_graph(body.get("overlay"))[0]
+        elif body.get("address") is not None:
+            graph = self._asked_graph(str(body["address"]), body.get("overlay"))
+        else:
+            graph = self._graph(body.get("overlay"))
         if graph is None:
             return {UNANSWERED: True}
         if body.get("address") is not None:
@@ -3751,8 +3786,8 @@ class Service:
     def cites(self, address: str) -> dict[str, Any]:
         """`POST /v1/cites` (UGD-21): the brief's cites of the node at `address`, in the working tree, stamped
         with that tree's coordinate, as the brief is; `address` written with this repository's own scope is read bare
-        (`own_argument`, ADR-30.2.6)."""
-        graph = self._graph(None)
+        (`own_argument`, ADR-30.2.6). It needs the Ledger of the Registry the address names (`_asked_graph`)."""
+        graph = self._asked_graph(address, None)
         foreign = foreign_scopes.foreign_argument(address, graph.state)
         if foreign is not None:
             view = foreign_scopes.read_view(self.git, self.index, graph.state, foreign[0])

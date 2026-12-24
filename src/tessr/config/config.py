@@ -594,6 +594,7 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
     if storage:
         paths: list[tuple[str, str, str]] = []
         naming: dict[str, BoundTemplate | None] = {}
+        included: dict[str, frozenset[str]] = {}
         for key in sorted(storage):
             entry = storage[key]
             path = entry.get("path")
@@ -603,6 +604,7 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
                 paths.append((key, path, kind if kind in (DIRECTORY, FILE) else DIRECTORY))
                 naming[key] = _named_template(registries.get(key) if isinstance(registries, dict) else None, entry,
                                               flagged, key)
+                included[key] = _included(entry)
                 if kind == FILE and not path.endswith(CANDIDATE_SUFFIX):
                     sem(REGISTRIES_FILE, _storage_path(key, "path"), "S8", "a file registry's path is not a markdown file",
                         "a relative path to one .md file", describe(path), "name the registry's .md file")
@@ -617,7 +619,9 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
         for index, (key, path, kind) in enumerate(paths):
             for (other_key, other_path, other_kind), other_folded in zip(paths[:index], keys):
                 folded = keys[index]
-                if _overlap(folded, other_folded, naming.get(key), naming.get(other_key)):
+                listed = (kind == FILE and folded in included[other_key]
+                          or other_kind == FILE and other_folded in included[key])
+                if listed or _overlap(folded, other_folded, naming.get(key), naming.get(other_key)):
                     relation = ("equals" if path == other_path else "equals under case folding and NFC"
                                 if folded == other_folded else
                                 "is inside" if _below(folded, other_folded) else "contains")
@@ -628,7 +632,9 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
                             "a file registry's path outside every directory registry",
                             f"{describe(path)}, which {relation} {dotted(_storage_path(other_key, 'path'))} "
                             f"{describe(other_path)}",
-                            "move the file registry's file out of the directory registry")
+                            "move the file registry's file out of the directory registry" if not listed else
+                            f"remove the file from include in "
+                            f"[registries.{other_key if kind == FILE else key}.storage], or remove the file registry")
                         continue
                     outer = other_key if _below(folded, other_folded) else key
                     every = folded != other_folded and storage[outer].get("candidates", CANDIDATES_ALL) != CANDIDATES_NAMED
@@ -703,6 +709,16 @@ def _overlap(folded: str, other: str, named: BoundTemplate | None, other_named: 
     if _below(folded, other):
         return _among(folded, other, other_named)
     return _below(other, folded) and _among(other, folded, named)
+
+
+def _included(storage: dict[str, Any]) -> frozenset[str]:
+    """The folded repository path of each file a directory storage's `include` lists, a candidate whatever its
+    template names (ADR-26.2.26.3): what rule S8 reads beside the template."""
+    listed = storage.get("include")
+    if storage.get("kind") == FILE or not isinstance(listed, list):
+        return frozenset()
+    under = "" if storage["path"] == ROOT else storage["path"] + "/"
+    return frozenset(fold_key(under + path) for path in listed if isinstance(path, str))
 
 
 def _named_template(decl: Any, storage: dict[str, Any], flagged: set[str], key: str) -> BoundTemplate | None:

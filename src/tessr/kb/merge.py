@@ -87,7 +87,8 @@ class Placed:
 @dataclass(frozen=True)
 class Built:
     """A merged file's members in order, its parts and its bindings: what `tessr kb merge` writes, zipped (`zipped`),
-    and what the engine's import serves, which zips nothing (ADR-38.2.5: its `sha256` names a file it read)."""
+    and what the engine's import serves, which zips nothing (ADR-38.2.5: its `sha256` names a file it read). One part
+    of no scope, which no merged file holds, has no member."""
 
     members: dict[str, bytes]
     parts: list[Placed]
@@ -95,6 +96,9 @@ class Built:
 
     @property
     def identity(self) -> str:
+        """The merge's content identity, or the file's own where its one part has no scope (ADR-38.2.2)."""
+        if not self.members:
+            return self.parts[0].piece.identity
         return hashlib.sha256(self.members[MERGE]).hexdigest()
 
 
