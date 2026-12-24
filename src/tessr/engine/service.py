@@ -1165,7 +1165,7 @@ class _Grant:
     """One grant of a sync: a draft (`kind` `draft`, `name` its Provisional id, `draft` where the tree states
     it) or a candidate an `adopt` line names (`kind` `adopt`, `name` the line's member, `candidate` as `adopt` records
     it); the moves file's lines naming it, which the sync consumes; a draft's title, and the bytes its row records (a
-    draft file's, or its row's)."""
+    draft file's, or its row's); `path`, the final path a draft file's grant recorded, None while no Ledger holds it."""
 
     registry: Registry
     kind: str
@@ -1177,6 +1177,7 @@ class _Grant:
     source: bytes = b""
     provisional: str | None = None
     """The Provisional id of a drafted adoption's `draft` line (ADR-34.2.9), which the grant records in the `map`."""
+    path: str | None = None
 
 
 @dataclass
@@ -1210,13 +1211,13 @@ class _Layout:
 
     @staticmethod
     def final_path(grant: _Grant, number: int) -> str:
-        """The path an Entry has after the sync: a draft file at the file-name template's rendering of its number, an
-        adopted file at its own path, a row in its registry's file."""
+        """The path an Entry has after the sync: a draft file at the path its grant recorded, else at the
+        file-name template's rendering of its number, an adopted file at its own path, a row in its registry's file."""
         if grant.registry.is_file:
             return grant.registry.path
         if grant.kind == movesfile.ADOPT:
             return grant.candidate.path
-        return grant.registry.entry_path(number, grant.title)
+        return grant.path or grant.registry.entry_path(number, grant.title)
 
     def gaps(self, heads: dict[str, ledger.LedgerHead]) -> list[dict[str, Any]]:
         """Each run of numbers above a registry's counter and below the counter the sync leaves that no grant takes, a
@@ -1361,11 +1362,19 @@ def _day_edits(registry: Registry, draft: drafts.Draft, piece: bytes, day: str
     return out
 
 
+def _recorded_path(registry: Registry, head: ledger.LedgerHead, number: int) -> str | None:
+    """The path `head`'s row of `number` records in a directory registry, where a draft granted already goes whatever its
+    title says now (ADR-2.2); None where no row records a file."""
+    row = head.row(number)
+    return None if row is None or registry.is_file or row.locator.startswith(rowform.LOCATOR_MARK) \
+        else registry.repo_path(row.locator)
+
+
 def _numbered(registry: Registry, grants: list[_Grant], head: ledger.LedgerHead) -> list[tuple[str, int, bool]]:
     """Each grant's final id and number against `head`, in grant order, and whether this sync grants it: a draft the
-    head's map records keeps its id; a candidate whose name or row states a number keeps it wherever its line sits, as
-    `adopt` gives it; every other grant takes the next number above the head's counter, consecutive around the
-    numbers candidates state."""
+    head's map records keeps its id, and its path (`_Grant.path`); a candidate whose name or row states a number keeps it
+    wherever its line sits, as `adopt` gives it; every other grant takes the next number above the head's counter,
+    consecutive around the numbers candidates state."""
     stated = {grant.candidate.number for grant in grants
               if grant.candidate is not None and grant.candidate.number is not None}
     counter = head.counter
@@ -1373,6 +1382,7 @@ def _numbered(registry: Registry, grants: list[_Grant], head: ledger.LedgerHead)
     for grant in grants:
         recorded = drafts.granted(registry, head).get(grant.name) if grant.kind == movesfile.DRAFT else None
         if recorded is not None:
+            grant.path = _recorded_path(registry, head, parse_address(recorded).number)
             out.append((recorded, parse_address(recorded).number, False))
             continue
         if grant.candidate is not None and grant.candidate.number is not None:
@@ -5953,12 +5963,17 @@ class Service:
         for draft in drafts.stated(state, tree, self.index.rows):
             final = drafts.granted(draft.registry, heads.get(draft.registry.key)).get(draft.entry_id)
             if draft.row is None and draft.member is None and final is not None:
-                path = draft.registry.entry_path(parse_address(final).number, _draft_source(self.worktree, draft)[1])
+                path = self._final_path(draft, final, heads[draft.registry.key])
                 self._final_path_refusal(state, _Grant(draft.registry, movesfile.DRAFT, draft.entry_id, draft), path, final,
                                          fresh=False)
                 if (self.worktree / path).exists():
                     found[draft.path] = path
         return found
+
+    def _final_path(self, draft: drafts.Draft, final: str, head: ledger.LedgerHead) -> str:
+        """The final path of the draft file `draft`, which the `map` of `head` gives `final`: `_Layout.final_path`'s."""
+        number, title = parse_address(final).number, _draft_source(self.worktree, draft)[1]
+        return _recorded_path(draft.registry, head, number) or draft.registry.entry_path(number, title)
 
     def _as_finished(self, state: DesiredState, tree: Tree, heads: dict[str, ledger.LedgerHead | None],
                      paths: set[str | None], finals: dict[str, str]) -> dict[str, bytes]:
@@ -5979,8 +5994,7 @@ class Service:
                 continue
             waiting[final.encode("ascii")] = draft.written.encode("ascii")
             if draft.row is None:
-                unmoved.append(moving.Move(draft.registry.entry_path(
-                    parse_address(final).number, _draft_source(self.worktree, draft)[1]), draft.path))
+                unmoved.append(moving.Move(self._final_path(draft, final, heads[draft.registry.key]), draft.path))
         drafts_of = moving.Relocated(unmoved, [move.source for move in unmoved])
         ids = re.compile(rb"(?<![A-Za-z0-9_-])(?:" + b"|".join(waiting) + rb")(?![A-Za-z0-9_-])") if waiting else None
         settled = self._settling(state, {key: head for key, head in heads.items() if head is not None}, stated)
@@ -6624,7 +6638,7 @@ class Service:
         return rowform.LOCATOR_MARK + final, self.git.object_oid("blob", data)
 
     def _final_path_refusal(self, state: DesiredState, grant: _Grant, path: str, final: str, fresh: bool) -> None:
-        """A draft file's final path, the template's rendering of `final`, refused before its registry's commit is
+        """A draft file's final path, `_Layout.final_path`'s for `final`, refused before its registry's commit is
         pushed: a component over 255 bytes (`E-MINT-TITLE`), or another file at it (`E-SYNC-CONFLICT`); nothing is
         granted in that registry. A file a stopped run left there is sync's own, unless this run grants the number
         (`fresh`)."""
