@@ -2332,6 +2332,8 @@ def _reset_text(payload: dict[str, Any], paint: _Paint) -> str:
     if payload.get("counter", payload["floor"]) != payload["floor"]:
         lines.append(f"counter {payload['counter']}: the numbers the join gives above the floor")
     lines.append(f"kept {len(payload['kept'])}" + (": " + ", ".join(payload["kept"]) if payload["kept"] else ""))
+    lines += [f"kept {item['id']}: its path holds {item['number']} ({item['path']})"
+              for item in payload.get("kept_by_path", ())]
     lines.append(f"retired {len(payload['retired'])}" + (": " + ", ".join(payload["retired"]) if payload["retired"] else ""))
     if payload["removed"]:
         lines.append(f"removed, unchanged: {', '.join(payload['removed'])}")

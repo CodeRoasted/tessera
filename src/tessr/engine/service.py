@@ -11758,29 +11758,30 @@ class Service:
         return resetting.Reset(self.git, self.runtime, state, self.index, standing)
 
     def reset(self, body: dict[str, Any], plan_only: bool) -> dict[str, Any]:
-        """`tessr ledger reset <registry> [--plan]`: the plan, which writes nothing, or the confirmed apply; the
-        Global registry's key joins its histories by their names (ADR-34.2.4). The git floor is checked before any
-        other git call (UGD-18), then, in Remote mode, that the remote's default branch is the one the clone records
-        (`_default_tip`)."""
+        """`tessr ledger reset <registry> [--plan]`: the plan, which writes nothing, or the confirmed apply, each judging
+        the documents by the default branch as the remote holds it now (`_default_now`); the Global registry's key joins its
+        histories by their names (ADR-34.2.4). The git floor is checked before any other git call (UGD-18)."""
         from ..recovery import reset as resetting
 
         identity.check_git_version(self.git, resetting.GIT_NEEDS)
         request = resetting.Request(str(body.get("registry", "")), _reset_includes(body.get("include")),
                                     _reset_floor(body.get("floor")), _reset_unknown(body.get("unknown")))
-        state = self.desired()
-        registry = state.names if state.names is not None and request.registry == state.names.key else \
-            self._registry(state, request.registry,
-                           lambda: f"tessr ledger reset {operand(request.registry)}{' --plan' if plan_only else ''}")
-        resetter = self.resetter(state)
-        if not plan_only:
+        _, _, branch, remote = locate_coordinate(self.git)
+        read = self._default_now(remote, branch, f"tessr ledger reset {operand(request.registry)} --plan")
+        with gitio.overlaid(read):
+            state = self.desired()
+            registry = state.names if state.names is not None and request.registry == state.names.key else \
+                self._registry(state, request.registry,
+                               lambda: f"tessr ledger reset {operand(request.registry)}{' --plan' if plan_only else ''}")
+            resetter = self.resetter(state)
+            if plan_only:
+                return {**resetter.plan(request, registry).json, "configuration": self._configuration(state)}
             self._shared("tessr ledger reset")
-        if not state.local_mode:
-            self._default_tip(state.remote, state.default_branch, f"tessr ledger reset {operand(request.registry)} --plan")
-        if plan_only:
-            return {**resetter.plan(request, registry).json, "configuration": self._configuration(state)}
-        confirm, digest = body.get("confirm"), body.get("digest")
-        return resetter.apply(request, registry, None if confirm is None else str(confirm),
-                              None if digest is None else str(digest))
+            confirm, digest = body.get("confirm"), body.get("digest")
+            landed = resetter.apply(request, registry, None if confirm is None else str(confirm),
+                                    None if digest is None else str(digest))
+        self._take(read)
+        return landed
 
     def purger(self, state: DesiredState) -> purging.Purge:
         from ..recovery import purge as purging
@@ -11811,11 +11812,11 @@ class Service:
         return landed
 
     def _default_now(self, remote: str, branch: str, again: str) -> dict[str, str | None]:
-        """The default branch `branch` of `remote` as the remote holds it now, for a red button that deletes a Ledger
-        once its Registry is no longer declared (ADR-13.2): listed by `git ls-remote`, its objects brought by a fetch
+        """The default branch `branch` of `remote` as the remote holds it now, for a red button, which deletes a Ledger once
+        its Registry is no longer declared, or releases a number once its document no longer states it (ADR-13.2): listed by `git ls-remote`, its objects brought by a fetch
         that moves no ref and writes no `FETCH_HEAD`, and answered by the name of its remote-tracking ref, for
-        `gitio.overlaid`. The clone's own view may be older than a landing that declares the Registry again, and nothing
-        is deleted on its word: a remote that does not answer is refused `E-ALLOC-REMOTE`, its `next:` naming `again`,
+        `gitio.overlaid`. The clone's own view may be older than a landing that declares the Registry again or moves its files, and
+        nothing is deleted or released on its word: a remote that does not answer is refused `E-ALLOC-REMOTE`, its `next:` naming `again`,
         and a branch it no longer holds `E-CONFIG-SOURCE`. Nothing in Local mode, whose default branch is the clone's
         own."""
         self.runtime.high_water()  # refused in Local mode too, as `_default_tip` refuses it
