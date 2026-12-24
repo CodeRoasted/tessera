@@ -231,8 +231,6 @@ def test_a_judgement_with_a_ledger_missing_passes_and_says_what_it_could_not_rea
     assert minted == ABSENT_NEXT
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="status, which fetches nothing, tells a clone that fetched "
-                   "no Ledger to rename its remote; the mark goes with the repair")
 def test_in_a_fork_the_fetch_that_status_names_ends_on_the_way_to_the_ledgers(world):
     # refs: AC-460, ADR-2.2
     """`status` fetches nothing, so it cannot tell the fork from a clone that lacks a fetch; the check after the fetch

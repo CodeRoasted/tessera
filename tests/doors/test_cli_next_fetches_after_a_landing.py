@@ -39,6 +39,8 @@ def test_every_text_of_the_package_that_names_a_command_after_a_landing_fetches_
     assert found == [], "\n".join(found)
 
 
+AS = ('def lands_as(where, name):\n    if not where.here:\n        return f"land {name} on main (merge or pull request)"\n'
+      '    return f"commit {name} and push it"\n')
 HOW = '"(merge or pull request)" if remote else "(merge or cherry-pick)"'
 PLANTED = {
     "in one string": ('def a(remote, branch):\n    return f"land that commit on {branch} (merge or pull request), and '
@@ -60,6 +62,12 @@ PLANTED = {
         'def one(remote):\n    return land(remote, "tessr sync", fetches=True)\n'
         'def two(remote):\n    return land(remote, "tessr adopt x", fetches=True)\n'
         'def three(remote):\n    return land(remote, "tessr mint adr")\n', ["tessr adopt x"]),
+    "in the side of a choice where it lands": (
+        AS + 'def a(where):\n    return "" if where.here else f"{lands_as(where, 1)}, and go on: tessr adopt x"\n',
+        ["tessr adopt x"]),
+    "under a choice on another value": (
+        AS + 'def a(where, there):\n    return f"{lands_as(where, 1)}, and go on: tessr adopt x" if there.here else ""\n',
+        ["tessr adopt x"]),
     "in a clause of its own": (f'def a(remote):\n    how = {HOW}\n    return " && ".join(("git add a", f"git commit; '
                                'then land it on main {how}, and go: tessr init"))\n', ["tessr init"]),
 }
@@ -83,7 +91,9 @@ def test_the_search_names_a_planted_line_that_does_not_fetch(tmp_path, case):
     '    return f"land it on main (merge or pull request), and go on: git fetch {remote} && tessr init"\n',
     f'def a(remote):\n    return f"git commit; land it on main {{{HOW}}}"\n',
     'def a():\n    return "land it on main (merge or pull request), then record it: tessr sync"\n',
-], ids=["a-fetch-bound-before", "one-return-for-each-mode", "no-command", "a-command-that-fetches"])
+    AS + 'def a(where):\n    return f"{lands_as(where, 1)}, and go on: tessr adopt x" if where.here else ""\n',
+], ids=["a-fetch-bound-before", "one-return-for-each-mode", "no-command", "a-command-that-fetches",
+        "a-choice-that-lands-nothing"])
 def test_the_search_passes_a_line_that_fetches_or_names_no_command(tmp_path, text):
     # refs: ADR-26.2.24.2
     (tmp_path / "planted").mkdir()

@@ -27,11 +27,6 @@ LANDINGS = pytest.mark.parametrize("branch, squash", [("main", False), ("topic",
                                    ids=["on-main", "merged", "squashed"])
 
 
-LEADING_DASH = pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "`git add -specs/a.md` reads the name as options: the line names a document whose path starts with a dash as it is; "
-    "the mark goes with the repair"))
-
-
 def write(repo: Path, files: dict[str, str]) -> None:
     for path, text in files.items():
         (repo / path).parent.mkdir(parents=True, exist_ok=True)
@@ -159,7 +154,7 @@ def test_numbered_documents_go_with_the_declaration_and_what_stands_beside_them_
 
 
 @LANDINGS
-@pytest.mark.parametrize("path", ["ROADMAP.md", "my roadmap.md", pytest.param("-roadmap.md", marks=LEADING_DASH)])
+@pytest.mark.parametrize("path", ["ROADMAP.md", "my roadmap.md", "-roadmap.md"])
 def test_one_document_at_the_root_takes_nothing_of_the_root_with_it(world, tmp_path, branch, squash, path):
     # refs: AC-318, ADR-26.2.19
     tree = Tree(world, tmp_path, branch, squash, strangers=(".env", "dump.sql", "draft.md", "notes/mine.md"),
@@ -294,7 +289,7 @@ FOLDERS = [
     pytest.param("docs/specs", id="plain"),
     pytest.param("docs/my specs", id="a-space"),
     pytest.param("docs/l'été", id="a-quote-and-an-accent"),
-    pytest.param("-specs", id="a-leading-dash", marks=LEADING_DASH),
+    pytest.param("-specs", id="a-leading-dash"),
 ]
 
 
