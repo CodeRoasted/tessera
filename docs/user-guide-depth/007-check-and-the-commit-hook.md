@@ -2219,8 +2219,8 @@ adopts it.
 - When `check` exits 1 or 2, it prints `check`'s output. That is `check`'s standard output and standard error together,
   on standard output, unchanged but for its trailing newlines, which become one.
 - On a pass, it prints no finding, only the lines of each `notice[draft]`, `notice[move]`, `notice[shape]`,
-  `notice[sync]`, `notice[config]`, `notice[name]`, `notice[title]` and `notice[debt]`. Git then prints its own summary
-  of the commit.
+  `notice[moves]`, `notice[sync]`, `notice[config]`, `notice[name]`, `notice[title]` and `notice[debt]`. Git then prints
+  its own summary of the commit.
 
 On a terminal it colours that output as `check` does, and in a pipe it prints the plain bytes (UG-5.4).
 

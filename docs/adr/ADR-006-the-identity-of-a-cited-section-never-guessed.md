@@ -230,11 +230,11 @@ stopped for editing a section nobody cites.
   then merge with no conflict marker: git keeps both sides' lines. A line both sides wrote counts once, at its first
   occurrence. What a union can produce that the engine refuses is exactly what two people decided differently: two
   `section` or `confirm` lines for one Address, title and body with different targets, two `relink` lines for one id
-  with different paths, neither spent (ADR-5.2), each `E-MOVES-CONFLICT` at both lines, for a person to choose. The
-  grant order of `draft` and `adopt` lines a union interleaves is the order the merged file states, which `sync --plan`
-  shows before anything is granted. A repository whose root `.gitattributes`, or `.git/info/attributes`, sets another
-  merge driver for that path keeps it: git's own precedence decides, and without union a merge of two appends conflicts
-  as any text file does, its markers then refused `E-MOVES-LINE` until resolved.
+  with different paths, neither an old line (ADR-5.2), each `E-MOVES-CONFLICT` at both lines, for a person to choose.
+  The grant order of `draft` and `adopt` lines a union interleaves is the order the merged file states, which `sync
+  --plan` shows before anything is granted. A repository whose root `.gitattributes`, or `.git/info/attributes`, sets
+  another merge driver for that path keeps it: git's own precedence decides, and without union a merge of two appends
+  conflicts as any text file does, its markers then refused `E-MOVES-LINE` until resolved.
 - **The moves file is kept, not compacted.** A `section` or `confirm` line covers a break for every branch that
   will ever merge the step, so no time comes when it is safe to drop it; a line deleted makes its citations
   `E-CITE-IDENTITY` again, never another verdict. A `relink` line is different: once `sync` records it on the
