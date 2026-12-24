@@ -327,8 +327,9 @@ a section follows its document.
   one that landed with no check, edit one of the two files in the same commit, or `check` ties each number to the
   document it wrongly names.
 - **Two files with the same text on main,** two empty files for instance, are never told apart.
-- **Two changes `check` does not see.** One is an exchange that landed on main with no check. The other is a change of
-  names with an Entry that main does not hold yet. Each number can then name the other document.
+- **Two changes `check` does not see.** One is an exchange, or a shift with a new text at `DEC-1`'s old name, that
+  landed on main with no check. The other is a change of names with an Entry that main does not hold yet. Each number
+  can then name the other document.
 
 ### 3.8. A page rewritten, or a document renamed with a new text at its old name
 
