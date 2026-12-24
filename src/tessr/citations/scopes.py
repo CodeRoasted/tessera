@@ -628,9 +628,17 @@ def fetch_all(git: Git, declared: dict[str, str], lazy: bool = False, pulse: Pul
 
 
 def undeclared_stores(git: Git, state: DesiredState) -> list[str]:
-    """Each store of a scope `state` declares no table for deleted, with its records, under its lock (ADR-33.2.3):
+    """Each store of a scope `state` declares no table for deleted, with its records, under its lock (ADR-33.2.3), and no failure of its fetch remembered:
     deleting one loses nothing a fetch does not bring back. The scopes whose store was deleted, in order."""
     root = git.git_dir().joinpath(*STORES)
+    declared = {_pause_of(git, scope) for scope in state.scopes}
+
+    def undeclared(what: Any) -> bool:
+        return what[0] == FAILED and what[1].parent == root and what not in declared
+
+    environments.PAUSES.forget(undeclared)
+    for what in [what for what in environments.current().kept if isinstance(what, tuple) and undeclared(what)]:
+        environments.current().kept.pop(what)
     if not clonefiles.is_folder(root):
         return []
     gone = sorted(name[:-len(".git")] for name in clonefiles.names(root)

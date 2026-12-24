@@ -218,7 +218,7 @@ def rewrite(worktree: Path, path: str, before: bytes | None, after: bytes) -> No
     write_atomic(spot, after) if before is None else _rewritten(spot, before, after)
 
 
-def write_text(worktree: Path, path: str, before: str | None, after: str) -> None:
+def revise(worktree: Path, path: str, before: str | None, after: str) -> None:
     """`write` for a file whose text, `before`, was read as `text` reads it."""
     spot = _ready(worktree, path)
     write_atomic(spot, after.encode("utf-8")) if before is None else rewrite_text(spot, before, after)

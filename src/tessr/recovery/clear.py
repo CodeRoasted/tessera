@@ -806,7 +806,7 @@ class Clear:
                     ownfiles.remove(self.worktree, edit.path)
                 self._prune((self.worktree / edit.path).parent)
             else:
-                ownfiles.write_text(self.worktree, edit.path, edit.before, edit.after)
+                ownfiles.revise(self.worktree, edit.path, edit.before, edit.after)
                 if edit.tracked:
                     staged.append(edit.path)
         if staged:

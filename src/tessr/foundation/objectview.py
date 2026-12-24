@@ -246,9 +246,9 @@ def _leading(made: Path, origin: Origin) -> bytes:
     The remotes come first, since git takes the first of two rewrites that are as long."""
     config = Path(os.path.realpath(origin.config))
     if beyond(config):
-        from . import trust  # a refusal's alone
+        from . import cloneowner  # a refusal's alone
 
-        raise trust.disowned(str(config.parent))
+        raise cloneowner.disowned(str(config.parent))
     lines = [f"[url {_quoted(whole)}]\n\tinsteadOf = {_quoted(url)}\n" for url, whole in origin.whole.items()]
     return os.fsencode("".join([*lines, f"[include]\n\tpath = {_quoted(os.path.relpath(config, made))}\n"]))
 

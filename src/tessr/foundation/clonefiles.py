@@ -26,7 +26,7 @@ from typing import TypeVar
 
 from .environment import may
 from .errors import TesseraError
-from .opened import Foldered, Misplaced, is_root, linked, read, spot, spot_in, stream_at
+from .opened import Foldered, Misplaced, is_root, linked, moved, read, spot, spot_in, stream_at
 
 Name = str | bytes | os.PathLike[str]
 T = TypeVar("T")
@@ -155,6 +155,14 @@ def content(path: Name) -> bytes:
         with open(path, "rb") as file:
             return file.read()
     return _read(lambda: read(path)[0])
+
+
+def judged(path: Name) -> bytes:
+    """`content` of a file that this command found when it judged the tree: one that is gone since ends the request."""
+    try:
+        return content(path)
+    except FileNotFoundError:
+        raise refused(moved(os.fsdecode(path), "is gone")) from None
 
 
 def text(path: Name, errors: str = "strict") -> str:

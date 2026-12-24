@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any, Callable, NoReturn
 
 from .. import product_version, quantity
-from ..foundation import denied, trust
+from ..foundation import denied, cloneowner
 from ..foundation.errors import TesseraError
 from ..foundation.gitio import Git
 from ..foundation.lock import exclusive, open_lock
@@ -71,7 +71,7 @@ def outcome_text(kind: str, codes: str | None) -> str:
 def _of_clone(cwd: Path) -> tuple[Path, Path] | None:
     """The working tree that `cwd` is in and its git directory; None in none."""
     if is_root():
-        return trust.found(cwd)
+        return cloneowner.found(cwd)
     found = Git(cwd).run("rev-parse", "--absolute-git-dir", "--show-toplevel")
     lines = found.text.splitlines() if found.returncode == 0 else []
     return (Path(lines[1]), Path(lines[0])) if len(lines) == 2 else None

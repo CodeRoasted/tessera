@@ -27,7 +27,7 @@ from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.lock import held
 from ..foundation.clonefiles import leads_to_file
 from ..foundation.opened import is_root, open_private, read
-from ..foundation import clonefiles, denied, trust
+from ..foundation import clonefiles, denied, cloneowner
 from ..foundation.runtime import (CLONE_ID_FILE, Runtime, lock_holder_step, log_holder_step, nameless, no_room, no_room_refusal,
                                   remove, said, unwritten, write_whole)
 from ..foundation.settings import RETRY_ENV, answer_seconds, engine_settings, mint_retry_seconds
@@ -475,16 +475,16 @@ def _toplevel(cwd: Path) -> tuple[Path, Path] | None:
     """The git working tree `cwd` lies in and its git directory, both from one `git rev-parse` (ADR-22.2); None
     outside any working tree."""
     if is_root():
-        return trust.found(cwd)
+        return cloneowner.found(cwd)
     result = Git(cwd).run("rev-parse", "--show-toplevel", "--absolute-git-dir")
     lines = result.lines if result.returncode == 0 else []
     return (Path(lines[0]), Path(lines[1])) if len(lines) == 2 else None
 
 
 def _no_repository(cwd: Path) -> TesseraError:
-    refused = trust.unfound(cwd)
+    refused = cloneowner.unfound(cwd)
     if refused is None and denied.looks():
-        near = trust.nearest(trust.asked_from(cwd, os.environ))
+        near = cloneowner.nearest(cloneowner.asked_from(cwd, os.environ))
         refused = denied.nowhere(near.git_dir) if near is not None else None
     if refused is not None:
         return refused
@@ -575,8 +575,8 @@ def _is_clone(directory: Path) -> bool:
 
 
 def _entered(worktree: Path) -> Path:
-    """The git directory of `worktree`, for root, both open (`trust.found`)."""
-    found = trust.found(worktree)
+    """The git directory of `worktree`, for root, both open (`cloneowner.found`)."""
+    found = cloneowner.found(worktree)
     if found is None:
         raise _no_repository(worktree)
     return found[1]
@@ -594,7 +594,7 @@ class Client:
         self.worktree = worktree
         self.kb = kb
         self.headers = dict(headers or {})
-        trust.refuse_sudo(os.environ)
+        cloneowner.refuse_sudo(os.environ)
         if kb is not None:
             directory = folders.opened_cache(kb, dict(os.environ))
         elif is_root():

@@ -255,7 +255,10 @@ def write_atomic(path: Path, data: bytes, mode: int = 0o644, sync: bool = True,
 
 def rewrite(path: Path, before: bytes, after: bytes) -> None:
     """`after` in the place of `before`, what the file `path` held when it was read, its mode kept."""
-    mode = 0o600 if opened.is_root() else stat.S_IMODE(os.stat(path).st_mode)  # root's takes that of the file it replaces
+    found = None if opened.is_root() else clonefiles.seen(path)  # root's takes the mode of the file it replaces
+    if found is None and not opened.is_root():
+        raise clonefiles.refused(opened.moved(os.fsdecode(path), "is gone"))
+    mode = 0o600 if found is None else stat.S_IMODE(found.st_mode)
     write_atomic(path, after, mode, before=before)
 
 

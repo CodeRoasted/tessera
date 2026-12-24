@@ -133,7 +133,7 @@ def _no_file(path: str, mode: int) -> Misplaced:
     return (Foldered if stat.S_ISDIR(mode) else Misplaced)(refused.diagnostics[0])
 
 
-def _moved(path: str, left: str = "holds other text") -> Misplaced:
+def moved(path: str, left: str = "holds other text") -> Misplaced:
     refused = fail(UNREACHABLE, path, "the file changed after this command read it", "the text that the command read",
                    f"{path}, which {left}", "run the command again")
     return Misplaced(refused.diagnostics[0])
@@ -404,14 +404,14 @@ def replaced(at: Spot, before: bytes | None) -> os.stat_result | None:
         if found is not None and stat.S_ISLNK(found.st_mode):
             raise linked(at.path, "file")
         if found is not None:
-            raise _moved(at.path)
+            raise moved(at.path)
         return None
     try:
         held, found = read(at.path)
     except FileNotFoundError:
-        raise _moved(at.path, "is gone") from None
+        raise moved(at.path, "is gone") from None
     if held != before:
-        raise _moved(at.path)
+        raise moved(at.path)
     return found
 
 

@@ -705,9 +705,9 @@ def _answered(proc: subprocess.Popen, stdout: bytes, stderr: bytes, finding: boo
 
 
 def _disowned(folder: str) -> TesseraError:
-    from . import trust  # a refusal's alone
+    from . import cloneowner  # a refusal's alone
 
-    refusal = trust.disowned(folder)
+    refusal = cloneowner.disowned(folder)
     failure = _refused(refusal.diagnostics[0])
     failure.denied = True
     return failure
@@ -1169,9 +1169,9 @@ class Git:
         """The same git, for root: it finds the git directory itself in `folder`, and so checks its owner (ADR-3.2.2). A
         store of the clone is named from there, never from the root of the disk. `own`: a view or the repository of a fetch
         apart, a bare one, as a Scope's store is, which root's settings can tell git not to find by itself."""
-        from . import trust  # root's alone
+        from . import cloneowner  # root's alone
 
-        trust.refuse_sudo(self.environment.variables)
+        cloneowner.refuse_sudo(self.environment.variables)
         env = {name: value for name, value in env.items() if name not in ("GIT_DIR", "GIT_WORK_TREE")}
         real = os.path.realpath(folder)
         if not self._finding and real != "/":
@@ -1871,11 +1871,11 @@ def read_private(path: Path) -> bytes | None:
 
 
 def trust_store(path: Path) -> None:
-    """For root, the Scope's store at `path` is root's or one that its `safe.directory` names (`trust.store`)."""
+    """For root, the Scope's store at `path` is root's or one that its `safe.directory` names (`cloneowner.store`)."""
     if opened.is_root():
-        from . import trust  # root's alone
+        from . import cloneowner  # root's alone
 
-        trust.store(path)
+        cloneowner.store(path)
 
 
 @contextmanager

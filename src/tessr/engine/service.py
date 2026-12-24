@@ -62,7 +62,7 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnosti
 from ..foundation import gitio, wire
 from ..foundation import objectview
 from ..foundation.gitio import Git, Memo, failed
-from ..foundation import clonefiles, denied, ownfiles, trust
+from ..foundation import clonefiles, denied, ownfiles, cloneowner
 from ..foundation.clonefiles import leads_to_file
 from ..foundation.opened import Misplaced, beyond, is_root, make_folder, refuse_misplaced
 from ..foundation.runtime import Runtime, remove, remove_folder, said, write_atomic
@@ -2140,8 +2140,8 @@ class Service:
             self.pauses = Pauses()
             """Until when no lazy fetch is attempted, on `clock` (`pause_lazy_fetch`), in memory alone."""
             self.pace: dict[str, Pace] = {}
-            if is_root() and trust.found(worktree) is None:
-                raise trust.unfound(worktree) or fail("E-GIT", str(worktree), "not inside a git working tree", "a git repository",
+            if is_root() and cloneowner.found(worktree) is None:
+                raise cloneowner.unfound(worktree) or fail("E-GIT", str(worktree), "not inside a git working tree", "a git repository",
                                                        "no repository", "run the command inside a clone")
             self.runtime = Runtime(self.git.git_dir())
             self.git = self.git.opened_at(Path(self.runtime.git_dir))
@@ -2176,7 +2176,7 @@ class Service:
             stores = []
         for path in (git_dir, *stores):
             try:
-                trust.store(path)
+                cloneowner.store(path)
                 objectview.clear(path)
             except TesseraError as refusal:  # root's: the command that needs the store is refused, and says it
                 print(f"tessr engine {os.getpid()}: views not deleted: {refusal.diagnostics[0].found}", file=sys.stderr,
@@ -3118,7 +3118,7 @@ class Service:
                     "planned": _plannable(finding) and inside(finding), "outside": not inside(finding)}
                    for finding in [*errors, *behind, *debt] if finding.rewrites]
         WorktreeTree(self.git, "worktree", head_commit(self.git)).rewritable(list(edits))
-        touched, before, after, diff = _planned(lambda path: clonefiles.content(self.worktree / path), edits)
+        touched, before, after, diff = _planned(lambda path: clonefiles.judged(self.worktree / path), edits)
         if paid:
             from ..migrations import migrate as migration
 
@@ -4041,7 +4041,7 @@ class Service:
         lines = [record.line() for record in records] + [movesfile.released_line(*pair) for pair in adopted.released]
         if plan_only:
             tree.rewritable(list(edits))
-            touched, _, _, diff = _planned(lambda path: clonefiles.content(self.worktree / path), edits)
+            touched, _, _, diff = _planned(lambda path: clonefiles.judged(self.worktree / path), edits)
         else:
             touched, diff = self._write_rewrites(tree, edits)
             if lines:
@@ -4305,7 +4305,7 @@ class Service:
         for citation, new in rewrites:
             edits.setdefault(citation.path, []).append((citation.line, citation.start, *citation.last, new))
         tree.rewritable(list(edits))
-        touched, before, after, diff = _planned(lambda path: clonefiles.content(self.worktree / path), edits, rewrite_spans)
+        touched, before, after, diff = _planned(lambda path: clonefiles.judged(self.worktree / path), edits, rewrite_spans)
         if not plan_only:
             for path in touched:
                 rewrite_file(self.worktree / path, before[path], after[path])
@@ -7316,7 +7316,7 @@ class Service:
         tree.rewritable(sorted(paths, key=lambda path: path.encode("utf-8", "surrogateescape")))
         for path, changes in [*edits.edits.items(), *_citation_edits(stale).items()]:
             # Computed here and thrown away: a rewrite that cannot be made fails before any number is granted.
-            rewrite(clonefiles.content(self.worktree / path), changes)
+            rewrite(clonefiles.judged(self.worktree / path), changes)
         paths.update(layout.final_path(grant, number) for key, items in grants.items()
                      for grant, (_, number, _) in zip(items, finals[key])
                      if grant.kind == movesfile.DRAFT and not grant.registry.is_file)
@@ -7934,7 +7934,7 @@ class Service:
         changes more than its line endings (`WorktreeTree.rewritable`); the files written, in path order, and the
         diff."""
         tree.rewritable(list(edits))
-        touched, before, after, diff = _planned(lambda path: clonefiles.content(self.worktree / path), edits)
+        touched, before, after, diff = _planned(lambda path: clonefiles.judged(self.worktree / path), edits)
         for path in touched:
             rewrite_file(self.worktree / path, before[path], after[path])
         return touched, diff
@@ -9347,19 +9347,14 @@ class Service:
 
     def drop_index(self) -> bool:
         """The Derived index deleted with all that this engine remembers of what it read, for a defect that a record may
-        have caused (ADR-29.2.5). The services of the other environments forget too (`Environments.forget`)."""
+        have caused (ADR-29.2.5), in each environment that it serves (`Environments.drop_index`)."""
         self.rebuild_index()
-        self.forget()
-        return True
-
-    def forget(self) -> None:
-        """All that this service remembers of what it read through the Derived index, dropped."""
-        self._warm = None
         self._cache.clear()
         with self._hint_lock:
             self._hint_tables.clear()
             self._hint_creations.clear()
             self._hint_sets = hints.TokenSets(self.index)
+        return True
 
     # -- form migrations ------------------------------------------------------------------------
 
@@ -9462,7 +9457,7 @@ class Service:
             edits.setdefault(item.citation.path, []).append(
                 (item.citation.line, item.citation.start, item.citation.end, item.citation.replacement(item.target)))
         for path, path_edits in edits.items():
-            before.setdefault(path, clonefiles.content(self.worktree / path))
+            before.setdefault(path, clonefiles.judged(self.worktree / path))
             after[path] = rewrite(after.get(path, before[path]), path_edits)
         documents = [change.path for change in changes.values() if change.path in after]
         others = sorted((path for path in after if path not in documents),

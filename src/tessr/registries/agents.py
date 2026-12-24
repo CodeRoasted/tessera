@@ -551,6 +551,6 @@ def write(worktree: Path, state: DesiredState, leave: frozenset[str] = frozenset
         if item.path == CLAUDE_PATH and item.before is None and AGENTS_PATH in leave:
             continue
         if item.before != item.after:
-            ownfiles.write_text(worktree, item.path, item.before, item.after)
+            ownfiles.revise(worktree, item.path, item.before, item.after)
         outcome.append({"path": item.path, "changed": item.before != item.after})
     return outcome

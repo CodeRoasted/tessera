@@ -12,8 +12,8 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import clonefiles, ownfiles
-from .environment import may
+from . import clonefiles
+from .environment import expanded, may
 from .errors import TesseraError, fail, operand
 from .opened import UNREACHABLE, account, is_root, make_folder
 from .runtime import remove
@@ -410,7 +410,8 @@ def _local(git: Git) -> bool:
     """Whether the clone's Ledgers are in it alone, or its mode cannot be read."""
     import tomllib  # a refusal's alone
 
-    from ..config.config import REGISTRIES_FILE
+    from . import ownfiles
+    from .wire import REGISTRIES_FILE
 
     if not git.remotes():
         return True
@@ -460,7 +461,7 @@ def _whole(git: Git, common: Path, path: str) -> tuple[Path, Path | None]:
 
 
 def _copy_of(clone: Path) -> Path:
-    folder = clone.parent if may(clone.parent, os.W_OK) else Path(os.path.expanduser("~"))
+    folder = clone.parent if may(clone.parent, os.W_OK) else expanded("~")
     at = 1
     while os.path.lexists(folder / f"{clone.name}.{at}"):
         at += 1

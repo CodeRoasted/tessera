@@ -11,7 +11,7 @@ from typing import Any
 
 from ..foundation.environment import AUTHOR_DATE, LEFT_OUT, Caller, Environment, caller, digest
 from ..foundation.errors import Diagnostic, TesseraError
-from ..foundation import trust
+from ..foundation import cloneowner
 from ..foundation.opened import is_root
 from .service import Service
 
@@ -74,7 +74,7 @@ class Environments:
         if named is not None and not self._own(named):
             raise _refused(path, "a GIT_DIR that is the engine's own", "another git directory",
                            "ask the engine of the git directory that GIT_DIR names")
-        trust.refuse_sudo(variables)
+        cloneowner.refuse_sudo(variables)
         author_date = variables.pop(AUTHOR_DATE, None)
         identity = digest(variables, worktree)
         with self._lock:
@@ -93,7 +93,7 @@ class Environments:
         """The request of `asked`, its environment's memory found or made, and kept while the request is at work."""
         if is_root():
             with asked.asking():
-                asked.tree = trust.open_tree(asked.environment.worktree)
+                asked.tree = cloneowner.open_tree(asked.environment.worktree)
         now = time.monotonic()
         with self._lock:
             found = self._kept.get(asked.environment.identity)
@@ -133,12 +133,11 @@ class Environments:
             identity, _ = min(passing or idle, key=lambda item: item[1].asked)
             del self._kept[identity]
 
-    def forget(self) -> None:
-        """What each environment's service remembers of the Derived index dropped, once it was deleted (ADR-29.2.5)."""
+    def drop_index(self) -> bool:
+        """The Derived index deleted, with what each environment's service remembers of it (ADR-29.2.5)."""
         with self._lock:
             services = [self.first, *(held.service for held in self._kept.values())]
-        for service in services:
-            service.forget()
+        return all([service.drop_index() for service in services])
 
     def service(self) -> Service:
         """The service of the environment that asks on this thread; the first one's where none does."""

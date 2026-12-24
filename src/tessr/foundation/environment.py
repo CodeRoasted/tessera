@@ -270,6 +270,12 @@ class Pauses:
         with self._lock:
             self._until.pop((current().identity, what), None)
 
+    def forget(self, ended: Callable[[Any], bool]) -> None:
+        """Every environment's pause of what `ended` says is no more."""
+        with self._lock:
+            for key in [key for key in self._until if ended(key[1])]:
+                self._until.pop(key)
+
     def held(self, what: Any, now: float) -> tuple[float, Any] | None:
         with self._lock:
             found = self._until.get((current().identity, what))

@@ -624,10 +624,9 @@ class Engine:
         """Whether `exc`, which ended a request, is a defect that a record of the Derived index may have caused, one
         written whole and wrong (ADR-29.2.5): the index is then deleted, with what the engine remembers of it, and the log
         says so. Not once a read met its defect again without the index: that one's cause lies elsewhere."""
-        if self.index_cleared or not _is_defect(exc) or not self.service.drop_index():
+        served = self.service if self.environments is None else self.environments
+        if self.index_cleared or not _is_defect(exc) or not served.drop_index():
             return False
-        if self.environments is not None:
-            self.environments.forget()
         print(f"tessr engine {os.getpid()}: the Derived index was deleted, since {progress.request or progress.verb} ended "
               f"in a defect that one of its records may have caused: {type(exc).__name__}",
               file=sys.stderr, flush=True)
