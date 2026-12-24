@@ -120,15 +120,18 @@ class Forest:
 
 def wrong_offers(forest: Forest, key: str, errors: list[dict]) -> list[str]:
     """Each `next:` of `errors` that offers a number a file that is not its document: one that holds another Entry's, or
-    any file while another one, alone, holds its own."""
-    documents = {f"T{key.upper()}-{NUMBER[each]}": text for each, text in forest.documents(key).items()}
-    files = {path.relative_to(forest.repo).as_posix(): path.read_text("utf-8")
-             for path in (forest.repo / f"docs/{key}").glob("*.md")}
+    any file while another one, alone, holds its own. A file at another Entry's home that holds that Entry's document is
+    never its own, though the two have one text."""
+    documents = forest.documents(key)
+    entries = {f"T{key.upper()}-{NUMBER[each]}": each for each in documents}
+    files = {path.stem: path.read_text("utf-8") for path in (forest.repo / f"docs/{key}").glob("*.md")}
     wrong = []
     for error in errors:
         for entry, path in offers(error["next"]):
-            text, own = files[path], documents[entry]
-            if text != own and (text in documents.values() or [*files.values()].count(own) == 1):
+            each, text = entries[entry], files[path.split("/")[-1].removesuffix(".md")]
+            homes = {home for other, home in HOME.items() if other != each and files.get(home) == documents[other]}
+            standing = [name for name, held in files.items() if held == documents[each] and name not in homes]
+            if text != documents[each] and (text in documents.values() or len(standing) == 1):
                 wrong.append(f"{error['code']} {error['location']} offers {entry} the file {path}, "
                              f"\"{title_of(text)}\": {error['next']}")
     return wrong
@@ -169,24 +172,26 @@ def chosen(forest: Forest, key: str, line: str, author: str, fresh: str) -> list
 
 
 def followed(forest: Forest, planted: dict[str, Tree], author: str) -> list[str]:
-    """Every tree of a round followed by `author`, one line of each tree a step, each step judged; what is wrong."""
+    """Every tree of a round followed by `author` to its end, one line of each tree a step, each step judged; every
+    fault met on the way, once each. A line that is refused ends its tree."""
     failed, going = [], set(planted)
     for step in range(STEPS):
         found, bound = forest.findings(), functools.cache(forest.bound)
-        wrong = {key: [*wrong_offers(forest, key, found[key]), *adopted_twice(forest, key, found[key], bound)]
-                 for key in going}
+        for key in sorted(going):
+            failed += [f"{shown(planted[key])}: {wrong}" for wrong in
+                       (*wrong_offers(forest, key, found[key]), *adopted_twice(forest, key, found[key], bound))]
         for key in sorted(going):
             runs = next(filter(None, (chosen(forest, key, error["next"], author, f"docs/{key}/fresh{step}.md")
                                       for error in found[key])), [])
-            if runs and not wrong[key] and (refused := forest.run(runs)):
-                wrong[key] = [refused]
-            failed += [f"{shown(planted[key])}: {each}" for each in wrong[key]]
-            if wrong[key] or not runs:
+            refused = forest.run(runs)
+            if refused:
+                failed.append(f"{shown(planted[key])}: {refused}")
+            if refused or not runs:
                 going.discard(key)
         forest.world.git(forest.repo, "add", "-A")
         if not going:
             break
-    return failed + [f"{shown(planted[key])}: its lines never end" for key in sorted(going)]
+    return [*dict.fromkeys(failed), *(f"{shown(planted[key])}: its lines never end" for key in sorted(going))]
 
 
 def misplaced(forest: Forest, planted: dict[str, Tree], author: str, equal: bool) -> list[str]:
@@ -230,4 +235,4 @@ def test_every_printed_line_leads_each_number_to_its_own_document_in_any_tree_of
         forest.plant(planted, committed)
         failed += [*followed(forest, planted, author), *misplaced(forest, planted, author, equal)]
     bad = len({line.split(":")[0] for line in failed})
-    assert not failed, f"{bad} of {len(trees)} trees:\n" + "\n".join(failed[:40])
+    assert not failed, f"{bad} of {len(trees)} trees:\n" + "\n".join(failed)
