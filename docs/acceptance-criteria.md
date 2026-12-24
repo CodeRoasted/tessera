@@ -20,10 +20,12 @@ and `notice[unfinished]` (AC-350), printed by `tessr check` on the working tree,
 the findings, as `notice[unfinished]` is. The two `notice[shape]` forms are told apart by the text after the tag, and
 neither command prints the other's. `notice[ledger]: <key>: this clone's view of the ledger …` (AC-628) and
 `notice[ledger]: <key>: <remote> holds no ledger of <key>, though …` (AC-460) are printed by `tessr check` in every
-tree, by the commit hook and by `tessr status`, and by no other command; `notice[ledger]` with the refusal of a missing
-Ledger by `tessr init` alone (AC-627), and `notice[ledger]: <key>: a new ledger, though …` by `tessr setup
-converge` alone (AC-460). No notice changes an exit code, and every notice but `notice[unfinished]` carries no error
-code: `notice[unfinished]` names, by its code, the finding a commit of the same bytes refuses.
+tree, by the commit hook and by `tessr status`, and by no other command; `notice[ledger]: <key>: … passed over: …`
+(AC-draft-592518-1) by `tessr mint`, `tessr adopt`, `tessr sync`, `tessr draft stop`, their plans and the commit hook's
+adoption, and by no other command; `notice[ledger]` with the refusal of a missing Ledger by `tessr init` alone
+(AC-627), and `notice[ledger]: <key>: a new ledger, though …` by `tessr setup converge` alone (AC-460). No notice
+changes an exit code, and every notice but `notice[unfinished]` carries no error code: `notice[unfinished]` names, by
+its code, the finding a commit of the same bytes refuses.
 
 ## AC-3 — One configuration file
 
@@ -16384,7 +16386,8 @@ under `kept` and `released 0`. Each clause holds in `old` and in a fresh clone.
   number. A row of a File registry keyed by its text is released, whatever digits the text holds. `chapter-3.md`,
   adopted as `DEC-3`, and `4/notes.md`, adopted as `DEC-4`, are kept, and the plan prints `kept DEC-3: its path holds 3
   (docs/adr/chapter-3.md)` and the same for `DEC-4`. It prints no such line for a file that the template numbers.
-  `--json` lists both under `kept_by_path`.
+  `--json` lists both under `kept_by_path`, the first as `{"id": "DEC-3", "number": 3, "path":
+  "docs/adr/chapter-3.md"}`.
 - **A landing between the plan and the apply**, of the prefix change or of `README.md` alone: the apply exits 1 with
   `E-RESET-MOVED`, its `next:` naming the plan again, and no ref of the remote moves. So it is for a landing between the
   apply's own reads and its push. Planned again, the apply exits 0 where the plan has something to do.
@@ -16834,20 +16837,21 @@ until the one each clause names. Each clause holds where B's last grant wrote it
   `tessr adopt` of a file that states no number, and `tessr draft stop` on a branch that holds a draft of `adr` each
   exit 0 and give `DEC-5`, and so say the plans of the last two. The run prints `notice[ledger]: adr: DEC-4 is passed
   over: <12 hex of S>, a ledger head this clone holds, records it, and origin's ledger does not`, and `--json` holds
-  `passed_over`. The next mint gives `DEC-6`, with no notice. The line of the `next:` prints a plan that keeps `DEC-1`
-  to `DEC-5` and releases none.
+  `"passed_over": [{"first": "DEC-4", "last": "DEC-4", "head": "<S>"}]`. The next mint gives `DEC-6`, with no notice.
+  The line of the `next:` prints a plan that keeps `DEC-1` to `DEC-5` and releases none.
 - **A wrong number taken back costs itself alone.** `S` is the adoption of `9000-x.md` in place of `DEC-4`, and the
   Ledger is forced back: three mints in B give `DEC-4`, `DEC-5` and `DEC-6`, with no notice, and a mint in a fresh
   clone then gives `DEC-7`. Where `S` is the adoption of `DEC-5`, they give `DEC-4`, `DEC-6` and `DEC-7`, and the
   second alone prints the notice.
 - **Several numbers.** Where `S` records `DEC-4` to `DEC-6`, the mint in B gives `DEC-7`, and the notice reads `DEC-4
-  to DEC-6 are passed over`.
+  to DEC-6 are passed over: <12 hex of S>, a ledger head this clone holds, records them, and origin's ledger does not`.
 - **A draft keeps its number.** `S` is the validation of a draft of `adr` in A, on a branch that B holds. The Ledger is
   set back. The validation in B gives that draft `DEC-4`, and so it does once a mint in B has given `DEC-5`. Where
   another clone was given `DEC-4` for another document since, the draft gets `DEC-5`.
 - **Nobody is stopped.** In B, before that mint, `tessr check`, `status`, `system fetch`, `sync --plan` and `setup
-  converge` exit 0. In A, whose mark is `S`, each act is refused `E-ALLOC-REGRESSION` as before, and the reset it names
-  joins both histories and releases none.
+  converge` exit 0. In A, whose mark is `S`, each act is refused `E-ALLOC-REGRESSION` as before, its `next:` naming the
+  push (AC-11). Once B's mint has given `DEC-5`, it names the reset, whose plan joins both histories, keeps `DEC-1` to
+  `DEC-5` and releases none.
 - **The mark went past it.** After the Ledger is set back, `DEC-1` is retired with `--now`, in B or in another clone
   whose head B then reads, or retired and restored in B: the next mint in B gives `DEC-5`. With the Ledger deleted
   after that retirement, `tessr setup converge` and its plan, in B, exit 1 with `E-ALLOC-REGRESSION`, ask nothing and
