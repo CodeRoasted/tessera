@@ -9,7 +9,7 @@ import sys
 import pytest
 
 from support.approvals import DRAFT, LAYERS, PLAIN, Stage, minted
-from support.hosted import APP, DEFAULT
+from support.hosted import APP, DEFAULT, OWNER, Lost
 from support.world import run_bounded, write_lf
 
 pytestmark = [pytest.mark.reads_repository,
@@ -221,7 +221,7 @@ def test_a_machine_lost_at_a_push_to_the_ledger_leaves_a_true_comment_on_every_l
                 stage.actions.dispatch_alone("validator", pull_request=pulls[1].number)
             stage.settle()
             path.unlink()
-            pushes = len(count.read_text().splitlines())
+            pushes = len(count.read_text("utf-8").splitlines())
             print("PUSH", nth, pushes, stage.ledger() != before, [told(pull) for pull in pulls])
             if pushes < nth:
                 break
@@ -363,6 +363,7 @@ def test_a_refusal_of_every_layer_in_letters_of_four_bytes_still_fits_what_a_job
     for pull in pulls:
         assert stage.verdict(pull) != "none" and told(pull).startswith("**Not validated"), stage.log()[-2000:]
         assert max(len(comment["body"]) for comment in pull.comments) <= MOST
+    assert told(pulls[0]).endswith("</details>"), told(pulls[0])[-300:]
 
 
 @pytest.mark.parametrize("state", ["DISMISSED", "CHANGES_REQUESTED"])
@@ -423,3 +424,150 @@ def test_this_mornings_change_of_the_gate_beside_drafts_is_validated_or_says_why
     stage.approve(one)
     stage.settle()
     assert stage.hosted.parents(stage.head(one)) == [drafted] and told(one).startswith("**Validated"), told(one)
+
+
+def test_what_tessr_prints_of_a_file_closes_no_block_of_the_comment_and_commands_no_runner(stage):
+    said = "```\n@octocat\n`````\n[x](evil.example)\n::error::octocat\n##[error]octocat"
+    pin(stage, f"import sys\nif '--digest' in sys.argv:\n    print({said!r})\n    sys.exit(1)\n")
+    [one] = stage.stack("one")
+    stage.approve(one)
+    stage.settle()
+    body, opened, bare = told(one), "", []
+    assert body.startswith("**Not validated: tessr stopped") and "@octocat" in body, body
+    for line in body.splitlines():
+        if opened and re.fullmatch("`{%d,}" % len(opened), line):
+            opened = ""
+        elif not opened and re.fullmatch("`{3,}", line):
+            opened = line
+        elif not opened:
+            bare.append(line)
+    assert not opened and not re.search("octocat|evil", "\n".join(bare)), body
+    printed = stage.log()
+    assert "##[" not in printed and not re.search(r"(?m)^\s*::", printed), printed
+
+
+def test_the_end_of_an_earlier_run_hides_no_refusal_of_a_later_one(stage):
+    """Two runs end before `verdict` reads the first's end: the first died, the second refused, and its word stays."""
+    path = next((stage.on("one") / "docs/decisions").glob("*draft*"))
+    write_lf(path, path.read_text("utf-8") + "\nSee DEC-900.\n")
+    stage.commit("A citation of nothing")
+    stage.push("one")
+    [one] = stage.stack("one")
+    stage.settle()
+    stage.approve(one)
+    stage.actions.queue.clear()
+
+    def killed(method, path, body):
+        stage.hosted.before_write = lambda *each: None
+        stage.actions.stop()
+        raise Lost
+
+    stage.hosted.before_write = killed
+    stage.actions.dispatch_alone("validator", pull_request=one.number)
+    stage.hosted.tick(60)
+    stage.actions.dispatch_alone("validator", pull_request=one.number)
+    assert "DEC-900" in stage.said(one, "validation"), stage.log()
+    stage.settle()
+    assert "DEC-900" in told(one) and "stopped before its end" not in told(one), told(one)
+
+
+def refusing(stage: Stage):
+    """`main` pins a build whose plan is refused for a finding while the file this returns exists: what a finding that the
+    Default branch or the Ledger brought does, which goes with no push to the branch."""
+    armed = stage.world.root / "armed"
+    pin(stage, f"import os, sys\nif '--plan' in sys.argv and os.path.exists({str(armed)!r}):\n"
+               "    print('tessr: error[E-DRAFT-FINDINGS]: this tree holds 1 finding')\n    sys.exit(1)\n")
+    armed.touch()
+    return armed
+
+
+def test_a_head_refused_for_what_is_gone_is_read_again_with_no_push(stage):
+    armed = refusing(stage)
+    [one] = stage.stack("one", read=False)
+    stage.settle()
+    assert told(one).startswith("**Not validated: tessr finds a mistake"), told(one)
+    armed.unlink()
+    stage.finish(one, "linux", "skipped")
+    stage.settle()
+    assert "drafts 1 act" in told(one), told(one)
+
+
+def test_an_approval_by_nobody_of_the_owners_validates_nothing_where_no_path_is_owned(stage):
+    owners = stage.on(DEFAULT) / ".github/CODEOWNERS"
+    write_lf(owners, f"/ci/ @{OWNER}\n")
+    stage.commit("Few owned paths")
+    stage.push(DEFAULT)
+    [one] = stage.stack("one")
+    ledger = stage.ledger()
+    stage.review(one, login="stranger")
+    stage.settle()
+    stage.validate(one)
+    assert stage.ledger() == ledger and not stage.hosted.moves, stage.log()
+    stage.approve(one)
+    stage.settle()
+    assert told(one).startswith("**Validated"), told(one)
+
+
+def test_a_refusal_that_is_gone_leaves_the_comment_of_a_head_that_has_nothing_to_validate(stage):
+    armed = refusing(stage)
+    one = stage.open("plain-one")
+    stage.approve(one)
+    stage.settle()
+    assert told(one).startswith("**Not validated: tessr finds a mistake"), told(one)
+    armed.unlink()
+    stage.approve(one)
+    stage.settle()
+    stage.validate(one)
+    assert stage.verdict(one) == "success" and not told(one).startswith("**Not validated"), told(one)
+
+
+def test_files_of_every_mode_and_line_end_keep_them_when_their_draft_is_numbered(stage):
+    lane = stage.on("one")
+    [draft] = [DRAFT.search(path.name)[0] for path in (lane / "docs/decisions").glob("*draft*")]
+    script = f"#!/bin/sh\r\n# caf\u00e9 {draft}\r\n".encode("latin-1")
+    (lane / "run.c").write_bytes(script)
+    (lane / "run.c").chmod(0o755)
+    (lane / "link").symlink_to("wide.txt")
+    stage.commit("A Latin-1 script, and a link")
+    stage.push("one")
+    [one] = stage.stack("one")
+    stage.approve(one)
+    stage.settle()
+    head = stage.head(one)
+    held = run_bounded(["git", "cat-file", "blob", f"{head}:run.c"], cwd=stage.bare, env=stage.world.env,
+                       capture_output=True).stdout
+    assert held == script.replace(draft.encode(), b"DEC-2"), held
+    modes = [line.split()[0] for line in stage.hosted.git("ls-tree", head, "link", "run.c").splitlines()]
+    assert modes == ["120000", "100755"] and told(one).startswith("**Validated"), told(one)
+
+
+def test_a_head_that_holds_two_lines_of_main_and_the_tree_of_one_waits_for_an_approval(stage):
+    """`main` joins two changes; the branch merges both commits too, and keeps the tree of the first alone."""
+    git, lane = stage.world.git, stage.on(DEFAULT)
+    git(lane, "switch", "-q", "-C", "side")
+    write_lf(lane / "side.md", "Kept by main.\n")
+    side = stage.commit("The side")
+    lane = stage.on(DEFAULT)
+    write_lf(lane / "straight.md", "Kept by both.\n")
+    straight = stage.commit("The straight line")
+    git(lane, "merge", "-q", "--no-ff", "--no-verify", "--no-edit", side)
+    stage.push(DEFAULT)
+    git(lane, "switch", "-q", "-C", "undoing", straight)
+    git(lane, "merge", "-q", "-s", "ours", "--no-ff", "--no-verify", "--no-edit", side)
+    stage.push("undoing")
+    pull = stage.open("undoing")
+    stage.settle()
+    assert stage.verdict(pull) == "in_progress" and "owned paths need an owner's approval" in stage.said(pull), stage.said(pull)
+
+
+def test_an_approval_of_the_second_in_which_the_base_was_changed_by_hand_counts_no_more(stage):
+    stage.open("plain-one")
+    two = stage.open("plain-two", "plain-one")
+    stage.hosted.tick(60)
+    stage.hosted.tick = lambda seconds=1: stage.hosted.stamp()
+    stage.review(two)
+    stage.retarget(two, DEFAULT)
+    del stage.hosted.tick
+    stage.settle()
+    assert two.reviews[0]["submitted_at"] == two.events[-1]["created_at"], "the premise: one second"
+    assert stage.verdict(two) != "success" and "before the base changed" in stage.said(two), stage.said(two)
