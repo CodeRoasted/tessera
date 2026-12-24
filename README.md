@@ -80,7 +80,7 @@ file, such as the headings of a glossary. Documents you already have are adopted
 deterministically. Every answer through the MCP door is capped, by default at 100 items and 48 000 bytes, and says what it
 cut and where to read on.
 
-`tessr help` lists the commands, `tessr <command> -h` gives a command's arguments and three examples, and
+`tessr help` lists the commands, `tessr <command> -h` gives a command's arguments and its examples, and
 `tessr explain <word>` defines a word or an error code from Tessera's output.
 
 ## What Tessera is not
