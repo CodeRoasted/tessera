@@ -25,11 +25,11 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 | Piece | Design | Review | Tests | Prototype | Judge |
 |---|---|---|---|---|---|
 | `binding` (ninth, added) | the promise: descent, then evidence; stops 5 of 11,199 real edits, 4 rightly; evidence, not a contract | settled on paper | none, by the owner | none | closed: `contract/number-names-document` takes its evidence |
-| `nested` (tenth, asked by the owner) | `defects-2.md` 7: `owning_registry` takes the innermost registry; from `main`, alone | | 31, 13 red | built (defe5f74); whole suite on GitHub, run 51465236985: green but for one missing `# refs:` line, since added (b5347a15) | judging; then `epic/adoption--ready-nested` |
+| `nested` (tenth, asked by the owner) | `defects-2.md` 7: `owning_registry` takes the innermost registry; from `main`, alone | | 31, 13 red | built (defe5f74); whole suite on GitHub, run 51465236985: green but for one missing `# refs:` line, since added (b5347a15) | **accepted with reserves** (`nested-judge.md`), the two that touch the piece repaired; `epic/adoption--ready-nested` e7b1a559 |
 | `first-minute` | yes, choose or no, three bars, each printed | settled | 143, 129 red | built (45963e75): Enter right in 17 of 30, was 11 | judging, with the holdout |
 | `given-number` | the Ledger alone holds; a maintainer runs `tessr sync` after the merge (owner, answer 3) | settled, two rounds | 122 | built (cf39c55e): over five projects refused commits fall from 14 to 2, for one `sync` a new document | judging |
-| `address-citation` | declared URL templates, a link edge | settled | 105, 103 red | built (b7439c66): rust-rfcs 35 to 563 places read of 1,344, ember-rfcs 25 to 271 of 607 | **accepted with reserves** (2ad37083): three projects become usable; section 2.5 is being replaced by a smaller rule |
-| `several-folders` | `**/` in the template; must wait for the binding repair | settled | 71, 67 red | built (77716016): k8s-keps 139 to 681 documents, mastg 75 to 1,005 | judging |
+| `address-citation` | declared URL templates, a link edge | settled | 105, 103 red | built (b7439c66): rust-rfcs 35 to 563 places read of 1,344, ember-rfcs 25 to 271 of 607 | **accepted with reserves** (2ad37083): three projects become usable; its smaller rule for section 2.5 is in the contract (5aaf14b2) |
+| `several-folders` | `**/` in the template; must wait for the binding repair | settled | 71, 67 red | built (77716016): k8s-keps 139 to 681 documents, mastg 75 to 1,005 | **accepted with reserves** (b1277e52): no number twice in 665 random acts; eight points before a release, being written into the contract |
 | `row-number` | four repairs for all rows; then the key `rows.key = "number"`, resting on `given-number` | settled | 98, 82 red | repairs built (8be589d9): slips 1,503 of 1,505 rows, main 0; the key not started, by order | **refused** (d8021e34): handed off |
 | `spelling` | the ruled forms are built, space first; the dash is left to the owner, its designer advises no | settled | 99, 98 red | built (4028140e): `RFC 1234` 14 to 622 read of 629; `SA1000` 0 to 4,676, with 1,070 false findings on file names | judging |
 | `formats` | number by name, text read whole; its designer doubts the worth | settled | 166 cases, 150 red | not started, by order: see Hand-offs | |
@@ -49,7 +49,9 @@ never built is handed off below.
 
 ## Ready
 
-Nothing yet.
+- **`epic/adoption--ready-nested`** e7b1a559, on main be154a71. Run: the whole suite on GitHub, dispatched, not read yet. Verdict:
+  accepted with reserves; the false sentence and the missing test are repaired since. Not proved: question 5 above; `tessr adopt
+  <inner folder>` skips a file that the outer registry includes there. Its draft criterion waits for the validation.
 
 ## Hand-offs
 
@@ -109,8 +111,12 @@ The owner's side answers in `git show origin/owner/answers:ANSWERS.md` (fetch `o
    `ADR-26.2.26.3`) lies in the inner folder and belongs to the outer today. "Innermost" alone would refuse it.
    Recommendation, and what is being built: innermost, unless only an outer registry includes the path.
 
+5. **One file can take two numbers, with a green check, on main**: two nested registries where the inner template names a file
+   that the outer one lists in `include` (`nested-judge.md`, section 5). The nested repair does not close it. Recommendation: the
+   configuration refuses such an `include`, by a rule beside S21. A small piece of its own, not started.
+
 ## Next step
 
 Finish and judge the six prototypes and `nested`; write the owner's page; set `Status: done`.
 
-Last look: 2026-12-24 00:08 UTC.
+Last look: 2026-12-24 00:39 UTC.
