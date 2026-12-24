@@ -63,6 +63,15 @@ def test_a_target_in_a_closed_folder_is_refused_in_the_words_of_one_that_does_no
     assert answers[0] == answers[1]
 
 
+def test_a_document_that_links_into_a_closed_folder_stops_no_check(closed):
+    # refs: AC-draft-32c1f8-12
+    clone, folder = closed
+    clone.link("docs/note.md", folder / "token")
+    clone.commit()
+    result = ran(clone, "check")
+    assert (result.code, "Traceback" in outcome(result)) == (0, False), outcome(result)
+
+
 def test_the_text_of_a_link_reaches_the_terminal_with_its_control_characters_escaped(world):
     # refs: AC-draft-32c1f8-12
     clone = stranger(world)
@@ -103,8 +112,9 @@ def test_a_hook_of_the_tree_that_leads_out_is_not_opened_however_the_account_spe
     spelled = clone.path if through == "the clone's own path" else alias
     world.git(clone.path, "config", "core.hooksPath", str(spelled / ".githooks"))
     clone.link(".githooks/pre-commit", clone.secret)
-    result = ran(clone, "setup", "hooks")
-    assert (refused(result), clone.reads()) == (True, []), outcome(result)
+    for command in (("setup", "hooks"), ("setup", "clear", "--plan")):
+        result = ran(clone, *command)
+        assert (refused(result), clone.reads()) == (True, []), outcome(result)
 
 
 def test_a_git_directory_that_the_environment_names_inside_the_tree_is_one(world):
