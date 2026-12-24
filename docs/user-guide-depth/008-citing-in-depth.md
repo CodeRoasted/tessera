@@ -666,17 +666,18 @@ Two cases name no plain rewrite:
 
 - The Ledger your clone holds never granted the Entry the token resembles. The finding says so and names no rewrite.
   Its `next:` is to correct the number, and `tessr fix` leaves the token.
-- The number is above the counter of your clone's view of a remote's Ledger. The Entry may have been granted since
-  your last fetch, so the `next:` names the fetch, `tessr system fetch`, before `tessr fix`.
+- The number is above the counter of your clone's view of a remote's Ledger. The Entry may have been granted since your
+  last fetch, so the `next:` is to fetch, then to judge again, `tessr system fetch && tessr check --fetched`, which
+  names the rewrite.
 
-The repairs that the `next:` and the finding's `rewrites` name:
+The repairs that the `next:` names, and that `tessr fix --plan --json` lists for the finding under `fix_plan.rewrites`:
 
 | The lookalike | Where | Its repairs |
 |---|---|---|
 | with segments, such as `DEC-001.2` or `DEC-007.md` | a markdown file's body | the Address it resembles (`DEC-1.2`), the Entry alone (`DEC-1`), or the file name in a code span |
 | with segments | a file other than markdown, or front matter | the Address it resembles, or the Entry alone; `next:` says the text is read whole, offers no code span, and ends `; if it is a fixture, write tessr:ignore <reason> on its line, or list its file in citations.exclude` |
 | with no segment, such as `DEC-007` | a markdown file's body | the Address it resembles (`DEC-7`) alone: it is no file name, and `tessr fix` rewrites it, once the Ledger granted `DEC-7` |
-| with no segment | a file other than markdown, or front matter | the Address it resembles, a directive on its line, or the exclusion of its file: it may be a deliberate fixture, so `next:` is `if it means DEC-7, write DEC-7; if it is a fixture, write tessr:ignore <reason> on its line, or list its file in citations.exclude`, `--json`'s `fix_plan.rewrites` lists the rewrite, and `tessr fix` plans none |
+| with no segment | a file other than markdown, or front matter | the Address it resembles, a directive on its line, or the exclusion of its file: it may be a deliberate fixture, so `next:` is `if it means DEC-7, write DEC-7; if it is a fixture, write tessr:ignore <reason> on its line, or list its file in citations.exclude`, `fix_plan.rewrites` lists the rewrite, and `tessr fix` plans none |
 
 Under `file_name = "{PREFIX}-{n:03}-{title}.md"`, the same lookalike in a YAML file, then in a markdown file's body,
 beside `DEC-0001`, padded to 4 digits:
@@ -920,15 +921,13 @@ $ tessr brief DEC-1 | grep README
 - In a markdown file, write an example Address in a code span: `` `DEC-12` ``.
 - In markdown prose, write a short file name in a code span: `` `DEC-1.md` ``. A path to the Entry's whole file name,
   `docs/decisions/DEC-1-use-postgres.md`, needs none: it cites `DEC-1`, the Entry it names.
-- A file name rendered by a `{n:03}` template, such as `DEC-007-cache.md` or `docs/decisions/DEC-001-x.md`, cites
-  its Entry under `cite_policy = "relaxed"`, the default: `DEC-007` reads as `DEC-7`. Under `cite_policy = "strict"`
-  it cites nothing and is never refused, as long as its title or its directory stays next to its number (section
-  3.2).
+- A file name rendered by a `{n:03}` template, such as `DEC-007-cache.md` or `docs/decisions/DEC-001-x.md`, cites its
+  Entry under `cite_policy = "relaxed"`, the default: `DEC-007` reads as `DEC-7`. Under `cite_policy = "strict"` it
+  cites nothing and is never refused, as long as its title or its directory stays next to its number (section 2.3.2).
 - In a file other than markdown, and in a markdown file's front matter, no markup exempts a token. Write the Entry's
-  Address, or its whole file name, in place of a short file name. To leave one line unread, write
-  `tessr:ignore <reason>` in a comment on it (UG-8.7). To leave a whole file unread, such as a script of deliberate
-  fixtures, list it in `citations.exclude` and land that change on your Default branch first (section 10.5, steps 1
-  and 2).
+  Address, or its whole file name, in place of a short file name. To leave one line unread, write `tessr:ignore
+  <reason>` in a comment on it (UG-8.7). To leave a whole file unread, such as a script of deliberate fixtures, list it
+  in `citations.exclude` and land that change on your Default branch first (section 2.10.5, steps 1 and 2).
 
 `tessr fix --plan` prints, as a diff, the rewrite of each finding that has exactly one, and writes nothing. `git apply`
 applies that diff to files that are UTF-8; it shows any other byte as U+FFFD, so it is then only to be read. An example
@@ -943,9 +942,9 @@ A declared prefix is read in every tracked text file, source code, YAML and chan
 declares the prefix `RFC`, every `RFC-2119` written outside markdown code is a Citation, and `check` refuses each one
 whose number was never minted.
 
-Before you declare a prefix, search your tree for it: `git grep -nE '(^|[^A-Za-z0-9_-])RFC-[1-9]'`. Each match is a
-Citation once the prefix lands. The remedies are a code span in markdown, `citations.exclude` or `citations.history`
-for a whole file, or another prefix.
+Before you declare a prefix, search your tree for it: `git grep -nE '(^|[^A-Za-z0-9_-])RFC-0*[1-9]'`. Each match that
+Tessera reads (section 2.5) is a Citation once the prefix lands. The remedies are a code span in markdown,
+`citations.exclude` or `citations.history` for a whole file, or another prefix.
 
 A Global registry's declared names are read in markdown files alone, outside code (UGD-12). A name written in source
 code or YAML cites nothing.
@@ -1365,8 +1364,8 @@ before it does not. When the Registry was no longer declared, then declared agai
 
 - No history behind it is read for a Citation of that Registry's entries. A line the adoption commit holds is
   introduced there, and means the title its Address holds there.
-- So a section renamed before you declared its Registry never refuses a Citation, and every rename after it is
-  judged.
+- So a rename made before you declared the Registry is never judged, and every rename after it is. A Citation whose
+  Address holds nothing at the adoption commit is refused `E-CITE-SECTION`.
 - Where an identity baseline is declared too, the later of the two commits counts.
 - The adoption commit never makes history readable that this build cannot read: `E-CITE-HISTORY` stays where it
   was.
