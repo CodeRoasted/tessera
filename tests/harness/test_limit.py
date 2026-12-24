@@ -52,7 +52,7 @@ def test_the_test_that_fills_the_run_fails_by_its_name_and_no_other_starts(tmp_p
 
 
 def test_a_run_of_too_many_tests_says_so(tmp_path):
-    body = "@pytest.mark.parametrize('n', range(9))\ndef test_one(n):\n    time.sleep(0.8)\n"
+    body = f"def test_before():\n    time.sleep(2)\n\n\ndef test_long():\n    {WAITS}\n"
     code, out, err, _ = run(tmp_path, body, "--limit", "3")
     assert code == 1 and "next: the run holds too many tests" in out, out + err
 
@@ -70,13 +70,11 @@ def test_a_run_under_its_limit_is_untouched(tmp_path):
 
 
 def test_in_a_parallel_run_the_test_of_each_worker_is_named_and_the_run_stops(tmp_path):
-    body = (f"@pytest.mark.parametrize('n', range(2))\ndef test_long(n):\n    {WAITS}\n\n\n"
-            "@pytest.mark.parametrize('n', range(400))\ndef test_short(n):\n    time.sleep(0.5)\n")
-    code, out, err, took = run(tmp_path, body, "--limit", "4", "-n", "2", "--dist", "worksteal")
+    body = f"@pytest.mark.parametrize('n', range(4))\ndef test_long(n):\n    {WAITS}\n"
+    code, out, err, took = run(tmp_path, body, "--limit", "2", "-n", "2", "--dist", "worksteal")
     assert code != 0 and took < 50, out + err
-    named = set(re.findall(r"^FAILED (test_it.py::\w+\[\d+\]) - Failed: \1 still ran when the run reached its limit of 4 s",
-                           out, re.M))
-    assert "test_it.py::test_long[0]" in named and len(named) == 2, out
+    named = set(re.findall(r"^(test_it\.py::test_long\[\d\]) still ran when the run reached its limit of 2 s", out, re.M))
+    assert len(named) == 2 and "2 failed in" in out, "one test of each worker, and no other started: " + out
     assert all(f"=== {name} still ran" in err for name in named), err
 
 

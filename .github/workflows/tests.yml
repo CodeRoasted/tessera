@@ -43,13 +43,14 @@
 # Split six ways (run 45585992480, 2026-11-25): the slices' pytest times 766 s to 1023 s, the slow part's 522 s, the
 # run 18 min 48 s from dispatch to verdict, and 110 billed minutes (each job rounded up to the minute) against 91 for
 # the unsplit run 45410669426. The public repository's runners have 4 vCPUs.
-# Each part's `timeout-minutes` is 45, the longest job measured, 27 min 7 s (run 50836456767, part 1, 2026-12-21), and a
-# half again (40 min 41 s), rounded up to 5 min.
+# Each part's `timeout-minutes` is 50, `PART_SECONDS` (40 min) and 10 min for its tools, which take about 75 s but 11 min
+# when the archive fails (below), and for the end of the tests it names.
 # The slow half took 19 to 23 min in one part on 2026-12-24, 32 min 32 s with the 30 slow tests of one branch (run
 # 51654994477), and passed 45 min on another (run 51620194257). In four parts, those of the first take 7 to 10 min
 # (run 51666539949), those of the second 13 to 16 min (run 51664076710).
 # The parallel half took 24 to 39 min a part, cut in six (runs 51666539949 and 51666544640, 2026-12-24), of which one
-# runner takes up to 1.8 times another's for the same tests; hence eight parts.
+# runner takes up to 1.8 times another's for the same tests; hence eight parts, 17 to 33 min (run 51675913546), the
+# longest of them on a runner a third slower than the mean.
 # The Windows and macOS legs are workflows of their own, since they run on other events.
 # No self-hosted runner, ever: this repository goes public, and a fork's pull request would run on the box.
 # A pull request's head that drafts acts runs no test (CONTRIBUTING.md, "The owner's approval validates"): the job
@@ -83,7 +84,7 @@ env:
   PYTHON: ${{ inputs.python || '3.12' }}
   SHARDS: "8"
   SLOW_SHARDS: "4"
-  PART_SECONDS: "2100"
+  PART_SECONDS: "2400"
   # A test whose tool the parts install fails there when the tool is missing, instead of skipping (CONTRIBUTING.md).
   TESSERA_TESTS_REQUIRE: claude pre-commit
   # The tools' versions, the same in tests-windows.yml (tests/system/test_install.py checks it); each platform's sha256
@@ -130,7 +131,7 @@ jobs:
     needs: [drafting, preflight]
     if: ${{ needs.drafting.outputs.drafting == 'false' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
