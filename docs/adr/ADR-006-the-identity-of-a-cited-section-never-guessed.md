@@ -80,6 +80,8 @@ stopped for editing a section nobody cites.
     - W is the commit that blame names in O, as in the merge. Where the branch itself repaired lines alike before it was
       rewritten, blame can give one the commit of its neighbour. A wrong line then passes, or a right one is refused, in
       the merge too.
+    - A row alike that a merge of O's own wrote is that merge's, whatever blame names: in as many rows, each parent of
+      the merge holds another at its place. The rebase drops that merge, so nothing left in N says what its rows meant.
     - One line alike dropped and another added in the same work leave as many. The match can then be wrong, and `check`
       asks about a line just written.
   - **A line that O had already corrected can come back.** A rebase writes no merge again, unless it is told
@@ -129,6 +131,13 @@ stopped for editing a section nobody cites.
     - **It accuses no line.** It changes no exit code, and it counts the lines of such shapes that the
       rewritten commits brought, or that are not yet committed. For one line it says `1 line alike is not checked: the
       number of such lines differs from 27c950ae529a's`.
+    - **It counts a row that blame gives to another work.** A branch is squashed, and its row repaired on the Default
+      branch to `- DEC-1.2`. The branch adds a row `- DEC-1.2`, for Beta, and is squashed again. Blame gives that row to
+      the repair, so the second squash seems not to bring it. The notice therefore also counts each line alike that has
+      the bytes of a line of O's own and that blame gives to a commit O does not hold.
+      - It is no finding: the Default branch can have meant that row as it reads.
+      - Such a row passes in silence where a line added or dropped makes the two as many again, and where the squash
+        changes no line of that shape.
     - **An old work that cites more than one section there** (above) is another reason: `1 line is not checked: the
       history of 27c950ae529a cites more than one section on it`, `on each` for several lines.
     - **It offers no `--was`,** which matches the same lines in the same way and can say no more of them.
@@ -170,13 +179,17 @@ stopped for editing a section nobody cites.
 
     ```
     tessr: notice[rewrite]: notes.md:1:10: DEC-1.1 cited "Alpha." in 3b39d9071108, which you left, and cites "New." in this commit
-      next: if you meant "Alpha.": tessr fix --was 3b39d9071108; if you meant "New.": nothing to do
+      next: if you meant "Alpha.": write DEC-1.2; if you meant "New.": nothing to do
     tessr: the commit is not stopped, and no later check repeats this: settle it before you push
     ```
 
     - **It never stops the commit.** A squash has a file under which its author says "I meant the new one". A reset
       leaves none, so a refusal would lock in the author who did. The last line is left out where another finding
       refuses the commit.
+    - **It names what to write in that line, and no command.** `tessr fix --was` reads the whole old work. It would also
+      rewrite a line told by an earlier part and kept, and one not committed yet, which nobody has been asked about.
+      Where no Address is proved, it says `write its new address`, and for a section that was dropped `correct or remove
+      the citation`. Each line has its own choice, so no notice says that a choice takes several.
     - **The proof is a step back, read in the reflog by its ids alone.** In the reflog of `HEAD`, from its last entry
       back, a step is passed over when it changes nothing, adds one commit, or replaces the last one. A step from O to
       an ancestor X of O counts when the reflog of the branch checked out, or of a branch that points at X, holds the
@@ -185,6 +198,9 @@ stopped for editing a section nobody cites.
       - A `git switch` from O to X writes the same step in the reflog of `HEAD`, and in that of no branch.
       - An amend, a pull, a merge or a rebase onto other commits is never such a step, since it does not go back.
       - The words of an entry are not read. They are no interface (ADR-26.2.18).
+    - **It costs no git process where no step goes back.** The reflogs and the commits are read from the files of the
+      clone. Git is asked only where they show such a step, or where a file cannot be read so. A clone whose refs are a
+      `reftable` keeps no such file, and pays two processes at each commit.
     - **`ORIG_HEAD` is no proof.** After `git reset`, then `git switch main`, it names the commit left, though nothing
       was reset to `main`. After `git reset --soft HEAD~2`, then `git reset` to unstage, it names X and the old tip is
       lost.
