@@ -24,17 +24,17 @@ that is read there.
   names come from `tessr`, and neither from git's list of the tree nor from the person who types the command:
   `.tessera/registries.toml`, `.tessera/ignore.toml`, `.tessera/moves`, `.tessera/.gitattributes`, `.gitattributes`,
   `views.toml` where the command names no other, and each file that `tessr setup agents` manages, `llms.txt` among them.
-  So are a hook where `core.hooksPath` names a folder of the working tree, and `.tessera/kb` with its `trust.toml` in a
-  git working tree where no option and no variable names the knowledge folder. The command that needs one is refused, and
-  each door gives the refusal. So no byte of the target is in an answer, a message, a plan, a log, a record or a file
-  that `tessr` writes. A key that the target holds would otherwise be named in the log of a CI job.
+  So is a hook where `core.hooksPath` names a folder of the working tree. The knowledge folder has its own rule
+  (ADR-draft-32c1f8-13.2.10). The command that needs one is refused, and each door gives the refusal. So no byte of the
+  target is in an answer, a message, a plan, a log, a record or a file that `tessr` writes. A key that the target holds
+  would otherwise be named in the log of a CI job.
 - **The refusal** is `E-ENGINE-UNREACHABLE`, `found` naming the path, the link on it and the text of that link, which the
   tree itself holds. Its `next` is `make <link> a file of the clone, not a link, then run the command again`, or `a folder
   of the clone`. It comes before a file is written and before a number is taken.
 - **`tessr status` does not need the files of `setup agents`.** Where one of them leads out and the command manages
   another, `notice[agents]` names it, unread.
-- **A link inside the clone is followed** when its file is read. When the file is written, the link is replaced and never
-  followed (ADR-3), but for the next rule.
+- **A file that is itself a link is refused inside the clone too** (ADR-draft-32c1f8-13.2.9), but for the next rule. A
+  link in the place of a folder above it is followed there.
 - **A file that `setup agents` manages and that is a link to another such file is left alone, always.** `CLAUDE.md`, a
   link to `AGENTS.md`, is one text under two names. The block goes into the one that is a file, no question is asked of
   the other, and neither `--edit` nor a later run turns the link into a copy.

@@ -120,6 +120,38 @@ refuses it, `E-CHECK-BINARY`, exit 1, by C4, once a file, at the line of its fir
 - **A link is none.** It holds no text of its own, and a file of the tree that it names is read under its own name.
 - **Another name is none.** A file whose name does not say markdown can be binary for good reason.
 
+### 2.9. No link stands in the place of a file that Tessera names itself
+
+A pull request can link such a file to a secret inside the clone: an ignored `.env`, or the credential file that a CI
+job writes there. So where one of the files of ADR-draft-32c1f8-1.2.1 is itself a link, it is refused as one that leads
+out is, wherever the link leads.
+
+- **Nothing else is asked**: neither whether git tracks the link or its target, nor whether git ignores it, nor who made
+  the link. The file is opened with no link followed at its name.
+- **The link between two files that `setup agents` manages stays** (ADR-draft-32c1f8-1.2.1), such as `CLAUDE.md`, a link
+  to `AGENTS.md`.
+- **A link in the place of a folder above the file** is followed inside the clone. The file at its end still bears the
+  name that Tessera gave, which a secret does not.
+- **The way out never names the target.** The `next` is to make the file one of the clone. A line that proposed to add
+  the target would have an agent commit a secret.
+- **What it does not hold off.** A CI job that writes a secret over a file that the pull request carries has given it to
+  that pull request, with no link at all.
+
+### 2.10. A knowledge folder in a git working tree is read through no link
+
+A pull request can carry a knowledge folder whole, its `trust.toml` included, and that file says which files are read
+unsigned. So the rule that a person writes the trust file holds nothing off there.
+
+- **The rule.** Where the path of the folder, as it is given, lies in a git working tree, no link stands on that path
+  below the top of the tree, nor in the place of the `trust.toml`, of a `*.kb.zip` or of a signature that is read there.
+  It is so wherever the link leads, and whoever named the folder: `.tessera/kb`, `TESSR_KB_DIR`, `--kb` or `tessr kb
+  merge`. A person who names a folder does not know the links that a pull request put in it.
+- **The refusal** is that of ADR-draft-32c1f8-1.2.1. For the folder or its `trust.toml`, the command is refused. For a
+  file or its signature, `tessr kb merge` is refused and writes nothing. The engine that serves the folder leaves that
+  file out, serves the others, and names it among those it refused, as it does for every file it cannot use.
+- **Outside a git working tree** links are followed. The person or the deployment made that folder, and a container
+  platform mounts each file of a volume as a link.
+
 ## 3. Why
 
 - **Why 32.** The deepest of 4,953 markdown files, of this repository and of ten public ones, nests 7 deep. The time of
@@ -128,6 +160,13 @@ refuses it, `E-CHECK-BINARY`, exit 1, by C4, once a file, at the line of its fir
   parentheses of a destination to 32. One number for all is one thing to know.
 - **Why a refusal, and not a notice.** A depth no document needs, in a file that may hide a Citation, is for a person
   to look at. A notice would leave the check green.
+- **Why no link at the file's own name, and not one to a tracked file.** Git can track a file in cipher that a filter
+  puts in clear on the disk, and `setup agents` then copied the clear text into a file that `git add` takes. A question
+  about the link alone fails too: after `git reset`, the link of a pull request stays in the working tree and git no
+  longer tracks it.
+- **Whom that refuses.** Of 735 public projects with an `AGENTS.md` or a `CLAUDE.md` at their root, read on 2026-12-24,
+  102 link one to the other, which stays. 5 link one or both to another file of the clone, and none links one out of it.
+  Followed, such a link had `setup agents` turn one text into several copies.
 - **Why root is stricter about links.** Another account can change a link while root's command runs.
 - **Why one file's failure is not swallowed.** `check` still exits 2, so no gate turns green on a file nobody read.
 - **Why a NUL byte is a finding, and not a notice.** A notice leaves the check green, and a page of the hosting service
@@ -141,6 +180,10 @@ limit. A write left out of section 2.6 puts a file where nobody looks for it.
 - A repository that nests deeper than 32 sees `check` refuse the file after it upgrades. None of the public files read
   for this record does.
 - A markdown file saved as UTF-16 turns `check` red until it is saved as UTF-8, or excluded.
+- A project whose `AGENTS.md` or `CLAUDE.md` is a link to another file puts the text in `AGENTS.md`, and makes the other
+  names links to it, before `tessr setup agents` serves it.
+- A configuration that is a link to another file of the clone is refused, by every command that reads the working tree.
+- A knowledge folder in a git working tree holds the files themselves, copied or downloaded there.
 - The brief of an Entry no longer depends on the health of every other file.
 - A project whose Registry folder is a link declares the true folder once. Its numbers and its citations stay.
 - A number with a very long run of digits costs no reader a failure, and names nothing.
@@ -153,6 +196,8 @@ limit. A write left out of section 2.6 puts a file where nobody looks for it.
 - **A limit on the size of a file or of a line.** Generated files have long lines, and a limit would leave citations
   unread for no fault of theirs.
 - **Reading any depth.** The time of a line grows with its depth, so a file of `n` bytes could cost `n` squared.
+- **Leaving a linked knowledge file out, with no word.** An answer would look whole while a part is missing.
+- **Refusing links in every knowledge folder.** It would end every folder that a container platform mounts.
 - **Following a link to a Registry's folder.** Two paths would then name one document, and the Ledger records one.
 - **Refusing any link in a path that is written, for every account.** It would end the use that ADR-draft-32c1f8-1.3
   gives.
@@ -169,3 +214,5 @@ limit. A write left out of section 2.6 puts a file where nobody looks for it.
 - AC-draft-32c1f8-9 — tessr find fetches the ledgers a query lacks, and names each registry it could not read
 - AC-draft-32c1f8-10 — A declared name in underscores cites its Entry where markdown shows emphasis, and only there
 - AC-draft-32c1f8-11 — A markdown file that holds a NUL byte is a finding, not a file left unread
+- AC-draft-32c1f8-14 — A file that Tessera names itself is never read through a link, inside the clone either
+- AC-draft-32c1f8-15 — A knowledge folder in a git working tree is read through no link

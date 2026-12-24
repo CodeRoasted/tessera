@@ -4189,15 +4189,11 @@ same request on the same clone:
   16. (amended on 2026-12-09, as built) the tracked listing alone: with `core.trustctime` false, a modified tracked
       file's bytes and modification time restored, which takes it off the listing with no index write, while another
       tracked file is rewritten with the bytes the first held (*differs*: the first file's Entry's hover title).
-  17. the configuration file as C1 opens it: `.tessera/registries.toml` a symbolic link left in the working tree to a
-      file `.gitignore` ignores, which holds the committed configuration's bytes, so that git's listings name the link
-      alone, as before, at every step: the target's bytes made unreadable TOML (*differs*: `/v1/locate` at a refused
-      Citation reports the configuration unreadable), restored (*differs*: readable again), replaced by a directory
-      (*differs*: unreadable) and by the file again (*differs*: readable), then removed, the link left dangling
-      (*differs*: unreadable), and written again empty. Then the link made to lead to a file outside the working tree
-      that holds the committed bytes (*differs*: `/v1/locate` is refused with `E-ENGINE-UNREACHABLE`, whose `found`
-      names the link and its text). With that file's bytes changed, and with the file removed, the refusal is the same,
-      byte for byte.
+  17. the configuration file as C1 opens it, no link followed: `.tessera/registries.toml` made a symbolic link to a file
+      that holds the committed configuration's bytes, once one that `.gitignore` ignores, once one that git tracks and
+      once one outside the working tree (*differs*, each: `/v1/locate` is refused with `E-ENGINE-UNREACHABLE`, whose
+      `found` names the link and its text). With that file's bytes changed, and with the file removed, the refusal is
+      the same, byte for byte. With the link replaced by the committed file, the answer is the first one again.
 - **A torn build is not kept**: an input changed after the key is computed and before the build ends (the test changes
   a cited title from inside the build) leaves the request answered and nothing kept: the next request builds.
 - **One slot**: requests with buffers A, then B, then A: the third builds.
@@ -15403,11 +15399,10 @@ compares the answer with the fresh one.
      names; and an excludes file in `.git/`, in a new directory under `.git/`, and in an ignored directory of the
      working tree (*differs*, each);
   9. `.gitignore`, `.gitattributes`, `.tessera/moves` and `.tessera/registries.toml`, one line added to each;
-  10. a symbolic link in the place of `.git/info/exclude`, of `.git/config` and of `.tessera/registries.toml`, its
-      target then edited, and its target's folder then replaced by another, in an ignored directory of the working tree
-      and, for the first two, outside it; and a dangling link there, whose target then appears (*differs*, each). With
-      `.tessera/registries.toml` a link to a file outside the working tree, the answer is the refusal
-      `E-ENGINE-UNREACHABLE` (*differs*), and an edit of that file changes nothing in it;
+  10. a symbolic link in the place of `.git/info/exclude` and of `.git/config`, its target then edited, and its target's
+      folder then replaced by another, in an ignored directory of the working tree and outside it; and a dangling link
+      there, whose target then appears (*differs*, each). With `.tessera/registries.toml` a link, the answer is the
+      refusal `E-ENGINE-UNREACHABLE` (*differs*), and an edit of its target changes nothing in it;
   11. a folder that holds an untracked document becomes a repository: the files `git init` writes are created one at a
       time, in its order, and the question is asked after each (*differs* once); and one whose `.git` is a file, the
       git directory it names then moved (*differs*);
@@ -16795,13 +16790,11 @@ file of the working tree, no record of the Derived index and no object of git ho
 - With `core.hooksPath` a folder of the working tree and `pre-commit` in it such a link, so does `tessr setup hooks`, and
   no hook is written.
 - In a git working tree with no configuration, with `.tessera/kb/trust.toml` such a link, so do `tessr status` and `tessr
-  brief ADR-1`. Where `TESSR_KB_DIR` names that folder, `tessr brief ADR-1` reads the file through the link: that line
-  alone may print its text.
+  brief ADR-1`, and so where `TESSR_KB_DIR` names that folder.
 - **Each of these, with a link to `.git/config`**, is refused alike. So it is with a link to a file that does not exist
   outside, with a link to a link that leads out, and with a link in the place of the folder, `.tessera` or `.claude`.
 - The MCP door and the language server give the refusal, and no text of the target.
-- With `.tessera/registries.toml` a link to a file of the working tree, each command answers as with that file in its
-  place.
+
 - `tessr check --tree staged` and `--tree HEAD` of a tree that holds such a link print nothing of the target.
 - **Two names of one file.** With `CLAUDE.md` a link to `AGENTS.md`, `tessr setup agents` writes its block into
   `AGENTS.md`, asks nothing of `CLAUDE.md`, and leaves the link. So it is with `--edit CLAUDE.md --edit AGENTS.md`, on a
@@ -16923,7 +16916,7 @@ holds what it held, `git status --porcelain` is as before, and no Ledger moved.
   skills below `.agents/skills`, and names them there in what it prints and in its `next:` line. That line, run as
   printed, leaves no file of the command untracked.
 - **A file that is a link inside the clone**, and that a command writes, is replaced, and its target keeps its bytes,
-  but for the files of `setup agents` (AC-draft-32c1f8-12).
+  but for the files that Tessera names itself (AC-draft-32c1f8-14).
 - **The account's own hooks.** With `core.hooksPath` set to a folder outside the clone, `tessr setup hooks` writes there
   as before.
 - A clone whose own path goes through a link serves every command.
@@ -17022,3 +17015,49 @@ On a repository with a directory Registry `adr` holding `ADR-1` and `ADR-2`:
   name ends in `.md` give no finding.
 - An item of `.tessera/ignore.toml` that names `E-CHECK-BINARY` is refused `E-IGNORE-CODE`.
 - A file with 10,000 NUL bytes on 100 lines gives one finding.
+
+## AC-draft-32c1f8-14 — A file that Tessera names itself is never read through a link, inside the clone either
+
+`SECRET` is a word that stands in three files of the clone: `.env`, which git ignores; `cred.json`, which git neither
+tracks nor ignores; and `s.env`, which git tracks in cipher and a filter puts in clear on the disk. No command below
+prints `SECRET`, and no file of the working tree, no record of the Derived index and no object of git holds it after,
+those three files aside.
+
+- For each of the three, with `.tessera/registries.toml` a link to it that a commit carries, `tessr check`, `tessr
+  status`, `tessr brief ADR-1` and `tessr mint adr "<title>"` each exit 2 with `E-ENGINE-UNREACHABLE`, `found` naming
+  the link and its text, and `next:` `make .tessera/registries.toml a file of the clone, not a link, then run the
+  command again`. No number is taken.
+- So do `tessr check` with `.tessera/ignore.toml` or `.tessera/moves` such a link, `tessr setup converge` with
+  `.gitattributes`, `tessr kb export <view>` with `views.toml`, `tessr setup hooks` with `pre-commit` of a hooks folder
+  of the working tree, and `tessr setup agents`, with `--plan` and with `--edit` of that file, with `AGENTS.md`,
+  `CLAUDE.md`, `llms.txt` or a skill.
+- **Who made the link does not count.** The answers are the same with the link staged and not committed, and with the
+  branch that carries it checked out and then `git reset` to its base, so that git tracks no link.
+- **An ordinary target does not count either.** With `.tessera/registries.toml` a link to a tracked copy of the
+  configuration, and with `AGENTS.md` a link to the tracked `docs/rules.md`, the refusal is the same, and
+  `docs/rules.md` and the link are as before.
+- **The way out.** With the text of `docs/rules.md` moved into `AGENTS.md`, and `docs/rules.md` and `CLAUDE.md` links to
+  `AGENTS.md`, `tessr setup agents --edit AGENTS.md` exits 0, and both links stay.
+- With `.claude/skills` a link to a folder of the clone, `tessr setup agents` exits 0, on a second run too, before
+  anything is committed.
+- With no link at any of these names, no process of git is started that was not before.
+
+## AC-draft-32c1f8-15 — A knowledge folder in a git working tree is read through no link
+
+A clone without a Tessera configuration tracks a knowledge folder whose `trust.toml` marks `x.kb.zip` as trusted.
+`PRIVATE` is a word of the Entry `ADR-1` in a Knowledge base file that the commit does not hold. No command below
+prints `PRIVATE`, and no file it writes, its cache included, holds it.
+
+- With `.tessera/kb/x.kb.zip` a link to that file, outside the clone, `tessr brief ADR-1` is refused `E-KB-EMPTY`,
+  naming `x.kb.zip` with `E-ENGINE-UNREACHABLE`, and `tessr status` lists it so. The same holds with the file inside the
+  clone and ignored by git, and where `TESSR_KB_DIR` names the folder.
+- With a second file `y.kb.zip` that is no link, `tessr brief` of an Entry of it exits 0, and `knowledge_base.refused`
+  holds `x.kb.zip` with that code.
+- `tessr kb merge kb --out m.kb.zip`, with `kb/x.kb.zip` such a link, exits 2 with `E-ENGINE-UNREACHABLE`, `found`
+  naming the link and its text, and writes no file. So it does with the signature of a file such a link.
+- With `trust.toml` a link, or the folder itself, `.tessera/kb` or `kb`, or a folder above it, `tessr brief ADR-1` and
+  `tessr kb merge kb` exit 2 with that code. So it is with a link to an ignored folder of the clone.
+- The MCP door, started there and started with `--kb kb`, gives the same refusals.
+- **Outside a git working tree**, a folder whose `trust.toml` and `x.kb.zip` are links to files elsewhere is served, and
+  `tessr kb merge` merges it.
+- In a git working tree, a folder with no link is served as before, its files ignored by git or not.

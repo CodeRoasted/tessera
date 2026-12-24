@@ -22,6 +22,8 @@ result from memory: a merged file in the folder is read as its parts. What the m
 merged again, until a merge holds:
 
 - a file that cannot be read whole, or whose member differs from its manifest or from `merge.json`, is left out whole;
+- in a git working tree, a file that is a link, or whose signature is one, is left out whole, `E-ENGINE-UNREACHABLE`
+  (KBG-2.1); where the folder or its `trust.toml` is one, every question is refused with that code;
 - a part no pinned key verifies, or older than `not_before`, is left out alone, the other parts of its file served;
 - two files the merge cannot serve together, two parts of one Scope or of one repository not marked
   `same_repository`, are both left out;
