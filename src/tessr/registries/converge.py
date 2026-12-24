@@ -1188,6 +1188,8 @@ def _planned(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allo
         with converging(key):
             directory = Path(git.worktree) / registry.path
             above = [parent for parent in directory.parents if parent.is_relative_to(git.worktree)]
+            for folder in (*above[:-1], *(() if registry.is_file else (directory,))):
+                clonefiles.refuse_link(folder, "folder")
             if registry.is_file:
                 blocker = next((parent for parent in above
                                 if clonefiles.exists(parent) and not clonefiles.is_folder(parent)), None)

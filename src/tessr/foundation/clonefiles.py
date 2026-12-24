@@ -26,7 +26,7 @@ from typing import TypeVar
 
 from .environment import may
 from .errors import TesseraError
-from .opened import Misplaced, is_root, leads_out, no_file, read, spot, spot_in, stream_at
+from .opened import Foldered, Misplaced, is_root, leads_out, linked, read, spot, spot_in, stream_at
 
 Name = str | bytes | os.PathLike[str]
 T = TypeVar("T")
@@ -111,6 +111,12 @@ def is_link(path: Name) -> bool:
     return stat.S_ISLNK(standing(path)) if is_root() else Path(path).is_symlink()
 
 
+def refuse_link(path: Name, kind: str) -> None:
+    """Root's command refused where a link stands at `path`, the place of a `kind`."""
+    if is_root() and is_link(path):
+        raise _ended(linked(os.fsdecode(path), kind))
+
+
 def stands(path: Name) -> bool:
     """Whether anything stands at `path`, a link that leads nowhere included."""
     return standing(path) != 0 if is_root() else os.path.lexists(path)
@@ -159,14 +165,7 @@ def content(path: Name) -> bytes:
     if not is_root():
         with open(path, "rb") as file:
             return file.read()
-
-    def only_a_file() -> bytes:
-        try:
-            return read(path)[0]
-        except IsADirectoryError as refusal:
-            raise no_file(os.fsdecode(path), stat.S_IFDIR) from refusal
-
-    return _read(only_a_file)
+    return _read(lambda: read(path)[0])
 
 
 def text(path: Name, errors: str = "strict") -> str:
@@ -180,10 +179,14 @@ def held(path: Name) -> bytes | None:
     if not is_root():
         _within(path)
         return Path(path).read_bytes() if Path(path).is_file() else None
-    try:
-        return _read(lambda: read(path)[0])
-    except (FileNotFoundError, IsADirectoryError, NotADirectoryError):
-        return None
+
+    def file() -> bytes | None:
+        try:
+            return read(path)[0]
+        except (FileNotFoundError, NotADirectoryError, Foldered):
+            return None
+
+    return _read(file)
 
 
 def content_in(folder: Path, path: str) -> bytes:
