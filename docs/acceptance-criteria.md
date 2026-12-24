@@ -27,10 +27,11 @@ code: `notice[unfinished]` names, by its code, the finding a commit of the same 
 
 ## AC-3 — One configuration file
 
-On a fixture whose `.tessera/` holds `registries.toml` alone, at `schema = 11`, declaring `[allocator]`, a directory
-registry `adr` whose `[registries.adr.storage]` holds `kind = "directory"`, `path`, `file_name` and `exclude`, a File
-registry `notes` whose `storage` table holds `kind = "file"` and `path`, and a `[global]` table with `files`,
-`tessr setup validate --worktree` exits 0. Each of these, made alone on that fixture, makes it exit 1 with one error:
+On a fixture whose `.tessera/` holds `registries.toml` alone, at the schema this build writes, declaring `[allocator]`,
+a directory registry `adr` whose `[registries.adr.storage]` holds `kind = "directory"`, `path`, `file_name` and
+`exclude`, a File registry `notes` whose `storage` table holds `kind = "file"` and `path`, and a `[global]` table with
+`files`, `tessr setup validate --worktree` exits 0. Each of these, made alone on that fixture, makes it exit 1 with one
+error:
 - `[registries.notes.storage]` removed: `E-CONFIG-SCHEMA` at `.tessera/registries.toml#registries.notes.storage`;
 - `path` written directly under `[registries.notes]`, or a top-level `[storage]` table: `E-CONFIG-SCHEMA` at that
   key, an unknown key;
@@ -2059,7 +2060,7 @@ elsewhere:
   followed by a `section` line of the moves file for the shift, as `tessr fix renumber` with pairs writes.
 - **history this build cannot read.** On a fixture whose history holds a commit P declaring `spec` under schema 8,
   whose `docs/specs/SPEC-1.md` holds `## 2. Errors` and whose `NOTES.md` cites `SPEC-1.2`
-  in P, then the bump to schema 11, B, then a commit retitling nothing: `check --tree HEAD` exits 1 with
+  in P, then the bump to this build's schema, B, then a commit retitling nothing: `check --tree HEAD` exits 1 with
   `E-CITE-HISTORY` at that Citation, its message naming P and B and `at <B12>, SPEC-1.2 holds "Errors"`, its `next`
   `if it meant "Errors": tessr fix confirm SPEC-1.2; else cite the section it meant`, never resolving and never
   `E-CITE-SECTION`; `tessr fix confirm SPEC-1.2` appends `confirm\tSPEC-1.2\tErrors\tErrors\t<body>` to `.tessera/moves`,
@@ -2079,14 +2080,14 @@ elsewhere:
   P is readable the same way; with P's `[registries.spec.storage]` lacking its `path`, a key the arms read, the
   Citation is `E-CITE-HISTORY`. On a fixture whose first commits hold no
   `.tessera/`, one of which writes `## 2. Errors` in `docs/specs/SPEC-1.md` and `NOTES.md` citing `SPEC-1.2`, then
-  the adoption declaring `spec` under schema 11: the Citation, which the adoption commit holds, is followed from that
-  commit, resolving while nothing changes and `E-CITE-IDENTITY` once `## 2. Errors` is retitled and rewritten after it,
-  never `E-CITE-HISTORY` and
+  the adoption declaring `spec` under this build's schema: the Citation, which the adoption commit holds, is followed
+  from that commit, resolving while nothing changes and `E-CITE-IDENTITY` once `## 2. Errors` is retitled and rewritten
+  after it, never `E-CITE-HISTORY` and
   never resolving at the section that took the Address; retitled and rewritten before the adoption, it resolves; with
-  the adoption under schema 8 instead, followed by the bump to schema 11, it is `E-CITE-HISTORY`, the adoption commit
-  being older than the readable boundary. In every fixture of this criterion, the adoption commit is the first commit
-  whose configuration declares `spec`, whenever its Ledger was created, so a Ledger created after the bump changes no
-  verdict above.
+  the adoption under schema 8 instead, followed by the bump to this build's schema, it is `E-CITE-HISTORY`, the adoption
+  commit being older than the readable boundary. In every fixture of this criterion, the adoption commit is the first
+  commit whose configuration declares `spec`, whenever its Ledger was created, so a Ledger created after the bump
+  changes no verdict above.
 - **the boundary is read on the Entry's chain.** With `docs/specs/SPEC-1.md` renamed, bytes unchanged, in a commit
   after B, and `tessr sync` having recorded the move: the Citation of P is `E-CITE-HISTORY` naming B and `at <B12>,
   SPEC-1.2 holds "Errors"`, read at the file's name at B, never `holds no section`. With the rename at B's child
@@ -2095,18 +2096,18 @@ elsewhere:
   <R12>, SPEC-1.2 holds "Errors"`, and the line `tessr fix confirm SPEC-1.2` appends carries the body at R. A Citation
   of `SPEC-1.2` written after B and before R is never `E-CITE-HISTORY`: it resolves while `## 2. Errors` keeps its
   title at R, and is `E-CITE-IDENTITY` once it is retitled there.
-- **a boundary in your change.** With the bump from schema 8 to schema 11 staged, not committed, `check --tree
+- **a boundary in your change.** With the bump from schema 8 to this build's schema staged, not committed, `check --tree
   staged` reports the Citation of P `E-CITE-HISTORY`, its message `SPEC-1.2 was written at commit <P12>; this build
   reads no configuration older than your change; in your change, SPEC-1.2 holds "Errors"`, and `tessr fix confirm
   SPEC-1.2` appends the line whose `<body>` is that of `## 2. Errors` in the working tree.
-- **an identity baseline bounds the history read.** On a fixture under schema 11 whose `docs/specs/SPEC-1.md` holds `## 2.
-  Errors`, whose `NOTES.md` cites `SPEC-1.2` from a commit P, and whose default branch then holds a commit C changing
-  neither, a tree declaring `[identity] baseline` at C passes `check --tree staged`; landed as the commit L, `check
-  --tree default --json`'s `configuration.baseline` is `{"declared": "<C>", "effective": "<L>", "read_at": "<L>"}`,
-  the advance crossing L, a change of the configuration alone that leaves every node key equal, every attribution
-  call names `^<L>`, and the Citation's verdicts are those the fixture gives without the identity baseline: it resolves, and a later
-  commit retitling and rewriting `## 2. Errors` makes it `E-CITE-IDENTITY` naming that commit. The text stamp is
-  byte-identical to the stamp without the identity baseline.
+- **an identity baseline bounds the history read.** On a fixture under this build's schema whose `docs/specs/SPEC-1.md`
+  holds `## 2. Errors`, whose `NOTES.md` cites `SPEC-1.2` from a commit P, and whose default branch then holds a commit
+  C changing neither, a tree declaring `[identity] baseline` at C passes `check --tree staged`; landed as the commit L,
+  `check --tree default --json`'s `configuration.baseline` is `{"declared": "<C>", "effective": "<L>", "read_at":
+  "<L>"}`, the advance crossing L, a change of the configuration alone that leaves every node key equal, every
+  attribution call names `^<L>`, and the Citation's verdicts are those the fixture gives without the identity baseline:
+  it resolves, and a later commit retitling and rewriting `## 2. Errors` makes it `E-CITE-IDENTITY` naming that commit.
+  The text stamp is byte-identical to the stamp without the identity baseline.
 - **the identity baseline advances by itself.** With C declared by L and three default-branch commits after L, the first
   editing `README.md`, which cites `SPEC-1.2`, the second editing `docs/specs/SPEC-1.md`, the third editing
   `src/x.py`: `check --tree default --json`'s `configuration.baseline.effective` is the first commit, its `declared`
@@ -2144,9 +2145,9 @@ elsewhere:
   commit. A history file's line `SPEC-1.9`, `SPEC-1.9` never a section, does not stop C verifying, and once C is declared
   each history line credited to C is resolved by its Address alone.
 - **an identity baseline is carried over a bump.** On P's schema-8 fixture, the default branch's last commit L
-  declaring `[identity] baseline` at its parent, P's child, with the bump to schema 11 staged on L: `check --tree
-  staged` reports no `E-CITE-HISTORY`, its `configuration.baseline` `{"declared": "<P's child>", "effective": "<L>",
-  "read_at": "staged"}`, and the
+  declaring `[identity] baseline` at its parent, P's child, with the bump to this build's schema staged on L: `check
+  --tree staged` reports no `E-CITE-HISTORY`, its `configuration.baseline` `{"declared": "<P's child>", "effective":
+  "<L>", "read_at": "staged"}`, and the
   Citation of P resolves. With a commit changing `NOTES.md` between L and the bump, the advance crosses it and the
   bump passes the same way, `effective` that commit; with one changing `docs/specs/SPEC-1.md` instead, the bump exits
   1 with `E-CHECK-BUMP`, its `next:` `declare [identity] baseline = <the default branch's tip> and land it alone, then
@@ -7157,7 +7158,7 @@ On a fresh clone of an initialised repository, its configuration and ledgers on 
 
 ## AC-304 — In remote mode the configuration names no default branch and every verb reads the remote's HEAD, and in Local mode it names one
 
-On a fixture cloned from a remote `origin` whose HEAD is `main`, its configuration at schema 11:
+On a fixture cloned from a remote `origin` whose HEAD is `main`, its configuration at the schema this build writes:
 - a working tree whose configuration adds `default_branch = "main"` under `[project]`: `tessr setup validate
   --worktree` exits 1 with one `E-CONFIG-SCHEMA` located at `project.default_branch`, its `next:` `remove
   project.default_branch from [project]: in remote mode the default branch is the branch refs/remotes/origin/HEAD

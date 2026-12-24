@@ -136,7 +136,8 @@ tessr retire --name "<old>" --by "<new>"
 Both then belong to the same Entry. Correct the row, and let `tessr fix name` rewrite the lines that used the old
 spelling. The old spelling stays taken.
 
-A name retired by mistake comes back with `tessr ledger restore --name "<name>" --plan`, then the restore. A name
+To bring back a name retired by mistake, put it back in its row first, then run `tessr ledger restore --name "<name>"
+--plan`, then the restore. While no row holds the name, the restore is refused `E-RESTORE-TREE`. A name
 given to the wrong Entry cannot move: the right one takes another spelling.
 
 ## 5. Other files of rows
