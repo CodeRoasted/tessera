@@ -123,7 +123,7 @@ A read's Derived index records are a cache, not state, so a failed read changed 
 | `E-ADOPT-MISSING` | path does not exist in the working tree; no declaring row, or no Registry of the configuration read, holds the name (UG-12.1) | 1 |
 | `E-ADOPT-SYMLINK` | path is a symbolic link | 1 |
 | `E-ADOPT-KNOWN` | a row already resolves to this path, its `next:` by its owner: a retired Entry's file takes a new number by a move, an adoption and the move landed, any other Entry's file is already that Entry (UGD-17); every name of the named declaring row or Registry is bound (UG-12.1) | 1 |
-| `E-ADOPT-NUMBER-TAKEN` | the filename's number already has a row | 1 |
+| `E-ADOPT-NUMBER-TAKEN` | the filename's number already has a row, or a Ledger head that git still holds in your clone gave it to another document (UGD-17.11) | 1 |
 | `E-ADOPT-NAME-NUMBER` | a file the declared template does not number, whose name a template `setup detect` proposes numbers (UGD-17) | 1 |
 | `E-ADOPT-DUPLICATE` | two files with one number, or two rows with one key | 1 |
 | `E-ADOPT-CASE` | two candidates equal under case folding or NFC | 1 |

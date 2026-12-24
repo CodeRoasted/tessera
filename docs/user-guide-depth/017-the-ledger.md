@@ -483,13 +483,17 @@ its own refspec, as `git pull origin main` does, brings none of them.
   `tessr status` at the counter your clone last read, with `notice[ledger]`, and your next mint refuses it with
   `E-ALLOC-REGRESSION` (UG-17.5). A Ledger the pull removed, or replaced by another history, is refused with that code
   by every command that reads it. While a line of Tessera's stands under another remote, no mark moves.
-- **A head that your own `git fetch` brought counts as seen**, though no command read it and a later fetch replaced or
-  pruned it. Before Tessera gives a number, starts a Ledger, puts one back or resets one, it looks in your clone for the
-  newest head after the mark, and judges the remote by that one. It finds it in git's log of the view, `git reflog
-  refs/tessera/fetched/origin/<registry>`, which its own fetches and pushes keep, whatever `core.logAllRefUpdates` says.
-  Where there is no log, as before the first grant or after a prune, it reads every commit your clone holds, once, which
-  takes seconds in a large repository. A head that git has thrown away is not found: git expires such log entries after
-  30 days by default, and prunes an object nothing names after two weeks.
+- **A number that your own `git fetch` brought is not given again**, though no command read it and a later fetch
+  replaced or pruned the Ledger head that gave it. The next number you are given is above it, exit 0, and
+  `notice[ledger]` names the number passed over and the head. If your remote's Ledger lost that head, its owner joins it
+  again with the reset that the `next:` prints. If it was taken back on purpose, you have nothing to do.
+  - Tessera finds those heads in git's log of the view, `git reflog refs/tessera/fetched/origin/<registry>`, once it has
+    searched every object of your clone. It makes that search at the first grant in a Ledger, after a prune of its view,
+    and every 90 days. It can take seconds in a large repository. A plan makes it each time until its command has run.
+  - A head that git has thrown away is not found: by default, git expires such log entries after 30 days, and prunes an
+    object that nothing names after two weeks.
+  - A number can be passed over that nobody has: after `tessr setup clear`, one that your own refused `tessr mint` was
+    about to give; in a clone made from a local path, one that the other clone has not pushed.
 - **They follow your git's pruning.** A Ledger deleted on the remote stays in the view after a pull, unless
   `remote.origin.prune` is true, which also prunes the remote's deleted branches. Until a command of Tessera's
   fetches, your reads answer at the newest head your clone saw. Every fetch of Tessera's prunes: the next one refuses

@@ -70,14 +70,14 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   by the push's per-ref report: the reset ref at the reset commit, the Ledger ref at it or at a commit that descends
   from it (ADR-2.2, never twice).
 - **The rows rule** (RUL-53): across those histories, whose `map` lines the reset commit all carries, a retired number
-  stays retired. An active number is **released** in two cases alone: its document does not state it, or two histories
-  gave it to two documents. Every other is kept. A released document is an unregistered candidate again, adopted with
-  `tessr adopt` under a number above the floor.
+  stays retired, and one that an earlier reset released in any of them stays released. An active number is **released**
+  in two cases alone: its document does not state it, or two histories gave it to two documents. Every other is kept. A
+  released document is an unregistered candidate again, adopted with `tessr adopt` under a number above the floor.
   - **Its document states the number** (AC-draft-63bdd2-5) where a run of digits in its path under the storage, read as
     a number, is that number (`DEC-3.md`, `R003.md`, `10-tips-3.md`, `3/README.md`), or where its row's key is its id,
-    under any prefix that a joined history records. No configuration is asked. The one that named the file may since
-    have changed, lie behind the Horizon, or be of a schema this build does not read, and a reset that asked it would
-    release numbers in use.
+    under the Registry's prefix or any that a joined history records. No configuration is asked. The one that named the
+    file may since have changed, lie behind the Horizon, or be of a schema this build does not read, and a reset that
+    asked it would release numbers in use.
   - **The place read is the recorded one.** Where that one does not state the number and the commit read holds nothing
     there, it is the place where `check` follows the Entry in that commit (ADR-5.2): the path of a landed `relink` line,
     or the end of a move that git proves. A clone too shallow to tell is refused `E-RESOLVE-SHALLOW`, and nothing is
@@ -92,8 +92,9 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   - **A kept row holds a recorded place**, and the next `tessr sync` records a move the reset met, as it would have
     without the reset.
   - **What it keeps by chance.** A file adopted by mistake, whose name happens to hold the number it was given, such as
-    `chapter-3.md` given `DEC-3`, is kept. The plan lists it as kept, and `tessr retire` ends it. So is a file
-    in a folder that holds the number, since a template may number a folder.
+    `chapter-3.md` given `DEC-3`, is kept. So is a file in a folder that holds the number, since a template may number
+    a folder. Beside each number that the path states and the configuration's template does not, the plan says why it
+    is kept: `kept DEC-3: its path holds 3`, then the path. `tessr retire` ends it.
   - **What it cannot tell.** Two documents that two histories gave one number, at one path, are one place, and are kept
     as one; git stops the merge of the second, and a person chooses there. An unnumbered file renamed to its number and
     edited in the same commit, with no `relink` line, has moved where nothing proves it, and is released.

@@ -9,7 +9,8 @@ A reset writes one reset commit on the Registry's Ledger. Its parents are every 
 this order, each once:
 
 1. the remote's Ledger head, when the remote holds one;
-2. the head this clone last saw, its High-water mark (UG-17.5), when that is another commit;
+2. the head this clone last saw, its High-water mark (UG-17.5), or the newest head after it that git still holds in the
+   clone (UGD-17.11), when that is another commit;
 3. each `--include` commit, in the order you gave them.
 
 A parent that is an ancestor of an earlier parent is left out, since its history is already joined. An `--include`
@@ -34,6 +35,7 @@ Every number that any joined history records gets exactly one row in the reset c
 | every history records it `active`, and its document states the number | `active`: kept |
 | every history records it `active`, and its document does not state the number: an unnumbered file, a row keyed by its text | `released`, reason `unnumbered` |
 | two histories gave it to two documents | `released`, reason `granted twice before this reset` |
+| one history records it `active`, and an earlier reset released it in another | `released`, reason `released by an earlier reset` |
 
 - **A document states its number** where a run of digits in its path under the storage is that number, leading zeros
   aside, or where its row's key is its id. The path counts whatever `file_name` your configuration declares, and the id
@@ -48,7 +50,9 @@ Every number that any joined history records gets exactly one row in the reset c
   commit gave it to one document where they record one place, or two places that an exact move joins.
 - A kept row holds a recorded place. The next `tessr sync` records a move that none had recorded.
 
-Read `kept` and `released` in the plan before you apply it. These are not told apart:
+Read `kept` and `released` in the plan before you apply it. Under `kept`, one line for each number that only the path
+of its file states, under no template of your configuration, says so: `kept DEC-3: its path holds 3
+(docs/adr/chapter-3.md)`. `--json` lists them as `kept_by_path`. Check three cases:
 
 - A file adopted by mistake whose path holds the number it was given, such as `chapter-3.md` as `DEC-3`, is kept.
   `tessr retire` ends it.
@@ -208,9 +212,9 @@ a file's do.
   reads a regressed Ledger, since it is the recovery.
 - It asks your remote first. Offline, the plan and the apply are each refused `E-ALLOC-REMOTE`, exit 2, and write
   nothing. In Local mode no remote is asked.
-- The plan reads this clone's High-water mark, or a newer head that your own `git fetch` brought (UGD-17.11), and moves
-  no mark. When it moves before you apply, the
-  digest changes, and the apply refuses `E-RESET-MOVED`.
+- The plan reads this clone's High-water mark, and each newer head that git still holds in your clone, though no
+  command read it (UGD-17.11). It moves no mark. When it moves before you apply, the digest changes, and the apply
+  refuses `E-RESET-MOVED`.
 - The plan itself refuses `E-RESET-MOVED` when someone forces a ref it listed to another history before its fetch. Plan
   again.
 - `ledger reset` needs git 2.34.1 or later, and checks it first: `E-GIT-VERSION`.
@@ -267,7 +271,7 @@ witnesses. A Reset witness is a source of evidence about the numbers the Registr
 | Witness | Value |
 |---|---|
 | W1 the histories | each joined commit's counter, and the greatest number in its rows |
-| W2 the High-water mark | the counter this clone last saw (UG-17.5), even when its commit is gone from the clone, or that of a newer head your own `git fetch` brought |
+| W2 the High-water mark | the counter this clone last saw (UG-17.5), even when its commit is gone from the clone, or the greatest number that a head git still holds there gave (UGD-17.11) |
 | W3 the reset refs | the counters of every commit reachable from a `refs/tessera/reset/<registry>/*` ref, local or on the remote |
 | W4 the branch tips | the greatest number the Registry's storage states at the tip of each local branch and remote-tracking branch: file names its template numbers, ids of numbered rows. The Default branch's tip is read as it stands on the remote |
 | W5 `--floor` | the number you give with `--floor <n>`, which may only raise the floor |
@@ -592,7 +596,7 @@ Read this section when a plan surprises you.
 |---|---|
 | a number released in every joined history | carried unchanged, listed as `already_released`; the reset writes no `release` op for it |
 | a number released in one history, active at the same file in another | released, listed `released by an earlier reset` |
-| a number recorded at two different files, and released in one history | released, listed `granted twice before this reset`, the stronger reason |
+| a number that two histories gave to two documents, and released in one of them | released, listed `granted twice before this reset`, the stronger reason |
 | `--unknown released` | covers every number from 1 to the floor, not from `counter_start`, since a numbered adoption may claim a number below `counter_start` (UGD-17) |
 | no Ledger anywhere | an empty plan; the apply refuses `E-RESET-CONFIRM` with `nothing to reset`, and writes no Ledger. `tessr init` creates the first one, once you answer `y` (UG-1.2) |
 | two witnesses of equal value | the plan names the newest commit, then the first ref in sorted order, so two clones name the same witness |
