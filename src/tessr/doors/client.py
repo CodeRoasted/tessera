@@ -21,7 +21,8 @@ from .. import API_VERSION, product_version, quantity
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.lock import held
-from ..foundation.runtime import Runtime, leads_to_file, lock_holder_step, log_holder_step
+from ..foundation.runtime import (Runtime, Unwritten, leads_to_file, lock_holder_step, log_holder_step, no_room,
+                                  no_room_refusal)
 from ..foundation.settings import engine_settings
 from ..kb import kbfolder as folders
 from ..foundation.wire import (BUILD_HEADER, CLONE_HEADER, GIT_DIR_HEADER, KEY_BYTES, NAMED_CLONES, NONCE_BYTES,
@@ -458,7 +459,7 @@ def _toplevel(cwd: Path) -> tuple[Path, Path] | None:
     """The git working tree `cwd` lies in and its git directory, both from one `git rev-parse` (ADR-22.2); None
     outside any working tree."""
     result = Git(cwd).run("rev-parse", "--show-toplevel", "--absolute-git-dir")
-    lines = result.text.splitlines() if result.returncode == 0 else []
+    lines = result.lines if result.returncode == 0 else []
     return (Path(lines[0]), Path(lines[1])) if len(lines) == 2 else None
 
 
@@ -639,7 +640,14 @@ class Client:
         two_steps = data is not None and path != SHUTDOWN_PATH
         key, port = endpoint["key"], endpoint["port"]
         if self._clone is None:
-            self._clone = (self.runtime.clone_id(), git_dir_header(self.runtime.git_dir))
+            try:
+                clone_id = self.runtime.clone_id()
+            except Unwritten as refused:
+                if not no_room(refused):
+                    raise
+                raise no_room_refusal(Path(refused.filename).as_posix(), refused, "before the request was sent, which "
+                                      "changed nothing", resend=True) from refused
+            self._clone = (clone_id, git_dir_header(self.runtime.git_dir))
         clone_id, git_dir = self._clone
         nonce = secrets.token_hex(NONCE_BYTES)
         proof = engine_proof(key, nonce, clone_id, git_dir)
@@ -1212,7 +1220,7 @@ def keyed(endpoint: dict[str, Any]) -> bool:
     """Whether `engine.json` names a key, 64 lowercase hexadecimal characters, an answer bound, a positive number, and
     a build, as every engine of this build writes them. One that names any of them not is an earlier build's,
     which the client treats as a peer that does not prove the key (ADR-3.2, ADR-1.2: nothing is kept for
-    compatibility before the first release)."""
+    compatibility with what no release has carried)."""
     bound = endpoint.get("answer_seconds")
     return (is_hex(endpoint.get("key"), 2 * KEY_BYTES) and isinstance(bound, (int, float))
             and not isinstance(bound, bool) and bound > 0 and isinstance(endpoint.get("build"), str))

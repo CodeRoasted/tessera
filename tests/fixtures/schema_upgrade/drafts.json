@@ -1,0 +1,16 @@
+{
+ "remote": {
+  "ids": [
+   "SPEC-draft-8d480d-1",
+   "SPEC-draft-8d480d-2"
+  ],
+  "plan": "read from origin (not fetched): default branch main unchanged\n  spec  ledger unchanged\nconfiguration: default branch at 3297caaaddf9\nwould grant SPEC-draft-8d480d-1 -> SPEC-2 docs/spec/SPEC-2.md\nwould grant SPEC-draft-8d480d-2 -> SPEC-3 docs/spec/SPEC-3.md\nspec: computed against ledger dfda7ba0a155bb7e84f3b28bb7e53e89467cefe0\ndrafting: nothing above is written until the draft is validated\ndigest 47b444bc2447457c\nnext: once its owner has reviewed the draft: tessr draft stop --digest 47b444bc2447457c\n"
+ },
+ "local": {
+  "ids": [
+   "SPEC-draft-53a5a7-1",
+   "SPEC-draft-53a5a7-2"
+  ],
+  "plan": "would grant SPEC-draft-53a5a7-1 -> SPEC-2 docs/spec/SPEC-2.md\nwould grant SPEC-draft-53a5a7-2 -> SPEC-3 docs/spec/SPEC-3.md\nspec: computed against ledger 7243ca06867d0fc2e2d9916e89c956e2a16be8b6\ndrafting: nothing above is written until the draft is validated\ndigest 4483622c8f46ca3c\nnext: once its owner has reviewed the draft: tessr draft stop --digest 4483622c8f46ca3c\n"
+ }
+}

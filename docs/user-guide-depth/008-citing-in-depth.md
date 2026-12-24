@@ -706,7 +706,8 @@ A Citation of another repository is written `<scope>::<Address>`: a Scope, which
   Scope word included. So `logcraft::DEC-10` never cites your own `DEC-10`.
 - It is read where a Citation is, a markdown link's destination included. In markdown code it cites nothing.
 - Written with your repository's own Scope, it cites your own Entry: `tessr::DEC-1`, in a repository whose Scope is
-  `tessr`, is a Citation of your `DEC-1`.
+  `tessr`, is a Citation of your `DEC-1`. A padded id or a Provisional id after it gets the finding the bare id gets,
+  located at the id, and a rewrite keeps the `tessr::`.
 
 A repository cites only the scopes its `[scopes]` tables declare (UGD-15). Any other is refused:
 
@@ -776,9 +777,22 @@ A Scope that cannot be fetched is never an error.
   `tessr: notice[scope]: logcraft: the fetch takes longer than a check waits: run tessr system fetch`.
 - After a failure, that fetch skips the Scope for ten minutes, and its notice adds `not fetched again until <time>`.
   `tessr system fetch` and `tessr sync` always try.
-- A tip whose configuration states a schema your build does not read is kept out. Its citations are judged at the
-  last readable tip, or stay unverified without one, and the notice names that schema. `tessr system fetch` says
-  `scope logcraft: kept at <tip>: its configuration at <new tip> is schema <n>, which this build does not read`.
+- A tip of an older schema is read and judged as any other when a version of `tessr` on the package index has carried
+  that schema. So you may upgrade `tessr` before the Scope's own repository does.
+- A tip your build cannot read is kept out: its schema is newer than your build's, or older and never released. Its
+  citations are judged at the last readable tip, or stay unverified without one, and the notice names that schema.
+  `tessr system fetch` says `scope logcraft: kept at <tip>: its configuration at <new tip> is schema <n>, which this
+  build does not read`, without `kept at <tip>:` when your clone holds no readable tip.
+- The `next:` below each says what brings a verdict:
+  - For a newer schema, it is `upgrade tessr to a build that reads schema <n>; then see whether this project
+    needs a schema bump too: tessr check`. Your new `tessr` asks for the bump of your configuration first (UG-15.5).
+    Its next `tessr check` fetches the Scope by itself.
+  - For an older one, it is `move logcraft's configuration to schema <schema> in its own repository, then fetch it:
+    tessr system fetch`.
+- `check --json` gives a tip kept out as the Scope's `unread`, `{"tip", "schema", "next"}`, and `null` when there is
+  none.
+- `brief` and `resolve` answer at the last readable tip when the fetch they make fails after an upgrade of `tessr`, and
+  print the notice `check` prints.
 
 While a Scope is being fetched, a `mint` or a `sync` never waits for it, and a `check` judges at the store as it
 stands, which its stamp names. `tessr system fetch` deletes the store of a Scope your configuration no longer
@@ -797,7 +811,7 @@ A name of another repository is written `<scope>::<name>` in markdown prose: `lo
   successor's name with its Scope, else `write the words you mean`), `E-CITE-PENDING` (declared and not yet bound),
   or `E-CITE-UNKNOWN` at its head, whose `did you mean:` lists the Scope's names within an edit distance of 2.
 - A name's number written with its Scope, `logcraft::TERM-3`, is refused `E-CITE-NAME-NUMBER`. Its `next:` is the
-  name with its Scope.
+  name with its Scope, or `cite logcraft::DEC-1` where an entry of another Registry succeeded the name.
 - Written after your own Scope, a name is your own name, matched case folded the same way.
 - A bare `tessr brief <name>` that no name of yours holds names `tessr brief <scope>::<name>` for each fetched Scope
   that declares it.
@@ -815,6 +829,7 @@ tip, with `"scope"` and the stamp's line for that Scope, `scope_stamp`.
   (2.4.1): `verified`, `refused` or `unverified`, and `null` for a Scope your configuration does not declare and for a
   citation in a record file (UGD-8.2), which `check` does not judge.
 - `brief` and `resolve` take a name the same way: `tessr brief "logcraft::desired state"`.
+- A Scope whose tips your build cannot read is refused `E-SCOPE-UNFETCHED`, its `next:` the one of section 2.4.2.
 - A Scope never fetched is refused `E-SCOPE-UNFETCHED`, `next: tessr system fetch`, which a command-line read runs
   once by itself.
 
@@ -915,7 +930,8 @@ $ tessr brief DEC-1 | grep README
   fixtures, list it in `citations.exclude` and land that change on your Default branch first (section 10.5, steps 1
   and 2).
 
-`tessr fix --plan` prints, as a diff, the rewrite of each finding that has exactly one, and writes nothing. An example
+`tessr fix --plan` prints, as a diff, the rewrite of each finding that has exactly one, and writes nothing. `git apply`
+applies that diff to files that are UTF-8; it shows any other byte as U+FFFD, so it is then only to be read. An example
 is `DEC-001` to `DEC-1` in a markdown file's body under a `{n:03}` template and `cite_policy = "strict"`. Under
 `relaxed`, `DEC-001` cites `DEC-1` and is no finding. Write each rewrite with `tessr fix`, or edit by hand.
 
@@ -1257,11 +1273,11 @@ its label alone, is `E-CITE-STALE`, which `tessr fix` rewrites.
 
 #### 3.2.4. History this build cannot read
 
-A build reads the configuration of its own schema alone. A commit is history it
-cannot read when its `.tessera/registries.toml` does not parse, declares another schema, or holds a schema defect in
-a key `check` reads (UGD-15). A Citation whose line was introduced in such a commit, before the build's readable
-boundary, is refused `E-CITE-HISTORY`. The message names the boundary and the title the Address holds there. `tessr
-fix confirm <address>` re-affirms it, and so does rewriting the citing line.
+In history, a build reads the configurations of its own schema and of every released one (UGD-7.1). A commit is
+history it cannot read when its `.tessera/registries.toml` does not parse, declares any other schema, or holds a schema
+defect in a key `check` reads (UGD-15). A Citation whose line was introduced in such a commit, before the build's
+readable boundary, is refused `E-CITE-HISTORY`. The message names the boundary and the title the Address holds there.
+`tessr fix confirm <address>` re-affirms it, and so does rewriting the citing line.
 
 A commit with no `.tessera/registries.toml`, from before your repository adopted Tessera, is read in the
 configuration of the first commit after it, on the first-parent chain, that holds one.
@@ -1403,9 +1419,11 @@ is `-`, it ends dropped.
 
 ### 3.6. Git settings that never change a verdict
 
-Each git input that changes blame's answer is fixed on the command line, so a verdict depends on the repository
-alone. A `.git-blame-ignore-revs` file that lists your formatting commits is not read, and there is nothing to do: a
-commit that rewraps a citing line re-affirms its Citation at that commit (section 3.2.1).
+Each git input that changes the judgement's answer is fixed on the command line, or in the environment of the git
+processes Tessera starts, so a verdict depends on the repository alone, however you set yours: in a file git reads, by
+`GIT_CONFIG_COUNT`, or by `git -c <setting> commit`, which reaches the commit hook. A `.git-blame-ignore-revs` file that
+lists your formatting commits is not read, and there is nothing to do: a commit that rewraps a citing line re-affirms
+its Citation at that commit (section 3.2.1).
 
 | Your setting | What the judgement does | Pinned by |
 |---|---|---|
@@ -1415,6 +1433,10 @@ commit that rewraps a citing line re-affirms its Citation at that commit (sectio
 | a `textconv` driver on the citing files | not applied | `--no-textconv` |
 | `blame.showRoot` | not applied | `--no-root`: `true` would attribute every shallow-boundary line to the cut commit |
 | replace refs, `git replace` | ignored by every git call that reads an object | `--no-replace-objects`, a git-level option |
+| `log.showSignature` | pinned to `false`: `true` would print a signed commit's verification among the fields read | the environment |
+| `log.diffMerges` | pinned to `separate`, git's default | the environment, and `--diff-merges` where a merge's files are listed |
+| `i18n.logOutputEncoding`, `i18n.commitEncoding` | pinned to `UTF-8`, git's default: another one changes the author's name a finding gives | the environment |
+| the pathspec modes, `GIT_LITERAL_PATHSPECS`, `GIT_GLOB_PATHSPECS`, `GIT_NOGLOB_PATHSPECS` and `GIT_ICASE_PATHSPECS`, which `git --literal-pathspecs commit` and its like also set | not applied | the environment, which holds none of them |
 | `blame.blankBoundary`, `blame.showEmail`, `blame.date`, `blame.markUnblamableLines`, `blame.markIgnoredLines`, `diff.renames`, `diff.renameLimit`, `core.autocrlf` | no effect on an attribution | nothing |
 
 A shallow clone is refused (section 3.2.7). A repository holding a non-empty `$GIT_DIR/info/grafts` is not judged

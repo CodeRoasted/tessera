@@ -598,14 +598,14 @@ def test_a_directory_taken_between_the_write_and_the_rename_ends_the_pass_unmark
     runtime = tmp_path / "clone" / ".git" / "tessera"
     index = DerivedIndex(runtime)
     plant(index.root / "nodes" / f"{'1' * 64}.json", 1)
-    replacing = index_module.replace
+    replacing = os.replace
 
     def moved_first(source, target):
         if Path(target).name == "PRUNED":
             os.rename(tmp_path / "clone", tmp_path / "moved")
         replacing(source, target)
 
-    monkeypatch.setattr(index_module, "replace", moved_first)
+    monkeypatch.setattr(os, "replace", moved_first)
     thread = index.prune(time.time_ns())
     thread.join(WAIT_SECONDS)
     assert not thread.is_alive() and escaped == [], escaped

@@ -1,4 +1,4 @@
-"""AC-594: a draft is held to its Registry's caps as a new Entry, never to a size at the baseline. Each clause runs on
+"""AC-594: a draft is judged by its Registry's caps as the Entry its grant would make. Each clause runs on
 AC-453's repository (`support.drafted.drafted_fixture`) with a Registry `notes` added: P, where NOTE-1 holds 600
 bytes; B, `notes` under `enforce = "new"`, `max_bytes = 400` and `max_sections = 3`, and a heading-row Registry `tasks`
 under `max_bytes = 400`; then `policy.draft = "all"` landed, and clone A on the branch `work`."""
@@ -92,7 +92,23 @@ def test_ac594_a_draft_of_400_bytes_and_three_sections_passes_and_its_plan_print
     assert plan["sync"]["digest"], plan
 
 
-def test_ac594_a_draft_holding_a_copy_of_note_1_is_new_whatever_it_holds(world):
+def test_a_draft_holding_an_exact_copy_of_an_old_entry_passes_and_is_new_once_a_byte_changes(world):
+    # refs: AC-594, AC-612
+    _, a, note = capped(world)
+    draft = drafted(world, a, "notes", "Draft")
+    copy = (a / note).read_text("utf-8")
+    at_title = f"{draft['path']}:1:{TITLE_COLUMN}"
+    shaped = [e for e in errors_of(staged(world, a, draft["path"], copy)) if e["code"].startswith("E-SHAPE-")]
+    assert shaped == [], shaped
+    changed = copy.replace("pp", "qp", 1)
+    assert count(changed) == count(copy) == 600 and changed != copy
+    shaped = [e for e in errors_of(staged(world, a, draft["path"], changed)) if e["code"].startswith("E-SHAPE-")]
+    assert [(e["code"], e["location"]) for e in shaped] == [("E-SHAPE-BYTES", at_title)], shaped
+    assert names(shaped[0], 400, 600) and names_no_baseline(shaped[0]), shaped
+
+
+def test_a_draft_holding_the_text_of_an_old_entry_under_a_title_of_its_own_is_new(world):
+    # refs: AC-594
     _, a, note = capped(world)
     draft = drafted(world, a, "notes", "Draft")
     text = entry(f"# {draft['id']} — Draft", 600, *SECTIONS)

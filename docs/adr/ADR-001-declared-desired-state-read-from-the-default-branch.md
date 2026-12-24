@@ -239,28 +239,30 @@ about which registries exist, and so about which numbers they own.
   defect is refused or it is not a defect. A draft on a branch other than the default is no defect there,
   only work that has not landed (RUL-153): `check --tree staged` counts it in the draft notice, and the same
   draft is refused wherever it would land.
-- **One schema number names one shape.** `schema` states it, and a tool reads exactly one schema, refusing every
-  other with no compatibility path. A schema no release has carried absorbs a key added to it: every reader
-  refuses an unknown key, so an older tool of that schema refuses the new key and never misreads it. A key moved
-  or removed, or a configuration file added or removed, bumps the schema whether or not a release has carried it:
-  the tool that reads the new shape cannot read the old one, and only a new number lets it tell a bump in flight
-  from a broken configuration and judge the commit that makes it (ADR-8.2). **Schema 9** is the merge of
-  `storage.toml` into `registries.toml`; no release carried schema 8. **Schema 10** is schema 9 less
-  `project.lexicon`, and less `project.default_branch` in remote mode (item 8 below). **Schema 11** is schema 10
-  with the label syntax's identity fields and the Document form's `unlabelled` key (ADR-4.2). **Schema 12** is schema
-  11 with `[horizon] start` (ADR-6.2), **schema 13** is schema 12 with `project.scope` and `[scopes]`, and **schema
-  14** is schema 13 with `citations.record` renamed `citations.history` and `citations.debt` added (ADR-7.2).
+- **One schema number names one shape.** `schema` states it, and a tool judges with exactly one schema, refusing every
+  other with no compatibility path. In history and at a foreign tip alone, it also reads a released one (ADR-6.2,
+  ADR-33.2.3). A schema no release has carried absorbs a key added to it: every reader refuses an unknown key, so an
+  older tool of that schema refuses the new key and never misreads it. A key moved or removed, or a configuration file
+  added or removed, bumps the schema whether or not a release has carried it: the tool that reads the new shape cannot
+  read the old one, and only a new number lets it tell a bump in flight from a broken configuration and judge the commit
+  that makes it (ADR-8.2). **Schema 9** is the merge of `storage.toml` into `registries.toml`; no release carried
+  schema 8. **Schema 10** is schema 9 less `project.lexicon`, and less `project.default_branch` in remote mode (item 8
+  below).
+  **Schema 11** is schema 10 with the label syntax's identity fields and the Document form's `unlabelled` key (ADR-4.2).
+  **Schema 12** is schema 11 with `[horizon] start` (ADR-6.2), **schema 13** is schema 12 with `project.scope` and
+  `[scopes]`, and **schema 14** is schema 13 with `citations.record` renamed `citations.history` and `citations.debt`
+  added (ADR-7.2).
   Schema 14 also absorbs `registries.<key>.storage.candidates` (ADR-5.2), and `registries.<key>.cite_policy`
   with `global.cite_policy` (ADR-7.2), each optional with its default, since no release had carried schema 14 then
   (RUL-182). Schema 14 took the Entry shape's `max_bytes`, `section_max_bytes` and `max_sections`
   (ADR-21.2), after 0.1.0.dev6, which reads schema 14 and refuses each as an unknown key.
   **Schema 15** is schema 14 with the ratchet: under `enforce = "new"`, each cap but `section_max_bytes`
   judges an old Entry against the larger of the cap and its size in the baseline's tree, where schema 14 does not
-  judge it (ADR-21.2). It changes no key. It is a
+  judge it (ADR-21.2). It also changes which entries are old. It changes no key. It is a
   bump so that a build of 14, 0.1.0.dev6 included, which judges such an Entry as grandfathered whole, refuses a
   configuration of 15 at its `schema` key and never misreads it. `"new"` keeps its spelling, so the guide's text on it
-  changes once, after the bump lands, as a bump carries no document. Schema 15 also absorbs a new meaning of
-  `section_max_bytes`: what it counts, and how it judges an old text (ADR-21.2, RUL-215).
+  changes once, after the bump lands, as Tessera's own bump carries no document (RUL-213). Schema 15 also absorbs a new
+  meaning of `section_max_bytes`: what it counts, and how it judges an old text (ADR-21.2, RUL-215).
   - **A new meaning of a value already accepted bumps a schema a release has carried** (RUL-204, as
     RUL-205 amends it). A released build of the same number would read the file without a refusal and
     judge its documents another way, so no unknown key protects it, and only a new number makes it refuse the file
@@ -274,8 +276,10 @@ about which registries exist, and so about which numbers they own.
   builds land, so that no build waits for another to carry its key, and the commit that makes a bump holds one
   shape's change. A contract that names a schema's number names that order, and is amended when the order changes.
 - **A file of another schema gets one error, at its `schema` key.** When `schema` holds a value other than the one
-  this tool reads, validation reports that key alone, its `next:` setting the schema this tool reads, and reads no
-  other key of the file against its own shape. **Why**: every other finding would judge the file against a shape it does not declare,
+  this tool reads, validation reports that key alone, and reads no
+  other key of the file against its own shape. Its `next:` sets the schema this tool reads when the file's is older, and
+  asks for a newer `tessr` when the file's is newer (ADR-8.2; AC-615, decided, not built). **Why**: every
+  other finding would judge the file against a shape it does not declare,
   so one cause would read as many defects, one more per Registry, against the rule that one planted defect yields
   one error (AC-1); and a writer or an agent fixing them one by one would add schema-9 keys to a file that still
   says 8. **The cost**: a migration made by hand meets its own slips, a key left behind or misplaced, only on the
@@ -326,11 +330,13 @@ about which registries exist, and so about which numbers they own.
     the field from then on. The migration also rewords each sentence that says `not built` or `not yet built` of what a
     running engine does, since AC-510 refuses the words wherever they stand. The marks of decision records, rulings and
     guides leave only once AC-609 is built, so that a reader never loses the state.
-- **Nothing is kept for compatibility before the first release** (decided on 2026-11-12). No
-  release has shipped, so no history, file, Ledger or engine written by a pre-release build exists outside this
-  repository: no compatibility code, no legacy reader and no transition path is kept for one. This repository's own
-  history is settled by a one-time pass when such code leaves. Compatibility promises begin at the first release.
-  The code already built for pre-release states leaves before the first release, each item with its pass:
+- **Nothing is kept for compatibility with what no release has carried** (decided on 2026-11-12). The first release
+  is 0.1.0.dev1: a development version on the package index is a release, since anyone can install it. Each one, up to
+  0.1.0.dev6, carries schema 14. A history, file, Ledger or engine that only an earlier build wrote exists nowhere
+  outside this repository: no compatibility code, no legacy reader and no transition path is kept for one. This
+  repository's own history is settled by a one-time pass when such code leaves. What a release has carried is kept as
+  the decision on each part says, its schema by a reader (ADR-6.2).
+  The code already built for pre-release states leaves, each item with its pass:
   1. **The fallback for an unproven form step**, `citations/identity.py` (`_read_before`, `_first_form_step`, and
      the `unproven` loop of `_verdict`). A form step the follower cannot prove breaks there like any step:
      `E-CITE-IDENTITY` unless a confirmation or a section move covers it (ADR-8.2). **Pass:** none. Counted on
@@ -453,7 +459,7 @@ about which registries exist, and so about which numbers they own.
      (ADR-23.2.5.1).
 
      **If it is wrong:** a project holding a Lexicon would have no way to the Global registry but by hand. No release
-     has shipped, so no such project exists outside this repository, whose own conversion has landed.
+     has carried a Lexicon, so no such project exists outside this repository, whose own conversion has landed.
 
   Kept, as no compatibility with a pre-release state: the MCP door's legacy era (UGD-6), which follows the MCP
   protocol's own versions that external clients speak; the reading of a schema bump in flight (ADR-8.2), which every
