@@ -16789,8 +16789,8 @@ number; all is committed and green. An item `New.` is then inserted above `Alpha
   insertion taken back, 1, 2. From rows 1, 2, 3, two repaired rows exchanged stay 3, 2, 4, and two rows exchanged with
   no repair end 3, 2, 4.
 - **Two authors.** One branch adds the row 3, and another inserts `New.` and repairs rows 1, 2. Merged from either
-  side with the rows written 2, 3, 3 in the merge, `tessr fix` writes 2, 3, 4. `tessr check --tree staged` during the merge and `tessr
-  check --tree HEAD` after it give the same verdicts.
+  side with the rows written 2, 3, 3 in the merge, `tessr fix` writes 2, 3, 4. `tessr check --tree staged` during the
+  merge and `tessr check --tree HEAD` after it give the same verdicts.
 - **Asked.** From rows 1, 2 committed, rows 1, 2, 3 give `E-CITE-STALE` at the first two, and row 2 alone gives it. The
   message names both sections, the `next:` holds the two actions of ADR-6.2, the exit is 1, and one `notice[anchor]`
   line follows the findings. `tessr fix` changes nothing there and exits 1; its count of what is left holds them, and
