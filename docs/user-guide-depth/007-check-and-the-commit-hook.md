@@ -1597,8 +1597,9 @@ commit.
 
 Elsewhere:
 
-- `--json` holds `debt` whenever `citations.debt` lists a file, with or without `--debt`. It is every debt finding the
-  run judges, each an item of `errors`' shape, in `check`'s order.
+- `--json` holds `debt` whenever `citations.debt` lists a file, with or without `--debt`. It is every debt finding of
+  the run, under `--changed` those in the files your commit changes. Each is an item of `errors`' shape, in `check`'s
+  order.
 - `--json` holds `debt_grown`, `{"base", "files"}`, whenever the tree has a base and `citations.debt` lists a file
   (UGD-7.3).
 - The language server shows a debt finding as a diagnostic of severity Information, with the finding's code (UGD-5).
