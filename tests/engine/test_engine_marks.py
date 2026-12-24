@@ -22,7 +22,9 @@ from support.view import ok
 from support.world import FETCH_LEDGERS, WAIT_SECONDS, path_first, write_lf
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="the gate is a POSIX shell script")
-FETCH, MINT, SYNC = ("system", "fetch"), ("mint", "dec", "Of this clone"), ("sync",)
+FETCH, MINT, SYNC, CHECK = ("system", "fetch"), ("mint", "dec", "Of this clone"), ("sync",), ("check",)
+FETCHING = pytest.mark.parametrize("holder", [FETCH, MINT, SYNC, CHECK], ids=["fetch", "mint", "sync", "check"])
+"""The commands that fetch the Ledgers, `check` where a document cites a number above them (`Marks.unknown`)."""
 READ_SECONDS = 5.0
 """The criterion's own bound of a read beside a held fetch."""
 LOCKED_SECONDS = 3.0
@@ -40,14 +42,21 @@ path = "docs/rul"
 HELD_MARKS = """
 import os as _os, sys as _sys, threading as _threading, time as _time
 if "tessr.engine.engine" in _sys.orig_argv:
-    _one = _threading.Lock()
+    _one, _own = _threading.Lock(), _threading.local()
 
     def _at_the_marks(event, args):
-        if event not in ("open", "os.rename"):
+        if event not in ("open", "os.rename") or getattr(_own, "busy", False):
             return
         name = args[0] if event == "open" else args[1]
         if not isinstance(name, (str, bytes, _os.PathLike)) or "high-water" not in _os.path.basename(_os.fsdecode(name)):
             return
+        if event == "os.rename" and _os.path.basename(_os.fsdecode(name)) == "high-water.json":
+            _own.busy = True
+            try:
+                with _one, open(args[0], "rb") as _new, open({root!r} + "/versions", "ab") as _file:
+                    _file.write(_new.read().replace(b"\\n", b" ") + b"\\n")
+            finally:
+                _own.busy = False
         with _one:
             try:
                 with open({root!r} + "/left") as _file:
@@ -67,7 +76,8 @@ if "tessr.engine.engine" in _sys.orig_argv:
 
     _sys.addaudithook(_at_the_marks)
 """
-"""An engine whose thread waits as it opens or renames a file of the marks, the nth time from when `Steps` is armed."""
+"""An engine whose thread waits as it opens or renames a file of the marks, the nth time from when `Steps` is armed. It
+notes each text that takes the place of the High-water file."""
 
 
 class Steps:
@@ -102,6 +112,12 @@ exec "{real_git(world)}" "$@"
                 return None
             time.sleep(0.01)
         return (self.root / "held").read_text("utf-8")
+
+    def moved_back(self) -> list[str]:
+        """Each mark that a text of the file, once in place, held behind the text before it, or no longer held."""
+        texts = [json.loads(line) for line in (self.root / "versions").read_text("utf-8").splitlines()]
+        return [f"{key}: {mark['counter']}, then {after.get(key)}" for before, after in zip(texts, texts[1:])
+                for key, mark in before.items() if after.get(key, {"counter": -1})["counter"] < mark["counter"]]
 
     def let_go(self) -> None:
         (self.root / "held").unlink(missing_ok=True)
@@ -139,6 +155,10 @@ class Marks:
         """The command whose fetch, or whose step, the test holds."""
         return left_running(self.world, self.clone, self.first, *argv)
 
+    def unknown(self) -> None:
+        """The clone cites a number that no Ledger holds, so its `check` fetches them, and refuses that Citation alone."""
+        write_lf(self.clone / "docs/notes.md", "# Notes\n\nSee DEC-999.\n")
+
     def heads(self) -> dict[str, str]:
         """The head of each Ledger on the remote, by key."""
         listed = self.world.git(self.remote, "for-each-ref", "--format=%(refname:lstrip=3) %(objectname)", "refs/tessera/alloc")
@@ -149,10 +169,11 @@ class Marks:
         held = json.loads((self.clone / ".git/tessera/high-water.json").read_text("utf-8"))
         return {key: mark["ledger"] for key, mark in held.items()}
 
-    def lands(self, registry: str = "dec") -> str:
-        """Another clone mints, and git itself brings its Ledger into this one. The new head."""
+    def lands(self, registry: str = "dec", brought: bool = True) -> str:
+        """Another clone mints, and git itself brings its Ledger into this one, unless it is not `brought`. The new head."""
         ok(self.world.tessr(self.other, "mint", registry, f"Landed {time.monotonic_ns()}"), "mint in the other clone")
-        self.world.git(self.clone, "fetch", "-q", "--no-tags", str(self.remote), *FETCH_LEDGERS)
+        if brought:
+            self.world.git(self.clone, "fetch", "-q", "--no-tags", str(self.remote), *FETCH_LEDGERS)
         return self.heads()[registry]
 
     def copy(self, name: str = "earlier") -> Path:
@@ -164,9 +185,11 @@ class Marks:
 
 
 def moved_by_a_read(made: Marks, *argv: str) -> str:
-    """Another clone lands a number, and a read of it answers and moves the mark, the fetch still held. The new head."""
+    """Another clone lands a number, and a read of it answers and moves the mark, what the test holds still held: the time
+    it has is half of what a `check` gives its own fetch here. The new head."""
     head = made.lands()
-    said = made.read(*(argv or ("status",)))
+    said = ended(left_running(made.world, made.clone, made.reader, *(argv or ("status",))), WAIT_SECONDS / 2)
+    assert said is not None, "the read waits behind what is held"
     assert said.code == 0 and made.marks()["dec"] == head, f"the read's own mark: {made.marks()}, not {head}\n{said}"
     return head
 
@@ -252,7 +275,7 @@ def test_a_check_that_needs_a_fetch_waits_five_seconds_at_most_behind_another(wo
     # refs: AC-draft-6aa761-1
     """The fetch before it is let go only once the check has ended: it answers without a fetch of its own."""
     made = Marks(world)
-    write_lf(made.clone / "docs/notes.md", "# Notes\n\nSee DEC-999.\n")
+    made.unknown()
     made.gate.hold("first")
     held = made.runs(*FETCH)
     try:
@@ -268,11 +291,13 @@ def test_a_check_that_needs_a_fetch_waits_five_seconds_at_most_behind_another(wo
 
 # -- a fetch whose answer is older than a mark -----------------------------------------------------------------------------
 
-@pytest.mark.parametrize("holder", [FETCH, MINT, SYNC], ids=["fetch", "mint", "sync"])
+@FETCHING
 def test_a_fetch_that_began_before_a_landing_asks_again_and_refuses_no_healthy_remote(world, holder):
     # refs: AC-draft-6aa761-1
     """The held fetch brings the heads of before the landing, which a read has moved the mark to meanwhile."""
     made = Marks(world)
+    if holder == CHECK:
+        made.unknown()
     made.gate.serves("first-1", made.copy())
     made.gate.hold("first-1")
     held = made.runs(*holder)
@@ -282,7 +307,8 @@ def test_a_fetch_that_began_before_a_landing_asks_again_and_refuses_no_healthy_r
     finally:
         made.gate.let_go("first-1")
     done = ended(held)
-    assert done is not None and done.code == 0, f"a healthy remote is refused: {done}"
+    assert done is not None and b"E-ALLOC-REGRESSION" not in done.err, f"a healthy remote is refused: {done}"
+    assert done.code == (1 if holder == CHECK else 0), done
     if holder == MINT:
         assert b"DEC-3" in done.out, f"the number after the newer Ledger's last: {done}"
         assert made.descends(made.heads()["dec"], head)
@@ -310,12 +336,14 @@ def test_a_mark_that_moves_during_each_fetch_refuses_no_healthy_remote(world):
     assert made.marks() == made.heads()
 
 
-@pytest.mark.parametrize("holder", [FETCH, MINT, SYNC], ids=["fetch", "mint", "sync"])
+@FETCHING
 def test_a_remote_rewound_while_the_mark_moved_is_refused(world, holder):
     # refs: AC-draft-6aa761-1
     """The premise of the second fetch does not excuse it: the remote lost the head that this clone saw."""
     made = Marks(world)
     before = made.heads()
+    if holder == CHECK:
+        made.unknown()
     made.gate.hold("first-1")
     held = made.runs(*holder)
     try:
@@ -360,12 +388,14 @@ def test_a_read_moves_its_mark_at_each_git_of_a_fetch(world):
 def test_no_mark_is_lost_or_moved_back_at_any_step_on_the_file(world, held_one, other):
     # refs: AC-draft-6aa761-1
     """One of the two waits at each place in turn where it opens or renames a file of the marks, while the other moves a
-    mark. The held one may hold the lock there: the other then ends once it is let go. Each has the head of one Ledger that
-    the other lacks, so a file written from what was read before the other's write loses a mark."""
+    mark. The held one may hold the lock there: the other then ends once it is let go. The held one has a new head of each
+    Ledger, and the other a newer one of `dec`: what is written from a judgement of before moves that mark back, and a file
+    written whole from what was read before loses one."""
     steps = Steps(world)
     made, walked = Marks(world, steps), []
     while True:
-        made.lands("rul")
+        for registry in ("rul", "dec"):
+            made.lands(registry, brought=held_one != FETCH)
         steps.arm(len(walked) + 1)
         held = made.runs(*held_one)
         try:
@@ -384,6 +414,7 @@ def test_no_mark_is_lost_or_moved_back_at_any_step_on_the_file(world, held_one, 
         assert said is not None and said.code == 0, f"beside step {len(walked)}, {at}: {said}"
         heads, now = made.heads(), made.marks()
         assert now == heads, f"step {len(walked)}, {at}: the marks {now} are not the heads {heads}; at the hold, {seen}"
+        assert steps.moved_back() == [], f"step {len(walked)}, {at}: a mark moved back for a moment"
     assert len(walked) >= 2, f"the premise: a command that reads and writes the marks: {walked}"
 
 
