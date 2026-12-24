@@ -230,4 +230,4 @@ At 00:32 UTC the merge `467cae34` took in the branch `owner/answers` beside `epi
 
 ## Ready
 
-Nothing yet.
+Not yet. `epic/proof--ready` `9ff28980` holds the pieces closed so far, on `main` `be154a71`. Its 74 new or changed test files pass in the container: 339 passed, 45 strict expected failures (01:05 UTC). The whole suite runs on GitHub since 01:05 UTC: https://github.com/CodeRoasted/tessera/actions/runs/51479127643. Still to come on it: AC-419 to AC-514, the search's tool, the mutation tools and their results.
