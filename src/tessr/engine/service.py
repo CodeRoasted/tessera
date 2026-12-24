@@ -74,7 +74,7 @@ from ..registries.converge import NO_WORD
 from ..registries.granting import Given, LandedAbove, LandedNumbers, Taken, following
 from ..registries import (adoption, converge, drafted, drafts, fetchlines, ledger, moves as movesfile,
                           mapped, names as naming_rows)
-from ..registries.held import PASSED_FIELDS, Held, Passed, Said, notices as passed_notices, numbers as giving
+from ..registries.held_heads import PASSED_FIELDS, Held, Passed, Said, notices as passed_notices, numbers as giving
 from ..registries.granted import committer_day, committer_instant
 from ..registries.allocator import (MARK_AGAIN, MARK_NEXT, Allocator, ConvergenceRefusal, Fetched, First, Gone, Granted, LedgerLost,
                                     Minted, Pace, Trusted, Wanting, in_key_order, mint_taken, nobody_told)
@@ -2232,7 +2232,6 @@ class Service:
         self._operation.read = False
         self._operation.seen = {}
         self._operation.passed = {}
-        self._operation.asks = False
         MARK_AGAIN.set(MARK_NEXT)
 
     def coordinate_read(self) -> str | None:
@@ -2334,7 +2333,7 @@ class Service:
             seen = seen.setdefault((state.local_mode, state.remote), {})
         return Allocator(self.git if git is None else git, self.runtime, state, retry_seconds=self.retry_seconds, pace=self.pace, rng=self.rng,
                          sleep=self.sleep, clock=self.clock, seen=seen, lost=self.lost, landings=_Landings(self.git, self.index, state),
-                         said=self.ledger_commits, asks=getattr(self._operation, "asks", False))
+                         said=self.ledger_commits)
 
     def seen(self) -> list[Any]:
         """The marks the current operation's reads move (ADR-2.2, rule 2): each Ledger head it read that is not its
@@ -2346,7 +2345,7 @@ class Service:
 
     def _step_over(self, registry: Registry | GlobalRegistry, runs: Iterable[Passed]) -> None:
         """Keep `runs`, which an act or a plan of this operation steps over in `registry`, for its answer (`_passed_over`)."""
-        kept = self._operation.__dict__.setdefault("passed", {})
+        kept = getattr(self._operation, "passed", {})
         kept.update({(registry.key, run): registry for run in runs})
 
     def _passed_over(self, state: DesiredState) -> dict[str, Any]:
@@ -2438,7 +2437,7 @@ class Service:
         view = {} if state.local_mode else allocator.fetched_view()
         if apply:
             self._level_marks(state, view)
-        allocator.before = view
+        allocator.before, allocator.asks = view, True
         try:
             return allocator.fetch(), ()
         except Gone as refused:
@@ -4740,7 +4739,6 @@ class Service:
         `command` before any write (ADR-34.2.9)."""
         from ..registries import attributes
 
-        self._operation.asks = True
         state = self.desired()
         unknown = [key for key in new_ledgers if not state.declares_ledger(key)]
         if unknown:
@@ -4983,7 +4981,7 @@ class Service:
             return {}
         return {"scopes": [item.to_json() for item in foreign_scopes.fetch_all(self.git, state.scopes, pulse=pulse)]}
 
-    def _fetch_all(self, state: DesiredState, again: str, repair: bool = False, word: converge.Word = NO_WORD
+    def _fetch_all(self, state: DesiredState, again: str, repair: bool = False, word: converge.Word | None = None
                    ) -> FetchRead:
         """`tessr system fetch`'s act, which `tessr sync` runs first (ADR-26.2.7): one `git fetch --prune` of the
         default branch, the ledgers, the reset refs and the floors of `state`'s remote, then each Ledger head checked
@@ -4992,7 +4990,8 @@ class Service:
         `E-ALLOC-REMOTE`, its `next:` naming `again`, the command to run once the remote answers. With `repair`
         (`tessr system fetch`, `tessr sync`), the lines of Tessera's in git's fetch configuration are put right first
         (`_repaired_lines`), answered under `fetch`. The marks move to the heads of the view first, which the fetch may
-        prune. A Ledger that is gone and that `word` speaks for is put back, then all is fetched again."""
+        prune. A Ledger that is gone and that `word` speaks for is put back, then all is fetched again; with no `word`,
+        the command asks nobody for one (`Allocator.asks`)."""
         self.runtime.high_water()
         repaired = self._repaired_lines(state, plan=False) if repair else {}
         remote, branch = state.remote, state.default_branch
@@ -5016,7 +5015,8 @@ class Service:
 
         allocator.settle_published()
         listed = fetch()
-        gone = allocator.gone(listed, word.returned)
+        allocator.asks = word is not None
+        gone = allocator.gone(listed, (word or NO_WORD).returned)
         if gone:
             listed = allocator.put_back(gone, accepted)
             gone = tuple(item for item in gone if listed.get(allocator.view_ref(item.registry)) == item.head)
@@ -5048,7 +5048,7 @@ class Service:
             fetchlines.apply(self.git, repair)
         return {"fetch": repair.to_json()}
 
-    def _read_remote(self, state: DesiredState, again: str, word: converge.Word = NO_WORD
+    def _read_remote(self, state: DesiredState, again: str, word: converge.Word | None = None
                      ) -> tuple[FetchRead, dict[str, str | None]]:
         """What a plan reads in place of `_fetch_all` (ADR-26.2.24.3, RUL-167.4): the default branch, the ledgers,
         the reset refs and the floors of `state`'s remote, listed by one `git ls-remote` and their objects brought by
@@ -5094,9 +5094,9 @@ class Service:
             read.update({name: None for name in held[kind] if name not in now[kind]})
             read.update(now[kind])
         allocator = self.allocator(state)
-        allocator.before = _by_key(held["ledgers"], namespaces["ledgers"])
+        allocator.before, allocator.asks = _by_key(held["ledgers"], namespaces["ledgers"]), word is not None
         with gitio.overlaid(read):
-            gone = allocator.gone(allocator.fetched_refs(), word.returned)
+            gone = allocator.gone(allocator.fetched_refs(), (word or NO_WORD).returned)
         read.update({allocator.view_ref(item.registry): item.head for item in gone})
         return FetchRead(remote, branch, held, now, tracked, read[tracking], {"read": True}, gone), read
 
@@ -6516,7 +6516,6 @@ class Service:
         a Ledger, its tree was not judged against. The missing ledgers it would write in are started first, on the
         validation's word (`VALIDATION_WORD`), or refused before the tree is judged (`_sync_starts`), as is a grant below
         a number that landed; every other one waits."""
-        self._operation.asks = True
         word = VALIDATION_WORD.get()
         drafting = self._drafting()
         if drafting is not None:
@@ -7253,16 +7252,16 @@ class Service:
         """The working tree, the heads among `refs` a sync writes on, and its layout there (`_sync_layout`)."""
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         heads = self._granting_heads(state, refs, tree)
-        return tree, heads, self._sync_layout(state, tree, heads, gives=True)
+        return tree, heads, self._sync_layout(state, tree, heads)
 
     def _granting_heads(self, state: DesiredState, refs: dict[str, str], tree: WorktreeTree
                         ) -> dict[str, ledger.LedgerHead | None]:
         """The heads among `refs` a sync writes on, their `map` read as `tree`'s drafts read it (`_as_granting`)."""
         return self._as_granting(state, {**self._act_heads(state, refs), **self._projected(state, refs)}, tree)
 
-    def _sync_layout(self, state: DesiredState, tree: WorktreeTree, heads: dict[str, ledger.LedgerHead | None],
-                     gives: bool = False) -> _Layout:
-        """What a sync of `tree` grants, or with `gives` is about to grant (`Allocator.gives`), against `heads` (each declared registry's, a projected initial head where it
+    def _sync_layout(self, state: DesiredState, tree: WorktreeTree, heads: dict[str, ledger.LedgerHead | None]
+                     ) -> _Layout:
+        """What a sync of `tree` grants, against `heads` (each declared registry's, a projected initial head where it
         has no ledger, and the Global registry's, which judges the targets of the stale Citations it rewrites,
         `_stale_rewrites`): the grants of each registry in grant order (`_grants`), every refusal found before any grant
         raised (a draft file whose first line lost its id, `E-SYNC-CONFLICT`; a candidate an `adopt` line names that
@@ -7280,8 +7279,7 @@ class Service:
                     row = grant.draft.row
                     grant.source, grant.title = tree.read(grant.registry.path)[row.start:row.end], grant.draft.title or ""
         allocator = self.allocator(state)
-        if gives:
-            allocator.gives()
+        allocator.gives()
         floors = allocator.floors(allocator.listed())
         finals = {key: _numbered(allocator, state.registries[key], items, heads[key])
                   for key, items in grants.items()}

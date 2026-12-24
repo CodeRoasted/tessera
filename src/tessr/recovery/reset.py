@@ -30,7 +30,7 @@ from ..foundation.runtime import Runtime
 from ..foundation.wire import canonical_json
 from ..registries import ledger, moves
 from ..registries.allocator import Allocator, lease, restoring
-from ..registries.held import Choice
+from ..registries.held_heads import Choice
 from ..registries.entries import judge, proven_path, stated_number
 from ..registries.granted import committer_day, stamped_days
 from ..registries.index import DerivedIndex
@@ -727,10 +727,6 @@ class Reset:
         for number in sorted(numbers):
             records = self._records_of(number, heads, history)
             ended = {row.state: row for _, row in reversed(records)}
-            if len(ended) == 1 and RELEASED in ended:
-                rows[number] = records[0][1]
-                carried.append(number)
-                continue
             if RETIRED in ended and RELEASED not in ended:
                 rows[number] = replace(ended[RETIRED], locator=standing.place_since(records) or ended[RETIRED].locator)
                 retired.append(number)
@@ -740,6 +736,9 @@ class Reset:
             if place is None:
                 rows[number] = replace(row, state=RELEASED)
                 released.append((number, TWICE))
+            elif ended.keys() == {RELEASED}:
+                rows[number] = row
+                carried.append(number)
             elif RELEASED in ended:
                 rows[number] = ended[RELEASED]
                 released.append((number, EARLIER))

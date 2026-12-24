@@ -22,14 +22,14 @@ from typing import Any, Callable, TypeVar
 
 from ..config.config import ASK_SECONDS, DesiredState, GlobalRegistry, Registry, describe, head_ref, set_head_next, source_ref
 from ..foundation.errors import TesseraError, fail, operand
-from ..foundation.gitio import Completed, Git, Memo, push_refusal
+from ..foundation.gitio import Completed, Git, Memo, push_refusal, reads_overlaid
 from ..foundation.runtime import Runtime, said
 from ..foundation.settings import DEFAULT_RETRY_SECONDS, RETRY_ENV
 from ..foundation.wire import FETCH_NEXT, level_next
 from . import fetchlines, ledger, moves
 from .granting import Given, LandedAbove, Landings, Places, Taken, following
-from .held import Asked, Choice, Held, Holder, Passed, Said, before_each
-from .held import numbers as giving
+from .held_heads import Asked, Choice, Held, Holder, Passed, Said, before_each
+from .held_heads import numbers as giving
 from .ledger import FETCHED_FLOOR_PREFIX, FETCHED_RESET_PREFIX, FLOOR_PREFIX, RESET_PREFIX
 from .returning import Absent, gone_next, held_elsewhere, question
 
@@ -410,14 +410,15 @@ class Allocator:
                  rng: random.Random | None = None, sleep: Callable[[float], None] = time.sleep,
                  clock: Callable[[], float] = time.monotonic, today: Callable[[], str] = ledger.today,
                  seen: dict[str, str] | None = None, lost: Callable[[], None] = nobody_told,
-                 landings: Landings | None = None, said: Memo[str, Said | None] | None = None, asks: bool = False):
+                 landings: Landings | None = None, said: Memo[str, Said | None] | None = None):
         """`seen`, where the heads the current command read are recorded (`marked`), None when no mark moves by what
         it reads (a plan, the MCP door, the language server). `lost`, called once each attempt of a write has lost and
         the write goes on, so the engine tells the clients waiting on it (ADR-3.4). `landings`, what landed on the default
         branch, which every grant is judged against (`child`). `said`, what the engine read of each Ledger commit
-        (`held.said_by`). `asks`, whether the command asks a person before it puts a Ledger back, and so looks for the newest
-        head of it that git holds (`_absent`)."""
-        self.asks = asks
+        (`held_heads.said_by`)."""
+        self.asks = False
+        """Whether the command asks a person before it puts a Ledger back, and so looks for the newest head of it that git
+        holds (`_absent`)."""
         self.git = git
         self.lost = lost
         self.landings = landings
@@ -514,8 +515,9 @@ class Allocator:
         return giving(self.counter(registry, head), registry, self.held(registry, head))
 
     def gives(self) -> None:
-        """This run gives a number, and is no plan: it writes what it finds of the held heads (ADR-2.2)."""
-        if not self._holder.writes:
+        """This run gives a number: it writes what it finds of the held heads (ADR-2.2). A plan, which reads refs that this
+        clone does not hold, writes nothing."""
+        if not self._holder.writes and not reads_overlaid():
             self._holder.writes = True
             self._held.clear()
 
