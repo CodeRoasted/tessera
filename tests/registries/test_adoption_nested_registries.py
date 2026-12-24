@@ -78,7 +78,7 @@ def adopted(world, clone: Path, *arguments: str) -> list[tuple[str, str]]:
 
 @ORDERS
 def test_ac25_the_next_check_prints_for_a_file_of_the_inner_registry_adopts_it_there(world, tmp_path, outer, inner):
-    # refs: AC-draft-d3bced-1
+    # refs: AC-619
     clone = landed(world, folder(outer, OUT, "docs") + folder(inner, INN, "docs/specs"),
                    "docs/1-a.md", "docs/specs/1-s.md")
     add(clone, "docs/specs/2-s.md")
@@ -98,7 +98,7 @@ def test_ac25_the_next_check_prints_for_a_file_of_the_inner_registry_adopts_it_t
                          ids=["path", "folder", "slash"])
 def test_adr5_a_new_file_of_the_inner_registry_is_adopted_there_by_its_path_and_by_its_folder(
         world, argument, outer, inner):
-    # refs: AC-draft-d3bced-1
+    # refs: AC-619
     clone = landed(world, folder(outer, OUT, "docs") + folder(inner, INN, "docs/specs"),
                    "docs/1-a.md", "docs/specs/1-s.md")
     add(clone, "docs/specs/2-s.md")
@@ -107,7 +107,7 @@ def test_adr5_a_new_file_of_the_inner_registry_is_adopted_there_by_its_path_and_
 
 @ORDERS
 def test_adr5_a_drafted_adoption_of_a_file_of_the_inner_registry_is_granted_there(world, outer, inner):
-    # refs: AC-draft-d3bced-1
+    # refs: AC-619
     """The `draft` line of the Moves file names the path alone, so each reader of it asks which Registry holds it."""
     clone = landed(world, folder(outer, OUT, "docs") + folder(inner, INN, "docs/specs"),
                    "docs/1-a.md", "docs/specs/1-s.md")
@@ -126,7 +126,7 @@ def test_adr5_a_drafted_adoption_of_a_file_of_the_inner_registry_is_granted_ther
 
 @ORDERS
 def test_adr34_a_draft_line_of_a_file_of_the_inner_registry_is_a_draft_of_it(world, outer, inner):
-    # refs: AC-draft-d3bced-1
+    # refs: AC-619
     """`drafts.lined` (ADR-34.2.9) finds the line's Registry by a search of its own: the line is written by hand, so
     this fails for that search alone, whatever `tessr adopt` answers."""
     clone = landed(world, folder(outer, OUT, "docs") + folder(inner, INN, "docs/specs"),
@@ -140,7 +140,7 @@ def test_adr34_a_draft_line_of_a_file_of_the_inner_registry_is_a_draft_of_it(wor
 
 @ORDERS
 def test_adr5_guard_a_new_file_of_the_outer_registry_stays_its_own(world, outer, inner):
-    # refs: AC-draft-d3bced-1
+    # refs: AC-619
     """GUARD in both orders: the outer Registry's file, by its path, then by its folder, which takes no file of the
     inner Registry."""
     clone = landed(world, folder(outer, OUT, "docs") + folder(inner, INN, "docs/specs"),
@@ -153,7 +153,7 @@ def test_adr5_guard_a_new_file_of_the_outer_registry_stays_its_own(world, outer,
 @pytest.mark.parametrize("keys", [("aa", "bb", "cc"), ("cc", "bb", "aa"), ("bb", "aa", "cc")],
                          ids=["outermost-first", "innermost-first", "middle-first"])
 def test_adr5_of_three_levels_each_file_goes_to_the_innermost(world, keys):
-    # refs: AC-draft-d3bced-1
+    # refs: AC-619
     """`innermost-first` is a GUARD."""
     prefixes, paths = ("OUTR", "MIDL", "INNR"), ("docs", "docs/specs", "docs/specs/api")
     clone = landed(world, "".join(folder(*level) for level in zip(keys, prefixes, paths)),
@@ -165,7 +165,7 @@ def test_adr5_of_three_levels_each_file_goes_to_the_innermost(world, keys):
 
 @ORDERS
 def test_adr5_guard_a_sibling_folder_whose_name_begins_with_the_others_is_not_inside_it(world, outer, inner):
-    # refs: AC-draft-d3bced-1
+    # refs: AC-619
     """GUARD in both orders: `docs/spec` holds nothing of `docs/spec-old`, though the longer path begins with the
     shorter one."""
     clone = landed(world, folder(outer, OUT, "docs/spec") + folder(inner, INN, "docs/spec-old"),
@@ -180,7 +180,7 @@ def test_adr5_guard_a_sibling_folder_whose_name_begins_with_the_others_is_not_in
 @ORDERS
 @pytest.mark.parametrize("argument", ["docs/specs/2-s.md", "docs/specs"], ids=["path", "folder"])
 def test_adr5_a_registry_at_the_repository_root_leaves_the_files_of_the_one_below_to_it(world, argument, outer, inner):
-    # refs: AC-draft-d3bced-1
+    # refs: AC-619
     clone = landed(world, folder(outer, OUT, ".") + folder(inner, INN, "docs/specs"), "1-a.md", "docs/specs/1-s.md")
     add(clone, "2-a.md", "docs/specs/2-s.md")
     assert adopted(world, clone, argument) == [(f"{INN}-2", "docs/specs/2-s.md")]
@@ -189,7 +189,7 @@ def test_adr5_a_registry_at_the_repository_root_leaves_the_files_of_the_one_belo
 
 @ORDERS
 def test_adr5_a_one_letter_folder_is_inside_a_registry_at_the_repository_root(world, outer, inner):
-    # refs: AC-draft-d3bced-1
+    # refs: AC-619
     """The root's path, `.`, is as long as `d`: a rule of the paths' lengths alone would leave the folder to the key
     order."""
     clone = landed(world, folder(outer, OUT, ".") + folder(inner, INN, "d"), "1-a.md", "d/1-s.md")
@@ -201,7 +201,7 @@ def test_adr5_a_one_letter_folder_is_inside_a_registry_at_the_repository_root(wo
 @pytest.mark.parametrize("argument", ["docs/coins.md#INNR-2", "docs/coins.md"], ids=["row", "file"])
 def test_adr5_a_row_of_a_file_registry_inside_a_directory_registrys_folder_is_adopted_there(
         world, argument, outer, inner):
-    # refs: AC-draft-d3bced-1
+    # refs: AC-619
     """Rule S8 admits the file: the outer Registry's template does not name it."""
     rows = "# Coins\n\n| Id | Name |\n|---|---|\n| INNR-1 | Alpha |\n"
     clone = landed(world, folder(outer, OUT, "docs") + table(inner, INN, "docs/coins.md"), "docs/1-a.md",
@@ -226,7 +226,7 @@ def test_adr5_guard_a_file_neither_registry_reads_is_no_candidate_of_either(worl
 
 @ORDERS
 def test_adr26_a_file_the_outer_registry_includes_from_the_inner_folder_is_adopted_by_the_outer(world, outer, inner):
-    # refs: AC-draft-d3bced-1
+    # refs: AC-619
     """ADR-26.2.26.3: `include` names a candidate whatever its name, and the inner Registry's template does not name
     this one, so it is a candidate of the outer Registry alone. Here `outer-first` is the GUARD, and `inner-first` fails
     on the build that takes the first Registry in key order: a rule of depth alone would fail both."""

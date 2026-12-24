@@ -1,4 +1,4 @@
-"""A draft waits for a schema bump, and says so (AC-draft-3b2d9d-1, AC-draft-3b2d9d-2, ADR-8.2): `tessr draft stop`, the
+"""A draft waits for a schema bump, and says so (AC-614, AC-615, ADR-8.2): `tessr draft stop`, the
 one writer of a branch that `policy.draft = "all"` makes draft, is refused as every command that reads the Default
 branch, and never answers that nothing is drafted. The repository is the one 0.1.0.dev6 left, two Entries it drafted on
 the branch `work` (`drafts-<mode>.fi` of `tests/fixtures/schema_upgrade`)."""
@@ -56,7 +56,7 @@ def grants(plan: str) -> list[str]:
 @STOP
 @pytest.mark.parametrize("bump", ["worktree", "branch", "none"])
 def test_the_validation_of_a_draft_is_refused_with_the_bumps_landing(world, mode, command, bump):
-    # refs: AC-draft-3b2d9d-1, RUL-208.4
+    # refs: AC-614, RUL-208.4
     repo = drafts(world, mode)
     if bump != "none":
         repo.write({CONFIG: at_schema(repo.read(CONFIG), TOOL)})
@@ -67,7 +67,7 @@ def test_the_validation_of_a_draft_is_refused_with_the_bumps_landing(world, mode
 
 @BOTH
 def test_control_the_draft_is_planned_as_the_release_plans_it_once_the_bump_is_landed_and_merged(world, mode):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     repo = drafts(world, mode)
     repo.git("switch", "-q", "main")
     repo.stage_bump()
@@ -82,7 +82,7 @@ def test_control_the_draft_is_planned_as_the_release_plans_it_once_the_bump_is_l
 @BOTH
 @STOP
 def test_the_validation_of_a_draft_is_refused_over_a_newer_default_branch(world, mode, command):
-    # refs: AC-draft-3b2d9d-2
+    # refs: AC-615
     """The Default branch at K, the working tree at M; `policy.draft` stands on both."""
     repo = drafts(world, mode)
     repo.git("switch", "-q", "main")

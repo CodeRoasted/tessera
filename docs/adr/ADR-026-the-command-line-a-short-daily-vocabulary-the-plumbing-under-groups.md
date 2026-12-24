@@ -4341,7 +4341,7 @@ which change only where their output is quoted.
 - AC-315 — In the working tree every reader of the Citation table reads the untracked candidates, and the staged tree reads none
 - AC-316 — tessr setup converge writes merge=union in .gitattributes for each file of a table-row registry and of the Global registry, and none for heading rows
 - AC-317 — check refuses an unresolved git conflict in a markdown file of the Citation scope, in every tree
-- AC-draft-afeeb4-3 — A conflict is text only where one code block holds it whole
+- AC-618 — A conflict is text only where one code block holds it whole
 - AC-318 — tessr setup declare declares a registry over a folder of existing documents, and its next line commits, lands and adopts them
 - AC-319 — check, brief, resolve and status of one registry print their stamp as one line, and the full block under --verbose
 - AC-320 — tessr setup hooks installs the pre-commit, pre-merge-commit and post-merge hooks, and a merge git completes on its own is refused when its tree holds a finding

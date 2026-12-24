@@ -488,14 +488,14 @@ def test_ac125_a_bump_after_a_commit_changing_no_judged_path_is_carried(world):
 
 def test_ac125_a_bump_the_identity_baseline_does_not_reach_is_e_check_bump(world):
     repo, _, _, tip = bump_staged(world, (SPEC, SPEC_DOC.replace("The intro.", "The intro, edited.")))
-    # Its new words: the value quoted, and the build that can commit it named (AC-125, AC-draft-3b2d9d-1).
+    # Its new words: the value quoted, and the build that can commit it named (AC-125, AC-614).
     assert "a commit since it changes a judged path" in refused_bump(
         world, repo, f'with a tessr that reads schema 8, set baseline = "{tip}" under [identity] and land it alone, '
                      "then stage the bump on it")
 
 
 def test_ac125_a_bump_that_changes_the_identity_baseline_is_e_check_bump(world):
-    # Its new words: the bump alone would pass, so it lands first (AC-125, AC-draft-3b2d9d-1).
+    # Its new words: the bump alone would pass, so it lands first (AC-125, AC-614).
     repo, *_ = bump_staged(world, moved=True)
     assert "also changes the identity baseline" in refused_bump(
         world, repo, "commit the schema bump alone, then the change to identity.baseline")

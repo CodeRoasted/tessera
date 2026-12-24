@@ -2244,7 +2244,7 @@ def hooked_commit(repo: Path, env: dict[str, str]) -> subprocess.CompletedProces
 ])
 def test_ac119_the_hook_adopts_nothing_during_a_bump(world, tmp_path, older, refusal):
     # From a released schema the file is judged as in any commit; from one no release carried it is still refused
-    # `E-CHECK-BUMP` (AC-119, AC-draft-3b2d9d-1).
+    # `E-CHECK-BUMP` (AC-119, AC-614).
     """AC-119's hook clause: while the default branch is of another schema, the hook's adoption writes
     nothing, prints nothing and exits 0, whatever the old-schema file consents to; an unregistered file staged with
     the bump is refused, whatever the schema before it, and never adopted; a default branch

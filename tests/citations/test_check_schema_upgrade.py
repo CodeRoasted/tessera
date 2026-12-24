@@ -1,4 +1,4 @@
-"""AC-draft-3b2d9d-1: a repository at a released schema moves to the next with the new build alone, in one bump judged
+"""AC-614: a repository at a released schema moves to the next with the new build alone, in one bump judged
 through the history the released schema wrote (ADR-6.2, ADR-8.2). One section per clause, in the criterion's order; each
 runs in Remote mode and in Local mode, from every schema of `support.upgrade.RELEASED`.
 
@@ -24,7 +24,7 @@ FROM_RELEASED = pytest.mark.parametrize("schema", RELEASED)
 
 @BOTH
 def test_a_repository_the_published_release_set_up_reaches_a_passing_check_by_its_next_lines(world, mode):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     """The repository 0.1.0.dev6 left, its own commit hook in place, then this build alone: each `next:` run as printed
     until `tessr check` passes and the hook takes the commit; landed, the Default branch passes and mints."""
     repo = recorded(world, "user", mode)
@@ -41,7 +41,7 @@ def test_a_repository_the_published_release_set_up_reaches_a_passing_check_by_it
 @BOTH
 @FROM_RELEASED
 def test_control_the_older_file_gives_one_finding_whose_next_sets_the_schema(world, mode, schema):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     """Green before the reader: the first step of the sequence."""
     repo = repository(world, mode, schema)
     payload = repo.check()
@@ -52,7 +52,7 @@ def test_control_the_older_file_gives_one_finding_whose_next_sets_the_schema(wor
 @BOTH
 @FROM_RELEASED
 def test_the_schema_line_alone_passes_the_hook_then_the_commit_then_the_default_branch(world, mode, schema):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     repo = repository(world, mode, schema)
     repo.git("switch", "-q", "-c", "bump")
     repo.stage_bump()
@@ -67,7 +67,7 @@ def test_the_schema_line_alone_passes_the_hook_then_the_commit_then_the_default_
 @FROM_RELEASED
 @pytest.mark.parametrize("command", [("status",), ("mint", "spec", "Another")], ids=["status", "mint"])
 def test_a_command_refused_while_the_bump_waits_names_the_landing_alone(world, mode, schema, command):
-    # refs: AC-draft-3b2d9d-1, RUL-208.5
+    # refs: AC-614, RUL-208.5
     repo = repository(world, mode, schema)
     repo.git("switch", "-q", "-c", "bump")
     repo.stage_bump()
@@ -83,7 +83,7 @@ def test_a_command_refused_while_the_bump_waits_names_the_landing_alone(world, m
 @BOTH
 @FROM_RELEASED
 def test_a_bump_on_a_branch_merges_with_a_default_branch_that_gained_an_edit(world, mode, schema):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     repo = repository(world, mode, schema)
     repo.git("switch", "-q", "-c", "bump")
     repo.stage_bump()
@@ -104,7 +104,7 @@ def test_a_bump_on_a_branch_merges_with_a_default_branch_that_gained_an_edit(wor
 @BOTH
 @FROM_RELEASED
 def test_a_bump_passes_whatever_was_edited_since_the_identity_baseline(world, mode, schema):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     repo = repository(world, mode, schema, baseline=True)
     repo.commit({SPEC: LIMITS_EDITED}, "the body of ## 2. Limits edited")
     repo.stage_bump()
@@ -120,14 +120,14 @@ def test_a_bump_passes_whatever_was_edited_since_the_identity_baseline(world, mo
                          ids=["before-no-baseline", "before-baseline", "in-no-baseline", "in-baseline",
                               "after-no-baseline"])
 def test_a_cited_section_rewritten_before_in_or_after_the_bump_is_found(world, mode, schema, place, baseline):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     found_wherever_it_was_rewritten(world, mode, schema, place, baseline)
 
 
 @BOTH
 @FROM_RELEASED
 def test_control_a_cited_section_rewritten_after_the_bump_is_found_with_a_baseline(world, mode, schema):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     """Green before the reader, the sixth of the six cases: a baseline that crosses the one-line bump covers it."""
     found_wherever_it_was_rewritten(world, mode, schema, "after", True)
 
@@ -151,7 +151,7 @@ def found_wherever_it_was_rewritten(world, mode: str, schema: int, place: str, b
 @BOTH
 @FROM_RELEASED
 def test_a_defect_the_released_schema_refused_too_leaves_that_commit_alone_unreadable(world, mode, schema):
-    # refs: ADR-6.2, AC-draft-3b2d9d-1
+    # refs: ADR-6.2, AC-614
     """A reader still validates: a commit whose configuration holds a key no schema accepts is history no build reads,
     so a Citation written there is `E-CITE-HISTORY`, where the one written in a commit the reader reads is judged."""
     repo = repository(world, mode, schema)
@@ -169,7 +169,7 @@ def test_a_defect_the_released_schema_refused_too_leaves_that_commit_alone_unrea
 @BOTH
 @FROM_RELEASED
 def test_a_bump_that_carried_a_document_hides_no_later_rewrite(world, mode, schema):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     repo = repository(world, mode, schema, baseline=True)
     repo.stage_bump({SPEC: LIMITS_EDITED})
     repo.commit({}, "the bump, and the body of ## 2. Limits edited")
@@ -192,7 +192,7 @@ def bumped_verdicts(world, mode: str, stream: bytes | None = None) -> list[tuple
 
 @BOTH
 def test_the_findings_after_the_bump_are_the_list_the_release_gave_before_it(world, mode):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     """`verdicts.json` holds the list 0.1.0.dev6 printed at the commit before the bump (`record.py`)."""
     assert bumped_verdicts(world, mode) == release_findings(mode)
 
@@ -201,7 +201,7 @@ def test_the_findings_after_the_bump_are_the_list_the_release_gave_before_it(wor
                                            ('syntax = "{label}. "', 'syntax = "{label}: "')],
                          ids=["storage-path", "label-rule"])
 def test_a_reader_that_changes_a_storage_path_or_a_label_rule_changes_that_list(world, before, after):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     """What gives the test above its teeth: the same history, one key of its older configurations read as another value.
     The list of the unchanged history is asserted first, so that a build with no reader never passes here."""
     assert bumped_verdicts(world, "local") == release_findings("local")
@@ -228,7 +228,7 @@ def capped(world, mode: str):
 
 @BOTH
 def test_an_entry_the_new_schema_refuses_is_shortened_in_the_bumps_own_commit(world, mode):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     repo = capped(world, mode)
     repo.stage_bump({SPEC: SPEC_DOC})
     repo.passes_hook()
@@ -237,7 +237,7 @@ def test_an_entry_the_new_schema_refuses_is_shortened_in_the_bumps_own_commit(wo
 
 @BOTH
 def test_an_entry_the_new_schema_refuses_is_shortened_in_the_next_commit_of_the_branch(world, mode):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     repo = capped(world, mode)
     repo.stage_bump()
     repo.commit({}, "the one-line bump")
@@ -253,7 +253,7 @@ def test_an_entry_the_new_schema_refuses_is_shortened_in_the_next_commit_of_the_
 @BOTH
 @FROM_RELEASED
 def test_an_unregistered_file_beside_the_bump_is_refused_as_such_and_never_adopted(world, mode, schema):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     repo = repository(world, mode, schema, extra="\n[policy]\nadopt_on_commit = true\n")
     before = repo.ledgers()
     assert before
@@ -267,7 +267,7 @@ def test_an_unregistered_file_beside_the_bump_is_refused_as_such_and_never_adopt
 @BOTH
 @FROM_RELEASED
 def test_a_bump_that_rewrites_a_cited_section_passes_with_the_line_that_confirms_it(world, mode, schema):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     """The line is the one `tessr fix confirm` writes over the bump and the rewriting in the working tree."""
     repo = repository(world, mode, schema)
     repo.stage_bump({SPEC: rewritten()})
@@ -305,7 +305,7 @@ def refused_once(repo, step: str, code: str = "E-CHECK-BUMP") -> str:
 @pytest.mark.parametrize("change", ["added", "changed", "removed"])
 @pytest.mark.parametrize("branch", ["main", "bump"])
 def test_a_bump_that_changes_the_identity_baseline_names_the_two_landings(world, mode, schema, change, branch):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     repo = repository(world, mode, schema, baseline=change != "added")
     tip = repo.git("rev-parse", "HEAD")
     if branch != "main":
@@ -317,7 +317,7 @@ def test_a_bump_that_changes_the_identity_baseline_names_the_two_landings(world,
 @FROM_RELEASED
 @pytest.mark.parametrize("change", ["added", "removed"])
 def test_a_baseline_staged_on_a_bump_committed_and_not_pushed_asks_for_the_push(world, schema, change):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     """Remote mode alone: in Local mode a bump committed on the Default branch has landed. The `next:` is then followed:
     the push, and the baseline committed through the hook."""
     repo = repository(world, "remote", schema, baseline=change == "removed")
@@ -337,7 +337,7 @@ def test_a_baseline_staged_on_a_bump_committed_and_not_pushed_asks_for_the_push(
 @BOTH
 @pytest.mark.parametrize("own", ["released", "unreleased", "no-toml"])
 def test_control_a_baseline_whose_own_tree_check_cannot_judge_is_refused(world, mode, own):
-    # refs: ADR-6.2, AC-draft-3b2d9d-1
+    # refs: ADR-6.2, AC-614
     """Green before the reader, which must not make a commit of an older schema pass here: the tree is judged, not read.
     The commit named holds a configuration of an older schema, or one that does not parse. The commit after it
     changes the configuration alone, so the advance reaches a commit this build reads, and that is not enough."""
@@ -355,7 +355,7 @@ def test_control_a_baseline_whose_own_tree_check_cannot_judge_is_refused(world, 
 @pytest.mark.parametrize("branch", ["main", "bump"])
 def test_the_two_landings_pass_the_hook_and_the_baseline_names_no_commit_of_the_older_schema(
         world, mode, schema, branch):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     repo = repository(world, mode, schema)
     older = repo.git("rev-parse", "HEAD")
     if branch != "main":
@@ -377,7 +377,7 @@ def test_the_two_landings_pass_the_hook_and_the_baseline_names_no_commit_of_the_
 @BOTH
 @pytest.mark.parametrize("case", ["none-declared", "none-declared-and-changed", "unreached", "unreached-and-changed"])
 def test_a_bump_from_an_unreleased_schema_no_baseline_reaches_names_the_build_that_commits_one(world, mode, case):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     repo = repository(world, mode, UNRELEASED, baseline=case.startswith("unreached"))
     if case.startswith("unreached"):
         repo.commit({SPEC: LIMITS_EDITED}, "the body of ## 2. Limits edited")
@@ -399,7 +399,7 @@ def test_a_bump_from_an_unreleased_schema_no_baseline_reaches_names_the_build_th
 @BOTH
 @pytest.mark.parametrize("branch", ["main", "bump"])
 def test_a_bump_from_an_unreleased_schema_a_baseline_reaches_lands_before_the_change_to_it(world, mode, branch):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     repo = repository(world, mode, UNRELEASED, baseline=True)
     tip = repo.git("rev-parse", "HEAD")
     if branch != "main":
@@ -433,7 +433,7 @@ def tagged_schemas(world, clone) -> dict[str, int]:
 
 @pytest.mark.reads_repository
 def test_each_schema_a_release_tag_carried_is_the_tools_own_or_one_it_reads_in_history(world):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     """A reader is asked for what it does: over a bump from that schema, a section rewritten before it is found, where a
     history with no reader is `E-CITE-HISTORY`."""
     carried = tagged_schemas(world, REPO)
@@ -451,13 +451,13 @@ def test_each_schema_a_release_tag_carried_is_the_tools_own_or_one_it_reads_in_h
 
 @pytest.mark.reads_repository
 def test_control_the_schemas_these_tests_upgrade_from_are_those_the_release_tags_carried(world):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     """Green before the reader: a schema released later joins `RELEASED`, and with it every clause above."""
     assert set(RELEASED) == set(tagged_schemas(world, REPO).values()) - {TOOL}
 
 
 def test_control_a_clone_without_the_release_tags_fails_that_test(world):
-    # refs: AC-draft-3b2d9d-1
+    # refs: AC-614
     """Green before the reader: `tagged_schemas` over a clone with no tag, and over one that lacks a single release. It
     fails on the list of the tags, before it reads one, so an empty commit stands for each release."""
     source, clone = world.repo("source"), world.root / "tagless"

@@ -43,7 +43,7 @@ def rewriting(world, mode: str, schema: int) -> tuple[Repository, dict[str, str]
 @pytest.mark.parametrize("branch", ["main", "bump"])
 def test_a_bump_that_declares_a_start_is_refused_there_and_hides_no_rewritten_section(
         world, mode, schema, where, branch):
-    # refs: AC-draft-3b2d9d-1, AC-352
+    # refs: AC-614, AC-352
     repo, at = rewriting(world, mode, schema)
     if branch != "main":
         repo.git("switch", "-q", "-c", branch)
@@ -72,7 +72,7 @@ def started(world, mode: str, schema: int, begins: str) -> tuple[Repository, dic
 @pytest.mark.parametrize("change", ["removed", "moved-back"])
 def test_a_bump_that_drops_the_start_or_moves_it_back_is_refused_as_any_tree_and_fix_puts_it_back(
         world, mode, schema, change):
-    # refs: AC-draft-3b2d9d-1, AC-352
+    # refs: AC-614, AC-352
     repo, at = started(world, mode, schema, "tip")
     text = at_schema(repo.read(CONFIG), TOOL)
     back = "" if change == "removed" else start(at["rewriting"])
@@ -91,7 +91,7 @@ def test_a_bump_that_drops_the_start_or_moves_it_back_is_refused_as_any_tree_and
 @FROM_RELEASED
 @pytest.mark.parametrize("forked", ["after", "at-an-older-start"])
 def test_control_a_bump_that_moves_no_start_is_judged_with_the_default_branch_s(world, mode, schema, forked):
-    # refs: AC-draft-3b2d9d-1, AC-352
+    # refs: AC-614, AC-352
     """The start the Default branch declares, kept; or the older one that the branch's merge base declares, the Default
     branch's moved since. The Citation, introduced at that start, holds in each."""
     repo, at = rewriting(world, mode, schema)
@@ -111,7 +111,7 @@ def test_control_a_bump_that_moves_no_start_is_judged_with_the_default_branch_s(
 @BOTH
 @FROM_RELEASED
 def test_control_a_branch_forked_before_any_start_removes_none(world, mode, schema):
-    # refs: AC-draft-3b2d9d-1, AC-352
+    # refs: AC-614, AC-352
     """It holds no start because its merge base holds none: no move, whatever its Citations are judged through."""
     repo, at = rewriting(world, mode, schema)
     repo.git("branch", "bump")
@@ -184,7 +184,7 @@ def bumped(repo: Repository) -> str:
 @pytest.mark.parametrize("where", ["rewriting", "tip"])
 def test_a_start_before_the_landed_bump_is_refused_until_the_rewritten_section_is_answered_for(
         world, mode, schema, where):
-    # refs: AC-352, AC-draft-3b2d9d-1
+    # refs: AC-352, AC-614
     """The commit of the older schema holds a finding, which its start would hide for good. The bump holds the same one,
     so no commit is a start yet and the `next:` names none; once a commit confirms the section, it names one that
     passes."""
@@ -208,7 +208,7 @@ def test_a_start_before_the_landed_bump_is_refused_until_the_rewritten_section_i
 @BOTH
 @FROM_RELEASED
 def test_a_start_at_a_clean_commit_before_the_landed_bump_is_refused_and_its_next_line_lands(world, mode, schema):
-    # refs: AC-352, AC-draft-3b2d9d-1
+    # refs: AC-352, AC-614
     repo = repository(world, mode, schema)
     before = repo.git("rev-parse", "HEAD")
     bumped(repo)
@@ -260,7 +260,7 @@ def declares_note(repo: Repository) -> None:
 @BOTH
 @FROM_RELEASED
 def test_a_number_given_twice_before_the_bump_is_cleared_by_the_next_lines_followed_to_the_end(world, mode, schema):
-    # refs: AC-352, AC-draft-3b2d9d-1, RUL-159.4
+    # refs: AC-352, AC-614, RUL-159.4
     repo = repository(world, mode, schema)
     ended = given_twice(repo)
     bumped(repo)
@@ -296,7 +296,7 @@ def test_control_a_start_older_than_the_first_configuration_is_accepted_with_a_b
 @FROM_RELEASED
 @pytest.mark.parametrize("where", ["bump", "later"])
 def test_control_a_start_at_the_landed_bump_or_after_it_is_declared_and_lands(world, mode, schema, where):
-    # refs: AC-352, AC-draft-3b2d9d-1
+    # refs: AC-352, AC-614
     repo = repository(world, mode, schema)
     at = {"bump": bumped(repo), "later": repo.commit({"src/z.py": "z = 1\n"}, "one more commit")}
     moved(repo, ["setup", "horizon", at[where]])
@@ -305,7 +305,7 @@ def test_control_a_start_at_the_landed_bump_or_after_it_is_declared_and_lands(wo
 @BOTH
 @FROM_RELEASED
 def test_control_a_start_declared_before_the_bump_goes_on_holding_after_it(world, mode, schema):
-    # refs: AC-352, AC-draft-3b2d9d-1
+    # refs: AC-352, AC-614
     """An upgrade changes no verdict: the start that a build of the older schema verified and landed is inherited by the
     bump and by every later tree, is recorded on the Ledger, and moves forward to the bump."""
     repo = repository(world, mode, schema)

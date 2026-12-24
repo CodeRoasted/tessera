@@ -2800,7 +2800,7 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 
 1. **`"new"` keeps its spelling at schema 15 and gains the ratchet.** A cap judges an old Entry against the larger of
    the cap and its size at the baseline (ADR-21.2), except `section_max_bytes` (RUL-215). Which entries are old is
-   RUL-draft-26e73e-4's. `enforce` accepts
+   RUL-216's. `enforce` accepts
    `"all"` and `"new"`, as at schema 14: no value is added and none is removed.
 2. **Why: the value keeps its purpose.** `"new"` still judges by the whole shape what its baseline does not hold,
    and still grandfathers the debt of what it holds: a document nobody changed never has to change to pass.
@@ -2825,7 +2825,7 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
      in its bump, for a meaning its readers already give the word.
    - **A third value, `"frozen"`, beside `"new"` and `"all"`.** It would go unused.
 
-**Informs:** RUL-213; RUL-draft-26e73e-4; ADR-1.2; ADR-21.2; AC-586; AC-592; AC-593.
+**Informs:** RUL-213; RUL-216; ADR-1.2; ADR-21.2; AC-586; AC-592; AC-593.
 
 ## RUL-215 — section_max_bytes counts each heading's own text, and an old text over it passes only while it is unchanged
 
@@ -2846,7 +2846,7 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 
 **Informs:** RUL-213; RUL-214; ADR-1.2; ADR-8.2; ADR-21.2; ADR-21.5; AC-592; AC-597; AC-598.
 
-## RUL-draft-26e73e-4 — Under enforce = "new", a document that stood when the shape was set passes until it is edited, and an Entry that stood then may be edited up to its size then
+## RUL-216 — Under enforce = "new", a document that stood when the shape was set passes until it is edited, and an Entry that stood then may be edited up to its size then
 
 **Date:** 2026-12-23.
 
@@ -2900,4 +2900,4 @@ The words used here:
    - The shape refuses no document that nobody edited, in any case.
 
 **Informs:** RUL-213; RUL-214; RUL-215; ADR-1.2; ADR-5.2; ADR-21.2; ADR-21.5; AC-439; AC-592; AC-593;
-AC-594; AC-595; AC-598; AC-draft-26e73e-2; AC-draft-26e73e-3.
+AC-594; AC-595; AC-598; AC-612; AC-613.

@@ -1,4 +1,4 @@
-"""The way back that a purge's plan and a clear's plan print is outside their digest (AC-draft-ec0212-1): the digest is
+"""The way back that a purge's plan and a clear's plan print is outside their digest (AC-620): the digest is
 that of the plan without it, so that a reworded line changes no digest a person confirms."""
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ ADDED = {"engine_version", "coordinate", "configuration"}
     pytest.param(("setup", "clear"), {"digest", "returns", "waiting", "until"}, id="clear"),
     pytest.param(("ledger", "purge", "adr"), {"digest", "undo"}, id="purge")])
 def test_the_way_back_is_outside_the_plans_digest(world, button, outside):
-    # refs: AC-draft-ec0212-1, ADR-34.2.6
+    # refs: AC-620, ADR-34.2.6
     repo = landed_repo(world, HEAD + ADR + JOB, {"README.md": "# It\n"})
     ok(world, repo, "mint", "adr", "One")
     land(world, repo, "One")

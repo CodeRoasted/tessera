@@ -245,7 +245,7 @@ def declared(registries: dict[str, config.Registry] | None) -> dict[str, dict[st
 
 
 def test_the_files_hold_every_key_of_the_schema():
-    # refs: ADR-6.2, AC-draft-3b2d9d-1
+    # refs: ADR-6.2, AC-614
     """The comparison below is worth what its files hold: a key the schema gains is missing here until they hold it."""
     admitted = stated()
     assert {("schema",), ("registries", "*", "rows", "level"), ("global", "rows", "aliases")} <= admitted
@@ -256,7 +256,7 @@ def test_the_files_hold_every_key_of_the_schema():
 @BOTH
 @FROM_RELEASED
 def test_a_configuration_of_a_released_schema_declares_what_the_same_file_declares_at_this_one(world, mode, schema):
-    # refs: ADR-6.2, AC-draft-3b2d9d-1
+    # refs: ADR-6.2, AC-614
     repo, at = committed(world, mode)
     git = Git(repo)
     old, new = read_in_history(git, at[schema]), read_in_history(git, at[TOOL])

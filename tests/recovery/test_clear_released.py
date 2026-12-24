@@ -49,7 +49,7 @@ def test_control_the_stream_is_a_clear_whose_first_run_landed_at_a_released_sche
 
 @BOTH
 def test_the_second_run_plans_what_the_release_plans_after_an_upgrade_between_the_runs(world, mode):
-    # refs: AC-462, AC-draft-3b2d9d-1, ADR-13.2
+    # refs: AC-462, AC-614, ADR-13.2
     """The Ledger deleted, the witness, its start and its counters, and what a reinstall cannot rebuild, each read
     through the configuration the first run removed. Unread, the plan says `no configuration` and names none."""
     repo = half_cleared(world, mode)
@@ -61,7 +61,7 @@ def test_the_second_run_plans_what_the_release_plans_after_an_upgrade_between_th
 
 @BOTH
 def test_the_second_run_after_an_upgrade_deletes_the_shared_ledger_and_leaves_the_witness(world, mode):
-    # refs: AC-462, AC-draft-3b2d9d-1
+    # refs: AC-462, AC-614
     repo = half_cleared(world, mode)
     plan = planned(world, repo.path, repo.bare)
     done = repo.tessr("setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"])

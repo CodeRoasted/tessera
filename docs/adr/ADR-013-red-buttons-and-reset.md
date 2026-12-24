@@ -302,7 +302,7 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   - **What breaks if this is wrong.** A team resets Tessera by deleting refs and files by hand, missing one, and the
     reinstall refuses `E-ALLOC-REGRESSION` in every other clone, or reads its history from the first commit and gives
     a restarted number its old identity back.
-- **A clear and a purge rest on the Default branch's commit that their plan read** (AC-draft-ec0212-1). That commit says
+- **A clear and a purge rest on the Default branch's commit that their plan read** (AC-620). That commit says
   which ledgers are dead. Any landing after it voids the plan, one that changes no configuration included: the apply is
   refused `E-CLEAR-MOVED` or `E-PURGE-MOVED`, deletes nothing, and its `next:` is the plan again. A purge whose
   Registry is declared again is refused `E-PURGE-DECLARED`, which says more. A clear given a digest is refused
@@ -674,6 +674,6 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
 - AC-354 — tessr setup clear removes what Tessera installed, plan first and idempotent, and a reinstall starts from the newest horizon ever declared, reopening no number
 - AC-461 — A clear records each prefix's counter in its witness, and a reinstall grants above it
 - AC-462 — A clear deletes the ledgers only once the Default branch declares no Registry
+- AC-620 — A clear or a purge is refused once the Default branch has moved past its plan, in Local mode up to the deletion itself, and a Ledger deleted under a declaration comes back
 - AC-draft-63bdd2-1 — A purge, a clear and a reset change nothing while the remote's default branch is another than the one the clone records
 - AC-draft-63bdd2-4 — A reset never starts below counter_start, and its plan never lists as released a number that an earlier reset released
-- AC-draft-ec0212-1 — A clear or a purge is refused once the Default branch has moved past its plan, in Local mode up to the deletion itself, and a Ledger deleted under a declaration comes back

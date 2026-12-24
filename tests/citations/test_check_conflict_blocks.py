@@ -1,4 +1,4 @@
-"""AC-draft-afeeb4-3: a git conflict is text only where one fenced block or one raw HTML block holds it whole
+"""AC-618: a git conflict is text only where one fenced block or one raw HTML block holds it whole
 (ADR-26.2.18), read by `tessr check` in the working tree, the staged tree and `HEAD`. Each test writes its cases as files
 of one clone and judges them by one check of each tree."""
 
@@ -66,7 +66,7 @@ GUIDE = ("# Merging\n\nA conflict looks like this:\n\n```text\n<<<<<<< HEAD\npor
 
 
 def test_a_conflict_that_opens_inside_a_shown_one_and_closes_after_its_block_is_refused(world):
-    # refs: AC-draft-afeeb4-3, ADR-26.2.18
+    # refs: AC-618, ADR-26.2.18
     """Git's own `<<<<<<<` stands between the shown `=======` and the shown `>>>>>>>`: the shown conflict takes its three
     marker lines out of the search, never git's between them."""
     straddled = ("# M\n\n```text\n<<<<<<< HEAD\nport = 80\n=======\n<<<<<<< HEAD\nport = 8081\n>>>>>>> feature\n```\n"
@@ -77,7 +77,7 @@ def test_a_conflict_that_opens_inside_a_shown_one_and_closes_after_its_block_is_
 
 
 def test_the_hook_refuses_the_merge_that_leaves_a_conflict_across_a_shown_one(world, tmp_path):
-    # refs: AC-draft-afeeb4-3, ADR-26.2.18
+    # refs: AC-618, ADR-26.2.18
     repo = plain(world)
     env = {**world.env, **shim(tmp_path)}
     assert world.tessr(repo, "setup", "hooks").code == 0
@@ -102,7 +102,7 @@ def test_the_hook_refuses_the_merge_that_leaves_a_conflict_across_a_shown_one(wo
 
 
 def test_a_conflict_nested_in_another_is_text_where_one_block_holds_both(world):
-    # refs: AC-draft-afeeb4-3, ADR-26.2.18
+    # refs: AC-618, ADR-26.2.18
     outer_second = "<<<<<<< HEAD\nours\n=======\n" + SHOWN + ">>>>>>> side\n"
     outer_first = "<<<<<<< HEAD\n" + SHOWN + "=======\ntheirs\n>>>>>>> side\n"
     cases = {
@@ -118,7 +118,7 @@ def test_a_conflict_nested_in_another_is_text_where_one_block_holds_both(world):
 
 
 def test_a_conflict_whose_markers_no_one_block_holds_is_refused_once_and_the_rest_read(world):
-    # refs: AC-draft-afeeb4-3, ADR-26.2.18
+    # refs: AC-618, ADR-26.2.18
     """One finding at each conflict's first marker, naming its three lines, and `JOB-99`, granted by no Ledger, judged
     in the prose after it."""
     cases = {
@@ -144,7 +144,7 @@ def test_a_conflict_whose_markers_no_one_block_holds_is_refused_once_and_the_res
 
 
 def test_a_conflict_whose_sides_leave_a_fence_open_is_refused(world):
-    # refs: AC-draft-afeeb4-3, ADR-26.2.18
+    # refs: AC-618, ADR-26.2.18
     """The fence runs to the file's end once the marker lines are blank, so nothing after it is prose. Where each side
     holds a whole shown conflict and the line that closes the block, git's own is refused at one of its lines."""
     found = judged(world, plain(world), {
@@ -159,7 +159,7 @@ def test_a_conflict_whose_sides_leave_a_fence_open_is_refused(world):
 
 
 def test_a_conflict_one_block_holds_whole_is_text_and_one_after_it_is_not(world):
-    # refs: AC-draft-afeeb4-3, ADR-26.2.18
+    # refs: AC-618, ADR-26.2.18
     cases = {
         "a fence": ("Text.\n\n~~~\n" + SHOWN + "~~~\n", []),
         "a fence the file ends in": ("Text.\n\n```\n" + SHOWN, []),
@@ -175,7 +175,7 @@ def test_a_conflict_one_block_holds_whole_is_text_and_one_after_it_is_not(world)
 
 
 def test_an_unfinished_example_takes_no_marker_of_a_later_conflict(world):
-    # refs: AC-draft-afeeb4-3, ADR-26.2.18
+    # refs: AC-618, ADR-26.2.18
     cases = {
         "an opening alone": ("```\n<<<<<<< a\n```\n\n" + SHOWN, [5]),
         "an opening and a middle": ("```\n<<<<<<< a\nx\n=======\n```\n\n" + SHOWN, [7]),
@@ -188,7 +188,7 @@ def test_an_unfinished_example_takes_no_marker_of_a_later_conflict(world):
 
 
 def test_the_next_says_how_to_show_markers_only_where_one_stands_in_a_code_block(world):
-    # refs: AC-draft-afeeb4-3, ADR-26.2.18
+    # refs: AC-618, ADR-26.2.18
     """A fenced block counts, an HTML block does not, and the words that follow are the file's own."""
     cases = {
         "the first in a fence": ("```\n<<<<<<< a\n```\n\n=======\n\n>>>>>>> b\n", AS_TEXT),
