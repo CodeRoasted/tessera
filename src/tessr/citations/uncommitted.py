@@ -11,7 +11,8 @@ from pathlib import Path
 from typing import Iterator, NamedTuple
 
 from ..foundation.gitio import Git, scratch_directory
-from ..registries.trees import IndexTree, WorktreeTree, merge_heads
+from ..foundation.runtime import write_atomic
+from ..registries.trees import IndexTree, WorktreeTree
 
 _FOLDER_MODE = "40000"
 _WRITTEN = "judged tree <> 4102444800 +0000"
@@ -63,13 +64,14 @@ def _encoded(name: str) -> bytes:
 def _write(objects: Path, oid: str, kind: str, data: bytes) -> None:
     folder = objects / oid[:2]
     folder.mkdir(exist_ok=True)
-    (folder / oid[2:]).write_bytes(zlib.compress(kind.encode("ascii") + b" %d\0" % len(data) + data, 1))
+    write_atomic(folder / oid[2:], zlib.compress(kind.encode("ascii") + b" %d\0" % len(data) + data, 1), sync=False)
 
 
 @contextmanager
-def committed(git: Git, tree: IndexTree | WorktreeTree, paths: list[str]) -> Iterator[Uncommitted]:
-    """The commit of `tree`, a staged or working tree over a commit, with its text of each of `paths`; gone when the
-    block ends."""
+def committed(git: Git, tree: IndexTree | WorktreeTree, paths: list[str], tips: tuple[str, ...]
+              ) -> Iterator[Uncommitted]:
+    """The commit of `tree`, a staged or working tree over a commit, with its text of each of `paths`, on `tips`, the
+    commit of `HEAD` and those that a merge in progress names; gone when the block ends."""
     root = _Folder()
     listing = tree.index_listing()
     listed = {**listing.unmerged, **listing.entries}
@@ -85,7 +87,7 @@ def committed(git: Git, tree: IndexTree | WorktreeTree, paths: list[str]) -> Ite
             texts[oid] = data
         root.put(path, mode, oid)
     root.seal(git)
-    parents = "".join(f"parent {parent}\n" for parent in dict.fromkeys((tree.commit, *merge_heads(git))))
+    parents = "".join(f"parent {parent}\n" for parent in dict.fromkeys(tips))
     commit = f"tree {root.oid}\n{parents}author {_WRITTEN}\ncommitter {_WRITTEN}\n\njudged\n".encode("ascii")
     commit_oid = git.object_oid("commit", commit)
     with scratch_directory() as scratch:

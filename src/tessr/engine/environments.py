@@ -133,6 +133,13 @@ class Environments:
             identity, _ = min(passing or idle, key=lambda item: item[1].asked)
             del self._kept[identity]
 
+    def forget(self) -> None:
+        """What each environment's service remembers of the Derived index dropped, once it was deleted (ADR-29.2.5)."""
+        with self._lock:
+            services = [self.first, *(held.service for held in self._kept.values())]
+        for service in services:
+            service.forget()
+
     def service(self) -> Service:
         """The service of the environment that asks on this thread; the first one's where none does."""
         asking = caller()

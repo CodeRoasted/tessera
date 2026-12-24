@@ -596,29 +596,32 @@ def open_tree(git: Git, label: str, default_commit: str, overlay: dict[str, byte
 
 
 def has_grafts(git: Git) -> bool:
-    return (git.view().grafts or b"").strip() != b""
+    return bool(git.view().grafted())
 
 
-def _shallow_commits(git: Git) -> set[str]:
-    return set((git.view().shallow or b"").decode("ascii", "replace").split())
+def shallow_commits(git: Git) -> frozenset[str]:
+    """The commits whose parents this clone's `shallow` file hides, as the request's object view holds it."""
+    return git.view().cut()
+
+
+def holds_start(git: Git, start: str | None) -> bool:
+    """Whether this clone holds the horizon `start`: a shallow clone cut above it does not. False where none is declared."""
+    return start is not None and git.has_commit(start)
 
 
 def history_cut(git: Git, tip: str | None, start: str | None) -> str | None:
     """Why the history from `tip` down to the horizon `start` may stop short (ADR-6.2): `grafts` or `shallow`, None when
     it is whole. With no horizon, or with no tip, it is the clone's whole history that must be whole (`has_grafts`,
     `Git.is_shallow`). With one, only the commits of `git rev-list <tip> ^<start>` count (`beyond_horizon`): one a graft
-    names, one listed in `.git/shallow`; and the horizon itself must be held. A replace ref cuts nothing: a
-    read this guards passes `--no-replace-objects` (ADR-5.2). A clone fetched down to the
-    horizon is whole."""
+    names, one listed in `.git/shallow`; and the horizon itself must be held. A replace ref cuts nothing (ADR-5.2). A
+    clone fetched down to the horizon is whole."""
     whole = "grafts" if has_grafts(git) else ("shallow" if git.is_shallow() else None)
-    if whole is None or start is None or tip is None or not git.has_commit(start):
+    if whole is None or tip is None or not holds_start(git, start):
         return whole
     walked = beyond_horizon(git, tip, start)
-    grafts = {line.split()[0] for line in (git.view().grafts or b"").decode("ascii", "replace").splitlines()
-              if line.strip() and not line.startswith("#")}
-    if walked & grafts:
+    if walked & git.view().grafted().keys():
         return "grafts"
-    return "shallow" if walked & _shallow_commits(git) else None
+    return "shallow" if walked & shallow_commits(git) else None
 
 
 def beyond_horizon(git: Git, tip: str, start: str) -> set[str]:
@@ -632,9 +635,9 @@ def shallow_short_of(git: Git, tip: str | None, start: str | None) -> bool:
     lists is one of `beyond_horizon`. A clone fetched down to the horizon is not short."""
     if not git.is_shallow():
         return False
-    if start is None or tip is None or not git.has_commit(start):
+    if tip is None or not holds_start(git, start):
         return True
-    return bool(beyond_horizon(git, tip, start) & _shallow_commits(git))
+    return bool(beyond_horizon(git, tip, start) & shallow_commits(git))
 
 
 def symlink(git: Git, path: str) -> bool:

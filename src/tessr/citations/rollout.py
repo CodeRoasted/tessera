@@ -37,7 +37,7 @@ from ..foundation.gitio import Git, failed
 from ..registries.entries import Judgement
 from ..registries.index import DerivedIndex
 from ..registries.ledger import LedgerHead
-from ..registries.trees import CommitTree, Tree
+from ..registries.trees import CommitTree, Tree, merge_heads
 from . import identity
 from .baseline import contents_at, plain
 from .citations import Citation, CitationTable
@@ -228,6 +228,7 @@ def grandfathered_citations(git: Git, index: DerivedIndex, state: DesiredState, 
         head_table = judge_.table(CommitTree(git, "HEAD", tree.commit))
     attributor = identity.Attributor(git, index, state.prefixes(), judge_.shallow)
     attributions = attributor.at_tree(tree, table.restricted(lambda citation: citation in keep), head_table,
+                                      (tree.commit, *(merge_heads(git) if head_table is not None else ())),
                                       keep=lambda citation: True)
     carried = attributor.carried(tree, table, head_table, attributions, judge_.moved(tree))
     ancestry: dict[tuple[str, str], bool] = {}

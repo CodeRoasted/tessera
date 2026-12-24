@@ -351,7 +351,7 @@ class Shallow:
     @staticmethod
     def read(git: Git) -> "Shallow":
         view = git.view()
-        return Shallow(frozenset((view.shallow or b"").decode("ascii").split()), view.digest)
+        return Shallow(view.cut(), view.digest)
 
 
 class _Fallback(Exception):
@@ -622,11 +622,11 @@ class Attributor:
         return {token.lstrip(b"\n").decode("utf-8", "surrogateescape") for token in out.split(b"\0")
                 if token.strip(b"\n")}
 
-    def at_tree(self, tree: Tree, table: CitationTable, head_table: CitationTable | None,
+    def at_tree(self, tree: Tree, table: CitationTable, head_table: CitationTable | None, tips: tuple[str, ...],
                 keep: Callable[[Citation], bool] = has_segments) -> dict[str, dict[int, str]]:
         """The attribution of the lines of `table`'s citations that `keep` selects (by default those with segments,
         the identity judge's) in a judged tree; `head_table` is `HEAD`'s whole table beneath a staged or working tree,
-        and its text is blamed as a commit (`committed`). `HEAD`'s attributions are brought current for the
+        and its text is blamed as a commit on `tips`, `HEAD`'s and those of a merge in progress (`committed`). `HEAD`'s attributions are brought current for the
         lines of `head_table` in the judged paths alone: a line on
         the boundary at `HEAD` that the record lacks, a judged file renamed from another path, takes rule 2's
         fallback. A file `HEAD` cannot hold, an untracked candidate or the path `check --propose` writes untracked,
@@ -658,7 +658,7 @@ class Attributor:
                 continue
             blamed[path] = numbers
         if blamed:
-            with committed(self.git, tree, list(blamed)) as judged:
+            with committed(self.git, tree, list(blamed), tips) as judged:
                 result.update(self._run({
                     path: (lambda path=path, numbers=numbers:
                            self._ranged(path, numbers, [f"^{tree.commit}", judged.commit], tree.commit, head,
@@ -1989,10 +1989,13 @@ class CitationJudge:
         attributions: dict[str | None, dict[str, dict[int, str]]] = {}
         moved = self.moved(tree)
         carried: dict[str | None, dict[Citation, str]] = {}
+        # note: a landing is read over an older commit than `HEAD`, which `merging` names (`check.landing_lines`).
+        tips = merging if tree.label == LANDING else (tree.commit, *merging)
         for floor in sorted(set(floors.values()) - {TREE}, key=lambda floor: floor or ""):
             attributor = Attributor(self.git, self.index, self.state.prefixes(), self.shallow, self._bound(tree, floor),
                                     self.history.descends_from)
-            attributions[floor] = attributor.at_tree(tree, table, head_table, partial(self._floored, tree, floor))
+            attributions[floor] = attributor.at_tree(tree, table, head_table, tips,
+                                                      partial(self._floored, tree, floor))
             carried[floor] = attributor.carried(tree, table, head_table, attributions[floor], moved)
         self._prefetch(tree, cited, judgements)
         entries: dict[str, _Entry] = {}

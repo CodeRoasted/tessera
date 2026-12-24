@@ -28,7 +28,7 @@ from .granted import committer_day, next_commit_day
 from .granting import LandedNumbers
 from .index import DerivedIndex
 from .names import Creation
-from .trees import DEFAULT, CommitTree, Tree, history_cut
+from .trees import DEFAULT, CommitTree, Tree, history_cut, holds_start
 
 
 RECORDS = "publish-floors"
@@ -232,7 +232,7 @@ def adoption_base(git: Git, coordinate: str | None, commit: str | None) -> str |
     own, or an unrelated history) reads `coordinate`'s, the history convergence reads once the declaration lands."""
     if coordinate is None or commit is None or commit == coordinate:
         return coordinate
-    out = git.check("--no-replace-objects", "rev-list", "--first-parent", "--boundary", coordinate, f"^{commit}").lines
+    out = git.check("rev-list", "--first-parent", "--boundary", coordinate, f"^{commit}").lines
     lines = [line for line in out if line]
     if not lines:
         return coordinate
@@ -444,7 +444,7 @@ def added_by(git: Git, index: DerivedIndex, state: DesiredState, registry: Regis
 def _held_start(git: Git, state: DesiredState) -> str | None:
     """The start in force where this clone holds it; None in a shallow clone cut above it, whose boundary ends each read
     before it would."""
-    return state.horizon if state.horizon is not None and git.has_commit(state.horizon) else None
+    return state.horizon if holds_start(git, state.horizon) else None
 
 
 def _history_key(registry: Registry, base: str, start: str | None, cut: str | None = None) -> dict[str, Any]:

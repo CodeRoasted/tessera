@@ -8667,7 +8667,7 @@ block:
 - the reinstall in the second clone, whose view holds the witness after its fetch, reads the witness's start, starts no
   `git log` and opens no connection to the remote, its remote unreachable included; in the clearing clone, whose refs
   the clear removed, as with the witness deleted by hand, the newest-start read starts one `git log` and one batch
-  reader and finds S1 too; with the configuration's history rewritten so that its newest start is an ancestor of S1
+  reader, the `git rev-parse` that says where an object store lies aside, and finds S1 too; with the configuration's history rewritten so that its newest start is an ancestor of S1
   while the witness holds S1, the draft writes that ancestor, and `tessr setup converge`, which fetches, refuses
   `E-CONVERGE-START`, `next: tessr fix`; a second `tessr init --json` after the draft reads the key and starts no
   `git log`; in the clearing clone, the commit of each draft above passes the commit hook the draft installed, the

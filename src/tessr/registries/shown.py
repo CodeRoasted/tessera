@@ -50,7 +50,7 @@ class History:
                        if record.status in ("A", "M", "T") and record.new_mode.startswith("100")})
 
     def _log(self, *argv: str) -> bytes:
-        return self.git.check("--no-replace-objects", "log", "--first-parent" if self.linear else "--full-history",
+        return self.git.check("log", "--first-parent" if self.linear else "--full-history",
                               "--diff-merges=first-parent", "--root", *argv).stdout
 
 

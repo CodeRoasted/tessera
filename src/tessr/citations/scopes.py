@@ -497,7 +497,7 @@ def _generation(path: Path) -> Generation:
         tip = refs.get(TIP_REF)
         if tip is None:
             return Generation(refs, None, None)
-        data = _configuration(held, tip)
+        data = _configuration(store_git(path, tip), tip)
         schema = _schema_unread(data)
         if schema is None:
             return Generation(refs, None, data)

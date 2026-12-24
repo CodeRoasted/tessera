@@ -7299,7 +7299,7 @@ class Service:
         granting = {(path, line, start) for path, changes in edits.edits.items() for line, start, _, _ in changes}
         judging = state
         if tree.read(REGISTRIES_FILE) not in (None, state.source):  # the rewrites are judged as `_stale_apply` judges
-            _, judging, _ = self.judged(WORKTREE, git=self.git, opened=tree)
+            _, judging, _ = self.judged(WORKTREE, opened=tree)
         stale = [(citation, new) for citation, new
                  in self._stale_rewrites(judging, heads if judging is state else self._judged_view(judging, tree), tree)[0]
                  if (citation.path, citation.line, citation.start) not in granting]
@@ -9344,6 +9344,22 @@ class Service:
         self.index.clear()
         self._warm = None
         return {"rebuilt": True}
+
+    def drop_index(self) -> bool:
+        """The Derived index deleted with all that this engine remembers of what it read, for a defect that a record may
+        have caused (ADR-29.2.5). The services of the other environments forget too (`Environments.forget`)."""
+        self.rebuild_index()
+        self.forget()
+        return True
+
+    def forget(self) -> None:
+        """All that this service remembers of what it read through the Derived index, dropped."""
+        self._warm = None
+        self._cache.clear()
+        with self._hint_lock:
+            self._hint_tables.clear()
+            self._hint_creations.clear()
+            self._hint_sets = hints.TokenSets(self.index)
 
     # -- form migrations ------------------------------------------------------------------------
 

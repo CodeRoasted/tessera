@@ -462,7 +462,7 @@ def _tips(git: Git, tree: Tree) -> tuple[str, ...]:
 def _versions(git: Git, tips: tuple[str, ...], path: str) -> list[bytes]:
     """Every version of `path` a commit reachable from `tips` holds. `--full-history` keeps git from following one
     parent of a merge whose file equals that parent's, the simplification that would drop the side a merge brought."""
-    out = git.check("--no-replace-objects", "log", "--full-history", "--diff-merges=first-parent", "--root", "--raw",
+    out = git.check("log", "--full-history", "--diff-merges=first-parent", "--root", "--raw",
                     "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", *tips, "--", path).stdout
     blobs = sorted({record.new_blob for record in parse_raw(out)
                     if record.status in ("A", "M", "T") and record.new_mode.startswith("100")})

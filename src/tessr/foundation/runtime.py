@@ -291,13 +291,14 @@ def unseal() -> None:
                     continue
                 for name in os.listdir(at.folder):
                     if name.endswith(".promisor"):
-                        _unsealed(Path(packs, name))
+                        unseal_mark(Path(packs, name))
                 clone.unsealed[packs] = os.fstat(at.folder).st_mtime_ns
         except (OSError, TesseraError):
             continue
 
 
-def _unsealed(mark: Path) -> None:
+def unseal_mark(mark: Path) -> None:
+    """The mark `mark` of a pack that root's git fetched made readable, where it holds what git writes there."""
     data, found = opened.read(mark, anew=True)
     if found.st_uid == opened.ROOT and not found.st_mode & 0o044 and _PROMISED.fullmatch(data):
         write_atomic(mark, data, mode=0o444, sync=False)
@@ -308,12 +309,36 @@ def _created_new(path: Path, mode: int) -> int:
         return os.open(at.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode, dir_fd=at.folder)
 
 
-def write_fresh(path: Path, data: bytes) -> None:
-    """`data` in `path`, a file of a folder that this process just made and that no other reads yet."""
-    if opened.is_root():
-        _fill(path, _created_new(path, 0o644), data, sync=False)
-    else:
-        path.write_bytes(data)
+def move(source: Path, target: Path, prefix: str) -> None:
+    """The file `source` renamed to `target`; from another disk, copied first beside `target`, under a name that starts with
+    `prefix`. Post: `target` is whole; or `Unwritten`, no file at `target` and none beside it."""
+    try:
+        try:
+            rename(source, target)
+        except OSError as refusal:
+            if refusal.errno != errno.EXDEV:
+                raise
+            beside = target.with_name(f"{prefix}{target.name}.{os.getpid()}.{threading.get_ident()}")
+            try:
+                _copied(source, beside)
+                rename(beside, target)
+            except BaseException:
+                _discard(beside)
+                raise
+    except OSError as refusal:
+        raise unwritten(target, refusal) from refusal
+
+
+def _copied(source: Path, target: Path) -> None:
+    """The file `source`, its bytes and its mode, at `target`; for root, each named from the folder that it opened."""
+    import shutil  # as in `remove_tree`
+
+    if not opened.is_root():
+        shutil.copy(source, target)
+        return
+    with opened.stream(source) as held, open(_created_new(target, 0o600), "wb") as made:
+        shutil.copyfileobj(held, made)
+        os.fchmod(made.fileno(), os.fstat(held.fileno()).st_mode & 0o777)
 
 
 def write_new(path: Path, data: bytes) -> bool:
