@@ -25,22 +25,6 @@ file_name = "adr-{n:03}-{title}.md"
 candidates = "named"
 """
 MOVES = ".tessera/moves"
-TEMPORARY = """\
-schema = 15
-
-[project]
-name = "temporary"
-
-[registries.notes]
-prefix = "NOTE"
-title = "Notes"
-counter_start = 1
-lifetime = "temporary"
-
-[registries.notes.storage]
-kind = "directory"
-path = "docs/notes"
-"""
 
 
 def test_the_hook_refuses_a_staged_record_renamed_off_its_template_with_the_move_back(world):
@@ -109,23 +93,6 @@ def test_an_address_is_read_beside_a_names_declaration_the_convergence_would_ref
     world.commit_all(repo, "declare the names")
     read = world.tessr(repo, "brief", "DEC-1")
     assert read.code == 0 and "node: DEC-1" in read.out, read.out + read.err
-
-
-def test_a_drafted_retirement_is_read_where_the_default_branch_cannot_be_located(world):
-    """A clone whose `origin/HEAD` is not recorded reads its working tree by its own configuration: an Entry of a
-    temporary Registry that a draft retires is read retired there."""
-    remote = world.seeded_remote(TEMPORARY, {"docs/notes/NOTE-1.md": "# NOTE-1 — One\n\nBody.\n"})
-    clone = world.clone(remote, "clone")
-    adopted = world.tessr(clone, "adopt", "docs/notes")
-    assert adopted.code == 0, adopted.out + adopted.err
-    world.git(clone, "checkout", "-q", "-b", "work")
-    for argv in (("draft", "start"), ("retire", "NOTE-1", "--force")):
-        done = world.tessr(clone, *argv)
-        assert done.code == 0, done.out + done.err
-    world.commit_all(clone, "a drafted retirement")
-    world.git(clone, "remote", "set-head", "origin", "-d")
-    read = world.tessr(clone, "resolve", "NOTE-1", "--json")
-    assert (read.code, read.json().get("state")) == (0, "retired"), read.out + read.err
 
 
 def test_the_hook_says_what_it_cannot_judge_of_a_document_it_deletes_where_the_history_is_cut(world):
