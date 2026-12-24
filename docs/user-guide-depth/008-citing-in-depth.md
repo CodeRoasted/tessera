@@ -1275,12 +1275,14 @@ refused, as in the merge.
 
 A rebase drops a merge, and `git rebase -i` any commit you take out. What that merge or commit had corrected comes back
 as it was. So a line that O does not hold is looked for in the earlier commits of the old work, in the same file under
-each name it had, by its bytes and its place among the lines alike. When one of them wrote it, that commit is the one
-that introduces it. When two did, or when O holds another number of such lines and one commit does not account for all
-of them, the line is not judged, and the notice below says so. After a squash no earlier commit is read, since a squash
-writes O's last tree.
+each name it had, by its bytes and its place among the lines alike. The commit that wrote it there introduces it, when
+every version that the old work gave this line leads to one section now. When the old work cited one section on it, then
+another, nothing says which you mean, and the line is not judged. So a repair, run twice, changes nothing more. When O
+holds another number of such lines, one old commit must account for all of them. The notice below names a line not
+judged. Only a committed line is looked for so: a line you have not committed yet, a squash's included, is compared with
+O alone.
 
-Lines alike that are not matched are named by a `notice[rewrite]` when an Address they hold has another title in the
+Lines that are not matched are named by a `notice[rewrite]` when an Address they hold has another title in the
 Judged tree, or none, than in O or in the old commit that wrote one of them. It gives the file, how many lines, and the
 `git diff` that shows the file and the documents these lines cite. It changes no exit code, and `check --was` finds
 nothing more on them. When one of these Addresses is a position in a list, a `notice[anchor]` follows and offers the
@@ -1311,14 +1313,14 @@ The same text under the name `MERGE_MSG`, where the choice of a refused squash p
 written: they are read as your new writing, and a `notice[squash]` says how many, with the command that asks again. It
 says nothing while a cherry-pick, a revert or a rebase is in progress, when git writes that file itself.
 
-A commit that takes only a part of a squash makes git forget the rest. The commit hook lets it through and prints a
-`notice[squash]`, with the command to run before you commit the part left: `tessr check --tree staged --was <12 hex>`.
-`git stash` makes git forget the squash too, and runs no hook: after `git stash pop`, run that command with the name of
-the branch you squashed.
+The `post-merge` hook judges the squash as soon as it is staged, while `SQUASH_MSG` stands (UGD-7.3). A commit of a part
+of it, `git stash`, `git switch` and a `git reset` with no path remove that file. What is left is then read as your new
+writing, unless you run `tessr check --tree staged --was <branch>`, with the branch you squashed.
 
 Told nothing, `check` reads the commits as they stand: a line means what its Address held in the commit that now brings
 it. CI reads them so, and so does your clone after a cherry-pick, a revert, `git am` or a `git reset --soft` and a new
-commit. A Citation of a draft that has no number yet keeps its own verdict.
+commit. UG-10.2 gives the command for each. A revert has none: the commit that wrote the line is still in your history,
+so no old tip brings it. A Citation of a draft that has no number yet keeps its own verdict.
 
 #### 3.2.3. Where the cited document is read
 

@@ -7547,15 +7547,19 @@ the configuration and the block on the default branch:
   pre-merge-commit || exit $?"`;
 - a `post-merge` hook the user wrote with no gate line is kept, and named by `tessr: notice[hook]:
   .git/hooks/post-merge: a post-merge hook Tessera did not write, and tessr cannot see whether it runs tessr system
-  post-merge: merge commits are checked here only if it does`; one whose first command is `tessr system post-merge ||
-  exit $?` is reported `unchanged` with no notice;
+  post-merge: merge commits are checked here only if it does`; one whose first and last command is `tessr system
+  post-merge || exit $?` is reported `unchanged` with no notice. With `echo merged` below that line, it is kept and
+  named by `tessr: notice[hook]: .git/hooks/post-merge:<line>: this line ends the hook at a finding, and the commands
+  below it do not run`, `  next: write that line: "tessr system post-merge || true"`, and listed in `stops`. So is a
+  `post-rewrite` hook whose line is `tessr system post-rewrite $1 || exit $?`, with its own line in the `next:`;
 - a `post-rewrite` hook the user wrote with no gate line is kept, and named by the same notice, `rebases are checked
   here only if it does`, its `next:` ending `"tessr system post-rewrite $1 </dev/null || true"`; one whose first command
   is that line, with `$1` or `"$1"`, is reported `unchanged` with no notice, and so is a `post-merge` hook whose first
   command is the line its own `next:` ends with, `"tessr system post-merge || true"`. With that line first in a
   `post-rewrite` hook that writes its input to a file, `set -e` above it or not, a rebase prints what
   AC-draft-0b0003-2 says, and the file holds the list git gives, whether a Citation moved or not. With its line first in
-  a `post-merge` hook, the commands after it run where the merge holds a finding. A husky 9 layout whose
+  a `post-merge` hook, the commands after it run where the merge holds a finding, and, in both hooks, where the PATH
+  holds no `tessr`. A husky 9 layout whose
   `.husky/post-rewrite` holds `tessr system post-rewrite $1` prints the findings of AC-draft-0b0003-2 after a rebase;
 - `tessr setup clear --plan` lists the `post-rewrite` hook Tessera wrote for deletion, as it lists the other three;
 - two branches each set `RISK-1`'s `Owner` cell to another value: `git merge` of one into the other exits 1, prints
@@ -10186,7 +10190,7 @@ has landed, with a hand-written `.git/hooks/pre-commit` whose first line is `#!/
   exit 0; fi`, after `true && exit 0`, after `echo linted`, or as `tessr system pre-commit` alone, it exits 0,
   lists the hook under `foreign` and in `lost` with the gate line's number and `"runs": "tessr system pre-commit"`,
   and prints `tessr: notice[hook]: .git/hooks/pre-commit:<line>: this line runs tessr system pre-commit, but only
-  the hook's first command, in one of two exact forms, is known to run with its verdict`, then `  next: make it the
+  the hook's first command, in an exact form, is known to run with its verdict`, then `  next: make it the
   first command of that hook, after its #! line: "tessr system pre-commit || exit $?"`; no answer holds
   `ended_by`;
 - with `#!/usr/bin/env python3`, `#!/bin/sh -n` or no `#!` line, and the gate line second, it lists the hook under
@@ -16811,7 +16815,7 @@ second fixture is the same with a `notes.md` of two rows, `- DEC-1.1` and `- DEC
   - So is a line older than the fork, that `main` changed and the author put back: the merge refuses it, and the told
     check gives no finding (AC-243, case (c)).
 - **The author's own line.** The Citation is not refused when its line was reworded in N, when the conflict's solution
-  wrote it, or when `main` holds the same line itself.
+  wrote it and no commit of `topic` held it, or when `main` holds the same line itself.
 - **Rows alike, the repair run twice.** On the second fixture, `tessr check --was <O>` gives two findings, expected
   `DEC-1.2` and `DEC-1.3`. `tessr fix --was <O>` writes `- DEC-1.2` and `- DEC-1.3`; run again, and once more after the
   commit of that file, it writes nothing, and `tessr check --was <O>` exits 0. With the first row corrected by hand and
@@ -16847,9 +16851,18 @@ second fixture is the same with a `notes.md` of two rows, `- DEC-1.1` and `- DEC
   - a line that the author writes while he solves a conflict, and that no commit of `topic` held, gives none;
   - where the merge also added a row `- DEC-1.1` to the second fixture's file, no row is refused, and the
     `notice[rewrite]` below names 2 lines;
-  - where `topic` wrote the line, corrected it and wrote it again, and `git rebase -i` drops the last correction, it
-    gives none, and the notice reads `1 line alike is not checked: <O sha12>'s history wrote it twice`;
-  - a squash whose staged line is one that only an earlier commit of `topic` held is not refused.
+  - a staged line that only an earlier commit of `topic` held is not refused, in a squash of `topic`, nor by `tessr
+    check --tree staged --was topic` once git has forgotten that squash.
+- **An old work that cites two sections on one line.** `topic` writes `See DEC-1.2.`, which is Beta, then corrects it to
+  `See DEC-1.1.`, and `main` inserts `- New.`.
+  - After `git rebase main`, `tessr fix --was <O>` writes `DEC-1.2`. A second run, before a commit and after it, changes
+    no file. Once it is committed, `tessr check --tree HEAD --was <O>` exits 0 and prints `tessr: notice[rewrite]:
+    notes.md: 1 line is not checked: the history of <O sha12> cites more than one section on it`.
+  - Where a third commit of `topic` removes the line and `git rebase -i` drops that commit, the rebase prints that
+    notice and no finding, and `tessr fix --was <O>` changes no file. So it does where the correction itself is dropped,
+    and where the two Addresses are of two documents.
+  - Where `topic` cites Alpha all along, as `DEC-1.1`, then as `DEC-1.2` and `DEC-1.3` in two merges that each brought
+    an item above it, a flat rebase gives the finding, expected `DEC-1.3`, and a second repair changes no file.
 - **A right line that `check` refuses.** `topic` inserts `- New.` above `- Alpha.` in one commit and adds `Alpha is
   DEC-1.2.` in the next, and `git rebase -i` puts the second first. `tessr check --tree HEAD` refuses the line, expected
   `DEC-1.3`. `tessr check --tree HEAD --was <O>` exits 0 and prints `tessr: notice[rewrite]: notes.md:1:10: DEC-1.2
@@ -16968,11 +16981,17 @@ On the fixture of AC-draft-0b0003-1, on `main` after `git merge --squash topic`,
 - **a section that was dropped**: where `main` ended `- Alpha.` with `tessr fix renumber DEC-1.1=-` and `- New.` holds
   its place, the finding is `E-CITE-DROPPED`, its `next:` `if you meant "Alpha.": correct or remove the citation; if you
   meant "New.": ` and the same command, which makes the commit;
-- **a part of the squash**: with a second file `z.md` on `topic`, `git commit -m part z.md` makes the commit, and the
-  hook prints `tessr: notice[squash]: this commit leaves out a part of the squash, and git then forgets the squash: what
-  it moved in that part is not checked`, `  next: before you commit that part: tessr check --tree staged --was <O
-  sha12>`. That command then gives the finding, `your rewrite of <O sha12>`. After `git restore --staged notes.md`, a
-  plain `git commit` prints the same notice. A commit of the whole squash prints none;
+- **told when it is made**: `git merge --squash topic` itself prints, by the `post-merge` hook, that finding with the
+  same `next:`, then `tessr: the squash is staged: settle this before you reset, stash or switch branch, since git then
+  forgets the squash and no later check repeats this`. So does `git pull --squash`. `tessr fix` then repairs the line,
+  and the commit passes. A squash that moves no Citation prints nothing there, nor does a merge commit made while an
+  old `SQUASH_MSG` stands;
+- **a conflict**: where the squash stops on one, the hook prints `tessr: notice[squash]: this squash stopped on a
+  conflict: what it moved is not checked yet`, `  next: resolve it and stage it, then: tessr check --tree staged`. That
+  command then gives the finding;
+- **after git forgets it**: once the squash is made, after `git reset`, after `git switch -c new`, after `git stash` and
+  `git stash pop`, and with a second file `z.md` committed alone by `git commit -m part z.md`, the commit of the rest
+  passes, and `tessr check --tree staged --was topic`, run before it, gives the finding, `your rewrite of <O sha12>`;
 - a squash that stopped on a conflict in another file gives the same finding once it is solved;
 - a squash that moves no Citation commits in one attempt, and prints nothing but the notice that follows where it is
   due;

@@ -62,8 +62,9 @@ back.
 **The message is given once.** The next check reads your lines as they stand. To ask again, run `tessr check --was
 <commit>` with the tip your branch had: `ORIG_HEAD` just after a rebase, and else a line of `git reflog`.
 
-A `git merge --squash` is refused before its commit, with the same choice. `tessr fix` repairs every line named. If you
-meant what the lines name now, this commits them as written, with git's message and its co-authors:
+`git merge --squash` gives the same message as soon as the squash is staged, with the same choice. `tessr fix` repairs
+every line named. The commit is refused until you choose. If you meant what the lines name now, this commits them as
+written, with git's message and its co-authors:
 
 <!-- replay: not run: a command for a squash the hook refused -->
 
@@ -77,25 +78,36 @@ The commit takes git's message, not one you gave with `-m`. To give your own, pu
 It keeps every line that you have not repaired, so repair the others first. The hook then says how many it kept, and
 every other check still runs.
 
-When you commit a part of a squash and leave the rest for later, the hook gives you the command to run before you commit
-the rest.
+Choose before you run `git reset`, `git stash` or `git switch`, and before you commit a part of the squash. Git then
+forgets the squash, and the rest is committed with no question.
 
-What no message reaches:
+No message reaches some of the ways to write a line again. The check is then green, and the line can have a wrong
+meaning. The command asks the question, while your clone holds the old commits:
 
-- the squash and rebase buttons of your git host, and CI, which never sees the commits you had before. A line can so
-  land on your Default branch with a wrong meaning and a green check. Requiring branches to be up to date before they
-  merge brings the question to your machine;
-- a clone without the hook, and a tool that hides what hooks print;
-- a cherry-pick, a revert, `git am`, `git filter-repo`, and a `git reset --soft` with a new commit. Run `tessr check
-  --was <commit>` after it, with the commit the lines came from;
-- a squash you put aside with `git stash`. After `git stash pop`, run `tessr check --tree staged --was <branch>`, with
-  the branch you squashed;
-- a refused squash committed with `--no-verify`, and an amend of the first commit of a repository;
+| What you did | What to run |
+|---|---|
+| the squash or rebase button of your git host | pull, then `tessr check --was <branch>`, with your own branch as it was |
+| a cherry-pick, or `git am` | `tessr check --was <commit>`, with the last commit you took. A patch gives you no such commit when your clone never held it |
+| `git reset --soft`, then a new commit | `tessr check --was ORIG_HEAD` |
+| a squash you reset, stashed, or moved to another branch, without its message | `tessr check --tree staged --was <branch>`, with the branch you squashed |
+| a refused squash committed with `--no-verify` | `tessr check --was <branch>` |
+| a rebase in a clone without the hook, or in a tool that hides what hooks print | `tessr check --was ORIG_HEAD` |
+
+CI never sees the commits you had before. Requiring branches to be up to date before they merge brings the question to
+your machine.
+
+No command asks it for these:
+
+- a revert that brings a line back: read the lines it adds, with `git show`;
+- work you had not committed when you pulled, stashed or not. Commit it first, then run `git pull --rebase`: the hook
+  then tells you;
+- an amend of the first commit of a repository, and a history that `git filter-repo` wrote again;
 - a line older than your branch, that a colleague changed and you put back while solving the conflict: it counts as
   yours, where a merge would refuse it. So does a line you moved to another file in the same work.
 
-Rows alike, such as a list of bare ids, are not checked when you add or drop one of them in the same work. Where an item
-they name has changed, you are told so, and the command shows both sides:
+Rows alike, such as a list of bare ids, are not checked when you add or drop one of them in the same work. Nor is a line
+that a rebase brings back, when your old commits cited one item on it, then another. Where an item they name has
+changed, you are told so, and the command shows both sides:
 
 <!-- replay: not run: the output of a hook git runs at the end of a rebase -->
 

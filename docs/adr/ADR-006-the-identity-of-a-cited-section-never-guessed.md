@@ -89,20 +89,28 @@ stopped for editing a section nobody cites.
     - **It is looked for in O's own history.** A line of N that O does not match is compared, in the same way, with the
       file as each earlier commit of O's own left it. Where one of them holds as many lines of that shape, and the same
       bytes at the same place, that is the line. W is the commit that blame names there, and the finding names O.
+    - **Only where the old work cites one section there.** Each version that O and its own commits gave that place is
+      read as the line would be. All must lead to one section of N, at one Address. Else nothing says which one the
+      author means now: the line is not judged, and the notice below is due. So a repair writes the Address that every
+      version leads to, and no second run can read that line as another version.
+      - A line written for Alpha, and corrected in a merge once Alpha had moved, cites Alpha all along, and is judged.
+      - A line that said `DEC-1.2` by mistake, then `DEC-1.1`, cites two. Judged all the same, it would be repaired to
+        `DEC-1.2` once a rebase moves Alpha there, and a second run would read the mistake there and write `DEC-1.3`,
+        green.
+      - Two versions of which one is of no proven section count as two.
+    - **Only a line that a commit brings.** Git brings back committed lines alone. A line not yet committed is compared
+      with O's last text, whether `SQUASH_MSG` or `--was` tells O, and is the author's writing where it differs. A
+      squash writes O's last tree, so it brings nothing back.
     - **The file is read under each name it had**: in N, in O, and in each commit where O's own history leaves the one N
       holds. A file that the other side renamed is so found under its earlier name.
     - **Where O holds lines of that shape, but another number of them**, more is asked: every line of the shape is that
       earlier commit's, and no other commit of O's own wrote the same bytes in the file. Otherwise the notice below is
       due.
-    - **Where two of O's own commits wrote the line**, with a correction between them, nothing says which one came back.
-      The line is not judged, and the notice below is due.
     - **What else goes with a merge needs no rule.** The solution of a conflict: the rebase meets the conflict again, or
       brings back the line as above. A Citation written in the merge alone: it is gone, and nothing is left to judge. A
       line of the Moves file: the question it answered is asked again.
-    - **A squash brings nothing back**, since it writes O's last tree. No earlier commit is read there: a line that is
-      not O's is the author's, and is never refused for what an older commit held.
     - **What it costs.** Nothing where each line is O's. Otherwise git reads the file in the commits of O's own that
-      changed it, and blame reads only those that hold the line's bytes.
+      changed it. Blame reads those that hold the line's bytes, and the others only once one of them does.
   - **Lines alike that are not judged are said, where one of them can be wrong.** An Address that such lines hold in N
     has another title there, or none, than in O or in a commit of O's own that wrote one of these lines. Then one notice
     for each citing file tells the author to look:
@@ -121,8 +129,8 @@ stopped for editing a section nobody cites.
     - **It accuses no line.** It changes no exit code, and it counts the lines of such shapes that the
       rewritten commits brought, or that are not yet committed. For one line it says `1 line alike is not checked: the
       number of such lines differs from 27c950ae529a's`.
-    - **Two commits of the old work that wrote one line** (above) give another reason: `1 line alike is not checked:
-      27c950ae529a's history wrote it twice`.
+    - **An old work that cites more than one section there** (above) is another reason: `1 line is not checked: the
+      history of 27c950ae529a cites more than one section on it`, `on each` for several lines.
     - **It offers no `--was`,** which matches the same lines in the same way and can say no more of them.
     - **The command names both sides**: the citing file and each document that these lines cite, since the rows can be
       unchanged where the document moved. A file that has another name in O is given by both names.
@@ -136,15 +144,18 @@ stopped for editing a section nobody cites.
     yet committed, N is the Judged tree itself.
   - **A changed line is the author's writing** (RUL-27). It means what its Address holds in N, whether a conflict
     solved, a rewording or a repair changed it. So does a line older than the branch, that the other side changed and
-    the author put back.
+    the author put back. One changed line is asked about: a committed line that has again the bytes that an earlier
+    commit of O's own gave it (above). Git, bringing an old line back, and an author, writing it again, leave the same
+    tree. He is asked which section he meant, and to leave the line keeps it.
   - **O is told, never guessed.** Two things tell it: `--was <commit>`, which a person or the `post-rewrite` hook gives
     (ADR-26.2.18), and the file `SQUASH_MSG`, which `git merge --squash` writes in the worktree's git directory. Told
     nothing, `check` reads N as it stands.
     - **`SQUASH_MSG`** counts when its first line is `Squashed commit of the following:`, since `git rebase -i` leaves
       another text under that name. The heads of the commits its `commit <id>` lines name are each an O. It is read for
       the staged tree and the working tree, and not while a merge is in progress. Git removes it at a commit, a switch
-      of branch, or a `git reset` with no path. `git restore`, `git checkout HEAD -- .` and `git reset -- .` keep it, so
-      a squash abandoned that way still tells O; only lines that are O's are then read so.
+      of branch, a `git stash`, or a `git reset` with no path. `git restore`, `git checkout HEAD -- .`, `git reset -- .`
+      and `git stash push -- <path>` keep it, so a squash abandoned that way still tells O; only lines that are O's are
+      then read so.
     - **A commit it names that the clone does not hold** cannot be read. `check` prints `tessr: notice[squash]: this
       squash lists <sha12>, which this clone does not hold: what it moved in the citations of that work is not checked`,
       and judges the others.
@@ -152,12 +163,6 @@ stopped for editing a section nobody cites.
       of a shape in one file, each written by the same commit, they hold one work: the lines are judged, and the finding
       names the first in the order of their ids. Any other shape that two of them hold in one file is told by neither,
       so no order of the tips changes an answer; the notice above says so.
-    - **A commit can take a part of a squash**, with `git commit <path>` or after `git restore --staged`. Git then
-      forgets the squash, and nothing tells O for the part left. The commit hook and `tessr check --tree staged` print,
-      once per O: `tessr: notice[squash]: this commit leaves out a part of the squash, and git then forgets the squash:
-      what it moved in that part is not checked`, `  next: before you commit that part: tessr check --tree staged --was
-      <O sha12>`. It is due where a file that the squashed commits change is not, in the staged tree, as the working
-      tree holds it. The commit passes: to take a part is his choice.
   - **No trace is kept.** O is not pushed, no ref names it, and no Ledger, Moves file or clone state records it. Git
     keeps it for as long as the clone's reflog does.
   - **The step has a name.** It is `your rebase of <O sha12>`, `your amend of`, `your squash of`, or `your rewrite of`
@@ -207,9 +212,13 @@ stopped for editing a section nobody cites.
 
     A line so written is the author's, and every check then reads it in the tree where it is right. The notice is due
     for each such line, where the check told nothing gives `E-CITE-STALE`, `E-CITE-IDENTITY` or `E-CITE-DROPPED` there.
-  - **A squash is refused, a rebase is told.** Git asks a hook before it commits a squash, and none before it moves a
-    branch at the end of a rebase. The commit hook therefore refuses the squash, and the `post-rewrite` hook speaks once
-    the rebase is made.
+  - **A squash is told, then refused; a rebase is told.** Git runs the `post-merge` hook once a squash is staged, and
+    asks the commit hook before it is committed. It asks none before it moves a branch at the end of a rebase, and runs
+    `post-rewrite` once the rebase is made.
+    - **Told when it is made** (ADR-26.2.18), while git still names O. After that, git forgets the squash at the first
+      `git reset`, `git switch`, `git stash` or commit of a part of it, and the author has then read each line that
+      moved, with its repair.
+    - **Refused when it is committed**, as long as git names it: the author can have missed the message.
   - **Where it gives less than the merge.** A line older than the fork, that the other side changed and the author put
     back, is his writing in N, so the rule gives no finding where the merge, which knows the line's own commit, refuses
     it (AC-243, case (c)). A line put in another file since O, alone and not with its whole file, is also read as his
@@ -217,13 +226,23 @@ stopped for editing a section nobody cites.
   - **What a finding found can differ.** The rebase meets each commit of N alone, the merge all at once, so the `found`
     of a finding can differ from the merge's. Its code and its expected value are the same, but
     for a section edited, then renamed (below).
-  - **What it does not reach.** `check` is told nothing in CI, so a branch that a host squashes or rebases, and a
-    rewritten branch that is pushed, are read from N as it stands: the default branch can hold such a line, green.
-    So are the lines of a cherry-pick, a revert, `git am`, `git filter-repo`, a `git reset --soft` followed by a commit,
-    a squash committed with `--no-verify`, a squash put aside by `git stash`, which removes `SQUASH_MSG` and runs no
-    hook, and a rebase in a clone with no `post-rewrite` hook, until someone gives `--was`. For a squash that is the
-    branch squashed: `tessr check --tree staged --was <branch>`. The first commit of a repository, amended, shares no
-    history with O and is not judged. A Citation of a draft that has no number yet keeps its own verdict.
+  - **What it does not reach, until someone gives `--was`.** The lines are read from N as it stands, green, and the
+    command judges them, for as long as the clone holds the old commits:
+
+    | What was done | The command |
+    |---|---|
+    | a branch squashed or rebased by its host, whose commits CI does not see as they were | `tessr check --was <branch>`, once the Default branch is pulled |
+    | a squash whose message was missed, then put aside by `git stash`, `git reset`, `git switch` or a commit of a part of it | `tessr check --tree staged --was <branch>` |
+    | a squash committed with `--no-verify` | `tessr check --was <branch>` |
+    | `git reset --soft`, then a commit | `tessr check --was ORIG_HEAD` |
+    | a cherry-pick, `git am` | `tessr check --was <the last commit taken>`; for a patch, only where the clone holds that commit |
+    | a rebase in a clone with no `post-rewrite` hook | `tessr check --was ORIG_HEAD` |
+  - **What no `--was` reaches.** A revert writes lines that a commit of N's own history had removed: no commit is
+    missing from that history, so no O brings them, and they mean what their Addresses hold now. A line never committed
+    has no commit that says what it meant: carried over a `git pull`, by `git stash` or in the working tree, it means
+    what its Address holds once committed. To commit before the pull lets the rebase tell it. The first commit of a
+    repository, amended, and a history that `git filter-repo` wrote whole, share nothing with O and are not judged. A
+    Citation of a draft that has no number yet keeps its own verdict.
   - **The message of a rebase is given once**, and a tool that hides a hook's output loses it. A record of the old tip
     in the worktree's git directory, which the next `tessr` command would print once and drop, is the way to a second
     telling; it is not taken, since it makes an answer depend on what the clone remembers.

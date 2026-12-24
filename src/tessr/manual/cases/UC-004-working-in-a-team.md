@@ -66,7 +66,7 @@ See: [who may take a number](../../../../docs/user-guide/017-the-ledger.md#1-whe
 
 ## 10. We rebase, squash and cherry-pick. Does that break numbers or citations?
 
-It breaks no number: numbers do not live on branches. Citations and recorded moves travel with your files. Watch one case: a file moved and then edited on a branch that lands as one commit needs a relink, which `tessr sync` writes. A rebase can also leave your line on a neighbour of the item you cited: the hook tells you when it ends, with the command that corrects it.
+It breaks no number: numbers do not live on branches. Citations and recorded moves travel with your files. Watch one case: a file moved and then edited on a branch that lands as one commit needs a relink, which `tessr sync` writes. A rebase, an amend or a squash can also leave your line on a neighbour of the item you cited. The hooks of `tessr setup hooks` tell you on the spot, with the command that corrects it. After a cherry-pick, or the squash button of your git host, nothing tells you: run `tessr check --was` with the commit or the branch the lines came from. After a revert, read the lines it brings back.
 
 See: [after a rebase, an amend or a squash](../../../../docs/user-guide/010-working-in-a-team.md#21-after-a-rebase-an-amend-or-a-squash), [which moves Tessera follows](../../../../docs/user-guide/009-moving-replacing-ending.md#2-renaming-or-moving-a-file), [tying a moved and edited file back to its number](../../../../docs/user-guide/009-moving-replacing-ending.md#2-renaming-or-moving-a-file), [the commit hook](../../../../docs/user-guide/007-a-commit-refused.md#5-the-hooks).
 

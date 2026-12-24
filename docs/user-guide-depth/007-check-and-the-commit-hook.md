@@ -2007,7 +2007,8 @@ configuration declares, its last line is `next: tessr system fetch`. `--json` an
 for the lines.
 
 Git runs the `pre-commit` hook before a commit. It runs the `pre-merge-commit` hook before a merge it completes on its
-own, which runs no `pre-commit` hook, and the `post-merge` hook once that merge is made. It runs the `post-rewrite` hook
+own, which runs no `pre-commit` hook, and the `post-merge` hook once that merge is made or a `git merge --squash` is
+staged. It runs the `post-rewrite` hook
 once a rebase or an amend is made. Each hook runs its own command,
 `tessr system <hook>`, since git does not tell a hook which hook it is.
 
@@ -2023,7 +2024,14 @@ once a rebase or an amend is made. Each hook runs its own command,
   `tessr: CI will refuse this merge commit; undo or repair it before you push` and `next: undo the merge: git reset
   --merge ORIG_HEAD; or repair the finding and commit the repair`. Git ignores this hook's exit, so the merge stays
   made until you undo it. A merge with no finding, and a fast-forward, which makes no merge commit, print nothing.
-
+  - After `git merge --squash`, it judges the staged tree and prints what the squash moved, with the choice that the
+    commit hook gives (UGD-8.3), then `tessr: the squash is staged: settle this before you reset, stash or switch
+    branch, since git then forgets the squash and no later check repeats this`. A squash that moved nothing prints
+    nothing.
+  - When the squash stopped on a conflict, it prints `tessr: notice[squash]: this squash stopped on a conflict: what it
+    moved is not checked yet`, then `  next: resolve it and stage it, then: tessr check --tree staged`.
+  - When it cannot judge the squash, it prints the refusal, then `tessr: what this squash moved is not checked: once the
+    above is settled, run: tessr check --tree staged --was <old tip>`.
 - `tessr system post-rewrite` judges `HEAD` as `tessr check --tree HEAD --was <old tip>` does (UGD-8.3). The old tip is
   the one git kept for the rebase, when it holds each commit git lists on the standard input, and else each head of that
   list. With nothing on the standard input, git's record of the rebase or the amend is read alone. It prints only the
@@ -2129,8 +2137,10 @@ lefthook, the pre-commit framework) is rewritten by that tool, so its gate goes 
 manager adds `tessr system pre-merge-commit || exit $?` to its `pre-merge-commit` list, `tessr system post-merge ||
 true` to its `post-merge` list, and `tessr system post-rewrite $1 </dev/null || true` to its `post-rewrite` list. Git
 runs these two once the work is made and ignores their exit, so the line lets the rest of your hook run. The
-`</dev/null` leaves your hook the list of commits git gives it. Once the hook git runs starts with the line,
-`tessr setup hooks` recognises it and prints no notice:
+`</dev/null` leaves your hook the list of commits git gives it. When git's PATH holds no `tessr`, the shell prints its
+own `tessr: not found`, nothing is checked, and your hook goes on. A tool that starts its commands without a shell takes
+the words before `</dev/null` and `||` alone, with `rebase` or `amend` in place of `$1`. Once the hook git runs starts
+with the line, `tessr setup hooks` recognises it and prints no notice:
 
 <!-- replay
 printf '#!/bin/sh\ntessr system pre-commit || exit $?\nnpx lint-staged\n' > .husky/pre-commit
@@ -2155,7 +2165,8 @@ A foreign hook prints `unchanged <path>` when all of this holds:
 - it has no carriage return byte;
 - its first line is a `#!` line naming `sh`, `bash` or `zsh`, directly or through `/usr/bin/env`, and nothing after it;
 - its first command is exactly `tessr system pre-commit || exit $?` or `exec tessr system pre-commit`, a trailing
-  comment aside on each. In a `post-merge` or a `post-rewrite` hook, the line above is accepted too.
+  comment aside on each. In a `post-merge` or a `post-rewrite` hook, the line above is accepted too, and the first of
+  these forms only when no command follows it: it ends the hook at a finding, and a notice gives you the line to write.
 
 Before that first command, the hook may hold blank lines, comments, and lines that are exactly one of `set -e`,
 `set -u`, `set -eu`, `set -ue`, `set -o errexit` and `set -o nounset`.
@@ -2165,7 +2176,7 @@ Every other hook is kept and named by one notice and its `next:`, the first of t
 | The hook | The notice | Its `next:` |
 |---|---|---|
 | its lines end in CR LF | `tessr: notice[hook]: <path>: its lines end in CR LF, which the shell cannot run as written` | `  next: convert that hook's line endings to LF, then: tessr setup hooks` |
-| it holds a line, a comment aside, that runs `tessr system <hook>`, or in a `pre-merge-commit` hook `tessr system pre-commit`, but is not that first command | `tessr: notice[hook]: <path>:<line>: this line runs <command>, but only the hook's first command, in one of two exact forms, is known to run with its verdict` | `  next: make it the first command of that hook, after its #! line: "tessr system <hook> \|\| exit $?"`, with the line above for `post-merge` and `post-rewrite` |
+| it holds a line, a comment aside, that runs `tessr system <hook>`, or in a `pre-merge-commit` hook `tessr system pre-commit`, but is not that first command | `tessr: notice[hook]: <path>:<line>: this line runs <command>, but only the hook's first command, in an exact form, is known to run with its verdict` | `  next: make it the first command of that hook, after its #! line: "tessr system <hook> \|\| exit $?"`, with the line above for `post-merge` and `post-rewrite` |
 | any other | `tessr: notice[hook]: <path>: a <hook> hook Tessera did not write, and tessr cannot see whether it runs tessr system <hook>: <what> checked here only if it does`, `<what>` being `commits are`, `merges are`, `merge commits are` or `rebases are`; for `post-rewrite`, `<hook>` is followed by `$1` | `  next: make this line the first command of that hook, or add it to the configuration of the tool that runs it: "tessr system <hook> \|\| exit $?"`, with the line above for those two |
 
 `--json` lists every kept hook under `foreign`, the second kind under `lost`, each `{"path", "line", "runs"}`, `runs`

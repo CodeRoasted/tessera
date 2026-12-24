@@ -1184,6 +1184,26 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
   - **`post-merge` gives the rest.** When `HEAD` is a merge commit whose first parent is `ORIG_HEAD`, `tessr system
     post-merge` judges `HEAD` as `tessr check --tree HEAD` does, every parent read, which is what CI judges. A
     fast-forward makes no merge commit and is not judged.
+  - **`post-merge` says what a squash moved, while git still knows.** Git runs this hook after `git merge --squash` too,
+    a squash that stopped on a conflict included. `SQUASH_MSG` then names the old commits (ADR-6.2), no `MERGE_HEAD`
+    stands, and `HEAD` is `ORIG_HEAD`. The hook judges the staged tree, and prints each finding that the squash alone
+    gives, with the choice that the commit hook offers, the notices beside them, then one line:
+
+    ```
+    tessr: the squash is staged: settle this before you reset, stash or switch branch, since git then forgets the squash and no later check repeats this
+    ```
+
+    - **A squash that moved nothing** prints nothing. The other findings of the staged tree are the commit hook's.
+    - **With a conflict left**, the index holds no whole tree. Where the squash changes a path that ADR-6.2 judges, it
+      prints `tessr: notice[squash]: this squash stopped on a conflict: what it moved is not checked yet`, `  next:
+      resolve it and stage it, then: tessr check --tree staged`.
+    - **When it cannot judge**, it prints the refusal, then `tessr: what this squash moved is not checked: once the
+      above is settled, run: tessr check --tree staged --was <O sha12>`, one such line for each O.
+    - **It needs no new hook and keeps nothing.** The `post-merge` hook of an earlier build runs the same command. Run
+      on git 2.34.1, 2.43.0 and 2.56.1.
+    - **What breaks otherwise.** `git reset` to cut the squash into commits, `git switch -c` because it was made on the
+      wrong branch, and `git stash` each remove `SQUASH_MSG`, and a commit of a part of it does too. The lines then
+      passed every check, and nothing had said a word.
   - **What the user sees.** A merge whose tree holds a finding stops at `pre-merge-commit`: `check`'s output, then
     git's own line `Not committing merge; use 'git commit' to complete the merge.`, exit 1, `MERGE_HEAD` kept and the
     result staged. The user repairs it, and `git commit` runs the `pre-commit` hook on the repair. Verified with a
@@ -1318,7 +1338,7 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     - the gate line's words, its indentation aside, are exactly `exec tessr system <hook>` or exactly `tessr system
       <hook> || exit $?`, `<hook>` the hook's own name, then nothing, or a comment, a word beginning with `#` and
       the rest of the line. For `post-rewrite`, `<hook>` is followed by `$1` or `"$1"`, the word git gives that hook.
-      For the two hooks git runs once the work is made, the line printed (below) is a third form.
+      For the two hooks git runs once the work is made, the line printed is another (below).
 
     The first command of a script the named shell runs is reached, and either form carries its verdict to the
     hook's exit, whatever follows: `exec` replaces the shell, and `|| exit $?` leaves with the gate's code when it
@@ -1330,15 +1350,15 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
       written`, `  next: convert that hook's line endings to LF, then: tessr setup hooks`; its path is also listed
       in `"crlf"`;
     - a line whose words, an `exec` before them aside, begin `tessr system <hook>`, a comment line aside, that is
-      not the first command in one of the two forms: `tessr: notice[hook]: <path>:<line>: this line runs tessr
-      system <hook>, but only the hook's first command, in one of two exact forms, is known to run with its
-      verdict`, `  next: make it the first command of that hook, after its #! line: "tessr system <hook> || exit
-      $?"`; `"lost"` lists it as `{"path", "line", "runs"}`, `line` the 1-based number of the line the notice names and
-      `runs` the command that line runs, `tessr system <hook>`, the words the notice names. The door prints the
-      notice from these fields alone and never reads the hook again: the judgement read the hook once, and a second
-      reading could name a line the judgement did not see. A `pre-merge-commit` hook whose first command is `tessr
-      system pre-commit`, in either form, gets this notice, its `runs` and its line naming `tessr system pre-commit`
-      and its `next:` the merge's command: that gate would read the merge as a squash, which this section rules out;
+      not the first command in one of those forms: `tessr: notice[hook]: <path>:<line>: this line runs tessr
+      system <hook>, but only the hook's first command, in an exact form, is known to run with its verdict`, `  next:
+      make it the first command of that hook, after its #! line: "tessr system <hook> || exit $?"`; `"lost"` lists it as
+      `{"path", "line", "runs"}`, `line` the 1-based number of the line the notice names and `runs` the command that
+      line runs, `tessr system <hook>`, the words the notice names. The door prints the notice from these fields alone
+      and never reads the hook again: the judgement read the hook once, and a second reading could name a line the
+      judgement did not see. A `pre-merge-commit` hook whose first command is `tessr system pre-commit`, in either form,
+      gets this notice, its `runs` and its line naming `tessr system pre-commit` and its `next:` the merge's command:
+      that gate would read the merge as a squash, which this section rules out;
     - otherwise, an interpreter other than `sh`, `bash` or `zsh` or no `#!` line included: `tessr: notice[hook]:
       <path>: a <hook> hook Tessera did not write, and tessr cannot see whether it runs tessr system <hook>: <what>
       checked here only if it does`, `<what>` being `commits are`, `merges are`, `merge commits are` or `rebases are`,
@@ -1354,6 +1374,16 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     keep `exec`, and read the list. **What breaks if this is wrong:** put first as told, the line ended a project's
     `post-rewrite` hook at each finding, and with none left it an empty list, so whatever that hook carries from the
     old commits to the new was lost in silence.
+    - **A line that still ends the hook is named.** In these two hooks, `tessr system <hook> || exit $?` is recognised
+      only where no command follows it. Else `setup hooks` prints `tessr: notice[hook]: <path>:<line>: this line ends
+      the hook at a finding, and the commands below it do not run`, its `next:` `write that line: "tessr system
+      post-merge || true"`, or the line of `post-rewrite`. `"stops"` lists it as `{"path", "line", "runs"}`, and
+      `"lost"` does not.
+    - **With no `tessr` on the PATH**, the shell prints its own `tessr: not found` there, and the rest of the project's
+      hook runs. The line does not name what was left unchecked, as the hooks Tessera writes do (AC-463): a line that
+      told the two apart would be too long to paste.
+    - **A tool that starts a command without a shell** takes the words before `</dev/null` and `||` alone, and gives the
+      hook's own word, `rebase` or `amend`, in place of `$1`.
 
     No notice names a line that ends the script. **A hook a tool generates** (the pre-commit
     framework's, husky's from version 9, lefthook's) is rewritten by that tool, so a line put in it does not last:

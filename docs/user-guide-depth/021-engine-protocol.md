@@ -878,13 +878,15 @@ The request is `{}`. The answer is `{"hooks": [{"path", "changed"}, …], "forei
 `pre-merge-commit` hook, the `post-merge` hook, then the `post-rewrite` hook. A hook Tessera did not write that runs its
 own command is listed `"changed": false`.
 
-Three more fields are each present only when there is one such hook (UGD-7.3):
+Four more fields are each present only when there is one such hook (UGD-7.3):
 
 - `"foreign"`, the paths of the hooks it kept and does not recognise as running their own command;
 - `"lost"`, `[{"path", "line", "runs"}]`, those of them holding a line that runs the hook's command, or in a
-  `pre-merge-commit` hook `tessr system pre-commit`, but is not the hook's first command in one of the two exact
-  forms: `line` its 1-based number and `runs` the command it runs. The door prints the notice from these fields and
-  never reads the hook again;
+  `pre-merge-commit` hook `tessr system pre-commit`, but is not the hook's first command in an exact form: `line` its
+  1-based number and `runs` the command it runs. The door prints the notice from these fields and never reads the hook
+  again;
+- `"stops"`, the same three fields, for a `post-merge` or `post-rewrite` hook whose line ends in `|| exit $?` with
+  commands below it;
 - `"crlf"`, those whose lines end in CR LF.
 
 ### 15.7. `POST /v1/draft` and `POST /v1/draft/stop`
@@ -975,10 +977,9 @@ only when it applies:
 | Field | What it holds |
 |---|---|
 | `"whole"` | `"stage"` for a squash not yet committed, else `"commit"`: each choice takes several lines |
-| `"alike": [{"path", "lines", "was", "squash", "twice", "files"}]` | the lines alike not judged: their file and numbers, the old tips, whether a squash brought them, whether the old commits wrote them twice, and the files to compare |
+| `"alike": [{"path", "lines", "was", "squash", "several", "files"}]` | the lines not judged: their file and numbers, the old tips, whether a squash brought them, whether the old work cites several sections on them, and the files to compare |
 | `"right": [{"location", "address", "title", "was", "word"}]` | the right lines that every later check refuses, with the title they name, the old tip, and `word`: `rebase`, `amend` or `rewrite` |
 | `"kept": [{"was", "lines"}]` | per old tip, how many lines of a squash are kept as written |
-| `"part": [<commit>…]` | the old tips of a squash of which the staged tree leaves out a part |
 | `"absent": [<commit>…]` | the commits a squash lists that the clone does not hold |
 | `"positions": [<address>…]` | the Addresses that hold by a position in a list, named by a finding or cited by lines alike not judged |
 | `"unproved": [<address>…]` | those of `positions` that the lines alike cite |
