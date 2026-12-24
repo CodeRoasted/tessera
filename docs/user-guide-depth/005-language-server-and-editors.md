@@ -183,7 +183,8 @@ The keys are VS Code's defaults, and each editor maps its own.
 Rename is refused with `E-LSP-RENAME` on:
 
 - an Entry id, since an id never changes;
-- a declared name, since a name changes only through the Ledger (UG-12.4);
+- a Citation by a declared name, since a name changes only through the Ledger (UG-12.4). On the row that declares the
+  name, rename answers nothing;
 - a default-form slug segment: edit the heading instead, then rewrite its citations with `tessr fix renumber --plan
   <old address>=<new address>`, as its `next:` says (UG-8.4);
 - a new name that breaks the label's shape or collides with another.
@@ -233,8 +234,8 @@ Names complete as follows:
 
 - Type its first letters, in any case, and choose it: `led` becomes `Ledger`, the name as declared.
 - An alias is completed too, and says which name it stands for.
-- A name of several words is completed from any of its words on the line: at `Global r`, `Global registry` comes
-  first.
+- A name of several words is completed from its first word on: at `Global r`, `Global registry` comes first, and at
+  `regis` it is not offered.
 - A retired name is not offered, nor a name that no Ledger row binds.
 
 A prefix's first letters offer the prefix and its hyphen, such as `DEC-`. Ask again, and the Registry's numbers
@@ -244,7 +245,7 @@ An editor that shows a label's description writes `Tessera` on every row:
 
 | Item | After its label | Its detail |
 |---|---|---|
-| an id or a section | its title | `Tessera · DEC-1 · Use Postgres`, ending ` (retired)` for a retired Entry |
+| an id or a section | its title | `Tessera · DEC-1 · Use Postgres`, ending ` (retired)` for a retired Entry; `Tessera · DEC-6 · retired` when the retired Entry's file is gone |
 | a name | nothing | `Tessera name · ` and the first sentence of its meaning |
 | an alias | `alias of <name>` | `Tessera name · alias of <name>` |
 | a prefix | its Registry's title | `Tessera registry · Decisions` |

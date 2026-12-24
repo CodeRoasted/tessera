@@ -294,8 +294,9 @@ entries.
   since it meet the tighter shape at the next full `check`.
 - A Temporary registry's default policy, rooting, is never grandfathered. A line not yet committed is never
   grandfathered either.
-- A `max_entries` is never grandfathered. Over a list that already holds more open tasks, it refuses every commit
-  until enough are closed.
+- A `max_entries` is never grandfathered. Over a list that already holds more open tasks, a full `tessr check` is
+  refused until enough are closed, and the commit hook refuses the commit that declares the cap. Once the cap has
+  landed, the hook lets through a commit that adds no Entry to the list (section 3).
 
 `check --json` names each baseline under `"baselines"`: one key per Registry the judging configuration declares under
 `"new"`, its value the baseline's 40-hex id, or `"tree"` when the Judged tree is its own baseline. The key is absent
@@ -450,7 +451,7 @@ name = "Done when"
 ```
 
 Its owner might tighten it with a `Size` that every new task must carry. `Size` is added to the shape above, and the
-tasks written before it are grandfathered (UG-14.3). Tessera's source repository keeps its task list under this shape:
+tasks written before it are grandfathered (UG-14.3). The whole shape is then:
 
 <!-- replay: not run: a configuration the reader writes -->
 
