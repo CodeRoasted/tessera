@@ -18,8 +18,6 @@ import pytest
 
 from support.paste import grammar_defects, judge
 
-pytestmark = pytest.mark.reads_repository
-
 REPO = Path(__file__).resolve().parents[2]
 PAGES = (REPO / "docs" / "user-guide", REPO / "src" / "tessr" / "manual" / "examples",
          REPO / "src" / "tessr" / "manual" / "cases")
@@ -110,12 +108,14 @@ def test_the_judge_passes_rows_1_5_and_10_of_the_choices_as_ruled(row):
     assert grammar_defects(line, None) == [], (line, grammar_defects(line, None))
 
 
+@pytest.mark.reads_repository
 def test_the_pages_print_next_lines_to_judge():
     """The reading is an instrument: it finds the guide's and the manual's `next:` lines, so a pass is no vacuous one."""
     counted = sum(len(printed_lines(path.read_text("utf-8"))) for folder in PAGES for path in folder.glob("*.md"))
     assert counted >= 50, counted
 
 
+@pytest.mark.reads_repository
 def test_ac467_every_next_line_of_the_guide_and_the_manual_follows_the_grammar():
     found = page_defects()
     assert found == [], "\n".join(found)

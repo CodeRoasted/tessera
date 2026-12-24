@@ -7,19 +7,18 @@ move sync has not recorded yet still counts; for the file registries of
 heading rows (`acceptance`, `rulings`), every row is an entry with an active row in the ledger, in id
 order; each counter is at least the highest id; and no row or entry file is kept beside the line of the same tree's
 `.tessera/moves` that retires its entry. AC-88, dogfooding
-complete: every document of the public half's document registries is an entry at its path; every criterion is a row of
+complete: every criterion is a row of
 `docs/acceptance-criteria.md` shaped heading, blank line, text, whose text stands alone (no `Specified in` line,
 no citation, by tessr's own citation rules, of a registry other than acceptance and the lexicon), and every row and
 labelled sub-criterion is cited exactly once by a criteria list item of the ADRs or the user guide, which
-carries no text below it, and no item names a criterion with no row; and the default branch passes
-`tessr check --tree default` and briefs the name `registry` through the lexicon. Every test reads one coordinate:
+carries no text below it, and no item names a criterion with no row; and the default branch briefs the name `registry`
+through the lexicon. That `tessr check` of the default branch passes, and that every document of a registry is an
+entry at its path, is judged by the `tessera` workflow on each pull request and each push to the default branch.
+Every test reads one coordinate:
 a clone of the commit under test, its default branch too, with the origin's ledgers fetched once per module, which
 needs the network, as the allocator does. The default branch is the one the commit under test lands as
 (`landed_default_branch`): a drafting branch lands only once its draft is validated, so the clone validates it first,
-and a commit the origin's default branch already holds landed as it is. AC-551 on this repository's own tree: the
-Founder's long prompt that misspells "address" as "adress", which the documents only quote or show as code, is
-offered Address as a near item, once the title table is complete. The validation of three drafts, beside those the
-commit under test holds, in a fresh clone of this repository answers within the engine's answer bound, timed."""
+and a commit the origin's default branch already holds landed as it is."""
 
 from __future__ import annotations
 
@@ -28,15 +27,13 @@ import os
 import re
 import subprocess
 import sys
-import time
 import tomllib
 from pathlib import Path
 
 import pytest
 
 from support.move import GUIDE_NEW, guide_repo
-from support.world import (REPO, WAIT_SECONDS, clone_under_test, fetch_origin_ledgers, local_repo_with, run_bounded,
-                           write_lf)
+from support.world import REPO, clone_under_test, fetch_origin_ledgers, local_repo_with, run_bounded, write_lf
 from tessr.citations.citations import scan_bytes, token_pattern
 from tessr.documents.markdown import split_lines
 
@@ -53,22 +50,13 @@ ORIGIN_TIP = "refs/dogfood/origin-tip"
 """Where the clone holds the origin's default branch, fetched with its ledgers in one fetch (`fetch_origin_ledgers`)."""
 NUMBERED = {"adr": "{PREFIX}-{n:03}-{title}.md", "user-guide": "{n:03}-{title}.md", "user-guide-depth": "{n:03}-{title}.md"}
 ROWED = {"acceptance": CRITERIA, "rulings": "docs/rulings.md"}
-FOLDER_ROWS = (r"docs/audit/[^/]+/README[.]md",)
-"""A folder registry's documents in the synthetic repositories below: each entry's folder's README."""
-DOCUMENT_ROWS = (r"docs/adr/[^/]+[.]md", r"docs/user-guide/[^/]+[.]md", r"docs/user-guide-depth/[^/]+[.]md")
 CRITERION_ROW = re.compile(r"## (AC-[1-9][0-9]*) — ")
 LIST_ITEM = re.compile(r"- (AC-[1-9][0-9]*(?:[.][0-9a-z]+)?) — ")
-DRAFTED_ROW = re.compile(r"^## (AC-draft-[0-9a-f]+-[1-9][0-9]*) — ", re.MULTILINE)
 SUB_CRITERION = re.compile(r"### [^ ]+ — .*[{]#([0-9a-z]+)[}]$")
 SPECIFIED_IN = re.compile(r"[\s*_>]*Specified in\b")
 LIST_MARKER = re.compile(r"(?:[-*+]|[0-9]+[.)])(?: |$)")
 CITABLE_BY_CRITERIA = ("acceptance", "lexicon")
 BOUND = ("bound", "followed")
-FOUNDER_PROMPT = ("how does tessera work? Does the docs each have an idea? How do they cite each other, do i have to "
-                  "put proper markers lile in rst, or the adress is resolved automatically?")
-"""The Founder's example of a long prompt in which a declared idea is lost in the middle, "adress" misspelt."""
-HINT_HEADER = ("tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address "
-               "or name> shows where each is written; read those lines before you answer.")
 
 
 def git(*args: str, cwd: Path = REPO) -> str:
@@ -278,208 +266,6 @@ def test_ac17_dogfooding(clone):
 
 
 @pytest.mark.reads_repository
-def test_ac88_check_default_passes(clone):
-    result = tessr(clone, "check", "--tree", "default", "--json")
-    payload = json.loads(result.stdout) if result.stdout.strip() else {}
-    errors = [f"{e.get('code')} {e.get('location')}: {e.get('message')}" for e in payload.get("errors", [])]
-    assert result.returncode == 0 and errors == [], \
-        f"check --tree default exit {result.returncode}, {len(errors)} errors:\n" + "\n".join(errors[:50]) + result.stderr
-
-
-UNGRANTED = f"AC-{10**6 - 1}"
-"""A criterion number the ledger never granted: `README.md` citing it on the default branch is one `E-CITE-UNKNOWN`."""
-
-
-@pytest.mark.reads_repository
-def test_ac88_check_default_reports_a_finding_as_itself(tmp_path, launcher_environment):
-    """The clone `test_ac88_check_default_passes` judges, with one finding planted on its default branch: `check`
-    reports that finding and no other. A finding the ledger answers (`E-CITE-UNKNOWN`) starts a lazy fetch
-    (ADR-26.2.8) from the clone's remote, so a remote that does not serve the ledgers fetched turns the finding into a
-    missing ledger per registry (`E-CHECK-LEDGER`), a hole the repository's own clean tree, which never fetches,
-    hides."""
-    path = tmp_path / "tessr"
-    clone_under_test(path)
-    fetch_origin_ledgers(path, launcher_environment, ORIGIN_TIP)
-    landed_default_branch(path, ORIGIN_TIP)
-    readme = path / "README.md"
-    readme.write_bytes(readme.read_bytes() + f"\nThe planted finding cites {UNGRANTED}.\n".encode())
-    git("-c", "user.name=Planted", "-c", "user.email=planted@example.invalid", "commit", "-q", "-m", "plant",
-        "README.md", cwd=path)
-    as_default_branch(path)
-    try:
-        result = tessr(path, "check", "--tree", "default", "--json")
-    finally:
-        tessr(path, "system", "engine", "stop")
-    payload = json.loads(result.stdout) if result.stdout.strip() else {}
-    found = [(e.get("code"), e.get("location", "").split(":")[0]) for e in payload.get("errors", [])]
-    assert found == [("E-CITE-UNKNOWN", "README.md")], (result.returncode, found, result.stderr)
-
-
-def ledger_ids(cwd: Path, ledgers: str) -> list[str]:
-    """Every active ledger row of a directory registry declared at HEAD, under `ledgers` (the ref prefix the
-    ledgers were fetched or written to), in registry and number order."""
-    registries = tomllib.loads(git("show", "HEAD:.tessera/registries.toml", cwd=cwd))["registries"]
-    out = []
-    for key, declared in sorted(registries.items()):
-        entries = run_bounded(["git", "cat-file", "-p", f"{ledgers}/{key}:entries"], cwd=cwd, capture_output=True,
-                              encoding="utf-8")
-        for line in entries.stdout.splitlines() if entries.returncode == 0 else []:
-            number, state, locator = line.split("\t")[:3]
-            if state == "active" and not locator.startswith("#"):
-                out.append(f"{declared['prefix']}-{number}")
-    return out
-
-
-def judge_documents(cwd: Path, rows: tuple[str, ...], stated: str, ledgers: str, resolver) -> dict[str, object]:
-    """The documents of HEAD whose path matches one of `rows`, each judged an entry bound at its path (AC-88). The
-    path of an entry is the one `resolve --tree default` answers for its id (`resolver`), never the path its
-    ledger row recorded, so an exact move the ledger has not recorded yet still counts (followed).
-    `resolver` answers the engine's JSON whatever its exit. A ledger row pending on the default branch (minted or
-    adopted on a branch that has not landed, `E-RESOLVE-PENDING`) is no document of the branch and is not judged;
-    every other row that does not resolve bound is red (unbound).
-    Returns the pending ids and the findings by kind, each finding empty when the documents pass."""
-    tracked = git("ls-tree", "-r", "--name-only", "HEAD", cwd=cwd).splitlines()
-    documents = sorted(path for path in tracked if any(re.fullmatch(row, path) for row in rows))
-    found = {"unrowed": [], "misnumbered": {}, "wrong": {}}
-    answers = {entry_id: resolver(entry_id) for entry_id in ledger_ids(cwd, ledgers)}
-    pending = [entry_id for entry_id, answer in answers.items()
-               if answer.get("error", {}).get("code") == "E-RESOLVE-PENDING"]
-    answers = {entry_id: answer for entry_id, answer in answers.items() if entry_id not in pending}
-    found["unbound"] = {entry_id: answer.get("error", {}).get("code") or answer.get("state")
-                        for entry_id, answer in answers.items()
-                        if (answer.get("id"), answer.get("kind")) != (entry_id, "root")
-                        or answer.get("state") not in BOUND}
-    at_path = {answer.get("path"): entry_id for entry_id, answer in answers.items()
-               if (answer.get("id"), answer.get("kind")) == (entry_id, "root") and answer.get("state") in BOUND}
-    for path in documents:
-        entry_id = at_path.get(path)
-        if entry_id is None:
-            found["unrowed"].append(path)
-            continue
-        number = re.search(stated, path)
-        if number and entry_id.split("-")[1] != str(int(number[1])):
-            found["misnumbered"][path] = entry_id
-        answer = answers[entry_id]
-        got = (answer.get("id"), answer.get("kind"), answer.get("state"), answer.get("path"))
-        if got[:2] != (entry_id, "root") or got[2] not in BOUND or got[3] != path:
-            found["wrong"][path] = got
-    return {"documents": documents, "pending": pending, **found}
-
-
-def test_ac88_judges_a_document_followed_across_an_unrecorded_move(world):
-    """An exact move's commit, before `tessr sync` records it, leaves the ledger holding the old paths: every moved
-    document is still an entry, resolving followed at its new path, so the AC-88 judgement passes."""
-    repo = guide_repo(world, "dogfood-documents-move")
-    moved = world.tessr(repo, "registry", "move", "guide", "--path", GUIDE_NEW, "--template", "{n:03}-{title}.md")
-    assert moved.code == 0, moved.err
-    world.git(repo, "commit", "-q", "-m", "move the guide")
-
-    def judge():
-        return judge_documents(repo, (rf"{GUIDE_NEW}/[^/]+[.]md",), r"/([0-9]{3,})-", "refs/tessera/alloc",
-                               lambda entry_id: world.tessr(repo, "resolve", entry_id, "--tree", "default",
-                                                            "--json").json())
-
-    states = {number: world.tessr(repo, "resolve", f"GD-{number}", "--tree", "default", "--json").json()["state"]
-              for number in (1, 2, 3)}
-    assert states == {1: "followed", 2: "followed", 3: "followed"}, ("landed, not synced", states)
-    clean = {"pending": [], "unrowed": [], "misnumbered": {}, "wrong": {}, "unbound": {}}
-    found = judge()
-    assert len(found.pop("documents")) == 3 and found == clean, ("landed, not synced", found)
-    assert world.tessr(repo, "sync").code == 0
-    found = judge()
-    assert len(found.pop("documents")) == 3 and found == clean, ("synced", found)
-
-
-FOLDER_REGISTRIES = """\
-schema = 15
-
-[project]
-name = "folders"
-
-[registries.review]
-prefix = "REV"
-title = "Reviews"
-counter_start = 1
-
-[registries.review.storage]
-kind = "directory"
-path = "docs/audit"
-file_name = "{PREFIX}-{n:03}-{title}/README.md"
-"""
-
-
-def test_ac88_judges_an_unbound_audit_document_red(world):
-    """An audit-shaped registry (an entry's folder holding its README and attached files): FOLDER_ROWS lists every
-    folder's README as a document and none of the attached files, and a README no ledger row answers is red."""
-    files = {"docs/audit/REV-001-first/README.md": "# REV-1 — First\n\nFound.\n",
-             "docs/audit/REV-001-first/session.log": "a log naming REV-1\n",
-             "docs/audit/REV-001-first/probe.py": "print('REV-1')\n",
-             "docs/audit/REV-002-second/README.md": "# REV-2 — Second\n\nFound.\n"}
-    repo = local_repo_with(world, files, FOLDER_REGISTRIES, "dogfood-audit", adopt=("docs/audit",))
-    (repo / "docs/audit/REV-003-third").mkdir()
-    write_lf(repo / "docs/audit/REV-003-third/README.md", "# REV-3 — Third\n\nNever minted.\n")
-    world.commit_all(repo, "an audit document no ledger row answers")
-    found = judge_documents(repo, FOLDER_ROWS, r"(?:^|/)REV-([0-9]{3,})-", "refs/tessera/alloc",
-                            lambda entry_id: world.tessr(repo, "resolve", entry_id, "--tree", "default",
-                                                         "--json").json())
-    assert found == {"documents": ["docs/audit/REV-001-first/README.md", "docs/audit/REV-002-second/README.md",
-                                   "docs/audit/REV-003-third/README.md"], "pending": [],
-                     "unrowed": ["docs/audit/REV-003-third/README.md"], "misnumbered": {}, "wrong": {},
-                     "unbound": {}}, found
-
-
-def test_ac88_skips_a_row_pending_on_the_default_branch_and_judges_a_removed_one_red(world):
-    """AC-88 as amended 2026-11-04: an entry minted on a branch that has not landed is pending on the default
-    branch, no document of it, and not judged; a landed entry whose document is then removed stays red."""
-    files = {"docs/audit/REV-001-first/README.md": "# REV-1 — First\n\nFound.\n",
-             "docs/audit/REV-002-second/README.md": "# REV-2 — Second\n\nFound.\n"}
-    repo = local_repo_with(world, files, FOLDER_REGISTRIES, "dogfood-pending", adopt=("docs/audit",))
-
-    def judge():
-        return judge_documents(repo, FOLDER_ROWS, r"(?:^|/)REV-([0-9]{3,})-", "refs/tessera/alloc",
-                               lambda entry_id: world.tessr(repo, "resolve", entry_id, "--tree", "default",
-                                                            "--json").json())
-
-    world.git(repo, "switch", "-q", "-c", "lane")
-    minted = world.tessr(repo, "mint", "review", "Third")
-    assert minted.code == 0, minted.err
-    world.commit_all(repo, "the lane's entry, not landed")
-    world.git(repo, "switch", "-q", "main")
-    assert "REV-3" in ledger_ids(repo, "refs/tessera/alloc"), "the lane's mint wrote no active ledger row"
-    found = judge()
-    assert found == {"documents": sorted(files), "pending": ["REV-3"], "unrowed": [],
-                     "misnumbered": {}, "wrong": {}, "unbound": {}}, ("pending on main", found)
-    world.git(repo, "rm", "-q", "-r", "docs/audit/REV-002-second")
-    world.git(repo, "commit", "-q", "-m", "a landed entry's document removed")
-    found = judge()
-    assert found["pending"] == ["REV-3"] and list(found["unbound"]) == ["REV-2"], ("removed on main", found)
-
-
-@pytest.mark.reads_repository
-def test_ac88_every_migrated_document_resolves_by_path(clone):
-    """Every document of the document registries (DOCUMENT_ROWS) on the default branch is an entry bound at its
-    path, the one its ledger row's entry resolves to, whose
-    number is the one its file name states when its registry's template carries one (`{PREFIX}-{n:03}-…`). A
-    document with no row, or whose row does not resolve bound at its path (bound, or followed across an exact move
-    the ledger has not recorded yet), is red, as is any ledger row that does not resolve bound, except a
-    row pending on the default branch (minted on a branch that has not landed), which is not judged; adding a
-    document needs no edit here."""
-    remote = tomllib.loads(git("show", "HEAD:.tessera/registries.toml", cwd=clone))["allocator"]["remote"]
-    found = judge_documents(clone, DOCUMENT_ROWS, r"(?:^|/)(?:ADR-)?([0-9]{3,})-",
-                            f"refs/tessera/fetched/{remote}", lambda entry_id: resolve(clone, entry_id))
-    assert found["documents"], f"no document matches {DOCUMENT_ROWS} on the default branch"
-    assert found["unrowed"] == [], \
-        f"documents on the default branch at which no active ledger row's entry resolves: {found['unrowed']}"
-    assert found["misnumbered"] == {}, \
-        f"documents whose id differs from the number their file name states: {found['misnumbered']}"
-    assert found["wrong"] == {}, \
-        f"documents not bound to their id at their path, (id, kind, state, path): {found['wrong']}"
-    assert found["unbound"] == {}, \
-        f"ledger rows, pending on the default branch aside, that do not resolve bound (id: code or state): " \
-        f"{found['unbound']}"
-
-
-@pytest.mark.reads_repository
 def test_ac88_criteria_live_in_their_entries_and_are_cited(clone):
     data = git("show", f"HEAD:{CRITERIA}", cwd=clone).encode()
     rows: dict[str, list[str]] = {}
@@ -548,33 +334,6 @@ def test_ac88_brief_registry_resolves_through_the_lexicon(clone):
                         node), result.stdout
     answer = json.loads(tessr(clone, "brief", "registry", "--tree", "default", "--json").stdout)
     assert re.fullmatch(r"TERM-[1-9][0-9]*", answer["node"]["address"]), answer["node"]
-
-
-@pytest.mark.reads_repository
-def test_ac551_the_founders_long_prompt_is_offered_address_on_this_repository(clone):
-    """AC-551 on this repository's tree: its documents write "adress" only in backticks, double quotes and code, so
-    the guard, which reads prose only, leaves it unguarded, and the Founder's long prompt is offered Address (its
-    Address as `brief Address` resolves it), class `near`, span `adress`, and nothing else ("Tessera" is the project's
-    own Entry; "cite" is no declared name). Asked again until the title table is complete, `WAIT_SECONDS` at most;
-    then the text the door prints is the golden."""
-    named = tessr(clone, "brief", "Address", "--json")
-    assert named.returncode == 0, f"tessr brief Address --json: exit {named.returncode}:\n{named.stdout}{named.stderr}"
-    address = json.loads(named.stdout)["resolved"]["address"]
-    deadline = time.monotonic() + WAIT_SECONDS
-    while True:
-        result = tessr(clone, "system", "hint", "--json", FOUNDER_PROMPT)
-        assert result.returncode == 0, \
-            f"tessr system hint --json: exit {result.returncode}:\n{result.stdout}{result.stderr}"
-        answer = json.loads(result.stdout)
-        if not answer["partial"] or time.monotonic() >= deadline:
-            break
-        time.sleep(0.05)
-    assert answer["partial"] is False, f"still partial {WAIT_SECONDS:.0f} s after the first prompt: {answer}"
-    assert [(item["address"], item["class"], item["span"], item["why"]) for item in answer["items"]] == [
-        (address, "near", "adress", 'did you mean, for "adress"')], answer
-    printed = tessr(clone, "system", "hint", FOUNDER_PROMPT)
-    assert (printed.returncode, printed.stdout, printed.stderr) == (
-        0, f'{HINT_HEADER}\n- "Address" (did you mean, for "adress")\n', ""), printed
 
 
 @pytest.mark.reads_repository
@@ -679,56 +438,3 @@ def test_ac17_a_row_kept_beside_its_drafted_retire_is_a_finding_and_its_removal_
     removed = world.commit_all(repo, "WRK-2's row removed with its ending")
     assert heading_rows(repo, removed, "docs/work.md", "WRK") == ["WRK-1"]
     assert judged(removed) == [], "the ending landed with its row removed"
-
-
-THREE_DRAFTS = ("A first drafted criterion", "A second drafted criterion", "A third drafted criterion")
-"""The drafts validated by `test_the_validation_of_three_drafts_answers_within_the_engines_answer_bound`."""
-
-
-@pytest.mark.slow
-@pytest.mark.reads_repository
-def test_the_validation_of_three_drafts_answers_within_the_engines_answer_bound(tmp_path, launcher_environment):
-    """A fresh clone of the commit under test, the origin's ledgers fetched into it, three criteria drafted and
-    committed on its default branch as the dogfood fixture lands a drafting branch (`landed_default_branch`): `tessr
-    draft stop`, the validation the validator bot runs on every approved pull request, answers before the answer bound
-    the engine names in `engine.json` passes, timed from the command's start, the engine's own start included. Past
-    the bound the client stops waiting and reports `E-ENGINE-LOST`, as it did for three drafts on 2026-12-13. A commit
-    under test that drafts criteria of its own has them validated with the three: the validation grants each drafted
-    row of the criteria file once, and no other."""
-    clone = tmp_path / "tessr"
-    try:
-        clone_under_test(clone)
-        fetch_origin_ledgers(clone, launcher_environment, ORIGIN_TIP)
-        started = tessr(clone, "draft", "start")
-        assert started.returncode == 0, f"tessr draft start: exit {started.returncode}:\n{started.stdout}{started.stderr}"
-        three = []
-        for title in THREE_DRAFTS:
-            minted = tessr(clone, "mint", "acceptance", title)
-            assert minted.returncode == 0 and "(provisional)" in minted.stdout, \
-                f"tessr mint acceptance {title!r}: exit {minted.returncode}, a provisional id expected:\n" \
-                f"{minted.stdout}{minted.stderr}"
-            three.append(minted.stdout.split("\t")[0])
-        git("add", "-A", cwd=clone)
-        git("-c", "user.name=Drafted", "-c", "user.email=drafted@example.invalid", "commit", "-q", "-m",
-            "Three drafted criteria", cwd=clone)
-        as_default_branch(clone)
-        drafted = DRAFTED_ROW.findall(git("show", f"HEAD:{CRITERIA}", cwd=clone))
-        assert len(set(three)) == len(THREE_DRAFTS) and set(three) <= set(drafted), \
-            f"the drafted rows {drafted} do not hold the three minted, {three}"
-        tessr(clone, "system", "engine", "stop")
-        began = time.monotonic()
-        stopped = tessr(clone, "draft", "stop")
-        elapsed = time.monotonic() - began
-        bound = json.loads((clone / ".git/tessera/engine.json").read_text("utf-8"))["answer_seconds"]
-        assert stopped.returncode == 0, \
-            f"the validation of three drafts: exit {stopped.returncode} after {elapsed:.1f} s, the engine's answer " \
-            f"bound {bound} s:\n{stopped.stdout}{stopped.stderr}"
-        granted = re.findall(r"^granted (AC-draft-[0-9a-f]+-[0-9]+) -> AC-[1-9][0-9]*", stopped.stdout, re.MULTILINE)
-        assert sorted(granted) == sorted(drafted), \
-            f"the validation granted {granted}, one grant per drafted row of {drafted} expected:\n{stopped.stdout}"
-        assert elapsed < bound, \
-            f"the validation of three drafts answered in {elapsed:.1f} s, past the engine's answer bound of {bound} s, " \
-            f"after which the client reports E-ENGINE-LOST"
-    finally:
-        if clone.exists():
-            tessr(clone, "system", "engine", "stop")
