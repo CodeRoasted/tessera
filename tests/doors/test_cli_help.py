@@ -45,10 +45,10 @@ SUBCOMMANDS = {"setup": ("declare", "detect", "validate", "converge", "hooks", "
                "draft": ("start", "stop"), "registry": ("move", "migrate"), "ledger": ("reset", "purge", "restore"),
                "kb": ("export", "merge", "verify", "text", "import"),
                "system": ("mcp", "lsp", "hint", "graph", "identity", "engine", "index", "fetch", "pre-commit",
-                          "pre-merge-commit", "post-merge", "completion", "complete")}
+                          "pre-merge-commit", "post-merge", "post-rewrite", "completion", "complete")}
 """AC-283's subcommands under each word that holds them, in `help --all`'s order."""
 EVERY = (*((name,) for name in COMMANDS), *((name, sub) for name, subs in SUBCOMMANDS.items() for sub in subs))
-"""The 19 commands and 34 subcommands AC-283 and AC-413 list, each as the words that run it."""
+"""The 19 commands and 35 subcommands AC-283 and AC-413 list, each as the words that run it."""
 GROUPS = (("setup",), ("draft",), ("registry",), ("ledger",), ("kb",), ("system",), ("system", "engine"),
           ("system", "index"))
 """The words that hold subcommands and, given alone, print their help (AC-283); `fix` alone acts (ADR-26.2.5)."""

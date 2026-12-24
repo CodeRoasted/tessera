@@ -10,6 +10,7 @@ import pytest
 
 from support.rewritten import (CITING, DEC_1, KEEP, NOTES, ROWS, SHIFTED, SOME, STALE, alike, anchor, desk, either, every,
                                forked, kept, listing, moved, squashed)
+from support.world import write_lf
 
 MESSAGE = "Cite the first rule\n\nIt is the one that holds.\n\nCo-authored-by: Ada <ada@example.invalid>\n" \
           "Co-authored-by: Bob <bob@example.invalid>"
@@ -126,6 +127,22 @@ def test_the_lines_kept_silence_no_other_finding_and_the_author_can_change_his_m
     here.must("add", "-A")
     assert here.said("commit", "--no-edit") == [], "nothing is kept any more"
     assert message(here) == text, "git's message still"
+
+
+def test_an_address_that_holds_nothing_after_the_squash_is_kept_by_no_reading(world):
+    # refs: AC-draft-0b0003-3, ADR-6.2
+    """`topic` cites the last item, and `main` drops the first: the repair is the `next:` alone, and git's message moved
+    by hand, as the other lines are kept, does not silence it."""
+    here = desk(world)
+    here.topic({NOTES: "Beta is DEC-1.2.\n"})
+    here.land({DEC_1: listing("Beta.")})
+    here.must("switch", "-q", "main")
+    here.must("merge", "-q", "--squash", "topic")
+    refused = here.verdict("--tree", "staged")
+    assert [code for code, *_ in refused] == ["E-CITE-STALE"], refused
+    assert "  next: tessr fix" in here.said("commit", code=1)
+    paste(here, KEEP, code=1)
+    assert here.verdict("--tree", "staged") == refused
 
 
 def test_the_other_finding_is_printed_beside_the_refusal_too(world):
@@ -253,7 +270,7 @@ def test_a_listed_commit_the_clone_does_not_hold_is_said_and_the_others_are_judg
             "citations of that work is not checked")
     here, old = squashed(world)
     path = here.repo / here.must("rev-parse", "--git-path", "SQUASH_MSG")
-    path.write_text(path.read_text("utf-8") + f"\ncommit {MISSING}\nAuthor: Someone\n\n    lost\n", "utf-8")
+    write_lf(path, path.read_text("utf-8") + f"\ncommit {MISSING}\nAuthor: Someone\n\n    lost\n")
     assert here.verdict("--tree", "staged") == [STALE], "the head that is held is judged"
     assert said in here.said("commit", code=1)
     here.write({NOTES: "Nothing cited.\n"})
@@ -268,9 +285,9 @@ def test_a_text_of_git_rebase_under_that_name_changes_no_verdict(world):
     path = here.repo / here.must("rev-parse", "--git-path", "SQUASH_MSG")
     text = path.read_text("utf-8")
     assert re.match(r"Squashed commit of the following:\n\ncommit [0-9a-f]{40}\n", text), text
-    path.write_text("# This is a combination of 2 commits.\n" + text, "utf-8")
+    write_lf(path, "# This is a combination of 2 commits.\n" + text)
     assert here.verdict("--tree", "staged") == []
-    path.write_text(text, "utf-8")
+    write_lf(path, text)
     assert here.verdict("--tree", "staged") == [STALE]
 
 
@@ -281,7 +298,7 @@ def test_a_merge_in_progress_is_judged_as_the_merge(world):
     text = path.read_text("utf-8")
     here.must("reset", "-q", "--hard")
     here.must("merge", "-q", "--no-ff", "--no-commit", "topic")
-    path.write_text(text, "utf-8")
+    write_lf(path, text)
     finding = here.check_lines("--tree", "staged", code=1)[0]
     assert f"which your merge of {old[:12]} moves unchanged to DEC-1.2" in finding, finding
 

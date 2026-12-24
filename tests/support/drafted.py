@@ -109,6 +109,9 @@ def untouched(world, remote, a) -> tuple[str, str, str, str]:
             world.git(a, "ls-files", "-s"))
 
 
+READ_STDIN = (("system", "lsp"), ("system", "mcp"), ("system", "post-rewrite"))
+"""The commands of the table below that read their standard input, given an empty one."""
+
 EVERY_COMMAND = {
     "tessr init": ("init",),
     "tessr setup declare": ("setup", "declare", "docs/decisions"),
@@ -159,6 +162,7 @@ EVERY_COMMAND = {
     "tessr system pre-commit": ("system", "pre-commit"),
     "tessr system pre-merge-commit": ("system", "pre-merge-commit"),
     "tessr system post-merge": ("system", "post-merge"),
+    "tessr system post-rewrite": ("system", "post-rewrite", "rebase"),
     "tessr system completion": ("system", "completion", "bash"),
     "tessr system complete": ("system", "complete", "--", "tessr", "re"),
 }

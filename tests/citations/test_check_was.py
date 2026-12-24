@@ -9,6 +9,7 @@ import pytest
 from support.rewritten import (BEFORE, CITING, CONFIGURATION, DEC_1, JOBS, NOTES, ROWS, ROWS_STALE, SHIFTED, STALE, desk,
                                either, forked, listing, moved, rebased)
 from support.world import run_bounded
+from tessr.doors.client import Client
 
 UNHOOKED = ("-c", "core.hooksPath=/dev/null")
 
@@ -279,6 +280,22 @@ def test_fix_confirm_takes_no_old_tip(world):
     assert result.code == 1 and "error[E-CLI-USAGE]" in result.err, result.out + result.err
     planned = here.tessr("fix", "--plan", "--was", old)
     assert "error[" not in planned.out + planned.err and "+Alpha is DEC-1.2." in planned.out, planned.out + planned.err
+
+
+def test_the_engine_takes_the_old_tips_in_a_field_of_the_request(world):
+    # refs: UGD-21, ADR-8.2
+    here, old = rebased(world)
+    body = {"tree": "HEAD", "changed": False, "index_file": None}
+
+    def asked(**more) -> dict:
+        return Client(here.repo).request("POST", "/v1/check", {**body, **more})[1]
+
+    assert asked()["errors"] == []
+    told = asked(was=[old])
+    assert "error" not in told, told["error"]
+    assert [(error["code"], error["location"], error["expected"]) for error in told["errors"]] == [STALE[:3]]
+    for refused in ({"was": ["f" * 40]}, {"was": [old], "tree": "staged", "changed": True}):
+        assert asked(**refused)["error"]["code"] == "E-CLI-USAGE", refused
 
 
 def test_no_command_leaves_a_trace_of_the_old_tip(world):

@@ -4,6 +4,8 @@ setup hooks` wrote, so each test reads what the author's own command prints."""
 
 from __future__ import annotations
 
+import subprocess
+
 import pytest
 
 from support.rewritten import (BEFORE, CITING, CONFIGURATION, DEC_1, DEC_2, NOTES, ROWS, SCOPE, SETTLE, SHIFTED, STALE,
@@ -92,6 +94,18 @@ def test_an_amend_and_a_reword_inside_an_interactive_rebase_wait_for_its_end(wor
     assert here.said("rebase", "--continue") == told(old), "said once, the reword's own hook silent"
 
 
+def test_an_amend_that_moves_a_citation_inside_a_rebase_is_told_at_the_rebases_end(world):
+    # refs: AC-draft-0b0003-2, ADR-26.2.18
+    here = desk(world)
+    old = here.topic({NOTES: CITING}, {"other.md": "Two.\n"})
+    here.env.update(GIT_EDITOR="true", GIT_SEQUENCE_EDITOR="sed -i.bak -e '1s/^pick/edit/'")
+    assert here.said("rebase", "-i", "HEAD~2") == [], "it stops at the first commit, to be edited"
+    here.write({DEC_1: SHIFTED})
+    here.must("add", "-A")
+    assert here.said("commit", "--amend", "--no-verify", "--no-edit") == [], "the amend is a step of the rebase"
+    assert here.said("rebase", "--continue") == told(old)
+
+
 def test_in_local_mode_a_rebase_of_the_default_branch_itself_is_judged(world):
     # refs: AC-draft-0b0003-2, ADR-6.2
     """The Default branch holds the rewritten commits: they are those that O does not hold."""
@@ -164,8 +178,9 @@ def test_a_row_dropped_by_the_solution_of_a_conflict_is_a_notice_and_no_finding(
 
 
 def post_rewrite(here: Desk, word: str, lines: str):
-    return run_bounded(["tessr", "system", "post-rewrite", word], cwd=here.repo, env=here.world.env, input=lines,
-                       capture_output=True, encoding="utf-8")
+    ran = run_bounded(["tessr", "system", "post-rewrite", word], cwd=here.repo, env=here.world.env, input=lines.encode(),
+                      capture_output=True)
+    return subprocess.CompletedProcess(ran.args, ran.returncode, ran.stdout.decode("utf-8"), ran.stderr.decode("utf-8"))
 
 
 # -- nothing to say -----------------------------------------------------------------------------------------------------------

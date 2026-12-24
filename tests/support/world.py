@@ -530,7 +530,8 @@ if "tessr.engine.engine" in _sys.orig_argv and _os.environ.get("TESSR_TEST_ENGIN
         return took
 
     _lock.try_lock = _taken
-elif _sys.orig_argv[1:3] == ["-m", "tessr"] and _os.environ.get("TESSR_TEST_ENGINE_STARTS"):
+elif (_sys.orig_argv[1:3] == ["-m", "tessr"]
+      or _os.path.basename("".join(_sys.orig_argv[1:2])) in ("tessr", "tessr.exe")) and _os.environ.get("TESSR_TEST_ENGINE_STARTS"):
 """ + textwrap.indent(SPAWNS_RECORDED, "    ") + """
     _subprocess.Popen = _Spawned
 """
