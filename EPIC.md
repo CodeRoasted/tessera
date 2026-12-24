@@ -31,7 +31,7 @@ Last push due by 2026-12-25 06:30 UTC. Owned files: `studies/adoption/`, this fi
 | `address-citation` | declared URL templates, a link edge | settled | 105, 103 red | built (b7439c66): rust-rfcs 35 to 563 places read of 1,344, ember-rfcs 25 to 271 of 607 | **accepted with reserves** (2ad37083): three projects become usable; its smaller rule for section 2.5 is in the contract (5aaf14b2) |
 | `several-folders` | `**/` in the template; must wait for the binding repair | settled | 71, 67 red | built (77716016): k8s-keps 139 to 681 documents, mastg 75 to 1,005 | **accepted with reserves** (b1277e52): no number twice in 665 random acts; eight points before a release, being written into the contract |
 | `row-number` | four repairs for all rows; then the key `rows.key = "number"`, resting on `given-number` | settled | 98, 82 red | repairs built (8be589d9): slips 1,503 of 1,505 rows, main 0; the key not started, by order | **refused** (d8021e34): handed off |
-| `spelling` | the ruled forms are built, space first; the dash is left to the owner, its designer advises no | settled | 99, 98 red | built (4028140e): `RFC 1234` 14 to 622 read of 629; `SA1000` 0 to 4,676, with 1,070 false findings on file names | judging |
+| `spelling` | the ruled forms are built, space first; the dash is left to the owner, its designer advises no | settled | 99, 98 red | built (4028140e): `RFC 1234` 14 to 622 read of 629; `SA1000` 0 to 4,676, with 1,070 false findings on file names | **refused** (8fe7b883): handed off |
 | `formats` | number by name, text read whole; its designer doubts the worth | settled | 166 cases, 150 red | not started, by order: see Hand-offs | |
 | `site-links` | `links.sites`, C1 to C11; not minted, see question 2 | settled | 101, 94 red, being brought to the last text | not started, by order: see Hand-offs | |
 
@@ -58,6 +58,11 @@ never built is handed off below.
 - **An `include` that takes a file an inner registry already numbers** (`nested-judge.md`, section 5). The configuration refuses it, by
   a rule beside S21. No red test exists as a test; the case to copy: registries at `docs` (`include = ["specs/2-s.md"]`) and `docs/specs`,
   both `{n}-{title}.md`; `tessr setup validate` accepts it today, and `tessr adopt docs` gives the file a second number, `check` green.
+- **`spelling`**, `epic/adoption--spelling` at 8fe7b883, refused by its judge (`spelling-judge.md`). To change: (1) `tessr fix` writes a
+  joined id moved to another entry without its width or its registry's form, so nothing reads it and `check` is green; (2) an
+  exported file writes `E-277` for an entry outside the view, against `AC-526`; (3) no rule says what a changed width does to old
+  citations. Seven test faults are listed there. The space form meets (1) too: `ADR 7.ex` moved to
+  a registry that reads the dash alone becomes `SE 1.ex`, which nothing reads.
 - **`formats`**, `epic/adoption--formats` at 44b8ef6f. Contract settled (record, eight criteria), 166 test cases, 150 red. Next:
   a builder with `designs/role-builder.md`. Its designer advises against building more than the refusal of an unread format.
 - **`site-links`**, `epic/adoption--site-links` at f9ef70f9. Contract settled as text, C1 to C11, minted nowhere by the owner's
