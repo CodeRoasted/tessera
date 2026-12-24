@@ -628,7 +628,7 @@ def _late_word(why: str | None) -> None:
 
 class _AskingLate(_Asking):
     """The questions that follow the last title, in one answer (ADR-draft-77aa66-1.2.9): `history`, each a registry, its
-    numbers given twice and its `prompt`; `debt`, each unit with findings, in the words of a draft that takes every number of
+    numbers given twice and its `prompt`; `debt`, each unit with findings and its `prompt`, in the words of a draft that takes every number of
     `history`, and `stake`, the line before the first of them."""
 
     def __init__(self, history: list[dict[str, Any]], debt: list[dict[str, Any]], stake: str | None):
@@ -9184,7 +9184,8 @@ class Service:
         answered = owed.Answered()
         late = given.late.debt if given.late is not None and not given.open_history else None
         if given.given is not None and late is None:
-            given.open_debt = [{**words, "counts": unit.counts} for unit, words in zip(units, shown)]
+            given.open_debt = [{**words, "counts": unit.counts, "prompt": wire.debt_question(words)}
+                               for unit, words in zip(units, shown)]
             given.stake = wire.debt_stake_line(wire.DEBT_INIT_SUBJECT, shown) if units else None
             return text, {"computed": True, "reason": None, "units": shown}
         asked: set[str] = set()

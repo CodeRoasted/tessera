@@ -1865,7 +1865,7 @@ def _late_answers(client: Client, asked: dict[str, Any], given: dict[str, Any] |
     for at, unit in enumerate(asked["debt"]):
         if unit["unit"] in covered:
             continue
-        word = _asked_here(typed, wire.debt_question(unit), wire.DEBT_ANSWER, wire.debt_answer_problem,
+        word = _asked_here(typed, unit["prompt"], wire.DEBT_ANSWER, wire.debt_answer_problem,
                            wire.debt_candidate_lines(unit)).lower()
         pattern = None
         if word in (wire.HISTORY_ANSWER, wire.EXCLUDE_ANSWER):
