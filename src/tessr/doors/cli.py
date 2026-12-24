@@ -22,7 +22,7 @@ from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.runtime import is_terminal, pid_space
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
                                agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, level_next, marked, shown_span,
-                               STILL_THAT_DOCUMENT, withheld_reason, yes_no)
+                               withheld_reason, yes_no)
 
 if TYPE_CHECKING:
     from .client import Client, Located
@@ -1683,12 +1683,11 @@ def _index_file() -> str | None:
 HOOK_NOTICES = {"tessr: notice[draft]": 2, "tessr: notice[move]": 2, "tessr: notice[shape]": 1,
                 "tessr: notice[sync]": 2, "tessr: notice[config]": 2, "tessr: notice[horizon]": 1,
                 "tessr: notice[debt]": 1, "tessr: notice[scope]": 2, "tessr: notice[name]": 2,
-                "tessr: notice[moves]": 2, "tessr: notice[ledger]": 2, "tessr: notice[title]": 1,
-                f"  next: {STILL_THAT_DOCUMENT}": 1}
+                "tessr: notice[moves]": 2, "tessr: notice[ledger]": 2, "tessr: notice[title]": 1}
 """The first words of each notice `tessr system pre-commit` prints on a pass, and its lines: a draft notice,
 a move notice, a sync notice, a configuration notice, a scope notice and a name notice, two each, and a shape notice, a
 horizon notice and a debt notice, one each; a moves notice, two (ADR-26.2.24.13); a ledger notice, two (ADR-2.2); a
-title notice, one, and its `next:` where it has one (ADR-5.2)."""
+title notice, one (ADR-5.2). A `next:` line that follows those goes with them."""
 
 
 def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
@@ -1732,6 +1731,8 @@ def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
     at = 0
     while at < len(lines):
         count = next((size for head, size in HOOK_NOTICES.items() if SPAN.sub("", lines[at]).startswith(head)), 0)
+        if count and at + count < len(lines) and SPAN.sub("", lines[at + count]).startswith("  next: "):
+            count += 1
         shown.extend(lines[at:at + count])
         at += max(count, 1)
     if shown:

@@ -516,10 +516,6 @@ def moved_document(entry_id: str, home: str) -> str:
     return f"the document of {entry_id}, moved from {home}"
 
 
-STILL_THAT_DOCUMENT = "if it is still that document"
-"""What the `next:` of a title notice begins with (ADR-5.2), by which the commit hook tells it from any other line."""
-
-
 def withheld_reason(item: dict[str, Any]) -> str:
     """Why an adoption withheld a candidate (AC-30, ADR-5.2), from its `withheld` item: the pending entry its name or
     first line states (`"pending": [<id>]`), the entry whose place it takes, the pending entry whose earlier file it is, the unbound entries its

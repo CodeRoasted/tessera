@@ -28,7 +28,6 @@ from ..documents.markdown import parse, plain_text
 from ..documents.rows import LOCATOR_MARK, FileRow, RowTable, read_rows
 from ..foundation.errors import Diagnostic, operand, quoted
 from ..foundation.gitio import Git, remembered
-from ..foundation.wire import STILL_THAT_DOCUMENT
 from . import moves as moving
 from .index import DerivedIndex
 from .ledger import ACTIVE, REMOVED, RETIRED, Row, granted_titles, title_line
@@ -99,11 +98,11 @@ and deleted it, it never held it; or the Entry is retired."""
 def own_number(registry: Registry, entry_id: str, title: str) -> str:
     """The way out of a second document at the place of `entry_id`: a number of its own, for it and for the citations
     that mean it (ADR-26.2.24.7)."""
-    cited = f"change each citation of {entry_id} that means it: "
+    cited = f"change each citation of {entry_id} that means it"
     if registry.is_file:
-        return (f"move its text into the row that this writes, delete it here, and {cited}tessr mint "
+        return (f"move its text into the row that this writes, delete it here, and {cited}: tessr mint "
                 f"{operand(registry.key)} {operand(title)}")
-    return f"take {entry_id} out of its name and its first line, adopt it with this, then {cited}tessr adopt <its path> --plan"
+    return f"take {entry_id} out of its name and its first line, adopt it with this, then {cited}: tessr adopt <its path> --plan"
 
 
 def relink_or_own(registry: Registry, number: int, was: str | None, member: str, title: str) -> str:
@@ -173,7 +172,7 @@ class Retitled:
         if self.landed:
             out["on"] = default_ref
         elif self.asks:
-            out["next"] = (f"{STILL_THAT_DOCUMENT}: tessr relink {self.entry_id} {operand(self.member)}; if it is "
+            out["next"] = (f"if it is still that document: tessr relink {self.entry_id} {operand(self.member)}; if it is "
                            f"another: {own_number(self.registry, self.entry_id, self.title)}")
         return out
 
