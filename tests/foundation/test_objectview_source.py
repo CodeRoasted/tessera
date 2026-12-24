@@ -6,12 +6,15 @@ from __future__ import annotations
 import ast
 import contextlib
 import os
+import re
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
 from support.catfile import commit_of, log_this_process
+from support.hiding import hiding_fixture, partial_clone, whole_clone
+from support.lacking import loose
 from support.objectview import unguarded
 from support.world import SRC, write_lf
 
@@ -142,3 +145,30 @@ def test_a_command_that_the_table_does_not_name_is_refused(world, name):
     with pytest.raises(TesseraError) as refused:
         Git(repo).run(name, commit)
     assert refused.value.diagnostics[0].code == "E-ENGINE-INTERNAL"
+
+
+@pytest.mark.parametrize("command", [("ls-tree", "-r", "{commit}"), ("diff-tree", "-r", "{parent}", "{commit}"),
+                                     ("blame", "-p", "{commit}", "--", "docs/plan.md")], ids=lambda command: command[0])
+@pytest.mark.parametrize("clone", ["partial", "whole"])
+def test_a_commit_whose_tree_is_lacking_answers_once_it_is_fetched_or_is_refused_by_the_tree_s_id(
+        world, monkeypatch, clone, command):
+    # refs: AC-draft-5017b5-1
+    """Git says only `not a tree object`, or names the commit, which is there."""
+    source = hiding_fixture(world)
+    commit, tree, parent = (world.git(source, "rev-parse", name) for name in ("HEAD~3", "HEAD~3^{tree}", "HEAD~4"))
+    argv = [word.format(commit=commit, parent=parent) for word in command]
+    wanted = world.git(source, *argv)
+    if clone == "partial":
+        repo = partial_clone(world, source, "lossy", "tree:0")
+    else:
+        repo = whole_clone(world, source, "lossy")
+        loose(world, repo / ".git")[tree].unlink()
+    world.sandbox_this_process(monkeypatch)
+    git = Git(repo)
+    if clone == "partial":
+        assert wanted and gitio.serve(lambda: git.check(*argv).text.strip()) == wanted
+    else:
+        with pytest.raises(TesseraError) as refused:
+            gitio.serve(lambda: git.check(*argv))
+        said = refused.value.diagnostics[0]
+        assert said.code == "E-GIT" and re.findall("[0-9a-f]{40}", said.found)[:1] == [tree], said

@@ -9,7 +9,7 @@ import pytest
 
 from support.damage import object_damaged, one_pack
 from support.hiding import hiding_fixture, whole_clone
-from support.lacking import CHECKS, ask, egit, ended, forgotten, repaired
+from support.lacking import CHECKS, ask, egit, ended, forgotten, loose, repaired
 from support.world import World, removed, run_bounded
 
 from tessr.engine.service import Service
@@ -37,7 +37,18 @@ def one_byte(place: int) -> Callable[[bytes], bytes]:
 
 LOST = {"empty": lambda data: b"", "cut to two thirds": lambda data: data[:len(data) * 2 // 3], "zeros": zeros(0, 1),
         **{f"quarter {at + 1} of zeros": zeros(at / 4, (at + 1) / 4) for at in range(4)}}
-DAMAGE = {**LOST, **{f"one byte, place {at}": one_byte(at) for at in range(PLACES)}}
+
+
+def no_parent(data: bytes) -> bytes:
+    """Each commit's first parent at a place that the file does not have: git stops there, and says so."""
+    table = {data[at:at + 4]: int.from_bytes(data[at + 4:at + 12], "big") for at in range(8, 8 + 12 * (data[6] + 1), 12)}
+    first, last, changed = table[b"CDAT"], min(end for end in table.values() if end > table[b"CDAT"]), bytearray(data)
+    for at in range(first + 20, last, 36):
+        changed[at:at + 4] = (0x6FFFFFFF).to_bytes(4, "big")
+    return bytes(changed)
+
+
+DAMAGE = {**LOST, "no parent": no_parent, **{f"one byte, place {at}": one_byte(at) for at in range(PLACES)}}
 
 
 def replaced(path: Path, data: bytes | None) -> None:
@@ -46,9 +57,9 @@ def replaced(path: Path, data: bytes | None) -> None:
         path.write_bytes(data)
 
 
-def misled(world: World, repo: Path) -> bytes:
-    """What git itself says of the history, reading the commit-graph as a user's git does."""
-    done = run_bounded(["git", "log", "--format=%H %T %P %ct", "--all"], cwd=repo, env=world.env, capture_output=True)
+def misled(world: World, repo: Path, of: str = "--all") -> bytes:
+    """What git itself says of the history of `of`, reading the commit-graph as a user's git does."""
+    done = run_bounded(["git", "log", "--format=%H %T %P %ct", of], cwd=repo, env=world.env, capture_output=True)
     return done.stdout + done.stderr
 
 
@@ -105,7 +116,7 @@ def test_a_commit_graph_changes_no_answer_whatever_it_holds(world, monkeypatch, 
     assert bites > 5, "git itself reads every damaged file as a whole one: the damage proves nothing"
 
 
-@pytest.mark.parametrize("how", ["zeros", "quarter 3 of zeros"])
+@pytest.mark.parametrize("how", ["zeros", "quarter 3 of zeros", "no parent"])
 def test_a_damaged_pack_beside_a_damaged_commit_graph_is_repaired_by_its_line(world, how):
     # refs: AC-draft-5017b5-1
     repo = whole_clone(world, hiding_fixture(world), "lossy")
@@ -120,4 +131,23 @@ def test_a_damaged_pack_beside_a_damaged_commit_graph_is_repaired_by_its_line(wo
     errors = [error for answer in ask(world, repo, CHECKS).values() if (error := egit(answer))]
     assert errors and pack.stem in errors[0]["found"], errors
     repaired(world, repo, errors[0]["next"])
+    assert ask(world, repo, CHECKS) == wanted
+
+
+@pytest.mark.parametrize("beside", ["whole refs", "a ref whose object is lost"])
+def test_a_lost_object_beside_a_damaged_commit_graph_is_brought_by_its_line(world, beside):
+    # refs: AC-draft-5017b5-1
+    repo = whole_clone(world, hiding_fixture(world), "lossy")
+    world.git(repo, "commit-graph", "write", "--reachable")
+    if beside != "whole refs":
+        (repo / ".git/refs/heads/gone").write_text("0123456789" * 4 + "\n", "utf-8")
+    wanted = ask(world, repo, CHECKS)
+    forgotten(world, repo)
+    graph = repo / ".git/objects/info/commit-graph"
+    loose(world, repo / ".git")[world.git(repo, "rev-parse", "HEAD:docs/bad.md")].unlink()
+    replaced(graph, no_parent(graph.read_bytes()))
+    assert b"invalid parent position" in misled(world, repo, "HEAD"), "git reads the damaged file as a whole one"
+    line = next(error for answer in ask(world, repo, CHECKS).values() if (error := egit(answer)))["next"]
+    assert ("no-refs" in line) is (beside != "whole refs"), line
+    repaired(world, repo, line)
     assert ask(world, repo, CHECKS) == wanted
