@@ -81,7 +81,7 @@ tessr is not for these documents as they stand: 15 of 1037 have a number in thei
   not read: the inside of a data file or of a table, so not a number that stands there
 Two parts of tessr work here all the same:
   adr     begin decision records in docs/adr: each gets a number that no other branch can take
-  links   refuse a commit that adds a dead relative link or a merge conflict to a Markdown file, and number nothing.
+  links   refuse a commit that adds a dead relative link or a merge conflict to a .md file, and number nothing.
           A link that starts with / is judged as a path of the repository. A file that holds a dead link today is kept
           as debt: its dead links are counted and never refuse a commit.
 Type adr, links, or a folder to declare; Enter writes nothing [nothing]
@@ -129,12 +129,12 @@ truth: the question takes a folder. A false yes gives a prefix for good, so Ente
 |---|---|---|---|
 | RUL-165.2 | "It is the default where nothing shows the folder is another numbering." | It is the default unless the folder's prefix is known, three of its documents are titled with or linked by their own number, and half of its range is used: declaring is then the default | The answer stays, its yes asks with no as the default; cosmos-sdk and swift-evolution lose Enter |
 | RUL-164.3 | "A folder Tessera does not recognise is the user's to decide: declared by him, excluded, or judged as it stands" | the same, and: such folders are asked in one question that declares; an exclusion is written | One question for each folder, 15 in wstg |
-| RUL-111 | "declares a Registry for every folder it recognises that holds markdown files" | … that holds more than one page, and uses half of its range | gesetze and go-proposals keep their bad Enter |
+| RUL-111 | "declares a Registry for every folder it recognises that holds markdown files" | … whose documents are numbered over half of their range, or that holds its `README.md` alone | gesetze and go-proposals keep their bad Enter |
 
 RUL-165.1 stays whole: with no terminal `init` still refuses `E-INIT-ASK` and names how to answer.
 
 **Sentences elsewhere that change with the build:** README (`yes is the default in an empty repository`); ADR-26.2.3; ADR-26.2.19 (`init` refuses
-the same way: it asks); ADR-26.2.21 (`docs/adr`, numbered folders, the root); ADR-26.2.23 (the order, questions 3 and 4); ADR-5.2; ADR-8.2 (the key,
+the same way: it asks); ADR-26.2.21 (`docs/adr`, numbered folders, the root); ADR-26.2.23 (the order, questions 3 and 4); ADR-26.2.26.2 (a file's links to itself); AC-542, whose fixture `docs/design` is drafted by `tessr setup declare docs/design`; ADR-5.2; ADR-8.2 (the key,
 and its removal by a declaration); AC-299 (`DN-021` beside `DN-102`, `docs/adr`) and AC-465; UG-1.2, UG-2.1, UGD-2.1, UGD-2.2.1, UGD-15, UGD-16.1,
 UGD-20; UC-1.5, UC-1.8 and UC-1.13; the mapping skill. A case is owed: "Is Tessera for my repository?"
 
@@ -155,9 +155,16 @@ refuses a name that states a number beside its Registry's prefix, and `setup det
   for a site's root lands, the sentence on `/` in the offer of links follows it.
 - **`formats`**: the text of `E-DECLARE-FORMAT`, its condition and the list of formats are ruled here, in ADR-draft-77aa66-1.2.7. Every rule and message
   takes the formats a Registry of the build may hold. If `.rst` and `.adoc` join them, peps and jenkins-jep become **choose**, by half of
-  the range, with no change here. What a mint does beside unread files is ruled there.
+  the range, with no change here. What a grant does beside unread files is one rule, in
+  the same words in both records, and tested by both until they meet.
 - **`given-number`**: a key that says who gives the numbers would make Enter right in go-proposals, rust-rfcs, ember-rfcs and slips.
 - **`several-folders`** and **`spelling`** each remove one reason to choose.
+
+## After the judge
+On twelve projects kept aside the word was right in 7. Three rules changed, for reasons that hold on any tree, and no bar did: `adr` is not offered beside records, a
+recognised folder of named pages is no yes, and a file's links to itself prove nothing. A number that an unread file states is passed over by every grant.
+**The time**: a run builds its draft twice (record 2.9), where the prototype built it once for each late answer: five times in swift-evolution, 108 s of
+processor. If the builder cannot hold that, the limit stays with that figure.
 
 ## Left out
 - Numbers inside files (tables, YAML): the no says that it did not look.

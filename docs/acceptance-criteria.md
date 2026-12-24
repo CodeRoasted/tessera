@@ -15317,7 +15317,12 @@ At a terminal, the first line printed starts `tessr is not for these documents a
 - **A repeat.** Eighteen documents of one folder numbered 1 to 18, and two of another numbered 1 and 2, give the `repeat` fact, and its line reads `20 numbered documents share 18 numbers`. With a nineteenth in the first folder, two
   repeats in twenty-one, there is no such fact. Three documents of one number are two repeats.
 - **A tie.** On the last fixture of the table, `nearest:` names `book/a`, the first in byte order.
-- **Two ways stay open.** Each prints the lines `adr` and `links`, the second saying that a link that starts with `/` is
+- **Records already there.** With `adr/0001-a.md`, `0021-b.md` and `0102-c.md` beside the thirty documents, a terminal prints no `adr` line, asks `Type
+  links, or a folder to declare; Enter writes nothing [nothing]`, and its `next:` holds no `docs/adr`. The answer `adr` declares the folder `adr`:
+  the draft holds one Registry, at `adr`, and once landed `tessr mint adr "Next"` gives 103. The same offer is left out with `docs/decisions/a.md`
+  and `b.md`, and with `notes/ADR-1-a.md` to `ADR-3-c.md`. It stands with `a/adr/index.md` alone.
+- **A folder named `links`** at the root: the answer `links` is that folder, no `links` line prints, and the `next:` names `tessr init --links`.
+- **Two ways stay open.** Each fixture of the table prints the lines `adr` and `links`, the second naming a `.md` file and saying that a link that starts with `/` is
   judged as a path of the repository, and that a file kept as debt never refuses a commit. The one question ends `Enter
   writes nothing [nothing]`.
 - **Enter** prints `nothing written` and a `next:`, exits 0, and leaves the working tree, the hooks, git's configuration
@@ -15341,6 +15346,8 @@ Enter does not declare it:`, one line follows for each point the folder lacks, a
   numbers from 2775 to 76331 are used (half is needed).` and names 76332. No line and no `next:` holds `tessr adopt`. At the
   repository root, `slip-<n>.md` with the same numbers, each titled `# SLIP-<n> : X`, prints the same line, and
   `--defaults` drafts nothing.
+- **Links that disagree.** The fixture *Linked* of AC-draft-77aa66-5, with one more link, from `README.md`, whose text is `REC 9` and whose target is
+  `0004-d.md`, gives **choose**, `fact` `prefix`, and a line that starts `links disagree on their prefix: README.md:`. No line says that no link gives it.
 - **One of several folders.** `keps/sig-a/<n>-x/README.md` for ten numbers and `keps/sig-b/<n>-y/README.md` for eight
   others print, last, a line that starts `it holds 10 of the 18 numbered documents read.`, for the folder `keps/sig-a`.
 - **The folder is one answer away.** On the first fixture, the answer `docs/specs` asks the project's name, its Scope, a
@@ -15355,6 +15362,10 @@ The fixture holds `notes/records/0001-a.md` to `0012-l.md`, a folder no recognis
   number, the first line reads `tessr fits notes/records: 12 numbered documents; 3 linked by it as REC (3 are enough); 12 of
   the 12 numbers from 1 to 12 used (half is enough).` The folder is asked with `[Y/n]` and the prefix `[REC]`, and `tessr
   init --defaults` drafts it. With two of the links, Enter declares nothing.
+- **A file's links to itself count for nothing.** The same fixture, with `[REC 1: goals](#goals)` and `[REC 1](0002-b.md#goals)` added to `0002-b.md`,
+  gives the same first line and the same draft. With two of the three links in `README.md` and `[REC 4](#a)` in `0004-d.md`, Enter declares nothing.
+- **Another prefix counts for nothing.** With the twelve files named `REC-0001-a.md` to `REC-0012-l.md`, untitled by number, two links under
+  `REC` and one whose text is `XY 3`, the count is `2 linked by it`, and Enter declares nothing.
 - **Titled.** With one of the links, and three files titled `# <n>. <Subject>`, the folder is declared, the line holding `3
   titled with their number, 1 linked by it as REC`. With no link, the prefix is unknown and Enter declares nothing.
 - **Tokens do not count.** With `REC-0002`, `REC-0003` and `REC-0004` in prose and no link, Enter declares nothing. A link
@@ -15367,6 +15378,9 @@ The fixture holds `notes/records/0001-a.md` to `0012-l.md`, a folder no recognis
 - **At the root.** `slip-0001.md` to `slip-0012.md`, each titled `# SLIP-<n> : X`, give the line `tessr fits the repository
   root: 12 numbered documents; 12 titled with their number (3 are enough); 12 of the 12 numbers from 1 to 12 used (half
   is enough).`, and `--defaults` drafts `slip` at `.`.
+- **Pages without numbers.** `docs/design` holding ten `<subject>.md`, with or without a `README.md`, is not declared by Enter or `--defaults`, alone or beside
+  `docs/adr/0001-a.md` to `0011-k.md`, which is. A line reads `docs/design has a name tessr knows and holds 10 documents, none numbered in a way tessr
+  reads`. The same holds for `docs/adr` holding `0001-a.txt` to `0010-j.txt` alone. `tessr setup declare docs/design` still declares it.
 - **A page is no record.** Beside forty folders `a/<name>/index.md`, `a/adr/index.md` is not declared, and a line reads
   `a/adr has a name tessr knows and holds one page, index.md`.
 
@@ -15397,13 +15411,14 @@ The fixture is a repository with a remote whose `main` holds no numbered documen
 
 - **Three ways, one file.** The answer `links`, `tessr init --links`, and the `"draft"` of `tessr init --links --plan
   --json` saved by hand give byte-identical configurations: `[links]` holds `alone = true`, `docs/a.md` is in
-  `citations.debt`, and there is no `[registries]`. Each prints `debt: 1 finding in 1 of 2 files`. `tessr setup validate
+  `citations.debt`, and there is no `[registries]`. Each prints `debt: 1 finding in 1 of 2 .md files`. `tessr setup validate
   --worktree` accepts the file.
 - **What it judges.** Once it has landed, `tessr check` exits 0 and its verdict line ends `(links alone: no registry is
   declared, so no id is judged)`. A commit that adds to `docs/b.md` a link to a missing file, or to `/functions/y/`, is
   refused `E-LINK-TARGET`, one to a missing heading `E-LINK-ANCHOR`, and one with the three lines of a conflict
   `E-CHECK-CONFLICT`. A commit that adds `ADR-7` and `https://example.org/gone` passes. One that adds a second dead link to
   `docs/a.md` passes with `notice[debt]`.
+- **`.md` alone.** A commit that adds a dead link to `docs/c.markdown` passes, and that file is in no count of the `debt:` line.
 - **Never by omission.** The same file less `alone = true` is refused `E-CONFIG-SCHEMA`, as is `alone = false` with no
   Registry. `alone = true` beside `[registries.adr]`, `[global]` or `[scopes.x]` is refused `E-CONFIG-SEMANTIC`, its
   `next:` removing the key.
@@ -15457,6 +15472,11 @@ The fixture declares `tech` (prefix `TECH`, no `file_name`) at `t`, converged an
   theirs. With `.txt` added to it in the process under test, `notes` is no longer refused `E-DECLARE-FORMAT`.
 - **A document that can be numbered decides.** With `overview.md` beside the nine `.txt` files, the declaration is written. With `README.md`
   alone beside them, it is refused. `diagram-1.png` to `diagram-9.png` in a folder of two Markdown documents refuse nothing.
+- **A number an unread file states is never granted.** `peps` holds `pep-0001.txt` to `pep-0009.txt` and `notes.md`, declared by `tessr setup declare
+  peps --prefix PEP`, landed, its Ledger empty. `tessr mint peps "New"` gives `PEP-10` and prints nine lines, the first `passed over PEP-1:
+  peps/pep-0001.txt states it`. `--plan` prints the same nine and `would mint PEP-10`. `tessr adopt peps/notes.md` gives 10 on a fresh copy, and so does the
+  mint where the files stand in the default branch's commit and not in the working tree, and where the folder was declared by hand. A draft of
+  that mint is given 10 by its validation. `2024-05-01-a.txt`, `0010-a.png` and `eip-10.txt` pass nothing over.
 
 ## AC-draft-77aa66-11 — tessr init asks about each number history gave to two documents, and says, without asking, which deleted file sets the next number
 
@@ -15468,6 +15488,9 @@ since, beside `0001-a.md`, both titled with their number.
   `[registries.decisions.reused]` with the commit that deleted the file, as `tessr setup declare --reused DEC-2` writes
   it, and the printed `git commit` passes the hook. `--defaults` writes the same. A no prints the `history:` line and `nothing declared`,
   writes no file and exits 0.
+- **The draft is built twice.** On a tree with one such number and findings in three folders, a session of Enter counts two judgements of
+  the draft in the engine, and one more where the history question is answered `n` and another folder is declared. The questions, their order and the file written are those of
+  `--plan` and `--defaults`.
 - **A number long gone.** On a history that also held `0040-gone.md`, then `0831-x.md`, both deleted, `tessr init` prints,
   after the draft, a line that starts `history: the next number will be DEC-832, not DEC-3: docs/decisions/0831-x.md` and
   ends with `tessr setup horizon <commit> --plan`. No question names the horizon, and the draft's `[horizon]` is the one it

@@ -65,3 +65,23 @@ Settled in the record and the criteria; no test was touched. "Adds" is a case th
 | 7 | As when every folder is declined today: `nothing declared`, today's `next:`, no file, exit 0 | record 2.8, C11 | None. Adds: the exit code and the line |
 | 8 | The first in byte order, read from the folder declared: `1/README.org` | record 2.7, C10 | `None` in the `jep` case may become `1/README.org` |
 | 9 | One list of endings, which a test can lengthen in its process, so no other build is needed | record 2.1, C3, C10 | None. Adds: `.txt` in the list. If `formats` makes the list depend on more than an ending, that case moves there |
+
+## The changes of the judge
+No bar was touched. I ran nothing: the rules are for the builder. No test was changed here.
+
+| # | The rule | Where | The test to add |
+|---|---|---|---|
+| 1 | `adr` is not offered where decision records stand; a word that names a folder of the root is that folder | record 2.3, C3 | `doors/test_cli_init_no.py`: `adr` over 1, 21 and 102 declares that folder and mints 103; `docs/decisions`, `ADR-1-a.md`; a folder `links` |
+| 2 | A recognised folder with documents and none read is no yes; `README.md` alone still is | record 2.2, C5 | `doors/test_cli_init_fits.py`: `docs/design` of ten pages, alone and beside `docs/adr`; `docs/adr` of `.txt` alone |
+| 3 | A file's links to itself are no evidence, for or against; a barred prefix says that links disagree | record 2.2, 2.4, C4, C5 | `fits`: the two self links; `choose`: `links disagree`; `fits`: a link under another prefix |
+| 4 | Every grant passes over a number that a file of another format states, in the words of `formats` | record 2.7, C10 | `registries/test_allocator_passed_over.py`, the file `formats` has: nine `.txt` beside `notes.md`, by mint, plan, adoption, draft |
+| 5 | The offer and the count say `.md`; `.markdown` is not read, as everywhere in `check` | record 2.3, 2.6, C7 | `citations/test_links_alone.py`: a dead link in `docs/c.markdown` passes, and the count leaves it out |
+| 6 | The draft is built twice: the late questions come in one answer | record 2.9, C11 | `doors/test_cli_init_history.py`: a counter on the draft's judgement, 2, and 3 after a `n` |
+
+**Tests that change**: `DEBT` in `test_links_alone.py` gains `.md` before `files`. The three tests of `test_cli_init_evidence.py` on `docs/design` take their draft
+from `tessr setup declare`, since `init` no longer drafts pages (AC-542). Any test that quotes the offer takes `.md`.
+
+**Why `.md` and not `.markdown` in 5**: reading a second ending changes `check` in every repository that has one, for one project of 42.
+
+**Left as they are, and open for the lead**: repeats counted over the tree and not in each folder (dotcom-rendering); an empty repository told `0 of 0`; the
+choose with no terminal, whose message ends on a colon; the `next:` that does not name the folder known; the ready commands and the `held:` line that four older tests lost.
