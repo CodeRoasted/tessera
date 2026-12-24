@@ -62,8 +62,8 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         (
          "The configuration cannot be read where it must be: the default branch or its configuration file "
-         "is absent, the remote's HEAD is unknown or names another branch, or another remote is declared "
-         "there."),
+         "is absent, the remote's HEAD is unknown or names another branch, the branch this clone recorded is gone "
+         "from the remote, or another remote is declared there."),
         "docs/user-guide/001-start-here.md#4-the-rule-behind-most-surprises"),
     "E-CONVERGE-REMOVED": Code(
         EXIT_REFUSED,
@@ -244,8 +244,8 @@ CATALOG: dict[str, Code] = {
     "E-MINT-TITLE": Code(
         EXIT_REFUSED,
         (
-         "The title is empty, too long, or holds a line break, or the file name it renders is too long or "
-         "not portable."),
+         "The title is empty, too long, or holds a line break, the file name it renders is too long or "
+         "not portable, or the row it would write is read as no entry."),
         "docs/user-guide/016-changing-a-registry.md#1-how-files-are-named"),
     "E-MINT-EXISTS": Code(
         EXIT_REFUSED,
@@ -730,7 +730,8 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         (
          "A File registry's file breaks its Row form: a lower-level heading after the first row, another "
-         "Registry's id as a Row key, an empty key cell, or two rows with one key."),
+         "Registry's id as a Row key, an empty key cell, or two rows with one key; or it ends inside an open "
+         "block, where a mint's row would be read as no entry."),
         "docs/user-guide-depth/020-errors-by-code.md"),
     "E-MINT-NO-TABLE": Code(
         EXIT_REFUSED,
@@ -851,7 +852,7 @@ CATALOG: dict[str, Code] = {
     "E-CHECK-CONFLICT": Code(
         EXIT_REFUSED,
         (
-         "A markdown file holds an unresolved git conflict, its markers outside code. Resolve the "
+         "A markdown file holds an unresolved git conflict, which no one code block shows whole. Resolve the "
          "conflict. Before the first edit, git checkout --conflict=diff3 -- <file> shows each side whole; "
          "after one, it would lose the resolution begun."),
         "docs/user-guide-depth/007-check-and-the-commit-hook.md#1-check-arms-verdicts-and-the-configuration-that-judges"),
@@ -1010,8 +1011,8 @@ CATALOG: dict[str, Code] = {
     "E-PURGE-MOVED": Code(
         EXIT_REFUSED,
         (
-         "The purge plan changed since it was shown, or a ref moved before the purge landed. Read the new "
-         "plan and confirm again."),
+         "The purge plan changed since it was shown, or a ref or the default branch moved before the purge landed. "
+         "Nothing was deleted. Read the new plan and confirm again."),
         "docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare"),
     "E-PURGE-DECLARED": Code(
         EXIT_REFUSED,
@@ -1142,7 +1143,7 @@ CATALOG: dict[str, Code] = {
 
     "E-CITE-NAME-NUMBER": Code(
         EXIT_REFUSED,
-        "A number of the Global registry is written outside markdown code, where a person reads a name by its name. Write the name in its place.",
+        "A number of the Global registry is written outside markdown code, where a person reads a name by its name. Write the name in its place, or cite the entry of another Registry that succeeded it.",
         "docs/user-guide/012-names-and-glossaries.md#1-declaring-a-glossary"),
     "E-HISTORY-NUMBER": Code(
         EXIT_REFUSED,
@@ -1170,7 +1171,7 @@ CATALOG: dict[str, Code] = {
         "docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera"),
     "E-CLEAR-MOVED": Code(
         EXIT_REFUSED,
-        "tessr setup clear was applied with a digest other than the plan computed again now: something changed since the plan.",
+        "tessr setup clear was applied with a digest other than the plan computed again now, or a ref or the default branch moved before the clear landed. Nothing was deleted. Read the new plan and confirm again.",
         "docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera"),
     "E-KB-POLICY": Code(
         EXIT_REFUSED,
@@ -1469,13 +1470,17 @@ def quoted(word: str) -> str:
     return f'"{word}"' if _DOUBLE_QUOTED_SPECIAL.search(word) is None else shlex.quote(word)
 
 
+def escaped(text: str) -> str:
+    """`text` with each character that is not printable written as its escape, a byte of a name that is no UTF-8
+    included."""
+    return "".join(char if char.isprintable() else char.encode("unicode_escape").decode("ascii") for char in text)
+
+
 def literal(text: str) -> str:
     """`text` between double quotes, as a message quotes a value it read and does not vouch for: a line of
     a file, a character, a path component. A backslash and a double quote are written after a backslash, and every
     character that is not printable as its escape, so the value never breaks the message's line."""
-    return '"' + "".join(char if char.isprintable() and char not in '\\"' else
-                         "\\" + char if char in '\\"' else char.encode("unicode_escape").decode("ascii")
-                         for char in text) + '"'
+    return '"' + "".join("\\" + char if char in '\\"' else escaped(char) for char in text) + '"'
 
 
 def sent(value: object) -> str:

@@ -20,7 +20,7 @@ from ..documents import address as grammar
 from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_folder
 from ..foundation import gitio
 from ..foundation.gitio import Git, scope_repository
-from ..foundation.runtime import remove_tree
+from ..foundation.runtime import remove_tree, write_atomic
 from ..foundation.slug import casefold
 from ..foundation.wire import SCOPE_TOO_LONG, ledger_digest
 from ..registries import drafted, drafts, ledger, moves as moving
@@ -382,7 +382,7 @@ def _fetch(git: Git, scope: str, url: str, until: float | None, held_slot: Slot,
     moved = False
     kept_out = Unread(tip, schema) if schema is not None else None
     if schema is not None:
-        unread.write_text(f"{tip} {schema}\n", "utf-8")
+        write_atomic(unread, f"{tip} {schema}\n".encode("utf-8"))
     else:
         unread.unlink(missing_ok=True)
         after = {name: oid for name, oid in (("refs/" + name[len(INCOMING):], oid) for name, oid in incoming.items())
@@ -491,7 +491,7 @@ def _schema_unread(data: bytes | None) -> int | None:
 
 
 def _failed(path: Path, scope: str, error: str) -> Fetch:
-    path.write_text(f"{time.time():.3f}\n{error}\n", "utf-8")
+    write_atomic(path, f"{time.time():.3f}\n{error}\n".encode("utf-8"))
     return Fetch(scope, error)
 
 
@@ -1300,27 +1300,31 @@ def section_move(citation: ForeignCitation, view: Foreign, parsed: grammar.Addre
 def name_number(citation: ForeignCitation, view: Foreign, names: NamesJudgement,
                 parsed: grammar.Address) -> Diagnostic:
     """`E-CITE-NAME-NUMBER` (ADR-33.2.11, RUL-172): a number of the scope's Global registry, its `next:` the name with
-    its scope, by ADR-23.2.10's three cases, at the whole token; no rewrite, since a name in place of a number is a
-    sentence's change."""
-    name = foreign_name_of_number(names, view.state, parsed.number)
-    written = f"{citation.scope}::{name}" if name is not None else None
+    its scope, or the successor's address with it, by ADR-23.2.10's cases, at the whole token; no
+    rewrite, since a name in place of a number is a sentence's change."""
+    name, address = foreign_named_by_number(names, view.state, parsed.number)
+    written = f"{citation.scope}::{name or address}" if name is not None or address is not None else None
     return Diagnostic("E-CITE-NAME-NUMBER", citation.location,
                       f"{citation.written} is a number of {citation.scope}'s Global registry {names.registry.key}; a "
                       "name is cited by writing it, never by its number", written or "the words you mean",
-                      citation.written, f"write the name {written} in its place" if written is not None
+                      citation.written, f"write the name {written} in its place" if name is not None
+                      else f"cite {written}" if written is not None
                       else "write the words you mean: a name is never cited by a number", path=citation.path)
 
 
-def foreign_name_of_number(names: NamesJudgement, state: DesiredState, number: int) -> str | None:
-    """The name a number of a foreign Global registry stands for (ADR-23.2.10): an active Entry's primary name; a
-    retired one's successor's; None otherwise."""
+def foreign_named_by_number(names: NamesJudgement, state: DesiredState, number: int) -> tuple[str | None, str | None]:
+    """What a number of a foreign Global registry stands for (ADR-23.2.10), as `(name, address)`: an active Entry's
+    primary name; a retired one's successor's, or its address where another Registry holds it; neither otherwise."""
     status = names.entries.get(number)
     if status == RETIRED:
         successor = ledger.successors(names.head, state.as_declared).get(number)
-        number = grammar.parse(successor).number if successor is not None else None
+        parsed = grammar.parse(successor) if successor is not None else None
+        if parsed is not None and parsed.prefix not in names.registry.prefixes:
+            return None, successor
+        number = parsed.number if parsed is not None else None
         status = names.entries.get(number) if number is not None else None
     row = names.row_of(number) if status == BOUND else None
-    return row.names[0].name if row is not None else None
+    return (row.names[0].name if row is not None else None), None
 
 
 @dataclass

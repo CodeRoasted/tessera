@@ -1,7 +1,8 @@
 """`tessr setup clear` across an upgrade of the tool (ADR-13.2, ADR-6.2): the first run made by a release and landed, the
 second by this build, which reads the removed configuration in the history at the released schema. The repositories are
 those `cleared-<mode>.fi` of `tests/fixtures/schema_upgrade` records, and the plan is held to the one that release
-printed over the same stream, `cleared.json`."""
+printed over the same stream, `cleared.json`, with the successor that a reinstall cannot rebuild, which that release did
+not name (ADR-13.2)."""
 
 from __future__ import annotations
 
@@ -15,6 +16,8 @@ from support.upgrade import CONFIG, MODES, RECORDED, RELEASED, Repository, recor
 
 SAID = json.loads((RECORDED / "cleared.json").read_text("utf-8"))
 """What the release's second run plans, by mode."""
+FORGOTTEN = "; its successor SPEC-1 is forgotten"
+"""What this build adds to the row of SPEC-2, which the recording retired by SPEC-1."""
 CLEARED, IDENTITY, LEDGER = "refs/tessera/cleared", "refs/tessera/identity", "refs/tessera/alloc/spec"
 BOTH = pytest.mark.parametrize("mode", MODES)
 
@@ -46,12 +49,14 @@ def test_control_the_stream_is_a_clear_whose_first_run_landed_at_a_released_sche
 
 @BOTH
 def test_the_second_run_plans_what_the_release_plans_after_an_upgrade_between_the_runs(world, mode):
-    # refs: AC-462, AC-draft-3b2d9d-1
+    # refs: AC-462, AC-draft-3b2d9d-1, ADR-13.2
     """The Ledger deleted, the witness, its start and its counters, and what a reinstall cannot rebuild, each read
     through the configuration the first run removed. Unread, the plan says `no configuration` and names none."""
     repo = half_cleared(world, mode)
     plan = planned(world, repo.path, repo.bare)
-    assert {key: plan[key] for key in SAID[mode]} == SAID[mode]
+    [row] = SAID[mode]["not_rebuilt"]
+    expected = {**SAID[mode], "not_rebuilt": [{**row, "after": row["after"] + FORGOTTEN}]}
+    assert {key: plan[key] for key in expected} == expected
 
 
 @BOTH

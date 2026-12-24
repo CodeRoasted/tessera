@@ -16,7 +16,7 @@ with, including on the commits that change the configuration itself.
   - **C3 unregistered**: every candidate no row resolves to, refused in `staged` and in a commit,
     allowed in the working tree (drafting);
   - **C4 citations**: every Citation of the scope, exactly one verdict each, and every unresolved git conflict of a
-    markdown file of the scope, read outside code (`E-CHECK-CONFLICT`, in every tree, ADR-26.2.18);
+    markdown file of the scope, but one shown whole in a code block (`E-CHECK-CONFLICT`, in every tree, ADR-26.2.18);
   - **C5 links** (RUL-113): every relative markdown link and its `#anchor`,
     below;
   - **C6 shapes** (RUL-115): every Entry of a
@@ -271,8 +271,9 @@ with, including on the commits that change the configuration itself.
   that keep every id, the storage rewrite and the exclude rewrite, and the rewrite of every markdown link
   destination whose target it moves, to the target's new path in the link's own form (RUL-125: a destination is an
   exact path; a moving Entry's own links are rewritten too, its move still proven, ADR-5.2; a history file and a file
-  outside the Citation scope, neither judged by C5, are listed, never rewritten, and so is a prose mention of a
-  path), so the commit passes C5 as it passes C2 to C4; an untracked
+  outside the Citation scope, neither judged by C5, are listed, never rewritten, and so is every other mention of an
+  old path that the move leaves in place, never one it rewrites), so the commit passes C5 as it passes C2 to C4; an
+  untracked
   candidate (a draft) stays
   where it is and is listed, never a refusal (built on 2026-10-29). It replaced `tessr relocate`, which it
   contains (`--path` alone); one verb moves a Registry, whatever moves. A locator of the other storage kind binds by
@@ -743,7 +744,7 @@ with, including on the commits that change the configuration itself.
   and never change `check`'s findings or exit code. Otherwise the one rewrite that is certain would be written only
   once it no longer could be, on a tree `tessr fix` never judges. Its scope is each finding's own `next:`,
   so it cannot guess a meaning the user did not choose. `tessr fix --plan` prints the same rewrites as a unified
-  diff, which `git apply` applies, and writes nothing; `check` only judges, and writes nothing.
+  diff, which `git apply` applies to files that are UTF-8, and writes nothing; `check` only judges, and writes nothing.
 - **The commit hook**: `tessr setup hooks` writes a fixed three-line `pre-commit` script that runs `tessr system
   pre-commit`, which adopts the staged unregistered candidates if the Desired state's `policy.adopt_on_commit` is
   true (read as absent while a schema bump is in flight, UG-7.5), then runs
@@ -1062,6 +1063,15 @@ with, including on the commits that change the configuration itself.
   `check` runs. **What breaks if this is wrong:** a broken
   configuration that reached the default branch, by a commit made without the hook or a push from elsewhere, refused
   every later commit through the hook, the repair included, and the one way out, `--no-verify`, skips the gate.
+- **A fetch during a repair or a change of mode reads the configuration that judges the tree** (AC-381, AC-382),
+  as during a schema bump (RUL-208). It holds for the lazy fetch (ADR-26.2.8) and for `tessr system
+  fetch`. In a repair, the remote is the one the working tree names, and the foreign scopes and the configuration line
+  are those `check` judges the tree with. In a change of mode, all three are those of the mode it leaves, so leaving
+  Local mode fetches nothing. A tree `check` judges by neither keeps its refusal. A lazy fetch that can read no
+  configuration is a fetch that failed: the run answers its first judgement, since a refusal of the fetch never stands
+  in place of a finding. **What breaks if this is wrong:** a repair that cites one id above the clone's view is told
+  that the default branch's configuration is broken, the very thing it repairs, and the citation is never named; and the
+  pull request of every repair fails at the shipped Action's `tessr system fetch`.
 - **The commit that adds the first configuration is judged by its own configuration** (built on 2026-11-18 for a
   default branch with no commit yet; built on 2026-11-24 for a default branch with history; ADR-1.2, "a draft
   carries structure"). When the default branch, as last fetched, holds no `.tessera/registries.toml`, `check
