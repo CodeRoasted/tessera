@@ -57,7 +57,8 @@ reaches the agent after the bytes are written; the same rule applied before the 
   - `granted`: the Entry's grant day as its Ledger records it (ADR-2), which replaces the special
     `Minted` field;
   - `enum`: exactly one of the declared `values`;
-  - `addresses`: one or more addresses separated by `, ` and nothing else.
+  - `addresses`: one or more addresses separated by `, ` and nothing else, each number read under its Registry's cite
+    policy (ADR-7.2), so padded or not under `relaxed`.
   A field's **Address type**, `cites` (a list of Registry keys), on `text` and `addresses`: every Citation
   in the value is an Address of one of those registries. A Citation in a field is still a Citation: C4
   judges whether it resolves; the shape judges only its Registry.

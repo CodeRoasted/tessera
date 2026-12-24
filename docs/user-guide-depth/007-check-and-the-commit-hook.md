@@ -1364,7 +1364,8 @@ unfinished finding is printed on standard error after the findings, as the stage
 `unfinished`, each as its finding, and the key is present only when it holds one; it keeps `errors` empty while `exit`
 is 1.
 
-So `✓ 0 findings` and exit 0 mean a commit of those bytes passes:
+So `✓ 0 findings` and exit 0 mean a commit of those bytes passes, but for what the commit alone shows of a file the
+commit hook adopts (section 3.3):
 
 <!-- replay
 cd ..
@@ -2200,9 +2201,17 @@ then gives a number to each Unregistered file or row the commit stages that no e
 `adopted` line each. With the key absent or `false` it writes nothing and prints nothing, and the check refuses the
 file.
 
-Under the policy, outside a schema bump, `tessr check` of your working tree neither counts nor lists those candidates
-as unfinished. It prints one line for them all, which changes no exit: `tessr: notice[adopt]: the commit hook adopts 1
-candidate of this tree (policy.adopt_on_commit)`.
+Under the policy, outside a schema bump, `tessr check` of your working tree neither counts nor lists the candidates the
+hook would adopt as unfinished. It prints one line for them all, which changes no exit: `tessr: notice[adopt]: the
+commit hook adopts 1 candidate of this tree (policy.adopt_on_commit)`.
+
+A candidate the hook would not adopt stays an unfinished finding, exit 1: one it withholds (section 3.3.1) or whose
+number is taken or stated by two files, every one of a tree that drafts, and every one while the Default branch's
+configuration is refused or the tree changes the mode. `check` decides it from this clone's view of the ledgers.
+
+Three things show at the commit alone: a number another clone granted since your last fetch, and, of a candidate the
+hook adopts, a refused Document form and a broken Entry shape. The hook adopts that candidate, then refuses the commit,
+with `E-FORM-LABEL` or `E-SHAPE-FIELD` for instance.
 
 The policy is read from the Desired state, never from the staged `.tessera/`, so a branch cannot grant itself the
 consent. Turning it on or off never requires reinstalling the hook.
@@ -2428,6 +2437,12 @@ history whose configuration validated. The repair therefore grants itself no len
 
 A tree whose own configuration is refused too is refused at its own key. The Default branch's refusal is located at its
 ref, `origin/main:.tessera/registries.toml#registries.decisions.title`.
+
+`tessr system fetch`, and the lazy fetch of `check`, `brief` and `resolve`, read the configuration that judges your
+working tree, so both run during a repair. They run during a move between Local mode and a remote too, whose tree is
+judged by the mode it leaves: a move to Local mode still fetches from the remote, and a move to a remote fetches no
+Ledger. Where the tree is judged by neither configuration, `tessr system fetch` gives the refusal, and a lazy fetch
+counts as failed: the run gives its first answer.
 
 #### 3.4.5. A move staged, then an edit not staged
 

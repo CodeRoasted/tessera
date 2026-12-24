@@ -80,7 +80,7 @@ from ..foundation.gitio import Git, failed, kept_property
 from ..foundation.wire import FETCH_NEXT, build_digest, above_view as above_view_words, retired_move, wrapped_finding
 from ..registries import history, ledger
 from . import horizon
-from ..registries.adoption import (name_notice, numbered_off_template, off_template, off_template_error, portability_error, renamed,
+from ..registries.adoption import (adoptable_unregistered, name_notice, numbered_off_template, off_template, off_template_error, portability_error, renamed,
                                   renaming_next, foreign_next, states_foreign, storage_changes)
 from ..registries.converge import (Initial, adoption_base, count_word, form_name_error, initial, listed, prefix_error,
                                    prefix_guards, prefix_refusals, removal_next, cleared_counter, absent_evidence,
@@ -3849,21 +3849,23 @@ def former_error(state: DesiredState, citation: Citation, granted: Callable[[], 
     if reading.one is not None:
         key, new = reading.rewrites[0]
         if named is not None and key == named.registry.key:
-            return name_number_error(citation, named, state)
+            return as_written(citation, name_number_error(citation, named, state))
         declared = dict(reading.owners)[key]
         message = f"{address} is written in {prefix}, a former prefix of registry {key}, whose prefix is {declared}"
         if reading.mapped:
             message += f", and tessr sync granted that draft {new.split('.', 1)[0]}"
-        return Diagnostic("E-CITE-STALE", citation.location, message, new, address, identity.STALE_NEXT,
-                          rewrites=(citation.rewritten(new),), path=citation.path)
+        return as_written(citation, Diagnostic("E-CITE-STALE", citation.location, message, new, address,
+                                               identity.STALE_NEXT, rewrites=(citation.rewritten(new),),
+                                               path=citation.path))
     choices = [f"rewrite it as {new} if it means that of registry {key}" for key, new in reading.rewrites]
     choices += [f"write it as code if it means {address} of registry {key}, no longer declared"
                 for key in reading.undeclared]
     granted_by = [ledger.ledger_ref(key) for key in sorted([*(key for key, _ in reading.owners), *reading.undeclared])]
-    return Diagnostic("E-CITE-STALE", citation.location,
-                      f"{address} is written in {prefix}, under which {count_word(len(granted_by))} ledgers granted "
-                      f"numbers, {listed(granted_by)}", " or ".join(new for _, new in reading.rewrites), address,
-                      "; or ".join(choices), path=citation.path)
+    return as_written(citation, Diagnostic(
+        "E-CITE-STALE", citation.location,
+        f"{address} is written in {prefix}, under which {count_word(len(granted_by))} ledgers granted numbers, "
+        f"{listed(granted_by)}", " or ".join(new for _, new in reading.rewrites), address, "; or ".join(choices),
+        path=citation.path))
 
 
 def scope_error(state: DesiredState, citation: ForeignCitation) -> Diagnostic:
@@ -4027,6 +4029,23 @@ def stated_number(draft: Draft) -> int | None:
         return draft.row.number
     outcome = draft.registry.template.parse(draft.registry.locator(draft.path))
     return outcome.number if outcome.kind == NUMBERED else None
+
+
+def adopted_by_the_hook(git: Git, state: DesiredState, tree: Tree, judgements: dict[str, Judgement]) -> frozenset[str]:
+    """The unregistered candidates of the working tree the commit hook adopts before it judges, under
+    `policy.adopt_on_commit` (ADR-26.2.13), as the clone's view of the ledgers decides it: none where it adopts nothing,
+    in a tree that drafts (ADR-34.2.9), or while the Desired state is refused or the mode changes (ADR-8.2); nor one of
+    a registry whose declaration or `storage` table has not landed."""
+    if not any(judgement.unregistered for judgement in judgements.values()):
+        return frozenset()
+    if (state.coordinate is None or state.repair is not None or worktree_pointers(git)[1] != state.remote
+            or state.draft_all or moving.drafting_of(git, tree.read(moving.MOVES_FILE)).on):
+        return frozenset()
+    desired, judged = plain_config(git, state.coordinate)[REGISTRIES_FILE], tree.read(REGISTRIES_FILE)
+    written = tomllib.loads(judged.decode("utf-8")) if judged is not None else {}
+    return adoptable_unregistered(state, tree, judgements, [
+        key for key in state.registries if key not in desired.get("registries", {})
+        or storage_changes(desired, written, [key])])
 
 
 def adoptable(state: DesiredState, judgements: dict[str, Judgement], member: str) -> Registry | None:
@@ -4618,7 +4637,11 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
 
 def as_written(citation: Citation, diagnostic: Diagnostic) -> Diagnostic:
     """A finding on a padded Citation (ADR-7.2): its message, in both its forms, names the token as written and the
-    Address it reads, once: a message that opens on the Address keeps it, named as read from the token."""
+    Address it reads, once: a message that opens on the Address keeps it, named as read from the token; any other
+    finding as it is."""
+    if not citation.zeros:
+        return diagnostic
+
     def named(message: str) -> str:
         return f"{citation.written} reads as {citation.address}: {message.removeprefix(f'{citation.address}: ')}"
 
@@ -4989,7 +5012,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     arms += list(ARMS[1:])
     allows_unfinished = tree.kind == "worktree" and proposed is None
     adopted = (proposed is not None or allows_unfinished) and state.adopt_on_commit and not isinstance(bump, Bump)
-    adopts = 0
+    hooked = adopted_by_the_hook(git, state, tree, judgements) if adopted and proposed is None else None
     branch = branch_of(git, state, tree, proposed)
     named_branch: list[str | None] = []
 
@@ -5031,13 +5054,12 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         named_numbers += [name_notice(registry, judgements[key], path, stated) for path, stated in numbered_off_template(
             registry, judgements[key],
             None if changed is None else [path for path in judgements[key].tree.files(registry.path) if path in changed])]
-        if adopted and proposed is None:
-            adopts += len(judgements[key].unregistered)
-        if not adopted:
+        if not adopted or hooked is not None and not hooked.issuperset(judgements[key].unregistered):
             members: dict[str, str] = {}
             held = projection.held.get(key, frozenset())
             left = replace(judgements[key], unregistered=[member for member in judgements[key].unregistered
-                                                          if member not in held]) if held else judgements[key]
+                                                          if member not in held and member not in (hooked or ())]
+                           ) if held or hooked else judgements[key]
             errors += [error for error in unregistered_errors(
                 state, registry, left,
                 lambda entry, registry=registry: removing_commit(git, registry, entry.row, tree.commit,
@@ -5210,7 +5232,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                    snapshot=taken, untracked_judged=table.untracked_judged(), unfinished=allowed, debt=debt,
                    debt_grown=grown, outcome_lists=state.outcome_lists, outcome_held=None if state.outcome_held is None
                    else {"lists": list(state.outcome_held[0]), "next": state.outcome_held[1]},
-                   foreign=foreign, adopts=adopts, directives=directed,
+                   foreign=foreign, adopts=len(hooked or ()), directives=directed,
                    horizon=horizon_notices(git, index, state, lambda _: reach.ledgers),
                    projected_rows=named is not None and state.names.key in projection.projected
                    and not (isinstance(bump, Declaration) and state.names.key in bump.declares)

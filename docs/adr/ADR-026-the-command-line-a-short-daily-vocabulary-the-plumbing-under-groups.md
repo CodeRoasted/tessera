@@ -842,7 +842,8 @@ Built on 2026-11-14.
   is left out when it is 0; a count of 1 reads `1 unfinished finding in 1 file, which a commit refuses`. The untracked
   files' clause follows in its parenthesis, ` (1 untracked file checked)`. A run with findings keeps its line, its clause
   and its exit: `3 findings in 2 files (14 unfinished findings, which a commit refuses)`. So `✓ 0 findings` is printed, and
-  exit 0 given, only where a commit of those bytes passes. An Unfinished finding is still printed as its notice
+  exit 0 given, only where a commit of those bytes passes, a candidate the hook adopts aside (below). An Unfinished
+  finding is still printed as its notice
   (ADR-8.2), is no error of `--json`, whose `errors` stays empty while `exit` is 1 and `unfinished` lists it, and starts
   no lazy fetch (section 2.8).
   - **A candidate the commit adopts is no Unfinished finding.** Under `policy.adopt_on_commit`, outside a schema bump,
@@ -852,6 +853,14 @@ Built on 2026-11-14.
     neither counted nor listed, as `check --propose` already reads it. `check` prints one line for them all, `tessr:
     notice[adopt]: the commit hook adopts <k> candidates of this tree (policy.adopt_on_commit)`, `1 candidate` for one,
     which changes no exit.
+    - **Only a candidate the hook would adopt is taken as adopted** (AC-298). One whose adoption the
+      hook refuses or withholds (ADR-5.2), as this clone's view of the ledgers decides it, and every one where the tree
+      drafts, since the hook then adopts nothing (ADR-34.2.9), is judged as without the policy: an Unfinished finding,
+      exit 1, out of the notice's count. Three things show at the commit alone: a number another clone granted since
+      the last fetch, and, of a candidate the hook adopts, a refused Document form and a broken Entry shape. The hook
+      then adopts the candidate and refuses the commit, `E-FORM-LABEL` or `E-SHAPE-FIELD` for instance.
+      The promise runs one way: but for those three, a commit of a green tree passes, and `check` may refuse a
+      document that cites the id it is about to receive, a guess until the grant.
   - **What changes, and for whom.** The staged tree, a commit, the commit hook, the GitHub Action and `--tree default`
     hold no Unfinished finding: nothing moves there, nor in the dogfood criterion, which judges `--tree default`. A
     script that runs `tessr check` on a working tree and reads its exit now stops where the commit would be refused. One

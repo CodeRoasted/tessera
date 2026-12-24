@@ -72,7 +72,7 @@ Each `[[shape.fields]]` declares one field.
 | `date` | `YYYY-MM-DD`, a calendar date that exists |
 | `granted` | the Entry's grant day, `YYYY-MM-DD`, exactly as its Ledger records it (UGD-17) |
 | `enum` | exactly one of `values`, compared byte for byte |
-| `addresses` | one or more addresses separated by `, `, each a Citation (UGD-8.2), and nothing else |
+| `addresses` | one or more addresses separated by `, `, each a Citation (UGD-8.2), and nothing else; a number written with leading zeros is read under the cited Registry's `cite_policy` |
 
 ### 2.1. Where a value ends
 
@@ -286,6 +286,8 @@ entries.
   commit: those entries are grandfathered, and the ones the commit adds are judged.
 - To move the baseline, remove the shape in one commit of your Default branch and declare it again in the next. No shape
   judges the first. Do not remove `enforce` alone: that commit is judged under `"all"`.
+- Once your Horizon (`[horizon] start`) stands after that commit, it is the baseline, of the entries and of the
+  citations alike.
 - A shape tightened later keeps the baseline. What the baseline held stays grandfathered, and the entries added
   since it meet the tighter shape at the next full `check`.
 - A Temporary registry's default policy, rooting, is never grandfathered. A line not yet committed is never
