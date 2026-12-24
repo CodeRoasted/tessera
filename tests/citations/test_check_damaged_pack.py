@@ -261,9 +261,11 @@ def test_the_other_commit_of_a_merge_in_progress_comes_through(world, where):
     assert world.git(tree, "rev-list", "--parents", "-n", "1", "HEAD").split()[1:] == [ours, other]
 
 
-@pytest.mark.parametrize("lost", ["HEAD:docs/bad.md", "HEAD~2:docs/spec/SPEC-1.md"], ids=["read by its id", "blamed"])
+@pytest.mark.parametrize("mute, lost", [("1", "HEAD:docs/bad.md"), ("1", "HEAD~2:docs/spec/SPEC-1.md"),
+                                        ("cat-file", "HEAD~2:docs/spec/SPEC-1.md"), ("cat-file", "HEAD~2^{tree}")],
+                         ids=["read by its id", "blamed", "blamed, and its id named", "a tree, and its id named"])
 @pytest.mark.parametrize("clone", ["whole", "partial"])
-def test_a_git_that_stops_without_a_word_at_a_damaged_pack_gets_the_same_line(world, clone, lost):
+def test_a_git_that_stops_without_a_word_at_a_damaged_pack_gets_the_same_line(world, clone, mute, lost):
     # refs: AC-draft-5017b5-1
     """As git 2.56.1 can crash on a damaged object: status 139, and nothing said."""
     source = hiding_fixture(world)
@@ -275,7 +277,7 @@ def test_a_git_that_stops_without_a_word_at_a_damaged_pack_gets_the_same_line(wo
     said = refusal(world, repo)["next"]
     forgotten(world, repo)
     trace = world.root / "trace.txt"
-    env = git_first(world, KLEIO_MUTE="1", GIT_TRACE=str(trace))
+    env = git_first(world, KLEIO_MUTE=mute, GIT_TRACE=str(trace))
     errors = [error for answer in ask(world, repo, CHECKS, env).values() if (error := egit(answer))]
     assert Path(env["KLEIO_MARK"]).exists(), "no git that Tessera started stopped at the damaged pack"
     assert trace.exists() and fetches(trace) == 0, "a fetch, where no object is lacking"

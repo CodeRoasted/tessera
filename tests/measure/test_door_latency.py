@@ -29,12 +29,12 @@ def load_instrument():
 door_latency = load_instrument()
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_every_call_the_instrument_times_passes_the_tools_schema():
     assert door_latency.schema_refusals() == [], door_latency.schema_refusals()
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_call_the_schema_refuses_stops_the_instrument_before_any_row_naming_it(monkeypatch):
     monkeypatch.setattr(door_latency, "VERBS", [*door_latency.VERBS, ("brief", {"term": "Ledger"})])
     monkeypatch.setattr("sys.argv", ["door_latency.py", "--runs", "1", "--settle", "0"])
@@ -46,7 +46,7 @@ def test_a_call_the_schema_refuses_stops_the_instrument_before_any_row_naming_it
     assert str(stopped.value) == "a call the tool's schema refuses, no row timed:\n" + refused[0], stopped.value
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_every_call_the_instrument_times_answers_its_subject_on_the_fixture(world):
     """Each verb answered without an error on the fixture the instrument builds, and `brief`'s subject read as the
     declared name the fixture binds to `LEX-3`: a subject the fixture stops declaring fails here, not in a night run."""
@@ -64,7 +64,7 @@ def test_every_call_the_instrument_times_answers_its_subject_on_the_fixture(worl
         assert session.close() == 0
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_admission_row_admits_on_the_fixture(world):
     """The admission row calls the door's own admission, in this process: a door whose admission is renamed or
     refuses fails here, where a night run would stop at its last row."""

@@ -319,7 +319,7 @@ HEAD = ("--tree", "HEAD")
 HOOK = ("--tree", "staged", "--changed")
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.slow
 @pytest.mark.skipif(sys.platform != "linux", reason="the engine's CPUs are restricted with sched_setaffinity, Linux's")
 def test_ac250_the_hook_s_check_sent_during_a_cold_full_build_blames_before_32_of_the_build_s_blames(world, tmp_path):
