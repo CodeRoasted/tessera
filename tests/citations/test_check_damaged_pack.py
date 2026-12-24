@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from support.damage import fetches, is_whole, object_damaged, one_pack, rewritten
+from support.damage import alone, fetches, is_whole, object_damaged, one_pack, rewritten
 from support.hiding import hiding_fixture, partial_clone, whole_clone
 from support.lacking import ASKS, CHECKS, ID, PATHS, PATH_IDS, ask, commands, egit, ended, forgotten, git_first, repaired
 from support.world import REPO, World, run_bounded, write_lf
@@ -193,6 +193,41 @@ def test_the_line_of_a_damaged_pack_runs_in_each_shell_from_each_worktree(world,
     world.git(repo, "cat-file", "-e", own)
 
 
+@pytest.mark.parametrize("what", ["the pack", "an object", "an object, beside a ref whose own is lost"])
+@pytest.mark.parametrize("where", ["the clone", "a linked worktree"])
+def test_a_line_run_below_the_top_reads_a_relative_origin(world, where, what):
+    # refs: AC-draft-5017b5-1
+    """The user stands in `docs/`, from which the path of `origin` leads nowhere: it counts from the top."""
+    source = hiding_fixture(world)
+    repo = tree = whole_clone(world, source, "lossy")
+    if where == "a linked worktree":
+        tree = world.root / "linked"
+        world.git(repo, "worktree", "add", "-q", "-b", "topic", str(tree))
+        world.clones.append(tree)
+    world.git(repo, "remote", "set-url", "origin", os.path.relpath(source, repo))
+    lost = world.git(repo, "rev-parse", "origin/main:docs/bad.md")
+    packs = {lost: one_pack(world, repo)} if what == "the pack" else alone(world, repo, promised=False)
+    if what.endswith("lost"):
+        write_lf(repo / ".git/refs/heads/gone", "0123456789" * 4 + "\n")
+    wanted = ask(world, tree, CHECKS)
+    assert not any(egit(answer) for answer in wanted.values()), wanted
+    if what == "the pack":
+        object_damaged(world, repo, packs[lost], lost)
+    else:
+        for path in packs[lost].parent.glob(f"{packs[lost].stem}.*"):
+            path.unlink()
+    ended(world, tree)
+    for index in (repo / ".git").rglob("tessera/index"):
+        shutil.rmtree(index)
+    line = refusal(world, tree)["next"]
+    assert ("no-refs" in line) is what.endswith("lost"), line
+    below = tree / "docs"
+    assert not (below / os.path.relpath(source, repo)).exists()
+    repaired(world, repo, line, where=below)
+    world.git(repo, "cat-file", "-e", lost)
+    assert ask(world, tree, CHECKS) == wanted
+
+
 def with_unpushed_commits(world: World) -> tuple[Path, dict, Path, list[str]]:
     """A clone of one pack with three commits that no remote holds, its answers, and the ids of their objects."""
     repo = whole_clone(world, hiding_fixture(world), "lossy")
@@ -261,9 +296,11 @@ def test_the_other_commit_of_a_merge_in_progress_comes_through(world, where):
     assert world.git(tree, "rev-list", "--parents", "-n", "1", "HEAD").split()[1:] == [ours, other]
 
 
-@pytest.mark.parametrize("lost", ["HEAD:docs/bad.md", "HEAD~2:docs/spec/SPEC-1.md"], ids=["read by its id", "blamed"])
+@pytest.mark.parametrize("mute, lost", [("1", "HEAD:docs/bad.md"), ("1", "HEAD~2:docs/spec/SPEC-1.md"),
+                                        ("cat-file", "HEAD~2:docs/spec/SPEC-1.md"), ("cat-file", "HEAD~2^{tree}")],
+                         ids=["read by its id", "blamed", "blamed, and its id named", "a tree, and its id named"])
 @pytest.mark.parametrize("clone", ["whole", "partial"])
-def test_a_git_that_stops_without_a_word_at_a_damaged_pack_gets_the_same_line(world, clone, lost):
+def test_a_git_that_stops_without_a_word_at_a_damaged_pack_gets_the_same_line(world, clone, mute, lost):
     # refs: AC-draft-5017b5-1
     """As git 2.56.1 can crash on a damaged object: status 139, and nothing said."""
     source = hiding_fixture(world)
@@ -275,7 +312,7 @@ def test_a_git_that_stops_without_a_word_at_a_damaged_pack_gets_the_same_line(wo
     said = refusal(world, repo)["next"]
     forgotten(world, repo)
     trace = world.root / "trace.txt"
-    env = git_first(world, KLEIO_MUTE="1", GIT_TRACE=str(trace))
+    env = git_first(world, KLEIO_MUTE=mute, GIT_TRACE=str(trace))
     errors = [error for answer in ask(world, repo, CHECKS, env).values() if (error := egit(answer))]
     assert Path(env["KLEIO_MARK"]).exists(), "no git that Tessera started stopped at the damaged pack"
     assert trace.exists() and fetches(trace) == 0, "a fetch, where no object is lacking"

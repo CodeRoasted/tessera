@@ -549,12 +549,18 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
     and no setting. `<remote>` is the promisor remote, else the one that the configuration file of the working tree
     names, else `origin`, else the first that git lists. The line ends by saying that the path or URL of another
     repository that holds the object can stand there, since a remote can lack it too. With no remote, `<repository>`
-    stands there. Where a ref, or the detached `HEAD` of a worktree, names a commit that the store lacks, as in a copy
-    that left a pack out (ADR-3.2.2), git exits 1 there though the object has come. The line is then
-    `git init -q --bare <git dir>/no-refs && GIT_OBJECT_DIRECTORY=<git dir>/objects git --git-dir=<git dir>/no-refs -c include.path=<git dir>/config -c core.commitGraph=false fetch -q --no-tags --no-auto-maintenance <remote> <id>`.
-    It fetches from a folder that has no ref, and exits 0. Git's upkeep, which `--no-auto-maintenance` stops, would find
-    no ref there either, and take every object of the store for one that nothing needs. In a SHA-256 clone, `git init`
-    takes `--object-format=sha256`.
+    stands there.
+  - **Where a ref, or the `HEAD` of a worktree, names an object that the store lacks**, that fetch can bring `<id>` and
+    still exit 1, since git then checks every ref. So the line fetches through a repository that has none:
+
+    ```sh
+    git init -q --bare <git dir>/no-refs &&
+    GIT_OBJECT_DIRECTORY=<git dir>/objects git -C <top> --git-dir=<git dir>/no-refs -c include.path=<git dir>/config fetch -q --no-tags --no-auto-maintenance <remote> <id>
+    ```
+
+    Each path is in full. `<top>` is that of the working tree, from which a relative URL of `<remote>` counts. In a
+    SHA-256 clone, `git init` also takes `--object-format=sha256`. The folder stays, and the next such line uses it
+    again. Git's upkeep would find no ref there, and delete the clone's old packs.
   - **Where the clone's store has a multi-pack-index**, each line here but a Scope's first moves it to `<git
     dir>/multi-pack-index.aside`, or its numbered name, whatever git names. A damaged one can stop every git command,
     the fetch and `git fsck` included, and git does not say which file it is. Nothing is in it alone: git can write it
@@ -572,8 +578,9 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
     - **Where the line puts things.** `<folder>` is the first of `repair`, `repair-2` and so on, in `<git dir>`, that
       does not exist or is empty, so nothing that an earlier repair kept is in it. The lines below show the first,
       `.git/repair`. In the main working tree, a line starts with `cd <its top>` and writes each path from
-      there, as below. In a linked worktree, it has no `cd` and writes each path in full. The configuration's path is
-      always in full, since git takes no other there. A `multi-pack-index` is moved just after the `cd`.
+      there, as below. In a linked worktree, it has no `cd`, writes each path in full, and fetches with
+      `git -C <its top>`, from which a relative URL counts. The configuration's path is always in full, since git takes
+      no other there. A `multi-pack-index` is moved just after the `cd`.
     - **The index alone.** Where an index is missing or has a wrong checksum, the engine reads its pack whole, and
       compares the pack's own checksum. If it is wrong, the pack is damaged too, and `next:` is one of the lines below.
       If it is right, `next:` writes the index again, and nothing is fetched:
