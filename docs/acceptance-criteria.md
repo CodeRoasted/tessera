@@ -16896,6 +16896,10 @@ an older commit. The wanted ones come from a clone that holds every object.
   - **Stopped at any moment, it loses nothing.** The line is stopped after each of its commands, and killed while it
     fetches, packs and moves. The next request's `next:` then repairs the clone. With `origin` out of reach, the line
     fails, and each file under `objects` holds the same bytes.
+    - One case is left to the reader: `objects` is a link to another disk, and the line is killed while its first `mv`
+      deletes the packs that it has copied. The next line can then fail. The old packs are whole in `.git/repair/pack`,
+      and the new one in `.git/objects/repair`. `mv .git/objects/pack .git/objects/pack.aside && mv .git/objects/repair
+      .git/objects/pack` then repairs the clone, and each object is kept.
   - **It can be read**: each command of these lines is git, `cd`, `mkdir`, `mv` or `unset`.
 - **A damaged multi-pack-index**, whose second half, then every byte, is zero, is `E-GIT` or changes no answer. Its
   `next:` repairs the clone, whether git names it or not. So it does, in two turns at most, where an object was also

@@ -669,6 +669,16 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
       which git never reads. A killed `git fetch` can leave a lock in `<folder>`: the line that the next request prints
       takes a new one. Between the two moves, the store has no folder `pack`. Where it has none, and a `<folder>` holds
       `pack` while the store holds the folder of the same name, `next:` is the last move alone.
+    - **Its limit: `objects` is a link to another disk.** There the first `mv` copies the packs, then deletes them one
+      by one. Killed as it deletes, it leaves a folder `pack` that lacks some, and the lines that the next requests
+      print can fail, with `bad object` for one. Nothing is lost: the old packs are whole in `.git/repair/pack`, and the
+      new one in `.git/objects/repair`. Where both folders are there, the reader ends the repair by hand:
+
+      ```sh
+      mv .git/objects/pack .git/objects/pack.aside && mv .git/objects/repair .git/objects/pack
+      ```
+
+      Once `git fsck` finds no fault, `pack.aside` can be deleted with `.git/repair`.
     - **What it costs.** The download of a whole clone, one `git pack-objects`, and the room of three copies of the
       history until `<folder>` is deleted and `git gc` has run. On a history of 50 000 objects and 52 MB, the fetch took
       5 to 8 s where a clone takes 4 to 6, and the rest 1.2 s (2026-12-23, 8 cores under load). A shallow clone
