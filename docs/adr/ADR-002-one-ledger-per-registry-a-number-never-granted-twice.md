@@ -1145,14 +1145,17 @@ discover it at merge.
     own fetch pruned the view beside a ref an older `tessr` left), then deleted on the remote. It still waits, so it
     is published with no question. After a publication that ended `E-ALLOC-REMOTE`, run `tessr system fetch` before
     anything else.
-  - **An adoption killed between its push and that release**, right after a purge or a clear was undone (section 2,
-    *The remote's record counts*). The file stays bound to a number another document may have. Where `tessr adopt`
+  - **An adoption killed, or refused for a full disk, between its push and that release**, right after a purge or a
+    clear was undone (section 2, *The remote's record counts*). The file stays bound to a number another document may have. Where `tessr adopt`
     ended with no number printed, ask everyone who minted before you cite what `tessr resolve` says of that file.
   - **A draft whose number only a lost Ledger could judge.** No clone and no remote holds the head that a purge or a
     clear deleted, so its validation stays refused `E-RESOLVE-SHALLOW`. Draft the document again: `tessr mint
     --provisional` gives it another id, then delete the first draft and change each Citation of its id. A drafted
     adoption takes another path too, or its row another title, since the Ledger holds the first place. The old number
     stays a gap.
+  - **A Default branch renamed on the remote, the old one kept, and a Ledger rewound.** A mint does not ask the remote
+    which branch is its default: a number that landed on the new branch alone is given again. A clone follows the
+    change with `git remote set-head <remote> --auto`; a purge, a clear and a reset do ask.
   - **An honest number taken back** (no number is given twice). A Ledger was rewound, then purged from a clone whose
     mark stood higher, and its head put back. A draft given a number above the deleted head, and not landed, gets a
     new one when its branch is validated again, though no other document had the old one. A `purged` line that names a
