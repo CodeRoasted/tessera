@@ -39,7 +39,7 @@ def by_validation(world, repo: Path) -> str:
 @pytest.mark.parametrize("replaced", [False, True], ids=["control", "replaced"])
 @pytest.mark.parametrize("grant", [by_mint, by_adoption, by_validation], ids=lambda grant: grant.__name__)
 def test_a_replaced_ledger_head_gives_the_next_number_not_the_last_again(world, grant, replaced):
-    # refs: AC-draft-32b49e-1, ADR-2.2, ADR-5.2
+    # refs: AC-621, ADR-2.2, ADR-5.2
     """DOC-5 is granted and never landed; in the clone that grants next, the Ledger's head reads as its parent, whose
     counter is 4."""
     remote, a = intact(world)

@@ -285,7 +285,7 @@ syntax = "{id} — {title}"
 @pytest.mark.parametrize("known", [False, True], ids=["the-fork-alone", "upstream-known"])
 @pytest.mark.parametrize("kind", ["directory", "file"])
 def test_a_shallow_clone_is_refused_for_its_history_before_anybody_is_asked(world, kind, known):
-    # refs: AC-460, AC-draft-ac9003-1
+    # refs: AC-460, AC-627
     """DOC-2 landed after the declaration, in a commit that a clone of depth 1 cannot tell from it: read as history
     that shows nothing, it lets a `y` start a second Ledger."""
     path = "docs/decisions.md" if kind == "file" else "docs/doc/DOC-1.md"
@@ -591,7 +591,7 @@ UNSEEN = [pytest.param("no number landed", id="no-number-landed-since-the-declar
 
 @pytest.mark.parametrize("state", UNSEEN)
 def test_the_next_of_a_check_never_starts_a_second_ledger_for_a_number_granted_elsewhere(world, state):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     """ADR-2.2, a number is never granted twice: main cites a number the upstream granted, whose document is still on
     its author's branch, and `check` runs in a clone of a copy of the upstream that holds its branches alone. What its
     `next:` names is run as printed, with no terminal, by someone who may write to that copy. The third state is the control: a number

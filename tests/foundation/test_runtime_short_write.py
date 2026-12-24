@@ -58,7 +58,7 @@ def drafted(world):
 
 
 def test_a_document_whose_citation_sync_rewrites_stays_whole_when_a_write_is_cut_short(world, cutting):
-    # refs: AC-draft-fd2ea1-1
+    # refs: AC-629
     clone, _ = drafted(world)
     synced = world.tessr(clone, "sync", env=cutting("notes.md"))
     assert (clone / "notes.md").read_text("utf-8").endswith(PROSE), (
@@ -66,7 +66,7 @@ def test_a_document_whose_citation_sync_rewrites_stays_whole_when_a_write_is_cut
 
 
 def test_a_draft_sync_grants_keeps_its_text_when_a_write_is_cut_short(world, cutting):
-    # refs: AC-draft-fd2ea1-1
+    # refs: AC-629
     clone, draft = drafted(world)
     synced = world.tessr(clone, "sync", env=cutting("DEC-1"))
     kept = [path for path in draft.parent.iterdir() if path.read_text("utf-8").endswith(PROSE)]
@@ -74,7 +74,7 @@ def test_a_draft_sync_grants_keeps_its_text_when_a_write_is_cut_short(world, cut
 
 
 def test_a_retirement_reported_as_drafted_stands_in_the_moves_file_when_a_write_is_cut_short(world, cutting):
-    # refs: AC-draft-fd2ea1-1
+    # refs: AC-629
     clone = world.clone(world.seeded_remote(), "clone")
     assert world.tessr(clone, "mint", "dec", "Cache reads").code == 0
     world.commit_all(clone, "DEC-1")

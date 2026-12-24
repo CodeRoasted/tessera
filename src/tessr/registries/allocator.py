@@ -501,7 +501,7 @@ class Allocator:
 
     def trusted(self) -> Trusted:
         """The view as a judgement may read it: the one place that decides whether a Ledger is read (ADR-2.2, rule 1 of
-        the High-water mark, AC-draft-ac9003-2), by the standing (`_marked`) the check of a fetch reads too
+        the High-water mark, AC-628), by the standing (`_marked`) the check of a fetch reads too
         (`refusals`). A head at or after its mark is read; one behind it is read at the mark; else the Ledger is lost,
         and only a caller that names what it does without it reads `refs`, every other one `whole`. A mark a floor or
         the clear's witness covers, and one that awaits publication, judge nothing (`_uncovered`), nor does any while
@@ -857,7 +857,7 @@ class Allocator:
                          if line.partition("\t")[2] in refs)
 
     def landed_refusal(self, key: str, head: ledger.LedgerHead, given: Given) -> LandedAbove | None:
-        """`E-ALLOC-LANDED` of an act that gives `given` on `head`, the Ledger of `key` (ADR-2.2, AC-draft-32b49e-1);
+        """`E-ALLOC-LANDED` of an act that gives `given` on `head`, the Ledger of `key` (ADR-2.2, AC-621);
         None where it may (`LandedNumbers.stops`)."""
         found = self.landings.of(key) if self.landings is not None else None
         if found is None:
@@ -869,7 +869,7 @@ class Allocator:
     def taken_refusal(self, head: ledger.LedgerHead, new: Iterable[ledger.Row],
                       taken: Callable[[Taken], Exception] | None) -> Exception | None:
         """What `taken` refuses of the rows `new` added to `head`, where another Entry holds the place of one (ADR-2.2,
-        AC-draft-65e3d9-2); None where every place is free. A row recorded removed takes no place, and the Global
+        AC-626); None where every place is free. A row recorded removed takes no place, and the Global
         registry's rows are held by their names."""
         if head.registry not in self.state.registries:
             return None

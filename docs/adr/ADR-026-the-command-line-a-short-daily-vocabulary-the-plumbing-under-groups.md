@@ -215,7 +215,7 @@ may filter on and what each filter leaves, with no text.
        first push or fetch.
   3. **Converge** (`tessr setup converge`), its `next:` held back to the end of the chain. Where a Ledger is
      missing, it asks at a terminal. On any answer but `y`, or with no terminal, the Registry waits: the step converges
-     the others, prints ADR-2.2's refusal as `notice[ledger]`, and the chain goes on and exits 0 (AC-draft-ac9003-1).
+     the others, prints ADR-2.2's refusal as `notice[ledger]`, and the chain goes on and exits 0 (AC-627).
   4. **Hooks** (`tessr setup hooks`): the `pre-commit` and the `pre-merge-commit` hook (section 2.18).
 
   A step already satisfied does nothing and says so, so `tessr init` run twice is harmless. After the last step,
@@ -488,7 +488,7 @@ may filter on and what each filter leaves, with no text.
     `--fetched` gives, and the stamp ending ` (fetched by this run)`. Only a fetch that moves a ref judges again.
     The answer is the one the second judgement would give, so equal stamps still mean equal answers.
   - **A Ledger that rule 1 of ADR-2.2 refuses to read starts it too**, before any judgement
-    (AC-draft-ac9003-2). The commit hook fetches there as for a Registry with no Ledger. So a Ledger repaired on the
+    (AC-628). The commit hook fetches there as for a Registry with no Ledger. So a Ledger repaired on the
     remote is read again by the next `check`, `resolve`, `brief` or commit, with nothing to run first. Every other
     read needs a fetch before it, by `tessr system fetch` or by git.
 - **No other finding starts it.** A finding the ignore list ignores (ADR-11.2) or `citations.debt`
@@ -538,7 +538,7 @@ may filter on and what each filter leaves, with no text.
   run answers the first judgement, with today's `next:` text and an unchanged stamp. After a fetch that a mark refuses,
   the run reads again by rule 1 of ADR-2.2. It ends on that fetch's `E-ALLOC-REGRESSION`, exit 1 (UG-20.1), where the
   rule reads nothing, or where a finding asks for a number above the refused Ledger. Else it answers, a rewound Ledger
-  read at its mark (AC-draft-ac9003-2). The view keeps what the remote served, so a later run answers the same. Such a
+  read at its mark (AC-628). The view keeps what the remote served, so a later run answers the same. Such a
   fetch did not fail, and opens no pause.
 - **A pause after a failure.** After a lazy fetch that fails or passes its deadline, the engine attempts no lazy
   fetch for 60 s. A run in those 60 s answers exactly as a run whose fetch failed: the same output, the same stamp.
@@ -2404,7 +2404,7 @@ skip it.
   - The plan ends with the configuration line `tessr setup converge --plan` prints, which says that the working
     tree's configuration differs and takes effect once it lands.
   - With no configuration file, the plan is the draft, as today: the run stops there too.
-  - Where the run would ask a question, the plan prints it, as ADR-2.2 says (AC-draft-ac9003-1).
+  - Where the run would ask a question, the plan prints it, as ADR-2.2 says (AC-627).
   - **The test that proves it.** In three states of one fixture (the Global registry declared in the working
     tree; committed and not pushed; landed), `tessr init --plan` then `tessr init`: every line of the run that starts
     `did ` or `wrote ` is in the plan with `would` in its place, in the same order; the plan holds no `would` line
@@ -2731,9 +2731,9 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   | `E-INIT-ASK` and `E-AGENTS-ASK` | the answer at a terminal, the answer in writing | section 2.24.2 and section 2.24.4: who answers is the owner's choice |
   | `E-RETIRE-BY`, for a successor that a `retire` line ends | the Entry that replaced it, the deletion of its `retire` line | whether the successor was replaced or stays is the writer's knowledge, and each wrong answer is recorded: a chain to the wrong document, or a retirement lost |
   | `E-ENTRY-UNREGISTERED`, in a Registry holding an unbound Entry whose number the file's name does not state | `tessr relink <id> <path>`, `tessr adopt <path>` | whether the file is that Entry moved or a new document is the writer's knowledge, and each wrong answer is recorded: an Entry bound to another document, whose citations then verify, or one document under two numbers. The commit hook's adoption withholds such a file for the same reason (AC-30) |
-  | `E-ALLOC-ABSENT`, where nothing shows that the numbers are taken (AC-draft-ac9003-1) | `tessr explain E-ALLOC-ABSENT`, the owner starting the Ledger at a terminal | whether a Ledger ever gave these numbers is the owner's knowledge; a wrong default starts a second numbering (ADR-2.2) |
-  | `E-ALLOC-LANDED` (AC-draft-32b49e-1) | `tessr explain E-ALLOC-LANDED`, the claim of the landed number, or its relink where this run was just given that number | whether it was written by hand, is a mistake or was lost by the Ledger is known to who landed it; a claim is for good, and over a lost grant it leaves the others lost (ADR-2.2) |
-  | `E-ALLOC-REGRESSION`, where the remote holds no Ledger (AC-draft-ac9003-2) | the route from a fork, the owner putting the Ledger back at a terminal | whether the remote is a fork, and whether another clone saw later numbers, is the user's knowledge; a wrong put-back gives numbers twice (ADR-2.2) |
+  | `E-ALLOC-ABSENT`, where nothing shows that the numbers are taken (AC-627) | `tessr explain E-ALLOC-ABSENT`, the owner starting the Ledger at a terminal | whether a Ledger ever gave these numbers is the owner's knowledge; a wrong default starts a second numbering (ADR-2.2) |
+  | `E-ALLOC-LANDED` (AC-621) | `tessr explain E-ALLOC-LANDED`, the claim of the landed number, or its relink where this run was just given that number | whether it was written by hand, is a mistake or was lost by the Ledger is known to who landed it; a claim is for good, and over a lost grant it leaves the others lost (ADR-2.2) |
+  | `E-ALLOC-REGRESSION`, where the remote holds no Ledger (AC-628) | the route from a fork, the owner putting the Ledger back at a terminal | whether the remote is a fork, and whether another clone saw later numbers, is the user's knowledge; a wrong put-back gives numbers twice (ADR-2.2) |
   | `E-ENTRY-UNREGISTERED`, a candidate that states a pending Entry's id, under another title than its number was given under, or in a clone that did not give the number | `tessr relink <id> <path>`, the id taken out and `tessr adopt <its path> --plan` | whether it is that Entry's document is the writer's knowledge; a wrong relink gives another clone's number to this file |
   | `E-ENTRY-UNREGISTERED`, a landed candidate that states the number of an Entry bound to another landed file that does not state it | `tessr relink <id> <path> --now`, the id taken out and `tessr adopt <its path> --plan` | whether the number was written by hand before the other file was given it, or after, is the knowledge of who landed it (ADR-2.2) |
   | `E-CITE-STALE`, a Provisional id that has two final ids | the rewrite to one, the rewrite to the other | which document the Citation means is the writer's knowledge; a wrong rewrite names another document and passes every check (ADR-2.2) |

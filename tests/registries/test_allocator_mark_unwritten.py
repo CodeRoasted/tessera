@@ -73,7 +73,7 @@ def prepared(pair: Pair, command: str) -> None:
 
 @each_error
 def test_a_mint_whose_mark_is_not_written_writes_its_entry_and_names_its_number(copy, error):
-    # refs: AC-draft-fd2ea1-5
+    # refs: AC-633
     pair = copy()
     before = pair.state(MARKS)
     unmarked(pair, error)
@@ -97,7 +97,7 @@ def test_a_mint_whose_mark_is_not_written_writes_its_entry_and_names_its_number(
 @each_error
 @pytest.mark.parametrize("command", ["mint", *COMMANDS])
 def test_a_mark_whose_folder_is_not_synced_is_said_with_each_number_given(copy, command, error):
-    # refs: AC-draft-fd2ea1-5
+    # refs: AC-633
     """The mark's file is written and renamed, and the sync of `.git/tessera` that keeps the rename fails."""
     pair = copy()
     if command != "mint":
@@ -120,7 +120,7 @@ def test_a_mark_whose_folder_is_not_synced_is_said_with_each_number_given(copy, 
 
 
 def test_each_of_two_mints_of_one_ledger_commit_names_its_own_number(copy, monkeypatch):
-    # refs: AC-draft-fd2ea1-5
+    # refs: AC-633
     """The two wait in the engine's queue together, so one operation serves them; it runs in this process."""
     pair = copy()
     held = pair.shared()[ADR]
@@ -141,7 +141,7 @@ def test_each_of_two_mints_of_one_ledger_commit_names_its_own_number(copy, monke
 @pytest.mark.parametrize("command,code,file", [("mint", "E-MINT-WRITE", "DEC-4.md"),
                                                ("sync", "E-SYNC-CONFLICT", "DEC-4.md")])
 def test_a_file_and_a_mark_that_are_both_unwritable_are_both_said(copy, command, code, file):
-    # refs: AC-draft-fd2ea1-5
+    # refs: AC-633
     pair = copy()
     argv = ("mint", "adr", "Use Postgres")
     if command == "sync":
@@ -158,7 +158,7 @@ def test_a_file_and_a_mark_that_are_both_unwritable_are_both_said(copy, command,
 @each_error
 @pytest.mark.parametrize("command", COMMANDS)
 def test_a_command_whose_mark_is_not_written_writes_what_landed_and_ends_when_run_again(copy, command, error):
-    # refs: AC-draft-fd2ea1-5
+    # refs: AC-633
     control, pair = copy(), copy()
     for each in (control, pair):
         prepared(each, command)
@@ -189,7 +189,7 @@ def test_a_command_whose_mark_is_not_written_writes_what_landed_and_ends_when_ru
 
 @each_error
 def test_while_the_mark_cannot_be_written_no_command_fetches_or_pushes_and_reads_answer(copy, world, error):
-    # refs: AC-draft-fd2ea1-5
+    # refs: AC-633
     pair = copy()
     unmarked(pair, error)
     assert pair.run("mint", "adr", "Use Postgres").code != 0 and pair.faults.fired()
@@ -216,7 +216,7 @@ def test_while_the_mark_cannot_be_written_no_command_fetches_or_pushes_and_reads
 
 @pytest.mark.parametrize("argv", [("mint", "adr", "Batch writes"), ("system", "fetch")], ids=["mint", "fetch"])
 def test_a_ledger_rewound_past_a_number_whose_mark_was_not_written_is_refused(copy, argv):
-    # refs: AC-draft-fd2ea1-5
+    # refs: AC-633
     pair = copy()
     before = pair.shared()[ADR]
     unmarked(pair, "ENOSPC")
@@ -244,7 +244,7 @@ def raced(copy, world, ref: str, registry: str) -> tuple[Pair, str]:
 
 
 def test_a_ledger_that_lost_the_race_is_not_built_again_while_the_mark_cannot_be_written(copy, world):
-    # refs: AC-draft-fd2ea1-5
+    # refs: AC-633
     pair, theirs = raced(copy, world, TASKS_REF, "tasks")
     prepared(pair, "sync")
     assert pair.run("mint", "tasks", "Oil the hinges", "--provisional").code == 0
@@ -264,7 +264,7 @@ def test_a_ledger_that_lost_the_race_is_not_built_again_while_the_mark_cannot_be
 
 @each_error
 def test_a_mint_that_lost_the_race_gives_no_number_while_the_mark_cannot_be_written(copy, world, error):
-    # refs: AC-draft-fd2ea1-5
+    # refs: AC-633
     pair, theirs = raced(copy, world, ADR, "adr")
     before = files(pair.clone)
     unmarked(pair, error, race=(pair.remote, ADR, theirs))
@@ -276,7 +276,7 @@ def test_a_mint_that_lost_the_race_gives_no_number_while_the_mark_cannot_be_writ
 
 @each_error
 def test_in_local_mode_a_mint_whose_mark_is_not_written_names_its_number(world, error):
-    # refs: AC-draft-fd2ea1-5
+    # refs: AC-633
     pair = pairs(world, "unmarked-local", DRAFTS_REGISTRIES, FILES, prepare, remote="")()
     before = pair.state(MARKS)
     assert before is not None and "adr" in json.loads(before)

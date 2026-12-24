@@ -1,4 +1,4 @@
-"""AC-draft-ac9003-1: a deleted Ledger is put back, or started above every number, in a tree that drafts, for two
+"""AC-627: a deleted Ledger is put back, or started above every number, in a tree that drafts, for two
 ledgers, beside one never started, for a table, for the Global registry and in Local mode (ADR-2.2). Every remote is a
 local bare repository.
 
@@ -164,7 +164,7 @@ def given(world, repo: Path, key: str) -> str:
 @pytest.mark.parametrize("key, mode", [("lexicon", seen), ("wip", seen), ("adr", locally), ("lexicon", locally)],
                          ids=["the-global-registry", "a-table", "local-mode", "local-mode-global"])
 def test_the_question_names_its_registry_and_only_a_y_puts_it_back(world, key, mode):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     case = mode(world)
     case.lose(key)
     planned = ok(world.tessr(case.a, "setup", "converge", "--plan"), "the plan")
@@ -193,7 +193,7 @@ def stop(world, case: Seen, typed: str | None) -> Result:
 
 @pytest.mark.parametrize("draft", [True, False], ids=["a-draft-of-it", "no-draft"])
 def test_in_a_tree_that_drafts_the_validation_asks_and_puts_it_back(world, draft):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     case = seen(world)
     world.git(case.a, "switch", "-qc", "work")
     ok(world.tessr(case.a, "draft", "start"), "draft start")
@@ -230,7 +230,7 @@ def digest(world, case: Seen) -> tuple[str, ...]:
 
 
 def test_a_validation_beside_two_deleted_ledgers_asks_one_question(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     case = seen(world)
     drafting(world, case, "adr", "notes")
     case.lose("adr", "notes")
@@ -248,7 +248,7 @@ def test_a_validation_beside_two_deleted_ledgers_asks_one_question(world):
 
 
 def test_a_validation_asks_about_a_deleted_ledger_before_one_never_started(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     case = seen(world)
     declared = (case.a / CONFIG).read_text("utf-8").replace("\n[global]", LATER + "\n[global]")
     land(world, case.a, "declare later", {CONFIG: declared})
@@ -264,7 +264,7 @@ def test_a_validation_asks_about_a_deleted_ledger_before_one_never_started(world
 
 
 def test_the_convergences_plan_in_a_tree_that_drafts_says_what_it_saw_and_writes_nothing(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     case = seen(world)
     world.git(case.a, "switch", "-qc", "work")
     ok(world.tessr(case.a, "draft", "start"), "draft start")
@@ -283,7 +283,7 @@ def test_the_convergences_plan_in_a_tree_that_drafts_says_what_it_saw_and_writes
 
 
 def test_two_deleted_ledgers_are_one_question(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     case = seen(world)
     case.lose("adr", "notes")
     said = at_a_console(world, case.a, "setup", "converge", typed="y\n")
@@ -296,7 +296,7 @@ def test_two_deleted_ledgers_are_one_question(world):
 
 
 def test_a_deleted_ledger_is_asked_about_before_one_never_started(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     case = seen(world)
     land(world, case.a, "declare later", {CONFIG: (case.a / CONFIG).read_text("utf-8").replace("\n[global]", LATER + "\n[global]")})
     case.lose("adr")
@@ -315,7 +315,7 @@ def reset(world, repo: Path, key: str, *argv: str) -> Result:
 
 @pytest.mark.parametrize("key", ["adr", "wip", "lexicon"])
 def test_with_the_best_clone_gone_a_reset_starts_above_and_keeps_what_states_its_number(world, key):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     case = seen(world)
     case.lose(key)
     planned = ok(world.tessr(case.b, "ledger", "reset", key, "--floor", "40", "--plan"), "the plan")
@@ -337,7 +337,7 @@ def test_with_the_best_clone_gone_a_reset_starts_above_and_keeps_what_states_its
 
 
 def test_in_local_mode_a_reset_starts_above(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     case = locally(world)
     case.lose("adr")
     ok(reset(world, case.a, "adr", "--floor", "40"), "the reset")
@@ -349,7 +349,7 @@ def test_in_local_mode_a_reset_starts_above(world):
                                               ("adr", ("--floor", "1"), seen), ("wip", ("--floor", "2"), seen)],
                          ids=["a-table", "the-global-registry", "local-mode", "a-floor-below", "a-floor-at-the-counter"])
 def test_a_reset_without_a_number_above_every_witness_is_refused(world, key, floor, mode):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     case = mode(world)
     case.lose(key)
     planned = ok(world.tessr(case.b, "ledger", "reset", key, *floor, "--plan"), "the plan")
@@ -365,7 +365,7 @@ GIVEN_AFTER = {"adr": ("DOC-3", "DOC-4"), "wip": ("WIP-3", "WIP-4")}
 
 @pytest.mark.parametrize("key", ["adr", "wip"])
 def test_what_was_given_after_this_clones_head_is_told_by_its_citations(world, key):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     """B's last head gave two numbers; three and four landed since, both cited."""
     case, (three, four) = seen(world), GIVEN_AFTER[key]
     land(world, case.a, "a note", {NOTE: f"# Note\n\nSee {three}.\nSee {four}.\n"})
@@ -403,7 +403,7 @@ def test_what_was_given_after_this_clones_head_is_told_by_its_citations(world, k
 
 
 def test_in_local_mode_what_was_given_after_the_mark_is_told_by_its_citations(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     """`behind` is a copy of the repository made at DOC-2, its branch brought level since; its Ledger is deleted."""
     a = world.repo("local")
     world.write_config(a, REGISTRIES, remote="")

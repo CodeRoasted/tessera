@@ -113,7 +113,7 @@ def refused_before_and_after_it_lands(world: World, repo: Path, held: str, follo
 
 
 def test_the_global_registry_never_takes_the_key_of_a_registry_that_granted_a_number(world):
-    # refs: AC-draft-63bdd2-3, ADR-1.2
+    # refs: AC-623, ADR-1.2
     repo = retired(world)
     redeclared(world, repo, DEC, names("dec"))
     refused_before_and_after_it_lands(world, repo, "[registries.dec]", "give [global] another key")
@@ -133,14 +133,14 @@ def bound_name(world: World) -> Path:
 
 
 def test_a_registry_never_takes_the_key_of_a_global_registry_that_bound_a_name(world):
-    # refs: AC-draft-63bdd2-3, ADR-1.2
+    # refs: AC-623, ADR-1.2
     repo = bound_name(world)
     redeclared(world, repo, OTHER, OTHER + DEC)
     refused_before_and_after_it_lands(world, repo, "[global]", "give [registries.dec] another key")
 
 
 def test_while_a_row_is_active_the_next_first_restores_the_declaration(world):
-    # refs: AC-draft-63bdd2-3, ADR-1.2
+    # refs: AC-623, ADR-1.2
     repo = landed_repo(world, HEAD + OTHER + DEC, FILES)
     ran(world.tessr(repo, "retire", "DEC-1", "--now", "--force"))
     redeclared(world, repo, DEC, names("dec"))
@@ -163,7 +163,7 @@ def first_name(world: World, repo: Path, key: str) -> str:
 
 
 def test_another_key_starts_the_names_from_one(world):
-    # refs: AC-draft-63bdd2-3, ADR-1.2
+    # refs: AC-623, ADR-1.2
     repo = retired(world)
     redeclared(world, repo, DEC, names("names"))
     held = ledger(world, repo, "dec")
@@ -172,7 +172,7 @@ def test_another_key_starts_the_names_from_one(world):
 
 
 def test_a_purge_frees_the_key_and_keeps_the_numbers_taken(world):
-    # refs: AC-draft-63bdd2-3, ADR-1.2, ADR-13.2
+    # refs: AC-623, ADR-1.2, ADR-13.2
     repo = retired(world)
     redeclared(world, repo, DEC, "\n")
     landed(world, repo)
@@ -207,7 +207,7 @@ def taken_before(world: World, *, bound: bool) -> Path:
 
 
 def test_a_key_taken_before_the_rule_is_given_up_with_its_prefix(world):
-    # refs: AC-draft-63bdd2-3, ADR-1.2
+    # refs: AC-623, ADR-1.2
     repo = taken_before(world, bound=False)
     redeclared(world, repo, names("dec"), names("names"))
     assert [error["code"] for error in staged(world, repo)] == ["E-CONVERGE-PREFIX"]
@@ -221,7 +221,7 @@ def test_a_key_taken_before_the_rule_is_given_up_with_its_prefix(world):
 
 
 def test_a_ledger_that_binds_a_name_is_the_global_registrys_whatever_it_held_before(world):
-    # refs: AC-draft-63bdd2-3, ADR-1.2
+    # refs: AC-623, ADR-1.2
     repo = taken_before(world, bound=True)
     ran(world.tessr(repo, "setup", "converge"))
     assert ran(world.tessr(repo, "mint", "dec", "Lamp", "--json")).json()["id"] == "NAME-4"
@@ -234,7 +234,7 @@ def test_a_ledger_that_binds_a_name_is_the_global_registrys_whatever_it_held_bef
 
 
 def test_that_registry_is_refused_too_once_the_removal_of_the_names_has_landed(world):
-    # refs: AC-draft-63bdd2-3, ADR-1.2
+    # refs: AC-623, ADR-1.2
     repo = taken_before(world, bound=True)
     ran(world.tessr(repo, "setup", "converge"))
     ran(world.tessr(repo, "retire", "NAME-3", "--now", "--force"))
@@ -248,7 +248,7 @@ def test_that_registry_is_refused_too_once_the_removal_of_the_names_has_landed(w
 
 @pytest.mark.parametrize("again", [DEC, FILE_DEC], ids=["as a directory", "as a file"])
 def test_a_registry_declared_again_resumes_its_ledger(world, again):
-    # refs: AC-draft-63bdd2-3, AC-129
+    # refs: AC-623, AC-129
     repo = retired(world)
     redeclared(world, repo, DEC, "\n")
     world.git(repo, "rm", "-q", "docs/dec/DEC-1.md", "docs/dec/DEC-2.md")

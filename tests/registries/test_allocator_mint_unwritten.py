@@ -71,7 +71,7 @@ def state(pair, registry: str, entry: str) -> str:
 
 @pytest.mark.parametrize("error,step", [("ENOSPC", WRITE), ("EACCES", WRITE), ("EACCES", CREATE)])
 def test_a_mint_whose_file_cannot_be_written_names_the_number_and_the_line_to_write(copy, error, step):
-    # refs: AC-draft-fd2ea1-3, AC-draft-fd2ea1-4
+    # refs: AC-631, AC-632
     pair, path = copy(), "docs/adr/DEC-4.md"
     before = files(pair.clone)
     pair.faults.arm(pair.clone, error, step, name="DEC-4.md")
@@ -94,7 +94,7 @@ def test_a_mint_whose_file_cannot_be_written_names_the_number_and_the_line_to_wr
 
 @pytest.mark.parametrize("registry", ROWS)
 def test_a_mint_whose_row_cannot_be_written_keeps_the_file_and_names_the_row_to_write(copy, registry):
-    # refs: AC-draft-fd2ea1-3, AC-draft-fd2ea1-4
+    # refs: AC-631, AC-632
     path, entry = ROWS[registry]
     control, pair = copy(), copy()
     before = files(pair.clone)
@@ -126,7 +126,7 @@ def test_a_mint_whose_row_cannot_be_written_keeps_the_file_and_names_the_row_to_
 
 @pytest.mark.parametrize("title", [COLON, QUOTED], ids=["colon", "quoted"])
 def test_a_title_that_holds_a_command_never_reaches_the_next_step(copy, title):
-    # refs: AC-draft-fd2ea1-3
+    # refs: AC-631
     """No name holds one: the name grammar refuses `:` and `"` before any grant."""
     pair = copy()
     pair.faults.arm(pair.clone, "ENOSPC", WRITE, name=("DEC-4.md", "tasks.md", "notes.md"))
@@ -155,7 +155,7 @@ def judged(minted, exit_code: int, expected: list[tuple[str, int]], written: lis
 
 @pytest.mark.parametrize("unwritten", [(4,), (5,), (4, 6), (4, 5, 6)], ids=["first", "second", "two", "all"])
 def test_a_batch_writes_each_entry_it_can_and_names_each_it_cannot_and_what_it_wrote(copy, unwritten):
-    # refs: AC-draft-fd2ea1-3
+    # refs: AC-631
     pair, titles = copy(), {4: "Four", 5: "Five", 6: "Six"}
     before, held = files(pair.clone), pair.shared()[ADR]
     pair.faults.arm(pair.clone, "ENOSPC", WRITE, name=tuple(f"DEC-{number}.md" for number in unwritten))
@@ -173,7 +173,7 @@ def test_a_batch_writes_each_entry_it_can_and_names_each_it_cannot_and_what_it_w
 @pytest.mark.parametrize("at,unwritten", [(3, None), (3, 5), (1, None), (1, 8)],
                          ids=["last", "last-and-first-unwritten", "first", "first-and-second-unwritten"])
 def test_a_batch_that_wins_a_number_whose_file_exists_hides_no_other_number(copy, world, at, unwritten):
-    # refs: AC-draft-fd2ea1-3
+    # refs: AC-631
     """Another clone takes some numbers between the fetch and the push, so a file at one the batch did not expect is met
     only after the grant: DEC-7 is where the batch's last (`at` 3) or first (`at` 1) Entry goes."""
     pair, titles = copy(), ["One more", "Two more", "Three more"]
@@ -202,7 +202,7 @@ def test_a_batch_that_wins_a_number_whose_file_exists_hides_no_other_number(copy
 
 
 def test_a_row_whose_folder_cannot_be_made_is_told_with_its_number(copy):
-    # refs: AC-draft-fd2ea1-3
+    # refs: AC-631
     pair, path = copy(), "rows/items.md"
     pair.faults.arm(pair.clone, "ENOSPC", FOLDER, name="rows")
     minted = pair.run("mint", "items", "Oil the hinges", "--json")
@@ -217,7 +217,7 @@ def test_a_row_whose_folder_cannot_be_made_is_told_with_its_number(copy):
 
 
 def test_of_two_mints_of_one_ledger_commit_the_second_is_answered_as_if_alone(copy, monkeypatch):
-    # refs: AC-draft-fd2ea1-3
+    # refs: AC-631
     """The two wait in the engine's queue together, so one operation serves them; it runs in this process."""
     pair = copy()
     held, commits = pair.shared()["refs/tessera/alloc/adr"], "refs/tessera/alloc/adr"

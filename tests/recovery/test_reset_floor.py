@@ -26,7 +26,7 @@ def reset(world: World, repo: Path, *options: str) -> None:
 
 
 def test_a_reset_starts_the_numbers_at_a_counter_start_raised_after_the_first_mint(world):
-    # refs: AC-draft-63bdd2-4, ADR-13.2
+    # refs: AC-624, ADR-13.2
     repo = landed_repo(world)
     text = config(repo).read_text("utf-8")
     land(world, repo, {".tessera/registries.toml": text.replace("counter_start = 1", "counter_start = 100")})
@@ -39,7 +39,7 @@ def test_a_reset_starts_the_numbers_at_a_counter_start_raised_after_the_first_mi
 
 
 def test_a_floor_of_zero_changes_nothing_and_one_below_it_is_a_usage_error(world):
-    # refs: AC-draft-63bdd2-4, ADR-13.2
+    # refs: AC-624, ADR-13.2
     repo = landed_repo(world)
 
     def lines(*options: str) -> list[str]:
@@ -54,7 +54,7 @@ def test_a_floor_of_zero_changes_nothing_and_one_below_it_is_a_usage_error(world
 
 
 def test_a_number_is_released_by_one_reset_alone(world):
-    # refs: AC-draft-63bdd2-4, ADR-13.2
+    # refs: AC-624, ADR-13.2
     repo = landed_repo(world)
     land(world, repo, {"docs/dec/loose.md": "# Loose\n"})
     assert "DEC-3" in ran(world.tessr(repo, "adopt", "docs/dec/loose.md")).out
@@ -94,7 +94,7 @@ sys.exit(subprocess.run([{program!r}, *argv]).returncode)
 
 @pytest.mark.parametrize("button, code", [("reset", "E-RESET-MOVED"), ("purge", "E-PURGE-MOVED")])
 def test_a_ref_forced_between_the_listing_and_the_fetch_is_planned_again(world, button, code):
-    # refs: AC-draft-63bdd2-4, ADR-13.2
+    # refs: AC-624, ADR-13.2
     author = landed_repo(world, HEAD + DEC + OTHER)
     remote = world.root / "remote.git"
     if button == "purge":

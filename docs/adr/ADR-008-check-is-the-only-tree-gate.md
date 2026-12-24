@@ -951,7 +951,7 @@ with, including on the commits that change the configuration itself.
     fetch neither that Ledger nor a floor of the prefix is known. **What breaks without it:** a declaration over
     a folder whose prose cites an id never granted, the case debt exists for (RUL-168), exits 2 before any debt is
     judged, so neither `tessr init` nor `tessr setup declare` can ask about it, nor the hook accept it as debt.
-  - **A mark is never projected over** (AC-draft-ac9003-2). Where this clone saw a head of the
+  - **A mark is never projected over** (AC-628). Where this clone saw a head of the
     Registry, an absent Ledger is no Ledger before its first convergence, whether or not the view holds another one: the
     read is refused `E-ALLOC-REGRESSION` (ADR-2.2). Projected, a retired Entry reads as bound, since no file says that
     it was retired. RUL-99 and RUL-109 judge an absent Ledger once the ledgers were fetched; this is the one case they

@@ -118,7 +118,7 @@ def tree_of(repo: Path) -> dict[str, str]:
 
 @each_command
 def test_a_write_cut_short_with_no_error_changes_nothing_of_what_the_command_does(world, faults, copies, command):
-    # refs: AC-draft-fd2ea1-1
+    # refs: AC-629
     argv, name = COMMANDS[command]
     plain, cut = copies(command), copies(command)
     expected = world.tessr(plain, *argv)
@@ -132,7 +132,7 @@ def test_a_write_cut_short_with_no_error_changes_nothing_of_what_the_command_doe
 
 @each_command
 def test_a_step_that_fails_leaves_the_old_bytes_and_no_temporary_file(world, faults, copies, command):
-    # refs: AC-draft-fd2ea1-1
+    # refs: AC-629
     (argv, name), wrong = COMMANDS[command], []
     for fault, step in FAILURES:
         repo = copies(command)
@@ -154,7 +154,7 @@ def test_a_step_that_fails_leaves_the_old_bytes_and_no_temporary_file(world, fau
 
 
 def test_a_process_ended_in_the_middle_of_a_write_leaves_no_cut_document(world, faults, copies):
-    # refs: AC-draft-fd2ea1-1
+    # refs: AC-629
     wrong = []
     for command in ("draft-file", "draft-row", "fix"):
         (argv, name), repo = COMMANDS[command], copies(command)
@@ -172,7 +172,7 @@ def test_a_process_ended_in_the_middle_of_a_write_leaves_no_cut_document(world, 
     pytest.param(("mint", "adr", "Cache reads", "--provisional"), "docs/adr/DEC-draft-{part}-2.md", "E-MINT-EXISTS",
                  id="provisional")])
 def test_a_new_file_never_replaces_one_that_appeared_at_any_step(world, faults, copies, argv, path, code):
-    # refs: AC-draft-fd2ea1-1
+    # refs: AC-629
     at = 0
     while True:
         repo = copies()
@@ -199,7 +199,7 @@ def test_a_new_file_never_replaces_one_that_appeared_at_any_step(world, faults, 
 @each_fault
 def test_a_provisional_sequence_that_fails_to_be_written_is_read_again_and_gives_no_id_twice(world, faults, copies,
                                                                                             fault, step):
-    # refs: AC-draft-fd2ea1-1
+    # refs: AC-629
     repo, given = copies(), []
 
     def mint():
@@ -222,7 +222,7 @@ def test_a_provisional_sequence_that_fails_to_be_written_is_read_again_and_gives
 
 @each_fault
 def test_a_high_water_file_that_fails_to_be_written_is_read_by_the_next_command(world, faults, copies, fault, step):
-    # refs: AC-draft-fd2ea1-1
+    # refs: AC-629
     repo = copies()
     before = state(repo)["high-water.json"]
     faults.arm(repo, fault, step, name="high-water.json", lasting=fault != SHORT)
@@ -238,7 +238,7 @@ def test_a_high_water_file_that_fails_to_be_written_is_read_by_the_next_command(
 @pytest.mark.parametrize("name", ["clone-id", "engine.json"])
 def test_a_file_the_engine_s_start_writes_is_whole_or_absent_and_the_next_command_reads_it(world, faults, copies, name,
                                                                                          fault, step):
-    # refs: AC-draft-fd2ea1-1
+    # refs: AC-629
     """The command that meets a lasting fault waits 3 s for an engine, not the client's 15 s: it is to be refused."""
     repo = copies()
     (repo / ".git/tessera" / name).unlink(missing_ok=True)

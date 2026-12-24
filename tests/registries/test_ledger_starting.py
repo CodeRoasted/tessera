@@ -1,4 +1,4 @@
-"""AC-draft-ac9003-1: no Ledger starts without a person's word, the first or a later one, and no message gives that word
+"""AC-627: no Ledger starts without a person's word, the first or a later one, and no message gives that word
 for them (ADR-2.2). Every remote is a local bare repository, made with `started=False`: the harness gives no word here
 (`World._worded`).
 
@@ -254,7 +254,7 @@ def evidence(world, state: str) -> tuple[Path, Path, dict]:
 @pytest.mark.parametrize("state", ["a-copy", "past-the-horizon", "fingerprint", "floor", "reset", *CITING,
                                    "lost-beside-another", "holder-known", "local"])
 def test_every_command_that_would_start_a_ledger_is_refused_alike_and_writes_nothing(world, state):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     remote, clone, expected = evidence(world, state)
     every = expected.pop("every", ("adr", "notes"))
     ok(world.tessr(clone, "mint", "adr", "--provisional", "A draft"), "a draft of adr, for sync")
@@ -276,7 +276,7 @@ def test_every_command_that_would_start_a_ledger_is_refused_alike_and_writes_not
 
 
 def test_a_landed_number_shows_the_numbers_are_taken_and_nobody_is_asked(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     copy, clone = copied(world, numbered(world, {"docs/adr/DOC-2.md": "# DOC-2 — Two\n"}))
     before = state_of(world, clone, copy)
     asked = at_a_console(world, clone, "setup", "converge", typed="y\n")
@@ -292,7 +292,7 @@ def test_a_landed_number_shows_the_numbers_are_taken_and_nobody_is_asked(world):
 
 @pytest.mark.parametrize("between", ["a-bump", "no-toml", "no-toml-then-a-bump"])
 def test_a_bump_or_a_broken_configuration_declares_nothing(world, between):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     """D stays the commit that declared the registries, so DOC-4, landed after it, still shows that they were taken."""
     seed = world.repo("seed", started=False)
     current = REGISTRIES.replace('name = "acme"\n', 'name = "acme"\n\n[allocator]\nremote = "origin"\n')
@@ -323,7 +323,7 @@ def test_a_bump_or_a_broken_configuration_declares_nothing(world, between):
 
 @pytest.mark.parametrize("missing, works, given", [("notes", "adr", "DOC-4"), ("adr", "notes", "NOT-1")])
 def test_a_registry_that_waits_holds_up_no_other(world, missing, works, given):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     remote, clone = lost(world, missing, "\n[policy]\nadopt_on_commit = true\n")
     assert ok(world.tessr(clone, "mint", works, "x", "--json"), "mint").json()["id"] == given
     write_lf(clone / f"docs/{works}/new.md", "# New\n")
@@ -344,7 +344,7 @@ def test_a_registry_that_waits_holds_up_no_other(world, missing, works, given):
 
 
 def test_check_is_not_refused_for_a_ledger_that_waits_and_promises_no_adoption(world):
-    # refs: AC-draft-ac9003-1, AC-134
+    # refs: AC-627, AC-134
     """A read judges the missing Ledger as its initialisation, exit 0, though the hook that would adopt the file under it
     is refused for want of the word; so `notice[adopt]`, which says that the hook adopts, is not printed."""
     remote, clone = lost(world, "notes", "\n[policy]\nadopt_on_commit = true\n")
@@ -362,7 +362,7 @@ def test_check_is_not_refused_for_a_ledger_that_waits_and_promises_no_adoption(w
 
 @pytest.mark.parametrize("state", ["decided", "undecided", "cited"])
 def test_no_read_gives_the_word_and_a_decided_tree_is_answered(world, state):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     files = {"undecided": {"docs/notes/draft.md": "# A draft\n"}, "cited": {"NOTES.md": "See DOC-3.\n"}}.get(state)
     copy, clone = copied(world, numbered(world, files))
     ok(world.tessr(clone, "setup", "hooks"), "hooks")
@@ -399,7 +399,7 @@ def waiting(argv: tuple[str, ...], result: Result, *keys: str, **expected) -> st
 @ASKING
 @pytest.mark.parametrize("terminals", ["stdin,stderr,stdout", "stdin,stderr"])
 def test_one_y_at_a_terminal_starts_every_ledger_and_the_question_comes_once(world, argv, terminals):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     copy, clone = copied(world, numbered(world))
     asked = question(f"origin ({copy})", "adr", "notes")
     planned = ok(world.tessr(clone, *argv, "--plan"), "the plan").out
@@ -432,7 +432,7 @@ def test_one_y_at_a_terminal_starts_every_ledger_and_the_question_comes_once(wor
 
 @ASKING
 def test_a_first_ledger_in_local_mode_is_asked_for_too(world, argv):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     repo = local(world)
     asked = question("this clone", "adr", "notes")
     refused = at_a_console(world, repo, *argv, typed="n\n")
@@ -448,7 +448,7 @@ def test_a_first_ledger_in_local_mode_is_asked_for_too(world, argv):
 
 @ASKING
 def test_any_answer_but_y_and_any_stream_that_is_no_terminal_starts_nothing(world, argv):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     copy, clone = copied(world, numbered(world))
     ok(world.tessr(clone, "init"), "what an init writes, before the count of what a refusal writes")
     ok(world.tessr(clone, "mint", "adr", "--provisional", "A draft"), "a draft of adr, for sync")
@@ -477,7 +477,7 @@ def test_any_answer_but_y_and_any_stream_that_is_no_terminal_starts_nothing(worl
 @ASKING
 @pytest.mark.parametrize("typed", ["Y\n", " y \n", "\tY  \n"], ids=["capital", "spaces", "both"])
 def test_a_y_counts_in_either_case_and_with_spaces_around_it(world, argv, typed):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     copy, clone = copied(world, numbered(world))
     started = at_a_console(world, clone, *argv, typed=typed)
     assert started.code == 0 and started.err.count(ANSWER) == 1, started.err
@@ -489,7 +489,7 @@ def fetch_lines(world, clone: Path) -> str:
 
 
 def test_an_init_with_ledgers_that_wait_does_all_the_rest_and_says_who_starts_them(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     """The control is an `init` of the upstream, where nothing waits: the hook and the fetch lines are the same."""
     remote = numbered(world)
     settled = world.clone(remote, "settled")
@@ -512,7 +512,7 @@ def test_an_init_with_ledgers_that_wait_does_all_the_rest_and_says_who_starts_th
 
 
 def test_a_teammates_init_beside_a_lost_ledger_goes_on_and_its_mints_do(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     _, clone = lost(world, "notes")
     assert noticed(world.tessr(clone, "init"), "notes") is None, world.tessr(clone, "init").out
     assert (clone / ".git/hooks/pre-commit").is_file()
@@ -520,7 +520,7 @@ def test_a_teammates_init_beside_a_lost_ledger_goes_on_and_its_mints_do(world):
 
 
 def test_a_convergence_that_waits_for_a_word_has_converged_every_other_registry(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     remote, clone = lost(world, "notes")
     landed(world, clone, {CONFIG: (clone / CONFIG).read_text("utf-8").replace('"DOC"', '"DEC"')})
     before = world.git(remote, "rev-parse", ADR)
@@ -533,7 +533,7 @@ def test_a_convergence_that_waits_for_a_word_has_converged_every_other_registry(
 @pytest.mark.skipif(os.name == "nt", reason="Windows has no pseudo-terminal")
 @ASKING
 def test_a_real_terminal_is_asked_with_the_output_sent_elsewhere(world, argv):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     copy, clone = copied(world, numbered(world))
     started = on_a_pty(world, clone, *argv, typed="y\n")
     assert started.code == 0 and started.err.count(ANSWER) == 1 and ANSWER not in started.out, started.err
@@ -541,7 +541,7 @@ def test_a_real_terminal_is_asked_with_the_output_sent_elsewhere(world, argv):
 
 
 def test_a_ledger_started_while_the_question_waits_is_used_as_it_stands(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     copy, clone = copied(world, numbered(world))
     other = world.clone(copy, "other")
 
@@ -573,7 +573,7 @@ def drafting(world, clone: Path, policy: str, registry: str) -> None:
 
 @POLICY
 def test_a_validation_asks_for_the_ledgers_it_writes_in_and_grants_on_y(world, policy):
-    # refs: AC-draft-ac9003-1, AC-275
+    # refs: AC-627, AC-275
     remote, clone = lost(world, "adr", policy)
     drafting(world, clone, policy, "adr")
     asked = question(f"origin ({remote})", "adr")
@@ -595,7 +595,7 @@ def test_a_validation_asks_for_the_ledgers_it_writes_in_and_grants_on_y(world, p
 
 @POLICY
 def test_an_init_in_a_tree_that_drafts_asks_nothing_and_names_the_validation(world, policy):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     remote, clone = lost(world, "adr", policy)
     drafting(world, clone, policy, "adr")
     (clone / ".git/hooks/pre-commit").unlink(missing_ok=True)
@@ -610,7 +610,7 @@ def test_an_init_in_a_tree_that_drafts_asks_nothing_and_names_the_validation(wor
 
 @POLICY
 def test_a_drafting_tree_with_a_ledger_that_waits_names_the_validation_and_drafts_an_ending(world, policy):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     remote, clone = lost(world, "adr", policy)
     drafting(world, clone, policy, "adr")
     planned = world.tessr(clone, "sync", "--plan")
@@ -629,7 +629,7 @@ def test_a_drafting_tree_with_a_ledger_that_waits_names_the_validation_and_draft
 
 @pytest.mark.parametrize("shape", ["a-branch-that-drafts", "every-act-drafted", "one-registry"])
 def test_an_unnumbered_file_is_drafted_and_granted_where_the_ledger_waits(world, shape):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     """In a repository of one Registry, nothing but the validation's own fetch shows that the Ledger is absent."""
     policy = DRAFT_ALL if shape == "every-act-drafted" else ""
     if shape == "one-registry":
@@ -659,7 +659,7 @@ def test_an_unnumbered_file_is_drafted_and_granted_where_the_ledger_waits(world,
 
 @POLICY
 def test_a_validation_that_writes_nothing_in_a_registry_that_waits_asks_nothing(world, policy):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     remote, clone = lost(world, "adr", policy)
     drafting(world, clone, policy, "notes")
     digest, planned = validation(world, clone)
@@ -684,7 +684,7 @@ one the URL as the clone's configuration holds it."""
 
 
 def test_the_question_shows_the_url_without_its_credentials(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     copy, clone = copied(world, numbered(world))
     world.git(clone, "remote", "set-url", "origin", SECRET_URL)
     real = shutil.which("git", path=world.env["PATH"])
@@ -700,7 +700,7 @@ def test_the_question_shows_the_url_without_its_credentials(world):
 
 
 def test_the_option_is_the_word_for_the_registry_it_names_alone(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     copy, clone = copied(world, numbered(world))
     before = state_of(world, clone, copy)
     alone = ("setup", "converge", "--new-ledger", "adr")
@@ -714,7 +714,7 @@ def test_the_option_is_the_word_for_the_registry_it_names_alone(world):
 
 
 def test_the_option_and_a_y_each_give_their_word(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     copy, clone = copied(world, numbered(world))
     started = at_a_console(world, clone, "setup", "converge", "--new-ledger", "adr", typed="y\n")
     assert started.code == 0 and started.err.count(question(f"origin ({copy})", "notes")) == 1, started.err
@@ -723,7 +723,7 @@ def test_the_option_and_a_y_each_give_their_word(world):
 
 @pytest.mark.parametrize("words", [("adr",), ("adr", "notes")], ids="-".join)
 def test_the_option_is_refused_for_a_registry_that_has_its_ledger(world, words):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     remote, clone = lost(world, "notes")
     before = state_of(world, clone, remote)
     options = [part for key in words for part in ("--new-ledger", key)]
@@ -747,7 +747,7 @@ CHANGES = {
 
 @pytest.mark.parametrize("change", CHANGES)
 def test_a_change_that_starts_no_numbers_asks_nothing(world, change):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     changed = CHANGES[change]
     remote = world.seeded_remote(REGISTRIES, {"README.md": "Nothing.\n"}, started=False)
     a = world.clone(remote, "a")
@@ -766,7 +766,7 @@ def test_a_change_that_starts_no_numbers_asks_nothing(world, change):
 
 
 def test_a_second_clone_and_a_draft_ask_nothing(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     remote = numbered(world)
     copy, clone = copied(world, remote)
     second = world.clone(remote, "second")
@@ -781,7 +781,7 @@ def test_a_second_clone_and_a_draft_ask_nothing(world):
 
 
 def test_a_registry_declared_on_a_branch_asks_nothing_until_it_lands(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     remote = numbered(world)
     clone = world.clone(remote, "second")
     ok(world.tessr(clone, "setup", "hooks"), "hooks")
@@ -800,7 +800,7 @@ def test_a_registry_declared_on_a_branch_asks_nothing_until_it_lands(world):
 
 
 def test_a_local_repository_publishes_its_ledgers_to_an_empty_remote_and_is_asked_nothing(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     repo = local(world)
     world.first_ledgers(repo, "adr", "notes")
     assert ok(world.tessr(repo, "mint", "adr", "Two", "--json"), "mint").json()["id"] == "DOC-2"
@@ -817,7 +817,7 @@ def test_a_local_repository_publishes_its_ledgers_to_an_empty_remote_and_is_aske
 
 
 def test_the_way_out_of_a_copy_runs_as_printed(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     remote = numbered(world)
     copy, clone = copied(world, remote)
     before = world.git(copy, "for-each-ref")
@@ -837,7 +837,7 @@ COMMAND = re.compile(r"converge\b[^`\n]*--new-ledger|^\s*tessr\b.*--new-ledger",
 
 @pytest.mark.reads_repository
 def test_no_text_of_the_package_or_the_guides_names_the_option_as_a_command(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     """`next:` lines and explained codes are string constants of the source, docstrings apart. An example, a case and
     a step a guide replays are Markdown."""
     named = []

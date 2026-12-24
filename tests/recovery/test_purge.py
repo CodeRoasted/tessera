@@ -27,7 +27,7 @@ from tessr.foundation.gitio import Completed
 
 STUCK = ("; if you may not push, ask the repository's owner to repair it, and take a fresh clone if they leave it as it "
          "is")
-"""What each refusal of a mark that a fetch gives says after `or a descendant of it` (AC-draft-ac9003-2)."""
+"""What each refusal of a mark that a fetch gives says after `or a descendant of it` (AC-628)."""
 ALLOC = "refs/tessera/alloc/plan"
 RESET = "refs/tessera/reset/plan/1"
 FLOOR = "refs/tessera/floor/PLN"

@@ -11,7 +11,7 @@ from support.world import write_lf
 @pytest.mark.parametrize("what", ["the tip", "the tip's tree"])
 @pytest.mark.parametrize("act", ["mint", "adoption"])
 def test_a_landed_number_is_not_given_again_where_a_replace_ref_hides_it(world, act, what):
-    # refs: AC-draft-32b49e-1
+    # refs: AC-621
     """DOC-5 landed at the tip and the Ledger lost its grant; in a clone, the tip reads as the commit before it."""
     remote, a = intact(world)
     kept = world.git(remote, "rev-parse", ADR)

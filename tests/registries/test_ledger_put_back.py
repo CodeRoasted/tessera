@@ -1,4 +1,4 @@
-"""AC-draft-ac9003-1: a deleted Ledger is put back on a person's word, from the clone that saw the most, and no printed
+"""AC-627: a deleted Ledger is put back on a person's word, from the clone that saw the most, and no printed
 line pushes it (ADR-2.2). Every remote is a local bare repository.
 
 `Gone`: clone A saw the Ledger of `adr` up to DOC-7, the head S, and clone B up to DOC-5; then the remote's ref is
@@ -94,7 +94,7 @@ def pushes_nothing(result: Result) -> bool:
 
 
 def test_a_y_in_the_clone_that_saw_the_most_puts_the_ledger_back(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     case = gone(world)
     said = at_a_console(world, case.a, "setup", "converge", typed="y\n")
     assert said.code == 0 and said.err.count("[y/N]") == 1 and case.question() in said.err, said.out + said.err
@@ -105,7 +105,7 @@ def test_a_y_in_the_clone_that_saw_the_most_puts_the_ledger_back(world):
 
 @pytest.mark.parametrize("typed", ["n\n", "yes\n", "\n", "", None], ids=["n", "yes", "empty", "end", "no-terminal"])
 def test_any_other_answer_puts_nothing_back(world, typed):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     case = gone(world)
     said = (world.tessr(case.a, "setup", "converge") if typed is None else
             at_a_console(world, case.a, "setup", "converge", typed=typed))
@@ -117,7 +117,7 @@ def test_any_other_answer_puts_nothing_back(world, typed):
 @pytest.mark.parametrize("argv", [("setup", "converge", "--new-ledger", "adr"), ("init",), ("mint", "adr", "x")],
                          ids=lambda argv: argv[-1])
 def test_no_other_command_puts_it_back_or_starts_another(world, argv):
-    # refs: AC-draft-ac9003-1, AC-11
+    # refs: AC-627, AC-11
     case = gone(world)
     said = at_a_console(world, case.a, *argv, typed="n\n" if "converge" in argv else "y\n")
     assert said.code == 1 and "error[E-ALLOC-REGRESSION]" in said.err and pushes_nothing(said), said.out + said.err
@@ -126,7 +126,7 @@ def test_no_other_command_puts_it_back_or_starts_another(world, argv):
 
 
 def test_each_clones_plan_names_the_last_number_it_saw_and_writes_nothing(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     case = gone(world)
     for clone, last, head in ((case.a, 7, case.seen), (case.b, 5, case.behind)):
         marks = (clone / ".git/tessera/high-water.json").read_bytes()
@@ -139,7 +139,7 @@ def test_each_clones_plan_names_the_last_number_it_saw_and_writes_nothing(world)
 
 
 def test_a_head_that_gits_own_fetch_brought_is_the_one_put_back(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     case = gone(world)
     ok(world.tessr(case.b, "setup", "hooks"), "the values of AC-320")
     world.git(case.remote, "update-ref", ADR, case.seen)
@@ -152,7 +152,7 @@ def test_a_head_that_gits_own_fetch_brought_is_the_one_put_back(world):
 
 @pytest.mark.parametrize("argv", [("system", "fetch"), ("setup", "converge")], ids=" ".join)
 def test_a_refused_fetch_leaves_the_mark_at_the_head_that_gits_own_fetch_brought(world, argv):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     """The refused fetch prunes the view, so the mark alone still holds S: the question then names DOC-7."""
     case = gone(world)
     ok(world.tessr(case.b, "setup", "hooks"), "the values of AC-320")
@@ -169,7 +169,7 @@ def test_a_refused_fetch_leaves_the_mark_at_the_head_that_gits_own_fetch_brought
 
 
 def test_a_ledger_that_arrives_while_the_question_waits_is_kept(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     """B, behind, is asked; A's later head arrives before the `y`: B's older one is not pushed over it."""
     case = gone(world)
     said = meanwhile(world, case.b, "setup", "converge", typed="y\n",
@@ -185,7 +185,7 @@ def reset(world, clone: Path, *argv: str) -> Result:
 
 
 def test_with_the_best_clone_gone_a_reset_above_every_number_starts_there(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     case = gone(world)
     ok(reset(world, case.b, "--floor", "40"), "the reset")
     assert ok(world.tessr(case.b, "mint", "adr", "x", "--json"), "mint").json()["id"] == "DOC-41"
@@ -195,7 +195,7 @@ def test_with_the_best_clone_gone_a_reset_above_every_number_starts_there(world)
 
 
 def test_a_reset_with_no_floor_from_a_clone_that_was_behind_gives_nothing_again(world):
-    # refs: AC-draft-ac9003-1
+    # refs: AC-627
     case = gone(world)
     planned = ok(world.tessr(case.b, "ledger", "reset", "adr", "--plan"), "the plan")
     assert "nothing to reset: applying this plan is refused" in planned.out and pushes_nothing(planned), planned.out

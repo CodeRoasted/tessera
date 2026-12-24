@@ -27,7 +27,7 @@ def prepare(world, clone: Path) -> None:
 @pytest.mark.parametrize("argv", [("adopt", "docs/adr/foundations.md"), ("setup", "converge"),
                                   ("mint", "tasks", "Oil the hinges")], ids=["adopt", "converge", "other-registry"])
 def test_a_command_that_fetches_refuses_a_ledger_rewound_past_an_unwritten_mark(world, argv):
-    # refs: AC-draft-fd2ea1-5
+    # refs: AC-633
     pair = pairs(world, "unmarked-rewound", DRAFTS_REGISTRIES, FILES, prepare)()
     before = pair.shared()
     write_lf(pair.clone / "docs/adr/foundations.md", "# Foundations\n")
@@ -43,7 +43,7 @@ def test_a_command_that_fetches_refuses_a_ledger_rewound_past_an_unwritten_mark(
 
 @pytest.mark.parametrize("error", ["ENOSPC", "EIO"])
 def test_a_read_whose_lazy_fetch_the_mark_stops_answers_from_the_view(world, error):
-    # refs: AC-draft-fd2ea1-5
+    # refs: AC-633
     """Another clone minted `CHORE-1`, which the view does not hold, so each read asks for the lazy fetch."""
     pair = pairs(world, "unmarked-rewound", DRAFTS_REGISTRIES, FILES, prepare)()
     pair.faults.arm(pair.clone, error, WRITE, name="high-water.json", after_push=True)
@@ -70,7 +70,7 @@ for answer in Service(Path(".")).mint([MintRequest("adr", "Four", provisional=Fa
 
 
 def test_a_ledger_a_first_push_lost_is_not_built_again_while_the_mark_cannot_be_written(world):
-    # refs: AC-draft-fd2ea1-5
+    # refs: AC-633
     """Two mints wait in the queue together, so one operation serves them, here in a process of its own. This clone wrote
     the last two heads of both Ledgers, so the operation pushes before it fetches (ADR-2.2, *When a mint pushes
     first*); `adr` lands and `tasks` loses to another clone."""

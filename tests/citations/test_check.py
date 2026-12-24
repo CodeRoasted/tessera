@@ -1564,7 +1564,7 @@ CHORES_NEXT = ("land the declaration without the unnumbered rows of docs/chores.
 
 def forget(clone: Path, key: str) -> None:
     """The High-water mark a judgement left of the planted Ledger `key`, removed with it: a Ledger this clone saw and that
-    is gone refuses every read (AC-draft-ac9003-2)."""
+    is gone refuses every read (AC-628)."""
     path = clone / ".git/tessera/high-water.json"
     held = json.loads(path.read_text("utf-8"))
     assert held.pop(key, None) is not None, held

@@ -121,7 +121,7 @@ def judged_by_trunk(world: World, fixture: Team, button: str) -> None:
 
 @every_button
 def test_the_plan_is_refused_where_the_remotes_default_branch_was_renamed(world, button):
-    # refs: AC-draft-63bdd2-1, ADR-13.2
+    # refs: AC-622, ADR-13.2
     fixture = team(world, button)
     error = refused(world, fixture, *BUTTONS[button], "--plan")
     renamed(error)
@@ -132,7 +132,7 @@ def test_the_plan_is_refused_where_the_remotes_default_branch_was_renamed(world,
 
 @pytest.mark.parametrize("button", ["clear", "purge"])
 def test_a_single_branch_clone_is_given_the_line_that_brings_every_branch(world, button):
-    # refs: AC-draft-63bdd2-1, ADR-13.2
+    # refs: AC-622, ADR-13.2
     fixture = team(world, button, single=True)
     error = refused(world, fixture, *BUTTONS[button], "--plan")
     renamed(error, f"git remote set-branches --add origin '*' && {SET_HEAD}")
@@ -143,7 +143,7 @@ def test_a_single_branch_clone_is_given_the_line_that_brings_every_branch(world,
 
 @every_button
 def test_the_apply_is_refused_where_the_remotes_head_changed_after_the_plan(world, button):
-    # refs: AC-draft-63bdd2-1, ADR-13.2
+    # refs: AC-622, ADR-13.2
     fixture = team(world, button, head="main")
     plan = ok(world, fixture.old, *BUTTONS[button], "--plan", "--json").json()
     assert not plan.get("nothing"), plan
@@ -153,7 +153,7 @@ def test_the_apply_is_refused_where_the_remotes_head_changed_after_the_plan(worl
 
 @every_button
 def test_a_head_that_names_a_branch_the_remote_does_not_hold_is_refused(world, button):
-    # refs: AC-draft-63bdd2-1, ADR-13.2
+    # refs: AC-622, ADR-13.2
     fixture = team(world, button, head="none")
     error = refused(world, fixture, *BUTTONS[button], "--plan")
     assert (error["code"], error["location"]) == ("E-CONFIG-SOURCE", RECORD), error
@@ -162,7 +162,7 @@ def test_a_head_that_names_a_branch_the_remote_does_not_hold_is_refused(world, b
 
 @every_button
 def test_a_remote_that_does_not_answer_is_refused_with_the_plan_again(world, button):
-    # refs: AC-draft-63bdd2-1, ADR-13.2
+    # refs: AC-622, ADR-13.2
     fixture = team(world, button, head="main")
     plan = ok(world, fixture.old, *BUTTONS[button], "--plan", "--json").json()
     world.git(fixture.old, "remote", "set-url", "origin", str(world.root / "missing.git"))
@@ -177,7 +177,7 @@ def test_a_remote_that_does_not_answer_is_refused_with_the_plan_again(world, but
 
 @every_button
 def test_once_the_clone_records_the_new_default_branch_the_button_judges_by_it(world, button):
-    # refs: AC-draft-63bdd2-1, ADR-13.2
+    # refs: AC-622, ADR-13.2
     fixture = team(world, button)
     assert run_line(world, fixture.old, SET_HEAD).returncode == 0
     judged_by_trunk(world, fixture, button)
@@ -185,7 +185,7 @@ def test_once_the_clone_records_the_new_default_branch_the_button_judges_by_it(w
 
 @every_button
 def test_the_button_answers_as_before_where_the_clone_and_the_remote_name_one_branch(world, button):
-    # refs: AC-draft-63bdd2-1, AC-103, AC-130, AC-462
+    # refs: AC-622, AC-103, AC-130, AC-462
     fixture = team(world, button, head="main")
     old, head = fixture.old, world.remote_refs(fixture.remote)[ALLOC]
     plan = ok(world, old, *BUTTONS[button], "--plan", "--json").json()
@@ -201,7 +201,7 @@ def test_the_button_answers_as_before_where_the_clone_and_the_remote_name_one_br
 
 @every_button
 def test_in_local_mode_the_button_works_beside_a_remote_that_does_not_answer(world, button):
-    # refs: AC-draft-63bdd2-1, ADR-13.2
+    # refs: AC-622, ADR-13.2
     repo = world.repo("alone")
     write_lf(repo / "README.md", "# The project\n")
     world.commit_all(repo)

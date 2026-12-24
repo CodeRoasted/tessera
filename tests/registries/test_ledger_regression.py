@@ -24,7 +24,7 @@ RESTORE = re.compile(r"\bgit push origin (?P<head>[0-9a-f]{40}):(?P<ref>\S+)$")
 ref, without `--force`."""
 BY_A_WORD = ("if origin is a fork or a copy: tessr explain E-ALLOC-ABSENT; if its ledger was deleted, the owner of these "
              "numbers puts it back at a terminal: tessr setup converge")
-"""The `next:` where the remote holds no Ledger (AC-draft-ac9003-2): no line pushes a deleted one."""
+"""The `next:` where the remote holds no Ledger (AC-628): no line pushes a deleted one."""
 AFAR = "while converging registry tasks (not among your arguments): "
 
 REGISTRIES = """\
@@ -316,7 +316,7 @@ READS = [("check",), ("check", "--tree", "default"), ("check", "--tree", "staged
     pytest.param(numbered_by_hand(rewound), id="control-force-pushed-to-parent"),
 ])
 def test_a_read_refused_for_a_regressed_ledger_is_refused_again_while_the_ledger_stays_regressed(world, regress):
-    # refs: AC-draft-ac9003-2
+    # refs: AC-628
     """ADR-26.2.8: a regressed ledger ends the run of `check`, `resolve` or `brief`
     with E-ALLOC-REGRESSION, and no verdict is given against a ledger that lost grants. C pulls TSK-2 and a citation of it,
     above the last head it saw, so each read fetches and is refused; nothing is repaired; each read is then run again. The third state
