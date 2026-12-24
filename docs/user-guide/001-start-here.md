@@ -41,8 +41,8 @@ where your decision records will go.
 
 1. Tell git which branch is the remote's default. A clone made with `git clone` already knows. In a repository made
    with `git init` and `git remote add`, run this once. Until you do, Tessera asks `origin` again after each
-   fetch, and while `origin` does not answer, `tessr check`, `tessr status` and every command that writes refuse with
-   `E-CONFIG-SOURCE`:
+   fetch, and while `origin` does not answer, `tessr check`, `tessr status` and every command that takes a number or
+   writes a Ledger refuse with `E-CONFIG-SOURCE`:
 
    <!-- replay
    git init -q --bare -b main acme.git

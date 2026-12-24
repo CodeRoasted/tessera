@@ -2,7 +2,8 @@
 
 `tessr check` tells you what is broken in a tree of your repository: a file with no number, a Citation that leads
 nowhere, a section a Citation no longer names, a link to a missing file. It reads and never writes. The commit hook
-runs it on every commit and every merge, on exactly what the commit records.
+runs it on every commit and every merge, on exactly what the commit records. When a merge with no conflict breaks the
+Citation of a section, git makes the merge, then the hook prints the finding and how to undo the merge.
 
 In depth: UGD-7 (the arms and verdicts of `check`, every line it prints and the stamp, the hook and ignored findings).
 

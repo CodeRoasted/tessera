@@ -20,7 +20,7 @@ See: [what stays when you remove Tessera](../../../../docs/user-guide/018-recove
 
 ## 3. What does a clear leave for me to remove?
 
-It leaves what it did not write, and what is not in your clone: lines you edited in the agents' files, each colleague's own hooks, the Claude Code plugin where it was loaded, your CI workflow, and the program. On your remote it leaves one ref, which records what it removed.
+It leaves what it did not write, and what is not in your clone: lines you edited in the agents' files, each colleague's own hooks, the Claude Code plugin where it was loaded, your CI workflow, and the program. On your remote it leaves a ref that records what it removed, and the ref of the repository's fingerprint, if `tessr system identity` created it.
 
 See: [clearing Tessera](../../../../docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera), [what stays when you remove Tessera](../../../../docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera).
 

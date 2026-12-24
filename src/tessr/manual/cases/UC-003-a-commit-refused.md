@@ -32,8 +32,8 @@ See: [the one verdict each Citation gets](../../../../docs/user-guide/001-start-
 
 The section is no longer the one your line was written against. You have three answers:
 
-- it is the same section, renamed: record that with `tessr fix confirm`;
-- it moved, or was split: rewrite its citations with `tessr fix renumber`;
+- it is the same section at the same Address, which an Anchor or a declared label keeps: record that with `tessr fix confirm`;
+- its Address changed because it was reworded, moved or split: rewrite its citations with `tessr fix renumber`;
 - your line means something else now: cite what it means.
 
 See: [the verdict for each case](../../../../docs/user-guide-depth/008-citing-in-depth.md#3-identity-of-cited-sections), [confirming a renamed section](../examples/EX-022-tessr-fix-confirm.md), [rewriting citations of a moved section](../examples/EX-021-tessr-fix-renumber.md).
@@ -56,7 +56,7 @@ See: [ignoring a false positive by name](../../../../docs/user-guide/007-a-commi
 
 ## 7. A merge was refused, not a commit
 
-The same check runs when git makes a merge commit, and it judges what the merge would hold. Read its findings as for a commit: they are often citations that one side wrote and the other side broke.
+The same check runs when git makes a merge commit, and it judges what the merge would hold. Read its findings as for a commit. When one side cites a section that the other side changed, and git finds no conflict, git makes the merge before the finding appears. Undo or repair the merge before you push, as the finding's `next:` line says.
 
 See: [the commit hook: what it runs](../../../../docs/user-guide/007-a-commit-refused.md#5-the-hooks), [what red means](../../../../docs/user-guide/001-start-here.md).
 

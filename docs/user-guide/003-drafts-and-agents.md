@@ -147,8 +147,8 @@ To drop the work instead, delete the branch. Nothing was taken, so nothing is le
 
 ## 2. What drafting guarantees, and what it does not
 
-While a branch drafts, no command writes a Ledger or a ref of your remote, whoever runs it. A command that would is
-refused before it writes anything:
+While a branch drafts, no command writes a Ledger of your remote, whoever runs it. A command that would is refused
+before it writes anything:
 
 <!-- replay
 git switch -q -c second-work && tessr draft start > /dev/null
@@ -161,8 +161,9 @@ tessr: error[E-DRAFT-SHARED]: --now: this tree drafts, and this command writes w
   next: tessr retire DEC-1 --reason Obsolete
 ```
 
-`tessr draft stop` is the one command of a drafting branch that shares anything. The instructions `tessr setup agents`
-writes tell an agent to keep drafting and never run it unless you ask.
+Two commands of a drafting branch write to your remote: `tessr system identity`, which creates the ref of the
+repository's fingerprint and takes no number, and `tessr draft stop`, which validates your drafts. The instructions
+`tessr setup agents` writes tell an agent to keep drafting and never run it unless you ask.
 
 This is a safeguard, and it is no permission system. An agent with a shell can run any command you can, `tessr draft
 stop` included. What holds it back is your review, since its pull request stays red until a validation lands. To make
