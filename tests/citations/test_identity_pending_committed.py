@@ -131,6 +131,9 @@ def test_the_row_left_alone_in_its_file_keeps_the_meaning_that_its_repair_gave_i
     scene.commit("the row of Beta out")
     assert scene.found("HEAD") == []
     assert not scene.fix(), f"the row of {ALPHA} was moved: {scene.text(name)}"
+    scene.items(NEW, ALPHA, GAMMA, BETA)
+    scene.commit("Beta and Gamma exchanged, which no row cites")
+    assert scene.found("HEAD") == [], "a commit later"
     scene.items(NEW, TWO, *START)
     scene.fix()
     assert scene.text(name) == text(3)
