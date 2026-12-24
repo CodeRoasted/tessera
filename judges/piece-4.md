@@ -67,3 +67,22 @@ Kills; other Document forms, setext and anchors; Windows; `draft stop` in the se
 
 ## A limit seen in passing
 `sync --plan` lists no deletion of a consumed `draft ... docs/lexicon.md#name` line, which sync prints as deleted (`deleted_lines` [] against one). Not compared with origin/main.
+
+# Second part: d6acc44e (2026-12-24)
+
+R1 and C1 repaired; the four readers right. 3022: accept (c), the patch.
+
+3022, three ways (origin/main, d6acc44e, d6acc44e + tried.patch), line by `sync` or `fix confirm`, section moved by an insertion or an exchange, `late.md` citing DEC-1.1 added to main meanwhile:
+- origin/main and patch: outputs equal but for commit ids. sync 0, branch green, merge: `E-CITE-IDENTITY late.md:1:7`; `tessr fix` leaves it. Never silent.
+- d6acc44e: sync 1, E-MOVES-CONFLICT. Led out (delete the line, sync; after fix confirm: renumber first): late.md is E-CITE-STALE and `tessr fix` rewrites it to DEC-1.2: better by one step, loud either way.
+- d6acc44e, `tessr fix` in place of the first sync (what `check`'s own next: says): sync answers "nothing to sync", the branch lands green, no section line: the patch's result. The refusal protects nothing.
+- Silent in all three alike, no refusal in any: the branch puts ANOTHER section at the old Address under the title the held line gives ("Uno"), or under the old title ("One"): late.md resolves to it. Pre-existing, by the title rule (ADR-6.2).
+
+Readers: test_identity_draft_readers.py, 6 cases, green on d6acc44e. Undone one at a time: `_unreached` 2 red; `_before_boundary` 1; `check`'s 2 (check, fix); fix/sync's: sync red (its fix case was then failing for the test's own fault, corrected since, not replanted).
+
+Search: d6acc44e seeds 5000-5055, 5100-5136: 93 histories, no refusal, no promise broken. With the patch 3000-3055, 3600-3634: 91, no refusal; 3017 (C3), 3035 and 3614 (a rename staged, the body edited after, both committed at once: read from the logs).
+
+Cost, 7200 citations, 180 citing files, 60 entries of 8 sections, 61 commits; 6 runs each, interleaved, load about 13; git counts equal in all six runs; min seconds, origin/main -> d6acc44e:
+  nothing to do: check 25 -> 25 git, 0.88 -> 0.98 s; sync --plan 77 -> 75, 2.47 -> 2.71; sync 113 -> 111, 2.36 -> 2.59
+  155 rewrites:  check 25 -> 25, 1.18 -> 1.32; sync --plan 77 -> 409, 2.64 -> 5.34; sync 328 -> 447, 4.22 -> 5.86
+Local: test_layout + test_criteria_coverage 80 passed, 2 failed (pip wheel exits 1 on this machine, cause not looked into).

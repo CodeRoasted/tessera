@@ -65,3 +65,59 @@ The build itself behaves in the last two; only the tests are blind. test_allocat
 - Time, a clone of this repository, `draft stop --plan`, itself refused for 6 findings on both builds, 2 rounds of 3 on
   a loaded machine: e05ceffe 29.4, 3.9, 3.8 / 30.2, 4.7, 4.3 s; 6ef366d1 28.9, 3.7, 4.1 / 30.5, 4.4, 3.9 s. No plan
   that passes, and no `sync`, was timed there.
+
+# Second part: b6055374, then 173df364 (epic/numbers--full-disk-joined): ACCEPTED
+
+173df364 differs from b6055374 in one move, `nameless` from doors/client.py to foundation/runtime.py, same body; a cold
+start, a kill in the probe and a 32 KiB file limit were run again on it. Everything else below ran on b6055374.
+Same kind of repository as in part one, `adr` file names holding the title.
+
+## What was refused is repaired
+- Title edited, or two titles exchanged, after a stop: with a final file written, E-SYNC-CONFLICT, nothing pushed, all
+  bytes kept; with none written, the document goes to its recorded path and `check` passes. Moving the file away as the
+  `next:` says, the next validation finishes with the edited text.
+- Changed `file_name` template between the runs: same tree, `check` passes. Edited title of a drafted row: finished.
+  Not tested: a changed prefix (my configuration was refused E-CONFIG-SCHEMA).
+- The finishing run's `next:` left no file of the act out at 27 stops, a write's leftover temporary file aside.
+
+## Low, none refuses the piece
+1. `next:` names a tracked or new file of the user's that holds a number of the act (`user.md`, `mine-new.md`), in a
+   finishing run and in a sync after an earlier one never committed; not in an ordinary later sync. Pasted, it commits
+   a half-written page on the work branch. No byte is lost. Narrower: for a tracked file, ask that HEAD's text cite or
+   link a draft.
+2. It leaves one out if the user committed the final files by hand between the runs: `onlylink.md`, whose only change is
+   a link's destination. HEAD then keeps a dead link until that file is committed.
+3. A final file the user moved into a subfolder while its draft still stands: `tessr sync` writes it again at its
+   recorded path and exits 0, so two files hold the text; `check` then exits 1 (I read its first finding only, a relative link
+   of the moved copy). The validation refused (8 findings).
+4. E-SYNC-CONFLICT in a validation ends `tessr sync`, not `tessr draft stop --plan`; there `tessr sync` prints the plan.
+
+## A link to a deleted draft (2f2cb019), one draft left
+Refused E-DRAFT-FINDINGS, nothing pushed: in `aa.md` inline, with an anchor after accents, reference-style; in a draft of
+another Registry; in a draft minted since. Let through and rewritten: Citations of it, in text and in a link's text, and
+in a new draft. In the draft the run deletes: good with an anchor and by reference, refused with a wrong anchor.
+
+## The probe
+Only before a start: 3 steps cold, none warm. 6 and 8 clients cold at once: all exit 0. A tmpfs of 256 KiB filled:
+E-ENGINE-EXHAUSTED in 0.3 s, `clone-id` there or not, and with 45 KiB free (refused by choice, under 64 KiB); room again:
+exit 0. Read-only folder: E-ENGINE-UNREACHABLE at `.git/tessera/engine.lock` in 0.4 s, no traceback. Killed in the probe:
+no file left, the next command exits 0. RLIMIT_FSIZE of 32 KiB: exit 0. A quota (EDQUOT) was not set up: read only.
+
+## The three faults, and four more
+| Fault | Now |
+|---|---|
+| `fetch` without `move_marks` | caught (2: adopt, converge) |
+| the lazy fetch raises the mark's error | caught (2) |
+| the mark's error swallowed in `mint_first` | was still missed; it matters: of two mints, the Ledger that lost is built again and a number granted. New test on my branch, green on the build, red on the fault |
+| recorded path not used by the grant | caught (1) |
+| `_left_uncommitted` skipped | caught (4) |
+| every link settled | caught (1) |
+| no probe | caught (1) |
+
+## Kills, cost
+- Stops of the new build: `draft stop` 9 of 135 steps, `sync` 12 of 106, killed and ENOSPC in turn: no prose lost, same
+  tree, `next:` whole. A sample.
+- git processes against 6ef366d1, 8 commands: the same, but 171 for 170 in a sync that grants while the Ledger's `map` holds
+  drafts.
+- This repository, three warm `sync --plan`, engine and git CPU: new 14.1 and 14.7 s, 6ef366d1 13.3 s, on a loaded
+  machine; wall times too noisy to compare. A `sync` that writes was not timed there.
