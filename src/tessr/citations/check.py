@@ -5221,7 +5221,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     are of the tree, configuration and Ledger view the caller read. `only`, the reading of whole files of `debt_growth`
     and `given_before`, judges the citations and links located in those paths alone, with no growth of its own, and no
     stale entry but where `asked`. `was`, the old tips of a work git rewrote (`--was`, the `post-rewrite` hook), in
-    place of those a squash not yet committed names (ADR-6.2, `rewritten`)."""
+    place of those a squash not yet committed names (ADR-6.2, `rewritten`); read with `history` alone."""
     if reach is None:
         reach = Reach(git, index, tree_label, cache, view, overlay, proposed, gate,
                       snapshot.tree if snapshot is not None else None, first=first, observed=refreshed or fetched and looked)
@@ -5278,7 +5278,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     if projection.table is None:
         table = citation_table(git, tree, state, index, judgements,
                                list(state.former_prefixes()), within=only if asked is None else None)
-    rewriting = Rewriting(git, tree, table, was) if asked is None else None
+    rewriting = Rewriting(git, tree, table, was) if asked is None and history else None
     table = foreign_scopes.with_foreign_names(git, index, state, table)
     changed: set[str] | None = None
     touched: frozenset[str] | None = None

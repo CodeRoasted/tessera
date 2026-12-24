@@ -53,10 +53,10 @@ from ..registries.index import DerivedIndex
 from ..registries import drafts, moves as moving
 from ..registries.ledger import VACATED, LedgerHead
 from ..registries.moves import DROPPED as DROPPED_TARGET, Confirmation, SectionMove
-from ..registries.trees import CommitTree, IndexTree, Tree, has_grafts, merge_heads, parse_raw
+from ..registries.trees import BlobTree, CommitTree, IndexTree, Tree, has_grafts, merge_heads, parse_raw
 from . import baseline as baselines
 from .citations import Citation, CitationTable, citation_table
-from .rewritten import CHOSEN, Alike, OldLine, OldLines, Question, Rewriting, Told, old_lines
+from .rewritten import CHOSEN, Alike, OldLine, OldLines, Question, Rewriting, Told, Version, old_lines
 
 GIT_FLOOR = (2, 34, 1)
 TREE = "tree"
@@ -434,6 +434,12 @@ class Attributor:
         rows = self._run({path: partial(self.blame, path, numbers, revision, contents.get(path))
                           for path, numbers in lines.items()})
         return {path: {row.final: row.commit for row in found} for path, found in rows.items()}
+
+    def credited_in(self, asked: dict[str, tuple[str, list[str], list[int]]]) -> dict[str, dict[int, str]]:
+        """`credited` for texts of several commits: by name, the path, the revisions and the lines of each."""
+        rows = self._run({name: partial(self.blame, path, numbers, revision)
+                          for name, (path, revision, numbers) in asked.items()})
+        return {name: {row.final: row.commit for row in found} for name, found in rows.items()}
 
     def _is_root(self, commit: str) -> bool:
         """Whether `commit` has no parent, read once per commit whichever blame thread asks first (AC-195)."""
@@ -2041,15 +2047,13 @@ class CitationJudge:
                 origins[meeting] = self._origin(entry, introducing(attribution), merging)
         rewriting = self.rewriting
         old = self._old_lines(tree, cited, rewriting) if rewriting is not None else OldLines()
+        if any(len(line.versions) > 1 for line in old.lines.values()):
+            self._settle(old, tree, table, judgements, entries, rewriting, moved)
         entered = {(entry.entry_id, line): self._entered_from(entry, line, rewriting.told)
                    for citation, _, entry in attributed
                    if (line := old.lines.get((citation.path, citation.line))) is not None
                    and self._reaches(tree, floors[citation], line.wrote)}
-        met = [*origins.values(), *entered.values()]
-        self._read_at_commits([origin.at for origin in met if origin.at is not None])
-        self._configured.update(registries_at_many(
-            self.git, sorted({origin.introduced for origin in met
-                              if origin.diff is not None and origin.introduced not in self._configured})))
+        self._read_origins([*origins.values(), *entered.values()])
         verdicts = []
         for citation, attribution, entry in attributed:
             verdict = self._verdict(citation, attribution, entry, origins.get((entry.entry_id, attribution)), moved)
@@ -2060,8 +2064,16 @@ class CitationJudge:
                                        rewriting)
             verdicts.append(verdict)
         if old.alike:
-            rewriting.alike += self._alike_said(old.alike, judgements, entries, rewriting.told.squash)
+            self._say_alike(old.alike, judgements, entries, rewriting)
         return Report(verdicts, [])
+
+    def _read_origins(self, met: list[_Origin]) -> None:
+        """What `_start` reads of each of `met`: the document at its introducing commit, and that commit's
+        configuration."""
+        self._read_at_commits([origin.at for origin in met if origin.at is not None])
+        self._configured.update(registries_at_many(
+            self.git, sorted({origin.introduced for origin in met
+                              if origin.diff is not None and origin.introduced not in self._configured})))
 
     def _old_lines(self, tree: Tree, cited: list[Citation], rewriting: Rewriting) -> OldLines:
         """The lines `cited` stand on that are lines of an old tip unchanged (`rewritten.old_lines`)."""
@@ -2071,8 +2083,61 @@ class CitationJudge:
                          rewriting.table, rewriting.told, self.state.coordinate,
                          {citation.path for citation in cited}, self._table_within)
 
+    def _settle(self, old: OldLines, tree: Tree, table: CitationTable, judgements: dict[str, Judgement],
+                entries: dict[str, _Entry], rewriting: Rewriting, moved: tuple[SectionMove | Confirmation, ...]) -> None:
+        """Takes out of `old` each line whose old work cites more than one section on it (ADR-6.2): its versions, each
+        read as the line would be, lead to more than one Address, or one of several to none proven. Such a line keeps the
+        verdict of the rewritten work, and joins `old.alike`."""
+        placed = {place: line for place, line in old.lines.items() if len(line.versions) > 1}
+        held: dict[tuple[str, int], list[Citation]] = {place: [] for place in placed}
+        for citation in table.citations:
+            if (citation.path, citation.line) in held and has_segments(citation):
+                held[(citation.path, citation.line)].append(citation)
+        read: dict[tuple[tuple[str, int], Version], list[tuple[Citation, _Entry, _Origin] | None]] = {}
+        for place, line in placed.items():
+            for version in line.versions:
+                read[(place, version)] = [
+                    self._version_read(replace(citation, address=address), replace(line, wrote=version.wrote), tree,
+                                       judgements, entries, rewriting.told)
+                    for citation, address in zip(sorted(held[place], key=lambda citation: citation.start),
+                                                 version.addresses, strict=True)]
+        self._read_origins([found[2] for citations in read.values() for found in citations if found is not None])
+        for place, line in placed.items():
+            leads = {tuple(None if found is None else self._lead(*found, version.wrote, moved)
+                           for found in read[(place, version)]) for version in line.versions}
+            if len(leads) == 1 and None not in next(iter(leads)):
+                continue
+            del old.lines[place]
+            old.alike.append(Alike(place[0], (place[1],), tuple(held[place]), (line.tip,), tuple(old.names[place[0]]),
+                                   frozenset(version.wrote for version in line.versions), several=True))
+
+    def _version_read(self, citation: Citation, line: OldLine, tree: Tree, judgements: dict[str, Judgement],
+                      entries: dict[str, _Entry], told: Told) -> tuple[Citation, _Entry, _Origin] | None:
+        """What `_verdict` reads `citation`, a text the old work gave `line`, with; None where the judged tree holds no
+        Entry of it, or no section of one."""
+        parsed = grammar.parse(citation.address)
+        registry = self.prefixes.get(parsed.prefix) if parsed is not None else None
+        if registry is None or registry.is_file and registry.rows.on == TABLE:
+            return None
+        current = judgements[registry.key].entries.get(parsed.number)
+        if current is None or not current.resolves or not self._reaches(tree, self.floor(tree, registry), line.wrote):
+            return None
+        if parsed.entry_id not in entries:
+            entries[parsed.entry_id] = self._entry(registry, parsed.number, tree, judgements)
+        entry = entries[parsed.entry_id]
+        return citation, entry, self._entered_from(entry, line, told)
+
+    def _lead(self, citation: Citation, entry: _Entry, origin: _Origin, wrote: str,
+              moved: tuple[SectionMove | Confirmation, ...]) -> str | None:
+        """The Address the section that `citation` named in the commit `wrote` has in the judged tree, None where none is
+        proven."""
+        verdict = self._verdict(citation, wrote, entry, origin, moved)
+        return {RESOLVES: citation.address, STALE: verdict.target}.get(verdict.kind)
+
     def _table_within(self, tree: Tree, paths: set[str]) -> CitationTable:
-        """The Citations of `paths` alone in `tree`."""
+        """The Citations of `paths` alone in `tree`; in texts of several commits (`BlobTree`) no Entry declares."""
+        if tree.kind == BlobTree.kind:
+            return citation_table(self.git, tree, self.state, self.index, {}, within=paths)
         tree.prepare(self.state.registries.values())
         judgements = {key: self.judge_tree(registry, tree) for key, registry in self.state.registries.items()}
         return citation_table(self.git, tree, self.state, self.index, judgements, within=paths)
@@ -2091,6 +2156,10 @@ class CitationJudge:
         rewritten work read alone, where the two find the same, or where the author of a squash keeps the line as
         written. A finding only the old commit gives asks which section he meant."""
         found, citation = told.diagnostic, told.citation
+        if told.kind == RESOLVES and plain.diagnostic is not None and plain.diagnostic.code in CHOSEN \
+                and not rewriting.told.squash:
+            rewriting.right.append({"location": citation.location, "address": citation.address, "title": told.meaning,
+                                    "was": line.tip, "word": rewriting.told.word})
         if found is None or found == plain.diagnostic or found.code not in CHOSEN:
             return told
         now = next((fact for fact in entry.tree_nodes or [] if fact.address == citation.address), None)
@@ -2104,16 +2173,17 @@ class CitationJudge:
             None if plain.diagnostic is None else plain.diagnostic.next,
             held.address if held is not None and _is_position(held) else None)))
 
-    def _alike_said(self, alike: list[Alike], judgements: dict[str, Judgement], entries: dict[str, _Entry],
-                    squash: bool) -> list[dict[str, Any]]:
-        """Each citing file with lines alike that no order matches and of which one can be wrong (ADR-6.2): an Address
-        they hold has another title in the judged tree, `entries`, than in an old tip, or none. `lines`,
-        those lines; `was`, the tips; `files`, the citing file then each document the lines cite, under every name;
-        `squash`, what brought them."""
+    def _say_alike(self, alike: list[Alike], judgements: dict[str, Judgement], entries: dict[str, _Entry],
+                   rewriting: Rewriting) -> None:
+        """Adds to `rewriting` each citing file with lines not judged of which one can be wrong (ADR-6.2): an Address
+        they hold has another title in the judged tree, `entries`, or none, than in an old tip or in a commit that wrote
+        one of them. `lines`, those lines; `was`, the tips; `files`, the citing file then each document the lines cite,
+        under every name; `squash`, what brought them; `several`, that the old work cites several sections on each. And
+        `rewriting.unproved`, the Addresses they cite that hold by a position in a list."""
         granted = Granted(lambda: drafts.granted_all(self.state, self.heads), self.state.as_declared)
-        said: dict[tuple[str, tuple[str, ...]], tuple[set[int], set[str], set[str]]] = {}
+        said: dict[tuple[str, tuple[str, ...], bool], tuple[set[int], set[str], set[str]]] = {}
         for item in alike:
-            differs, documents = False, set()
+            differs, documents, positions = False, set(), set()
             for address in sorted({citation.address for citation in item.citations}):
                 parsed = grammar.parse(address)
                 registry = self.prefixes.get(parsed.prefix) if parsed is not None else None
@@ -2122,19 +2192,45 @@ class CitationJudge:
                 entry, now = entries.get(parsed.entry_id), None
                 if entry is not None:
                     documents.add(judgements[registry.key].entries[parsed.number].path)
-                    now = next((fact.title for fact in entry.tree_nodes or [] if fact.address == address), None)
+                    now = next((fact for fact in entry.tree_nodes or [] if fact.address == address), None)
+                    if now is not None and _is_position(now):
+                        positions.add(address)
                 for tip in item.tips:
                     path, was = self._title_in(registry, parsed.number, self._tip_tree(tip), address)
                     documents.update({path} - {None})
-                    differs = differs or was is not None and (now is None or granted(was) != granted(now))
+                    titles = {was, *(self._titles_before(registry, parsed.number, address, tip, path, item.wrote)
+                                     if now is None or was is None or granted(was) == granted(now.title) else ())}
+                    differs = differs or any(title is not None and (now is None or granted(title) != granted(now.title))
+                                             for title in titles)
             if differs:
-                lines, names, cited = said.setdefault((item.path, item.tips), (set(), set(), set()))
+                lines, names, cited = said.setdefault((item.path, item.tips, item.several), (set(), set(), set()))
                 lines.update(item.lines)
                 names.update(set(item.names) - {item.path})
                 cited.update(documents)
-        return [{"path": path, "lines": sorted(lines), "was": list(tips), "squash": squash,
-                 "files": [path, *_in_bytes(names), *_in_bytes(cited - names - {path})]}
-                for (path, tips), (lines, names, cited) in sorted(said.items())]
+                rewriting.unproved |= positions
+        rewriting.alike += [
+            {"path": path, "lines": sorted(lines), "was": list(tips), "squash": rewriting.told.squash,
+             **({"several": True} if several else {}),
+             "files": [path, *_in_bytes(names), *_in_bytes(cited - names - {path})]}
+            for (path, tips, several), (lines, names, cited) in sorted(said.items())]
+
+    def _titles_before(self, registry: Registry, number: int, address: str, tip: str, path: str | None,
+                       commits: frozenset[str]) -> set[str | None]:
+        """The titles the section `address` held in each of `commits`, read beside `tip`, where the Entry stands at
+        `path`: from the same path under the same configuration, one batch for all of them, else from the commit's own
+        tree."""
+        specs = {commit: (f"{commit}:{path}", f"{commit}:{REGISTRIES_FILE}") for commit in sorted({tip, *commits})}
+        if path is not None:
+            self._read_at_commits([spec for pair in specs.values() for spec in pair])
+        titles = set()
+        for commit in commits - {tip}:
+            document, configuration = (self._at_commit.get(spec) for spec in specs[commit])
+            if path is None or document is None or configuration != self._at_commit[specs[tip][1]] or registry.is_file:
+                titles.add(self._title_in(registry, number, self._tip_tree(commit), address)[1])
+            elif document != self._at_commit[specs[tip][0]]:
+                _, owner = self._state_in(registry, number, self._tip_tree(tip))
+                titles.add(self._title_of(document[0], registry.entry_id(number), owner, address))
+        return titles
 
     def _tip_tree(self, tip: str) -> Tree:
         """An old tip's tree, one per judge (`_beneath_tree`)."""
@@ -2145,8 +2241,11 @@ class CitationJudge:
         state, owner = self._state_in(registry, number, tree)
         if state is None:
             return None, None
-        nodes = self.read_facts(state[1], registry.entry_id(number), owner) or []
-        return state[0], next((fact.title for fact in nodes if fact.address == address), None)
+        return state[0], self._title_of(state[1], registry.entry_id(number), owner, address)
+
+    def _title_of(self, document: str, entry_id: str, owner: Registry, address: str) -> str | None:
+        nodes = self.read_facts(document, entry_id, owner) or []
+        return next((fact.title for fact in nodes if fact.address == address), None)
 
     def _unread_point(self, tree: Tree) -> bool:
         """Whether `tree`'s read point (`baseline.read_point`) is a commit whose configuration this build does not read,

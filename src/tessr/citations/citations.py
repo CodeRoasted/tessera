@@ -912,8 +912,8 @@ def _scan_record(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pa
 
 
 def listing(git: Git, tree) -> dict[str, str]:
-    """The regular files of `tree`'s commit (a commit's tree) or of the index, with their blob ids, `.tessera/` left
-    out; the working tree's index as the tree read it once, the listing its stamp names (ADR-26.2.8)."""
+    """The regular files of `tree`'s commit (a commit's tree), of the index or of a `BlobTree`, with their blob ids,
+    `.tessera/` left out; the working tree's index as the tree read it once, the listing its stamp names (ADR-26.2.8)."""
     if tree.kind == "commit":
         out = git.check("ls-tree", "-r", "-z", "--full-tree", tree.commit).stdout
         files = {}
@@ -925,6 +925,8 @@ def listing(git: Git, tree) -> dict[str, str]:
                     files[path.decode("utf-8", "surrogateescape")] = oid
     elif tree.kind == "worktree":
         files = {path: oid for path, (mode, oid) in tree.index_entries().items() if mode in _REGULAR}
+    elif tree.kind == "blobs":
+        files = tree.held
     else:
         out = git.check("ls-files", "-s", "-z").stdout
         files = {}

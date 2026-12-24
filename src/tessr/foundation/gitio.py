@@ -580,6 +580,8 @@ class Completed:
 
 
 NO_OUTPUT = "no output from git"
+SQUASHED = b"Squashed commit of the following:"
+"""The first line `git merge --squash` writes in `SQUASH_MSG`; `git rebase -i` leaves another text under that name."""
 HEADS_ASKED = 200
 """The most commits one `git merge-base --independent` is given (`Git.heads`)."""
 

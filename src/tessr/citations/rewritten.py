@@ -5,6 +5,8 @@ as the merge that git did not write down).
   (`told_by_hand`), or by the `SQUASH_MSG` of a squash not yet committed (`told_by_squash`); never guessed.
 - **Old lines** (`old_lines`): in one file, the lines of one shape that the rewritten commits brought, or that are not
   committed yet, matched in their order with those of that shape O's own commits wrote, where the two are as many.
+- **Lines git brought back** (`_Search`): a committed line that O does not hold, matched in the same way with the file as
+  an earlier commit of O's own left it: a rebase drops the merge, or the commit, that had corrected it.
 - **The choice** (`Question`, `settled`): the `next:` of a finding only an old commit gives.
 
 `identity.CitationJudge` gives each old line the commit that wrote it, and `Rewriting` carries one judgement's inputs in
@@ -13,14 +15,15 @@ and what it found out."""
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 from ..documents.markdown import split_lines
 from ..foundation.errors import Diagnostic, fail
-from ..foundation.gitio import Git
-from ..registries.trees import CommitTree, Tree
+from ..foundation.gitio import SQUASHED, Git
+from ..registries.trees import BlobTree, CommitTree, Tree
 from .citations import Citation, CitationTable
 
 if TYPE_CHECKING:
@@ -28,8 +31,9 @@ if TYPE_CHECKING:
 
 REBASE, AMEND, SQUASH, BY_HAND = "rebase", "amend", "squash", "rewrite"
 """What git did, as a step names it: `your rebase of <O>`; `rewrite` where a person gave `--was`."""
-SQUASHED = b"Squashed commit of the following:"
-"""The first line `git merge --squash` writes in `SQUASH_MSG`; `git rebase -i` leaves another text under that name."""
+APPLYING = ("CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")
+"""What stands in the git directory while git applies commits, and writes in `MERGE_MSG` the message of the one it
+applies."""
 _LISTED = re.compile(rb"^commit ([0-9a-f]{40}|[0-9a-f]{64})$", re.MULTILINE)
 KEEP_SQUASHED = ('mv "$(git rev-parse --git-path SQUASH_MSG)" "$(git rev-parse --git-path MERGE_MSG)" '
                  "&& git commit --no-edit")
@@ -38,7 +42,7 @@ KEEP_REWRITTEN = "nothing to do"
 NEW_ADDRESS = "<its new address>"
 """What the reader fills in the command that moves the Citations of a section no rewrite is proven for."""
 REFLOG_NEXT = "find it in the branch's reflog: git reflog"
-CHOSEN = ("E-CITE-STALE", "E-CITE-IDENTITY")
+CHOSEN = ("E-CITE-STALE", "E-CITE-IDENTITY", "E-CITE-DROPPED")
 """The findings whose `next:` is the choice between the old section and the new one (ADR-26.2.24.7)."""
 
 
@@ -89,8 +93,9 @@ def told_by_hand(git: Git, written: Sequence[str], word: str = BY_HAND) -> Told 
 
 def told_by_squash(git: Git) -> Told:
     """What the squash not yet committed in this worktree tells: `SQUASH_MSG`, which git removes at the commit, or the
-    same text under `MERGE_MSG`, by which the author keeps the lines as written; `NOTHING` when no squash stands, or a
-    merge is in progress. The three files are the worktree's own, so no process asks git where they are."""
+    same text under `MERGE_MSG`, by which the author keeps the lines as written; `NOTHING` when no squash stands, a
+    merge is in progress, or git itself writes `MERGE_MSG` (`APPLYING`). These files are the worktree's own, so no
+    process asks git where they are."""
     folder = git.git_dir()
     if (folder / "MERGE_HEAD").is_file():
         return NOTHING
@@ -98,7 +103,7 @@ def told_by_squash(git: Git) -> Told:
     kept = not message.is_file()
     if kept:
         message = folder / "MERGE_MSG"
-        if not message.is_file():
+        if not message.is_file() or any((folder / name).exists() for name in APPLYING):
             return NOTHING
     text = message.read_bytes()
     if text.split(b"\n", 1)[0] != SQUASHED:
@@ -112,25 +117,40 @@ def told_by_squash(git: Git) -> Told:
 # -- which lines are O's --------------------------------------------------------------------------------------
 
 @dataclass(frozen=True)
+class Version:
+    """One text the old work gave a line: `wrote`, the commit blame credits it to, and `addresses`, those of sections
+    on it, in order."""
+
+    wrote: str
+    addresses: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class OldLine:
-    """A line of the judged tree that is one of `tip`'s lines unchanged: `wrote`, the commit that wrote it there, and
-    `entered`, the rewritten commit that brought it, None for a line not committed yet."""
+    """A line of the judged tree that is one of `tip`'s lines unchanged, or one an earlier commit of its own held:
+    `wrote`, the commit that wrote it there, and `entered`, the rewritten commit that brought it, None for a line not
+    committed yet. `versions`, for a line of an earlier commit, each text the old work gave it: it is judged where all
+    lead to one section."""
 
     wrote: str
     entered: str | None
     tip: str
+    versions: frozenset[Version] = frozenset()
 
 
 @dataclass(frozen=True)
 class Alike:
-    """The lines of one shape in one file that no order matches with those of `tips`, with the Citations of a section
-    they hold; `names`, the file's name in each tip."""
+    """The lines of one shape in one file that no order matches with those of `tips`, or with `several` one line whose
+    versions in the old work lead to more than one section; `citations`, those of a section they hold; `names`, the
+    file's names in the tips; `wrote`, the commits that wrote such a line there."""
 
     path: str
     lines: tuple[int, ...]
     citations: tuple[Citation, ...]
     tips: tuple[str, ...]
     names: tuple[str, ...]
+    wrote: frozenset[str]
+    several: bool = False
 
 
 @dataclass
@@ -138,17 +158,27 @@ class OldLines:
     lines: dict[tuple[str, int], OldLine] = field(default_factory=dict)
     """By (path, line), the line as a Citation counts it."""
     alike: list[Alike] = field(default_factory=list)
+    names: dict[str, set[str]] = field(default_factory=dict)
+    """By file, the names it has in the judged tree and in the tips."""
 
 
 @dataclass(frozen=True)
 class _Line:
     number: int
     text: bytes
-    credited: str
+    addresses: tuple[str, ...]
+    """Those of the sections it cites, in order."""
+    credited: str = ""
     """The commit git's blame credits the line to, the zero id for one not committed."""
+
+    @property
+    def version(self) -> Version:
+        return Version(self.credited, self.addresses)
 
 
 Shape = tuple[bytes, ...]
+Shaped = dict[str, dict[Shape, list[_Line]]]
+"""By path and shape, in file order, the lines that cite a section."""
 
 
 def _in_number(address: str) -> list[tuple[bool, int, str]]:
@@ -160,40 +190,41 @@ def _section(citation: Citation) -> bool:
     return "." in citation.address
 
 
-def _shaped(data: bytes, cited: dict[int, list[Citation]]) -> dict[int, tuple[Shape, bytes]]:
-    """Each line of `cited` with its shape, its bytes with each Address of a section taken out, and its bytes."""
-    out = {}
-    texts = split_lines(data)
-    for number, held in cited.items():
-        line = texts[number - 1]
-        edges = [0, *(edge for citation in sorted(held, key=lambda citation: citation.start)
-                      for edge in (citation.start, citation.end)), len(line.text)]
-        shape = tuple(line.text[edges[at]:edges[at + 1]].encode("utf-8", "surrogateescape")
-                      for at in range(0, len(edges), 2))
-        out[number] = shape, data[line.start:line.end]
-    return out
-
-
-def _by_shape(table: CitationTable, texts: dict[str, bytes | None], paths: Iterable[str],
-              credited: Callable[[dict[str, list[int]]], dict[str, dict[int, str]]],
-              keep: Callable[[str], bool]) -> dict[str, dict[Shape, list[_Line]]]:
-    """By path and shape, in file order, the lines of `paths` that cite a section and that blame credits to a commit
-    `keep` takes."""
+def _shaped(table: CitationTable, texts: dict[str, bytes | None], paths: Iterable[str]) -> Shaped:
+    """The lines of `paths` that cite a section, by their shape: a line's bytes with each Address of a section taken
+    out. No commit is credited yet."""
     cited: dict[str, dict[int, list[Citation]]] = {}
     wanted = set(paths)
     for citation in table.citations:
         if citation.path in wanted and _section(citation):
             cited.setdefault(citation.path, {}).setdefault(citation.line, []).append(citation)
-    blamed = credited({path: sorted({table.git_line[(path, number)] for number in lines})
-                       for path, lines in cited.items()})
-    out: dict[str, dict[Shape, list[_Line]]] = {}
+    out: Shaped = {}
     for path, lines in cited.items():
-        shapes = _shaped(texts[path] or b"", lines)
+        data = texts[path] or b""
+        split = split_lines(data)
         for number in sorted(lines):
-            by = blamed[path][table.git_line[(path, number)]]
-            if keep(by):
-                shape, text = shapes[number]
-                out.setdefault(path, {}).setdefault(shape, []).append(_Line(number, text, by))
+            line, held = split[number - 1], sorted(lines[number], key=lambda citation: citation.start)
+            edges = [0, *(edge for citation in held for edge in (citation.start, citation.end)), len(line.text)]
+            shape = tuple(line.text[edges[at]:edges[at + 1]].encode("utf-8", "surrogateescape")
+                          for at in range(0, len(edges), 2))
+            out.setdefault(path, {}).setdefault(shape, []).append(
+                _Line(number, data[line.start:line.end], tuple(citation.address for citation in held)))
+    return out
+
+
+def _credited(shaped: Shaped, table: CitationTable, credited: Callable[[dict[str, list[int]]], dict[str, dict[int, str]]],
+              keep: Callable[[str, str], bool]) -> Shaped:
+    """`shaped`, each line with the commit blame credits it to, less those of a commit `keep` does not take in that
+    path."""
+    blamed = credited({path: sorted({table.git_line[(path, line.number)] for lines in shapes.values() for line in lines})
+                       for path, shapes in shaped.items()})
+    out: Shaped = {}
+    for path, shapes in shaped.items():
+        for shape, lines in shapes.items():
+            held = [replace(line, credited=by) for line in lines
+                    if keep(path, by := blamed[path][table.git_line[(path, line.number)]])]
+            if held:
+                out.setdefault(path, {})[shape] = held
     return out
 
 
@@ -214,6 +245,14 @@ def rewritten_files(git: Git, commit: str, block: list[str]) -> set[str]:
                                 commit, *block).stdout))
 
 
+def changed_files(git: Git, tree: Tree, told: Told, default: str | None) -> set[str]:
+    """The files a line of the rewritten work can stand in: those the rewritten commits of `tree` change, or, for a
+    squash not committed yet, those `tree` changes."""
+    if told.squash:
+        return _uncommitted_files(git, tree)
+    return rewritten_files(git, tree.commit, rewritten_block(git, tree.commit, told, default))
+
+
 def _uncommitted_files(git: Git, tree: Tree) -> set[str]:
     cached = ["--cached"] if tree.kind == "index" else []
     changed = set(_named(git.check("diff-index", "--name-only", "--no-renames", "-z", *cached, tree.commit).stdout))
@@ -230,14 +269,227 @@ def _names_in(git: Git, tip: str, tree: Tree) -> dict[str, str]:
     return {decoded[at + 2]: decoded[at + 1] for at in range(0, len(decoded) - 2, 3)}
 
 
+def _state(commit: str, name: str) -> str:
+    """The name of the text a commit gives a file, among the texts of several commits."""
+    return f"{commit}/{name}"
+
+
+@dataclass
+class _Works:
+    """The lines of one shape in each text O's own commits gave a file, `texts`, by `_state`, empty where it holds none,
+    and which commit wrote each line there. Blame reads bytes, so where a commit repaired rows alike it gives a row the commit of its neighbour; a
+    row is told from its neighbour by its place among as many."""
+
+    git: Git
+    parents: dict[str, list[str]]
+    names: list[str]
+    texts: dict[str, list[_Line]]
+
+    def written(self, state: str) -> list[_Line]:
+        lines = self.texts[state]
+        return [replace(line, credited=self._writer(state, at)) for at, line in enumerate(lines)]
+
+    def _writer(self, state: str, at: int) -> str:
+        """The commit that wrote the line at the place `at`: the one blame names, unless that commit's own text holds
+        another line there; then the first, back from `state`, whose parents hold another."""
+        lines = self.texts[state]
+        named = lines[at].credited
+        there = self._before(named)
+        if there is None or len(there[1]) != len(lines) or there[1][at].text == lines[at].text:
+            return named
+        commit = state.split("/", 1)[0]
+        while True:
+            earlier = (self._before(parent) for parent in self.parents[commit])
+            same = next((found for found in earlier if found is not None and len(found[1]) == len(lines)
+                         and found[1][at].text == lines[at].text), None)
+            if same is None:
+                return commit
+            commit = same[0]
+
+    def _before(self, commit: str) -> tuple[str, list[_Line]] | None:
+        """The text the file has in `commit`, with the commit of O's own that gave it; None where that one is
+        older."""
+        while commit in self.parents:
+            for name in self.names:
+                if (state := _state(commit, name)) in self.texts:
+                    return commit, self.texts[state]
+            before = self.parents[commit]
+            if len(before) > 1:
+                ids = self.git.object_ids([f"{each}:{name}" for each in (commit, *before) for name in self.names])
+                before = [parent for parent in before
+                          if all(ids[f"{parent}:{name}"] == ids[f"{commit}:{name}"] for name in self.names)]
+            if not before:
+                return None
+            commit = before[0]
+        return None
+
+
+@dataclass
+class _Search:
+    """The lines git brought back, looked for in the commits of O's own before O (ADR-6.2). `wanted`, by path and shape,
+    the places in the shape's lines of the lines asked about; `names`, by path, the names the file has in the judged tree
+    and in O; `held`, what the tips hold of each shape; `parents`, those of each of O's own commits."""
+
+    git: Git
+    attributor: "Attributor"
+    tree: Tree
+    tips: list[str]
+    own: dict[str, set[str]]
+    parents: dict[str, list[str]]
+    ours: Shaped
+    table_of: Callable[[Tree, set[str]], CitationTable]
+    wanted: dict[str, dict[Shape, list[int]]] = field(default_factory=dict)
+    names: dict[str, set[str]] = field(default_factory=dict)
+    held: dict[tuple[str, Shape], list["_Held"]] = field(default_factory=dict)
+
+    def _named_before(self) -> None:
+        """Adds the name each file has in each commit where O's own history leaves the judged tree's."""
+        out = self.git.check("rev-list", "--boundary", *self.tips, f"^{self.tree.commit}").lines
+        forks = [line[1:] for line in out if line.startswith("-")]
+        found = self.git.object_ids([f"{fork}:{path}" for fork in forks for path in self.wanted])
+        for fork in forks:
+            if any(found[f"{fork}:{path}"] is None for path in self.wanted):
+                renamed = _names_in(self.git, fork, self.tree)
+                for path in self.wanted.keys() & renamed.keys():
+                    self.names[path].add(renamed[path])
+
+    def _changed(self) -> list[tuple[str, set[str]]]:
+        """The commits of O's own that change one of the files, newest first, each with those of `names` it gives a text
+        none of its parents holds."""
+        read = self.git.check("-c", "log.showRoot=true", "log", "--full-history", "--diff-merges=separate", "--name-only",
+                              "--no-renames", "-z", "--format=%x01%H%x01", *self.tips, f"^{self.tree.commit}", "--",
+                              *(f":(top,literal){name}" for name in sorted(set().union(*self.names.values())))).stdout
+        differs: dict[str, Counter[str]] = {}
+        fields = read.split(b"\x01")
+        for at in range(1, len(fields) - 1, 2):
+            commit = fields[at].decode("ascii")
+            differs.setdefault(commit, Counter()).update(set(_named(fields[at + 1])))
+        return [(commit, {name for name, times in counted.items() if times >= len(self.parents[commit])})
+                for commit, counted in differs.items()]
+
+    def _read(self, states: dict[str, tuple[str, str, str]], texts: dict[str, bytes], blobs: dict[str, str],
+              asked: Callable[[str, Shape, list[_Line]], bool]) -> Shaped:
+        """The lines, credited to O's own commits, of the shapes `asked` takes in each of `states`; a shape it takes and
+        whose lines are all older has none."""
+        if not states:
+            return {}
+        table = self.table_of(BlobTree(self.git, {name: blobs[name] for name in states}), set(states))
+        shaped = {name: kept for name, shapes in _shaped(table, texts, states).items()
+                  if (kept := {shape: lines for shape, lines in shapes.items() if asked(name, shape, lines)})}
+        every = set().union(*self.own.values())
+        found = _credited(shaped, table, lambda lines: self.attributor.credited_in(
+            {name: (states[name][1], [f"^{self.tree.commit}", states[name][0]], numbers)
+             for name, numbers in lines.items()}), lambda _, by: by in every)
+        return {name: {shape: found.get(name, {}).get(shape, []) for shape in shapes} for name, shapes in shaped.items()}
+
+    def found(self) -> tuple[dict[tuple[str, int], OldLine], list[tuple[str, Shape]]]:
+        """The lines found, by path and line; and the shapes O holds another number of that no one commit accounts
+        for."""
+        if not self.wanted or all(len(self.own[tip]) == 1 for tip in self.tips):
+            return {}, self._other_number(self.wanted)
+        self._named_before()
+        every = {_state(commit, name): (commit, name, path) for commit, changed in self._changed()
+                 for path, names in self.names.items() for name in sorted(names & changed)}
+        states = {state: found for state, found in every.items() if found[0] not in self.tips}
+        read = self.git.read_objects([f"{commit}:{name}" for commit, name, _ in states.values()])
+        held = {state: found for state, (commit, name, _) in states.items()
+                if (found := read[f"{commit}:{name}"]) is not None}
+        texts, blobs = ({state: found[at] for state, found in held.items()} for at in (1, 0))
+        sought = {path: {self.ours[path][shape][at].text for shape, places in shapes.items() for at in places}
+                  for path, shapes in self.wanted.items()}
+        first = {state: states[state] for state in held
+                 if any(text in texts[state] for text in sought[states[state][2]])}
+        lines = self._read(first, texts, blobs, lambda state, shape, lines: shape in self.wanted[states[state][2]] and any(
+            line.text in sought[states[state][2]] for line in lines))
+        back = {(path, shape) for path, shapes in self.wanted.items() for shape in shapes
+                if any(self._same(path, shape, lines.get(state, {}).get(shape, []))
+                       for state in first if states[state][2] == path)}
+        rest = self._read({state: states[state] for state in held if any(path == states[state][2] for path, _ in back)},
+                          texts, blobs, lambda state, shape, _: (states[state][2], shape) in back
+                          and shape not in lines.get(state, {}))
+        for state, shapes in rest.items():
+            lines.setdefault(state, {}).update(shapes)
+        out: dict[tuple[str, int], OldLine] = {}
+        for path, shape in back:
+            texts_of = {state: lines[state][shape] for state in held if states[state][2] == path
+                        and shape in lines.get(state, {})}
+            works = _Works(self.git, self.parents, sorted(self.names[path]),
+                           {**{state: [] for state, found in every.items() if found[2] == path}, **{item.state: item.lines for item in self.held.get((path, shape), [])}, **texts_of})
+            self._placed(path, shape, [works.written(state) for state in texts_of], out,
+                         [works.written(item.state) for item in self.held.get((path, shape), [])])
+        unmatched = [(path, shape) for path, shape in self._other_number(self.wanted)
+                     if (path, self.ours[path][shape][0].number) not in out]
+        return out, unmatched
+
+    def _other_number(self, wanted: dict[str, dict[Shape, list[int]]]) -> list[tuple[str, Shape]]:
+        return [(path, shape) for path, shapes in wanted.items() for shape in shapes if self._counted(path, shape)]
+
+    def _counted(self, path: str, shape: Shape) -> bool:
+        """Whether O holds lines of the shape, but another number of them: more is then asked of an earlier commit."""
+        held = self.held.get((path, shape), [])
+        return bool(held) and len(held[0].lines) != len(self.ours[path][shape])
+
+    def _same(self, path: str, shape: Shape, held: list[_Line]) -> list[int]:
+        """The places asked about at which `held`, one earlier text's lines, is the judged tree's: none where they are
+        not as many, nor, where O holds another number of them, unless every line is."""
+        mine, places = self.ours[path][shape], self.wanted[path][shape]
+        if len(held) != len(mine):
+            return []
+        same = [at for at in places if held[at].text == mine[at].text]
+        return [] if self._counted(path, shape) and len(same) < len(mine) else same
+
+    def _placed(self, path: str, shape: Shape, earlier: list[list[_Line]], out: dict[tuple[str, int], OldLine],
+                last: list[list[_Line]]) -> None:
+        """Adds to `out` the lines of one shape found in `earlier`, the texts O's own commits gave its lines, newest
+        first; `last`, those O holds."""
+        mine, every = self.ours[path][shape], [*last, *earlier]
+        if self._counted(path, shape):
+            writers: dict[bytes, set[str]] = {}
+            for lines in every:
+                for line in lines:
+                    writers.setdefault(line.text, set()).add(line.credited)
+            if any(len(writers.get(line.text, ())) != 1 for line in mine):
+                return
+        for lines in earlier:
+            for at in self._same(path, shape, lines):
+                place = (path, mine[at].number)
+                if place not in out:
+                    wrote = lines[at].credited
+                    out[place] = OldLine(wrote, mine[at].credited, min(tip for tip in self.tips if wrote in self.own[tip]),
+                                         frozenset(held[at].version for held in every if len(held) == len(mine)))
+
+
+@dataclass(frozen=True)
+class _Held:
+    """The lines of one shape that `tip` holds in the file it calls `name`, written by its own commits."""
+
+    tip: str
+    name: str
+    lines: list[_Line]
+
+    @property
+    def state(self) -> str:
+        return _state(self.tip, self.name)
+
+    def work(self) -> tuple[tuple[bytes, str], ...]:
+        """What makes two tips hold one work: the same lines, each written by the same commit."""
+        return tuple((line.text, line.credited) for line in self.lines)
+
+
 def old_lines(git: Git, attributor: "Attributor", tree: Tree, table: CitationTable, told: Told, default: str | None,
-              paths: Collection[str], table_of: Callable[[CommitTree, set[str]], CitationTable]) -> OldLines:
-    """The lines of `paths` that are lines of `told`'s tips unchanged. `table` holds every Citation of `tree`, a commit's
-    or one above `HEAD`; `default`, the default branch's commit; `table_of`, the Citations of some files of a tip."""
+              paths: Collection[str], table_of: Callable[[Tree, set[str]], CitationTable]) -> OldLines:
+    """The lines of `paths` that are lines of `told`'s tips unchanged, or that git brought back from an earlier commit of
+    theirs. `table` holds every Citation of `tree`, a commit's or one above `HEAD`; `default`, the default branch's
+    commit; `table_of`, the Citations of some files of an old commit."""
     out = OldLines()
     zero = git.zero_oid()
     loose = tree.kind != "commit"
-    own = {tip: set(git.check("rev-list", tip, f"^{tree.commit}").lines) for tip in told.tips}
+    own: dict[str, set[str]] = {}
+    parents: dict[str, list[str]] = {}
+    for tip in told.tips:
+        listed = [line.split() for line in git.check("rev-list", "--parents", tip, f"^{tree.commit}").lines]
+        own[tip] = {commit for commit, *_ in listed}
+        parents.update((commit, before) for commit, *before in listed)
     tips = [tip for tip in told.tips if own[tip]]
     if not tips:
         return out
@@ -263,37 +515,64 @@ def old_lines(git: Git, attributor: "Attributor", tree: Tree, table: CitationTab
         found = attributor.credited(listed, [*block, *([] if loose else [tree.commit])], contents)
         return {**found, **{path: dict.fromkeys(lines[path], zero) for path in lines.keys() & unlisted}}
 
-    ours = _by_shape(table, texts, judged, credited, lambda by: by in brought or by == zero)
-    theirs: dict[tuple[str, Shape], list[tuple[str, str, list[_Line]]]] = {}
+    ours = _credited(_shaped(table, texts, judged), table, credited, lambda _, by: by in brought or by == zero)
+    search = _Search(git, attributor, tree, tips, own, parents, ours, table_of)
+    out.names = {path: {path} for path in ours}
     for tip in tips:
         old = CommitTree(git, "was", tip)
         held = old.read_many(sorted(ours))
         renamed = _names_in(git, tip, tree) if any(data is None for data in held.values()) else {}
-        names = {path: name for path in ours
+        named = {path: name for path in ours
                  if (name := path if held[path] is not None else renamed.get(path)) is not None}
-        read = set(names.values())
-        wrote = _by_shape(table_of(old, read), old.read_many(sorted(read)), read,
+        read = set(named.values())
+        table_then = table_of(old, read)
+        wrote = _credited(_shaped(table_then, old.read_many(sorted(read)), read), table_then,
                           lambda lines, tip=tip: attributor.credited(lines, [f"^{tree.commit}", tip], {}),
-                          own[tip].__contains__)
-        for path, name in names.items():
+                          lambda _, by, tip=tip: by in own[tip])
+        for path, name in named.items():
+            out.names[path].add(name)
             for shape in ours[path].keys() & wrote.get(name, {}).keys():
-                theirs.setdefault((path, shape), []).append((tip, name, wrote[name][shape]))
+                search.held.setdefault((path, shape), []).append(_Held(tip, name, wrote[name][shape]))
     cited: dict[tuple[str, int], list[Citation]] = {}
     for citation in table.citations:
         if citation.path in ours and _section(citation):
             cited.setdefault((citation.path, citation.line), []).append(citation)
-    for (path, shape), held_by in theirs.items():
+
+    def alike(path: str, shape: Shape, held: list[_Held]) -> None:
         mine = ours[path][shape]
-        tip, _, written = held_by[0]
-        if len(held_by) > 1 or len(written) != len(mine):
-            out.alike.append(Alike(path, tuple(line.number for line in mine),
-                                   tuple(citation for line in mine for citation in cited[(path, line.number)]),
-                                   tuple(tip for tip, _, _ in held_by), tuple(name for _, name, _ in held_by)))
-            continue
-        for line, before in zip(mine, written, strict=True):
-            if line.text == before.text:
-                out.lines[(path, line.number)] = OldLine(before.credited,
-                                                         None if line.credited == zero else line.credited, tip)
+        out.alike.append(Alike(path, tuple(line.number for line in mine),
+                               tuple(citation for line in mine for citation in cited[(path, line.number)]),
+                               tuple(item.tip for item in held), tuple(item.name for item in held),
+                               frozenset(line.credited for item in held for line in item.lines)))
+
+    for path, shapes in ours.items():
+        for shape, mine in shapes.items():
+            works: dict[tuple, _Held] = {}
+            for item in sorted(search.held.get((path, shape), []), key=lambda item: item.tip):
+                works.setdefault(item.work(), item)
+            held = [item for item in search.held.get((path, shape), []) if works[item.work()] is item]
+            search.held[(path, shape)] = held
+            committed = [at for at, line in enumerate(mine) if line.credited != zero]
+            if len(held) > 1:
+                alike(path, shape, held)
+                continue
+            if held and len(held[0].lines) != len(mine):
+                if len(committed) < len(mine):
+                    alike(path, shape, held)
+                    continue
+            elif held:
+                for line, before in zip(mine, held[0].lines, strict=True):
+                    if line.text == before.text:
+                        out.lines[(path, line.number)] = OldLine(
+                            before.credited, None if line.credited == zero else line.credited, held[0].tip)
+                committed = [at for at in committed if (path, mine[at].number) not in out.lines]
+            if committed:
+                search.wanted.setdefault(path, {})[shape] = committed
+                search.names[path] = set(out.names[path])
+    back, uncounted = search.found()
+    out.lines.update(back)
+    for path, shape in uncounted:
+        alike(path, shape, search.held[(path, shape)])
     return out
 
 
@@ -319,15 +598,17 @@ class Question:
     def next(self, told: Told, lines: int, rewritten: int, keep: str) -> str:
         """The choice when `lines` lines are asked about, `rewritten` of them with a rewrite."""
         was = short(self.tip)
+        each = f"to repair the citations of {self.address}"
         if self.finding.code == "E-CITE-STALE":
             repair = "tessr fix" if told.squash else f"tessr fix --was {was}"
             each = f"to repair all {lines} lines" if rewritten == lines else "to repair each line that has a rewrite"
+        elif self.finding.code == "E-CITE-DROPPED":
+            repair = "correct or remove " + ("the citation" if lines == 1 or self.now is None else "them")
         else:
             repair = (f"tessr fix renumber --plan {self.address}={NEW_ADDRESS}" if told.squash
                       else f"tessr fix renumber --was {was} --plan {self.address}={NEW_ADDRESS}")
-            each = f"to repair the citations of {self.address}"
         if self.now is None:
-            return repair
+            return f"if the section moved: {repair}" if self.finding.code == "E-CITE-IDENTITY" else repair
         keep = keep if self.plain is None else self.plain
         if lines == 1:
             return f'if you meant "{self.meaning}": {repair}; if you meant "{self.now}": {keep}'
@@ -349,6 +630,10 @@ class Rewriting:
     """By old tip, the lines of a squash that would be asked about, had its author not kept them as written."""
     alike: list[dict[str, Any]] = field(default_factory=list)
     """Each citing file with lines alike that are not judged and of which one can be wrong (`notices`)."""
+    right: list[dict[str, Any]] = field(default_factory=list)
+    """Each line that still names the section it named in the old commit, and that `check` refuses told nothing."""
+    unproved: set[str] = field(default_factory=set)
+    """The Addresses the lines of `alike` cite that hold by a position in a list."""
     _told: Told | None = None
 
     @property
@@ -392,8 +677,9 @@ class Rewriting:
     def notices(self, errors: Iterable[Diagnostic]) -> dict[str, Any]:
         """What the answer says beside its `errors`, already `settled`: `whole`, where each choice takes every line,
         what the author does with a line he corrects by hand: `stage` it, for a squash not committed, else `commit` it;
-        `alike`; `kept`, per old tip, how many lines a squash keeps as written; `absent`, the commits it lists that
-        the clone lacks; and `positions`, the Addresses the findings name that a list position gives."""
+        `alike`; `right`; `kept`, per old tip, how many lines a squash keeps as written; `absent`, the commits it lists
+        that the clone lacks; `positions`, the Addresses a list position gives that a finding names or that the lines of
+        `alike` cite, and `unproved`, these last alone."""
         asked = self._asked(errors)
         choices = [question for question in asked if question.now is not None]
         out: dict[str, Any] = {}
@@ -401,11 +687,15 @@ class Rewriting:
             out["whole"] = "stage" if self.told.squash else "commit"
         if self.alike:
             out["alike"] = self.alike
+        if self.right:
+            out["right"] = sorted(self.right, key=lambda item: _in_number(item["location"]))
         if self.kept:
             out["kept"] = [{"was": tip, "lines": len(self.kept[tip])} for tip in sorted(self.kept)]
         if self.told.absent:
             out["absent"] = list(self.told.absent)
-        positions = sorted({question.position for question in asked if question.position is not None}, key=_in_number)
+        positions = {question.position for question in asked if question.position is not None} | self.unproved
         if positions:
-            out["positions"] = positions
+            out["positions"] = sorted(positions, key=_in_number)
+        if self.unproved:
+            out["unproved"] = sorted(self.unproved, key=_in_number)
         return out
