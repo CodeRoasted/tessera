@@ -10610,7 +10610,8 @@ On a repository where `decisions`, holding one active row, one retired row with 
 epoch, was withdrawn and purged by mistake, in the clone that ran the purge:
 
 - the confirmed purge's output names, after its other lines and before its `next:`, the last line, `tessr ledger
-  reset decisions --plan --include <deleted head>`, the head being the one its floor's `purged` line records;
+  reset decisions --plan --include <deleted head> --floor <counter>`, the head and the counter being the ones its floor
+  records;
 - with `decisions` declared again and landed, `tessr setup converge` and `tessr check` name the same command
   first in the `next:` of `E-ADOPT-FLOOR` and of `E-CHECK-LEDGER`;
 - that plan lists every row of the deleted head with its state, and ends on `next: git push <remote> <deleted
@@ -10873,6 +10874,12 @@ clear's order) and installs it again:
 - the plan of the run that deletes the ledgers ends its witness line with `recording no horizon and the counter ADR
   3`, and lists `ADR-3 pending, its file never on main: the number stays taken; once its file lands after a reinstall:
   tessr adopt docs/adr/ADR-3.md --plan` among the rows a reinstall cannot rebuild;
+- with a Global registry `lexicon` (prefix `WORD`, file `docs/names.md`) whose `WORD-1` stays active as `Portal`, its
+  name `Gate` retired by it, and whose `Alcove`, `WORD-6`, was minted and never landed, that plan lists `the name "Gate"
+  of WORD-1 retired, it can be granted again; its successor "Portal" is forgotten`, has no line that begins with
+  `WORD-1 retired`, and lists `WORD-6 pending, its name "Alcove" never on main: the number stays taken; once its
+  row lands after a reinstall, it takes a new number: tessr adopt docs/names.md#Alcove --plan`. In its `--json`, the
+  first item holds `"id": "WORD-1"` and `"name": "Gate"`;
 - the witness commit holds a file `counters` of exactly one line, `ADR`, a tab, `3`, a tab, and the 40 hexadecimal
   digits of the default-branch commit that run read; it is byte-deterministic;
 - after the reinstall, the convergence prints `created ledger adr refs/tessera/alloc/adr, counter 3 from
@@ -15283,3 +15290,38 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
   declared field.
 - A declared field of another kind, such as a `date`, stands in none of these answers.
 - Over an import of the fixture, each answer is the same. Where the view withholds the field's line, no value is.
+
+## AC-draft-ec0212-1 — A clear or a purge is refused once the Default branch has moved past its plan, in Local mode up to the deletion itself, and a Ledger deleted under a declaration comes back
+
+A remote's `main` no longer declares `adr`, by a commit whose revert a colleague holds unpushed. The Ledger of `adr`
+stands at the head `H`, counter 3, `ADR-1` retired by `ADR-2` in it, `ADR-3` never landed. Each clause runs for `tessr
+setup clear`, in its second run, and for `tessr ledger purge adr`; the code is `E-CLEAR-MOVED` for the first and
+`E-PURGE-MOVED` for the second.
+
+- **A landing after the plan.** With the revert landed between the plan and the apply, or between the apply's own reads
+  and its push, the apply exits 1 with the code, and no ref of the remote or of the clone moves. So it is for a landing
+  that changes `README.md` alone. Planned again after that one, the apply exits 0. Where the revert
+  landed before the apply reads the branch, the purge is refused `E-PURGE-DECLARED` in place of its code, and the clear
+  `E-CLEAR-MOVED`, never exit 0 with `nothing to clear`.
+- **In Local mode**, a commit made on the default branch at any moment before the transaction that deletes the refs
+  makes the command exit 1 with the code, and no ref has moved.
+- **The way back is printed.** The plan and the apply of the purge each print `if this purge was a mistake: declare adr
+  again and land it; then, in a clone that holds this Ledger: git pull origin main && tessr ledger reset adr --plan
+  --include <H> --floor 3`, and those of the clear, `if main declares adr again: git pull origin main && tessr ledger
+  reset adr --plan --include <H> --floor 3`. Neither line is in the digest. In Local mode neither holds `git pull`.
+- **It runs as printed.** With the revert landed once the command had deleted the Ledger, the commands of that line, run
+  in the clone that printed it, exit 0. Where no Ledger stands, the plan ends on `git push origin
+  <H>:refs/tessera/alloc/adr`, which runs as printed. Where a convergence started a new Ledger, after a purge once the
+  old files are gone, its apply lands an epoch. Either way `tessr resolve ADR-1` then names `ADR-2`, once the ledgers
+  are fetched, and the next mint gives `ADR-4`. So it is with `ADR-2` adopted from a file whose name states no number,
+  and for a File registry keyed by its text: where no Ledger stands and `<H>` is at the recorded counter, the plan
+  releases nothing and ends on that push.
+- **From a rewound remote.** The remote's Ledger is rewound before the plan to a head at counter 2, which this clone's
+  mark outruns. The line then holds that head and `--floor 3`, never `--floor 2`. Run as printed, its plan reads `floor
+  3`, its apply lands, and the next mint gives `ADR-4`, never `ADR-3`. So does the `next:` of `E-ADOPT-FLOOR` after the
+  purge. The clear's line `if this clear was a mistake` pushes no head of that Ledger, and run as printed, it lands the
+  revert and ends on that same plan.
+- **A floor that another purge had raised.** With `refs/tessera/floor/ADR` at 9 before the purge of `adr` at counter 3,
+  and no Horizon past the purge that wrote it, the line holds `--floor 9`, though the `purged` line of `adr` holds 3.
+  With the Horizon moved past that purge and `adr` numbering again from 1, the line holds `--floor 3`, for the purge and
+  for a clear, and its plan releases nothing and ends on the push.
