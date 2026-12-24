@@ -2530,6 +2530,9 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   steps of one route are one action: joined by ` && ` in a command line, by `, then ` in prose.
 - **A command when one exists.** When the action is a command that runs as printed, the `next:` is that command line
   and nothing else, as AC-39 writes a command line. A `next:` reduced to one action keeps its command.
+- **A command in parentheses is one command line**, whatever `;` it holds and whichever word it starts with, as the ones
+  that ADR-3.2.2 prints. It ends its clause as any other does, so what comes after it, such as sending the refused
+  command again, is said in the words before its `: `.
 - **Which action, when several would clear the finding.** The first of these that applies:
   1. the command that brings what this clone may lack (a fetch of the ledgers, an unshallow, a merge of what has
      landed), before any edit: an edit made against a stale Ledger view is the costly mistake;

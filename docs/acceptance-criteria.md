@@ -16917,8 +16917,9 @@ an older commit. The wanted ones come from a clone that holds every object.
 
 A command's **own answer** in an environment is its standard output, standard error and exit code there just after
 `tessr system engine stop`, with the Derived index deleted. An engine is **foreign** to a command when a command of
-another environment started it. The clone holds an untracked document that `check` refuses, for a Citation of a number
-that was never allocated.
+another environment started it. Where a refused command below makes or changes no file, an engine that runs may still
+add lines to its log, `engine.log`. The clone holds an untracked document that `check` refuses, for a Citation of a
+number that was never allocated.
 
 - **The answer is the command's own.** For each row, an engine is started with the change. The commands are run without
   it, with it, and without it again, in that one engine, with no file changed between; then the other way round. `tessr
@@ -16967,8 +16968,15 @@ that was never allocated.
 - **Work under way is not shared.** While a cold scan of one environment is held, a command of another gives its own
   answer before the scan is let go. So it does while a session's fetch is held, where it needs no fetch: git itself
   brought the ledgers into the clone meanwhile. Where it needs one, as a `check` of a number above every Ledger does, it
-  waits for its turn. Once the first is let go, and once it is made to fail, that `check` makes its own fetch and gives
-  its own answer.
+  waits for its turn, 5 s at most. Once the first is let go, and once it is made to fail, that `check` makes its own
+  fetch and gives its own answer.
+- **No read waits behind a dead remote.** The fetch of a `tessr system fetch` is held for 40 s. Once it has begun, git
+  itself brings a newer Ledger into the clone. `tessr status`, `find`, `brief` and `check` each answer from it as they
+  do with no fetch held, less than 5 s after they start, and the High-water mark is on the disk at that Ledger's head
+  before the answer. So it is where a `tessr mint` holds the fetch. In a second run, the held fetch brings the head from
+  before the newer one, as one that had begun earlier. The command then fetches again: `tessr system fetch` exits 0, and
+  the mint takes the number after the newer Ledger's last. Where the remote was rewound meanwhile, each is refused
+  `E-ALLOC-REGRESSION`, no number is granted, and the mark stays.
 - **A Scope's lock orders, and shares nothing.** The fetch of a Scope is held for 10 s in an environment that cannot
   reach it. A `tessr check` of one that can waits, fetches the Scope itself and verifies its Citation. A second check of
   the first environment does not wait, and fetches nothing. No two fetches of one Scope run at once.
@@ -17025,11 +17033,12 @@ that was never allocated.
   tree to another git directory than the one that git finds from it, it is refused `E-ENGINE-UNREACHABLE`. A `git` on
   `PATH` records that neither variable reaches a git of root's `tessr`, those of a served command included.
 - **Root is never asked to trust a clone.** Where nothing names the user's clone, root's `tessr check`, `mint` and
-  `system fetch` are refused `E-ENGINE-UNREACHABLE`, `expected` being `a clone that root owns, or one that root's own
-  git configuration trusts`, `found` naming the clone and the user, and `next` being `run it as <owner>`. They leave no
-  file and no engine. So it is with the store of a Scope that the user's `tessr` fetched, `found` naming the store. All
-  of it holds with git 2.34.1 as it was released, which checks no owner. Once root has run the command that UG-19.1
-  gives, for a clone whose path holds a space and a quote, the check gives its own answer.
+  `system fetch` are refused `E-ENGINE-UNREACHABLE`, `expected` being
+  `a clone that root owns, or one that root's own git configuration trusts`, `found` naming the clone and the user, and
+  `next` being `run it as <owner>`. They leave no file and no engine. So it is with the store of a Scope that the user's
+  `tessr` fetched, `found` naming the store. All of it holds with git 2.34.1 as it was released, which checks no owner.
+  Once root has run `git config --global --add safe.directory <path>`, for a clone whose full path holds a space and a
+  quote, the check gives its own answer.
   - Root's clone is replaced by one of the user's before a command, then just after each git of a command in turn, then
     while a Scope's store or a view alone is replaced. No standard output, standard error, log or answer of a door holds
     `git config --global --add`, in that command nor in the next one. Each command that is refused says `run it as
@@ -17148,12 +17157,12 @@ that was never allocated.
 - **The way out needs no right of root's.** Root's command, served as above, makes `.git/tessera/` in the user's clone.
   In a second case, it leaves a log that the user may not write in the user's own `.git/tessera/`. Once root's engine
   has ended, the user's command names what it may not open or write within 1 s. `next` is `once no tessr engine of
-  <account> runs, by default 10 minutes after its last request: ( cd <git dir> && mkdir tessera.1.new && cp -RP <names>
-  tessera.1.new && mv tessera tessera.1 && mv tessera.1.new tessera ), then run the command again`. The user runs it as
-  printed, in a clone whose path holds a space and a quote. It exits 0, and the command is answered. A closed MCP door
-  is still closed, and a Ledger behind its High-water mark is still refused. On a full disk, the line exits 1 and each
-  file under `.git/tessera/` holds the same bytes at the same path. Once there is room, the user's next command prints a
-  line that passes.
+  <account> runs, by default 10 minutes after its last request, put a copy of your own in its place, then run the
+  command again: ( cd <git dir> && mkdir tessera.1.new && cp -RP <names> tessera.1.new && mv tessera tessera.1 && mv
+  tessera.1.new tessera )`. The user runs it as printed, in a clone whose path holds a space and a quote. It exits 0,
+  and the command is answered. A closed MCP door is still closed, and a Ledger behind its High-water mark is still
+  refused. On a full disk, the line exits 1 and each file under `.git/tessera/` holds the same bytes at the same path.
+  Once there is room, the user's next command prints a line that passes.
 - **The line that brings an object into a copy loses nothing.** The user's clone holds 60 packs, whose files are ten
   years old, with a commit that was never pushed, and a ref that names a commit it lacks. The line of `next:` that
   fetches from `no-refs` exits 0 with git 2.34.1 and with the newest git. Each object that the clone held is still in
@@ -17179,8 +17188,9 @@ that was never allocated.
   fetch`. Root's engine has ended, and the user has set `.git/tessera/` aside as above.
   - The user's `tessr mint`, then the hook of the user's `git commit`, is `E-GIT`, `found` naming a path of the git
     directory and root. No Ledger moves, on the remote either. The user runs the line of `next` as printed: `while no
-    other git or tessr runs in this clone: ( cd <git dir> && for p in <places>; do [ ! -e "$p.1.new" ] && cp -RP "$p"
-    "$p.1.new" && mv "$p" "$p.1" && mv "$p.1.new" "$p" || exit 1; done ), then run the command again`.
+    other git or tessr runs in this clone, put a copy of your own in their place, then run the command again: ( cd <git
+    dir> && for p in <places>; do [ ! -e "$p.1.new" ] && cp -RP "$p" "$p.1.new" && mv "$p" "$p.1" && mv "$p.1.new" "$p"
+    || exit 1; done )`.
   - Then the user's `git commit`, `tessr mint` and `git fetch` pass, and so does `git hash-object -w` for one text of
     each of the 256 first bytes of an id. Each branch, stash and commit has the id that it had, and the uncommitted file
     its bytes. A second run of any command names no place.
@@ -17188,9 +17198,9 @@ that was never allocated.
     was there holds the same bytes at the same path. The user's next command prints a line that passes with the real
     `cp`.
   - The line is killed between its two moves of `refs`, then of `logs`, root having made a folder in each, and the line
-    of `.git/tessera/` between its own. Each time, the user's next `tessr mint` is `E-GIT`, `next` being `mv
-    <place>.1.new <place>, then run the command again`, and no file is made or changed. Once the user has done so, each
-    ref, stash and High-water mark is as it was.
+    of `.git/tessera/` between its own. Each time, the user's next `tessr mint` is `E-GIT`, `next` being `end the copy
+    that was stopped between its two moves, then run the command again: mv <place>.1.new <place>`, and no file is made
+    or changed. Once the user has done so, each ref, stash and High-water mark is as it was.
   - The user writes in the Entry that root minted, and mints in a Registry whose folder root's mint made: both pass. No
     file or folder that root's `tessr` made or rewrote in the working tree is root's. In a clone of root's, each is.
   - So it is in a linked worktree of the user's, where root has also run `git fetch`: `<places>` then holds
@@ -17199,11 +17209,11 @@ that was never allocated.
   owns, with no right for others, the file of a cited document's object, then the pack that `git clone` made, then the
   folder `refs/tessera`. In a last case, root owns the folder of a Registry in which the user's `tessr mint` must write,
   and the user can read it. Each time the user's command, `tessr check` for the first three, is `E-GIT`, `found` naming
-  the path and root, and no Ledger moves. `next` is `while no other git or tessr runs in this clone: ( cp -RP <clone>
-  <copy> ). cp names each file that it may not read: go on without them. At any other error, delete <copy>, make room
-  and copy again. Then: ( printf 'gitdir: %s\n' <dir> > <each>/.git; git -C <copy> worktree repair <each>; printf '%s\n'
-  <copy> > <git dir>/tessera/left ). Then run the command again in <there>, and work no more in <clone>`. The last
-  `printf` is there in a repository with no remote alone.
+  the path and root, and no Ledger moves. `next` is `while no other git or tessr runs in this clone, copy it whole: ( cp
+  -RP <clone> <copy> ); go on without each file that the copy names as one you may not read; at any other error, delete
+  <copy>, make room and copy again; then tie to the copy what names the old clone: ( printf 'gitdir: %s\n' <dir> >
+  <each>/.git; git -C <copy> worktree repair <each>; printf '%s\n' <copy> > <git dir>/tessera/left ); run the command
+  again in <there>, and work no more in <clone>`. The last `printf` is there in a repository with no remote alone.
   - **The user runs both steps as printed**, in a clone whose path holds a space and a quote, and then does what each
     further `next` says. Each `git fetch` of these exits 0. `tessr check` gives the user's own answer, `git commit`
     passes, and `tessr mint` grants the number after the last one granted, which no document states.
@@ -17217,14 +17227,14 @@ that was never allocated.
     the copy, with its own changes. The remote has not changed, nor has the clone, save for the mark below.
   - **In a repository with no remote**, so it is for the object and for the folder of a Registry. The old clone then
     holds `tessera/left` in its git directory, and the copy does not. In the old clone and in the worktree inside it,
-    `tessr mint` is `E-ALLOC-ABSENT`, `found` naming the copy, `next` being `run it in <copy>, which took the place of
-    this clone; or, if that copy was abandoned, delete <git dir>/tessera/left, run git -C <clone> worktree repair, then
-    run the command again`. No Ledger moves, and `tessr check` is still answered there. An empty mark refuses too,
-    `found` being `<git dir>/tessera/left, which names no copy` and `next` starting with `run it in the copy that took
-    the place of this clone`. Once the user has done what `next` says to abandon the copy, the mint is granted there,
-    and in each linked worktree, by the old clone. Where root owns that `tessera/`, the user's command prints the line
-    of `.git/tessera/` first. There, where the denied object is a Ledger's, `tessr mint` in the copy is `E-GIT` and
-    grants no number.
+    `tessr mint` is `E-ALLOC-ABSENT`, `found` naming the copy, `next` being `if <copy> took the place of this clone: run
+    it there; if that copy was abandoned: delete <git dir>/tessera/left, then take the worktrees back, then run the
+    command again: git -C <clone> worktree repair`. No Ledger moves, and `tessr check` is still answered there. An empty
+    mark refuses too, `found` being `<git dir>/tessera/left, which names no copy` and `next` starting with
+    `if a copy took the place of this clone: run it there`. Once the user has done what `next` says to abandon the copy,
+    the mint is granted there, and in each linked worktree, by the old clone. Where root owns that `tessera/`, the
+    user's command prints the line of `.git/tessera/` first. There, where the denied object is a Ledger's, `tessr mint`
+    in the copy is `E-GIT` and grants no number.
   - Nothing is remembered of the refusal: once the user can read the file, the same engine gives the user's own answer.
 - **No copy is offered where it would hide a loss.** Root owns, with no right for others, `packed-refs`, then `HEAD`,
   `config`, `index`, `logs/refs/stash`, the file of a branch and, in a repository with no remote, the folder
