@@ -176,6 +176,19 @@ def test_no_command_of_b_is_refused_and_a_whose_mark_is_the_head_is_refused_as_b
     keeps(lines, "DEC-1", "DEC-2", "DEC-3", "DEC-4", "DEC-5")
 
 
+@logs
+def test_a_command_that_read_the_head_before_git_fetched_again_has_b_refused_with_the_push(world, granted):
+    # refs: AC-draft-592518-1, ADR-2.2, AC-11
+    held = three(world, granted=granted)
+    s = held.brought(four)
+    ok(world, held.b, "status")
+    held.set_to(held.base)
+    held.fetched()
+    refused = mint(held)
+    assert refused.code == 1 and "error[E-ALLOC-REGRESSION]" in refused.err, refused.out + refused.err
+    assert f"git push origin {s}:{held.ref}" in refused.err and held.head() == held.base, refused.err
+
+
 # -- where the head is found ------------------------------------------------------------------------------------------
 
 def retired_in_b(held: Held) -> None:
@@ -248,6 +261,39 @@ def test_a_view_that_git_alone_ever_wrote_hides_nothing(world):
     held.lost()
     assert not (held.b / ".git/tessera/high-water.json").exists(), "the premise: no command of Tessera's ran here"
     assert numbers(held, 1) == ["DEC-5"]
+
+
+def one_commit_deep(held: Held) -> None:
+    """B, a clone whose git fetches each Ledger head alone, without the commits before it."""
+    held.b = cloned(held.world, held.remote, "shallow", fetched=False)
+    for line in FOUR_LINES:
+        held.world.git(held.b, "config", "--add", "remote.origin.fetch", line)
+    held.fetched = lambda *options, repo=None: held.world.git(
+        repo or held.b, "fetch", "-q", "--depth", "1", *options, "origin", FOUR_LINES[0])
+
+
+def test_a_ledger_fetched_one_commit_deep_hides_nothing(world):
+    # refs: AC-draft-592518-1, ADR-2.2
+    held = three(world, granted=False)
+    one_commit_deep(held)
+    held.fetched()
+    s = held.lost()
+    assert all(world.git(held.b, "rev-list", "--count", head) == "1" for head in (s, held.base)), "the premise: both are cut"
+    assert numbers(held, 1) == ["DEC-5"]
+
+
+def test_the_ledger_of_another_project_fetched_one_commit_deep_counts_for_nothing(world):
+    # refs: AC-draft-592518-1, ADR-2.2
+    """Its rows have the numbers and the places of ours, and other files."""
+    held = three(world, granted=False)
+    one_commit_deep(held)
+    held.fetched()
+    other, other_remote = installed(world, "other")
+    for title in ("One there", "Two there", "Three there", "Four there"):
+        decision(world, other, title)
+    world.git(held.b, "fetch", "-q", "--depth", "1", other_remote.as_uri(), "refs/tessera/alloc/adr")
+    done = mint(held)
+    assert (number(done), said(done)) == ("DEC-4", [])
 
 
 def thrown_away(held: Held) -> None:

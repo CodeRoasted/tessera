@@ -161,6 +161,26 @@ def test_a_ledger_started_again_from_the_files_as_they_are_now_named_keeps_both(
     keeps(lines, "DEC-1", "DEC-2")
 
 
+def test_a_clone_too_shallow_to_prove_that_two_grants_are_one_document_releases_nothing(world):
+    # refs: AC-draft-63bdd2-5, ADR-13.2
+    # The histories share no commit: that DEC-1.md became R001.md is told by the commits of main alone.
+    remote, author, _ = stale(world)
+    tip = cloned(world, remote, "tip", "--depth", "1")
+    set_ref(world, remote, ALLOC, None)
+    renamed_by_the_template(world, author)
+    land(world, author, "A new template")
+    again = cloned(world, remote, "again", fetched=False)
+    ok(world, again, "setup", "converge", "--new-ledger", "adr")
+    ok(world, again, "adopt", "docs/adr")
+    world.git(tip, "fetch", "-q", "--depth", "1", "origin", "main")
+    refused = world.tessr(tip, *RESET, "--plan", "--json")
+    assert refused.code == 2, refused.out + refused.err
+    error = refused.error()
+    assert error["code"] == "E-RESOLVE-SHALLOW" and "git fetch --unshallow" in error["next"], error
+    world.git(tip, "fetch", "-q", "--unshallow")
+    keeps(printed(world, tip), "DEC-1", "DEC-2")
+
+
 # -- what is released, and what is kept by chance ---------------------------------------------------------------------
 
 def test_an_unnumbered_file_that_landed_is_released(world):

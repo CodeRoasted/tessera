@@ -148,11 +148,11 @@ def said(result: Result) -> list[str]:
     return [line.partition("notice[ledger]: ")[2] for line in result.err.splitlines() if " passed over: " in line]
 
 
-def notice(head: str, first: str, last: str = "", key: str = "adr") -> str:
-    """What says that `first`, or `first` to `last`, is passed over, as `head` records it."""
+def notice(head: str, first: str, last: str = "", key: str = "adr", beyond: str = "") -> str:
+    """What says that `first`, or `first` to `last`, is passed over, as `head` records it, and `beyond` with it."""
     what, them = (f"{first} to {last} are", "them") if last else (f"{first} is", "it")
-    return (f"{key}: {what} passed over: {head[:12]}, a ledger head this clone holds, records {them}, and origin's ledger "
-            "does not")
+    return (f"{key}: {what} passed over: {head[:12]}, a ledger head this clone holds, records {them}"
+            f"{f' and {beyond}' if beyond else ''}, and origin's ledger does not")
 
 
 def joining(head: str, several: bool = False, key: str = "adr") -> str:
@@ -160,6 +160,13 @@ def joining(head: str, several: bool = False, key: str = "adr") -> str:
     them, was = ("them", "they were") if several else ("it", "it was")
     return (f"if the ledger lost {them}, its owner joins {them}: tessr ledger reset {key} --include {head} --plan; if "
             f"{was} taken back on purpose, nothing is left to do")
+
+
+def joining_some(head: str, key: str = "adr") -> str:
+    """The `next:` of that notice where `head` records greater numbers too, which `--include` would join with it."""
+    return (f"if the ledger lost them all, its owner joins them: tessr ledger reset {key} --include {head} --plan; if some were "
+            "taken back on purpose, its owner joins the last commit before those, which this lists: git log --oneline "
+            f"{head}; if all were, nothing is left to do")
 
 
 def passed(head: str, first: str, last: str = "", key: str = "adr") -> dict[str, str]:
