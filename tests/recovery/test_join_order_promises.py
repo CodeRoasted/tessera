@@ -10,7 +10,7 @@ LEXICON = GlobalRegistry("lexicon", "TERM", "Lexicon", ("docs/lexicon.md",), "Na
 
 
 def history(commit: str, name: str) -> LedgerHead:
-    """A head that granted `TERM-9` to `name`."""
+    """A head that granted the ninth name's number to `name`."""
     return LedgerHead(commit * 40, 9, "lexicon", (Row(9, ACTIVE, f"docs/lexicon.md#{name.lower()}", commit * 40),), None,
                       prefixes=("TERM",), granted=((9, "2026-01-01"),), names=(NameBinding(name, 9, ACTIVE),))
 
