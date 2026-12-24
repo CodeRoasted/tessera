@@ -136,6 +136,22 @@ def test_the_row_left_alone_in_its_file_keeps_the_meaning_that_its_repair_gave_i
     assert scene.text(name) == text(3)
 
 
+def test_a_row_keeps_its_meaning_when_the_item_of_the_row_it_stands_for_in_blame_is_taken_out(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    """The rows 1, 2, 3 are repaired to 1, 3, 4 and committed, and blame gives the 3 of `Beta.` to the first commit,
+    where it was `Gamma.`'s. `Gamma.` and its row are then taken out: nothing that a row left means has gone."""
+    scene = Scene(world, {"list.md": bare(1, 2, 3)})
+    scene.items(ALPHA, NEW, BETA, GAMMA)
+    scene.fix()
+    assert scene.text("list.md") == bare(1, 3, 4)
+    scene.commit("New, and the repair")
+    scene.items(ALPHA, NEW, BETA)
+    scene.write("list.md", bare(1, 3))
+    assert scene.found() == []
+    scene.commit("Gamma and its row out")
+    assert scene.found("HEAD") == []
+
+
 def two_authors(world, onto: str) -> Scene:
     """One branch adds the row 3, for `Gamma.`; another inserts `New.` and repairs the two rows. The merge of the other
     into `onto` is in progress, its list written 2, 3, 3, and staged."""
