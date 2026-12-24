@@ -316,7 +316,7 @@ Trial merge at `6af0e69e` with `44e941ef`; seven files conflict. In `recovery/re
 
 0. Answered 2026-12-24, 01:57 UTC (`owner/answers`): pieces 5, 6 and 4 land together, as the second join, from `epic/numbers--join-sync`, after the first batch `claudia/dev7-train`. That join also holds the repairs of the replace refs, which `--ready-5` lacks.
 
-0b. **The ledger contract and a test of the first batch contradict each other** (`epic/numbers--train`, one test left red: `tests/citations/test_check_old_held.py::test_a_drafted_adoption_whose_name_states_a_number_is_old_by_the_document_that_stated_it`).
+0b. Answered 2026-12-24, 02:58 UTC (`owner/answers`): the refusal stays, the test's last lines change, and the `next:` must lead out when followed (being tried). **The ledger contract and a test of the first batch contradicted each other** (`epic/numbers--train`, one test left red: `tests/citations/test_check_old_held.py::test_a_drafted_adoption_whose_name_states_a_number_is_old_by_the_document_that_stated_it`).
    - The case: `NOTE-5-x.md` landed on main by hand, never adopted. A branch renames it to `NOTE-5-y.md`, edits it and drafts its adoption.
    - Ours, ADR-2.2: a number that landed is given to nobody but the file that states it on main; "so is its adoption in another file" refused. The validation is `E-ALLOC-LANDED`.
    - The batch's test, in its last lines, expects the validation to give 5. Its worker found no sentence of the batch that promises it: ADR-21.2 speaks of what is old, not of the number.
