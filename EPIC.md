@@ -49,12 +49,15 @@ never built is handed off below.
 
 ## Ready
 
-- **`epic/adoption--ready-nested`** e7b1a559, on main be154a71. Run: the whole suite on GitHub, dispatched, not read yet. Verdict:
+- **`epic/adoption--ready-nested`** e7b1a559, on main be154a71. Run: the whole suite on GitHub, 51474947656, not finished. Frozen: nothing more is pushed on it. Verdict:
   accepted with reserves; the false sentence and the missing test are repaired since. Not proved: question 5 above; `tessr adopt
   <inner folder>` skips a file that the outer registry includes there. Its draft criterion waits for the validation.
 
 ## Hand-offs
 
+- **An `include` that takes a file an inner registry already numbers** (`nested-judge.md`, section 5). The configuration refuses it, by
+  a rule beside S21. No red test exists as a test; the case to copy: registries at `docs` (`include = ["specs/2-s.md"]`) and `docs/specs`,
+  both `{n}-{title}.md`; `tessr setup validate` accepts it today, and `tessr adopt docs` gives the file a second number, `check` green.
 - **`formats`**, `epic/adoption--formats` at 44b8ef6f. Contract settled (record, eight criteria), 166 test cases, 150 red. Next:
   a builder with `designs/role-builder.md`. Its designer advises against building more than the refusal of an unread format.
 - **`site-links`**, `epic/adoption--site-links` at f9ef70f9. Contract settled as text, C1 to C11, minted nowhere by the owner's
@@ -109,11 +112,11 @@ The owner's side answers in `git show origin/owner/answers:ANSWERS.md` (fetch `o
 
 4. **Nested registries: the innermost, with one exception?** A file that only the outer registry includes (`include`,
    `ADR-26.2.26.3`) lies in the inner folder and belongs to the outer today. "Innermost" alone would refuse it.
-   Recommendation, and what is being built: innermost, unless only an outer registry includes the path.
+   Recommendation, and what is built: innermost, unless only an outer registry includes the path. **Answered: yes.**
 
 5. **One file can take two numbers, with a green check, on main**: two nested registries where the inner template names a file
    that the outer one lists in `include` (`nested-judge.md`, section 5). The nested repair does not close it. Recommendation: the
-   configuration refuses such an `include`, by a rule beside S21. A small piece of its own, not started.
+   configuration refuses such an `include`, by a rule beside S21. **Answered: yes, not tonight:** see Hand-offs.
 
 ## Next step
 
