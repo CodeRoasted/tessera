@@ -142,7 +142,7 @@ def test_no_number_is_released_while_the_mark_cannot_be_written(world, act):
     assert faults.fired() and world.git(remote, "rev-parse", RECORD["a purge"]) == floor, "the premise: both met"
     faults.disarm()
     said = stopped.out + stopped.err
-    assert stopped.code == 2 and "high-water.json" in stopped.err and "DOC-3" not in said, said
+    assert stopped.code == 1 and "error[E-ALLOC-MARK]" in stopped.err and "DOC-3 landed, not yours: " in said, said
     commits = world.git(remote, "log", "--format=%s", f"{held}..{ADR}").splitlines()
     assert commits == ["Mint DOC-3"], f"pushed while the mark could not be written: {commits}"
     again = ok(world.tessr(fresh, *argv, env=faults.env), "once there is room").out
