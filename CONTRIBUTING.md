@@ -60,7 +60,8 @@ already granted, as the Ledger holds them. On a stack, the layers beside the ref
 
 A pull request that drafts and changes a file of `.github/workflows/`, itself or in a layer below, is refused before any
 number: the App has no permission to write workflows, and whether GitHub lets it move such a branch is not known. Land
-the workflow's change in a pull request of its own, which drafts nothing, then update the branch from `main`.
+the workflow's change in a pull request of its own, which drafts nothing, then update the branch from `main`. The
+comment says so as soon as the draft is read, before anybody approves.
 
 **A stack.** Pull requests may be stacked, each one's base the branch of the one below, and linked, which GitHub does on
 request: `gh api repos/CodeRoasted/tessera/stacks -F 'pull_requests[]=<bottom>' -F 'pull_requests[]=<next>'`. Link them

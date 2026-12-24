@@ -630,21 +630,41 @@ def provisional_ids(git_dir: str, commit: str) -> set[str]:
     return set(git(git_dir, "grep", "-h", "-o", "-a", "-E", PROVISIONAL, commit, "--", check=False).stdout.split())
 
 
+def ledger_grants(git_dir: str, held: set[str]) -> list[str]:
+    """Each of `held`, Provisional ids, that the Ledger gave a number, read now, `<draft> \u2192 <id>`."""
+    fetch(git_dir, "--prune", "+refs/tessera/alloc/*:refs/validator/alloc/*")
+    lines = [line.split("\t") for ref in git(git_dir, "for-each-ref", "--format=%(refname)",
+                                             "refs/validator/alloc/").stdout.split()
+             for line in git(git_dir, "show", f"{ref}:map", check=False).stdout.splitlines()]
+    return [f"{words[1]} \u2192 {words[2]}" for words in lines if words[0] == "draft" and len(words) > 2
+            and words[1] in held]
+
+
+def moves_drafts(git_dir: str, commit: str) -> set[str]:
+    """The Provisional ids `commit` drafts by its Moves file, an adopted file's and a name's among them."""
+    text = git(git_dir, "show", f"{commit}:.tessera/moves", check=False).stdout
+    return {words[1] for words in (line.split("\t") for line in text.splitlines()) if words[0] == "draft" and len(words) > 1}
+
+
+def kept_grants(git_dir: str, head: str, below: str, lines: list[str]) -> list[str]:
+    """The numbers the Ledger gave to what `head` drafts of its own, on the layer `below` if any, and that `lines`, its
+    plan's, do not say: a plan names no more a name or an adopted file whose number a stopped run granted."""
+    held = moves_drafts(git_dir, head) - moves_drafts(git_dir, MAIN)
+    if held and below:
+        held -= moves_drafts(git_dir, git(git_dir, "merge-base", below, head).stdout.strip())
+    said = {line.rsplit(" ", 1)[-1] for line in lines}
+    return [line for line in ledger_grants(git_dir, held) if line.rsplit(" ", 1)[-1] not in said] if held else []
+
+
 def granted_numbers(git_dir: str, head: str) -> str:
     """Whether the Ledger granted a number to a draft of `head`, in the words a refusal quotes, read now: a run that
     stopped may have granted them before. An id the Default branch holds too is a text's example, or landed."""
     try:
-        fetch(git_dir, "--prune", "+refs/tessera/alloc/*:refs/validator/alloc/*")
-        held = provisional_ids(git_dir, head) - provisional_ids(git_dir, MAIN)
-        lines = [line.split("\t") for ref in git(git_dir, "for-each-ref", "--format=%(refname)",
-                                                 "refs/validator/alloc/").stdout.split()
-                 for line in git(git_dir, "show", f"{ref}:map", check=False).stdout.splitlines()]
+        found = ledger_grants(git_dir, provisional_ids(git_dir, head) - provisional_ids(git_dir, MAIN))
     except RuntimeError as error:
         say("validator", f"the Ledger could not be read: {error}")
         return ("**Numbers:** whether one was granted already could not be read. If one was, it stays this pull request's:"
                 " a new run writes it, and never grants a second one.")
-    found = [f"{words[1]} \u2192 {words[2]}" for words in lines if words[0] == "draft" and len(words) > 2
-             and words[1] in held]
     if not found:
         return "**Numbers:** none was granted."
     return (f"**Numbers:** already granted, and kept for this pull request: {listed(found)}. A new run writes them on the"
@@ -903,11 +923,15 @@ def titled(what: str, text: str) -> str:
     return f"{MARK}\n**{what}**\n\n{text}".rstrip("\n")
 
 
-def drafts_comment(plan: dict, validated: list[tuple[str, list[str]]] = (), waiting: Iterable[Wait] = ()) -> str:
+def drafts_comment(plan: dict, validated: list[tuple[str, list[str]]] = (), waiting: Iterable[Wait] = (),
+                   kept: list[str] = ()) -> str:
     """The App's comment on a pull request nothing was refused on, in plain words: what its head drafts, what approving
     it does and what it waits for; or, on a head that drafts nothing after the App validated the pull request, what each
-    validation granted, as the App's `validation` on it records; then the head's drafted endings, if any."""
+    validation granted, as the App's `validation` on it records; then the head's drafted endings, if any. `kept`, the
+    numbers an earlier run granted that the plan does not name (`kept_grants`)."""
     head, lines, ends, count = plan["head"], plan["lines"], plan["endings"], own_count(plan)
+    given = ("**Numbers:** already granted by an earlier run, and kept for this pull request:"
+             f" {listed(list(kept))}.") if kept else ""
     lower = quantity(len(plan.get("below", [])), "draft", "drafts") + " of the layers below"
     if plan["state"] == "refused":
         refusal = plan_refusal(plan["text"])
@@ -929,14 +953,16 @@ def drafts_comment(plan: dict, validated: list[tuple[str, list[str]]] = (), wait
         note = f"At {code(head[:12])}. If another pull request takes a number first, the validation grants the next free one."
         if count and plan.get("below"):
             note += f" It also holds {lower}, validated with them."
-        return titled(what, Refusal(what, why, steps).told(gives, note)) + landing(ends)
+        return titled(what, Refusal(what, why, steps).told(gives, given, note)) + landing(ends)
     if validated:
         said = "; then ".join(f"at {code(commit[:12])}: {listed(granted) if granted else 'no number granted'}"
                               for commit, granted in validated)
         where = "" if validated[-1][0] == head else f" at {code(head[:12])}, which drafts no act"
-        return titled("Validated", f"This pull request was validated {said}; the tests run in full{where}.") + landing(ends)
+        return titled("Validated", f"This pull request was validated {said}; the tests run in full{where}."
+                      + (f"\n\n{given}" if given else "")) + landing(ends)
     return titled("Nothing to validate",
-                  f"This pull request drafts no act at {code(head[:12])}: the tests run in full.") + landing(ends)
+                  f"This pull request drafts no act at {code(head[:12])}: the tests run in full."
+                  + (f"\n\n{given}" if given else "")) + landing(ends)
 
 
 def say_drafts(app: Api, plan: dict, check: dict | None = None) -> None:
@@ -1336,6 +1362,17 @@ def blame(layer: Layer, taken: list[Layer], refused: dict[int, dict]) -> Layer |
     return next((each for each in (layer, *taken) if each.number in refused and each.approval), None)
 
 
+def refusal_gone(api: Api, layer: Layer, refusal: dict, plan: dict | None) -> bool:
+    """Whether the failed `validation` on the head was for a finding that a later reading of the head no longer meets:
+    `plan`, read by this run, or the App's `drafts`, posted since."""
+    if (refusal.get("output") or {}).get("title") != plan_refusal("").what:
+        return False
+    if plan and plan["state"] != "unread":
+        return plan["state"] != "refused"
+    check = drafts_check(api, layer.head)
+    return bool(check) and check["id"] > refusal["id"] and check.get("conclusion") != "failure"
+
+
 def held_drafts(plan: dict | None, check: dict | None) -> str:
     """What a head drafts, in the words of its `verdict`, by the plan read now or the App's `drafts` on it; "" when it
     holds no draft, or its plan is refused, which its required jobs then say."""
@@ -1379,7 +1416,7 @@ def say_stopped(reader: Api, poster: Api, git_dir: str, found: dict[int, Layer],
 
 
 def comment_for(layer: Layer, taken: list[Layer], refused: dict[int, dict], plan: dict,
-                validated: list[tuple[str, list[str]]], waiting: list[Wait]) -> tuple[str, bool]:
+                validated: list[tuple[str, list[str]]], waiting: list[Wait], kept: list[str]) -> tuple[str, bool]:
     """The App's comment on `layer`, and whether it is worth a first one."""
     blamed = blame(layer, taken, refused)
     if blamed and (blamed is layer or plan["state"] == "drafts"):
@@ -1391,7 +1428,10 @@ def comment_for(layer: Layer, taken: list[Layer], refused: dict[int, dict], plan
                           " one change lines the next one changes too.",
                           [f"Do what the comment on #{blamed.number} says. Nothing is wrong with this pull request."])
         return titled(refusal.what, refusal.told()), True
-    return drafts_comment(plan, validated, waiting), bool(plan["state"] != "none" or plan["endings"] or validated)
+    if plan["state"] == "drafts" and not layer.fork and (refusal := workflow_refusal(layer)):
+        return titled(refusal.what, refusal.told()), True  # said before the owner spends an approval on it
+    return (drafts_comment(plan, validated, waiting, kept),
+            bool(plan["state"] != "none" or plan["endings"] or validated or kept))
 
 
 def verdict() -> int:
@@ -1416,8 +1456,11 @@ def verdict() -> int:
                 say_stopped(reader, poster, git_dir, found, number, run)
         except FAILURES as error:
             say("verdict", f"the end of the validator's run {run['id']} is not told: {type(error).__name__}: {error}")
+    drafting = {layer.number: sound_plan(plans.get(str(layer.number)) if isinstance(plans, dict) else None, layer.head)
+                for layer in layers}
     refused = {layer.number: check for layer in linked if layer.approval
-               and (check := latest_check(reader, layer.head, ATTESTATION)) and check["conclusion"] == "failure"}
+               and (check := latest_check(reader, layer.head, ATTESTATION)) and check["conclusion"] == "failure"
+               and not refusal_gone(reader, layer, check, drafting[layer.number])}
     green: set[int] = set()
     required = functools.cache(lambda: required_jobs(reader, git_dir, os.environ["DEFAULT_BRANCH"], MAIN))
     ended = 0
@@ -1425,8 +1468,7 @@ def verdict() -> int:
         if layer not in linked:
             read_or_broken(reader, git_dir, layer)
         try:
-            plan = sound_plan(plans.get(str(layer.number)) if isinstance(plans, dict) else None, layer.head)
-            judge_and_say(reader, poster, git_dir, layer, found, plan, green, required, refused)
+            judge_and_say(reader, poster, git_dir, layer, found, drafting[layer.number], green, required, refused)
         except FAILURES as error:
             say("verdict", f"#{layer.number} at {layer.head}: nothing more is posted: {type(error).__name__}: {error}")
             ended = 1 if layer in linked else ended
@@ -1464,7 +1506,13 @@ def judge_and_say(reader: Api, poster: Api, git_dir: str, layer: Layer, found: d
     plan = plan or (plan_said(check, head) if check else dict(NOT_READ, head=head))
     validated = validations(reader, git_dir, number, head) if plan["state"] == "none" else []
     waiting = waiting_for(found, layer, green, reader.repository) if plan["state"] == "drafts" else []
-    say_comment(poster, number, *comment_for(layer, taken, refused, plan, validated, waiting))
+    kept = []
+    if plan["state"] in ("none", "drafts"):
+        try:
+            kept = kept_grants(git_dir, head, layer.below.head if layer.below else "", plan["lines"])
+        except RuntimeError as error:
+            say("verdict", f"#{number}: whether an earlier run granted numbers could not be read: {error}")
+    say_comment(poster, number, *comment_for(layer, taken, refused, plan, validated, waiting, kept))
 
 
 # -- what a head drafts -------------------------------------------------------------------------------------------------
@@ -1610,7 +1658,7 @@ def stop_engine(work: str) -> None:
         tessr(["system", "engine", "stop"], work)
 
 
-HOST_CODES = re.compile(r"^error\[E-(ALLOC-(REMOTE|CONTENTION)|GIT|ENGINE)\b", re.MULTILINE)
+HOST_CODES = re.compile(r"^(?:tessr: )?error\[E-(ALLOC-(REMOTE|CONTENTION)|GIT|ENGINE)\b", re.MULTILINE)
 """The refusals of `tessr` that say the remote, git or the engine failed, and nothing of the tree."""
 
 
@@ -1671,8 +1719,10 @@ def may_bind_names(layer: Layer) -> bool:
 def validated_already(api: Api, layer: Layer) -> bool:
     """Whether a validation would write nothing on `layer`: it holds the layer below, and its head is the App's
     validation, or drafts nothing by the App's `drafts` and binds no name. So a bell that rings on such a stack holds
-    the one queue for seconds."""
+    the one queue for seconds. A head whose last validation was refused is read again, which takes the refusal back."""
     if layer.below and not holds(layer.graph.git_dir, layer.head, layer.below.head):
+        return False
+    if (latest_check(api, layer.head, ATTESTATION) or {}).get("conclusion") == "failure":
         return False
     return bool(layer.graph.validates(layer.head)) or (
         (drafts_check(api, layer.head) or {}).get("conclusion") == "success" and not may_bind_names(layer))
@@ -1694,22 +1744,35 @@ def repository_url() -> str:
     return f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{os.environ['GITHUB_REPOSITORY']}"
 
 
-def unwritable(work: str, head: str, drafts: list[str], workflows: bool) -> None:
-    """A Refusal when the App could not write the validation of `head`, found before any number is granted. It asks for no
-    permission to write workflows, and GitHub's reference names that permission for a branch's move: whether it asks
-    for it when the branch changed one and the validation did not was never tried, so `workflows`, whether the change
-    or one below it touches one, refuses too. And a request names a path in UTF-8 alone. `drafts`, the Provisional ids
-    it writes a number for."""
-    written = paths_holding(work, head, drafts)
-    if workflows or any(path.startswith(WORKFLOWS) for path in written):
-        raise Refusal(f"Not validated: this pull request drafts, and changes a file of {WORKFLOWS}",
-                      "The validator has no permission to write GitHub's workflow files, which decide what runs with the"
-                      " repository's keys. GitHub may then refuse to move the branch, once the numbers are given: so none"
-                      " is given.",
-                      [f"Put the change of {code(WORKFLOWS)} in a pull request of its own, which drafts nothing, and land it.",
-                       f"Update this branch from {code(os.environ['DEFAULT_BRANCH'])}, so that it no longer changes these"
-                       " files, and push.",
-                       "The owner approves its new head: the validation starts by itself."])
+def workflow_refusal(layer: Layer) -> Refusal | None:
+    """The refusal of `layer`, which drafts, when it or a layer below changes a workflow, or None. The App asks for no
+    permission to write workflows, and GitHub's reference names that permission for a branch's move: whether it asks for it
+    when the branch changed one and the validation did not was never tried."""
+    changing = [each for each in beneath(layer) if any(path.startswith(WORKFLOWS) for path in each.changed)]
+    if not changing:
+        return None
+    main = code(os.environ["DEFAULT_BRANCH"])
+    why = ("The validator has no permission to write GitHub's workflow files, which decide what runs with the repository's"
+           " keys. GitHub may then refuse to move the branch, once the numbers are given: so none is given.")
+    last = "The owner approves its new head: the validation starts by itself."
+    if layer in changing:
+        return Refusal(f"Not validated: this pull request drafts, and changes a file of {WORKFLOWS}", why,
+                       [f"Put the change of {code(WORKFLOWS)} in a pull request of its own, which drafts nothing, and land it.",
+                        f"Update this branch from {main}, so that it no longer changes these files, and push.", last])
+    names = ", ".join(f"#{each.number}" for each in changing)
+    return Refusal(f"Not validated: this pull request drafts, on top of {names}, which changes a file of {WORKFLOWS}",
+                   f"{why} This branch holds the change of {names} too.",
+                   [f"Land {names} first, alone. If it drafts too, its own comment says what to do.",
+                    f"Update this branch from {main}, and push.", last])
+
+
+def unwritable(work: str, layer: Layer, drafts: list[str]) -> None:
+    """A Refusal when the App could not write the validation of `layer`, found before any number is granted: the change of a
+    workflow (`workflow_refusal`), or a file whose name is not UTF-8, which no request can name. `drafts`, the Provisional
+    ids it writes a number for."""
+    if refusal := workflow_refusal(layer):
+        raise refusal
+    written = paths_holding(work, layer.head, drafts)
     named = [path for path in written if plain(path) != path]
     if named:
         raise Refusal("Not validated: a file that holds a draft has a name GitHub's API cannot take",
@@ -1762,8 +1825,7 @@ def plan() -> int:
                 trusted, chosen["approved"], chosen["below"])
             if writes:
                 drafts = [grant["draft"] for grant in answer["sync"].get("grants", []) if "draft" in grant]
-                unwritable(work, chosen["approved"], drafts, any(
-                    path.startswith(WORKFLOWS) for each in beneath(layer) for path in each.changed))
+                unwritable(work, layer, drafts)
         except Refusal as refusal:
             state.update(refused=[refusal.what, refusal.why, refusal.do, refusal.detail], layers=[chosen])
             break
@@ -1815,7 +1877,13 @@ def grant(chosen: dict, work: str, known: list[str], push: dict) -> None:
     else:
         raise stopped(chosen, said)
     names = drafts_in(grants(answer, "->"), "->")
-    chosen.update(grants=[line for name, line in zip(names, grants(answer, "->")) if name not in known],
+    try:
+        kept = kept_grants(os.environ["TRUSTED"], chosen["approved"], chosen["below"], grants(answer, "->"))
+    except RuntimeError as error:
+        kept = []
+        say("validator", f"whether an earlier run granted numbers could not be read: {error}")
+    chosen.update(grants=[line for name, line in zip(names, grants(answer, "->")) if name not in known]
+                  + [line.replace("\u2192", "->") for line in kept],
                   recorded=recorded(answer))
     known += names
     git(work, "add", "--all")

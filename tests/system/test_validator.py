@@ -1714,7 +1714,10 @@ def test_a_drafting_pull_request_that_changes_a_workflow_is_refused_before_any_n
     stage.commit("A change of a workflow, and a draft")
     stage.push("one")
     one, two = stage.stack("one", "two", linked=False)
+    stage.settle()
     ledger, head = stage.ledger(), stage.head(one)
+    assert told(one).startswith("**Not validated: this pull request drafts, and changes a file of .github/workflows/**"), \
+        f"said before anybody approves: {told(one)}"
     stage.approve(one)
     stage.settle()
     assert (stage.ledger(), stage.head(one), stage.hosted.moves) == (ledger, head, []), stage.log()
@@ -1767,11 +1770,14 @@ def test_no_text_of_a_stranger_leaves_the_code_it_is_quoted_in(stage):
     assert "##[" not in printed and not [line for line in printed.splitlines() if line.startswith("::")], printed
 
 
-def test_a_head_whose_download_failed_is_read_again_and_never_said_refused(stage):
+@pytest.mark.parametrize("command", [["system", "fetch"], ["draft", "stop", "--plan"]], ids=["fetch", "plan"])
+def test_a_head_whose_download_failed_is_read_again_and_never_said_refused(stage, command):
+    """`tessr` prints its own name before its error, and a plan is asked twice: as JSON, then in words."""
     once = stage.world.root / "failed"
     pin(stage, "import os, sys\n"
-               f"if sys.argv[1:] == ['system', 'fetch'] and not os.path.exists({str(once)!r}):\n"
-               f"    open({str(once)!r}, 'w').close()\n    print('no route to host')\n    sys.exit(2)\n")
+               f"if sys.argv[1:{len(command) + 1}] == {command!r} and not os.path.exists({str(once)!r}):\n"
+               f"    if '--json' not in sys.argv:\n        open({str(once)!r}, 'w').close()\n"
+               "    print('tessr: error[E-ALLOC-REMOTE]: origin: no route to host', file=sys.stderr)\n    sys.exit(1)\n")
     [one] = stage.stack("one", read=False)
     stage.settle()
     head = stage.head(one)
