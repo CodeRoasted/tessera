@@ -44,7 +44,7 @@ See: [what mint writes into the file](../../../../docs/user-guide/012-names-and-
 
 ## 7. `tessr status` says my view of the Ledger is behind
 
-Fetch the ledgers: `git pull` brings your documents, never the numbers. The notice ends with the command to run.
+Fetch the ledgers: `git pull` brings only your documents until you run `tessr setup hooks` in your clone. After that, it brings the numbers too. The notice ends with the command to run.
 
 ```sh
 tessr system fetch

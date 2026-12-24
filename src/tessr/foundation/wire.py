@@ -230,6 +230,11 @@ OF_NO_ENVIRONMENT = frozenset({("POST", "/v1/shutdown"), ("GET", "/v1/engine"), 
 _ROWS = {(row.method, row.path): row for row in ENDPOINTS}
 KEPT_STATE_READS = frozenset({("POST", "/v1/find"), ("POST", "/v1/brief"), ("POST", "/v1/hint")})
 """The three reads that the kept state is for (ADR-15.2). Over the working tree, each is a question."""
+LEDGER_WRITES = frozenset({"/v1/mint", "/v1/adopt", "/v1/retire", "/v1/relink", "/v1/sync", "/v1/draft/stop", "/v1/init",
+                           "/v1/converge", "/v1/reset", "/v1/purge", "/v1/restore"})
+"""The paths of the side effects that write a Ledger. `tessr status` reads each Ledger as last fetched, so what one of
+these wrote on the remote may show there only after a fetch. `/v1/clear` is none: it deletes the Ledgers once the
+configuration is gone, and neither `tessr status` nor the fetch reads a clone without one."""
 NATIVE_PARTS = ("command", "search", "hint")
 """The routines a native part may do (ADR-3.2.1), in the order the engine's status names them."""
 
