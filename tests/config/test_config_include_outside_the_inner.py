@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from support.world import EXAMPLE_REGISTRIES
+from support.world import EXAMPLE_REGISTRIES, write_lf
 
 HEAD = EXAMPLE_REGISTRIES.split("[project]")[0] + '[project]\nname = "outer"\n'
 
@@ -41,7 +41,7 @@ def test_a_listed_file_that_the_inner_registry_leaves_out_is_adopted_by_the_oute
     repo = world.repo("repo")
     world.write_config(repo, listing(file, inner), remote="")
     (repo / "docs/adr" / file).parent.mkdir(parents=True)
-    (repo / "docs/adr" / file).write_text("# How we decide\n", encoding="utf-8", newline="\n")
+    write_lf(repo / "docs/adr" / file, "# How we decide\n")
     world.commit_all(repo)
     judged = world.tessr(repo, "setup", "validate", "--json")
     assert judged.code == 0, judged.out + judged.err
@@ -64,3 +64,47 @@ def test_a_listed_file_that_the_inner_registry_holds_is_refused(world, file, inn
     world.commit_all(repo)
     judged = world.tessr(repo, "setup", "validate", "--json")
     assert judged.code == 1 and "registries.guide.storage.include[0]" in judged.out, judged.out
+
+
+RULES = ('\n[registries.rules]\nprefix = "RULE"\ntitle = "Rules"\ncounter_start = 1\n\n[registries.rules.storage]\n'
+         'kind = "file"\npath = "docs/adr/overview.md"\n\n[registries.rules.rows]\non = "heading"\nlevel = 2\n')
+NAMES = ('\n[global]\nkey = "lexicon"\nprefix = "WORD"\ntitle = "Names"\nfiles = ["docs/adr/overview.md"]\n\n[global.rows]\n'
+         'on = "table"\ncolumn = "Name"\n')
+ANOTHER = folder("top", "TOP", ".", 'candidates = "named"\ninclude = ["docs/adr/overview.md"]\n')
+
+
+@pytest.mark.parametrize("more, listing_it", [
+    pytest.param(RULES, {"guide"}, id="the-file-of-a-file-registry"),
+    pytest.param(NAMES, {"guide"}, id="a-file-of-the-global-registry"),
+    pytest.param(ANOTHER, {"guide", "top"}, id="listed-by-another-registry"),
+])
+def test_a_file_that_the_inner_registry_leaves_out_and_another_holds_is_refused(world, more, listing_it):
+    # refs: UGD-15.8, AC-541
+    """What `adr` leaves out, by its `exclude`, is no free file while a third Registry holds it."""
+    repo = world.repo("repo")
+    world.write_config(repo, listing("overview.md", 'exclude = ["overview.md"]\n') + more, remote="")
+    world.commit_all(repo)
+    judged = world.tessr(repo, "setup", "validate", "--json")
+    found = judged.json().get("error", [])
+    found = found if isinstance(found, list) else [found]
+    assert judged.code == 1 and found, judged.out
+    assert {item["code"] for item in found} == {"E-CONFIG-SEMANTIC"}, found
+    places = {item["location"] for item in found}
+    assert places & {f".tessera/registries.toml#registries.{key}.storage.include[0]" for key in listing_it}, found
+
+
+def test_the_next_of_a_refused_path_takes_it_out_of_the_list_and_the_configuration_validates(world):
+    # refs: UGD-15.8, AC-541
+    repo = world.repo("repo")
+    refused = listing("overview.md", 'exclude = ["overview.md"]\n').replace(
+        'include = ["adr/overview.md"]', 'include = ["adr/overview.md", "adr/plan.md"]')
+    world.write_config(repo, refused, remote="")
+    world.commit_all(repo)
+    [error] = [world.tessr(repo, "setup", "validate", "--json").json()["error"]]
+    error = error[0] if isinstance(error, list) else error
+    assert error["location"].endswith("registries.guide.storage.include[1]"), error
+    assert all(word in error["next"] for word in ("remove", "include", "registries.guide.storage")), error
+    world.write_config(repo, refused.replace(', "adr/plan.md"', ""), remote="")
+    world.commit_all(repo, "the entry removed")
+    judged = world.tessr(repo, "setup", "validate", "--json")
+    assert judged.code == 0, judged.out + judged.err

@@ -7,20 +7,8 @@ from __future__ import annotations
 import pytest
 
 from support.check import shim
+from support.declaring import CONFIG, Reader, commits, declared, project
 from support.world import write_lf
-from test_cli_declare_unnumbered import CONFIG, Reader, project
-
-
-def declared(world, tmp_path, repo, *argv: str) -> str:
-    done = world.tessr(repo, "setup", "declare", *argv, env=shim(tmp_path))
-    assert done.code == 0, done.out + done.err
-    return done.out.splitlines()[-1].removeprefix("next: ")
-
-
-def commits(world, repo, base: str) -> list[list[str]]:
-    """The paths each commit since `base` changed, oldest first."""
-    return [sorted(world.git(repo, "show", "--format=", "--name-only", commit).split("\n"))
-            for commit in world.git(repo, "rev-list", "--reverse", f"{base}..HEAD").split()]
 
 
 @pytest.mark.parametrize("branch", ["main", "topic"])
@@ -98,7 +86,7 @@ def test_with_no_commit_the_one_commit_holds_the_configuration_and_the_documents
     (repo / "notes").mkdir()
     write_lf(repo / "notes/a.md", "# A\n")
     line = declared(world, tmp_path, repo, "notes", "--prefix", "NOTE")
-    assert line.startswith(f'git add {CONFIG} notes && git commit -m "Declare Tessera registries" && '), line
+    assert line.startswith(f'git add {CONFIG} notes/a.md && git commit -m "Declare Tessera registries" && '), line
 
 
 @pytest.mark.parametrize("branch", ["main", "topic"])
@@ -116,10 +104,13 @@ def test_the_renames_come_before_the_landing_of_the_documents(world, tmp_path, b
     done = world.tessr(repo, "setup", "declare", "docs/specs", "--prefix", "SPEC", env=shim(tmp_path))
     renames = [text.removeprefix("  rename: ") for text in done.out.splitlines() if text.startswith("  rename: ")]
     lead, line = "next: run each rename: line above; then: ", done.out.splitlines()[-1]
-    assert done.code == 0 and len(renames) == 1 and line.startswith(lead + "git add docs/specs"), done.out + done.err
+    assert done.code == 0 and len(renames) == 1 and line.startswith(lead + "git add docs/specs/"), done.out + done.err
+    base = world.git(repo, "rev-parse", "HEAD")
     reader = Reader(world, tmp_path, repo, True, False)
     assert reader.sh(renames[0]).returncode == 0
     reader.follow(line.removeprefix(lead))
+    renamed = [f"docs/specs/{name}" for name in ("0004-retry.md", f"SPEC-{4}-retry.md", "loose.md")]
+    assert commits(world, repo, base) == [renamed, [CONFIG]], "\n".join(reader.told)
     judged = world.tessr(repo, "check", "--tree", "default", env=shim(tmp_path))
     assert judged.code == 0, judged.out + judged.err + "\n".join(reader.told)
     assert world.git(repo, "status", "--porcelain", "--untracked-files=all") == "", "\n".join(reader.told)

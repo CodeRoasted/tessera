@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 
 from support.mcp import Mcp
-from test_mcp_never_fetched import cut_off, names_that_lost_a_row, never_fetched, refusals, then_brief
+from support.unfetched import cut_off, names_that_lost_a_row, never_fetched, refusals, then_brief
 
 
 @pytest.mark.parametrize("tool", ["brief", "cites", "citers"])
