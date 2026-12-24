@@ -181,7 +181,14 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 5. A remote out of reach: exit 2, as UG-1.3 says. Today it is 1 when the clone records no HEAD of the remote: 6 red tests, merged, for a builder (`src/tessr/config/config.py:2010` and `:2060`). AC-272 and the table of UGD-20 say 1 and change with it: the sentences are in the reply kept below.
 6. A citation of a draft's section that ends on another section: to be refused. The smallest rule is being designed (`epic/proof--draft-sections`), as a proposal with its cost, for a reviewer.
 
-### Open
+### Answered (2026-12-24, 05:15; for whoever builds, nothing of it is built tonight)
+
+- 7, 8, 9, 10, 11, 13, 15, 18, 19, 20, 22: as recommended below. For 8 the engine waits a little longer: the criterion's 60 s stand.
+- 12: a purge and a clear that fetch first are in the first group (#408); defect 9, C, D and E, after the release.
+- 14: exit 2, for `fix`, `fix renumber`, `fix confirm` and `relink` too. 17: yes, the mark, in the words of AC-563.
+- 16: before the Founder, for the release. 21: for the release if it still happens on the second group: it does.
+
+### The questions, as they were asked
 
 7. A killed engine's `git push` goes on, and can land after the client read the state (run; the late number is not granted again). No record states it. **Recommendation:** ADR-3.3.3 states it as a limit: no client can call back a push that the remote may already hold.
 8. AC-244 contradicts itself, and its test fails on a slow machine for that reason (3 of 3 runs here, the log read in 2). It allows "at most three lines in any 60 s", and it asks for one line for each admitted request whose body is cut short. During the flood the engine writes its two count lines, and two `tessr status` that were cut short write one each: four. The engine did what both clauses say. **Recommendation:** "the log gains at most three lines about the shortage and the closed connections in any 60 s", and the test counts those alone. On GitHub the same test failed for another reason: two lines about a shortage 59.987 s apart, where the criterion says that none are less than 60 s apart: the engine wrote 13 ms early, by the log's own clock. Allow for the clock in the test, or wait a little longer in the engine.
@@ -195,8 +202,18 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 
 14. Answer 5, the sentences to change with the code. AC-272, init: "each of the three runs exits 1 with `E-CONFIG-SOURCE`" becomes "exits 2 with"; AC-272, no HEAD recorded: "each exits 1 with" becomes "each exits 2 with"; UGD-20, the row `E-CONFIG-SOURCE`: "1" becomes "1; 2 when the remote, asked, does not answer". `tests/config/test_config_remote_head.py:205` asserts 1 and changes too. **And** `fix`, `fix renumber`, `fix confirm` and `relink` exit 1 when the ledgers were never fetched and the remote is out of reach. **Recommendation:** 2 there too.
 15. In a drafting tree whose ledgers were never created, `tessr draft stop` refuses with `next: tessr check`, and `tessr check` says 0 findings (seen once, no test). **Recommendation:** its `next:` names `tessr setup converge`.
-16. A branch rebased or squash-merged onto a renumbering of the sections that it cites ends green with the wrong section, for final numbers too (run by the designer for one commit and for a rebase). **Recommendation:** a question of its own, for every id, after the release.
+16. **For the Founder: a rebase or a squash ends on the wrong section, with a green check.** The smallest replay, run on `main`'s code at 04:56 UTC, final numbers, the hooks installed:
 
+    ```
+    main     docs/dec/DEC-1.md holds the list: Alpha, Beta.
+    topic$   echo 'Alpha is DEC-1.1.' > notes.md && git add -A && git commit -m 'cite Alpha'     the hook passes
+    main$    a rule "New." is written before Alpha, committed and pushed                         DEC-1.1 is now New
+    topic$   git rebase main                                                                     no conflict, no message
+    topic$   tessr check --tree HEAD                                                             ✓ 0 findings
+             notes.md still says "Alpha is DEC-1.1."
+    ```
+
+    The same with `git merge --squash topic && git commit` on `main`: the hook exits 0, and `check --tree HEAD` says 0 findings. **The control:** the same two branches joined by `git merge` are refused at once: `E-CITE-STALE`, "DEC-1.1 cites "Alpha.", which commit … moved unchanged to DEC-1.2", `next: tessr fix`. So the same work is right or silently wrong by the way that it lands. A rebase and a squash write the citing line again after the shift, and `check` reads what a line means at the commit that wrote it.
 17. **Withdrawn.** It asked whether AC-237 or the engine is right about a body with a bad `plan`. RUL-211 decided it on 2026-12-13: AC-237 is the text to come, decided and not built. What is left: AC-237 does not say so itself, as AC-563 to AC-565 do. **Recommendation:** add the mark to that clause.
 18. `tessr setup clear` and the lock file (above). **Recommendation:** it keeps `engine.lock` and deletes the rest.
 
@@ -204,7 +221,7 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 
 20. AC-290 says that a reset through a pipe is refused "found no name"; the tool and its test say "no key". **Recommendation:** amend the criterion.
 
-21. AC-11 lets a mint grant on a Ledger that was set back, when no `tessr` command ran between two `git fetch`: a number is then granted twice (run: DEC-4 twice). It is close to defect 5, and here the criterion allows it, with no refusal and no warning. **Recommendation:** the repair of defect 5 takes that clause out, and changes `test_ac11_with_no_command_between_the_fetches_the_mint_grants_on_the_rewound_head` (`tests/registries/test_fetchlines.py`) with it.
+21. **Tried on `claudia/dev7-group2` `7cbc4866` at 04:53 UTC: DEC-4 is still granted twice.** B reads the Ledger up to DEC-3; A mints DEC-4; B runs `git fetch` and no `tessr` command; the remote's Ledger is set back to DEC-3; B runs `git fetch` again and mints: DEC-4, exit 0, no word. The same on `main`. By the owner's answer, **it is for the release.** AC-11 lets a mint grant on a Ledger that was set back, when no `tessr` command ran between two `git fetch`: a number is then granted twice (run: DEC-4 twice). It is close to defect 5, and here the criterion allows it, with no refusal and no warning. **Recommendation:** the repair of defect 5 takes that clause out, and changes `test_ac11_with_no_command_between_the_fetches_the_mint_grants_on_the_rewound_head` (`tests/registries/test_fetchlines.py`) with it.
 
 22. On a branch whose configuration was removed while the Default branch declares one, the `next:` lines go `init`, `init --defaults`, `setup declare`, and end refused, the key being taken (seen once by the search, no test). **Recommendation:** name `git checkout origin/main -- .tessera/registries.toml`.
 
