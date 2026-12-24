@@ -9,10 +9,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from support.installed import configured, decision, installed, land, ok
+from support.installed import CONFIGURATION, configured, decision, edit, installed, land, ok
 from support.ledgerstates import set_ref
 from support.scene import scene
-from support.stale import ALLOC, cloned
+from support.stale import cloned
 from support.world import Result, World, write_lf
 
 VIEW = "refs/tessera/fetched/origin/adr"
@@ -40,22 +40,32 @@ class Held:
     base: str
     """The remote's head before `S`: `DEC-3`, where B's mark stands."""
     s: str = ""
+    key: str = "adr"
+    """The Registry whose Ledger gave `S`."""
+
+    @property
+    def ref(self) -> str:
+        return f"refs/tessera/alloc/{self.key}"
+
+    @property
+    def view(self) -> str:
+        return f"refs/tessera/fetched/origin/{self.key}"
 
     def head(self) -> str | None:
-        return self.world.remote_refs(self.remote).get(ALLOC)
+        return self.world.remote_refs(self.remote).get(self.ref)
 
     def fetched(self, *options: str, repo: Path | None = None) -> None:
         self.world.git(repo or self.b, "fetch", "-q", *options, "origin")
 
     def set_to(self, commit: str | None) -> None:
-        set_ref(self.world, self.remote, ALLOC, commit)
+        set_ref(self.world, self.remote, self.ref, commit)
 
     def brought(self, give: Callable[[Held], object]) -> str:
         """`give` run in A, and its head brought to B by git alone: `S`."""
         give(self)
         self.fetched()
         self.s = self.head()
-        assert self.s != self.base and self.world.git(self.b, "rev-parse", VIEW) == self.s, "git brought no newer head"
+        assert self.s != self.base and self.world.git(self.b, "rev-parse", self.view) == self.s, "git brought no newer head"
         return self.s
 
     def lost(self, give: Callable[[Held], object] | None = None) -> str:
@@ -63,7 +73,7 @@ class Held:
         self.brought(give or four)
         self.set_to(self.base)
         self.fetched()
-        assert self.world.git(self.b, "rev-parse", VIEW) == self.base, "the view is where the remote's Ledger is"
+        assert self.world.git(self.b, "rev-parse", self.view) == self.base, "the view is where the remote's Ledger is"
         self.holds()
         return self.s
 
@@ -138,8 +148,23 @@ def said(result: Result) -> list[str]:
     return [line.partition("notice[ledger]: ")[2] for line in result.err.splitlines() if " passed over: " in line]
 
 
-def notice(what: str, head: str) -> str:
-    return f"adr: {what} passed over: {head[:12]}, a ledger head this clone holds, records "
+def notice(head: str, first: str, last: str = "", key: str = "adr") -> str:
+    """What says that `first`, or `first` to `last`, is passed over, as `head` records it."""
+    what, them = (f"{first} to {last} are", "them") if last else (f"{first} is", "it")
+    return (f"{key}: {what} passed over: {head[:12]}, a ledger head this clone holds, records {them}, and origin's ledger "
+            "does not")
+
+
+def joining(head: str, several: bool = False, key: str = "adr") -> str:
+    """The `next:` of that notice, for one number or for `several`."""
+    them, was = ("them", "they were") if several else ("it", "it was")
+    return (f"if the ledger lost {them}, its owner joins {them}: tessr ledger reset {key} --include {head} --plan; if "
+            f"{was} taken back on purpose, nothing is left to do")
+
+
+def passed(head: str, first: str, last: str = "", key: str = "adr") -> dict[str, str]:
+    """The item of `--json`'s `passed_over` that says the same."""
+    return {"registry": key, "remote": "origin", "first": first, "last": last or first, "head": head}
 
 
 def drafting(held: Held, repo: Path, title: str = "Drafted", branch: str = "work") -> None:
@@ -163,3 +188,9 @@ def files(repo: Path) -> list[str]:
     """The numbers above three whose files stand in `repo`'s storage, in order."""
     return sorted((path.stem for path in (repo / "docs/adr").glob("DEC-*.md") if int(path.stem.split("-")[1] if
                    path.stem.split("-")[1].isdigit() else 0) > 3), key=lambda stem: int(stem.split("-")[1]))
+
+
+def withdraw(repo: Path) -> None:
+    """The declaration of `adr` taken out of the working tree, `notes` kept."""
+    text = (repo / CONFIGURATION).read_text("utf-8")
+    edit(repo / CONFIGURATION, text[text.index("\n[registries.adr]"):text.index("\n[registries.notes]")], "")

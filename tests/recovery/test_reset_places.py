@@ -219,12 +219,13 @@ def test_a_number_kept_by_chance_is_said_in_the_plan_and_ended_by_retire(world):
         assert [line for line in lines if line.startswith("kept DEC-")] == [
             "kept DEC-3: its path holds 3 (docs/adr/chapter-3.md)",
             "kept DEC-4: its path holds 4 (docs/adr/4/notes.md)"], "\n".join(lines)
-        by_path = plan(world, repo)["kept_by_path"]
-        assert len(by_path) == 2 and all(one in str(item) for one, item in zip(("DEC-3", "DEC-4"), by_path)), by_path
+        assert plan(world, repo)["kept_by_path"] == [
+            {"id": "DEC-3", "number": 3, "path": "docs/adr/chapter-3.md"},
+            {"id": "DEC-4", "number": 4, "path": "docs/adr/4/notes.md"}]
     ok(world, author, "retire", "DEC-3", "--now", "--force")
     answer = plan(world, author)
     assert (answer["retired"], answer["kept"]) == (["DEC-3"], ["DEC-1", "DEC-2", "DEC-4"]), answer
-    assert "chapter-3" not in str(answer["kept_by_path"]), answer
+    assert answer["kept_by_path"] == [{"id": "DEC-4", "number": 4, "path": "docs/adr/4/notes.md"}], answer
 
 
 # -- offline ----------------------------------------------------------------------------------------------------------

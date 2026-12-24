@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from support.held import VIEW, Held, three
+from support.held import DIGEST, VIEW, Held, three
 from support.installed import installed, ok
 from support.recording_git import recorded, recording, subcommand_at
 from support.stale import cloned
@@ -107,3 +107,26 @@ def test_where_no_view_can_be_trusted_nothing_is_looked_for(world, why):
     count = Counted(world)
     assert count(held.b, "mint", "adr", "Again") == (0, 0)
     assert (held.b / "docs/adr/DEC-4.md").exists()
+
+
+@pytest.mark.parametrize("keys", [("adr",), ("adr", "notes")], ids=["one Ledger", "two"])
+def test_a_validation_reads_the_log_once_for_each_ledger_and_lists_no_object(world, keys):
+    # refs: AC-draft-592518-1, ADR-2.2
+    """Its plan too, once each Ledger was searched. The one process more that a validation starts for each Ledger is held by
+    `test_ledger_costs`, in its total."""
+    held = three(world, granted=False, notes=True)
+    for key in keys:
+        for title in ("Warm", "Warmer"):
+            ok(world, held.b, "mint", key, f"{title} {key}")
+    world.git(held.b, "add", "-A")
+    world.git(held.b, "commit", "-q", "--no-verify", "-m", "The warm ones")
+    world.git(held.b, "switch", "-qc", "work")
+    ok(world, held.b, "draft", "start")
+    for key in keys:
+        ok(world, held.b, "mint", key, f"Drafted {key}")
+    world.git(held.b, "add", "-A")
+    world.git(held.b, "commit", "-q", "--no-verify", "-m", "Drafts")
+    count = Counted(world)
+    assert count(held.b, "draft", "stop", "--plan") == (0, len(keys))
+    digest = DIGEST.search(ok(world, held.b, "draft", "stop", "--plan").out)[1]
+    assert count(held.b, "draft", "stop", "--digest", digest) == (0, len(keys))

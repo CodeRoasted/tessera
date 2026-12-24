@@ -62,12 +62,21 @@ reader, its number of questions and the asking thread. Every reader keeps the pr
 
 
 class Served:
-    """One request sent from the CLI door: its result and every git process the engine started for it."""
+    """One request sent from the CLI door: its result and every git process the engine started for it.
+
+    A mint is sent once its engine has been idle for as long as the mint before it took. From the third in a row by one
+    clone it then pushes first, and any other fetches first (ADR-2.2, *When a mint pushes first*, conditions 3 and 4). The
+    two read git in another order, so a question's number names one exchange on one of the two routes alone."""
 
     def __init__(self, world, clone: Path, gitlog: GitLog, argv: tuple[str, ...], env: dict[str, str] | None = None):
         gitlog.clear()
         self.argv = argv
+        if argv == MINT:
+            time.sleep(gitlog.last_mint)
+        started = time.monotonic()
         self.result = world.tessr(clone, *argv, env={**gitlog.env, **(env or {})})
+        if argv == MINT:
+            gitlog.last_mint = time.monotonic() - started
         self.calls = gitlog.calls(engine_pid(clone))
         self.running = gitlog.running(self.calls)
         self.batches = [call for call in self.calls if is_batch(call)]
@@ -204,13 +213,14 @@ def exchanges(world, clone: Path, gitlog: GitLog, argv: tuple[str, ...]) -> dict
 
 def exchange_starts(world, clone: Path, gitlog: GitLog, argv: tuple[str, ...]) -> list[int]:
     """Every k at which one of the request's exchanges with a reader begins, each reader's questions numbered from 0 as
-    the relay counts them, the engine warm: the request served once, then twice more, each reader's exchanges the
+    the relay counts them, the engine warm: the request served twice, then twice more, each reader's exchanges the
     same both times (a k past a run's last question would fail nothing). A failure at any k fails the exchange holding
     that k, raised at that exchange's call; the call sites are the exchanges, so these k reach every one of them. That
     a failure at any other position within an exchange fails it the same way is the reader's own, proven in this
     process (`test_gitio_reader.test_ac307_a_reader_failing_at_any_question_of_any_exchange_fails_its_request`)."""
     gitlog.case(None)
-    Served(world, clone, gitlog, argv)
+    for _ in range(2):
+        Served(world, clone, gitlog, argv)
     first, second = (sorted(exchanges(world, clone, gitlog, argv).values()) for _ in range(2))
     assert first == second, f"the warm request's exchanges differ from one run to the next: {first}, then {second}"
     starts = set()

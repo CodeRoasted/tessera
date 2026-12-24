@@ -6,16 +6,15 @@ from __future__ import annotations
 
 import json
 import re
-from pathlib import Path
 
 import pytest
 
-from support.held import Held, claimed, four, numbers, three
-from support.installed import CONFIGURATION, edit, land, ok, run_line
+from support.held import Held, claimed, four, numbers, three, withdraw
+from support.installed import land, ok, run_line
 from support.paste import grammar_defects, paste_defects, printed_nexts
 from support.question import at_a_console
 from support.stale import RESET, applied, cloned, plan
-from support.world import Result
+from support.world import Result, write_lf
 
 logs = pytest.mark.parametrize("granted", [True, False], ids=["B gave a number", "B never gave one"])
 ABOVE = "--floor <a number above the last one given>"
@@ -88,7 +87,7 @@ def test_a_clone_with_neither_mark_nor_view_starts_no_ledger(world):
     path = held.b / ".git/tessera/high-water.json"
     left = json.loads(path.read_text("utf-8"))
     assert left.pop("adr")["ledger"] == held.base
-    path.write_text(json.dumps(left), "utf-8")
+    write_lf(path, json.dumps(left))
     for said in (world.tessr(held.b, "setup", "converge", "--plan"), at_a_console(world, held.b, "setup", "converge", typed="y\n")):
         assert said.code == 1 and "error[E-ALLOC-ABSENT]" in said.err and "[y/N]" not in told(said), told(said)
     assert held.head() is None
@@ -236,12 +235,6 @@ def test_with_a_ledger_on_the_remote_too_a_head_left_out_is_joined_by_no_other_w
 
 
 # -- a head whose end is recorded -------------------------------------------------------------------------------------
-
-def withdraw(repo: Path) -> None:
-    """The declaration of `adr` taken out of the working tree, `notes` kept."""
-    text = (repo / CONFIGURATION).read_text("utf-8")
-    edit(repo / CONFIGURATION, text[text.index("\n[registries.adr]"):text.index("\n[registries.notes]")], "")
-
 
 def test_after_a_purge_and_a_new_declaration_nothing_is_refused_and_a_reset_sees_no_mark(world):
     # refs: AC-draft-592518-1, ADR-2.2, ADR-13.2

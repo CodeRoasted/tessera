@@ -9,8 +9,8 @@ import shutil
 
 import pytest
 
-from support.held import (VIEW, Held, claimed, drafting, files, four, given, mint, notice, number, numbers, said, three,
-                          validated)
+from support.held import (VIEW, Held, claimed, drafting, files, four, given, joining, mint, notice, number, numbers, passed,
+                          said, three, validated)
 from support.installed import CONFIGURATION, decision, edit, installed, land, ok
 from support.paste import grammar_defects, paste_defects, printed_nexts
 from support.recovery import shell
@@ -32,10 +32,9 @@ def test_a_mint_passes_over_the_number_says_so_once_and_names_the_reset_that_joi
     s = held.lost()
     first = mint(held)
     assert number(first) == "DEC-5", "DEC-4 was given in A, and git brought that head here"
-    assert said(first) == [notice("DEC-4 is", s) + "it, and origin's ledger does not"], first.err
+    assert said(first) == [notice(s, "DEC-4")], first.err
     [line] = [one for one in printed_nexts(first.err) if "ledger reset" in one]
-    assert line == (f"if the ledger lost it, its owner joins it: tessr ledger reset adr --include {s} --plan; if it was "
-                    "taken back on purpose, nothing is left to do"), line
+    assert line == joining(s), line
     assert paste_defects(line) == [] and grammar_defects(line, None) == [], line
     printed = shell(world, held.b, f"tessr ledger reset adr --include {s} --plan").stdout
     keeps([one.strip() for one in printed.splitlines()], "DEC-1", "DEC-2", "DEC-3", "DEC-4", "DEC-5")
@@ -50,9 +49,8 @@ def test_the_json_of_a_mint_holds_what_it_passed_over(world, granted):
     s = held.lost(given("DEC-4", "DEC-5", "DEC-6"))
     answer = ok(world, held.b, "mint", "adr", "Of B", "--json").json()
     assert answer["id"] == "DEC-7", answer
-    [run] = answer["passed_over"]
-    assert set(run) == {"first", "last", "head"} and s.startswith(run["head"]), run
-    assert str(run["first"]).endswith("4") and str(run["last"]).endswith("6"), run
+    assert answer["passed_over"] == [passed(s, "DEC-4", "DEC-6")], answer
+    assert "passed_over" not in ok(world, held.b, "mint", "adr", "Next", "--json").json(), "nothing more to step over"
 
 
 @logs
@@ -65,7 +63,7 @@ def test_an_adoption_of_a_file_that_states_no_number_passes_over_it_and_so_says_
     done = ok(world, held.b, "adopt", "docs/adr/loose.md")
     for result, words in ((plan, "would adopt"), (done, "adopted")):
         assert re.findall(rf"^{words} (DEC-\d+)\t", result.out, re.M) == ["DEC-5"], result.out
-        assert said(result) == [notice("DEC-4 is", s) + "it, and origin's ledger does not"], result.err
+        assert said(result) == [notice(s, "DEC-4")], result.err
 
 
 @logs
@@ -76,7 +74,7 @@ def test_a_validation_passes_over_it_and_so_says_its_plan(world, granted):
     s = held.lost()
     for result in validated(held, held.b):
         assert "DEC-5" in result.out, result.out
-        assert said(result) == [notice("DEC-4 is", s) + "it, and origin's ledger does not"], result.err
+        assert said(result) == [notice(s, "DEC-4")], result.err
     assert files(held.b) == ["DEC-5"]
 
 
@@ -85,9 +83,31 @@ def test_several_numbers_of_one_head_are_one_run(world):
     held = three(world, granted=True)
     s = held.lost(given("DEC-4", "DEC-5", "DEC-6"))
     done = mint(held)
-    assert number(done) == "DEC-7"
-    [line] = said(done)
-    assert line.startswith(notice("DEC-4 to DEC-6 are", s)), line
+    assert (number(done), said(done)) == ("DEC-7", [notice(s, "DEC-4", "DEC-6")])
+    [line] = [one for one in printed_nexts(done.err) if "ledger reset" in one]
+    assert line == joining(s, several=True), line
+    assert paste_defects(line) == [] and grammar_defects(line, None) == [], line
+
+
+def test_the_json_of_a_validation_and_of_its_plan_hold_what_they_pass_over(world):
+    # refs: AC-draft-592518-1, ADR-2.2
+    held = three(world, granted=True)
+    drafting(held, held.b)
+    s = held.lost()
+    for argv in (("sync", "--plan"), ("sync",)):
+        answer = ok(world, held.b, *argv, "--json").json()
+        assert answer["passed_over"] == [passed(s, "DEC-4")], (argv, answer)
+    assert files(held.b) == ["DEC-5"]
+
+
+def test_the_json_of_an_adoption_and_of_its_plan_hold_what_they_pass_over(world):
+    # refs: AC-draft-592518-1, ADR-2.2
+    held = three(world, granted=True)
+    s = held.lost()
+    write_lf(held.b / "docs/adr/loose.md", "# Loose\n")
+    for options in (("--plan",), ()):
+        answer = ok(world, held.b, "adopt", "docs/adr/loose.md", *options, "--json").json()
+        assert answer["passed_over"] == [passed(s, "DEC-4")], (options, answer)
 
 
 # -- a wrong number taken back costs itself alone ---------------------------------------------------------------------
@@ -110,7 +130,7 @@ def test_a_number_ahead_of_the_counter_is_passed_over_by_the_mint_that_reaches_i
     s = held.lost(claimed(5))
     mints = [mint(held, title=f"Mint {at}") for at in range(3)]
     assert [number(one) for one in mints] == ["DEC-4", "DEC-6", "DEC-7"]
-    assert [said(one) for one in mints] == [[], [notice("DEC-5 is", s) + "it, and origin's ledger does not"], []]
+    assert [said(one) for one in mints] == [[], [notice(s, "DEC-5")], []]
 
 
 # -- a draft keeps its number -----------------------------------------------------------------------------------------

@@ -83,14 +83,15 @@ def test_a_mark_whose_commit_git_pruned_gets_the_line_of_the_reset(world):
     assert fresh(held) == ["DEC-4"]
 
 
-@pytest.mark.parametrize("lost", [True, False], ids=["they were lost", "they were taken back"])
-def test_the_question_of_a_reset_leads_each_owner_to_the_next_mint(world, lost):
+@pytest.mark.parametrize("lost, floor", [(True, 9001), (False, 6)], ids=["they were lost", "they were taken back"])
+def test_the_question_of_a_reset_leads_each_owner_to_the_next_mint(world, lost, floor):
     # refs: AC-draft-592518-1, ADR-2.2, ADR-13.2
+    # Each owner types a floor above the last number given: DEC-9000 where it was lost, DEC-3 where it was taken back.
     held = three(world, granted=True)
     s = held.lost(claimed(9000))
     held.set_to(None)
     held.fetched("--prune")
-    said = world.tessr(held.b, *RESET, "--floor", "6", "--plan")
+    said = world.tessr(held.b, *RESET, "--floor", str(floor), "--plan")
     assert said.code == 1 and "error[E-RESET-HISTORY]" in said.err, said.out + said.err
     [line] = printed_nexts(said.err)
     routes = re.fullmatch(r"if the ledger lost them: (tessr .+?); if they were taken back on purpose: (tessr .+)", line)
@@ -98,5 +99,5 @@ def test_the_question_of_a_reset_leads_each_owner_to_the_next_mint(world, lost):
     printed = shell(world, held.b, routes[1 if lost else 2]).stdout
     [digest] = re.findall(r"^digest:? ([0-9a-f]{16})$", printed, re.M)
     word = ("--include", s) if lost else ("--unknown", "released")
-    ok(world, held.b, *RESET, *word, "--floor", "6", "--confirm", "adr", "--digest", digest)
-    assert fresh(held) == (["DEC-9001"] if lost else ["DEC-7"])
+    ok(world, held.b, *RESET, *word, "--floor", str(floor), "--confirm", "adr", "--digest", digest)
+    assert fresh(held) == [f"DEC-{floor + 1}"]
