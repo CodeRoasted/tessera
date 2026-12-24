@@ -23,20 +23,6 @@ pytestmark = pytest.mark.skipif(os.name == "nt", reason="the hook is a POSIX she
 LEDGER = "refs/tessera/alloc/rulings"
 
 
-class NotSetUp(Exception):
-    """The case a test is about was not made, so what the test says of it was not seen."""
-
-
-@contextmanager
-def _setting_up() -> Iterator[None]:
-    """An assertion that fails here is raised as `NotSetUp`: an expected failure names `AssertionError`, and hides none
-    of these."""
-    try:
-        yield
-    except AssertionError as failed:
-        raise NotSetUp(str(failed)) from failed
-
-
 def _until(true: Callable[[], bool], what: str) -> None:
     deadline = time.monotonic() + WAIT_SECONDS
     while not true():
@@ -78,18 +64,15 @@ def _minted_twice(world) -> tuple[Path, Path]:
     return remote, clone
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="the next: line of a lost mint names `tessr status`, which "
-                   "reads the Ledger as last fetched, so the number the mint was granted is not shown")
 def test_the_commands_a_lost_mint_names_show_the_number_it_was_granted(world):
-    with _setting_up():
-        remote, clone = _minted_twice(world)
-        with _mint_lost(world, remote, clone, "post-receive") as said:
-            assert world.git(remote, "show", f"{LEDGER}:counter") == "3", "the push had not landed"
-            named = said.partition("next: ")[2].strip().rpartition(": ")[2]
-            shown = [world.tessr(clone, *words[1:]) for words in map(shlex.split, named.split(" && "))
-                     if words[0] == "tessr"]
-        assert shown, f"the next: line names no tessr command: {said}"
-        assert shown[-1].code == 0, f"{named}: {shown[-1].out}{shown[-1].err}"
+    remote, clone = _minted_twice(world)
+    with _mint_lost(world, remote, clone, "post-receive") as said:
+        assert world.git(remote, "show", f"{LEDGER}:counter") == "3", "the push had not landed"
+        named = said.partition("next: ")[2].strip().rpartition(": ")[2]
+        shown = [world.tessr(clone, *words[1:]) for words in map(shlex.split, named.split(" && "))
+                 if words[0] == "tessr"]
+    assert shown, f"the next: line names no tessr command: {said}"
+    assert shown[-1].code == 0, f"{named}: {shown[-1].out}{shown[-1].err}"
     assert "counter 3" in shown[-1].out, f"{named} shows no third number:\n{shown[-1].out}"
 
 

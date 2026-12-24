@@ -4632,9 +4632,9 @@ that holds the lock still serves the clone.
 
 A request whose answer is lost after it was sent is sent again only if it is a read. A mint whose answer is cut off
 after its status `200` is sent once: the client fails `E-ENGINE-LOST`, exit 2, its `found` naming status 200 and its
-`next` naming `tessr status <registry>` and `git status`, and the Registry's Ledger grants one number to it, not two. A
-read whose answer is cut off is sent again within the start deadline and answered, and a request whose connection is
-refused, or whose answer says the engine is stopping, is sent again whatever it is. No endpoint the engine runs on its
+`next` naming `tessr system fetch`, `tessr status <registry>` and `git status`, and the Registry's Ledger grants one
+number to it, not two. A read whose answer is cut off is sent again within the start deadline and answered, and a
+request whose connection is refused, or whose answer says the engine is stopping, is sent again whatever it is. No endpoint the engine runs on its
 serial queue, nor the door switch, is declared a read, and an endpoint the declaration does not name is not sent
 again. On `adopt`, `migrate`, `move`, `renumber`, `readdress`, `confirm`, `fix`, `reset`, `purge`, `restore`,
 `clear`, `detect`, `declare`, `horizon`, `mint`, `retire` and `fetch`, a body without `plan`, or whose `plan` is
@@ -4655,9 +4655,9 @@ period passes while it is open exits.
 A client waits at most the answer bound its engine names in `engine.json`, `answer_seconds`, twice the sum of the
 engine's mint retry budget and 15 s, for each byte of an answer, the first included. An engine that accepts a
 connection and never answers fails a mint once that bound has passed, and within it plus a stated margin, with
-`E-ENGINE-LOST`, exit 2, its `found` naming the seconds waited and its `next` naming `tessr system engine stop` before `tessr
-status <registry>` and `git status`; the mint is not sent again, and a read meeting the same engine fails the same way,
-not sent again. While an engine serves a mint that waits out its whole retry budget, a client of another build that
+`E-ENGINE-LOST`, exit 2, its `found` naming the seconds waited and its `next` naming `tessr system engine stop` before
+`tessr system fetch`, `tessr status <registry>` and `git status`; the mint is not sent again, and a read
+meeting the same engine fails the same way, not sent again. While an engine serves a mint that waits out its whole retry budget, a client of another build that
 replaces it reports neither `E-ENGINE-VERSION` nor `E-ENGINE-UNREACHABLE`: the Ledger grants that mint one number, and
 the client's own request is answered by an engine of its build. A connection reset, aborted or broken under a request
 is a lost answer as AC-237 states, never an unhandled error, and so is an answer that ends before its
