@@ -12,7 +12,7 @@ Status: running
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 1. Schema upgrade | **a pull request of the owner's side since 2026-12-24 00:30**; nothing more is pushed on its branch | `epic/check--ready-schema-upgrade` | 7c4bf796 |
-| 2. Renamed files | repaired; whole suite green (run 51461569414: 9,946 passed in the parallel parts, 24 in the slow part, none failed); with a judge of the repairs. **Not ready until the verdict** | `epic/check--ready-renamed-files` | 0edddc3f |
+| 2. Renamed files | **ready**: accepted, whole suite green (run 51461569414) | `epic/check--ready-renamed-files` | 0edddc3f |
 | 3a. A conflict across a fence; git settings that change a verdict (findings 4, 38) | refused at b8e8ab3c (`epic/check--judges`, `judges/falsified-a/`); its tests complete (35 cases, 16 red, 24 of 27 planted faults caught); a fresh builder at work; then the whole suite and a judge | `epic/check--conflicts` | 748069e5 |
 | 3. What else falsifies a citation (1, 3, 6, the waiting line, a prefix changed twice) | contract final after two reviews; two testers (`--falsified-tests`, `--scope-tests`) | `epic/check--falsified` | 062a2115 |
 | 3b. Exchanged names | written upstream; second review at e5998882: 8 of 16 points closed, **four block** (`REVIEW-names-change-hands.md`). For its author; judged apart, after piece 2 | `contract/dated-places-2` | e5998882 |
@@ -162,6 +162,29 @@ For the pull request:
 > 8. `recovery/clear.py` changes by three lines; the rest is in citations/, config/, the doors and service.py.
 > 9. For the release notes: repair a default branch that your present version refuses before you upgrade.
 > 10. After the release: lines that still name `sync`, `adopt`, `relink` or `ledger reset` while the bump waits (AC-draft-1d70a7-1).
+
+### 2. Renamed files under `enforce = "new"`
+
+- **Branch and commit:** `epic/check--ready-renamed-files` 0edddc3f, which holds main be154a71. **Before it:** nothing. Trial merges, text only: with the upgrade's pull request and with `epic/numbers--ready-1a`, one conflict, in docs/acceptance-criteria.md; with `heph/exchanged-names`, none. After any of them, the drafted criteria go in the order of their provisional ids (`test_ac17_dogfooding`).
+- **Verdict:** accepted by a second judge who wrote none of it (`epic/check--judges`, `judges/renamed-files/second/REPORT.md`). The first had refused 43a9f115 for one defect, now repaired.
+- **Tests:** the whole suite on GitHub, run 51461569414: 9946 passed in the six parallel parts, 24 in the slow part, 26 skipped, 2 expected failures, none failed.
+- **Not proved:** Windows, macOS, histories with foreign scopes, editor buffers. Of 17 faults planted in the last hunks, 7 were caught by the tests, 8 only by the judge's own scripts, 2 by nothing (only the first 256 files read; a file that is not `.md` in the storage): a gap of the tests, not a defect seen.
+- **Known limits, older than the piece:** a clone cut at the horizon can refuse an old line in an edited page that the full clone passes; a row of the global registry moved in its file is refused for `cited_from`, as the contract speaks of a File registry alone.
+- **It holds** the drafts AC-draft-26e73e-2 and -3 and RUL-draft-26e73e-4, as `contract/dated-places-2` had them at 4e204918. Exchanged names are not in it: they come on top, judged apart.
+
+For the pull request:
+
+> Under `enforce = "new"`, a document that nobody edited is never refused after a rename, however the branch lands, and nobody gains room by moving a file.
+> 1. An entry is old when the baseline held it: by its number, by a text the ledger recorded for it, or by its first adoption (ADR-21.2).
+> 2. A text the baseline held passes while it is unchanged, wherever it stands now, a document out of an excluded folder included.
+> 3. A citation in an unedited file or row is never refused for `cited_from`, after a squash, a move onto a held name, or a file put back.
+> 4. A move to a name that main still holds gets a notice and the line that lets it land by a merge or a squash.
+> 5. Judged on 281 generated histories by an independent model (6,860 verdicts), landed six ways and read by a fresh, a shallow and a colleague's clone.
+> 6. One difference remained: a clone cut at the horizon, which main has too.
+> 7. The cost of an ordinary check is main's. The first `E-CITE-FROM` that `git blame` does not clear reads the baseline's tree once: about 5 s on 20,000 files or 800 MB of binaries.
+> 8. One new module, `citations/held.py`; `rollout.py` and `check.py` change with it, `registries/index.py` by six lines.
+> 9. For the release notes: with `cited_from` under `"new"`, give CI the full history.
+> 10. After it: files that exchange names (`heph/exchanged-names`).
 
 ## Next step
 

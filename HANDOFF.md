@@ -75,6 +75,12 @@ Written for a successor who knows nothing of the session. Each piece has its con
 - **A branch green, its merge refused:** a section renamed in one commit and its file in another: `sync` and `check` are green on the branch, and the merge is refused `E-CITE-IDENTITY` (seeds 1020 and 2076 of `tests/support/sync_histories.py` there). Main's foreign sections or finding 31 above may touch it: look at both first.
 - Finding 27 (the count of debt, AC-391), group A's question 8 (`migrations/migrate.py`, AC-126), and whether the age of a debt and the start of a cite policy read a replace ref as a cut: taken into piece 5 and **not begun**.
 
+## Left by the renamed files (piece 2, ready)
+
+- **Two readers part** (belongs to piece 7): a clone shallow at the horizon refuses `E-CITE-FROM` an old line in an edited page that the full clone passes, against ADR-6.2, "a clone fetched to the start judges as a full one". Cause, by reading: `grandfathered_citations` skips every line that blame gives to a shallow boundary; a boundary at or behind the baseline would prove the line old. Main does the same.
+- **Tests to add,** the behaviour being right by hand: a table row, a File registry's file that moved, the horizon, a CR LF copy outside `docs/`, a tree of more than 256 files, a file that is not `.md` in the storage (`judges/renamed-files/second/`).
+- **For the contract:** a row of the global registry that cites, moved in its file, is refused for `cited_from`; an entry whose recorded text lay in an excluded folder at the baseline, brought back and then edited, is old under `"all"` and new under `"named"`: ADR-21.2 decides neither.
+
 ## A finding cannot move from one list of accepted findings to the other
 
 Found by the designer of the hook (`judges/hook/t3.py` on `epic/check--judges`), in the full check too: a finding accepted in `ignore.toml` cannot be moved to `citations.debt`, `history` or `exclude`, nor back. The new acceptance alone is refused as stale; with the old one removed in the same commit, the finding itself is refused. The stale finding's `next:` so leads to a second refusal. UGD-7.3.2 says "Keep a finding in one list" on `epic/check--hook-contract`. **Recommended:** a change to `.tessera/registries.toml`'s outcome lists and `.tessera/ignore.toml` alone is judged with its own lists. No contract yet.
