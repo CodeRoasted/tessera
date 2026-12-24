@@ -121,8 +121,6 @@ def test_a_ref_forced_between_the_listing_and_the_fetch_is_planned_again(world, 
     assert not changed, changed
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="a reset's plan reads no floor, and names the push of a "
-                   "head below it")
 def test_a_reset_planned_in_a_clone_that_is_behind_a_purge_repeats_no_number(world):
     """ADR-13.2: a floor binds every later declaration of its prefix, so the next mint is above it."""
     remote, a = started(world)

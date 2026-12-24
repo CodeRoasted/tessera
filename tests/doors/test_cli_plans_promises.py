@@ -80,7 +80,7 @@ PLANS = {
     "setup agents": "would write AGENTS.md",
     "setup detect": "+++ b/.tessera/registries.toml",
     "setup declare guides --key guides --prefix GD": "+[registries.guides]",
-    "setup horizon HEAD": "would write the working-tree configuration",
+    "setup horizon HEAD~1": "would write the working-tree configuration",
     "setup clear": "delete refs/tessera/alloc/notes",
     "mint notes Another": "would mint NOTE-5",
     "mint lexicon Counter": "would bind into lexicon",

@@ -21,6 +21,6 @@ def test_a_file_with_no_number_in_a_fork_still_leads_to_the_remote_that_holds_th
     write_lf(clone / "docs/dec/notes.md", "# Notes\n\nText.\n")
     judged = world.tessr(clone, "check", "--json")
     assert judged.code == 2, judged.out + judged.err
-    [error] = [error for error in judged.json()["errors"] if "DEC-2" in error["message"] + error["found"]] or [None]
-    assert error is not None and error["code"] == "E-CHECK-LEDGER", judged.out
+    [error] = [error for error in judged.json()["errors"] if error["location"] == "refs/tessera/alloc/dec"]
+    assert error["code"] == "E-CHECK-LEDGER", judged.out
     assert error["next"].startswith("git remote rename origin fork && ") and "converge" not in error["next"], error

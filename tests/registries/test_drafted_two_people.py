@@ -23,6 +23,7 @@ from support.world import git_shell, run_bounded, write_lf
 from tessr.engine import service as engine
 from tessr.engine.service import Service
 from tessr.foundation.errors import TesseraError
+from tessr.foundation.runtime import unwritten
 
 SECOND, PLAN = "docs/decisions/DEC-7.md", "docs/plan.md"
 """The final path of the second draft, and the file that cites both."""
@@ -123,7 +124,7 @@ def stopped_between_two_files(world, monkeypatch, at: str) -> tuple[Path, str]:
 
         def denied(path: Path, *args, **options) -> None:
             if path == a / PLAN == a / at:
-                raise PermissionError(13, "Permission denied")
+                raise unwritten(path, PermissionError(13, "Permission denied"))
             write_atomic(path, *args, **options)
 
         with monkeypatch.context() as patch, pytest.raises(TesseraError) as refused:
@@ -138,8 +139,6 @@ def stopped_between_two_files(world, monkeypatch, at: str) -> tuple[Path, str]:
     return a, str(refused.value)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="a validation that stopped after it renamed one draft is "
-                   "refused E-DRAFT-FINDINGS in its own tree, on the Citations it had not rewritten yet")
 def test_a_validation_refused_between_two_files_resumes_with_the_same_command(world, monkeypatch):
     a, _ = stopped_between_two_files(world, monkeypatch, SECOND)
     again = world.tessr(a, "draft", "stop")
@@ -147,16 +146,11 @@ def test_a_validation_refused_between_two_files_resumes_with_the_same_command(wo
     assert (a / PLAN).read_text("utf-8") == "# Plan\n\nSee DEC-6 and DEC-7.\n"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="the `next:` lines of a validation that stopped between two "
-                   "files go round without a commit, or end in one that leaves out the drafts it had renamed")
 @pytest.mark.parametrize("at", [SECOND, PLAN])
 def test_the_next_lines_of_a_validation_refused_between_two_files_lead_to_a_commit_that_holds_it_whole(
         world, monkeypatch, at):
     """Whoever does what each `next:` says, of several the first one done least, and types the validation again where
-    none is printed, reaches a commit that `tessr check` passes. The refusal's own `next:` names `tessr sync`, which is
-    refused there too. Stopped at the second draft, `tessr fix` cites its number while no file holds it yet, and every
-    validation is refused from then on. Stopped at the file that cites both, the last `next:` commits the Moves file, and
-    not the drafts that the first run renamed."""
+    none is printed, reaches a commit that `tessr check` passes."""
     a, printed = stopped_between_two_files(world, monkeypatch, at)
     before, ran = world.git(a, "rev-parse", "HEAD"), []
     while world.git(a, "rev-parse", "HEAD") == before:

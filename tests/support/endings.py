@@ -3,18 +3,8 @@ tests that ask whether an old number is granted again share it. Each step a test
 `done`, which raises `Refused`, a `RuntimeError`, never `AssertionError`: a set-up that fails is no proof of the defect
 that a red test states. A refusal that keeps the promise is accepted by `unless_refused`, where the test names it.
 
-When the branch `heph/ledger-trust` lands, the first Ledger of a Registry is started by a person. Three tests must then
-run `setup converge` in the clone `a`, just after the last `land` that declares `plan` again (in `test_allocator_late_start`,
-after its first one), before anything else happens, and lose their mark: so changed, they pass there. In the last one the
-push held is then no longer the one that starts the Ledger.
-`test_a_reset_planned_in_a_clone_that_is_behind_a_purge_repeats_no_number` (recovery/test_reset_floor),
-`test_a_clone_that_is_behind_a_purge_and_a_clear_is_told_no_push_that_repeats_a_number` (recovery/test_clear_numbers) and
-`test_a_ledger_started_late_after_a_purge_repeats_no_number` (registries/test_allocator_late_start).
-
-A fourth loses its mark there and changes nothing else: the case `undone` of
-`test_a_ledger_rewound_after_a_purge_of_an_earlier_one_repeats_no_number_to_a_clone_that_saw_past_it`
-(recovery/test_purge_numbers),
-that case alone; its cases `other_prefix` and `restarted` keep theirs. The other five tests change nothing there."""
+The first Ledger of a Registry is started by a person (ADR-2.2). `World.tessr` gives the owner's word once, at the
+first command that needs it; a test that holds the push that starts a Ledger runs each `setup converge` itself."""
 
 from __future__ import annotations
 

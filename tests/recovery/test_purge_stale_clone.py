@@ -3,7 +3,7 @@ the Registry that was withdrawn, and the remote holds its floor in place of its 
 converges what the clone declares. It must send its reader to `tessr system fetch`, or pass and leave the Ledger that was
 purged purged.
 
-A step before that mint that fails raises `RuntimeError` (`arranging`), never the failure expected."""
+A step before that mint that fails raises `RuntimeError` (`arranging`), never a failure of what the test asks."""
 
 from __future__ import annotations
 
@@ -36,13 +36,8 @@ def run(world, clone, *argv):
 
 
 @pytest.mark.parametrize("landed", [
-    pytest.param(True, marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-        "a mint in a clone that has not fetched the withdrawal converges the purged registry, and its next: line says "
-        "to renumber a retired document where a fetch is all it takes; heph/ledger-trust repairs it: the mark goes "
-        "when it lands")), id="its-document-on-main"),
-    pytest.param(False, marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-        "a mint in a clone that has not fetched the withdrawal creates the purged Ledger again on the remote and exits "
-        "0; heph/ledger-trust repairs it: the mark goes when it lands")), id="no-document-on-main"),
+    pytest.param(True, id="its-document-on-main"),
+    pytest.param(False, id="no-document-on-main"),
 ])
 def test_a_mint_in_a_clone_that_has_not_fetched_a_purge_says_to_fetch_or_leaves_the_ledger_purged(world, landed):
     with arranging("the set-up"):

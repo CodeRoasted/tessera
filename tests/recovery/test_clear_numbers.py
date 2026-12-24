@@ -1,16 +1,12 @@
 """Whether a number is granted again after a clear and a reinstall: traces that the model `models/number-endings` finds,
-run with the real tool. Every test here is red on a defect."""
+run with the real tool."""
 
 from __future__ import annotations
-
-import pytest
 
 from support.endings import (ALLOC, clear_run, cleared, done, git, granted, land, minted, pulled, purged, pushes_named,
                              started, unless_refused)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="a clear deletes the floors with their purged lines, and "
-                   "a clone that is behind is then told to push the purged Ledger back")
 def test_a_clone_that_is_behind_a_purge_and_a_clear_is_told_no_push_that_repeats_a_number(world):
     """ADR-13.2: no `next:` of E-ALLOC-REGRESSION offers a push of a purged Ledger, and a reinstall grants above every
     counter that the witness records. A mint refused E-ALLOC-REGRESSION repeats no number either."""

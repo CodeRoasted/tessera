@@ -1,5 +1,5 @@
 """Whether a number that a purged Ledger granted is granted again: traces that the model `models/number-endings` finds,
-run with the real tool. Every test here is red on a defect."""
+run with the real tool. Two cases here are red on a defect."""
 
 from __future__ import annotations
 
@@ -33,9 +33,12 @@ def restarted(world, a, plan):
     return ["PLN-1", "PLN-2"]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="a purge's line drops a later mark of the same Registry, "
-                   "so the clone that saw past a rewound Ledger mints on it")
-@pytest.mark.parametrize("again", [undone, other_prefix, restarted])
+DROPPED = pytest.mark.xfail(strict=True, raises=AssertionError, reason="a purge's line drops a later mark of the same "
+                            "Registry, so the clone that saw past a rewound Ledger mints on it")
+
+
+@pytest.mark.parametrize("again", [undone, pytest.param(other_prefix, marks=DROPPED),
+                                   pytest.param(restarted, marks=DROPPED)])
 def test_a_ledger_rewound_after_a_purge_of_an_earlier_one_repeats_no_number_to_a_clone_that_saw_past_it(world, again):
     """Two records disagree here. ADR-2.4: a clone that saw a lost commit refuses E-ALLOC-REGRESSION. ADR-13.2, rule 1
     of a stale mark: the line of a purge drops any mark of its Registry with a counter as low, whatever head the mark
