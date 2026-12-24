@@ -1,7 +1,5 @@
 """What the reading of a pending change costs, in git processes (ADR-6.2): nothing where the tree is its commit and no
-Citation is refused, and the history of a file only where one of its lines
-alike is refused. The bounds are the counts taken before
-the rule existed (acf6caae, git 2.43, Linux), each engine started for its count."""
+Citation is refused, and the history of a file only where one of its lines alike is refused."""
 
 from __future__ import annotations
 
@@ -39,6 +37,8 @@ def citing(world) -> Scene:
 
 
 COLD = {("check", "--tree", "HEAD"): 30, ("check",): 39}
+"""The git processes of each command before the rule existed, on this scene: counted on acf6caae, on Linux, the same
+twice, each engine started for its count. The rule may cost no more."""
 
 
 @pytest.mark.parametrize("argv", COLD, ids=" ".join)

@@ -171,6 +171,11 @@ def numbers_of(text: str) -> tuple[int, ...]:
     return tuple(int(number) for number in re.findall(r"DEC-\d+\.(\d+)", text))
 
 
+def worded(line: str, word: int) -> str:
+    """`line` with a word that no other line holds; a comment, so that it stays the same row in a data file too."""
+    return f"{line} # kept {word}" if line.startswith("  - ") else f"{line}, kept {word}"
+
+
 @dataclass(frozen=True)
 class Reading:
     """What `check` owes each row, by its place: the number `tessr fix` writes, or a question."""
@@ -178,37 +183,40 @@ class Reading:
     rewrites: dict[int, int]
     asked: frozenset[int]
 
-
-def doubled(before: tuple[str, ...], old_rows: tuple[int, ...], now: tuple[str, ...], rows: tuple[int, ...]) -> bool:
-    """Whether a row whose item has not moved stands more often in `rows` than in `HEAD`."""
-    return any(rows.count(number) > old_rows.count(number) for number in old_rows
-               if before[number - 1] in now and now.index(before[number - 1]) + 1 == number)
+    def owed(self, rows: tuple[int, ...]) -> Counter[tuple[int, object]]:
+        """How many rows of each number are owed what: of two rows with the same bytes, nothing tells which is which."""
+        return Counter([(rows[row], number) for row, number in self.rewrites.items()] +
+                       [(rows[row], "asked") for row in self.asked])
 
 
 def read(before: tuple[str, ...], old_rows: tuple[int, ...], now: tuple[str, ...], rows: tuple[int, ...]) -> Reading:
     """ADR-6.2 for lines alike, and for one with no other alike: `HEAD` holds the items `before` and the rows
-    `old_rows`, the tree the items `now` and `rows`. Every item that `old_rows` cite is still there, and `rows` hold no
-    second copy of a row whose item has not moved (`doubled`): ADR-6.2 does not say whether that copy is asked about."""
+    `old_rows`, the tree the items `now` and `rows`. A row whose item is out of the tree has moved and has no
+    repair, so that no list which held it reads as repaired: ADR-6.2 does not say it in words, and `Campaign` compares
+    no such list with `check`."""
     place = {item: number for number, item in enumerate(now, 1)}
-    goes = {number: place[before[number - 1]] for number in old_rows}
+    goes = {number: place.get(before[number - 1]) for number in old_rows}
     moved = [number for number in old_rows if goes[number] != number]
-    if len(old_rows) == len(rows) == 1:
-        (old,), (row,) = old_rows, rows
-        if row == old:
-            return Reading({0: goes[old]} if moved else {}, frozenset())
-        return Reading({}, frozenset({0} if moved and row != goes[old] else ()))
     if not moved:
         return Reading({}, frozenset())
+    if len(old_rows) == len(rows) == 1:
+        (old,), (row,) = old_rows, rows
+        if row == old and goes[old] is not None:
+            return Reading({0: goes[old]}, frozenset())
+        return Reading({}, frozenset({0} if row == old or goes[old] not in (row, None) else ()))
     held, was, written = Counter(rows), Counter(moved), Counter(goes[number] for number in moved)
     as_it_was = all(held[number] == count for number, count in was.items())
     repaired = all(held[number] >= count for number, count in written.items())
-    if as_it_was and repaired:
+    if as_it_was and set(written) == {None}:
         return Reading({}, frozenset(row for row, number in enumerate(rows) if number in was))
-    if as_it_was:
+    if as_it_was and not repaired and None not in written:
         return Reading({row: goes[number] for row, number in enumerate(rows) if number in was}, frozenset())
-    left = [row for row, number in enumerate(rows) if number not in goes or number in was]
-    beside = Counter(rows[row] for row in left)  # one row at most for each that `tessr fix` writes
-    if repaired or not any(number in was for number in beside) and all(
-            count <= written[number] for number, count in beside.items()):
+    if repaired and not as_it_was:
         return Reading({}, frozenset())
+    still, left = Counter(number for number in old_rows if goes[number] == number), []
+    for row, number in enumerate(rows):
+        if still[number]:
+            still[number] -= 1
+        else:
+            left.append(row)
     return Reading({}, frozenset(left))

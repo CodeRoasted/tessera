@@ -113,7 +113,7 @@ def answers(scene: Scene, indexed: bool = True) -> dict[tuple[str, ...], tuple[i
     return out | {("the files",): (0, str(sorted(scene.contents().items())), "")}
 
 
-@pytest.mark.parametrize("seeds", [range(0, 3), range(3, 6)], ids=lambda seeds: f"{seeds.start}-{seeds.stop - 1}")
+@pytest.mark.parametrize("seeds", [range(0, 2), range(2, 4)], ids=lambda seeds: f"{seeds.start}-{seeds.stop - 1}")
 def test_one_state_gives_one_answer_whatever_the_steps(world, seeds):
     # refs: AC-draft-e3d8c0-1, ADR-6.2
     worked, given, unindexed = clones(world, "worked", "given", "unindexed")

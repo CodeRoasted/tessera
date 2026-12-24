@@ -5,14 +5,16 @@ from __future__ import annotations
 
 import itertools
 import re
+from collections import Counter
 
 import pytest
 
-from support.pending import (ALPHA, BETA, FIX, GAMMA, NEW, ROWS, TWO, Scene, at, bare, doubled, lines_of, numbers_of,
-                             read, rules)
+from support.pending import (ALPHA, BETA, FIX, GAMMA, NEW, ROWS, TWO, Scene, at, bare, lines_of, numbers_of, read,
+                             rules)
 
 START = (ALPHA, BETA, GAMMA)
 INSERTED = (NEW, *START)
+BETWEEN = (ALPHA, NEW, BETA, GAMMA)
 EXCHANGED = (BETA, ALPHA, GAMMA)
 WORD = ", kept"
 """What an author adds to a line that no other line of the file holds, with the row's place after it."""
@@ -38,10 +40,11 @@ TOLD = [
     ((1, 2), INSERTED, (1, 2, 4), (2, 3, 4)),
     ((1, 2, 3), INSERTED, (2, 1, 3), (3, 2, 4)),
     ((1, 2, 3), INSERTED, (3, 2, 4), (3, 2, 4)),
-    ((1, 2), INSERTED, (3,), (3,)),
-    ((1, 2, 3), INSERTED, (4,), (4,)),
-    ((1, 2, 3), (ALPHA, NEW, BETA, GAMMA), (1, 2, 3), (1, 3, 4)),
-    ((1, 2, 3), (ALPHA, NEW, BETA, GAMMA), (3, 4), (3, 4)),
+    ((1, 2), INSERTED, (2, 3, 3), (2, 3, 3)),
+    ((1, 2, 3), BETWEEN, (1, 2, 3), (1, 3, 4)),
+    ((1, 2, 3), BETWEEN, (3, 4), (3, 4)),
+    ((1, 2), START, (1, 1, 2), (1, 1, 2)),
+    ((1, 2), BETWEEN, (1, 1, 3), (1, 1, 3)),
 ]
 """Rows of `HEAD`, the items now, the rows now, and the rows once `tessr fix` has run: nothing is asked."""
 
@@ -57,9 +60,11 @@ def test_a_list_that_reads_one_way_is_repaired_or_left(world, old, items, now, f
 
 
 ASKED = [
-    ((1, 2), INSERTED, (1, 2, 3), (1, 2)),
-    ((1, 2), INSERTED, (3, 1, 2), (1, 2)),
+    ((1, 2), INSERTED, (1, 2, 3), (1, 2, 3)),
+    ((1, 2), INSERTED, (3, 1, 2), (1, 2, 3)),
     ((1, 2), INSERTED, (2,), (2,)),
+    ((1, 2), INSERTED, (3,), (3,)),
+    ((1, 2), INSERTED, (3, 3), (3,)),
     ((1, 2), INSERTED, (2, 2), (2,)),
     ((1, 2), INSERTED, (1, 1, 2), (1, 2)),
     ((1, 2), EXCHANGED, (1, 2), (1, 2)),
@@ -67,6 +72,7 @@ ASKED = [
     ((1, 2), (NEW, TWO, *START), (2, 3), (2, 3)),
     ((1, 2, 3), INSERTED, (1, 2, 4), (1, 2, 4)),
     ((1, 2, 3), INSERTED, (3, 4), (3, 4)),
+    ((1, 2), BETWEEN, (1, 2, 3), (2, 3)),
 ]
 """Rows of `HEAD`, the items now, the rows now, and the numbers whose rows are asked about."""
 
@@ -76,9 +82,8 @@ def asked_together(scene: Scene, name: str, numbers: tuple[int, ...]) -> None:
     lines = lines_of(scene.text(name), *numbers)
     before = scene.asked()
     assert [one.line for one in before] == lines, before
-    if len(lines) > 1:
-        assert {one.next for one in before} == {
-            f"on each of these {len(lines)} lines, write the address you mean and a word that no such line holds"}
+    where = "this line" if len(lines) == 1 else f"each of these {len(lines)} lines"
+    assert {one.next for one in before} == {f"on {where}, write the address you mean and a word that no such line holds"}
     assert not scene.fix() and scene.tessr("fix").code == 1
     assert scene.asked() == before
 
@@ -92,7 +97,18 @@ def test_a_list_that_reads_two_ways_or_none_is_asked_about_together(world, old, 
 @pytest.mark.parametrize("shape", ROWS)
 def test_every_shape_of_lines_alike_is_asked_about(world, shape):
     # refs: ADR-6.2
-    asked_together(listed(world, (1, 2), INSERTED, (1, 2, 3), shape), ROWS[shape][0], (1, 2))
+    asked_together(listed(world, (1, 2), INSERTED, (1, 2, 3), shape), ROWS[shape][0], (1, 2, 3))
+
+
+def test_of_a_row_whose_section_has_not_moved_the_second_copy_alone_is_asked_about(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    """The two have the same bytes, and ADR-6.2 does not say which one is the copy."""
+    scene = listed(world, (1, 2), BETWEEN, (1, 1))
+    (question,) = scene.asked()
+    assert question.line in (3, 4)
+    assert not scene.fix()
+    first_action(scene, question)
+    assert scene.found() == []
 
 
 def test_after_two_insertions_and_two_fixes_a_list_is_asked_about(world):
@@ -119,7 +135,7 @@ def lone(world, items: tuple[str, ...], line: str, more: dict[str, str] | None =
 
 NOT_OWED = {
     "the section has not moved": (START, sentence(at(2))),
-    "an item added below it": ((ALPHA, NEW, BETA, GAMMA), sentence(at(2))),
+    "an item added below it": (BETWEEN, sentence(at(2))),
     "another entry": (INSERTED, sentence(at(1, 2))),
     "one more word": (INSERTED, "See DEC-1.4 for the whole cache.\n"),
     "repaired": (INSERTED, sentence(at(2))),
@@ -157,11 +173,20 @@ def test_the_question_of_a_line_says_both_meanings_and_two_actions(world):
 def test_the_question_of_a_row_says_what_it_cites_now_and_one_action(world):
     # refs: ADR-6.2, ADR-26
     scene = listed(world, (1, 2), INSERTED, (1, 2, 3))
-    first, second = scene.asked()
-    for question, number, item in ((first, 1, NEW), (second, 2, ALPHA)):
-        assert question.message == (f'{at(number)} is "{item}" now, and in HEAD the lines alike cite other sections: '
-                                    "nothing tells whether these 2 lines were repaired")
+    for question, number, item in zip(scene.asked(), (1, 2, 3), INSERTED):
+        assert question.message == (f'{at(number)} is "{item}" now, and nothing tells whether these 3 lines were '
+                                    "repaired since HEAD")
         assert (question.expected, question.found) == ("a line that tells", at(number))
+    printed = scene.tessr("check").err
+    assert "repaired since HEAD; expected a line that tells, found DEC-1.1.\n  next: on each of these 3 lines" in printed
+
+
+def test_the_question_of_one_row_alone_speaks_of_one_line(world):
+    # refs: ADR-6.2, ADR-26
+    (question,) = listed(world, (1, 2), INSERTED, (2,)).asked()
+    assert question.message.startswith(
+        f'{at(2)} is "{ALPHA}" now, and nothing tells whether this line was repaired'), question.message
+    assert question.next == "on this line, write the address you mean and a word that no such line holds"
 
 
 @pytest.mark.parametrize("answer", [sentence(at(3)), "See DEC-1.2 for the cache, now.\n"], ids=["address", "word"])
@@ -193,6 +218,7 @@ MEANT = {
     "repaired once, then moved again": ((1, 2), (NEW, TWO, *START), (2, 3), (ALPHA, BETA)),
     "one row out, the other repaired": ((1, 2), INSERTED, (2,), (ALPHA,)),
     "one row out, the other as it was": ((1, 2), INSERTED, (2,), (BETA,)),
+    "the first row out, the other repaired": ((1, 2), INSERTED, (3,), (BETA,)),
 }
 """Rows of `HEAD`, the items now, the rows now, and the item that the author means by each row."""
 
@@ -217,10 +243,9 @@ def test_the_rows_answered_in_one_edit_leave_every_row_on_its_item(world, why):
 
 
 @pytest.mark.parametrize("order", [(0, 1), (1, 0)], ids=["the first first", "the last first"])
-@pytest.mark.parametrize("why", ["a row added on top of a repaired list", "a repaired list sorted, a row added",
-                                 "two items exchanged, no row repaired", "two items exchanged, both rows repaired",
-                                 "one row of two repaired"])
-def test_answered_one_by_one_in_any_order_no_right_row_is_moved(world, why, order):
+@pytest.mark.parametrize("why", ["repaired once, then moved again", "two items exchanged, no row repaired",
+                                 "two items exchanged, both rows repaired", "one row of two repaired"])
+def test_of_two_rows_with_none_added_the_first_answered_alone_leaves_the_other_asked_about(world, why, order):
     # refs: AC-draft-e3d8c0-1, ADR-6.2
     """After each answer the author runs `tessr fix`, as he would between two edits."""
     old, items, now, meant = MEANT[why]
@@ -229,24 +254,23 @@ def test_answered_one_by_one_in_any_order_no_right_row_is_moved(world, why, orde
     assert len(lines) == 2
     for place in order:
         line = lines[place]
-        if line not in [question.line for question in scene.asked()]:
-            continue
+        assert line in [question.line for question in scene.asked()]
         scene.write("list.md", answered(scene.text("list.md"), line, items.index(meant[line - 3]) + 1))
-        scene.fix()
+        assert not scene.fix()
     assert scene.found() == []
     assert cited(scene, items) == meant
 
 
-def test_a_word_on_the_second_row_leaves_the_first_asked_about(world):
+def test_a_word_on_the_second_row_leaves_the_two_others_asked_about(world):
     # refs: AC-draft-e3d8c0-1
     scene = listed(world, (1, 2), INSERTED, (1, 2, 3))
     scene.write("list.md", answered(scene.text("list.md"), 4, 2))
-    assert "list.md:3:3" in [one.location for one in scene.asked()]
+    assert [one.location for one in scene.asked()] == ["list.md:3:3", "list.md:5:3"]
     assert not scene.fix()
 
 
 def test_a_word_on_the_first_row_leaves_two_repaired_rows(world):
-    # refs: AC-draft-e3d8c0-1
+    # refs: ADR-6.2
     scene = listed(world, (1, 2), INSERTED, (1, 2, 3))
     scene.write("list.md", answered(scene.text("list.md"), 3, 1))
     assert scene.found() == []
@@ -288,7 +312,7 @@ def test_an_agent_that_only_runs_fix_changes_nothing_and_stays_red(world):
     for _ in range(3):
         assert scene.tessr("fix").code == 1
     assert scene.contents() == before
-    assert len(scene.asked()) == 2
+    assert len(scene.asked()) == 3
 
 
 def test_sync_leaves_the_rows_that_are_asked_about(world):
@@ -303,18 +327,18 @@ def test_sync_leaves_the_rows_that_are_asked_about(world):
 
 def every_state():
     """Every list of one to three rows over every change of the items, from two rows of `HEAD`."""
-    for items in (INSERTED, EXCHANGED, (ALPHA, NEW, BETA, GAMMA), (NEW, TWO, *START), (GAMMA, ALPHA, BETA)):
+    for items in (INSERTED, EXCHANGED, BETWEEN, (NEW, TWO, *START), (GAMMA, ALPHA, BETA)):
         for size in (1, 2, 3):
             for now in itertools.product(range(1, 6), repeat=size):
-                if max(now) <= len(items) and not doubled(START, (1, 2), items, now):
+                if max(now) <= len(items):
                     yield items, now
 
 
-def test_every_small_list_is_read_as_the_decision_says(world):
+def test_every_small_list_is_read_as_the_decision_says_and_one_edit_answers_it(world):
     # refs: AC-draft-e3d8c0-1, ADR-6.2
     """Each state in an Entry and a file of its own, so that one `check` reads them all."""
     states = list(every_state())[::2]
-    scene, owed = Scene(world), {}
+    scene, owed, text = Scene(world), Counter(), {}
     numbers = range(3, 3 + len(states))
     for number in numbers:
         scene.write(f"docs/dec/DEC-{number}.md", rules(*START, number=number))
@@ -323,15 +347,23 @@ def test_every_small_list_is_read_as_the_decision_says(world):
     assert adopted.code == 0, adopted.out
     scene.commit("a list for each state")
     for number, (items, now) in zip(numbers, states):
+        file = f"lists/{number}.md"
+        text[file] = bare(*now).replace("DEC-1.", f"DEC-{number}.")
         scene.write(f"docs/dec/DEC-{number}.md", rules(*items, number=number))
-        scene.write(f"lists/{number}.md", bare(*now).replace("DEC-1.", f"DEC-{number}."))
-        reading = read(START, (1, 2), items, now)
-        owed.update({(f"lists/{number}.md", row + 3): "asked" for row in reading.asked})
-        owed.update({(f"lists/{number}.md", row + 3): f"DEC-{number}.{to}" for row, to in reading.rewrites.items()})
-    said = {(one.file, one.line): one.expected if one.next == FIX else "asked" if one.asks else one.code
-            for one in scene.found()}
+        scene.write(file, text[file])
+        for (row, verdict), times in read(START, (1, 2), items, now).owed(now).items():
+            owed[file, row, verdict if verdict == "asked" else f"DEC-{number}.{verdict}"] = times
+    found = scene.found()
+    said = Counter((one.file, int(one.found.rsplit(".", 1)[1]),
+                    one.expected if one.next == FIX else "asked" if one.asks else one.code) for one in found)
     by_state = {f"lists/{number}.md": state for number, state in zip(numbers, states)}
-    wrong = [(by_state[key[0]], key[1] - 3, owed.get(key), said.get(key)) for key in sorted(owed.keys() | said.keys())
-             if owed.get(key) != said.get(key)]
-    assert not wrong, f"{len(wrong)} rows of {len(states)} lists, the first (state, row, owed, said): {wrong[:5]}"
-    assert len([one for one in owed.values() if one != "asked"]) > 5 and "asked" in owed.values()
+    wrong = [(by_state[key[0]], *key[1:], owed[key], said[key]) for key in sorted(owed.keys() | said.keys())
+             if owed[key] != said[key]]
+    assert not wrong, f"{len(wrong)} of {len(states)} lists, the first (state, row, verdict, owed, said): {wrong[:5]}"
+    asked = [one for one in found if one.asks]
+    assert len(asked) > 5 and len(found) - len(asked) > 5
+    for question in asked:
+        first_action(scene, question)
+    assert {one.next for one in scene.found()} == {FIX}, "a list is asked about after every row of it was answered"
+    scene.fix()
+    assert scene.found() == []

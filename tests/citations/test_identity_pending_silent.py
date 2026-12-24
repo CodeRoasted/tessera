@@ -45,7 +45,7 @@ def test_a_row_out_and_one_added_at_the_last_repaired_address_reads_as_repaired(
     assert not scene.fix()
 
 
-def test_one_of_two_asked_rows_that_read_the_same_answered_alone_lets_fix_move_the_other(world):
+def test_an_answer_in_part_can_leave_an_added_row_that_reads_as_it_was(world):
     # refs: ADR-6.2
     """The rows mean `New.`, `Alpha.` and `Beta.`; `Alpha.`'s alone is answered."""
     scene = Scene(world, {"list.md": bare(1, 2)})
@@ -56,6 +56,53 @@ def test_one_of_two_asked_rows_that_read_the_same_answered_alone_lets_fix_move_t
     scene.fix()
     assert numbers_of(scene.text("list.md")) == (2, 2, 3)
     silent(scene)
+
+
+def test_an_answer_in_part_can_leave_an_added_row_that_reads_as_a_repair(world):
+    # refs: ADR-6.2
+    """A row is added for `Gamma.`, then `New.` is inserted. `Alpha.`'s row alone is answered: the rows 2 and 3 left,
+    of `Beta.` and `Gamma.`, read as the two of `HEAD` repaired."""
+    scene = Scene(world, {"list.md": bare(1, 2)})
+    scene.write("list.md", bare(1, 2, 3))
+    scene.items(*INSERTED)
+    assert len(scene.asked()) == 3
+    scene.write("list.md", f"# List\n\n- {at(2)}, answered\n- {at(2)}\n- {at(3)}\n")
+    silent(scene)
+    assert not scene.fix()
+
+
+def test_a_row_written_before_an_item_moves_is_not_followed(world):
+    # refs: ADR-6.2, AC-draft-e3d8c0-1
+    """A row is added for `Gamma.`, then `New.` is inserted: `tessr fix` moves `Alpha.`'s row alone."""
+    scene = Scene(world, {"list.md": bare(1)})
+    scene.write("list.md", bare(1, 3))
+    scene.items(*INSERTED)
+    scene.fix()
+    assert numbers_of(scene.text("list.md")) == (2, 3)
+    silent(scene)
+
+
+def test_a_row_written_stands_where_the_repair_would_write(world):
+    # refs: ADR-6.2, AC-draft-e3d8c0-1
+    """`New.` is inserted, a row is added for `Beta.`, and `tessr fix` is run; then `Two.` is inserted: the row of
+    `Beta.` stands at the address of `Alpha.`."""
+    scene = Scene(world, {"list.md": bare(1)})
+    scene.items(*INSERTED)
+    scene.write("list.md", bare(1, 3))
+    scene.fix()
+    assert numbers_of(scene.text("list.md")) == (2, 3)
+    scene.items(TWO, *INSERTED)
+    silent(scene)
+    assert not scene.fix()
+
+
+def test_two_items_exchanged_beside_a_row_repaired_by_hand_read_as_each_other_s_repair(world):
+    # refs: ADR-6.2, AC-draft-e3d8c0-1
+    scene = Scene(world, {"list.md": bare(1, 2, 3)})
+    scene.items(BETA, ALPHA, NEW, GAMMA)
+    scene.write("list.md", bare(1, 2, 4))
+    silent(scene)
+    assert not scene.fix()
 
 
 def test_a_row_added_for_an_item_inserted_after_the_fix_takes_the_bytes_of_a_repaired_row(world):

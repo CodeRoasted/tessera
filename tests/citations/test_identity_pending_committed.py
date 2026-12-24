@@ -5,12 +5,12 @@ from __future__ import annotations
 
 import pytest
 
-from support.pending import (ALPHA, BETA, FIX, GAMMA, NEW, TWO, Scene, at, bare, lines_of, numbers_of)
+from support.pending import ALPHA, BETA, FIX, GAMMA, NEW, ROWS, TWO, Scene, at, bare, lines_of, numbers_of
 
 START = (ALPHA, BETA, GAMMA)
 INSERTED = (NEW, *START)
 SENTENCE = "See {} for the cache.\n"
-NEXT = "on each of these 2 lines, write the address you mean and a word that no such line holds, in a new commit"
+NEXT = "on each of these 3 lines, write the address you mean and a word that no such line holds, in a new commit"
 
 
 def squashed(world) -> tuple[Scene, str]:
@@ -32,13 +32,12 @@ def squashed(world) -> tuple[Scene, str]:
 
 
 def questions(scene: Scene, commit: str, tree: str = "HEAD") -> None:
-    """The first two rows are asked about, in the words for `commit`."""
+    """The three rows are asked about, in the words for `commit`."""
     asked = scene.asked(tree)
-    assert [(one.location, one.next) for one in asked] == [("list.md:3:3", NEXT), ("list.md:4:3", NEXT)]
-    for question, number, item in zip(asked, (1, 2), (NEW, ALPHA)):
-        assert question.message == (
-            f'{at(number)} is "{item}" since commit {commit[:12]} (Test), and before it the lines alike cite other '
-            "sections: nothing tells whether that commit repaired these 2 lines")
+    assert [(one.location, one.next) for one in asked] == [(f"list.md:{line}:3", NEXT) for line in (3, 4, 5)]
+    for question, number, item in zip(asked, (1, 2, 3), INSERTED):
+        assert question.message == (f'{at(number)} is "{item}" now, and nothing tells whether commit {commit[:12]} '
+                                    "(Test) repaired these 3 lines")
 
 
 def test_a_squash_that_folds_a_repair_and_an_added_row_is_asked_about_and_so_is_a_later_commit(world):
@@ -51,30 +50,30 @@ def test_a_squash_that_folds_a_repair_and_an_added_row_is_asked_about_and_so_is_
     questions(scene, squash)
 
 
-ANSWERS = {"the rows as the branch meant them": (1, 2), "the rows as they were before": (2, 3)}
+ANSWERS = {"the rows as the branch meant them": (1, 2, 3), "the first two as they were before": (2, 3, 3)}
 
 
 @pytest.mark.parametrize("meant", ANSWERS)
 def test_a_new_commit_that_answers_every_row_ends_the_question(world, meant):
     # refs: AC-draft-e3d8c0-1, ADR-6.2
     scene, squash = squashed(world)
-    first, second = ANSWERS[meant]
-    scene.write("list.md", f"# List\n\n- {at(first)}, one\n- {at(second)}, two\n- {at(3)}\n")
+    rows = ANSWERS[meant]
+    scene.write("list.md", "# List\n\n" + "".join(f"- {at(row)}, kept {place}\n" for place, row in enumerate(rows)))
     assert scene.found() == []
     assert not scene.fix()
     scene.commit("answered")
     assert scene.found("HEAD") == []
     scene.items(TWO, *INSERTED)
     scene.fix()
-    assert numbers_of(scene.text("list.md")) == (first + 1, second + 1, 4), "the answered rows are followed again"
+    assert numbers_of(scene.text("list.md")) == tuple(row + 1 for row in rows), "the answered rows are followed again"
 
 
-def test_a_word_on_the_second_row_alone_leaves_the_first_asked_about_in_a_new_commit(world):
+def test_a_word_on_the_second_row_alone_leaves_the_two_others_asked_about_in_a_new_commit(world):
     # refs: ADR-6.2
     scene, squash = squashed(world)
     scene.write("list.md", f"# List\n\n- {at(1)}\n- {at(2)}, two\n- {at(3)}\n")
     scene.commit("answered in part")
-    assert "list.md:3:3" in [one.location for one in scene.asked("HEAD")]
+    assert [one.location for one in scene.asked("HEAD")] == ["list.md:3:3", "list.md:5:3"]
 
 
 def test_a_question_on_lines_alike_committed_past_the_hook_lasts(world):
@@ -82,7 +81,7 @@ def test_a_question_on_lines_alike_committed_past_the_hook_lasts(world):
     scene = Scene(world, {"list.md": bare(1, 2)})
     scene.items(*INSERTED)
     scene.write("list.md", bare(1, 2, 3))
-    assert len(scene.asked()) == 2
+    assert len(scene.asked()) == 3
     commit = scene.commit("past the hook")
     questions(scene, commit)
     assert not scene.fix()
@@ -115,6 +114,26 @@ def test_an_insertion_taken_back_after_its_repair_was_committed_is_followed_back
     scene.fix()
     assert scene.text("list.md") == bare(1, 2)
     assert scene.found() == []
+
+
+@pytest.mark.parametrize("shape", ROWS)
+def test_the_row_left_alone_in_its_file_keeps_the_meaning_that_its_repair_gave_it(world, shape):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    """One change by commit: `New.` and the repair, then the row of `Beta.` out. The row left, `Alpha.`'s, has the bytes
+    that `Beta.`'s had, so that blame gives it to the first commit, and no line of its file is alike to it any more."""
+    name, text = ROWS[shape]
+    scene = Scene(world, {name: text(1, 2)})
+    scene.items(*INSERTED)
+    scene.fix()
+    scene.commit("New, and the repair")
+    scene.write(name, text(2))
+    assert scene.found() == []
+    scene.commit("the row of Beta out")
+    assert scene.found("HEAD") == []
+    assert not scene.fix(), f"the row of {ALPHA} was moved: {scene.text(name)}"
+    scene.items(NEW, TWO, *START)
+    scene.fix()
+    assert scene.text(name) == text(3)
 
 
 def two_authors(world, onto: str) -> Scene:
@@ -175,4 +194,4 @@ def test_the_question_is_of_the_file_that_holds_it_alone(world):
     scene.write("other.md", bare(2, 3))
     scene.commit("one commit")
     asked = scene.asked("HEAD")
-    assert [(one.file, one.line) for one in asked] == [("list.md", line) for line in lines_of(bare(1, 2, 3), 1, 2)]
+    assert [(one.file, one.line) for one in asked] == [("list.md", line) for line in lines_of(bare(1, 2, 3), 1, 2, 3)]
