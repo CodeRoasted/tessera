@@ -9,3 +9,4 @@ Kept so that a successor does not write them again. This branch never lands. Pat
 - `renamed-files/second/`: the second verdict on piece 2: accepted at 0edddc3f.
 - `ten-findings/`: piece 5a: accepted for nine findings at 01eec059, if a sentence of ADR-26.2.13 is narrowed; the tenth, the label, refused (`lock14b.py`).
 - `falsified-a/second/`: the second verdict on piece 3a: the git settings accepted, the conflict's rule refused for one hole; `mixed-block-trial.patch` is the judge's trial of a wider rule, no build.
+- `hook/verdict/`: piece 4: refused at 3bf29fd2, nine cases and two inventories (`REPORT.md`), the generated search `fuzz.py`.
