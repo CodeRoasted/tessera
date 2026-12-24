@@ -23,16 +23,21 @@ reads only beside the specification text cannot be read, tested or briefed on it
   one machine, is no criterion: the ADR that sets its budget holds it.
 - **Tessera's own documentation lives in Tessera's own registries** (RUL-41), and this repository
   checks itself: every document resolves by path to an Entry id, `tessr check --tree default` exits
-  0, and `tessr brief registry` resolves through the Global registry. The dogfood test enforces every rule
-  above on the default branch.
+  0, and `tessr brief registry` resolves through the Global registry. The `tessera` job of each pull request, and of
+  each push to the default branch, runs `tessr check`, which holds the documents to their Ledgers. A test
+  is tied to these documents by its `# refs:` line alone: it quotes no sentence of them, and does not run on these
+  registries.
+- **What `tessr check` does not judge, the review of the pull request holds**: the rows of `docs/acceptance-criteria.md`
+  and `docs/rulings.md` stand in id order; a criterion cites no Address that this section forbids, and has exactly one
+  home; the pull request that ends an Entry removes its row or file.
 
 ## 3. Why
 
 - One statement of each property, in one place, is what lets the specification, the ADRs and the
   guide reference a criterion without restating it, so a change to a criterion changes one row.
 - A criterion that stands alone can be read by a tester, an agent or a brief without its context.
-- Exactly one home makes the mapping from decision to proof total and checkable: an uncited
-  criterion, or one cited twice, is a test failure.
+- Exactly one home makes the mapping from decision to proof total: a reader who starts from a criterion finds the one
+  decision it proves.
 - A project that sells declared, checked documentation must run on it: the repository is the first
   user and the integration test of the registries.
 
@@ -40,8 +45,8 @@ reads only beside the specification text cannot be read, tested or briefed on it
 
 - **The criteria file is long and read row by row**; `brief` and the language server are how a
   reader reaches one.
-- **Moving a criterion's home** is one list item moved, in the same commit, which the dogfood test
-  keeps exactly-once across every document kind.
+- **Moving a criterion's home** is one list item moved, in the same commit, so that the criterion keeps
+  exactly one across every document kind.
 - **Findings of the self-migration** are published with their dispositions.
 
 ## 5. Alternatives rejected
@@ -53,4 +58,4 @@ reads only beside the specification text cannot be read, tested or briefed on it
 
 ## 6. Acceptance criteria
 
-- AC-88 — Dogfooding complete
+- AC-88 — An Entry pending on the default branch is no finding there, a Citation of it is, and brief answers a declared name typed in lowercase
