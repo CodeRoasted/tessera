@@ -259,7 +259,7 @@ working tree), and each read must answer the same question the same way whicheve
     place, and the target, inside the repository or outside, keeps its bytes: nothing is lost, and git shows the change
     of kind. Written through, a command could change a file that no repository holds. A command is refused where a file
     that Tessera names itself is a link, and it leaves the link of `AGENTS.md` and `CLAUDE.md` to each other
-    (ADR-draft-32c1f8-1.2.1, ADR-draft-32c1f8-1.2.2).
+    (ADR-39.2.1, ADR-39.2.2).
   - **What breaks if this is wrong.** A command cuts a document to the bytes that were free, prints that it wrote it,
     and exits 0: what the file held and no commit holds is lost.
 - **A full disk is a limit, never a defect** (AC-632). A write the disk has no room for (`ENOSPC`, `EDQUOT`; on Windows
@@ -473,9 +473,11 @@ wrong.
 **What travels.** The body of a request holds `environment`, the client's variables, and `worktree`, its working tree.
 
 - The client leaves out `PWD`, `OLDPWD`, `SHLVL` and `_`, which a shell changes at each step; `GIT_COMMITTER_DATE`,
-  since Tessera's commits have a date of their own; and `GIT_INDEX_FILE`, which `index_file` stands for. Where `GIT_DIR`
-  or `GIT_WORK_TREE` is set, it writes both, as the absolute folders that git found: with the second alone, a git that
-  starts in that folder finds no git directory.
+  since Tessera's commits have a date of their own; and `GIT_INDEX_FILE`, which `index_file` stands for. It writes
+  `GIT_DIR` and `GIT_WORK_TREE` as the absolute folders that git found, each only where its caller sets it. So a repair
+  line names what the caller's shell holds, and no more (ADR-29.2.5).
+- Where a request holds one of the two, the engine gives git both: with the second alone, a git that starts in that
+  folder finds no git directory. The client starts an engine with both.
 - **A `GIT_DIR` that is not the engine's own is refused.** No client sends one, since it asks the engine of the git
   directory that git found. A `worktree` is not compared with anything: `GIT_WORK_TREE` ties any folder to a clone, and
   git keeps no list of them.
@@ -613,8 +615,8 @@ setuid program of root's runs root's commands, whichever account started it.
     `E-ENGINE-UNREACHABLE` before it writes a file, `found` naming the path. `next` is `run it as <owner>` or, where the
     owner is root, `move the clone to a path that holds no ":", then run the command again`.
   - Where root's command holds `GIT_DIR`, `GIT_WORK_TREE` or both, they must tie the working tree to the git directory
-    that git finds from it. Otherwise it fails `E-ENGINE-UNREACHABLE`, `next` being `unset GIT_DIR and GIT_WORK_TREE,
-    and run it in the clone's working tree`.
+    that git finds from it. Otherwise it fails `E-ENGINE-UNREACHABLE`, `next` being `run it in the clone's
+    working tree, with GIT_DIR and GIT_WORK_TREE unset`.
   - **What it costs.** Root's `safe.directory` must also name each Scope's store that another account made. Where the
     file system gives root's files to another account, git refuses the views, and `tessr` does not serve root.
 - **In a clone of another account, that account can read what git and the clone need of what root's `tessr` leaves, and
@@ -660,7 +662,7 @@ setuid program of root's runs root's commands, whichever account started it.
       needs the text of a file and meets a link, it is refused as above, `next` being
       `make <path> a file of the clone, not a link, then run the command again`. A file that Tessera names itself is
       refused to every account in the same words, and `AGENTS.md` and `CLAUDE.md` may be a link to each other
-      (ADR-draft-32c1f8-1.2.2): root's `tessr` reads the text of that link alone.
+      (ADR-39.2.2): root's `tessr` reads the text of that link alone.
     - **In the clone of another account, root reads only what that account can read.** `tessr` asks the open file,
       before it reads a byte: the owner of the folder that `tessr` opened must own it, or its mode must let everyone
       read it, or let its group read it where that group is the folder's. Otherwise root's command fails

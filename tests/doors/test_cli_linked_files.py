@@ -76,7 +76,7 @@ def out_of(clone: Clone, commands: tuple[str, ...], name: str) -> list[str]:
 @pytest.mark.parametrize("kind", [OUTSIDE, IGNORED])
 @pytest.mark.parametrize("name, text, commands", NAMED, ids=IDS)
 def test_no_command_opens_a_file_through_a_link_or_leaves_its_text_anywhere(world, name, text, commands, kind):
-    # refs: AC-draft-32c1f8-12, AC-draft-5a18af-1
+    # refs: AC-634, AC-635
     clone = stranger(world, text)
     if kind in KEPT:
         clone.keep(kind, text)
@@ -88,7 +88,7 @@ def test_no_command_opens_a_file_through_a_link_or_leaves_its_text_anywhere(worl
 
 @pytest.mark.parametrize("name, commands", list({name: commands for name, _, commands in NAMED}.items()))
 def test_no_command_leaves_a_setting_of_the_git_configuration_anywhere(world, name, commands):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world)
     clone.link(name, clone.target(GIT_CONFIG))
     clone.commit()
@@ -99,7 +99,7 @@ def test_no_command_leaves_a_setting_of_the_git_configuration_anywhere(world, na
 @pytest.mark.parametrize("kind", [OUTSIDE, IGNORED])
 @pytest.mark.parametrize("name", ["AGENTS.md", "CLAUDE.md", "llms.txt"])
 def test_setup_clear_leaves_nothing_of_a_linked_file_that_holds_a_block(world, name, kind):
-    # refs: AC-draft-32c1f8-12, AC-draft-5a18af-1
+    # refs: AC-634, AC-635
     clone = stranger(world, PROSE + BLOCK)
     if kind in KEPT:
         clone.keep(kind, PROSE + BLOCK)
@@ -139,7 +139,7 @@ REFUSED += [(name, f"setup agents --edit {name}") for name in ("AGENTS.md", "CLA
 
 @pytest.mark.parametrize("kind", [*TARGETS, *KEPT])
 def test_the_command_that_needs_the_file_is_refused_with_its_way_out_and_writes_nothing(world, kind):
-    # refs: AC-draft-32c1f8-12, AC-draft-5a18af-1
+    # refs: AC-634, AC-635
     clone = stranger(world)
     if kind in KEPT:
         clone.keep(kind)
@@ -163,7 +163,7 @@ def test_the_command_that_needs_the_file_is_refused_with_its_way_out_and_writes_
 
 
 def test_the_refusal_as_json_names_the_path_and_the_way_out(world):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world)
     clone.link(CONFIG, clone.secret)
     refused = clone.run("check", "--json")
@@ -246,7 +246,7 @@ def shaped(clone: Clone, shapes, name: str, command: str) -> list[str]:
 
 @pytest.mark.parametrize("name, command", NEEDED)
 def test_every_shape_of_link_that_leads_out_is_refused(world, name, command):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world, files={name: ""} if name == IGNORE else None)
     wrong = shaped(clone, SHAPES, name, command)
     assert not wrong, "\n".join(wrong)
@@ -259,7 +259,7 @@ def folds_case(folder: Path) -> bool:
 
 
 def test_a_link_into_the_git_directory_written_in_capitals_is_refused(world):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     if not folds_case(world.root):
         pytest.skip("this disk tells .GIT from .git: the link leads nowhere")
 
@@ -275,7 +275,7 @@ def test_a_link_into_the_git_directory_written_in_capitals_is_refused(world):
     (".claude/skills", SKILL, "setup agents --plan")])
 @pytest.mark.parametrize("kind", TARGETS)
 def test_a_link_in_the_place_of_the_folder_is_refused(world, folder, name, command, kind):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world)
     inside = clone.secret.parent if kind == OUTSIDE else clone.path / ".git"
     place = inside / Path(name).relative_to(folder)
@@ -294,7 +294,7 @@ def test_a_link_in_the_place_of_the_folder_is_refused(world, folder, name, comma
 @pytest.mark.parametrize("name, kind", [(name, kind) for name in (".githooks", ".githooks/pre-commit") for kind in TARGETS]
                          + [(".githooks/pre-commit", kind) for kind in KEPT])
 def test_a_hook_below_the_tree_that_is_a_link_is_refused_before_any_hook_is_written(world, name, kind):
-    # refs: AC-draft-32c1f8-12, AC-draft-5a18af-1
+    # refs: AC-634, AC-635
     clone = stranger(world, files={".githooks/other": "kept\n"})
     if kind in KEPT:
         clone.keep(kind)
@@ -325,7 +325,7 @@ def knowledge_engines(world):
 
 @pytest.mark.parametrize("kind", [*TARGETS, IGNORED])
 def test_a_trust_file_that_is_a_link_is_refused_unless_the_person_names_its_folder(world, knowledge_engines, kind):
-    # refs: AC-draft-32c1f8-12, AC-draft-5a18af-1
+    # refs: AC-634, AC-635
     landed = stranger(world, f"schema = 1\n# {SECRET}\n")
     clone = Clone(world, world.repo("plain"), landed.secret)
     world.git(clone.path, "config", "vendor.token", SECRET)
@@ -344,7 +344,7 @@ def test_a_trust_file_that_is_a_link_is_refused_unless_the_person_names_its_fold
 
 
 def test_a_project_with_no_link_keeps_every_byte_of_its_own_and_takes_the_same_lines(world):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     ours = {"AGENTS.md": b"# \xc3\x89t\xc3\xa9\n\nNo newline at the end", IGNORE: b"schema = 1\n",
             ATTRIBUTES: b"*.png binary\n# last line, no newline",
             MOVES: b"confirm\tDEC-1.1\tOne\tOne\t" + b"0" * 40 + b"\n"}
@@ -380,7 +380,7 @@ INSIDE = {"relative": lambda clone: "../docs/settings/registries.toml",
 
 @pytest.mark.parametrize("to", INSIDE)
 def test_a_configuration_that_is_a_link_to_a_tracked_copy_of_it_is_refused_until_it_is_a_file_again(world, to):
-    # refs: AC-draft-32c1f8-12, AC-draft-5a18af-1
+    # refs: AC-634, AC-635
     clone = stranger(world)
     commands = (("check",), ("brief", "DEC-1"), ("setup", "validate", "--worktree"), ("status",))
     declared = (clone.path / CONFIG).read_text("utf-8")
@@ -406,7 +406,7 @@ def test_a_configuration_that_is_a_link_to_a_tracked_copy_of_it_is_refused_until
 
 
 def test_a_clone_reached_through_a_link_serves_every_command(world):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world)
     os.symlink(clone.path, world.root / "alias")
     by_alias = Clone(world, world.root / "alias", clone.secret)
@@ -415,7 +415,7 @@ def test_a_clone_reached_through_a_link_serves_every_command(world):
 
 
 def test_a_document_that_is_a_link_out_stops_no_command_and_is_not_opened(world):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world, PROSE)
     clone.link("docs/note.md", clone.secret)
     clone.commit()
@@ -441,7 +441,7 @@ def committed_as_printed(clone: Clone, result: Result) -> None:
                          ids=["the-file", "link-then-file", "file-then-link"])
 @pytest.mark.parametrize("link, file", [("CLAUDE.md", "AGENTS.md"), ("AGENTS.md", "CLAUDE.md")])
 def test_one_instruction_file_under_two_names_takes_one_block_and_stays_a_link(world, link, file, edits):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world, files={file: OURS})
     clone.link(link, file)
     clone.commit()
@@ -460,7 +460,7 @@ def test_one_instruction_file_under_two_names_takes_one_block_and_stays_a_link(w
 
 
 def test_the_file_behind_two_names_is_asked_about_once(world):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     clone = stranger(world, files={"AGENTS.md": OURS})
     clone.link("CLAUDE.md", "AGENTS.md")
     clone.commit()
@@ -474,7 +474,7 @@ def test_the_file_behind_two_names_is_asked_about_once(world):
 @pytest.mark.parametrize("options", ["", "--plan", "--edit {name}"])
 @pytest.mark.parametrize("name", ["AGENTS.md", "CLAUDE.md"])
 def test_an_instruction_file_that_is_a_link_to_an_ordinary_file_is_refused_and_both_are_kept(world, name, options):
-    # refs: AC-draft-5a18af-1
+    # refs: AC-635
     clone = stranger(world, files={RULES: OURS})
     clone.link(name, RULES)
     clone.commit()
@@ -487,7 +487,7 @@ def test_an_instruction_file_that_is_a_link_to_an_ordinary_file_is_refused_and_b
 
 
 def test_the_text_put_in_agents_md_and_the_other_names_linked_to_it_is_the_way_out(world):
-    # refs: AC-draft-5a18af-1
+    # refs: AC-635
     clone = stranger(world, files={"AGENTS.md": OURS})
     clone.link(RULES, "../AGENTS.md")
     clone.link("CLAUDE.md", "AGENTS.md")

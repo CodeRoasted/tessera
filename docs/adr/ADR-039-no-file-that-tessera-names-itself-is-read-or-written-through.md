@@ -1,4 +1,4 @@
-# ADR-draft-32c1f8-1 — No file that Tessera names itself is read or written through a link out of the clone
+# ADR-39 — No file that Tessera names itself is read or written through a link out of the clone
 
 ## 1. Context
 
@@ -98,5 +98,5 @@ needs it is refused too, before the target is opened.
 
 ## 6. Acceptance criteria
 
-- AC-draft-32c1f8-12 — No file Tessera names itself is read through a link out of the clone, and nothing of its text is shown
-- AC-draft-5a18af-1 — A file that Tessera names itself is refused where it is a link, wherever it leads
+- AC-634 — No file Tessera names itself is read through a link out of the clone, and nothing of its text is shown
+- AC-635 — A file that Tessera names itself is refused where it is a link, wherever it leads

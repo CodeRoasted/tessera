@@ -1945,7 +1945,7 @@ def _disk_item(full: bytes) -> tuple[bytes, bytes]:
 
 def _named_item(worktree: Path, path: str) -> tuple[bytes, bytes]:
     """The key's item for `path`, a file that Tessera names itself: its bytes, or its absence, or that a link keeps it from
-    being read, and nothing of what the link's end holds (ADR-draft-32c1f8-1.2.2)."""
+    being read, and nothing of what the link's end holds (ADR-39.2.2)."""
     if ownfiles.leads_out(worktree, path):
         return b"refused", b""
     try:
