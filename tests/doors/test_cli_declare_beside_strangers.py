@@ -19,6 +19,7 @@ from support.declaring import CONFIG, DRAFTS, Reader, declared, project
 from support.world import run_bounded, write_lf
 
 TOKEN = "hunter2-5f3a9c"
+LANDED = (b"Add the documents", b"Declare Tessera", b"Declare the global registry")
 OLD = "docs/specs/old.md"
 STRANGERS = ("docs/specs/.env", "docs/specs/README.md", "docs/specs/dump.sql", "docs/specs/log/run.txt", ".env", "dump.sql",
              "keys.txt")
@@ -78,7 +79,7 @@ class Tree:
         if held is not None:
             objects = run_bounded(["git", "cat-file", "--batch-all-objects", "--batch"], cwd=held, env=self.world.env,
                                   capture_output=True, check=True).stdout
-            assert b"Add the documents" in objects or b"Declare Tessera" in objects, "the premise: the route landed"
+            assert any(said in objects for said in LANDED), "the premise: the route landed"
             assert TOKEN.encode() not in objects, "the remote holds what nobody declared\n" + self.told()
         assert self.world.git(self.repo, "log", "--all", "--format=%H", f"-S{TOKEN}") == "", self.told()
 
@@ -321,3 +322,44 @@ def test_a_document_whose_name_git_reads_as_a_pattern_brings_itself_alone(world,
     write(tree.repo, brought)
     tree.follow(declared(world, tmp_path, tree.repo, "docs/specs", "--prefix", "SPEC"))
     assert tree.commits() == [sorted(brought), [CONFIG]], tree.told()
+
+
+# -- the names file of the Global registry -----------------------------------------------------------------------------
+
+WORDS = "# Names\n\n| Name | Aliases | Meaning |\n|---|---|---|\n| Ledger | | A record. |\n| Berth | Quay | A place. |\n"
+MERGED_BY_UNION = [".gitattributes"]
+"""The commit the convergence's own `next:` asks for."""
+
+
+def bound_to_two(tree: Tree) -> None:
+    """The two names of `WORDS` are bound in the order of their rows, by a name and by an alias."""
+    for asked, number in (("Ledger", 1), ("Quay", 2)):
+        found = tree.world.tessr(tree.repo, "brief", asked, "--json", env=shim(tree.tmp_path))
+        assert found.code == 0, found.out + found.err + tree.told()
+        assert found.json()["node"]["address"] == f"TERM-{number}", found.out + tree.told()
+
+
+@LANDINGS
+@pytest.mark.parametrize("path", ["docs/lexicon.md", "docs/my names.md"])
+def test_an_untracked_names_file_goes_with_its_declaration_and_its_names_are_bound(world, tmp_path, branch, squash, path):
+    # refs: AC-318, AC-415, ADR-26.2.19
+    tree = Tree(world, tmp_path, branch, squash, landed={OLD: "# Old\n\nIts text.\n"}, edited=(OLD,))
+    write(tree.repo, {path: WORDS})
+    line = declared(world, tmp_path, tree.repo, path, "--global")
+    assert operands(line, "git add") == [[CONFIG, path]], line
+    tree.follow(line)
+    assert tree.commits() == [sorted([CONFIG, path]), MERGED_BY_UNION], tree.told()
+    tree.checked()
+    bound_to_two(tree)
+
+
+@LANDINGS
+def test_a_landed_names_file_whose_edit_is_not_finished_stays_out_of_the_declaration(world, tmp_path, branch, squash):
+    # refs: AC-318, AC-415, ADR-26.2.19
+    path = "docs/lexicon.md"
+    tree = Tree(world, tmp_path, branch, squash, landed={path: WORDS}, edited=(path,))
+    line = declared(world, tmp_path, tree.repo, path, "--global")
+    assert operands(line, "git add") == [[CONFIG]], line
+    tree.follow(line)
+    assert tree.commits() == [[CONFIG], MERGED_BY_UNION], tree.told()
+    bound_to_two(tree)
