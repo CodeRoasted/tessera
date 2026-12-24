@@ -13,7 +13,7 @@ from support.premises import premises
 def test_the_plan_of_an_adoption_refuses_the_older_start_its_apply_refuses(world):
     """A plan refuses what its command refuses (ADR-26.2.24.3). The cause is `Service._simulated_first`
     (src/tessr/engine/service.py:7216), which computes a missing Ledger's first commit and never reads the witness, as
-    `converge.plan` does (src/tessr/registries/converge.py:870)."""
+    `converge.plan` does (src/tessr/registries/converge.py:871)."""
     with premises():
         repo, _, _ = reinstalled_at_an_older_start(world)
         applied = world.tessr(repo, "adopt", "docs/dec", "--json")
