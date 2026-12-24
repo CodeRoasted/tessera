@@ -6,11 +6,12 @@
 # AC-426 and AC-428); a test that only takes long, AC-8, AC-9, AC-43 and AC-244 among them, is in the parallel half.
 #
 # What runs, by event:
-# - a pull request, and a push to the default branch: `-m "not slow"`, the parallel half, on Python 3.12, the floor.
+# - a pull request, and a push to the default branch: `all`, both halves over every test, on Python 3.12, the floor.
+#   The slow half runs beside the six slices, so a pull request ends no later for it (`SLOW_SHARDS`, below).
 #   While the repository is private these two events start no job (each job's `if:`): hosted minutes are scarce, a run
 #   costs as many minutes as it lasts, and a push already runs tessera.yml, the check and the linter. Once the
 #   repository is public, both run with no edit here.
-# - the nightly schedule (03:23 UTC): `all`, both halves over every test, what `tools/suite.py --full` runs on the
+# - the nightly schedule (03:23 UTC): `all`, what `tools/suite.py --full` runs on the
 #   desk. A landing on the desk runs only the tests its change can break (CONTRIBUTING.md), so this schedule is what
 #   catches the change the rule did not foresee.
 # - a dispatch: `all` by default, or `slow` alone, on the Python version chosen, on the branch it names
@@ -75,7 +76,7 @@ on:
 permissions:
   contents: read
 env:
-  MARKS: ${{ github.event_name == 'schedule' && 'all' || inputs.marks || 'not slow' }}
+  MARKS: ${{ inputs.marks || 'all' }}
   PYTHON: ${{ inputs.python || '3.12' }}
   SHARDS: "6"
   SLOW_SHARDS: "4"
@@ -119,8 +120,8 @@ jobs:
             echo "::warning title=tests::the Default branch's reader did not answer, so every test runs"
             echo "drafting=false" >> "$GITHUB_OUTPUT"
           }
-  # The matrix names the parts the event's marks need: the six slices for `not slow`, the slow parts for `slow`, all
-  # ten for `all`. The `linux` job checks the parts it finds against MARKS.
+  # The matrix names the parts the marks need: the slow parts for `slow`, those and the six slices for `all`. The
+  # `linux` job checks the parts it finds against MARKS.
   part:
     name: part ${{ matrix.part }}
     needs: [drafting, preflight]
@@ -130,7 +131,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow-1", "slow-2", "slow-3", "slow-4"]' || (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["1", "2", "3", "4", "5", "6", "slow-1", "slow-2", "slow-3", "slow-4"]' || '["1", "2", "3", "4", "5", "6"]') }}
+        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow-1", "slow-2", "slow-3", "slow-4"]' || '["1", "2", "3", "4", "5", "6", "slow-1", "slow-2", "slow-3", "slow-4"]') }}
     env:
       PART: ${{ matrix.part }}
       DISABLE_AUTOUPDATER: "1"

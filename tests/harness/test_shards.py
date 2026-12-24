@@ -104,6 +104,6 @@ def test_the_workflow_runs_every_slow_part_wherever_it_runs_one():
     parts = re.findall(r"'(\[.*?\])'", workflow["jobs"]["part"]["strategy"]["matrix"]["part"])
     slow = [f"slow-{n}" for n in range(1, int(workflow["env"]["SLOW_SHARDS"]) + 1)]
     found = [[part for part in json.loads(each) if part.startswith("slow")] for each in parts]
-    assert slow in found and all(each in ([], slow) for each in found), found
+    assert found and all(each == slow for each in found), found
     limit = workflow["jobs"]["part"]["timeout-minutes"] * 60
     assert int(workflow["env"]["SLOW_SECONDS"]) <= limit - 600, "the words come before the job's limit"
