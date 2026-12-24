@@ -836,6 +836,14 @@ class Timeline:
         return [(change, owner) for change, owner in reversed(list(zip(self.changes, self.owners)))
                 if self.position[change.commit] < where]
 
+    def renamed_by(self, commit: str | None) -> bool:
+        """Whether the entry's path changed at a step of the chain up to `commit`; with None, at any step, a staged or
+        working tree's own among them."""
+        steps = [(change.before, change.after) for change in self.changes
+                 if commit is None or self.position[change.commit] >= self.position[commit]]
+        return any(before is not None and before[0] != after[0]
+                   for before, after in (steps if commit is not None else [*steps, *self.extra]))
+
     def extra_steps(self) -> list[tuple[str, tuple[str, str], Registry]]:
         """A staged or working tree's own steps (your change): each (label, state after, its declaration)."""
         return [(CHANGE, after, owner) for (_, after), owner in zip(self.extra, self.extra_owners)]
@@ -2339,13 +2347,17 @@ class CitationJudge:
 
     def _held_before(self, entry: _Entry, origin: _Origin, owner: Registry) -> tuple[str, str] | None:
         """Where the introducing commit held the document of `origin`'s state, when names changed hands between the two
-        (`_changed_hands`), told from their listings, which start no process for a commit; None when they did not."""
+        (`_changed_hands`), told from their listings, which start no process for a commit; None when they did not, and
+        nothing is listed for an entry whose path never changed by then."""
         path, blob = origin.state
+        point = origin.diff[2] if origin.diff[0] == "diff-tree" else None
+        if not entry.timeline.renamed_by(point):
+            return None
         earlier = CommitTree(self.git, "introduced", origin.introduced).listed(owner.path)
         if earlier.get(path) == blob:
             return None
-        if origin.diff[0] == "diff-tree":
-            later = CommitTree(self.git, "entered", origin.diff[2]).listed(owner.path)
+        if point is not None:
+            later = CommitTree(self.git, "entered", point).listed(owner.path)
         else:
             later = self._beneath_tree(IndexTree, entry.timeline.tip).files(owner.path)
         none = "0" * len(blob)
