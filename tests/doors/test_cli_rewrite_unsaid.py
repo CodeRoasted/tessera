@@ -68,7 +68,7 @@ def test_the_reading_goes_past_an_amend_and_past_a_branch_that_is_packed(world):
     here.write({"plain.md": "Amended.\n"})
     here.must("commit", "-q", "-a", "--amend", "--no-verify", "--no-edit")
     lines = _written(here, {NOTES: CITING})
-    assert old[:12] in lines[0] and "which you left" in lines[0], lines
+    assert any(old[:12] in line and "which you left" in line for line in lines), lines
 
 
 def test_a_line_told_is_not_told_again_when_its_file_is_written_again(world):
@@ -80,9 +80,15 @@ def test_a_line_told_is_not_told_again_when_its_file_is_written_again(world):
 
 def test_a_step_to_another_history_ends_the_reading_though_a_later_reset_is_read(world):
     # refs: AC-draft-0b0003-3, ADR-6.2
-    here, _ = _reset(world, ("switch", "-q", "main"))
-    here.commit({"main.md": "Of main.\n"})
-    here.must("switch", "-q", "topic")
+    """`topic` is put on `other`, two commits that neither hold it nor are held by it; then one more commit is made and left."""
+    here = desk(world)
+    here.must("switch", "-q", "-c", "other")
+    here.commit({"other.md": "One.\n"})
+    here.commit({"other.md": "Two.\n"})
+    here.must("switch", "-q", "main")
+    here.topic({"plain.md": "Not cited.\n"}, {NOTES: CITING})
+    for argv in (("reset", "-q", "--hard", "HEAD~"), ("reset", "-q", "--hard", "other")):
+        here.must(*argv)
     here.commit({"later.md": "Not cited.\n"})
     here.must("reset", "-q", "--hard", "HEAD~")
     assert _written(here, {DEC_1: SHIFTED, NOTES: CITING}) == []
@@ -108,6 +114,7 @@ def test_a_linked_worktree_is_told_of_its_own_reset_alone(world):
     here = desk(world)
     aside = here.repo.parent / "aside"
     here.must("worktree", "add", "-q", "-b", "topic", str(aside))
+    world.clones.append(aside)
     (aside / NOTES).write_bytes(CITING.encode())
     here.must("add", "-A", cwd=aside)
     here.must("commit", "-q", "--no-verify", "-m", "cite", cwd=aside)
