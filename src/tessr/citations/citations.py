@@ -1071,7 +1071,8 @@ def declarations(git: Git, judgements: dict, tree, index, objects: dict[str, str
     unregistered candidate whose own id position holds an id of its registry (a file its template numbers, a heading or
     id-keyed row stating its id): any other file declares nothing. Its labels: under a declared form, the span each
     labelled node's rule reads, in an entry document or a heading row. `objects` is the tree's listing, each path's
-    object, and `contents` the working-tree bytes it names by digest (`_declaring_lines`). `within`, the files alone to read, every one by default."""
+    object, and `contents` the working-tree bytes it names by digest (`_declaring_lines`). `within`, the files alone to
+    read, every one by default."""
     out = Declarations()
     documents: list[tuple[Any, str, str, Any]] = []
 

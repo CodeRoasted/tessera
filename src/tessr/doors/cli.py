@@ -1816,8 +1816,9 @@ def anchor_notice(positions: list[str], paint: _Paint) -> str:
     (ADR-26.2.18): the Anchor that would keep the citations on them."""
     first, others = positions[0], len(positions) - 1
     said = f"{first} and {others} more are positions in lists" if others else f"{first} is a position in a list"
-    return (f"tessr: {paint.notice('anchor')}: {said}, so an item inserted above moves it: an Anchor, written "
-            "{#<name>} before the item's text, keeps its citations on it")
+    return (f"tessr: {paint.notice('anchor')}: {said}, so an item inserted above moves "
+            f"{'them' if others else 'it'}: an Anchor, written {{#<name>}} before the item's text, keeps its citations "
+            "on it")
 
 
 def _post_rewrite(client: Client, colour: _Colour, word: str) -> int:
