@@ -662,6 +662,10 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
     committed it, and ran the `git mv` of its finding, `git mv docs/adr/other.md docs/adr/fourth.md`. `ADR-7` gets
     `next: tessr relink ADR-7 docs/adr/fourth.md`. After it, `ADR-6` is unbound with the restore of its file, no file is
     bound to two entries, and `check` then finds nothing on the branch, nor on `main` once it has landed.
+  - `main` moved `old.md` to `fourth.md`, then put `ADR-7`'s `last.md` over `fourth.md`, with no check. `check` gives
+    the same `next:` before `tessr sync` and after it, `git mv docs/adr/fourth.md docs/adr/last.md`, and `tessr sync`
+    records no move of `ADR-5`. After that `git mv`, `ADR-5` alone is unbound, and once `old.md` is put back `check`
+    finds nothing.
   - After the shift, `main` also edited the two documents: on that branch `docs/adr/old.md`, edited there or not, is
     refused `E-ENTRY-UNREGISTERED` with `next: git merge main`. `tessr adopt docs/adr` and the hook with
     `policy.adopt_on_commit` withhold it, its reason `(main changed it since this branch forked)`, and `--json` lists it
