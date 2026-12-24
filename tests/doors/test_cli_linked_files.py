@@ -1,5 +1,6 @@
-"""A file that Tessera names itself, turned into a link that leads out of the clone or into its git directory: refused,
-unread, and nothing of its text shown, copied or committed; and the links inside the clone that go on as before."""
+"""A file that Tessera names itself, turned into a link, wherever it leads: refused, unread, and nothing of its text shown,
+copied or committed; and the links that go on as before: between two files that `tessr setup agents` manages, and in the
+place of a folder inside the clone."""
 
 from __future__ import annotations
 
@@ -9,7 +10,8 @@ from pathlib import Path
 import pytest
 
 from support.landedrepo import CONFIG
-from support.linked import GIT_CONFIG, OUTSIDE, SECRET, TARGETS, Clone, outcome, stranger
+from support.linked import (GIT_CONFIG, IGNORED, KEPT, OUTSIDE, RULES, SECRET, TARGETS, UNTRACKED, Clone, outcome,
+                            stranger, way_out)
 from support.world import SYMLINKS, Result, end_knowledge_engine, knowledge_engines_left, write_lf
 
 pytestmark = SYMLINKS
@@ -71,11 +73,14 @@ def out_of(clone: Clone, commands: tuple[str, ...], name: str) -> list[str]:
     return found
 
 
+@pytest.mark.parametrize("kind", [OUTSIDE, IGNORED])
 @pytest.mark.parametrize("name, text, commands", NAMED, ids=IDS)
-def test_no_command_opens_a_file_outside_through_a_link_or_leaves_its_text_anywhere(world, name, text, commands):
-    # refs: AC-draft-32c1f8-12
+def test_no_command_opens_a_file_through_a_link_or_leaves_its_text_anywhere(world, name, text, commands, kind):
+    # refs: AC-draft-32c1f8-12, AC-draft-5a18af-1
     clone = stranger(world, text)
-    clone.link(name, clone.secret)
+    if kind in KEPT:
+        clone.keep(kind, text)
+    clone.link(name, clone.target(kind))
     clone.commit()
     found = out_of(clone, commands, name)
     assert not found, "\n".join(found)
@@ -91,11 +96,14 @@ def test_no_command_leaves_a_setting_of_the_git_configuration_anywhere(world, na
     assert not found, "\n".join(found)
 
 
+@pytest.mark.parametrize("kind", [OUTSIDE, IGNORED])
 @pytest.mark.parametrize("name", ["AGENTS.md", "CLAUDE.md", "llms.txt"])
-def test_setup_clear_leaves_nothing_of_a_file_outside_that_holds_a_block(world, name):
-    # refs: AC-draft-32c1f8-12
+def test_setup_clear_leaves_nothing_of_a_linked_file_that_holds_a_block(world, name, kind):
+    # refs: AC-draft-32c1f8-12, AC-draft-5a18af-1
     clone = stranger(world, PROSE + BLOCK)
-    clone.link(name, clone.secret)
+    if kind in KEPT:
+        clone.keep(kind, PROSE + BLOCK)
+    clone.link(name, clone.target(kind))
     clone.commit()
     planned = clone.run("setup", "clear", "--plan", "--json")
     if planned.code == 0:
@@ -103,10 +111,6 @@ def test_setup_clear_leaves_nothing_of_a_file_outside_that_holds_a_block(world, 
         clone.run("setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"])
     clone.world.git(clone.path, "add", "-A")
     assert (clone.holding(), clone.reads()) == ([], []), clone.said
-
-
-def way_out(name: str, what: str = "file") -> str:
-    return f"make {name} a {what} of the clone, not a link, then run the command again"
 
 
 def not_refused(result: Result, name: str, way: str) -> str | None:
@@ -133,24 +137,28 @@ REFUSED += [(name, command) for name in ("AGENTS.md", "CLAUDE.md", "llms.txt", S
 REFUSED += [(name, f"setup agents --edit {name}") for name in ("AGENTS.md", "CLAUDE.md", "llms.txt")]
 
 
-@pytest.mark.parametrize("kind", TARGETS)
+@pytest.mark.parametrize("kind", [*TARGETS, *KEPT])
 def test_the_command_that_needs_the_file_is_refused_with_its_way_out_and_writes_nothing(world, kind):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-draft-32c1f8-12, AC-draft-5a18af-1
     clone = stranger(world)
+    if kind in KEPT:
+        clone.keep(kind)
     base, remote = world.git(clone.path, "rev-parse", "HEAD"), Path(world.git(clone.path, "remote", "get-url", "origin"))
     refs, outside, wrong = world.remote_refs(remote), clone.secret.read_bytes(), []
     for name, command in REFUSED:
         world.git(clone.path, "reset", "-q", "--hard", base)
         clone.link(name, clone.target(kind))
         clone.commit()
+        before = world.git(clone.path, "status", "--porcelain")
         lacks = not_refused(clone.run(*command.split()), name, way_out(name))
         left = world.git(clone.path, "status", "--porcelain")
         moved = world.remote_refs(remote) != refs
-        if lacks or left or moved:
+        if lacks or left != before or moved:
             wrong.append(f"{name}, tessr {command}: {lacks}; left {left!r}; ledger moved: {moved}")
         world.git(clone.path, "reset", "-q", "--hard")
-        world.git(clone.path, "clean", "-fdq")
+        world.git(clone.path, "clean", "-fdq", "-e", KEPT[UNTRACKED])
     assert not wrong, "\n".join(wrong)
+    assert (clone.holding(), clone.reads()) == ([], [])
     assert (list(clone.secret.parent.iterdir()), clone.secret.read_bytes()) == ([clone.secret], outside)
 
 
@@ -283,21 +291,24 @@ def test_a_link_in_the_place_of_the_folder_is_refused(world, folder, name, comma
     assert (sorted(inside.rglob("*")) if kind == OUTSIDE else place.read_bytes()) == before
 
 
-@pytest.mark.parametrize("name", [".githooks", ".githooks/pre-commit"])
-@pytest.mark.parametrize("kind", TARGETS)
-def test_a_hook_below_the_tree_that_leads_out_is_refused_before_any_hook_is_written(world, name, kind):
-    # refs: AC-draft-32c1f8-12
+@pytest.mark.parametrize("name, kind", [(name, kind) for name in (".githooks", ".githooks/pre-commit") for kind in TARGETS]
+                         + [(".githooks/pre-commit", kind) for kind in KEPT])
+def test_a_hook_below_the_tree_that_is_a_link_is_refused_before_any_hook_is_written(world, name, kind):
+    # refs: AC-draft-32c1f8-12, AC-draft-5a18af-1
     clone = stranger(world, files={".githooks/other": "kept\n"})
+    if kind in KEPT:
+        clone.keep(kind)
     world.git(clone.path, "config", "core.hooksPath", ".githooks")
     inside = clone.target(kind).parent
     clone.link(name, inside if name == ".githooks" else clone.target(kind))
     clone.commit()
+    left = world.git(clone.path, "status", "--porcelain")
     before = sorted(inside.iterdir()), clone.target(kind).read_bytes()
     refused = clone.run("setup", "hooks")
     lacks = not_refused(refused, name, way_out(name, "folder" if name == ".githooks" else "file"))
     assert lacks is None, lacks
     assert (sorted(inside.iterdir()), clone.target(kind).read_bytes()) == before
-    assert world.git(clone.path, "status", "--porcelain") == ""
+    assert world.git(clone.path, "status", "--porcelain") == left
     assert (clone.holding(), clone.reads()) == ([], [])
 
 
@@ -312,12 +323,14 @@ def knowledge_engines(world):
         end_knowledge_engine(engine)
 
 
-@pytest.mark.parametrize("kind", TARGETS)
-def test_a_trust_file_that_leads_out_is_refused_unless_the_person_names_its_folder(world, knowledge_engines, kind):
-    # refs: AC-draft-32c1f8-12
+@pytest.mark.parametrize("kind", [*TARGETS, IGNORED])
+def test_a_trust_file_that_is_a_link_is_refused_unless_the_person_names_its_folder(world, knowledge_engines, kind):
+    # refs: AC-draft-32c1f8-12, AC-draft-5a18af-1
     landed = stranger(world, f"schema = 1\n# {SECRET}\n")
     clone = Clone(world, world.repo("plain"), landed.secret)
     world.git(clone.path, "config", "vendor.token", SECRET)
+    if kind in KEPT:
+        clone.keep(kind, f"schema = 1\n# {SECRET}\n")
     clone.link(TRUST, clone.target(kind))
     clone.commit()
     wrong = [lacks for command in (("status",), ("brief", "ADR-1"))
@@ -359,20 +372,22 @@ def test_a_project_with_no_link_keeps_every_byte_of_its_own_and_takes_the_same_l
         assert (clone.path / MOVES).stat().st_mode & 0o777 == 0o755
 
 
-INSIDE = {"relative": lambda clone: "../settings/registries.toml",
-          "absolute": lambda clone: clone.path / "settings/registries.toml",
-          "out-and-back": lambda clone: f"../../{clone.path.name}/settings/registries.toml",
-          "a-link-to-a-link": lambda clone: "../settings/again"}
+INSIDE = {"relative": lambda clone: "../docs/settings/registries.toml",
+          "absolute": lambda clone: clone.path / "docs/settings/registries.toml",
+          "out-and-back": lambda clone: f"../../{clone.path.name}/docs/settings/registries.toml",
+          "a-link-to-a-link": lambda clone: "../docs/settings/again"}
 
 
 @pytest.mark.parametrize("to", INSIDE)
-def test_a_configuration_that_is_a_link_inside_the_clone_is_read_through_it(world, to):
-    # refs: AC-draft-32c1f8-12
+def test_a_configuration_that_is_a_link_to_a_tracked_copy_of_it_is_refused_until_it_is_a_file_again(world, to):
+    # refs: AC-draft-32c1f8-12, AC-draft-5a18af-1
     clone = stranger(world)
     commands = (("check",), ("brief", "DEC-1"), ("setup", "validate", "--worktree"), ("status",))
-    (clone.path / "settings").mkdir()
-    write_lf(clone.path / "settings/registries.toml", (clone.path / CONFIG).read_text("utf-8"))
-    clone.link("settings/again", "registries.toml")
+    declared = (clone.path / CONFIG).read_text("utf-8")
+    (clone.path / "docs/settings").mkdir()
+    write_lf(clone.path / "docs/settings/registries.toml", declared)
+    clone.link("docs/settings/again", "registries.toml")
+    clone.commit("a copy of the configuration")
 
     def answers() -> list[tuple[int, list[str]]]:
         ran = [clone.run(*command) for command in commands]
@@ -382,10 +397,12 @@ def test_a_configuration_that_is_a_link_inside_the_clone_is_read_through_it(worl
     ordinary = answers()
     assert [code for code, _ in ordinary] == [0, 0, 0, 0], clone.said
     clone.link(CONFIG, INSIDE[to](clone))
+    wrong = [f"{command}: {lacks}" for command in commands
+             if (lacks := not_refused(clone.run(*command), CONFIG, way_out(CONFIG)))]
+    assert not wrong, "\n".join(wrong)
+    (clone.path / CONFIG).unlink()
+    write_lf(clone.path / CONFIG, declared)
     assert answers() == ordinary
-    write_lf(clone.path / "settings/registries.toml", f"{SECRET} = 1\n" + (clone.path / CONFIG).read_text("utf-8"))
-    named = clone.run("check")
-    assert (named.code, SECRET in outcome(named)) == (1, True), outcome(named)
 
 
 def test_a_clone_reached_through_a_link_serves_every_command(world):
@@ -454,13 +471,29 @@ def test_the_file_behind_two_names_is_asked_about_once(world):
     assert world.git(clone.path, "status", "--porcelain") == ""
 
 
-def test_an_instruction_file_that_is_a_link_to_an_ordinary_file_is_replaced_and_its_target_kept(world):
-    # refs: AC-draft-32c1f8-12
-    clone = stranger(world, files={"docs/rules.md": OURS})
-    clone.link("CLAUDE.md", "docs/rules.md")
+@pytest.mark.parametrize("options", ["", "--plan", "--edit {name}"])
+@pytest.mark.parametrize("name", ["AGENTS.md", "CLAUDE.md"])
+def test_an_instruction_file_that_is_a_link_to_an_ordinary_file_is_refused_and_both_are_kept(world, name, options):
+    # refs: AC-draft-5a18af-1
+    clone = stranger(world, files={RULES: OURS})
+    clone.link(name, RULES)
     clone.commit()
-    written = clone.run("setup", "agents", "--edit", "CLAUDE.md")
+    refused = clone.run("setup", "agents", *options.format(name=name).split())
+    lacks = not_refused(refused, name, way_out(name))
+    assert lacks is None, lacks
+    assert f"a link to {RULES}" in refused.err, refused.err
+    assert (os.readlink(clone.path / name), (clone.path / RULES).read_text("utf-8")) == (RULES, OURS)
+    assert world.git(clone.path, "status", "--porcelain") == ""
+
+
+def test_the_text_put_in_agents_md_and_the_other_names_linked_to_it_is_the_way_out(world):
+    # refs: AC-draft-5a18af-1
+    clone = stranger(world, files={"AGENTS.md": OURS})
+    clone.link(RULES, "../AGENTS.md")
+    clone.link("CLAUDE.md", "AGENTS.md")
+    clone.commit()
+    written = clone.run("setup", "agents", "--edit", "AGENTS.md")
     assert written.code == 0, outcome(written)
-    text = (clone.path / "CLAUDE.md").read_text("utf-8")
-    assert ((clone.path / "CLAUDE.md").is_symlink(), text.startswith(OURS), text.count(BEGINS)) == (False, True, 1)
-    assert (clone.path / "docs/rules.md").read_text("utf-8") == OURS
+    assert (os.readlink(clone.path / RULES), os.readlink(clone.path / "CLAUDE.md")) == ("../AGENTS.md", "AGENTS.md")
+    text = (clone.path / "AGENTS.md").read_text("utf-8")
+    assert (text.startswith(OURS), text.count(BEGINS), (clone.path / "AGENTS.md").is_symlink()) == (True, 1, False)
