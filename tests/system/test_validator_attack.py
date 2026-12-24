@@ -234,7 +234,7 @@ def test_a_machine_lost_at_a_push_to_the_ledger_leaves_a_true_comment_on_every_l
                     assert (draft in granted) == (f"`{draft} \u2192" in told(pull)), (granted, told(pull))
     finally:
         ended.set()
-        thread.join()
+        thread.join(timeout=60)
         path.unlink(missing_ok=True)
     stage.validate(pulls[1])
     assert stage.numbers(stage.head(pulls[1])) == [1, 2, 3], stage.log()
@@ -654,3 +654,52 @@ def test_a_refusal_that_is_gone_leaves_the_comment_though_verdict_read_the_head_
     stage.settle()
     stage.validate(one)
     assert stage.verdict(one) == "success" and not told(one).startswith("**Not validated"), told(one)
+
+
+def test_the_number_of_a_layer_that_landed_is_not_told_as_the_next_ones(stage):
+    """#1 names something, is validated alone and lands; #2, cut from it before, drafts nothing of its own."""
+    lexicon(stage)
+    named(stage, "topic", DEFAULT, "Portal")
+    lane = stage.on("topic")
+    stage.world.git(lane, "switch", "-q", "-C", "above")
+    write_lf(lane / "other.md", "Other.\n")
+    stage.commit("Another file")
+    stage.push("above")
+    stage.edit(DEFAULT, 35, "main moved")
+    stage.merge("above", DEFAULT)
+    one, two = stage.stack("topic", "above", read=False)
+    stage.settle()
+    stage.approve(one)
+    stage.settle()
+    stage.validate(one)
+    assert '"Portal" \u2192 LEX-2' in told(one), told(one)
+    stage.land(one)
+    stage.settle()
+    assert "LEX-2" not in told(two), told(two)
+    stage.approve(two)
+    stage.settle()
+    message = stage.hosted.git("log", "-1", "--format=%B", stage.head(two))
+    assert told(two).startswith("**Validated") and "LEX-2" not in told(two) + message, (told(two), message)
+
+
+def test_a_refusal_that_comes_after_the_head_was_read_is_not_taken_back_by_that_reading(stage):
+    """`verdict` reads the head; `main` brings a finding, for which the validator refuses; only then does `verdict` say
+    what it had read."""
+    armed = refusing(stage)
+    armed.unlink()
+    one = stage.open("one")
+    stage.approve(one)
+    stage.actions.queue.clear()
+
+    def between(name):
+        if name == "verdict":
+            stage.actions.before_token = lambda name: None
+            armed.touch()
+            stage.actions.dispatch_alone("validator", pull_request=one.number)
+            stage.actions.current = "verdict"
+
+    stage.actions.before_token = between
+    stage.actions.ring(one, "identity")
+    stage.settle()
+    assert armed.exists() and "finds a mistake" in stage.said(one, "validation"), "the premise: the refusal holds"
+    assert told(one).startswith("**Not validated: tessr finds a mistake"), told(one)
