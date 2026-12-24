@@ -219,6 +219,8 @@ With the check epic's pull request `epic/check--ready-audits` (`849941db`), trie
 
 **All the pieces together, `aa6bf284`:** whole suite, run 51483021094: **10758 passed, 2 failed**: `AGENTS.md`, and the order of three drafted criteria, corrected since. The first ledger judge accepted that join (`judges/ledger-first-judge.md`, last part): 153 random trials and the 87 cases, no number given twice that `977a3b90` did not give. He asked for one line more, for git's `info/grafts`, which hides history as a replace ref does: tried, and left out tonight (below, Follow-ups). Three old limits are now stated in ADR-2.4.
 
+**What is left of the full join (piece 3):** the repair its judge asked for, decided at 02:10 UTC: a retitled draft that no commit holds, beside its final file, is refused `E-SYNC-CONFLICT`, since nothing on disk tells it from a second document (`epic/numbers--join-disk-docs`; being built on `--join-disk-fix`); tests of three rules that the joiner added; then the join on `epic/numbers--train`, its whole suite, and its judge.
+
 **The second join, asked for by the owner's side:** `epic/numbers--join-sync` takes `claudia/dev7-train` in (`cf6eb3e6` at 01:58 UTC: 1a, whole-writes and six pieces of the other epics). Conflicts in ten files (criteria, `check.py`, `horizon.py`, `scopes.py`, `cli.py`, `service.py`, `gitio.py`, `reset.py`, `allocator.py`, `ledger.py`). A worker makes it on `epic/numbers--train`, and looks for breaks that git does not show, as `_write_file_row` was. The full join with full disk then goes on top.
 
 ## Merging piece 3 with the ledger contract
