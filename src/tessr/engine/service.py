@@ -60,7 +60,7 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnosti
 from ..foundation import gitio, wire
 from ..foundation.gitio import Git, Memo, failed
 from ..foundation import ownfiles
-from ..foundation.runtime import Runtime, leads_to_file, said, write_atomic
+from ..foundation.runtime import Runtime, read_regular, regular, said, write_atomic
 from ..foundation.runtime import write_new as _write_new
 from ..foundation.slug import DEFAULT_POLICY, casefold
 from ..foundation.spelling import distance
@@ -740,7 +740,7 @@ class _Readings:
             path = f"{found.path}/{name}"
             full = self.service.worktree / path
             title = self._titles.get(path)
-            if title is None and full.is_file():
+            if title is None and os.path.isfile(full):
                 title = root_title(parse_markdown(full.read_bytes(), tables=True))
             out.append((name, title))
         return out
@@ -1923,8 +1923,8 @@ def _disk_item(full: bytes) -> tuple[bytes, bytes]:
         if stat.S_ISLNK(mode):
             return b"link", os.readlink(full)
         if stat.S_ISREG(mode):
-            with open(full, "rb") as handle:
-                return b"file", handle.read()
+            data = read_regular(os.fsdecode(full))
+            return (b"other", b"replaced since") if data is None else (b"file", data)
     except (FileNotFoundError, NotADirectoryError):
         return b"absent", b""
     except IsADirectoryError:
@@ -1932,22 +1932,27 @@ def _disk_item(full: bytes) -> tuple[bytes, bytes]:
     return (b"absent", b"") if mode == 0 else (b"other", b"%o" % stat.S_IFMT(mode))
 
 
-def _followed_item(full: bytes) -> tuple[bytes, bytes]:
+def _followed_item(worktree: Path, path: str) -> tuple[bytes, bytes]:
     """The key's item for the file C1 opens, a symbolic link followed, as `WorktreeTree.followed` reads it: the bytes
     of the regular file the path leads to, or its absence where it leads to none (nothing there, a dangling link, a
     directory)."""
-    if not leads_to_file(os.fsdecode(full)):
-        return b"absent", b""
-    with open(full, "rb") as handle:
-        return b"followed", handle.read()
+    data = ownfiles.held(worktree, path)
+    return (b"absent", b"") if data is None else (b"followed", data)
 
 
-def _named_item(worktree: Path, path: str, item: Callable[[bytes], tuple[bytes, bytes]]) -> tuple[bytes, bytes]:
+def _unfollowed_item(worktree: Path, path: str) -> tuple[bytes, bytes]:
+    """`_disk_item` of `path`, a file that Tessera names itself, refused where a link leads it out of the clone."""
+    ownfiles.allow(worktree, path)
+    return _disk_item(os.fsencode(worktree / path))
+
+
+def _named_item(worktree: Path, path: str, item: Callable[[Path, str], tuple[bytes, bytes]]) -> tuple[bytes, bytes]:
     """The key's item for `path`, a file that Tessera names itself: `item`'s, or, where a link leads it out of the clone,
     that it does, and nothing of what the link's end holds (ADR-draft-32c1f8-1.2.1)."""
-    if ownfiles.leads_out(worktree, path):
+    try:
+        return item(worktree, path)
+    except ownfiles.LeadsOut:
         return b"leads out", b""
-    return item(os.fsencode(worktree / path))
 
 
 def _view_namespaces(remote: str) -> dict[str, str]:
@@ -3583,7 +3588,7 @@ class Service:
             _keyed(digest, b"head", done.stdout)
         for path in history_files:
             _keyed(digest, *_disk_item(os.fsencode(path)))
-        _keyed(digest, *_named_item(self.worktree, movesfile.MOVES_FILE, _disk_item))
+        _keyed(digest, *_named_item(self.worktree, movesfile.MOVES_FILE, _unfollowed_item))
         _keyed(digest, *_named_item(self.worktree, REGISTRIES_FILE, _followed_item))
         _keyed(digest, *_disk_item(os.fsencode(self.runtime.high_water_path)))
         for path, data in buffered:
@@ -3881,7 +3886,7 @@ class Service:
         for _, path in paths:
             ownfiles.allow(self.worktree, *ownfiles.below(self.worktree, self.git.git_dir(), path))
         for hook, path in paths:
-            before = path.read_bytes() if path.exists() else None
+            before = ownfiles.configured(self.worktree, self.git.git_dir(), path)
             shown = path.relative_to(self.worktree).as_posix() if path.is_relative_to(self.worktree) else path.as_posix()
             if before is not None and not before.startswith(_hook_marker(hook)):
                 gate = _gate(before, hook)
@@ -3933,12 +3938,11 @@ class Service:
         """Whether this clone's `pre-commit` hook runs the gate: one Tessera wrote (ADR-26.2.11's marker), or another
         that carries its verdict (`_gate`). One that a link leads out of the clone does not: `tessr setup hooks`, which
         this answer names, refuses it."""
-        path = self._hook_path(HOOKS[0])
-        inside = ownfiles.below(self.worktree, self.git.git_dir(), path)
-        if any(ownfiles.leads_out(self.worktree, name) for name in inside) or not path.is_file():
+        try:
+            script = ownfiles.configured(self.worktree, self.git.git_dir(), self._hook_path(HOOKS[0]))
+        except ownfiles.LeadsOut:
             return False
-        script = path.read_bytes()
-        return script.startswith(_hook_marker(HOOKS[0])) or _gate(script, HOOKS[0]).recognised
+        return script is not None and script.startswith(_hook_marker(HOOKS[0])) or script is not None and _gate(script, HOOKS[0]).recognised
 
     def renumber(self, plan_only: bool, pairs: list[tuple[str, str]]) -> dict[str, Any]:
         """`tessr fix renumber <from>=<to>… [--plan]` (ADR-26.2.5): rewrite every citation of each `<from>`
@@ -5916,7 +5920,7 @@ class Service:
 
     def _worktree_bytes(self, path: str) -> bytes | None:
         full = self.worktree / path
-        return full.read_bytes() if full.is_file() and not full.is_symlink() else None
+        return read_regular(full) if regular(full) else None
 
     def _write_declaring_row(self, registry: GlobalRegistry, path: str, row: bytes, owned: str) -> None:
         """Insert a minted row after the last body row of the declaring file's last declaring table."""
@@ -5980,7 +5984,7 @@ class Service:
             if located is not None:
                 refused[index] = located
                 continue
-            if full.exists() or full.is_symlink():
+            if os.path.lexists(full):
                 refused[index] = fail("E-MINT-EXISTS", path, f"a file is already at the path of {reg.entry_id(number)}, "
                                       "the number this mint expects; nothing is granted", "no file at the entry path",
                                       "an existing file",
@@ -6009,7 +6013,7 @@ class Service:
 
     def _file_bytes(self, reg: Registry) -> bytes | None:
         path = self.worktree / reg.path
-        return path.read_bytes() if path.is_file() and not path.is_symlink() else None
+        return read_regular(path) if regular(path) else None
 
     def _check_row(self, reg: Registry, title: str, planned: set[str]):
         """Refuse a mint into a file registry before any number is allocated: a table-row file
@@ -6123,7 +6127,7 @@ class Service:
                        "a key no row of the file has", f"the row {key}", "remove or rename the existing row")
         try:
             full.parent.mkdir(parents=True, exist_ok=True)
-            mode = stat.S_IMODE(full.stat().st_mode) if full.exists() else 0o644
+            mode = stat.S_IMODE(full.stat().st_mode) if os.path.exists(full) else 0o644
             write_atomic(full, after, mode=mode)
         except OSError as failed:
             if not owned:
@@ -7544,7 +7548,7 @@ class Service:
                        "no file equal to the final path under full case folding and NFC (UGD-16.1)", ", ".join(others),
                        f"move {others[0]} away, then sync again: tessr sync")
         full = self.worktree / path
-        if path != grant.draft.path and (full.exists() or full.is_symlink()) \
+        if path != grant.draft.path and os.path.lexists(full) \
                 and (fresh or self._left_by_a_stop(state, tree, grant.draft, final, path) is None):
             raise fail("E-SYNC-CONFLICT", path, f"another file holds the final path of {grant.name}, {final}; nothing "
                        f"of {grant.registry.key} is granted", "no file at the final path", "an existing file",
@@ -9410,8 +9414,7 @@ class Service:
         clashes = moving.duplicates(planned)
         if clashes:
             raise _occupied(clashes)
-        occupied = sorted(move.target for move in planned if (self.worktree / move.target).exists()
-                          or (self.worktree / move.target).is_symlink())
+        occupied = sorted(move.target for move in planned if os.path.lexists(self.worktree / move.target))
         if occupied:
             raise _occupied(occupied)
         patterns = moving.judge_patterns(
@@ -10731,7 +10734,7 @@ class Service:
 
         def occupied(target: str) -> bool:
             full = self.worktree / target
-            return full.exists() or full.is_symlink() or fold_key(target) in tracked
+            return os.path.lexists(full) or fold_key(target) in tracked
 
         worktree = detect.Worktree(judgement.shallow_reason,
                                    lambda number: head is not None and head.row(number) is not None, heading, occupied,

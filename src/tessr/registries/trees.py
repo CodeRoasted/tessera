@@ -19,6 +19,7 @@ from ..documents.markdown import line_texts
 from ..foundation.errors import fail
 from ..foundation.gitio import Git, Memo, failed
 from ..foundation import ownfiles
+from ..foundation.runtime import read_regular, regular
 
 if TYPE_CHECKING:
     from ..config.config import Registry
@@ -293,7 +294,7 @@ class WorktreeTree(Tree):
         self.proposed = proposed
         root = Path(git.worktree)
         self.overlay = {path: data for path, data in (overlay or {}).items()
-                        if path == proposed or ((root / path).is_file() and not (root / path).is_symlink())}
+                        if path == proposed or regular(root / path)}
 
     def _list(self, prefixes: list[str]) -> dict[str, dict[str, str | None]]:
         out = self.git.check("ls-files", "-z", "-s", "--cached", "--others", "--exclude-standard", "--",
@@ -320,8 +321,7 @@ class WorktreeTree(Tree):
         return path in self._index()
 
     def _on_disk(self, path: str) -> bool:
-        full = Path(self.git.worktree) / path
-        return full.is_file() and not full.is_symlink()
+        return regular(Path(self.git.worktree) / path)
 
     def index_entries(self) -> dict[str, tuple[str, str]]:
         """The index's stage-0 entries, path -> (mode, blob id), as this tree read them once: the listing its stamp
@@ -453,10 +453,12 @@ class WorktreeTree(Tree):
 
     def _disk(self, path: str) -> bytes | None:
         """A regular file's bytes, read from the disk unless `shown` holds them, then held there: a path is read from
-        the disk once per tree, for what it judges and what it shows alike; None when `shown` found no regular file."""
+        the disk once per tree, for what it judges and what it shows alike; None when `shown` found no regular file, or
+        a link took the file's place since. A file of Tessera's own is refused then (`ownfiles.held`)."""
         if path in self._shown:
             return self._shown[path]
-        return self._shown.setdefault(path, (Path(self.git.worktree) / path).read_bytes())
+        return self._shown.setdefault(path, ownfiles.held(self.git.worktree, path) if path.startswith(ownfiles.FOLDER)
+                                      else read_regular(Path(self.git.worktree) / path))
 
     def followed(self, path: str) -> bytes | None:
         """The bytes opening `path` reads, a symbolic link followed, or the editor buffer overlaying that file; None

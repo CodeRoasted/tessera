@@ -346,10 +346,10 @@ class Clear:
         removed = []
         for hook in HOOKS:
             path = self._hook_path(hook)
-            ownfiles.allow(self.worktree, *ownfiles.below(self.worktree, self.git.git_dir(), path))
-            if not path.is_file():
+            held = ownfiles.configured(self.worktree, self.git.git_dir(), path)
+            if held is None:
                 continue
-            text = path.read_bytes().decode("utf-8", "replace")
+            text = held.decode("utf-8", "replace")
             if hook_script(hook).fullmatch(text):
                 removed.append(path)
             else:
