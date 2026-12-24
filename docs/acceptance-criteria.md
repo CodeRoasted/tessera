@@ -17001,7 +17001,7 @@ On the fixture of AC-draft-0b0003-1, on `main` after `git merge --squash topic`,
   `tessr: notice[squash]: this squash lists <sha12>, which this clone does not hold: what it moved in the citations of
   that work is not checked`;
 - a `SQUASH_MSG` whose first line is not `Squashed commit of the following:`, such as the one `git rebase -i` writes for
-  a `squash` step, changes no verdict, nor does any `SQUASH_MSG` while a merge is in progress. A cherry-pick of a
-  committed squash that stops on a conflict prints no `notice[squash]`, before `git cherry-pick --continue` and during
-  it. After `git reset --hard`,
-  or `git switch` to another branch, no verdict reads the squash.
+  a `squash` step, changes no verdict, nor does any `SQUASH_MSG` while a merge is in progress. A `git merge --no-ff`
+  made while an old one stands prints no `notice[squash]`, a commit it names being absent from the clone or not. A
+  cherry-pick of a committed squash that stops on a conflict prints no `notice[squash]`, before `git cherry-pick
+  --continue` and during it. After `git reset --hard`, or `git switch` to another branch, no verdict reads the squash.

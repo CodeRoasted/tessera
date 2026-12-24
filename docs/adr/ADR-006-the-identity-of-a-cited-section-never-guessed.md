@@ -152,10 +152,10 @@ stopped for editing a section nobody cites.
     nothing, `check` reads N as it stands.
     - **`SQUASH_MSG`** counts when its first line is `Squashed commit of the following:`, since `git rebase -i` leaves
       another text under that name. The heads of the commits its `commit <id>` lines name are each an O. It is read for
-      the staged tree and the working tree, and not while a merge is in progress. Git removes it at a commit, a switch
-      of branch, a `git stash`, or a `git reset` with no path. `git restore`, `git checkout HEAD -- .`, `git reset -- .`
-      and `git stash push -- <path>` keep it, so a squash abandoned that way still tells O; only lines that are O's are
-      then read so.
+      the staged tree and the working tree, and not while a merge is in progress, nor by the `pre-merge-commit` hook,
+      which git runs before it writes `MERGE_HEAD`. Git removes it at a commit, a switch of branch, a `git stash`, or a
+      `git reset` with no path. `git restore`, `git checkout HEAD -- .`, `git reset -- .` and `git stash push -- <path>`
+      keep it, so a squash abandoned that way still tells O; only lines that are O's are then read so.
     - **A commit it names that the clone does not hold** cannot be read. `check` prints `tessr: notice[squash]: this
       squash lists <sha12>, which this clone does not hold: what it moved in the citations of that work is not checked`,
       and judges the others.
