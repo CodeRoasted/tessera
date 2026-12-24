@@ -4,6 +4,7 @@ back costs itself alone (ADR-2.2, *A Ledger head that git holds is on record too
 
 from __future__ import annotations
 
+import re
 import shutil
 
 import pytest
@@ -62,8 +63,8 @@ def test_an_adoption_of_a_file_that_states_no_number_passes_over_it_and_so_says_
     write_lf(held.b / "docs/adr/loose.md", "# Loose\n")
     plan = ok(world, held.b, "adopt", "docs/adr/loose.md", "--plan")
     done = ok(world, held.b, "adopt", "docs/adr/loose.md")
-    for result in (plan, done):
-        assert "DEC-5" in result.out and "DEC-4" not in result.out, result.out
+    for result, words in ((plan, "would adopt"), (done, "adopted")):
+        assert re.findall(rf"^{words} (DEC-\d+)\t", result.out, re.M) == ["DEC-5"], result.out
         assert said(result) == [notice("DEC-4 is", s) + "it, and origin's ledger does not"], result.err
 
 
