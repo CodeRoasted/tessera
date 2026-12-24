@@ -161,7 +161,7 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
 
 14. **`tessr find --every-registry` counts wrong.** (found by `map-ac-5`; replayed by hand by its judge) It counts entries by their number alone, so `ADR-1` and `RUL-1` count as one: `total.entries` says 1 where the hits name 2. The hits are right. AC-499, ADR-36.2.1. Cause: `src/tessr/citations/find.py`, `_Run.content_row` and `_Run.row`. **Recommendation:** after the release.
 
-15. **`tessr registry migrate` crashes when a Registry labels its paragraphs.** (found by judging the survivors; replayed by hand by a judge) A Registry with a label rule on paragraphs, a document with a labelled paragraph, the syntax of the heading rule changed: `E-ENGINE-INTERNAL`, IndexError, exit 2, where the headings should be rewritten. Nothing is written. Cause: `src/tessr/migrations/migrate.py:82`, `_content` returns no line for a paragraph, and line 182 takes the first. Test: `tests/migrations/test_migrate_label_positions.py`. **Recommendation:** after the release.
+15. **`tessr registry migrate` crashes when a Registry labels its paragraphs.** (found by judging the survivors; replayed by hand by a judge) A Registry with a label rule on paragraphs, a document with a labelled paragraph, the syntax of the heading rule changed: `E-ENGINE-INTERNAL`, IndexError, exit 2, where the headings should be rewritten. Whether a file is half written was not looked at. Cause: `src/tessr/migrations/migrate.py:82`, `_content` returns no line for a paragraph, and line 182 takes the first. Test: `tests/migrations/test_migrate_label_positions.py`. **Recommendation:** after the release.
 
 ### Sentences of the documents that are false of today's tool (judged)
 
