@@ -3,8 +3,9 @@
     python3 tools/tests_ran.py record JUNIT OUT
     python3 tools/tests_ran.py verify DIR
 
-`record` reduces a part's JUnit report to one line per test, its class name, name and outcome (`passed`, `failure`,
-`error` or `skipped`), tab-separated, and nothing else of the report, so no failure's text or captured output leaves
+`record` reduces a part's JUnit report to one line per test, its class name, name, outcome (`passed`, `failure`,
+`error` or `skipped`) and seconds (which tools/preflight_select.py reads), tab-separated, and nothing else of the
+report, so no failure's text or captured output leaves
 the job (the log's secret masking does not reach an artifact). It prints the count of lines written.
 
 `verify` is a leg's one verdict: DIR holds the files `part-<part>.tsv` the leg's parts recorded, and it exits 0 only
@@ -30,7 +31,7 @@ def record(junit: str, out: str) -> int:
     lines = []
     for case in ElementTree.parse(junit).getroot().iter("testcase"):
         outcome = next((child.tag for child in case if child.tag in OUTCOMES), "passed")
-        lines.append(f"{case.get('classname')}\t{case.get('name')}\t{outcome}\n")
+        lines.append(f"{case.get('classname')}\t{case.get('name')}\t{outcome}\t{case.get('time')}\n")
     pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True)
     pathlib.Path(out).write_bytes("".join(lines).encode("utf-8"))
     print(len(lines))

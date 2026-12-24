@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from support.world import REPO, SRC, World, local_repo_with, run_bounded
+from support.world import REPO, SRC, World, local_repo_with, package_copy, run_bounded, write_lf
 from tessr.doors import cli
 from tessr.doors.cli import _parser
 from tessr.doors.manual import Case, case_text, cases, cases_text, question_text, read_case, written_names
@@ -54,8 +54,8 @@ See: [what red means](../../../../docs/user-guide/001-start-here.md), [a fetch f
 """A case that breaks no clause: an opening paragraph, a question with a command line and one with a list."""
 
 
-def run(world: World, cwd: Path, *argv: str) -> tuple[int, str, str]:
-    proc = run_bounded([sys.executable, "-m", "tessr", *argv], cwd=cwd, env=world.env, capture_output=True,
+def run(world: World, cwd: Path, *argv: str, env: dict[str, str] | None = None) -> tuple[int, str, str]:
+    proc = run_bounded([sys.executable, "-m", "tessr", *argv], cwd=cwd, env=env or world.env, capture_output=True,
                        encoding="utf-8", stdin=subprocess.DEVNULL)
     return proc.returncode, proc.stdout, proc.stderr
 
@@ -237,15 +237,17 @@ def test_ac459_explain_cases_lists_every_question_under_its_case_in_id_order(wor
 
 
 def test_ac459_explain_of_a_question_prints_its_answer_command_and_see_lines(world: World, tmp_path: Path) -> None:
-    code, out, err = run(world, tmp_path, "explain", "uc-6.2")
+    """The case is planted in a copy of the package, so the command reads it as it reads the shipped ones."""
+    planted_id = "-".join(("UC", "9"))
+    source = package_copy(tmp_path / "copy")
+    text = PLANTED.replace("# PL-9 —", f"# {planted_id} —").replace(
+        "and judge it.\n", "and [judge it](../examples/EX-016-tessr-check.md) before\nyou commit, since a commit is judged whole.\n")
+    write_lf(source / f"tessr/manual/cases/{planted_id.replace("-", "-00")}-planted.md", text)
+    code, out, err = run(world, tmp_path, "explain", "uc-9.1", env={**world.env, "PYTHONPATH": str(source)})
     assert (code, err) == (0, ""), err
-    lines = out.splitlines()
-    assert lines[0] == "UC-6.2 I minted a number by mistake", lines
-    assert '  tessr retire <id> --reason "<why>"' in lines, lines
-    see = [line for line in lines if line.startswith("see: ")]
-    assert see == ["see: tessr retire -h", "see: docs/user-guide/009-moving-replacing-ending.md"
-                   "#3-replacing-a-document in Tessera's source repository"], see
-    assert "](" not in out and all(len(line) <= 79 for line in lines if not line.startswith("see: ")), out
+    assert out.splitlines() == [f"{planted_id}.1 How do I plant a case?",
+                                "Mint it, with `tessr mint`, and judge it before you commit, since a commit is",
+                                "judged whole.", '  tessr mint adr "<title>"', "see: tessr mint -h", "see: tessr check -h"]
 
 
 def test_ac459_a_question_prints_its_list_and_a_link_to_another_case_as_that_cases_explain() -> None:

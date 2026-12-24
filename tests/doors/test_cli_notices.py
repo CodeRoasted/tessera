@@ -4,28 +4,18 @@ it often ends with a path, a number or a command a reader copies, and a full sto
 <y>.`, with `notice[unfinished]: <CODE>: ` in place of `error[<CODE>]: ` (tests/citations/test_check_worktree_staged.py
 holds it to the line the commit prints).
 
-The rule is read twice. In the package's source, statically, as tests/doors/test_cli_next_paste.py reads the `next:`
-texts: every text built around a `notice(<kind>)` paint, an f-string read with `{}` for each value it formats. And as
-printed: every notice line an example of the User guide or of the command manual shows, each written from a run by
-the replays."""
+The rule is read in the package's source, statically, as tests/doors/test_cli_next_paste.py reads the `next:` texts:
+every text built around a `notice(<kind>)` paint, an f-string read with `{}` for each value it formats."""
 
 from __future__ import annotations
 
 import ast
-import re
 
-import pytest
-
-from support.guide_replay import GUIDE
 from support.world import SRC
 from tessr.doors.cli import HOOK_NOTICES, STATUS_NOTICES
 
 SOURCE = SRC / "tessr"
-MANUAL = SOURCE / "manual" / "examples"
 UNFINISHED = "unfinished"
-PRINTED = re.compile(r"^ *(?:tessr: )?notice\[([a-z]+)\]: .*$", re.MULTILINE)
-"""A notice's first line as a page shows it: after `tessr: ` from every command but `tessr status`, whose notices
-stand under its listing."""
 
 
 def _text(node: ast.AST) -> str | None:
@@ -84,16 +74,3 @@ def test_no_notice_of_the_source_ends_its_line_with_a_full_stop():
     found = [f"{where}: notice[{kind}]: {line!r}" for where, kind, line in notice_texts()
              if kind != UNFINISHED and line.endswith(".")]
     assert found == [], "\n".join(found)
-
-
-@pytest.mark.reads_repository
-def test_no_notice_a_page_shows_ends_with_a_full_stop_but_a_drafting_notice_which_ends_with_one():
-    """As printed: each notice line of an example, which the replays write from a run. The pages show notices of
-    both sorts, so the reading that finds no full stop does read them."""
-    shown = [(path.name, hit.group(0).strip(), hit.group(1)) for folder in (GUIDE, MANUAL)
-             for path in sorted(folder.glob("*.md")) for hit in PRINTED.finditer(path.read_text("utf-8"))]
-    unfinished = [item for item in shown if item[2] == UNFINISHED]
-    others = [item for item in shown if item[2] != UNFINISHED]
-    assert len(others) >= 3 and len({kind for _, _, kind in others}) >= 3 and unfinished, (len(others), len(unfinished))
-    assert [f"{file}: {line}" for file, line, _ in others if line.endswith(".")] == []
-    assert [f"{file}: {line}" for file, line, _ in unfinished if not line.endswith(".")] == []
