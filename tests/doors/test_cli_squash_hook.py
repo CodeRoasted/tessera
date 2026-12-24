@@ -67,7 +67,7 @@ def test_the_old_section_meant_the_repair_and_the_commit_end_it(world):
     assert here.must("status", "--porcelain") == "", "a run after the commit writes nothing"
 
 
-@pytest.mark.parametrize("where", ["root", "subfolder", "worktree"])
+@pytest.mark.parametrize("where", ["root", *(pytest.param(where, marks=pytest.mark.slow) for where in ("subfolder", "worktree"))])
 def test_the_new_section_meant_the_line_pasted_makes_the_commit_in_one_attempt(world, where):
     # refs: AC-draft-0b0003-3, ADR-6.2, UG-10.2
     here, _ = forked(world)
@@ -214,7 +214,7 @@ def test_a_squash_of_two_branches_names_in_each_finding_the_head_it_came_from(wo
         lines[2] == moved("squash", second, "b.md:1:9", "DEC-1.2", "Beta.", "DEC-1.3"), lines
 
 
-@pytest.mark.parametrize("order", [("a", "b"), ("b", "a")], ids=["a-b", "b-a"])
+@pytest.mark.parametrize("order", [("a", "b"), pytest.param(("b", "a"), marks=pytest.mark.slow)], ids=["a-b", "b-a"])
 def test_rows_alike_of_two_branches_in_one_file_are_told_by_neither(world, order):
     # refs: AC-draft-0b0003-3, ADR-6.2, UGD-8
     parts = "# One\n\nThe first part.\n\n{}\n# Two\n\nThe second part.\n\n{}"
@@ -303,7 +303,8 @@ def test_a_merge_in_progress_is_judged_as_the_merge(world):
     assert f"which your merge of {old[:12]} moves unchanged to DEC-1.2" in finding, finding
 
 
-@pytest.mark.parametrize("left", [("reset", "-q", "--hard"), ("switch", "-q", "elsewhere")], ids=["reset", "switch"])
+@pytest.mark.parametrize("left", [("reset", "-q", "--hard"), pytest.param(("switch", "-q", "elsewhere"), marks=pytest.mark.slow)],
+                         ids=["reset", "switch"])
 def test_a_squash_that_was_left_is_read_by_no_verdict(world, left):
     # refs: AC-draft-0b0003-3, ADR-6.2
     here, old = squashed(world)
