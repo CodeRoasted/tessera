@@ -285,7 +285,13 @@ Each is a strict expected failure: the suite turns red as soon as the repair is 
 
 ## Ready
 
-Not yet. Still to come on `epic/proof--ready`: the search's tool, the mutation tools and their results, then one more run of the whole suite.
+**`epic/proof--ready`, `7582084a`, on `main` `be154a71`.** It holds all that is judged: the maps, the red tests and the tests of the holes, three models, the generated search, the mutation tools with their results of 04:09 UTC, the audit of the suite. No product code; of the documents, AC-450's clause on a clear alone. **It lands after the two groups**; the section "Marks to remove" says which marks each group turns, and which two files meet.
+- The verdicts: the table "Pieces", each piece closed by a judge who had not written it.
+- The run: https://github.com/CodeRoasted/tessera/actions/runs/51517790896, all marks, Python 3.12, running at the time of writing. The run before it, on the same tests, failed for two causes of our own, repaired and seen green here, and for AC-244 (question 8), which can come again.
+- What is not proved: the page for the owner, and "Hand-offs".
+- **Never merge `epic/proof` itself:** its history holds `owner/answers`.
+
+Not on it: the tests of the mutants that survived (105 holes closed), judged, their last repairs under way on `epic/proof--survivors-a` and `-b`.
 
 First run on GitHub, of `9ff28980`, all marks, Python 3.12: https://github.com/CodeRoasted/tessera/actions/runs/51479127643. **Red for one cause, our own:** the maps and three tests quoted 56 example ids that `tessr check` reads as citations, so the nine tests of `test_dogfood.py` that judge this repository refused the tree. Everything else passed. Repaired: `check`, asked as that test asks it, says 0 findings, and `test_dogfood.py` passes in the container. In a `.jsonl` file the hyphen of such an example is written `\u002d`; a program that writes a map again with `json.dumps` loses that, and must run `tessr check`.
 
