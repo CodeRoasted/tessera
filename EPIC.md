@@ -11,9 +11,9 @@ This file is the state on 2026-12-24. How it came to it, with every finding and 
 **What a user gains**
 
 - **A number names one document, for good.** A ledger no longer starts because a clone sees none: a person says so. A number that reached main, or that a purge or a clear recorded, is given to nothing else. Before, a ledger that was lost, moved back or deleted could give the same number again, with no error.
-- **Nothing in use is deleted by a purge or a clear** run in a clone that is behind, or after the team renamed its default branch. The plan lists what goes, and the line that brings a ledger back holds the right counter.
-- **A full disk or a kill loses no draft.** The text is always whole in one of its two files, and running the same command again finishes the work.
-- **A sync says what the merge will say.** It writes every line that the landing needs, and refuses before a number is spent, not after.
+- **Nothing in use is deleted by a purge or a clear** run in a clone that is behind, or after the team renamed its default branch. The plan lists what goes, and the line that brings a ledger back holds the right counter. One window is left, and the guide says so: a configuration that lands while git pushes the deletion (piece 1b).
+- **A full disk or a kill loses no draft.** In every stop tried, the text was whole in one of its two files, and running the same command again finishes the work.
+- **A sync says what the merge will say.** It writes the lines that the landing needs, and refuses before a number is spent, not after. One case is still silent: a section renamed in one commit and its file in another; the merge is then refused.
 
 **What was proved**
 
