@@ -8,9 +8,12 @@ import re
 import tomllib
 from pathlib import Path
 
+import pytest
+
+from support.appending import APPEND
 from support.firstminute import (CONFIG, README, clone_of_steps, last_next, pasted, session, shown, state)
 from support.terminal import POSIX_ONLY
-from support.world import write_lf
+from support.world import SRC, path_first, write_lf, write_sitecustomize
 
 D = "docs/decisions"
 A = "ADR"
@@ -164,3 +167,47 @@ def test_with_no_history_or_none_that_matters_nothing_is_printed(world):
                                       ("delete 3", {}, (f"{D}/0003-c.md",))])
     done = world.tessr(quiet, "init", "--defaults")
     assert done.code == 0 and history_lines(done.out) == [], shown(done)
+
+
+JUDGED_SHIM = APPEND + '''import os
+
+from tessr.engine import service
+
+_judged = service.Service._judged_draft
+
+
+def _counted(self, *args, **kwargs):
+    _append(os.environ["TESSR_TEST_JUDGED_LOG"], "judged\\n")
+    return _judged(self, *args, **kwargs)
+
+
+service.Service._judged_draft = _counted
+'''
+"""Counts each judgement of a draft that an engine makes: a class attribute, so a bound name changes nothing."""
+FINDINGS = {f"{folder}/x.md": "# X\n\nSee [gone](gone.md).\n" for folder in ("guide", "howto", "reference")}
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize(("answers", "judgements"), [((), 2), ((("named another document in the past", "n"),), 3)],
+                         ids=["enter", "a no"])
+def test_a_run_judges_its_draft_twice_whatever_it_asks(world, tmp_path, answers, judgements):
+    # refs: AC-draft-77aa66-11
+    """One number given twice and findings in three folders: four questions come after the last title, in one answer. A
+    `n` leaves one folder of two out, and builds the draft once more."""
+    steps = [*START, ("others", {"docs/adr/0001-a.md": titled(1, "alpha"), **FINDINGS}, ())]
+    repo, _ = clone_of_steps(world, steps)
+    twin = world.clone(world.root / "corpus.git", "twin/corpus")
+    planned = world.tessr(twin, "init", "--plan")
+    defaults = world.tessr(twin, "init", "--defaults")
+    assert planned.code == defaults.code == 0, shown(planned) + shown(defaults)
+    shim, log = tmp_path / "judged-shim", tmp_path / "judged.log"
+    write_sitecustomize(shim, JUDGED_SHIM)
+    world.env.update({"PYTHONPATH": path_first(shim, str(SRC)), "TESSR_TEST_JUDGED_LOG": str(log)})
+    asked = session(world, repo, answers)
+    assert asked.code == 0 and sum("Keep it as debt" in question for question in asked.questions) == 3, asked.shown()
+    if not answers:
+        lines = iter([line.strip() for line in planned.out.splitlines()])
+        assert all(question.strip() in lines for question in asked.questions), f"{asked.questions}\n{planned.out}"
+        assert (repo / CONFIG).read_bytes() == (twin / CONFIG).read_bytes(), asked.shown()
+    counted = len(log.read_text("utf-8").splitlines())
+    assert counted == judgements, f"{counted} judgements of the draft, {judgements} needed"

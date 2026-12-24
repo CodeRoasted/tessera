@@ -75,6 +75,11 @@ UNPROVED = {
     "tokens in prose": {**records(), "README.md": f"# The project\n\nSee {P}-{2:04}, {P}-{3:04} and {P}-{4:04}.\n"},
     "three links to one record": {**records(), **linking((f"{P} 2", 2), (f"{P}-2", 2), (f"{P} 0002", 2))},
     "links under a longer prefix": {**records(), **linking(*((f"WSTG-{P}-{n:04}", n) for n in (2, 3, 4)))},
+    "titles whose number only begins with theirs": {**records(), **linking(THREE[1]), **{
+        record(n): f"# {n}{n + 1}. Subject\n\nText.\n" for n in (1, 2, 3)}},
+    "links of a hidden file": {**README, **records(), ".github/README.md": "# Notes\n\n" + " ".join(
+        f"[{text}](../{record(n)})" for text, n in THREE) + "\n"},
+    "a link of a file to itself": {**records(), **linking(*THREE[:2]), record(4): f"# On d\n\n[{P} 4](#a)\n\n## A\n"},
     "titles of another number": {**records(), **linking(THREE[1]), **{
         record(n): f"# {n + 1}. Subject\n\nText.\n" for n in (5, 6, 7)}},
 }
@@ -86,7 +91,8 @@ def test_enter_declares_nothing_on_less_than_three_proofs_or_on_another_kind_of_
     # refs: AC-draft-77aa66-5
     repo = clone_of(world, UNPROVED[case])
     said = verdict(world, repo)
-    facts = {"three titles, no link": ("prefix",), "links under a longer prefix": ("own", "prefix")}.get(case, ("own",))
+    facts = {"three titles, no link": ("prefix",), "links under a longer prefix": ("own", "prefix"),
+             "links of a hidden file": ("own", "prefix")}.get(case, ("own",))
     assert said["answer"] == "choose" and said["fact"] in facts, said
     assert drafted(world, repo) == {}
 
@@ -168,3 +174,55 @@ def test_the_shape_of_a_real_project_that_fits_is_declared_by_enter(world, shape
     said = verdict(world, repo)
     assert said["answer"] == "yes" and said["lines"][0].startswith(f"tessr fits {folder}: "), said
     assert [(table["prefix"], table["storage"]["path"]) for table in drafted(world, repo).values()] == [(prefix, folder)]
+
+
+def test_the_links_of_a_file_to_itself_bar_no_prefix(world):
+    # refs: AC-draft-77aa66-5
+    """The shape of a real project: seven links of a file to its own sections, under another number, turned a yes away."""
+    itself = f"# On b\n\n[{P} 1: goals](#goals) and [{P} 1](0002-b.md#goals)\n\n## Goals\n\nText.\n"
+    repo = clone_of(world, {**records(), **linking(*THREE), record(2): itself})
+    assert verdict(world, repo)["lines"][0] == f"{FITS}3 linked by it as {P} (3 are enough); {USED}"
+    assert [table["prefix"] for table in drafted(world, repo).values()] == [P]
+
+
+def test_a_link_under_another_prefix_than_the_folders_counts_for_nothing(world):
+    # refs: AC-draft-77aa66-5
+    names = {n: f"{FOLDER}/{P}-{n:04}-{LETTERS[n]}.md" for n in range(1, 13)}
+    links = " ".join(f"[{text}]({names[n]})" for text, n in ((f"{P} 1", 1), (f"{P} 2", 2), ("XY 3", 3)))
+    repo = clone_of(world, {**named(names.values()), "README.md": f"# The project\n\n{links}\n"})
+    said = verdict(world, repo)
+    assert said["answer"] == "choose", said
+    assert any("0 titled with their number, 2 linked by it (3 are needed)" in line for line in said["lines"]), said
+    assert drafted(world, repo) == {}
+
+
+PAGES = named(f"docs/design/page-{x}.md" for x in LETTERS[:10])
+UNNUMBERED = "docs/design has a name tessr knows and holds 10 documents, none numbered in a way tessr reads"
+
+
+@pytest.mark.parametrize("index", [{}, {"docs/design/README.md": "# Design\n"}], ids=["alone", "with a README"])
+def test_a_recognised_folder_of_pages_without_numbers_is_no_yes(world, index):
+    # refs: AC-draft-77aa66-5
+    repo = clone_of(world, {**README, **PAGES, **index})
+    said = verdict(world, repo)
+    assert said["answer"] != "yes" and any(UNNUMBERED in line for line in said["lines"]), said
+    assert drafted(world, repo) == {}
+    declared = world.tessr(repo, "setup", "declare", "docs/design")
+    assert declared.code == 0 and (repo / CONFIG).is_file(), shown(declared)
+
+
+def test_pages_beside_records_are_left_when_the_records_are_declared(world):
+    # refs: AC-draft-77aa66-5
+    repo = clone_of(world, {**README, **PAGES, **named(f"docs/adr/{n:04}-{LETTERS[n - 1]}.md" for n in range(1, 12))})
+    said = verdict(world, repo)
+    assert said["answer"] == "yes" and any(UNNUMBERED in line for line in said["lines"]), said
+    assert [table["storage"]["path"] for table in drafted(world, repo).values()] == ["docs/adr"]
+
+
+def test_a_recognised_folder_of_another_format_alone_is_no_yes(world):
+    # refs: AC-draft-77aa66-5
+    repo = clone_of(world, {**README, **{f"docs/adr/{n:04}-{LETTERS[n - 1]}.txt": "Text\n" for n in range(1, 11)}})
+    said = verdict(world, repo)
+    assert (said["answer"], said["fact"]) == ("no", "format"), said
+    assert any(UNNUMBERED.replace("docs/design", "docs/adr") in line for line in said["lines"]), said
+    assert drafted(world, repo) == {}

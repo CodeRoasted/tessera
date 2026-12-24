@@ -17,7 +17,7 @@ P = "ADR"
 """The prefix of an id written where no Registry is declared, built apart from its number: this file cites nothing."""
 FILES = {"docs/a.md": "# A\n\nSee [gone](gone.md).\n", "docs/b.md": "# B\n\nSee [a](a.md).\n"}
 """The criterion's repository: one dead relative link, and one that lands."""
-DEBT = "debt: 1 finding in 1 of 2 files"
+DEBT = "debt: 1 finding in 1 of 2 .md files"
 ALONE = " (links alone: no registry is declared, so no id is judged)"
 REGISTRY = f"""
 [registries.adr]
@@ -129,3 +129,15 @@ def test_a_policy_may_stand_beside_the_key(world):
     write_lf(repo / CONFIG, LINKS_ALONE + "\n[policy]\nadopt_on_commit = false\n")
     valid = world.tessr(repo, "setup", "validate", "--worktree")
     assert valid.code == 0, shown(valid)
+
+
+def test_a_file_of_another_ending_is_neither_judged_nor_counted(world):
+    # refs: AC-draft-77aa66-7
+    """`.markdown` is not read, as everywhere in `tessr check`, and the count says `.md`."""
+    counted = clone_of(world, {**FILES, "docs/c.markdown": "# C\n\nSee [gone](gone.md).\n"}, "counted")
+    planned = world.tessr(counted, "init", "--links", "--plan")
+    assert planned.code == 0 and DEBT in planned.out.splitlines(), shown(planned)
+    repo = links_alone_landed(world, FILES)
+    write_lf(repo / "docs/c.markdown", "# C\n\nSee [gone](gone.md).\n")
+    world.git(repo, "add", "-A")
+    pasted(world, repo, 'git commit -qm "a dead link in another ending"')

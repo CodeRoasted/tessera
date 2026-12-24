@@ -129,3 +129,15 @@ def test_the_shape_of_a_real_project_to_be_chosen_by_its_owner(world, shape):
     said = verdict(world, clone_of(world, {**README, **named(paths)}))
     assert (said["answer"], said["fact"]) == ("choose", fact) and said["lines"][0] == can_hold(folder), said
     assert any(shown_line.strip().startswith(line) for shown_line in said["lines"]), said
+
+
+def test_a_prefix_that_links_disagree_on_is_said_to_be_barred_and_never_missing(world):
+    # refs: AC-draft-77aa66-4
+    """The records of AC-draft-77aa66-5, three links under their own number, and a fourth that names another's."""
+    files = named(f"notes/records/{n:04}-{'abcdefghijkl'[n - 1]}.md" for n in range(1, 13))
+    links = " ".join(f"[{text}](notes/records/{name}.md)" for text, name in (
+        ("REC 2", "0002-b"), ("REC-3", "0003-c"), ("REC 0004", "0004-d"), ("REC 9", "0004-d")))
+    said = verdict(world, clone_of(world, {**files, "README.md": f"# The project\n\n{links}\n"}))
+    assert (said["answer"], said["fact"]) == ("choose", "prefix"), said
+    assert any(line.strip().startswith("links disagree on their prefix: README.md:") for line in said["lines"]), said
+    assert not any("gives their prefix" in line for line in said["lines"]), said

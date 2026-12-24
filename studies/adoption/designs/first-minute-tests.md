@@ -1,7 +1,7 @@
 # The tests of `first-minute`, for the judge
 
 Written from ADR-draft-77aa66-1 and its ten criteria, before any code. C2 to C11 are AC-draft-77aa66-2 to AC-draft-77aa66-11.
-143 tests in ten files. The harness is `tests/support/firstminute.py`: a terminal session that reads whatever is asked,
+143 tests in ten files, then the 40 of the last section. The harness is `tests/support/firstminute.py`: a terminal session that reads whatever is asked,
 the verdict, a pasted command, an audit of every document opened. The trees copy the names of real projects' files.
 
 **Run**, from the clone: `../venv/bin/python -m pytest <the ten files> -p no:cacheprovider -q -n 2`. The pinned tools are in
@@ -24,8 +24,6 @@ So 129 are red and 14 green. The 143 were not run together again. Every failure 
 | `registries/test_adoption_stated_beside_prefix.py` (C9) | 16 / 24 | `MASTG-TECH-0058.md` adopted as number 1, by path, folder, draft and hook |
 | `config/test_declare_format.py` (C10) | 10 / 14 | the folder is declared, exit 0; the shared text is not proposed |
 | `doors/test_cli_init_history.py` (C11) | 7 / 8 | nothing asked, no `history:` line; the first landing prints no `notice[horizon]` |
-
-**Weak red.** Most tests of C3 to C5 stop at the missing `verdict`, before their own bar. Only the planted faults below prove the bars.
 
 **Green now, and to stay green** (14): six names that state no number, the file and template of C9 adopted right, `eip-*` withheld, three folders that are no
 other format, a folder one of the twelve templates numbers, no history to tell, and the answers of a repository that declares a Registry. These
@@ -58,18 +56,25 @@ have tests. The builder removes the marks with the build.
 | The formats written in a message by hand | `format` and `no`: the build's own list, read from its refusal |
 | The Horizon asked or moved; one line where two folders need two; a freed number left unnamed | `history`: the deleted file, the command, the notice |
 
-## What the contract leaves open
-Nothing was chosen. Where two readings differ, the tests stand clear of both, or accept both.
+## After the judge: 40 more tests, on the prototype at `a64fd220`
+The nine points the contract left open are settled in `first-minute-answers.md`. One run of the eleven files and the coverage test: `25 failed, 205
+passed in 201.10s`. Then three tests were corrected; all three stay red. **The 25 red**, each an assertion, are 23 new and the 2 that `DEBT` changes; 17 new ones are guards:
 
-1. **The repeat's bar.** Section 2.3: "more than one in ten repeats a number of another", but its line says "one repeat in ten is too many". The exact
-   tenth is both. Nor is it said whether two documents of one number are one repeat or two.
-2. **"18 numbered documents share 6 numbers"**: all that are read, or those that share? In C3's fixture they are equal.
-3. **`counts`** has no key names. C2 is tested by its two values. **`folder`** is not given for the root or for one file.
-4. **Ties**: which folder is `nearest:`, or held, when two hold as many documents (C3's `book/a`, `book/b`, `book/c`).
-5. **"Between separators"** (section 2.7) lists none. Only `-` and the ends are tested.
-6. **The yes of a recognised name** has no whole line, nor has a yes for records at the root: that yes is not tested.
-7. **After a no to the history question** in a tree of one folder: the exit code and the last line are not given.
-8. **The first file named** by `E-DECLARE-FORMAT` for `jep/<n>/README.org` is not given.
-9. **A build that holds `.rst`** does not exist. The tests follow the build they run on, so that half of C3 and C10 is unproved until one does.
+| Rule | Red | What the prototype does |
+|---|---|---|
+| 1, `adr` beside records | `no`: 7 | drafts an empty `docs/adr`; `links` ignores the folder `links`; the offer says "Markdown file" |
+| 2, pages without numbers | `fits`: 4 | `docs/design` is a yes; no line on `docs/adr` of `.txt` |
+| 3, links to itself, links that disagree | `fits`: 3, `choose`: 1 | the prefix is barred, and the line says that none gives it |
+| 4, numbers passed over | `passed_over`: 5 | `PEP-1` by mint, plan, adoption and draft |
+| 5, `.md` | `citations/test_links_alone.py`: 3 | `in 1 of 2 files` |
+| 6, the draft built twice | `history`: 2 | 4 judgements, where 2 and 3 are asked |
 
-Not tested here: the thirty trees, the ten projects outside them, and a reader who foretells (the design's proofs 1 to 3).
+**The six surviving faults.** Planted again in a copy, four are caught: the tenth (`one_repeat`), a title of `12` for 1, `TECH-73a`, links of a hidden
+file. The two others have a test that is red already, so the proof waits for the build: a link under another prefix, `.txt` alone.
+
+- **For the builder.** In `a link under another prefix`, the file names state `REC`, and one link under `XY` bars it (`_read_folder`). The criterion wants
+  `2 linked by it`, so the prefix of the names must stand. The count of judgements wraps `Service._judged_draft`: keep that name.
+- **Changed**: `DEBT` alone. **Not changed**: the AC-542 tests. The answers say that `init` no longer drafts their `docs/design`, but its files `s1.md` to
+  `s3.md` are read by the text they share, so it still does, and they pass. `setup declare` prints no `include` or `held:` line to test. `formats` has a `test_allocator_passed_over.py` too: they meet at the merge.
+- **Without a test**: the yes at the root, the names of `counts`, the last line after a
+  no to history, a longer list of endings, the forms `they give …` of `links disagree`.

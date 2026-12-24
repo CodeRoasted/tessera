@@ -5,6 +5,7 @@ exact tenth or the count of repeats open, the trees stand clear of it on both re
 from __future__ import annotations
 
 import shutil
+import tomllib
 
 import pytest
 
@@ -196,3 +197,73 @@ def test_a_format_of_the_build_is_never_a_fact(world):
         assert (said["answer"], said["fact"]) == ("no", "format"), said
     else:
         assert refused.code == 0 and said["fact"] != "format", f"{said}\n{shown(refused)}"
+
+
+@pytest.mark.parametrize("others", [["other/0001-z.md", "other/0002-z.md"], ["other/0001-z.md", "last/0001-z.md"]],
+                         ids=["two pairs", "three of one number"])
+def test_one_repeat_in_ten_is_a_no_and_one_document_more_is_none(world, others):
+    # refs: AC-draft-77aa66-3
+    """Exactly one in ten: twenty documents of eighteen numbers, where three documents of one number are two repeats. The
+    nineteenth number of the first folder makes two in twenty-one."""
+    said = verdict(world, clone_of(world, {**README, **readable(18), **named(others)}, "tenth"))
+    assert (said["answer"], said["fact"]) == ("no", "repeat"), said
+    assert said["lines"][0].startswith(NO + "20 numbered documents share 18 numbers,"), said
+    under = verdict(world, clone_of(world, {**README, **readable(19), **named(others)}, "under"))
+    assert under["fact"] != "repeat", under
+
+
+LINKS_ONLY = "Type links, or a folder to declare; Enter writes nothing [nothing]"
+RECORDS = named(["adr/0001-a.md", "adr/0021-b.md", "adr/0102-c.md"])
+
+
+@POSIX_ONLY
+def test_where_records_stand_adr_is_their_folder_and_the_next_number_is_theirs(world):
+    # refs: AC-draft-77aa66-3
+    """The counterexample of the judge: an empty Registry at `docs/adr`, beside `adr/0001-a.md`, gave number 1 again."""
+    repo = clone_of(world, {**BASE, **RECORDS})
+    asked = session(world, repo, [("a folder to declare", "adr"), ("prefix", "")])
+    assert asked.questions[0] == LINKS_ONLY and asked.code == 0, asked.shown()
+    assert "One part of tessr works here all the same:" in asked.answer, asked.shown()
+    assert not any(line.strip().startswith("adr ") for line in asked.answer), asked.shown()
+    tables = tomllib.loads((repo / CONFIG).read_text("utf-8"))["registries"]
+    assert [table["storage"]["path"] for table in tables.values()] == ["adr"], tables
+    pasted(world, repo, last_next("\n".join(asked.after)))
+    minted = world.tessr(repo, "mint", next(iter(tables)), "Next one")
+    assert minted.code == 0 and minted.out.startswith(f"{'ADR'}-{103}\t"), shown(minted)
+
+
+STANDING = {
+    "adr with numbers": (RECORDS, False),
+    "decisions without a number": (named(["docs/decisions/a.md", "docs/decisions/b.md"]), False),
+    "names that state it": (named(f"notes/ADR-{n}-{LETTERS[n - 1]}.md" for n in range(1, 4)), False),
+    "a page named adr": ({"a/adr/index.md": "# Dangerous goods\n"}, True),
+}
+
+
+@pytest.mark.parametrize("tree", STANDING)
+def test_adr_is_offered_only_where_no_decision_record_stands(world, tree):
+    # refs: AC-draft-77aa66-3
+    files, offered = STANDING[tree]
+    planned = world.tessr(clone_of(world, {**BASE, **files}), "init", "--plan")
+    lines = [line.strip() for line in planned.out.splitlines()]
+    assert planned.code == 0 and (NOTHING if offered else LINKS_ONLY) in lines, shown(planned)
+    assert any(line.startswith("adr  ") for line in lines) == offered, shown(planned)
+    assert ("docs/adr" in last_next(planned.out)) == offered, shown(planned)
+    assert any(line.startswith("links ") and "to a .md file, and number nothing." in line for line in lines), shown(planned)
+
+
+@POSIX_ONLY
+def test_a_folder_named_links_is_what_the_word_means(world):
+    # refs: AC-draft-77aa66-3
+    repo = clone_of(world, {**BASE, "links/a.md": "# A list\n"})
+    asked = session(world, repo, [("a folder to declare", "links"), ("prefix", "LNK")])
+    assert asked.code == 0 and not any(line.strip().startswith("links ") for line in asked.answer), asked.shown()
+    held = tomllib.loads((repo / CONFIG).read_text("utf-8"))
+    assert "links" not in held and [table["storage"]["path"] for table in held["registries"].values()] == ["links"], held
+
+
+def test_with_both_words_taken_a_folder_alone_is_asked(world):
+    # refs: AC-draft-77aa66-3
+    planned = world.tessr(clone_of(world, {**BASE, **RECORDS, "links/a.md": "# A list\n"}), "init", "--plan")
+    assert any(line.strip().startswith("Type a folder to declare;") for line in planned.out.splitlines()), shown(planned)
+    assert "of tessr work" not in planned.out and "tessr init --links" in last_next(planned.out), shown(planned)

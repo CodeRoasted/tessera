@@ -67,11 +67,12 @@ def test_the_file_that_states_nothing_is_adopted_and_the_declared_text_gives_the
 
 
 STATED = [("V", "0x15-V6-Authentication.md", 6), ("SA", "SA1000.md", 1000), ("TECH", "MASTG-TECH-0058.md", 58),
-          ("V", "V6.md", 6), ("TECH", "notes-TECH-7-old.md", 7)]
+          ("V", "V6.md", 6), ("TECH", "notes-TECH-7-old.md", 7),
+          ("V", "V_6.md", 6), ("V", "V 6.md", 6), ("V", "a_V6_b.md", 6)]
 SILENT = [("V", "v2-plan.md"), ("ADR", "notes-on-adr-3.md"), ("TECH", "BIOTECH-9-lab.md"), ("TECH", "TECHNIQUE.md"),
-          ("V", "IPV6-notes.md"), ("SA", "USA1000.md")]
-"""A name that states a number beside the prefix; and one that states none: in another case, or the prefix no word of
-its own."""
+          ("V", "IPV6-notes.md"), ("SA", "USA1000.md"), ("V", "a.V6.md"), ("V", "V6.1.md"), ("V", "V--6.md"), ("TECH", "TECH-73a.md")]
+"""A name that states a number beside the prefix; and one that states none: in another case, the prefix no word of
+its own, a separator that is none of `-`, `_` and a space, or a number that a letter goes on."""
 
 
 @pytest.mark.parametrize("beside", [(), ("overview.md", "another.md")], ids=["alone", "beside others"])
