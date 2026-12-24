@@ -1141,7 +1141,7 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
   at a tip.** Every reader of a tip reads its drafted endings, a foreign one included (ADR-33.2.4), so an Entry whose
   file or row leaves in the tree that drafts its retirement reads as retired from the landing on. No writer is added
   to record a landed ending before the next validation does. Tessera's source repository removes the ended Entry's
-  row or file in that same tree, and its dogfood test refuses one kept beside the line (AC-17).
+  row or file in that same tree, which the review of the pull request holds (ADR-17.2).
 - **What breaks if this is wrong.** The owner validates a plan that shows two grants, merges, and three documents are
   retired for every reader at the next sync, none of which the plan he approved named. A start never committed is
   the unprotected state of section 2.11.3, and nothing printed told its reader to commit it.
@@ -1245,7 +1245,8 @@ they are written in plain English, outside the house wording rule (ADR-23.2.5.1)
   agent on the Default branch, where each mint is a grant and each `--now` an ending, because no page he read said
   to draft first. An agent told only never to validate, as the build's line told it, drafts nothing unless its owner
   started the mode for it.
-- **Its criteria** are AC-480, for what an agent reads, and AC-483, for the User guide, the cases and the examples.
+- **Its criteria** are AC-480, for what an agent reads, and AC-483, for what the advice gives the owner
+  who follows it. What the pages say is held by their review: a test quotes no page.
 
 ## 3. Why
 
@@ -1379,4 +1380,4 @@ they are written in plain English, outside the house wording rule (ADR-23.2.5.1)
 - AC-480 — tessr setup agents makes Claude Code load its block through an import, and every text an agent reads tells it to draft and never to validate
 - AC-481 — No next: names the validation to an agent: a refusal of a tree that drafts names the same act drafted, or tells its reader to stop
 - AC-482 — The validation's plan lists every drafted ending, its next: names the sync that follows the landing, tessr status says whether the tree drafts, and tessr draft start ends with its commit
-- AC-483 — The User guide, the cases and the examples say that an agent handling Tessera should draft
+- AC-483 — An owner who lets an agent handle Tessera is told to have it draft, and no act of the agent reaches the others before the owner validates

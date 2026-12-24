@@ -1342,9 +1342,9 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
       ```
 
       `printf '%s\n'` prints each line as written, where an `echo` may read a backslash. The `next:` is one action
-      (section 2.24.7), the install command UG-1.2 gives, from one string of the build that the guide's block is
-      checked against, so the two never differ. The other way out, removing the hooks of a clone that is not to be
-      checked, is in the message's `expected`, and in `tessr explain E-HOOK-TESSR`; UG-20.1 lists the code, exit 1.
+      (section 2.24.7), the install command UG-1.2 gives, and AC-463 runs it. The other way out, removing the hooks of a
+      clone that is not to be checked, is in the message's `expected`, and in `tessr explain E-HOOK-TESSR`; UG-20.1
+      lists the code, exit 1.
     - **Every form a build wrote is still recognised.** `setup hooks` recognises Tessera's hook by its marker
       (above), so a hook of the three-line form is replaced and prints `wrote <path>`. `setup clear` removes a hook
       whose bytes are either form, the three-line one or this one, of any version, and keeps any other as it does
@@ -1907,19 +1907,19 @@ marked decided, not built.
   ledgers: tessr sync --plan; if this notice stays, claim the number: <claim>`. `tessr sync --plan` that finds nothing
   to sync while such numbers stand prints `nothing to sync; <n> numbers stand above the ledgers with no grant:
   <claim>`. `E-ENTRY-UNREGISTERED` above the view says `; still above after the fetch, it was never allocated: claim it
-  with tessr adopt <member>, or rename it`. The commit's `notice[sync]` keeps its count and gains the same reading:
-  `next: fetch the ledgers: tessr sync --plan; if this notice stays, see each number and its claim: tessr status`,
-  each command ending its clause (AC-39). "A wrong id" is said of a Citation alone. *Replaced in part* (built on
-  2026-11-18; RUL-167.8): each refresh here names `tessr system fetch` (section 2.24.3), and `E-ENTRY-UNREGISTERED`
+  with tessr adopt <member> --plan, or rename it`. The commit's `notice[sync]` keeps its count and gains the same
+  reading: `next: fetch the ledgers: tessr sync --plan; if this notice stays, see each number and its claim: tessr
+  status`, each command ending its clause (AC-39). "A wrong id" is said of a Citation alone. *Replaced in part* (built
+  on 2026-11-18; RUL-167.8): each refresh here names `tessr system fetch` (section 2.24.3), and `E-ENTRY-UNREGISTERED`
   says "still above after the fetch" only after a fetch of the run's own (section 2.24.5).
   - **`<claim>` makes the file present first** (built on 2026-11-17). `tessr adopt` adopts what the working tree holds,
-    and the number stands on the default branch C as last fetched. So `<claim>` is `tessr adopt <storage path>…` when
-    `HEAD` holds every file or row stating those numbers; `git merge --ff-only <remote>/<branch> && tessr adopt
-    <storage path>…` when the default branch is checked out behind C; and `git switch <branch> && git merge
-    --ff-only <remote>/<branch> && tessr adopt <storage path>…` on another branch. The merge reads the fetched C and
-    touches no network, so the notice and its `next:` stay a function of `HEAD`, C and the view. A number C does not
+    and the number stands on the default branch C as last fetched. So `<claim>` is `tessr adopt <storage path>… --plan`
+    when `HEAD` holds every file or row stating those numbers; `git merge --ff-only <remote>/<branch> && tessr adopt
+    <storage path>… --plan` when the default branch is checked out behind C; and `git switch <branch> && git merge
+    --ff-only <remote>/<branch> && tessr adopt <storage path>… --plan` on another branch. The merge reads the fetched C
+    and touches no network, so the notice and its `next:` stay a function of `HEAD`, C and the view. A number C does not
     state, one only a branch, the index or the working tree states, is in the Judged tree already, so its claim is
-    `tessr adopt <member>` alone (built on 2026-11-17).
+    `tessr adopt <member> --plan` alone (built on 2026-11-17).
 - **Detection reads only what a template reads** (UGD-2 and UG-14.1 amended).
   - W, the padding of the padded candidates, is read per candidate from the digit runs its number field parses, never
     from a run in the title: `DN-119-plan-v0.md` gives no W of 1, and `{PREFIX}-{n:03}-{title}.md` numbers
@@ -2460,9 +2460,9 @@ RUL-167.5, as `init` asks (ADR-26.2.23). Built on 2026-11-18.
 - **The wording slips, each with its replacement** (built on 2026-11-18, as the hook notice above is):
   - `E-ENTRY-UNREGISTERED` above the counter says one thing: before a fetch, `ADR-9 stands above this clone's ledger
     view at counter 2, so it may have been granted since the last fetch`, its `next:` the refresh; after one,
-    `still above after the fetch, it was never allocated: claim it with tessr adopt <path>, or rename it`. A message never
-    holds both. "After one" is a fact of the run, never of the clone's past: the run's own fetch of the ledgers
-    (section 2.8's lazy fetch, which a number above the view starts) read the remote, or `--fetched` states the
+    `still above after the fetch, it was never allocated: claim it with tessr adopt <path> --plan, or rename it`. A
+    message never holds both. "After one" is a fact of the run, never of the clone's past: the run's own fetch of the
+    ledgers (section 2.8's lazy fetch, which a number above the view starts) read the remote, or `--fetched` states the
     ledgers fetched. A run whose fetch failed, a staged run that starts no fetch (section 2.8), and a run after a `tessr
     system fetch` it cannot repeat say "may have been granted since the last fetch", which stays true. Its `found`
     follows the message: `ADR-9 above this clone's ledger view at counter 2`, with `; it may have been granted` before a
@@ -3185,10 +3185,11 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     tessr fix name --plan`, `, then commit the edit` after `git commit -m {}`, and `, or pip install -e <it> for a
     checkout`, are printed by no page of the guide or the manual; each takes rule 2 with the amendment of 2026-12-01
     below, which rules it as a choice.
-  - **The test that proves it.** AC-467, over every `next:` line the guide and the manual print, after the
-    replays. In the package's test, the clause reader holds rules 1 and 3: a command line that names `tessr adopt`
-    names `--plan`, the apply line of the adoption's plan aside, and a clause that opens with `then` ends on a command
-    line. The judge is proven on rows 2, 13 and 20 as they read before, each refused, and as ruled, each passing.
+  - **The test that proves it.** AC-467, over every text of a `next:` in the package's source. The replays
+    hold the lines of the guide and the manual to what the build prints. The clause reader holds rules 1 and 3: a
+    command line that names `tessr adopt` names `--plan`, the apply line of the adoption's plan aside, and a clause that
+    opens with `then` ends on a command line. The judge is proven on rows 2, 13 and 20 as they read before, each
+    refused, and as ruled, each passing.
   - **What breaks if this is wrong.** A reader who runs the command after a clause's last `: ` runs, on row 1, an
     adoption that grants for good with no plan read, the one step rule 1 exists to put a review before; on row 15,
     nothing, since the clause has no `: `, and the fetch that would show the Entry landed is never made. A `then`
@@ -3255,7 +3256,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
       once built.
 
   - **The grammar, and UG-7.1.** A clause that holds `, or ` outside quotes, or opens with `or `, never ends on a
-    command, and no text is exempt: AC-467 and the package's test hold no list of exceptions. UG-7.1, once
+    command, and no text is exempt: AC-467 holds no list of exceptions. UG-7.1, once
     built, drops its sentence on a clause whose words
     offer an alternative, and its named-choice item reads: **a choice**: a clause for each route, each after its
     condition, `if …: ` or `to …: `, such as `next: if DEC-3 is superseded: tessr retire DEC-3 --by <its
@@ -4378,7 +4379,7 @@ which change only where their output is quoted.
 - AC-395 — tessr setup declare computes the debt it brings, asks per folder or takes --debt, --history, --exclude and --fix, refuses E-DECLARE-ASK with no terminal, and lands in one commit
 - AC-396 — tessr fix rewrites inside a debt file only when a path names it, never inside history, and no next line offers to list a file in citations.debt
 - AC-463 — A commit hook that finds no tessr on PATH refuses the commit with a next: that installs it, and every form a build wrote is still recognised
-- AC-467 — Every next: line of the guide and the manual follows the grammar
+- AC-467 — Every next: line tessr prints follows the grammar
 - AC-514 — setup declare writes candidates named on request and where the folder holds another numbering, so a Registry nested in another's folder is declared by commands alone
 - AC-519 — Before the first landing every next line ends on tessr init, a declaration's included, and init names the adoption plan while a document of a declared Registry has no number
 - AC-539 — A draft departs from its default only on evidence counted in the tree, prints that evidence, and holds in a printed line what falls below the bar

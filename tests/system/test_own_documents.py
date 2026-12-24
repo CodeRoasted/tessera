@@ -2,12 +2,15 @@
 files. On a small repository with this one's registries, it passes, and each planted fault alone turns it red, its
 refusal naming the file, the line, the rule and what to do: a private registry's id in a file or in its path, with
 nothing written after it shown; a private registry declared; a row out of order; a row or an Entry file kept beside the
-line that retires it; a criterion with no home, with two, or named with no row; and one citing another registry."""
+line that retires it; a criterion with no home, with two, or named with no row; and one citing another registry. On the
+merge a pull request is judged on, a private id that one commit of the branch adds is refused by that commit's id,
+though a later commit removes it, and an id of main's own past, which the branch merged, is not."""
 
 from __future__ import annotations
 
 import re
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -75,14 +78,41 @@ FILES = {
 }
 
 
-def run(world, files: dict[str, str]):
-    repo = world.repo("own-documents")
+def committed(world, repo: Path, files: dict[str, str | None]) -> str:
+    """The commit that writes `files` over what `repo` holds, a file given as None removed."""
     for path, text in files.items():
         (repo / path).parent.mkdir(parents=True, exist_ok=True)
-        write_lf(repo / path, text)
-    world.commit_all(repo, "Documents")
+        if text is None:
+            (repo / path).unlink()
+        else:
+            write_lf(repo / path, text)
+    return world.commit_all(repo, "Documents")
+
+
+def judge(world, repo: Path, event: str = "push"):
     return run_bounded([sys.executable, "-I", str(SCRIPT)], cwd=repo, capture_output=True, encoding="utf-8",
-                       env=world.env)
+                       env={**world.env, "GITHUB_EVENT_NAME": event})
+
+
+def run(world, files: dict[str, str]):
+    repo = world.repo("own-documents")
+    committed(world, repo, files)
+    return judge(world, repo)
+
+
+def branched(world) -> Path:
+    """A repository whose `main` holds FILES, `topic` checked out on it."""
+    repo = world.repo("own-documents")
+    world.git(repo, "checkout", "-q", "-B", "main")
+    committed(world, repo, FILES)
+    world.git(repo, "checkout", "-q", "-b", "topic")
+    return repo
+
+
+def merged(world, repo: Path) -> None:
+    """`main` checked out as the merge a pull request of `topic` is judged on."""
+    world.git(repo, "checkout", "-q", "main")
+    world.git(repo, "merge", "-q", "--no-ff", "-m", "Merge topic", "topic")
 
 
 def refusals(world, files: dict[str, str]) -> list[str]:
@@ -109,7 +139,8 @@ def held(rest: str = "31", prefix: str = "TASK") -> str:
 def test_a_repository_that_keeps_every_rule_passes(world):
     # refs: ADR-17.2, RUL-209.1
     result = run(world, FILES)
-    assert (result.returncode, result.stdout) == (0, f"own documents: {len(FILES)} files read; passes\n"), \
+    assert (result.returncode, result.stdout) == (
+        0, f"own documents: {len(FILES)} files and 1 commits read; passes\n"), \
         (result.stdout, result.stderr)
 
 
@@ -120,9 +151,9 @@ def test_a_repository_that_keeps_every_rule_passes(world):
 def test_a_private_id_in_a_file_is_refused_and_nothing_after_it_is_shown(world, identity, shown):
     # refs: AC-422
     found = refusals(world, {**FILES, "src/a.py": f"x = 1\n# see `{identity}`, The Unannounced Title\n"})
-    assert len(found) == 1 and found[0].startswith(
+    assert len(found) == 2 and found[0].startswith(
         f"src/a.py:2: private id: {shown}… is a private registry's id; write the public entry it stands for"), found
-    assert "Unannounced" not in found[0]
+    assert "Unannounced" not in "".join(found)
 
 
 @pytest.mark.runs_scripts
@@ -132,6 +163,74 @@ def test_a_private_id_in_a_path_is_refused_and_the_path_is_cut_there(world):
     result = run(world, {**FILES, path: f"# {held('12')}\n"})
     assert result.returncode == 1 and result.stdout.count(f"docs/{held('0')}…:1: private id: ") == 2, result.stdout
     assert "unannounced" not in result.stdout, result.stdout
+
+
+@pytest.mark.runs_scripts
+@pytest.mark.parametrize("path, place", [("notes.md", "notes.md:1"), (f"docs/{held('7')}-unannounced.md", None)],
+                         ids=["in-a-file", "in-a-path"])
+def test_an_id_one_commit_adds_and_a_later_one_removes_is_refused_by_the_first(world, path, place):
+    # refs: AC-422
+    repo = branched(world)
+    first = committed(world, repo, {path: f"See {held()}, The Unannounced Title\n" if place else "Text.\n"})
+    committed(world, repo, {path: None})
+    merged(world, repo)
+    result = judge(world, repo, "pull_request")
+    shown = f"{place}: private id in a commit: commit {first[:12]} adds {held('3')}…, a private registry's id; " \
+        if place else f"docs/{held('7')}…:1: private id in a commit: commit {first[:12]} adds a file whose path holds"
+    assert result.returncode == 1 and f"::{shown}" in result.stdout, (result.stdout, result.stderr)
+    assert "another commit does not remove the id: drop it with a rebase" in result.stdout
+    assert "stays readable on GitHub by its id until it is deleted there" in result.stdout
+    assert result.stdout.endswith("own documents: refused: 1 found\n"), result.stdout
+    assert "nannounced" not in result.stdout, result.stdout
+
+
+@pytest.mark.runs_scripts
+def test_a_branch_that_merges_main_is_not_judged_on_mains_past(world):
+    # refs: AC-422
+    repo = branched(world)
+    committed(world, repo, {"topic.md": "Topic.\n"})
+    world.git(repo, "checkout", "-q", "main")
+    committed(world, repo, {"notes.md": f"See {held()}.\n"})
+    committed(world, repo, {"notes.md": "See nothing.\n"})
+    world.git(repo, "checkout", "-q", "topic")
+    world.git(repo, "merge", "-q", "--no-ff", "-m", "Merge main", "main")
+    merged(world, repo)
+    result = judge(world, repo, "pull_request")
+    assert (result.returncode, result.stdout) == (
+        0, f"own documents: {len(FILES) + 2} files and 3 commits read; passes\n"), (result.stdout, result.stderr)
+
+
+@pytest.mark.runs_scripts
+def test_an_id_a_merge_itself_writes_is_refused_by_that_merge(world):
+    # refs: AC-422
+    repo = branched(world)
+    committed(world, repo, {"notes.md": "Topic.\n"})
+    world.git(repo, "checkout", "-q", "main")
+    committed(world, repo, {"main.md": "Main.\n"})
+    world.git(repo, "checkout", "-q", "topic")
+    world.git(repo, "merge", "-q", "--no-ff", "--no-commit", "main")
+    merge = committed(world, repo, {"notes.md": f"Topic.\n{held()}\n"})
+    committed(world, repo, {"notes.md": "Topic.\n"})
+    merged(world, repo)
+    result = judge(world, repo, "pull_request")
+    refusal = f"::notes.md:2: private id in a commit: commit {merge[:12]} adds"
+    assert result.returncode == 1 and refusal in result.stdout, \
+        (result.stdout, result.stderr)
+    assert result.stdout.endswith("own documents: refused: 1 found\n"), result.stdout
+
+
+@pytest.mark.runs_scripts
+def test_a_pull_request_whose_commits_are_not_all_there_is_never_passed(world):
+    # refs: AC-422
+    repo = branched(world)
+    committed(world, repo, {"notes.md": "Topic.\n"})
+    result = judge(world, repo, "pull_request")
+    assert result.returncode == 2 and "is not the merge a pull request is judged on" in result.stdout, result.stdout
+    merged(world, repo)
+    shallow = repo.parent / "shallow"
+    world.git(repo, "clone", "-q", "--depth", "2", repo.as_uri(), str(shallow))
+    result = judge(world, shallow, "pull_request")
+    assert result.returncode == 2 and "check out with fetch-depth: 0" in result.stdout, (result.stdout, result.stderr)
 
 
 @pytest.mark.runs_scripts

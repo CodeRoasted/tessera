@@ -1,13 +1,19 @@
 """What this repository asks of its own files and `tessr check` does not judge, on the commit checked out.
 
-    python3 ci/own_documents.py [<commit>]
+    python3 ci/own_documents.py [<commit> [<base>]]
 
-It reads the tree of `<commit>` (`HEAD` by default) from git and nothing else: no network, no secret, no `tessr`. It is
-a step of the `tessera` job, the check branch protection requires, on every pull request, a fork's included, and on
-every push to the default branch. The rules, each named in its refusals:
+It reads the tree of `<commit>` (`HEAD` by default), and what each commit since `<base>` adds, from git and nothing
+else: no network, no secret, no `tessr`. `<base>` is the commit's first parent by default: of the merge a pull request
+is judged on, the tip of the base branch, so the commits read are those the pull request brings and never main's own.
+On a branch at a desk, name it: `python3 ci/own_documents.py HEAD origin/main`. The history must reach `<base>`.
+
+It is a step of the `tessera` job, the check branch protection requires, on every pull request, a fork's included, and
+on every push to the default branch. The rules, each named in its refusals:
 
 - `private id` (AC-422): no tracked file, nor its path, holds an id of a private registry, Provisional or not, and the
   configuration declares none. The prefixes and the token are those of `ci/private_ids.py`, the one source.
+- `private id in a commit`: no commit since the base adds such an id to a file or in a path, whatever a later commit
+  removes, since a merge publishes them all. A line a merge takes from one of its parents is not added by the merge.
 - `order` (ADR-17.2): the heading rows of each File registry stand in the order of their numbers.
 - `ended entry` (RUL-209.1): no row or Entry file is kept beside the line of the same tree's Moves file that retires it.
 - `home` (ADR-17.2): each criterion, and each labelled part of one, is named by exactly one list item
@@ -21,6 +27,7 @@ refused. Exit 1: refused. Exit 2: the tree cannot be read as these rules need it
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
@@ -39,9 +46,13 @@ MOVES = ".tessera/moves"
 CRITERIA = "acceptance"
 HOMES = ("adr", "user-guide", "user-guide-depth")
 """The registries whose documents may be a criterion's home (ADR-17.2)."""
+ABSENT = "0" * 40
+"""The blob git names for a path a commit does not hold."""
 DRAFTED = r"draft-[0-9a-f]{6}-"
 PRIVATE_DRAFTED = re.compile(rf"(?<![A-Za-z0-9_-])(?:{'|'.join(PRIVATE_PREFIXES)})-{DRAFTED}[0-9]")
 """A private registry's Provisional id, which `TOKEN` does not read."""
+PRIVATE_STARTS = tuple(f"{prefix}-".encode() for prefix in PRIVATE_PREFIXES)
+"""What a file that holds a private id holds: a plain search, many times faster than the patterns."""
 PRIVATE_DECLARED = re.compile(rf"\s*prefix\s*=\s*[\"'](?:{'|'.join(PRIVATE_PREFIXES)})[\"']")
 FENCE = re.compile(r" {0,3}(?:[-*+] +)?(`{3,}|~{3,})")
 SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)", re.DOTALL)
@@ -81,14 +92,14 @@ def tree(commit: str) -> dict[str, str]:
     return {path: head.split()[2] for head, path in entries if head.split()[1] == "blob"}
 
 
-def contents(blobs: list[str]) -> list[str]:
-    """The text of each blob, in order."""
+def contents(blobs: list[str]) -> list[bytes]:
+    """The bytes of each blob, in order."""
     answered = git("cat-file", "--batch", given="".join(f"{blob}\n" for blob in blobs).encode())
     texts, at = [], 0
     for _ in blobs:
         end = answered.index(b"\n", at)
         size = int(answered[at:end].split()[2])
-        texts.append(answered[end + 1:end + 1 + size].decode("utf-8", "replace"))
+        texts.append(answered[end + 1:end + 1 + size])
         at = end + size + 2
     return texts
 
@@ -104,20 +115,90 @@ def shown(path: str) -> str:
     return f"{path[:min(ends)]}…" if ends else path
 
 
+class Change(NamedTuple):
+    """A file a commit writes otherwise than every one of its parents."""
+    commit: str
+    path: str
+    blob: str
+    before: tuple[str, ...]
+    """The blobs its parents hold at that path."""
+
+
+def brought(commit: str, base: str | None) -> tuple[int, list[Change]]:
+    """The number of commits `commit` reaches and `base` does not, and what each changes, oldest first."""
+    if git("rev-parse", "--is-shallow-repository").strip() == b"true":
+        raise Unjudged("this checkout is shallow, so the commits brought are not all here; check out with "
+                       "fetch-depth: 0")
+    parents = git("rev-list", "--parents", "--max-count=1", commit).decode().split()[1:]
+    if base is None:
+        if os.environ.get("GITHUB_EVENT_NAME") == "pull_request" and len(parents) != 2:
+            raise Unjudged("the commit checked out is not the merge a pull request is judged on, so its commits are "
+                           "unknown; check out the event's own ref")
+        base = parents[0] if parents else None
+    listed = git("rev-list", "--reverse", "--topo-order", commit, *([f"^{base}"] if base else []))
+    fields = iter(git("diff-tree", "--stdin", "-r", "-c", "--root", "--no-renames", "--no-abbrev", "-z",
+                      given=listed).decode("utf-8", "replace").split("\0"))
+    changes, at = [], ""
+    for field in fields:
+        if field.startswith(":"):
+            blobs = field.split()[:-1]
+            modes = len(blobs) // 2
+            blob, path = blobs[-1], next(fields)
+            if blob != ABSENT and blobs[modes - 1] != "160000":
+                changes.append(Change(at, path, blob, tuple(set(blobs[modes:-1]) - {ABSENT})))
+        elif field:
+            at = field.strip()
+    return len(listed.split()), changes
+
+
+def suspects(changes: list[Change]) -> Iterator[tuple[Change, str]]:
+    """Each change whose file may hold a private id, with its text; a blob is read once, a hundred held at a time."""
+    writes: dict[str, list[Change]] = {}
+    for change in changes:
+        writes.setdefault(change.blob, []).append(change)
+    blobs = list(writes)
+    for start in range(0, len(blobs), 100):
+        part = blobs[start:start + 100]
+        for blob, data in zip(part, contents(part)):
+            if any(start in data for start in PRIVATE_STARTS):
+                yield from ((change, data.decode("utf-8", "replace")) for change in writes[blob])
+
+
+def private_ids_brought(changes: list[Change]) -> Iterator[Finding]:
+    todo = ("this commit is in the branch's history, which a merge publishes, so another commit does not remove the "
+            "id: drop it with a rebase (git rebase -i, this commit edited), or bring the work on a new branch without this "
+            "commit; a commit already pushed stays readable on GitHub by its id until it is deleted there, so tell the "
+            "owner of this repository")
+    for change in changes:
+        if (place := shown(change.path)) != change.path and not change.before:
+            yield Finding(place, 1, "private id in a commit", f"commit {change.commit[:12]} adds a file whose path "
+                          f"holds a private registry's id; {todo}")
+    for change, text in suspects(changes):
+        if not (matches := list(private(text))):
+            continue
+        held = {line for data in contents(list(change.before)) for line in data.decode("utf-8", "replace").split("\n")}
+        lines = text.split("\n")
+        for match in matches:
+            number = text.count("\n", 0, match.start()) + 1
+            if lines[number - 1] not in held:
+                yield Finding(shown(change.path), number, "private id in a commit", f"commit {change.commit[:12]} "
+                              f"adds {match[0].rpartition('::')[2]}…, a private registry's id; {todo}")
+
+
 def private_ids(files: dict[str, str]) -> Iterator[Finding]:
-    todo = ("write the public entry it stands for, or describe it without its id; then rewrite the commit that brought "
-            "it, since a merge publishes every commit of the branch")
+    todo = ("write the public entry it stands for, or describe it without its id, in the commit that brought it: the "
+            "refusal \"private id in a commit\" names that commit and says how")
     for path, text in files.items():
         if shown(path) != path:
             yield Finding(shown(path), 1, "private id", "the file's path holds a private registry's id; rename the "
-                          "file without it, then rewrite the commit that brought it")
+                          "file without it, in the commit that brought it")
         for match in private(text):
             yield Finding(shown(path), text.count("\n", 0, match.start()) + 1, "private id",
                           f"{match[0].rpartition('::')[2]}… is a private registry's id; {todo}")
     for number, line in enumerate(files[CONFIG].split("\n"), 1):
         if PRIVATE_DECLARED.match(line):
             yield Finding(CONFIG, number, "private id", "a private registry is declared here; remove its tables, "
-                          "then rewrite the commit that brought them")
+                          "in the commit that brought them")
 
 
 def prose(text: str) -> list[str]:
@@ -268,8 +349,12 @@ def property_of(text: str) -> str:
 
 def main(argv: list[str]) -> int:
     try:
-        blobs = tree(argv[0] if argv else "HEAD")
-        findings = judged(dict(zip(blobs, contents(list(blobs.values())))))
+        commit, base = argv[0] if argv else "HEAD", argv[1] if len(argv) > 1 else None
+        blobs = tree(commit)
+        texts = [data.decode("utf-8", "replace") for data in contents(list(blobs.values()))]
+        findings = judged(dict(zip(blobs, texts)))
+        commits, changes = brought(commit, base)
+        findings += private_ids_brought(changes)
     except Unjudged as error:
         print(f"::error title={TITLE}::{escaped(str(error))}")
         return 2
@@ -279,7 +364,7 @@ def main(argv: list[str]) -> int:
     if findings:
         print(f"{TITLE}: refused: {len(findings)} found")
         return 1
-    print(f"{TITLE}: {len(blobs)} files read; passes")
+    print(f"{TITLE}: {len(blobs)} files and {commits} commits read; passes")
     return 0
 
 
