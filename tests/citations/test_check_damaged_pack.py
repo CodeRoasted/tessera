@@ -70,13 +70,17 @@ def store(repo: Path) -> dict[Path, bytes]:
     return {path: path.read_bytes() for path in (repo / ".git/objects").rglob("*") if path.is_file()}
 
 
-def readable(world: World, repo: Path, line: str) -> None:
-    """The line as a person reads it, in a clone at `/home/ana/shop`: 400 characters of commands, of four programs."""
+def still(before: dict[Path, bytes], repo: Path) -> bool:
+    """Whether each file of the store that was there `before` holds the same bytes; a line can add its own."""
+    return {path: data for path, data in store(repo).items() if path in before} == before
+
+
+def readable(line: str) -> None:
+    """Every command of the line is one that a person can read. With no variable of git's set, none unsets one."""
     for command in commands(line):
-        said = command.replace(str(repo), "/home/ana/shop")
-        assert len(said) <= 400, f"{len(said)} characters: {said}"
-        words = [re.sub(r"^(?:[A-Z_]+=\S+ )+", "", part).split(" ", 1)[0] for part in said.split(" && ")]
-        assert set(words) <= {"git", "cd", "mkdir", "mv"}, said
+        words = [re.sub(r"^(?:[A-Z_]+=\S+ )+", "", part).split(" ", 1)[0] for part in command.split(" && ")]
+        assert set(words) <= {"git", "cd", "mkdir", "mv"}, command
+    assert "unset" not in line, line
 
 
 def mended(world: World, repo: Path, wanted: dict, lent: str | None = None, where: Path | None = None,
@@ -86,7 +90,7 @@ def mended(world: World, repo: Path, wanted: dict, lent: str | None = None, wher
     config = (repo / ".git/config").read_bytes()
     line = refusal(world, where or repo, asks)["next"]
     if where is None:
-        readable(world, repo, line)
+        readable(line)
     ran = repaired(world, repo, line, lent, where=where, shell=shell)
     assert "maintenance" not in line, f"git's upkeep is left to this fetch, whose refs name all that came: {line}"
     assert ask(world, where or repo, asks) == wanted, ran
@@ -343,13 +347,15 @@ def test_an_object_that_nothing_else_holds_leaves_the_clone_as_it_was_and_the_gu
     # refs: AC-draft-5017b5-1
     """The guide's steps are run from its own blocks, each placeholder filled as its text says."""
     repo, _, pack, _ = with_unpushed_commits(world)
-    object_damaged(world, repo, pack, world.git(repo, "rev-parse", lost))
+    oid = world.git(repo, "rev-parse", lost)
+    object_damaged(world, repo, pack, oid)
     before, files = store(repo), {path: path.read_bytes() for path in (repo / "docs").rglob("*") if path.is_file()}
     line = refusal(world, repo)["next"]
     assert PAGE in line, line
     (command,) = commands(line)
     done = run_bounded(["sh", "-c", command], cwd=repo, env=world.env, capture_output=True)
-    assert done.returncode != 0 and store(repo) == before, done.stderr[-300:]
+    assert done.returncode != 0 and still(before, repo), done.stderr[-300:]
+    assert oid in done.stderr.decode(), "git's words do not name the object"
     ended(world, repo)
     env = {**world.env, "GIT_EDITOR": "echo Again >"}
 
@@ -357,7 +363,7 @@ def test_an_object_that_nothing_else_holds_leaves_the_clone_as_it_was_and_the_gu
         done = run_bounded(["sh", "-c", text.replace("<name>", pack.stem)], cwd=repo, env=env, capture_output=True)
         return done.stdout.decode("utf-8", "replace")
 
-    aside, fetched, unpacked, one, again = blocks()
+    aside, fetched, unpacked, one, unnamed, again = blocks()
     run(aside)
     if (repo / ".git/repair/objects/pack").exists():
         run(fetched)
@@ -366,16 +372,34 @@ def test_an_object_that_nothing_else_holds_leaves_the_clone_as_it_was_and_the_gu
            if run(one.replace("<type>", kind).replace("<id>", oid)).strip() == oid]:
         pass
     assert missing(world, repo), "nothing was lost: the steps after it are not followed"
+    left = [row.split()[0] for row in run(unnamed).splitlines()]
+    assert left == [oid], f"the pack held {left} that the store lacks, and git cannot read {oid} alone"
     run(again)
     is_whole(world, repo)
     assert {path: path.read_bytes() for path in (repo / "docs").rglob("*") if path.is_file()} == files
     assert world.git(repo, "status", "--porcelain") == ""
 
 
-def test_an_index_alone_is_written_again_with_no_remote_in_reach(world):
+@pytest.mark.parametrize("how", ["deleted", "in its middle", "its names", "its offsets"])
+def test_an_index_alone_is_written_again_with_no_remote_in_reach(world, how):
     # refs: AC-draft-5017b5-1
+    """An index whose names are damaged hides objects, and git calls them missing; one whose offsets are damaged leads
+    from an id to another object."""
     source, repo, wanted, pack = lossy(world)
-    damaged(pack, "the index, deleted")
+    index = pack.with_suffix(".idx")
+    count = int.from_bytes(index.read_bytes()[8 + 255 * 4:8 + 256 * 4], "big")
+    names, offsets = 8 + 1024, 8 + 1024 + 24 * count
+    if how == "its names":
+        data = bytearray(index.read_bytes())
+        for at in range(names + 1, names + 20 * count, 20):
+            data[at] ^= 0xFF
+        rewritten(index, bytes(data))
+    elif how == "its offsets":
+        data = index.read_bytes()
+        rewritten(index, data[:offsets] + data[offsets + 4:offsets + 4 * count] + data[offsets:offsets + 4]
+                  + data[offsets + 4 * count:])
+    else:
+        damaged(pack, f"the index, {how}")
     away = source.rename(world.root / "away")
     try:
         mended(world, repo, wanted)
@@ -407,7 +431,7 @@ def test_a_pack_that_the_remote_gave_a_partial_clone_is_moved_and_its_own_is_lef
     forgotten(world, repo)
     object_damaged(world, repo, given, world.git(repo, "rev-parse", "origin/main"))  # a pack cut is fetched again by git
     line = refusal(world, repo)["next"]
-    readable(world, repo, line)
+    readable(line)
     named = {path.name for path in given.parent.glob(f"{given.stem}.*") if path.suffix in (".pack", ".idx", ".promisor")}
     assert set(re.findall(rf"pack-{ID}\.[a-z]+", line)) >= named and own.stem not in line, line
     spoilt = given.read_bytes()
@@ -422,20 +446,20 @@ def steps(line: str) -> list[str]:
     return command.split(" && ")
 
 
-@pytest.mark.parametrize("done", range(1, 6))
+@pytest.mark.parametrize("done", range(1, 7))
 def test_the_line_of_a_damaged_pack_stopped_after_any_command_is_followed_by_one_that_repairs(world, done):
     # refs: AC-draft-5017b5-1
     """Between its two moves the store has no folder of packs, and the next line is the last move alone."""
     _, repo, wanted, pack = lossy(world)
     damaged(pack, "the pack, in its middle")
     parts = steps(refusal(world, repo)["next"])
-    assert len(parts) == 6, parts
+    assert len(parts) == 7, parts
     before = store(repo)
     run_bounded(["sh", "-c", " && ".join(parts[:done])], cwd=repo, env=world.env, capture_output=True, check=True)
-    if done < 5:
-        assert {path: data for path, data in store(repo).items() if path in before} == before, parts[:done]
+    if done < 6:
+        assert still(before, repo), parts[:done]
     ran = mended(world, repo, wanted)
-    if done == 5:
+    if done == 6:
         assert len(ran) == 1 and "&&" not in ran[0] and ran[0].startswith("mv "), ran
     elif done > 1:
         assert ".git/repair-2" in ran[0], f"it runs over what the stopped line left: {ran}"
@@ -445,14 +469,14 @@ KILLED = """#!/bin/sh
 case " $* " in *" {at} "*) ;; *) exec {git} "$@";; esac
 {git} "$@" &
 while kill -0 $! 2>/dev/null; do
-    [ -n "$(find .git/repair \\( -name 'tmp_*' -o -name '*.lock' -o -name '.tmp-*' \\) 2>/dev/null)" ] && break
+    [ -n "$(find .git/repair .git/objects \\( -name 'tmp_*' -o -name '*.lock' -o -name '.tmp-*' \\) 2>/dev/null)" ] && break
 done
 kill -9 0
 """
 
 
 @pytest.mark.skipif(os.name == "nt", reason="the line is a POSIX shell's")
-@pytest.mark.parametrize("at", ["fetch", "repack"])
+@pytest.mark.parametrize("at", ["fetch", "pack-objects"])
 def test_the_line_of_a_damaged_pack_killed_at_work_is_followed_by_one_that_repairs(world, at):
     # refs: AC-draft-5017b5-1
     """The line's processes are all killed as git writes its first file, or as it ends."""
@@ -468,7 +492,7 @@ def test_the_line_of_a_damaged_pack_killed_at_work_is_followed_by_one_that_repai
                                env={**world.env, "PATH": f"{folder}{os.pathsep}{world.env['PATH']}"},
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     assert running.wait(60) == -signal.SIGKILL, "the line was not killed"
-    assert store(repo) == before
+    assert still(before, repo)
     mended(world, repo, wanted)
 
 

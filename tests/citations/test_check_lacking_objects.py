@@ -6,17 +6,19 @@ from __future__ import annotations
 import os
 import re
 import shutil
+from collections import Counter
 from pathlib import Path
 
 import pytest
 
+from support.appending import APPEND
 from support.catfile import GitLog
 from support.hiding import NAME_GONE, NO_SECTION, RETITLED_SINCE, UNKNOWN, hiding_fixture, lacks_objects, partial_clone, whole_clone
 from support.lacking import ASKS, CHECKS, PATHS, PATH_IDS, ask, egit, emptied, ended, forgotten, git_first, loose, repaired, wrong
 from support.objectview import OBJECT_COMMANDS
 from support.scopes import CITING, landed, scopes_fixture
 from support.view import ok
-from support.world import World, removed, run_bounded, write_lf
+from support.world import World, command_shim, path_first, removed, run_bounded, write_lf
 
 SHARDS = 8
 DEFAULT = ("check", "--tree", "default")
@@ -175,8 +177,10 @@ def test_an_object_that_no_remote_gives_is_refused_and_nothing_is_remembered(wor
     assert ask(world, repo, PARTIAL) == wanted, "a new engine that keeps the index"
 
 
+@pytest.mark.parametrize("variable, names", [("GIT_ALTERNATE_OBJECT_DIRECTORIES", ".git/objects"),
+                                             ("GIT_OBJECT_DIRECTORY", ".git/objects"), ("GIT_COMMON_DIR", ".git")])
 @pytest.mark.parametrize("filtered", ["blob:none", "tree:0"])
-def test_no_object_command_and_no_fetch_of_an_object_runs_in_the_clone(world, filtered):
+def test_no_object_command_and_no_fetch_of_an_object_runs_in_the_clone(world, filtered, variable, names):
     # refs: AC-draft-5017b5-1 AC-draft-81b0f7-1
     """Of an engine, then of a client that asks `HEAD` for the configuration file: git fetches what it lacks into an
     empty repository, which is gone once the request has ended. Nothing leads it to the clone's objects, not even a
@@ -187,7 +191,7 @@ def test_no_object_command_and_no_fetch_of_an_object_runs_in_the_clone(world, fi
     log, temporary = GitLog(world.root), world.root / "temporary"
     temporary.mkdir()
     env = {**log.env, "TMPDIR": str(temporary), "TEMP": str(temporary), "TMP": str(temporary),
-           "GIT_ALTERNATE_OBJECT_DIRECTORIES": str(repo / ".git/objects")}
+           variable: str(repo / names)}
     (repo / ".git/tessera/view/.fetch.1.1").mkdir(parents=True)  # as an engine that was killed leaves it
     views = repo / ".git/tessera/view"
 
@@ -202,7 +206,7 @@ def test_no_object_command_and_no_fetch_of_an_object_runs_in_the_clone(world, fi
                                if git_dir.is_relative_to(folder)), "clone")
                 found.setdefault(command, set()).add(inside)
                 if command == "fetch":
-                    led = {"GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES"} & call["env"].keys()
+                    led = {"GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR"} & call["env"].keys()
                     assert not led, f"{of}: a fetch that reads the clone's objects, by {led}"
         log.clear()
         return found
@@ -221,6 +225,55 @@ def test_no_object_command_and_no_fetch_of_an_object_runs_in_the_clone(world, fi
     client = places("the client")
     assert client["fetch"] == {"temporary"} and "clone" not in set().union(*client.values()), client
     assert list(temporary.iterdir()) == []
+
+
+@pytest.mark.parametrize("how", ["two promisor remotes, the first without the objects",
+                                 "a clone of an older git, with extensions.partialClone alone"])
+def test_a_partial_clone_asks_each_remote_that_its_configuration_calls_a_promisor(world, how):
+    # refs: AC-draft-5017b5-1
+    source = hiding_fixture(world)
+    wanted = wanted_of(world, source)
+    repo = partial_clone(world, source, "partial", "blob:none")
+    if how.startswith("two"):
+        world.git(repo, "remote", "set-url", "origin", str(world.bare("empty.git")))
+        world.git(repo, "remote", "add", "hub", source.as_uri())
+        world.git(repo, "config", "remote.hub.promisor", "true")
+    else:
+        world.git(repo, "config", "--unset", "remote.origin.promisor")
+        world.git(repo, "config", "core.repositoryFormatVersion", "1")
+        world.git(repo, "config", "extensions.partialClone", "origin")
+    assert lacks_objects(world, repo), "the clone holds every object: the case proves nothing"
+    assert ask(world, repo, PARTIAL) == wanted
+
+
+VERSIONS = 200
+FAILING = """import os, subprocess, sys
+argv = sys.argv[1:]
+code = subprocess.run([os.environ["KLEIO_REAL_GIT"], *argv]).returncode
+if code and {"blame", "diff-tree", "log", "ls-tree", "rev-list", "show"} & set(argv):
+    _append(os.environ["KLEIO_MARK"], " ".join(argv) + "\\n")
+sys.exit(code)
+"""
+
+
+def test_a_command_that_reads_a_long_history_fails_few_times(world):
+    # refs: AC-draft-5017b5-1
+    """After each failure one fetch brings all that the history lacks, not the one tree that git names. With
+    `--filter=blob:none` no command fails here: the texts are read one by one."""
+    source = hiding_fixture(world)
+    path = source / "docs/spec/SPEC-1.md"
+    text = path.read_text("utf-8")
+    for at in range(VERSIONS):
+        write_lf(path, f"{text}\nVersion {at}.\n")
+        world.git(source, "commit", "-q", "--no-verify", "-am", f"version {at}")
+    wanted = ask(world, whole_clone(world, source, "healthy"), (DEFAULT,))
+    repo = partial_clone(world, source, "partial", "tree:0")
+    command_shim(world.root / "counting", "git", APPEND + FAILING)
+    mark, real = world.root / "counted", shutil.which("git")
+    env = {"PATH": path_first(world.root / "counting", os.environ["PATH"]), "KLEIO_REAL_GIT": real, "KLEIO_MARK": str(mark)}
+    assert ask(world, repo, (DEFAULT,), env) == wanted
+    turns = Counter(mark.read_text("utf-8").splitlines())
+    assert turns and max(turns.values()) <= 4, turns
 
 
 @pytest.mark.parametrize("where", ["the clone", "a linked worktree"])
@@ -412,10 +465,11 @@ def test_the_next_line_repairs_a_clone_with_another_repository(world, case):
     assert aside.exists() is ("empty" in case), "the file that git cannot read is not where the contract puts it"
 
 
-def lost_tree(world: World, repo: Path) -> None:
+def lost_tree(world: World, repo: Path) -> str:
     """The tree of a commit that `git log` and `git blame` walk: their failure names the commit."""
     tree = world.git(repo, "rev-parse", "HEAD~2^{tree}")
     loose(world, repo / ".git")[tree].unlink()
+    return tree
 
 
 def test_the_next_line_brings_a_tree_that_git_does_not_name(world):
@@ -424,7 +478,9 @@ def test_the_next_line_brings_a_tree_that_git_does_not_name(world):
     world.git(repo, "repack", "-q", "-a", "-d")
     wanted = ask(world, repo, CHECKS)
     forgotten(world, repo)
-    lost_tree(world, repo)
+    tree = lost_tree(world, repo)
+    error = next(error for answer in ask(world, repo, CHECKS).values() if (error := egit(answer)))
+    assert tree in error["found"] and tree in error["next"], "the commit that git names is there: its tree is not"
     repairs(world, repo, wanted, CHECKS)
 
 

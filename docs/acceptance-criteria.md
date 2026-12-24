@@ -16808,9 +16808,9 @@ an older commit. The wanted ones come from a clone that holds every object.
 - **A damaged pack is repaired in one turn**, by the line of `next:` run as printed. The pack is the only one of a clone
   that has a linked worktree and `origin`. It is damaged near its start, in its middle and near its end, cut to two
   thirds, changed in its last bytes, then deleted with its index left. Its index is left empty, damaged in its middle
-  and near its end, then deleted, then left empty with the pack damaged too, where the line says that git cannot list
-  what the pack held. The wanted answers follow, and `git fsck` finds no fault. So they do with a path or a URL in the
-  place of `origin`, with `origin` a relative path, in a SHA-256 clone, in one whose `objects` is a link to another
+  and near its end, then deleted, then left empty with the pack damaged too, where the line says that no list of what
+  the pack held is left. The wanted answers follow, and `git fsck` finds no fault. So they do with a path or a URL in
+  the place of `origin`, with `origin` a relative path, in a SHA-256 clone, in one whose `objects` is a link to another
   disk, and in a shallow one, which stays shallow.
   - **In a `--shared` clone whose lender's pack is damaged**, the wanted answers follow, and each file of the lender's
     git directory holds the same bytes. Once the clone's `objects/info/alternates` is taken away, `git fsck` finds no
@@ -16820,7 +16820,18 @@ an older commit. The wanted ones come from a clone that holds every object.
   - **No object leaves the store.** Each object that the packs held is in the store after the line. One pack has a
     `.keep` file, and some objects have no name but in `MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, the autostash of
     a stopped rebase or merge, or nowhere, in the clone and in a linked worktree. Each operation then ends with every
-    change. With `GIT_OBJECT_DIRECTORY` or `GIT_COMMON_DIR` of the clone's exported to the line, none is lost either.
+    change.
+  - **A variable that leads git elsewhere neither stops the line nor harms.** Each of
+    `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_COMMON_DIR`, `GIT_NAMESPACE`, `GIT_OBJECT_DIRECTORY`,
+    `GIT_QUARANTINE_PATH`, `GIT_REFERENCE_BACKEND` and `GIT_WORK_TREE` is exported in turn, with `GIT_DIR` and, but for
+    the last, without it. The engine was started with them, then without. The line starts with `unset` of those that are
+    set. Run where they are exported, it repairs the clone: the wanted answers follow in a shell without them, each
+    object is kept, and the clone's `config` and refs hold the same bytes. So it does for the line that fetches one
+    object where a ref names another that the store lacks. With none exported, no line holds `unset`.
+    - Where `GIT_COMMON_DIR` names another clone, whose pack is damaged, the line repairs that one, which keeps a commit
+      that it alone holds.
+    - It is so in bash and zsh. In fish, the line as printed changes no file, and repairs with `set -e` in the place of
+      `unset`, as it says.
   - **An object that git cannot read and no remote holds**, one that nothing names included, leaves the clone as it was:
     the line exits with another status than 0, git's words name the object, and each file that was under `objects` holds
     the same bytes. The line names the page of the guide. Its steps, done as written, end in a clone where `git fsck`
@@ -16845,9 +16856,7 @@ an older commit. The wanted ones come from a clone that holds every object.
   - **Stopped at any moment, it loses nothing.** The line is stopped after each of its commands, and killed while it
     fetches, packs and moves. The next request's `next:` then repairs the clone. With `origin` out of reach, the line
     fails, and each file under `objects` holds the same bytes.
-  - **It can be read**: in a SHA-1 clone at `/home/ana/shop` that has no multi-pack-index, no `.keep` file and no pack
-    damaged with its index, no line of these holds more than 440 characters of commands, and each command is git, `cd`,
-    `mkdir` or `mv`.
+  - **It can be read**: each command of these lines is git, `cd`, `mkdir`, `mv` or `unset`.
 - **A damaged multi-pack-index**, whose second half, then every byte, is zero, is `E-GIT` or changes no answer. Its
   `next:` repairs the clone, whether git names it or not. So it does, in two turns at most, where an object was also
   taken away or left empty, and, with a git that writes them, for a chain of multi-pack-indexes.

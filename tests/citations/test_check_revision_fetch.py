@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from support.damage import alone, asked, of_git, spoilt_end, spoilt_start
-from support.hiding import hiding_fixture, partial_clone
-from support.lacking import ask, forgotten
+from support.damage import alone, asked, object_damaged, of_git, one_pack, spoilt_end, spoilt_start
+from support.hiding import hiding_fixture, partial_clone, whole_clone
+from support.lacking import ask, egit, forgotten, repaired
 from support.world import World, write_lf
 
 MOST = 25
@@ -56,3 +56,27 @@ def test_a_revision_past_a_commit_in_a_damaged_pack_has_git_fetch_nothing(world,
     (code, out), fetched = asked(world, repo, *asks)
     assert of_git(world.root / "trace.txt") == [], f"{fetched} fetches, exit {code}: {out[:300]}"
     assert code in (1, 2), f"exit {code}: {out[:300]}"
+
+
+@pytest.mark.parametrize("clone", ["whole", "partial"])
+@pytest.mark.parametrize("lost", ["HEAD", "HEAD~1"])
+def test_a_revision_past_a_damaged_commit_gets_the_line_that_repairs_it(world, lost, clone):
+    # refs: AC-draft-5017b5-1
+    """The commit asked for is whole: to say that `HEAD~2` names none would be false."""
+    source, asks = hiding_fixture(world), (("check", "--tree", "HEAD~2"),)
+    if clone == "whole":
+        repo = whole_clone(world, source, "lossy")
+        commit = world.git(repo, "rev-parse", lost)
+        pack = one_pack(world, repo)
+    else:
+        repo = partial_clone(world, source, "lossy", "blob:none")
+        commit = world.git(repo, "rev-parse", lost)
+        pack = alone(world, repo)[commit]
+    wanted = ask(world, repo, asks)
+    forgotten(world, repo)
+    object_damaged(world, repo, pack, commit) if clone == "whole" else spoilt_end(pack)
+    refused = ask(world, repo, asks)
+    error = egit(refused[asks[0]])
+    assert error is not None, refused
+    repaired(world, repo, error["next"])
+    assert ask(world, repo, asks) == wanted

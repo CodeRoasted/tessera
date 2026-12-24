@@ -412,8 +412,8 @@ Git keeps most of a repository's objects in packs, in the folder `objects/pack` 
 damaged, the `next:` of `E-GIT` takes the history again from your remote, and keeps the damaged pack in `.git/repair`,
 or in `.git/repair-2` and so on where an earlier repair left that folder. You need the steps below in four cases:
 
-- that line stopped at `git pack-objects`: an object that you never pushed can no longer be read;
-- that line says that git cannot list what a pack held: the damaged pack is then in `.git/repair/pack` already;
+- that line stopped at `pack-objects`: an object that you never pushed can no longer be read;
+- that line says that no list of what a pack held is left: the damaged pack is then in `.git/repair/pack` already;
 - no repository holds your history but this one;
 - you work in a partial clone, and the damaged pack holds your own commits.
 
