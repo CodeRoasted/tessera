@@ -228,8 +228,7 @@ jobs:
       # to 22), and in run 51067931925 it hung for 44 min, until its part's limit. So each attempt has 5 min, the
       # longest and about a half again, and one retry, which reuses what the first downloaded; the step's own limit
       # holds both.
-      - &shells
-        name: install fish and zsh
+      - name: install fish and zsh
         timeout-minutes: 11
         shell: bash
         run: |
@@ -316,10 +315,12 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           overwrite: true
-  # The preflight: the tests that go red most, before any part starts (`tools/suite.py --preflight`, CONTRIBUTING.md), on
-  # two runners, set up as a part is. Red, it stops the run there: `part` and `unicode-15` need it, so they are skipped,
-  # and `linux` is red. One half red leaves the other to run (`fail-fast: false`), so a run shows the faults of both.
-  # `--seconds` is the guard against a preflight that grows (tools/suite.py).
+  # The preflight: the tests that go red most, before any part starts (`tools/suite.py --preflight`, CONTRIBUTING.md),
+  # on two runners, set up as a part is, but for fish and zsh: their archive once took 3 of a job's 14 minutes, and only
+  # a changed test of theirs would miss them. It skips here and runs in its part. Red, it stops the run there: `part`
+  # and `unicode-15` need it, so they are skipped, and `linux` is red. One half red leaves the other to run (`fail-fast:
+  # false`), so a run shows the faults of both. `--seconds` is the guard against a preflight that grows
+  # (tools/suite.py).
   preflight:
     name: preflight ${{ matrix.part }}
     needs: [drafting]
@@ -340,7 +341,6 @@ jobs:
       - *node
       - *node-old
       - *vscode
-      - *shells
       - *namespaces
       - name: preflight
         shell: bash
