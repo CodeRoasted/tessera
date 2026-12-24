@@ -94,9 +94,9 @@ its first line.
 Only markdown files of the Citation scope are read, whole, code included. A conflict is text only where one fenced code
 block, or one raw HTML block, holds its three marker lines, as a guide to merging shows one. A conflict with a marker
 outside that block, or in another one, is refused: git writes its markers on a line that opens or closes a fence as on
-any other. One case passes. In a file that itself shows a conflict, one block can hold markers of git's beside the
-example's, and together they can read as a whole conflict. After a merge that stops on such a file, look for the markers
-yourself.
+any other. One case passes. In a file that itself shows a conflict, or one of its marker lines, one block can hold
+markers of git's beside the example's, and together they can read as a whole conflict. After a merge that stops on such
+a file, look for the markers yourself.
 
 Where one of the markers stands in a code block, the `next:` begins `if the markers are text, show all three in one code
 block, or indent each by one space; else `. A test fixture or a source file that holds markers is not read. A line of

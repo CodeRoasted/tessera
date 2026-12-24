@@ -1124,9 +1124,9 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
       there as a whole conflict, they are set aside as one. Both sides change the opening line of a fence and the first
       marker of the example shown under it: git's `=======` and `>>>>>>>` stand in the block with the example's
       markers, its `<<<<<<<` is left alone in the prose, and the conflict passes `check` and the hook. Only a file that
-      shows a conflict can hold one.
-    - **What breaks if this is wrong.** In a file that shows no conflict, a merge that conflicts on a fence's opening
-      line passes `check` and the hook, and git's markers land.
+      shows a `<<<<<<<` or `>>>>>>>` line of its own can hold one.
+    - **What breaks if this is wrong.** In a file that shows no marker line of its own, a merge that conflicts on a
+      fence's opening line passes `check` and the hook, and git's markers land.
   - **Its message:**
 
     ```

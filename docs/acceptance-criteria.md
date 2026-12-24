@@ -15313,9 +15313,9 @@ author's commit. The reference is `tessr check --json` with none of the settings
 In a markdown file of the Citation scope, under `--tree worktree`, `staged` and `HEAD`, a conflict is git's three marker
 lines, `<<<<<<<`, `=======` and `>>>>>>>`, each at column 1:
 
-- **Refused**, one `E-CHECK-CONFLICT` at the `<<<<<<<` line, where:
-  - each side opens a fence, and the line that closes it follows the conflict, in a file where no block holds an
-    example's marker beside one of git's;
+- **Refused**, one `E-CHECK-CONFLICT` at the `<<<<<<<` line, in a file where no block holds an example's marker beside
+  one of git's, where:
+  - each side opens a fence, and the line that closes it follows the conflict;
   - one side opens a fence that the other does not;
   - each side is an indented code block, between blank lines;
   - each side opens an HTML comment that closes after the conflict;
@@ -15333,8 +15333,8 @@ lines, `<<<<<<<`, `=======` and `>>>>>>>`, each at column 1:
   block is still one finding.
 - **Two markers in one fenced block and the third in another**, or each in a block of its own, are refused. The same
   lines indented by one space are not.
-- **The hook.** A merge that conflicts on the line opening a fence, in a file that shows no conflict, the file then
-  staged as git left it, is refused `E-CHECK-CONFLICT` by the commit hook, and `HEAD` holds no marker.
+- **The hook.** A merge that conflicts on the line opening a fence, in a file that shows no marker line of its own, the
+  file then staged as git left it, is refused `E-CHECK-CONFLICT` by the commit hook, and `HEAD` holds no marker.
 - **The rest of the file is read once.** In each refused case the three marker lines are read as blank, so no other
   finding is made of them, and a Citation of an Entry never allocated, in the prose after the conflict, where that prose
   is outside code once the marker lines are read as blank, is `E-CITE-UNKNOWN`.
