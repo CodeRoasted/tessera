@@ -32,7 +32,7 @@ from ..citations.citations import (Citation, CitationTable, ForeignCitation, Nam
                                    token_pattern, untracked_citations)
 from ..citations import horizon as horizons
 from ..citations import resolution, scopes as foreign_scopes
-from ..citations.rewritten import Rewriting, Told, told_by_hand
+from ..citations.rewritten import Rewriting, Told, rewritten_block, rewritten_files, told_by_hand
 from ..citations.resolution import ABOVE_VIEW_PLAN_NEXT, above_view, relaxed_reading, resolve as resolve_address
 from ..config import declare as declaring
 from ..documents import address as grammar
@@ -56,8 +56,8 @@ from ..documents.markdown import parse as parse_markdown, split_lines
 from ..documents.forms import SAME, DocumentForm, node_table, outline, root_title, supported_pair
 from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, escaped, fail, operand,
-                                 from_folder, quoted, sent)
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, Diagnostic, TesseraError, escaped, fail,
+                                 operand, from_folder, quoted, sent)
 from ..foundation import gitio, wire
 from ..foundation.gitio import Git, Memo, failed
 from ..foundation.runtime import Runtime, leads_to_file, said, write_atomic
@@ -141,7 +141,8 @@ START_COMMIT = "Draft every act"
 
 HOOKS = tuple(wire.HOOK_CHECKS)
 """The hooks `tessr setup hooks` writes, in the order it reads, writes and prints them (ADR-26.2.18): git runs the
-second before a merge it completes on its own, which runs no `pre-commit` hook, and the third after it."""
+second before a merge it completes on its own, which runs no `pre-commit` hook, the third after it, and the last once a
+rebase or an amend is made."""
 HOOK_MARK = "# Tessera {hook} hook"
 """What recognises a hook this or an earlier build wrote at the path of `{hook}`, after `#!/bin/sh` (ADR-26.2.11): its
 second line beginning so; the rest of that line is a note for a reader, never matched, and names no command. No
@@ -173,7 +174,7 @@ what landed, installs the hooks if they are missing and names `tessr setup agent
 def hook_script(hook: str, version: str) -> str:
     """The script `tessr setup hooks` writes at `hook` (ADR-26.2.11, ADR-26.2.18): its `#!` line, its marker with the
     build's `version`, the guard for that hook's name and the current install line (`wire.hook_guard`) and its own
-    gate line, `exec tessr system <hook>`."""
+    gate line, `exec tessr system <hook>`, with `$1` after it for `post-rewrite`."""
     return (f"#!/bin/sh\n{HOOK_MARK.format(hook=hook)} (tessr {version}); edits are replaced.\n"
             f"{wire.hook_guard(hook, wire.INSTALL_LINE)}\n"
             f"{wire.hook_gate_lines(hook)[0]}\n")
@@ -231,7 +232,8 @@ def _gate(script: bytes, hook: str) -> _Gate:
     when it holds no carriage return byte, its first line is a `#!` line naming a shell (`_shell_line`), every line
     after it up to the first command is blank, a comment, one of `HOOK_SET_LINES` or a guard Tessera wrote for
     `hook`'s name, of any install line a build wrote (`wire.hook_guards`), byte for byte, its indentation aside, and
-    that first command's words, a trailing comment aside, are one of `hook`'s own gate lines (`wire.hook_gate_lines`).
+    that first command's words, a trailing comment aside, are one of `hook`'s own gate lines (`wire.hook_gate_lines`),
+    the word git gives the hook written `$1` or `"$1"`.
     Else, a carriage return makes it `crlf`; otherwise the first line, a comment aside, whose words, an `exec` before
     them aside, begin `tessr system <hook>`, or for `pre-merge-commit` `tessr system pre-commit`, the gate an earlier
     build and hook managers ran there, is the line whose verdict is lost; with none, nothing is said of it. Only the
@@ -243,7 +245,7 @@ def _gate(script: bytes, hook: str) -> _Gate:
     guards = wire.hook_guards(hook)
     first = True
     gate_lines = wire.hook_gate_lines(hook)
-    runs = [wire.hook_run(named).split() for named in (hook, *(HOOKS[:1] if hook == HOOKS[1] else ()))]
+    runs = [wire.hook_command(named).split() for named in (hook, *(HOOKS[:1] if hook == HOOKS[1] else ()))]
     for number, line in enumerate(lines[1:], start=2):
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
@@ -251,7 +253,7 @@ def _gate(script: bytes, hook: str) -> _Gate:
         words = _words(line)
         if " ".join(words) in HOOK_SET_LINES or stripped in guards:
             continue
-        if first and shell and " ".join(words) in gate_lines:
+        if first and shell and " ".join("$1" if word == '"$1"' else word for word in words) in gate_lines:
             return _Gate(recognised=True)
         first = False
         run = words[1:] if words[:1] == ["exec"] else words
@@ -259,6 +261,11 @@ def _gate(script: bytes, hook: str) -> _Gate:
         if found is not None:
             return _Gate(line=number, runs=" ".join(found))
     return _Gate()
+
+
+def _told(answer: dict[str, Any], told: Told | None) -> dict[str, Any]:
+    """`answer`, its stamp naming the old tips the request told (ADR-8.2)."""
+    return answer if told is None else {**answer, "coordinate": {**answer["coordinate"], "was": list(told.tips)}}
 
 
 def _hook_marker(hook: str) -> bytes:
@@ -270,11 +277,6 @@ FINDING_LISTS = ("errors", "ignored", "unfinished", "debt")
 """The lists of findings a judgement's answer holds, which `tessr fix`'s answer drops (ADR-26.2.5, AC-368): it prints
 the plan, and `tessr check` lists the findings."""
 TITLE_MAX = 200
-
-
-def _told(answer: dict[str, Any], told: Told | None) -> dict[str, Any]:
-    """`answer`, its stamp naming the old tips the request told (ADR-8.2)."""
-    return answer if told is None else {**answer, "coordinate": {**answer["coordinate"], "was": list(told.tips)}}
 
 
 _RECORDED = (((FOLLOWED, OTHER_KIND), "record-move"), ((RELINKED,), "relink"))
@@ -2963,6 +2965,37 @@ class Service:
                                                    != NOWHERE})
         return outcome
 
+    def rewritten(self, was: Sequence[str], word: str) -> dict[str, Any]:
+        """`tessr system post-rewrite` (ADR-26.2.18): the findings that `HEAD` gets when it is told the old tips `was` of a
+        rebase or an amend, `word`, and that `check --tree HEAD` does not give with the same code and the same `next:`.
+        Judged twice in the files the rewritten commits change, the one set a line of theirs can stand in. `judged`,
+        whether the citations were read at all, `errors` then being that difference, else what stopped the reading;
+        `once`, whether one of them stands where no later check finds anything; `rewritten`, as `check` answers it."""
+        git = self.history_git
+        told = told_by_hand(git, was, word)
+        if told is None:
+            raise fail("E-CLI-USAGE", "/v1/rewritten", "was names the old tips of the rebase or the amend",
+                       '"was": one commit or more', "none", "send the head of each old commit git listed")
+        reach = checking.Reach(git, self.index, "HEAD", self._cache, self._ledgers_read, first=True)
+        if reach.stop is not None:
+            stopped = checking.run(git, self.index, "HEAD", False, self._cache, self._ledgers_read, reach=reach)
+            return {"judged": False, "errors": [error.to_json() for error in stopped.errors], "exit": stopped.exit}
+        tree, state = reach.configured[:2]
+        files = frozenset(rewritten_files(git, tree.commit, rewritten_block(git, tree.commit, told, state.coordinate)))
+
+        def judged(was: Told | None) -> checking.Outcome:
+            return checking.run(git, self.index, "HEAD", False, self._cache, self._ledgers_read, reach=reach, only=files,
+                                was=was)
+
+        found, plain = judged(told), judged(None)
+        known = {(error.code, error.location, error.next) for error in plain.errors}
+        refused = {error.location for error in plain.errors}
+        moved = [error for error in found.errors if (error.code, error.location, error.next) not in known]
+        return {"judged": True, "errors": [error.to_json() for error in moved],
+                "once": any(error.location not in refused for error in moved),
+                "exit": max((error.exit_code for error in moved), default=EXIT_OK),
+                **({"rewritten": found.rewritten} if found.rewritten else {})}
+
     def fix(self, plan_only: bool, paths: list[str] | None = None, was: Sequence[str] = ()) -> dict[str, Any]:
         """`tessr fix [<path>…] [--plan]` (ADR-26.2.5, ADR-26.2.25.7): `check --tree worktree`'s judgement of the whole
         working tree, the first configuration judged by its own while the default branch holds none, as the CLI's
@@ -3871,8 +3904,8 @@ class Service:
         return self.brief(term, "worktree", body.get("overlay"), named=body.get("named") is True)
 
     def hooks_install(self, plan: bool = False) -> dict[str, Any]:
-        """`tessr setup hooks` (ADR-26.2.18): the `pre-commit`, `pre-merge-commit` and `post-merge` hooks, each `exec tessr
-        system <hook>` under `git rev-parse --git-path hooks`, byte-determined by the hook and the tool version. Each
+        """`tessr setup hooks` (ADR-26.2.18): the `pre-commit`, `pre-merge-commit`, `post-merge` and `post-rewrite` hooks,
+        each `exec tessr system <hook>` under `git rev-parse --git-path hooks`, byte-determined by the hook and the tool version. Each
         path is judged alone, in `HOOKS`' order: one that is free, or holds a hook Tessera wrote, is written; one that
         holds another hook is never written, and is listed `unchanged` when it carries the gate's verdict (`_gate`),
         else under `foreign`, which the door names with its notice; a hook whose line runs the gate in another form is

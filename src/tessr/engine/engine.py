@@ -1052,6 +1052,8 @@ HANDLERS: dict[tuple[str, str], Handler] = {
         body.get("propose"), body.get("fetched") is True, _refresh(engine, body, door), body.get("files") is True,
         body.get("first") is True, body.get("hook") is True, body.get("history") is not False,
         _was("/v1/check", body)),
+    ("POST", "/v1/rewritten"): lambda engine, body, door, build: lambda: engine.service.rewritten(
+        _was("/v1/rewritten", body), str(body.get("rewrite", ""))),
     ("POST", "/v1/graph"): lambda engine, body, door, build: lambda: engine.service.graph(
         str(body.get("tree", engine.service.default_tree))),
     ("POST", "/v1/hint"): lambda engine, body, door, build: lambda: engine.service.hint(

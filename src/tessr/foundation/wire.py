@@ -182,6 +182,7 @@ ENDPOINTS = _table((
     Endpoint("POST", "/v1/citers", READ, _MCP),
     Endpoint("POST", "/v1/brief", READ, _MCP),
     Endpoint("POST", "/v1/check", READ, _MCP),
+    Endpoint("POST", "/v1/rewritten", READ),
     Endpoint("POST", "/v1/graph", READ),
     Endpoint("POST", "/v1/hint", READ, _MCP | _HINT),
     Endpoint("POST", "/v1/session", READ, _HINT),
@@ -277,15 +278,25 @@ AGENTS_NEXT = "tessr setup agents"
 """The command `tessr init` names last when the files it writes are absent or differ from this build's (ADR-26.2.3), and
 `notice[agents]` and `tessr registry move` name when a file it wrote names another configuration, and the landing line of
 `setup declare` and `setup detect` starts with it (ADR-26.2.21)."""
-HOOK_CHECKS = {"pre-commit": "commits are", "pre-merge-commit": "merges are", "post-merge": "merge commits are"}
+HOOK_CHECKS = {"pre-commit": "commits are", "pre-merge-commit": "merges are", "post-merge": "merge commits are",
+               "post-rewrite": "rebases are"}
 """What each hook Tessera writes checks, as the notice at one it did not write says it (ADR-26.2.18), in the order
 `tessr setup hooks` reads, writes and prints them."""
 
 
-def hook_run(hook: str) -> str:
-    """The command the hook `hook` runs, its whole behaviour (ADR-26.2.18): git tells a hook nothing about which hook
-    it is, so each names itself by its command."""
+POST_REWRITE = "post-rewrite"
+"""The hook git runs once a rebase or an amend is made (ADR-26.2.18), the one it gives a word: `rebase` or `amend`."""
+
+
+def hook_command(hook: str) -> str:
+    """The command that is the whole behaviour of the hook `hook` (ADR-26.2.18), less the word git gives it: git tells a
+    hook nothing about which hook it is, so each names itself by its command."""
     return f"tessr system {hook}"
+
+
+def hook_run(hook: str) -> str:
+    """The command as the hook runs it, `$1` after it where git gives the hook a word."""
+    return hook_command(hook) + (" $1" if hook == POST_REWRITE else "")
 
 
 def hook_gate_lines(hook: str) -> tuple[str, str]:
@@ -326,12 +337,14 @@ def hook_guard(hook: str, line: str) -> str:
     gives the hook holds no `tessr`, the commit, or for `pre-merge-commit` the merge, is refused with
     `E-HOOK-TESSR` and the install as its `next:`, printed by `printf '%s\\n'`, which prints each line as written, each
     quoted for the shell (`shlex.quote`); with `tessr` on the PATH it does nothing. The `post-merge` hook runs once the
-    merge commit exists, so it cannot refuse, and its line says that the merge it made is not checked. `line` is the
+    merge commit exists, and the `post-rewrite` hook once the rebase or the amend is made, so neither can refuse, and its
+    line says what is not checked. `line` is the
     install it names: `INSTALL_LINE` for the hook this build writes, one of `INSTALL_LINES_WRITTEN` for one an earlier
     build wrote."""
     said = {"pre-commit": "the commit is not checked and is refused",
             "pre-merge-commit": "the merge is not checked and is refused",
-            "post-merge": "the merge it made is not checked"}[hook]
+            "post-merge": "the merge it made is not checked",
+            POST_REWRITE: "what a rebase or an amend moved is not checked"}[hook]
     refusal = (f"tessr: error[E-HOOK-TESSR]: {hook}: this hook runs tessr, which is not on the PATH git gave it, so "
                f"{said}; expected tessr on PATH, or no Tessera hook in this clone, found the hook and no tessr.")
     lines = " ".join(shlex.quote(printed) for printed in (refusal, f"  next: {line}"))
