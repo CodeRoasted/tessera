@@ -294,6 +294,33 @@ def test_a_branch_moved_by_hand_never_stops_the_commit_and_what_is_said_is_true(
     assert [line for line in lines if "notice[rewrite]" in line] in ([], [left(old)]), lines
 
 
+def test_a_switch_to_main_after_a_reset_to_its_very_commit_is_told_and_stops_nothing(world):
+    # refs: AC-draft-0b0003-3, ADR-6.2
+    """Git's ids are those of a commit after the reset; where `main` is older, nothing is told (above)."""
+    here, old = on_topic(world)
+    here.must("reset", "-q", "--hard", "HEAD~")
+    assert here.at() == here.at("main")
+    here.must("switch", "-q", "main")
+    assert_told(written_again(here), old)
+    assert here.must("log", "-1", "--format=%s") == "again"
+
+
+def test_an_amend_that_writes_the_line_after_a_reset_is_told_and_a_later_one_is_not(world):
+    # refs: AC-draft-0b0003-3, ADR-6.2
+    here, old = on_topic(world, {"other.md": "Not cited.\n"})
+    here.must("reset", "-q", "HEAD~")
+    for files, told in (({NOTES: CITING, DEC_1: SHIFTED}, True), ({"more.md": "More.\n"}, False)):
+        here.write(files)
+        here.must("add", "-A")
+        before = here.at()
+        lines = here.said("commit", "--amend", "--no-edit")
+        assert here.at() != before and here.at("HEAD~1") == here.at("main"), "amended in one attempt"
+        if told:
+            assert_told(lines, old)
+        else:
+            assert lines == []
+
+
 def test_a_reset_inside_an_interactive_rebase_is_told_by_no_commit_of_it(world):
     # refs: ADR-6.2, ADR-26.2.18
     """The rebase itself tells the line at its end, once."""
