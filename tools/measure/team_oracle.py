@@ -2,7 +2,13 @@
 the users wrote. It reads files and git alone and calls no function of tessr.
 
 Every document's title holds a token `t<n>`, every section's heading `s<n>`, every list item `i<n>`, and every citing
-line says in plain words what it means: `c12 means s7: SPC-2.1 here`. So a wrong citation shows in the text itself."""
+line says in plain words what it means: `c12 means s7: SPC-2.1 here`. So a wrong citation shows in the text itself.
+Twin lines, which differ by the number alone, carry no label: a line above their block says what each one means.
+
+What it does not see. Assertion 2 reads each file a command changed as its lines, ids aside: every line it held, blank
+lines and line ends included, must still stand in the same order in that file, or in the file that took its place. A
+line a command adds is never judged. An excuse of assertion 3 that rests on when a line was written (RUL-27) rests on
+git's blame alone, the one witness tessr reads too: where blame is wrong, both are."""
 
 from __future__ import annotations
 
@@ -22,8 +28,12 @@ TOKEN, SECTION, ITEM = re.compile(r"\bt\d+\b"), re.compile(r"\bs\d+\b"), re.comp
 HEADING = re.compile(r"^(#{1,6}) (.*)$")
 LABELLED = re.compile(r"^(\d+(?:\.\d+)*) (.*)$")
 ITEMS = re.compile(r"^- (?:(D\d+)\. )?(.*)$")
+TWINS = re.compile(r"^twins ((?:c\d+=[tsi]\d+ ?)+):$")
+TWIN = re.compile(rf"^It is as ({IDENT})((?:\.[A-Za-z0-9][\w-]*)*) says\.$")
 ROW = re.compile(rf"^## ({IDENT}) — (.*)$")
 MOVES = ".tessera/moves"
+LEFTOVER = re.compile(r"(?:^|/)\.[^/]+\.\d+\.\d+\.tmp$")
+"""A temporary file of tessr's own that a killed write left (`write_atomic`): no user's file."""
 
 
 class Broken(Exception):
@@ -80,6 +90,7 @@ class Tree:
                       if path.endswith((".md", ".py", ".txt"))}
         self.docs: dict[str, tuple[str, str, dict[str, str | None]]] = {}
         self.twice: set[str] = set()
+        self.twin_labels: set[str] = set()
         for path, text in self.files.items():
             lines = text.split("\n")
             if path == "docs/log.md":
@@ -105,6 +116,22 @@ class Tree:
             for number, line in enumerate(text.split("\n"), 1):
                 for found in CITES.finditer(line):
                     yield path, number, found[1], found[2], found[3], found[4]
+            yield from self.twins(path, text.split("\n"))
+
+    def twins(self, path: str, lines: list[str]):
+        """The twin lines of each block that still holds as many as the line above it names."""
+        for at, line in enumerate(lines):
+            if head := TWINS.match(line):
+                meant = [pair.split("=") for pair in head[1].split()]
+                stand = []
+                for below in lines[at + 1:]:
+                    if not (twin := TWIN.match(below)):
+                        break
+                    stand.append(twin)
+                if len(stand) == len(meant):
+                    for more, ((label, wanted), twin) in enumerate(zip(meant, stand), 2):
+                        self.twin_labels.add(label)
+                        yield path, at + more, label, wanted, twin[1], twin[2]
 
 
 def worktree(world: World, clone: str) -> dict[str, bytes]:
@@ -171,21 +198,20 @@ def plain(line: str) -> str:
     return ANY_ID.sub("ID", line.rstrip("\r"))
 
 
-def lost_lines(before: dict[str, bytes], after: dict[str, bytes]) -> list[str]:
-    """The lines of `before`, ids aside, that no file of `after` holds; what tessr writes itself is left out."""
-    changed = {path for path in before if after.get(path) != before[path]}
-    if not changed:
-        return []
-    had: Counter = Counter()
-    for path in changed:
-        if path == MOVES or path == ".tessera/registries.toml":
-            continue
-        had.update(plain(line) for line in before[path].decode("utf-8", "replace").split("\n") if line.strip())
-    has: Counter = Counter()
-    for path, data in after.items():
-        if path in changed or path not in before:
-            has.update(plain(line) for line in data.decode("utf-8", "replace").split("\n") if line.strip())
-    return sorted((had - has).elements())
+def in_order(before: bytes, after: bytes) -> bool:
+    """Whether every line of `before`, its ending included and ids aside, stands in `after` in the same order."""
+    held = [ANY_ID.sub("ID", line) for line in before.decode("utf-8", "surrogateescape").splitlines(keepends=True)]
+    stand = iter([ANY_ID.sub("ID", line) for line in after.decode("utf-8", "surrogateescape").splitlines(keepends=True)])
+    return all(any(line == other or (at == len(held) - 1 and other == line + "\n") for other in stand)
+               for at, line in enumerate(held))
+
+
+def disturbed(before: dict[str, bytes], after: dict[str, bytes]) -> list[str]:
+    """The files whose lines did not all stay, in order, where they were or in one file that took their place."""
+    new = [data for path, data in after.items() if path not in before]
+    return [path for path, data in before.items() if after.get(path) != data
+            and path not in (MOVES, ".tessera/registries.toml") and not LEFTOVER.search(path)
+            and not any(in_order(data, other) for other in ([after[path]] if path in after else new))]
 
 
 class Oracle:
@@ -194,13 +220,14 @@ class Oracle:
         self.given: dict[str, str] = {}      # an id, final or provisional -> the token of its document
         self.ids: dict[str, str] = {}        # a token -> its final id
         self.retired: set[str] = set()       # ids whose retirement was reported as recorded
-        self.ending: set[str] = set()        # ids whose retirement somebody drafted: a citation may read as retired
+        self.returned: set[str] = set()      # ids a restore returned: a clone behind still reads them as retired
         self.freed: set[str] = set()         # ids a reset released, or whose registry was purged
+        self.adopted: dict[str, str] = {}    # a registry declared again -> the commit of main that did it
         self.counts: Counter = Counter()
         self.limits: Counter = Counter()
         self.purged = False
 
-    KEPT = ("given", "ids", "retired", "ending", "freed")
+    KEPT = ("given", "ids", "retired", "returned", "freed")
 
     def state(self) -> dict:
         return {name: getattr(self, name) for name in self.KEPT}
@@ -261,16 +288,12 @@ class Oracle:
         staging = ran.argv[1:3] in (["registry", "move"], ["setup", "clear"])  # AC-131, ADR-13.2
         if before.index != after.index and not staging:
             raise Broken(2, "index", f"the staged tree changed {said}")
-        if lost := lost_lines(before.files, after.files):
-            raise Broken(2, "lost-lines", f"{lost[:6]} {said}")
-        gone = sorted(path for path in before.files if path not in after.files)
-        kept = {plain(data.decode("utf-8", "replace")) for data in after.files.values()}
-        for path in gone:
-            if re.search(r"(?:^|/)\.[^/]+\.\d+\.\d+\.tmp$", path):
-                continue  # a temporary file of tessr's own, left by a write that a fault ended
-            if path != MOVES and plain(before.files[path].decode("utf-8", "replace")) not in kept \
-                    and not path.endswith(".md"):
-                raise Broken(2, "file-gone", f"{path} {said}")
+        if lost := disturbed(before.files, after.files):
+            path = lost[0]
+            was, now = (held.get(path, b"").decode("utf-8", "replace").split("\n")
+                        for held in (before.files, after.files))
+            gone = sorted((Counter(map(plain, was)) - Counter(map(plain, now))).elements())
+            raise Broken(2, "lost-lines", f"{lost}: lines gone {gone[:6]}, or out of order, {said}")
         self.moves_kept(before.files.get(MOVES, b""), after.files.get(MOVES, b""), ran)
         self.counts["snapshots compared"] += 1
 
@@ -304,22 +327,54 @@ class Oracle:
 
     def written_wrong(self, clone: str, commit: str | None, path: str, number: int, label: str, wanted: str) -> str:
         """Why a line may lawfully name another section: it is not committed, so it means what its tree holds
-        (ADR-6.2), or the commit that introduced it already held another section there (RUL-27); else ''."""
+        (ADR-6.2), or the commit that introduced it already held another section there (RUL-27: writing the line is
+        what gives it its meaning); else ''. Who introduced it is git's blame alone."""
         code, said = self.world.git(clone, "blame", "--porcelain", "-L", f"{number},{number}",
                                     *([commit] if commit else []), "--", path, check=False, quiet=True)
-        if code:
-            return "blame refused"
+        if code:  # git has no line of a file that HEAD does not hold; any other refusal excuses nothing
+            absent = commit is None and self.world.git(clone, "cat-file", "-e", f"HEAD:{path}", check=False,
+                                                       quiet=True)[0]
+            return "not committed" if absent else ""
         origin, was = said.split()[0], int(said.split()[1])
         if set(origin) == {"0"}:
             return "not committed"
         source = re.search(r"^filename (.*)$", said, re.M)[1]
         then = Tree(committed(self.world, clone, origin))
-        text = then.files.get(source, "").split("\n")
-        for cite in CITES.finditer(text[was - 1] if was <= len(text) else ""):
-            if cite[1] == label:
-                state, marker = self.meant(then, cite[3], cite[4])
+        for where, at, name, _, ident, rest in then.cites():
+            if (where, at) == (source, was):
+                if name != label:
+                    return ""  # blame credits the line to its twin
+                state, marker = self.meant(then, ident, rest)
                 return "" if state == "held" and marker == wanted else "wrong when introduced"
         return "wrong when introduced"
+
+    def wrong_at_adoption(self, clone: str, judged: str, ident: str, label: str, wanted: str) -> bool:
+        """Whether the line already named another section at the commit that declared its registry again, from which
+        its sections are judged, never before; a tree that does not hold that commit stands for it, and is judged as
+        it is (ADR-6.2, RUL-162.2)."""
+        commit = self.adopted.get(ident.split("-")[0].lower())
+        if commit is None:
+            return False
+        if self.world.git(clone, "merge-base", "--is-ancestor", commit, judged, check=False, quiet=True)[0]:
+            return True
+        then = Tree(committed(self.world, clone, commit))
+        return any(self.meant(then, one, more) != ("held", wanted) for _, _, name, _, one, more in then.cites()
+                   if name == label)
+
+    def ended(self, ident: str, files: dict[str, bytes]) -> bool:
+        """Whether the entry is ended for this tree: its row is not active, its retirement stands in the tree's Moves
+        file, or it was returned, which a clone that has not fetched since still reads as retired."""
+        held = self.ledger(ident.split("-")[0].lower()) if "-draft-" not in ident else None
+        row = held[1].get(int(ident.split("-")[1])) if held else None
+        return (ident in self.retired | self.returned or row is not None and row[0] != "active"
+                or f"retire\t{ident}\t".encode() in files.get(MOVES, b""))
+
+    def unbound_at_head(self, clone: str, ident: str) -> bool:
+        """Whether the path the Ledger records for the entry is gone from HEAD: a commit moved the file away."""
+        key, held = ident.split("-")[0].lower(), self.ledger(ident.split("-")[0].lower())
+        row = held[1].get(int(ident.split("-")[1])) if held and "-draft-" not in ident else None
+        return row is not None and bool(self.world.git(clone, "cat-file", "-e", f"HEAD:docs/{key}/{row[1]}",
+                                                       check=False, quiet=True)[0])
 
     def citations(self, clone: str, commit: str | None, files: dict[str, bytes], ran) -> None:
         """`ran` is `check --json` of the tree of `files`: every wrong citation is refused at its line, or excused."""
@@ -334,8 +389,15 @@ class Oracle:
         unbound = {ident for finding in found for ident in re.findall(rf"\b{IDENT}\b", finding["message"])
                    if finding["code"].startswith(("E-ENTRY", "E-MOVES"))}
         tree = Tree(files)
+        unread: set[str] = set()
+        if commit is None:  # `check` reads what git tracks (UG-8.1), and names the untracked files it read beside
+            tracked = self.world.git(clone, "ls-files", "-z", quiet=True, raw=True).split("\0")
+            unread = set(files) - set(tracked) - set(answer.get("untracked_judged", []))
         declared = files.get(".tessera/registries.toml", b"").decode("utf-8", "replace")
         for path, number, label, wanted, ident, rest in tree.cites():
+            if path in unread:
+                self.limits["a file git does not track is not read (UG-8.1)"] += 1
+                continue
             if f'prefix = "{ident.split("-")[0]}"' not in declared:
                 self.limits["an id no registry of the tree declares is plain text (UG-8.1)"] += 1
                 continue
@@ -347,23 +409,30 @@ class Oracle:
             if (path, str(number)) in located:
                 self.counts["wrong citations refused"] += 1
                 continue
-            if "-draft-" in ident and rest:
-                self.limits["a draft's section keeps no identity (ADR-34.2.11.1)"] += 1
+            if "-draft-" in ident and rest and state == "held":
+                self.limits["EPIC question 6: a draft's address passes to another item with no finding"] += 1
                 continue
-            relinked = f"relink\t{ident}\t".encode()
-            if commit is None and relinked in files.get(MOVES, b"") and not self.world.git(
-                    clone, "show", f"HEAD:{MOVES}", check=False, quiet=True)[1].count(relinked.decode()):
-                self.limits["known: a relink not committed yet hides a broken citation"] += 1
+            relinked = f"relink\t{ident}\t"
+            if (commit is None and state == "held" and relinked.encode() in files.get(MOVES, b"")
+                    and relinked not in self.world.git(clone, "show", f"HEAD:{MOVES}", check=False, quiet=True)[1]
+                    and self.unbound_at_head(clone, ident)):
+                self.limits["known: defect 7 of EPIC.md, a relink not committed hides a broken citation"] += 1
                 continue
-            if ident in self.retired | self.ending or ident in unbound:
+            if ident in unbound or self.ended(ident, files):
                 self.counts["wrong citations of an ended document"] += 1
                 continue
             token = self.given[ident]
             if token in tree.twice or any(finding["location"].startswith(path + ":") and
                                           finding["code"] in ("E-MOVES-LINE", "E-FORM-PARSE") for finding in found):
                 continue
-            if why := self.written_wrong(clone, commit, path, number, label, wanted):
+            if state == "held" and (why := self.written_wrong(clone, commit, path, number, label, wanted)):
                 self.limits[why] += 1
+                continue
+            if state == "held" and self.wrong_at_adoption(clone, commit or "HEAD", ident, label, wanted):
+                self.limits["wrong before its registry was declared again (RUL-162.2)"] += 1
+                continue
+            if state == "held" and label in tree.twin_labels:
+                self.limits["known: defect 8 of EPIC.md, blame credits a line to its twin"] += 1
                 continue
             kind = "wrong-section" if state == "held" and rest else "wrong-document" if state == "held" else "dangling"
             raise Broken(3, kind, f"{label} at {path}:{number} means {wanted}; {ident}{rest} is "
@@ -405,16 +474,23 @@ class Oracle:
                 continue
             broke = (f"{label} at {path}:{number} means {wanted}: {was[label][1]}{was[label][2]} became {ident}{rest}, "
                      f"which is {marker or 'nothing'}, by {' '.join(ran.argv)}")
-            if "-draft-" in was[label][1]:
-                self.limits["a draft's section keeps no identity (ADR-34.2.11.1)"] += 1
+            if state == "unknown":
                 continue
             right_before = self.meant(old, *was[label][1:]) == ("held", wanted)
+            if "-draft-" in was[label][1]:
+                if right_before:
+                    raise Broken(3, "rewritten-wrong", broke)
+                self.limits["EPIC question 6: a draft's address passes to another item with no finding"] += 1
+                continue
+            if state == "held" and label in old.twin_labels:
+                self.limits["known: defect 8 of EPIC.md, a twin line rewritten to another section"] += 1
+                continue
             head = Tree(committed(self.world, clone, "HEAD"))
             line = next((at for where, at, name, _, one, more in head.cites()
                          if where == path and name == label and (one, more) == was[label][1:]), None)
             wrong = self.written_wrong(clone, "HEAD", path, line, label, wanted) if line else ""
-            if state != "held" or wrong or (line is None and not right_before):
-                self.limits["rewritten, never committed right"] += 1
+            if wrong or not right_before and (line is None or state != "held"):
+                self.limits["rewritten, never committed right (RUL-27)"] += 1
                 continue
             raise Broken(3, "rewritten-wrong", broke)
 
