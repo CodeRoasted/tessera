@@ -304,24 +304,46 @@ def hook_run(hook: str) -> str:
     return hook_command(hook) + (" $1" if hook == POST_REWRITE else "")
 
 
-def hook_gate_lines(hook: str) -> tuple[str, str]:
-    """The two lines that carry `hook`'s verdict to its exit (ADR-26.2.18), compared word by word: `exec` replaces the
-    shell, and `|| exit $?` leaves with the gate's code when it refuses."""
-    return f"exec {hook_run(hook)}", f"{hook_run(hook)} || exit $?"
+MADE_FIRST = ("post-merge", POST_REWRITE)
+"""The hooks git runs once the work is made, whose exit it ignores (ADR-26.2.18)."""
+
+
+def hook_stop_line(hook: str) -> str:
+    """The line that runs `hook`'s command and leaves with its code when it refuses."""
+    return f"{hook_run(hook)} || exit $?"
+
+
+def hook_line(hook: str) -> str:
+    """The line that runs `hook`'s command in a hook Tessera did not write (ADR-26.2.18). In one of `MADE_FIRST` it lets
+    the rest of that hook run, and leaves it the list git gives on the standard input."""
+    if hook not in MADE_FIRST:
+        return hook_stop_line(hook)
+    return hook_run(hook) + (" </dev/null" if hook == POST_REWRITE else "") + " || true"
+
+
+def hook_gate_lines(hook: str) -> tuple[str, ...]:
+    """The lines known to run `hook`'s command with its verdict (ADR-26.2.18), compared word by word: `exec`, which
+    replaces the shell and which the hooks Tessera writes hold; `hook_stop_line`; and `hook_line`."""
+    return f"exec {hook_run(hook)}", hook_stop_line(hook), hook_line(hook)
 
 
 def hook_gate_next(hook: str) -> str:
     """The `next:` of the notice at a `hook` Tessera did not write and does not recognise as running its command
     (ADR-26.2.18): the line that runs it, in that hook or in the hook manager's configuration."""
     return (f"make this line the first command of that hook, or add it to the configuration of the tool that runs it: "
-            f'"{hook_run(hook)} || exit $?"')
+            f'"{hook_line(hook)}"')
 
 
 def hook_lost_next(hook: str) -> str:
     """The `next:` of the notice at a line of `hook` that runs a hook's command in another form, whose verdict may not
     reach the hook's exit (ADR-26.2.18, ADR-26.2.24.7): a line to write is a value, between double quotes, and no
     command; run as one, it would end the reader's shell when the check refuses."""
-    return f'make it the first command of that hook, after its #! line: "{hook_run(hook)} || exit $?"'
+    return f'make it the first command of that hook, after its #! line: "{hook_line(hook)}"'
+
+
+def hook_stops_next(hook: str) -> str:
+    """The `next:` of the notice at a line that ends `hook` at a finding, with commands below it (ADR-26.2.18)."""
+    return f'write that line: "{hook_line(hook)}"'
 
 
 INSTALL_LINE = "uv tool install tessr"

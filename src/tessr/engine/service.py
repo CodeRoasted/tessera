@@ -32,7 +32,7 @@ from ..citations.citations import (Citation, CitationTable, ForeignCitation, Nam
                                    token_pattern, untracked_citations)
 from ..citations import horizon as horizons
 from ..citations import resolution, scopes as foreign_scopes
-from ..citations.rewritten import Rewriting, Told, rewritten_block, rewritten_files, told_by_hand
+from ..citations.rewritten import NOTHING, Rewriting, Told, changed_files, told_by_hand
 from ..citations.resolution import ABOVE_VIEW_PLAN_NEXT, above_view, relaxed_reading, resolve as resolve_address
 from ..config import declare as declaring
 from ..documents import address as grammar
@@ -191,9 +191,11 @@ def _toml_at(table: dict[str, Any], path: tuple[str, ...]) -> Any:
 class _Gate:
     """How a hook Tessera did not write runs the gate (ADR-26.2.18, `_gate`): `recognised`, its first command carries
     the gate's verdict to the hook's exit; else `line`, the 1-based number of its first line that runs a hook's command
-    otherwise, and `runs`, that command, `tessr system <hook>`; `crlf`, a file git cannot run as written."""
+    otherwise, and `runs`, that command, `tessr system <hook>`; `stops`, that this line is its first command and ends
+    the hook at a finding, before the commands below it; `crlf`, a file git cannot run as written."""
 
     recognised: bool = False
+    stops: bool = False
     line: int | None = None
     runs: str | None = None
     crlf: bool = False
@@ -233,7 +235,8 @@ def _gate(script: bytes, hook: str) -> _Gate:
     after it up to the first command is blank, a comment, one of `HOOK_SET_LINES` or a guard Tessera wrote for
     `hook`'s name, of any install line a build wrote (`wire.hook_guards`), byte for byte, its indentation aside, and
     that first command's words, a trailing comment aside, are one of `hook`'s own gate lines (`wire.hook_gate_lines`),
-    the word git gives the hook written `$1` or `"$1"`.
+    the word git gives the hook written `$1` or `"$1"`. In a hook git runs once the work is made (`wire.MADE_FIRST`), a
+    line that ends the hook at a finding is recognised only where no command follows it, and `stops` it else.
     Else, a carriage return makes it `crlf`; otherwise the first line, a comment aside, whose words, an `exec` before
     them aside, begin `tessr system <hook>`, or for `pre-merge-commit` `tessr system pre-commit`, the gate an earlier
     build and hook managers ran there, is the line whose verdict is lost; with none, nothing is said of it. Only the
@@ -253,7 +256,10 @@ def _gate(script: bytes, hook: str) -> _Gate:
         words = _words(line)
         if " ".join(words) in HOOK_SET_LINES or stripped in guards:
             continue
-        if first and shell and " ".join("$1" if word == '"$1"' else word for word in words) in gate_lines:
+        written = " ".join("$1" if word == '"$1"' else word for word in words)
+        if first and shell and written in gate_lines:
+            if hook in wire.MADE_FIRST and written == wire.hook_stop_line(hook) and any(map(_words, lines[number:])):
+                return _Gate(line=number, runs=wire.hook_command(hook), stops=True)
             return _Gate(recognised=True)
         first = False
         run = words[1:] if words[:1] == ["exec"] else words
@@ -2967,28 +2973,30 @@ class Service:
         return outcome
 
     def rewritten(self, was: Sequence[str], word: str) -> dict[str, Any]:
-        """`tessr system post-rewrite` (ADR-26.2.18): the findings that `HEAD` gets when it is told the old tips `was` of a
-        rebase or an amend, `word`, and that `check --tree HEAD` does not give with the same code and the same `next:`.
-        Judged twice in the files the rewritten commits change, the one set a line of theirs can stand in. `judged`,
-        whether the citations were read at all, `errors` then being that difference, else what stopped the reading;
-        `once`, whether one of them stands where no later check finds anything; `rewritten`, as `check` answers it."""
+        """`tessr system post-rewrite`, and `tessr system post-merge` for a squash (ADR-26.2.18): the findings that `HEAD`
+        gets when it is told the old tips `was` of a rebase or an amend, `word`, and that `check --tree HEAD` does not
+        give with the same code and the same `next:`; for a squash, those of the staged tree. Judged twice in the files
+        the rewritten work changes, the one set a line of it can stand in. `judged`, whether the citations were read at
+        all, `errors` then being that difference, else what stopped the reading; `once`, whether one of them stands
+        where no later check finds anything; `rewritten`, as `check` answers it."""
         git = self.history_git
         told = told_by_hand(git, was, word)
         if told is None:
-            raise fail("E-CLI-USAGE", "/v1/rewritten", "was names the old tips of the rebase or the amend",
+            raise fail("E-CLI-USAGE", "/v1/rewritten", "was names the old tips of the rebase, the amend or the squash",
                        '"was": one commit or more', "none", "send the head of each old commit git listed")
-        reach = checking.Reach(git, self.index, "HEAD", self._cache, self._ledgers_read, first=True)
+        label = STAGED if told.squash else "HEAD"
+        reach = checking.Reach(git, self.index, label, self._cache, self._ledgers_read, first=True)
         if reach.stop is not None:
-            stopped = checking.run(git, self.index, "HEAD", False, self._cache, self._ledgers_read, reach=reach)
+            stopped = checking.run(git, self.index, label, False, self._cache, self._ledgers_read, reach=reach)
             return {"judged": False, "errors": [error.to_json() for error in stopped.errors], "exit": stopped.exit}
         tree, state = reach.configured[:2]
-        files = frozenset(rewritten_files(git, tree.commit, rewritten_block(git, tree.commit, told, state.coordinate)))
+        files = frozenset(changed_files(git, tree, told, state.coordinate))
 
-        def judged(was: Told | None) -> checking.Outcome:
-            return checking.run(git, self.index, "HEAD", False, self._cache, self._ledgers_read, reach=reach, only=files,
+        def judged(was: Told) -> checking.Outcome:
+            return checking.run(git, self.index, label, False, self._cache, self._ledgers_read, reach=reach, only=files,
                                 was=was)
 
-        found, plain = judged(told), judged(None)
+        found, plain = judged(told), judged(NOTHING)
         known = {(error.code, error.location, error.next) for error in plain.errors}
         refused = {error.location for error in plain.errors}
         moved = [error for error in found.errors if (error.code, error.location, error.next) not in known]
@@ -3911,7 +3919,8 @@ class Service:
         holds another hook is never written, and is listed `unchanged` when it carries the gate's verdict (`_gate`),
         else under `foreign`, which the door names with its notice; a hook whose line runs the gate in another form is
         also listed under `lost`, `{"path", "line", "runs"}`, the line the door's notice names and the command it runs,
-        from which alone the door prints that notice; one git cannot run as written,
+        from which alone the door prints that notice; one whose gate line ends it before the commands below, in the same
+        shape, under `stops`; one git cannot run as written,
         under `crlf`. It never refuses: it wrote what it may. Then the lines of Tessera's in git's own fetch
         configuration (`_fetch_lines`, ADR-2.2), under `fetch`, and, when the view then holds no Ledger of a Registry the
         working tree's configuration declares, `next`, the fetch that brings them. Under `plan` (`init --plan`,
@@ -3919,6 +3928,7 @@ class Service:
         hooks: list[dict[str, Any]] = []
         foreign: list[str] = []
         lost: list[dict[str, Any]] = []
+        stops: list[dict[str, Any]] = []
         crlf: list[str] = []
         for hook in HOOKS:
             path = self._hook_path(hook)
@@ -3933,7 +3943,7 @@ class Service:
                 if gate.crlf:
                     crlf.append(shown)
                 elif gate.line is not None:
-                    lost.append({"path": shown, "line": gate.line, "runs": gate.runs})
+                    (stops if gate.stops else lost).append({"path": shown, "line": gate.line, "runs": gate.runs})
                 continue
             script = hook_script(hook, product_version()).encode("utf-8")
             if before != script and not plan:
@@ -3942,7 +3952,7 @@ class Service:
             hooks.append({"path": shown, "changed": before != script})
         fetch, unfetched = self._fetch_lines(plan)
         return {"hooks": hooks, **({"plan": True} if plan else {}), **({"foreign": foreign} if foreign else {}),
-                **({"lost": lost} if lost else {}), **({"crlf": crlf} if crlf else {}),
+                **({"lost": lost} if lost else {}), **({"stops": stops} if stops else {}), **({"crlf": crlf} if crlf else {}),
                 **({"fetch": fetch} if fetch is not None else {}),
                 **({"next": FETCH_NEXT} if unfetched and not plan else {})}
 
