@@ -6845,7 +6845,7 @@ On a fixture with a directory Registry `adr`:
 
 No tick, and no exit 0, over a finding a commit refuses, but for what the commit alone shows of a candidate the commit
 hook adopts: its Document form, its Entry shape, a number another clone granted since the last fetch, and, as
-amended on 2026-12-24, a Ledger that waits for a person's word (ADR-2.2). On the same fixture:
+amended on 2026-12-24, a Ledger that waits for a person's word (AC-draft-ac9003-1). On the same fixture:
 
 - an Unregistered file in `docs/adr`, untracked, and no other defect: `tessr check` exits 1, its first line `1
   unfinished finding in 1 file, which a commit refuses (1 untracked file checked)`, the finding printed as its notice;
