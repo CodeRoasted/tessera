@@ -538,7 +538,7 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   - `main` moved `old.md` to `fourth.md`, no `tessr sync` has recorded it, and a branch writes a new `docs/adr/old.md`:
     it stands at `docs/adr/fourth.md` and names `ADR-5`;
   - `main` moved `old.md` to `third.md` and wrote a new `docs/adr/old.md`, with no check: on `main` too, it stands at
-    `docs/adr/third.md` and names `ADR-5`.
+    `docs/adr/third.md` and names `ADR-5`. A branch that then renames `third.md` to `fifth.md` gets it at `fifth.md`.
 
   The first action, run to its end with `docs/adr/other.md` deleted or named `docs/adr/fourth.md`, in the commit of the
   move or in a later one, leaves `ADR-6` at `docs/adr/third.md`, before a squash and after it. Where git already follows

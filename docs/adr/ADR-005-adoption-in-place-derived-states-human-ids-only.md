@@ -608,8 +608,8 @@ guessing which file a vanished one became.
   - **A blank gets no such question.** An empty file, a text that the default branch holds at two paths, as a template
     and the page copied from it are, or a text that two entries hold, says nothing of who it is. Its copy gets the
     answer of any new file. So does a branch's copy of a text recorded for an Entry whose file the default branch has
-    since rewritten: a template filled in, then copied again. Where the default branch itself holds that file, beside
-    the Entry's file under a new text, the question stands.
+    since rewritten: a template filled in, then copied again. Where the default branch itself holds that document beside
+    the Entry's file, under the same name or under one that the branch has changed since, the question stands.
   - **The finding.** Each active Entry whose document moved in a change of names, and that the tree binds elsewhere or
     nowhere, is `E-ENTRY-UNBOUND`. It is located at its home, or, where its home still holds its document, at the path
     the tree binds it to. Its message says where its document stands, and its `next:` is `tessr relink <id> <that
