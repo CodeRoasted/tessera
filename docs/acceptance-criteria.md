@@ -768,7 +768,8 @@ landed, on a branch where `tessr mint decisions "Shard"` granted `DEC-2` and its
   tessr adopt <its path> --plan`;
 - in a second clone, where the first one minted `DEC-2` and has not landed it, a file `DEC-2-cache.md` written by hand,
   `# DEC-2 — Cache`, gets that choice, and the second action, done, adopts it as `DEC-3`; so does one titled `# DEC-2 —
-  Shard` there; with `DEC-2` an adoption in the first clone, the choice names no title;
+  Shard` there; with `DEC-2` an adoption in the first clone, the choice names the title that the adoption recorded, and
+  none where it recorded none;
 - `docs/decisions/cache.md`, whose name and first line state no id, staged beside it, keeps `next: tessr adopt
   docs/decisions/cache.md` alone, its message ending `; adopting it gives it a number for good`, with `DEC-2` pending
   and with six entries pending alike; no `next:` of the run offers a relink of an Entry the file does not state;
@@ -16991,11 +16992,11 @@ quoted for the table, whose second row is at line 7; for a file, `row` reads `fi
 - **The hook and `adopt`.** With `adopt_on_commit = true`, the hook prints `withheld`, the path and `(another document
   at the place of COIN-3)`, writes no Ledger, and the commit is refused. `tessr adopt` of the second document or of its
   folder is refused `E-ADOPT-NUMBER-TAKEN` with the finding's `next:`.
-- **Everywhere alike.** The first clause gives the same finding in the staged tree, in a tree that drafts, in Local mode
-  with `main` in place of `origin/main`, and on a branch that also changes the Registry's path. In a shallow clone
-  `check` gives no verdict, `E-CHECK-SHALLOW`.
-- **What is not judged.** Under `file_name = "{n}-{title}.md"`, in a table keyed by its text, and for a document with no
-  title, no finding of this criterion appears.
+- **Everywhere alike.** The first clause gives the same finding in the staged tree, in a tree that drafts (in `HEAD`,
+  beside its `E-MOVES-DRAFTING`), in Local mode with `main` in place of `origin/main`, and on a branch that also changes
+  the Registry's path. In a shallow clone `check` gives no verdict, `E-CHECK-SHALLOW`.
+- **What is not judged.** Under `file_name = "{n}-{title}.md"`, in a table keyed by its text, and for a table's row or a
+  file with no title, no finding of this criterion appears. A heading `## COIN-3` with no title is no row of `COIN-3`.
 - **It fails on the code before it**: there clone b's `tessr check --tree HEAD` exits 0, and `tessr brief COIN-3` prints
   the text of "Delta".
 
@@ -17007,9 +17008,11 @@ On the fixture of AC-draft-753603-1, in each of its three kinds of place, clone 
 - **No finding.** `tessr check --tree HEAD` exits 0 after each of these, in the branch and once landed: a body edited; a
   document rewritten whole under its title; a title changed, of `COIN-2` and, in a commit after the mint's, of `COIN-3`;
   a document deleted in one commit, then written again under another title in the next; the branch rebased, merged with
-  `main`, cherry-picked commit by commit, or landed by the host's squash; a branch stacked on it that changes the title,
-  then is moved onto `main` once the first has landed by a squash; and, on a drafting branch, a draft whose title
-  changes before its validation.
+  `main`, cherry-picked commit by commit, or landed by the host's squash; and a branch stacked on it that changes the
+  title, then is moved onto `main` once the first has landed by a squash.
+- **A draft's title.** On a drafting branch, a draft's title changes before its validation: `check` of the working tree
+  and of the staged tree exits 0, and `check` of `HEAD` exits 0 from the commit of the validation on. Before that
+  commit, `HEAD` is refused as every commit that drafts is (`E-MOVES-DRAFTING`).
 - **A branch that is behind.** A branch forks, then `main` retitles `COIN-2` to "Omega". On that branch, left as it was,
   with a commit elsewhere, or with the body of `COIN-2` edited under "Beta", `check` of `HEAD`, of the staged tree and
   of the working tree exits 0 with no `notice[title]`, and `tessr brief COIN-2` prints the branch's text. With `COIN-2`
@@ -17048,8 +17051,16 @@ On the fixture of AC-draft-753603-1, in each of its three kinds of place, clone 
   it exits 0 and prints one notice for each. `COIN-2.md` moved to `beta.md` and "Omega" written at `COIN-2.md`, in one
   commit or in two: the choice of AC-28 for a text left beside its home stands alone, with no notice. In the trees of
   AC-28, whose names state no number, no notice stands.
-- **A configuration that changes.** The Registry's prefix, its path or its title column changes, each document with it,
-  in a commit that also changes a landed document's title: `check` exits 0 on the branch and once landed.
+- **A configuration that changes.** The Registry's prefix or its path changes, or a table's title column, in a commit
+  that also changes a landed document's title: `check` exits 0 on the branch and once landed. Under a new prefix, each
+  id in the text changes with it, and the folder's files keep their names (UG-16.4).
+- **Files renamed with the prefix.** In the folder, that commit also renames each `COIN-<n>.md` to `MON-<n>.md`. That is
+  a move and an edit in one step, refused as in AC-26. The `next:` at `MON-1.md` is `tessr relink MON-1
+  docs/coins/MON-1.md`; at `MON-2.md`, retitled, that relink is the first action of the choice. Each run once, as
+  printed, and committed, `check` exits 0 on the branch and once landed, and `tessr sync` then deletes the lines.
+- **Asked under a new prefix.** In each kind of place, the branch changes the prefix to `MON` and the title of `COIN-3`,
+  then its author squashes it. The relink that `check` prints, `tessr relink MON-3 <its place>`, is accepted as printed.
+  `check` then exits 0 on the branch and once landed, and `tessr sync` then deletes the line.
 - **The cost.** In a repository of 20 landed entries whose Derived index is warm, `tessr check` runs the same number of
   git processes, whether an unrelated file, a landed document's body or nothing is edited, as the build before this
   criterion. On a branch of 13 commits behind a `main` that retitled one entry, or ten, it runs three more at most.
@@ -17062,9 +17073,10 @@ On `coins` of AC-draft-753603-1, a row `COIN-3` "Gamma" is written by hand, and 
 - **One line for each number.** After `tessr adopt`, after the hook's adoption, and after the validation of a drafted
   adoption, the `op` of the Ledger's head holds `adopt 3`, then `title 3 Gamma`. Of two numbers adopted in one commit,
   each has its line, in number order. A document with no title has none.
-- **It is evidence.** The adopted document's branch is not landed. Another branch that writes `COIN-3` "Delta" is
-  refused as in AC-draft-753603-1, its message naming "Gamma". A Ledger whose adoption holds no such line refuses
-  nothing until the document lands.
+- **It is evidence.** The adopted document's branch is not landed. Another branch that writes `COIN-3` "Delta" at its
+  place, a row or an adopted file `COIN-3.md`, is refused as in AC-draft-753603-1, its message naming "Gamma". Where
+  `COIN-3` was given to `new.md`, a file `COIN-3.md` "Delta" gets the choice of AC-30, which names "Gamma". A Ledger
+  whose adoption holds no such line refuses nothing until the document lands.
 - **It is not a draft's proof.** On a drafting branch, `new.md` is drafted for adoption and another clone validates it.
   The title of the draft then changes on the first branch, its path kept: its validation there gives it the number the
   Ledger recorded, and no second one.
