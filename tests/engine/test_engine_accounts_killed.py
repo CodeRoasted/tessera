@@ -62,8 +62,9 @@ def log_of(two, git_dir: Path) -> bytes:
 def ends_the_move(two, said, place: Path) -> None:
     """The user's command gives the last move of a line that was killed, by its whole path, and the user runs it."""
     following = refused(said, code="E-GIT")
-    words = shlex.split(following.removesuffix(", then run the command again"))
-    assert following.endswith(", then run the command again") and len(words) == 3, following
+    told = "end the copy that was stopped between its two moves, then run the command again: "
+    words = shlex.split(following.removeprefix(told))
+    assert following.startswith(told) and len(words) == 3, following
     assert words[0] == "mv" and words[1].startswith(f"{place}.") and words[1].endswith(".new") and words[2] == str(place), following
     two.ok(two.user, "mv", *words[1:], cwd=place.parent)
 

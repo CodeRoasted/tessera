@@ -432,13 +432,14 @@ def refused(said: Said, found: str | tuple[str, ...] = "", following: str = "", 
     return said_next[1] if said_next is not None else ""
 
 
-SET_ASIDE = re.compile(r"once no tessr engine of (\S+) runs, by default 10 minutes after its last request: "
+SET_ASIDE = re.compile(r"once no tessr engine of (\S+) runs, by default 10 minutes after its last request, put a copy of your "
+                       r"own in its place, then run the command again: "
                        r"(\( cd .+ && mkdir tessera\.(\d+)\.new && (?:cp -RP .+ tessera\.\3\.new && )?mv tessera "
-                       r"tessera\.\3 && mv tessera\.\3\.new tessera \)), then run the command again")
+                       r"tessera\.\3 && mv tessera\.\3\.new tessera \))")
 """The user's way out of what root left under `$GIT_DIR/tessera/`."""
-IN_PLACE = re.compile(r'while no other git or tessr runs in this clone: (\( cd .+ && for p in .+; do \[ ! -e "\$p\.(\d+)\.new" \] && '
-                      r'cp -RP "\$p" "\$p\.\2\.new" && mv "\$p" "\$p\.\2" && mv "\$p\.\2\.new" "\$p" \|\| exit 1; done \)), '
-                      r"then run the command again")
+IN_PLACE = re.compile(r"while no other git or tessr runs in this clone, put a copy of your own in their place, then run the "
+                      r'command again: (\( cd .+ && for p in .+; do \[ ! -e "\$p\.(\d+)\.new" \] && '
+                      r'cp -RP "\$p" "\$p\.\2\.new" && mv "\$p" "\$p\.\2" && mv "\$p\.\2\.new" "\$p" \|\| exit 1; done \))')
 """The user's way out of what root's git left elsewhere in the git directory."""
 ASIDE = re.compile(r"once no tessr engine runs in this clone, by default 10 minutes after its last request: move (.*) "
                    r"out of the way, then run the command again")

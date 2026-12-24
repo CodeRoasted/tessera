@@ -155,8 +155,8 @@ def left_for(made: Work, said, copy: Path) -> str:
     """The command is refused for the mark, which names `copy`. The two steps by which the user abandons the copy."""
     following = refused(said, found=str(copy), code="E-ALLOC-ABSENT")
     mark, clone = shlex.quote(str(made.git_dir / "tessera/left")), shlex.quote(str(made.clone))
-    wanted = (f"run it in {shlex.quote(str(copy))}, which took the place of this clone; or, if that copy was abandoned, delete "
-              f"{mark}, run git -C {clone} worktree repair, then run the command again")
+    wanted = (f"if {shlex.quote(str(copy))} took the place of this clone: run it there; if that copy was abandoned: delete {mark}, "
+              f"then take the worktrees back, then run the command again: git -C {clone} worktree repair")
     assert shlex.split(following) == shlex.split(wanted), following
     return f"rm {mark} && git -C {clone} worktree repair"
 
@@ -216,7 +216,8 @@ def test_an_empty_mark_refuses_each_command_that_would_write_a_ledger(two):
             if argv[0] == "adopt" and tree != made.clone:
                 continue
             following = refused(two.tessr(two.user, tree, *argv), code="E-ALLOC-ABSENT")
-            assert "worktree repair" in following, f"`next` says how to go on here: {following}"
+            assert following.startswith("if a copy took the place of this clone: run it there; ") and following.endswith(
+                " worktree repair"), f"`next` says how to go on here: {following}"
     assert (made.ledgers(made.git_dir), two.tree(made.clone / "docs")) == before
     assert (made.clone / entry).exists()
     assert two.tessr(two.user, made.clone, "check", "docs/notes.md").code in (0, 1)

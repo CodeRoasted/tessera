@@ -416,12 +416,13 @@ def queued(world, times: int) -> None:
         time.sleep(0.01)
 
 
-def patient(world, moved: Path | None = None) -> dict[str, str]:
-    """`base`, its engines and its hook given `LONG_WAITS`, and the clock that `moved` moves where given."""
+def patient(world, moved: Path | None = None, shim: str = "") -> dict[str, str]:
+    """`base`, its engines and its hook given `LONG_WAITS`, the clock that `moved` moves where given, and `shim`, more of
+    their `sitecustomize`."""
     folder = world.root / "patient"
     write_sitecustomize(folder, HINT_DEADLINE_SHIM.format(seconds=float(WAIT_SECONDS)) + LONG_WAITS
                         + QUEUED.format(path=str(queued_log(world)))
-                        + TOLD.format(path=str(world.root / "progress"), caller=CALLER))
+                        + TOLD.format(path=str(world.root / "progress"), caller=CALLER) + shim)
     if moved is not None:
         (path,) = folder.glob("*.py")  # `write_sitecustomize`'s one file
         write_lf(path, MOVED_CLOCK.format(path=str(moved)) + path.read_text("utf-8"))
@@ -431,8 +432,10 @@ def patient(world, moved: Path | None = None) -> dict[str, str]:
 class Gate:
     """The way to every remote of a test, an `ssh` that runs git's command here. It writes one line when a caller's git
     starts it and one when it ends, `begin <caller>` and `end <caller>`, the caller read in the environment that git
-    gave it; it waits while the test holds that caller, and refuses the one the test refuses. A push writes its caller to
-    a list of its own, and waits while the test holds every push, or for as long as the test says each one takes."""
+    gave it; it waits while the test holds that caller, or one of its calls, and refuses the one the test refuses. A push
+    writes its caller to a list of its own, and waits while the test holds every push, or for as long as the test says each
+    one takes. A call can be answered by another repository: a copy made before a landing gives the answer of a remote that
+    was read before it."""
 
     def __init__(self, world):
         self.root = made(world.root / "gate")
@@ -440,8 +443,10 @@ class Gate:
         here = self.root.as_posix()
         self.program = script(self.root / "ssh", f"""who="${{{CALLER}:-nobody}}"
 echo "begin $who" >> "{here}/calls"
-while [ -f "{here}/held-$who" ]; do sleep 0.02; done
+call="$who-$(grep -c "^begin $who$" "{here}/calls")"
+while [ -f "{here}/held-$who" ] || [ -f "{here}/held-$call" ]; do sleep 0.02; done
 for last; do :; done
+if [ -f "{here}/served-$call" ]; then last="git-upload-pack '$(cat "{here}/served-$call")'"; fi
 case "$last" in *receive-pack*)
     echo "$who" >> "{here}/pushes"
     while [ -f "{here}/held-push" ]; do sleep 0.02; done
@@ -467,10 +472,15 @@ exit $code
         return f"ssh://remote.invalid{remote.as_posix()}"
 
     def hold(self, name: str) -> None:
+        """Every call of the caller `name`; or one, where `name` is `<caller>-<n>`, its `n`th from 1."""
         (self.root / f"held-{name}").touch()
 
     def let_go(self, name: str) -> None:
         (self.root / f"held-{name}").unlink(missing_ok=True)
+
+    def serves(self, call: str, repository: Path) -> None:
+        """The fetch `<caller>-<n>` is answered by `repository`."""
+        write_lf(self.root / f"served-{call}", repository.as_posix())
 
     def refuse(self, name: str) -> None:
         (self.root / f"refused-{name}").touch()

@@ -187,29 +187,39 @@ def test_a_configuration_that_is_a_link_to_a_file_beside_it_is_refused_to_root(t
     assert said.code == 1 and b"DEC-999" in said.err, f"root is answered once it is a file: {said}"
 
 
-def test_root_s_setup_agents_writes_in_the_one_file_that_has_two_names(two):
+WHO = ["root", "another account"]
+
+
+def account(two, who: str) -> int:
+    return ROOT if who == "root" else two.user
+
+
+@pytest.mark.parametrize("who", WHO)
+def test_setup_agents_writes_in_the_one_file_that_has_two_names(two, who):
     # refs: AC-draft-6aa761-1
-    clone = two.clone(ROOT)
-    two.write(ROOT, clone / "AGENTS.md", "# Ours\n\nA line of the project's.\n")
-    two.as_root("ln", "-s", "AGENTS.md", str(clone / "CLAUDE.md"))
-    said = two.tessr(ROOT, clone, "setup", "agents", "--edit", "AGENTS.md")
+    clone = two.clone(uid := account(two, who))
+    two.write(uid, clone / "AGENTS.md", "# Ours\n\nA line of the project's.\n")
+    two.ok(uid, "ln", "-s", "AGENTS.md", str(clone / "CLAUDE.md"))
+    said = two.tessr(uid, clone, "setup", "agents", "--edit", "AGENTS.md")
     assert said.code == 0, said
     text = (clone / "AGENTS.md").read_text("utf-8")
     assert text.count(BEGIN) == 1 and "A line of the project's." in text, f"the block is beside the project's text:\n{text}"
     assert (clone / "CLAUDE.md").is_symlink() and (clone / "CLAUDE.md").readlink() == Path("AGENTS.md"), "the link is gone"
 
 
-def test_root_s_status_names_an_instruction_file_that_is_a_link_to_any_other_file(two):
+@pytest.mark.parametrize("who", WHO)
+def test_status_names_an_instruction_file_that_is_a_link_to_any_other_file(two, who):
     # refs: AC-draft-6aa761-1
-    clone = two.clone(ROOT)
-    said = two.tessr(ROOT, clone, "setup", "agents")
+    """A file that Tessera names itself is never read through a link, whichever account asks and wherever it leads."""
+    clone = two.clone(uid := account(two, who))
+    said = two.tessr(uid, clone, "setup", "agents")
     assert said.code == 0 and (clone / "AGENTS.md").is_file(), f"the premise: AGENTS.md is managed: {said}"
     told = "A line that only the other file holds"
-    two.write(ROOT, clone / "docs/other.md", f"{told}\n")
-    before = two.tessr(ROOT, clone, "status")
+    two.write(uid, clone / "docs/other.md", f"{told}\n")
+    before = two.tessr(uid, clone, "status")
     assert not [line for line in notices(before) if "CLAUDE.md" in line], f"the premise: no notice yet: {before}"
-    two.as_root("ln", "-sf", "docs/other.md", str(clone / "CLAUDE.md"))
-    said = two.tessr(ROOT, clone, "status")
+    two.ok(uid, "ln", "-sf", "docs/other.md", str(clone / "CLAUDE.md"))
+    said = two.tessr(uid, clone, "status")
     assert said.code == 0 and told.encode() not in said.out + said.err, said
     assert [line for line in notices(said) if "CLAUDE.md" in line], f"`notice[agents]` names CLAUDE.md: {said}"
 
