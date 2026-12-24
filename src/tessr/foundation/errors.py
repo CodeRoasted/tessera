@@ -1496,10 +1496,24 @@ def operand(word: str) -> str:
 def command(verb: str, operands: Iterable[str], *options: str) -> str:
     """`verb` run on `operands`, then `options`; the options first and the operands after `--` where one starts with
     `-`, which `tessr` else reads as an option."""
+    return _ordered(verb, operands, options)
+
+
+def _ordered(verb: str, operands: Iterable[str], options: Iterable[str]) -> str:
     named = list(operands)
     words = [operand(word) for word in named]
     return " ".join([verb, *options, "--", *words] if any(word.startswith("-") for word in named) else
                     [verb, *words, *options])
+
+
+def adoption(*operands: str) -> str:
+    """The plan of the adoption of `operands`, which every line names in place of the adoption (ADR-26.2.24.7)."""
+    return _ordered("tessr adopt", operands, ["--plan"])
+
+
+def declaration(folder: str, *options: str) -> str:
+    """`tessr setup declare` for `folder`, with `options`, each written as the line prints it."""
+    return _ordered("tessr setup declare", [folder], options)
 
 
 def quoted(word: str) -> str:

@@ -10,6 +10,11 @@ from .gitio import Git
 
 AGAIN = "and run it again"
 """The words of a landing before the command that printed it."""
+NAMED_DOCUMENTS = 10
+"""The most documents of one folder that a commit always names one by one (ADR-26.2.19)."""
+MARKDOWN = ".md"
+WAITING = ("MERGE_HEAD", "CHERRY_PICK_HEAD")
+"""The files of a git directory that say a merge or a cherry-pick waits for its commit."""
 _PATHSPEC_SPECIAL = frozenset("*?[\\")
 
 
@@ -29,12 +34,15 @@ def after_fetch(remote: str, then: str) -> str:
 @dataclass(frozen=True)
 class Changes:
     """What git reports of the working tree: the paths whose index entry differs from `HEAD`'s (`staged`), every path
-    untracked or changed, those included (`changed`), and each path the index holds renamed, with its name in `HEAD`
-    (`renamed`)."""
+    untracked or changed, those included (`changed`), each path the index holds renamed, with its name in `HEAD`
+    (`renamed`), those neither the index nor the working tree holds any more, which `git add` refuses (`gone`), and
+    whether a merge or a cherry-pick waits for its commit, during which git refuses a commit by paths (`waits`)."""
 
     staged: frozenset[str]
     changed: frozenset[str]
     renamed: Mapping[str, str]
+    gone: frozenset[str] = frozenset()
+    waits: bool = False
 
 
 def changes(git: Git) -> Changes:
@@ -42,6 +50,8 @@ def changes(git: Git) -> Changes:
     staged: set[str] = set()
     changed: set[str] = set()
     renamed: dict[str, str] = {}
+    gone: set[str] = set()
+    untracked: set[str] = set()
     for record in records:
         if not record:
             continue
@@ -53,32 +63,90 @@ def changes(git: Git) -> Changes:
                 names.append(source)
             if index == b"R":
                 renamed[path] = source
+                gone.add(source)
         changed.update(names)
-        if index not in b" ?!":
+        if index == b"D":
+            gone.add(path)
+        if index == b"?":
+            untracked.add(path)
+        elif index not in b" !":
             staged.update(names)
-    return Changes(frozenset(staged), frozenset(changed), renamed)
+    waits = any((git.git_dir() / name).exists() for name in WAITING)
+    return Changes(frozenset(staged), frozenset(changed), renamed, frozenset(gone - untracked), waits)
 
 
 @dataclass(frozen=True)
 class Files:
-    """What a commit brings beside the files its command line always names: the pathspecs that name them in `git add`,
-    the files those name, and the names in `HEAD` of those renamed."""
+    """What a commit brings beside the files its command line always names: the pathspecs that name them, the files
+    those name, and the names in `HEAD` of those renamed."""
 
     named: tuple[str, ...] = ()
     paths: frozenset[str] = frozenset()
     gone: tuple[str, ...] = ()
 
 
-def commit(message: str, paths: Iterable[str], files: Files = Files(), index: Changes | None = None) -> str:
-    """`git add` of `paths`, each one file, and of `files`, then their commit under `message`. Where `index` holds a
-    change to any other path, the commit names its own, so that what was staged for something else stays staged
-    (ADR-26.2.19)."""
-    paths = list(paths)
-    named = [*map(literal, paths), *files.named]
-    line = f"git add {' '.join(map(operand, named))} && git commit -m {operand(message)}"
-    if index is None or index.staged <= {*paths, *files.paths, *files.gone}:
+def commit(message: str, paths: Iterable[str], index: Changes, files: Files = Files(), held: Files = Files()) -> str:
+    """`git add` of `paths`, each one file, and of `files`, then their commit under `message`, with `held`, the files
+    the command staged itself. A path that is gone takes no `git add`. Where `index` holds a change to any other path,
+    the commit names its own, so that what was staged for something else stays staged. While a merge or a cherry-pick
+    waits for its commit, the line is the `git add` alone, empty with nothing to add: that commit takes the files
+    (ADR-26.2.19, ADR-26.2.24.2)."""
+    paths = list(dict.fromkeys(paths))
+    added = [*(literal(path) for path in paths if path not in index.gone), *files.named]
+    staging = _add(added)
+    if index.waits:
+        return staging
+    line = f"{staging} && {commit_staged(message)}" if staging else commit_staged(message)
+    if index.staged <= {*paths, *files.paths, *files.gone, *held.paths, *held.gone}:
         return line
-    return f"{line} -- {' '.join(map(operand, [*named, *map(literal, files.gone)]))}"
+    gone = [literal(path) for path in (*(path for path in paths if path in index.gone), *files.gone, *held.gone)]
+    return f"{line} -- {' '.join(map(operand, dict.fromkeys([*added, *held.named, *gone])))}"
+
+
+def commit_staged(message: str) -> str:
+    """The commit of the whole index, the answer to a commit that was refused: what its reader staged for it."""
+    return f"git commit -m {operand(message)}"
+
+
+def stage(paths: Iterable[str], ignored: bool = False) -> str:
+    """The `git add` of `paths`, each one file, `ignored` where a `.gitignore` file names them; empty for none."""
+    return _add([literal(path) for path in paths], "git add -f" if ignored else "git add")
+
+
+def _add(named: Iterable[str], verb: str = "git add") -> str:
+    words = [operand(name) for name in named]
+    return " ".join([verb, *words]) if words else ""
+
+
+def grouped(paths: Iterable[str], folders: Iterable[str], index: Changes) -> list[str]:
+    """The pathspecs that name `paths`: each by its own, but for more than `NAMED_DOCUMENTS` markdown files of one of
+    `folders`, `""` for the repository root, the folder's pattern less every other file `index` shows changed there,
+    where that takes fewer operands (ADR-26.2.19)."""
+    paths = list(dict.fromkeys(paths))
+    others = sorted(index.changed - set(paths), key=lambda path: path.encode("utf-8", "surrogateescape"))
+    held: dict[str, list[str]] = {}
+    deepest = sorted(set(folders), key=len, reverse=True)
+    for path in paths:
+        folder = next((folder for folder in deepest if _under(path, folder)), None)
+        if folder is not None and path.endswith(MARKDOWN):
+            held.setdefault(folder, []).append(path)
+    patterns: dict[str, list[str]] = {}
+    for folder, documents in held.items():
+        pattern = folder_documents(folder, [path for path in others if path.endswith(MARKDOWN) and _under(path, folder)])
+        if len(documents) > NAMED_DOCUMENTS and pattern is not None and len(pattern) < len(documents):
+            patterns.update({path: pattern for path in documents})
+    return list(dict.fromkeys(name for path in paths for name in patterns.get(path, [literal(path)])))
+
+
+def naming(paths: Iterable[str], folders: Iterable[str], index: Changes) -> Files:
+    """What a commit of `paths` names, `grouped` by `folders`, those that are gone each by its own name."""
+    paths = list(dict.fromkeys(paths))
+    return Files(tuple(grouped([path for path in paths if path not in index.gone], folders, index)), frozenset(paths),
+                 tuple(path for path in paths if path in index.gone))
+
+
+def _under(path: str, folder: str) -> bool:
+    return folder == "" or path.startswith(f"{folder}/")
 
 
 def literal(path: str) -> str:

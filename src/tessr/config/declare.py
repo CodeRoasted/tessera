@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from importlib import resources
 
 from .. import quantity
-from ..foundation.errors import operand
+from ..foundation.errors import declaration, operand
 from ..foundation.scope import SCOPE_NAME
 from . import wildmatch
 from .config import RESERVED_FOLDERS, SCHEMA_FILE
@@ -201,7 +201,7 @@ def move_command(found: Folder, tracked: bool) -> str:
         return ("choose the folder and the prefix of these records: mkdir -p <folder> && "
                 f"{moving} <folder>/ && tessr setup declare <folder> --prefix <PREFIX>")
     folder, key = homed
-    declared = f"tessr setup declare {operand(folder)}" if key is None else command(folder, key, found.prefix)
+    declared = declaration(folder) if key is None else command(folder, key, found.prefix)
     return f"mkdir -p {operand(folder)} && {moving} {operand(folder)}/ && {declared}"
 
 
@@ -272,20 +272,21 @@ def suggested_prefix(key: str) -> str:
 def command(folder: str, key: str | None, prefix: str | None, title: str | None = None) -> str:
     """`tessr setup declare` for `folder` with its key and its prefix, each `<key>` or `<PREFIX>` for the reader to
     choose when None, and the title when one was given."""
-    return (f"tessr setup declare {operand(folder)} --key {operand(key) if key is not None else '<key>'} "
-            f"--prefix {operand(prefix) if prefix is not None else '<PREFIX>'}"
-            + (f" --title {operand(title)}" if title is not None else ""))
+    return declaration(folder, f"--key {operand(key) if key is not None else '<key>'}",
+                       f"--prefix {operand(prefix) if prefix is not None else '<PREFIX>'}",
+                       *([f"--title {operand(title)}"] if title is not None else []))
 
 
 def rerun(folder: str, key: str | None, prefix: str | None, title: str | None, key_taken: bool = False,
           prefix_taken: bool = False) -> str:
     """`tessr setup declare` for `folder` as it was run: each option given, none other, a key or a prefix given that
-    is taken (`key_taken`, `prefix_taken`) left for the reader to choose (`<key>`, `<PREFIX>`)."""
+    is taken (`key_taken`, `prefix_taken`) left for the reader to choose (`<key>`, `<PREFIX>`). Its callers add options
+    to its end, so a folder that starts with `-` is written from `./`, never after `--`."""
     given = (("--key", key, key_taken, "<key>"), ("--prefix", prefix, prefix_taken, "<PREFIX>"),
              ("--title", title, False, ""))
-    return " ".join([f"tessr setup declare {operand(folder)}",
-                     *(f"{option} {placeholder if held else operand(value)}"
-                       for option, value, held, placeholder in given if value is not None)])
+    return declaration(f"./{folder}" if folder.startswith("-") else folder,
+                       *(f"{option} {placeholder if held else operand(value)}"
+                         for option, value, held, placeholder in given if value is not None))
 
 
 def typed(rerun: str, outcomes: dict[str, list[str]], recorded: list[str]) -> str:
@@ -302,16 +303,16 @@ def global_command(path: str, key: str | None, prefix: str | None, title: str | 
     """`tessr setup declare <path> --global` as it was run (ADR-32.2.12): each option given, none other, a part named
     in `choose` (`key`, `prefix`) written for the reader to choose (`<key>`, `<PREFIX>`)."""
     given = (("key", key, "<key>"), ("prefix", prefix, "<PREFIX>"), ("title", title, ""), ("column", column, ""))
-    return f"tessr setup declare {operand(path)} --global" + "".join(
-        f" --{part} {placeholder}" if part in choose else f" --{part} {operand(value)}"
-        for part, value, placeholder in given if part in choose or value is not None)
+    return declaration(path, "--global", *(
+        f"--{part} {placeholder}" if part in choose else f"--{part} {operand(value)}"
+        for part, value, placeholder in given if part in choose or value is not None))
 
 
 def declaring_next(folder: str) -> str:
     """The `next:` of a refusal that met `folder`, a folder no registry's storage holds (ADR-26.2.19): its
     declaration, whole for a folder the draft recognises, else with the key it derives and the prefix suggested."""
     if recognised(folder) is not None:
-        return f"tessr setup declare {operand(folder)}"
+        return declaration(folder)
     key = derived_key(folder)
     return ("declare the registry first, its key permanent and its prefix taken for good once its ledger exists: "
             + command(folder, key, suggested_prefix(key) if key is not None else None))
@@ -744,6 +745,6 @@ def single_reading(path: str, recognised_as: tuple[str, str, str] | None, headin
     if recognised_as is not None and into:
         return SingleReading(recognised_as, Evidence(INCLUDE_KEY, path, f"{path}: a document cited by section: {seen}",
                                                      counts), False)
-    declare = f"tessr setup declare {operand(path)}" + (" --prefix <PREFIX>" if recognised_as is None else "")
+    declare = declaration(path, *(["--prefix <PREFIX>"] if recognised_as is None else []))
     return SingleReading(recognised_as, Evidence(INCLUDE_KEY, path, f"held: {path}: {seen}; to declare it as a "
                                                                     f"registry: {declare}", counts), True)

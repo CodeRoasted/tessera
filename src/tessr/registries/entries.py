@@ -32,6 +32,7 @@ from ..documents.rows import LOCATOR_MARK, RowTable, row_keys
 from ..foundation import wire
 from ..foundation.errors import Diagnostic, fail, operand
 from ..foundation.gitio import Git
+from ..foundation.landing import commit_staged
 from . import history
 from .index import IN_FLIGHT, DerivedIndex
 from .ledger import ACTIVE, REMOVED, RETIRED, VACATED, DraftPair, LedgerHead, Row, former_of, with_rows
@@ -1367,8 +1368,8 @@ def unbound_error(registry: Registry, entry: EntryState, tree_label: str, candid
                     path=registry.path)
     relink = f"tessr relink {entry.entry_id} {operand(candidate) if candidate else '<its file>'}"
     if staged is not None:
-        remedy = (f"to keep the move git proves, commit it alone, then the edit: git commit -m "
-                  f"{operand(f'Move {entry.entry_id}')}; to bind it to the new path instead: tessr relink "
+        remedy = (f"to keep the move git proves, commit it alone, then the edit: "
+                  f"{commit_staged(f'Move {entry.entry_id}')}; to bind it to the new path instead: tessr relink "
                   f"{entry.entry_id} {operand(staged)}")
         return fail("E-ENTRY-UNBOUND", path,
                     f"{entry.entry_id} is unbound in the {tree_label} tree: its file is gone, or was moved and edited "

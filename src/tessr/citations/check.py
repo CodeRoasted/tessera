@@ -76,9 +76,9 @@ from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE, TEXT_
 from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding, Shape, Sizes, judge_caps, judge_entry,
                                 judge_row_bytes, shape_of, tightens)
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
-                                 TesseraError, operand, quoted)
+                                 TesseraError, adoption, operand, quoted)
 from ..foundation.gitio import Git, failed, kept_property
-from ..foundation.landing import after_fetch, land
+from ..foundation.landing import after_fetch, commit_staged, land, stage
 from ..foundation.runtime import held_clone_id
 from ..foundation.wire import FETCH_NEXT, build_digest, above_view as above_view_words, moved_file, wrapped_finding
 from ..registries import history, ledger
@@ -833,10 +833,13 @@ def lands_first(key: str, was: dict[tuple[str, ...], Any], now: dict[tuple[str, 
 def lands_as(where: Landing, name: str) -> str:
     """What landing `name` is where the user stands (ADR-8.2): committed and pushed to the default branch with a remote,
     committed in Local mode, merged into it from another branch."""
-    branch = operand(where.branch)
-    if not where.on_default:
-        return land(name, where.remote, where.branch)
-    return f"commit {name} and push it to {operand(where.remote)} {branch}" if where.remote else f"commit {name}"
+    return _committed(where, name) if where.on_default else land(name, where.remote, where.branch)
+
+
+def _committed(where: Landing, name: str) -> str:
+    """`lands_as` on the default branch."""
+    return f"commit {name} and push it to {operand(where.remote)} {operand(where.branch)}" if where.remote \
+        else f"commit {name}"
 
 
 def split_next(where: Landing, parts: list[tuple[str, frozenset[tuple[str, ...]]]],
@@ -2212,8 +2215,9 @@ def _unadopted(registry: Registry, member: str, drafting: bool) -> Undecided:
     whose name states an id of another numbering (`states_foreign`, ADR-5.2) says so, and its `next:` names both ways
     out, the exclusion and the adoption by its own path. In a tree that drafts (`drafting`), the adoption is drafted, and
     no `next:` names the convergence, refused there."""
-    path = operand(registry.path if registry.is_file else member)
-    adopts = f"tessr adopt {path} --plan" if drafting else f"tessr setup converge && tessr adopt {path} --plan"
+    named = registry.path if registry.is_file else member
+    path, adopts = operand(named), adoption(named)
+    adopts = adopts if drafting else f"tessr setup converge && {adopts}"
     then = f"then adopt it: {adopts}" if drafting else f"then converge and adopt it: {adopts}"
     found = f"{member}, a candidate of {registry.key} its initialisation does not adopt"
     foreign = None if registry.is_file else states_foreign(registry, member)
@@ -3046,11 +3050,11 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
             entry = by_number.get(stated)
             if entry is None and not registry.is_file and stated in released:
                 return renaming_next(member)
-            return f"tessr relink {entry.entry_id} {path}" if entry is not None else f"tessr adopt {path} --plan"
+            return f"tessr relink {entry.entry_id} {path}" if entry is not None else adoption(member)
         named = None if registry.is_file else \
             detect.stated_number(registry.template.source, registry.prefix, registry.locator(member))
         words, adopt = renamed(registry, judgement, member, named) if named is not None else \
-            ("", f"tessr adopt {path} --plan")
+            ("", adoption(member))
         if not unbound:
             return f"{words}: {adopt}" if words else adopt
         if len(unbound) == 1:
@@ -3071,7 +3075,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
         of another numbering (`states_foreign`, ADR-5.2), or which `citations.debt` lists, the owner having kept it as
         older material: the named choice of the exclusion or the adoption (ADR-26.2.24.7)."""
         plain = remedy(member, stated)
-        if plain != f"tessr adopt {operand(member)} --plan":
+        if plain != adoption(member):
             return plain
         if stated is None and states_foreign(registry, member) is not None:
             return foreign_next(registry, member)
@@ -3092,7 +3096,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
             return adoption_said(Diagnostic("E-ENTRY-UNREGISTERED", location, message, expected, found,
                                             offered(member, stated), path=registry.path if registry.is_file else member))
         entry_id = registry.entry_id(stated)
-        if remedy(member, stated) == f"tessr adopt {operand(member)} --plan" and fresh(stated):
+        if remedy(member, stated) == adoption(member) and fresh(stated):
             return adoption_said(Diagnostic(
                 "E-ENTRY-UNREGISTERED", location, f"{message}; {above_view_fresh(entry_id, counter)}", expected,
                 found, offered(member, stated), path=registry.path if registry.is_file else member))
@@ -3347,8 +3351,8 @@ def landed_ahead(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
             rows = ", ".join(registry.locator(member)[1:] for member in alone)
             noun, them = ("row", "it") if len(alone) == 1 else ("rows", "them")
             change = f"this change without the {noun} {rows} of {operand(registry.path)}"
-            said, adopt = f"then write {them} back and adopt {them}", f"tessr adopt {' '.join(map(operand, alone))} --plan"
-            out[key] = f"{lands_as(where, change)}, {said}: {adopt}" if where.on_default else \
+            said, adopt = f"then write {them} back and adopt {them}", adoption(*alone)
+            out[key] = f"{_committed(where, change)}, {said}: {adopt}" if where.on_default else \
                 land(change, where.remote, where.branch, adopt, said)
             continue
         patterns = ", ".join(detect.toml_string(wildmatch.literal(registry.locator(member))) for member in alone)
@@ -3375,7 +3379,7 @@ def committed_route(key: str, members: list[str], adopted: list[str], remote: st
     so the storage change lands without `members` first, then the adoption of `adopted`, those of them the change
     keeps candidates, is planned (ADR-26.2.24.7); none, and the route ends at the landing."""
     route = f"land the change to registries.{key}.storage without {', '.join(operand(member) for member in members)}"
-    adopt = f"tessr adopt {' '.join(operand(member) for member in adopted)} --plan"
+    adopt = adoption(*adopted)
     return f"{route} first, then adopt again: {after_fetch(remote, adopt)}" if adopted else route
 
 
@@ -3386,8 +3390,8 @@ def in_flight_route(key: str, restored: list[str], carried: list[str], adopted: 
     with a remote, committed in Local mode, merged into it from another branch; then plan the adoption of `adopted`,
     whose plan names the apply (ADR-26.2.24.7); with none to adopt, the landing ends it."""
     restore = "git restore --staged -- " + " ".join(operand(path) for path in restored) + " && " if restored else ""
-    commit = f'{restore}git commit -m "Change the storage of {key}"'
-    adopt = "tessr adopt " + " ".join(operand(member) for member in adopted) + " --plan" if adopted else None
+    commit = restore + commit_staged(f"Change the storage of {key}")
+    adopt = adoption(*adopted) if adopted else None
     if carried:
         route = (f"{commit}; land the change to registries.{key}.storage without "
                  f"{', '.join(operand(member) for member in carried)} first")
@@ -3657,7 +3661,7 @@ def conflict_error(state: DesiredState, conflict: Conflict) -> Diagnostic:
                    f"else {resolve}")
     return Diagnostic("E-CHECK-CONFLICT", f"{path}:{conflict.line}:1", "the file holds an unresolved merge conflict",
                       "no conflict marker", f"<<<<<<< at line {conflict.line}, ======= at line {conflict.middle}, "
-                      f">>>>>>> at line {conflict.closed}", f"{resolve}, then stage the file: git add {operand(path)}", path=path)
+                      f">>>>>>> at line {conflict.closed}", f"{resolve}, then stage the file: {stage([path])}", path=path)
 
 
 def directive_error(directive: Directive) -> Diagnostic | None:

@@ -16,7 +16,7 @@ from ..config.detect import Stated, stated_number
 from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, Outcome, is_year, parse_template,
                                unportable)
 from ..documents.rows import LOCATOR_MARK
-from ..foundation.errors import Diagnostic, TesseraError, fail, operand
+from ..foundation.errors import Diagnostic, TesseraError, adoption, fail, operand
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
 from .granting import Places, Taken, following
 from .ledger import ACTIVE, RELEASED, REMOVED, RETIRED, LedgerHead, Row, undo_first
@@ -261,7 +261,7 @@ def config_error(argument: str, changes: list[str], landing: Callable[[str], str
     return _error("E-ADOPT-CONFIG", argument,
                   f"your working tree's configuration changes {', '.join(changes)}, and an adoption grants for good",
                   "the configuration of the default branch", "a change in flight",
-                  landing(f"tessr adopt {' '.join(operand(item) for item in arguments)} --plan"))
+                  landing(adoption(*arguments)))
 
 
 def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str, Judgement],
@@ -636,11 +636,11 @@ def renamed(registry: Registry, judgement: Judgement, path: str, stated: Stated)
 
     if free(kept) and registry.template.parse(registry.locator(kept)).number == stated.number:
         return (f"to adopt it as {registry.entry_id(stated.number)}, the number its name states",
-                f"{move} {operand(path)} {operand(kept)} && tessr adopt {operand(kept)} --plan")
+                f"{move} {operand(path)} {operand(kept)} && {adoption(kept)}")
     if free(unnumbered) and registry.template.parse(registry.locator(unnumbered)).kind == NOT_NUMBERED and \
             stated_number(registry.template.source, registry.prefix, registry.locator(unnumbered)) is None:
         return ("to adopt it under the counter's next number, its name stating none",
-                f"{move} {operand(path)} {operand(unnumbered)} && tessr adopt {operand(unnumbered)} --plan")
+                f"{move} {operand(path)} {operand(unnumbered)} && {adoption(unnumbered)}")
     return ("rename it to a name stating no number, then adopt it there",
             f"{move} {operand(path)} <new path> && tessr adopt <new path> --plan")
 
@@ -683,7 +683,7 @@ def foreign_next(registry: Registry, path: str) -> str:
     """The `next:` of a candidate whose name states an id of another numbering (`states_foreign`, ADR-5.2): both
     ways out, the exclusion first, then the adoption's plan by its own path, never its folder's."""
     return (f"if it is no record of {registry.key}, exclude it (registries.{registry.key}.storage.exclude); "
-            f"if it is: tessr adopt {operand(path)} --plan")
+            f"if it is: {adoption(path)}")
 
 
 def leading_number(path: str) -> OffTemplate | None:
@@ -748,7 +748,7 @@ def name_notice(registry: Registry, judgement: Judgement, path: str, stated: Off
     move = f"{_move(judgement, path)} {operand(path)}"
     return {"path": path, "registry": registry.key, "template": registry.template.source, "target": target,
             "holder": held,
-            "next": f"{move} {operand(target)} && tessr adopt {operand(target)} --plan" if target is not None else
+            "next": f"{move} {operand(target)} && {adoption(target)}" if target is not None else
                     f"rename it as {registry.template.source} names a record, then adopt it: {move} <new path> && "
                     "tessr adopt <new path> --plan"}
 
@@ -800,7 +800,7 @@ def _renaming(registry: Registry, judgement: Judgement, path: str, stated: OffTe
     target = _rendering(registry, judgement, path, stated)
     if target is not None:
         return (f"to adopt it as {registry.entry_id(stated.number)}, the number its name states: "
-                f"{_move(judgement, path)} {operand(path)} {operand(target)} && tessr adopt {operand(target)} --plan")
+                f"{_move(judgement, path)} {operand(path)} {operand(target)} && {adoption(target)}")
     return f"rename it to a name {registry.template.source} names, or to one that states no {registry.prefix}"
 
 
@@ -813,7 +813,7 @@ def unnamed_error(registry: Registry, judgement: Judgement, path: str) -> Diagno
     target = _rendering(registry, judgement, path, stated) if stated is not None else None
     move = _move(judgement, path)
     remedy = (f"to adopt it as {registry.entry_id(stated.number)}, the number its name states: {move} {operand(path)} "
-              f"{operand(target)} && tessr adopt {operand(target)} --plan" if target is not None else
+              f"{operand(target)} && {adoption(target)}" if target is not None else
               f"rename it as {registry.template.source} names a record, then adopt it there: {move} {operand(path)} "
               "<new path> && tessr adopt <new path> --plan")
     return _outside(path, f"registry {registry.key} holds only the files its template, {registry.template.source}, "
@@ -929,7 +929,7 @@ def relink_check(registry: Registry, judgement: Judgement, number: int, path: st
     if entry is not None and entry.state == RELEASED:
         raise fail("E-RELINK-STATE", entry_id, "a released entry never binds again", "an unbound or pending entry",
                    f"{entry_id} released",
-                   f"adopt the document, which receives a new id: tessr adopt {operand(path)} --plan")
+                   f"adopt the document, which receives a new id: {adoption(path)}")
     if entry is None or not (entry.state in (UNBOUND, PENDING) or given_back and entry.resolves):
         state = "unknown" if entry is None else entry.state
         raise fail("E-RELINK-STATE", entry_id, "only an unbound or pending entry can be relinked",

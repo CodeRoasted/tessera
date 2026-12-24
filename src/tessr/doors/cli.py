@@ -110,13 +110,16 @@ class _Paint:
     before a span is painted into it. Off, it paints nothing."""
 
     on: bool
+    top: str | None = None
+    """The top of the working tree the command read, where the reader stands elsewhere (ADR-26.2.24.2)."""
 
     def span(self, code: str, text: str) -> str:
         return f"{code}{text}{PLAIN}" if self.on else text
 
     def next(self, text: str, indent: str = "") -> str:
-        """A `next:` line, `indent` before it: the text after `next: ` bold, what to run next."""
-        return f"{indent}next: {self.span(BOLD, text)}"
+        """A `next:` line, `indent` before it: the text after `next: ` bold, what to run next, each of its commands
+        run from the top (`from_top`)."""
+        return f"{indent}next: {self.span(BOLD, from_top(text, self.top))}"
 
     def notice(self, kind: str) -> str:
         """The label of a notice of `kind`, yellow."""
@@ -127,6 +130,44 @@ class _Paint:
         the padding after it stays plain."""
         at = len(line) - len(line.lstrip(" "))
         return line[:at] + self.span(CYAN, name) + line[at + len(name):]
+
+
+COMMAND_WORDS = ("tessr", "git", "mv", "mkdir", "pip", "lsof", "uv")
+"""The programs a command of a `next:` starts with, the closed list of ADR-26.2.24.7."""
+_COMMANDS = tuple(f"{word} " for word in COMMAND_WORDS)
+PREFIX_ENV = "GIT_PREFIX"
+"""Where git, which runs a hook at the top of the working tree, puts the folder its own command was run in."""
+SEPARATOR = re.compile(r""""[^"]*"|(?<![\w)>\]}])'[^']*'|(; |: )""")
+"""A quoted run, in either form `errors.operand` writes, where nothing separates, or a separator of ADR-26.2.24.7. A
+`'` after a letter is an apostrophe."""
+
+
+def from_top(line: str, top: str | None) -> str:
+    """`line` with `cd <top> && ` before each command it names (ADR-26.2.24.2), read by ADR-26.2.24.7's grammar: a
+    clause that starts with a command word, or what follows its last `: ` when that does; as it is with no `top`."""
+    if top is None:
+        return line
+    starts, at, colon = [], 0, None
+    for found in [*SEPARATOR.finditer(line), None]:
+        if found is None or found.group(1) == "; ":
+            starts += next(([place] for place in (at, colon) if place is not None and line.startswith(_COMMANDS, place)), [])
+            at, colon = found.end() if found is not None else at, None
+        elif found.group(1) == ": ":
+            colon = found.end()
+    for place in reversed(starts):
+        line = line[:place] + _moved(line[place:], top)
+    return line
+
+
+def _moved(command: str, top: str | None) -> str:
+    return command if top is None else f"cd {operand(top)} && {command}"
+
+
+def _elsewhere(top: Path) -> str | None:
+    """`top` where the reader stands in another folder, else None: this process's folder, or, in a hook, which git runs
+    at the top, the one its command was run in (`GIT_PREFIX`)."""
+    here = Path.cwd() / os.environ.get(PREFIX_ENV, "")
+    return None if here.resolve() == top.resolve() else top.as_posix()
 
 
 UNPAINTED = _Paint(False)
@@ -3018,7 +3059,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         return _knowledge_text(payload)
     if command == "kb import":
         return "\n".join([*(f"imported {_part_line(part)}" for part in payload["imported"]),
-                          f"lasts: {payload['lasts']}", f"next: {payload['next']}"])
+                          f"lasts: {payload['lasts']}", paint.next(payload["next"])])
     if command == "status":
         return _registry_text(payload, verbose, paint) if "entries" in payload else _status_text(payload, paint)
     if command == "setup validate":
@@ -3099,8 +3140,8 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         return "\n".join([*(f"left {item['path']} unchanged" if item.get("left")
                             else f"{'wrote' if item['changed'] else 'unchanged'} {item['path']}"
                             for item in payload["files"]),
-                          "load the Claude Code plugin for one session:", f"  {payload['load']['session']}",
-                          "or install it, to keep it:", *(f"  {line}" for line in payload["load"]["install"]),
+                          "load the Claude Code plugin for one session:", f"  {_moved(payload['load']['session'], paint.top)}",
+                          "or install it, to keep it:", *(f"  {_moved(line, paint.top)}" for line in payload["load"]["install"]),
                           *([door.format(branch=payload["default_branch"])] if door else []),
                           AGENTS_DRAFT.format(branch=payload["default_branch"]),
                           *([paint.next(payload["next"])] if payload["next"] is not None else [])])
@@ -3368,7 +3409,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         lines.extend(f"{'would record' if payload['plan'] else 'recorded'} released {item['from']} -> {item['to']}"
                      for item in payload["released"])
         lines.extend(f"left {item['address']} at {item['path']}:{item['line']}:{item['column']}: no rewrite is "
-                     f"proven; next: {item['next']}" for item in payload["choices"])
+                     f"proven; {paint.next(item['next'])}" for item in payload["choices"])
         lines.extend(f"wrote {path} (not committed)" for path in payload["written"])
         return "\n".join(lines)
     if command == "fix name":
@@ -3831,16 +3872,17 @@ def _synced_text(payload: dict[str, Any]) -> str:
     return "\n".join(lines) or "nothing to sync"
 
 
-def _with_apply(payload: dict[str, Any], args: argparse.Namespace) -> dict[str, Any]:
+def _with_apply(payload: dict[str, Any], args: argparse.Namespace, worktree: Path) -> dict[str, Any]:
     """An adoption plan of files or rows (ADR-26.2.24.7) with `"apply"`, the command that applies it, `tessr adopt`
-    and its operands as typed, which only this door holds, relative to where it was run: the `next:` the plan ends on.
+    and its operands those typed, which only this door holds, written from the top of the working tree: the `next:` the
+    plan ends on.
     A plan that adopts nothing, one of names whose configuration has not landed, whose command is refused until it
     has, a refusal, and any other answer are as they came."""
     named = payload.get("names") and payload.get("configuration", {}).get("source") == "default" \
         and not _in_flight(payload)
     if not payload.get("plan") or not (named or any(report["adopted"] for report in payload.get("registries", ()))):
         return payload
-    return {**payload, "apply": suggested("tessr adopt", args.paths)}
+    return {**payload, "apply": suggested("tessr adopt", [_path_from_cwd(path, worktree) or "." for path in args.paths])}
 
 
 def _drafted_lines(payload: dict[str, Any]) -> list[str]:
@@ -4424,9 +4466,9 @@ def _rename_lines(renames: list[dict[str, Any]], withheld: list[dict[str, Any]],
     untracked one, after `mkdir -p` when the target's directory is missing; one line per file withheld with its
     reason; ascending by path as UTF-8 bytes; then, for a registry with a row judged `shallow`, the command that
     fetches the history it lacks."""
-    lines = [(item["from"], "  rename: " + (f"mkdir -p -- {_shell_quoted(item['mkdir'])} && " if item["mkdir"] else "")
-              + ("git mv" if item["tracked"] else "mv") + f" -- {_shell_quoted(item['from'])} {_shell_quoted(item['to'])}")
-             for item in renames]
+    lines = [(item["from"], "  rename: " + _moved(
+        (f"mkdir -p -- {_shell_quoted(item['mkdir'])} && " if item["mkdir"] else "") + ("git mv" if item["tracked"] else "mv")
+        + f" -- {_shell_quoted(item['from'])} {_shell_quoted(item['to'])}", paint.top)) for item in renames]
     lines += [(item["path"], f"  rename: {item['path']}: states {item['number']}; {item['reason']}") for item in withheld]
     ordered = [line for _, line in sorted(lines, key=lambda pair: pair[0].encode("utf-8", "surrogateescape"))]
     return ordered + ([paint.next(unshallow, "  ")] if unshallow is not None else [])
@@ -4930,9 +4972,14 @@ class _Colour:
         on = _coloured(sys.stdout, "auto") and _coloured(sys.stderr, "auto")
         return cls(_Paint(on), _Paint(on))
 
+    def read_from(self, top: str | None) -> _Colour:
+        """These paints for a reader who stands elsewhere than at `top` (`_elsewhere`)."""
+        return _Colour(replace(self.out, top=top), replace(self.err, top=top))
+
     def errors(self, text: str) -> str:
-        """Refusals and findings on standard error: each `error[<CODE>]` label red, each `next:` line's text bold."""
-        if not self.err.on:
+        """Refusals and findings on standard error: each `error[<CODE>]` label red, each `next:` line's text bold and
+        its commands run from the top."""
+        if not self.err.on and self.err.top is None:
             return text
         text = ERROR_LABEL.sub(lambda match: f"tessr: {self.err.span(RED, match.group(1))}", text)
         return ERROR_NEXT.sub(lambda match: self.err.next(match.group(1), "  "), text)
@@ -5280,6 +5327,7 @@ def _run(argv: list[str] | None) -> int:
     words = _helped(words) or words
     words, paths = _fix_operands(words)
     parser = _parser()
+    top = None
     try:
         args = parser.parse_args(_find_operands(words, parser))
         args.fix_paths = paths
@@ -5326,6 +5374,8 @@ def _run(argv: list[str] | None) -> int:
         client = Client(located.worktree, {**({DOOR_HEADER: HINT_DOOR} if command == "system hint" else {}),
                                            **clone_header(located.clone)}, located.kb,
                         git_dir=located.git_dir)
+        top = _elsewhere(located.worktree) if located.kb is None else None
+        colour = colour.read_from(top)
         if located.clone is not None and not args.json:
             print(f"clone: {located.clone}, below this folder", flush=True)
         if command == "system engine status":
@@ -5362,7 +5412,7 @@ def _run(argv: list[str] | None) -> int:
         if "question" in payload:
             return _started(client, path, body, payload, command, args, colour)
         if command == "adopt":
-            payload = _with_apply(payload, args)
+            payload = _with_apply(payload, args, client.worktree)
         if command == "setup clear":
             return _cleared(client, payload, args.json, colour)
         code = _print(payload, command, args.json, colour, command in (*STAMPED, *LISTED_BY_VERBOSE) and args.verbose,
@@ -5377,6 +5427,6 @@ def _run(argv: list[str] | None) -> int:
             print(canonical_json({**(exc.extra if listing else {}), "error": exc.to_json(),
                                   "exit": exc.exit_code}).decode("utf-8"))
         else:
-            print(_colour_of(parser).errors(str(exc)), file=sys.stderr)
+            print(_colour_of(parser).read_from(top).errors(str(exc)), file=sys.stderr)
             sys.stderr.write(listing)
         return exc.exit_code

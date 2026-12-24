@@ -32,7 +32,8 @@ from typing import Any
 
 from ..config.config import (REGISTRIES_FILE, DesiredState, GlobalRegistry, checked_out, cleared_on, format_context,
                              recorded_head, source_ref, state_from, validate_documents, validate_worktree)
-from ..foundation.errors import TesseraError, fail, operand, quoted
+from ..foundation import landing as landings
+from ..foundation.errors import TesseraError, adoption, fail, operand, quoted
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import write_atomic
 from ..foundation.wire import HOOK_CHECKS, hook_guards
@@ -507,8 +508,8 @@ class Clear:
                 if entry.state == PENDING:
                     out.append({"id": registry.entry_id(number), "state": PENDING,
                                 "after": f"its {what} never on {state.default_branch}: the number stays taken; once "
-                                         f"its {what} lands after a reinstall: tessr adopt "
-                                         f"{operand(registry.repo_path(entry.row.locator))} --plan"})
+                                         f"its {what} lands after a reinstall: "
+                                         f"{adoption(registry.repo_path(entry.row.locator))}"})
         return out
 
     def _ended(self, key: str, head: ledger.LedgerHead, tree: CommitTree) -> list[dict[str, Any]]:
@@ -556,8 +557,8 @@ class Clear:
             path = row.locator.rpartition("#")[0]
             out.append({"id": registry.entry_id(row.number), "state": PENDING,
                         "after": f"its name {quoted(name)} never on {self.state.default_branch}: the number stays taken; "
-                                 "once its row lands after a reinstall, it takes a new number: tessr adopt "
-                                 f"{operand(f'{path}#{name}')} --plan"})
+                                 "once its row lands after a reinstall, it takes a new number: "
+                                 f"{adoption(f'{path}#{name}')}"})
         return out
 
     # -- the plan ----------------------------------------------------------------------------------------------
@@ -677,12 +678,10 @@ class Clear:
             path.unlink()
         state = self.state
         then = None
-        if any(edit.tracked for edit in plan.edits):
-            then = f'git commit -m "{COMMIT_MESSAGE}"'
-            if state is not None and not state.local_mode:
-                then += f" && git push {state.remote} {state.default_branch}"
-            if plan.phase == TREE:
-                then += " && tessr setup clear --plan"
+        tracked = [edit for edit in plan.edits if edit.tracked]
+        if tracked:
+            again = "tessr setup clear --plan" if plan.phase == TREE else ""
+            then = self._landed(tracked, state, again)
         return {"plan": False, "nothing": False, "project": body["project"], "phase": plan.phase,
                 "branch": body["branch"],
                 "returns": body["returns"], "undo": self._undo(plan),
@@ -697,6 +696,23 @@ class Clear:
                 "fetch": body["fetch"],
                 "runtime": self.runtime_dir.as_posix() if body["runtime"] is not None else None,
                 "next": then, "digest": plan.digest}
+
+    def _landed(self, tracked: list[Edit], state: DesiredState | None, again: str) -> str | None:
+        """The commit of the `tracked` files the clear staged, its landing on the default branch, then `again`. While a
+        merge waits for its commit, the `git add` of those that stand, None where every one is deleted
+        (ADR-26.2.24.2)."""
+        index = landings.changes(self.git)
+        if index.waits:
+            return landings.stage(edit.path for edit in tracked if edit.after is not None) or None
+        paths = [edit.path for edit in tracked if edit.path in index.changed]
+        line = landings.commit(COMMIT_MESSAGE, [], index,
+                               held=landings.Files(tuple(map(landings.literal, paths)), frozenset(paths)))
+        if state is None or state.local_mode or checked_out(self.git) == state.default_branch:
+            push = f"git push {operand(state.remote)} {operand(state.default_branch)}" \
+                if state is not None and not state.local_mode else ""
+            return " && ".join(command for command in (line, push, again) if command)
+        landing = landings.land("that commit", state.remote, state.default_branch, again, "and plan the rest")
+        return f"{line}; then {landing}" if again else f"{line}; {landing}"
 
     def _undo(self, plan: Plan) -> str | None:
         """The way back from a clear made by mistake (ADR-34.2.6). After the first run nothing on the remote moved:
