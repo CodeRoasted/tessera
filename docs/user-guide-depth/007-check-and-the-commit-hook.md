@@ -2150,7 +2150,8 @@ What it prints:
 - When `check` exits 1 or 2, it prints `check`'s output. That is `check`'s standard output and standard error together,
   on standard output, unchanged but for its trailing newlines, which become one.
 - On a pass, it prints no finding, only the lines of each `notice[draft]`, `notice[move]`, `notice[shape]`,
-  `notice[sync]`, `notice[config]`, `notice[name]` and `notice[debt]`. Git then prints its own summary of the commit.
+  `notice[sync]`, `notice[config]`, `notice[name]`, `notice[title]` and `notice[debt]`. Git then prints its own summary
+  of the commit.
 
 On a terminal it colours that output as `check` does, and in a pipe it prints the plain bytes (UG-5.4).
 
@@ -2226,8 +2227,9 @@ When the policy is `true`, the staged adoption adopts, in one `adopt`, every can
 - every candidate whose name states an id of another numbering, such as `eip-1.md` in an `ERC` Registry, which only its
   own path adopts (UGD-16.1.2.3).
 
-Two more groups are withheld:
+Three more groups are withheld:
 
+- Every document that stands at the place of an Entry and is another (UGD-9.1).
 - In a shallow clone, every candidate of a Registry whose missing or moved Entry needs the history the clone lacks.
 - Every candidate of a Registry whose `storage` table the staged configuration changes, as the Desired state or the
   staged configuration places it. An adoption grants for good, and `tessr adopt` waits for that change to land
@@ -2241,6 +2243,7 @@ or, for a name that states another numbering's id, the exclusion or the adoption
 |---|---|---|
 | the Registry holds unbound entries | `withheld<TAB><path><TAB>(spec holds unbound SPEC-2, SPEC-3)` | `{"registry", "path", "unbound"}` |
 | the file of a retired Entry, moved | `withheld<TAB><path><TAB>(the file of SPEC-3, retired, moved from docs/spec/four.md)` | `{"registry", "path", "retired", "from"}` |
+| another document stands at an Entry's place (UGD-9.1) | `withheld<TAB><path><TAB>(another document at the place of COIN-3)` | `{"registry", "path", "place"}` |
 | a shallow clone | `withheld<TAB><path><TAB>(git cannot prove which entry it is: this clone is shallow)` | `{"registry", "path", "unproven"}` |
 | the commit changes the storage | `withheld<TAB>technical_docs/adr/003-c.md<TAB>(the commit changes registries.decisions.storage; adopt it once the change lands)` | `{"registry", "path", "storage"}` |
 | the name states another numbering's id | `withheld<TAB>ERCS/eip-2.md<TAB>(the name states EIP-2, an id of another numbering; if it is a record of ercs, adopt it by its path)` | `{"registry", "path", "states"}` |
