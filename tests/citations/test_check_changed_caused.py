@@ -145,15 +145,26 @@ def test_ac74_a_name_removed_leaves_a_directive_that_takes_nothing_out(world):
                                         ("E-NAME-UNBOUND", NAMES_2)])
 
 
-def test_ac74_a_retired_name_whose_row_goes_is_refused_where_it_is_written(world):
-    """The files that write the name are read by the rows of `HEAD`: the staged tree declares it no more."""
+def retired_name(world) -> Path:
+    """`docs/n2.md` declares a retired name, which `guide.md` writes."""
     repo = small(world)
     committed(world, repo, {NAMES_2: HEADER + ENGINE, "guide.md": "The Engine starts.\n"})
     for argv in (("adopt", f"{NAMES_2}#Engine"), ("retire", "GLOBAL-1", "--force")):
         done = world.tessr(repo, *argv)
         assert done.code == 0, done.out + done.err
     committed(world, repo, {}, "the name retired")
-    alone(world, repo, {NAMES_2: HEADER}, [("E-CITE-NAME-RETIRED", "guide.md")])
+    return repo
+
+
+def test_ac74_a_retired_name_whose_row_goes_is_refused_where_it_is_written(world):
+    alone(world, retired_name(world), {NAMES_2: HEADER}, [("E-CITE-NAME-RETIRED", "guide.md")])
+
+
+def test_ac74_a_retired_name_held_as_debt_whose_row_comes_back_leaves_the_entry_stale(world):
+    repo = retired_name(world)
+    configure(world, repo, NAMING + listed_debt("guide.md"))
+    committed(world, repo, {NAMES_2: HEADER}, "the row removed, the finding accepted")
+    alone(world, repo, {NAMES_2: HEADER + ENGINE}, [("E-DEBT-STALE", CONFIGURATION)])
 
 
 # -- the form of an Entry -----------------------------------------------------------------------------------------------------
