@@ -30,7 +30,7 @@ LISTINGS = ("multi-pack-index", "multi-pack-index.d")
 """The multi-pack-index and the folder of a chain of them, which git can write again."""
 UNGRAPHED = "-c core.commitGraph=false"
 UNMAINTAINED = "--no-auto-maintenance"
-"""On every fetch that a line prints (ADR-29.2.5): the `git gc --auto` that a fetch can start deletes the packs of a store
+"""On every fetch that a line prints into the clone's own objects (ADR-29.2.5): the `git gc --auto` that a fetch can start deletes the packs of a store
 that it reads from a repository with no ref to them."""
 FIRST = (".pack", ".idx", ".promisor")
 """The files of a pack, in the order that a line names them; any other follows."""
@@ -196,7 +196,7 @@ def pack_line(git: Git, places: Places, name: str) -> str:
             f"GIT_ALTERNATE_OBJECT_DIRECTORIES={operand(alternate(places.written('objects')))}")
     line = places.line(
         f"git init -q --bare {form}{folder}",
-        f"git --git-dir={folder} -c include.path={configuration} fetch -q {UNMAINTAINED} {source} '+refs/*:refs/all/*'",
+        f"git --git-dir={folder} -c include.path={configuration} fetch -q {source} '+refs/*:refs/all/*'",
         *(f"{both} git update-ref refs/repair/{oid} {oid}" for oid in merging(places.git_dir)),
         f"{both} git {UNGRAPHED} repack -a",
         f"mv {places.path('objects/pack')} {folder}/",

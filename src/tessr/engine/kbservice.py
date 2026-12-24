@@ -618,6 +618,10 @@ class KnowledgeService:
     def begin_operation(self) -> None:
         return None
 
+    def drop_index(self) -> bool:
+        """A folder has no Derived index."""
+        return False
+
     def coordinate(self) -> str | None:
         """The coordinate of what the engine serves: the one part's commit, or over several parts the merge's content
         identity; None before the import ends or when it serves no part."""

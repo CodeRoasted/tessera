@@ -9229,6 +9229,17 @@ class Service:
         self._warm = None
         return {"rebuilt": True}
 
+    def drop_index(self) -> bool:
+        """The Derived index deleted with all that this engine remembers of what it read, for a defect that a record may
+        have caused (ADR-29.2.5)."""
+        self.rebuild_index()
+        self._cache.clear()
+        with self._hint_lock:
+            self._hint_tables.clear()
+            self._hint_creations.clear()
+            self._hint_sets = hints.TokenSets(self.index)
+        return True
+
     # -- form migrations ------------------------------------------------------------------------
 
     def migrate(self, key: str, plan_only: bool) -> dict[str, Any]:
