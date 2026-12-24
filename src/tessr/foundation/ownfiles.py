@@ -29,6 +29,8 @@ from .runtime import remove as _removed, rewrite as _rewritten, rewrite_text, wr
 GIT = ".git"
 FOLDER = ".tessera/"
 """The folder whose files are Tessera's own, whatever their names."""
+LINKS = 40
+"""The links followed on one path before it is taken for a ring, as Linux takes it."""
 NAMED = (f"{FOLDER}registries.toml", f"{FOLDER}ignore.toml", f"{FOLDER}moves", f"{FOLDER}.gitattributes", f"{FOLDER}kb/trust.toml")
 """The files of that folder that Tessera reads by name."""
 
@@ -73,9 +75,9 @@ def _within(end: str, root: str) -> bool:
 
 def _follows(path: str) -> bool:
     """Whether a link in the place of the file `path` is followed inside the clone: never for a file that Tessera names
-    itself, since the link of a branch can name an ignored secret there (ADR-draft-32c1f8-1.2.2); only for the others that
-    its folder holds."""
-    return path.startswith(FOLDER) and path not in NAMED
+    itself, since the link of a branch can name an ignored secret there (ADR-draft-32c1f8-1.2.2); only for its folder,
+    where git lists that as one link, and for the others that it holds."""
+    return f"{path}/".startswith(FOLDER) and path not in NAMED
 
 
 def _folder(root: str, folder: str) -> tuple[str, bool]:
@@ -128,9 +130,10 @@ def _refusal(worktree: Path, path: str) -> LeadsOut:
         leads = f"a link to {escaped(clonefiles.target(os.path.join(worktree, link)))}"
     except (OSError, Misplaced):
         leads = "a link"
+    own = link == path and f"{path}/" != FOLDER
     if is_root():
         path, link = os.path.join(worktree, path), os.path.join(worktree, link)
-    if link == path:
+    if own:
         name = operand(path)
         return LeadsOut(Diagnostic(
             "E-ENGINE-UNREACHABLE", path, "this file is a link, and tessr reads and writes no file of its own through one",
@@ -180,27 +183,47 @@ def _name(at: str, root: str) -> str | None:
     return "/".join(reversed(parts))
 
 
+def _stored(root: str, name: str, store: tuple[int, int] | None) -> bool:
+    """Whether `name`, a path of the working tree `root` with no link in it, is the git directory `store` or lies in it."""
+    parts = name.split("/")
+    return parts[0].casefold() == GIT or store is not None and any(
+        _identity(os.path.join(root, *parts[:count])) == store for count in range(1, len(parts) + 1))
+
+
 def below(worktree: Path, git_dir: Path, path: Path) -> list[str]:
     """The name in the working tree of `path`, an absolute path that the account or its git configuration spells, such as a
     hook's, when a branch can hold what stands there; none in the git directory `git_dir` or elsewhere, which only the
     account names. The path is walked as the system walks it, so `..`, and a link on the way to the clone, count for what
     they name. A link of the tree itself keeps its name, for `_end` to judge; one that leaves the tree before a `..` is the
-name answered. Root's follows none, so it takes the path as it is spelled."""
+    name answered. The account's own link, outside the tree or in the git directory, is followed one step at a time, so that a
+    link of the tree that it leads to is met. Root's follows none, so it takes the path as it is spelled."""
     if is_root():
         return [path.relative_to(worktree).as_posix()] if path.is_relative_to(worktree) and not path.is_relative_to(git_dir) else []
     root, store = os.path.realpath(worktree), _identity(str(git_dir))
-    at, name, linked, stored, parts = path.anchor, None, False, False, path.parts[1:]
+    at, name, linked, stored, parts = path.anchor, None, False, False, list(path.parts[1:])
     if path.is_relative_to(root):
-        at, name, parts = root, "", path.relative_to(root).parts
-    for part in parts:
+        at, name, parts = root, "", list(path.relative_to(root).parts)
+    followed = 0
+    while parts:
+        part = parts.pop(0)
         if part == os.pardir:
             end = os.path.realpath(at)
             if name and not stored and not _within(end, root):
                 return [name]
-            at, linked, stored = os.path.dirname(end), False, False
+            at, linked = os.path.dirname(end), False
             name = _name(at, root)
+            stored = bool(name) and _stored(root, name, store)
             continue
-        at = os.path.join(at, part)
+        above, at = at, os.path.join(at, part)
+        if (name is None or stored) and os.path.islink(at):
+            followed += 1
+            if followed > LINKS:
+                return []
+            to = Path(os.readlink(at))
+            at, parts = above, [*to.parts, *parts]
+            if to.anchor:
+                at, name, linked, stored, parts = to.anchor, None, False, False, parts[1:]
+            continue
         if name is None:
             at = os.path.realpath(at)
             name = _name(at, root)
