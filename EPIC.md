@@ -15,7 +15,7 @@ Status: running
 | 1b. The race of a clear or a purge with a landing | contract accepted but for two edits; no tests, no code. **Lands only after the ledger contract:** putting a Ledger back beside its floor gives a number twice on today's code | `epic/numbers--race` | |
 | 2. Three repairs of what falsifies | **closed, outside this epic**: two landed (#394); for the foreign sections the owner's judge chose `claudia/foreign-moves`, now a pull request. Ours (`epic/numbers--three-repairs`) is dropped, nothing of it lands | | |
 | 3. A granted draft survives a full disk | **accepted by its judge** at `173df364` (`judges/piece-3.md`). Whole suite before its last repair: 10163 passed, 3 failed: one repaired since, two that wait for the ledger contract's tests. Rests on `kleio/whole-writes` `e05ceffe`; its whole suite must run on the join with the ledger contract | `epic/numbers--full-disk-joined` | its tip |
-| 4. A sync finds every sentence it must fix (findings 2, 19, 20) | **accepted by its judge** (`judges/piece-4.md`): `d6acc44e`, and the small commit he asked for, `d93643b4`. Whole suite of `d6acc44e`: 9799 passed, 4 failed (two follow-ups, two of test files, repaired); of `d93643b4`: run 51482563678, since 01:28 UTC | `epic/numbers--sync-landing` | `d93643b4` |
+| 4. A sync finds every sentence it must fix (findings 2, 19, 20) | **ready**, see `## Ready` | `epic/numbers--ready-4` | `69f9d2fe` |
 | 5. The ledger contract, first piece of the release | **pull request** (a draft until 1a has landed); nothing more is pushed there. The Founder reads the rulings and `AGENTS.md` in the morning | `epic/numbers--ready-5` | `977a3b90` |
 | 6. The rest of the audits, and group A of the questions | **pull request** (a draft until 1a has landed); nothing more is pushed there. 6b, the stale reset, stays handed off: first in the morning, for the release | `epic/numbers--ready-6` | `921ad707` |
 | 6c. A ref that holds another registry's Ledger | **handed off**: judged, refused (a fresh clone's reset gives WORD-1 twice); its new contract was reviewed and five changes are asked. All is in `HANDOFF.md` on its branch. **Beware:** piece 6 took this code out by one revert, `55005b7b`; after merging piece 6 there, revert that commit, or the code goes in silence | `epic/numbers--wrong-ref` | `6e484d2e` |
@@ -115,6 +115,21 @@ Bounds: 2 or 3 clones, 1 or 2 mints each, at most 4 Ledger commits. All 38 rules
 Taken from that branch into the contract: the form of a batch that fits in part (`; granted and written: `).
 
 ## Ready
+
+**4. A sync finds every sentence that it must fix (findings 2, 19, 20).** Branch `epic/numbers--ready-4`, commit `69f9d2fe`: three commits on main `be154a71`. Its tree is, file for file, that of `epic/numbers--sync-landing` `d93643b4`, on which the whole suite ran on GitHub, run 51482563678: **9811 passed, 0 failed, 26 skipped, 2 xfailed**. `tessr check`: 0 findings. Judge: accepted (`judges/piece-4.md`), with the last small commit that he chose. **It needs no other piece**, but conflicts with pieces 5 and 6 (`engine/service.py`, UGD-20, `tests/support/landed.py`): `epic/numbers--join-sync` holds that join.
+
+For the pull request:
+
+1. A `sync` no longer confirms a sentence that nobody proved, on a line it had just rewritten itself.
+2. Everything a `sync` can refuse for the landing is judged before a number is given, not after.
+3. The plan of a `sync` lists exactly the lines that the act writes, declared names included.
+4. A section renamed in a commit and edited since in the working tree gets the line that its merge needs. Before, `sync` was content and the merge was refused.
+5. An uncommitted edit of the citing file no longer stops `sync` with a git error, nor hides a line.
+6. Adopting a document numbered by a date and hour ends at once. Before, the engine counted every number below it and was given up as lost.
+7. A line of the Moves file keeps a draft's own id, never a number that is not given yet.
+8. Cost, on 7,200 citations: nothing to do, `check` 25 git processes for 25, `sync` 111 for 113. With 155 rewrites, `sync --plan` 409 for 77, and 5.3 s for 2.6 s.
+9. **Left for later:** a section renamed in one commit and its file in another: `sync` says that nothing more is needed, and the merge is refused (red test `b68c6a33`). After a purge of a number written as a date and hour, `tessr setup horizon` and `ledger reset --unknown released` fail for want of memory.
+10. **Not proved:** Windows, macOS, a hosted remote, a kill in the middle of these acts.
 
 **5. The ledger contract, first piece of the release after 1a.** Branch `epic/numbers--ready-5`, commit `977a3b90`: three commits on piece 1a (`69987c49`) and main `be154a71`. Its tree is, file for file, that of `epic/numbers--ready-ledger` `de405b29`, on which the whole suite ran on GitHub, run 51469446493: **10238 passed, 1 failed, 26 skipped, 2 xfailed**. The one is `the_committed_agent_files…` (`AGENTS.md`), red until the Founder's yes. `tessr check`: provisional ids only (262). Judges: two, both accepted the code (`judges/ledger-first-judge.md`, `judges/ledger-second-judge.md`). **Before it: 1a. Before it lands, the Founder's yes on three things: `AGENTS.md`, and the rulings below.**
 
