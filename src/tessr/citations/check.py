@@ -4181,8 +4181,8 @@ def _landing_tree(tree: IndexTree | WorktreeTree, base: str) -> Tree:
     """The judged tree's bytes over `base`: the tree a merge commit or a squash of its branch makes on the default
     branch, the branch's commits entering it there as one step."""
     if isinstance(tree, IndexTree):
-        return IndexTree(tree.git, "landing", base, tree.index_entries())
-    return WorktreeTree(tree.git, "landing", base, tree.overlay, tree.proposed)
+        return IndexTree(tree.git, identity.LANDING, base, tree.index_entries())
+    return WorktreeTree(tree.git, identity.LANDING, base, tree.overlay, tree.proposed)
 
 
 def _landed(verdict: identity.Verdict) -> bool:
@@ -4574,7 +4574,7 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
             if registry.key not in epochs:
                 epochs[registry.key] = ledger.release_epochs(git, heads[registry.key].commit)
             if not adopted_again:
-                held = moving.read(tree, state.as_declared)
+                held = moving.read(tree, state.as_declared).through(lambda: granted_drafts(state, heads))
                 adopted_again.append((released.Released(git, index, state, judgements, tree), held.released,
                                       held.sections))
             reader, mapped, sections = adopted_again[0]
