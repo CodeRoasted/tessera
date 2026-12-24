@@ -1676,7 +1676,7 @@ heads. `resolve`'s line has no tree part.
   one section 2.8 defines.
 - Under `--propose`, the part then adds `, proposed <path> <12 hex>`, the first digits of the proposed bytes' blob id
   (UGD-14).
-- Under `--was`, the part ends `, was <12 hex>`, once for each commit given (UGD-8.3).
+- Under `--was`, the part ends `, was <12 hex>` (UGD-8.3).
 
 #### 2.6.2. The configuration part
 
@@ -2032,6 +2032,7 @@ once a rebase or an amend is made. Each hook runs its own command,
     configuration. An aborted rebase runs no hook.
   - When a cited item holds its Address by its position in a list, one more line, `tessr: notice[anchor]`, names the
     item and the Anchor that would keep its citations on it. The commit hook prints it too, when it refuses a squash.
+  - When several lines moved, `tessr: notice[rewrite]` says how to repair some of them and keep the others.
   - When it cannot judge, it prints the refusal, then `tessr: the rebase is made, and what it moved is not checked: once
     the above is settled, run: tessr check --was <old tip>`.
 

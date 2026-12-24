@@ -50,16 +50,38 @@ tessr: the rebase is made, and no later check repeats this: settle it before you
 
 Only you know which item you meant:
 
-- the one you cited before the rebase: run the first command, and commit the line it rewrites;
+- the one you cited before the rebase: run the first command, and commit the lines it rewrites;
 - the one the line names now: do nothing.
 
-The hook says it once, and CI cannot say it: CI never sees the commits you had before. To ask again, run `tessr check
---was <commit>`, with the tip your branch had. `git reflog` lists it.
+With several lines moved, the first command repairs them all. To repair some and leave others, write the expected
+Address in those yourself.
 
-A `git merge --squash` is refused before its commit, with the same choice. If you meant what the line names now, `git
-reset --soft HEAD && git commit` commits the staged files as your own writing. Every other check still runs.
+**The message is given once.** The next check reads your lines as they stand. To ask again, run `tessr check --was
+<commit>` with the tip your branch had: `ORIG_HEAD` just after a rebase, and else a line of `git reflog`.
 
-A cherry-pick runs none of these hooks. Run `tessr check --was <commit>` after it, with the commit you picked.
+A `git merge --squash` is refused before its commit, with the same choice. `tessr fix` repairs every line named. If you
+meant what the lines name now, this commits them as written, with git's message and its co-authors:
+
+<!-- replay: not run: a command for a squash the hook refused -->
+
+```
+mv "$(git rev-parse --git-path SQUASH_MSG)" "$(git rev-parse --git-path MERGE_MSG)" && git commit --no-edit
+```
+
+It keeps every line that you have not repaired, so repair the others first. The hook then says how many it kept, and
+every other check still runs.
+
+What no message reaches:
+
+- the squash and rebase buttons of your git host, and CI, which never sees the commits you had before. A line can so
+  land on your Default branch with a wrong meaning and a green check. Requiring branches to be up to date before they
+  merge brings the question to your machine;
+- a clone without the hook, and a tool that hides what hooks print;
+- a cherry-pick, a revert, `git am`, `git filter-repo`, and a `git reset --soft` with a new commit. Run `tessr check
+  --was <commit>` after it, with the commit the lines came from;
+- a refused squash committed with `--no-verify`, a dropped commit that had removed the line, and an amend of the first
+  commit of a repository;
+- rows alike, such as a list of bare ids, when you add or drop one of them in the same work.
 
 To avoid the question, give a list item you cite an Anchor (UG-8.3): its Address then stays on it wherever the item
 goes.

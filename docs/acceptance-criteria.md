@@ -4764,8 +4764,9 @@ code is the staged check's: (a) `main` leaves the cited section unchanged: both 
 section after the fork: both fail `E-CITE-IDENTITY` at the branch's line; (c) `main` changes, after the fork, a citing
 line older than the fork, and the resolution keeps that line as the branch holds it, unchanged since the fork; (d) an octopus merge of two such branches, each adding a
 citing line, `MERGE_HEAD` naming both. `tessr check --tree worktree` in each case, nothing unstaged, gives the
-staged check's verdicts. A `git merge --squash` of the same branch gives the staged check the same exit codes and
-addresses as the merge (AC-draft-0b0003-3).
+staged check's verdicts. A `git merge --squash` of the same branch gives the staged check the same exit codes,
+codes and addresses as the merge in cases (a), (b) and (d) (AC-draft-0b0003-3). In case (c) it gives no finding: the
+line the author put back is his writing.
 
 **A clean merge.** Take case (b) with the merge completing without a conflict, `git merge --no-ff` of the branch
 on `main`, the hooks `tessr setup hooks` writes in place. The `pre-merge-commit` hook gives no verdict of a
@@ -16789,7 +16790,8 @@ then `EIO`, inside the engine, from the push on.
 
 The fixture of this criterion and of the two that follow: `main` holds `DEC-1`, whose list is `- Alpha.` and `- Beta.`.
 A branch `topic` forked from it adds `notes.md`, whose line 1 is `Alpha is DEC-1.1.`. `main` then inserts `- New.`
-above `- Alpha.` and is pushed. O is the tip of `topic`, and `git rebase main` on `topic` makes its new tip N.
+above `- Alpha.` and is pushed. O is the tip of `topic`, and `git rebase main` on `topic` makes its new tip N. The
+second fixture is the same with a `notes.md` of two rows, `- DEC-1.1` and `- DEC-1.2`.
 
 - **One verdict.** On N, `tessr check --tree HEAD` exits 0, and `tessr check --tree HEAD --was <O>` exits 1 with
   `E-CITE-STALE` at `notes.md:1:10`, expected `DEC-1.2`. Citation by Citation, its codes and expected values are those
@@ -16802,6 +16804,15 @@ above `- Alpha.` and is pushed. O is the tip of `topic`, and `git rebase main` o
     and the merge is refused until `tessr sync` has written its line.
 - **The author's own line.** The Citation is not refused when its line was reworded in N, when the conflict's solution
   wrote it, or when `main` holds the same line itself.
+- **Rows alike, the repair run twice.** On the second fixture, `tessr check --was <O>` gives two findings, expected
+  `DEC-1.2` and `DEC-1.3`. `tessr fix --was <O>` writes `- DEC-1.2` and `- DEC-1.3`; run again, and once more after the
+  commit of that file, it writes nothing, and `tessr check --was <O>` exits 0. With the first row corrected by hand and
+  the second left, both rows read `- DEC-1.2`, and only line 2 is refused.
+  - Over random histories whose branch adds such rows to a list, to a table and as sentences, among rows alike that
+    `main` adds, and whose author then adds, drops or corrects a row by hand: no second run of the repair changes the
+    file, and no row that names what its author meant is moved by it.
+  - With a row alike added to the file after the rebase, or one dropped, no row of that shape is refused; a sentence in
+    the same file that cites the moved item still is.
 - **Followed.** The same finding is given when `main` renamed or moved the file that `topic` cites from, unchanged or
   edited; for a Citation in a row of a File registry of heading rows; in a linked worktree; in Local mode, before the
   branch lands and after; after a rebase with `--onto`; and in a tree that drafts.
@@ -16811,8 +16822,9 @@ above `- Alpha.` and is pushed. O is the tip of `topic`, and `git rebase main` o
   DEC-1.3=<its new address>` alone.
 - **What `--was` takes.** `--was main`, `--was HEAD` and `--was` of an ancestor give the plain verdict. `--was nosuch`,
   and a commit of an unrelated history, exit 1 with `E-CLI-USAGE` and `next: find it in the branch's reflog: git
-  reflog`. With `--changed`, and with `--propose`, `--was` exits 1 with `E-CLI-USAGE`. Two `--was` options judge the
-  lines of both. The stamp of each answer holds `, was <sha12>` for each commit given.
+  reflog`. With `--changed`, with `--propose`, and given twice, `--was` exits 1 with `E-CLI-USAGE`. The stamp of the
+  answer holds `, was <sha12>`. On the working tree and the staged tree, the lines not yet committed are read with O
+  too.
 - **No trace.** After any of these commands, the refs of the clone and of the remote, `.tessera/` and the git
   configuration are byte-unchanged.
 
@@ -16862,21 +16874,35 @@ On the fixture of AC-draft-0b0003-1, on `main` after `git merge --squash topic`,
 
   ```
   tessr: error[E-CITE-STALE]: notes.md:1:10: DEC-1.1 cites "Alpha.", which your squash of <O sha12> moves unchanged to DEC-1.2; expected DEC-1.2, found DEC-1.1.
-    next: if you meant "Alpha.": tessr fix; if you meant "New.": git reset --soft HEAD && git commit
+    next: if you meant "Alpha.": tessr fix; if you meant "New.": mv "$(git rev-parse --git-path SQUASH_MSG)" "$(git rev-parse --git-path MERGE_MSG)" && git commit --no-edit
   ```
 
   then the Anchor's line of AC-draft-0b0003-2. `tessr check --tree staged` and `tessr check` give the same finding;
-- **the old section meant**: `tessr fix`, `git add notes.md`, `git commit` makes the commit, its line `Alpha is
-  DEC-1.2.`;
-- **the new section meant**: `git reset --soft HEAD && git commit` makes the commit in one attempt, its line `Alpha is
-  DEC-1.1.`, the staged files byte-unchanged. `tessr check --tree HEAD` exits 0 on it. With a dangling Citation staged
-  too, that commit is still refused, `E-CITE-UNKNOWN`;
-- **both, in one squash**: with a second line citing `Beta.`, `tessr fix notes.md` and `git add notes.md` repair the
-  first, and `git reset --soft HEAD && git commit` keeps the second as written. A line the author rewords passes
-  with no other command;
-- a squash of two branches, each with such a line, names in each finding the head it came from. A squash that stopped
-  on a conflict in another file gives the same finding once it is solved;
+- **the old section meant**: `tessr fix`, `git add notes.md`, `git commit --no-edit` makes the commit, its line `Alpha
+  is DEC-1.2.`. On the second fixture the rows are then `- DEC-1.2` and `- DEC-1.3`, and a second `tessr fix`, before
+  the commit or after it, writes nothing;
+- **the new section meant**: the printed line, pasted with no editor set, makes the commit in one attempt, from a
+  subfolder and in a linked worktree too. Its line is `Alpha is DEC-1.1.`, its tree is the staged one, and its message
+  is git's, each `Co-authored-by` line of the branch included. The hook prints `tessr: notice[squash]: 1 line that this
+  squash moved is kept as written`, `  next: to be asked again: tessr check --tree staged --was <O sha12>`. `tessr check
+  --tree HEAD` exits 0;
+- **kept, and refused for something else**: with a dangling Citation staged too, the pasted line exits 1 with
+  `E-CITE-UNKNOWN` and that notice, and no `E-CITE-STALE`. The command of the notice then gives the finding again, and
+  `tessr fix --was <O sha12>` repairs it. The next `git commit --no-edit` still has git's message;
+- **several lines**: on the second fixture each `next:` is `to repair all 2 lines: tessr fix; to keep all 2 as written,
+  DEC-1.1 being "New." now: ` and the same command, with each line's own Address and title. One notice follows: `tessr:
+  notice[rewrite]: each choice above takes all of these lines: to repair some and keep the others, first write the
+  expected address in each line to repair, and stage it`. With the first row corrected so and staged, the next `git
+  commit` names the second alone, in the words for one line, and the pasted line then commits `- DEC-1.2` twice;
+- **a number's finding beside it** (ADR-5.2): where the squash also holds a second document of `<id>`, no `next:` holds
+  the `mv`, and its second half is `settle the finding of <id> first, then commit again`. With the lines kept already,
+  that finding is still given;
+- a squash of two branches, each with such a line, names in each finding the head it came from. Where both add rows
+  alike to one file, none of these rows is refused, whatever the order of the two in the command;
+- a squash that stopped on a conflict in another file gives the same finding once it is solved;
 - a squash that moves no Citation commits in one attempt and prints nothing;
+- a `SQUASH_MSG` that names a commit the clone does not hold changes no exit code, and the hook and `tessr check` print
+  the `notice[squash]` of ADR-6.2 that says what is not checked;
 - a `SQUASH_MSG` whose first line is not `Squashed commit of the following:`, such as the one `git rebase -i` writes for
-  a `squash` step, changes no verdict. After `git reset --hard`, or `git switch` to another branch, no verdict reads the
-  squash.
+  a `squash` step, changes no verdict, nor does any `SQUASH_MSG` while a merge is in progress. After `git reset --hard`,
+  or `git switch` to another branch, no verdict reads the squash.

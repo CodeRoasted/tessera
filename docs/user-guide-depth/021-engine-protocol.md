@@ -933,7 +933,7 @@ Each field is refused `E-CLI-USAGE` where the table says.
 | `"overlay"` | open buffers judged in place of their files; `/v1/brief` takes it too. Of the working tree with `"changed": true`, each overlaid path is judged as a changed path, whether or not it differs from the base (the LSP door's diagnostics, UGD-5) | |
 | `"units"` | `ranges`, one per error in `errors` order, `{"path", "line", "start", "end"}` in the unit, or null for an error located in no file: the whole Citation or zero-padded lookalike an error is located at, else a zero-width range at its location | `bounds` |
 | `"propose": {"path", "text"}` | judges the working tree with that one file's proposed text in place, as `check --propose` does (UGD-14) | `overlay`, a `tree` other than `worktree`, `changed` false |
-| `"was": [<commit>…]` | judges the commits of the tree that a rebase, an amend or a squash rewrote with what those old tips held, as `check --was` does (UGD-8.3); `/v1/fix` and `/v1/renumber` take it too | a commit the clone does not hold, or that shares no history with `HEAD`; `changed` true; `propose` |
+| `"was": [<commit>…]` | judges the commits of the tree that a rebase, an amend or a squash rewrote with what those old tips held, each read alone, as `check --was` does (UGD-8.3); `/v1/fix` and `/v1/renumber` take it too | a commit the clone does not hold, or that shares no history with `HEAD`; `changed` true; `propose` |
 
 Ranges are `{"line"` (1-based)`, "start", "end"}` in `units`: `utf-16`, the default, or `utf-32`.
 

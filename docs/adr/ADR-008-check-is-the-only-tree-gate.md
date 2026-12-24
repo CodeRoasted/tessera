@@ -749,14 +749,14 @@ with, including on the commits that change the configuration itself.
   are then judged as ADR-6.2 says, and a verdict that reads no commit of the branch is the one `check` gives without it.
   - **Which commands.** `tessr check`, `tessr fix` and `tessr fix renumber` take it, each with its `--plan` where it has
     one, so the repair a finding names reads what the finding read. `tessr fix confirm` does not: a section renamed
-    under an unchanged Address leaves the line right, so nothing is to confirm. The option may be given several times,
-    once for each old tip.
+    under an unchanged Address leaves the line right, so nothing is to confirm. It is given once: a second one is
+    refused `E-CLI-USAGE`, since two old tips are two questions.
   - **What it takes.** Any name git resolves to a commit. A commit the clone does not hold, or one that shares no
     history with `HEAD`, is refused `E-CLI-USAGE`, its `next:` `find it in the branch's reflog: git reflog`. An ancestor
     of the Judged tree names nothing rewritten, and the verdict is the plain one. With `--changed` or `--propose` it is
     refused `E-CLI-USAGE`: each compares two trees that `--was` would read differently.
-  - **What the answer says.** The stamp ends its tree part with `, was <sha12>`, one for each commit given, so a
-    green answer shows which question it answers.
+  - **What the answer says.** The stamp ends its tree part with `, was <sha12>`, so a green answer shows which question
+    it answers.
 - **The commit hook**: `tessr setup hooks` writes a fixed three-line `pre-commit` script that runs `tessr system
   pre-commit`, which adopts the staged unregistered candidates if the Desired state's `policy.adopt_on_commit` is
   true (read as absent while a schema bump is in flight, UG-7.5), then runs

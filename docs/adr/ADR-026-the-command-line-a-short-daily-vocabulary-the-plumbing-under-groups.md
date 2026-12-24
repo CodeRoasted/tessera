@@ -1200,7 +1200,8 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     amend is made, and gives it the word `rebase` or `amend` and one line `<old commit> <new commit>` for each commit
     rewritten. It is the one moment git names the old commits. `tessr system post-rewrite` judges `HEAD` with the
     rule of ADR-6.2, O being the heads of the old commits listed.
-    - **What it prints.** The findings that `tessr check --tree HEAD` does not give, and those alone, then one line:
+    - **What it prints.** Each finding that `tessr check --tree HEAD` does not give with the same code and the same
+      `next:`, and those alone, then one line:
 
       ```
       tessr: error[E-CITE-STALE]: notes.md:1:10: DEC-1.1 cites "Alpha.", which your rebase of 27c950ae529a moved unchanged to DEC-1.2; expected DEC-1.2, found DEC-1.1.
@@ -1220,7 +1221,7 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
       holds no configuration, or shares no history with the old commits.
     - **When it cannot judge**, in a shallow clone, with a broken configuration or an absent Ledger, silence would read
       as a pass. It prints the refusal and its `next:`, then `tessr: the rebase is made, and what it moved is not
-      checked: once the above is settled, run: tessr check --was <old tip>`, with one `--was` for each head. A tool that
+      checked: once the above is settled, run: tessr check --was <old tip>`, one such line for each head. A tool that
       runs the command and does not pass git's lines on is refused `E-CLI-USAGE`: `git gives this hook one line per
       rewritten commit, and none came: what the rebase or the amend moved is not checked`, its `next:` `have the tool
       that runs this hook pass its standard input to the command`.
@@ -2786,7 +2787,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   | `E-ENTRY-UNREGISTERED`, a candidate that states a pending Entry's id, under another title than its number was given under, or in a clone that did not give the number | `tessr relink <id> <path>`, the id taken out and `tessr adopt <its path> --plan` | whether it is that Entry's document is the writer's knowledge; a wrong relink gives another clone's number to this file |
   | `E-ENTRY-UNREGISTERED`, a landed candidate that states the number of an Entry bound to another landed file that does not state it | `tessr relink <id> <path> --now`, the id taken out and `tessr adopt <its path> --plan` | whether the number was written by hand before the other file was given it, or after, is the knowledge of who landed it (ADR-2.2) |
   | `E-CITE-STALE`, a Provisional id that has two final ids | the rewrite to one, the rewrite to the other | which document the Citation means is the writer's knowledge; a wrong rewrite names another document and passes every check (ADR-2.2) |
-  | `E-CITE-STALE` and `E-CITE-IDENTITY`, of a line that a rebase, an amend or a squash rewrote (ADR-6.2) | the repair, `tessr fix` or `tessr fix renumber --plan <address>=<its new address>`, with `--was <O sha12>` but in a squash; what keeps the line, `nothing to do`, or in a squash `git reset --soft HEAD && git commit` | the old commit held one section there and the new one holds another, and the author saw both: which he meant is his knowledge, and a wrong repair moves a Citation he placed. The conditions name the two titles, `if you meant "<old title>"` and `if you meant "<new title>"`. Where the Address holds nothing now, the first action stands alone |
+  | `E-CITE-STALE` and `E-CITE-IDENTITY`, of a line that a rebase, an amend or a squash rewrote (ADR-6.2) | the repair, `tessr fix` or `tessr fix renumber --plan <address>=<its new address>`, with `--was <O sha12>` but in a squash; what keeps the line, `nothing to do`, or in a squash the `mv` and the commit of ADR-6.2, where no finding of a number's document stands | the old commit held one section there and the new one holds another, and the author saw both: which he meant is his knowledge, and a wrong repair moves a Citation he placed. For one line the conditions name the two titles, `if you meant "<old title>"` and `if you meant "<new title>"`. For several, each says what it takes: `to repair all 3 lines`, `to repair each line that has a rewrite` or `to repair the citations of <address>`, then `to keep all 3 as written, <address> being "<new title>" now`. Where the Address holds nothing now, the first action stands alone |
   | `E-ENTRY-UNREGISTERED`, a candidate listed in `citations.debt` | `tessr adopt <path> --plan`, the exclusion in `registries.<key>.storage.exclude` | the owner declared the file older material, kept as it is, and whether it is a record is his knowledge; each wrong answer is recorded: a page numbered for good, one retired row; or a record excluded, one line of the configuration's diff (the amendment below) |
 
 - *Amended* (decided and built on 2026-12-01): **`E-ENTRY-UNREGISTERED` of a file listed in
