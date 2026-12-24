@@ -1077,11 +1077,9 @@ UNREADABLE = b'"unreadable_configuration":true'
 
 
 @SYMLINKS
-@pytest.mark.parametrize("where", ["ignored", "outside"])
-def test_ac225_key_17_the_configuration_file_as_c1_opens_it_a_symbolic_link_followed(world, doors, where):
+def test_ac225_key_17_the_configuration_file_as_c1_opens_it_a_symbolic_link_followed(world, doors):
     """`.tessera/registries.toml` is a symbolic link, left in the working tree, to a file git never lists: one in
-    `scratch/`, which `.gitignore` ignores, or one outside the working tree, holding the committed configuration's
-    bytes. C1 opens the configuration through the
+    `scratch/`, which `.gitignore` ignores, holding the committed configuration's bytes. C1 opens the configuration through the
     link, so its target's bytes are what the build reads, while git's listings name the link alone, every step
     alike, and the key reads the link's target path from the listing. Each step changes only the target: its bytes
     made unreadable TOML (*differs*: `/v1/locate` at the refused `DEC-3` reports the configuration unreadable), its
@@ -1090,7 +1088,7 @@ def test_ac225_key_17_the_configuration_file_as_c1_opens_it_a_symbolic_link_foll
     (*differs*: unreadable), and last written again empty: as unreadable as the dangling link, so the answer need not
     differ, but an empty file is not an absent one, and the request builds."""
     clone = Clone(world)
-    target = clone.path / "scratch" / "registries.toml" if where == "ignored" else clone.path.parent / "registries.toml"
+    target = clone.path / "scratch" / "registries.toml"
     target.parent.mkdir(parents=True, exist_ok=True)
     link = clone.path / CONFIGURATION
     committed = link.read_bytes()
@@ -1132,6 +1130,43 @@ def test_ac225_key_17_the_configuration_file_as_c1_opens_it_a_symbolic_link_foll
                              (file_again, {DEC_3_LOCATED: holds(UNREADABLE, absent=True)}),
                              (removed, {DEC_3_LOCATED: holds(UNREADABLE)}),
                              (emptied, {})])
+
+
+@SYMLINKS
+def test_ac225_key_17_a_configuration_linked_out_of_the_clone_is_refused_whatever_its_target_holds(world, doors):
+    # refs: AC-draft-32c1f8-12
+    """`.tessera/registries.toml` leads to an ignored file of the clone that holds the committed configuration, then to
+    a file outside with the same bytes, then back. The graph kept for the first is not served for the second: each read
+    is refused, the same whether the file outside holds that configuration, another text or nothing, and the reads
+    answer again once the link leads inside."""
+    clone = Clone(world)
+    link = clone.path / CONFIGURATION
+    inside, outside = clone.path / "scratch" / "registries.toml", clone.path.parent / "registries.toml"
+    committed = link.read_bytes()
+    inside.parent.mkdir(parents=True, exist_ok=True)
+
+    def leads_to(target: Path) -> None:
+        link.unlink()
+        link.symlink_to(os.path.relpath(target, link.parent))
+
+    for target in (inside, outside):
+        target.write_bytes(committed)
+    leads_to(inside)
+    door, batch = doors(clone.path), reads(BASE_OVERLAY)
+    served = door.answers(batch)
+    assert all(answer.startswith(b"200 ") for answer in served), served
+    leads_to(outside)
+    refused = door.answers(batch)
+    assert all(b"E-ENGINE-UNREACHABLE" in answer and not answer.startswith(b"200 ") for answer in refused), refused
+    [error] = json.loads(refused[DEC_3_LOCATED].partition(b" ")[2])["error"]
+    found = error["found"]
+    assert CONFIGURATION in found and os.path.relpath(outside, link.parent) in found, found
+    outside.write_bytes(committed + b"\n[[[\n")
+    assert door.answers(batch) == refused
+    outside.unlink()
+    assert door.answers(batch) == refused
+    leads_to(inside)
+    assert door.answers(batch) == served
 
 
 def test_ac225_a_torn_build_answers_its_request_and_keeps_nothing(world, doors):

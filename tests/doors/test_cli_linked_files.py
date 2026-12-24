@@ -10,7 +10,7 @@ import pytest
 
 from support.landedrepo import CONFIG
 from support.linked import GIT_CONFIG, OUTSIDE, SECRET, TARGETS, Clone, outcome, stranger
-from support.world import SYMLINKS, Result, write_lf
+from support.world import SYMLINKS, Result, end_knowledge_engine, knowledge_engines_left, write_lf
 
 pytestmark = SYMLINKS
 
@@ -281,6 +281,82 @@ def test_a_link_in_the_place_of_the_folder_is_refused(world, folder, name, comma
     assert lacks is None, lacks
     assert SECRET not in outcome(result)
     assert (sorted(inside.rglob("*")) if kind == OUTSIDE else place.read_bytes()) == before
+
+
+@pytest.mark.parametrize("name", [".githooks", ".githooks/pre-commit"])
+@pytest.mark.parametrize("kind", TARGETS)
+def test_a_hook_below_the_tree_that_leads_out_is_refused_before_any_hook_is_written(world, name, kind):
+    # refs: AC-draft-32c1f8-12
+    clone = stranger(world, files={".githooks/other": "kept\n"})
+    world.git(clone.path, "config", "core.hooksPath", ".githooks")
+    inside = clone.target(kind).parent
+    clone.link(name, inside if name == ".githooks" else clone.target(kind))
+    clone.commit()
+    before = sorted(inside.iterdir()), clone.target(kind).read_bytes()
+    refused = clone.run("setup", "hooks")
+    lacks = not_refused(refused, name, way_out(name, "folder" if name == ".githooks" else "file"))
+    assert lacks is None, lacks
+    assert (sorted(inside.iterdir()), clone.target(kind).read_bytes()) == before
+    assert world.git(clone.path, "status", "--porcelain") == ""
+    assert (clone.holding(), clone.reads()) == ([], [])
+
+
+TRUST = ".tessera/kb/trust.toml"
+
+
+@pytest.fixture
+def knowledge_engines(world):
+    """Ends, with the test, each engine that serves a knowledge folder: `World.stop_all` ends those of clones."""
+    yield
+    for engine in knowledge_engines_left(world.root):
+        end_knowledge_engine(engine)
+
+
+@pytest.mark.parametrize("kind", TARGETS)
+def test_a_trust_file_that_leads_out_is_refused_unless_the_person_names_its_folder(world, knowledge_engines, kind):
+    # refs: AC-draft-32c1f8-12
+    landed = stranger(world, f"schema = 1\n# {SECRET}\n")
+    clone = Clone(world, world.repo("plain"), landed.secret)
+    world.git(clone.path, "config", "vendor.token", SECRET)
+    clone.link(TRUST, clone.target(kind))
+    clone.commit()
+    wrong = [lacks for command in (("status",), ("brief", "ADR-1"))
+             if (lacks := not_refused(clone.run(*command), TRUST, way_out(TRUST)))]
+    assert not wrong, "\n".join(wrong)
+    world.git(landed.path, "config", "--unset", "vendor.token")
+    assert (clone.holding(), clone.reads()) == ([], [])
+    if kind == OUTSIDE:
+        named = world.tessr(clone.path, "brief", "ADR-1", env={"TESSR_KB_DIR": str(clone.path / ".tessera/kb")})
+        assert ("error[E-KB-EMPTY]" in named.err, clone.reads()) == (True, ["the engine"]), outcome(named)
+
+
+def test_a_project_with_no_link_keeps_every_byte_of_its_own_and_takes_the_same_lines(world):
+    # refs: AC-draft-32c1f8-12
+    ours = {"AGENTS.md": b"# \xc3\x89t\xc3\xa9\n\nNo newline at the end", IGNORE: b"schema = 1\n",
+            ATTRIBUTES: b"*.png binary\n# last line, no newline",
+            MOVES: b"confirm\tDEC-1.1\tOne\tOne\t" + b"0" * 40 + b"\n"}
+    clone = stranger(world)
+    for name, data in ours.items():
+        (clone.path / name).write_bytes(data)
+    (clone.path / MOVES).chmod(0o755)
+    clone.commit()
+    for command in ("setup agents --edit AGENTS.md", "setup converge", "draft start"):
+        done = clone.run(*command.split())
+        assert done.code == 0, outcome(done)
+    after = {name: (clone.path / name).read_bytes() for name in ours}
+    block = after["AGENTS.md"].removeprefix(ours["AGENTS.md"])
+    assert (block.startswith(b"\n\n<!-- tessera:begin ("), block.endswith(b"\n<!-- tessera:end -->\n")) == (True, True)
+    assert after[ATTRIBUTES] == ours[ATTRIBUTES] + (
+        b"\n\n# tessera:begin (registry files whose rows git merges by union)\n/docs/lexicon.md merge=union\n"
+        b"# tessera:end\n")
+    assert (after[IGNORE], after[MOVES]) == (ours[IGNORE], b"drafting\n" + ours[MOVES])
+    changed = world.git(clone.path, "status", "--porcelain", "-uall").splitlines()
+    assert {line.split(maxsplit=1)[1] for line in changed} == {
+        "AGENTS.md", "CLAUDE.md", "llms.txt", ATTRIBUTES, MOVES, SKILL, ".claude/skills/tessera-map/SKILL.md", MANIFEST,
+        ".claude/plugins/tessera/skills/tessera-lookup/SKILL.md", ".claude/plugins/tessera/hooks/hooks.json",
+        ".claude/plugins/.claude-plugin/marketplace.json"}
+    if os.name != "nt":
+        assert (clone.path / MOVES).stat().st_mode & 0o777 == 0o755
 
 
 INSIDE = {"relative": lambda clone: "../settings/registries.toml",
