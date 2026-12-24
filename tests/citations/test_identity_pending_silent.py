@@ -58,6 +58,20 @@ def test_one_of_two_asked_rows_that_read_the_same_answered_alone_lets_fix_move_t
     silent(scene)
 
 
+def test_a_row_added_for_an_item_inserted_after_the_fix_takes_the_bytes_of_a_repaired_row(world):
+    # refs: ADR-6.2
+    """`tessr fix` has repaired both rows, `Two.` is inserted on top, and a row is added for it: the rows 1 and 2 are
+    there as in `HEAD`, held by the rows of `Two.` and `Alpha.`."""
+    scene = Scene(world, {"list.md": bare(1, 2)})
+    scene.items(*INSERTED)
+    scene.fix()
+    scene.items(TWO, *INSERTED)
+    scene.write("list.md", bare(1, *numbers_of(scene.text("list.md"))))
+    scene.fix()
+    assert numbers_of(scene.text("list.md")) == (3, 4, 3)
+    silent(scene)
+
+
 def test_a_line_written_before_the_item_moves_is_not_followed(world):
     # refs: ADR-6.2
     scene = Scene(world, {"notes.md": SENTENCE.format(at(1))})
@@ -81,7 +95,8 @@ def test_a_question_on_a_line_with_no_other_alike_ends_once_committed_past_the_h
 
 def test_a_repaired_row_and_an_added_one_that_git_merges_into_one_leave_one(world):
     # refs: ADR-6.2
-    """One branch repairs the row 2 to 3, and the other adds the row 3 below it, for `Gamma.`."""
+    """One branch repairs the row 2 to 3, and the other adds the row 3 below it, for `Gamma.`: what git leaves to
+    resolve already holds one row 3 for the two."""
     scene = Scene(world, {"list.md": bare(1, 2)})
     scene.git("checkout", "-q", "-b", "added")
     scene.write("list.md", bare(1, 2, 3))
@@ -92,6 +107,7 @@ def test_a_repaired_row_and_an_added_one_that_git_merges_into_one_leave_one(worl
     assert scene.text("list.md") == bare(1, 3)
     scene.commit("New, and the repair")
     scene.world.git(scene.repo, "merge", "-q", "--no-edit", "added", check=False)
+    assert scene.text("list.md").count(at(3)) == 1, "git kept both rows: the case proves nothing"
     scene.write("list.md", bare(1, 3))
     scene.commit("merged into one row")
     silent(scene, "HEAD")

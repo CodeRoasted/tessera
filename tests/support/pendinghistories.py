@@ -160,6 +160,7 @@ class Told:
 
     ends: Counter = field(default_factory=Counter)
     silent: Counter = field(default_factory=Counter)
+    """The lists that ended wrong and green, by the name of their history."""
     unread: list[str] = field(default_factory=list)
     """Each row that `check` reads otherwise than ADR-6.2."""
     written_twice: list[str] = field(default_factory=list)
@@ -270,8 +271,10 @@ class Campaign:
             for place, row in enumerate(history.rows):
                 if place not in found and history.cites(row) != row.means:
                     wrong.add(history.case(row))
-            self.told.ends["wrong" if wrong else "asked" if found else "right"] += 1
-            self.told.silent.update(wrong)
+            self.told.ends["asked, another row wrong" if wrong and found else "wrong" if wrong else
+                           "asked" if found else "right"] += 1
+            if not found:
+                self.told.silent.update(wrong)
             if wrong:
                 self.told.shown.append(f"{sorted(wrong)} {states[history.entry]} -> {history.numbers}")
 
