@@ -584,7 +584,8 @@ guessing which file a vanished one became.
     and for an Entry whose document stands at another's home. A retired Entry's home is its recorded path. A text
     recorded for the Entry, under another title, stays that Entry's.
   - **Where the rule speaks.** A document has moved when its home no longer holds it, and exactly one candidate path of
-    its Registry holds it: the same text, under the move rule's two forms, else the same title. The title counts where
+    its Registry holds it: the same text, under the move rule's two forms, else a text recorded for that Entry alone,
+    else the same title. The title counts where
     no other Entry's document has it, where the file at the home does not have it, and where that file is not the
     document's own text under a new title. A document that its home still holds counts as moved too, where the tree
     binds its Entry to another path: a line that no `sync` has recorded, or a move that `sync` has not, leaves the
@@ -622,10 +623,12 @@ guessing which file a vanished one became.
     home, to adopt. Where the first name is no longer that Entry's home, because the default branch holds a change of
     names that `sync` has not recorded, only a new document can stand there, and the `next:` is the first `git mv`
     alone. The name is free once `sync` has recorded the lines.
-  - **A move that git follows onto another Entry's document,** while the Entry's own stands elsewhere, is no move of
-    that Entry. It is unbound, with the relink to its own document: so the second action above, run after a commit, ends
-    as it does before one. Nor is it a retired Entry's file, moved: the file gets the choice of a text left beside its
-    home, never the move back to the retired Entry's name. `adopt` of that file is accepted.
+  - **A move that git follows onto another document,** another Entry's or a new one, while the Entry's own stands
+    elsewhere, is no move of that Entry. The name it left is then free: a new document given another name, in a commit
+    or before one, leaves the two lines to write. It is unbound, with the relink to its own document: so the second
+    action above, run after a commit, ends as it does before one. Nor is it a retired Entry's file, moved: the file gets
+    the choice of a text left beside its home, never the move back to the retired Entry's name. `adopt` of that file is
+    accepted.
   - **The lines are read together.** A `relink` line also holds while its Entry's recorded path stands, when another
     line that holds gives that path to another Entry. A line to a path recorded for another Entry holds only when a line
     that holds takes that Entry elsewhere. One branch so carries a whole change of names, and lands it by any merge.
@@ -635,6 +638,11 @@ guessing which file a vanished one became.
   - **What no line offers.** In any tree, no `next:` offers an Entry a file that holds another Entry's document and not
     its own, nor another file than the one that holds its own. The Ledger's record says whose each file is, so a
     recorded text or title is enough to withhold the file.
+  - **An older line stands.** Where the tree holds a relink line that takes an Entry elsewhere, `relink` of that Entry
+    is refused. So in every choice that would offer that relink, the action is `edit or delete the line of
+    .tessera/moves that says where it is`. A landed line can say a place where another Entry's document stands now: it
+    is no word of its author on that document, and its Entry gets the finding, whose `next:` is the conflict's. While
+    that finding stands, `sync` records nothing of the Entry.
   - **What waits, in a change of names alone.** While a finding above stands in a Registry, each of its unregistered
     files gets the `next:` of its own Entry's finding, else of the first one: AC-30's choice waits, and so does the
     choice of a text left beside its home. A file that states a pending Entry's id keeps AC-30's answer. The hook, and
@@ -695,6 +703,8 @@ guessing which file a vanished one became.
     - a document with no title, edited too. Where the default branch edited it, then moved it with no check, the choice
       of an unbound Entry can offer the file under `if it is that entry`;
     - two documents with one title, both edited;
+    - a document renamed to the name of a retired Entry, under a new text at its old name: its Entry stays with the new
+      text, and the file reads as the retired one's;
     - one document that two branches each give a new name of its own, no name changing hands: the second branch, behind,
       is offered the adoption of its file until it merges the default branch;
     - two moved documents whose texts are equal there, as two empty files or two copies of a template are: neither is

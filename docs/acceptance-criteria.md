@@ -515,7 +515,9 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
     question, the choice below for `ADR-5`'s old text, whose second action adopts it. Run in a later one, where git
     follows `ADR-6` to that text, `ADR-6` is first refused with `next: tessr relink ADR-6 docs/adr/third.md`. Had the
     two lines been written, that of `ADR-5` is then an `E-MOVES-LINE` to delete.
-  - Each ends so before the landing, after a merge or a squash, and after `tessr sync`.
+  - Each ends so before the landing, after a merge or a squash, and after `tessr sync`. It is the same on a branch that
+    is behind a `main` that landed the shift with its two lines: the first action is printed once, whether the new text
+    was committed there or not.
   - The shift of three names that ends on a lost page: `last.md` holds `ADR-5`'s document, `old.md` that of `ADR-6`,
     `other.md` a new text, and no file `ADR-7`'s. Committed, then the second action, then the `tessr retire ADR-5 --by
     ADR-7` that the next finding offers: the renamed file gets the choice below for `ADR-6`, no finding names a `git mv`
@@ -547,7 +549,9 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   `ADR-6` elsewhere, the choice opens with the relink alone. `tessr relink ADR-6 docs/adr/third.md` exits 0 too where
   git already follows `ADR-6` to that file. Until the choice is made, no `notice[move]` names the Entry and `tessr sync`
   writes no line for it. With `ADR-7`'s file `docs/adr/last.md` deleted beside the first of them, the choice still names
-  `ADR-5`, and the `next:` of `ADR-7` offers `<its file>`.
+  `ADR-5`, and the `next:` of `ADR-7` offers `<its file>`. Where the tree holds a relink line of `ADR-6` to another
+  path, landed or not, and unrecorded, the choice opens with `if it is ADR-6, moved: edit or delete the line of
+  .tessera/moves that says where it is`. With that line deleted, the choice is the first one.
 - **Where names did not change hands.** With no other Entry unbound, each tree below gets the output it gets without
   this rule, byte for byte:
   - a blank copied again: `old.md`, on `main` an empty file, or a text that `main` also holds at another path, is filled
@@ -645,6 +649,8 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
     branch that holds the shift, and lacks a later commit of `main`, gets its adoption.
   - `main` moved `other.md` to `third.md` and recorded it, and a branch that forked before holds the whole shift:
     `docs/adr/other.md` gets `next: git merge main`, and the `next:` of `ADR-5` offers `<its file>`, never that path.
+  - `main` moved `other.md` to `fourth.md` and wrote a new page at `other.md`, with no check, and a branch that forked
+    before exchanges `old.md` and `other.md`: the two relinks of the exchange.
   - `main` edited `other.md` alone, its title kept, and the branch makes the shift: the two relink lines of the shift,
     and no `git merge`.
 - **With a remote,** each `main` in the lines above is `origin/main`: `git merge origin/main`, `git checkout origin/main
@@ -661,6 +667,11 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
     names a relink of an Entry to a document recorded for another.
   - The two documents of the exchange retitled on a branch, in one commit, with no line: `check` finds nothing there,
     nor on `main` once it has landed, and each id resolves to its path.
+- **A line that landed, then a change of names.** `main` holds the line of `ADR-6` to `third.md`, unrecorded, and a
+  branch exchanges `third.md` and `old.md`, or `main` does with no check: `ADR-5` gets its relink line, and `ADR-6`
+  `next: keep the one line that says where ADR-6 is: edit or delete the line in .tessera/moves`. `tessr sync` records
+  nothing of `ADR-6` while that finding stands. Where `ADR-6` alone moves on, edited, AC-30's choice at its new file
+  opens with `if it is that entry: edit or delete the line of .tessera/moves that says where it is`.
 - **Undone before it is recorded.** `main` holds an exchange with its two lines, which no `tessr sync` has recorded, and
   a branch exchanges the files back: both Entries get `next: keep the one line that says where ADR-5 is: edit or delete
   the line in .tessera/moves`, each with its own id. With both lines deleted, `check` finds nothing, and the branch
