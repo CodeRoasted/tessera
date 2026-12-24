@@ -188,7 +188,7 @@ def test_ac113_the_exit_code_is_checks(world):
 @pytest.mark.parametrize("tree", ["HEAD", "worktree"])
 @pytest.mark.parametrize("kind", TARGETS)
 def test_the_judge_step_prints_nothing_of_a_file_that_a_link_of_the_branch_leads_to(world, kind, tree):
-    # refs: AC-draft-32c1f8-12
+    # refs: AC-634
     """The configuration a pull request turned into a link to a file of the runner, or to the checkout's own git
     configuration, where a token can stand: the job fails, and its log holds no text of the target, plain or in an
     annotation."""

@@ -259,7 +259,7 @@ working tree), and each read must answer the same question the same way whicheve
     place, and the target, inside the repository or outside, keeps its bytes: nothing is lost, and git shows the change
     of kind. Written through, a command could change a file that no repository holds. A command is refused where a file
     that Tessera names itself is a link, and it leaves the link of `AGENTS.md` and `CLAUDE.md` to each other
-    (ADR-draft-32c1f8-1.2.1, ADR-draft-32c1f8-1.2.2).
+    (ADR-39.2.1, ADR-39.2.2).
   - **What breaks if this is wrong.** A command cuts a document to the bytes that were free, prints that it wrote it,
     and exits 0: what the file held and no commit holds is lost.
 - **A full disk is a limit, never a defect** (AC-632). A write the disk has no room for (`ENOSPC`, `EDQUOT`; on Windows
@@ -660,7 +660,7 @@ setuid program of root's runs root's commands, whichever account started it.
       needs the text of a file and meets a link, it is refused as above, `next` being
       `make <path> a file of the clone, not a link, then run the command again`. A file that Tessera names itself is
       refused to every account in the same words, and `AGENTS.md` and `CLAUDE.md` may be a link to each other
-      (ADR-draft-32c1f8-1.2.2): root's `tessr` reads the text of that link alone.
+      (ADR-39.2.2): root's `tessr` reads the text of that link alone.
     - **In the clone of another account, root reads only what that account can read.** `tessr` asks the open file,
       before it reads a byte: the owner of the folder that `tessr` opened must own it, or its mode must let everyone
       read it, or let its group read it where that group is the folder's. Otherwise root's command fails

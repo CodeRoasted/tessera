@@ -461,7 +461,7 @@ def imports_agents(text: str) -> bool:
 
 
 def linked(worktree: Path) -> frozenset[str]:
-    """The one of `AGENTS.md` and `CLAUDE.md` that is a link to the other, directly (ADR-draft-32c1f8-1.2.2): one text under
+    """The one of `AGENTS.md` and `CLAUDE.md` that is a link to the other, directly (ADR-39.2.2): one text under
     two names, left alone always. None where each links to the other, so that both are refused;
     where the other is a link to a third file, that other one is refused, whose link is at fault."""
     found = [path for path, other in (INSTRUCTION_FILES, INSTRUCTION_FILES[::-1])

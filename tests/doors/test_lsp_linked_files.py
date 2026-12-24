@@ -17,7 +17,7 @@ pytestmark = SYMLINKS
 
 @pytest.mark.parametrize("kind", [*TARGETS, IGNORED])
 def test_the_language_server_shows_the_refusal_and_no_text_of_the_target(world, kind):
-    # refs: AC-draft-32c1f8-12, AC-draft-5a18af-1
+    # refs: AC-634, AC-635
     clone = stranger(world)
     if kind == IGNORED:
         clone.keep(kind)

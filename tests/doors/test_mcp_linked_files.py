@@ -24,7 +24,7 @@ def refused_and_silent(clone: Clone, door: Mcp, answers: list[str]) -> None:
 
 @pytest.mark.parametrize("kind", [*TARGETS, IGNORED])
 def test_an_open_mcp_door_refuses_once_a_branch_brings_the_link(world, kind):
-    # refs: AC-draft-32c1f8-12, AC-draft-5a18af-1
+    # refs: AC-634, AC-635
     clone = stranger(world)
     door = Mcp(world, clone.path)
     assert [door.tool(*tool).get("isError", False) for tool in TOOLS] == [False, False]
@@ -39,7 +39,7 @@ def test_an_open_mcp_door_refuses_once_a_branch_brings_the_link(world, kind):
 
 @pytest.mark.parametrize("kind", [*TARGETS, IGNORED])
 def test_an_mcp_door_started_over_the_link_refuses(world, kind):
-    # refs: AC-draft-32c1f8-12, AC-draft-5a18af-1
+    # refs: AC-634, AC-635
     clone = stranger(world)
     if kind == IGNORED:
         clone.keep(kind)
