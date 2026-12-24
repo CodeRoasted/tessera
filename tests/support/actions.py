@@ -212,7 +212,7 @@ class Actions:
             whole, self.validator_ends = self.validator_ends, None
         made = {"id": number, "name": workflow["name"], "path": path, "event": event_name, "head_branch": DEFAULT,
                 "head_sha": sha, "status": "completed", "conclusion": whole, "created_at": self.hosted.stamp(),
-                "check_suite_id": self.hosted.next_id(),
+                "updated_at": self.hosted.stamp(), "check_suite_id": self.hosted.next_id(),
                 "display_title": filled(workflow["run-name"], contexts) if "run-name" in workflow else workflow["name"]}
         self.hosted.runs.append(made)
         self.hosted.jobs[number] = []

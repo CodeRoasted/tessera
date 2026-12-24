@@ -1357,9 +1357,12 @@ def say_stopped(reader: Api, poster: Api, git_dir: str, found: dict[int, Layer],
     line = stack[:stack.index(layer) + 1] if stack and run["event"] == "workflow_dispatch" else ready(stack)
     if not line or any(not each.graph and not each.broken for each in line) or waits(line):
         return
+    # Its own word, or a later run's: a review and a push each start one, and the second may end before this is read. The
+    # queue runs one at a time, so what was said after this run ended was said by a later one.
     url = attempt_url(run["id"], run.get("run_attempt"))
-    if any((latest_check(reader, each.head, ATTESTATION) or {}).get("details_url") == url for each in line):
-        return
+    for said in filter(None, (latest_check(reader, each.head, ATTESTATION) for each in line)):
+        if said.get("details_url") == url or str(said.get("completed_at") or "") > str(run.get("updated_at") or ""):
+            return
     for each in line:
         if each.graph.validates(each.head) or (drafts_check(reader, each.head) or {}).get("conclusion") == "success":
             continue

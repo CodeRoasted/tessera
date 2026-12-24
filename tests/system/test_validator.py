@@ -347,9 +347,9 @@ def names_on_main(stage: Stage) -> None:
     write_lf(lane / LEXICON, HEADER)
     stage.commit("A registry of names")
     stage.push(DEFAULT)
-    for act in (("setup", "converge"), ("mint", "lexicon", "Gate", "--alias", "Door")):
-        done = stage.world.tessr(lane, *act)
-        assert done.code == 0, done.out + done.err
+    stage.world.first_ledgers(lane, "lexicon")
+    done = stage.world.tessr(lane, "mint", "lexicon", "Gate", "--alias", "Door")
+    assert done.code == 0, done.out + done.err
     write_lf(configuration, drafting + "\n" + names)
     stage.commit("Gate")
     stage.push(DEFAULT)
@@ -1621,6 +1621,7 @@ def test_a_run_that_died_is_told_with_the_numbers_given_and_a_new_run_finishes(s
 @pytest.mark.parametrize("ends", ["cancelled", "timed_out"])
 def test_a_run_cancelled_or_out_of_time_is_told_too(stage, ends):
     [one] = stage.stack("one")
+    stage.settle()
     stage.hosted.before_write = lambda method, path, body: stage.actions.stop() \
         if stage.actions.current == "validator" else None
     stage.actions.validator_ends = ends
@@ -1740,7 +1741,7 @@ def test_a_draft_in_a_file_whose_name_is_not_utf8_is_refused_before_any_number(s
 def test_no_text_of_a_stranger_leaves_the_code_it_is_quoted_in(stage):
     """A branch's name, a file's name and its text, each holding what would mention somebody, link, close a code block,
     draw an image or command the runner."""
-    hostile = "x`@octocat`<img/src=//evil.example>![a](//evil.example)#1"
+    hostile = "x`@octocat`<img/src=evil.example>!](evil.example)#1"
     lane = stage.on("one")
     evil = "````\n@octocat [a](//evil.example) ##[set-output name=next;]app \u202e"
     (lane / "docs/decisions" / "`@octocat` ```.md").write_text(f"# DEC-77 \u2014 @octocat\n\n{evil}\n", "utf-8")

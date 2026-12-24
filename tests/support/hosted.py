@@ -294,7 +294,8 @@ class Hosted:
                "status": body.get("status", "completed" if body.get("conclusion") else "queued"),
                "conclusion": body.get("conclusion"), "external_id": body.get("external_id", ""),
                "output": {"title": None, "summary": None, **body.get("output", {})},
-               "details_url": body.get("details_url"), "app": {"id": app, "slug": slug}}
+               "details_url": body.get("details_url"), "app": {"id": app, "slug": slug},
+               "completed_at": self.stamp() if body.get("conclusion") else None}
         self.checks.append(run)
         return run
 
