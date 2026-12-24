@@ -190,7 +190,7 @@ For the pull request:
 
 ## Joins, in landing order
 
-`epic/numbers--ready-5` and `--ready-6` conflict (`citations/check.py`, the criteria): whichever lands second needs the join. A worker makes it since 00:47 UTC as `epic/numbers--join-5-6`, then adds sync (`--join-sync`), then full disk (`--join-disk`).
+`epic/numbers--ready-5` and `--ready-6` conflict (`citations/check.py`, the criteria): whichever lands second needs the join. Three branches, each on the one before: `epic/numbers--join-5-6` `acfd2bed`; `--join-sync` `a209b27d`, with piece 4; `--join-disk` `aa6bf284`, with piece 3 and `kleio/whole-writes`: all the pieces of the epic. Whole suite of the last: run 51483021094, since 01:30 UTC.
 
 With the check epic's pull request `epic/check--ready-audits` (`849941db`), tried with `git merge-tree` at 01:09 UTC: the ledger contract conflicts in `citations/check.py`, sync in `tests/support/landed.py`; 1a, 6 and full disk merge without conflict.
 
@@ -212,6 +212,7 @@ Trial merge at `6af0e69e` with `44e941ef`; seven files conflict. In `recovery/re
 
 ## Follow-ups
 
+- Where pieces 3 and 5 meet (seen by the joiner): two documents drafted under one Provisional id, a third draft that cites one of them, and a validation killed between the deletion of the two: the next run is refused `E-SYNC-CONFLICT` instead of finishing. No text is lost: the draft and its final file both stand.
 - Sync, open faults for which its judge did not refuse the piece (`judges/piece-4.md`; only of C4 does he say that main does no better):
   - C2, medium, silent: a section renamed in one commit and its file in another: `sync` says that nothing more is needed, and the merge is `E-CITE-IDENTITY`. Red test `b68c6a33`, `epic/numbers--sync-landing-judge`;
   - C5, medium, rare: after a purge of a number written as a date and hour, the printed `tessr setup horizon`, and `ledger reset --unknown released`, walk a list of 2e11 numbers: under a 2.5 GB limit, `E-ENGINE-INTERNAL`; without a limit, not tried, probably all the memory;
