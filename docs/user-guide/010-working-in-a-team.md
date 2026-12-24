@@ -68,6 +68,9 @@ meant what the lines name now, this commits them as written, with git's message 
 mv "$(git rev-parse --git-path SQUASH_MSG)" "$(git rev-parse --git-path MERGE_MSG)" && git commit --no-edit
 ```
 
+The commit takes git's message, not one you gave with `-m`. To give your own, put `-m "<your message>"` in place of
+`--no-edit`.
+
 It keeps every line that you have not repaired, so repair the others first. The hook then says how many it kept, and
 every other check still runs.
 
@@ -81,7 +84,20 @@ What no message reaches:
   --was <commit>` after it, with the commit the lines came from;
 - a refused squash committed with `--no-verify`, a dropped commit that had removed the line, and an amend of the first
   commit of a repository;
-- rows alike, such as a list of bare ids, when you add or drop one of them in the same work.
+- a line older than your branch, that a colleague changed and you put back while solving the conflict: it counts as
+  yours, where a merge would refuse it. So does a line you moved to another file in the same work.
+
+Rows alike, such as a list of bare ids, are not checked when you add or drop one of them in the same work. Where an item
+they name has changed, you are told so, and the command shows both sides:
+
+<!-- replay: not run: the output of a hook git runs at the end of a rebase -->
+
+```
+tessr: notice[rewrite]: notes.md: 3 lines alike are not checked: their number differs from 27c950ae529a's
+  next: compare them by hand: git diff 27c950ae529a -- notes.md docs/dec/DEC-1.md
+```
+
+It refuses nothing. Read the rows, and correct any that names the wrong item.
 
 To avoid the question, give a list item you cite an Anchor (UG-8.3): its Address then stays on it wherever the item
 goes.

@@ -16804,6 +16804,8 @@ second fixture is the same with a `notes.md` of two rows, `- DEC-1.1` and `- DEC
   the merge give the same codes and expected values.
   - A branch that edits a section in one commit and renames it in a later one is the exception: the rebase follows it,
     and the merge is refused until `tessr sync` has written its line.
+  - So is a line older than the fork, that `main` changed and the author put back: the merge refuses it, and the told
+    check gives no finding (AC-243, case (c)).
 - **The author's own line.** The Citation is not refused when its line was reworded in N, when the conflict's solution
   wrote it, or when `main` holds the same line itself.
 - **Rows alike, the repair run twice.** On the second fixture, `tessr check --was <O>` gives two findings, expected
@@ -16815,6 +16817,14 @@ second fixture is the same with a `notes.md` of two rows, `- DEC-1.1` and `- DEC
     file, and no row that names what its author meant is moved by it.
   - With a row alike added to the file after the rebase, or one dropped, no row of that shape is refused; a sentence in
     the same file that cites the moved item still is.
+- **Rows alike that are not checked.** On the second fixture, with a third row `- DEC-1.1` committed after the rebase,
+  `tessr check --was <O>` exits 0 and prints `tessr: notice[rewrite]: notes.md: 3 lines alike are not checked: their
+  number differs from <O sha12>'s`, `  next: compare them by hand: git diff <O sha12> -- notes.md docs/dec/DEC-1.md`.
+  The command, run as printed, shows the added row and the inserted item. With one row left of the two, the notice opens
+  `1 line alike is not checked: the number of such lines differs from`.
+  - With `main` unchanged, or changed in a document that no such row cites, no notice is printed. Nor is one where the
+    rows added hold an Address that O does not hold, and each other Address of the rows keeps its title.
+  - Where `main` renamed the citing file, the command names it by both names; a name with a space is quoted.
 - **Followed.** The same finding is given when `main` renamed or moved the file that `topic` cites from, unchanged or
   edited; for a Citation in a row of a File registry of heading rows; in a linked worktree; in Local mode, before the
   branch lands and after; after a rebase with `--onto`; and in a tree that drafts.
@@ -16855,8 +16865,12 @@ On the fixture of AC-draft-0b0003-1, the four hooks installed:
   "Alpha, at last.": nothing to do`;
 - with `main` renaming a heading that `topic` cites by its slug, the rebase prints `E-CITE-STALE` with `next: tessr fix
   --was <O sha12>`, and its last line is `tessr: the rebase is made: settle this before you push`;
-- nothing is printed by a rebase or an amend that moves no Citation, by one whose only findings `tessr check --tree
-  HEAD` gives too, by an amend of the first commit, and in a repository whose `HEAD` holds no configuration;
+- with a row dropped from the second fixture's `notes.md` by the solution of a conflict, the rebase prints the
+  `notice[rewrite]` of AC-draft-0b0003-1 for the row left, no finding and no last line, and the hook exits 0;
+- nothing is printed by an amend that adds a row alike where every cited title is unchanged;
+- but for that notice, nothing is printed by a rebase or an amend that moves no Citation, by one whose only findings
+  `tessr check --tree HEAD` gives too, by an amend of the first commit, and in a repository whose `HEAD` holds no
+  configuration;
 - **said once**: ignored, it is repeated neither by `tessr check`, nor by the commit and the amend that follow, nor by a
   second rebase; `tessr check --was <O>` prints the finding again, `your rewrite of <O sha12>`;
 - **cannot judge**: in a shallow clone, the hook prints the refusal `tessr check` gives and its `next:`, then `tessr:
@@ -16885,7 +16899,8 @@ On the fixture of AC-draft-0b0003-1, on `main` after `git merge --squash topic`,
   the commit or after it, writes nothing;
 - **the new section meant**: the printed line, pasted with no editor set, makes the commit in one attempt, from a
   subfolder and in a linked worktree too. Its line is `Alpha is DEC-1.1.`, its tree is the staged one, and its message
-  is git's, each `Co-authored-by` line of the branch included. The hook prints `tessr: notice[squash]: 1 line that this
+  is git's, each `Co-authored-by` line of the branch included. With `-m <text>` in place of `--no-edit`, it is
+  that text. The hook prints `tessr: notice[squash]: 1 line that this
   squash moved is kept as written`, `  next: to be asked again: tessr check --tree staged --was <O sha12>`. `tessr check
   --tree HEAD` exits 0;
 - **kept, and refused for something else**: with a dangling Citation staged too, the pasted line exits 1 with
@@ -16900,9 +16915,14 @@ On the fixture of AC-draft-0b0003-1, on `main` after `git merge --squash topic`,
   the `mv`, and its second half is `settle the finding of <id> first, then commit again`. With the lines kept already,
   that finding is still given;
 - a squash of two branches, each with such a line, names in each finding the head it came from. Where both add rows
-  alike to one file, none of these rows is refused, whatever the order of the two in the command;
+  alike to one file, none of these rows is refused, whatever the order of the two in the command, and the hook prints
+  `tessr: notice[rewrite]: notes.md: 2 lines alike are not checked: two of the squashed branches hold such lines`, its
+  `next:` one `git diff` for each of the two heads, joined by `&&`;
 - a squash that stopped on a conflict in another file gives the same finding once it is solved;
-- a squash that moves no Citation commits in one attempt and prints nothing;
+- a squash that moves no Citation commits in one attempt, and prints nothing but the notice that follows where it is
+  due;
+- a squash of the second fixture to which a row `- DEC-1.1` is added before the commit commits in one attempt. The hook
+  prints the `notice[rewrite]` of AC-draft-0b0003-1 for 3 lines;
 - a `SQUASH_MSG` that names a commit the clone does not hold changes no exit code, and the hook and `tessr check` print
   the `notice[squash]` of ADR-6.2 that says what is not checked;
 - a `SQUASH_MSG` whose first line is not `Squashed commit of the following:`, such as the one `git rebase -i` writes for

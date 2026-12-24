@@ -1201,7 +1201,7 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     rewritten. It is the one moment git names the old commits. `tessr system post-rewrite` judges `HEAD` with the
     rule of ADR-6.2, O being the heads of the old commits listed.
     - **What it prints.** Each finding that `tessr check --tree HEAD` does not give with the same code and the same
-      `next:`, and those alone, then one line:
+      `next:`, and no other finding, then one line:
 
       ```
       tessr: error[E-CITE-STALE]: notes.md:1:10: DEC-1.1 cites "Alpha.", which your rebase of 27c950ae529a moved unchanged to DEC-1.2; expected DEC-1.2, found DEC-1.1.
@@ -1210,15 +1210,17 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
       ```
 
       `the amend is made` for an amend. Git shows the output to whoever ran the rebase, and ignores the exit, 1.
+    - **Lines alike that ADR-6.2 does not judge** get its `notice[rewrite]`, after the findings and before that line.
+      With no finding, the notice is all that is printed, and the exit is 0.
     - **Where `check` refuses the place too.** An Address that holds nothing in the rebased tree is refused by every
       later `check`, as `E-CITE-SECTION`, whose `next:` can only say to correct it. The hook still prints its own
       finding there, which names the section and its repair. Where every finding printed is of that kind, the last line
       is `tessr: the rebase is made: settle this before you push`.
     - **It says it once.** The next `check`, commit, amend or rebase reads the lines as they stand, and does not repeat
       it. `tessr check --was <old tip>` asks again for as long as the clone holds that commit.
-    - **When it says nothing.** No finding differs from `check`'s; the rebase was aborted, or rewrote nothing, for which
-      git runs no hook; the amend is a step of a rebase still in progress, since the hook runs again at its end; `HEAD`
-      holds no configuration, or shares no history with the old commits.
+    - **When it says nothing.** No finding differs from `check`'s, and no notice of ADR-6.2 is due; the rebase was
+      aborted, or rewrote nothing, for which git runs no hook; the amend is a step of a rebase still in progress, since
+      the hook runs again at its end; `HEAD` holds no configuration, or shares no history with the old commits.
     - **When it cannot judge**, in a shallow clone, with a broken configuration or an absent Ledger, silence would read
       as a pass. It prints the refusal and its `next:`, then `tessr: the rebase is made, and what it moved is not
       checked: once the above is settled, run: tessr check --was <old tip>`, one such line for each head. A tool that

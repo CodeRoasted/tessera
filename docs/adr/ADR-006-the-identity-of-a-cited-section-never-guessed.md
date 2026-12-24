@@ -74,10 +74,33 @@ stopped for editing a section nobody cites.
       tree's history does not hold. The file is found under its earlier name where git's blame would follow it.
     - The match holds only where the two are as many. A line whose bytes are those of its match is O's line. Any other
       is the author's writing.
-    - Where they are not as many, because a line alike was added, dropped or put in another file, the rule says nothing
-      of that shape in that file. A sentence is mostly alone in its shape, so this reaches lists and tables of bare ids.
+    - Where they are not as many, because a line alike was added, dropped or put in another file, the rule judges
+      no line of that shape in that file. A sentence is mostly alone in its shape, so this reaches lists and tables of
+      bare ids.
     - One line alike dropped and another added in the same work leave as many. The match can then be wrong, and `check`
       asks about a line just written.
+  - **Lines alike that are not judged are said, where one of them can be wrong.** An Address that such lines hold in N,
+    and that O holds too, has another title in N, or none. Then one notice for each citing file tells the author to
+    look:
+
+    ```
+    tessr: notice[rewrite]: notes.md: 3 lines alike are not checked: their number differs from 27c950ae529a's
+      next: compare them by hand: git diff 27c950ae529a -- notes.md docs/dec/DEC-1.md
+    ```
+
+    - **Only where one can be wrong.** An amend that adds a row to a list, with every title as it was, prints nothing. A
+      notice at each such amend would no longer be read.
+    - **It accuses no line.** It names no Address and changes no exit code. It counts the lines of such shapes that the
+      rewritten commits brought, or that are not yet committed. For one line it says `1 line alike is not checked: the
+      number of such lines differs from 27c950ae529a's`.
+    - **It offers no `--was`,** which matches the same lines in the same way and can say no more of them.
+    - **The command names both sides**: the citing file and each document that these lines cite, since the rows can be
+      unchanged where the document moved. A file that has another name in O is given by both names.
+    - **Two old tips that hold one shape** give another reason, `two of the squashed branches hold such lines`, or `two
+      of the rewritten branches hold such lines` after a rebase. The command is then one `git diff` for each, joined by
+      `&&`.
+    - The `post-rewrite` hook, the commit hook of a squash and `check` print it, on a pass too, and while the
+      lines of a squash are kept as written (below).
   - **The rewritten commits** are the commits of the Judged tree's history that neither O nor the Default branch holds.
     Where the Default branch holds the Judged tree's own commit, they are those that O does not hold. For a squash not
     yet committed, N is the Judged tree itself.
@@ -96,7 +119,7 @@ stopped for editing a section nobody cites.
       squash lists <sha12>, which this clone does not hold: what it moved in the citations of that work is not checked`,
       and judges the others.
     - **Several old tips**, of a squash of several branches or of a rebase, are each read alone. A shape that two of
-      them hold in one file is told by neither, so no order of the tips changes an answer.
+      them hold in one file is told by neither, so no order of the tips changes an answer; the notice above says so.
   - **No trace is kept.** O is not pushed, no ref names it, and no Ledger, Moves file or clone state records it. Git
     keeps it for as long as the clone's reflog does.
   - **The step has a name.** It is `your rebase of <O sha12>`, `your amend of`, `your squash of`, or `your rewrite of`
@@ -128,6 +151,10 @@ stopped for editing a section nobody cites.
   - **A squash is refused, a rebase is told.** Git asks a hook before it commits a squash, and none before it moves a
     branch at the end of a rebase. The commit hook therefore refuses the squash, and the `post-rewrite` hook speaks once
     the rebase is made.
+  - **Where it gives less than the merge.** A line older than the fork, that the other side changed and the author put
+    back, is his writing in N, so the rule gives no finding where the merge, which knows the line's own commit, refuses
+    it (AC-243, case (c)). A line put in another file since O, alone and not with its whole file, is also read as his
+    writing there, and no notice says so.
   - **What it does not reach.** `check` is told nothing in CI, so a branch that a host squashes or rebases, and a
     rewritten branch that is pushed, are read from N as it stands: the default branch can hold such a line, green.
     So are the lines of a cherry-pick, a revert, `git am`, `git filter-repo`, a `git reset --soft` followed by a commit,

@@ -2028,11 +2028,13 @@ once a rebase or an amend is made. Each hook runs its own command,
   `tessr check --tree HEAD`, each with its repair, then `tessr: the rebase is made, and no later check repeats this:
   settle it before you push`, or `the amend is made`. Where `check` refuses each of those places too, the line is
   `tessr: the rebase is made: settle this before you push`.
-  - It prints nothing when no finding differs, for an amend inside a rebase still in progress, and where `HEAD` holds no
-    configuration. An aborted rebase runs no hook.
+  - It prints nothing when no finding differs and no notice below is due, for an amend inside a rebase still in
+    progress, and where `HEAD` holds no configuration. An aborted rebase runs no hook.
   - When a cited item holds its Address by its position in a list, one more line, `tessr: notice[anchor]`, names the
     item and the Anchor that would keep its citations on it. The commit hook prints it too, when it refuses a squash.
   - When several lines moved, `tessr: notice[rewrite]` says how to repair some of them and keep the others.
+  - A `tessr: notice[rewrite]` also names the lines alike that could not be checked, where one can be wrong
+    (UGD-8.3). It comes alone when there is no finding.
   - When it cannot judge, it prints the refusal, then `tessr: the rebase is made, and what it moved is not checked: once
     the above is settled, run: tessr check --was <old tip>`.
 
@@ -2238,7 +2240,8 @@ adopts it.
 - When `check` exits 1 or 2, it prints `check`'s output. That is `check`'s standard output and standard error together,
   on standard output, unchanged but for its trailing newlines, which become one.
 - On a pass, it prints no finding, only the lines of each `notice[draft]`, `notice[move]`, `notice[shape]`,
-  `notice[sync]`, `notice[config]`, `notice[name]` and `notice[debt]`. Git then prints its own summary of the commit.
+  `notice[sync]`, `notice[config]`, `notice[name]`, `notice[debt]`, `notice[rewrite]` and `notice[squash]`. Git then
+  prints its own summary of the commit.
 
 On a terminal it colours that output as `check` does, and in a pipe it prints the plain bytes (UG-5.4).
 

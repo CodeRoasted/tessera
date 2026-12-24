@@ -1229,9 +1229,9 @@ introduced the Citation's line.
 - That commit is found by plain blame of the citing line: no `-M`, no `-C`, no `-w`, no `--first-parent`, no ignored
   revisions, and every setting that changes blame's answer pinned (section 3.6). A line rewritten in a commit is
   introduced by that commit, so rewriting a citing line re-affirms its Citation.
-- A line not yet committed, but for a line of a squash (section 3.2.2.1), means what its Address holds in the Judged
-  tree: your working tree, your staged tree or a commit (UGD-7.1). A Citation you write or rewrite now means what its
-  Address holds now.
+- A line not yet committed, but for a line of a rebase, an amend or a squash that `check` is told (section 3.2.2.1),
+  means what its Address holds in the Judged tree: your working tree, your staged tree or a commit (UGD-7.1). A Citation
+  you write or rewrite now means what its Address holds now.
 - A line that `tessr fix renumber`, `tessr fix` or `tessr sync` rewrote along a move `.tessera/moves` records is the
   exception. Each Citation the rewrite left as written keeps the meaning its line's commit gave it (section 3.8.5).
 - A line written on a merged branch is introduced by that branch's commit, never by the merge. That commit's tree is
@@ -1271,6 +1271,14 @@ commits wrote, and a line is O's when its bytes are its match's. When the two ar
 dropped a line alike, no line of that shape is matched there, and each is read as your new writing. One dropped and one
 added leave as many: the question can then come for a line you have just written.
 
+Lines alike that are not matched are named by a `notice[rewrite]` when an Address they hold has another title, or none,
+in the Judged tree than in O. It gives the file, how many lines, and the `git diff` that shows the file and the
+documents these lines cite. It names no Address and changes no exit code. `check --was` finds nothing more on them. When
+no title changed, nothing is printed.
+
+A line older than your branch, that the other side changed and you put back, counts as your new writing. The merge of
+the same work refuses it, and `check` told O does not.
+
 O is told in one of three ways:
 
 | What tells it | Which trees |
@@ -1280,8 +1288,9 @@ O is told in one of three ways:
 | `SQUASH_MSG`, which `git merge --squash` writes, its first line `Squashed commit of the following:` | the staged tree and the working tree, until a commit, a switch of branch or a `git reset` with no path; never during a merge |
 
 Each head of the commits `SQUASH_MSG` lists is an O of its own. A shape that two of them hold in one file is matched for
-neither. A commit it lists that your clone does not hold cannot be read, and a `notice[squash]` says that what it moved
-is not checked. `git restore` and `git checkout HEAD -- .` do not remove the file.
+neither, and the notice gives that as its reason. A commit it lists that your clone does not hold cannot be read, and a
+`notice[squash]` says that what it moved is not checked. `git restore` and `git checkout HEAD -- .` do not remove the
+file.
 
 The same text under the name `MERGE_MSG`, where the choice of a refused squash puts it, says that you keep the lines as
 written: they are read as your new writing, and a `notice[squash]` says how many, with the command that asks again.
