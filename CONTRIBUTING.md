@@ -180,16 +180,20 @@ and every push to the Default branch: it runs whatever the check before it found
   reaches about 96 % of the suite's time through the CLI and the engine (measured 2026-11-19), so no finer rule pays;
 - a changed `test_` file: that file;
 - any other file under `tests/`: every test file of its directory;
-- any other path, a document, the agent files, the editor extensions, the action, a workflow, a tool: the tests
-  marked `reads_repository`.
+- a path under `tools/` or `ci/`: the tests marked `runs_scripts` and those marked `reads_repository`;
+- any other path, a document, the agent files, the editor extensions, the action, a workflow: the tests marked
+  `reads_repository`.
 
 The script prints the rule each path met. Its parallel half runs 8 workers with `--dist worksteal`, its scratch
 (`--basetemp`) a fresh directory on the memory filesystem `/dev/shm`, removed after the run; `--workers` and
 `--scratch disk` change either.
 
 **A test that reads the repository says so, or it fails.** A test that reads a file of the repository outside `src/`
-and `tests/` (a document, `tools/`, `ci/`, `editors/`, `action.yml`, the repository's history), or runs git or
-`tessr` in it, carries `@pytest.mark.reads_repository`, on the test itself. The audit in `tests/support/reads.py`,
+and `tests/` (a document, `editors/`, `action.yml`, the repository's history), or runs git or `tessr` in it, carries
+`@pytest.mark.reads_repository`, on the test itself. One that reads only `tools/` and `ci/` carries
+`@pytest.mark.runs_scripts`: a better sentence in a document cannot turn it red. A test reads this repository's
+documents only where the promise is about the document users receive, or is a rule on our own files; it proves what
+a command does on a small repository of its own. The audit in `tests/support/reads.py`,
 loaded by `tests/conftest.py`, fails at its teardown any test that does so unmarked, and names what it read: a
 file opened or a directory listed in the test process, a process started in the repository, or one whose arguments
 name such a file (`git clone <the repository>`, `bash ci/action.sh`). It charges a test with what its wider fixtures
@@ -205,8 +209,8 @@ full build, on an engine held to a few CPUs; and AC-323's warm graph against a w
 they run serially, never under pytest-xdist, after the parallel half. A test that only takes long runs in the parallel
 half, split where it can be: AC-43's round trip, pure computation, as one test per table template and slug policy;
 AC-8 and AC-9, which assert no time and keep under two cores busy; and AC-244's two-minute flood, which waits on the
-clock with 1 s of CPU (measured 2026-11-20). A change whose selection holds the tests marked
-`reads_repository` runs the slow ones so marked (AC-250's, which builds its corpus with a script of `tools/measure/`);
+clock with 1 s of CPU (measured 2026-11-20). A change whose selection holds the tests of a mark runs the slow ones so marked (`runs_scripts`: AC-250's and
+the validation of three drafts, which build their corpus with a script of `tools/measure/`);
 every slow test runs when the change names a path that can change their outcome:
 
 - anything under `src/`, because the criteria start the CLI and the engine, which load the whole package;
@@ -249,7 +253,7 @@ brackets the script's whole run:
 
 | Run | Its runs |
 |---|---|
-| A documents-only landing: the 386 tests marked `reads_repository` in parallel, then the one slow test so marked | 90.7 s, 88.3 s, 88.9 s; then 19.4 s, 19.5 s, 20.1 s (111 s, 109 s, 111 s) |
+| A documents-only landing: the 386 tests then marked `reads_repository` in parallel, then the one slow test so marked | 90.7 s, 88.3 s, 88.9 s; then 19.4 s, 19.5 s, 20.1 s (111 s, 109 s, 111 s) |
 | A landing under `src/`: the parallel half, 8 workers, `worksteal`, scratch in `/dev/shm` | 543.3 s, 484.6 s, 478.4 s (with the slow half: 975 s, 908 s, 904 s) |
 | The full run: the parallel half on disk, 8 workers, `worksteal`; then the slow half | 543.8 s; then 446.3 s |
 | The parallel half as landings ran it before: 4 workers, xdist's default `load`, on disk | 933.3 s |

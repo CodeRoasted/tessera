@@ -10,8 +10,6 @@ import json
 import os
 from pathlib import Path
 
-import pytest
-
 from support.before import build_before, package_at, schema_file_at
 from support.world import local_repo_with
 from tessr.config.config import SCHEMA_VERSION
@@ -154,7 +152,6 @@ def declared(node, path: tuple[str, ...] = ()) -> set[tuple[str, ...]]:
     return found
 
 
-@pytest.mark.reads_repository
 def test_ac593_every_key_schema_14_accepts_is_accepted_at_15(world):
     """Schema 15 is schema 14 with the ratchet: each key the schema file of 14, as the build before shipped it,
     declares, the schema file this build reads declares at the same place, and `enforce` takes the same two values."""
@@ -168,7 +165,6 @@ def test_ac593_every_key_schema_14_accepts_is_accepted_at_15(world):
     assert '"^(all|new)$"' in json.dumps(new), "enforce takes all and new at schema 15"
 
 
-@pytest.mark.reads_repository
 def test_ac593_the_build_before_refuses_a_configuration_of_schema_15_at_its_schema_key(world, tmp_path):
     before = package_at(build_before(NEW), tmp_path / "before")
     repo = at(world, NEW, "read-by-the-build-before")

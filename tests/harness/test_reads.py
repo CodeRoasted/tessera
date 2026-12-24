@@ -1,6 +1,7 @@
 """Proof of support.reads, the audit that keeps the `reads_repository` mark true: a planted test that reads a document
 of this repository, runs git in it, or uses a wider fixture that read it, fails unmarked and passes marked; a test that
-reads only `src/`, `tests/` or its own scratch passes unmarked. Each runs a pytest of its own over a file of planted
+reads only `src/`, `tests/`, its own scratch or an earlier build passes unmarked; one that runs a script asks for the
+mark of the scripts, and that mark excuses no document. Each runs a pytest of its own over a file of planted
 tests, with the audit loaded as the suite loads it (`-p support.reads`), serially and on one pytest-xdist worker.
 
 The planted tests read this repository's own files, which is what the audit judges; what they read is never asserted
@@ -30,7 +31,7 @@ import sys
 
 import pytest
 
-from support.reads import REPO
+from support.reads import REPO, of_past_sources
 
 
 def read_a_document():
@@ -44,6 +45,37 @@ def test_reads_a_document_unmarked():
 
 @pytest.mark.reads_repository
 def test_reads_a_document_marked():
+    read_a_document()
+
+
+def test_runs_a_script_unmarked(tmp_path):
+    subprocess.run([sys.executable, "-c", "pass", str(REPO / "tools" / "cut.py")], cwd=tmp_path)
+
+
+@pytest.mark.runs_scripts
+def test_runs_a_script_marked_for_scripts(tmp_path):
+    subprocess.run([sys.executable, "-c", "pass", str(REPO / "ci" / "clone.sh")], cwd=tmp_path)
+
+
+@pytest.mark.reads_repository
+def test_runs_a_script_marked_for_documents(tmp_path):
+    subprocess.run([sys.executable, "-c", "pass", str(REPO / "tools" / "cut.py")], cwd=tmp_path)
+
+
+@pytest.mark.runs_scripts
+def test_runs_a_script_on_a_document_marked_for_scripts(tmp_path):
+    subprocess.run([sys.executable, "-c", "pass", str(REPO / "tools" / "cut.py"), str(REPO / "docs" / "tasks.md")],
+                   cwd=tmp_path)
+
+
+def test_takes_past_sources_out_of_the_history_unmarked():
+    with of_past_sources():
+        subprocess.run(["git", "show", "HEAD:src/tessr/__init__.py"], cwd=REPO, capture_output=True)
+
+
+def test_reads_a_document_after_past_sources_unmarked():
+    with of_past_sources():
+        pass
     read_a_document()
 
 
@@ -93,13 +125,18 @@ def test_uses_a_module_fixture_that_read_second_unmarked(documents):
 
 UNMARKED_READERS = {
     "test_reads_a_document_unmarked": f"opened {REPO / 'docs' / 'tasks.md'}",
+    "test_runs_a_script_on_a_document_marked_for_scripts": f"which names {REPO / 'docs' / 'tasks.md'}",
+    "test_reads_a_document_after_past_sources_unmarked": f"opened {REPO / 'docs' / 'tasks.md'}",
     "test_runs_git_in_the_repository_unmarked": f"ran `git rev-parse HEAD` in {REPO}",
     "test_runs_git_on_the_repository_from_elsewhere_unmarked": f"ran `git -C {REPO} rev-parse HEAD`",
     "test_names_a_document_in_a_child_s_arguments_unmarked": f"which names {REPO / 'docs' / 'tasks.md'}",
     "test_uses_a_module_fixture_that_read_first_unmarked": f"through its fixture `documents`, listed {REPO / 'docs'}",
     "test_uses_a_module_fixture_that_read_second_unmarked": f"through its fixture `documents`, listed {REPO / 'docs'}",
 }
-PASSING = {"test_reads_a_document_marked", "test_reads_only_src_tests_and_its_scratch_unmarked",
+UNMARKED_RUNNER = "test_runs_a_script_unmarked"
+PASSING = {"test_reads_a_document_marked", "test_runs_a_script_marked_for_scripts",
+           "test_runs_a_script_marked_for_documents", "test_takes_past_sources_out_of_the_history_unmarked",
+           "test_reads_only_src_tests_and_its_scratch_unmarked",
            "test_imports_lists_and_removes_from_within_the_repository_reading_nothing_unmarked"}
 
 
@@ -114,14 +151,16 @@ def test_an_unmarked_test_that_reads_the_repository_fails_and_a_marked_one_passe
                          cwd=tmp_path, env=env, capture_output=True, encoding="utf-8", timeout=COMMAND_SECONDS)
     output = run.stdout + run.stderr
     assert run.returncode == 1, output
-    for name, read in UNMARKED_READERS.items():
+    wanted = {**{name: ("reads_repository", read) for name, read in UNMARKED_READERS.items()},
+              UNMARKED_RUNNER: ("runs_scripts", f"which names {REPO / 'tools' / 'cut.py'}")}
+    for name, (mark, read) in wanted.items():
         failure = next((line for line in output.splitlines()
                         if line.startswith(f"test_planted.py::{name} reads this repository")), None)
         assert failure is not None, f"{name} did not fail: {output}"
-        assert "is not marked `@pytest.mark.reads_repository`" in failure and read in failure, failure
+        assert f"is not marked `@pytest.mark.{mark}`" in failure and read in failure, failure
     for name in PASSING:
         assert f"test_planted.py::{name} reads" not in output, output
-    assert f"{len(PASSING) + len(UNMARKED_READERS)} passed, {len(UNMARKED_READERS)} errors" in output, output
+    assert f"{len(PASSING) + len(wanted)} passed, {len(wanted)} errors" in output, output
 
 
 def test_the_audit_exempts_exactly_what_selects_every_test():
@@ -131,6 +170,8 @@ def test_the_audit_exempts_exactly_what_selects_every_test():
     assert reads.EXEMPT == {prefix.split("/")[0] for prefix in suite.TRIGGER_PREFIXES}
     assert all(prefix.startswith(("src/", "tests/")) for prefix in suite.TRIGGER_PREFIXES)
     assert reads.EXEMPT_FILES == set(suite.EVERYTHING_FILES)
+    assert {f"{top}/" for top in reads.SCRIPTS} == set(suite.SCRIPT_PREFIXES)
+    assert (reads.MARK, reads.SCRIPTS_MARK) == (suite.READS_REPOSITORY, suite.RUNS_SCRIPTS)
 
 
 def test_the_suite_runs_the_audit(pytestconfig):
