@@ -59,6 +59,29 @@ def landed(world, files: dict[str, str] | None = None, registries: str = REGISTR
     return repo
 
 
+NAMES_1, NAMES_2 = "docs/n1.md", "docs/n2.md"
+HEADER = "# Names\n\n| Name | Meaning |\n|---|---|\n"
+ENGINE = "| Engine | What answers. |\n"
+NAMING = REGISTRIES + f"""
+[global]
+files = ["{NAMES_1}", "{NAMES_2}"]
+prefix = "GLOBAL"
+title = "Names"
+
+[global.rows]
+on = "table"
+column = "Name"
+"""
+"""`REGISTRIES` with a Global registry of two declaring files, each holding `HEADER` and its rows."""
+
+
+def small(world) -> Path:
+    """`landed` with `REC-2`, a `README.md` that cites nothing and two declaring files with no row, under `NAMING`: built
+    once per session, and copied."""
+    files = {REC_2: TWO, README: "# Readme\n", NAMES_1: HEADER, NAMES_2: HEADER}
+    return world.from_template("repo", "caused-small", lambda builder, name: landed(builder, files, NAMING, name))
+
+
 def write(repo: Path, files: dict[str, str | None]) -> None:
     """Each of `files` written in the working tree, or removed when its text is None."""
     for path, text in files.items():

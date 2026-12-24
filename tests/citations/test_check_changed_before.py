@@ -1,6 +1,6 @@
 """What was there before a change is left out of `check --changed` and of the commit hook (ADR-8.2, AC-74, AC-122, AC-392):
-a finding of the staged tree that `HEAD` gives too, the same code at the same location with the same message, and whose
-path the change does not hold. Each `HEAD` here holds its finding, committed past the hook."""
+a finding of the staged tree that `HEAD` gives too, known by what it is about (test_check_changed_known.py), in a file the
+change does not hold. Each `HEAD` here holds its finding, committed past the hook."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ def required(*fields: str) -> str:
 
 def test_ac74_a_field_added_is_refused_with_its_own_findings_alone(world):
     """`REC-1` and `REC-2` lack `Owner` already: its findings stand where those of `Status` do, under the same code, and
-    only the message tells them apart."""
+    only the key of the shape tells them apart."""
     repo = landed(world, {**UNKNOWN, REC_2: TWO}, required("Owner"))
     configure(world, repo, required("Owner", "Status"))
     world.git(repo, "add", "-A")
@@ -128,13 +128,14 @@ def test_ac74_ac392_an_old_stale_finding_is_left_out_of_a_commit_that_edits_the_
     assert_left_out(world, repo, [old])
 
 
-def test_ac74_a_count_the_change_lowers_and_leaves_over_the_cap_is_refused(world):
-    """The control of `crowded`: a count is part of the message, so another count at the same Entry is another finding."""
+def test_ac74_a_count_the_change_lowers_and_leaves_over_the_cap_is_left_out(world):
+    """An entry closed, and the Registry still over its cap: its count is no worse than `HEAD`'s, whatever the message
+    says of it."""
     third = "docs/adr/REC-3.md"
     repo = landed(world, {REC_2: TWO, third: "# REC-3 — Three\n\nThird.\n"}, CAPPED)
     assert placed(judged(world, repo)[1]) == [("E-SHAPE-COUNT", REC_2)], "at HEAD, at the same Entry"
     staged(world, repo, {third: None})
-    assert_refused_alike(world, repo, [("E-SHAPE-COUNT", REC_2)])
+    assert_left_out(world, repo, [("E-SHAPE-COUNT", REC_2)])
 
 
 # -- a stale item the change holds, or clears further --------------------------------------------------------------------------------
