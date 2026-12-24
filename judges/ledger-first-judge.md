@@ -143,3 +143,31 @@ Search on ce286e18: 87 cases, 6 interleavings, 7 walks, 29 killed engines (20 of
 Second seed whole, on 7c3c0381 (seed 100): 21 interleavings, 20 walks, 48 killed engines (39 of 294 points): 89 trials, 0 broken. R3 is not put to the test by these three parts: only by the 12 to 14 cases and by hand.
 Not tried: 235 of 294 kill points or more; the 87 cases on 7c3c0381 itself (they ran on ce286e18; three lines of clear.py differ); a hosted remote; a prefix changed between two purges; a reinstall that drops the Horizon;
 partial and shallow clones for the fetch of a deleted head; faults for `reused`, for the shallow guard (planted, not seen) and for `row_of_a_held_key` (planted, not seen).
+
+# The JOIN: aa6bf284 against 977a3b90
+**ACCEPTED: the join gives no number twice, and loses no promise, that 977a3b90 held.** One defect older than the join is found on the way (J1), with its repair.
+## J1. Old, on 977a3b90 too: a replace ref hides a landed number from a GRANT, and it is given twice
+`converge.stated_at` reads the Default branch's tree by the plain git. DEC-2 landed, the Ledger rewound to 1; in a clone `git replace <tip of main> <the commit before>` (or of its tree): `tessr mint` -> DEC-2, exit 0; an adoption too
+(x/t60.py r1, r1a, r1t). `git = git.history()` in `stated_at` closes the three (scratch copy). Red: tests/registries/test_ledger_landed_replaced.py, epic/numbers--join-judge ad0d132c, 4 failed on aa6bf284, 4 passed with that line.
+Not fooled: a removed number (r2), the mark (r4), the proof of a release (r5).
+J2, old in the code, far-fetched: a replace ref on the Ledger's own head (r6): a mint pushes a child counted from the older head; it is refused at the read-back, but the remote's counter fell from 3 to 2 and rows are lost. The Ledger's readers (`read_head`) too belong on `history()`.
+## J3. An adoption refused for a full disk after its first push keeps a number that a floor holds (t60.py e5, e5r); same rows on 977a3b90
+Floor 3 in flight, the mark unwritable at the read-back: E-ENGINE-EXHAUSTED, no number named; once there is room, `adopt`: `nothing to adopt`, l1.md is DEC-3, another document's, `check` green.
+ADR-2.4 states it for "an adoption killed between its push and that release"; add "or refused for a full disk". There too, DEC-4, given in the same commit and good, is not named, though AC-draft-fd2ea1-5 promises each number.
+## Right, by hand
+- Mark unwritable (ENOSPC) at the first push, at the release, at a third push: a validation of two drafts with and without a third clone between, with a new engine (e1, e1t, e1r, e12, e12t, e13): DEC-3 released, one number a draft, once there is room.
+  Mints (e2, e2r, e22): no number told twice; the numbers of the refused run are gaps. A rewind after a number was told with its mark unwritten: refused, same engine and new (e4, e4n).
+  Publication from Local mode: the mark unwritable, then the Ledger deleted: refused; a floor: published, next DEC-3 (pub6, pub7).
+- Default branch renamed, the old one kept or gone: purge and clear refused E-CONFIG-SOURCE, nothing deleted; after `set-head` the purge runs, its floor holds, an idle clone gets DEC-4 (d1, d2, d3). In d2 my script confirmed the clear with a wrong name: a clear that lands there is not tried.
+- Old and on both: after a rename that keeps the old branch, a mint asks nothing of the remote's HEAD, so a number landed on the new branch alone does not stop it after a rewind (d4). ADR-2.4 does not say it.
+- A clear that lands after the rename, undone by the older head: next DEC-4 (d5).
+## Search on aa6bf284
+87 cases: 5 broken, all among the six known (two_local_publish was the harness's, repaired). Seed 201: 21 interleavings, 20 walks, 42 killed engines; seed 302: 15, 14, 41. 2 walks broken, 201:207 and 201:218, both W and the harness's own: `check` and
+`adopt --plan` name a duplicate that a person made (one key in two rows, one number in two files) and must change; both the same on 977a3b90.
+## The rule on replace refs, 98a4b464: holds (x/out6, built from it)
+r1, r1a, r1t: refused; r6: DEC-4, no row lost; a purge whose declaration is hidden: E-PURGE-DECLARED (p1); an index filled by aa6bf284 under the replace ref, then this build: refused (c1, c2); HEAD replaced: git status shows a change, `check` none, `check --tree staged` none,
+and a commit made there is whole and green in a fresh clone (hd). Every git of src/tessr starts in foundation/gitio.py (the only other process started is the engine, doors/client.py); no reader of ours opens refs/replace or packs; the editors start none.
+Read, not run: a user's pre-push hook inherits the variable; ci/action.sh starts its own git, for fetch, ls-remote and set-head alone.
+## J4. info/grafts is not covered, and gives a number twice; on 977a3b90 too
+g2: DEC-2 landed and was removed, the Ledger rewound; `.git/info/grafts` names main's tip: mint -> DEC-2. g1: a graft puts the rewound Ledger head after the lost one: the first mint is refused, the second gives DEC-2. A start is refused (g3).
+`"GIT_GRAFT_FILE": os.devnull` beside the other variable closes both (scratch copy, git 2.43.0, Linux; Windows not tried). Red: epic/numbers--join-judge cb53c957. Shallow (s2) is the stated limit.
