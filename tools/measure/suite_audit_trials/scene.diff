@@ -1,0 +1,168 @@
+diff --git a/tests/doors/test_cli_system_graph.py b/tests/doors/test_cli_system_graph.py
+index e764b150..2e5648f7 100644
+--- a/tests/doors/test_cli_system_graph.py
++++ b/tests/doors/test_cli_system_graph.py
+@@ -106,6 +106,10 @@ def ok(result, what: str):
+ def view_fixture(world, name: str = "view") -> tuple[Path, Path]:
+     """AC-323's view fixture: the clone and its bare `origin`, the clone's working tree clean at the default branch's
+     commit, its ledgers fetched."""
++    return world.scene(f"ac323-view-{name}", lambda builder: _view_fixture(builder, name))
++
++
++def _view_fixture(world, name: str) -> tuple[Path, Path]:
+     remote = world.bare(f"{name}.git")
+     seed = world.repo(f"{name}-seed")
+     write_lf(seed / "README.md", "# Project\n")
+diff --git a/tests/engine/test_service_above_view.py b/tests/engine/test_service_above_view.py
+index 7bfe2d9e..f1f57008 100644
+--- a/tests/engine/test_service_above_view.py
++++ b/tests/engine/test_service_above_view.py
+@@ -13,6 +13,7 @@ rows state no number, so the clause names a state the configuration refuses."""
+ 
+ from __future__ import annotations
+ 
++import hashlib
+ import subprocess
+ from pathlib import Path
+ 
+@@ -64,6 +65,10 @@ def pulled(world, registries: str = REGISTRIES):
+     """(remote, minter, reader, F): AC-219's premise. `reader`'s view stands at counter 1 of both registries; the
+     minter lands CHORE-2 and NOTE-2; the reader runs `git pull origin main`, which moves C and the reader's branch and
+     no ledger ref; F is the `next` of the view notice `tessr status` then prints."""
++    return world.scene("ac219-pulled-" + hashlib.sha256(registries.encode()).hexdigest()[:16], lambda builder: _pulled(builder, registries))
++
++
++def _pulled(world, registries: str):
+     remote, minter = seeded(world, registries)
+     reader = refreshed_clone(world, remote, "reader")
+     before = view(world, reader)
+diff --git a/tests/recovery/test_clear.py b/tests/recovery/test_clear.py
+index a12cbfda..5ab6efa6 100644
+--- a/tests/recovery/test_clear.py
++++ b/tests/recovery/test_clear.py
+@@ -93,6 +93,10 @@ def installed(world, horizon: bool = True) -> Fixture:
+     registry, `[horizon] start` at S1 (the commit adding the documents) unless `horizon` is False, `tessr setup agents`
+     and `tessr setup hooks` run and committed, a user's own line appended to `CLAUDE.md` outside Tessera's block; the
+     clone `a` that did it and the clone `b` that converged, whose high-water marks name the Ledgers' heads."""
++    return world.scene(f"ac354-installed-{horizon}", lambda builder: _installed(builder, horizon))
++
++
++def _installed(world, horizon: bool) -> Fixture:
+     remote = world.bare()
+     seed = world.repo("seed")
+     for number in range(1, 6):
+@@ -277,6 +281,10 @@ def reinstalled_behind(world) -> tuple[Fixture, dict]:
+     """AC-354's fixture, `adr`'s Ledger moved on in `a` after `b` last saw it (ADR-6 and ADR-7), then cleared and
+     reinstalled from `a`, so `b` never fetched the head the witness lists as deleted; `b` pulled the reinstall.
+     Returns the fixture and `b`'s marks before its first fetch since the clear."""
++    return world.scene("ac354-reinstalled-behind", _reinstalled_behind)
++
++
++def _reinstalled_behind(world) -> tuple[Fixture, dict]:
+     fixture = installed(world)
+     a, b = fixture.a, fixture.b
+     seen = json.loads((b / ".git/tessera/high-water.json").read_text("utf-8"))
+diff --git a/tests/recovery/test_purge.py b/tests/recovery/test_purge.py
+index 51eee94c..3b330d49 100644
+--- a/tests/recovery/test_purge.py
++++ b/tests/recovery/test_purge.py
+@@ -139,6 +139,10 @@ def marks(repo: Path) -> dict:
+ def withdrawn_remote(world):
+     """AC-130's fixture: a remote whose `plan` (PLN) is withdrawn at counter 7 with one reset ref, clone `a`
+     that did the work and clone `b` that fetched `plan`'s last head."""
++    return world.scene("ac130-withdrawn", _withdrawn_remote)
++
++
++def _withdrawn_remote(world):
+     remote = world.bare()
+     seed = world.repo("seed")
+     world.write_config(seed, HEAD + PLAN.format(key="plan"))
+diff --git a/tests/support/restore.py b/tests/support/restore.py
+index 90646c92..9b85bd92 100644
+--- a/tests/support/restore.py
++++ b/tests/support/restore.py
+@@ -140,6 +140,10 @@ def rows(repo: Path, *lines: str) -> None:
+ 
+ def names_fixture(world) -> tuple[Path, Path]:
+     """AC-446's repository: the remote and clone A, on `main`, every act pushed and every change landed."""
++    return world.scene("ac446-names", _names_fixture)
++
++
++def _names_fixture(world) -> tuple[Path, Path]:
+     remote = world.seeded_remote(NAMES_REGISTRIES, {LEXICON: HEADER, "docs/decisions/DEC-1.md": "# DEC-1 — One\n\nBody.\n"})
+     a = world.clone(remote, "a")
+     ok(world.tessr(a, "setup", "converge"), "converge")
+diff --git a/tests/support/world.py b/tests/support/world.py
+index b516cd74..fa7b86c2 100644
+--- a/tests/support/world.py
++++ b/tests/support/world.py
+@@ -726,6 +726,26 @@ TEMPLATE_DONE = ".template-built"
+ """The file a template's directory holds once its repository is whole, beside it: a name no repository a test builds
+ takes (a repository named `built` once found this file in its place)."""
+ 
++SCENES: dict[Path, tuple[Any, list[Path], list[Path]]] = {}
++"""The scenes this process built (`World.scene`), by their template: the answer of the build, the repositories it
++made and the clones it named."""
++
++
++def _moved(value: Any, old: Path, new: Path) -> Any:
++    """`value` with each path under `old` made the same path under `new`, in tuples, lists, dicts and plain objects."""
++    if isinstance(value, Path):
++        return new / value.relative_to(old) if value.is_relative_to(old) else value
++    if isinstance(value, (tuple, list)):
++        return type(value)(_moved(item, old, new) for item in value)
++    if isinstance(value, dict):
++        return {_moved(key, old, new): _moved(item, old, new) for key, item in value.items()}
++    if type(value).__module__ in ("builtins", "re") or not hasattr(value, "__dict__"):
++        return value
++    made = object.__new__(type(value))
++    made.__dict__.update(_moved(value.__dict__, old, new))
++    return made
++
++
+ TEMPLATE_LEFT_BEHIND = frozenset({"engine.json", "engine.lock", "engine.log", "index"})
+ """What a template's `.git/tessera` holds that a copy leaves behind: its engine's files and the derived index."""
+ 
+@@ -1069,6 +1089,42 @@ class World:
+         self.clones.append(path)
+         return path
+ 
++    def scene(self, key: str, build: Callable[[World], T]) -> T:
++        """What `build(world)` answers, with every repository it makes under `self.root`: built once per session (per
++        pytest-xdist worker) for `key`, in a world of its own under `templates` whose engines are then stopped, and
++        copied here for each test, less what an engine left (`TEMPLATE_LEFT_BEHIND`). Each path of the answer, and each
++        remote a copied repository names, is the copy's; the commits, and so their ids and dates, are the template's. A
++        world without `templates` builds in place."""
++        if self.templates is None:
++            return build(self)
++        template = self.templates / f"scene-{key}"
++        if template not in SCENES:
++            remove_tree(template)
++            template.mkdir(parents=True)
++            builder = World(template)
++            try:
++                answer = build(builder)
++            finally:
++                builder.stop_all()
++            SCENES[template] = (answer, [path.relative_to(template) for path in template.iterdir()
++                                         if (path / ".git").exists() or (path / "HEAD").is_file()],
++                                [path.relative_to(template) for path in builder.clones])
++        answer, repositories, clones = SCENES[template]
++
++        def left_behind(directory: str, names: list[str]) -> set[str]:
++            return set(names) & TEMPLATE_LEFT_BEHIND if Path(directory).parts[-2:] == (".git", "tessera") else set()
++
++        for repository in repositories:
++            shutil.copytree(template / repository, self.root / repository, symlinks=True, ignore=left_behind)
++            for config in (self.root / repository / "config", self.root / repository / ".git/config"):
++                if config.is_file():
++                    text = config.read_text("utf-8")
++                    for written in (str, lambda path: str(path).replace("\\", "\\\\"), Path.as_posix):
++                        text = text.replace(written(template), written(self.root))
++                    write_lf(config, text)
++        self.clones += [self.root / clone for clone in clones]
++        return _moved(answer, template, self.root)
++
+     def git(self, cwd: Path, *args: str, check: bool = True) -> str:
+         proc = run_bounded(["git", *args], cwd=cwd, env=self.env, capture_output=True, encoding="utf-8")
+         if check and proc.returncode != 0:

@@ -508,6 +508,20 @@ def test_ac31_derived_index(world):
     assert index_files(repo) == index_files(twin), "two clones with the same inputs hold different index bytes"
 
 
+ANCHORED = """
+[registries.dec.document]
+kind = "markdown"
+
+[[registries.dec.document.labels]]
+on = "heading"
+shape = "token"
+syntax = " {{#{label}}}"
+at = "end"
+required = true
+"""
+"""A Document form of `dec` that writes a label on each heading, so that migrating to it rewrites documents."""
+
+
 def test_ac37_read_verbs_and_plans_never_write(world):
     repo = history_repo(world, "repo")
     world.git(repo, "mv", "docs/dec/b.md", "docs/dec/b2.md")
@@ -518,9 +532,21 @@ def test_ac37_read_verbs_and_plans_never_write(world):
     for argv in (("status",), ("setup", "validate",), ("setup", "validate", "--worktree"), ("resolve", "DEC-2"),
                  ("resolve", "DEC-2", "--tree", "staged"), ("resolve", "DEC-2", "--tree", "default"),
                  ("resolve", "DEC-2", "--tree", "HEAD~1"), ("adopt", "docs/dec", "--plan"),
-                 ("setup", "detect", "--plan"), ("registry", "migrate", "dec", "--plan"), ("setup", "converge", "--plan")):
-        world.tessr(repo, *argv, "--json")
+                 ("setup", "detect", "--plan"), ("setup", "converge", "--plan")):
+        answered = world.tessr(repo, *argv, "--json")
+        assert answered.code == 0, f"tessr {' '.join(argv)} was refused, so it proves nothing: {answered.out}"
         assert snapshot(world, repo) == before, f"tessr {' '.join(argv)} wrote"
+    refused = world.tessr(repo, "registry", "migrate", "dec", "--plan", "--json")
+    assert refused.code == 1 and refused.json()["error"]["code"] == "E-MIGRATE-STATE", refused.out
+    assert snapshot(world, repo) == before, "a refused tessr registry migrate dec --plan wrote"
+    (repo / "docs/dec/new.md").unlink()
+    write_lf(repo / "docs/dec/c.md", "# c\n\n## Context\n\nA section.\n")
+    world.commit_all(repo, "a section the new form labels")
+    world.write_config(repo, FORMS_REGISTRIES + ANCHORED, remote="")
+    before = snapshot(world, repo)
+    planned = world.tessr(repo, "registry", "migrate", "dec", "--plan", "--json")
+    assert planned.code == 0 and planned.json()["diff"], f"no document to rewrite, so it proves nothing: {planned.out}"
+    assert snapshot(world, repo) == before, "tessr registry migrate dec --plan wrote"
 
 
 def test_ac40_shallow_honesty(world):

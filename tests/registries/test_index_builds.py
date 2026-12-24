@@ -240,18 +240,21 @@ def test_ac295_every_record_lies_under_the_build_digest_and_no_key_names_a_versi
     assert "nodes" in kinds, f"the fixture wrote no node table to judge the values by: {kinds}"
 
 
-@pytest.mark.parametrize("text", [
-    pytest.param(lambda: form_key(None, "ascii"), id="default-form"),
-    pytest.param(lambda: form_key(None, "unicode", row=True), id="default-form-row"),
+@pytest.mark.parametrize("text, inputs", [
+    pytest.param(lambda: form_key(None, "ascii"), "default;slugs=ascii", id="default-form"),
+    pytest.param(lambda: form_key(None, "unicode", row=True), "default;slugs=unicode;row", id="default-form-row"),
     pytest.param(lambda: form_key(DocumentForm((LabelRule("heading", "number", "{label} ", required=True),)), "ascii"),
-                 id="declared-form"),
-    pytest.param(lambda: RowForm("heading", level=2).key_text(), id="heading-rows"),
-    pytest.param(lambda: RowForm("table", column="Id", key="id", title_column="Title").key_text(), id="table-rows"),
+                 "declared;heading,number,'{label} ',start,entry,1", id="declared-form"),
+    pytest.param(lambda: RowForm("heading", level=2).key_text(), "heading;2;'{id} — {title}';'';;None",
+                 id="heading-rows"),
+    pytest.param(lambda: RowForm("table", column="Id", key="id", title_column="Title").key_text(),
+                 "table;0;'{id} — {title}';'Id';id;'Title'", id="table-rows"),
 ])
-def test_ac295_a_form_s_and_a_row_form_s_key_text_writes_no_version(text):
+def test_ac295_a_form_s_and_a_row_form_s_key_text_writes_no_version(text, inputs):
     """AC-295's value clause for the two key texts a record's key holds: a node table's form (`form_key`) and a row
-    table's Row form (`RowForm.key_text`), each the inputs alone, which no fixture of this file writes both of."""
-    assert not VERSION_VALUE.search(text()), text()
+    table's Row form (`RowForm.key_text`), each the inputs alone, which no fixture of this file writes both of. Each
+    text is compared whole: a version can be written in any shape, and a level or a flag is a number too."""
+    assert text() == inputs
 
 
 # -- the other builds, renamed at once and deleted in the background ------------------------------------------------
