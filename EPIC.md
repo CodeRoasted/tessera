@@ -17,7 +17,7 @@ Status: running
 | 3. What else falsifies a citation (1, 3, 6, the waiting line, a prefix changed twice) | contract final after two reviews; two testers (`--falsified-tests`, `--scope-tests`) | `epic/check--falsified` | 062a2115 |
 | 3b. Exchanged names | written upstream; second review at e5998882: 8 of 16 points closed, **four block** (`REVIEW-names-change-hands.md`). For its author; judged apart, after piece 2 | `contract/dated-places-2` | e5998882 |
 | 4. The hook's one verdict | whole suite green at da09e6af (run 51462227369), and **refused all the same by its judge: seven cases** where the hook and the full check part, from two roots: an old finding is recognised by its words and its place, which move with edits elsewhere; and what is judged again is drawn from names, not from what a verdict read. Two inventories are being made, then one general rule, tests, one repair, one more judge. **If that judge refuses too, the piece is handed off.** Not for dev7 | `epic/check--ready-hook` | da09e6af |
-| 5a. The rest of the audits, nine findings | accepted by its judge; the sentence of ADR-26.2.13 narrowed (849941db, docs alone); whole suite running on it (51475543605) | `epic/check--ready-audits` | 849941db |
+| 5a. The rest of the audits, nine findings | **ready**: accepted, whole suite green (run 51475543605) | `epic/check--ready-audits` | 849941db |
 | 5c. The class of each configuration key, in a repair and a bump (r2675g 14, 15) | contract and red tests written, no build: hand-off (`HANDOFF.md`) | `epic/check--audits`, `epic/check--keys-tests` | 5076b707, 9f40ead7 |
 | 5b. The line of `setup declare` | contract written, not reviewed; not for dev7: hand-off | `epic/check--declaration` | 8ffb30a7 |
 | 6. Many registries | red tests written: 28 of 44 fail today, all 44 pass with the older patch d and the shallow boundary in its key; not built: hand-off | `epic/check--many-tests` | 7cdf61c4 |
@@ -137,6 +137,8 @@ Taken from `epic/numbers`, not begun and handed off (`HANDOFF.md`): finding 27 (
 
 ## Changes outside the files owned
 
+- `src/tessr/registries/adoption.py` (`adoptable_unregistered`) and five functions of `src/tessr/engine/service.py` (`_draft_citations`, `lazy_fetch` with `_lazy_scopes`, `_fetched_configuration`, `_move`, `_mentions`), on `epic/check--ready-audits` (piece 5a).
+- `src/tessr/recovery/clear.py`, three lines, in the upgrade (piece 1).
 - `src/tessr/foundation/gitio.py` and one line of `foundation/errors.py`, on `epic/check--ready-conflicts` (piece 3a): four git settings are fixed and four pathspec modes dropped in the environment of every git process that Tessera starts. The arguments do not change (AC-225).
 
 ## Ready
@@ -186,11 +188,34 @@ For the pull request:
 > 9. For the release notes: with `cited_from` under `"new"`, give CI the full history.
 > 10. After it: files that exchange names (`heph/exchanged-names`).
 
+### 3. Nine findings of the audits
+
+- **Branch and commit:** `epic/check--ready-audits` 849941db, which holds main be154a71. **Before it:** nothing. Trial merges, text only: clean with the upgrade, with `epic/check--ready-conflicts` and with `epic/numbers--ready-1a`; with the renamed files, one conflict in docs/user-guide-depth/014-entry-shapes.md (UGD-14): keep both sides' sentences. Both hold the same one-line commit of `rollout.py`.
+- **Verdict:** accepted by a judge who wrote none of it, at 01eec059, on two conditions, both met since: one sentence of ADR-26.2.13 narrowed (849941db changes docs alone), and the suite green on the commit that lands (`epic/check--judges`, `judges/ten-findings/REPORT.md`).
+- **Tests:** the whole suite on GitHub, run 51475543605: 9868 passed in the six parallel parts, 24 in the slow part, 26 skipped, 2 expected failures, none failed.
+- **Not proved:** Windows, the editor and MCP doors, `check --propose`, declared foreign scopes during a repair; the cost with a cold engine is not resolved (6.4 and 7.4 s against 5.8 and 6.3 s, two runs each on a loaded machine). Of 32 planted faults the piece's tests catch 20; the 12 others are in `HANDOFF.md`.
+- **A known flaw, new and rare:** a URL that ends in the project's own scope and an id, `http://e.com/priv::REQ-001`, is read as a citation under a strict registry, and `tessr fix` rewrites it.
+- **It holds no drafted criterion.** It amends AC-131, 162, 180, 289, 298, 378, 381, 382, 424 and 466, and no ruling.
+
+For the pull request:
+
+> `check` and what it prints say the same as the commands that follow them: nine findings of the audits of the decision records.
+> 1. `check` counts as adopted only a candidate that the commit hook would adopt; a duplicate, a taken number or a foreign id is a finding.
+> 2. The diffs of `fix`, `fix renumber` and `fix name` are taken by `git apply`: no final newline, form feeds and odd separators included (UTF-8 files).
+> 3. During a repair, or a move to Local mode, a refused fetch no longer hides the findings.
+> 4. An id written after the project's own scope is judged as the bare id, and rewriters keep the scope.
+> 5. A finding names a token as it is written, `DEC-001.2` and not `DEC-1.2`.
+> 6. A field of addresses reads padded ids as the cited registry's policy says; a moved horizon is the baseline of citations as of entries.
+> 7. A link in the title of a refused form no longer ends in an internal error; a move lists only the mentions it left.
+> 8. Judged on 137 random sets of candidates against the real hook, 1,238 rewritten files applied by git, 74 generated histories against main.
+> 9. `registries/adoption.py` and `engine/service.py`, of the epic of the numbers, change by 31 and 40 lines.
+> 10. For the release notes: a padded id after the project's own scope is now reported; `tessr fix` corrects the common case.
+
 ## Next step
 
 **The Founder's order of 2026-12-23, night: start nothing new; finish what is open; hand off the rest; then stop.** As of 2026-12-24 00:29 UTC:
 
-1. Piece 5a: its judge ends on `epic/check--ready-audits` 01eec059; one whole suite on the final commit; ready.
+1. Piece 5a: ready since 2026-12-24.
 2. Piece 3a: whole suite and second judge on `epic/check--ready-conflicts` e16774d2; ready.
 3. Piece 4: its judge closes with two inventories; the designer writes one general rule for each root; the tester ends (`epic/check--hook-tests` 47fb562e holds the first three points); one repair on `epic/check--ready-hook`; one more judge. If that judge refuses, it is handed off.
 4. Then, asked by the owner's side: the eight scripts of the renamed files' judge (`epic/check--judges`, `judges/renamed-files/second/hand7/`) turned into tests, on `epic/check--renamed-more-tests`, from main once the pull request has landed, or from 0edddc3f.
