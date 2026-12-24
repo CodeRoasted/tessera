@@ -16786,6 +16786,10 @@ file of the working tree, no record of the Derived index and no object of git ho
   `.tessera/moves`, and `tessr setup converge` with `.gitattributes`.
 - With `AGENTS.md`, `CLAUDE.md`, `llms.txt` or a skill of `.claude/skills` such a link, so do `tessr setup agents`, its
   `--plan`, and its `--edit` of that file.
+- With `core.hooksPath` a folder of the working tree and `pre-commit` in it such a link, so does `tessr setup hooks`, and
+  no hook is written.
+- In a git working tree with no configuration, with `.tessera/kb/trust.toml` such a link, so do `tessr status` and `tessr
+  brief ADR-1`. With `--kb` naming that folder, the link is followed.
 - **Each of these, with a link to `.git/config`**, is refused alike. So it is with a link to a file that does not exist
   outside, with a link to a link that leads out, and with a link in the place of the folder, `.tessera` or `.claude`.
 - The MCP door and the language server give the refusal, and no text of the target.

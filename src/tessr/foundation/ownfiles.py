@@ -5,7 +5,8 @@ link's end holds would be shown, or committed, as the clone's own.
 
 Here alone is it decided whether such a file may be read or written: `_end` follows every link of its path, and refuses
 (`LeadsOut`) an end outside the working tree or in a git directory, whatever stands there and whether anything does. A
-file is then opened at the end so found, never through the link again, and its last name is not followed there."""
+file is then opened at the end so found, never through the link again, and its last name is not followed there; on Linux,
+what was opened is asked again before a byte of it is read."""
 
 from __future__ import annotations
 
@@ -83,6 +84,14 @@ def _place(worktree: Path, path: str) -> tuple[str, str, bool]:
     return root, end, end == plain or _within(end, root)
 
 
+def _opened(fd: int) -> str | None:
+    """Where the open file `fd` stands, as the system says it; None where it does not say (any but Linux)."""
+    try:
+        return os.readlink(f"/proc/self/fd/{fd}").removesuffix(" (deleted)")
+    except OSError:
+        return None
+
+
 def _refusal(worktree: Path, path: str) -> LeadsOut:
     """Names `path`, the first link on it, and the text of that link, which the tree itself holds. The end of a chain of
     links is not shown: a link outside the clone is the machine's own."""
@@ -152,7 +161,12 @@ def held(worktree: Path, path: str) -> bytes | None:
             raise _refusal(worktree, path) from None
         raise
     with open(fd, "rb") as file:
-        return file.read() if stat.S_ISREG(os.fstat(fd).st_mode) else None
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        opened = _opened(fd)
+        if opened is not None and opened != str(end) and not _within(opened, os.path.realpath(worktree)):
+            raise _refusal(worktree, path)  # a folder on the way that became a link since `_end` looked
+        return file.read()
 
 
 def text(worktree: Path, path: str) -> str | None:
