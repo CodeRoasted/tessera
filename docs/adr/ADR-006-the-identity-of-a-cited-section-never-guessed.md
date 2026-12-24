@@ -99,8 +99,9 @@ stopped for editing a section nobody cites.
   - **It is not the landing step.** The rule walks from N, commit by commit, as the rebased history stands. A section
     that the branch edits and then renames is followed there, and breaks in the one step of a merge: the line
     `tessr sync` writes for the landing covers that (below).
-  - **A rule that judges a number's document by the commit that brought it reads a rewritten commit the same way**: N
-    counts as the merge of its parent and O.
+  - **The rule of a number's document is given the same O.** Where O is told, `check` gives its commits to every rule that
+    reads a branch's history back, and that rule says what it makes of them: whose document holds a place (ADR-5.2) is
+    one.
   - **What breaks if this is wrong.** With no rule, a rebase over an item inserted above a cited one turns every such
     Citation of the branch to its neighbour, in a tree where every check is green. With the old meaning imposed, an
     author who meant the new section is locked out of his own commit, and learns `--no-verify`.

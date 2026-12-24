@@ -746,7 +746,7 @@ with, including on the commits that change the configuration itself.
   so it cannot guess a meaning the user did not choose. `tessr fix --plan` prints the same rewrites as a unified
   diff, which `git apply` applies to files that are UTF-8, and writes nothing; `check` only judges, and writes nothing.
 - **`--was <commit>` tells `check` what the work was before git rewrote it** (AC-draft-0b0003-1). The rewritten commits
-  are then judged as ADR-6.2 says, and every other verdict is the one `check` gives without it.
+  are then judged as ADR-6.2 says, and a verdict that reads no commit of the branch is the one `check` gives without it.
   - **Which commands.** `tessr check`, `tessr fix` and `tessr fix renumber` take it, each with its `--plan` where it has
     one, so the repair a finding names reads what the finding read. `tessr fix confirm` does not: a section renamed
     under an unchanged Address leaves the line right, so nothing is to confirm. The option may be given several times,
