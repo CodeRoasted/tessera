@@ -163,3 +163,24 @@ Smallest change: where `_unsettled` holds a commit, name its numbers in that ref
   in the test's world, which does not own it, so a Ledger lost there is still refused.
 - Read, not run: a number that landed above the counter (`overtaken`) while the mark cannot be written: the mark's refusal
   comes first and names it as not landed. The listed limit (two documents, one id) was not run.
+
+# Fourth part: c2657cba (epic/numbers--join-disk): ACCEPTED; the verdict on the join is closed
+
+## 000a4413, the retitled draft
+- Refused E-SYNC-CONFLICT for `sync` and `draft stop`, `--plan` included, files kept. Both ways out were followed as
+  printed: the title given back ends under DEC-1; the final file committed, the draft takes DEC-2. `check` passes after each.
+- Title and body both edited: the title given back meets the older conflict, whose `next:` (move the file away) then
+  ends under DEC-1. Two steps, no text lost.
+- Never met by: drafts synced one after the other with no commit, titles edited before each; the same by validations; a
+  drafted adoption; a row; a second branch over untracked final files; `git stash -u` and pop after a stop; a draft that another
+  clone validated; a lost provisional.json with the first document committed. With it uncommitted: refused, as decided;
+  committing it, as printed, goes on.
+- As the contract says ("errs towards a gap"), with no final file in the tree a never-committed draft or row retitled
+  after its grant takes a second number: final file deleted by hand, a row not rewritten yet, a copy validated elsewhere.
+- A number a reset released is left out of the test by `giving`: read, not run. One a purge took: run, not met.
+
+## 8aa372bf, the numbers of a mint over an unseen purge
+`DOC-7 landed with no file written; DOC-5, DOC-6 landed, not yours: recorded before by a purge or a clear`. Not misleading:
+none of the three is given again, a DOC-7 written by hand is bound, the validation in the same case goes on under
+DOC-4. Exit 1 is E-ALLOC-MARK's own. Low: it names neither DOC-7's title nor its path, and `status` lists DOC-5 and
+DOC-6 as pending. No test held it: added, on epic/numbers--full-disk-judge.
