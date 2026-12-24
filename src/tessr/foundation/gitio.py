@@ -580,6 +580,8 @@ class Completed:
 
 
 NO_OUTPUT = "no output from git"
+HEADS_ASKED = 200
+"""The most commits one `git merge-base --independent` is given (`Git.heads`)."""
 
 
 @dataclass(frozen=True)
@@ -906,6 +908,18 @@ class Git:
             f"exit status {result.returncode}: {result.stderr.decode('utf-8', 'replace').strip()}",
             "check that both commits exist in this clone",
         )
+
+    def heads(self, commits: list[str]) -> list[str]:
+        """The commits of `commits` no other of them reaches (`git merge-base --independent`), asked `HEADS_ASKED` at a
+        time, so that no number of commits makes a command line the system refuses."""
+        found = list(dict.fromkeys(commits))[:1]
+        rest = list(dict.fromkeys(commits))[1:]
+        for at in range(0, len(rest), HEADS_ASKED):
+            found = self.check("merge-base", "--independent", *found, *rest[at:at + HEADS_ASKED]).lines
+        return found
+
+    def shares_history(self, one: str, other: str) -> bool:
+        return self.run("merge-base", one, other).returncode == 0
 
     def has_parent(self, commit: str) -> bool:
         return self.resolve(f"{commit}^") is not None

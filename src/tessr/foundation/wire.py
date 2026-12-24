@@ -651,11 +651,16 @@ def coordinate_text(coordinate: dict[str, Any]) -> str:
     """A coordinate stamp as its line writes it after `coordinate: `, and as a declaration's ledger commit
     records the working tree it previewed."""
     if coordinate["tree"] == "commit":
-        return (f"commit {coordinate['commit']}" if coordinate["commit"] is not None
+        return (f"commit {coordinate['commit']}{was_text(coordinate)}" if coordinate["commit"] is not None
                 else "none (the default branch's configuration did not load)")
     text = (f"{coordinate['tree']} at {coordinate['head']}, "
             f"{quantity(coordinate['differ'], 'path differs', 'paths differ')}")
-    return text + (f" (digest {coordinate['digest']})" if coordinate["digest"] else "")
+    return text + (f" (digest {coordinate['digest']})" if coordinate["digest"] else "") + was_text(coordinate)
+
+
+def was_text(coordinate: dict[str, Any]) -> str:
+    """What ends a stamp's tree part when the request named the old tips of a rewritten work (`--was`, ADR-8.2)."""
+    return "".join(f", was {commit[:12]}" for commit in coordinate.get("was", ()))
 
 
 HORIZON_LIMIT = "an old id outside the repository now points at a different document"

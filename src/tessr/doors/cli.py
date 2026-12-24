@@ -519,6 +519,16 @@ UNCOLOURED_HELP = {"color": False} if sys.version_info >= (3, 14) else {}
 """argparse colours its help from Python 3.14 unless told not to, a keyword earlier versions refuse."""
 
 
+class _Once(argparse.Action):
+    """An option that holds one value, refused when it is given again."""
+
+    def __call__(self, parser: argparse.ArgumentParser, namespace: argparse.Namespace, values: Any,
+                 option_string: str | None = None) -> None:
+        if getattr(namespace, self.dest) is not None:
+            raise argparse.ArgumentError(self, f"given twice: {getattr(namespace, self.dest)}, then {values}")
+        setattr(namespace, self.dest, values)
+
+
 class _Parser(argparse.ArgumentParser):
     """The command line's parser, one per word of the command table. It records each option string added to it, in a
     group or not, and whether the option takes a value, and the parser of each of its subcommands; a failed parse is
@@ -1005,6 +1015,10 @@ def _parser() -> _Parser:
     validate.add_argument("--worktree", action="store_true", help="validate the working-tree files instead of the default branch")
     check = commands["check"]
     check.add_argument("--tree", default=None, help="default, worktree (default), staged, or a revision", kind=TREE)
+    for told in ("check", "fix", "fix renumber"):
+        commands[told].add_argument("--was", metavar="commit", default=None, action=_Once, kind=TREE,
+                                    help="the commit your work was at before a rebase, an amend or a squash rewrote it: "
+                                         "judge its lines as the merge of the two would")
     check.add_argument("--changed", action="store_true", help="judge only what a change relative to HEAD can affect")
     check.add_argument("--debt", action="store_true", help="list each finding counted as debt, which never blocks a commit")
     check.add_argument("--fetched", action="store_true",
@@ -1485,6 +1499,11 @@ def _names_tree(typed: list[str]) -> bool:
     return any(word == "--tree" or word.startswith("--tree=") for word in typed)
 
 
+def _was(args: argparse.Namespace) -> dict[str, list[str]]:
+    """The old tip `--was` names, as the engine reads it; nothing without it."""
+    return {} if args.was is None else {"was": [args.was]}
+
+
 def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[str, str, dict[str, Any] | None]:
     """The engine request the command `command` (its path, `fix renumber`) sends for `args`."""
     if command == "kb import":
@@ -1505,14 +1524,17 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
             text = _stdin_text("tessr check", "the proposed bytes are not UTF-8", "pass the file's bytes as UTF-8")
             return "POST", "/v1/check", {"tree": "worktree", "changed": True, "fetched": args.fetched,
                                          "propose": {"path": _path_from_root(args.propose, worktree), "text": text},
+                                         **_was(args),
                                          **({} if args.json else VERDICT_FILES)}
         tree = args.tree or "worktree"
         return "POST", "/v1/check", {"tree": tree, "changed": args.changed, "fetched": args.fetched, "first": True,
+                                     **_was(args),
                                      "index_file": _index_file() if tree == "staged" else None,
                                      **({} if args.fetched else LAZY_FETCH),
                                      **({} if args.json else VERDICT_FILES)}
     if command == "fix":
-        return "POST", "/v1/fix", {"plan": args.plan, "paths": [_path_from_cwd(path, worktree) for path in args.fix_paths]}
+        return "POST", "/v1/fix", {"plan": args.plan, **_was(args),
+                                   "paths": [_path_from_cwd(path, worktree) for path in args.fix_paths]}
     if command == "brief":
         return "POST", "/v1/brief", {"term": args.term, "tree": args.tree, **({"short": True} if args.short else {}),
                                      **_brief_list(args), **LAZY_FETCH, **({} if args.json else NAMED)}
@@ -1631,7 +1653,7 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
             raise fail("E-CLI-USAGE", "tessr fix renumber", "a pair is written <from>=<to>", "<from>=<to>",
                        written, "write each pair <from>=<to>: tessr fix renumber --plan <from>=<to>")
         pairs = [dict(zip(("from", "to"), pair.split("=", 1))) for pair in args.pairs]
-        return "POST", "/v1/renumber", {"plan": args.plan, "pairs": pairs}
+        return "POST", "/v1/renumber", {"plan": args.plan, "pairs": pairs, **_was(args)}
     if command == "fix name":
         if len(args.names) not in (0, 2):
             raise fail("E-CLI-USAGE", "tessr fix name", "fix name takes no name or exactly two",
@@ -1669,6 +1691,10 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
     raise ValueError(command)
 
 
+EACH_CHOICE = ("each choice above takes all of these lines: to repair some and keep the others, first write the "
+               "expected address in each line to repair, and stage it")
+
+
 HOOK_ADOPT = {"staged_if_policy": True, "plan": False}
 """The body of the commit hook's adoption, its first step, less its `index_file`."""
 
@@ -1680,13 +1706,16 @@ def _index_file() -> str | None:
     return os.path.abspath(index_file) if index_file else None
 
 
-HOOK_NOTICES = {"tessr: notice[draft]": 2, "tessr: notice[move]": 2, "tessr: notice[shape]": 1,
+HOOK_NOTICES = {"tessr: notice[squash]: this squash lists": 1, "tessr: notice[squash]": 2,
+                f"tessr: notice[rewrite]: {EACH_CHOICE}": 1, "tessr: notice[rewrite]": 2,
+                "tessr: notice[draft]": 2, "tessr: notice[move]": 2, "tessr: notice[shape]": 1,
                 "tessr: notice[sync]": 2, "tessr: notice[config]": 2, "tessr: notice[horizon]": 1,
                 "tessr: notice[debt]": 1, "tessr: notice[scope]": 2, "tessr: notice[name]": 2,
                 "tessr: notice[moves]": 2, "tessr: notice[ledger]": 2}
 """The first words of each notice `tessr system pre-commit` prints on a pass, and its lines: a draft notice,
 a move notice, a sync notice, a configuration notice, a scope notice and a name notice, two each, and a shape notice, a
-horizon notice and a debt notice, one each; a moves notice, two (ADR-26.2.24.13); a ledger notice, two (ADR-2.2)."""
+horizon notice and a debt notice, one each; a moves notice, two (ADR-26.2.24.13); a ledger notice, two (ADR-2.2); a
+notice of a squash or of a rewritten work, two, but for the two forms that name nothing to run, first (ADR-6.2)."""
 
 
 def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
@@ -2583,15 +2612,17 @@ def stamp_line(coordinate: dict[str, Any] | None, payload: dict[str, Any], ledge
 
 def _tree_part(coordinate: dict[str, Any]) -> str:
     """The stamp line's tree (ADR-26.2.20): `commit <12 hex>`, or the tree and the first 12 hex digits of `HEAD`, the
-    count and digest of the paths that differ when one does, then the file `check --propose` judged."""
+    count and digest of the paths that differ when one does, then the file `check --propose` judged, or the old tip
+    `--was` named."""
     if coordinate["tree"] == "commit":
         return coordinate_text(coordinate) if coordinate["commit"] is None \
-            else f"commit {coordinate['commit'][:CONFIGURATION_HEX]}"
+            else f"commit {coordinate['commit'][:CONFIGURATION_HEX]}{wire.was_text(coordinate)}"
     text = f"{coordinate['tree']} {coordinate['head'][:CONFIGURATION_HEX]}"
     if coordinate["differ"]:
         text += f", {quantity(coordinate['differ'], 'path differs', 'paths differ')} ({coordinate['digest']})"
     proposed = coordinate.get("proposed")
-    return text + (f", proposed {proposed['path']} {proposed['blob'][:CONFIGURATION_HEX]}" if proposed else "")
+    return text + (f", proposed {proposed['path']} {proposed['blob'][:CONFIGURATION_HEX]}" if proposed else "") \
+        + wire.was_text(coordinate)
 
 
 def _configuration_part(payload: dict[str, Any]) -> str:
@@ -4152,6 +4183,29 @@ def missing_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
             f"reads as bound\n{paint.next('tessr explain E-ALLOC-ABSENT', '  ')}" for item in payload.get("missing", ())]
 
 
+def rewrite_notices(said: dict[str, Any], paint: _Paint) -> list[str]:
+    """What `check` and the hooks say beside the findings of a work git rewrote (ADR-6.2): that each choice takes every
+    line; the lines alike no order matches; the commits a squash lists that this clone lacks; the lines it keeps."""
+    out = [f"tessr: {paint.notice('rewrite')}: {EACH_CHOICE}"] if said.get("whole") else []
+    for item in said.get("alike", ()):
+        count, was = len(item["lines"]), [commit[:12] for commit in item["was"]]
+        why = (f"two of the {'squashed' if item['squash'] else 'rewritten'} branches hold such lines" if len(was) > 1
+               else f"{'their number' if count > 1 else 'the number of such lines'} differs from {was[0]}'s")
+        files = " ".join(map(operand, item["files"]))
+        out.append(f"tessr: {paint.notice('rewrite')}: {item['path']}: {quantity(count, 'line', 'lines')} alike "
+                   f"{'is' if count == 1 else 'are'} not checked: {why}\n" + paint.next(
+                       "compare them by hand: " + " && ".join(f"git diff {commit} -- {files}" for commit in was), "  "))
+    if said.get("absent"):
+        out.append(f"tessr: {paint.notice('squash')}: this squash lists "
+                   f"{', '.join(commit[:12] for commit in said['absent'])}, which this clone does not hold: what it "
+                   "moved in the citations of that work is not checked")
+    for item in said.get("kept", ()):
+        out.append(f"tessr: {paint.notice('squash')}: {quantity(item['lines'], 'line', 'lines')} that this squash moved "
+                   f"{'is' if item['lines'] == 1 else 'are'} kept as written\n" + paint.next(
+                       f"to be asked again: tessr check --tree staged --was {item['was'][:12]}", "  "))
+    return out
+
+
 def horizon_notice(item: dict[str, Any], paint: _Paint) -> str:
     """One `notice[horizon]` (ADR-6.2): what a move of the horizon frees, printed by `tessr setup horizon`, and by
     `check` and the commit hook on the tree that moves it."""
@@ -4789,6 +4843,9 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
             if command == "check" and payload.get("debt_grown", {}).get("files"):
                 print("\n".join(debt_grown_notice(payload["coordinate"], item, colour.err)
                                 for item in payload["debt_grown"]["files"]), file=sys.stderr)
+            if command == "check":
+                for notice in rewrite_notices(payload.get("rewritten", {}), colour.out):
+                    print(notice)
             if payload.get("drafts") is not None:
                 print(draft_notice(payload["drafts"], colour.out))
             for item in payload.get("unfollowed", []):
@@ -5163,7 +5220,7 @@ def _is_command(root: _Parser, word: str) -> bool:
     return parser is not root
 
 
-FIX_VALUED = ("--color",)
+FIX_VALUED = ("--color", "--was")
 """The options of `tessr fix` that take a value, which is no path operand."""
 
 
