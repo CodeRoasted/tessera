@@ -1361,11 +1361,14 @@ def sole_candidate(registry: Registry, judgement: Judgement, entry: EntryState,
     `E-ENTRY-UNREGISTERED`'s `next:` names an entry with (AC-30): its name or row states the entry's number, or states
     none while the entry is its registry's only unbound one; None when no candidate or several could be. A candidate
     the tree names as another entry's file (`moved_files`, a pending entry's earlier file) is none, and so is
-    one `offers` refuses the entry (`changed_names.ChangedNames.offers`)."""
+    one `offers` refuses the entry (`changed_names.ChangedNames.offers`); a file it refuses the entry of this registry
+    that `moved_files` names is not that entry's."""
+    moved = {member: found for member, found in judgement.moved_files.items()
+             if found.registry != registry.key or offers(found.entry.row.number, member)}
     alone = sum(1 for other in judgement.entries.values() if other.state == UNBOUND) == 1
     found = []
     for member in judgement.unregistered:
-        if member in judgement.moved_files or member in judgement.earlier_files \
+        if member in moved or member in judgement.earlier_files \
                 or not offers(entry.row.number, member):
             continue
         if registry.is_file:

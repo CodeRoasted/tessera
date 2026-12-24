@@ -267,11 +267,13 @@ def config_error(argument: str, changes: list[str], landing: str, arguments: lis
 
 def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str, Judgement],
                   arguments: list[str], created: dict[str, frozenset[str]],
-                  documents: dict[str, "Withheld"] | None = None) -> tuple[dict[str, AdoptionPlan], list["Withheld"]]:
+                  changes: dict[str, ChangedNames] | None = None) -> tuple[dict[str, AdoptionPlan], list["Withheld"]]:
     """Check every argument (a candidate file, or a storage directory meaning its unregistered candidates)
     and return one plan per registry, and the candidates a directory argument withholds: each whose name states an id
-    of another numbering (`states_foreign`, ADR-5.2), and each of `documents`, those that moved where names changed hands
-    (`moved_documents`), which only an argument naming its own path adopts, in path order, each once; every refusal is reported, and any refusal refuses the whole adoption.
+    of another numbering (`states_foreign`, ADR-5.2), and each that `changes`, by registry, says is an entry's
+    (`moved_documents`), which only an argument naming its own path adopts, in path order, each once; every refusal is
+    reported, and any refusal refuses the whole adoption. A file git follows an entry to while that entry's own document
+    stands elsewhere (`ChangedNames.astray`) is no file of that entry.
     `created` holds, per registry whose ledger this invocation's convergence creates, the paths (files or row
     members) the creation records: an argument naming one is satisfied, never refused `E-ADOPT-KNOWN`, which is
     judged against the ledger as it stood before the invocation."""
@@ -279,6 +281,7 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
     chosen: dict[str, dict[str, None]] = {}
     foreign: dict[str, Withheld] = {}
     root = tree.git.worktree
+    documents = moved_documents(changes.values()) if changes is not None else {}
     for argument in arguments:
         path = argument.strip("/")
         registry = owning_registry(state, path or ROOT)
@@ -301,7 +304,7 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
             for candidate in judgements[registry.key].unregistered:
                 if not candidate.startswith(prefix):
                     continue
-                if documents is not None and candidate in documents:
+                if candidate in documents:
                     foreign[candidate] = documents[candidate]
                     continue
                 stated = states_foreign(registry, candidate)
@@ -338,6 +341,8 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
         owner = judgement.owner_of(path)
         if owner is not None and path in created.get(registry.key, frozenset()):
             continue
+        if changes is not None and registry.key in changes and path in changes[registry.key].astray:
+            owner = None
         if owner is not None:
             head = judgement.head
             errors.append(_error("E-ADOPT-KNOWN", path, f"the file already resolves to {owner.entry_id}",
@@ -364,7 +369,9 @@ class Withheld:
     ADR-26.2.24.7): that entry's file, which a relink binds; a candidate whose name states an id of another numbering
     (`foreign`, that id, listed as `"states"`, ADR-5.2), which only its own path adopts, by the hook's adoption as by
     the adoption of its folder; the document of an active entry that moved where names changed hands (`document`,
-    that entry's id, listed as `"moved"`, from `moved_from`, `moved_documents`), which too only its own path adopts; and every
+    that entry's id, listed as `"moved"`, from `moved_from`, `moved_documents`), which too only its own path adopts, as only its own adopts
+    a file that holds the text of an entry (`text`) whose own file (`file`) holds another, and one the branch did not
+    create, which the default branch (`behind`) changed since it forked; and every
     candidate of a registry whose `storage` table the committed configuration changes (`storage`, ADR-8.2), as the
     default branch or that configuration declares it: an adoption grants for good, so it waits for that change to
     land, as `tessr adopt` waits (`E-ADOPT-CONFIG`)."""
@@ -380,6 +387,9 @@ class Withheld:
     pending: str | None = None
     states: str | None = None
     document: str | None = None
+    text: str | None = None
+    file: str | None = None
+    behind: str | None = None
     storage: bool = False
     foreign: str | None = None
 
@@ -393,6 +403,10 @@ class Withheld:
             out["pending"] = self.pending
         elif self.states is not None:
             out["pending"] = [self.states]
+        elif self.behind is not None:
+            out["behind"] = self.behind
+        elif self.text is not None:
+            out.update({"text": self.text, "file": self.file})
         elif self.document is not None:
             out.update({"moved": self.document, "from": self.moved_from})
         elif self.unbound:
@@ -407,14 +421,20 @@ class Withheld:
 
 
 def moved_documents(changes: Iterable[ChangedNames]) -> dict[str, Withheld]:
-    """The documents that moved where names changed hands (ADR-5.2), by path, each as an adoption withholds it."""
+    """The files an adoption withholds since `changes` says whose they are, by path (ADR-5.2): the documents that moved
+    where names changed hands, the texts left beside their homes and the files the branch did not create."""
     out = {}
     for change in changes:
         registry = change.judgement.registry
         for path, number in change.documents.items():
             entry = change.judgement.entries[number]
             named = {"retired" if entry.state == RETIRED else "document": entry.entry_id}
-            out[path] = Withheld(registry.key, path, moved_from=change.home(number), **named)
+            out[path] = Withheld(registry.key, path, moved_from=change.left(number), **named)
+        for path in change.inherited - out.keys():
+            out[path] = Withheld(registry.key, path, behind=change.default_ref)
+        for path, number in change.beside.items():
+            entry = change.judgement.entries[number]
+            out[path] = Withheld(registry.key, path, text=entry.entry_id, file=entry.path)
     return out
 
 
@@ -951,13 +971,19 @@ def relink_check(registry: Registry, judgement: Judgement, number: int, path: st
     """Check `relink <id> <path>` against the working tree: an unbound or pending entry, or one the tree binds whose number
     is `given_back` to the document that landed under it (`converge.landed_instead`), and the path an unregistered
     candidate of the same registry, a file or a row, which `names`, the registry's change of names, says is no other
-    entry's document (ADR-5.2); `E-RELINK-STATE` or `E-RELINK-TARGET` otherwise."""
+    entry's document, no text left beside another's home and no file the branch did not create (ADR-5.2); `E-RELINK-STATE` or `E-RELINK-TARGET` otherwise."""
     entry_id = registry.entry_id(number)
     owner = names.documents.get(path, number) if names is not None else number
     if owner != number and names.next_of(path) is not None:
         raise fail("E-RELINK-TARGET", path, f"the target cannot become {entry_id}",
                    f"{entry_id}'s own document", f"{registry.entry_id(owner)}'s document",
                    names.next_for(number) or names.next_of(path))
+    if names is not None and path in names.inherited:
+        raise fail("E-RELINK-TARGET", path, f"the target cannot become {entry_id}", "a file this branch created",
+                   f"a file {names.default_ref} changed since this branch forked", names.merge_next)
+    if names is not None and names.beside.get(path, number) != number:
+        raise fail("E-RELINK-TARGET", path, f"the target cannot become {entry_id}", f"{entry_id}'s own document",
+                   f"the text of {registry.entry_id(names.beside[path])}", names.beside_next(path))
     entry = judgement.entries.get(number)
     if entry is not None and entry.state == RELEASED:
         raise fail("E-RELINK-STATE", entry_id, "a released entry never binds again", "an unbound or pending entry",
@@ -978,7 +1004,7 @@ def relink_check(registry: Registry, judgement: Judgement, number: int, path: st
         why = "an excluded path, or not a markdown candidate"
     elif path not in judgement.candidates:
         why = "no candidate file in the working tree"
-    elif judgement.owner_of(path) is not None:
+    elif judgement.owner_of(path) is not None and (names is None or names.stands.get(number) != [path]):
         owner = judgement.owner_of(path)
         why = f"a file of {owner.entry_id} ({owner.state})"
     else:

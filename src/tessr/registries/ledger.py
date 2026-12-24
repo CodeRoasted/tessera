@@ -1067,6 +1067,19 @@ def recorded_locators(git: Git, head: str, numbers: set[int]) -> dict[int, set[s
     return out
 
 
+def recorded_texts(git: Git, head: str) -> dict[tuple[int, str], frozenset[str]]:
+    """Every blob the ledger whose head is `head` recorded for each entry at each locator, on its first-parent chain, by
+    number and locator."""
+    commits = git.check("rev-list", "--first-parent", head).text.split()
+    found = git.read_paths([f"{commit}:entries" for commit in commits])
+    out: dict[tuple[int, str], set[str]] = {}
+    for data in {data for data in found.values() if data}:
+        for row in parse_entries(data) or ():
+            if row.locator:
+                out.setdefault((row.number, row.locator), set()).add(row.blob)
+    return {place: frozenset(blobs) for place, blobs in out.items()}
+
+
 def require_head(git: Git, registry: str, commit: str) -> LedgerHead:
     """The ledger head of `registry` at `commit`; refused, naming the ref, when the ref holds something else."""
     return require_heads(git, {registry: commit})[registry]

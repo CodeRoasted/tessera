@@ -642,10 +642,11 @@ def resolve(state: DesiredState, tree: Tree, address_text: str, index: DerivedIn
                              + (f"; {landed_clause(state.default_ref)}" if landed else ""),
                              pending_next(registry, parsed.entry_id, state.default_ref, landed, state.local_mode),
                              f"no {held}")
-    if entry.state == UNBOUND:
+    if entry.state in (UNBOUND, FOLLOWED):
         changed = changed_names(tree.git, index, judgement, state.coordinate, state.default_ref)
         if parsed.number in changed.misplaced:
             raise TesseraError(changed.error(parsed.number))
+    if entry.state == UNBOUND:
         landed = restorable(tree.git, index, judgement, entry, state.coordinate)
         raise unbound_error(registry, entry, tree.label, sole_candidate(registry, judgement, entry, changed.offers),
                             state.default_ref if landed else None)

@@ -7881,7 +7881,7 @@ class Service:
                     for key, rows in created.items()}
         judgements = self._judge(state, heads, tree)
         plans, withheld = adoption.plan_adoption(state, tree, judgements, paths, recorded,
-                                                 self._moved_documents(state, judgements))
+                                                 checking.names_changed(self.git, self.index, state, judgements))
         held = {"withheld": [item.to_json() for item in withheld]} if withheld else {}
         floors = self._refuse_floors(state, [state.registries[key] for key in sorted(plans)],
                                      None if plan_only else fetched)
@@ -8066,10 +8066,11 @@ class Service:
             return {"provisional": True, "lines": lines, "names": list(paths)}
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         judgements = self._judge(state, self._view(state), tree)
+        changes = checking.names_changed(self.git, self.index, state, judgements)
         plans, withheld = adoption.plan_adoption(state, tree, judgements, [path.strip("/") for path in paths], {},
-                                                 self._moved_documents(state, judgements))
+                                                 changes)
         members = [candidate.path for plan in plans.values() for candidate in plan.candidates
-                   if checking.adoptable(state, judgements, candidate.path) is not None]
+                   if checking.adoptable(state, judgements, candidate.path, changes) is not None]
         drafted = self.adopt_provisional(members, False)
         return {**drafted, "withheld": [item.to_json() for item in withheld]} if withheld else drafted
 
@@ -8088,9 +8089,10 @@ class Service:
         heads = self._view(state)
         judgements = self._judge(state, heads, tree)
         members = [path.strip("/") for path in paths]
-        adoption.plan_adoption(state, tree, judgements, members, {})
+        changes = checking.names_changed(self.git, self.index, state, judgements)
+        adoption.plan_adoption(state, tree, judgements, members, {}, changes)
         for member in members:
-            if checking.adoptable(state, judgements, member) is None:
+            if checking.adoptable(state, judgements, member, changes) is None:
                 raise fail("E-CLI-USAGE", member, "an adopt line names one unregistered file or row",
                            "a candidate file, or <file>#<key> for a row", member,
                            "name each file or row to adopt, not a directory or a whole file")
@@ -8479,7 +8481,7 @@ class Service:
             return {**result, "previous": registry.repo_path(entry.row.locator)}
         names = changed_names(self.git, self.index, judgement, state.coordinate, state.default_ref)
         needed = names.asks(number, path)
-        if not names.accepts(number, path) \
+        if not (names.accepts(number, path) and (needed or not now)) \
                 and not (now and entry is not None and entry.state == RELINKED and entry.member == path):
             adoption.relink_check(registry, judgement, number, path, given_back, names)
         previous = registry.repo_path(entry.row.locator)

@@ -526,6 +526,10 @@ def withheld_reason(item: dict[str, Any]) -> str:
         return f"the file states {', '.join(item['pending'])}, pending"
     if "pending" in item:
         return f"the earlier file of {item['pending']}, pending"
+    if "behind" in item:
+        return f"{item['behind']} changed it since this branch forked"
+    if "text" in item:
+        return f"the text of {item['text']}, whose file {item['file']} holds another"
     if "moved" in item and "owner" not in item:
         return moved_document(item["moved"], item["from"])
     if "unbound" in item:

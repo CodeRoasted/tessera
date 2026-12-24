@@ -3011,8 +3011,10 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
     `next:` is to delete it or reopen it under a new number, never `tessr adopt`, which refuses a taken number.
     While `names`, the registry's change of names, leaves an entry refused, every candidate that no line drafts and
     that states no pending entry's id has the `next:` of its own entry's finding, else of the first one
-    (`ChangedNames.next_of`), and no choice between entries; and no `next:` ever relinks an entry to a file that
-    `names` says is another's (`ChangedNames.offers`, ADR-5.2).
+    (`ChangedNames.next_of`), and no choice between entries. A file the branch did not create gets the merge of the
+    default branch (`ChangedNames.inherited`), and one that holds the text of an entry whose own file holds another the
+    choice between the two (`ChangedNames.beside`), be it the exact move of a retired entry's file too. No `next:`
+    relinks an entry to a file that `names` says is another's (`ChangedNames.offers`, ADR-5.2).
     `flown`, given for a registry whose storage is in flight (`storages_in_flight`), gains the location of each
     finding whose `next:` an adoption would otherwise clear, with its candidate: `in_flight_nexts` names its route."""
     unbound = sorted((entry for entry in judgement.entries.values() if entry.state == UNBOUND),
@@ -3034,6 +3036,9 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
         held = holder(member, stated)
         if held is not None:
             return held
+        beside = names.beside_next(member) if names is not None else None
+        if beside is not None:
+            return beside
         if stated is not None:
             entry = by_number.get(stated)
             if not registry.is_file and (stated in released if entry is None
@@ -3106,8 +3111,10 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
         instead = (relinking or {}).get(member)
         if instead is None and member not in drafted and member not in judgement.stated_pending:
             instead = waiting(member)
-            if instead is not None and flown is not None:
-                flown.pop(diagnostic.location, None)
+        if instead is None and member not in drafted and names is not None and member in names.inherited:
+            instead = names.merge_next
+        if instead is not None and flown is not None:
+            flown.pop(diagnostic.location, None)
         out.append(diagnostic if instead is None else adoption_said(replace(diagnostic, next=instead)))
 
     for member in judgement.unregistered:
@@ -3124,8 +3131,11 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
         message = f"the file is a candidate of registry {registry.key} and no ledger row resolves to it"
         owner = names.documents.get(member) if names is not None and waiting(member) is not None else None
         if owner is not None and names.judgement.entries[owner].state != RETIRED:
-            message = f"the file is {registry.entry_id(owner)}'s document, moved from {names.home(owner)}"
+            message = f"the file is {registry.entry_id(owner)}'s document, moved from {names.left(owner)}"
         moved = judgement.moved_files.get(member)
+        if moved is not None and names is not None and moved.registry == registry.key and (
+                member in names.beside or not names.offers(moved.entry.row.number, member)):
+            moved = None
         if moved is not None:
             add(member, Diagnostic("E-ENTRY-UNREGISTERED", member, message, "every candidate an entry",
                                    moved_file(moved.entry.entry_id, moved.recorded, moved.retired),
@@ -4221,11 +4231,16 @@ def _landed_stops(git: Git, index: DerivedIndex, state: DesiredState, key: str, 
     return landed_numbers(git, index, state, registry, state.coordinate).stops(given, counter) is not None
 
 
-def adoptable(state: DesiredState, judgements: dict[str, Judgement], member: str) -> Registry | None:
+def adoptable(state: DesiredState, judgements: dict[str, Judgement], member: str,
+              changes: dict[str, ChangedNames] | None = None) -> Registry | None:
     """The registry of which `member` (`<path>` or `<file>#<key>`, as an `adopt` line names it) is an unregistered
-    candidate in the tree `judgements` judge, None when it is none: no candidate, or one a ledger row binds."""
+    candidate in the tree `judgements` judge, None when it is none: no candidate, or one a ledger row binds.
+    With `changes`, by registry, a file git follows an entry to in error (`ChangedNames.astray`) is one."""
     registry = owning_registry(state, member)
-    return registry if registry is not None and member in judgements[registry.key].unregistered else None
+    if registry is None:
+        return None
+    astray = changes[registry.key].astray if changes is not None else ()
+    return registry if member in judgements[registry.key].unregistered or member in astray else None
 
 
 def moves_errors(state: DesiredState, moves: moving.Moves, facts: Drafts, judgements: dict[str, Judgement],
@@ -4326,7 +4341,7 @@ def unfollowed(git: Git, state: DesiredState, judgements: dict[str, Judgement],
     file, since the move rule follows a move to an added path alone; and that no `relink` line covers (such an entry is
     relinked, never followed): a merge commit or a squash folds the branch into one step, which the move rule cannot
     follow, so it would leave the entry unbound (ADR-5.2). An entry of a change of names of `changes` is none: its own
-    lines say where it is. `{"id", "path"}` each, with `"held": true` where that commit
+    lines say where it is; nor is one whose text stands beside its home, which waits for a choice. `{"id", "path"}` each, with `"held": true` where that commit
     holds the path, in id order (prefix, then number)."""
     default = CommitTree(git, DEFAULT, state.coordinate) if state.coordinate is not None else None
     out = []
@@ -4336,7 +4351,8 @@ def unfollowed(git: Git, state: DesiredState, judgements: dict[str, Judgement],
         if default is None or registry.is_file:
             continue
         followed = [judgement.entries[number] for number in sorted(judgement.entries)
-                    if judgement.entries[number].state == FOLLOWED and number not in changes[key].members]
+                    if judgement.entries[number].state == FOLLOWED and number not in changes[key].members
+                    and number not in changes[key].beside.values()]
         if not followed:
             continue
         held = default.files(registry.path)
