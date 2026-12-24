@@ -1091,9 +1091,11 @@ discover it at merge.
     - **What it costs.** For each Ledger granted in, one git process that reads the log, and for a validation one more,
       which finds the heads that the Ledger does not descend from. What a commit says never changes, so an engine reads
       each commit that the log names once in its life, and a long log slows no series of grants. The search lists every
-      object of the clone, so it grows with the repository. It is made at the first grant in a Ledger after an upgrade,
-      after a prune of its view, and once its entry has left the log, 90 days by default. A Ledger with no grant yet has
-      a head with no parent, so no entry is written there, and its second grant searches again.
+      object of the clone, so it grows with the repository: 12 s for 1.2 million objects. Nothing is printed meanwhile,
+      and no interim answer is sent (UGD-21.4.1). A search longer than the client's bound, 90 s, ends `E-ENGINE-LOST`
+      though the number is given, and its `next:` reads what was given. It is made at the first grant in a Ledger after
+      an upgrade, after a prune of its view, and once its entry has left the log, 90 days by default. A Ledger with no
+      grant yet has a head with no parent, so no entry is written there, and its second grant searches again.
     - **A number that landed above the Ledger's own counter is refused as below** (`E-ALLOC-LANDED`), and never passed
       over in silence: an act that steps over a number is judged by the one it would have had without it.
     - **A gap for nothing.** A clone that lost its clone id, as `tessr setup clear` removes it, takes its own refused

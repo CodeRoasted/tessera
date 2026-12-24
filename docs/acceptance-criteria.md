@@ -16521,8 +16521,10 @@ No ref of the remote moves, and no file is written.
   row of `wip`.
 - **No reset without that number.** In B, the Ledger of `wip` deleted, `tessr ledger reset wip --plan` ends `nothing to
   reset: applying this plan is refused`, with the `next:` of `E-ALLOC-REGRESSION`, and its apply is refused
-  `E-RESET-CONFIRM`. So it is with a `--floor` at or below another witness. No ref moves, and the next mint is refused.
-  In Local mode no line holds `git update-ref`.
+  `E-RESET-CONFIRM`. So it is with a `--floor` at or below another witness, but the `next:` then names the number to
+  pass: with a lost `DEC-9000` joined and `--floor 6`, `raise --floor above 9000, the greatest number this plan reads:
+  tessr ledger reset adr --include <S> --floor <a number above 9000> --plan`, byte for byte in the plan and in the
+  apply's refusal. No ref moves, and the next mint is refused. In Local mode no line holds `git update-ref`.
 - **A bump declares nothing.** Where `ADR-4` landed after D, then a commit raised the `schema` of the configuration, and
   where one commit between them holds a configuration that is no TOML, a clone of `M` is refused as AC-460 says, D and
   `ADR-4` named, with nobody asked.
