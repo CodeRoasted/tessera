@@ -1136,7 +1136,8 @@ def test_ac225_key_17_a_configuration_linked_out_of_the_clone_is_refused_whateve
     leads_to(outside)
     refused = door.answers(batch)
     assert all(b"E-ENGINE-UNREACHABLE" in answer and not answer.startswith(b"200 ") for answer in refused), refused
-    found = json.loads(refused[DEC_3_LOCATED].partition(b" ")[2])["error"]["found"]
+    [error] = json.loads(refused[DEC_3_LOCATED].partition(b" ")[2])["error"]
+    found = error["found"]
     assert CONFIGURATION in found and os.path.relpath(outside, link.parent) in found, found
     outside.write_bytes(committed + b"\n[[[\n")
     assert door.answers(batch) == refused
