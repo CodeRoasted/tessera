@@ -1,0 +1,17 @@
+diff --git a/tests/config/test_template.py b/tests/config/test_template.py
+index acf2ec01..14c3c0fb 100644
+--- a/tests/config/test_template.py
++++ b/tests/config/test_template.py
+@@ -78,8 +78,12 @@ def test_ac43_round_trip_over_fixture_titles(source, policy):
+     computation in this process, with no clock and no other process, so it runs in the parallel half, where the load
+     of other tests cannot change its verdict, its six parts spread over the workers."""
+     bound = parse_template(source).bind("DEC")
++    seen: set[tuple[str, str]] = set()
+     for title in fixture_heading_texts():
+         render = bound.renderer(title, policy)
++        if (render(1), render(100_000)) in seen:
++            continue  # another title gave the same text around the number, so the same 100 000 locators
++        seen.add((render(1), render(100_000)))
+         for number in range(1, 100_001):
+             locator = render(number)
+             outcome = bound.parse(locator)
