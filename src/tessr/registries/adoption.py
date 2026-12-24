@@ -188,9 +188,14 @@ def floor_error(registry: Registry, location: str, number: int, floor: int, undo
 
 
 def owning_registry(state: DesiredState, path: str) -> Registry | None:
+    """The registry a file, a row member or a folder belongs to (ADR-5.2, rule S3): the innermost whose storage holds
+    it, whatever the order of the keys. A registry the path is a candidate of comes before one it is none of, so a file
+    only an outer registry's `include` lists is the outer's (ADR-26.2.26.3)."""
     file_path = path.split(LOCATOR_MARK, 1)[0]
-    return next((reg for reg in state.registries.values()
-                 if (reg.path == file_path if reg.is_file else (reg.contains(path) or reg.path == path))), None)
+    holding = [reg for reg in state.registries.values()
+               if (reg.path == file_path if reg.is_file else (reg.contains(path) or reg.path == path))]
+    return max(holding, key=lambda reg: (reg.is_file or reg.is_candidate(path), not reg.at_root, len(reg.path)),
+               default=None)
 
 
 def storage_changes(desired: dict[str, Any], worktree: dict[str, Any], keys: list[str]) -> list[str]:

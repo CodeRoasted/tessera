@@ -95,6 +95,8 @@ guessing which file a vanished one became.
       - **Under `"all"`, containment stays refused.** Every markdown file below the outer path is a candidate of the
         outer Registry, so each file of the inner one would be a candidate of two registries and could be given two
         ids.
+      - **A path belongs to the innermost Registry whose storage holds it**, whatever the order of the keys. A path
+        that is a candidate of an outer Registry alone, by its `include`, stays the outer's (ADR-26.2.26.3).
       - **What breaks if this is wrong.** A nested numbering is adopted only by a configuration written by hand,
         against the rule that an agent declares through `tessr setup declare` alone; or its files are adopted by the
         outer Registry under the counter's next numbers, ids their names deny.
@@ -854,3 +856,4 @@ guessing which file a vanished one became.
 - AC-465 — A Registry shares its folder, the root included: its candidates are exactly the files its file-name template names, and init adopts the records at the root where they stand
 - AC-512 — A history read reports at once every number given to two documents, with the Horizon that clears them all, and setup declare refuses with them before it writes
 - AC-513 — A number declared reused is adopted for the document that states it last, its earlier history unread, and an entry that waives nothing is refused
+- AC-draft-d3bced-1 — A path belongs to the innermost Registry whose storage holds it, whatever the order of the keys
