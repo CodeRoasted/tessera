@@ -50,13 +50,14 @@ def address_citers(world, repo, address: str) -> set[tuple[str, int]]:
 
 def with_acc(world):
     """The names fixture with the registry `acc` (prefix `AC`, title and name "Accepted") added, its name bound to an
-    entry of the global registry before the declaration lands (ADR-23.2.6), and its first entry bound."""
+    entry of the global registry before the declaration lands (ADR-23.2.6), its Ledger started on the word typed
+    (ADR-2.2), and its first entry bound."""
     repo = names_fixture(world)
     world.write_config(repo, NAMES_REGISTRIES + ACC_REGISTRIES + GLOBAL_REGISTRIES, remote="")
     adopted = world.tessr(repo, "adopt", ".tessera/registries.toml#Accepted", "--json")
     assert adopted.code == 0, adopted.out + adopted.err
     world.commit_all(repo, "the registry acc")
-    for argv in (("setup", "converge",), ("mint", "acc", "First accepted")):
+    for argv in (("setup", "converge", "--new-ledger", "acc"), ("mint", "acc", "First accepted")):
         result = world.tessr(repo, *argv, "--json")
         assert result.code == 0, f"{argv}: {result.out}{result.err}"
     world.commit_all(repo, "the first entry of acc")

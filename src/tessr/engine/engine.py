@@ -20,8 +20,9 @@ import threading
 import time
 import traceback
 from collections import deque
-from concurrent.futures import Future
+from concurrent.futures import Future, wait
 from datetime import datetime, timezone
+from functools import partial
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -35,7 +36,7 @@ from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, Tesser
 from ..foundation.wire import DEBT_ANSWERS as DECLARE_ANSWERS
 from ..foundation.lock import open_lock, try_lock, unlock
 from ..foundation.logstamp import stamp
-from ..foundation.runtime import pid_space, remove, write_private
+from ..foundation.runtime import no_room, no_room_refusal, pid_space, remove, write_private
 from ..foundation.settings import Settings, engine_settings
 from ..registries.allocator import Fetched
 from ..registries.index import deriving
@@ -218,21 +219,43 @@ def _door_usage(field: str, expected: str, found: Any) -> TesseraError:
 
 def _init(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
     """`tessr init`'s request (ADR-26.2.23): `preset`, a name or null; `plan` and `defaults`, each true or false,
-    false when absent; `answers`, the answers a terminal gave so far, a list of strings, or absent or null where
+    false when absent; `asks` and `answered` (`_asked`); `answers`, the answers a terminal gave so far, a list of strings, or absent or null where
     nobody is asked. Any other value is refused before anything runs: the engine never guesses a plan, a default or an
     answer."""
-    for name in ("plan", "defaults"):
-        if not isinstance(body.get(name, False), bool):
-            raise TesseraError(Diagnostic("E-CLI-USAGE", "/v1/init", f"{name}, when sent, is true or false",
-                                          f'"{name}": true or false', json.dumps(body[name], ensure_ascii=False),
-                                          f'send "{name}": true or false'))
+    _booleans("/v1/init", body, "plan", "defaults")
     answers = body.get("answers")
     if answers is not None and not (isinstance(answers, list) and all(isinstance(item, str) for item in answers)):
         raise TesseraError(Diagnostic("E-CLI-USAGE", "/v1/init", "answers, when sent, is a list of strings",
                                       '"answers": a list of strings', json.dumps(answers, ensure_ascii=False),
                                       "send each answer typed, as a string, in the order of the questions"))
+    asked = _asked("/v1/init", body)
     return lambda: engine.service.init(_optional(body, "preset"), body.get("plan", False),
-                                       body.get("defaults", False), answers)
+                                       body.get("defaults", False), answers, asked["asks"], asked["answered"])
+
+
+def _booleans(route: str, body: dict[str, Any], *names: str) -> None:
+    for name in names:
+        if not isinstance(body.get(name, False), bool):
+            raise TesseraError(Diagnostic("E-CLI-USAGE", route, f"{name}, when sent, is true or false",
+                                          f'"{name}": true or false', json.dumps(body[name], ensure_ascii=False),
+                                          f'send "{name}": true or false'))
+
+
+def _asked(route: str, body: dict[str, Any]) -> dict[str, Any]:
+    """What a client says of the missing ledgers a command starts or puts back (ADR-2.2): `asks`, true where it has a
+    terminal to put the question to, false when absent; `answered`, the `ledgers` of each question answered `y`, a list of
+    Registry keys; and `returned`, the `returned` of each one answered `y`, a list of `<key>@<head>`. Each list is empty
+    when absent; any other value is refused `E-CLI-USAGE`."""
+    _booleans(route, body, "asks")
+    words = {}
+    for name, holds in (("answered", "registry keys"), ("returned", "ledger heads, each <key>@<head>")):
+        said = body.get(name, [])
+        if not isinstance(said, list) or not all(isinstance(item, str) for item in said):
+            raise TesseraError(Diagnostic("E-CLI-USAGE", route, f"{name}, when sent, is a list of {holds}",
+                                          f"{name}: a list of strings", json.dumps(said, ensure_ascii=False),
+                                          "send each one the question's answer holds, as a string"))
+        words[name] = frozenset(said)
+    return {"asks": body.get("asks", False), **words}
 
 
 def _agents(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
@@ -252,13 +275,15 @@ def _agents(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
 
 
 def _converge(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
-    """`POST /v1/converge`: `new_ledger`, when sent, a list of Registry keys (ADR-2.2), else refused `E-CLI-USAGE`."""
+    """`POST /v1/converge`: `new_ledger`, when sent, a list of Registry keys (ADR-2.2), else refused `E-CLI-USAGE`; and
+    `asks` and `answered` (`_asked`)."""
     keys = body.get("new_ledger", [])
     if not (isinstance(keys, list) and all(isinstance(key, str) for key in keys)):
         raise TesseraError(Diagnostic("E-CLI-USAGE", "/v1/converge", "new_ledger, when sent, is a list of registry keys",
                                       '"new_ledger": a list of strings', json.dumps(keys, ensure_ascii=False),
                                       "send each key --new-ledger names, as a string"))
-    return lambda: engine.service.converge(body["plan"], keys)
+    asked = _asked("/v1/converge", body)
+    return lambda: engine.service.converge(body["plan"], keys, **asked)
 
 
 def _optional(body: dict[str, Any], name: str) -> str | None:
@@ -521,10 +546,11 @@ class Engine:
             return gitio.serve(run)
 
     def advancing(self, seen: list[Any]) -> None:
-        """Queue the moves of the marks `seen`, to heads a command read (ADR-2.2, rule 2), and return without waiting
-        for them; nothing when there is none, or when the queue is closed by a stop."""
-        if seen:
-            self.queue.put((lambda: self.service.advance(seen), Future(), Progress.own("marks")))
+        """Move the marks `seen`, to heads a read read (ADR-2.2, rule 2), on the serial queue, and wait until they are on
+        the disk. A stop that closed the queue leaves them where they stood, for the next command to move."""
+        future: Future = Future()
+        if self.queue.put((lambda: self.service.advance(seen), future, Progress.own("marks"))):
+            wait([future])
 
     def recalled(self, job: Callable[[], Any], progress: "Progress") -> Any:
         """Answer the engine's state, a read, from its memory on the request's thread (`ENGINE_STATE`)."""
@@ -721,7 +747,7 @@ class Engine:
         if is_read(method, path, body):
             if (method, path) == ENGINE_STATE:
                 return lambda: self.recalled(job, progress)
-            read = self._advanced(job) if advance else job
+            read = self._advanced(job, self.advancing) if advance else job
             if self.is_question(method, path, body):
                 read = self._question(read)
             if door == MCP_DOOR and (method, path) in FETCHED_FIRST and not isinstance(self.service, KnowledgeService):
@@ -732,19 +758,22 @@ class Engine:
             return lambda: self.read(read, progress)
         if isinstance(job, Then):
             if advance:
-                job = Then(self._advanced(job.job), job.beside)
+                job = Then(self._advanced(job.job, lambda seen: self.service.advance(seen)), job.beside)
             return lambda: self.submit_then(job, progress)
         if advance and callable(job):
-            job = self._advanced(job)
+            job = self._advanced(job, lambda seen: self.service.advance(seen))
         return lambda: self.submit(job, progress)
 
-    def _advanced(self, job: Callable[[], Any]) -> Callable[[], Any]:
+    def _advanced(self, job: Callable[[], Any], moved: Callable[[list[Any]], Any]) -> Callable[[], Any]:
         """`job`, a command's read or side effect, then the move of the marks to the Ledger heads it read (ADR-2.2, rule
-        2), read on the command's own reader (`Service.seen`) once it has answered, and written on the serial queue
-        (`advancing`): no command waits for the write. A command that raised read nothing it answers by."""
+        2), read on the command's own reader (`Service.seen`) and written on the serial queue before the command answers:
+        by `moved`, `advancing` for a read, `Service.advance` for a side effect, which the queue runs. A command that
+        raised read nothing it answers by."""
         def run() -> Any:
             answer = job()
-            self.advancing(self.service.seen())
+            seen = self.service.seen()
+            if seen:
+                moved(seen)
             return answer
         return run
 
@@ -884,7 +913,8 @@ def _refresh(engine: Engine, body: dict[str, Any], door: str | None) -> Callable
         if engine.service.lazy_fetch_paused():
             return None
         deadline = time.monotonic() + LAZY_FETCH_SECONDS
-        future = engine.enqueue(lambda: engine.service.lazy_fetch(deadline), Progress.own("lazy fetch"))
+        behind = engine.service.seen()
+        future = engine.enqueue(lambda: engine.service.lazy_fetch(deadline, behind), Progress.own("lazy fetch"))
         try:
             answer = future.result(max(0.0, deadline - time.monotonic()))
         except TimeoutError:
@@ -1074,7 +1104,8 @@ HANDLERS: dict[tuple[str, str], Handler] = {
     ("POST", "/v1/draft"): lambda engine, body, door, build: engine.service.draft_start,
     ("POST", "/v1/draft/stop"): lambda engine, body, door, build: (
         (lambda: engine.service.draft_stop(True)) if body.get("plan") is True
-        else Then(lambda: engine.service.draft_stop(False, _optional(body, "digest")), engine.service.fetch_scopes)),
+        else Then(partial(engine.service.draft_stop, False, _optional(body, "digest"), **_asked("/v1/draft/stop", body)),
+                  engine.service.fetch_scopes)),
     DOOR_SWITCH: lambda engine, body, door, build: lambda: engine.switch_door(body),
     ("POST", SHUTDOWN_PATH): lambda engine, body, door, build: engine._asked_stop(build),
 }
@@ -1161,29 +1192,44 @@ def _internal_payload(progress: Progress) -> dict[str, Any]:
     return {"error": diag.to_json(), "exit": CATALOG["E-ENGINE-INTERNAL"].exit}
 
 
+def _phase(progress: Progress) -> str:
+    """How far a request that a limit refused had got, as its `found` says it."""
+    return {BEFORE: f"before {progress.verb} began, which changed nothing",
+            READ: "in a read, which changed nothing",
+            WHILE: f"while {progress.verb} ran (its effect may be partial)",
+            AFTER: f"after {progress.verb} completed (its effect happened)"}[progress.phase]
+
+
 def _exhausted_payload(refused: limits.Refusal, progress: Progress) -> dict[str, Any]:
     """`E-ENGINE-EXHAUSTED` for a request admitted, then refused a descriptor, a thread or a process
     (`E-ENGINE-EXHAUSTED` in full): `found`
     the OS error, the phase and the limits; `next` how to free or raise them, then to send the request again, or, for a
     side effect whose operation had begun, to read the state first."""
-    phase = {BEFORE: f"before {progress.verb} began, which changed nothing",
-             READ: "in a read, which changed nothing",
-             WHILE: f"while {progress.verb} ran (its effect may be partial)",
-             AFTER: f"after {progress.verb} completed (its effect happened)"}[progress.phase]
     diag = Diagnostic("E-ENGINE-EXHAUSTED", "engine",
                       "the engine has no free descriptor, thread or process to serve the request",
                       "a free descriptor, thread and process",
-                      f"{refused.error} ({refused.name}), {phase}; out of {refused.resource}; {limits.limits()}",
+                      f"{refused.error} ({refused.name}), {_phase(progress)}; out of {refused.resource}; {limits.limits()}",
                       limits.next_step(progress.phase in (BEFORE, READ)))
     return {"error": diag.to_json(), "exit": CATALOG["E-ENGINE-EXHAUSTED"].exit}
 
 
-def _failed_payload(exc: Exception, progress: Progress) -> tuple[int, dict[str, Any]]:
-    """An unexpected failure's answer: a limit is `E-ENGINE-EXHAUSTED` (503), anything else `E-ENGINE-INTERNAL`
-    (500), a defect."""
+def _full_payload(refused: OSError, progress: Progress, root: Path) -> dict[str, Any]:
+    """`E-ENGINE-EXHAUSTED` for a file the disk has no room for, named under `root`, the tree the engine serves, or
+    whole."""
+    path = Path(refused.filename)
+    refusal = no_room_refusal(path.relative_to(root).as_posix() if path.is_relative_to(root) else path.as_posix(),
+                              refused, _phase(progress), progress.phase in (BEFORE, READ))
+    return {"error": refusal.to_json(), "exit": refusal.exit_code}
+
+
+def _failed_payload(exc: Exception, progress: Progress, engine: Engine) -> tuple[int, dict[str, Any]]:
+    """An unexpected failure's answer: a limit, or a disk with no room, is `E-ENGINE-EXHAUSTED` (503), anything else
+    `E-ENGINE-INTERNAL` (500), a defect."""
     refused = limits.refusal(exc)
     if refused is not None:
         return 503, _exhausted_payload(refused, progress)
+    if no_room(exc):
+        return 503, _full_payload(exc, progress, engine.service.worktree)
     return 500, _internal_payload(progress)
 
 
@@ -1471,7 +1517,7 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
                 with deriving(pulse.derived):
                     status, payload = self._outcome(method, raw, progress)
             except Exception as exc:
-                status, payload = _failed_payload(exc, progress)
+                status, payload = _failed_payload(exc, progress, engine)
             finally:
                 pulse.close()
             payload.setdefault("coordinate", None)
@@ -1507,7 +1553,7 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
                     payload = {"error": exc.to_json(), "exit": exc.exit_code, **exc.extra,
                                **({} if clone is None else {"clone": clone})}
                 except Exception as exc:
-                    status, payload = _failed_payload(exc, progress)
+                    status, payload = _failed_payload(exc, progress, engine)
                 if "coordinate" not in payload:
                     with gitio.remembering(progress.memory), gitio.requesting(progress.request):
                         payload["coordinate"] = engine.service.coordinate()

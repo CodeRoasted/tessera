@@ -9,6 +9,7 @@ before the bad commit."""
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -46,14 +47,20 @@ VIEW = "refs/tessera/fetched/origin/decisions"
 BAD = {
     "garbage": {"entries": "garbage\n"},
     "a state none of the four": None,
+    "an active row with an empty locator": None,
     "names": {"names": "not a names record\n"},
     "superseded": {"superseded": "1\n"},
     "map": {"map": "draft\n"},
     "no granted": {"granted": None},
     "garbage and no granted": {"entries": "garbage\n", "granted": None},
 }
-"""Each commit pushed by hand: the files it replaces, None for a file removed; the state's commit is built from the
-head's own `entries`, its first line's state replaced."""
+"""Each commit pushed by hand: the files it replaces, None for a file removed; the state's and the locator's commits are
+built from the head's own `entries` (`EDITED`)."""
+EDITED = {
+    "a state none of the four": lambda entries: entries.replace("\tactive\t", "\tbound\t", 1),
+    "an active row with an empty locator": lambda entries: re.sub(r"\tactive\t[^\t\n]+\t", "\tactive\t\t", entries, count=1),
+}
+"""How each commit whose files `BAD` leaves out changes the head's `entries`: its first row alone."""
 
 
 def fixture(world, kind: str, counter: str | None = None) -> tuple[Path, Path, str, str]:
@@ -70,7 +77,7 @@ def fixture(world, kind: str, counter: str | None = None) -> tuple[Path, Path, s
     world.git(a, "push", "-q", "origin", "main")
     good = world.git(a, "rev-parse", VIEW)
     files = BAD[kind] if BAD[kind] is not None else {
-        "entries": world.ledger_file(a, VIEW, "entries").replace("\tactive\t", "\tbound\t", 1)}
+        "entries": EDITED[kind](world.ledger_file(a, VIEW, "entries"))}
     if counter is not None:
         files = {**files, "counter": counter}
     bad = hand_commit(world, a, good, files, f"a commit pushed by hand: {kind}")

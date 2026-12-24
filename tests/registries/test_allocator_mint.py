@@ -123,7 +123,10 @@ def test_ac11_deleted_ref_refused(world):
     assert result.code == 1, result.out
     assert result.error()["code"] == "E-ALLOC-REGRESSION"
     assert seen in result.error()["expected"]
-    assert result.error()["next"] == f"restore it with: git push origin {seen}:{REF}", result.error()
+    assert result.error()["next"] == ("if origin is a fork or a copy: tessr explain E-ALLOC-ABSENT; if its ledger was "
+                                      "deleted, the owner of these numbers puts it back at a terminal: tessr setup "
+                                      "converge"), result.error()
+    assert "git push" not in result.out + result.err, "another clone may have seen a later head: no line prints a push"
     assert REF not in world.remote_refs(remote), "a refused mint must not recreate the ref"
     converge = world.tessr(clone, "setup", "converge", "--json")
     assert converge.code == 1 and converge.error()["code"] == "E-ALLOC-REGRESSION"
@@ -591,7 +594,7 @@ def test_ac273_local_mode_never_sets_a_ledger_back_over_another_history(world):
     ancestor = world.git(repo, "rev-parse", f"{seen}~1")
     foreign = world.git(repo, "commit-tree", world.git(repo, "rev-parse", f"{seen}^{{tree}}"), "-m", "other")
     cases = [(["update-ref", REF, ancestor], f"restore it with: git update-ref {REF} {seen} {ancestor}"),
-             (["update-ref", "-d", REF], f"restore it with: git update-ref {REF} {seen}"),
+             (["update-ref", "-d", REF], "the owner of these numbers puts it back at a terminal: tessr setup converge"),
              (["update-ref", REF, foreign], "tessr ledger reset dec --plan")]
     for move, expected in cases:
         world.git(repo, *move)

@@ -16,6 +16,7 @@ This repository's numbered documents are managed by Tessera (`tessr`).
 - While you draft, never edit `.tessera/moves` by hand, never switch branch to get a final number, and never add `--now`.
 - When your work is done, push the branch, run `tessr draft stop --plan` and report what it prints to the human. Never run `tessr draft stop` without `--plan`: that is the validation, and only the human runs it.
 - Do what every `next:` line says, except one that names `tessr draft stop --digest`: that line is for the human.
+- When `tessr` asks to start the numbers of a registry, or refuses because nobody has, stop and ask the human: only the owner of these numbers answers.
 
 | Registry | Prefix | Title | Storage |
 |---|---|---|---|

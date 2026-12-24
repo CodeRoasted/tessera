@@ -44,20 +44,20 @@ Tessera must work on their documents as they are, without guessing.
     addresses, and they replace slug and position detection.
 - **What an Entry must hold is a third declaration**, its Entry shape (ADR-21, RUL-115): it reads the Entry through these two forms and changes no Address.
 - **Markdown only for now** (RUL-15); RST is a named later form, reached by a form migration.
-- **A name tessr admits is portable** (2026-10-28), the same rule on every OS. Every storage path,
-  every template, every locator tessr mints, adopts or judges as an Entry is a name Linux, macOS and
-  Windows can all create: no component holds `< > : " | ? *`, a backslash or a control character
-  (U+0000 to U+001F), ends with `.` or a space, or has a stem (its text before the first `.`, trailing
-  spaces removed) equal, ASCII case ignored, to a Windows device name: `CON`, `PRN`, `AUX`, `NUL`,
-  `COM0` to `COM9`, `LPT0` to `LPT9`, `COM¹`, `COM²`, `COM³`, `LPT¹`, `LPT²`, `LPT³`, `CONIN$`,
-  `CONOUT$`. And no two paths tessr compares are equal under full case folding and NFC (Unicode
-  15.0.0, as adoption already compares candidates): two storage paths, or a minted locator and a
-  tracked path. A storage path breaking it is refused as its other path rules are; a template, by T5,
-  when its rendering for each number 1 to 9 with the title `x` is not portable; a mint whose rendered
-  locator is not portable, `E-MINT-TITLE` before any number is allocated (a title "Con" under
-  `{n}/{title}.md`), or equal under folding to a tracked path, `E-MINT-EXISTS`; a candidate or a bound
-  Entry whose locator is not portable, `E-FORM-PORTABLE`, refused by convergence, adoption and `check`
-  as `E-FORM-NAME` is. The slug policy is unchanged: heading addresses keep their slugs.
+- **A name tessr admits is portable** (2026-10-28), the same rule on every OS. Every storage path, every template, every
+  locator tessr mints, adopts or judges as an Entry is a name Linux, macOS and Windows can all create: no component
+  holds `< > : " | ? *`, a backslash or a control character (U+0000 to U+001F), ends with `.` or a space, or has a stem
+  (its text before the first `.`, trailing spaces removed) equal, ASCII case ignored, to a Windows device name: `CON`,
+  `PRN`, `AUX`, `NUL`, `COM0` to `COM9`, `LPT0` to `LPT9`, `COM¹`, `COM²`, `COM³`, `LPT¹`, `LPT²`, `LPT³`, `CONIN$`,
+  `CONOUT$`. And no two paths tessr compares are equal under full case folding and NFC (Unicode 15.0.0, as adoption
+  already compares candidates): two storage paths, or a minted locator and a tracked path. A storage path breaking it is
+  refused as its other path rules are; a template, by T5, when its rendering for each number 1 to 9 with the title `x`
+  is not portable; a mint whose rendered locator is not portable, `E-MINT-TITLE` before any number is allocated (a title
+  "Con" under `{n}/{title}.md`), or equal under folding to a tracked path or to a place the Ledger holds,
+  `E-MINT-EXISTS` (ADR-2.2); a minted locator that reads back as no number or as another one, `E-MINT-TITLE` before any
+  number is allocated, as the title `10-year plan` in `{n}-{title}.md` at 2026, whose `2026-10-year-plan.md` reads as a
+  date; a candidate or a bound Entry whose locator is not portable, `E-FORM-PORTABLE`, refused by convergence, adoption
+  and `check` as `E-FORM-NAME` is. The slug policy is unchanged: heading addresses keep their slugs.
 - **The id never carries padding.** An Address is `<PREFIX>-<n>`, the number without leading
   zeros; zero padding exists only in file names (`ADR-001-<title>.md` is the file of `ADR-1`).
   - *Amended* on 2026-12-06 (RUL-199; decided, not built): **a Registry may declare the width its ids are
@@ -398,7 +398,7 @@ Tessera must work on their documents as they are, without guessing.
     heading of that Entry holds it, in the order the form declares them, separated by `, ` and the last by ` or `:
     `write the label as "<label>. " (section) or "<label> " (section) in this heading`. With one rule it is the line
     it is today.
-  - **No schema bump** (ADR-1.2, RUL-205). Schema 14, which no release has carried, absorbs the set.
+  - **No schema bump** (ADR-1.2, RUL-205). Schema 14 absorbed the set before a release carried it.
     Read before it, a form of two required heading rules refused every heading below the title, since a heading
     carries one label and each required rule demanded its own; the set refuses no document that passed then.
   - **`setup detect` is unchanged.** It proposes at most one plain heading rule and one identity rule, and marks one

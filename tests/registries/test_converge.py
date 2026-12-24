@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from support.question import at_a_console
 from support.world import EXAMPLE_REGISTRIES, FETCH_LEDGERS, write_lf
 
 KEYS = ["acceptance", "dec", "design-notes", "roadmap", "rulings", "wip"]
@@ -95,7 +96,8 @@ this repository declares."""
 def test_ac5_the_plan_lists_the_run_line_for_line(world):
     """AC-5's plan clause, on a world taking three kinds of action in five lines: an init-ledger adopting two records,
     a create-directory and an init-ledger adopting none, a create-directory (git keeps no empty folder, so a fresh clone
-    lacks `docs/tasks`) and a record-prefix."""
+    lacks `docs/tasks`) and a record-prefix. The run is the one answered `y` at a terminal, whose lines a plan prints after
+    the question it would ask (ADR-2.2)."""
     remote = world.seeded_remote(PLANNED_HEAD + PLANNED_TASKS.format(prefix="TSK"))
     author = world.clone(remote, "author")
     assert world.tessr(author, "setup", "converge").code == 0, "the premise: tasks holds a Ledger recording TSK"
@@ -111,8 +113,9 @@ def test_ac5_the_plan_lists_the_run_line_for_line(world):
     assert plan.code == 0, plan.out + plan.err
     planned = plan.out.splitlines()
     configuration = next(index for index, line in enumerate(planned) if line.startswith("configuration: "))
-    run = world.tessr(clone, "setup", "converge")
+    run = at_a_console(world, clone, "setup", "converge", typed="y\n", terminals="stdin,stderr")
     assert run.code == 0, run.out + run.err
+    assert "holds no ledger of adr, notes. " in run.err, f"the premise: the run asks for both ledgers\n{run.err}"
     ran = run.out.splitlines()
     assert [" ".join(line.split()[:3]) for line in ran] == [
         "created ledger adr", "adopted 2 in", "created directory notes", "created ledger notes",
@@ -121,7 +124,8 @@ def test_ac5_the_plan_lists_the_run_line_for_line(world):
     rows = world.ledger_file(remote, "refs/tessera/alloc/adr", "entries").splitlines()
     assert [row.split("\t")[:3] for row in rows] == [["1", "active", "DEC-1.md"], ["2", "active", "DEC-2.md"]], \
         f"the premise: adr's init-ledger adopted both records: {rows}"
-    assert planned[:configuration] == [line.replace("created ", "would create ", 1).replace("recorded ", "would record ", 1)
+    assert planned[0] == f"would ask: {run.err.strip()}", f"the plan:\n{plan.out}\nthe question:\n{run.err}"
+    assert planned[1:configuration] == [line.replace("created ", "would create ", 1).replace("recorded ", "would record ", 1)
                                        .replace("adopted ", "would adopt ", 1) for line in ran], \
         f"converge --plan:\n{plan.out}\nconverge:\n{run.out}"
 
@@ -451,14 +455,18 @@ def test_ac140_init_writes_no_ledger_and_the_first_convergence_reads_the_commit(
 # -- a side effect's convergence refusal names its registry (ADR-1) ---------------------------------
 
 AFAR = "while converging registry wip (not among your arguments): "
+KEPT = "refs/tessera/alloc/wip"
 
 
 def refused_wip(world) -> Path:
-    """A clone whose first convergence is refused about registry `wip` alone: a padded name the default
-    template cannot own."""
-    remote = world.seeded_remote(extra={"docs/wip/WIP-07.md": "# seven\n"})
+    """A clone whose convergence is refused about registry `wip` alone: it holds a Ledger of `wip` kept in Local mode,
+    of another history than the remote's. A file that the creation of a Ledger refuses holds up that Registry alone,
+    whose Ledger waits (ADR-2.2), so no act in another one meets that refusal."""
+    remote = world.seeded_remote()
     clone = world.clone(remote, "clone")
-    (clone / "docs/dec").mkdir(parents=True)
+    assert world.tessr(clone, "setup", "converge").code == 0
+    tree = world.git(clone, "rev-parse", "refs/tessera/fetched/origin/wip^{tree}")
+    world.git(clone, "update-ref", KEPT, world.git(clone, "commit-tree", tree, "-m", "another history"))
     write_lf(clone / "docs/dec/draft.md", "# A draft\n")
     write_lf(clone / "docs/wip/notes.md", "# Notes\n")
     return clone
@@ -473,13 +481,13 @@ def test_a_side_effect_names_the_other_registry_its_convergence_refused_on(world
     clone = refused_wip(world)
     alone = world.tessr(clone, "setup", "converge", "--json")
     code, location, message = refusal(alone)
-    assert alone.code == 1 and code == "E-FORM-NAME" and location == "docs/wip/WIP-07.md", alone.out
+    assert alone.code == 1 and code == "E-ALLOC-PUBLISH" and location == KEPT, alone.out
     assert not message.startswith("while converging"), "converge has no registry among its arguments"
     for argv in (("adopt", "docs/dec/draft.md"), ("mint", "dec", "A title"), ("retire", "--now", "DEC-1")):
         result = world.tessr(clone, *argv, "--json")
         assert (result.code, refusal(result)) == (1, (code, location, AFAR + message)), (argv, result.out)
         human = world.tessr(clone, *argv)
-        assert f"error[E-FORM-NAME]: docs/wip/WIP-07.md: {AFAR}{message};" in human.err, (argv, human.err)
+        assert f"error[E-ALLOC-PUBLISH]: {KEPT}: {AFAR}{message};" in human.err, (argv, human.err)
     for argv in (("adopt", "docs/wip/notes.md"), ("mint", "wip", "A title")):
         result = world.tessr(clone, *argv, "--json")
         assert (result.code, refusal(result)) == (1, (code, location, message)), (argv, result.out)

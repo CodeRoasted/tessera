@@ -40,12 +40,15 @@ DEAD_LINK = ("E-LINK-TARGET", "ERCS/eip-1.md:3:5")
 
 
 def adopted(world, ledger: bool = True) -> Path:
-    """A clone of a remote whose `main` declares `ercs`; with `ledger`, its Ledger binds ERC-20 and ERC-721."""
+    """A clone of a remote whose `main` declares `ercs`; with `ledger`, its Ledger binds ERC-20 and ERC-721,
+    which its creation adopts: an adoption starts no Ledger (ADR-2.2)."""
     remote = world.seeded_remote(REGISTRIES, FILES)
     clone = world.clone(remote, "clone")
     if ledger:
-        result = world.tessr(clone, "adopt", "ERCS/erc-20.md", "ERCS/erc-721.md")
-        assert result.code == 0, f"adopt:\n{result.out}{result.err}"
+        result = world.tessr(clone, "setup", "converge")
+        assert result.code == 0, f"converge:\n{result.out}{result.err}"
+        rows = world.ledger_file(remote, "refs/tessera/alloc/ercs", "entries").splitlines()
+        assert [row.split("\t")[:3] for row in rows] == [["20", "active", "erc-20.md"], ["721", "active", "erc-721.md"]], rows
     return clone
 
 

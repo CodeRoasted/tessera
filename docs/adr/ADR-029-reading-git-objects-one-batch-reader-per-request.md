@@ -279,6 +279,12 @@ remote, and a scope's URL was checked only for being non-empty.
 - **A `next:` line carries only checked values.** Every operand of a command a `next:` line writes is fixed text or a
   value that passed this section's checks. A refused value is written only in the refusal's `found`, as a JSON
   string, so a control character in it is written escaped.
+- **No ref's name stops a command** (AC-610). A ref's name is written by whoever may push. Git lets it hold
+  U+0085, U+2028, U+2029 and bytes that are no UTF-8, so a list that git prints is cut at its line feeds and nowhere
+  else, and a name that is no UTF-8 is still read. A ref under `refs/tessera/` with such a name is judged as the same
+  commit under a name such as `x;y` is, and where a command names it, each character that is not printable is written as
+  its escape. **What breaks if this is wrong:** one push stops `fetch`, `status`, `check` and `mint` in every clone that
+  fetches it.
 - **A remote the clone lists and cannot name is skipped.** Where a command reads every remote the clone lists, as the
   search of the other remotes for a Ledger, a clear's default branches and the commit hook's reading of a clone made
   empty do, a name that fails the first check is read as if the clone did not have it, and the engine's log records
@@ -354,8 +360,8 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   The commit's parents are the commit of `HEAD` and those that `MERGE_HEAD` names. Its date is 2100-01-01, so git reads
   it before the commits it follows. A line that git credits to it is the Judged tree's. In a repository with no commit
   yet, every line is, and git is not asked.
-- **Every other command runs in the clone, with `--no-replace-objects`**, since it needs the index, the working tree, a
-  ref or a remote. `diff-index` also takes `--ignore-submodules=none`: no other setting changes what it says of the
+- **Every other command runs in the clone**, since it needs the index, the working tree, a ref or a remote. As for every
+  git that Tessera starts, `GIT_NO_REPLACE_OBJECTS` in its environment hides the replace refs (ADR-5.2). `diff-index` also takes `--ignore-submodules=none`: no other setting changes what it says of the
   index.
 - **Of what git says of objects, only an answer given in the view is used again without asking git.** What an object
   command prints when it runs in the clone to fetch is dropped, and the client keeps nothing of its question. An answer
@@ -726,3 +732,4 @@ Inferred from the census of section 1, each `git cat-file` counted as one reader
 - AC-312 — A request whose git object reader failed leaves no record, graph or memo that a later request reads
 - AC-484 — On Windows the engine starts git's own binary for a clone subcommand and PATH's git for a remote one, bypasses no launcher it does not recognise, and refuses an undeclared subcommand
 - AC-561 — A configured remote name reaches git only once checked, and each remote command marks the end of its options
+- AC-610 — A ref's name stops no command, whatever bytes it holds

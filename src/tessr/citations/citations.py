@@ -27,10 +27,12 @@ rewriter (`migrate`, `renumber`, sync's rewrite of provisional citations), the i
 
 from __future__ import annotations
 
+import codecs
 import hashlib
 import re
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field, replace
+from os.path import commonprefix
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Collection, Mapping
 
@@ -38,8 +40,8 @@ from ..config import declare as declaring
 from ..documents.address import parse as parse_address, provisional_prefix
 from ..documents.destinations import resolve as resolve_destination
 from ..documents.forms import form_key, node_table
-from ..documents.markdown import (Block, Document, SourceLine, WrittenLink, conflicts, front_matter_end, inline, parse,
-                                  split_lines, split_row, written_links)
+from ..documents.markdown import (REPLACEMENT, Block, Document, SourceLine, WrittenLink, front_matter_end, inline,
+                                  parse, split_lines, split_row, written_links)
 from ..documents.rows import ID_KEY, LOCATOR_MARK, TABLE as ROW_TABLE
 from ..foundation.errors import Rewrite, fail
 from ..foundation.gitio import Git
@@ -154,21 +156,28 @@ def _alternatives(prefixes: Collection[str]) -> str:
     return "|".join(re.escape(prefix) for prefix in sorted(prefixes, key=lambda p: (-len(p), p)))
 
 
-def token_pattern(prefixes: Collection[str], relaxed: Collection[str]) -> re.Pattern[str]:
+def _after(own: str | None) -> str:
+    """What stands before a local token: never `::`, but after `own`, the repository's own scope, given (ADR-33.2.2)."""
+    if own is None:
+        return "(?<!::)"
+    return rf"(?:(?<!::)|(?<=[^A-Za-z0-9_-]{own}::)|(?<=^{own}::))"
+
+
+def token_pattern(prefixes: Collection[str], relaxed: Collection[str], own: str | None = None) -> re.Pattern[str]:
     """A local Citation's token: a prefix of `prefixes`, a dash and a number, never right after `::`, where it
-    is the Address of a foreign Citation (ADR-33.2.2). The number has no leading zero, but in a prefix of `relaxed`,
+    is the Address of a foreign Citation, unless its scope is `own` (`_after`). The number has no leading zero, but in a prefix of `relaxed`,
     read under the cite policy `relaxed` (ADR-7.2), where it is any run of digits holding one other than `0`."""
     strict = [prefix for prefix in prefixes if prefix not in relaxed]
     loose = [prefix for prefix in prefixes if prefix in relaxed]
     numbers = [rf"(?:{_alternatives(strict)})-(?:draft-[0-9a-f]{{6}}-)?[1-9][0-9]*"] if strict else []
     if loose:
         numbers.append(rf"(?:{_alternatives(loose)})-(?:draft-[0-9a-f]{{6}}-[1-9][0-9]*|0*[1-9][0-9]*)")
-    return re.compile(rf"(?<![A-Za-z0-9_-])(?<!::)(?:{'|'.join(numbers) or '(?!)'})")
+    return re.compile(rf"(?<![A-Za-z0-9_-]){_after(own)}(?:{'|'.join(numbers) or '(?!)'})")
 
 
-def padded_pattern(prefixes: Collection[str]) -> re.Pattern[str]:
+def padded_pattern(prefixes: Collection[str], own: str | None = None) -> re.Pattern[str]:
     """A zero-padded lookalike of a prefix of `prefixes`: read under the cite policy `strict` alone."""
-    return re.compile(rf"(?<![A-Za-z0-9_-])(?<!::)(?:{_alternatives(prefixes) or '(?!)'})-0+[1-9][0-9]*")
+    return re.compile(rf"(?<![A-Za-z0-9_-]){_after(own)}(?:{_alternatives(prefixes) or '(?!)'})-0+[1-9][0-9]*")
 
 
 FOREIGN = re.compile(rf"(?<![A-Za-z0-9_-])({SCOPE})::([A-Z][A-Z0-9]{{0,7}}-0*[1-9][0-9]*)")
@@ -276,7 +285,7 @@ def _runs(lines: set[int]) -> list[list[int]]:
 
 
 def _parsed(data: bytes) -> tuple[set[int], dict[int, list[tuple[int, int]]], list[WrittenLink], dict[str, Any],
-                                   set[int]]:
+                                   set[int], list[tuple[int, int, int, bool]]]:
     """A markdown file's one parse (ADR-23.2.8): the lines of code and HTML blocks; per line the character ranges of
     its code spans and of its link destinations, which leave the scope as code does; its links (`written_links`);
     and its scope record (`scope_key`), the name scope that parse yields: the first body line, after the front
@@ -285,13 +294,16 @@ def _parsed(data: bytes) -> tuple[set[int], dict[int, list[tuple[int, int]]], li
     may cross, every line of a paragraph or heading but its last (`joined`); the runs of heading lines
     (`headings`); and the runs of lines of code blocks and HTML blocks alone (`code`), where no Citation of any kind
     is read, as the editor's completion reads them (`navigation.Citable`); and the lines of code blocks alone, fenced
-    and indented, where no directive is read either (`directives`), as it is in an HTML block."""
+    and indented, where no directive is read either (`directives`), as it is in an HTML block; and its unresolved
+    merge conflicts (`Document.conflicts`)."""
     return read_parse(parse(data, tables=True))
 
 
-ParseReading = tuple[set[int], dict[int, list[tuple[int, int]]], list[WrittenLink], dict[str, Any], set[int]]
+ParseReading = tuple[set[int], dict[int, list[tuple[int, int]]], list[WrittenLink], dict[str, Any], set[int],
+                     list[tuple[int, int, int, bool]]]
 """A markdown file's one parse as a scan reads it (`_parsed`): its code lines, its excluded spans by line, its links,
-its scope record and its fenced lines. No reader mutates one, so a draft's evidence and its citation table share it."""
+its scope record, its fenced lines and its unresolved conflicts. No reader mutates one, so a draft's evidence and its
+citation table share it."""
 
 
 @dataclass(frozen=True)
@@ -342,7 +354,7 @@ def read_parse(document: Document) -> ParseReading:
     scope = {"body": front_matter_end(document.source) + 1, "out": _runs(out), "code": _runs(lines),
              "excluded": [[line, start, end] for line in sorted(spans) for start, end in spans[line]],
              "joined": _runs(joined), "headings": _runs(headings)}
-    return lines, spans, links, scope, fenced
+    return lines, spans, links, scope, fenced, document.conflicts
 
 
 _WORD_BYTES = directing.IGNORE.encode("ascii")
@@ -422,12 +434,14 @@ def padded_line(text: str, pattern: re.Pattern[str], excluded: list[tuple[int, i
 @dataclass(frozen=True)
 class Conflict:
     """An unresolved git conflict of a markdown file (ADR-26.2.18): the lines of its `<<<<<<<`, `=======` and
-    `>>>>>>>` markers. It cites nothing (`address` None), so a table's restriction keeps it by its path alone."""
+    `>>>>>>>` markers, and whether one of them stands in a code block of the file as written (`coded`). It cites
+    nothing (`address` None), so a table's restriction keeps it by its path alone."""
 
     path: str
     line: int
     middle: int
     closed: int
+    coded: bool
 
     address = None
 
@@ -513,15 +527,15 @@ UNMATCHED = "unknown"
 class Scan:
     """One file's scan: its citations, its zero-padded lookalikes reported and exempt (as `Citation`s whose address is
     the token as written), its links, for a markdown file the scope record its one parse yields (`_parsed`), its
-    unresolved conflicts (`conflicts`), and its foreign tokens (`foreign`, ADR-33.2.2), each one span no local Citation
-    and no lookalike starts inside."""
+    unresolved conflicts (`Document.conflicts`), and its foreign tokens (`foreign`, ADR-33.2.2), each one span no
+    local Citation and no lookalike starts inside."""
 
     citations: list[Citation]
     lookalikes: list[Citation]
     exempt: list[Citation]
     links: list[Link]
     scope: dict[str, Any] | None
-    conflicts: list[tuple[int, int, int]] = field(default_factory=list)
+    conflicts: list[tuple[int, int, int, bool]] = field(default_factory=list)
     foreign: list[ForeignCitation] = field(default_factory=list)
     heads: list[tuple[int, int, int, str]] = field(default_factory=list)
     """In a markdown file's prose of the name scope, each foreign head, `(line, start, end, scope)`: the span from a
@@ -550,8 +564,9 @@ def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[st
     spans: dict[int, list[tuple[int, int]]] = {}
     written: list[WrittenLink] = []
     scope = None
+    conflicts: list[tuple[int, int, int, bool]] = []
     if path.endswith(".md"):
-        code_lines, spans, written, scope, fenced = reading if reading is not None else _parsed(data)
+        code_lines, spans, written, scope, fenced, conflicts = reading if reading is not None else _parsed(data)
     lines = split_lines(data)
     directed = _directives(data, lines, fenced, spans)
     reasons = _reasons(directed)
@@ -563,7 +578,6 @@ def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[st
     exempt: list[Citation] = []
     foreign: list[ForeignCitation] = []
     heads: list[tuple[int, int, int, str]] = []
-    prose: list[tuple[int, str]] = []
     destinations: dict[int, set[tuple[int, int]]] = {}
     for link in written:
         destinations.setdefault(link.destination_line, set()).add((link.destination_start, link.destination_end))
@@ -571,8 +585,6 @@ def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[st
     for source in lines:
         if source.number in code_lines:
             continue
-        if not any(start == 0 for start, _ in spans.get(source.number, [])):
-            prose.append((source.number, source.text))
         held = destinations.get(source.number, set())
         unread = reasons.get(source.number, [])
         tokens = foreign_line(source.text, [span for span in spans.get(source.number, []) if span not in held] + unread)
@@ -597,8 +609,7 @@ def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[st
     texts = {(link.line, link.start): lines[link.line - 1].text[link.start:link.end if link.end_line == link.line
                                                                     else None]
              for link in links if link.line in named}
-    return Scan(citations, lookalikes, exempt, links, scope, conflicts(prose) if scope is not None else [], foreign,
-                heads, directed, texts)
+    return Scan(citations, lookalikes, exempt, links, scope, conflicts, foreign, heads, directed, texts)
 
 
 def scan_bytes(path: str, data: bytes, pattern: re.Pattern[str]) -> list[Citation]:
@@ -636,7 +647,7 @@ def evidence_of(path: str, data: bytes, reading: ParseReading | None, lines: lis
     spans: dict[int, list[tuple[int, int]]] = {}
     written_links_: list[WrittenLink] = []
     if reading is not None:
-        code_lines, spans, written_links_, _, fenced = reading
+        code_lines, spans, written_links_, _, fenced, _ = reading
     directed = _directives(data, lines, fenced, spans)
     reasons = _reasons(directed)
     unread = {target for _, _, target in directed if target is not None}
@@ -686,7 +697,7 @@ def scan_read(path: str, data: bytes, pattern: re.Pattern[str]) -> list[Citation
 def markdown_links(data: bytes) -> list[WrittenLink]:
     """The links of a markdown blob its scope reads (ADR-7.2): none whose first character stands on a line a directive
     names or in a directive's word or reason, so no rewriter changes one."""
-    _, spans, written, _, fenced = _parsed(data)
+    _, spans, written, _, fenced, _ = _parsed(data)
     directed = _directives(data, split_lines(data), fenced, spans)
     unread = {target for _, _, target in directed if target is not None}
     return [link for link in _read_links(written, _reasons(directed)) if link.line not in unread]
@@ -695,7 +706,7 @@ def markdown_links(data: bytes) -> list[WrittenLink]:
 def markdown_scope(data: bytes) -> dict[str, Any]:
     """The scope record of a markdown blob (`_parsed`, its directives read), for a name scan that found none
     recorded."""
-    _, spans, _, scope, fenced = _parsed(data)
+    _, spans, _, scope, fenced, _ = _parsed(data)
     return _scoped(scope, _directives(data, split_lines(data), fenced, spans))
 
 
@@ -927,13 +938,13 @@ def listing(git: Git, tree) -> dict[str, str]:
 
 
 def untracked_citations(git: Git, prefixes: list[str], relaxed: Collection[str], exclude: Callable[[str], bool],
-                        scoped: Collection[str]) -> list[Citation]:
+                        scoped: Collection[str], own: str | None = None) -> list[Citation]:
     """The citations of the working tree's untracked, not ignored text files (`ls-files -o --exclude-standard`)
     outside the scope, `.tessera/`, `exclude` and `scoped` (the untracked candidates a citation table already read),
     each file read as the scope reads a tracked one: markdown code and a link's destination hold none, a
     binary file (a NUL in its first 8 000 bytes) is skipped. A rewrite that must reach every file not yet added
     (`sync`'s) reads these beside the table."""
-    pattern = token_pattern(prefixes, relaxed)
+    pattern = token_pattern(prefixes, relaxed, own)
     root = Path(git.worktree)
     out: list[Citation] = []
     for raw in git.check("ls-files", "-z", "-o", "--exclude-standard").stdout.split(b"\0"):
@@ -1179,8 +1190,8 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     parsed again. `between`, when given, runs before each file scanned: the Prompt hint's background build pauses there
     while a hint is answered (ADR-22.2.4)."""
     prefixes, exclude, slugs, relaxed = state.prefixes(), state.citation_excluded, state.slugs, state.relaxed()
-    pattern = token_pattern([*prefixes, *former], relaxed)
-    padded = padded_pattern([prefix for prefix in prefixes if prefix not in relaxed])
+    pattern = token_pattern([*prefixes, *former], relaxed, state.scope)
+    padded = padded_pattern([prefix for prefix in prefixes if prefix not in relaxed], state.scope)
     every = listing(git, tree)
     if tree.proposed is not None and not tree.proposed.startswith(TESSERA_DIR):
         every.setdefault(tree.proposed, "")
@@ -1207,7 +1218,7 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
 
     def key(path: str) -> dict[str, Any]:
         out = {"prefixes": sorted(prefixes), "object": blobs[path], "markdown": path.endswith(".md"), "slugs": slugs,
-               "relaxed": relaxed}
+               "relaxed": relaxed, "own": state.scope}
         return {**out, "former": sorted(former)} if former else out
 
     records: dict[str, dict[str, list[list]]] = {}
@@ -1279,6 +1290,7 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     links: list[Link] = []
     found: list[Conflict] = []
     foreign: list[ForeignCitation] = []
+    owned: list[Citation] = []
     body = {path: record["body"] for path, record in records.items() if "body" in record}
     git_line: dict[tuple[str, int], int] = {}
     for path in sorted(records, key=lambda name: name.encode("utf-8", "surrogateescape")):
@@ -1293,9 +1305,12 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
             if scope != state.scope:
                 foreign.append(foreign_cited(path, line, start, end, scope, token))
             elif pattern.fullmatch(token.split(".", 1)[0]):
-                citations.append(cited(path, line, start + len(scope) + 2, end, token))
+                owned.append(cited(path, line, start + len(scope) + 2, end, token))
         links.extend(Link(path, *fields) for fields in records[path]["links"])
         found.extend(Conflict(path, *lines) for lines in records[path]["conflicts"])
+    if owned:  # the scan of local tokens reads all of them but those of link destinations
+        read_once = set(citations)
+        citations += [citation for citation in owned if citation not in read_once]
     citations.sort(key=lambda citation: (citation.path.encode("utf-8", "surrogateescape"), citation.line,
                                          citation.start))
     written: list[Citation] = []
@@ -1394,6 +1409,32 @@ def _prefix_of(address: str) -> str | None:
     return parsed.prefix if parsed is not None else provisional_prefix(address.split(".", 1)[0])
 
 
+def _undecoded(error: UnicodeError) -> tuple[str, int]:
+    """The bytes `split_lines` reads as one U+FFFD, for `byte_offset`: a low surrogate for the first and a high one for
+    each other, none of which UTF-8 decodes to."""
+    first, *others = error.object[error.start:error.end]
+    return chr(0xDC00 + first) + "".join(chr(0xD800 + byte) for byte in others), error.end
+
+
+codecs.register_error("tessera-undecoded", _undecoded)
+
+
+def byte_offset(raw: bytes, character: int) -> int:
+    """The bytes of the line `raw` before its character `character`, counted as `split_lines` decodes it: a sequence
+    that is not UTF-8 is one character, and as many bytes as it holds."""
+    try:
+        return len(raw.decode("utf-8")[:character].encode("utf-8"))
+    except UnicodeDecodeError:
+        at = 0
+    for item in raw.decode("utf-8", "tessera-undecoded"):
+        continued = "\ud800" <= item <= "\udbff"
+        if character == 0 and not continued:
+            break
+        character -= not continued
+        at += 1 if "\ud800" <= item <= "\udfff" else len(item.encode("utf-8"))
+    return at
+
+
 def rewrite(data: bytes, edits: list[tuple[int, int, int, str]]) -> bytes:
     """`data` with each (line, start, end, replacement) applied; character offsets within the decoded line.
     Line terminators and every other byte are kept."""
@@ -1404,15 +1445,23 @@ def rewrite_spans(data: bytes, edits: list[tuple[int, int, int, int, str]]) -> b
     """`data` with each (line, start, end line, end, replacement) applied: the text from character `start` of `line`
     to character `end` of `end line` (1-based lines, offsets within each decoded line), the line terminators between
     them included, is replaced, so a span that crossed a line ending is written on one line (ADR-23.2.4). Every other
-    byte is kept."""
+    byte is kept, those that are not UTF-8 included, in the span too where the replacement begins or ends with them."""
     lines = {source.number: source for source in split_lines(data)}
 
     def offset(line: int, character: int) -> int:
         source = lines[line]
-        return source.start + len(data[source.start:source.end].decode("utf-8")[:character].encode("utf-8"))
+        return source.start + byte_offset(data[source.start:source.end], character)
 
-    spans = sorted((offset(line, start), offset(end_line, end), replacement)
-                   for line, start, end_line, end, replacement in edits)
+    def narrowed(line: int, start: int, end_line: int, end: int, replacement: str) -> tuple[int, int, str]:
+        if REPLACEMENT in replacement and line == end_line:
+            old = lines[line].text[start:end]
+            kept = len(commonprefix([old, replacement]))
+            start, old, replacement = start + kept, old[kept:], replacement[kept:]
+            kept = len(commonprefix([old[::-1], replacement[::-1]]))
+            end, replacement = end - kept, replacement[:len(replacement) - kept]
+        return offset(line, start), offset(end_line, end), replacement
+
+    spans = sorted(narrowed(*edit) for edit in edits)
     out = bytearray()
     position = 0
     for low, high, replacement in spans:

@@ -1,6 +1,7 @@
 """AC-134 as amended on 2026-12-07 (ADR-8.2): a run's own fetch of the ledgers that finds a Registry's Ledger absent on
 the remote shows the ledgers were fetched, so the absent Ledger is judged as its initialisation; `--fetched`, the
-caller's statement, shows nothing, and keeps the fetch as its `next:`.
+caller's statement, is taken only in a clone where a fetch of Tessera's has run, and keeps the fetch as its `next:` in
+any other.
 
 The fixture is the case the amendment was read from: a repository of one Registry, declared and landed before any
 Ledger exists, where no other Ledger can show a fetch. The remote counts the fetches it serves (`support.lazy.Remote`),
@@ -104,6 +105,29 @@ def test_ac134_fetched_states_a_fetch_and_shows_none_so_it_keeps_the_fetch(world
     assert (result.code, errors) == (2, [("E-CHECK-LEDGER", "refs/tessera/alloc/ercs")]), \
         f"--fetched is no observation, so the precondition does not hold: exit {result.code}, {result.json()['errors']}"
     assert nexts(result) == [NEXT_FETCH], f"next:\n  actual: {nexts(result)!r}"
+
+
+def test_a_stated_fetch_is_taken_once_a_fetch_of_tesseras_has_run_and_not_after_one_that_failed(world):
+    # refs: AC-134
+    remote, clone = one_registry(world)
+
+    def stated() -> tuple:
+        shown = world.tessr(clone, "check", "--tree", "default", "--fetched", "--verbose")
+        payload = world.tessr(clone, "check", "--tree", "default", "--fetched", "--json")
+        assert "fetched" in payload.json(), payload.out
+        return shown.code, "stated fetched" in shown.out + shown.err, payload.json()["fetched"], nexts(payload), shown
+
+    assert stated()[:4] == (2, False, None, [NEXT_FETCH]), "in a fresh clone"
+    with offline(world, clone):
+        failed = world.tessr(clone, "system", "fetch")
+    assert failed.code != 0, "the premise: the fetch failed"
+    assert stated()[:4] == (2, False, None, [NEXT_FETCH]), "after a fetch that failed"
+    done = world.tessr(clone, *NEXT_FETCH.split()[1:])
+    assert done.code == 0, done.out + done.err
+    with remote.count() as served:
+        code, said, fetched, then, shown = stated()
+    assert (served, code, said, fetched, then) == ([0], 0, True, "stated", []), shown.out + shown.err
+    assert stamp_block(shown.out).ledgers == {"ercs": PROJECTED}, shown.out
 
 
 # -- AC-134 as amended on 2026-12-08: resolve and brief judge the absent Ledger as check does -------------------------
@@ -343,7 +367,7 @@ def test_status_beside_a_present_ledger_starts_no_fetch_for_an_undecided_one(wor
     assert fetched.code == 0, fetched.out + fetched.err
     write_lf(clone / "ERCS/notes.md", "# Notes\n\nNo number.\n")
     world.commit_all(clone, "notes")
-    world.git(clone, "update-ref", "-d", "refs/tessera/fetched/origin/ercs")
+    world.unseen(clone, "ercs")
     with remote.count() as served:
         shown = world.tessr(clone, "status", "--color=never")
     assert served == [0], f"the eips Ledger shows a fetch, so status fetches nothing, served {served}:\n{shown.out}"

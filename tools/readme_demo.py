@@ -134,6 +134,7 @@ def build(clone: Path, remote: Path, env: dict[str, str], tessr: list[str]) -> N
     git("commit", "-q", "-m", "Declare Tessera registries")
     git("push", "-q", "origin", "main")
     tessera("init")
+    tessera("setup", "converge", "--new-ledger", "decisions", "--new-ledger", "glossary")
     git("add", ".")
     git("commit", "-q", "-m", "Create the registries")
     for name, aliases, _ in NAMES:
