@@ -37,7 +37,7 @@ def commit(world, repo: Path, written: dict[str, str], deleted: tuple[str, ...] 
     return world.commit_all(repo)
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_note_restored_with_an_edit_is_counted_once_and_one_restored_unchanged_apart(world):
     repo = world.repo("notes")
     (repo / NOTES).mkdir()
@@ -51,7 +51,7 @@ def test_a_note_restored_with_an_edit_is_counted_once_and_one_restored_unchanged
     assert found.unchanged == {2}, found
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_history_with_no_deletion_counts_none(world):
     repo = world.repo("kept")
     (repo / NOTES).mkdir()
@@ -61,7 +61,7 @@ def test_a_history_with_no_deletion_counts_none(world):
     assert (found.edited, found.unchanged) == ({}, set()), found
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_rename_with_an_edit_within_one_commit_is_no_restore(world):
     """AC-355 counts a restore only across a gap, a first-parent tree holding no file stating the number: a commit
     that deletes a note and adds it back under another slug, edited, leaves no such tree."""

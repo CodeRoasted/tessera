@@ -1,4 +1,4 @@
-"""`--preflight PLAN`: of the collected tests, run those that carry the mark `reads_repository` and those that PLAN
+"""`--preflight PLAN`: of the collected tests, run those that carry a mark of `support.reads` and those that PLAN
 names, in PLAN's order, and the marked tests it does not know after them; `--preflight-part K/N`: only the K-th of N
 parts of them, so N machines share one preflight. PLAN is JSON that tools/suite.py writes: `named`, the test functions
 in by name, `order`, the place of each known one, first to last, and `seconds`, what each takes. The mark selects by
@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 from support.order import WHOLE_FILES, Item
-from support.reads import MARK
+from support.reads import MARK, SCRIPTS_MARK
 from support.shards import parsed, spread
 
 OPTION = "--preflight"
@@ -35,7 +35,7 @@ UNKNOWN = 2
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(OPTION, metavar="PLAN", default=None, type=Path,
-                     help="run the tests marked reads_repository and those PLAN names, in its order")
+                     help="run the tests that read this repository, by their marks, and those PLAN names, in its order")
     parser.addoption(PART, metavar="K/N", default=(1, 1), type=parsed,
                      help="run only the K-th (1 to N) of N parts of the preflight")
 
@@ -75,9 +75,9 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         return
     plan = json.loads(path.read_text("utf-8"))
     holding = {mark: {function(item.nodeid) for item in items if item.get_closest_marker(mark)}
-               for mark in (MARK, SLOW)}
-    kept = planned(items, holding[MARK] | set(plan["named"]), plan["order"], plan["seconds"], holding[SLOW],
-                   config.getoption(PART))
+               for mark in (MARK, SCRIPTS_MARK, SLOW)}
+    kept = planned(items, holding[MARK] | holding[SCRIPTS_MARK] | set(plan["named"]), plan["order"], plan["seconds"],
+                   holding[SLOW], config.getoption(PART))
     held = {id(item) for item in kept}
     config.hook.pytest_deselected(items=[item for item in items if id(item) not in held])
     items[:] = kept

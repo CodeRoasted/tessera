@@ -119,13 +119,13 @@ def test_a_function_skips_when_every_case_of_it_does(tmp_path):
     assert landing_suite().skipped(report) == {"tests/a/test_a.py::test_b"}
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_every_listed_test_is_defined_and_listed_once():
     order, _, caught = landing_suite().listed()
     assert caught and len(order) == len(set(order)), "a test is listed twice"
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_selection_takes_what_catches_most_for_each_second_and_runs_the_reddest_first(monkeypatch):
     monkeypatch.syspath_prepend(str(REPO / "tools"))
     from preflight_select import RED_RUN, chosen, ordered

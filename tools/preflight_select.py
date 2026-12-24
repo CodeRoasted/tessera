@@ -3,8 +3,8 @@
 usage: python3 tools/preflight_select.py --run ID [--failed N] [--seconds N] [--data DIR] [--write]
 
 The preflight (`tools/suite.py --preflight`, the job `preflight` of .github/workflows/tests.yml) runs the tests that go
-red most, before the rest of the suite. Every test marked `reads_repository` is in it by its mark. This tool adds
-others, and orders them all, from three sources:
+red most, before the rest of the suite. Every test marked `reads_repository` or `runs_scripts` is in it by its
+mark. This tool adds others, and orders them all, from three sources:
 
   * the seconds: what the parts of the whole run ID recorded for each test (its artifacts `ran-part-*`, kept one day, so
     ID is a green run of the last day: the nightly one, or a dispatch);
@@ -19,7 +19,8 @@ marked `slow`, one of `support.order.LONGEST`, one that takes over `LONGEST_SECO
 run ID.
 
 The order is the one the preflight runs them in: the test red in the most runs first, then, among those never red, the
-dearest, so that no long test is left for the end. The tool prints what the choice would have caught, and `--write`
+dearest, so that no long test is left for the end. A marked test has a line, which gives its place, only when it went
+red or takes `DEAR` seconds. The tool prints what the choice would have caught, and `--write`
 writes it. --data keeps what was downloaded, and a second run reads it there."""
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ import csv
 import gzip
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -40,12 +42,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "tools")]
 
-from suite import PREFLIGHT, READS_REPOSITORY, defined, function_of
+from suite import PREFLIGHT, READS_REPOSITORY, RUNS_SCRIPTS, defined, function_of
 from support.order import LONGEST, WHOLE_FILES
 
 RED_RUN = 15
 """What the first witness of a red run is worth, in faults."""
 LONGEST_SECONDS = 60
+DEAR = 10
 ASKED = ("tests/doors/test_cli_next_paste.py::"
          "test_every_clause_of_a_next_carries_a_command_or_none_and_its_text_says_which")
 """The grammar of every `next:` line the package prints: a branch breaks it without touching its test, and it reads
@@ -63,7 +66,10 @@ def seconds_of(run: str, data: Path) -> tuple[dict[str, float], set[str], set[st
     of the part `slow`."""
     folder = data / f"ran-{run}"
     if not folder.is_dir():
-        gh("run", "download", run, "--pattern", "ran-part-*", "--dir", str(folder))
+        part = data / f"ran-{run}.part"  # renamed whole, so a download cut short is never read as the run
+        shutil.rmtree(part, ignore_errors=True)
+        gh("run", "download", run, "--pattern", "ran-part-*", "--dir", str(part))
+        part.rename(folder)
     seconds: dict[str, float] = collections.defaultdict(float)
     skipped, slow = set(), set()
     for path in sorted(folder.rglob("part-*.tsv")):
@@ -105,9 +111,10 @@ def red_runs(count: int, data: Path) -> dict[str, set[str]]:
 
 
 def marked() -> set[str]:
-    """The test functions that carry the mark `reads_repository`, as pytest collects them."""
+    """The test functions that carry one of the two marks, as pytest collects them."""
     listed = subprocess.run([sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "--collect-only", "-q", "-m",
-                             READS_REPOSITORY], cwd=ROOT, check=True, capture_output=True, encoding="utf-8").stdout
+                             f"{READS_REPOSITORY} or {RUNS_SCRIPTS}"], cwd=ROOT, check=True, capture_output=True,
+                            encoding="utf-8").stdout
     return {function_of(line) for line in listed.splitlines() if "::" in line}
 
 
@@ -173,7 +180,7 @@ def main() -> int:
             print(f"red run missed: {name}: {len(tests)} tests, {', '.join(sorted(tests)[:3])}")
     if args.write:
         rows = [f"{red[test]}\t{seconds[test]:.1f}\t{'caught' if test in added else 'marked'}\t{test}\n"
-                for test in ordered(held, seconds, red)]
+                for test in ordered(held, seconds, red) if test in added or red[test] or seconds[test] >= DEAR]
         PREFLIGHT.write_text("".join(rows), "utf-8", newline="\n")
         print(f"written: {PREFLIGHT}")
     return 0

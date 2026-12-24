@@ -33,7 +33,7 @@ def run_line(subject, run, checkout, boundary="none", check="none"):
     )
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_median_of_an_even_count_and_maximum_in_milliseconds():
     lines = [run_line("tessr", run, checkout) for run, checkout in enumerate((4000, 1000, 3000, 2000), start=1)]
     _, _, runs = ci_clone_score.read(lines)
@@ -43,7 +43,7 @@ def test_median_of_an_even_count_and_maximum_in_milliseconds():
     assert checkout["max"] == 4.0, checkout
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_an_unmeasured_step_is_left_out_never_counted_as_zero():
     lines = [run_line("public", 1, 5000), run_line("public", 2, 7000, boundary="3000")]
     _, _, runs = ci_clone_score.read(lines)
@@ -53,7 +53,7 @@ def test_an_unmeasured_step_is_left_out_never_counted_as_zero():
     assert summary["check_exit"] == ["none"], summary["check_exit"]
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_env_and_size_lines_are_read_apart_from_runs():
     lines = [
         "measure\tinstall tessr\t2026-10-26T22:00:26.9800000Z G7 env image_os=ubuntu24 image_version=20261020.1 git=2.51.0 python=3.12.3 cores=4\n",
@@ -67,7 +67,7 @@ def test_env_and_size_lines_are_read_apart_from_runs():
     assert list(runs) == ["public"] and len(runs["public"]) == 1, runs
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_runners_echo_of_a_steps_script_is_not_a_printed_line():
     echoed = (
         "measure\tinstall tessr\t2026-10-26T22:00:26.9721936Z \x1b[36;1mecho \"G7 env image_os=$ImageOS "
@@ -78,7 +78,7 @@ def test_the_runners_echo_of_a_steps_script_is_not_a_printed_line():
     assert len(runs["tessr"]) == 1, runs
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_runs_out_of_order_are_refused():
     lines = [run_line("tessr", 2, 1000), run_line("tessr", 1, 1000)]
     _, _, runs = ci_clone_score.read(lines)

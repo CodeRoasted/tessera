@@ -18,16 +18,17 @@ The parallel half (every test not marked `slow`, under `--workers` pytest-xdist 
     script): the package, the harness and the configuration reach every test;
   * a changed `test_` file: that file;
   * any other file under `tests/`: every test file of its directory;
-  * any other path (a document, the agent files, the editor extension, the action, a workflow, a tool): the tests
-    marked `reads_repository`, which are every test that reads the repository outside `src/` and `tests/`, since
-    tests/support/reads.py fails any test that does so unmarked.
+  * a script, a path under `tools/` or `ci/`: the tests marked `runs_scripts`, which read nothing else of the
+    repository outside `src/` and `tests/`, and those marked `reads_repository`;
+  * any other path (a document, the agent files, the editor extension, the action, a workflow): the tests marked
+    `reads_repository`, which are every other test that reads the repository outside `src/` and `tests/`, since
+    tests/support/reads.py fails any test that reads it without the mark its reads ask for.
 
 Its scratch (`--basetemp`) is a fresh directory on the memory filesystem `MEMORY` when there is one, removed after the
 run; `--scratch disk` keeps pytest's default, on disk.
 
 The slow half runs serially: every slow criterion when the change names a path that can change the criteria's
-outcome (`slow_triggers`), else the slow criteria marked `reads_repository` when the selection holds that mark's tests,
-else none. The rule:
+outcome (`slow_triggers`), else the slow criteria that carry a mark the selection holds, else none. The rule:
 
   * anything under `src/`: the criteria start the CLI and the engine, which load the whole package;
   * `tests/support/` and `tests/fixtures/`: their harness and its fixtures;
@@ -60,7 +61,7 @@ never recorded. It runs the linter, then, in one run of pytest:
   * the test functions that the working tree adds or changes since it left origin's default branch, `DEFAULT_BRANCH`
     (`touched`);
   * those that `PREFLIGHT` lists, in its order, the ones red in the most runs first;
-  * every other test marked `reads_repository`, by its mark (tests/support/preflight.py).
+  * every other test marked `reads_repository` or `runs_scripts`, by its mark (tests/support/preflight.py).
 
 It stops at `FAILURES` failures. `--part K/N` runs one of N parts of it. The tests marked `slow` run first, serially, in
 the part that holds them. The list cannot go stale in silence: a listed test that is in by no mark, and that no file
@@ -96,14 +97,17 @@ EVERYTHING_FILES = (*TRIGGER_FILES, "tools/suite.py")
 runs."""
 READS_REPOSITORY = "reads_repository"
 """The mark of the tests that read the repository outside `src/` and `tests/` (tests/support/reads.py)."""
+RUNS_SCRIPTS = "runs_scripts"
+"""The mark of the tests that read there the scripts of `SCRIPT_PREFIXES` alone."""
+SCRIPT_PREFIXES = ("tools/", "ci/")
 
 WORKERS = "8"
 """One per core of the desk the landings run on (8). Measured on 2026-11-19 over the parallel half of 4 438 tests:
 8 workers with `worksteal` took 478 s to 543 s in three runs with the scratch in `/dev/shm`, against 933 s for 4
 workers with xdist's default `load` on disk (CONTRIBUTING.md, "How long the suite takes")."""
 NO_TESTS = 5
-"""pytest's exit when it collects no test: a changed test file whose every test is slow, or whose every test reads the
-repository and so ran with the marked ones; or no slow criterion marked `reads_repository`. Never forgiven for the
+"""pytest's exit when it collects no test: a changed test file whose every test is slow, or whose every test ran with the
+marked ones; or no slow criterion that carries the mark. Never forgiven for the
 parallel half's marked tests, whose absence is a defect."""
 MEMORY = Path("/dev/shm")
 RECORD = "tessera-full-suite.json"
@@ -115,8 +119,9 @@ PERIOD_SECONDS = 4 * 3600
 """Read on commit times, never on the clock: a default branch that has not moved has nothing new to judge."""
 
 PREFLIGHT = ROOT / "tools" / "preflight.tsv"
-"""The preflight's tests, a function a line, `<red runs>\t<seconds>\t<why>\t<file>::<name>`, written by
-tools/preflight_select.py. `<why>` is `marked`, in by its mark, so its line gives its place alone, or `caught`."""
+"""The preflight's tests beside those in by a mark, a function a line, `<red runs>\t<seconds>\tcaught\t<file>::<name>`,
+written by tools/preflight_select.py. A line that says `marked` adds no test: it gives the place and the seconds of a
+marked one that went red or is dear."""
 DEFAULT_BRANCH = "refs/remotes/origin/main"
 FAILURES = 10
 """Of 142 red runs, 111 had this many red test functions or fewer: those show whole, and a broken build stops."""
@@ -150,10 +155,10 @@ def slow_triggers(changed: list[str], marked: set[str]) -> list[str]:
 
 @dataclass
 class Selection:
-    """What the parallel half runs: every test (`everything`), or the tests marked `reads_repository` (`readers`) and
-    the test files `files`; `why` names the rule each changed path met."""
+    """What the parallel half runs: every test (`everything`), or the tests that carry one of `marks` and the test
+    files `files`; `why` names the rule each changed path met."""
     everything: bool = False
-    readers: bool = False
+    marks: tuple[str, ...] = ()
     files: list[str] = field(default_factory=list)
     why: dict[str, str] = field(default_factory=dict)
 
@@ -176,10 +181,12 @@ def selection(changed: list[str], test_files: list[str]) -> Selection:
             files.update(beside)
             chosen.why[path] = f"the {len(beside)} test files under {directory}/"
         else:
-            chosen.readers = True
-            chosen.why[path] = f"the tests marked {READS_REPOSITORY}"
-    chosen.files = [] if chosen.everything else sorted(files)
-    chosen.readers = chosen.readers and not chosen.everything
+            marks = (READS_REPOSITORY, RUNS_SCRIPTS) if path.startswith(SCRIPT_PREFIXES) else (READS_REPOSITORY,)
+            chosen.marks = max(chosen.marks, marks, key=len)
+            chosen.why[path] = f"the tests marked {' or '.join(marks)}"
+    if chosen.everything:
+        files, chosen.marks = set(), ()
+    chosen.files = sorted(files)
     return chosen
 
 
@@ -321,7 +328,7 @@ def preflight(args: list[str], workers: str, scratch: str, seconds: float | None
     changed = touched(base)
     order = [*changed, *(test for test in order if test not in set(changed))]
     print(f"suite.py: preflight, part {part}: {len(changed)} test functions changed since {base[:12]}, then those of "
-          f"tools/preflight.tsv and every test marked {READS_REPOSITORY}", flush=True)
+          f"tools/preflight.tsv and every test marked {READS_REPOSITORY} or {RUNS_SCRIPTS}", flush=True)
     if decide:
         print("\n".join(order))
         return 0
@@ -330,7 +337,7 @@ def preflight(args: list[str], workers: str, scratch: str, seconds: float | None
     # The files that can hold one of these tests: a mark is written in the file of its test.
     files = {test.partition("::")[0] for test in [*changed, *caught]}
     files |= {path.relative_to(ROOT).as_posix() for path in (ROOT / "tests").rglob("test_*.py")
-              if READS_REPOSITORY in path.read_text("utf-8")}
+              if any(mark in path.read_text("utf-8") for mark in (READS_REPOSITORY, RUNS_SCRIPTS))}
     idle: set[str] = set()
     with tempfile.TemporaryDirectory(prefix="tessera-preflight-") as folder:
         plan = Path(folder) / "plan.json"
@@ -390,12 +397,13 @@ def main() -> int:
     found = slow_triggers(changed, marked_files(base) | marked_files("HEAD"))
     for path, rule in chosen.why.items():
         print(f"suite.py: {path} selects {rule}", flush=True)
+    marked = " or ".join(chosen.marks)
     runs = ("every test" if chosen.everything else
-            " and ".join(filter(None, [f"the tests marked {READS_REPOSITORY}" if chosen.readers else "",
+            " and ".join(filter(None, [f"the tests marked {marked}" if marked else "",
                                        f"{len(chosen.files)} test files" if chosen.files else ""])) or "nothing")
     print(f"suite.py: parallel half runs {runs} since {args.base}", flush=True)
     shown = ", ".join(found[:10]) + (f" and {len(found) - 10} more" if len(found) > 10 else "")
-    ran = "run" if found else f"marked {READS_REPOSITORY} run" if chosen.readers else "skipped"
+    ran = "run" if found else f"marked {marked} run" if marked else "skipped"
     print(f"suite.py: slow criteria {ran}: "
           f"{len(found)} changed path(s) the rule matches since {args.base}{': ' + shown if found else ''}", flush=True)
     if args.decide:
@@ -404,17 +412,17 @@ def main() -> int:
     status = 0
     if chosen.everything:
         status = parallel(args.pytest_args, args.workers, args.scratch, "-m", "not slow")
-    if chosen.readers:
-        status = parallel(args.pytest_args, args.workers, args.scratch, "-m", f"{READS_REPOSITORY} and not slow")
+    if marked:
+        status = parallel(args.pytest_args, args.workers, args.scratch, "-m", f"({marked}) and not slow")
     if chosen.files:
-        alone = "not slow" + (f" and not {READS_REPOSITORY}" if chosen.readers else "")
+        alone = "not slow" + (f" and not ({marked})" if marked else "")
         files = parallel(args.pytest_args, args.workers, args.scratch, "-m", alone, *chosen.files)
         status = status or (0 if files == NO_TESTS else files)
     if found:
         status = pytest(args.pytest_args, "-m", "slow") or status
-    elif chosen.readers:
-        readers = pytest(args.pytest_args, "-m", f"slow and {READS_REPOSITORY}")
-        status = status or (0 if readers == NO_TESTS else readers)
+    elif marked:
+        slow = pytest(args.pytest_args, "-m", f"slow and ({marked})")
+        status = status or (0 if slow == NO_TESTS else slow)
     return status
 
 
