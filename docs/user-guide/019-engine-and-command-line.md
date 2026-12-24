@@ -83,10 +83,10 @@ deterministically.
 
 - `tessr help` lists the commands, `tessr help --all` every one, and `tessr <command> -h` describes one with its
   examples.
-- Every command takes `--json`, which prints one object, but `explain`, `help`, and `lsp`, `completion` and `pre-commit`
-  under `tessr system`. `check`, `fix` and every refusal hold
-  the exit code in the `exit` field. A refusal holds an `error` object, with `code`, `location`, `message`, `expected`,
-  `found`, `next` and `suggestions`; `check` lists its findings under `errors` (UG-20).
+- Every command takes `--json`, which prints one object, except `explain`, `help` and these under `tessr system`: `lsp`,
+  `mcp` with no action, `completion`, `complete`, `pre-commit`, `pre-merge-commit` and `post-merge`. `check`, `fix` and
+  every refusal hold the exit code in the `exit` field. A refusal holds an `error` object, with `code`, `location`,
+  `message`, `expected`, `found`, `next` and `suggestions`; `check` lists its findings under `errors` (UG-20).
 - Most commands that write take `--plan`.
 - `--verbose` on `check`, `brief`, `resolve` and `status <registry>` prints the stamp in full.
 - A title that starts with `-` goes after `--`: `tessr mint decisions -- -Retry`.
