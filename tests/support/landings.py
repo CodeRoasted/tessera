@@ -244,7 +244,7 @@ class Landings:
         """What an honest author runs for `error`; None for nothing to run."""
         line, held, truth = error["next"], self.files(key), self.truth[key]
         where = {document: name for name, document in held.items()}
-        at = lambda name: f"docs/{key}/{name}.md"  # noqa: E731
+        at = lambda name: f"docs/{key}/{name}.md"
         fresh = at(f"fresh{next(self.fresh)}")
 
         def relink(number: str, path: str) -> list[tuple[str, ...]] | None:
@@ -312,7 +312,7 @@ class Landings:
     def run(self, key: str, act: tuple[str, ...]) -> str | None:
         """One command; the refusal, when it is refused."""
         kind, *words = act
-        path = lambda name: self.repo / name  # noqa: E731
+        path = lambda name: self.repo / name
         try:
             if kind == "relink":
                 self.service.relink(self.id(key, int(words[0])), words[1])
