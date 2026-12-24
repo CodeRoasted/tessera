@@ -660,6 +660,10 @@ discover it at merge.
       ```
     - **It errs towards a gap.** A draft retitled where this clone cannot see it, in a shallow clone or before its first
       commit, takes a second number: the first is given to nobody else.
+    - **Beside a file no commit holds, it refuses.** Where a row that this id was granted records a path whose file
+      `HEAD` does not hold, a run stopped before it deleted the draft left it there, or a person has not committed the
+      first of two documents: the clone cannot tell which. The run is refused `E-SYNC-CONFLICT` before any grant, and
+      both files stay.
     - **What it costs.** Nothing where the tree states no draft whose id a `map` holds, which is every run but the one
       after another clone's validation. There, one walk of that Ledger's commits per such draft, and one `git log` of
       the file that states its id, and one batch read of its versions, where the title or the place differs.

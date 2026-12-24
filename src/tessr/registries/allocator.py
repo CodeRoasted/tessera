@@ -730,11 +730,31 @@ class Allocator:
 
     def _unmarked(self, landing: Landing, missing: Sequence[str]) -> Exception:
         """What stops a write whose mark could not be written, once the files of what landed are: `mark_refusal`, naming
-        each number that landed and each Ledger of `missing` that did not; where nothing landed, the `OSError`."""
-        if not landing.landed:
+        each number that landed, those of a commit that a counter on record held in part too (`_landed_in_part`), and each
+        Ledger of `missing` that did not; where nothing landed, the `OSError`."""
+        stands, taken = self._landed_in_part()
+        if not landing.landed and not stands and not taken:
             return self.unmarked
         given = [", ".join(landing.landed[key]) or f"the ledger of {key}" for key in in_key_order(landing.landed)]
-        return landing.refuse(self.mark_refusal(f"{', '.join(given)} landed"), missing)
+        said_of = [f"{', '.join(given)} landed"] if given else []
+        if stands:
+            said_of.append(f"{', '.join(stands)} landed with no file written")
+        if taken:
+            said_of.append(f"{', '.join(taken)} landed, not yours: recorded before by a purge or a clear")
+        return landing.refuse(self.mark_refusal("; ".join(said_of)), [key for key in missing if key not in self._unsettled])
+
+    def _landed_in_part(self) -> tuple[list[str], list[str]]:
+        """The ids that the commits of `_unsettled` gave, which no act was told: those that stand, then those a counter on
+        record holds (`_taken`), which are another document's."""
+        stands: list[str] = []
+        held: list[str] = []
+        for key in in_key_order(self._unsettled):
+            registry = self.state.registries.get(key) or self.state.names
+            for commit, parent in self._unsettled[key]:
+                taken = self._taken(key, commit, parent)
+                for number in sorted(self._given[commit].places):
+                    (held if number in taken else stands).append(registry.entry_id(number))
+        return stands, held
 
     def observe(self, heads: dict[str, str]) -> None:
         """Record a read of the remote that brought `heads`, the Ledger heads of the view by key, and take from it the
