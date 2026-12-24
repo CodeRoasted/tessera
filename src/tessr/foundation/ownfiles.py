@@ -135,8 +135,8 @@ def _refusal(worktree: Path, path: str) -> LeadsOut:
         return LeadsOut(Diagnostic(
             "E-ENGINE-UNREACHABLE", path, "this file is a link, and tessr reads and writes no file of its own through one",
             "a file, not a link", f"{path} is {leads}",
-            repair(f"if you made this link, put the text in {name} itself, then run the command again (another name may be a link to "
-            f"{name}); if someone else's change brought the link, remove it, and copy nothing from where it leads")))
+            f"if you made this link, put the text in {name} itself, then run the command again (another name may be a link to "
+            f"{name}); if someone else's change brought the link, remove it, and copy nothing from where it leads"))
     return LeadsOut(Diagnostic(
         "E-ENGINE-UNREACHABLE", path, "a link leads this file out of the clone or into its git directory, so tessr neither reads nor writes it"
         if not is_root() else "a link stands on the way to this file, and root's tessr follows none",
