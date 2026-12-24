@@ -742,6 +742,11 @@ def windows_environment() -> dict[str, str]:
     environment with no base."""
     return {name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ}
 
+UPKEEP_ENDS = "[gc]\n\tautoDetach = false\n[maintenance]\n\tautoDetach = false\n"
+"""The configuration of a fixture's git by which the automatic maintenance a command starts ends before that command
+returns, so that nothing changes a repository a test then copies; `gc` for a git older than 2.47, which reads that key
+alone. The maintenance itself stays on, as a user has it."""
+
 TEMPLATE_DONE = ".template-built"
 """The file a template's directory holds once its repository is whole, beside it: a name no repository a test builds
 takes (a repository named `built` once found this file in its place)."""
@@ -1038,7 +1043,7 @@ class World:
         gitconfig = home / ".gitconfig"
         write_lf(gitconfig, "[user]\n\tname = Test\n\temail = test@example.invalid\n"
             "[init]\n\tdefaultBranch = main\n[protocol \"file\"]\n\tallow = always\n"
-            "[advice]\n\tdetachedHead = false\n")
+            "[advice]\n\tdetachedHead = false\n" + UPKEEP_ENDS)
         self.env = {
             "PATH": path_first(command_shim(root / "build-under-test", "tessr", TESSR_SHIM).parent,
                                os.environ["PATH"]),

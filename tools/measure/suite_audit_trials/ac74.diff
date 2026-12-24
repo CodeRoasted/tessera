@@ -1,0 +1,26 @@
+diff --git a/tests/citations/test_check.py b/tests/citations/test_check.py
+index c29dc40c..e1d8a534 100644
+--- a/tests/citations/test_check.py
++++ b/tests/citations/test_check.py
+@@ -22,6 +22,7 @@ from support.identity import DEC_DOC, PLAN, RETITLED, SPEC_DOC, fixture
+ from support.world import (FORMS_REGISTRIES, git_shell, local_repo_with, padded_storage, removed, run_bounded,
+                            strict_policy, write_lf)
+ from tessr.config.config import SCHEMA_VERSION
++from tessr.doors.client import Client
+ from tessr.foundation.wire import INSTALL_LINE, hook_guard
+ 
+ 
+@@ -758,10 +759,10 @@ def cited_address(repo: Path, tree: str, location: str) -> str | None:
+ 
+ 
+ def node_bytes(world, repo: Path, tree: str, address: str) -> bytes | None:
+-    result = world.tessr(repo, "resolve", address, "--tree", tree, "--json")
+-    if result.code != 0 or "bytes" not in result.json():
++    answered = Client(repo).request("POST", "/v1/resolve", {"address": address, "tree": tree})
++    if answered is None or answered[0] != 200 or "bytes" not in answered[1]:
+         return None
+-    payload = result.json()
++    payload = answered[1]
+     spec = f":{payload['path']}" if tree == "staged" else f"HEAD:{payload['path']}"
+     data = run_bounded(["git", "show", spec], cwd=repo, capture_output=True).stdout
+     return data[payload["bytes"][0]:payload["bytes"][1]]

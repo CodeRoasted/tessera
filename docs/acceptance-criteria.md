@@ -10950,11 +10950,13 @@ epoch, was withdrawn and purged by mistake, in the clone that ran the purge:
   the purge, `tessr check --tree default` exits 0, the floor's ref is unchanged, and the next mint takes the
   counter plus one;
 - in a clone that does not hold the deleted commit, the `next:` lines do not name the command;
-- **a clear**: after a confirmed `tessr setup clear` of a repository with two ledgers, one of them the Global
-  registry's, its output prints, before its `next:`, one `git restore` and one `git push` without force that names
-  each deleted ref with the head its witness records. Run as printed before the clearing commit, they leave
-  `tessr status`, `tessr status <each registry>` and `tessr check --tree default` printing what they printed
-  before the clear, below their stamps, and the next mint takes the counter plus one.
+- **a clear**: in a repository with two ledgers, one of them the Global registry's, each confirmed run of `tessr setup
+  clear` prints its own way back, as AC-462 gives it. The first run, which deletes no ref, prints the restore of the
+  tree and of the hooks. The second prints one `git push` without force that names each deleted ref with the head its
+  witness records, then the revert of the clearing commit and its push. The first way back, run as printed before the
+  clearing commit, leaves `tessr status`, `tessr status <each registry>` and `tessr check --tree default` printing what
+  they printed before the clear, below their stamps. The second, run as printed, puts each deleted ref back at its
+  head, and the next mint takes the counter plus one.
 
 ## AC-451 — A High-water file that does not read is refused by name and rebuilt from the clone's view by one command
 

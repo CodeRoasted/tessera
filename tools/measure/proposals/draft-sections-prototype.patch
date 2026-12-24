@@ -1,0 +1,341 @@
+diff --git a/src/tessr/citations/check.py b/src/tessr/citations/check.py
+index e61a59cf..b3230e51 100644
+--- a/src/tessr/citations/check.py
++++ b/src/tessr/citations/check.py
+@@ -4233,7 +4233,7 @@ def draft_section_verdict(address: str, head: str, facts: Drafts) -> str | None:
+     document = facts.document(head)
+     if document.table_row:
+         return "E-CITE-SECTION"
+-    return None if document.refused or address in document.nodes else "E-CITE-SECTION"
++    return None if document.refused else ROUTED
+ 
+ 
+ def draft_error(code: str, citation: Citation, drafted: Drafts) -> Diagnostic:
+@@ -4259,7 +4259,8 @@ def routed_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads: d
+                     tree: Tree, table: CitationTable, judgements: dict[str, Judgement],
+                     judge_tree: Callable[[Registry, Tree], Judgement], routed: list[Citation],
+                     located: dict[tuple[str, str | None], baselines.Baseline | None] | None = None,
+-                    behind: list[Citation] | None = None) -> tuple[list[Diagnostic], dict[Citation, list[Diagnostic]]]:
++                    behind: list[Citation] | None = None, granted: dict[str, Diagnostic] | None = None,
++                    drafted: Callable[[], Drafts] | None = None) -> tuple[list[Diagnostic], dict[Citation, list[Diagnostic]]]:
+     """The refusals the identity of cited sections gives the `ROUTED` citations of `table` (`entry_verdict`):
+     `E-CITE-SECTION` for an address no node of the judged tree holds and that did not resolve where its line was
+     introduced, the judge's own verdict otherwise, and the judge's run-level errors; and the same refusals of each
+@@ -4267,6 +4268,7 @@ def routed_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads: d
+     the verdicts after it in order, its `E-CITE-STALE` rewrite `tessr fix`'s, and what an ignore entry accepting the
+     `E-CITE-FROM` leaves shown. `located`: the identity baselines the request has located (`identity.CitationJudge`)."""
+     behind = behind or []
++    granted = granted or {}
+     if not routed and not behind:
+         return [], {}
+     prefixes = {registry.prefix: registry for registry in state.registries.values()}
+@@ -4278,7 +4280,17 @@ def routed_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads: d
+     outside = set(behind)
+     for verdict in report.verdicts:
+         found: list[Diagnostic] = []
+-        if verdict.kind == identity.OUTSIDE:
++        if verdict.citation.location in granted and verdict.kind in (identity.RESOLVES, identity.OUTSIDE):
++            found.append(granted[verdict.citation.location])
++        elif verdict.kind == identity.OUTSIDE and drafted is not None and (
++                head := verdict.citation.address.split(".", 1)[0]) in drafted().stated | set(drafted().stating):
++            draft = drafted().stating.get(head, head)
++            nodes = [head + node[len(draft):] for node in drafted().document(draft).nodes]
++            if verdict.citation.address not in nodes:
++                found.append(_section_error(verdict.citation, head, nodes, False,
++                                            table.read_whole(verdict.citation), git,
++                                            UNCOMMITTED if verdict.uncommitted else WRITTEN))
++        elif verdict.kind == identity.OUTSIDE:
+             parsed = grammar.parse(verdict.citation.address)
+             registry = prefixes[parsed.prefix]
+             entry = judgements[registry.key].entries[parsed.number]
+@@ -4350,6 +4362,7 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
+     prefixes = {registry.prefix: registry for registry in state.registries.values()}
+     out: list[Diagnostic] = []
+     routed: list[Citation] = []
++    granted: dict[str, Diagnostic] = {}
+     epochs: dict[str, dict[int, int]] = {}
+     removals: dict[tuple[str, int], str | None] = {}
+     landed: dict[tuple[str, int], bool] = {}
+@@ -4375,6 +4388,9 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
+         if code is None:
+             continue
+         head = citation.address.split(".", 1)[0]
++        if code == ROUTED:
++            routed.append(citation)
++            continue
+         if grammar.provisional_prefix(head) is not None:
+             if code == "E-CITE-FROM":
+                 out.append(from_error(citation, *outside[citation]))
+@@ -4383,6 +4399,10 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
+                 out.append(_section_error(citation, head, list(document.nodes), document.table_row,
+                                           table.read_whole(citation), git,
+                                           "" if document.table_row else UNCOMMITTED))
++            elif code == "E-CITE-STALE" and identity.has_segments(citation) and (
++                    citation.path, citation.line) not in drafted().declared:
++                granted[citation.location] = draft_error(code, citation, drafted())
++                routed.append(citation)
+             else:
+                 out.append(draft_error(code, citation, drafted()))
+             continue
+@@ -4400,9 +4420,6 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
+                                           document.table_row, table.read_whole(citation), git,
+                                           "" if document.table_row else UNCOMMITTED))
+             continue
+-        if code == ROUTED:
+-            routed.append(citation)
+-            continue
+         parsed = grammar.parse(citation.address)
+         registry = prefixes[parsed.prefix]
+         entry = judgements[registry.key].entries.get(parsed.number)
+@@ -4471,7 +4488,7 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
+ 
+         out += name_verdicts(table, named, lasting, chain)
+     judged, after = routed_verdicts(git, index, state, heads, tree, table, judgements, judge_tree, routed, located,
+-                                    list(behind)) if history else ([], {})
++                                    list(behind), granted, drafted) if history else (list(granted.values()), {})
+     for citation, then in after.items():
+         rewrites = tuple(item for verdict in then if verdict.code == "E-CITE-STALE" for item in verdict.rewrites)
+         out[behind[citation]] = replace(out[behind[citation]], rewrites=rewrites, then=tuple(then))
+@@ -4670,6 +4687,13 @@ def changed_nodes(index: DerivedIndex, state: DesiredState, tree: Tree, base_tre
+             if before_entry is not None and before_entry.resolves:
+                 before = base.data if registry.is_file else base_tree.read(before_entry.path)
+             out |= _differing(index, registry, entry.entry_id, entry.key, now, before)
++    for draft in stated_drafts(state, tree, index.rows):
++        if draft.path in changed:
++            held = base_tree is not None and draft.path in base_tree.files(draft.registry.path)
++            number = stated_number(draft) if draft.member is not None else None
++            for entry_id in [draft.entry_id, *([draft.registry.entry_id(number)] if number is not None else [])]:
++                out |= _differing(index, draft.registry, entry_id, draft.row.key if draft.row is not None else None,
++                                  tree.read(draft.path), base_tree.read(draft.path) if held else None)
+     return out
+ 
+ 
+diff --git a/src/tessr/citations/identity.py b/src/tessr/citations/identity.py
+index 77acea7a..b45928e8 100644
+--- a/src/tessr/citations/identity.py
++++ b/src/tessr/citations/identity.py
+@@ -47,7 +47,7 @@ from ..documents.rows import LOCATOR_MARK, TABLE
+ from ..foundation.errors import NOWHERE, Diagnostic, fail
+ from ..foundation.gitio import Git, failed
+ from ..foundation.wire import canonical_json
+-from ..registries.entries import EntryState, Judgement, judge
++from ..registries.entries import BOUND, EntryState, Judgement, judge
+ from ..registries.history import BlobForms, first_parent_reaches, follow_targets
+ from ..registries.index import DerivedIndex
+ from ..registries import drafts, moves as moving
+@@ -1720,6 +1720,8 @@ class CitationJudge:
+         """Whether the judged tree's read point is a commit whose configuration this build does not read (RUL-213.8):
+         a line the identity baseline holds is then read as any other, never verified unread."""
+         self._earlier: list[list[str]] = []
++        self._drafted: dict[Tree, dict[tuple[str, int | str], EntryState]] = {}
++        self._granted: dict[str, str] | None = None
+         self._floors: dict[tuple[str, str | None, str], str | None] = {}
+         self._adoptions: dict[str, str | None] = {}
+         self._ancestry: dict[tuple[str, str], bool] = {}
+@@ -1789,8 +1791,7 @@ class CitationJudge:
+     def _floor_of(self, tree: Tree, citation: Citation) -> str | None:
+         """The floor of `citation` (`floor`): its cited Registry's; the effective identity baseline's for a prefix no
+         Registry declares, which this judge never gives a verdict."""
+-        parsed = grammar.parse(citation.address)
+-        registry = self.prefixes.get(parsed.prefix) if parsed is not None else None
++        registry, _, _ = self._cited(citation.address)
+         if registry is not None:
+             return self.floor(tree, registry)
+         located = self.baseline(tree)
+@@ -1827,16 +1828,65 @@ class CitationJudge:
+         judgements = {key: self.judge_tree(registry, tree) for key, registry in self.state.registries.items()}
+         out = []
+         for citation in table.citations:
+-            parsed = grammar.parse(citation.address)
+-            registry = self.prefixes.get(parsed.prefix) if parsed is not None else None
+-            if registry is None or not parsed.segments:
++            if not has_segments(citation):
+                 continue
+-            entry = judgements[registry.key].entries.get(parsed.number)
++            citation = self._as_granted(citation, tree)
++            registry, key, _ = self._cited(citation.address)
++            if registry is None:
++                continue
++            entry = self._entry_state(registry, key, tree, judgements)
+             table_rows = registry.is_file and registry.rows.on == TABLE
+             if entry is not None and entry.resolves and not table_rows:
+                 out.append(citation)
+         return out, judgements
+ 
++    def _cited(self, address: str) -> tuple[Registry | None, int | str, str]:
++        """The Registry of `address`, the key of its Entry (a number, or a Provisional id) and its Entry's id."""
++        head = address.split(".", 1)[0]
++        prefix = grammar.provisional_prefix(head)
++        if prefix is not None:
++            return self.prefixes.get(prefix), head, head
++        parsed = grammar.parse(address)
++        return (self.prefixes.get(parsed.prefix), parsed.number, parsed.entry_id) if parsed is not None else (None, 0, "")
++
++    def _stated(self, tree: Tree) -> dict[tuple[str, int | str], EntryState]:
++        """The drafts `tree` states, each read as a bound Entry: under its Provisional id, and a drafted adoption under
++        the number its file or row states too."""
++        if tree not in self._drafted:
++            found: dict[tuple[str, int | str], EntryState] = {}
++            for draft in drafts.stated(self.state, tree, self.index.rows):
++                key = draft.row.key if draft.row is not None else None
++                found[draft.registry.key, draft.entry_id] = EntryState(None, draft.entry_id, BOUND, draft.path, key)
++                if draft.member is not None:
++                    outcome = None if draft.row is not None else \
++                        draft.registry.template.parse(draft.registry.locator(draft.path))
++                    number = draft.row.number if outcome is None else \
++                        outcome.number if outcome.kind == NUMBERED else None
++                    if number is not None:
++                        found[draft.registry.key, number] = EntryState(None, draft.registry.entry_id(number), BOUND,
++                                                                       draft.path, key)
++            self._drafted[tree] = found
++        return self._drafted[tree]
++
++    def _entry_state(self, registry: Registry, key: int | str, tree: Tree,
++                     judgements: dict[str, Judgement]) -> EntryState | None:
++        held = judgements[registry.key].entries.get(key)
++        return held if held is not None else self._stated(tree).get((registry.key, key))
++
++    def _as_granted(self, citation: Citation, tree: Tree) -> Citation:
++        """`citation` read with its final id where it cites a draft the Ledger's `map` grants and `tree` no longer
++        states."""
++        registry, head, _ = self._cited(citation.address)
++        if not isinstance(head, str) or registry is None or (registry.key, head) in self._stated(tree):
++            return citation
++        final = self._finals().get(head)
++        return citation if final is None else replace(citation, address=final + citation.address[len(head):])
++
++    def _finals(self) -> dict[str, str]:
++        if self._granted is None:
++            self._granted = drafts.granted_all(self.state, self.heads)
++        return self._granted
++
+     def _reading(self, registry: Registry) -> Registry:
+         """`registry`, a declaration of the Registry, perhaps read from history, which names its own prefix alone,
+         reading every other prefix the judged state knows for the Registry's key as a former one: a row id written in
+@@ -1888,9 +1938,8 @@ class CitationJudge:
+         `git cat-file --batch` (AC-195), and the records found kept for `facts`, which reads none twice."""
+         wanted: dict[str, tuple[Registry, EntryState]] = {}
+         for citation in cited:
+-            parsed = grammar.parse(citation.address)
+-            registry = self.prefixes[parsed.prefix]
+-            wanted.setdefault(parsed.entry_id, (registry, judgements[registry.key].entries[parsed.number]))
++            registry, key, entry_id = self._cited(citation.address)
++            wanted.setdefault(entry_id, (registry, self._entry_state(registry, key, tree, judgements)))
+         if tree.kind == "worktree":
+             paths = sorted({current.path for _, current in wanted.values()})
+             blobs = tree.blobs(paths)
+@@ -1986,11 +2035,10 @@ class CitationJudge:
+         attributed: list[tuple[Citation, str, _Entry]] = []
+         origins: dict[tuple[str, str], _Origin] = {}
+         for citation in cited:
+-            parsed = grammar.parse(citation.address)
+-            registry = self.prefixes[parsed.prefix]
+-            if parsed.entry_id not in entries:
+-                entries[parsed.entry_id] = self._entry(registry, parsed.number, tree, judgements)
+-            entry = entries[parsed.entry_id]
++            registry, key, entry_id = self._cited(citation.address)
++            if entry_id not in entries:
++                entries[entry_id] = self._entry(registry, key, tree, judgements)
++            entry = entries[entry_id]
+             floor = floors[citation]
+             attribution = (TREE if floor == TREE else carried[floor].get(citation)
+                            or attributions[floor][citation.path][table.git_line[(citation.path, citation.line)]])
+@@ -2043,9 +2091,9 @@ class CitationJudge:
+                 if found is not None:
+                     self._bytes.setdefault(found[0], found[1])
+ 
+-    def _entry(self, registry: Registry, number: int, tree: Tree, judgements: dict[str, Judgement]) -> _Entry:
+-        entry_id = registry.entry_id(number)
+-        current = judgements[registry.key].entries[number]
++    def _entry(self, registry: Registry, number: int | str, tree: Tree, judgements: dict[str, Judgement]) -> _Entry:
++        entry_id = number if isinstance(number, str) else registry.entry_id(number)
++        current = self._entry_state(registry, number, tree, judgements)
+         path = current.path
+         tree_blob = self._tree_blob(registry, current, tree)
+         if registry.is_file:
+@@ -2117,7 +2165,9 @@ class CitationJudge:
+         judged = (self.judge_tree(registry, tree) if declared is registry
+                   else judge(self.git, declared, self.heads[registry.key], tree, self.index))
+         entry = judged.entries.get(number)
+-        if entry is None or not entry.resolves:
++        if entry is None:
++            entry = self._stated(tree).get((registry.key, number))
++        if entry is None or not entry.resolves or entry.path not in tree.files(declared.path):
+             return None, None
+         owner = declared if declared is not registry else self._reader(registry, self._declarations[tree])
+         return (entry.path, self._doc_id(declared, tree.files(declared.path)[entry.path], entry.key)), owner
+@@ -2434,17 +2484,39 @@ class CitationJudge:
+                 return None
+             older = self._row_key(blobs[registry.path], registry, split_row_id(entry.tree_blob)[1], number)
+             if older is None:
+-                return None
++                return self._draft_node(entry, registry, declared, blobs, address)
+             document = row_id(blobs[registry.path], older)
+         else:
+             matches = [blob for path, blob in blobs.items()
+                        if (outcome := registry.template.parse(registry.locator(path))).kind == NUMBERED
+                        and outcome.number == number]
++            if not matches:
++                return self._draft_node(entry, registry, declared, blobs, address)
+             if len(matches) != 1:
+                 return None
+             document = matches[0]
+         return self._node_at(document, entry, self._reader(registry, declared), address)
+ 
++    def _draft_node(self, entry: _Entry, registry: Registry, declared: dict[str, Registry] | None,
++                    blobs: dict[str, str], address: str) -> NodeFacts | None:
++        """The node the Entry's draft held at `address`'s segments, in a commit that states the draft."""
++        for provisional, final in self._finals().items():
++            if final != entry.entry_id:
++                continue
++            path = registry.path if registry.is_file else registry.repo_path(f"{provisional}.md")
++            document = blobs.get(path)
++            if registry.is_file and document is not None:
++                self._read([document])
++                key = next((row.key for row in self.index.rows(self._bytes[document], self._reading(registry)).rows
++                            if (held := drafts.row_draft(registry, row)) is not None and held[0] == provisional), None)
++                document = None if key is None else row_id(document, key)
++            if document is not None:
++                wanted = provisional + address[len(final):]
++                return next((fact for fact in self.read_facts(document, provisional,
++                                                              self._reader(registry, declared)) or []
++                             if fact.address == wanted), None)
++        return None
++
+     def _before_boundary(self, citation: Citation, attribution: str, entry: _Entry, boundary: str,
+                          now: NodeFacts | None, sections: tuple[SectionMove | Confirmation, ...]) -> Verdict:
+         """A Citation introduced at `attribution`, before `boundary`, its readable boundary (ADR-6.2): its meaning
+diff --git a/src/tessr/engine/service.py b/src/tessr/engine/service.py
+index 78fc1b6f..3c4e6b6f 100644
+--- a/src/tessr/engine/service.py
++++ b/src/tessr/engine/service.py
+@@ -3729,13 +3729,15 @@ class Service:
+         facts = checking.draft_facts(state, heads, tree, self.index)
+         granted = facts.granted
+         held = movesfile.read(tree, state.as_declared)
++        broken = {verdict.citation.location for verdict in report.verdicts
++                  if verdict.kind in (identity.STALE, identity.IDENTITY, identity.HISTORY)}
+         if granted or held.released or held.sections:
+             judgements = self._judge(state, heads, tree)
+             table = citation_table(self.git, tree, state, self.index,
+                                    judgements)
+             for citation in table.citations:
+                 draft = citation.address.split(".", 1)[0]
+-                if (draft in granted and not state.in_history(citation.path)
++                if (draft in granted and not state.in_history(citation.path) and citation.location not in broken
+                         and (citation.path, citation.line) not in facts.declared):
+                     rewrites.append((citation, granted[draft] + citation.address[len(draft):]))
+             freed = released.stale_rewrites(released.Released(self.history_git, self.index, state, judgements, tree),
+@@ -6214,6 +6216,12 @@ class Service:
+         `adopt` would refuse; a file to rewrite whose git conversion changes more than its line endings,
+         `E-REWRITE-FILTER`), and the ids, paths and rewrites they would get at those heads."""
+         judgements = self._judge(state, heads, tree)
++        broken = [verdict.diagnostic for verdict in self._identity(state, heads, tree).verdicts
++                  if provisional_prefix(verdict.citation.address.split(".", 1)[0]) is not None
++                  and verdict.kind in (identity.STALE, identity.IDENTITY, identity.HISTORY)
++                  and not state.in_history(verdict.citation.path)]
++        if broken:
++            raise TesseraError(sorted(broken, key=identity.sort_key))
+         grants, consumed = self._grants(state, tree, judgements)
+         members = [grant.name for items in grants.values() for grant in items if grant.kind == movesfile.ADOPT]
+         if members:
