@@ -39,8 +39,6 @@ import pytest
 from support.world import (REPO, SRC, clone_under_test, fetch_origin_ledgers, local_repo_with, run_bounded,
                            write_lf)
 
-pytestmark = pytest.mark.reads_repository
-
 CUT = REPO / "tools" / "cut.py"
 PRIVATE_IDS = REPO / "ci" / "private_ids.py"
 _SPEC = importlib.util.spec_from_file_location("ci_private_ids", PRIVATE_IDS)
@@ -123,6 +121,7 @@ def own_identity(config: dict, repo: Path) -> list[str]:
                                                   "repository's own Default branch"]
 
 
+@pytest.mark.reads_repository
 def test_ac422_the_cut_of_the_commit_under_test_holds_nothing_private(clone, public):
     out, summary, declared = public
     config = tomllib.loads((out / ".tessera/registries.toml").read_text("utf-8"))
@@ -160,6 +159,7 @@ def test_ac422_the_cut_of_the_commit_under_test_holds_nothing_private(clone, pub
         assert not public.exists() or row not in public.read_bytes(), f"{entry}: its row is in the cut"
 
 
+@pytest.mark.reads_repository
 def test_ac422_the_cut_carries_the_declared_guide_and_every_link_and_address_of_it_resolves(clone, public):
     out, summary, declared = public
     guide = declared["guide"]
@@ -224,6 +224,7 @@ def test_ac422_the_cut_carries_the_declared_guide_and_every_link_and_address_of_
         assert named == [], f"lines of the cut naming the private repository by its path: {named[:20]}"
 
 
+@pytest.mark.reads_repository
 def test_ac422_the_cut_carries_none_of_the_left_out_fields_words(public):
     out, _, declared = public
     names = sorted({name for names in declared["fields"].values() for name in names})
@@ -307,6 +308,7 @@ def small(world, name: str, readme: str) -> Path:
     return local_repo_with(world, files, SMALL, name, adopt=("docs/notes.md", "docs/ms.md"))
 
 
+@pytest.mark.runs_scripts
 def test_ac422_the_cut_removes_a_row_a_path_and_the_private_configuration(world, tmp_path):
     repo = small(world, "cut-small", "# Readme\n\nSee NOTE-1 and NOTE-3.\n")
     agents = world.tessr(repo, "setup", "agents", "--json")
@@ -335,6 +337,7 @@ def test_ac422_the_cut_removes_a_row_a_path_and_the_private_configuration(world,
         assert "`MS`" not in (out / path).read_text("utf-8") and "`NOTE`" in (out / path).read_text("utf-8"), path
 
 
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize(("readme", "finding"), [
     ("# Readme\n\nSee NOTE-2.\n", "docs/readme.md:3: NOTE-2 cites an entry the cut leaves out"),
     ("# Readme\n\nMeasured in `MS-1`.\n", "docs/readme.md:3: MS-1… holds a token of a registry the cut drops"),
@@ -374,6 +377,7 @@ def held(prefix: str, number: str = "3") -> str:
     return f"{prefix}-{number}"
 
 
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("prefix", PRIVATE_PREFIXES)
 def test_a_pull_request_whose_body_holds_a_private_id_is_refused_naming_its_line(world, tmp_path, prefix):
     run, _ = pull_request(world, tmp_path, body=f"Why.\n\nAs measured in {held(prefix)}.\n")
@@ -382,6 +386,7 @@ def test_a_pull_request_whose_body_holds_a_private_id_is_refused_naming_its_line
         in run.stdout, run.stdout
 
 
+@pytest.mark.runs_scripts
 def test_a_pull_request_whose_commit_message_holds_a_private_id_is_refused_naming_the_commit(world, tmp_path):
     run, head = pull_request(world, tmp_path, messages=("Clean first", f"Second\n\nFrom {held('TASK', '318')}."))
     assert run.returncode == 1, (run.returncode, run.stdout)
@@ -389,6 +394,7 @@ def test_a_pull_request_whose_commit_message_holds_a_private_id_is_refused_namin
     assert run.stdout.count("::error ") == 1, run.stdout
 
 
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize(("field", "words"), [
     ("title", {"title": f"Fix {held('PADR', '2')}"}),
     ("head branch", {"branch": f"fix/{held('AUD', '1')}"}),
@@ -400,6 +406,7 @@ def test_a_private_id_anywhere_in_the_pull_requests_words_is_refused(world, tmp_
     assert run.returncode == 1 and f"pull request {field}, line 1: " in run.stdout, (run.returncode, run.stdout)
 
 
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("branch", [f"fix/{held(prefix.lower(), '110')}" for prefix in PRIVATE_PREFIXES] +
                          [f"wording/{held('Task', '267')}b", held("base", "64")])
 def test_a_head_branch_naming_a_private_entry_in_any_case_is_refused(world, tmp_path, branch):
@@ -407,6 +414,7 @@ def test_a_head_branch_naming_a_private_entry_in_any_case_is_refused(world, tmp_
     assert run.returncode == 1 and "pull request head branch, line 1: " in run.stdout, (run.returncode, run.stdout)
 
 
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize("branch", ["fix/task-list", "tasks/ac568-marks", "base-branch", "fix/mytask-3", "audit-3x",
                                     "fix/pac_1", "measure-2"])
 def test_a_head_branch_with_a_private_prefix_as_a_word_and_no_digit_passes(world, tmp_path, branch):
@@ -414,12 +422,14 @@ def test_a_head_branch_with_a_private_prefix_as_a_word_and_no_digit_passes(world
     assert run.returncode == 0, (run.returncode, run.stdout)
 
 
+@pytest.mark.runs_scripts
 def test_the_title_body_and_commits_stay_case_sensitive(world, tmp_path):
     run, _ = pull_request(world, tmp_path, title=f"A {held('task', '1')} list", body=f"A {held('base', '64')} key.",
                           messages=(f"Read {held('meas', '2')} as a word",))
     assert run.returncode == 0, (run.returncode, run.stdout)
 
 
+@pytest.mark.runs_scripts
 def test_a_pull_request_naming_public_entries_and_ordinary_words_passes(world, tmp_path):
     body = ("Amends ADR-30.2 and AC-422; RUL-12, UG-3, UGD-7.1, EX-4, UC-2 and tessera::ADR-1 stand.\n"
             "A base-64 key, a TASKS-1 list, BASELINE-2, MEASURE-3, PACK-4, AUDIT-5, PADRE-6, the DNOTES-7, "
@@ -431,6 +441,7 @@ def test_a_pull_request_naming_public_entries_and_ordinary_words_passes(world, t
                                   "passes"), run.stdout
 
 
+@pytest.mark.runs_scripts
 def test_a_pull_request_whose_commits_the_checkout_lacks_cannot_be_judged(world, tmp_path):
     repo = world.repo("unjudged")
     event = tmp_path / "event.json"
@@ -441,6 +452,7 @@ def test_a_pull_request_whose_commits_the_checkout_lacks_cannot_be_judged(world,
     assert run.returncode == 2 and "check out with fetch-depth: 0" in run.stdout, (run.returncode, run.stdout)
 
 
+@pytest.mark.reads_repository
 def test_the_required_tessera_job_runs_the_guard_on_every_pull_request_event_an_edit_included():
     workflow = (REPO / ".github/workflows/tessera.yml").read_text("utf-8")
     trigger = re.search(r"^  pull_request:\n    types: \[([^\]]*)\]$", workflow, re.MULTILINE)
@@ -450,6 +462,7 @@ def test_the_required_tessera_job_runs_the_guard_on_every_pull_request_event_an_
     assert step and step[1] == "python3 ci/private_ids.py", "the tessera job runs no ci/private_ids.py step"
 
 
+@pytest.mark.reads_repository
 def test_ac422_the_public_repository_s_own_identity_baseline_is_kept(tmp_path, launcher_environment):
     """RUL-213.6's step 1 on the public repository: its configuration declares `[identity] baseline`, a commit of its
     own Default branch. The `[identity]` table judged is the one the commit under test declares; while it declares none,

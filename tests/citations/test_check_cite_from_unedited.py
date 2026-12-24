@@ -279,7 +279,7 @@ BEFORE = {"check-staged-cold": 20, "check-staged-warm1": 20, "check-staged-warm"
 """The git processes each pass of `check` started on the tree below in the build before the rule, 9f97e79c."""
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_where_blame_leaves_no_citation_refused_check_starts_no_git_process_more(world):
     # refs: AC-180
     """`docs/free.md` is edited on a line that cites nothing, staged: its Citation is asked of blame, which spares it."""

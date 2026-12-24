@@ -30,7 +30,6 @@ def move_storage(world, repo: Path) -> None:
                for rel, text in NOTES.items())
 
 
-@pytest.mark.reads_repository
 @SHAPES
 def test_the_bump_passes_over_old_entries_whose_storage_moved_at_schema_14(world, tmp_path, shape):
     """The build before judges the default branch with no finding, so the bump changes no verdict and passes."""
