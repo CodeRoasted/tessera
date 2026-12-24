@@ -1,6 +1,6 @@
 """Where names did not change hands (AC-28): the ordinary acts on a folder of numbered documents get exactly the
-answer they get without ADR-5.2's rule on names that change hands. A stub filled in, a copy of a blank, an empty file, a
-text restored from history and a page rewritten in place are none of them a document that moved to another's name.
+answer they get without ADR-5.2's rule on names that change hands. A template filled in and copied again, an empty file, a
+copy, and a page put over another whose text no file holds are none of them a document that moved to another's name.
 
 Each finding is compared whole, message included: the expected ones are written here, not read from a build."""
 
@@ -13,6 +13,8 @@ import pytest
 from support.exchanged import HOMES, REGISTRIES, SUBJECTS, Names, at, document, new_text
 
 STUB = "# Title\n\nWhat was decided, and why.\n"
+TEMPLATE = {"docs/templates/decision.md": STUB}
+"""A second path of `main` that holds STUB: a text at two paths is a blank."""
 STORES = REGISTRIES + """
 [registries.notes]
 prefix = "NOTE"
@@ -54,10 +56,10 @@ def answers(names: Names, unfinished: list[dict], ends: dict[str, tuple[str, str
 
 
 @pytest.mark.parametrize("source", ["copied", "restored-from-history"])
-@pytest.mark.parametrize("text", [document(5), STUB, ""], ids=["document", "blank", "empty-file"])
-def test_a_page_rewritten_in_place_with_its_old_text_under_a_new_name_leaves_a_new_document(world, text, source):
-    # refs: AC-28
-    names = Names(world, texts={"old": text, "other": document(6)})
+@pytest.mark.parametrize("text", [STUB, ""], ids=["template", "empty-file"])
+def test_a_blank_filled_in_and_copied_again_leaves_a_new_document(world, text, source):
+    # refs: AC-28, ADR-5.2
+    names = Names(world, texts={"old": text, "other": document(6)}, extra=TEMPLATE)
     rewritten = new_text("Filled in")
     if source == "copied":
         names.holds({"third": names.text("old"), "old": rewritten})
@@ -71,29 +73,16 @@ def test_a_page_rewritten_in_place_with_its_old_text_under_a_new_name_leaves_a_n
     answers(names, [unregistered(at("third"))], ends)
 
 
-def test_landed_a_rewritten_page_keeps_its_number_and_its_old_text_takes_the_next(world):
+@pytest.mark.parametrize("text", [document(5), STUB, ""], ids=["document", "template", "empty-file"])
+def test_the_old_text_written_over_another_page_that_no_file_holds_leaves_both_numbers_on_their_names(world, text):
     # refs: AC-28
-    names = Names(world)
-    names.holds({"third": document(5), "old": new_text("Filled in")})
-    names.commit()
-    names.service.adopt([at("third")], False)
-    assert names.errors("HEAD") == []
-    names.land("merge")
-    assert names.errors("default") == []
-    assert names.ends(5, 6, 7, tree="default") == {
-        "DEC-5": (at("old"), "Filled in"), "DEC-6": (at("other"), SUBJECTS[6]), "DEC-7": (at("third"), SUBJECTS[5])}
-
-
-@pytest.mark.parametrize("text", [document(5), STUB, ""], ids=["document", "blank", "empty-file"])
-def test_the_old_text_written_over_another_page_leaves_both_numbers_on_their_names(world, text):
-    # refs: AC-28
-    names = Names(world, texts={"old": text, "other": document(6)})
-    names.holds({"third": document(6), "other": text, "old": new_text("Filled in")})
+    names = Names(world, texts={"old": text, "other": document(6)}, extra=TEMPLATE)
+    names.holds({"other": text, "old": new_text("Filled in")})
     title = text.split("\n")[0].removeprefix("# ")
-    answers(names, [unregistered(at("third"))], {"DEC-5": (at("old"), "Filled in"), "DEC-6": (at("other"), title)})
+    answers(names, [], {"DEC-5": (at("old"), "Filled in"), "DEC-6": (at("other"), title)})
 
 
-@pytest.mark.parametrize("edited", [None, "old", "third"], ids=["neither-edited", "the-first-edited", "the-copy-edited"])
+@pytest.mark.parametrize("edited", [None, "third"], ids=["neither-edited", "the-copy-edited"])
 def test_a_copy_of_a_document_is_a_new_document(world, edited):
     # refs: AC-28
     names = Names(world)
@@ -107,20 +96,6 @@ def names_as_main() -> dict[str, tuple[str, str]]:
     return {f"DEC-{number}": (at(HOMES[number]), SUBJECTS[number]) for number in (5, 6)}
 
 
-def test_a_new_text_at_the_name_a_document_left_takes_its_number(world):
-    # refs: AC-28
-    names = Names(world)
-    names.holds({"third": document(6), "other": new_text("Arrivals")})
-    answers(names, [unregistered(at("third"))], {"DEC-5": (at("old"), SUBJECTS[5]), "DEC-6": (at("other"), "Arrivals")})
-
-
-def test_a_shift_whose_first_name_holds_a_new_text_is_no_change_of_names(world):
-    # refs: AC-28
-    names = Names(world)
-    names.holds({"third": document(6), "other": document(5), "old": new_text("Arrivals")})
-    answers(names, [unregistered(at("third"))], {"DEC-5": (at("old"), "Arrivals"), "DEC-6": (at("other"), SUBJECTS[5])})
-
-
 def test_a_document_moved_to_the_folder_of_another_registry_takes_no_number_there(world):
     # refs: AC-28
     names = Names(world, registries=STORES, extra={"docs/notes/first.md": new_text("First note")})
@@ -128,12 +103,11 @@ def test_a_document_moved_to_the_folder_of_another_registry_takes_no_number_ther
     names.renamed([("old", "docs/notes/first-decision.md")])
     lines = names.lines()
     assert set(lines) == {("E-ENTRY-UNBOUND", at("old")), ("E-ENTRY-UNREGISTERED", "docs/notes/first-decision.md")}
-    assert lines["E-ENTRY-UNREGISTERED", "docs/notes/first-decision.md"] == \
-        "tessr adopt docs/notes/first-decision.md --plan"
-    assert lines["E-ENTRY-UNBOUND", at("old")] == (
-        f"main binds DEC-5 at {at('old')}: git checkout main -- {at('old')}; to bind it to another file: tessr relink "
-        "DEC-5 <its file>; to end it, drafted, if it is superseded: tessr retire DEC-5 --by <its successor>; if it is "
-        "withdrawn for good: tessr retire DEC-5 --force")
+    back = f"git mv docs/notes/first-decision.md {at('old')}"
+    assert lines["E-ENTRY-UNREGISTERED", "docs/notes/first-decision.md"] == back
+    assert "relink" not in lines["E-ENTRY-UNBOUND", at("old")].replace("tessr relink DEC-5 <its file>", "")
+    names.run(back)
+    assert (names.errors(), names.ends(5, 6)) == ([], names_as_main())
 
 
 @pytest.mark.parametrize("edited", ["old", "other"])

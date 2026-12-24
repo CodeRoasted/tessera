@@ -7,8 +7,8 @@ from __future__ import annotations
 import pytest
 
 from support.check import shim
-from support.exchanged import (ACTS, ENDS, HOMES, REGISTRIES, SUBJECTS, Names, at, document, exchanged, new_text, offers,
-                               own, relink, relinks, with_its_lines)
+from support.exchanged import (ACTS, ENDS, HOMES, REGISTRIES, SUBJECTS, Names, at, document, exchanged, new_text, beside, offers,
+                               own, plan, relink, relinks, with_its_lines)
 from support.world import run_bounded
 
 BACK = f"git mv {at('other')} {at('old')}"
@@ -21,10 +21,6 @@ NUMBERED = REGISTRIES + 'file_name = "{PREFIX}-{n}-{title}.md"\n'
 def choice(number: int, name: str) -> str:
     """AC-30's `next:` of an unregistered file beside one unbound Entry."""
     return f"if it is that entry: {relink(number, name)}; if it is a new document: tessr adopt {at(name)} --plan"
-
-
-def plan(name: str) -> str:
-    return f"tessr adopt {at(name)} --plan"
 
 
 def checkout(*paths: str, main: str = "main") -> str:
@@ -52,7 +48,7 @@ def test_one_line_alone_leaves_the_other_entry_refused_and_binds_nothing(world, 
         assert ends == {"DEC-5": (at("old"), SUBJECTS[6]), "DEC-6": (at("other"), SUBJECTS[5])}
     else:
         code, line = ends["DEC-5"]
-        assert (code.startswith("E-RESOLVE-"), line) == (True, missing if number == 5 else relink(5, "other"))
+        assert (code, line) == (UNBOUND, missing if number == 5 else relink(5, "other"))
     names.run(missing)
     assert (names.errors(), names.ends(5, 6)) == ([], ENDS[act])
 
@@ -224,7 +220,7 @@ def test_a_shift_whose_first_document_was_edited_never_offers_it_the_other(world
     names.append("other")
     names.git("add", "-A")
     lines = names.lines()
-    assert lines.get((UNREGISTERED, at("third"))) == plan("third")
+    assert lines.get((UNREGISTERED, at("third"))) == beside(6, "other", "third")
     for line in (lines.get((UNBOUND, at("old"))), names.ends(5)["DEC-5"][1]):
         assert offers(line) == set() and "tessr relink DEC-5 <its file>" in line, line
 
@@ -307,7 +303,8 @@ def test_in_a_temporary_registry_the_names_are_put_back_and_no_relink_is_offered
 
 def test_a_blank_copied_again_is_never_offered_to_an_unbound_entry_and_is_accepted_when_typed(world):
     # refs: AC-28, ADR-5.2
-    names = Names(world, texts={"old": STUB, "other": document(6), "last": document(7)})
+    names = Names(world, texts={"old": STUB, "other": document(6), "last": document(7)},
+                  extra={"docs/templates/decision.md": STUB})
     names.holds({"old": new_text("Filled in"), "third": STUB, "last": None})
     lines = names.lines()
     assert lines.get((UNREGISTERED, at("third"))) == plan("third")
@@ -380,16 +377,26 @@ def test_the_adoption_of_the_folder_withholds_the_displaced_document(world, draf
         assert answer["withheld"] == [WITHHELD]
 
 
-def test_the_commit_hook_withholds_the_displaced_document_for_the_same_reason(world, tmp_path):
-    # refs: AC-28, AC-30
-    names = exchanged(world, "shift", registries=REGISTRIES + "\n[policy]\nadopt_on_commit = true\n")
+ADOPTING = "\n[policy]\nadopt_on_commit = true\n"
+
+
+def hooked(world, names: Names, tmp_path) -> list[str]:
+    """The lines a commit prints when the hook that adopts refuses it; the Ledger stays as it was."""
     head = names.git("rev-parse", "refs/tessera/alloc/adr")
+    names.git("add", "-A")
     assert world.tessr(names.repo, "setup", "hooks").code == 0
-    commit = run_bounded(["git", "commit", "-q", "-m", "the shift"], cwd=names.repo, env={**world.env, **shim(tmp_path)},
+    commit = run_bounded(["git", "commit", "-q", "-m", "an act"], cwd=names.repo, env={**world.env, **shim(tmp_path)},
                          capture_output=True, encoding="utf-8")
     said = commit.stdout + commit.stderr
-    assert commit.returncode != 0 and WITHHELD_LINE in said.splitlines(), said
-    assert names.git("rev-parse", "refs/tessera/alloc/adr") == head
+    assert commit.returncode != 0, said
+    assert names.git("rev-parse", "refs/tessera/alloc/adr") == head, said
+    return said.splitlines()
+
+
+def test_the_commit_hook_withholds_the_displaced_document_for_the_same_reason(world, tmp_path):
+    # refs: AC-28, AC-30
+    names = exchanged(world, "shift", registries=REGISTRIES + ADOPTING)
+    assert WITHHELD_LINE in hooked(world, names, tmp_path)
 
 
 # -- the default branch ----------------------------------------------------------------------------------------------
@@ -441,6 +448,72 @@ def test_a_branch_that_never_merges_takes_the_files_alone(world, act, remote):
     assert (names.errors(), names.ends(5, 6)) == ([], ENDS[act])
 
 
+def behind_an_edit(world, registries: str = REGISTRIES) -> Names:
+    """`behind` a shift whose two documents `main` edited after it recorded them."""
+    names = with_its_lines(world, "shift", registries=registries)
+    base = names.git("rev-parse", "main").strip()
+    names.land("merge")
+    names.recorded()
+    names.on_main(lambda: [names.append(name) for name in ("other", "third")])
+    names.branch("behind", base)
+    return names
+
+
+BEHIND = f"withheld\t{at('old')}\t(main changed it since this branch forked)"
+
+
+@pytest.mark.parametrize("edited", [False, True], ids=["as-forked", "edited-there"])
+def test_a_file_the_branch_did_not_create_is_merged_and_never_adopted(world, edited):
+    # refs: AC-28, AC-30, ADR-5.2
+    names = behind_an_edit(world)
+    if edited:
+        names.append("old", "\nA line of the branch alone.\n")
+    names.write("docs/apart.md", "# Apart\n")
+    names.commit("a commit of the branch's own")
+    assert names.lines().get((UNREGISTERED, at("old"))) == "git merge main"
+    told = world.tessr(names.repo, "adopt", "docs/adr", "--plan")
+    assert [line for line in told.out.splitlines() if line.startswith("withheld")] == [BEHIND], told.out + told.err
+    answer = world.tessr(names.repo, "adopt", "docs/adr", "--plan", "--json").json()
+    assert answer["withheld"] == [{"registry": "adr", "path": at("old"), "behind": "main"}]
+    if not edited:
+        names.git("merge", "-q", "--no-edit", "main")
+        assert (names.errors("HEAD"), names.ends(5, 6, tree="HEAD")) == ([], ENDS["shift"])
+
+
+def test_the_hook_withholds_a_file_the_branch_did_not_create(world, tmp_path):
+    # refs: AC-28, AC-30
+    names = behind_an_edit(world, REGISTRIES + ADOPTING)
+    names.append("old", "\nA line of the branch alone.\n")
+    assert BEHIND in hooked(world, names, tmp_path)
+
+
+def test_a_new_page_at_a_name_the_branch_saw_freed_is_adopted(world):
+    # refs: AC-28, ADR-5.2
+    """The branch holds the recorded shift and lacks a later commit of `main`."""
+    names = with_its_lines(world, "shift")
+    names.land("merge")
+    names.recorded()
+    names.on_main(lambda: names.append("other"))
+    names.git("checkout", "-q", "-B", "work", "main~1")
+    names.holds({"old": new_text("Arrivals")})
+    assert names.lines() == {(UNREGISTERED, at("old")): plan("old")}
+    names.run(plan("old"))
+    assert (names.errors(), names.ends(5, 6, 7)) == ([], {**ENDS["shift"], "DEC-7": (at("old"), "Arrivals")})
+
+
+def test_an_edit_that_main_alone_made_puts_the_name_back_and_merges_nothing(world):
+    # refs: AC-28, ADR-5.2
+    names = Names(world)
+    names.git("checkout", "-q", "main")
+    names.append("other")
+    names.commit("main edits other.md")
+    names.git("checkout", "-q", "work")
+    names.renamed(ACTS["shift"])
+    assert names.lines() == {(UNBOUND, at("old")): BACK, (UNREGISTERED, at("third")): BACK}
+    names.run(BACK)
+    assert names.ends(5) == own(_5="old")
+
+
 @pytest.mark.parametrize("remote", [False, True], ids=["local", "remote"])
 def test_a_branch_behind_another_commit_gets_the_relinks_of_its_own_exchange(world, remote):
     # refs: AC-28
@@ -464,12 +537,13 @@ def test_with_a_remote_the_names_are_put_back_from_origin(world):
     assert (names.errors(), names.ends(5, 6)) == ([], MAIN)
 
 
+@pytest.mark.parametrize("commits", [1, 2], ids=["one-commit", "two-commits"])
 @pytest.mark.parametrize("on", ["main", "a-branch"])
-def test_a_shift_landed_with_no_check_is_cleared_by_the_same_lines(world, on):
+def test_a_shift_landed_with_no_check_is_cleared_by_the_same_lines(world, on, commits):
     # refs: AC-28, ADR-5.2
-    names = exchanged(world, "shift")
+    names = exchanged(world, "shift", commits)
     names.commit()
-    names.land("squash")
+    names.land("squash" if commits == 1 else "fast-forward")
     lines = names.lines("default")
     assert (lines.get((UNBOUND, at("old"))), lines.get((UNBOUND, at("other")))) == (relink(5, "other"), relink(6, "third"))
     assert {line for (code, _), line in lines.items() if code == UNREGISTERED} <= {relink(6, "third")}

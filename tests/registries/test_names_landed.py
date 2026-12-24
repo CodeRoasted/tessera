@@ -8,7 +8,7 @@ import itertools
 
 import pytest
 
-from support.exchanged import ENDS, Names, at, exchanged, relink, relinks, with_its_lines
+from support.exchanged import ENDS, Names, at, document, exchanged, own, relink, relinks, with_its_lines
 
 HOWS = ("fast-forward", "rebase", "merge", "squash")
 
@@ -136,3 +136,25 @@ def test_both_files_edited_after_their_lines_still_land_each_on_its_number(world
     assert names.errors("staged") == []
     names.commit("both edited")
     lands(names, "exchange", how)
+
+
+LINKED = "\nIt follows [the plan]({}).\n"
+REFORMED = {"links": lambda text: text.replace("../plan.md", "../plans/first.md"),
+            "line-endings": lambda text: text.replace("\n", "\r\n")}
+
+
+@pytest.mark.parametrize("changed", [("old",), ("old", "other")], ids=["one-file", "both-files"])
+@pytest.mark.parametrize("form", [*REFORMED])
+def test_an_exchange_whose_links_or_line_endings_alone_changed_is_one(world, form, changed):
+    # refs: AC-28, ADR-5.2
+    """The move rule's two forms: a document is the same Entry whatever its link destinations and its line endings."""
+    texts = {name: document(number) + LINKED.format("../plan.md") for number, name in ((5, "old"), (6, "other"))}
+    names = Names(world, texts=texts, extra={"docs/plan.md": "# Plan\n", "docs/plans/first.md": "# First\n"})
+    held = {"old": texts["other"], "other": texts["old"]}
+    names.holds({name: REFORMED[form](text) if name in changed else text for name, text in held.items()})
+    assert names.held(at("old"), "staged") != texts["other"], "the premise: the file changed"
+    assert told(names.errors("staged")) == refused("exchange")
+    for line in relinks("exchange"):
+        names.run(line)
+    names.commit("the exchange")
+    names.lands("squash", own(_5="other", _6="old"))
