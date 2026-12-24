@@ -572,6 +572,8 @@ def test_ac40_shallow_honesty(world):
 
 def test_ac40_a_blob_the_clone_lacks_is_named_never_read_as_no_move(world):
     remote, clone = dec_clone(world)
+    for key, value in (("maintenance.auto", "false"), ("gc.auto", "0")):  # git's own upkeep changes what is copied below
+        world.git(clone, "config", key, value)
     text = "# a\n" + "text\n" * 10
     write(clone, {"docs/dec/0001-a.md": text})
     world.commit_all(clone, "a document")

@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import pytest
 
+from support.move import criteria_repo, declare_file, errors
 from support.recovery import diff_state, git_state
-from test_move import criteria_repo, declare_file, errors
 
 SEVEN = "docs/acceptance/CRIT-7.md"
 DOCUMENTS = {
