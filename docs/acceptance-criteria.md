@@ -509,8 +509,8 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
     shift get `next: git mv docs/adr/old.md <a new name>`, and no line is an `E-MOVES-LINE`. After that `git mv`, or
     after `tessr sync` in place of it, the new file gets its adoption alone.
 - **A text left beside its home.** With no change of names, each tree below gets one finding, `E-ENTRY-UNREGISTERED` at
-  the file that holds the text, whose `next:` is `if it is <id>, moved: give <its file> another name, or delete it,
-  then: tessr relink <id> <that path>; if it is a new document: tessr adopt <that path> --plan`:
+  the file that holds the text, whose `next:` is `if it is <id>, moved: rename or delete <its file>, then: tessr relink
+  <id> <that path>; if it is a new document: tessr adopt <that path> --plan`:
   - `old.md` rewritten and its text on `main` written at `third.md`, copied from `old.md` or restored from history: the
     choice names `ADR-5`. Landed after the second action, `ADR-5` names the rewritten file;
   - `other.md` moved to `third.md` and a new text written at `other.md`: it names `ADR-6`. It is the same in one commit
@@ -722,10 +722,11 @@ it. On AC-25's `spec`, with `SPEC-2` at `docs/spec/SPEC-2-two.md` and `SPEC-3` a
   another)` and `(<default branch> changed it since this branch forked)` (AC-28).
 
 A file that holds the text the default branch holds at an Entry's home, and a file the branch did not create, have the
-`next:` of AC-28 where no earlier answer of ADR-5.2 applies, with an unbound Entry beside them or with none. Any other
-candidate in a Registry that holds no unbound Entry keeps `next: tessr adopt <path>`: on the fixture above, a new file
-`docs/spec/notes.md`, staged, is refused `E-ENTRY-UNREGISTERED` with that line alone, naming no move, no `tessr mint`
-and no `--provisional`.
+`next:` of AC-28, with an unbound Entry beside them or with none. The act its branch drafted, and the finding of a
+change of names, come before both. The relink or the choice of a pending Entry, or of a number whose document landed at
+another place, comes before the choice of a text left beside its home. Any other candidate in a Registry that holds no
+unbound Entry keeps `next: tessr adopt <path>`: on the fixture above, a new file `docs/spec/notes.md`, staged, is
+refused `E-ENTRY-UNREGISTERED` with that line alone, naming no move, no `tessr mint` and no `--provisional`.
 
 The `next:` of `E-ENTRY-UNBOUND` names a file after `tessr relink SPEC-3` only where exactly one candidate can be that
 Entry: its name states the number 3, or states none while `SPEC-3` is the one unbound Entry of `spec`. With no such
@@ -10938,11 +10939,13 @@ epoch, was withdrawn and purged by mistake, in the clone that ran the purge:
   the purge, `tessr check --tree default` exits 0, the floor's ref is unchanged, and the next mint takes the
   counter plus one;
 - in a clone that does not hold the deleted commit, the `next:` lines do not name the command;
-- **a clear**: after a confirmed `tessr setup clear` of a repository with two ledgers, one of them the Global
-  registry's, its output prints, before its `next:`, one `git restore` and one `git push` without force that names
-  each deleted ref with the head its witness records. Run as printed before the clearing commit, they leave
-  `tessr status`, `tessr status <each registry>` and `tessr check --tree default` printing what they printed
-  before the clear, below their stamps, and the next mint takes the counter plus one.
+- **a clear**: in a repository with two ledgers, one of them the Global registry's, each confirmed run of `tessr setup
+  clear` prints its own way back, as AC-462 gives it. The first run, which deletes no ref, prints the restore of the
+  tree and of the hooks. The second prints one `git push` without force that names each deleted ref with the head its
+  witness records, then the revert of the clearing commit and its push. The first way back, run as printed before the
+  clearing commit, leaves `tessr status`, `tessr status <each registry>` and `tessr check --tree default` printing what
+  they printed before the clear, below their stamps. The second, run as printed, puts each deleted ref back at its
+  head, and the next mint takes the counter plus one.
 
 ## AC-451 — A High-water file that does not read is refused by name and rebuilt from the clone's view by one command
 

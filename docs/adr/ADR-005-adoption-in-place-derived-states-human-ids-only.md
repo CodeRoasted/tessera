@@ -570,12 +570,12 @@ guessing which file a vanished one became.
   - **A text left beside its home** is told by a choice. An unregistered file holds, under the move rule's two forms,
     the text that the default branch holds at one active Entry's home, while the file the tree binds that Entry to holds
     another text. Two acts leave that tree: a document renamed, with a stub or a new document written at its old path;
-    or a page rewritten, its old text kept under another name. Its `next:` is `if it is <id>, moved: give <its file>
-    another name, or delete it, then: tessr relink <id> <path>; if it is a new document: tessr adopt <path> --plan`. The
-    hook, and the adoption of a folder, withhold it. Where git already follows the Entry elsewhere, the first action is
-    the relink alone. `relink` accepts an Entry that git follows, for the file that holds its text and for the file git
-    follows it to, so the first action runs to its end in one step or in several. Until the choice is made, `sync`
-    writes no line for that Entry, and no `notice[move]` names it.
+    or a page rewritten, its old text kept under another name. Its `next:` is `if it is <id>, moved: rename or delete
+    <its file>, then: tessr relink <id> <path>; if it is a new document: tessr adopt <path> --plan`. The hook, and the
+    adoption of a folder, withhold it. Where git already follows the Entry elsewhere, the first action is the relink
+    alone. `relink` accepts an Entry that git follows, for the file that holds its text and for the file git follows it
+    to, so the first action runs to its end in one step or in several. Until the choice is made, `sync` writes no line
+    for that Entry, and no `notice[move]` names it.
   - **A blank gets no such question.** An empty file, a text that the default branch holds at two paths, as a template
     and the page copied from it are, or a text that two entries hold, says nothing of who it is. Its copy gets the
     answer of any new file.

@@ -30,7 +30,7 @@ if __package__ in (None, ""):
     # package `support` the imports below name; and src/ leads it, so that `tessr` is this tree's, as the suite's is.
     sys.path[:0] = [str(Path(__file__).resolve().parents[2] / "src"), str(Path(__file__).resolve().parents[1])]
 
-from support.world import CACHE_ENV, TESSR_SHIM, UNWORDED, command_shim, worded
+from support.world import CACHE_ENV, TESSR_SHIM, UNWORDED, UPKEEP_ENDS, command_shim, worded
 from tessr.foundation.wire import ledger_digest
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/kb"
@@ -157,7 +157,7 @@ class Sandbox:
         config = home / ".gitconfig"
         config.write_bytes(b"[user]\n\tname = Test\n\temail = test@example.invalid\n[init]\n\tdefaultBranch = main\n"
                            b"[protocol \"file\"]\n\tallow = always\n[advice]\n\tdetachedHead = false\n"
-                           + f'[url "{self.root.resolve().as_posix()}/"]\n\tinsteadOf = {URL_BASE}\n'.encode("utf-8"))
+                           + UPKEEP_ENDS.encode("utf-8") + f'[url "{self.root.resolve().as_posix()}/"]\n\tinsteadOf = {URL_BASE}\n'.encode("utf-8"))
         kept = {name: os.environ[name] for name in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "PATHEXT", "COMSPEC")
                 if name in os.environ}
         # PYTHONPATH names this tree's src: without it a `python -m tessr` the sandbox starts imports whichever tessr
