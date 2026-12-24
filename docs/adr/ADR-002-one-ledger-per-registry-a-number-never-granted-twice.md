@@ -1049,9 +1049,11 @@ discover it at merge.
       number that any gave. A plan of theirs looks, and writes no entry and no file, so it searches each time until its
       command has run. No other command does: `check`, `status`, `system fetch`, a `sync` that grants nothing, `retire
       --now` and `restore --now` cost what they cost.
-    - **What it costs.** For each Ledger granted in, one git process that reads the log. The search lists every object
-      of the clone, so it grows with the repository: it is made at the first grant in a Ledger after an upgrade, after
-      a prune of its view, and once its entry has left the log, 90 days by default.
+    - **What it costs.** For each Ledger granted in, one git process that reads the log. What a commit says never
+      changes, so an engine reads each commit that the log names once in its life, and a long log slows no series of
+      grants. The search lists every object of the clone, so it grows with the repository: it is made at the first
+      grant in a Ledger after an upgrade, after a prune of its view, and once its entry has left the log, 90 days by
+      default.
     - **A number that a document states** is refused where such a head gave it to another document, at another path and
       of another content: `E-ADOPT-NUMBER-TAKEN`. The document that had it is adopted under it.
     - **A number that landed above the Ledger's own counter is refused as below** (`E-ALLOC-LANDED`). That judgement
