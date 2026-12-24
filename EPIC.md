@@ -267,6 +267,9 @@ Trial merge at `6af0e69e` with `44e941ef`; seven files conflict. In `recovery/re
 
 ## Questions for the owner
 
+0. **Piece 5 should not land without `epic/numbers--join-5-6`** (2026-12-24, 01:45 UTC). Three defects were found after its pull request was opened, all where a git replace ref hides a part of the history; one gives a number twice when the Ledger was also rewound. Details under "Joins, in landing order". The branch `--ready-5` is locked, so the repairs are in the join, which holds piece 6 too.
+   - **Recommendation:** when 1a has landed, replace the two pull requests by one from the join, once it is under `## Ready`; or land 5 and then the join at once.
+
 1. **RUL-153, item 5, must change with the ledger contract.** A number can now be released by the act that gave it by mistake, not by a reset alone, and a draft must then not take it back.
    - Old: "or, for a file drafted for adoption, its path or row."
    - New: "or, for a file drafted for adoption, its path or row, unless the Ledger released that number."
