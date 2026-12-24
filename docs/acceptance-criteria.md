@@ -11688,7 +11688,8 @@ naming one directory, one engine serves 50 requests of `tessr resolve` and one `
 - every git the engine started for a `remote` subcommand names `git.exe` first in its `cmd_ancestry`: the launcher
   started it;
 - no git the engine started runs a subcommand the catalog does not declare;
-- the trace holds one `--exec-path` question of L and one of R, and the engine's log names both files. A request with
+- the trace holds one `--exec-path` question of L and one of R. The engine's log says that git is started by its own
+  binary, and holds the path of neither file. A request with
   another `GIT_EXEC_PATH` then adds one question of each file that it finds, and the first environment's next adds none;
 - in a clone whose root holds a file `git.exe` that is not git, `tessr status` exits 0 and that file is never
   started;
@@ -13722,7 +13723,7 @@ system fetch` and `tessr system pre-commit`.
 - **A remote the clone lists and cannot name is skipped.** With `origin` committed and a second remote `-y` added to
   the clone by `git remote add -- -y`, `tessr check` and `tessr system pre-commit` answer as they do
   without it, no recorded argument list holds `-y` outside an argument that begins with `remote.` or `refs/`, and the
-  engine's log holds one line naming the remote `"-y"` as skipped.
+  engine's log holds one line that says that a remote was skipped, and not its name.
 - **The spawn point refuses an unchecked operand.** Asked to start `git ls-remote` with a repository operand that is
   a plain string and was not checked, the engine's git layer starts no process and raises an internal error.
 - **It fails on the code before it.** On the build this criterion amends, `tessr check` with `--tessr-test-option`
@@ -15482,7 +15483,9 @@ that was never allocated.
   engine's log included, in the engine's command line or in the output of a command of another environment. A command's
   own output holds one only where the command refuses a setting, or quotes git's text (`E-GIT`, or the notice of a Scope
   whose fetch failed). A `git` on `PATH` writes such a value to its standard error in each call, and fails in turn a
-  command, a Scope's fetch and the exit of `git cat-file`. A peer that does not prove the key receives none.
+  command, a Scope's fetch and the exit of `git cat-file`. The folder of `PATH` that holds this `git` has a random name,
+  and so has a remote that `GIT_CONFIG_COUNT` gives and that Tessera skips: the engine's log holds neither. A peer that
+  does not prove the key receives none.
 - **A request says where it comes from.** One that lacks `environment` or `worktree` is refused `E-CLI-USAGE`, those
   that run no git aside. So is one whose `GIT_DIR` names another clone's git directory, and no git starts for it.
 - **A knowledge folder.** With one `XDG_CACHE_HOME`, `find` and `brief` give their own answer there under a foreign
@@ -15497,21 +15500,38 @@ that was never allocated.
   clone, root's `tessr check` gives its own answer. With `GIT_DIR`, then with `GIT_WORK_TREE` alone, that ties a working
   tree to another git directory than the one that git finds from it, it is refused `E-ENGINE-UNREACHABLE`. A `git` on
   `PATH` records that neither variable reaches a git of root's `tessr`, those of a served command included.
-- **Root is told what `safe.directory` grants.** Where nothing names the user's clone, root's `tessr check`, `mint` and
-  `system fetch` are refused `E-ENGINE-UNREACHABLE`, `found` naming the clone and the user. They leave no file and no
-  engine. `next` is `run it as <owner>; or, only if everyone who can write in <path> may have root's rights, since git
-  runs with them each program that the configuration there names: git config --global --add safe.directory <path>, then
-  run the command again`. Once root has run that command as printed, in a clone whose path holds a space and a quote,
-  the check gives its own answer. So it is with the store of a Scope that the user's `tessr` fetched, `<path>` being the
-  store. All of it holds with git 2.34.1 as it was released, which checks no owner. Where the clone's folder is named
-  `*`, `next` is `run it as <owner>` alone. Where it is named `a*`, `?` or `[a]`, the command of `next`, once run, has
-  root served there and refused in the clone beside it.
+- **Root is never asked to trust a clone.** Where nothing names the user's clone, root's `tessr check`, `mint` and
+  `system fetch` are refused `E-ENGINE-UNREACHABLE`, `expected` being `a clone that root owns, or one that root's own
+  git configuration trusts`, `found` naming the clone and the user, and `next` being `run it as <owner>`. They leave no
+  file and no engine. So it is with the store of a Scope that the user's `tessr` fetched, `found` naming the store. All
+  of it holds with git 2.34.1 as it was released, which checks no owner. Once root has run the command that UG-19.1
+  gives, for a clone whose path holds a space and a quote, the check gives its own answer.
+  - Root's clone is replaced by one of the user's before a command, then just after each git of a command in turn, then
+    while a Scope's store or a view alone is replaced. No standard output, standard error, log or answer of a door holds
+    `git config --global --add`, in that command nor in the next one. Each command that is refused says `run it as
+    <owner>`.
+  - No `next:` line in the code holds `safe.directory`, save the one that lists root's own values where git cannot read
+    them.
 - **What names a clone.** With the newest git, root is served where the value is the clone's path, a link to it, `*`,
   `.` or `<folder>/*`, `<folder>` being two levels above the clone. So it is where the path stands in the system's file,
   in root's, in a file that root's includes, and in `GIT_CONFIG_COUNT`. Root is refused as above where an empty value
   follows the path, where the value is the folder that holds the clone, and where the clone's own configuration alone
-  holds `*`. Where a git refuses the clone though `<folder>/*` names it, as git 2.43 does, root is refused as above, and
-  served once it has run the command of `next`.
+  holds `*`. Where a git refuses the clone, or the store of a Scope, though `<folder>/*` names it, as git 2.43 does,
+  root is refused as above, never `E-GIT`, and served once a value is the full path.
+- **A `:` in the path.** Root's `tessr check`, in a clone of root's whose path holds a `:`, is refused
+  `E-ENGINE-UNREACHABLE`, `next` being `move the clone to a path that holds no ":", then run the command again`. In the
+  user's, `next` is `run it as <owner>`. So it is in a linked worktree whose path holds none, while the shared git
+  directory's holds one. No file is made, and no engine starts. The user's own command is answered there.
+- **A hook outside the clone.** With `core.hooksPath` naming a folder outside, which holds no hook, then a link in the
+  place of each, root's `tessr setup hooks` exits 0 and lists the three under `foreign`. It makes, reads and changes
+  nothing there, nor does root's `tessr setup clear`. With `.husky`, the three hooks are written there.
+- **A file that changes under root's command.** A `git` on `PATH` changes, then deletes, a document that root's `tessr
+  fix` has read and is about to rewrite. The command is refused `E-ENGINE-UNREACHABLE`, `the file changed after this
+  command read it`, `found` being `<path>, which holds other text`, then `<path>, which is gone`, and `next` `run the
+  command again`. The user's text is there as they left it. Where the change comes after the push of a `tessr mint` into
+  a file of rows, the refusal is `E-ENGINE-EXHAUSTED`, and `next` says what to write by hand. After the push of a `tessr
+  sync`, it is `E-SYNC-CONFLICT`, and the next `tessr sync` writes what is left. So it is for a link put there at that
+  moment.
 - **A clone put in the place of root's runs nothing.** Root's clone, which cites a fetched Scope, lies in a folder of
   the user's. Root's `tessr check` and `tessr find` are served there, with `SUDO_UID` unset, once with `GIT_DIR` unset
   and once with it naming the clone. The user then puts a clone of their own at the same path. In its configuration, and
@@ -15593,6 +15613,9 @@ that was never allocated.
   once that engine has ended, by default 10 minutes after its last request`. Once it is killed and its `engine.json`
   left there, the user's command is answered. Where root's `tessr` made the lock, `next` is the line of the way out
   below, whether root's engine still runs or not. The user's command stops no engine.
+- **Root's views stop nobody.** In the user's own `.git/tessera/`, root's engine left a folder of views, and nothing
+  else that the user may not write. The user's command is answered. The folder is then `.view.1` beside the user's own
+  views, or `.view.2` where a file has that name, and no git runs in it. The next engine of root's deletes it.
 - **The way out needs no right of root's.** Root's command, served as above, makes `.git/tessera/` in the user's clone.
   In a second case, it leaves a log that the user may not write in the user's own `.git/tessera/`. Once root's engine
   has ended, the user's command names what it may not open or write within 1 s. `next` is `once no tessr engine of
@@ -15680,7 +15703,8 @@ that was never allocated.
   runs `chown`. No `next:` line says to run a command as root: in a clone that root owns, the refusal of a user's
   command says `work in a clone of your own`.
 - **It costs no process.** Each request of AC-309 starts no more git processes than its bound there.
-- **The Claude Code mod.** In a clone with a clean filter, it draws the same links whichever engine runs.
+- **The Claude Code mod.** In a clone with a clean filter, it draws the same links whichever engine runs. One that sends
+  no `environment` leaves each Address as plain text.
 
 ## AC-draft-7f91a5-1 — A kept state serves the commands of its own environment alone
 

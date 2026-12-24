@@ -127,6 +127,9 @@ Check that the folder you opened is the root of your clone, or in VS Code a fold
 version it runs and the version installed, and exits.
 VS Code restarts it; in another editor, restart the server.
 
+If the Addresses in Claude Code's replies are plain text after an upgrade of `tessr`, its mod is older than `tessr`, and
+says nothing of it: update the source clone that you load it from, then start the session again (UGD-5.2).
+
 ## 4. Colour in the terminal
 
 On a terminal, `tessr` colours what to read first and what to type: the verdict of `check` is green for a pass and red

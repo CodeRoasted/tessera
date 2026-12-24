@@ -533,14 +533,16 @@ setuid program of root's runs root's commands, whichever account started it.
 - **Root without `sudo` is served as any account**, as in a container or a CI job that runs as root on a checkout of
   another account, where root's `safe.directory` names that checkout.
   - **Where it does not, root is refused** `E-ENGINE-UNREACHABLE`, before `tessr` writes a file or starts an engine.
-    `found` names the folder and its owner. `next` says what the setting grants, then gives the command: `run it as
-    <owner>; or, only if everyone who can write in <path> may have root's rights, since git runs with them each program
-    that the configuration there names: git config --global --add safe.directory <path>, then run the command again`.
-    `<path>` is the working tree or, for a Scope's store, the store. It is quoted for a POSIX shell.
-  - **A folder named `*` gets no command.** Git reads the value `<folder>/*` as every folder below `<folder>`. So where
-    the last name of `<path>` is `*`, `next` is `run it as <owner>` alone. No other path is read as a pattern: git
-    expands `*` at the end alone, and `<path>` starts with `/`, so it is never `.`, `*` or empty, nor does it start with
-    `~`, `%(prefix)` or `:(optional)`.
+    `expected` is `a clone that root owns, or one that root's own git configuration trusts`, `found` names the folder
+    and its owner, and `next` is `run it as <owner>`. So it is for a Scope's store.
+  - **No line of `tessr`'s gives root a `safe.directory` command, nor names that setting to add a value.** Another
+    account can have put its own clone at the path a moment before, or before the command began. `tessr` cannot tell
+    that clone from a checkout that root was meant to serve, and an agent does what `next` says. UG-19.1 gives the
+    command, after what it grants and how to see whose the clone is.
+  - **Nor does `tessr` quote git's.** Git's own refusal of an owner ends with that command. So where a git of root's
+    fails and its text holds `safe.directory`, the command has the refusal above in the place of `E-GIT`, for the clone,
+    a Scope's store or a view, whichever git of a command it is. Where the folder at the path is root's by then, `found`
+    names it alone, and `next` is `run it as an account that is not root`.
   - **`tessr` reads the owners itself**: that of the working tree, of its git directory and of the one that a linked
     worktree shares. Git 2.34.1, the oldest that `tessr` takes, checks none as it was released: a distributor may have
     added the check. And where git finds no clone, root's `tessr` looks for the nearest folder above that holds a
@@ -552,8 +554,8 @@ setuid program of root's runs root's commands, whichever account started it.
     asks only where one of these folders is not root's, so elsewhere it costs no process.
   - **The forms are those of the newest git.** `*` and `.` name every folder, `<folder>/*` each one below it, and any
     other value the folder itself. An empty value cancels those before it. Both paths are compared once their links are
-    resolved. An older git takes the exact path and `*` alone: where it refuses a clone that another form names, root
-    gets the refusal above, whose command adds the path.
+    resolved. An older git takes the exact path and `*` alone: where it refuses a clone or a Scope's store that another
+    form names, root gets the refusal above, and UG-19.1 says to name the full path.
   - **Where `SUDO_UID` is missing, every other rule here holds.** It is after `su`, `doas`, `pkexec` or `runuser`, in a
     cron job, in a setuid program, and under a `sudo` that is told to drop it. The variable is what makes git trust the
     account's clone. Without it, root's clones alone are trusted, and nothing is left to refuse.
@@ -572,6 +574,11 @@ setuid program of root's runs root's commands, whichever account started it.
     the store (ADR-29.2.5), whichever of the two is the alternate. `tessr` writes no `objects/info/alternates`, whose
     paths count from another folder. By a path from the root of the disk, a clone put in the place of root's while git
     runs would give its own bytes for an id, and a record would keep them.
+  - **A path that holds a `:` is refused**, since `GIT_CEILING_DIRECTORIES` is a list that `:` separates, and git has no
+    way to quote it there. From an empty store, git then went up to the clone, exit 0 (git 2.56.1). Where the path of
+    the working tree, of its git directory or of the shared one holds a `:`, its links resolved, root's command fails
+    `E-ENGINE-UNREACHABLE` before it writes a file, `found` naming the path. `next` is `run it as <owner>` or, where the
+    owner is root, `move the clone to a path that holds no ":", then run the command again`.
   - Where root's command holds `GIT_DIR`, `GIT_WORK_TREE` or both, they must tie the working tree to the git directory
     that git finds from it. Otherwise it fails `E-ENGINE-UNREACHABLE`, `next` being `unset GIT_DIR and GIT_WORK_TREE,
     and run it in the clone's working tree`.
@@ -606,7 +613,7 @@ setuid program of root's runs root's commands, whichever account started it.
     it writes, fails `E-ENGINE-UNREACHABLE`, `found` naming the link, `next` being `make <path> a folder of the clone,
     not a link, then run the command again`. A mint opens the folder of its Entry before it takes a number, and a sync
     each file that it will write, with its folder, so no number is granted for a command that a link refuses. Where the
-    link is put there later, the number stays granted, and the next sync writes what is left. One place is apart: an
+    link is put there later, the number stays granted (*Once a number is granted*, below). One place is apart: an
     engine that starts deletes whatever stands in the place of a folder of views, the link and not what it names
     (ADR-29.2.5).
   - **A file is replaced, never written in place**, save a log and a lock. The new file is made under a name that no
@@ -637,7 +644,19 @@ setuid program of root's runs root's commands, whichever account started it.
       --path=<path>`). A git that reads the working tree itself, such as `diff-files`, gives `tessr` ids, names and line
       numbers alone.
     - **A file that root rewrites** gives its owner and its mode to the new one, both read from the descriptor that gave
-      its text.
+      its text. `tessr` reads it again just before the rename. Where its bytes are no longer those that the command
+      read, nothing is written over them, and the command fails `E-ENGINE-UNREACHABLE`: `the file changed after this
+      command read it`, `expected` `the text that the command read`, `found` `<path>, which holds other text` or
+      `<path>, which is gone`, `next` being `run the command again`.
+    - **Once a number is granted, no refusal of a write says to run a mint again**, since that takes a second number. A
+      link, or a file that has changed, is then told as any file that `tessr` could not write: `tessr mint` is
+      `E-ENGINE-EXHAUSTED`, and `next` says what to write by hand. `tessr sync` is `E-SYNC-CONFLICT`, and the next sync
+      writes what is left. `found` says what stands there, in the words above.
+  - **Root's `tessr` reads, writes and deletes no hook outside those folders.** `core.hooksPath` can name any folder,
+    such as `/etc/git-hooks`, and a link at its last name can lead anywhere. Where that folder is not below one that `tessr`
+    opened, root's `tessr setup hooks` treats each hook there as one that Tessera did not write: it is listed under
+    `foreign`, and the notice gives the line to add (ADR-26.2.18). `tessr setup clear` leaves it, and no notice says
+    that the clone has no hook. A folder in the clone, such as `.husky`, is written as any other.
   - **A log or a lock is written only where it is a regular file with one name**, since another name can lie outside the
     clone. Root's command that meets anything else in the place of the engine's log or of a lock fails
     `E-ENGINE-UNREACHABLE` without waiting on it, as a named pipe would have it do. `found` says what stands there, and
@@ -683,8 +702,8 @@ setuid program of root's runs root's commands, whichever account started it.
     way as soon as it meets one that it may not open or write, and `next` is the second below.
   - `found` names the other account, by its number where it has no name.
 - **No `next` asks anyone to act as root.** The account can write the program `tessr` and the files of the clone, so
-  root would run, or give away, what any process of the account had put there. The `next` of `safe.directory`, above,
-  writes in root's own configuration alone. For what lies under `$GIT_DIR/tessera/`, `next` is:
+  root would run, or give away, what any process of the account had put there. For what lies under `$GIT_DIR/tessera/`,
+  `next` is:
   - in a git directory of the caller's own, where the lock is held: `run the command again once that engine has ended,
     by default 10 minutes after its last request`;
   - there, where a file or a folder may not be opened or written: `once no tessr engine of <account> runs, by default 10
@@ -698,6 +717,7 @@ setuid program of root's runs root's commands, whichever account started it.
       has moved, that of a full disk included, and the High-water marks and the MCP door's state are where they were.
     - The engine writes again what is left out: its own files, the Derived index, and a Scope's store, which it fetches;
   - in the git directory of another: `run it as <owner>`, or, where the owner is root, `work in a clone of your own`.
+  - Views alone need no `next`: the account's engine moves aside those that it may not delete (ADR-29.2.5).
 - **Root repairs nothing in the clone of another account.** Root's command can meet damage there, a link in the place of
   a folder, or a log that is no regular file. Its `next` is then the usual line, after `have <owner> run this: `, the
   owner being that of the git directory. So it is for each repair of ADR-29.2.5.
@@ -791,14 +811,17 @@ setuid program of root's runs root's commands, whichever account started it.
     since it drops the bits of root's umask that take reading away.
 
 **Secrets.** The values can hold tokens. They go only to a peer that proved the key, over `127.0.0.1`. The engine writes
-none to its log, nor to a file that outlives the request. Git's text can hold one: the engine quotes it only to the
+none to its log, nor to a file that outlives the request, nor a part of one: a folder of `PATH`, or the name of a
+remote, which `GIT_CONFIG_COUNT` can give. Git's text can hold one: the engine quotes it only to the
 environment whose git wrote it, in `E-GIT` or in the notice of a Scope. It drops them once the request's work is done,
 save those that a kept state was made with, which an early refresh needs: they go with that state. The boundary stays
 the account.
 
 **The other clients.** The native command sends every variable too (AC-draft-7f91a5-2). The Claude Code mod can only ask
 its host for one by name: it sends `PATH`, `HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`, and on Windows `USERPROFILE`,
-`HOMEDRIVE`, `HOMEPATH`, `PROGRAMDATA`, `SYSTEMROOT` and `TEMP`. It draws links, and decides no gate.
+`HOMEDRIVE`, `HOMEPATH`, `PROGRAMDATA`, `SYSTEMROOT` and `TEMP`. It draws links, and decides no gate. A mod that sends
+none, of an older source clone, is refused as any request that lacks `environment`. It shows no refusal, so each Address
+in a reply stays plain text. UG-5.3 and UGD-5.2 say why, and how to update it.
 
 **Left out.** None of these gives an account more than it has.
 
@@ -855,6 +878,11 @@ inferred.
   read and for a full disk alike, so the line could not tell a whole copy from a part of one. It also takes the right to
   write in the folder that holds the clone.
 - The whole of `objects/` copied: a second copy of every pack, where a few small folders are in the way.
+- A `next` that gives the `safe.directory` command, with what it grants. Once a clone of another account stands at the
+  path, that line asks root to trust it. A refusal that says `run the command again` where the owner changed under a
+  command gives the same line one command later.
+- `/proc/self/cwd/..` in `GIT_CEILING_DIRECTORIES`, which holds no `:` and which git resolves. It works on Linux alone,
+  so macOS would need the refusal too.
 - `safe.directory` asked of git by `GIT_TEST_ASSUME_DIFFERENT_OWNER`: it is a variable of git's own tests. Or read by
   `tessr` in git's files: it would follow the includes and the places of each file as git does, and miss one.
 - Root served with no engine and no file left behind. A mint needs the clone's one writer, so this is a second way to

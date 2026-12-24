@@ -226,8 +226,9 @@ A full `check`'s ancestry questions are asked for the commits after the identity
   engine starts a `clone` subcommand by R and a `remote` subcommand by L. How a fetch or a push finds `ssh`, a
   credential helper, a proxy or a company's wrapper is then how a user's own `git` finds them, since it is the same
   process tree.
-- **L and R are facts of one environment**, and the engine remembers them for it alone. The engine's log names both when
-  it resolves them. When the file of L or of R no longer starts, the request answers `E-GIT` naming that path, the
+- **L and R are facts of one environment**, and the engine remembers them for it alone. The engine's log says, once for
+  each environment, whether it starts git by R or by L, and names neither: each lies in a folder of `PATH` (ADR-3.2.2,
+  *Secrets*). When the file of L or of R no longer starts, the request answers `E-GIT` naming that path, the
   engine forgets both, and the next git call of that environment resolves them again.
 - **Only the engine looks behind the launcher.** A door or a command that runs a handful of gits would pay the two
   questions to save fewer process starts. The first rule above holds for every process, since it starts none.
@@ -283,8 +284,8 @@ remote, and a scope's URL was checked only for being non-empty.
   string, so a control character in it is written escaped.
 - **A remote the clone lists and cannot name is skipped.** Where a command reads every remote the clone lists, as the
   search of the other remotes for a Ledger, a clear's default branches and the commit hook's reading of a clone made
-  empty do, a name that fails the first check is read as if the clone did not have it, and the engine's log records
-  it once per engine.
+  empty do, a name that fails the first check is read as if the clone did not have it. The engine's log says once per
+  engine that it skipped one, without its name, which a variable can give (ADR-3.2.2, *Secrets*).
 - **Each remote command marks the end of its options.** Every `fetch`, `push` and `ls-remote` Tessera starts writes
   `--end-of-options` immediately before its repository operand, and every argument before it is an option written as
   one argument (`--depth=1`, never `--depth` then `1`). In any other git command, an argument that begins with a
@@ -368,9 +369,11 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   these rules.
 - **The engine trusts no view that it did not write.** It writes and deletes none before it holds its lock. Then it
   deletes those it finds, the Scopes' and those of another account's engine included, whatever stands in the place of
-  their folder, and writes the clone's. Views that the account may not delete are refused as ADR-3.2.2 says. It writes
-  each other view at its first use, in a folder beside, then renames it into place, so a view is there whole or not at
-  all.
+  their folder, and writes the clone's. Where it may not delete a folder of views, such as one that root's engine left,
+  it renames that folder to `.view.<n>` beside it, `<n>` being the first free number, and the command is answered. It
+  never reads such a folder, and each engine that starts deletes those that it may. Where it may not rename it either,
+  the command is refused as ADR-3.2.2 says. It writes each other view at its first use, in a folder beside, then renames
+  it into place, so a view is there whole or not at all.
 - **A view lies in the git directory it serves**, at `tessera/view/<digest>/`: the worktree's, which the engine opened
   when it started, for the clone's objects, and the store itself for a Scope's. The digest is that of its files, names
   and bytes. A view never changes: other bytes in `shallow` or `info/grafts` make another one. Its files name no path of
