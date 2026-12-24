@@ -124,6 +124,8 @@ folder's trust file, and the engine's import runs it.
   scope. An import leaves out first each file and each part refused for itself. When the one part left has no scope, it
   is served as its file alone (section 2.4: one part served, no scope), whatever the folder holds beside it, and
   `knowledge_base.refused` names the rest: were it refused there too, one bad file beside it would empty the folder.
+  When several parts are left, each one with no scope is left out, `E-KB-MERGE`, so that no file's name
+  decides which is served.
   Over a folder of one file, scoped or not, and wherever a part of no scope is served, `knowledge_base.identity` is that
   file's own content identity, since no merged file holds it.
 - **Two parts of one identity are kept only on purpose.** Two parts are of one identity when their fingerprints are
