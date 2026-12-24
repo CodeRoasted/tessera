@@ -727,7 +727,7 @@ class _Run:
         return pattern.matches_a_line(text)
 
     def row(self, stage: int, said: str, kept: Kept, **counted: Any) -> None:
-        self.rows.append({"stage": stage, "filter": said, "entries": len({entry.number for entry, _ in kept}),
+        self.rows.append({"stage": stage, "filter": said, "entries": len({id(entry) for entry, _ in kept}),
                           "parts": len(kept),
                           "passages": sum(len(entry.parts[part].passages) for entry, part in kept), **counted})
 
@@ -895,7 +895,7 @@ class _Run:
         for item in found:
             if not parts or parts[-1][0] is not item.entry or parts[-1][1] != item.part:
                 parts.append((item.entry, item.part))
-        self.rows.append({"stage": 4, "filter": said, "entries": len({entry.number for entry, _ in parts}),
+        self.rows.append({"stage": 4, "filter": said, "entries": len({id(entry) for entry, _ in parts}),
                           "parts": len(parts), "passages": len(found), **counted})
         return parts
 

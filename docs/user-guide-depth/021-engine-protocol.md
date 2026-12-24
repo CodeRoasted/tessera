@@ -294,8 +294,10 @@ A connection that failed to open (`ECONNREFUSED`, `WSAECONNREFUSED`, or any othe
 | Cut off at the bound | `status 200, then no next byte within 90 seconds` |
 | No go-ahead within the bound | `no go-ahead within 90 seconds; the body was not sent` |
 
-Its `next` names the state to read before you send the request again. For a mint that is `tessr status <registry>`,
-which names every number granted, and `git status`, which shows the Entry the mint wrote.
+Its `next` names the state to read before you send the request again. For a mint that is `tessr system fetch`, then
+`tessr status <registry>`, which names every number granted, and `git status`, which shows the Entry the mint wrote. The
+fetch comes first because `tessr status` reads the Ledger as last fetched. Another request that may have written a
+Ledger, such as an adoption or a retirement, names the fetch too, then `tessr status` and `git status`.
 
 At the answer bound, `next` names `tessr system engine stop` first. After it comes the state to read, for a side effect,
 or the command again, for a read. The stop comes first because a mint still being served is not yet in `tessr status
