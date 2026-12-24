@@ -126,7 +126,7 @@ For the pull request:
 4. A retirement of a number that this clone has not fetched yet is no longer called "never allocated"; one fetch settles it.
 5. The plans of a sync, of a horizon and of a name's retirement refuse or list exactly what the command then does.
 6. A git replace ref no longer reads as a cut in the history.
-7. Fifteen questions of the owner's list on resets, purges and retirements are answered in the records, with tests.
+7. The sixteen questions of group A, on resets, purges and retirements, are answered in the records; most have a test.
 8. Cost: `sync` 148 git processes for 142; `check` and `mint` unchanged; `tessr setup horizon --plan` runs a whole check (14.6 s for 0.6 s on this repository).
 9. **Left for later:** after a rare reset that voids every name of a project, every mint is refused until two printed steps are followed (main mints there). And a reset still judges documents by the clone's last fetch: piece 6b, handed off, to be taken first.
 10. **Not proved:** a hosted remote, Windows, macOS. A default branch renamed on the remote during the push itself is not seen; the record says so.
