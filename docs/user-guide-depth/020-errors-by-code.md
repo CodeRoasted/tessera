@@ -489,4 +489,5 @@ kept.
    ```
 
    The last command takes the lost commits out of the reflogs, where they would stop `git gc`.
-6. **Delete `.git/repair`** once `git fsck` prints no `missing`, `broken` or `error` line.
+6. **Delete `.git/repair`**, and `.git/objects/repair` if a stopped line left it, once `git fsck` prints no
+   `missing`, `broken` or `error` line.

@@ -16796,7 +16796,8 @@ an older commit. The wanted ones come from a clone that holds every object.
   thirds, changed in its last bytes, then deleted with its index left. Its index is left empty, damaged in its middle
   and near its end, then deleted, then left empty with the pack damaged too, where the line says that git cannot list
   what the pack held. The wanted answers follow, and `git fsck` finds no fault. So they do with a path or a URL in the
-  place of `origin`, with `origin` a relative path, in a SHA-256 clone, and in a shallow one, which stays shallow.
+  place of `origin`, with `origin` a relative path, in a SHA-256 clone, in one whose `objects` is a link to another
+  disk, and in a shallow one, which stays shallow.
   - **In a `--shared` clone whose lender's pack is damaged**, the wanted answers follow, and each file of the lender's
     git directory holds the same bytes. Once the clone's `objects/info/alternates` is taken away, `git fsck` finds no
     fault.
@@ -16807,9 +16808,9 @@ an older commit. The wanted ones come from a clone that holds every object.
     a stopped rebase or merge, or nowhere, in the clone and in a linked worktree. Each operation then ends with every
     change. With `GIT_OBJECT_DIRECTORY` or `GIT_COMMON_DIR` of the clone's exported to the line, none is lost either.
   - **An object that git cannot read and no remote holds**, one that nothing names included, leaves the clone as it was:
-    the line exits with another status than 0, git's words name the object, and each file under `objects` holds the same
-    bytes. The line names the page of the guide. Its steps, done as written, end in a clone where `git fsck` finds no
-    fault and each file of the working tree has its bytes.
+    the line exits with another status than 0, git's words name the object, and each file that was under `objects` holds
+    the same bytes. The line names the page of the guide. Its steps, done as written, end in a clone where `git fsck`
+    finds no fault and each file of the working tree has its bytes.
   - **An index alone is written again with no fetch**, `origin` being out of reach.
   - **In a partial clone**, made with `--filter=blob:none` and with `tree:0`, the line moves the pack that has a
     `.promisor` file, and the wanted answers follow. For a pack that has none, `next:` names the guide alone.
@@ -16831,7 +16832,7 @@ an older commit. The wanted ones come from a clone that holds every object.
     fetches, packs and moves. The next request's `next:` then repairs the clone. With `origin` out of reach, the line
     fails, and each file under `objects` holds the same bytes.
   - **It can be read**: in a SHA-1 clone at `/home/ana/shop` that has no multi-pack-index, no `.keep` file and no pack
-    damaged with its index, no line of these holds more than 410 characters of commands, and each command is git, `cd`,
+    damaged with its index, no line of these holds more than 440 characters of commands, and each command is git, `cd`,
     `mkdir` or `mv`.
 - **A damaged multi-pack-index**, whose second half, then every byte, is zero, is `E-GIT` or changes no answer. Its
   `next:` repairs the clone, whether git names it or not. So it does, in two turns at most, where an object was also
