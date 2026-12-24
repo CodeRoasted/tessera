@@ -894,6 +894,9 @@ NAME_NOTICE = "tessr: notice[name]: "
 """A file of a `"named"` storage whose name starts with a number its template does not name (ADR-5.2): printed on
 standard output by `check` on any tree and by the commit hook, never a finding; `tessr status` prints it without its
 `tessr: `."""
+TITLE_NOTICE = "tessr: notice[title]: "
+"""A document that keeps its number under a title the branch changed (ADR-5.2): printed on standard output by `check` on
+any tree and by the commit hook, never a finding."""
 FLOOR_NOTICE = "tessr: notice[floor]: "
 """A floor ref holding no floor commit of its prefix (ADR-13.2): printed on standard output after its answer by every
 command that reads the floors and writes nothing under that prefix, `check`, `status` and `setup horizon` among
@@ -990,7 +993,7 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
                 continue
             if BEHIND_NOTICE.match(line) and (argv[:1] == ("check",) or _gate(argv)):
                 continue
-            if line.startswith(NAME_NOTICE) and (argv[:1] == ("check",) or _gate(argv)):
+            if line.startswith((NAME_NOTICE, TITLE_NOTICE)) and (argv[:1] == ("check",) or _gate(argv)):
                 continue
             if line.startswith(FLOOR_NOTICE) and any(argv[:len(words)] == words for words in FLOOR_NOTICE_COMMANDS):
                 continue
