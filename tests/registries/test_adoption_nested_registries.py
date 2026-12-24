@@ -188,6 +188,16 @@ def test_adr5_a_registry_at_the_repository_root_leaves_the_files_of_the_one_belo
 
 
 @ORDERS
+def test_adr5_a_one_letter_folder_is_inside_a_registry_at_the_repository_root(world, outer, inner):
+    # refs: AC-draft-d3bced-1
+    """The root's path, `.`, is as long as `d`: a rule of the paths' lengths alone would leave the folder to the key
+    order."""
+    clone = landed(world, folder(outer, OUT, ".") + folder(inner, INN, "d"), "1-a.md", "d/1-s.md")
+    add(clone, "d/2-s.md")
+    assert adopted(world, clone, "d") == [(f"{INN}-2", "d/2-s.md")]
+
+
+@ORDERS
 @pytest.mark.parametrize("argument", ["docs/coins.md#INNR-2", "docs/coins.md"], ids=["row", "file"])
 def test_adr5_a_row_of_a_file_registry_inside_a_directory_registrys_folder_is_adopted_there(
         world, argument, outer, inner):
