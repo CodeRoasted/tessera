@@ -1459,9 +1459,7 @@ first-parent chain of the last one judged, a change of the index's keys, or a de
   pull request's, is a miss: it is rebuilt,
   and is never an error. A restore speeds up only what it matches. The records that match turn that run's build
   into a range call (section 3.8.1).
-- A commit-graph with Bloom filters makes the full pass several times faster. Tessera never writes one. Write it
-  yourself, once, and git keeps it up to date during its own maintenance:
-  `git commit-graph write --reachable --changed-paths`.
+- Tessera reads no commit-graph and writes none, so `git commit-graph write` makes no pass faster.
 
 ### 3.8. The exact attribution
 

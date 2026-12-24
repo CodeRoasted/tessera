@@ -16811,7 +16811,9 @@ an older commit. The wanted ones come from a clone that holds every object.
     git directory holds the same bytes. Once the clone's `objects/info/alternates` is taken away, `git fsck` finds no
     fault.
   - **Commits that were never pushed come through** where git can still read them. The clone has some, and what is
-    damaged is an object that `origin` holds, or the index alone. Each of their objects is then in the store.
+    damaged is an object that `origin` holds, or the index alone. Each of their objects is then in the store. So is the
+    other commit of a merge in progress, in the clone and in a linked worktree, where `MERGE_HEAD` alone names it, and
+    `git commit` then ends the merge.
   - **An object that git cannot read and no remote holds** leaves the clone as it was: the line exits with another
     status than 0, and each file under `objects` holds the same bytes. The line names the page of the guide. Its steps,
     done as written, end in a clone where `git fsck` finds no fault and each file of the working tree has its bytes.
@@ -16822,11 +16824,21 @@ an older commit. The wanted ones come from a clone that holds every object.
     in a pack of its own. The `.pack` file of one that `check` reads is then damaged. The request is `E-GIT`, `found`
     names the blob, and no git process of the request fetches. The line of `next:` moves that pack, and the wanted
     answers follow.
+  - **Beside a lacking object too, the request ends.** Each object of a small partial clone, a commit among them, is put
+    in a pack of its own and damaged, with another object taken away, or half of them. `check` answers as with every
+    object, or is `E-GIT` with the damaged pack's line, and starts fewer than 20 `git fetch`, those that git starts
+    included. So it is for `check --tree staged` and `status`, with the commit of `HEAD` or one of its trees damaged. So
+    it is in a clone whose working tree holds no configuration file, for `tessr check` and for the commit hook, with the
+    commit of `HEAD`, its tree or its `.tessera` tree damaged.
+  - **No upkeep is started.** In a partial clone of more than 50 packs, one of them damaged, neither a request nor
+    `tessr system fetch` nor a line of `next:` starts `git gc` or `git maintenance`.
+  - **Where git says nothing**, `next:` is the same line. A `git` first on `PATH` stops with status 139 and no word in
+    place of a command that reads the damaged pack.
   - **Stopped at any moment, it loses nothing.** The line is stopped after each of its commands, and killed while it
     fetches, repacks and moves. The next request's `next:` then repairs the clone. With `origin` out of reach, the line
     fails, and each file under `objects` holds the same bytes.
-  - **It can be read**: in a SHA-1 clone at `/home/ana/shop` that has no multi-pack-index, no line of these holds more
-    than 400 characters of commands, and each command is git, `cd`, `mkdir` or `mv`.
+  - **It can be read**: in a SHA-1 clone at `/home/ana/shop` that has no multi-pack-index and no merge in progress, no
+    line of these holds more than 400 characters of commands, and each command is git, `cd`, `mkdir` or `mv`.
 - **A damaged multi-pack-index**, whose second half, then every byte, is zero, is `E-GIT` or changes no answer. Its
   `next:` repairs the clone, whether git names it or not. So it does, in two turns at most, where an object was also
   taken away or left empty, and, with a git that writes them, for a chain of multi-pack-indexes.
@@ -16837,13 +16849,17 @@ an older commit. The wanted ones come from a clone that holds every object.
     line moves it to `<name>.aside-2` or into `repair-2`;
   - where `refs/heads/a/b` and then `refs/heads/a-b` are broken, the two files are `refs-heads-a-b.aside` and
     `refs-heads-a-b.aside-2`.
-- **Each line runs as printed in bash, zsh and fish**, in a clone whose path holds a space and in a linked worktree.
+- **Each line runs as printed in bash, zsh and fish**, in a clone whose path holds a space, in one whose path holds a
+  `:`, and in a linked worktree of each.
 - **A broken `HEAD`.** `next:` names the file of the branch that the file of `HEAD` names, through another symbolic ref
   too, and never `HEAD`'s own. Where `HEAD` holds `ref: refs/../config` or `ref: refs/heads/../../config`, it names no
   file and gives `git symbolic-ref HEAD refs/heads/<branch>`. With no reflog of the branch, the id is the last of
   `HEAD`'s.
-- **What the clone prints is dropped.** A `git` first on `PATH` changes the bytes, never the length, of what each object
-  command prints when it runs in the clone. The partial clones still give the wanted answers.
+- **No object command runs in the clone.** A `git` first on `PATH` records each process that Tessera starts, and its git
+  directory. In the partial clones above, for the engine and for the client, no object command has the clone's, and
+  neither has the `git fetch` of a lacking object. Once the request has ended, no folder made for a fetch is left.
+- **A long history takes few fetches.** The cited document has 200 versions, in a clone made with `--filter=blob:none`
+  and in one with `tree:0`. The first `check` starts at most 4 `git fetch` for each object command that fails.
 - **An absent path is an answer.** A path that no tree holds, one below a file, a submodule's, one below a submodule's,
   and one that holds a line feed are absent in a whole clone and in a partial one, and no command runs in the clone for
   them.
@@ -16867,9 +16883,13 @@ an older commit. The wanted ones come from a clone that holds every object.
   no id, or one whose only id is in the name of a pack, the answer is the wanted one.
 - **A whole clone with a stale alternate answers as without it.** `objects/info/alternates` names a folder that is gone,
   by its path and by one relative to the store. `check` of each tree, `brief`, `find` and `status` give the same bytes
-  as before. So they do with a commit-graph whose header is damaged, and with a second pack of the same objects whose
-  index is empty. With the alternate still stale and an object taken away, the request is `E-GIT` and its `next:`
-  repairs the clone.
+  as before. So they do with a second pack of the same objects whose index is empty. With the alternate still stale and
+  an object taken away, the request is `E-GIT` and its `next:` repairs the clone.
+- **A commit-graph changes no answer, whatever it holds.** The clone's, then that of a repository that it borrows from,
+  is left empty, cut to two thirds, made of zeros, whole and by quarters, and has one byte changed at each of 100 places
+  spread from its first byte to its last. `check` of each tree, `brief`, `find` and `status` give the same bytes as with
+  none, from an empty Derived index, and so they do once the file is deleted and the index kept. With the clone's pack
+  damaged too, the line of `next:` repairs the clone.
 - All of it holds with git 2.34.1 and with the newest git.
 
 ## AC-draft-81b0f7-1 — No setting and no replace ref changes what tessr remembers of a git object
@@ -16917,10 +16937,10 @@ run in the clone itself, print other bytes under each of `log.follow=true`, `log
   after the write.
 - **The source.** The test reads the package's source and the engine's table of git commands. One function starts git,
   and beside it only the question `git --exec-path`. The test holds the eight names itself: the table runs each of them
-  in the object view, and every other command in the clone. Two uses alone run an object command in the clone: the fetch
-  of an object that the store lacks, and the client's question whether `HEAD` holds the configuration file. One that
-  runs in the clone has `GIT_NO_REPLACE_OBJECTS=1` in its environment. A git command that the table does not name starts no process. Of the
-  commands recorded in a clone that holds every object, no object command ran in the clone.
+  in the object view, and every other command in the clone. The client's question whether `HEAD` holds the configuration
+  file runs in a view of the client's own, and the fetch of an object that the store lacks in a repository of its own. A
+  command that runs in the clone has `GIT_NO_REPLACE_OBJECTS=1` and the setting `core.commitGraph=false` in its
+  environment. A git command that the table does not name starts no process.
 - **A name.** `HEAD`, a branch and a tag each fail in the object view.
 - **A view that another wrote.** With no engine running, the test changes the `config` of the clone's view and of the
   Scope's, removes their `shallow` and adds a `packed-refs` that holds a replace ref over a cited blob. The next `tessr
@@ -16934,13 +16954,18 @@ run in the clone itself, print other bytes under each of `log.follow=true`, `log
 - **History that is cut.** With an id in `shallow`, then another id in its place, and again once the file is removed,
   `tessr check`, `status`, `find`, `brief` and the Prompt hint answer as with an empty Derived index, the engine left
   running as well as ended. The id is one of the Default branch's history, then one of a Ledger's. So they do with a
-  line in `info/grafts` that cuts the history behind the Horizon, and again once the Horizon and the line are removed.
-  One request that reads the history, runs `git fetch --unshallow` and reads it again finds it whole. An empty `shallow`
-  makes a clone shallow, as git says. A replace ref over a commit after the Horizon, in a clone cut at the Horizon,
-  changes no answer.
+  line in `info/grafts` that cuts the history behind the Horizon, its ids in small letters, then in capitals, and again
+  once the Horizon and the line are removed. One request that reads the history, runs `git fetch --unshallow` and reads
+  it again finds it whole. An empty `shallow` makes a clone shallow, as git says. A replace ref over a commit after the
+  Horizon, in a clone cut at the Horizon, changes no answer.
 - **Each record names its views.** No record is read under two of these histories, save of the kinds that the index
   lists as made from texts alone. The test holds that list itself, and the index's list has no other kind. The test
   fills each listed kind, and finds the same bytes with and without the cut. The key of a kind that the test adds, and
   does not list, holds the digest of the clone's view, that of a Scope's, or both, as the index was opened for the
   clone, the Scope's store or both. An index opened for none finds and keeps no record of that kind, and keeps the
   listed ones.
+- **A record that stops the engine is made again.** In the record of a tip's first-parent history, one commit's id is
+  changed to one that no store holds. `tessr check` answers as with an empty Derived index, and the engine log says once
+  that the index was deleted. With a defect planted in the read itself, `tessr check` is `E-ENGINE-INTERNAL` after two
+  runs of the read, and the next one after a single run, with the index kept. With one planted in a mint after its
+  grant, one number is granted.
