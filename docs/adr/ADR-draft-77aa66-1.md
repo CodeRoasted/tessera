@@ -52,12 +52,16 @@ tree holds a numbered folder, a recognised one, or a file named like a recognise
 1. **The prefix is known.** The folder's name is recognised, or its file names state one prefix, or its links bind one
    (ADR-26.2.26.2). A link of a file to itself, by a fragment alone or by its own path, is no evidence, for a prefix or
    against one, here and wherever a prefix is read. A token in prose is no such proof: it may name another body's document of the same number.
-2. **The numbers are the documents' own.** The folder's name is recognised, or three of its documents have a title that
+2. **The numbers are the documents' own.** The folder's name is recognised, or its file names state the prefix of a recognised
+   kind, as `adr-001-x.md` states `ADR`, or three of its documents have a title that
    opens with their number, or links name three of them by it, under the folder's prefix.
 3. **Half of the numbers between its lowest and its highest are used.** A folder that holds `README.md` alone has no
    number, and passes.
 
-`architecture-decision-record`, `architecture-decision-records` and `architecture-decisions` are recognised, each as
+A prefix that no recognised kind has, as `SEC` in `sec-001-x.md`, is known and proves nothing: pages carry such names too. The
+line then holds `file names that state ADR` where it would hold `a folder name tessr knows`.
+
+`adrs`, `architecture-decision-record`, `architecture-decision-records` and `architecture-decisions` are recognised, each as
 `adr`. A folder whose one document is `index.md` or `_index.md` is not recognised, whatever its name: that is a page. A
 recognised folder that holds documents beside its `README.md`, none of them read, fails: its pages show no number, and a name is no
 proof of one. It is no numbered folder, so it is never the one `nearest:` names. It prints one line of its own, under every answer: `docs/design has a name tessr knows and holds 10
@@ -125,11 +129,17 @@ next: to begin decision records: mkdir -p docs/adr && tessr setup declare docs/a
 **When `adr` is not offered.** The tree already holds decision records, numbered or not, when one of these is true: a folder recognised
 as `adr` or `decisions` holds a document beside its `README.md`; or a folder, or the root, has the prefix `ADR` by its file names or
 its links. The line `adr`, the word in the question and the first clause of the `next:` are then left out, and that folder's path is the way to
-declare it. So `init` never drafts an empty Registry of records beside records.
+declare it. So `init` drafts no empty Registry of records beside records
+that these conditions show. **The limit**: records under another folder name, in a format not held or in a hidden folder, whose names and links do not say
+`ADR`, are not seen, and `adr` is offered beside them.
 
 **A word is a folder first.** Where the tree holds a folder named `adr` or `links` at its root, the word typed is that folder, and the offer of that word
 is left out. For `links`, the `next:` still names `tessr init --links`. With one offer left, the header reads `One part of tessr works here all the same:` and the question
 `Type links, or a folder to declare; Enter writes nothing [nothing]`. With none, there is no header, and the question starts `Type a folder to declare;`.
+
+**The `next:` names the folder.** On a **no** and a **choose**, its last clause is the command that declares the folder of `nearest:`, whole: `to declare cr: tessr
+setup declare cr --key cr --prefix CR`, the prefix the known one, or `<PREFIX>` where none is. The form with `<folder>` prints only where `nearest:` is `none`. For the repository
+root, the command is `tessr setup declare .`, or the `git mv` route of ADR-26.2.21 where its names state two prefixes.
 
 ### 2.4. Choose: a folder can be held, and something is missing
 
@@ -141,7 +151,7 @@ tessr can hold design, and Enter does not declare it:
   89 of the 73557 numbers from 2775 to 76331 are used (half is needed). Numbers so far apart are most often given elsewhere, by an issue or a pull request. tessr mint would give 76332, and that source may give it to another document.
 ```
 
-- `0 titled with their number, 2 linked by it (3 are needed): nothing shows that these numbers are the documents' own.`
+- `0 titled with their number, 2 linked by it (3 are needed): too few documents state their number, or are linked by it.`
 - `no folder name, file name or link gives their prefix.` Where links give one and it is barred (ADR-26.2.26.2), the line says why instead, naming the first
   link in byte order of its file: `links disagree on their prefix: teps/0090-matrix.md:12 names a file of another number as TEP.`, `links disagree on
   their prefix: they give ADR and REC.`, or `links disagree on their prefix: they give KEP to 2 folders.`
@@ -161,7 +171,8 @@ written, just before the first key.
   and title, its history and its debt. A path that `tessr setup declare` refuses is refused in its words, and the question
   comes again.
 
-A numbered folder left undeclared keeps its `not declared:` line, whose command declares it. Leaving a folder out of every
+On a **yes**, each numbered folder left undeclared keeps its `not declared:` line, whose command declares it. On a **no** and a **choose** no such
+line prints: the `next:` names the one folder, and `--json` lists them all in `proposals`. Leaving a folder out of every
 judgement is written in `citations.exclude`. Judging it as it stands is what happens with no answer.
 
 | | yes | choose, no |
@@ -230,15 +241,19 @@ alone = true
   a format tessr does not read as documents; expected numbered files ending in .md, found 749 ending in .rst (pep-0001.rst
   …)`. The file named is the first in byte order, its path read from the folder declared: `1/README.org` for `jep`. Its `next:` is `if they are the documents to number, give them a name ending in .md; if not, name the folder that
   holds them: tessr setup declare <folder> --prefix <PREFIX>`. Both lines name every format held. The formats counted here as not held
-  are those of `.rst`, `.adoc`, `.asciidoc`, `.org`, `.txt`, `.textile` and `.html` that no Registry of the build may hold.
+  are those of `.markdown`, `.rst`, `.adoc`, `.asciidoc`, `.org`, `.txt`, `.textile` and `.html` that no Registry of the build may hold.
 
-- **No grant gives a number that a file of another format states.** Every grant passes over such a number: a mint's, a validated draft's, the
+- **No grant gives a number that a file states and does not hold.** Every grant passes over such a number: a mint's, a validated draft's, the
   adoption of a file with no number, each at each attempt. It takes the next number that no such file states, and names what it passed over, one
   line for each: `passed over PEP-10: peps/pep-0010.rst states it`. The files are those under the storage path, in the working tree or in the default
-  branch's commit last fetched, whose ending is `.md`, `.rst`, `.adoc`, `.asciidoc`, `.txt`, `.org`, `.textile` or `.html` and is not the Registry's.
+  branch's commit last fetched, tracked by git or not, whose ending is `.md`, `.markdown`, `.rst`, `.adoc`, `.asciidoc`, `.txt`, `.org`, `.textile` or `.html`, in capitals or not, and is not the Registry's.
   The number is the one the name states under the Registry's template, or under a shape that `tessr setup detect` tries for its prefix, read with the file's own
   ending. A name that a date leads states none. The number stays free for its file. So a folder of `.rst` files with one `notes.md` is
-  declared, and its first mint takes the number after theirs. The rule holds in every Registry, declared by hand or not. The record on reStructuredText and AsciiDoc states
+  declared, and its first mint takes the number after theirs. The rule holds in every Registry, declared by hand or not.
+  **A file of the Registry's own format counts too** when `E-ADOPT-NAME-NUMBER` would refuse it: the number passed over is the one that refusal names, by the
+  same reading, so a mint never gives what an adoption has just read. `ADR-4-x.md` beside `0001-a.md` to `0003-c.md` leaves 4 free, and the mint gives 5. Once the file is
+  excluded, renamed to a name that states nothing, or adopted, it passes nothing over. **The limit**: other endings (`.mdx`, `.tex`, `.pdf`), names no shape reads
+  (`4.rst`, `0004_x.rst`), and files in a folder for each record or in another folder below the storage are not seen. The record on reStructuredText and AsciiDoc states
   the same rule, in these words: where both land, it is stated there, and here by a Citation.
 
 ### 2.8. What history changes is said before the draft lands

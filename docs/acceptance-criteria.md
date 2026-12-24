@@ -15321,6 +15321,11 @@ At a terminal, the first line printed starts `tessr is not for these documents a
   links, or a folder to declare; Enter writes nothing [nothing]`, and its `next:` holds no `docs/adr`. The answer `adr` declares the folder `adr`:
   the draft holds one Registry, at `adr`, and once landed `tessr mint adr "Next"` gives 103. The same offer is left out with `docs/decisions/a.md`
   and `b.md`, and with `notes/ADR-1-a.md` to `ADR-3-c.md`. It stands with `a/adr/index.md` alone.
+- **`adrs` is a name tessr knows.** `docs/adrs/0001-a.md` to `0003-c.md` beside the thirty documents are a **yes**, declared by Enter as `adr` with the prefix `ADR`,
+  and the word `adr` is offered nowhere.
+- **The folder in the `next:`.** On the first fixture it ends `to declare cr: tessr setup declare cr --key cr --prefix CR`, which runs as printed. On `book`, it
+  ends `tessr setup declare book/a --key a --prefix <PREFIX>`. On the second fixture, `nearest:` being `none`, it keeps `<folder>`. No `not declared:` line prints on any of them, and
+  `--plan --json` lists the three folders of `book` in `proposals`.
 - **A folder named `links`** at the root: the answer `links` is that folder, no `links` line prints, and the `next:` names `tessr init --links`.
 - **Two ways stay open.** Each fixture of the table prints the lines `adr` and `links`, the second naming a `.md` file and saying that a link that starts with `/` is
   judged as a path of the repository, and that a file kept as debt never refuses a commit. The one question ends `Enter
@@ -15340,7 +15345,7 @@ Each fixture holds the files named and a root `README.md`. At a terminal the fir
 Enter does not declare it:`, one line follows for each point the folder lacks, and Enter writes nothing and exits 0.
 
 - **No proof.** `docs/specs/0001-x.md` to `0006-x.md`, titled without a number and linked by nothing, print `0 titled with
-  their number, 0 linked by it (3 are needed): nothing shows that these numbers are the documents' own.` and `no folder
+  their number, 0 linked by it (3 are needed): too few documents state their number, or are linked by it.` and `no folder
   name, file name or link gives their prefix.`
 - **Numbers far apart.** `design/<n>-x.md`, twenty numbers from 2775 to 76331, print one line that starts `20 of the 73557
   numbers from 2775 to 76331 are used (half is needed).` and names 76332. No line and no `next:` holds `tessr adopt`. At the
@@ -15381,6 +15386,9 @@ The fixture holds `notes/records/0001-a.md` to `0012-l.md`, a folder no recognis
 - **Pages without numbers.** `docs/design` holding ten `<subject>.md`, with or without a `README.md`, is not declared by Enter or `--defaults`, alone or beside
   `docs/adr/0001-a.md` to `0011-k.md`, which is. A line reads `docs/design has a name tessr knows and holds 10 documents, none numbered in a way tessr
   reads`. The same holds for `docs/adr` holding `0001-a.txt` to `0010-j.txt` alone. `tessr setup declare docs/design` still declares it.
+- **File names that state a kind tessr knows.** `adr-001-a.md` to `adr-017-q.md` at the root, untitled by number and linked by nothing, give a **yes** whose line
+  holds `file names that state ADR` and no count, and `--defaults` drafts `adr` at `.`. `docs/records/ADR-001-a.md` to `ADR-004-d.md` the same, in their folder.
+  `pages/sec-001-a.md` to `sec-017-q.md` give a **choose**, `fact` `own`.
 - **A page is no record.** Beside forty folders `a/<name>/index.md`, `a/adr/index.md` is not declared, and a line reads
   `a/adr has a name tessr knows and holds one page, index.md`.
 
@@ -15477,6 +15485,12 @@ The fixture declares `tech` (prefix `TECH`, no `file_name`) at `t`, converged an
   peps/pep-0001.txt states it`. `--plan` prints the same nine and `would mint PEP-10`. `tessr adopt peps/notes.md` gives 10 on a fresh copy, and so does the
   mint where the files stand in the default branch's commit and not in the working tree, and where the folder was declared by hand. A draft of
   that mint is given 10 by its validation. `2024-05-01-a.txt`, `0010-a.png` and `eip-10.txt` pass nothing over.
+- **The ending in any spelling.** `docs/adr` holds `0001-a.md`, `0002-b.md` and `0003-x.markdown` to `0005-z.markdown`, declared by Enter and landed: `tessr mint adr
+  "New"` gives 6 and names 3, 4 and 5. The same holds with the three files ending in `.RST` or `.MD`, and with the three not yet tracked by git.
+- **A number an adoption has read is never minted.** `docs/adr` holds `0001-a.md` to `0003-c.md`, adopted, and `ADR-4-x.md`. `tessr adopt docs/adr/ADR-4-x.md` is refused
+  `E-ADOPT-NAME-NUMBER` for 4. `tessr mint adr "Next"` then gives 5 and prints `passed over ADR-4: docs/adr/ADR-4-x.md states it`, and the first command of the refusal's
+  `next:`, run as printed, exits 0 and adopts the file at 4. The same holds for `adr-0004-x.md`, `ADR 4 x.md` and `ADR_4.md`. With the file listed in
+  `storage.exclude`, the mint gives 4.
 
 ## AC-draft-77aa66-11 — tessr init asks about each number history gave to two documents, and says, without asking, which deleted file sets the next number
 
