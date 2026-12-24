@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from support.caused import (CONFIGURATION, IGNORE, MOVES, ONE, OTHER, README, REC_1, REC_2, REGISTRIES, TWO,
-                            assert_left_out, assert_refused_alike, clean, committed, configure, ignoring, item, judged,
-                            landed, listed_debt, staged, write)
+from support.caused import (CONFIGURATION, ENGINE, HEADER, IGNORE, MOVES, NAMES_1, NAMES_2, NAMING, ONE, OTHER, README,
+                            REC_1, REC_2, REGISTRIES, TWO, assert_left_out, assert_refused_alike, clean, committed,
+                            configure, ignoring, item, judged, landed, listed_debt, small, staged, write)
 from tessr.citations.directives import IGNORE as DIRECTIVE
 
 Refused = list[tuple[str, str]]
@@ -133,31 +133,38 @@ def test_ac74_a_file_added_whose_name_differs_by_case_alone_is_refused_at_the_en
     assert_refused_alike(world, repo, [("E-FORM-PORTABLE", REC_1)])
 
 
-HEADER = "# Names\n\n| Name | Meaning |\n|---|---|\n"
-EARLY, LATE = "docs/a.md", "docs/b.md"
-NAMES = REGISTRIES + f"""
-[global]
-files = ["{EARLY}", "{LATE}"]
-prefix = "GLOBAL"
-title = "Names"
-
-[global.rows]
-on = "table"
-column = "Name"
-"""
-ENGINE = "| Engine | What answers. |\n"
-
-
 def test_ac74_a_row_that_declares_a_name_a_later_file_declares_is_refused_there(world):
-    repo = landed(world, {EARLY: HEADER, LATE: HEADER + ENGINE}, NAMES)
-    alone(world, repo, {EARLY: HEADER + ENGINE}, [("E-NAME-DUPLICATE", LATE)])
+    repo = landed(world, {NAMES_1: HEADER, NAMES_2: HEADER + ENGINE}, NAMING)
+    alone(world, repo, {NAMES_1: HEADER + ENGINE}, [("E-NAME-DUPLICATE", NAMES_2)])
 
 
 def test_ac74_a_name_removed_leaves_a_directive_that_takes_nothing_out(world):
     guide = f"The Engine starts. <!-- {DIRECTIVE} a quoted sentence -->\n"
-    repo = landed(world, {EARLY: HEADER, LATE: HEADER + ENGINE, "guide.md": guide}, NAMES)
-    alone(world, repo, {LATE: HEADER}, [("E-ENTRY-UNBOUND", LATE), ("E-IGNORE-UNUSED", "guide.md"),
-                                        ("E-NAME-UNBOUND", LATE)])
+    repo = landed(world, {NAMES_1: HEADER, NAMES_2: HEADER + ENGINE, "guide.md": guide}, NAMING)
+    alone(world, repo, {NAMES_2: HEADER}, [("E-ENTRY-UNBOUND", NAMES_2), ("E-IGNORE-UNUSED", "guide.md"),
+                                        ("E-NAME-UNBOUND", NAMES_2)])
+
+
+def test_ac74_a_retired_name_whose_row_goes_is_refused_where_it_is_written(world):
+    """The files that write the name are read by the rows of `HEAD`: the staged tree declares it no more."""
+    repo = small(world)
+    committed(world, repo, {NAMES_2: HEADER + ENGINE, "guide.md": "The Engine starts.\n"})
+    for argv in (("adopt", f"{NAMES_2}#Engine"), ("retire", "GLOBAL-1", "--force")):
+        done = world.tessr(repo, *argv)
+        assert done.code == 0, done.out + done.err
+    committed(world, repo, {}, "the name retired")
+    alone(world, repo, {NAMES_2: HEADER}, [("E-CITE-NAME-RETIRED", "guide.md")])
+
+
+# -- the form of an Entry -----------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("title,again", [("## 2. Second", "## 1. Second"), ("## 1. First", "## 1. Before\n\nPut first.\n\n## 1. First")],
+                         ids=["after", "before"])
+def test_ac74_a_heading_that_takes_the_label_of_a_cited_one_is_refused_at_the_citing_file(world, title, again):
+    """The cited section stands as it was, and two headings hold its label."""
+    text = ONE + "\n## 2. Second\n\nMore.\n"
+    repo = landed(world, {REC_1: text, README: "See REC-1.1.\n"})
+    alone(world, repo, {REC_1: text.replace(title, again)}, [("E-CITE-SECTION", README), ("E-FORM-LABEL", REC_1)])
 
 
 # -- a Draft ---------------------------------------------------------------------------------------------------------------
@@ -244,3 +251,22 @@ def test_ac74_a_cleared_finding_whose_item_goes_with_it_passes(world):
     staged(world, repo, {REC_1: SECOND, IGNORE: None})
     assert judged(world, repo) == judged(world, repo, "--changed") == (0, [])
     assert world.tessr(repo, "system", "pre-commit").code == 0
+
+
+# -- a finding the commit brings, and what would accept it ----------------------------------------------------------------------------
+
+def test_ac122_a_finding_and_its_item_in_one_commit_are_refused(world):
+    """The item serves only a finding the default branch holds."""
+    repo = small(world)
+    staged(world, repo, {"new.md": "See REC-9.\n", IGNORE: ignoring(item("E-CITE-UNKNOWN", "new.md", "REC-9"))})
+    assert_refused_alike(world, repo, [("E-CITE-UNKNOWN", "new.md")])
+
+
+def test_ac122_a_finding_and_a_directive_in_one_commit_pass_and_the_directive_is_counted(world):
+    repo = small(world)
+    staged(world, repo, {"new.md": f"See REC-9. <!-- {DIRECTIVE} a quoted sentence -->\n"})
+    assert judged(world, repo) == judged(world, repo, "--changed") == (0, [])
+    assert world.tessr(repo, "system", "pre-commit").code == 0
+    printed = world.tessr(repo, "check", "--tree", "staged").out
+    assert "directives: 1 line unread in 1 file, 1 token on them (tessr check --json lists them)" in printed.splitlines(), \
+        printed

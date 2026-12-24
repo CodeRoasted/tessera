@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from support.caused import (CONFIGURATION, ENGINE, HEADER, IGNORE, NAMES_1, NAMES_2, NAMING, README, REC_1,
+from support.caused import (CONFIGURATION, ENGINE, HEADER, IGNORE, MOVES, NAMES_1, NAMES_2, NAMING, README, REC_1,
                             REC_2, REGISTRIES, TWO, assert_left_out, assert_refused_alike, committed, configure, ignoring,
                             item, judged, landed, listed_debt, path_of, placed, small, staged, write)
 from support.world import write_lf
@@ -87,8 +87,11 @@ def indexed(world, repo: Path, path: str, text: str) -> None:
 
 
 def twins(world, repo: Path) -> None:
-    """The commit of `LOWER`, in the working tree, and of `UPPER`, in the index alone, which differ by case alone."""
-    staged(world, repo, {LOWER: "# Later\n"})
+    """The commit of `LOWER`, as the working tree holds it if it does, and of `UPPER`, in the index alone: two names that
+    differ by case alone."""
+    if not (repo / LOWER).exists():
+        write(repo, {LOWER: "# Later\n"})
+    world.git(repo, "add", "-A")
     indexed(world, repo, UPPER, "# Later still\n")
     world.git(repo, "commit", "-q", "--no-verify", "-m", "two names that differ by case alone")
 
@@ -99,6 +102,63 @@ def test_ac74_a_file_whose_twin_by_case_goes_is_left_out(world):
     before = at_head(world, repo, ("E-FORM-PORTABLE", LOWER), ("E-FORM-PORTABLE", UPPER))
     world.git(repo, "rm", "-q", "--cached", UPPER)
     left_out_in_other_words(world, repo, before, ("E-ENTRY-UNREGISTERED", LOWER))
+
+
+# -- what only looks like a wait for a number ------------------------------------------------------------------------------------
+
+def drafting(world) -> Path:
+    """`small` on a branch that drafts its acts, its line `drafting` committed."""
+    repo = small(world)
+    world.git(repo, "checkout", "-q", "-b", "topic")
+    assert world.tessr(repo, "draft", "start").code == 0
+    committed(world, repo, {}, "draft every act")
+    return repo
+
+
+def drafted(world, repo: Path, target: str) -> None:
+    adopted = world.tessr(repo, "adopt", target)
+    assert adopted.code == 0 and "\ndraft\t" in (repo / MOVES).read_text("utf-8"), adopted.out + adopted.err
+
+
+def test_ac74_a_name_that_waits_and_gains_a_drafted_rival_is_refused_as_a_duplicate(world):
+    """The reverse of a duplicate whose other row goes: `docs/n2.md` waited for its number, and the change takes the name
+    away from it."""
+    repo = drafting(world)
+    committed(world, repo, {NAMES_2: HEADER + ENGINE})
+    at_head(world, repo, ("E-NAME-UNREGISTERED", NAMES_2))
+    write(repo, {NAMES_1: HEADER + ENGINE})
+    drafted(world, repo, f"{NAMES_1}#Engine")
+    staged(world, repo, {})
+    assert_refused_alike(world, repo, [("E-NAME-DUPLICATE", NAMES_2)])
+
+
+def test_ac74_a_file_whose_draft_line_goes_with_its_twin_by_case_is_refused(world):
+    """The line taken back, not the twin, is what leaves the file without a number."""
+    repo = drafting(world)
+    held = (repo / MOVES).read_text("utf-8")
+    write(repo, {LOWER: "# Later\n"})
+    drafted(world, repo, LOWER)
+    twins(world, repo)
+    at_head(world, repo, ("E-FORM-PORTABLE", LOWER), ("E-FORM-PORTABLE", UPPER))
+    write(repo, {MOVES: held})
+    world.git(repo, "add", MOVES)
+    world.git(repo, "rm", "-q", "--cached", UPPER)
+    assert_refused_alike(world, repo, [("E-ENTRY-UNREGISTERED", LOWER)])
+
+
+def test_ac74_a_file_that_an_entry_leaves_as_its_twin_by_case_goes_is_refused(world):
+    """An exact move brought `REC-1` to `LOWER`; the change puts its file back at the path the Ledger records, and no line
+    of the Moves file changes."""
+    repo = small(world)
+    world.git(repo, "mv", REC_1, LOWER)
+    world.git(repo, "commit", "-q", "-m", "an exact move, followed")
+    text = (repo / LOWER).read_text("utf-8")
+    twins(world, repo)
+    at_head(world, repo, ("E-FORM-PORTABLE", LOWER), ("E-FORM-PORTABLE", UPPER))
+    write(repo, {REC_1: text})
+    world.git(repo, "add", REC_1)
+    world.git(repo, "rm", "-q", "--cached", UPPER)
+    assert_refused_alike(world, repo, [("E-ENTRY-UNREGISTERED", LOWER)])
 
 
 # -- an Entry no file holds, and the file that states its number ---------------------------------------------------------------
@@ -231,14 +291,16 @@ max_lines = 2
 """
 
 
-RIVAL = "docs/rules/1-one.md"
+RIVAL, OTHER_RIVAL = "docs/rules/1-one.md", "docs/rules/1-two.md"
+RIVALS = {RIVAL: "# One\n\nText.\n", OTHER_RIVAL: "# Two\n\nOther.\n"}
 
 
 def rivals(world) -> Path:
-    """`RUL-1`, a row until `rules` becomes a folder, where two files state the number: neither is the Entry's."""
+    """`RUL-1`, a row until `rules` becomes a folder whose two files, `RIVALS`, state its number: neither is the
+    Entry's."""
     repo = landed(world, {"docs/rules.md": "# Rules\n\n## RUL-1 — One\n\nText.\n"}, REGISTRIES + ROWS)
     configure(world, repo, REGISTRIES + FILES)
-    committed(world, repo, {"docs/rules.md": None, RIVAL: "# One\n\nText.\n", "docs/rules/1-two.md": "# Two\n\nOther.\n"})
+    committed(world, repo, {"docs/rules.md": None, **RIVALS})
     return repo
 
 
@@ -246,7 +308,7 @@ def test_ac74_a_file_that_becomes_an_entrys_when_its_rival_goes_is_refused_with_
     repo = rivals(world)
     before = judged(world, repo)[1]
     assert not [error for error in before if error["code"].startswith("E-SHAPE-")], f"neither is an Entry: {before}"
-    staged(world, repo, {"docs/rules/1-two.md": None})
+    staged(world, repo, {OTHER_RIVAL: None})
     assert_refused_alike(world, repo, [("E-SHAPE-LINES", RIVAL)])
 
 

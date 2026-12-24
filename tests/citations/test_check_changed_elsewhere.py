@@ -4,15 +4,13 @@ out."""
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import pytest
 
-from support.caused import (CONFIGURATION, IGNORE, MOVES, ONE, OTHER, README, REC_1, REC_2, REGISTRIES,
-                            assert_left_out, assert_refused_alike, clean, committed, configure, ignoring, item, judged,
-                            landed, listed_debt, staged, write)
-from support.world import run_bounded
+from support.caused import (CONFIGURATION, ENGINE, HEADER, IGNORE, MOVES, NAMES_1, NAMES_2, NAMING, ONE, OTHER, README,
+                            REC_1, REC_2, REGISTRIES, assert_left_out, assert_passes_as_debt, assert_refused_alike, clean,
+                            committed, configure, ignoring, item, judged, landed, listed_debt, staged, write)
 
 SHIFTED = "# REC-1 — One\n\n## 1. Before\n\nPut first.\n\n## 2. First\n\nText.\n"
 """`REC-1` once a section stands before its first, which moved from `REC-1.1` to `REC-1.2` unchanged."""
@@ -49,15 +47,11 @@ def test_ac74_an_ignored_stale_citation_whose_section_the_change_edits_is_refuse
 
 @EDITED
 def test_ac74_a_stale_citation_held_as_debt_whose_section_the_change_edits_passes(world, edit):
-    """The new finding is debt too, and the entry that holds it is not stale. The hook may say that the debt grew
-    (AC-389)."""
+    """The new finding is debt too, and the entry that holds it is not stale."""
     repo = moved_and_accepted(world, "debt")
     clean(world, repo)
     staged(world, repo, {REC_1: section_two(edit)})
-    assert judged(world, repo) == judged(world, repo, "--changed") == (0, [])
-    hook = run_bounded([sys.executable, "-m", "tessr", "system", "pre-commit"], cwd=repo, env=world.env,
-                       capture_output=True, encoding="utf-8")
-    assert hook.returncode == 0 and "error[" not in hook.stdout + hook.stderr, hook.stdout + hook.stderr
+    assert_passes_as_debt(world, repo)
 
 
 @EDITED
@@ -124,20 +118,6 @@ def test_ac74_a_debt_entry_that_waits_to_land_and_turns_stale_by_the_lists_alone
 
 # -- a message that gives a line in another file ----------------------------------------------------------------------
 
-FIRST, SECOND = "docs/n1.md", "docs/n2.md"
-HEADER = "# Names\n\n| Name | Meaning |\n|---|---|\n"
-NAMES = REGISTRIES + f"""
-[global]
-files = ["{FIRST}", "{SECOND}"]
-prefix = "GLOBAL"
-title = "Names"
-
-[global.rows]
-on = "table"
-column = "Name"
-"""
-ENGINE = "| Engine | What answers. |\n"
-
 
 def reworded(before: list[dict], after: list[dict], code: str) -> None:
     """The finding of `code` stands where it stood, under another message: what a place compared by its path is for."""
@@ -147,12 +127,12 @@ def reworded(before: list[dict], after: list[dict], code: str) -> None:
 
 
 def test_ac74_an_old_duplicate_name_whose_other_row_moved_down_is_left_out(world):
-    repo = landed(world, {FIRST: HEADER + ENGINE, SECOND: HEADER}, NAMES)
-    committed(world, repo, {SECOND: HEADER + ENGINE}, "the name declared again")
+    repo = landed(world, {NAMES_1: HEADER + ENGINE, NAMES_2: HEADER}, NAMING)
+    committed(world, repo, {NAMES_2: HEADER + ENGINE}, "the name declared again")
     before = judged(world, repo)[1]
-    staged(world, repo, {FIRST: HEADER.replace("# Names\n", "# Names\n\nA line of prose.\n") + ENGINE})
+    staged(world, repo, {NAMES_1: HEADER.replace("# Names\n", "# Names\n\nA line of prose.\n") + ENGINE})
     reworded(before, judged(world, repo)[1], "E-NAME-DUPLICATE")
-    assert_left_out(world, repo, [("E-NAME-DUPLICATE", SECOND)])
+    assert_left_out(world, repo, [("E-NAME-DUPLICATE", NAMES_2)])
 
 
 def test_ac74_an_old_section_finding_that_says_where_the_form_is_refused_is_left_out(world):

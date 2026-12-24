@@ -278,6 +278,35 @@ def test_ac392_tessr_fix_removes_a_paid_entry_and_leaves_one_it_cannot_prove(wor
     assert b'debt = ["b.md"]' in (clone / CONFIG).read_bytes()
 
 
+@pytest.mark.parametrize("key", ["exclude", "history"])
+def test_ac392_tessr_fix_removes_an_entry_whose_file_another_list_takes(world, tmp_path, key):
+    clone = stale_clone(world, tmp_path, "taken", REGISTRIES.replace(DEBT, f'{key} = ["a.md"]\n' + DEBT))
+    before = (clone / CONFIG).read_bytes()
+    assert [(found, following) for _, _, found, following in stale_items(world.tessr(clone, "check", "--json").json())] == \
+        [(f"a file citations.{key} matches", FIXED_NEXT)]
+    planned = world.tessr(clone, "fix", "--plan")
+    assert '-debt = ["a.md", "b.md"]\n+debt = ["b.md"]\n' in planned.out and (clone / CONFIG).read_bytes() == before, \
+        planned.out
+    fixed = world.tessr(clone, "fix")
+    assert fixed.code == 0 and "fixed: 1 rewritten, 0 left" in fixed.out, fixed.out + fixed.err
+    assert (clone / CONFIG).read_bytes() == before.replace(b'debt = ["a.md", "b.md"]', b'debt = ["b.md"]')
+    assert world.tessr(clone, "check").code == 0
+
+
+def test_ac392_tessr_fix_leaves_an_entry_that_names_a_folder_and_counts_it(world, tmp_path):
+    """Beside it, `fix` leaves the finding of `docs/c.md`, which no entry lists by its path."""
+    clone = stale_clone(world, tmp_path, "folder-left", REGISTRIES.replace(DEBT, 'debt = ["a.md", "b.md", "docs"]\n'),
+                        {"docs/c.md": "See NOTE-7.\n"})
+    before = (clone / CONFIG).read_bytes()
+    planned = world.tessr(clone, "fix", "--plan")
+    assert planned.code == 1 and "fix: 0 planned, 2 not planned" in planned.out, planned.out + planned.err
+    fixed = world.tessr(clone, "fix")
+    assert fixed.code == 1 and "fixed: 0 rewritten, 2 left" in fixed.out, fixed.out + fixed.err
+    assert (clone / CONFIG).read_bytes() == before
+    assert [(found, following) for _, _, found, following in stale_items(world.tessr(clone, "check", "--json").json())] == \
+        [("a folder", FOLDER_NEXT)]
+
+
 def first_day_clone(world, name: str, debt: str) -> Path:
     """AC-392's first-day fixture: a remote whose default branch holds `docs/notes/NOTE-1.md` and `a.md`, which holds no
     finding, and no configuration; the clone's working tree declares `notes` over `docs/notes`, its `citations.debt`
