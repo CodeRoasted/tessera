@@ -14,7 +14,7 @@ Status: running
 | 0. Which test reaches which line, whole suite | done 20:49 UTC: all 9,651 parallel tests of `1c8aa0b`; the slow ones are being added | none, in the container (`/opt/proof/cov`) | |
 | 1a. Map of the promises, AC-1 to AC-102: 412 promises, 6 new tests | judged: accepted but for 2 tests, 6 lines and 14 clauses missing in 6 of 8 criteria read; with a fresh repairer | `epic/proof--map-ac-1` | `cc93f2a3` |
 | 1b. AC-103 to AC-221: 536 promises, 532 held, 4 of Windows alone not; 18 new tests | **closed**: accepted by its judge, merged | `epic/proof--map-ac-2` | `10029df2` |
-| 1c. AC-222 to AC-321: 510 promises, 486 held, 23 weak (output and time alone), 1 not built | judged, repaired on every point, back with its judge | `epic/proof--map-ac-3` | `6264d9db` |
+| 1c. AC-222 to AC-321: 510 promises, 486 held, 23 weak (output and time alone), 1 not built; 14 new tests | **closed**: accepted by its judge, his two corrections made, merged | `epic/proof--map-ac-3` | `ed7d832e` |
 | 1d. README, user guide, cases: 260 promises, 9 weak and 17 with nothing behind them (false sentences among them), 13 new test functions | **closed**: accepted by its judge, merged | `epic/proof--map-guide` | `9cac933e` |
 | 1e. AC-322 to AC-418: 451 promises | judged twice: three lines are left, with exact repairs | `epic/proof--map-ac-4` | `c4d5d67d` |
 | 1f. AC-419 to AC-514: 449 promises, 335 held by a test seen red; most of output and time by reading; 9 new tests | done by its author, being judged | `epic/proof--map-ac-5` | `e0d1f62d` |
