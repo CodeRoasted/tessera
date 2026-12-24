@@ -6578,10 +6578,10 @@ class Service:
             self._signer()
             self._refuse_places(state, layout.allocator, tree, layout, heads)
         successors = self._bind_drafted_successors(state) if validate else []
-        if successors:
-            refs = self.allocator(state).local_view()
-            tree, heads, layout = self._act_layout(state, refs)
         with self._after_grants("the successors of this sync" if successors else ""):
+            if successors:
+                refs = self.allocator(state).local_view()
+                tree, heads, layout = self._act_layout(state, refs)
             mappings, known, written = self._sync_drafts(state, refs, tree, heads, layout)
         with self._after_grants("the numbers of this sync" if mappings or successors else ""):
             bound = successors + self._sync_drafted_names(state)
