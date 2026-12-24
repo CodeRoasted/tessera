@@ -16771,3 +16771,27 @@ then `EIO`, inside the engine, from the push on.
   `tessr mint` and `tessr system fetch` each exit 1 with `E-ALLOC-REGRESSION`: no number is given, and `ADR-4` is not
   given twice.
 - Local mode gives the first clause, the head read from the clone's own ref.
+
+## AC-draft-32c1f8-12 — No file Tessera names itself is read through a link out of the clone, and nothing of its text is shown
+
+`SECRET` is a word that stands in a file outside the clone, and in `.git/config` as the value of a setting. The account
+is not root. No command below prints `SECRET`, in its answer, in `--json`, in `--plan` or in the engine's log, and no
+file of the working tree, no record of the Derived index and no object of git holds it after.
+
+- With `.tessera/registries.toml` a link to that outside file, whose text is `SECRET = 1`, `tessr check`, `tessr
+  status`, `tessr brief ADR-1`, `tessr setup validate --worktree` and `tessr mint adr "<title>"` each exit 2 with
+  `E-ENGINE-UNREACHABLE`, `found` naming `.tessera/registries.toml`, and `next:` `make .tessera/registries.toml a file
+  of the clone, not a link, then run the command again`.
+- So do `tessr check` with `.tessera/ignore.toml` or `.tessera/moves` such a link, `tessr draft start` with
+  `.tessera/moves`, and `tessr setup converge` with `.gitattributes`.
+- With `AGENTS.md`, `CLAUDE.md`, `llms.txt` or a skill of `.claude/skills` such a link, so do `tessr setup agents`, its
+  `--plan`, and its `--edit` of that file.
+- **Each of these, with a link to `.git/config`**, is refused alike. So it is with a link to a file that does not exist
+  outside, with a link to a link that leads out, and with a link in the place of the folder, `.tessera` or `.claude`.
+- The MCP door and the language server give the refusal, and no text of the target.
+- With `.tessera/registries.toml` a link to a file of the working tree, each command answers as with that file in its
+  place.
+- `tessr check --tree staged` and `--tree HEAD` of a tree that holds such a link print nothing of the target.
+- **Two names of one file.** With `CLAUDE.md` a link to `AGENTS.md`, `tessr setup agents` writes its block into
+  `AGENTS.md`, asks nothing of `CLAUDE.md`, and leaves the link. So it is with `--edit CLAUDE.md --edit AGENTS.md`, on a
+  second run, and with `AGENTS.md` the link and `CLAUDE.md` the file. Its `git add` line, run as printed, exits 0.
