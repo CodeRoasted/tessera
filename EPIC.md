@@ -22,7 +22,7 @@ Status: running
 | 2. Mutation: the tools | done; soundness: 152 of 152 the same verdict forked and fresh, 60 known mutants replayed (4 killed ones survived a partial set of tests, not confirmed why) | `epic/proof--mutation-tool` | `4200ded4` |
 | 2a. Mutation: the campaign | runs alone until 05:57 UTC over the files that can lose data, a number or a citation; about 740 mutants an hour, so it will not cover them all. 16,139 mutants outside them are a hand-off | the same | |
 | 2b. Judging the survivors | only what survives every reaching test, after the second pass | | |
-| 3a. Generated search over clones, git and faults | judged: a good finder, whose clean runs prove less than they say (three excuses too wide, one assertion never seen red). Its author repairs the oracle; the hours go on until 03:00 UTC. Its red tests are repaired, `epic/proof--search-tests` `fff791f7`, and back with their judge | `epic/proof--search-team` | `1e19689e` |
+| 3a. Generated search over clones, git and faults | judged: a good finder, whose clean runs prove less than they say (three excuses too wide, one assertion never seen red). Its author repairs the oracle; the hours go on until 03:00 UTC. Its red tests are **closed**: `epic/proof--search-tests` `285b557a`, the judge's two last edits made and his two reruns shown, merged | `epic/proof--search-team` | `1e19689e` |
 | 3b. Generated search with the editor and agent doors open | to start | | |
 | 4a. Model: numbers with reset, purge, clear: 34 configurations; 11 red tests from 5 causes. The model's passing files hold with the gaps **closed by proposals**: the design as built does not pass, and each file says so | **closed**: its judge's two last edits made word for word, merged | `epic/proof--model-numbers` | `965437f1` |
 | 4b. Model: a draft validated by two people, 23 configurations; 7 red cases | judged, repaired on every point, back with its judge | `epic/proof--model-validation` | `dd5b00ec` |
@@ -80,7 +80,7 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
    - Steps: a Registry is withdrawn and purged by one person; another, who has not fetched, mints in another Registry. Refused `E-ADOPT-FLOOR`, "drop the number it states and adopt it unnumbered".
    - Expected: `next: tessr system fetch`, after which the mint passes (run). The refusal itself is documented (ADR-1.2). 
    - **When the purged Registry has no document left on the Default branch, that mint exits 0 and creates its Ledger again on the remote** (run by the judge).
-   - `heph/ledger-trust` `e7be3d7d` closes both (run by the judge). Test: `tests/recovery/test_purge_stale_clone.py`, refused by its judge as it called the second case right; being repaired.
+   - `heph/ledger-trust` `e7be3d7d` closes both (run by the judge). Tests, merged: `tests/recovery/test_purge_stale_clone.py`, one for each half.
 
 5. **ONE NUMBER GRANTED TWICE, by doing what `next:` prints.** (found by the judge of the guide's map, run again by the lead on `main`: DEC-3 twice)
    - Steps: clone A mints DEC-3. Clone B runs `git fetch`, and no `tessr` command. The Ledger's ref is lost on the remote, and `git fetch --prune` (or `remote.origin.prune = true`) takes B's copy of it too. B mints: `E-ALLOC-REGRESSION`, `next: git push origin <head>:refs/tessera/alloc/dec`, where `<head>` is older than DEC-3. B runs that line and mints: DEC-3 again. The same with `git push --mirror` from B, the accident that UG-17.5 names (run once by the judge).
@@ -101,7 +101,7 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
    - Steps: a committed line cites `SPEC-1.1` "Header". One commit moves `SPEC-1.md` and inserts a section before Header. Then `tessr relink SPEC-1 <new path>`, as UGD-9.3.4 prescribes after a squash, and `git add`.
    - Found (run): `check` and `check --tree staged` exit 0 with 0 findings, though `SPEC-1.1` is now "Purpose". The same tree committed: `check --tree HEAD` exits 1, `E-CITE-IDENTITY`. It is refused from the next check on, so it does not last. The hook itself was not run.
    - Record: ADR-6.2. **Two causes.** `src/tessr/citations/identity.py:2407`, `_unreached`: `HEAD` does not bind the Entry, so the judge answers that nothing changed. And the hook, which runs `--changed`: `check.py:4654`, `changed_nodes`, looks only at entries whose file changed, never at a relinked one. A trial repair of the first alone leaves the hook green.
-   - Ordinary after a squash that moved a document and shifted a cited section. The next full check finds it. Test: `tests/citations/test_identity_relinked_later.py`, being repaired. **Recommendation:** after the release.
+   - Ordinary after a squash that moved a document and shifted a cited section. The next full check finds it. Tests, merged: `tests/citations/test_identity_relinked_later.py`, one for each cause. **Recommendation:** after the release.
 
 8. **A RIGHT CITATION MADE WRONG, by running `tessr fix` as `tessr` asks, with a green check at the end.** (found by the designer of `draft-sections`, run again by the lead on `main`)
    - Steps, final numbers, no draft: `notes.md` holds "See DEC-1.1 for it." and "See DEC-1.2 for it.", committed and pushed. A rule is inserted before both in `DEC-1`. `tessr check` refuses both lines, `next: tessr fix`. The first `fix` writes 1.2 and 1.3, which is right. `git add`, and the staged check refuses the first line again, `next: tessr fix`. The second `fix` writes 1.3 on both.
@@ -207,6 +207,10 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 Each is a strict expected failure: the suite turns red as soon as the repair is in and the mark is still there.
 - `kleio/whole-writes`: the 3 of `tests/foundation/test_runtime_short_write.py`.
 - `heph/ledger-trust`: the 2 of `tests/recovery/test_purge_stale_clone.py`, and four of the numbers tests, named at the head of `tests/support/endings.py`: three must first run `setup converge`, as a person starts the first Ledger there, and the case `undone` only loses its mark.
+
+## A possible flake
+
+`tests/foundation/test_runtime_short_write.py`, the case of `notes.md`: once in 33 runs on `kleio/whole-writes`, on a loaded machine, it failed aloud with "no write was cut". Its judge guesses that an engine started without the shim took over. It cannot pass falsely; it can redden a run.
 
 ## Ready
 
