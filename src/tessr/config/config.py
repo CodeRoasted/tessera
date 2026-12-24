@@ -1163,6 +1163,11 @@ class Registry:
                        form=self.form.reading(former) if self.form is not None else None)
 
     @property
+    def reused_numbers(self) -> frozenset[int]:
+        """The numbers `reused` names: a document had each already, so a grant passes over them (ADR-2.2)."""
+        return frozenset(number for number, _ in self.reused)
+
+    @property
     def prefixes(self) -> tuple[str, ...]:
         """The prefix, then the former prefixes: every prefix an id the tool numbers by may be written in."""
         return (self.prefix, *self.former)
@@ -1389,6 +1394,11 @@ class GlobalRegistry:
     """`global.cite_policy` (ADR-7.2), read for a token of its prefix alone: a name holds no number."""
     former: tuple[str, ...] = ()
     """The global registry's former prefixes (ADR-1.2), as a registry's."""
+
+    @property
+    def reused_numbers(self) -> frozenset[int]:
+        """None: a declaring row states no number, so none was a document's before."""
+        return frozenset()
 
     @property
     def prefixes(self) -> tuple[str, ...]:

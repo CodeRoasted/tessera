@@ -223,6 +223,8 @@ def _rules(state: DesiredState) -> str:
         "human. Never run `tessr draft stop` without `--plan`: that is the validation, and only the human runs it.\n"
         "- Do what every `next:` line says, except one that names `tessr draft stop --digest`: that line is for the "
         "human.\n"
+        "- When `tessr` asks to start the numbers of a registry, or refuses because nobody has, stop and ask the human: "
+        "only the owner of these numbers answers.\n"
         "\n"
         f"{_table(state)}"
     )

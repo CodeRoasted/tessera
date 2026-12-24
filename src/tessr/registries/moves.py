@@ -45,7 +45,7 @@ from pathlib import Path
 from ..documents.address import provisional_prefix
 from ..foundation.errors import Diagnostic, TesseraError, fail, literal
 from ..foundation.gitio import Git
-from ..config.config import DRAFT_ALL, DesiredState, source_ref
+from ..config.config import DRAFT_ALL, DesiredState, Registry, source_ref
 from ..foundation.wire import REGISTRIES_FILE
 from .trees import CommitTree, Tree, head_commit
 
@@ -511,10 +511,28 @@ def drafting_policy(git: Git, state: DesiredState | None) -> str | None:
     return state.default_branch if isinstance(policy, dict) and policy.get("draft") == DRAFT_ALL else None
 
 
+def taken_draft(registry: Registry, member: str, owner_id: str, provisional: str, line: int, location: str) -> Diagnostic:
+    """`E-DRAFT-CONFLICT` at `location` of the drafted adoption of `member`, whose place the Entry `owner_id` holds in the
+    Ledger (ADR-2.2, *A place holds one Entry*; ADR-34.2.9): line `line` of the Moves file drafts it."""
+    if registry.is_file:
+        return Diagnostic(
+            "E-DRAFT-CONFLICT", location, f"{owner_id} holds this place in the ledger, on this branch or another, so this "
+            "drafted row is not its row", f"a place no entry of {registry.key} holds, as {provisional} drafts it",
+            f"{owner_id} at {member}", "to give this row a number of its own, change its title, edit line "
+            f"{line} of {MOVES_FILE} to its new key, then grant it: tessr sync; if {owner_id} is this very row, delete "
+            "that line", path=registry.path)
+    return Diagnostic(
+        "E-DRAFT-CONFLICT", location, f"{owner_id} was recorded at this path meanwhile, so this drafted "
+        "adoption is not its file", f"a file no Ledger row records, as {provisional} drafts it",
+        f"{owner_id} at {member}", f"to give this file a number of its own, move it, edit line {line} of {MOVES_FILE} to "
+        f"its new path, then grant it: tessr sync; if {owner_id} is this very file, delete that line", path=member)
+
+
 def shared_refusal(location: str, drafting: Drafting, next_action: str) -> TesseraError:
     """`E-DRAFT-SHARED` (ADR-34.2.9, RUL-186): a command of a tree that drafts every act (`drafting`) would write a
-    Ledger or a ref of the remote. Its `next_action` never names the validation (ADR-34.2.11.6): the command as typed
-    without `--now`, which drafts the same act, or the words that tell its reader to stop."""
+    Ledger or a ref of the remote. Its `next_action` never runs the validation (ADR-34.2.11.6): the command as typed
+    without `--now`, which drafts the same act, the words that tell its reader to stop, or, for the one act no line can
+    draft, a number given back to the document that landed (ADR-2.2), the validation's plan."""
     return fail("E-DRAFT-SHARED", location, "this tree drafts, and this command writes what others share, which "
                 "nothing does before the draft is validated", SHARED_EXPECTED, drafting.found, next_action)
 

@@ -244,6 +244,15 @@ def scope_repository(url: str) -> Repository:
     return Repository(url)
 
 
+_CREDENTIALS = re.compile(r"(?<=://)[^/@\s'\"]+@")
+
+
+def stripped(line: str) -> str:
+    """`line` with the user and the password of every URL in it removed (ADR-33.2.3, ADR-33.2.8, ADR-2.2): nothing
+    Tessera prints holds a credential the configuration or git wrote."""
+    return _CREDENTIALS.sub("", line)
+
+
 def operands_marked(args: tuple[str, ...]) -> tuple[str, ...]:
     """`args` with `END_OF_OPTIONS` immediately before the repository operand of a `fetch`, `push` or `ls-remote`
     (ADR-29.2.4), every other invocation as given. One `Repository` after the subcommand, every argument between them
@@ -855,7 +864,8 @@ class Git:
         if read is None:
             return found
         for name, oid in read.items():
-            if name.startswith(prefix) or name in more:
+            if any(name == asked or name.startswith(asked if asked.endswith("/") else f"{asked}/")
+                   for asked in (prefix, *more)):
                 if oid is None:
                     found.pop(name, None)
                 else:
@@ -1305,14 +1315,14 @@ no longer holds: within `overlaid`, `Git.resolve` and `Git.refs` answer them in 
 class overlaid:
     """A context within which `Git.resolve` and `Git.refs` answer `read`, the refs a plan read from the remote
     (ADR-26.2.24.3), in place of the clone's, in this thread or task alone: a plan computes against the heads it read,
-    and the clone's refs stay where they were."""
+    and the clone's refs stay where they were. Within another one, its refs are read over that one's."""
 
     def __init__(self, read: dict[str, str | None]):
         self.read = read
         self._token: contextvars.Token | None = None
 
     def __enter__(self) -> "overlaid":
-        self._token = _OVERLAY.set(self.read)
+        self._token = _OVERLAY.set({**outer, **self.read} if (outer := _OVERLAY.get()) else self.read)
         return self
 
     def __exit__(self, *_: object) -> None:
