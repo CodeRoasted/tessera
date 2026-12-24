@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import os
 import shutil
-import subprocess
 from collections import Counter
 from pathlib import Path
 
@@ -19,7 +18,7 @@ import pytest
 from support.interjecting import Interjecting
 from support.recording_git import recorded, recording, subcommand_at
 from support.rewritten import CITING, DEC_1, NOTES, SHIFTED, desk, moved
-from support.world import write_lf
+from support.world import run_bounded, write_lf
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="a folder of links stands for git's folder of programs")
 ORDINARY = {"commit": 1, "rev-parse": 13, "ls-files": 3, "remote": 2, "symbolic-ref": 4, "cat-file": 3, "for-each-ref": 4,
@@ -33,7 +32,7 @@ def by_git(here, name: str = "recording") -> Path:
     env, log = recording(here.world, name)
     programs = here.world.root / f"{name}-programs"
     programs.mkdir()
-    real = Path(subprocess.run(["git", "--exec-path"], capture_output=True, encoding="utf-8", check=True).stdout.strip())
+    real = Path(run_bounded(["git", "--exec-path"], capture_output=True, encoding="utf-8", check=True).stdout.strip())
     for program in real.iterdir():
         if program.name != "git":
             (programs / program.name).symlink_to(program)
