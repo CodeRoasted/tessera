@@ -528,7 +528,7 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   this rule, byte for byte:
   - a blank copied again: `old.md`, on `main` an empty file, or a text that `main` also holds at another path, is filled
     in, and that text is written at `third.md`: `next: tessr adopt docs/adr/third.md --plan`;
-  - `old.md` copied to `third.md`, one of the two edited or neither;
+  - `old.md` copied to `third.md`, neither edited, or the copy alone edited;
   - `old.md` rewritten and its text on `main` written over `other.md`, whose own text no file holds;
   - `old.md` moved into the folder of another declared Registry;
   - `old.md` and `other.md` exchanged, and one of them edited: `check` finds nothing.
@@ -536,6 +536,10 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   branch adopts a new `docs/adr/old.md` as `ADR-7`: `check` finds nothing there. On `main` and on every branch that
   lacks that file, no `next:` of `check` or of `resolve` names a command that puts another Entry's document at
   `docs/adr/old.md`.
+  - `main` then holds that page, and with no check moves `other.md` to `third.md` and `old.md` to `other.md`: `ADR-7`
+    and `ADR-6` get their two relink lines, and none is offered the other's document. So it is for `ADR-5` and `ADR-6`
+    where a shift or an exchange that `tessr sync` recorded is followed by a shift of the same two files, on or back,
+    that `main` lands with no check.
 - **A document put over another's.** `git mv -f docs/adr/old.md docs/adr/other.md`, in one commit or in two, and no
   unregistered file. `check` refuses `ADR-5` alone, `E-ENTRY-UNBOUND` at `docs/adr/old.md`, its message ending `its
   document stands at docs/adr/other.md, over ADR-6's, which no file here holds`, with `next: to put the name back: git
@@ -718,10 +722,10 @@ it. On AC-25's `spec`, with `SPEC-2` at `docs/spec/SPEC-2-two.md` and `SPEC-3` a
   another)` and `(<default branch> changed it since this branch forked)` (AC-28).
 
 A file that holds the text the default branch holds at an Entry's home, and a file the branch did not create, have the
-`next:` of AC-28, with an unbound Entry beside them or with none. Any other candidate in a Registry that holds no
-unbound Entry keeps `next: tessr adopt <path>`: on the fixture above, a new
-file `docs/spec/notes.md`, staged, is refused `E-ENTRY-UNREGISTERED` with that line alone, naming no move, no `tessr
-mint` and no `--provisional`.
+`next:` of AC-28 where no earlier answer of ADR-5.2 applies, with an unbound Entry beside them or with none. Any other
+candidate in a Registry that holds no unbound Entry keeps `next: tessr adopt <path>`: on the fixture above, a new file
+`docs/spec/notes.md`, staged, is refused `E-ENTRY-UNREGISTERED` with that line alone, naming no move, no `tessr mint`
+and no `--provisional`.
 
 The `next:` of `E-ENTRY-UNBOUND` names a file after `tessr relink SPEC-3` only where exactly one candidate can be that
 Entry: its name states the number 3, or states none while `SPEC-3` is the one unbound Entry of `spec`. With no such

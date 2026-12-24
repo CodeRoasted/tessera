@@ -641,14 +641,16 @@ guessing which file a vanished one became.
     does. A pending Entry's earlier file keeps its relink.
   - **A shift that landed with no check** is read from the commit before the one that made it, judged as any commit is,
     and gets the same lines, whether it landed in one commit or in two. Such a commit is read only for an Entry that the
-    default branch binds nowhere. It gives no home at a path that the Ledger has recorded for two entries: a page may
-    have taken a name that another left, and the document that commit holds there is the first one's. Where a line that
-    the default branch holds and `sync` has not recorded put an Entry at its home, the `next:` is the conflict's: edit
-    or delete that line. Once it is deleted, the finding gives the line to write.
+    default branch binds nowhere. A path that the Ledger has recorded for two entries is an Entry's home in such a
+    commit only where a text that the Ledger recorded for that Entry at that path has stood there, on the default
+    branch, by that commit. So a second shift over the same names gets its lines too, and a page that took a freed name
+    on a branch never gets the document that had it before. Where a line that the default branch holds and `sync` has
+    not recorded put an Entry at its home, the `next:` is the conflict's: edit or delete that line. Once it is deleted,
+    the finding gives the line to write.
   - **Its sections follow it.** At a step of the first-parent history where names changed hands, the texts of the commit
     before it being the documents, the history of each Entry goes on at the path its own document left, for the identity
-    of its sections too (ADR-6.2). A document changes names there under the same condition: the document whose name it
-    took moved too.
+    of its sections too (ADR-6.2). A document changes names there when the document whose name it took moved too, and so
+    does that one.
   - **The limits.** The rule compares texts with the default branch's. It can miss a change of names in these trees, and
     each number may then name the other document:
     - a file of it was also edited, on the branch or on the default branch since the fork. So exchange first, run the
@@ -658,6 +660,10 @@ guessing which file a vanished one became.
       back later gets two lines that record what it had made. To give each number its first document again, put the
       files back and edit one of them before the check;
     - an Entry that the default branch does not hold yet;
+    - a new page at a name another left, edited between its adoption and its landing, in a shift landed with no check:
+      its Entry's `next:` offers `<its file>`, and the other document is offered its adoption alone;
+    - a document that the default branch also holds at another path, as an archived copy, renamed under a new text: it
+      passes for a blank, and is offered its adoption alone;
     - a document renamed under a new text, both landed with no check: the default branch then holds the new text at the
       home, and the document, unregistered, is offered its adoption alone;
     - two moved documents whose texts are equal there, as two empty files or two copies of a template are: neither is
