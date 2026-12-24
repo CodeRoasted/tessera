@@ -6,16 +6,18 @@ Whoever opens a pull request chooses the bytes of every file in it: markdown, co
 `.tessera/moves`, the names of files, and links in the place of folders. A reviewer, an agent and a CI job then run
 `tessr` on that tree. A person who can push a ref of a Ledger chooses its lines too.
 
-Four things went wrong, on small files, measured on 2026-12-24 on a loaded Linux machine:
+Five things went wrong, on small files, measured on 2026-12-24 on a loaded Linux machine:
 
 | What the file did | An example | What came of it |
 |---|---|---|
 | it ended the command | 1,000 `>` on one line; an id of 5,000 digits; 3,000 nested arrays in TOML | `E-ENGINE-INTERNAL`, for `check` and for the brief of any other Entry |
 | it held the command | 40 KB of `[a](b`; an exclude pattern of 12 stars beside a name of 60 letters | over 60 s for the first; no end for the second, and the engine held for every later command |
 | it led a write away | `docs/adr` replaced by a link to a folder outside | `tessr mint` wrote there, exit 0, and the number was spent |
+| it showed a text | `.tessera/registries.toml` replaced by a link to a file outside | `check` printed the name of a key of that file |
 | it copied a text in | `AGENTS.md` replaced by a link to a file outside | `tessr setup agents --edit AGENTS.md` wrote that text into the tree, and its `next:` line commits and pushes it |
 
-A fifth is silence: a Citation that no reader reads, or an answer that is empty since its Ledger was never fetched.
+A sixth is silence: a Citation that no reader reads, as in a `.md` file with one NUL byte, or an answer that is empty
+since its Ledger was never fetched.
 
 ## 2. Decision
 
@@ -30,15 +32,16 @@ A fifth is silence: a Citation that no reader reads, or an answer that is empty 
   | arrays and inline tables inside one another, and the dotted parts of one key, in TOML | the file does not parse |
 
 - **`check` refuses a markdown file nested deeper, `E-CHECK-DEPTH`**, exit 1, by C4, once a file, at the first line
-  that passes the limit. It is judged wherever `E-CHECK-CONFLICT` is, and no item of the ignore list accepts it. Text
-  read as a paragraph shows more ids than a page would, but two backticks of two blocks can pair there and take out a
-  Citation that a page shows. So the file is refused, not only read otherwise.
+  that passes the limit. In a debt file it is an error, as `E-CHECK-CONFLICT` is, and no item of the ignore list accepts
+  it. Text read as a paragraph shows more ids than a page would, but two backticks of two blocks can pair there and take
+  out a Citation that a page shows. So the file is refused, not only read otherwise.
 - **No other command stops at such a file.** `brief`, `find`, `resolve` and `mint` read it as said above.
 
 ### 2.2. Time and output linear in the file
 
-- **The bound.** The processor time of each reader is at most proportional to the size of what it reads, whatever the
-  bytes: a markdown file, a file read whole, a TOML file, the Moves file, a Ledger's files. A markdown line costs at
+- **The bound.** The processor time of each reader grows as the size of what it reads, whatever the bytes: for four
+  times the bytes, at most eight times the time, where a linear reader takes four and a quadratic one sixteen. It holds
+  for a markdown file, a file read whole, a TOML file, the Moves file, a Ledger's files. A markdown line costs at
   most its length and its depth, which section 2.1 bounds.
 - **A pattern** of the configuration is matched against a path in time bounded by the product of their lengths, with no
   backtracking.
@@ -55,6 +58,7 @@ has for a number never granted, or for a line it cannot read:
 | Where it stands | What it is |
 |---|---|
 | a Citation | `E-CITE-UNKNOWN` |
+| the argument of `resolve`, `brief` or another command | `E-RESOLVE-UNKNOWN`, with no id suggested in its place |
 | the heading or the file name of a candidate | no number: the file states none |
 | a line of the Moves file | `E-MOVES-LINE` |
 | a file of a Ledger | no Ledger commit: `E-ALLOC-REGRESSION` |
@@ -75,36 +79,67 @@ A reader can still hold a defect that nobody has met. Where one file of the Cita
 - every other read goes on without the file, and says so: `notice[unread]` on standard error, naming the file, and
   `unread`, the list of such paths, in `--json`;
 - a read whose answer is that file, such as the brief of the Entry it holds, is refused with the error of `check`;
+- a command that reads the Citation scope before it rewrites files or grants a number, such as `fix`, `sync`, `draft
+  stop`, `registry move`, `registry migrate` or the first grant of a Registry, is refused with the error of `check`. It
+  would leave a dead id in the file it did not read. A mint that reads no other file goes on;
+- the commit hook refuses it too, in a file the commit does not touch: a finding that exits 2 is never old (ADR-8.2);
 - nothing about the file is kept in the Derived index, so the next run reads it again.
 
 ### 2.6. No link leads a command out of the clone
 
-This is the rule that ADR-3 gives root, for every account and for each file of the working tree that a command
-creates, replaces or deletes.
+A pull request can put a link in the place of any file or folder. These rules hold in the working tree. A staged tree
+and a commit hold a link as the text of its target, which is all that is read there.
 
-- **The folder.** The command resolves the links of the folders above the file. Where they lead outside the working
-  tree, or into its git directory, the command is refused before it writes a file and before it takes a number:
-  `E-ENGINE-UNREACHABLE`, `found` naming the link, and `next` `make <path> a folder of the clone, not a link, then run
-  the command again`. Where the system can open a folder without following a link, the file is then named from the
-  folder so opened. No folder is made outside either.
-- **A link to a folder of the clone is followed**, except by root, which follows none. The command writes at the true
-  path, and every path it prints, those of its `git add` line among them, is the true one.
-- **The file itself.** A link in its place is replaced and never followed (ADR-3). But a command that reads the file to
-  write it back, as `setup agents --edit`, `draft start` and `setup converge` do, would put the text of the target into
-  the tree. So where that target is outside the working tree, the command is refused as above, `next` saying `a file of
-  the clone`.
-- **A hooks folder** below the working tree follows the rule. One that `core.hooksPath` names outside the clone is the
-  account's own choice, which no pull request makes, and is written as before.
+- **What leads out.** A path of the working tree leads out when its links, those of the folders above it and its own,
+  end outside the working tree or in its git directory. So `AGENTS.md`, a link to `.git/config`, leads out: that file
+  can hold a token. The rule looks at where the path ends, never at what stands there, nor whether anything does.
+- **The refusal** is `E-ENGINE-UNREACHABLE`, `found` naming the path. Its `next` is `make <path> a folder of the clone,
+  not a link, then run the command again`, or `a file of the clone`. It comes before a file is written and before a
+  number is taken.
+- **A file that Tessera names itself is not read where its path leads out.** These are the files whose names come from
+  `tessr`, and neither from git's list of the tree nor from the person who types the command:
+  `.tessera/registries.toml`, `.tessera/ignore.toml`, `.tessera/moves`, `.tessera/.gitattributes`, `.gitattributes`,
+  `pyproject.toml`, `views.toml` where the command names no other, `llms.txt`, and each file that `tessr setup agents`
+  manages. The command that needs one is refused, `check`, `brief` and each door among them. So no byte of the target is
+  in an answer, a message, a plan, a log, a record or a file that `tessr` writes. A key that the target holds would
+  otherwise be named in the log of a CI job.
+- **A file that a command creates, replaces or deletes** is under the same refusal where the folder it is in leads out.
+  Where the system can open a folder without following a link, the file is then named from the folder so opened. No
+  folder is made outside either.
+- **A link inside the clone is followed.** The command writes at the true path, and every path it prints, those of its
+  `git add` line among them, is the true one. A file that is itself a link inside the clone is read through it, and is
+  replaced and never followed when it is written (ADR-3), but for the next rule.
+- **A file that `setup agents` manages and that is a link to another such file is left alone, always.** `CLAUDE.md`, a
+  link to `AGENTS.md`, is one text under two names. The block goes into the one that is a file, no question is asked of
+  the other, and neither `--edit` nor a later run turns the link into a copy.
+- **An account that is not root writes a hooks folder outside the clone**, where its own `core.hooksPath` names one: no
+  pull request makes that choice. One below the working tree follows the rules above.
 - **A Registry is never reached through a link.** Git records a link as one name and lists no file below it. So an
   Entry written through `docs/adr`, a link to `docs/kept`, is at no path the Registry reads, and its number is lost.
-  Each command that would write a document of that Registry is refused before it takes a number. Outside the clone it is
-  the refusal above. Inside, it is `E-CONVERGE-PATH`, and its `next` names the folder to declare: `set path =
-  "docs/kept"` in the Registry's storage table, and land that change.
+  Each command that would write a document of that Registry is refused before it takes a number. Where the link leads
+  out, it is the refusal above. Inside the clone it is `E-CONVERGE-PATH`, and its `next` names the folder to declare:
+  `set path = "docs/kept"` in the Registry's storage table, and land that change.
+- **For root, ADR-3 holds where it is stricter**: root follows no link, inside the clone either, and writes no hook
+  outside it.
 
-### 2.7. An empty answer never stands for a Ledger not fetched
+### 2.7. An empty answer never stands for a Ledger not read
 
-`tessr find` fetches as `brief` does (ADR-26.2.8) when the clone holds no Ledger of a Registry the query reads, and is
-refused `E-CHECK-LEDGER` where that fetch brings none (ADR-36.2).
+`tessr find` fetches as `brief` does (ADR-26.2.8) when the clone holds no Ledger of a Registry the query reads. It then
+answers from the registries it can read, and names the others. It is refused `E-CHECK-LEDGER` where it can read none
+(ADR-36.2).
+
+### 2.8. A markdown file with a NUL byte is a finding
+
+Git calls a file binary when its first 8,000 bytes hold a NUL, and the Citation scope leaves out binary files (ADR-7.2).
+One such byte in a file whose name ends in `.md` hides every Citation it holds, those of an Entry among them. So `check`
+refuses it, `E-CHECK-BINARY`, exit 1, by C4, once a file, at the line of its first NUL.
+
+- **It is judged where `E-CHECK-DEPTH` is.** A file that `citations.exclude` or `citations.history` matches gives no
+  finding, one that `citations.debt` lists gives an error, and no item of the ignore list accepts it.
+- **A markdown file saved as UTF-16 is one of them**, and its text reads as nothing today. The way out is to save it as
+  UTF-8.
+- **A link is none.** It holds no text of its own, and a file of the tree that it names is read under its own name.
+- **Another name is none.** A file whose name does not say markdown can be binary for good reason.
 
 ## 3. Why
 
@@ -118,14 +153,21 @@ refused `E-CHECK-LEDGER` where that fetch brings none (ADR-36.2).
   folder that several agents share. Refusing every link would end a use that harms nobody. Root is stricter since
   another account can change the link while root's command runs.
 - **Why one file's failure is not swallowed.** `check` still exits 2, so no gate turns green on a file nobody read.
+- **Why a NUL byte is a finding, and not a notice.** A notice leaves the check green, and a page of the hosting service
+  may still show the text. None of 22,461 files named `.md`, of eleven public projects, holds one.
+- **Why a link that leads out is refused, and not read as absent.** Read as absent, a configuration is one with nothing
+  declared, and an ignore list one with no item. The verdict would then be of another tree, with nothing said.
 
-**What breaks if this is wrong.** A reader left out of section 2.2 lets one pull request hold a CI job until its time
-limit. A write left out of section 2.6 puts a file, or a secret, where nobody looks for it.
+**What breaks if this is wrong.** A read left out of section 2.6 puts a secret of the machine in a public log. A reader
+left out of section 2.2 lets one pull request hold a CI job until its time limit. A write left out of section 2.6 puts a
+file where nobody looks for it.
 
 ## 4. Consequences
 
 - A repository that nests deeper than 32 sees `check` refuse the file after it upgrades. None of the public files read
   for this record does.
+- A markdown file saved as UTF-16 turns `check` red until it is saved as UTF-8, or excluded.
+- A clone whose configuration is a link to a file outside it is refused by every command that reads its working tree.
 - The brief of an Entry no longer depends on the health of every other file.
 - A project whose Registry folder is a link declares the true folder once. Its numbers and its citations stay.
 - A number with a very long run of digits costs no reader a failure, and names nothing.
@@ -148,7 +190,10 @@ limit. A write left out of section 2.6 puts a file, or a secret, where nobody lo
 - AC-draft-32c1f8-3 — Every reader's time is linear in the file it reads
 - AC-draft-32c1f8-4 — A number of more than 4300 digits names no Entry, and fails no command
 - AC-draft-32c1f8-5 — A failure to read one file is said at that file, and other answers go on
-- AC-draft-32c1f8-6 — No command writes, or copies in, a file outside the clone through a link
+- AC-draft-32c1f8-6 — No command writes a file outside the clone through a link
 - AC-draft-32c1f8-7 — A Registry whose storage is reached through a link is refused before a number, its next line naming the folder to declare
 - AC-draft-32c1f8-8 — An id in underscores is a citation where markdown shows emphasis, and only there
-- AC-draft-32c1f8-9 — tessr find fetches the ledgers a query lacks, and refuses rather than answer without them
+- AC-draft-32c1f8-9 — tessr find fetches the ledgers a query lacks, and names each registry it could not read
+- AC-draft-32c1f8-10 — A declared name in underscores cites its Entry where markdown shows emphasis, and only there
+- AC-draft-32c1f8-11 — A markdown file that holds a NUL byte is a finding, not a file left unread
+- AC-draft-32c1f8-12 — No file Tessera names itself is read through a link out of the clone, and nothing of its text is shown

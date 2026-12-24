@@ -67,7 +67,8 @@ Run its `next:` line, which commits what it wrote and lands it on your Default b
 - the `[mcp]` table of your configuration, which admits Claude Code to the MCP door.
 
 Where `.claude/skills` is a link to another folder of the clone, the files go there, and the `git add` line names them
-there. A link that leads out of the clone is refused, and nothing is written.
+there. When `CLAUDE.md` is a link to `AGENTS.md`, it stays one. A link that leads out of the clone, or into `.git`, is
+refused, and nothing is read or written.
 
 Run it again whenever you change the registries, and after you upgrade `tessr`. Everything it writes is under the
 MIT-0 licence: your copy is yours.

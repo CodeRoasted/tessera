@@ -265,9 +265,9 @@ The neighbours are the nodes the brief lists under `cites` and `cited by`.
   `.tessera/` and the files git deems binary.
 - A case-variant line inside a neighbour ends `(in <address>)`, the smallest neighbour that holds it. A line in a file
   outside the Citation scope ends `(excluded)`.
-- A whole word is one that no word character precedes or follows. A word character is `_`, or a letter, a mark or a
-  number of the Unicode 15.0 table, whatever your Python release. A mark counts, so that a decomposed accent continues
-  its word.
+- A whole word is one that no word character precedes or follows, an underscore of emphasis aside (UGD-12.6). A word
+  character is `_`, or a letter, a mark or a number of the Unicode 15.0 table, whatever your Python release. A mark
+  counts, so that a decomposed accent continues its word.
 - The text lists at most 50 locations per coverage line, sorted, then `and <k> more (--json lists every one)`.
 
 ## 5. A retired or removed node
@@ -464,7 +464,7 @@ The MCP door passes the `did you mean:` lines through in its error result, each 
 
 `tessr find <registry> [<word>…]` searches one Registry of the Judged tree and answers each passage it keeps inside its
 Entry (UG-4.5). It reads and never writes. In a clone that holds no Ledger of a Registry the query reads, it fetches the
-ledgers once, as `brief` does, or is refused `E-CHECK-LEDGER` (UGD-7.1.8.1). The MCP door's `find` takes the same query
+ledgers once, as `brief` does (UGD-7.1.8.1). The MCP door's `find` takes the same query
 and answers the bytes `tessr find --json` prints (UGD-6.3.1).
 
 ### 8.1. What is searched
@@ -480,6 +480,10 @@ and answers the bytes `tessr find --json` prints (UGD-6.3.1).
   its Entry's.
 - A passage is a run of non-blank lines of one part, the lines of its child nodes left to them. A run over 4,000
   characters is split at line ends.
+- A Registry whose Ledger the clone lacks, and that no fetch brought, is not searched. The answer holds the hits of the
+  others, exits 0, and ends with the line `not read: decisions (DEC): tessr system fetch`. A query that can read none
+  is refused `E-CHECK-LEDGER`, exit 2, `next: tessr system fetch && tessr find <the query as typed>`. After a fetch that
+  succeeds, an absent Ledger is read as `brief` reads it (UGD-7.1.19.6), and the line names `tessr check` instead.
 - An Entry the tree holds no text of has no part: row 0 counts it by its state, and no later row does.
 - The operands are read wherever they are typed, the first as the Registry and the others as words; a word that begins
   with `-` goes after `--`.
@@ -596,6 +600,8 @@ left out until the answer fits its bytes.
   first and last line shown. `matched` holds the query's words the passage holds, and is there for a query with words or
   a pattern. Under `--list`, `text` is `null`.
 - `"next"` is added when several words are asked for and no passage holds them all: the query to run with `--any`.
+- `not_read` is there only when a Registry was not read: `{"registries": [{"registry", "prefix"}], "next"}`, in key
+  order, `next` being the command that brings them. The MCP door answers it too.
 - `bounds` is `{"max_results", "max_bytes", "truncated"}`. A page that is not the last adds the Truncation record
   `{"field": "hits", "total", "offset", "returned", "next_offset"}`, and passages left out by the cap of 3 an Entry add
   `{"field": "hits", "cap": "entry", "left_out", "next"}`.
