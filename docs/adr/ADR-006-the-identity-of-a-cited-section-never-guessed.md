@@ -84,8 +84,11 @@ stopped for editing a section nobody cites.
       says `on this line, write the address you mean and a word that no such line holds`, and the message `whether this
       line was repaired`.
   - **Once committed, the history tells.** A commit is read against its parent by blame. Where blame refuses a line that
-    is alike to another of its file, those lines are read from commit to commit by the rule for lines alike. A line with
-    no other alike is never asked about there: the commit is its author's word (RUL-27).
+    is alike to another of its file, or was in an earlier version of it, those lines are read from commit to commit by
+    the rule for lines alike. A commit that changes a line with no other alike, before it and after it, is never asked
+    about: it is its author's word (RUL-27).
+    - A list of one gains a row, and the question is left there past the hook. Once that list is one row again, blame
+      gives the row to its old neighbour, and `tessr fix` would move a right row. Its history holds the question.
     - A question that a commit made past the hook left on lines alike lasts until these lines are answered in a new
       commit.
     - A squash folds a repair and a row added later into one commit. That commit can then be asked about on the Default
