@@ -555,7 +555,8 @@ def entry_unbound(judgement: NamesJudgement, number: int, remedy: str | None = N
     found = ", ".join(f'"{name}"' for name in names) + " declared nowhere" if names else "no name bound to it"
     return Diagnostic("E-ENTRY-UNBOUND", where, f"{entry} is unbound in the {judgement.label} tree: "
                       f"no {declarer} declares any of its names",
-                      f"a {holder} declaring one of its names", found, remedy, path=where)
+                      f"a {holder} declaring one of its names", found, remedy, path=where,
+                      about=("E-ENTRY-UNBOUND", registry.key, number))
 
 
 def _unbound_remedy(judgement: NamesJudgement, number: int, where: str) -> str:
@@ -653,7 +654,7 @@ def row_findings(state: DesiredState, judgement: NamesJudgement) -> tuple[list[D
                 out.append(Diagnostic("E-NAME-DUPLICATE", declared.location,
                                       f'the name "{declared.name}" collides with {duplicate[0]}', duplicate[1],
                                       f'"{declared.name}"', "remove this declaration, or declare another name",
-                                      path=declared.path))
+                                      path=declared.path, hides="E-NAME-UNREGISTERED"))
                 continue
             own.setdefault(key, declared)
             if bound is not None:

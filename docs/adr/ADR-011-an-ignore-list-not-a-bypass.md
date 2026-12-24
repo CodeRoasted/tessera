@@ -36,9 +36,9 @@ without a switch that silences the gate.
   terminal line, has none: an Address an entry ignores in a file is `refused` in a text that cites it. An entry
   waives one finding at one place and says nothing of whether the Address opens; applying it by Address alone
   would widen a waiver scoped to one file into one over every text, a match `check` never makes.
-- **A stale entry is a finding**: on a full check (never under `--changed`, which cannot know an
-  entry matches nothing), an entry of the Judged tree's list whose finding the tree holds fewer times
-  than its count is refused `E-IGNORE-STALE`, at its line.
+- **A stale entry is a finding**: an entry of the Judged tree's list whose finding the tree holds fewer times
+  than its count is refused `E-IGNORE-STALE`, at its line, on the full check and under `--changed` alike
+  (ADR-8.2).
 - **Not a bypass**: no flag, environment variable or hook option silences `check`.
 - **A directive is no item of the list** (*amended* on 2026-12-09, RUL-202; built on 2026-12-09). The
   directive of ADR-7.2 takes one line out of the Citation scope: what stood on it was never a Citation, and is in
@@ -56,11 +56,20 @@ without a switch that silences the gate.
     that is one would have its finding silenced by taking it out of every brief.
 
 - **An ignore entry serves only a finding already on the default branch**. A branch
-  never grants itself a silence, so a finding a change introduces is fixed at its source: a code span or a
-  quotation for a Citation, a move out of the Registry's storage for a file that is no Entry. A finding that stays
+  never grants itself a silence, so a finding a change introduces is fixed at its source: a code span, a
+  quotation or a directive (above) for a token that is no Citation, a move out of the Registry's storage for a file
+  that is no Entry. A finding that stays
   an error while the Judged tree's list holds an entry the default branch's lacks says so in its `next:`, never
   "land this entry alone", which for a new finding leads only to `E-IGNORE-STALE` (from a usage audit of
   UG-7.1).
+  - **The route through the commit hook, for a line its author wants to keep as written**, is the directive, in the same
+    commit: the hook and the full check both pass it. It hides nothing from the reviewer, who reads the reason on the
+    changed line, and `check` counts every directive in every run. A whole file takes a pattern of `citations.history`
+    or `citations.exclude`, landed alone first, which may name a file that does not exist yet.
+  - **A Citation that must stay one has no such route.** An item before its finding is `E-IGNORE-STALE`, the finding
+    before its item is refused, and both in one commit are refused for the finding (RUL-83, RUL-202.7). The author
+    corrects the Citation. An item serves what no commit of a branch caused: a finding that a Ledger act or a newer
+    build brought to the default branch.
   - **What breaks if this is wrong.** A branch that could ignore its own new finding would make the list a bypass:
     every red pull request could silence itself in the same change.
 - **A printed line calls an element of the list an item** (decided and built on 2026-11-30). The User guide and
@@ -99,8 +108,8 @@ without a switch that silences the gate.
 - **An entry takes effect once it lands** on the default branch; a pull request adding one changes
   nothing else, and on that pull request (whose Judged tree is the merge, UG-11.1) it already applies.
 - **Removing an entry, or lowering its count, takes effect on the branch that does it.**
-- **CI runs the full check**, where staleness is judged; the commit hook's `--changed` does not judge
-  it.
+- **The commit hook judges staleness as CI's full check does** (ADR-8.2), so the commit that clears an ignored
+  finding drops its entry.
 - **Ignored findings are never counted** by CI's severity input either.
 - Two pull requests each green against the default branch can leave it stale once both merge (one
   fixes a finding, the other raises its entry's count): a merge-order defect like any other, closed
@@ -118,7 +127,8 @@ without a switch that silences the gate.
   it inert; a refusal would add a code and say nothing the unignored finding's `next:` does not.
 - **A table in `registries.toml`.** A schema bump, and findings mixed into configuration.
 - **Name a line or a line hash.** Stale on every edit above it; a hash is opaque to a reviewer.
-- **Judge staleness under `--changed`.** It cannot see the findings outside the change.
+- **Judge staleness on the full check alone.** The commit that clears an ignored finding, or adds the file its link
+  missed, would pass the hook and be refused in CI.
 - **The name "accepted"** (`accepted.toml`): ambiguous (RUL-85).
 
 ## 6. Acceptance criteria
