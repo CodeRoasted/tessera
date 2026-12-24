@@ -360,11 +360,16 @@ class WorktreeTree(Tree):
         return sorted(found, key=lambda path: path.encode("utf-8", "surrogateescape"))
 
     def modified(self) -> set[str]:
-        """The tracked paths whose disk file may differ from the index (`git diff-files`, stat-dirty included)."""
+        """The tracked paths whose disk file may differ from the index (`git diff-files`, stat-dirty included).
+        Git says on its standard error which files it could not look at, those below a link into a folder that the account
+        may not enter, and leaves them out: they are modified too, as below a link that leads nowhere."""
         found = self._modified
         if found is None:
-            found = {raw.decode("utf-8", "surrogateescape")
-                     for raw in self.git.check(*MODIFIED).stdout.split(b"\0") if raw}
+            listed = self.git.check(*MODIFIED)
+            found = {raw.decode("utf-8", "surrogateescape") for raw in listed.stdout.split(b"\0") if raw}
+            if listed.stderr:
+                found.update(path for path, (mode, _) in self._index().items() if mode in _REGULAR_MODES
+                             and not regular(Path(self.git.worktree) / path))
             if not failed():
                 self._modified = found
         return found

@@ -11012,7 +11012,7 @@ class Service:
                           outcomes: dict[str, list[str]], answers: list[str] | None, ended: str | None,
                           recorded: list[str], reused: list[str], candidates: str | None) -> dict[str, Any]:
         self._declarable(path)
-        single = path if path and (self.worktree / path).is_file() else None
+        single = path if path and os.path.isfile(self.worktree / path) else None
         if single is not None:
             path, _, document = single.rpartition("/")
             include: tuple[str, ...] = (document,)
@@ -11198,13 +11198,13 @@ class Service:
                        f"drop them: {declaring.global_command(path, key, prefix, title, column)}")
         why = declaring.undeclarable(path)
         full = self.worktree / path
-        if why is None and full.is_dir():
+        if why is None and os.path.isdir(full):
             why = "a folder, not a file"
         if why is not None:
             raise fail("E-DECLARE-PATH", path or ".", f"the path cannot hold the global registry's names: it is {why}",
                        "a file of the working tree, neither under .git nor .tessera, or a path to create one at",
                        path or ".", "name the declaring file: tessr setup declare docs/lexicon.md --global")
-        data = full.read_bytes() if full.is_file() else None
+        data = full.read_bytes() if os.path.isfile(full) else None
         present = ownfiles.is_file(self.worktree, REGISTRIES_FILE)
         if present:
             state = validate_worktree(self.git)
@@ -11424,7 +11424,7 @@ class Service:
         full = self.worktree / path
         if why is not None:
             message, found = f"the path cannot hold a registry: it is {why}", path or "."
-        elif not full.exists():
+        elif not os.path.exists(full):
             message, found = "the folder does not exist in the working tree", "nothing"
         elif full.is_file() and not full.is_symlink() and path.endswith(".md") \
                 and path.rsplit("/", 1)[-1] not in NEVER_ENTRIES:

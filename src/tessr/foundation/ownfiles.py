@@ -6,7 +6,8 @@ link's end holds would be shown, or committed, as the clone's own.
 Here alone is it decided whether such a file may be read or written: `_end` follows the links of the folders on its path,
 and refuses (`LeadsOut`) an end outside the working tree or in a git directory, whatever stands there and whether
 anything does; and a link in the place of the file itself, wherever that leads (`_follows`). A file is then opened at the
-end so found, never through a link of its folders again, and its last name is not followed there. Before a byte of it is read, the system is asked where the open file stands, or, where it does not say, the path is judged again."""
+end so found, never through a link of its folders again, and its last name is not followed there. Before a byte of it is
+read, the system is asked where the open file stands, or, where it does not say, the path is judged again."""
 
 from __future__ import annotations
 
@@ -165,15 +166,15 @@ def below(worktree: Path, git_dir: Path, path: Path) -> list[str]:
     they name. A link of the tree itself keeps its name, for `_end` to judge; one that leaves the tree before a `..` is the
     name answered."""
     root, store = os.path.realpath(worktree), _identity(str(git_dir))
-    at, name, linked, parts = path.anchor, None, False, path.parts[1:]
+    at, name, linked, stored, parts = path.anchor, None, False, False, path.parts[1:]
     if path.is_relative_to(root):
         at, name, parts = root, "", path.relative_to(root).parts
     for part in parts:
         if part == os.pardir:
             end = os.path.realpath(at)
-            if name and not _within(end, root):
+            if name and not stored and not _within(end, root):
                 return [name]
-            at, linked = os.path.dirname(end), False
+            at, linked, stored = os.path.dirname(end), False, False
             name = _name(at, root)
             continue
         at = os.path.join(at, part)
@@ -182,12 +183,9 @@ def below(worktree: Path, git_dir: Path, path: Path) -> list[str]:
             name = _name(at, root)
             continue
         name = f"{name}/{part}" if name else part
-        if name.casefold() == GIT:
-            return []
         linked = linked or os.path.islink(at)
-        if not linked and store is not None and _identity(at) == store:
-            return []
-    return [name] if name else []
+        stored = stored or name.casefold() == GIT or not linked and store is not None and _identity(at) == store
+    return [name] if name and not stored else []
 
 
 def is_file(worktree: Path, path: str) -> bool:
