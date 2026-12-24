@@ -61,7 +61,8 @@ never recorded. It runs the linter, then, in one run of pytest:
   * the test functions that the working tree adds or changes since it left origin's default branch, `DEFAULT_BRANCH`
     (`touched`);
   * those that `PREFLIGHT` lists, in its order, the ones red in the most runs first;
-  * every other test marked `reads_repository` or `runs_scripts`, by its mark (tests/support/preflight.py).
+  * every other test marked `reads_repository` or `runs_scripts`, by its mark (tests/support/preflight.py), but for the
+    files it leaves to their part, whose tests alone would outgrow it (`LATER`, there).
 
 It stops at `FAILURES` failures. `--part K/N` runs one of N parts of it. The tests marked `slow` run first, serially, in
 the part that holds them. The list cannot go stale in silence: a listed test that is in by no mark, and that no file
