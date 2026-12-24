@@ -13,7 +13,7 @@ import pytest
 
 from support.damage import is_whole, object_damaged
 from support.hiding import hiding_fixture, partial_clone, whole_clone
-from support.lacking import CHECKS, ask, commands, egit, ended, forgotten, loose, repaired
+from support.lacking import CHECKS, ask, commands, egit, emptied, ended, forgotten, loose, repaired
 from support.world import SRC, World, path_first, run_bounded, write_lf, write_sitecustomize
 
 QUIET = {"GIT_EDITOR": "true", "GIT_SEQUENCE_EDITOR": "true"}
@@ -225,6 +225,120 @@ def test_where_a_variable_names_another_clone_the_line_repairs_that_one(world):
     assert held - objects(world, other) == set(), line
     assert {path: path.read_bytes() for path in (here / ".git/objects").rglob("*") if path.is_file()} == before, line
     assert ask(world, other, CHECKS) == wanted, line
+
+
+ASTRAY = {"a healthy branch, in a linked worktree": ("GIT_REFERENCE_BACKEND", "linked", None),
+          "a healthy branch, in the main worktree": ("GIT_REFERENCE_BACKEND", "main", None),
+          "a broken branch": ("GIT_COMMON_DIR", "main", "refs/heads/topic"),
+          "a broken branch of a linked worktree": ("GIT_COMMON_DIR", "linked", "refs/heads/beside"),
+          "a broken HEAD": ("GIT_REFERENCE_BACKEND", "main", "HEAD"),
+          "a broken HEAD of a linked worktree": ("GIT_COMMON_DIR", "linked", "worktrees/linked-one/HEAD")}
+"""Each case: the variable that names the other clone, where the command runs, and what is broken in this one."""
+
+
+def with_branches(world: World, name: str) -> Path:
+    """A clone and a linked worktree, their branches `topic` and `beside` at commits of its own."""
+    repo = whole_clone(world, world.root / "repo", name)
+    world.git(repo, "checkout", "-q", "-b", "topic")
+    world.git(repo, "commit", "-q", "--allow-empty", "--no-verify", "-m", f"topic of {name}")
+    tree = world.root / f"linked-{name}"
+    world.git(repo, "worktree", "add", "-q", "-b", "beside", str(tree))
+    world.clones.append(tree)
+    world.git(tree, "commit", "-q", "--allow-empty", "--no-verify", "-m", f"beside of {name}")
+    return repo
+
+
+@pytest.mark.parametrize("case", list(ASTRAY))
+def test_the_line_of_a_ref_leaves_each_healthy_one_of_two_clones_at_its_commit(world, case):
+    # refs: AC-draft-5017b5-1
+    """Run as printed where a variable names the other clone. What is still broken then has a line that repairs it."""
+    variable, where, broken = ASTRAY[case]
+    hiding_fixture(world)
+    repo, other = with_branches(world, "one"), with_branches(world, "two")
+    trees = [repo, world.root / "linked-one", other, world.root / "linked-two"]
+    tree = trees[1] if where == "linked" else repo
+    asks = (*CHECKS, ("status",))
+    healthy = ask(world, tree, asks)
+    assert not any(egit(answer) for answer in healthy.values()), healthy
+    ended(world, tree)
+
+    def heads() -> dict[str, str]:
+        """Each branch and `HEAD` of both clones, but what is broken."""
+        found = {}
+        for at in trees:
+            for name in ("HEAD", "refs/heads/topic", "refs/heads/beside"):
+                found[f"{at.name} {name}"] = world.git(at, "rev-parse", "--verify", "-q", name, check=False)
+        return found
+
+    before = heads()
+    if broken is not None:
+        write_lf(repo / ".git" / broken, "ref: refs/../config\n" if broken.endswith("HEAD") else "word\n")
+    standing = {name: oid for name, oid in heads().items() if oid == before[name]}
+    value = str(other / ".git")
+    env = {variable: f"files://{value}" if variable == "GIT_REFERENCE_BACKEND" else value}
+    error = next((error for answer in ask(world, tree, asks, env).values() if (error := egit(answer))), None)
+    ended(world, tree)
+    if error is not None:
+        line = error["next"]
+        said = commands(line.replace("<branch>", "beside" if where == "linked" else "topic"))
+        assert all(command.startswith(f"unset {variable} && ") for command in said), line
+        for command in said:
+            run_bounded(["sh", "-c", command], cwd=tree, env={**world.env, **env}, capture_output=True)
+        assert {name: oid for name, oid in heads().items() if name in standing} == standing, line
+    for _ in range(3):
+        if (error := next((error for answer in ask(world, tree, asks).values() if (error := egit(answer))), None)) is None:
+            break
+        repaired(world, repo, error["next"], branch="beside" if where == "linked" else "topic", where=tree)
+    assert heads() == before
+    assert ask(world, tree, asks) == healthy
+
+
+MOVES = ["the index of a pack", "a partial clone's pack", "the last move", "an object left empty"]
+
+
+@pytest.mark.parametrize("names", [(), ("GIT_NAMESPACE",), ("GIT_OBJECT_DIRECTORY", "GIT_DIR")],
+                         ids=lambda names: " and ".join(names) or "none")
+@pytest.mark.parametrize("what", MOVES)
+def test_each_line_that_moves_or_deletes_a_file_first_unsets_what_leads_git_elsewhere(world, what, names):
+    # refs: AC-draft-5017b5-1
+    """The line that writes the index of a pack again moves nothing: it only repairs, with the variables or without."""
+    source = hiding_fixture(world)
+    if what == "a partial clone's pack":
+        repo = partial_clone(world, source, "lossy", "blob:none")
+        wanted = ask(world, repo, CHECKS)
+        forgotten(world, repo)
+        path = max((repo / ".git/objects/pack").glob("*.pack"), key=lambda one: one.stat().st_size)
+        path.chmod(0o644)
+        path.write_bytes(path.read_bytes()[:len(path.read_bytes()) // 2] + bytes(path.stat().st_size // 2))
+    else:
+        repo = whole_clone(world, source, "lossy")
+        wanted = ask(world, repo, CHECKS)
+        pack = packed(world, repo)
+        forgotten(world, repo)
+        if what == "the index of a pack":
+            index = pack.with_suffix(".idx")
+            index.chmod(0o644)
+            index.write_bytes(index.read_bytes()[:-30] + bytes(30))
+        elif what == "the last move":
+            (repo / ".git/repair").mkdir()
+            shutil.copytree(repo / ".git/objects/pack", repo / ".git/repair/pack")
+            (repo / ".git/objects/pack").rename(repo / ".git/objects/repair")
+        else:
+            data = pack.read_bytes()
+            shutil.rmtree(pack.parent)
+            pack.parent.mkdir()
+            run_bounded(["git", "unpack-objects", "-q"], cwd=repo, env=world.env, input=data, capture_output=True, check=True)
+            emptied(loose(world, repo / ".git")[world.git(repo, "rev-parse", "HEAD:docs/bad.md")])
+    env = leading(repo, names)
+    line, command = line_of(world, repo, env)
+    first, _, rest = command.partition(" && ")
+    unset = set(first.split()[1:]) if first.startswith("unset ") else set()
+    assert bool(re.search(r"(^|&& )(mv|rm) ", command)) is (what != "the index of a pack"), line
+    if what != "the index of a pack" or not names:
+        assert unset == set(names) and "unset " not in rest, line
+        assert ("; in fish, set -e stands for unset" in line) is bool(names), line
+    repaired(world, repo, line, env=env)
+    assert ask(world, repo, CHECKS) == wanted, line
 
 
 @pytest.mark.parametrize("shell", ["bash", "zsh", "fish"])
