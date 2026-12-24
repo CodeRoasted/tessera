@@ -31,7 +31,7 @@ def repaired_once(here, old: str, right: str, path: str = NOTES) -> None:
 def not_judged(here, old: str, count: int = 1) -> None:
     """No finding, the notice of the works that cite two sections, and a repair that writes nothing."""
     assert here.told(old) == []
-    assert here.check_lines("--tree", "HEAD", "--was", old)[0] == many(old, count)
+    assert here.check_lines("--tree", "HEAD", "--was", old)[:1] == [many(old, count)]
     held = here.read()
     here.tessr("fix", "--was", old)
     assert here.read() == held
@@ -204,15 +204,16 @@ def test_a_mistake_corrected_before_the_rebase_is_repaired_once_and_then_said(wo
     not_judged(here, old)
 
 
-@pytest.mark.parametrize("lines, dropped, back", [
-    (("See DEC-1.2.\n", "See DEC-1.1.\n", "Nothing.\n"), 2, "See DEC-1.1.\n"),
-    (("See DEC-1.2.\n", "See DEC-1.1.\n"), 1, "See DEC-1.2.\n"),
-    (("See DEC-1.1.\n", "See DEC-2.reach.\n"), 1, "See DEC-1.1.\n"),
-    (("See DEC-1.1.\n", "See DEC-1.9.\n"), 1, "See DEC-1.1.\n"),
-], ids=["removed", "the-correction-dropped", "two-documents", "one-of-no-section"])
-def test_a_line_that_the_old_work_wrote_for_two_sections_is_said_and_never_judged(world, lines, dropped, back):
+@pytest.mark.parametrize("lines, dropped, back, after", [
+    (("See DEC-1.2.\n", "See DEC-1.1.\n", "Nothing.\n"), 2, "See DEC-1.1.\n", SHIFTED),
+    (("See DEC-1.2.\n", "See DEC-1.1.\n"), 1, "See DEC-1.2.\n", SHIFTED),
+    (("See DEC-1.1.\n", "See DEC-2.reach.\n"), 1, "See DEC-1.1.\n", SHIFTED),
+    (("See DEC-1.1.\n", "See DEC-1.9.\n"), 1, "See DEC-1.1.\n", SHIFTED),
+    (("See DEC-1.1.\n", "See DEC-1.2.\n"), 1, "See DEC-1.1.\n", listing("New.", "Alpha.")),
+], ids=["removed", "the-correction-dropped", "two-documents", "one-of-no-section", "one-that-main-removed"])
+def test_a_line_that_the_old_work_wrote_for_two_sections_is_said_and_never_judged(world, lines, dropped, back, after):
     # refs: AC-draft-0b0003-1, ADR-6.2
-    here, old = _changed_its_mind(world, *lines)
+    here, old = _changed_its_mind(world, *lines, after=after)
     dropping(here, f"line {dropped}")
     here.must(*UNHOOKED, "rebase", "-i", "main")
     assert here.read() == back

@@ -79,7 +79,7 @@ def test_work_cut_into_two_commits_is_told_by_the_commit_that_writes_each_line(w
     assert_told(here.said("commit", "-m", "the first part"), old)
     here.must("add", "beta.md")
     lines = here.said("commit", "-m", "the second part")
-    assert lines[:2] == [left(old, "beta.md:1:9", "DEC-1.2", "Beta.", "Alpha."), either(old, "Beta.", "Alpha.")], lines
+    assert lines[:1] == [left(old, "beta.md:1:9", "DEC-1.2", "Beta.", "Alpha.")] and f"tessr fix --was {old[:12]}" in lines[1], lines
     assert not any(NOTES in line for line in lines), "a line is told once"
     assert written_again(here, {"more.md": "More.\n"}) == []
 
