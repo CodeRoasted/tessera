@@ -72,13 +72,13 @@ def rows(world, request) -> Rows:
 
 
 def test_a_row_moved_in_its_file_passes(rows):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     rows.land(rows.two, rows.one)
     assert rows.errors() == []
 
 
 def test_a_row_edited_is_held_to_its_size_at_the_baseline(rows):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     rows.land(rows.two, row(rows.kind, 1, 600, "w"))
     assert rows.errors() == []
     rows.land(rows.two, row(rows.kind, 1, 601, "w"))
@@ -87,7 +87,7 @@ def test_a_row_edited_is_held_to_its_size_at_the_baseline(rows):
 
 
 def test_a_row_whose_id_changed_is_new(rows):
-    # refs: AC-draft-26e73e-2
+    # refs: AC-612
     changed = rows.one.replace("JOB-1", "JOB-7")
     assert count(changed) == 600
     rows.land(changed, rows.two)

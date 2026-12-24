@@ -1,0 +1,166 @@
+blob
+mark :1
+data 2
+0
+
+blob
+mark :2
+data 0
+
+blob
+mark :3
+data 5
+SPEC
+
+blob
+mark :4
+data 5
+spec
+
+reset refs/tessera/alloc/spec
+commit refs/tessera/alloc/spec
+mark :5
+author Tessera <tessera@invalid> 0 +0000
+committer Tessera <tessera@invalid> 0 +0000
+data 23
+Initialise ledger spec
+M 100644 :1 counter
+M 100644 :2 granted
+M 100644 :3 prefixes
+M 100644 :4 registry
+
+blob
+mark :6
+data 2
+1
+
+blob
+mark :7
+data 60
+1	active	SPEC-1.md	cfb23dfd872f11445f9453a454a601f3f5b7dd4e
+
+blob
+mark :8
+data 13
+1	2026-12-23
+
+blob
+mark :9
+data 50
+78d7ef175dfbfc5f7d0685d1fa7203d1 8207ef39ebc2604b
+
+blob
+mark :10
+data 25
+mint 1 Errors and limits
+
+commit refs/tessera/alloc/spec
+mark :11
+author Tessera <tessera@invalid> 0 +0000
+committer Tessera <tessera@invalid> 0 +0000
+data 12
+Mint SPEC-1
+from :5
+M 100644 :6 counter
+M 100644 :7 entries
+M 100644 :8 granted
+M 100644 :9 minter
+M 100644 :10 op
+
+blob
+mark :12
+data 399
+schema = 14
+
+[project]
+name = "upgraded"
+default_branch = "main"
+
+[allocator]
+remote = ""
+
+[registries.spec]
+prefix = "SPEC"
+title = "Specifications"
+counter_start = 1
+
+[registries.spec.storage]
+kind = "directory"
+path = "docs/spec"
+file_name = "{PREFIX}-{n}.md"
+
+[registries.spec.document]
+kind = "markdown"
+
+[[registries.spec.document.labels]]
+on = "heading"
+shape = "number"
+syntax = "{label}. "
+
+blob
+mark :13
+data 9
+# Readme
+
+reset refs/heads/main
+commit refs/heads/main
+mark :14
+author Test <test@example.invalid> 1790000240 +0000
+committer Test <test@example.invalid> 1790000240 +0000
+data 27
+Declare Tessera registries
+M 100644 :12 .tessera/registries.toml
+M 100644 :13 README.md
+
+blob
+mark :15
+data 39
+# Readme
+
+See SPEC-1.1 for the errors.
+
+blob
+mark :16
+data 104
+# SPEC-1 — Errors and limits
+
+## 1. Errors
+
+The errors it raises.
+
+## 2. Limits
+
+The limits it keeps.
+
+commit refs/heads/main
+mark :17
+author Test <test@example.invalid> 1790000480 +0000
+committer Test <test@example.invalid> 1790000480 +0000
+data 41
+SPEC-1, and the readme citing its errors
+from :14
+M 100644 :15 README.md
+M 100644 :16 docs/spec/SPEC-1.md
+
+blob
+mark :18
+data 114
+# SPEC-1 — Errors and limits
+
+## 1. Errors
+
+The errors it raises.
+
+## 2. Limits
+
+The limits it keeps, each one.
+
+commit refs/heads/main
+mark :19
+author Test <test@example.invalid> 1790000600 +0000
+committer Test <test@example.invalid> 1790000600 +0000
+data 19
+SPEC-1.2 says more
+from :17
+M 100644 :18 docs/spec/SPEC-1.md
+

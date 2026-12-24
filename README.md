@@ -44,9 +44,10 @@ The first `tessr init` asks what to declare, with each default in brackets; Ente
 documents yet, it proposes a Registry of decision records in `docs/adr`: yes is the default in an empty repository,
 and you answer `y` where your folders hold prose. It writes `.tessera/registries.toml`, installs the
 hooks that run `tessr check` on every commit and merge, and ends with a `next:` line, the fourth line above with
-your Default branch's name. Run the line it prints. The second `init` creates the Registry's folder and numbers in
-place the documents it found there. `mint` takes the next number and writes the file, and `check` judges the
-working tree (your digests will differ):
+your Default branch's name. Run the line it prints. The second `init` asks whether to start the Registry's numbers on
+`origin`: answer `y`, or no in a fork or a copy. It then creates the Registry's folder and numbers in place the
+documents it found there. `mint` takes the next number and writes the file, and `check` judges the working tree (your
+digests will differ):
 
 ```
 $ tessr mint adr "Use PostgreSQL"
@@ -58,7 +59,7 @@ stamp: worktree 95530f0c8f6f, 1 path differs (70503471090a) · default branch 95
 
 If the remote holds no commit yet, skip the second line and run the `next:` line `init` prints instead of the
 fourth. An agent with no terminal runs `tessr init --defaults` when the repository's owner chose every default, or
-`tessr init --plan` to show the owner the proposal first.
+`tessr init --plan` to show the owner the proposal first. The owner runs the second `init`, at a terminal.
 
 `tessr explain UC-1` covers the rest of installing: without `uv`, with a protected `main`, over documents you
 already have. `tessr explain cases` lists the questions users ask, by situation; `tessr explain UC-3.3` prints one

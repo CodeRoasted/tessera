@@ -16,7 +16,30 @@ In depth: UGD-18 (what a reset writes, its plan, its witnesses and its floor).
 - It applies once you type the Registry's key at the prompt, or pass `--confirm <registry> --digest <digest>` with
   the digest of the plan you read. For a clear, the key is the project's name.
 
-When the plan changed since you read it, the apply is refused and nothing is written.
+When the plan changed since you read it, the apply is refused and nothing is written. So it is after any commit that
+landed since the plan of a purge or a clear. Plan it again.
+
+One landing is not seen: a configuration that reaches your remote while git pushes, your `pre-push` hook included, loses
+its Ledger. After a purge or a clear, pull your Default branch. If it declares a Registry whose Ledger the command
+printed as deleted, that Ledger is lost, even where `git ls-remote origin 'refs/tessera/*'` lists a new one. Run the
+line the command printed for it, in a clone that holds the old Ledger (`tessr explain UC-6.31`). If another purge or
+clear came after that line was printed, its counter can be too low, and a number would be given twice: after `--floor`,
+write the counter that your remote keeps now, where it is higher. Read `released` in the plan first: where a new Ledger
+started, or where the old Ledger stood below the counter, a document whose file states no number loses its number.
+
+Once that terminal is closed, your remote still keeps the old head and the counter that the line holds:
+
+- After a purge, `git fetch origin refs/tessera/floor/<PREFIX> && git show FETCH_HEAD:purged FETCH_HEAD:counter` prints
+  a line per purge, the Registry then its old head, the last one the latest. The counter is the number alone at the end.
+- After a clear, `git fetch origin refs/tessera/cleared && git show --format= FETCH_HEAD -- cleared` prints, on each
+  line that begins with `+refs/`, a ref that the last clear deleted and its old head. `git show FETCH_HEAD:counters`
+  then prints the counter of each prefix.
+
+If you moved the Horizon since an earlier purge or clear, that counter can be one it freed, and the plan then releases
+numbers in use. Do not apply it: ask whoever still has the printed line.
+
+A purge, a clear and a reset first ask your remote which branch is its default. When your clone records another, as
+after the team renamed its default branch, they refuse, and their `next:` corrects your clone.
 
 ## 2. Reset: an adoption gone wrong, or a Ledger with two histories
 
@@ -46,8 +69,8 @@ tessr ledger purge <registry> --plan
 
 A purge deletes the Ledger of a Registry whose tables you removed (UG-16), and frees its prefix. Its numbers stay
 taken. A purge made by mistake is put back while a clone still holds what it deleted: declare the Registry again, land
-it, run the command of the line the purge printed that begins `if this purge was a mistake`, then the push that its plan
-prints. The line after it, which moves the Horizon, gives the freed numbers out again.
+it, run the commands that end the line the purge printed, which begins `if this purge was a mistake`, then what its plan
+ends on. The line after it, which moves the Horizon, gives the freed numbers out again.
 
 ## 4. Restore: returning a retired document or name
 
@@ -100,8 +123,9 @@ To change your mind, run the line the clear printed before its `next:`, before y
 new setup rebuilds each Ledger from the files your Default branch ever held. Retirements, successors and declared
 names are not rebuilt.
 
-To take Tessera off your own clone only, remove your hooks (UG-7). Do not run a clear: while the team's configuration
-stands, it plans the removal of the team's ledgers too.
+To take Tessera off your own clone only, remove your hooks (UG-7). Do not run a clear: it stages the removal of
+Tessera for the whole team, and lists the team's ledgers as waiting. Once that commit has landed, a second run deletes
+them.
 
 ## 7. What has no way back
 
@@ -112,5 +136,5 @@ stands, it plans the removal of the team's ledgers too.
 
 A name once given is never given to another holder, and a number neither, unless you move the Horizon past it (UG-18.5).
 
-More: `tessr explain UC-6` (a mistake in the Ledger, thirty questions), `tessr explain UC-7` (leaving Tessera),
+More: `tessr explain UC-6` (a mistake in the Ledger, thirty-one questions), `tessr explain UC-7` (leaving Tessera),
 `tessr help ledger reset`, `tessr help ledger purge`, `tessr help setup clear`, `tessr help setup horizon`.

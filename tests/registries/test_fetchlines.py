@@ -294,10 +294,12 @@ def test_ac11_a_ledger_forced_back_is_read_at_the_mark_and_refused_at_the_next_m
 
 
 def test_ac11_with_no_command_between_the_fetches_the_mint_grants_on_the_rewound_head(world):
+    """The other clone's DEC-4 never lands: a landed one would stop the grant (`E-ALLOC-LANDED`, ADR-2.2)."""
     remote, minter, clone = hooked(world, "A")
     a_head = remote.ledger()
-    landed(world, minter, "Four")
+    assert ok(world.tessr(minter, "mint", "dec", "Four", "--json"), "mint").json()["id"] == "DEC-4"
     world.git(clone, "fetch", "-q")
+    assert view(world, clone) == remote.ledger() != a_head
     world.git(remote.path, "update-ref", "refs/tessera/alloc/dec", a_head)
     world.git(clone, "fetch", "-q")
     assert mark(world, clone) == a_head

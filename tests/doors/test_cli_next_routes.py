@@ -192,7 +192,7 @@ def test_a_global_registry_ledger_of_another_history_names_its_reset_and_it_plan
     world.git(a, "push", "-q", "origin", "HEAD:main")
     world.git(remote, "update-ref", "-d", "refs/tessera/alloc/lexicon")
     b = world.clone(remote, "b")
-    ok(world.tessr(b, "setup", "converge"), "converge the Global registry again from its rows")
+    world.first_ledgers(b, "lexicon")  # started again from its rows, on a later word
     refused = world.tessr(a, "system", "fetch")
     assert refused.code == 1 and "error[E-ALLOC-REGRESSION]" in refused.out + refused.err, refused.out + refused.err
     [line] = nexts(refused)
@@ -209,7 +209,7 @@ def test_a_local_ledger_of_another_history_names_the_reset_that_joins_both_and_i
     mine = world.git(a, "rev-parse", "refs/tessera/fetched/origin/adr")
     world.git(remote, "update-ref", "-d", "refs/tessera/alloc/adr")
     d = world.clone(remote, "d")
-    ok(world.tessr(d, "setup", "converge"), "converge adr again in D")
+    world.first_ledgers(d, "adr")  # started again, on a later word
     ok(world.tessr(d, "mint", "adr", "Other"), "mint another DOC-2 in D")
     world.git(c, "fetch", "-q", str(a), f"+{mine}:refs/tessera/alloc/adr")
     refused = world.tessr(c, "setup", "converge")

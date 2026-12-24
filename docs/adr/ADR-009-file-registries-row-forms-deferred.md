@@ -33,9 +33,10 @@ file of tables, and they must work by declaration alone, with no edit to the fil
 - **Two clones that mint into one file** write their rows at the same place, the end of the file or of its last row
   table. The file of a table-row Registry, and every file of the Global registry, merges by union: `tessr setup
   converge` writes its `merge=union` line in the root `.gitattributes`, so git keeps both rows, one line each, and
-  `check` refuses a key kept twice. A heading-row file gets no line, since union there can move an Entry's text under
-  its neighbour's heading with no finding: its merge conflicts, and `check` refuses the markers until they are
-  resolved (`E-CHECK-CONFLICT`, ADR-26.2.18).
+  `check` refuses a key kept twice. In a Registry keyed by its text, two titles can make one key, and the second mint is
+  refused before it takes a number, since a place holds one Entry (ADR-2.2). A heading-row file gets no line, since
+  union there can move an Entry's text under its neighbour's heading with no finding: its merge conflicts, and `check`
+  refuses the markers until they are resolved (`E-CHECK-CONFLICT`, ADR-26.2.18).
 - **Addresses inside a row**: a heading row is read in the Registry's Document form with the row
   heading as its root; a table row is one node, with no Address inside it.
 - **Refusals** (`E-FORM-ROWS`, located): a heading of a lower level after the first row, another

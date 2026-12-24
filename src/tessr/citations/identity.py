@@ -77,6 +77,8 @@ _VERSION = re.compile(r"git version (\d+)\.(\d+)(?:\.(\d+))?")
 _HEADER = re.compile(rb"([0-9a-f]{40}|[0-9a-f]{64}) (\d+) (\d+)(?: \d+)?\Z")
 BLAME = ("-c", "diff.algorithm=myers", "-c", "diff.indentHeuristic=true", "blame", "--porcelain",
          "--no-ignore-revs-file", "--no-textconv", "--no-root")
+LANDING = "landing"
+"""The label of a judged tree read over an older commit, where a branch's landing starts (`check.landing_lines`)."""
 STALE_NEXT = "tessr fix"
 SHALLOW_NEXT = "git fetch --unshallow"
 
@@ -610,7 +612,8 @@ class Attributor:
 
     def _touched(self, last: str, tip: str) -> set[str]:
         """Files touched by any commit of the range, against any parent, both sides of a rename."""
-        out = self.git.check("log", "-m", "--name-only", "--no-renames", "-z", "--format=", f"{last}..{tip}").stdout
+        out = self.git.check("log", "--diff-merges=separate", "--name-only", "--no-renames", "-z", "--format=",
+                             f"{last}..{tip}").stdout
         return {token.lstrip(b"\n").decode("utf-8", "surrogateescape") for token in out.split(b"\0")
                 if token.strip(b"\n")}
 
@@ -649,8 +652,10 @@ class Attributor:
                 result[path] = {number: TREE for number in numbers}
                 continue
             contents = staged.get(path) if cached else buffers.get(path)
+            # note: no tip is named, so blame reads the judged file over `HEAD` and the `MERGE_HEAD` commits; `<X>..`
+            # names `HEAD`, whose own file it would read where X is an older commit, a branch's landing.
             tasks[path] = (lambda path=path, numbers=numbers, contents=contents:
-                           self._ranged(path, numbers, [f"{tree.commit}.."], tree.commit, head, self._bounded([]),
+                           self._ranged(path, numbers, [f"^{tree.commit}"], tree.commit, head, self._bounded([]),
                                         contents))
         result.update(self._run(tasks))
         return result
@@ -1500,13 +1505,19 @@ def body_identity(git: Git, body: bytes) -> str:
     return git.object_oid("blob", canonical_body(body))
 
 
+def _held_once(table: Any) -> list:
+    """The nodes a table's form still reads: every one, or where the form is refused each Address one node alone
+    holds (ADR-8.2, RUL-167.3)."""
+    held = Counter(node.address.lower() for node in table.nodes)
+    return [node for node in table.nodes if not table.errors or held[node.address.lower()] == 1]
+
+
 def node_facts(git: Git, data: bytes, entry_id: str, registry: Registry) -> list[NodeFacts] | None:
     """The nodes of a document under the registry's form as the desired state declares it. A document whose form is
     refused keeps the nodes its form still reads, each Address one node alone holds (ADR-8.2, RUL-167.3): a Citation
     of such a section is judged on that node, its identity included, so no finding waits for the repair."""
     table = node_table(data, entry_id, registry.form, registry.slugs, row=registry.is_file)
-    held = Counter(node.address.lower() for node in table.nodes)
-    nodes = [node for node in table.nodes if not table.errors or held[node.address.lower()] == 1]
+    nodes = _held_once(table)
     masked = _masked_titles(data, entry_id, registry, nodes)
     root = _root_level(registry)
     headings = top_headings(data)
@@ -1598,11 +1609,12 @@ def _masked_titles(data: bytes, entry_id: str, registry: Registry, nodes: list) 
     if form is None:
         return {}
     other = node_table(form, entry_id, registry.form, registry.slugs, row=registry.is_file)
-    if other.errors or [node.address for node in other.nodes] != [node.address for node in nodes]:
+    kept = _held_once(other)
+    if [node.address for node in kept] != [node.address for node in nodes]:
         raise fail("E-ENGINE-INTERNAL", entry_id, "masking a document's link destinations changed its nodes",
                    "the same addresses in the masked form", ", ".join(node.address for node in other.nodes),
                    "report this document to the Tessera maintainers")
-    return {node.address: masked.title for node, masked in zip(nodes, other.nodes) if "](" in node.title}
+    return {node.address: masked.title for node, masked in zip(nodes, kept) if "](" in node.title}
 
 
 # -- verdicts ---------------------------------------------------------------------------------------------
@@ -2007,7 +2019,7 @@ class CitationJudge:
 
     def _unread_point(self, tree: Tree) -> bool:
         """Whether `tree`'s read point (`baseline.read_point`) is a commit whose configuration this build does not read,
-        one of another schema the advance carries to no tree this build reads (RUL-213.8, ADR-6.2)."""
+        one of a schema no release carried that the advance carries to no tree this build reads (RUL-213.8, ADR-6.2)."""
         located = self.baseline(tree)
         if located is None or located.read_at in (baselines.STAGED, baselines.WORKTREE) \
                 or located.read_at == tree.commit:
@@ -2058,7 +2070,8 @@ class CitationJudge:
         if tree.kind in ("index", "worktree"):
             states: list[tuple[tuple[str, str] | None, Registry | None]] = [(tip_state, registry)]
             index_state, index_owner = tip_state, registry
-            if tree.kind == "worktree":
+            # note: a landing makes one step of the branch, so the index is no step between it and the working tree.
+            if tree.kind == "worktree" and tree.label != LANDING:
                 index_state, index_owner = self._state_in(registry, number, self._beneath_tree(IndexTree, tree.commit))
                 states.insert(0, (index_state, index_owner))
             committed = (self._state_in(registry, number, self._beneath_tree(CommitTree, tree.commit))
@@ -2400,17 +2413,19 @@ class CitationJudge:
         """A Citation whose introducing commit the Entry's chain does not reach (ADR-6.2): its meaning is read at that
         commit, in the configuration it declares, at the Entry's file there. When that file holds a node at the
         Address, the lineage breaks at the chain's oldest step: the Citation resolves if the node at its Address now has
-        the title it had then, or a `confirm` line covers the break, and is `E-CITE-IDENTITY` otherwise; an Address that
-        held no node then keeps the rule for an Address that never held (`OUTSIDE`)."""
+        the title it had then, or a `confirm` line covers the break, every title compared as `follow` compares it
+        (`Granted`), and is `E-CITE-IDENTITY` otherwise; an Address that held no node then keeps the rule for an Address
+        that never held (`OUTSIDE`)."""
         address = citation.address
         changes = entry.timeline.changes
         then = self._node_in_commit(entry, attribution, address)
         if then is None or not changes or changes[-1].before is not None:
             return Verdict(citation, OUTSIDE)
-        key = (address, then.title, now.title if now is not None else None, then.body)
-        if now is not None and (now.title == then.title or any(
+        granted = Granted(lambda: drafts.granted_all(self.state, self.heads), self.state.as_declared)
+        key = (address, granted(then.title), granted(now.title) if now is not None else None, then.body)
+        if now is not None and (key[1] == key[2] or any(
                 isinstance(move, Confirmation)
-                and (move.address, move.source_title, move.target_title, move.source_body) == key
+                and (move.address, granted(move.source_title), granted(move.target_title), move.source_body) == key
                 for move in sections)):
             return Verdict(citation, RESOLVES, then.title, now.title)
         lineage = Lineage(False, address, then.title, changes[-1].commit, None, now.title if now else None,
@@ -2470,8 +2485,9 @@ class CitationJudge:
             state, _, owner = self._start(entry, origin)
             held = None if state is None else self._node_at(
                 state[1], entry, self._reader(owner, self._declared_by(entry, boundary)), address)
+        granted = Granted(lambda: drafts.granted_all(self.state, self.heads), self.state.as_declared)
         if held is not None and any(isinstance(move, Confirmation) and move.address == address
-                                    and move.source_title == move.target_title == held.title
+                                    and granted(move.source_title) == granted(move.target_title) == granted(held.title)
                                     and move.source_body == held.body for move in sections):
             if origin is None:
                 return Verdict(citation, RESOLVES, held.title, held.title)

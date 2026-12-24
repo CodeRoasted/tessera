@@ -79,7 +79,7 @@ name = "Owner"
 
 @pytest.mark.reads_repository
 def test_an_unchanged_document_adopted_under_a_new_number_is_refused_before_the_bump_and_passes_on_it(world, tmp_path):
-    # refs: AC-593, AC-draft-26e73e-2
+    # refs: AC-593, AC-612
     before = {"PYTHONPATH": str(package_at(build_before(NEW), tmp_path / "before"))}
     text = "# One\n\nOld.\n"
     repo = history(world, "renumbered", OWNER_ALONE, {NOTE_1: text, NOTE_2: TWO})

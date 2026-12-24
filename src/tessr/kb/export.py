@@ -8,10 +8,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import re
 import sys
-import tempfile
 from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
@@ -23,6 +21,7 @@ from .container import MANIFEST, TEXT, required
 from .policy import Selection, View, load
 from .view import NO_TARGET, Cut, Leaving, Residue, cut, named
 from ..foundation.errors import literal
+from ..foundation.runtime import write_atomic
 
 COMMIT = re.compile(r"[0-9a-f]{40}")
 
@@ -126,20 +125,13 @@ def record_text(record: dict[str, Any], manifest: Path) -> str:
 
 def write(path: Path, data: bytes) -> None:
     """`data` written whole at `path`, by a rename of a file beside it: no reader ever sees half a file. Refused
-    `E-CLI-USAGE`, naming the path and why, when no file can be made there."""
+    `E-CLI-USAGE`, naming the path and why, when no file can be made there or the disk does not take it whole."""
     try:
-        descriptor, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+        write_atomic(path, data, mode=0o600)
     except OSError as cause:
         raise refused("E-CLI-USAGE", str(path), "the file cannot be written there", "a path in a folder that exists "
                       "and may be written", cause.strerror or type(cause).__name__, "name another path with --out") \
             from None
-    try:
-        with os.fdopen(descriptor, "wb") as file:
-            file.write(data)
-        os.replace(temporary, path)
-    except BaseException:
-        Path(temporary).unlink(missing_ok=True)
-        raise
 
 
 def sidecar(out: Path) -> Path:
