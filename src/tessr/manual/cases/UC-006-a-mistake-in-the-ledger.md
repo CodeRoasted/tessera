@@ -169,7 +169,7 @@ See: [plan before you change many files](../../../../docs/user-guide/001-start-h
 
 ## 20. A command was interrupted halfway
 
-Nothing is left half-given. A number whose file was never written reads as pending: write the file and relink it, or retire the number. A sync that stopped keeps the numbers it took for your drafts: run it again. A reset or a clear that stopped says what landed, and what to run next.
+Nothing is left half-given. A number whose file was never written reads as pending: write the file at its own path, or retire the number. A sync that stopped keeps the numbers it took for your drafts: run it again. A reset or a clear that stopped says what landed, and what to run next.
 
 See: [two clones minting at once, and gaps](../../../../docs/user-guide/010-working-in-a-team.md#2-numbers-do-not-live-on-branches), [drafting with provisional ids](../../../../docs/user-guide/003-drafts-and-agents.md), [resetting, and publishing the reset](../../../../docs/user-guide-depth/018-reset.md).
 
@@ -247,7 +247,7 @@ See: [returning a retired Entry or name](../../../../docs/user-guide/009-moving-
 
 ## 30. A command that writes refuses with `E-ALLOC-MARK`
 
-Your clone's record of the ledger heads it saw, its file of high-water marks, no longer reads. Rebuild it from the ledgers your clone holds: it says what protection is lost, then fetches. Never delete the file: the next fetch would accept a rewound Ledger with no word.
+When the message names a number just given, that number is yours: fix the cause it names, then run `tessr system fetch`. Otherwise, your clone's record of the ledger heads it saw, its file of high-water marks, no longer reads. Rebuild it from the ledgers your clone holds: it says what protection is lost, then fetches. Never delete the file: the next fetch would accept a rewound Ledger with no word.
 
 ```sh
 tessr system fetch --rebuild-marks

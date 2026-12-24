@@ -14,6 +14,7 @@ import secrets
 import time
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager, suppress
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from itertools import islice
 from typing import Any, Callable, TypeVar
@@ -21,7 +22,7 @@ from typing import Any, Callable, TypeVar
 from ..config.config import ASK_SECONDS, DesiredState, GlobalRegistry, Registry, describe, head_ref, set_head_next, source_ref
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import Completed, Git, push_refusal
-from ..foundation.runtime import Runtime
+from ..foundation.runtime import Runtime, said
 from ..foundation.settings import DEFAULT_RETRY_SECONDS, RETRY_ENV
 from ..foundation.wire import FETCH_NEXT, level_next
 from . import fetchlines, ledger, moves
@@ -35,6 +36,12 @@ CONTENTION_ATTEMPTS = 8
 """How many attempts of one Ledger write must have lost before it is refused `E-ALLOC-CONTENTION`, the retry budget
 having passed as well (ADR-2.2, *The bound*): a floor on the races the refusal speaks of, never the limit. A constant
 with no setting; it changes by a measurement (RUL-201)."""
+
+
+MARK_NEXT = "fix the cause, then write the mark: tessr system fetch"
+"""The `next:` of a mark that could not be written after a push (ADR-2.2), but for a sync's and a validation's."""
+MARK_AGAIN: ContextVar[str] = ContextVar("mark_again", default=MARK_NEXT)
+"""The `next:` of that refusal in the running request, which each request starts at `MARK_NEXT`."""
 
 
 def nobody_told() -> None:
@@ -400,6 +407,8 @@ class Allocator:
         self.lost = lost
         self.landings = landings
         self.seen = seen
+        self.unmarked: OSError | None = None
+        """Why the read-back of a push could not write a High-water mark (`read_back`)."""
         self.runtime = runtime
         self.state = state
         self.retry_seconds = retry_seconds
@@ -676,8 +685,9 @@ class Allocator:
     def fetch(self) -> dict[str, str]:
         """Refresh the view of every ledger head, of every reset ref and of every floor, and the default branch beside
         them, which a grant is judged against (`landed_refusal`), and refuse a regression. A High-water file that does not read is refused first, before any fetch
-        (`E-ALLOC-MARK`, ADR-34.2.7)."""
+        (`E-ALLOC-MARK`, ADR-34.2.7), and each mark the command read a head ahead of moves first (`move_marks`)."""
         self.runtime.high_water()
+        self.move_marks()
         own = None
         if not self.state.local_mode:
             own = self.settle_published()
@@ -703,6 +713,48 @@ class Allocator:
         if self.landings is not None:
             self.landings.moved(tip)
         return listed
+
+    def move_marks(self) -> None:
+        """Rule 2 of the High-water mark before a fetch (ADR-2.2, *The next command moves the mark before it fetches*):
+        each mark behind a head the command read (`seen`) moves now, so one a push could not write stands before the
+        remote is read again. The `OSError` of a mark that cannot be written is raised."""
+        if self.seen:
+            advance(self.runtime, advances(self.git, self.runtime, self.remote, self.state.local_mode, self.seen))
+            self.seen.clear()
+
+    def mark_refusal(self, given: str) -> TesseraError:
+        """`E-ALLOC-MARK` of a push whose read-back could not write a mark (`unmarked`, ADR-2.2): `given`, what
+        landed."""
+        return fail("E-ALLOC-MARK", self.runtime.high_water_location(), f"{given}, and this clone's high-water mark is not "
+                    "written", "the mark of each ledger at the head this clone saw", said(self.unmarked), MARK_AGAIN.get())
+
+    def _unmarked(self, landing: Landing, missing: Sequence[str]) -> Exception:
+        """What stops a write whose mark could not be written, once the files of what landed are: `mark_refusal`, naming
+        each number that landed, those of a commit that a counter on record held in part too (`_landed_in_part`), and each
+        Ledger of `missing` that did not; where nothing landed, the `OSError`."""
+        stands, taken = self._landed_in_part()
+        if not landing.landed and not stands and not taken:
+            return self.unmarked
+        given = [", ".join(landing.landed[key]) or f"the ledger of {key}" for key in in_key_order(landing.landed)]
+        said_of = [f"{', '.join(given)} landed"] if given else []
+        if stands:
+            said_of.append(f"{', '.join(stands)} landed with no file written")
+        if taken:
+            said_of.append(f"{', '.join(taken)} landed, not yours: recorded before by a purge or a clear")
+        return landing.refuse(self.mark_refusal("; ".join(said_of)), [key for key in missing if key not in self._unsettled])
+
+    def _landed_in_part(self) -> tuple[list[str], list[str]]:
+        """The ids that the commits of `_unsettled` gave, which no act was told: those that stand, then those a counter on
+        record holds (`_taken`), which are another document's."""
+        stands: list[str] = []
+        held: list[str] = []
+        for key in in_key_order(self._unsettled):
+            registry = self.state.registries.get(key) or self.state.names
+            for commit, parent in self._unsettled[key]:
+                taken = self._taken(key, commit, parent)
+                for number in sorted(self._given[commit].places):
+                    (held if number in taken else stands).append(registry.entry_id(number))
+        return stands, held
 
     def observe(self, heads: dict[str, str]) -> None:
         """Record a read of the remote that brought `heads`, the Ledger heads of the view by key, and take from it the
@@ -737,8 +789,8 @@ class Allocator:
         not at all, under a deadline of `seconds`. None when git fails or the deadline passes: the view is then the
         one the run started with. Once fetched, every head is checked against this clone's high-water mark: the marks move
         where none refuses (`accept`), else none does, and the answer holds each refusal (`Fetched.refused`): the fetch
-        ran, and the run reads what rule 1 of ADR-2.2 lets it read. In local mode there is nothing to fetch, and with no
-        time left git is not started: None."""
+        ran, and the run reads what rule 1 of ADR-2.2 lets it read. A mark that cannot be written fails no read. In local
+        mode there is nothing to fetch, and with no time left git is not started: None."""
         if self.state.local_mode or seconds <= 0:
             return None
         self.runtime.high_water()
@@ -751,7 +803,10 @@ class Allocator:
         listed = self.fetched_refs()
         refused = self.refusals(listed)
         if not refused:
-            self.accept(listed, own)
+            try:
+                self.accept(listed, own)
+            except OSError as failed:
+                self._mark_failed(failed)
         self.observe(self._ledgers_of(listed))
         return Fetched(self.trusted().refs, refused=refused)
 
@@ -1117,8 +1172,19 @@ class Allocator:
 
     def read_back(self) -> dict[str, str]:
         """Read every ledger head back from where the counters live. In remote mode this is a fetch:
-        it returns the head and brings its objects, so a loser retries from it without another round trip."""
-        return self.fetch()
+        it returns the head and brings its objects, so a loser retries from it without another round trip. A mark it
+        cannot write is kept in `unmarked`: the push is judged all the same (ADR-2.2)."""
+        try:
+            return self.fetch()
+        except OSError as failed:
+            self._mark_failed(failed)
+            return self.fetched_view()
+
+    def _mark_failed(self, failed: OSError) -> None:
+        """Keep `failed` in `unmarked` where it is of the High-water file; any other is raised."""
+        if failed.filename != str(self.runtime.high_water_path):
+            raise failed
+        self.unmarked = failed
 
     def _write_refs(self, writes: dict[str, tuple[str, str | None]]) -> dict[str, Completed]:
         """Write the refs of `writes` (`push`), each key with what git answered for it: in local mode one atomic
@@ -1159,7 +1225,7 @@ class Allocator:
         every ref of `writes` judged again on that second read-back, its words for a ref pushed twice the second
         push's (ADR-2.2, *Each Ledger is judged alone*). That second push is made only by a clone that pushes (not in
         local mode), for each refused ref whose words name no refusal that can never pass (`PushRefusal.permanent`),
-        whatever time the write has taken: both pushes are one attempt, the first having lost no race, so a write that
+        whatever time the write has taken, unless a mark could not be written: both pushes are one attempt, the first having lost no race, so a write that
         the second loses has lost one attempt, and retries as after any other."""
         landing.pushed(len(writes))
         written = self._write_refs(writes)
@@ -1168,7 +1234,7 @@ class Allocator:
             key: writes[key] for key in in_key_order(writes)
             if settled.verdicts[key] == REFUSED and not push_refusal(
                 settled.written[key], self.remote, ledger.ledger_ref(key)).permanent}
-        if not again:
+        if not again or self.unmarked is not None:
             return settled
         return self._settle(writes, {**written, **self._write_refs(again)}, landing, ids)
 
@@ -1256,8 +1322,9 @@ class Allocator:
 
     def release(self) -> None:
         """Write alone what the next commit of each Ledger of `_unsettled` was to write (`_freed`), where no act wrote one: a
-        refusal came first, or there was nothing left to give."""
-        if not self._unsettled:
+        refusal came first, or there was nothing left to give. Nothing is written once a mark could not be (`unmarked`):
+        no push is made until it stands, and what is not released is told apart until it is (ADR-2.2)."""
+        if not self._unsettled or self.unmarked is not None:
             return
 
         def compute(head: ledger.LedgerHead) -> tuple[ledger.BuiltCommit | None, None]:
@@ -1294,6 +1361,8 @@ class Allocator:
             raise fail("E-ALLOC-REMOTE", ledger.ledger_ref(registry), "the ledger could not be created",
                        "the ref present after the write", "no ref",
                        "check that the remote accepts refs/tessera/")
+        if self.unmarked is not None:
+            raise self._unmarked(Landing({registry: []}), [])
         return head
 
     def publish_records(self) -> None:
@@ -1306,6 +1375,8 @@ class Allocator:
         self.read_back()
         left = next(iter(self.unpublished()), None)
         if left is None:
+            if self.unmarked is not None:
+                raise self.unmarked
             return
         at, stood = self._viewed([left])[left], carried.get(left, (None, None))[1]
         if at == stood:
@@ -1370,6 +1441,8 @@ class Allocator:
                           for name in [ledger_ref, *ledger.in_ref_order(prefix, [*resets, *others]), *carried])
         if not missing:
             if not held and not others:
+                if self.unmarked is not None:
+                    raise self._unmarked(Landing({registry: []}), [])
                 return heads.get(registry)
             parts = []
             if held:
@@ -1520,6 +1593,8 @@ class Allocator:
             landed(key, won[key])
         refused = [key for key in order if settled.verdicts[key] == REFUSED]
         missing = [key for key in order if key not in won and key not in below]
+        if self.unmarked is not None:
+            raise self._unmarked(landing, missing)
         if refused:
             raise landing.refuse(self._refusal(refused[0], settled.written[refused[0]]), missing)
         if missing:
@@ -1672,7 +1747,8 @@ class Allocator:
         A refusal stops the write with no further push: a compute's (raised against the head it is given, never
         retried), a ref the remote refused (`_refusal`), once more where `_attempt` pushed it twice, `E-ALLOC-CONTENTION`, a regression or a failed read-back
         (`_attempt`). Once a push carried several ledgers, its message ends with what landed, by `ids`, and what did
-        not (`Landing.refuse`). `started`, a first push that lost (`mint_first`), whose read-back `prefetched` is, and
+        not (`Landing.refuse`). So does a mark that could not be written, once `landed` is told what landed (`_unmarked`).
+        `started`, a first push that lost (`mint_first`), whose read-back `prefetched` is, and
         `landing` what it landed: the retries then go on from it at once, since the clone that lost never waits, and
         that push is the first attempt, the budget and the count both starting at it. Returns, by key, what its compute
         returned on the head it was done on, and the number of attempts it took.
@@ -1742,9 +1818,17 @@ class Allocator:
                 if settled.verdicts[key] == WON and key not in overtaken:
                     done[key] = (built[key][2], attempt)
                     landing.landed[key] = list(ids(key, built[key][2]))
-            self._hand(in_key_order([*finished, *(key for key in built if key in done)]), done, landed, landing,
-                       pending)
-            pending = [key for key in pending if key not in done]
+            missing = [key for key in pending if key not in done]
+            try:
+                self._hand(in_key_order([*finished, *(key for key in built if key in done)]), done, landed, landing,
+                           pending)
+            except TesseraError as failed:
+                if self.unmarked is None:
+                    raise
+                raise TesseraError([*failed.diagnostics, *self._unmarked(landing, missing).diagnostics]) from failed
+            pending = missing
+            if self.unmarked is not None:
+                raise self._unmarked(landing, pending)
             if overtaken:
                 raise landing.refuse(overtaken[in_key_order(overtaken)[0]], pending)
             refused = [key for key in pending if settled.verdicts[key] == REFUSED]

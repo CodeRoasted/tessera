@@ -223,8 +223,10 @@ derived index deleted; answers are recomputed on demand
 engine stopped
 ```
 
-When a command refuses `E-ALLOC-MARK`, the file of High-water marks no longer reads. Rebuild it with `tessr system
-fetch --rebuild-marks`, and never delete it by hand.
+When a command refuses `E-ALLOC-MARK`, the file of High-water marks no longer reads, or could not be written after a
+number was given. Never delete it by hand. Rebuild one that no longer reads with `tessr system fetch --rebuild-marks`.
+When the message names a number, that number is yours: do not mint again. Free the disk, or fix what the message names,
+then run `tessr system fetch`.
 
 More: `tessr help status`, `tessr help system fetch`, `tessr explain UC-6` (questions 10, 11, 24, 25, 27 and 30),
 `tessr explain UC-1.10`.

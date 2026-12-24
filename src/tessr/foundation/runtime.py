@@ -233,6 +233,17 @@ def write_new(path: Path, data: bytes) -> bool:
     return True
 
 
+def nameless(path: Path) -> int:
+    """A new file at `path` opened for writing, which the OS frees once this process ends, however it ends: its name is
+    deleted at once on POSIX, and by Windows with its last handle (`O_TEMPORARY`). A name that cannot be deleted while
+    the file is open is left to the caller."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY | getattr(os, "O_TEMPORARY", 0), 0o600)
+    if os.name != "nt":
+        with suppress(OSError):
+            os.unlink(path)
+    return fd
+
+
 _NO_ROOM = {errno.ENOSPC, errno.EDQUOT}
 _WINDOWS_NO_ROOM = {39: "ERROR_HANDLE_DISK_FULL", 112: "ERROR_DISK_FULL"}
 
@@ -495,11 +506,14 @@ class Runtime:
         system (ADR-2.2). Windows opens no directory to flush one."""
         self._write_json(HIGH_WATER_FILE, marks)
         if os.name != "nt":
-            fd = os.open(self.dir, os.O_RDONLY)
             try:
-                os.fsync(fd)
-            finally:
-                os.close(fd)
+                fd = os.open(self.dir, os.O_RDONLY)
+                try:
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
+            except OSError as refusal:
+                raise unwritten(self.high_water_path, refusal) from refusal
 
     # High-water marks: registry -> {"ledger": sha, "counter": n}.
     @property

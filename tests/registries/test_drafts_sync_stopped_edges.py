@@ -1,0 +1,122 @@
+"""What the run after a stopped `tessr sync`, or a stopped validation, must not do (ADR-2.2, *A sync or a validation
+killed after a grant ends at its next run*): take a draft whose title was edited for another document where the file
+name holds the title, and print a `next:` that commits a part of what the two runs wrote.
+
+The clone is on the branch `work`, which it pushed, with two drafts of `adr` that cite and link to each other and a
+`notes.md` that cites both; for a validation, it drafts. The file names of `adr` hold the title."""
+
+from __future__ import annotations
+
+import re
+import shlex
+from pathlib import Path
+
+import pytest
+
+from support.drafts import FILES, MOVES, TITLED
+from support.failingwrites import DELETE, EXIT, FailingWrites, files
+from support.pairs import Pair, pairs
+from support.world import write_lf
+
+COMMANDS = {"sync": ("sync",), "stop": ("draft", "stop")}
+each_command = pytest.mark.parametrize("command", COMMANDS)
+FINAL = "docs/adr/001-cache-reads.md"
+
+
+def drafted(command: str):
+    def prepare(world, clone: Path) -> None:
+        assert world.tessr(clone, "setup", "converge").code == 0
+        world.git(clone, "checkout", "-q", "-b", "work")
+        if command == "stop":
+            assert world.tessr(clone, "draft", "start").code == 0
+        minted = [world.tessr(clone, "mint", "adr", title, "--provisional", "--json").json()
+                  for title in ("Cache reads", "Batch writes")]
+        for own, other in (minted, minted[::-1]):
+            with (clone / own["path"]).open("a", encoding="utf-8", newline="\n") as file:
+                file.write(f"\nBeside {other['id']}, in [its file]({Path(other['path']).name}).\n")
+        write_lf(clone / "notes.md", "# Notes\n" + "".join(f"\n{draft['id']}, in [its file]({draft['path']}).\n"
+                                                           for draft in minted))
+        world.commit_all(clone, "two drafts")
+        world.git(clone, "push", "-q", "origin", "work")
+    return prepare
+
+
+@pytest.fixture
+def stopped(world):
+    """`stopped(command, at)`: a copy whose run was ended just before its deletion numbered `at`."""
+    makers = {command: pairs(world, f"edges-{command}", TITLED, FILES, drafted(command)) for command in COMMANDS}
+
+    def stop(command: str, at: int) -> Pair:
+        control = makers[command]()
+        control.faults.arm(control.clone, after_push=True)
+        assert control.run(*COMMANDS[command]).code == 0
+        deletions = [index for index, (step, path) in enumerate(control.faults.steps())
+                     if step == DELETE and path in deleted(control)]
+        control.end()
+        site = makers[command]()
+        site.faults.arm(site.clone, EXIT, at=deletions[at], after_push=True, lasting=False)
+        assert site.run(*COMMANDS[command]).code != 0 and site.faults.fired()
+        site.faults.disarm()
+        return site
+    return stop
+
+
+def deleted(site: Pair) -> set[str]:
+    """The tracked files the working tree lost, and the Moves file, which a run may write before it deletes it."""
+    return {MOVES, *site.world.git(site.clone, "ls-files", "--deleted").splitlines()}
+
+
+@each_command
+def test_a_draft_whose_title_was_edited_after_a_stop_is_refused_and_both_files_keep_their_bytes(stopped, command):
+    # refs: AC-draft-fd2ea1-2
+    """The new title gives another final path, where no file stands: the number's document is still the final file the
+    stopped run wrote, and the edited draft is not it."""
+    site = stopped(command, 0)
+    draft = next(path for path in sorted((site.clone / "docs/adr").glob("DEC-draft-*.md"))
+                 if "Cache reads" in path.read_text("utf-8").splitlines()[0])
+    write_lf(draft, draft.read_text("utf-8").replace("Cache reads", "Cache every read", 1))
+    before, shared = files(site.clone), site.shared()
+    assert FINAL in before, sorted(before)
+    refused = site.run(*COMMANDS[command], "--json")
+    assert files(site.clone) == before, sorted(files(site.clone))
+    assert refused.code == 1 and refused.error()["code"] == "E-SYNC-CONFLICT", refused.out
+    assert site.shared() == shared
+
+
+@pytest.mark.parametrize("at", [1, -1], ids=["second-deletion", "last-deletion"])
+@each_command
+def test_the_next_line_of_the_run_that_finishes_commits_what_both_runs_wrote(stopped, command, at):
+    # refs: AC-draft-fd2ea1-2
+    site = stopped(command, at)
+    again = site.run(*COMMANDS[command])
+    assert again.code == 0, again.err
+    told = re.search(r"next: (git add .*?) && (git commit -m \"[^\"]*\")", again.out)
+    assert told, again.out
+    for step in told.groups():
+        site.world.git(site.clone, *shlex.split(step)[1:])
+    left = site.world.git(site.clone, "status", "--short", "--untracked-files=all")
+    assert left == "", f"{told[1]}\nleaves out:\n{left}"
+    checked = site.run("check", "--tree", "HEAD")
+    assert checked.code == 0, checked.out + checked.err
+
+
+@each_command
+def test_a_draft_no_commit_holds_whose_title_was_edited_beside_its_final_file_takes_no_second_number(world, command):
+    # refs: AC-draft-fd2ea1-2
+    """The draft was never committed, so no earlier state gives its first title back. The final file the stopped run left,
+    which no commit holds either, still says whose number it is."""
+    clone, faults = world.clone(world.seeded_remote(TITLED, FILES), "clone"), FailingWrites(world)
+    assert world.tessr(clone, "setup", "converge", env=faults.env).code == 0
+    world.git(clone, "checkout", "-q", "-b", "work")
+    if command == "stop":
+        assert world.tessr(clone, "draft", "start").code == 0
+    draft = clone / world.tessr(clone, "mint", "adr", "Cache reads", "--provisional", "--json").json()["path"]
+    faults.arm(clone, "ENOSPC", DELETE, name=draft.name, after_push=True, lasting=False)
+    assert world.tessr(clone, *COMMANDS[command]).code == 1 and faults.fired() and (clone / FINAL).is_file()
+    faults.disarm()
+    write_lf(draft, draft.read_text("utf-8").replace("Cache reads", "Cache every read", 1))
+    before, granted = files(clone), world.remote_refs(clone, "refs/tessera/fetched/")
+    refused = world.tessr(clone, *COMMANDS[command], "--json")
+    assert files(clone) == before, sorted(path for path in files(clone) if path.startswith("docs/adr/"))
+    assert refused.code == 1 and refused.error()["code"] == "E-SYNC-CONFLICT", refused.out
+    assert world.remote_refs(clone, "refs/tessera/fetched/") == granted, "a second number was given"
