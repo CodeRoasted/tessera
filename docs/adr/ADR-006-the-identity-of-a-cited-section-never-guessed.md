@@ -16,11 +16,112 @@ stopped for editing a section nobody cites.
 - **A Citation means the title its Address held at the commit that introduced the citing line**,
   found by plain blame (no `-M`, `-C`, `-w` or `--first-parent`, ignored revisions cleared, every
   attribution-changing input pinned on the command line, `--no-replace-objects` on every git call
-  that reads an object). A line not yet committed means what its Address holds in the Judged tree.
-  *Amended* on 2026-11-30, built: a line not yet committed that is one committed line with
-  Citations rewritten from a `section` line's source to its target, every other character equal, as `tessr fix
-  renumber`, `tessr fix` and `tessr sync` rewrite it, keeps that line's commit for each Citation left as written; a
-  line two committed lines answer keeps none (UG-19.2).
+  that reads an object). A line not yet committed means what its Address holds in the Judged tree, unless it is a line
+  of `HEAD` in which Addresses alone changed (below).
+- **A pending change is read against `HEAD`, never against a step in between** (AC-draft-e3d8c0-1). Nothing records what
+  stood between `HEAD` and the tree, so `check` and `tessr fix` give one answer for one state, whatever led to it.
+  - **What it guarantees.**
+    - `tessr fix`, run again, changes no file.
+    - Where `tessr fix` repairs one Citation of a line, the others keep their own verdict.
+    - Where a line of `HEAD` reads neither as it did nor as its repair, or where a list reads as both, `check` asks, and
+      `tessr fix` leaves it. A state that reads as one of the two is taken for it, and other edits can lead there: the
+      silent cases below.
+  - **Which line it is.** Two lines are alike when they are equal once each Address of a section is taken out. A line of
+    the tree is `HEAD`'s when the two are alike, in one file. Each section that `HEAD`'s line cites is followed from
+    `HEAD` to the tree.
+  - **A line with no other alike** is read Citation by Citation:
+
+    | The Citation now reads | It is |
+    |---|---|
+    | as in `HEAD` | `HEAD`'s, with the commit that wrote it, whatever other Address changed on the line |
+    | the Address that its section has now | repaired |
+    | another section of the same Entry, and its section has moved | asked about |
+    | anything else | the author's writing: it means what its Address holds now |
+
+  - **Lines alike are repaired together, or not at all.** In a list of bare ids or a table, the repair of `- DEC-1.1`
+    writes `- DEC-1.2`, the bytes of the row below, so no row can be told by itself. Take the rows of `HEAD` whose
+    section has moved:
+    - each is there as it was, and no other row has the same bytes: they are `HEAD`'s rows, and `tessr fix` repairs
+      them;
+    - each is there as `tessr fix` writes it: they are repaired;
+    - no row reads as one of them did, and each row left reads as `tessr fix` writes one: some rows were taken out, and
+      the others are repaired;
+    - otherwise nothing tells, and the rows are asked about together: where both hold, those that read as one of
+      them did, and else every row left that cites the same Entry.
+
+    The rows beyond these were added, and mean what their Address holds now. A repair that would leave a list to ask
+    about is not written: its rows are asked about at once.
+  - **An example.** `DEC-1` lists Alpha and Beta, and `HEAD` holds the rows 1.1 and 1.2. New is inserted above Alpha.
+
+    | The rows now | How they are read | `tessr fix` |
+    |---|---|---|
+    | 1.1, 1.2 | as they were | writes 1.2, 1.3 |
+    | 1.2, 1.3 | repaired | nothing to do |
+    | 1.2, 1.3, 1.4 | repaired, one added | nothing to do |
+    | 1.1, 1.2, 1.4 | as they were, one added | writes 1.2, 1.3, 1.4 |
+    | 1.1, 1.2, 1.3 | both: repaired with a row for New, or as they were with one more row | asks about 1.1 and 1.2 |
+    | 1.2 | neither: one row was taken out, and nothing tells which | asks |
+
+  - **The question** is `E-CITE-STALE`, exit 1, in the same words for the same state. On a pending change, for a line
+    with no other alike, then for a row:
+
+    ```
+    tessr: error[E-CITE-STALE]: notes.md:1:5: DEC-1.2 is "Two." now, and in HEAD this line cites "Alpha.", which is at DEC-1.3 now: nothing tells which one it means; expected DEC-1.3, found DEC-1.2.
+      next: if you meant "Alpha.": write DEC-1.3; if you meant "Two.": add to this line a word that no such line holds
+    tessr: error[E-CITE-STALE]: list.md:3:3: DEC-1.1 is "New." now, and in HEAD the lines alike cite other sections: nothing tells whether these 2 lines were repaired; expected a line that tells, found DEC-1.1.
+      next: on each of these 2 lines, write the address you mean and a word that no such line holds
+    ```
+
+    On a commit, for a row. The message names the commit, and the answer is a new commit, by anyone who can land one:
+
+    ```
+    tessr: error[E-CITE-STALE]: list.md:3:3: DEC-1.1 is "New." since commit 5f1c2d3a4b5e (Claudia), and before it the lines alike cite other sections: nothing tells whether that commit repaired these 2 lines; expected a line that tells, found DEC-1.1.
+      next: on each of these 2 lines, write the address you mean and a word that no such line holds, in a new commit
+    ```
+
+    - **The answer is in the file.** A line with a word that no such line holds is alike to none, so it is the author's
+      own, here and in every clone.
+    - **Rows are answered in one edit,** and the `next:` gives their number. The rows left by an answer in part are read
+      again by the same rule.
+  - **Once committed, the history tells.** A commit is read against its parent by blame. Where blame refuses a line that
+    is alike to another of its file, those lines are read from commit to commit by the rule for lines alike. A line with
+    no other alike is never asked about there: the commit is its author's word (RUL-27).
+    - A question that a commit made past the hook left on lines alike lasts until these lines are answered in a new
+      commit.
+    - A squash folds a repair and a row added later into one commit. That commit can then be asked about on the Default
+      branch, where neither of the two was, and where the pull request's own check was green.
+    - In a merge, committed or in progress, a line with no other alike keeps blame's answer. Lines alike that equal a
+      parent's are that parent's. Otherwise they are read against the parent since which the fewest of their sections
+      moved, and each row left over is the other parent's where that parent holds its bytes.
+  - **A tip that git tells wins over this question.** Where a rule of this record is told the tip that a work had before
+    it was rewritten, that rule decides for each line that the tip proves. The line is then neither read against `HEAD`
+    or a parent nor asked about here.
+  - **What stays silent.** Each case gives the bytes of another one, or is known to no file:
+    - An item is inserted, `tessr fix` is run, and the item is taken back before a commit. The line then cites another
+      section, and no section has moved: it is the state of an author who chose another section, and a question there
+      would meet every such edit.
+    - A row is taken out, and another row, added or repaired, takes its bytes. The list reads as in `HEAD`, and `tessr
+      fix` moves that row.
+    - A row is taken out, and a row is added with the last Address that the repair would write. From the rows 1.1, 1.2,
+      1.3 with New inserted above, the row of Alpha out and the row 1.4 added for Gamma give 1.2, 1.3, 1.4. These are
+      the bytes of an ordinary repair, so the two rows that nobody repaired pass.
+    - Of two rows asked about that read the same, one alone is answered. The other can read as `HEAD`'s, and `tessr fix`
+      moves it.
+    - A line is written or reworded, and an item moves before the commit. `HEAD` holds no such line.
+    - A line with no other alike is committed past the hook while it is asked about.
+    - Git merges two rows into one, where one side repairs 1.2 to 1.3 and the other adds a row 1.3 below it.
+  - **What it costs.** A tree equal to its commit, with nothing refused, pays nothing. The history of a file is read
+    only where blame refuses one of its lines alike.
+  - **Not chosen.**
+    - **A trace of what `tessr fix` wrote,** in the clone, the index or the Moves file. The answer would depend on more
+      than the state, and a trace in the clone is unknown to CI.
+    - **The reading that explains the most rows.** It can be the only one and wrong, in silence, and an answer to one
+      row could then move another.
+    - **A question at each line whose Address alone changed.** An author who corrects a Citation would always be asked.
+    - **The order of the rows, where a list reads as both.** An author who sorts a repaired list and adds a row would
+      have his rows moved.
+  - **What breaks if this is wrong.** An author who does what `next:` says, twice, sends a sentence or a list to the
+    wrong items, and every check is green. With a guess where nothing tells, `tessr fix` moves a right line.
 - **A tree judged during a merge is judged as the merge commit it becomes** (AC-243). While a merge is in progress,
   `MERGE_HEAD` names the commits that committing the staged tree will make its further parents, after `HEAD`; the
   staged and working trees are judged as that commit, with those parents, as git's own blame of them already does.
@@ -260,7 +361,7 @@ stopped for editing a section nobody cites.
     verdict elsewhere, and a move reverted with its commit is gone. Deleting a line makes each Citation it
     covered `E-CITE-IDENTITY` again, never another verdict, except a line that covers a form step: deleting it
     leaves that step unproven, read as such a step is (above).
-  - `sync` rewrites every `E-CITE-STALE` Citation of its working tree, as `tessr fix` does.
+  - `sync` rewrites every `E-CITE-STALE` Citation of its working tree that has one repair, as `tessr fix` does.
   - The moves file is no configuration: it is read from the Judged tree, never from the default branch,
     and a change to it never changes which configuration judges a tree.
   - Every Address of the moves file is read with each former prefix of its Registry as the declared one
@@ -780,8 +881,8 @@ stopped for editing a section nobody cites.
   be judged (exit 2), unless that boundary lies at or behind the horizon (above).
 - **The minimum git version is 2.34.1** (RUL-36); below it the Citation judge refuses to start,
   `E-GIT-VERSION`, rather than judge on an unmeasured git.
-- **Accepted limit** (RUL-27): rewriting a citing line re-affirms the Citation, since blame credits
-  the rewriting commit.
+- **Accepted limit** (RUL-27): a commit that rewrites a citing line re-affirms the Citation, since blame credits
+  that commit.
 - **The Derived index** caches meanings and lineages, is rebuildable byte for byte from the
   repository, and never moves a Ledger ref (RUL-66).
 - **An index from elsewhere is a cache miss, never an error** (from a usage audit of UG-11.1). A record that names a commit the repository does not hold, as one restored from another checkout's CI
@@ -981,6 +1082,7 @@ stopped for editing a section nobody cites.
 - AC-243 — A tree judged during a merge gets the verdict of the merge commit it becomes
 - AC-54 — Renamed in place, Address kept
 - AC-55 — Followed to a new Address
+- AC-draft-e3d8c0-1 — A pending change is read against HEAD alone: tessr fix run again changes no file, and a line of HEAD that check cannot place is asked about
 - AC-56 — Unprovable change, named choice
 - AC-57 — Confirmations outlive history rewrites
 - AC-58 — Refusals of the new verbs
