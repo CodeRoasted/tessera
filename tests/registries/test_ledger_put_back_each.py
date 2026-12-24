@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from support.question import at_a_console
+from support.regressed import rejoined
 from support.view import ok
 from support.world import Result
 from support.world import write_lf as _write_lf
@@ -333,7 +334,7 @@ def test_with_the_best_clone_gone_a_reset_starts_above_and_keeps_what_states_its
     assert given(world, case.b, key) == f"{PREFIX[key]}-41"
     back = world.tessr(case.a, "mint", key, "Back again")
     assert back.code == 1 and "error[E-ALLOC-REGRESSION]" in back.err, told(back)
-    assert back.err.rstrip().endswith(f"next: tessr ledger reset {key} --plan"), back.err
+    assert back.err.rstrip().endswith(f"next: {rejoined(key)}"), back.err
 
 
 def test_in_local_mode_a_reset_starts_above(world):
