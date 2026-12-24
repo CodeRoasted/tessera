@@ -3,7 +3,7 @@
 Each configuration declares two registries: `notes`, a directory Registry that takes the files its template names and
 those its `include` lists, and a File registry of heading rows. One table is written before the other, and one key
 sorts before the other, in both orders. The schema takes no pattern in `include`, so a listed path is the only way it
-reaches a file. Where the refusal stands is one of the two storage tables: no document names which."""
+reaches a file. The same is asked of a Declaring file of the Global registry."""
 
 from __future__ import annotations
 
@@ -38,8 +38,13 @@ def findings(result) -> list[dict]:
     return refused if isinstance(refused, list) else [refused]
 
 
-def stands_in_a_storage(finding: dict, *keys: str) -> bool:
-    return finding["location"].startswith(tuple(f".tessera/registries.toml#registries.{key}.storage." for key in keys))
+def entry(index: int) -> str:
+    return f".tessera/registries.toml#registries.notes.storage.include[{index}]"
+
+
+def names(path: str) -> str:
+    return (f'\n[global]\nkey = "lexicon"\nprefix = "WORD"\ntitle = "Names"\nfiles = ["docs/other.md", "{path}"]\n\n'
+            '[global.rows]\non = "table"\ncolumn = "Name"\n')
 
 
 LISTED = [
@@ -47,6 +52,8 @@ LISTED = [
     pytest.param("docs", ("log/rulings.md",), "docs/log/rulings.md", id="in a folder below"),
     pytest.param(".", ("docs/rulings.md",), "docs/rulings.md", id="from the repository root"),
     pytest.param("docs", ("roadmap.md", "rulings.md"), "docs/rulings.md", id="second of the list"),
+    pytest.param("docs", ("Rulings.md",), "docs/rulings.md", id="in another case"),
+    pytest.param("docs", ("rulings.md",), "Docs/rulings.md", id="its folder in another case"),
 ]
 
 
@@ -61,7 +68,22 @@ def test_a_listed_path_that_is_a_file_registrys_file_is_refused(world, path, inc
     result = world.tessr(repo, "setup", "validate", "--json")
     found = findings(result)
     assert [item["code"] for item in found] == [SEMANTIC], f"exit {result.code}: {result.out}"
-    assert result.code == 1 and stands_in_a_storage(found[0], "notes", key), found
+    assert result.code == 1 and found[0]["location"] == entry(len(include) - 1), found
+    assert "include" in found[0]["next"], found
+
+
+@pytest.mark.parametrize("path, include, file", [
+    pytest.param("docs", ("names.md",), "docs/names.md", id="beside the entries"),
+    pytest.param(".", ("roadmap.md", "docs/names.md"), "docs/names.md", id="from the repository root"),
+    pytest.param("docs", ("Names.md",), "docs/names.md", id="in another case"),
+])
+def test_a_listed_path_that_is_a_file_of_the_global_registry_is_refused(world, path, include, file):
+    # refs: AC-541, UGD-15.8
+    result = world.tessr(committed(world, directory(path, include), names(file)), "setup", "validate", "--json")
+    found = findings(result)
+    assert [item["code"] for item in found] == [SEMANTIC], f"exit {result.code}: {result.out}"
+    assert result.code == 1 and found[0]["location"] == entry(len(include) - 1), found
+    assert "include" in found[0]["next"], found
 
 
 def test_every_command_refuses_a_default_branch_that_lists_a_file_registrys_file(world):
@@ -80,6 +102,7 @@ def test_every_command_refuses_a_default_branch_that_lists_a_file_registrys_file
     pytest.param((directory("docs", ("log/rulings.md",)), rows("docs/rulings.md")), id="the same name below"),
     pytest.param((directory("docs/notes", ("docs/rulings.md",)), rows("docs/rulings.md")),
                  id="the same text from another folder"),
+    pytest.param((directory("docs", ("roadmap.md",)), names("docs/names.md")), id="another file than the names"),
     pytest.param((directory("docs", ("rulings.md.md",)), rows("docs/rulings.md")), id="a longer name"),
 ])
 def test_a_listed_path_that_is_another_file_validates(world, tables):
@@ -95,4 +118,3 @@ def test_a_file_that_the_folder_already_takes_is_still_refused(world):
     result = world.tessr(repo, "setup", "validate", "--json")
     found = findings(result)
     assert result.code == 1 and [item["code"] for item in found] == [SEMANTIC], result.out
-    assert stands_in_a_storage(found[0], "notes", "rulings"), found
