@@ -12,7 +12,7 @@ import time
 import pytest
 
 from support.drafts import DRAFTS_REGISTRIES, FILES
-from support.failingwrites import PUBLISH, WINDOWS, WRITE, files
+from support.failingwrites import CREATE, PUBLISH, WINDOWS, WRITE, files, temporary
 from support.pairs import pairs
 from support.world import removed, write_lf
 from tessr.doors.client import Client
@@ -126,18 +126,20 @@ def test_a_read_whose_index_records_cannot_be_written_answers_as_without_a_failu
     assert not wrong, "\n".join(wrong)
 
 
-def test_a_command_whose_engine_has_no_room_to_start_says_so_at_once(copy):
+@pytest.mark.parametrize("held", [True, False], ids=["holds-its-files", "holds-none"])
+def test_a_command_whose_engine_has_no_room_to_start_says_so_at_once(copy, held):
     # refs: AC-draft-fd2ea1-4
-    pair = copy()
-    pair.faults.arm(pair.clone, "ENOSPC", WRITE, name="engine.json")
-    began = time.monotonic()
-    refused = pair.run("status", "--json")
-    took = time.monotonic() - began
+    """Every file under `.git/tessera/` is refused its room, in the client and in the engine: `clone-id`, the lock, the
+    log and `engine.json` among them, those the clone does not hold yet."""
+    pair = without_engine(copy, () if held else ENGINE_FILES)
+    pair.faults.arm(pair.clone / ".git/tessera", "ENOSPC", CREATE, WRITE)
+    refused, took = timed(pair, "status", "--json")
     assert pair.faults.fired(), pair.faults.steps()
     assert refused.code == 2 and refused.error()["code"] == "E-ENGINE-EXHAUSTED", refused.out
     error = refused.error()
     path = error["found"].split(": ", 1)[0]
-    assert path in (".git/tessera/engine.json", (pair.clone / ".git/tessera/engine.json").as_posix()), error
+    folder = (pair.clone / ".git/tessera").as_posix()
+    assert path.startswith((".git/tessera/", f"{folder}/")) and not temporary(path), error
     assert "(ENOSPC)" in error["found"] and \
         error["found"].endswith("before the request was sent, which changed nothing"), error
     assert error["next"] == f"free space on the disk that holds {path}, then send the request again"
@@ -145,3 +147,39 @@ def test_a_command_whose_engine_has_no_room_to_start_says_so_at_once(copy):
     assert not Client(pair.clone).engine_running() and pair.state("engine.json") is None
     pair.faults.disarm()
     assert pair.run("status").code == 0
+
+
+def test_a_command_that_cannot_write_the_clone_id_says_so_at_once(copy):
+    # refs: AC-draft-fd2ea1-4
+    pair = without_engine(copy, ("clone-id",))
+    pair.faults.arm(pair.clone, "EIO", WRITE, name="clone-id")
+    refused, took = timed(pair, "status", "--json")
+    assert pair.faults.fired(), pair.faults.steps()
+    assert refused.code == 2 and "Traceback" not in refused.out + refused.err, refused
+    error = refused.error()
+    assert (error["code"], error["location"]) == ("E-ENGINE-UNREACHABLE", ".git/tessera/clone-id"), error
+    assert os.strerror(errno.EIO) in error["found"], error
+    assert error["next"] == "repair the disk that holds .git/tessera/clone-id, then run the command again"
+    assert took < 5, f"{took:.1f} s"
+    pair.faults.disarm()
+    assert pair.run("status").code == 0
+
+
+ENGINE_FILES = ("clone-id", "engine.lock", "engine.log")
+
+
+def without_engine(copy, absent: tuple[str, ...]):
+    """A copy that ran a command, its engine stopped, the files `absent` of its own state deleted."""
+    pair = copy()
+    assert pair.run("status").code == 0 and pair.run("system", "engine", "stop").code == 0
+    assert all(pair.state(name) is not None for name in ENGINE_FILES)
+    for name in absent:
+        (pair.clone / ".git/tessera" / name).unlink()
+    return pair
+
+
+def timed(pair, *argv: str):
+    """The command's result, and the seconds it took."""
+    began = time.monotonic()
+    result = pair.run(*argv)
+    return result, time.monotonic() - began

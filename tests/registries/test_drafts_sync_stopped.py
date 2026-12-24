@@ -307,6 +307,29 @@ def test_a_stop_after_the_row_is_rewritten_is_finished(sites):
     assert finished(row_rewritten(sites, expected), "row", expected) == []
 
 
+@pytest.mark.parametrize("stopped", ["none-written", "first-written", "second-written"])
+@each_case
+def test_a_stop_then_a_fix_is_finished_by_the_next_run(sites, command, stopped):
+    # refs: AC-draft-fd2ea1-2
+    """The run stops before its first step, before the first step of the second document's final file or row, or once
+    that one is in place. `tessr fix` then rewrites the Citations of the numbers given, whether or not their files are
+    written."""
+    expected = undisturbed(sites, command)
+    second = FINALS_OF[command][1]
+    begun = expected.steps.index((DELETE, expected.drafts[0])) if command == "row" else -1
+    named = [at for at, (_, path) in enumerate(expected.steps) if at > begun and Path(second).name in path]
+    placed = max(at for at in named if expected.steps[at] == (PUBLISH, second))
+    at = {"none-written": 0, "first-written": named[0], "second-written": placed + 1}[stopped]
+    site = sites(command)
+    site.faults.arm(site.clone, EXIT, at=at, after_push=True, lasting=False)
+    assert site.run(*COMMANDS[command]).code != 0 and site.faults.fired()
+    site.faults.disarm()
+    before = files(site.clone)
+    assert "E-ENGINE" not in site.run("fix").err
+    assert files(site.clone) != before, "the control: there was a Citation to rewrite"
+    assert finished(site, command, expected) == []
+
+
 @pytest.mark.parametrize("rewritten", [False, True], ids=["control", "row-rewritten"])
 def test_a_citation_of_a_section_a_rewritten_row_does_not_have_still_refuses(sites, rewritten):
     # refs: AC-draft-fd2ea1-2
@@ -385,15 +408,19 @@ def test_a_file_edited_after_a_stop_is_refused_and_both_files_keep_their_bytes(s
     assert site.shared() == shared
 
 
-@pytest.mark.parametrize("left", ["nothing", "one-draft", "empty-final"])
+@pytest.mark.parametrize("left", ["nothing", "one-draft", "deleted-draft", "empty-final"])
 def test_a_dead_link_still_refuses_the_validation_of_a_stopped_run(sites, left):
     # refs: AC-draft-fd2ea1-2
-    """`nothing` is the control: no run was stopped, and the dead link alone refuses the validation."""
+    """`nothing` is the control: no run was stopped, and the dead link alone refuses the validation. In `deleted-draft`
+    the link is to the file of the draft that is gone: no run repairs it in `notes.md`. The same link in the draft left
+    refuses nothing (`test_the_drafts_a_stop_left_beside_their_final_files_are_finished`)."""
     expected = undisturbed(sites, "stop")
-    linked = "notes.md"
-    if left == "one-draft":
+    linked, link = "notes.md", DEAD_LINK
+    if left in ("one-draft", "deleted-draft"):
         site, _ = left_by_a_stop(sites, "stop", expected)
         (site.clone / expected.drafts[0]).unlink()
+        if left == "deleted-draft":
+            link = f"\nSee [the draft]({expected.drafts[0]}).\n"
     else:
         site = sites("stop")
         if left == "empty-final":
@@ -403,7 +430,7 @@ def test_a_dead_link_still_refuses_the_validation_of_a_stopped_run(sites, left):
             (site.clone / FINALS[0]).write_bytes(b"")
             linked = expected.drafts[0]
     with (site.clone / linked).open("a", encoding="utf-8", newline="\n") as file:
-        file.write(DEAD_LINK)
+        file.write(link)
     before, shared = files(site.clone), site.shared()
     refused = site.run("draft", "stop", "--json")
     assert refused.code == 1 and refused.error()["code"] == "E-DRAFT-FINDINGS", refused.out
