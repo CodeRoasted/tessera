@@ -43,7 +43,7 @@ Status: running
 | 2. Mutation: the tools | judged; the second pass, which called killed mutants "survived", is repaired (the judge's 6 pairs and 60 kills all come out killed) and back with its judge | `epic/proof--mutation-fix` | `a2cb8d61` |
 | 2a. Mutation: the campaign | runs alone until 05:57 UTC on the repaired second pass, restarted at 01:51 with the same results; at 02:03, 9,184 mutants of its scope were left, so it will not cover it | `epic/proof--mutation-fix` | `4bde5c13` |
 | 2b. Judging the survivors | only what survives every reaching test, after the second pass | | |
-| 3a. Generated search over clones, git and faults | judged: a good finder, whose clean runs prove less than they say (three excuses too wide, one assertion never seen red). Its author repairs the oracle; the hours go on until 03:00 UTC. Its red tests are **closed**: `epic/proof--search-tests` `285b557a`, the judge's two last edits made and his two reruns shown, merged | `epic/proof--search-team` | `1e19689e` |
+| 3a. Generated search over clones, git and faults | the hours are done, 21:02 to 03:02 UTC: 622 minutes inside cases, 1,171 cases, 30,374 steps, 348 of the minutes and 775 of the cases after the oracle was repaired. One new defect in them (7), none after the repair; no number given twice. The tool is back with its judge; its red tests are **closed** and merged | `epic/proof--search-team` | `2f2c64ac` |
 | 3b. Generated search with the editor and agent doors open | to start | | |
 | 4a. Model: numbers with reset, purge, clear: 34 configurations; 11 red tests from 5 causes. The model's passing files hold with the gaps **closed by proposals**: the design as built does not pass, and each file says so | **closed**: its judge's two last edits made word for word, merged | `epic/proof--model-numbers` | `965437f1` |
 | 4b. Model: a draft validated by two people, 23 configurations; 7 red cases. The pass files say which three promises the tool as built breaks | **closed**: accepted by its judge, merged | `epic/proof--model-validation` | `dd5b00ec` |
@@ -206,6 +206,8 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 
 21. AC-11 lets a mint grant on a Ledger that was set back, when no `tessr` command ran between two `git fetch`: a number is then granted twice (run: DEC-4 twice). It is close to defect 5, and here the criterion allows it, with no refusal and no warning. **Recommendation:** the repair of defect 5 takes that clause out, and changes `test_ac11_with_no_command_between_the_fetches_the_mint_grants_on_the_rewound_head` (`tests/registries/test_fetchlines.py`) with it.
 
+22. On a branch whose configuration was removed while the Default branch declares one, the `next:` lines go `init`, `init --defaults`, `setup declare`, and end refused, the key being taken (seen once by the search, no test). **Recommendation:** name `git checkout origin/main -- .tessera/registries.toml`.
+
 ## Changes outside the files owned
 
 - Five existing tests, repaired because they could not fail as they said: those of AC-37, AC-271, AC-295, AC-496 and `tests/kb/test_trust.py`.
@@ -231,7 +233,7 @@ Each says what is done, what is left, and how to go on.
    - Left: the promises of output and time that were judged by reading. Their faults are written: `ac-322-418-not-planted.jsonl` (106, for the tree `0e2b4969`) and `ac-419-514-not-planted.jsonl` (93). To plant them: `python3 tools/mutation/plant.py --copy DIR FAULTS.jsonl --out RESULTS.jsonl`, `DIR` a detached worktree of that tree.
    - Left: 4 promises of Windows alone (AC-188, AC-192), AC-16 behind a proxy.
 2. **Mutation.** 16,139 mutants outside the files that can lose data or pass a wrong citation were not run; what is left of the others is in the table above. The verdicts are kept in `tools/mutation/`. The docstring of `whole_run.py` says how to go on.
-3. **The generated search:** `tools/measure/team_search.py`, its docstring gives the one command. It cannot see a line that moved to another document, changed line ends or blank lines.
+3. **The generated search:** `tools/measure/team_search.py`, its docstring gives the one command. It cannot see a line that moved to another document, changed line ends or blank lines, and it never reached defect 8 in 122 blocks of twin lines. Not in it: names and the Global registry, table rows, Local mode, submodules, shallow clones, the doors for editors and agents. **When a defect is repaired, take its named excuse out of `team_oracle.py` or `team_steps.py`, or the search stays silent on it.**
 4. **The suite:** the audit's two passes met a part of the tests. One suspect is not proved: `test_ac130_explicit_no_other_verb_purges` runs commands that are refused and reads no result. `scene.diff` was never run on whole files.
 5. **`models/engine-succession`:** whether two engines on one clone (defect 12) can harm numbers was not tried. **`models/number-endings`:** several registries in one push, the Global registry, retirement and restore are not in it.
 
