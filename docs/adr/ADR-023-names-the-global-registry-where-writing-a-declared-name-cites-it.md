@@ -1179,14 +1179,14 @@ order:
     word-run lookup cannot reach; and 8 shorter matches that a longer match across a line ending replaces (N7).
 - **Judging.** One dictionary lookup per name Citation, and **no blame** (section 2.4). Blame dominates the commit
   hook's cold cost (UG-19.2); names add none.
-- **Per commit (the hook, `--changed`).** `--changed` gives exactly the full check's errors the change causes
+- **Per commit (the hook, `--changed`).** `--changed` gives the full check's errors less the old ones
   (ADR-8.2), so it judges each Citation of a node the change edits. A Global entry's node is its declaring row, so for
   names the rule reads:
   - **No declaring row changed.** A name Citation's verdict depends on its name's state in the Ledger, on whether
     the Judged tree declares the name, and on where the Citation stands. A commit that changes no declaring row
-    changes none of these outside the files it changes, so the hook matches names in the changed markdown files
-    alone and reads no other file's names record. Their scope records come from the Address scan's parse of the same
-    blobs in the same request.
+    changes none of these outside the files it changes, so the hook matches names in the markdown files it judges
+    whole, the changed ones and those that ADR-8.2 adds to them, and reads no other file's names record. Their scope
+    records come from the Address scan's parse of the same blobs in the same request.
   - **A declaring row changed.** A row added, removed or edited changes its Global entry's node, as an edited section
     is a changed node of its Registry. The hook then judges, beside the changed files' name citations, every Citation of
     that Entry in any file, by name and by Address. It reads every in-scope markdown file's names record: a hit
