@@ -139,15 +139,18 @@ def test_an_index_opened_for_no_store_keeps_the_listed_kinds_alone(tmp_path):
 
 
 @pytest.mark.parametrize("cut", CUTS)
-@pytest.mark.parametrize("first", ["the line", "the horizon"])
-def test_a_history_cut_behind_the_horizon_and_made_whole_answers_as_an_empty_index(world, cut, first):
+@pytest.mark.parametrize("first, written", [("the line", str), ("the horizon", str), ("the line", str.upper)],
+                         ids=["the line", "the horizon", "the line, in capitals"])
+def test_a_history_cut_behind_the_horizon_and_made_whole_answers_as_an_empty_index(world, cut, first, written):
     # refs: AC-draft-81b0f7-1
     """The Horizon and the cut are there, then one is taken away, then the other: at each step one index answers as an
-    empty one."""
+    empty one. Git reads an id in capitals as the same id."""
     repo, start = varied(world)
     line = repo / ".git" / cut
     write_lf(line, f"{start}\n")
-    assert judged(world, repo) == cold(world, repo), "with the horizon and the cut"
+    wanted = cold(world, repo)
+    write_lf(line, f"{written(start)}\n")
+    assert judged(world, repo) == wanted == cold(world, repo), "with the horizon and the cut"
 
     def no_line() -> None:
         line.unlink()

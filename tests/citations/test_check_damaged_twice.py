@@ -2,19 +2,14 @@
 
 from __future__ import annotations
 
-import os
-import shutil
-import signal
-import subprocess
-import sys
-import time
 from pathlib import Path
 
 import pytest
 
+from support.damage import alone, asked, spoilt_end, spoilt_start
 from support.hiding import hiding_fixture, partial_clone, whole_clone
 from support.lacking import CHECKS, ask, commands, egit, ended, forgotten, loose, repaired
-from support.world import SRC, WAIT_SECONDS, World, run_bounded, write_lf
+from support.world import World, run_bounded, write_lf
 
 
 def refused(world: World, repo: Path, asks=CHECKS) -> dict:
@@ -89,64 +84,6 @@ def test_two_refs_written_alike_are_kept_apart(world):
 
 # -- no fetch for an object in a damaged pack ----------------------------------------------------------------------
 
-def alone(world: World, repo: Path) -> dict[str, Path]:
-    """Every object of the partial clone `repo`, each in a pack of its own that a promisor remote gave; the pack of each.
-    So many packs would have git gather them after a fetch, in a `git gc` of its own that reads the damaged one."""
-    world.git(repo, "config", "gc.auto", "0")
-    oids = [line.split()[0].lstrip("?") for line in
-            world.git(repo, "rev-list", "--objects", "--missing=print", "--all").splitlines()]
-    aside = world.root / "alone"
-    aside.mkdir()
-    named = {}
-    for oid in oids:
-        world.git(repo, "cat-file", "-e", oid)
-        done = run_bounded(["git", "pack-objects", "-q", str(aside / "pack")], cwd=repo, env=world.env,
-                           input=f"{oid}\n".encode(), capture_output=True, check=True)
-        named[oid] = f"pack-{done.stdout.decode().strip()}"
-        (aside / f"{named[oid]}.promisor").write_bytes(b"")
-    store = repo / ".git/objects/pack"
-    for path in [*store.iterdir(), *(repo / ".git/objects").glob("??/*")]:
-        path.unlink()
-    for path in aside.iterdir():
-        shutil.copyfile(path, store / path.name)
-    return {oid: store / f"{name}.pack" for oid, name in named.items()}
-
-
-def fetches(trace: Path) -> int:
-    """How many `git fetch` the traced commands started, git's own children included."""
-    return trace.read_text("utf-8", "replace").count("built-in: git fetch") if trace.exists() else 0
-
-
-def asked(world: World, repo: Path, *argv: str) -> tuple[tuple[int, str], int]:
-    """What `tessr` answers, and how many fetches it took. It is ended at the twentieth: git 2.34.1 fetches an object of a
-    damaged pack without end."""
-    trace = world.root / "trace.txt"
-    env = {**world.env, "GIT_TRACE": str(trace), "PYTHONPATH": str(SRC)}
-    running = subprocess.Popen([sys.executable, "-P", "-m", "tessr", *argv, "--json"], cwd=repo, env=env,
-                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=os.name != "nt")
-    by = time.monotonic() + WAIT_SECONDS
-    try:
-        while running.poll() is None and fetches(trace) < 20 and time.monotonic() < by:
-            time.sleep(0.05)
-        answered = running.poll()
-    finally:
-        if running.poll() is None:
-            if os.name == "nt":
-                running.kill()
-            else:
-                os.killpg(running.pid, signal.SIGKILL)
-    out = running.communicate()[0].decode("utf-8", "replace")
-    ended(world, repo)
-    return (-1 if answered is None else answered, out), fetches(trace)
-
-
-def spoilt_end(pack: Path) -> None:
-    """The last bytes of the one object of `pack` changed."""
-    data = pack.read_bytes()
-    pack.unlink()
-    pack.write_bytes(data[:-26] + bytes(byte ^ 0xFF for byte in data[-26:-22]) + data[-22:])
-
-
 def of_three_versions(world: World) -> tuple[Path, dict, str, str, dict[str, Path]]:
     """A partial clone that holds all, its answers, the ids of the middle and the oldest version of a citing document,
     and the pack of each object. `check` blames the document through all three."""
@@ -161,13 +98,6 @@ def of_three_versions(world: World) -> tuple[Path, dict, str, str, dict[str, Pat
     wanted = ask(world, repo, CHECKS)
     forgotten(world, repo)
     return repo, wanted, middle, oldest, packs
-
-
-def spoilt_start(pack: Path) -> None:
-    """The type of the one object of `pack` made one that git does not know: git calls the object missing."""
-    data = pack.read_bytes()
-    pack.unlink()
-    pack.write_bytes(data[:12] + bytes([data[12] & 0x8F]) + data[13:])
 
 
 @pytest.mark.parametrize("spoil", [spoilt_start, spoilt_end])

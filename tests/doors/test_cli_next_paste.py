@@ -123,6 +123,7 @@ class _Package:
         self.returns: dict[str, list[tuple[Path, ast.AST]]] = {}
         self.scope: dict[int, int] = {}
         self.classes: dict[str, list[ast.ClassDef]] = {}
+        self.imported: dict[tuple[Path, str], str] = {}
         for path, tree in self.modules.items():
             self._scoped(tree, None)
             for node in ast.walk(tree):
@@ -146,6 +147,9 @@ class _Package:
                 (len(names), at) for at, name in enumerate(names) if name in NEXT_NAMES)
             self.returns.setdefault(node.name, []).extend(
                 (path, sub.value) for sub in ast.walk(node) if isinstance(sub, ast.Return) and sub.value is not None)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            for name in node.names:
+                self.imported[path, name.asname or name.name] = node.module.rsplit(".", 1)[-1]
         elif isinstance(node, ast.ClassDef):
             self.classes.setdefault(node.name, []).append(node)
             fields = [item.target.id for item in node.body
@@ -280,18 +284,14 @@ class _Package:
             name = _name(node.func)
             if name in ("format", "join") and isinstance(node.func, ast.Attribute):
                 return [(module, node.func.value), *((module, argument) for argument in node.args)]
-            return self._returned(module, node.func, name)
+            return self._returned(module, node.func)
         return []
 
-    def _returned(self, module: Path, called: ast.AST, name: str | None) -> list[tuple[Path, ast.AST]]:
-        """What the function `called` in `module` returns: that of the module which `called` names, or which `module`
-        imports it from, else its own; where the text tells none of these, each function of that name."""
-        found = self.returns.get(name, [])
-        if isinstance(called, ast.Attribute):
-            homes = {_name(called.value)}
-        else:
-            homes = {self.imported.get((module, name), module.stem)}
-        return [(path, value) for path, value in found if path.stem in homes] or found
+    def _returned(self, module: Path, function: ast.AST) -> list[tuple[Path, ast.AST]]:
+        """What a call of `function` returns: of the functions of that name, the one that a bare name's import names."""
+        found = self.returns.get(_name(function), [])
+        source = self.imported.get((module, _name(function))) if isinstance(function, ast.Name) else None
+        return [(path, value) for path, value in found if path.stem == source] or found
 
     def _binding(self, module: Path, node: ast.AST) -> list[tuple[Path, ast.AST]]:
         """What a name is bound to: in the function it is read in, else at its module's top level, else at the top

@@ -225,7 +225,7 @@ def in_the_clone(env: dict[str, str]) -> list[str]:
     return mark.read_text("utf-8").split() if mark.exists() else []
 
 
-@pytest.mark.parametrize("cut", [None, "shallow", "a graft"])
+@pytest.mark.parametrize("cut", [None, "shallow", "a graft", "shallow, in capitals", "a graft, in capitals"])
 def test_a_parent_that_is_cut_is_absent_and_one_that_was_lost_is_refused(world, cut):
     # refs: AC-draft-5017b5-1
     repo = hiding_fixture(world)
@@ -240,7 +240,8 @@ def test_a_parent_that_is_cut_is_absent_and_one_that_was_lost_is_refused(world, 
         objects[parent].unlink()
         assert asked_of_the_door(world, repo, asks) == ["E-GIT", "E-GIT"]
         return
-    write_lf(repo / (".git/shallow" if cut == "shallow" else ".git/info/grafts"), f"{tip}\n")
+    line = tip.upper() if cut.endswith("in capitals") else tip
+    write_lf(repo / (".git/shallow" if cut.startswith("shallow") else ".git/info/grafts"), f"{line}\n")
     objects[parent].unlink()
     assert asked_of_the_door(world, repo, asks, env) == [None, None]
     assert in_the_clone(env) == []

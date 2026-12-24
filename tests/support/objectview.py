@@ -8,6 +8,7 @@ ISO-8859-1, a path with an accent and a `.mailmap`; and it cites a Scope that is
 from __future__ import annotations
 
 import os
+import re
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -26,6 +27,13 @@ CONFIGURATION = ".tessera/registries.toml"
 AUTHOR = b"Zo\xe9"
 """An author's name as ISO-8859-1 writes it."""
 VALUED = frozenset({"-C", "-c", "--git-dir", "--work-tree", "--namespace"})
+
+
+def unguarded(env: dict[str, str]) -> list[str]:
+    """What the `GIT_` variables `env` of a git that runs in the clone leave open: a replace ref, or a commit-graph."""
+    graph = re.findall(r"'core\.commitgraph'?='?(\w*)", env.get("GIT_CONFIG_PARAMETERS", ""), re.IGNORECASE)  # read last
+    return [what for what, missing in (("GIT_NO_REPLACE_OBJECTS=1", env.get("GIT_NO_REPLACE_OBJECTS") != "1"),
+                                       ("core.commitGraph=false", graph[-1:] != ["false"])) if missing]
 
 
 @dataclass(frozen=True)

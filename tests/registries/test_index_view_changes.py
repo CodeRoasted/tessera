@@ -3,6 +3,7 @@ answers as an engine with an empty Derived index. And a view is there whole or n
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import threading
@@ -224,7 +225,7 @@ def test_an_engine_that_does_not_get_the_lock_leaves_the_views_as_they_are(world
     assert "planted" not in after and any(name.endswith("/shallow") for name in after), sorted(after)
 
 
-def test_a_view_is_there_whole_or_not_at_all(world, monkeypatch):
+def test_a_view_is_there_whole_or_not_at_all(world):
     # refs: AC-draft-81b0f7-1
     """One thread is held as it writes the last file of a view that is not there yet, and seven ask for that view
     meanwhile: each finds every file. Were the view written in its place, they would find it with a file missing."""
@@ -232,16 +233,16 @@ def test_a_view_is_there_whole_or_not_at_all(world, monkeypatch):
     write_lf(repo / ".git/shallow", world.git(repo, "rev-list", "--max-parents=0", "HEAD") + "\n")
     store = Git(repo).store()
     held, go = threading.Event(), threading.Event()
-    write_bytes, held_by = Path.write_bytes, []
 
-    def slow(self: Path, data: bytes) -> int:
-        if self.name == "shallow" and not held_by:
-            held_by.append(threading.get_ident())
-            held.set()
-            assert go.wait(60)
-        return write_bytes(self, data)
+    def slow(event: str, args: tuple) -> None:
+        """The first file `shallow` opened below a view's folder waits, whichever function writes it."""
+        if event == "open" and not held.is_set() and isinstance(args[0], str | os.PathLike):
+            path = Path(os.fsdecode(args[0]))
+            if "shallow" in path.name and "view" in path.parts:
+                held.set()
+                go.wait(60)
 
-    monkeypatch.setattr(Path, "write_bytes", slow)
+    sys.addaudithook(slow)
     found: list[set[str]] = []
 
     def ask() -> None:

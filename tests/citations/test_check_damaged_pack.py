@@ -12,8 +12,9 @@ from pathlib import Path
 
 import pytest
 
+from support.damage import fetches, is_whole, object_damaged, one_pack, rewritten
 from support.hiding import hiding_fixture, partial_clone, whole_clone
-from support.lacking import ASKS, CHECKS, ID, ask, commands, egit, ended, forgotten, repaired
+from support.lacking import ASKS, CHECKS, ID, PATHS, PATH_IDS, ask, commands, egit, ended, forgotten, git_first, repaired
 from support.world import REPO, World, run_bounded, write_lf
 
 GUIDE = "docs/user-guide-depth/020-errors-by-code.md"
@@ -28,11 +29,6 @@ def flipped(at: float, to: float | None = None):
         end = start + 40 if to is None else min(int(len(data) * to), len(data) - 64)
         rewritten(path, data[:start] + bytes(byte ^ 0xFF for byte in data[start:end]) + data[end:])
     return damage
-
-
-def rewritten(path: Path, data: bytes) -> None:
-    path.unlink()
-    path.write_bytes(data)
 
 
 def cut(path: Path) -> None:
@@ -56,19 +52,6 @@ DAMAGE = {**{f"the pack, {how}": (of, None) for how, of in PACK.items()},
           "both": (flipped(0.5), left_empty)}
 
 
-def the_pack(repo: Path) -> Path:
-    (pack,) = (repo / ".git/objects/pack").glob("*.pack")
-    return pack
-
-
-def one_pack(world: World, repo: Path) -> Path:
-    """Every object of `repo` in one pack, each whole there, so that a damage touches the object it stands in alone."""
-    world.git(repo, "repack", "-q", "-a", "-d", "-F", "--window=0")
-    for path in (repo / ".git/objects").glob("[0-9a-f][0-9a-f]/*"):
-        path.unlink()
-    return the_pack(repo)
-
-
 def damaged(pack: Path, how: str) -> None:
     of_pack, of_index = DAMAGE[how]
     if of_pack is not None:
@@ -77,27 +60,10 @@ def damaged(pack: Path, how: str) -> None:
         of_index(pack.with_suffix(".idx"))
 
 
-def object_damaged(world: World, repo: Path, pack: Path, oid: str) -> None:
-    """The middle of what `pack` holds of the object `oid` changed."""
-    listed = run_bounded(["git", "show-index"], cwd=repo, env=world.env, input=pack.with_suffix(".idx").read_bytes(),
-                         capture_output=True, check=True).stdout.decode()
-    starts = {row.split()[1]: int(row.split()[0]) for row in listed.splitlines()}
-    data = pack.read_bytes()
-    end = min([start for start in starts.values() if start > starts[oid]], default=len(data) - 20)
-    middle = (starts[oid] + end) // 2
-    rewritten(pack, data[:middle] + bytes(byte ^ 0xFF for byte in data[middle:middle + 4]) + data[middle + 4:])
-
-
 def refusal(world: World, repo: Path, asks=CHECKS) -> dict:
     error = next((error for answer in ask(world, repo, asks).values() if (error := egit(answer))), None)
     assert error is not None, "nothing was refused"
     return error
-
-
-def is_whole(world: World, repo: Path) -> None:
-    done = run_bounded(["git", "fsck"], cwd=repo, env=world.env, capture_output=True)
-    words = (done.stdout + done.stderr).decode("utf-8", "replace")
-    assert done.returncode == 0 and not re.search("missing|broken|error", words), words[-600:]
 
 
 def store(repo: Path) -> dict[Path, bytes]:
@@ -122,6 +88,7 @@ def mended(world: World, repo: Path, wanted: dict, lent: str | None = None, wher
     if where is None:
         readable(world, repo, line)
     ran = repaired(world, repo, line, lent, where=where, shell=shell)
+    assert "maintenance" not in line, f"git's upkeep is left to this fetch, whose refs name all that came: {line}"
     assert ask(world, where or repo, asks) == wanted, ran
     if whole:
         is_whole(world, repo)
@@ -200,22 +167,30 @@ def test_the_line_of_a_damaged_pack_holds_in_a_sha_256_clone(world, monkeypatch)
     mended(world, repo, wanted)
 
 
+@pytest.mark.parametrize("names", PATHS, ids=PATH_IDS)
 @pytest.mark.parametrize("shell", ["bash", "zsh", "fish"])
-def test_the_line_of_a_damaged_pack_runs_in_each_shell_from_a_linked_worktree(world, shell):
+@pytest.mark.parametrize("where", ["the clone", "a linked worktree"])
+def test_the_line_of_a_damaged_pack_runs_in_each_shell_from_each_worktree(world, where, shell, names):
     # refs: AC-draft-5017b5-1
+    """A commit that was never pushed comes through, so the line reads the clone's own objects by their path."""
     if shutil.which(shell) is None:
         pytest.skip(f"{shell} is not installed")
     source = hiding_fixture(world)
-    repo, tree = whole_clone(world, source, "a lossy clone"), world.root / "a linked worktree"
+    repo, tree = whole_clone(world, source, names[0]), world.root / names[1]
+    world.git(repo, "commit", "-q", "--no-verify", "--allow-empty", "-m", "never pushed")
+    own = world.git(repo, "rev-parse", "HEAD")
     world.git(repo, "worktree", "add", "-q", "-b", "topic", str(tree))
     world.clones.append(tree)
+    if where == "the clone":
+        tree = repo
     pack = one_pack(world, repo)
     wanted = ask(world, tree, CHECKS)
     ended(world, tree)
     for index in (repo / ".git").rglob("tessera/index"):
         shutil.rmtree(index)
-    damaged(pack, "the pack, in its middle")
+    object_damaged(world, repo, pack, world.git(source, "rev-parse", "HEAD:docs/bad.md"))
     mended(world, repo, wanted, where=tree, shell=shell)
+    world.git(repo, "cat-file", "-e", own)
 
 
 def with_unpushed_commits(world: World) -> tuple[Path, dict, Path, list[str]]:
@@ -245,6 +220,69 @@ def test_commits_that_were_never_pushed_come_through(world, what):
     mended(world, repo, wanted)
     for oid in own:
         world.git(repo, "cat-file", "-e", oid)
+
+
+@pytest.mark.parametrize("where", ["the clone", "a linked worktree"])
+def test_the_other_commit_of_a_merge_in_progress_comes_through(world, where):
+    # refs: AC-draft-5017b5-1
+    """`MERGE_HEAD` alone names it. `git commit` then ends the merge."""
+    repo = tree = whole_clone(world, hiding_fixture(world), "lossy")
+    if where == "a linked worktree":
+        tree = world.root / "linked"
+        world.git(repo, "worktree", "add", "-q", "-b", "beside", str(tree))
+        world.clones.append(tree)
+    start = world.git(tree, "symbolic-ref", "--short", "HEAD")
+    write_lf(tree / "docs/ours.md", "# Ours\n")
+    world.git(tree, "add", "docs/ours.md")
+    world.git(tree, "commit", "-q", "--no-verify", "-m", "ours")
+    world.git(tree, "checkout", "-q", "--detach", "HEAD~1")
+    write_lf(tree / "docs/theirs.md", "# Theirs\n")
+    world.git(tree, "add", "docs/theirs.md")
+    world.git(tree, "commit", "-q", "--no-verify", "-m", "theirs")
+    other = world.git(tree, "rev-parse", "HEAD")
+    world.git(tree, "checkout", "-q", start)
+    world.git(tree, "merge", "-q", "--no-commit", "--no-ff", other)
+    wanted = ask(world, tree, CHECKS)
+    ended(world, tree)
+    for index in (repo / ".git").rglob("tessera/index"):
+        shutil.rmtree(index)
+    pack = one_pack(world, repo)
+    for log in [path for path in (repo / ".git").rglob("logs") if path.is_dir()]:
+        shutil.rmtree(log)
+    reached = world.git(repo, "rev-list", "--all", "--reflog", "HEAD").split()
+    assert other not in reached and world.git(repo, "cat-file", "-t", other) == "commit"
+    object_damaged(world, repo, pack, world.git(repo, "rev-parse", "origin/main:docs/bad.md"))
+    line = refusal(world, tree)["next"]
+    repaired(world, repo, line, where=tree)
+    is_whole(world, repo)
+    assert ask(world, tree, CHECKS) == wanted, line
+    ours = world.git(tree, "rev-parse", "HEAD")
+    world.git(tree, "commit", "-q", "--no-verify", "-m", "merged")
+    assert world.git(tree, "rev-list", "--parents", "-n", "1", "HEAD").split()[1:] == [ours, other]
+
+
+@pytest.mark.parametrize("lost", ["HEAD:docs/bad.md", "HEAD~2:docs/spec/SPEC-1.md"], ids=["read by its id", "blamed"])
+@pytest.mark.parametrize("clone", ["whole", "partial"])
+def test_a_git_that_stops_without_a_word_at_a_damaged_pack_gets_the_same_line(world, clone, lost):
+    # refs: AC-draft-5017b5-1
+    """As git 2.56.1 can crash on a damaged object: status 139, and nothing said."""
+    source = hiding_fixture(world)
+    repo = whole_clone(world, source, "lossy") if clone == "whole" else partial_clone(world, source, "lossy", "tree:0")
+    wanted = ask(world, repo, CHECKS)
+    pack = one_pack(world, repo)
+    forgotten(world, repo)
+    object_damaged(world, repo, pack, world.git(repo, "rev-parse", lost))
+    said = refusal(world, repo)["next"]
+    forgotten(world, repo)
+    trace = world.root / "trace.txt"
+    env = git_first(world, KLEIO_MUTE="1", GIT_TRACE=str(trace))
+    errors = [error for answer in ask(world, repo, CHECKS, env).values() if (error := egit(answer))]
+    assert Path(env["KLEIO_MARK"]).exists(), "no git that Tessera started stopped at the damaged pack"
+    assert trace.exists() and fetches(trace) == 0, "a fetch, where no object is lacking"
+    assert errors and {error["next"] for error in errors} == {said}, errors
+    ended(world, repo)
+    repaired(world, repo, said)
+    assert ask(world, repo, CHECKS) == wanted
 
 
 def blocks() -> list[str]:
