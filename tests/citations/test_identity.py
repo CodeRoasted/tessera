@@ -13,7 +13,7 @@ import pytest
 from support.fixing import offered
 from support.tense import assert_plan_then_write
 from support.identity import DEC_DOC, PLAN, RETITLED, SPEC_DOC, commit, fixture, write
-from support.serving import credential
+from support.serving import bringing, credential
 from support.world import (FORMS_REGISTRIES, OLD_GIT, clone_of, command_shim, index_root, local_repo_with, path_first,
                            run_bounded, write_lf)
 from tessr.foundation.gitio import SCRATCH_PREFIX
@@ -795,7 +795,7 @@ def _post(world, repo: Path, path: str, body: dict, env: dict[str, str]) -> dict
     assert world.tessr(repo, "status", env=env).code == 0
     info = json.loads((repo / ".git/tessera/engine.json").read_text("utf-8"))
     conn = http.client.HTTPConnection("127.0.0.1", info["port"], timeout=120)
-    conn.request("POST", path, body=json.dumps(body).encode("utf-8"), headers={
+    conn.request("POST", path, body=json.dumps(bringing(repo, body, world.variables(env))).encode("utf-8"), headers={
         **credential(info["key"], clone_of(repo), "POST", path), "X-Tessera-API": str(API_VERSION),
         "X-Tessera-Engine": product_version(), "X-Tessera-Build": build_digest(), "Content-Type": "application/json"})
     response = conn.getresponse()

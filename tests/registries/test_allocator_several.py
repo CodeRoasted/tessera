@@ -11,6 +11,7 @@ read-back, right after the push (`Engine.after`). Clone `b` is another clone's e
 
 from __future__ import annotations
 
+import os
 import random
 import stat
 from pathlib import Path
@@ -18,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from support.several import KEEP, PREFIXES, SEVERAL, alloc, git_commands
+from support.serving import as_a_command
 from support.world import local_repo_with, write_lf
 from tessr.engine.service import MintRequest, Service
 from tessr.foundation.errors import TesseraError
@@ -53,9 +55,9 @@ class Engine:
         self.before = None
         self.after = None
         self.pushed: list[tuple[str, ...]] = []
-        monkeypatch.setenv("GIT_TRACE2_EVENT", str(trace))
-        self.service = Service(clone, clock=self.clock, sleep=self.clock.sleep, rng=random.Random(536))
-        monkeypatch.delenv("GIT_TRACE2_EVENT")
+        self.asker = as_a_command(clone, {**os.environ, "GIT_TRACE2_EVENT": str(trace)})
+        with self.asker.asking():
+            self.service = Service(clone, clock=self.clock, sleep=self.clock.sleep, rng=random.Random(536))
         built = self.service.allocator
 
         def allocator(state):
@@ -82,12 +84,13 @@ class Engine:
         """`job` served as the engine serves a write: an operation begun, its answer or its refusal, then the marks
         its reads moved; with the fetches and pushes it ran, in order, and the push arguments it gave git."""
         ran, pushed = len(git_commands(self.trace, children=False)), len(self.pushed)
-        self.service.begin_operation()
-        try:
-            outcome = job(self.service)
-        except TesseraError as refusal:
-            outcome = refusal
-        self.service.advance(self.service.seen())
+        with self.asker.asking():
+            self.service.begin_operation()
+            try:
+                outcome = job(self.service)
+            except TesseraError as refusal:
+                outcome = refusal
+            self.service.advance(self.service.seen())
         commands = git_commands(self.trace, children=False)[ran:]
         network = [argv[0] for argv in commands if argv and argv[0] in ("fetch", "push")]
         return outcome, network, [argv for argv in commands if argv and argv[0] == "push"], self.pushed[pushed:]
@@ -97,7 +100,8 @@ class Engine:
 
     def validate(self):
         """The validation: its plan read, then applied by its digest, as `tessr draft stop --digest` applies it."""
-        planned = self.service.draft_stop(plan_only=True)
+        with self.asker.asking():
+            planned = self.service.draft_stop(plan_only=True)
         digest = planned["sync"]["digest"]
         return self.run(lambda service: service.draft_stop(digest=digest))
 
@@ -106,14 +110,17 @@ class Rival:
     """Clone `b`'s engine in the test's process, on the real clock: `mints(key)` grants `b` the next number of `key`."""
 
     def __init__(self, b: Path):
-        self.service = Service(b)
+        self.asker = as_a_command(b)
+        with self.asker.asking():
+            self.service = Service(b)
         self.count = 0
 
     def mints(self, *keys: str) -> list[str]:
         self.count += 1
-        self.service.begin_operation()
-        outcomes = self.service.mint([MintRequest(key, f"b {self.count} in {key}", provisional=False) for key in keys])
-        self.service.advance(self.service.seen())
+        with self.asker.asking():
+            self.service.begin_operation()
+            outcomes = self.service.mint([MintRequest(key, f"b {self.count} in {key}", provisional=False) for key in keys])
+            self.service.advance(self.service.seen())
         for outcome in outcomes:
             assert isinstance(outcome, dict), f"b's mint was refused: {outcome}"
         return [outcome["id"] for outcome in outcomes]

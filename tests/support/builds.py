@@ -13,13 +13,14 @@ from pathlib import Path
 from support.world import REPO, package_copy, run_bounded, venv_executable, write_lf
 from tessr.foundation.lock import held
 
-CLI_MODULES = ["tessr", "tessr.doors", "tessr.doors.cli", "tessr.foundation", "tessr.foundation.errors",
-               "tessr.foundation.gitio", "tessr.foundation.runtime", "tessr.foundation.wire"]
+CLI_MODULES = ["tessr", "tessr.doors", "tessr.doors.cli", "tessr.foundation", "tessr.foundation.clonefiles",
+               "tessr.foundation.environment", "tessr.foundation.errors", "tessr.foundation.gitio",
+               "tessr.foundation.opened", "tessr.foundation.runtime", "tessr.foundation.wire"]
 """What importing the CLI loads, and all that `tessr --version`, `tessr help` and a refused command line load."""
 HELP_MODULES = sorted([*CLI_MODULES, "tessr.doors.manual", "tessr.foundation.words"])
 """What a command's help loads: the CLI's modules and the manual it reads its examples from; no Unicode table."""
-CLIENT_MODULES = sorted([*CLI_MODULES, "tessr.doors.client", "tessr.foundation.lock", "tessr.foundation.settings",
-                         "tessr.kb", "tessr.kb.kbfolder"])
+CLIENT_MODULES = sorted([*CLI_MODULES, "tessr.doors.client", "tessr.foundation.denied", "tessr.foundation.lock",
+                         "tessr.foundation.settings", "tessr.foundation.trust", "tessr.kb", "tessr.kb.kbfolder"])
 """What a CLI command that reaches the engine loads: the CLI's modules and its client's, the knowledge folder's locator
 among them, since outside a clone the client starts the folder's engine (ADR-30.2.7)."""
 DOOR_MODULES = sorted([*CLIENT_MODULES, "tessr.doors.doorlog", "tessr.foundation.logstamp"])

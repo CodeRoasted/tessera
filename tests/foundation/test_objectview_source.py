@@ -27,7 +27,8 @@ STARTERS = {"Popen", "run", "call", "check_call", "check_output", "getoutput", "
 `spawn*`."""
 STARTS = {("foundation/gitio.py", "popen"): "the one function that starts git",
           ("foundation/gitio.py", "asked"): "`git --exec-path`, which finds git's own program",
-          ("doors/client.py", "_start"): "the engine, a Python process"}
+          ("doors/client.py", "_start"): "the engine, a Python process",
+          ("foundation/environment.py", "in_utf8"): "this command again, a Python process"}
 HOLDS = {"citations/uncommitted.py": "the commit of uncommitted text: the trees that it need not write",
          "foundation/gitio.py": "the converted blobs, an id that the user gave, and each id that git names in a failure",
          "recovery/clear.py": "a plan, after its fetch, for each commit that the remote listed",
@@ -38,6 +39,8 @@ HOLDS = {"citations/uncommitted.py": "the commit of uncommitted text: the trees 
          "registries/ledger.py": "the reads of the clear's witness",
          "citations/horizon.py": "the read of a Horizon, for a commit that a shallow clone may not have",
          "registries/trees.py": "the read of a Horizon, for a commit that a shallow clone may not have",
+         "registries/converge.py": "the read of a Horizon, for a commit that a shallow clone may not have",
+         "registries/mapped.py": "the reads of a floor and of the clear's witness, for a Ledger that was deleted",
          "registries/history.py": "the Derived index, for the tip of an earlier record",
          "citations/released.py": "a released Entry's last text, which may never have been committed"}
 """Each module that may ask whether a store holds an id, and what for: the seven kinds of caller of ADR-29.2.5."""

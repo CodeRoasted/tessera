@@ -221,12 +221,11 @@ def _corpus(world) -> tuple[Path, str]:
     return repo, relative
 
 
-def _cold_engine(world, repo: Path, cpus: set[int], trace: Path | None = None) -> subprocess.Popen:
-    """The clone's engine stopped, its derived index removed, and an engine started on `cpus` (none answering yet),
-    its git processes traced to `trace` when given."""
+def _cold_engine(world, repo: Path, cpus: set[int]) -> subprocess.Popen:
+    """The clone's engine stopped, its derived index removed, and an engine started on `cpus` (none answering yet)."""
     assert world.tessr(repo, "system", "engine", "stop").code == 0
     removed(repo / ".git/tessera/index")
-    engine, _ = limited_engine(world, repo, None, cpus, None if trace is None else {"GIT_TRACE": str(trace)})
+    engine, _ = limited_engine(world, repo, None, cpus, None)
     return engine
 
 
@@ -285,13 +284,15 @@ def _stop(engine: subprocess.Popen) -> None:
 
 class Timed:
     """`tessr check` started now, timed from its start to its exit, its name appended to `answered` once it exits,
-    when given: the order checks answer in, read without a clock."""
+    when given: the order checks answer in, read without a clock. Its git processes, the engine's for it included, are
+    traced to `trace` when given."""
 
-    def __init__(self, world, repo: Path, *argv: str, answered: list[str] | None = None):
+    def __init__(self, world, repo: Path, *argv: str, answered: list[str] | None = None, trace: Path | None = None):
         self.name = " ".join(argv)
         self.answered = answered
         self.began = time.monotonic()
-        self.process = subprocess.Popen([sys.executable, "-m", "tessr", "check", *argv], cwd=repo, env=world.env,
+        self.process = subprocess.Popen([sys.executable, "-m", "tessr", "check", *argv], cwd=repo,
+                                        env={**world.env, **({"GIT_TRACE": str(trace)} if trace else {})},
                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.answer: tuple[int, bytes, bytes] | None = None
         self.ended = 0.0
@@ -345,13 +346,13 @@ def test_ac250_the_hook_s_check_sent_during_a_cold_full_build_blames_before_32_o
         _stop(engine)
 
     trace = tmp_path / "git-trace"
-    engine = _cold_engine(world, repo, cpus, trace)
+    engine = _cold_engine(world, repo, cpus)
     try:
         workers = _workers(repo, engine)
         answered: list[str] = []
-        build = Timed(world, repo, *HEAD, answered=answered)
+        build = Timed(world, repo, *HEAD, answered=answered, trace=trace)
         time.sleep(STAGGER_SECONDS)
-        hook = Timed(world, repo, *HOOK, answered=answered)
+        hook = Timed(world, repo, *HOOK, answered=answered, trace=trace)
         _, hook_shared_answer = hook.result()
         _, build_shared_answer = build.result()
     finally:

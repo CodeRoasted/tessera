@@ -31,6 +31,7 @@ import traceback
 from collections.abc import Iterable
 from pathlib import Path
 
+from support.unprinted import Received
 from support.world import clone_of, write_endpoint
 from tessr.foundation.lock import open_lock, try_lock, unlock
 from tessr.foundation.wire import NONCE_HEADER, PROOF_HEADER, STOPPING_MESSAGE, canonical_json, engine_proof, git_dir_header
@@ -215,7 +216,7 @@ class Scripted:
             return
         if self.expects[-1]:
             self.go_aheads.append(index)
-            self.early.append(body)
+            self.early.append(Received(body))
             for interim in self.ahead:
                 conn.sendall(proved(interim, nonce, self.clone) if self.ahead_proved else interim)
             conn.sendall(proved(GO_AHEAD, nonce, self.clone))
@@ -233,7 +234,7 @@ class Scripted:
             if index not in self.hang_ups:
                 raise
             # its client hung up on purpose (`hang_ups`): the body ends there
-        self.bodies.append(body)
+        self.bodies.append(Received(body))
         if answer is SILENT:
             self.held.append(conn)
             return
@@ -269,18 +270,18 @@ class Scripted:
     def _before(self, conn: socket.socket, answer: Before, body: bytes, nonce: str | None) -> None:
         """`answer` done to a request whose headers are read, its body never asked for; the bytes the client sent past
         its headers are recorded in `bodies` (and in `early`), to its close for a final status."""
-        self.early.append(body)
+        self.early.append(Received(body))
         if answer.how == "silent":
-            self.bodies.append(body)
+            self.bodies.append(Received(body))
             self.held.append(conn)
             return
         if answer.how == "reset":
-            self.bodies.append(body)
+            self.bodies.append(Received(body))
             conn.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
             conn.close()
             return
         if answer.how == "close":
-            self.bodies.append(body)
+            self.bodies.append(Received(body))
             conn.close()
             return
         with conn:
@@ -288,7 +289,7 @@ class Scripted:
             conn.sendall(proved(answer.final, nonce, self.clone))
             while chunk := conn.recv(65536):
                 body += chunk
-            self.bodies.append(body)
+            self.bodies.append(Received(body))
 
     def release(self) -> None:
         if self.locked:

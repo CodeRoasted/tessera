@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from support.accounts import ASIDE, PYTHON, ROOT, Accounts, lines, refused
-from support.accountwork import (DENIED, TWO_REGISTRIES, UNCOMMITTED, Work, answered, copied, denied, no_ledger_moved, root_works,
+from support.accountwork import (DENIED, TWO_REGISTRIES, UNCOMMITTED, Work, answered, copied, denied, no_ledger_moved, repair, root_works,
                                  told_in_place, told_to_copy, work)
 
 
@@ -256,3 +256,60 @@ def test_root_has_the_owner_repair_the_user_s_clone(two, damage):
     two.kill_engines()
     said = two.tessr(ROOT, made.tree, *asked)
     assert said.code == 1 and b"DEC-999" in said.err, f"root is answered once the owner has repaired: {said}"
+
+
+# -- the line that brings an object --------------------------------------------------------------------------------------
+
+OLD_PACKS = """cd "$1" && for at in $(seq 60); do
+  echo "$at" | git hash-object -w --stdin | git pack-objects -q objects/pack/pack > /dev/null || exit 1
+done
+git for-each-ref --format='%(objectname)' refs/heads | git pack-objects -q --revs objects/pack/pack > /dev/null
+git prune-packed -q && find objects/pack -type f -exec touch -t 201601010000 {} +
+echo 1111111111111111111111111111111111111111 > refs/heads/lacks
+"""
+
+
+@pytest.mark.parametrize("git", ["the newest git", "git 2.34.1"])
+def test_the_line_that_fetches_from_a_folder_with_no_refs_loses_no_object(two, git):
+    # refs: AC-draft-6aa761-1
+    """To git, the clone's objects are reached from nothing there. Its upkeep after a fetch, due past 50 packs, deletes such
+    objects once they are two weeks old: the control runs the same line without the word that forbids it."""
+    made = work(two)
+    first, program = made.clone.parent / "first", two.git_program
+    if git == "git 2.34.1":
+        program = two.released_git("2.34.1") or pytest.skip("no git 2.34.1 on this machine: TESSERA_TESTS_RELEASED_GITS names none")
+    env = two.environment(two.user, PATH=f"{Path(program).parent}:{two.path}", GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="gc.autoDetach",
+                          GIT_CONFIG_VALUE_0="false")
+    two.write(two.user, first / "docs/dec/DEC-1.md", "# DEC-1 — First\n\nIt cites DEC-999.\n")
+    for argv in (("add", "docs/dec/DEC-1.md"), ("commit", "-q", "-m", "cites"), ("push", "-q", "origin", "main")):
+        two.ok(two.user, two.git_program, *argv, cwd=first)
+    made.git("-c", "fetch.unpackLimit=1000", "fetch", "-q")
+    blob = made.git("rev-parse", "origin/main:docs/dec/DEC-1.md")
+    two.ok(two.user, "rm", str(made.git_dir / "objects" / blob[:2] / blob[2:]))
+    two.ok(two.user, "sh", "-c", OLD_PACKS, "sh", str(made.git_dir), env=env)
+
+    def objects(clone: Path) -> set[str]:
+        said = two.ok(two.user, str(program), "cat-file", "--batch-all-objects", "--batch-check=%(objectname)", cwd=clone, env=env)
+        return set(said.splitlines())
+
+    said = two.tessr(two.user, made.clone, "check", "--tree", "default", env=env)
+    two.kill_engines()
+    line = repair(said)
+    assert line is not None and "no-refs" in line, f"the premise: a line that fetches apart from the refs: {said}"
+    held = objects(made.clone)
+    packs = [path for path in two.tree(made.git_dir / "objects/pack") if path.endswith(".pack")]
+    assert len(packs) > 60 and blob not in held and made.git("rev-parse", "HEAD") in held, f"the premise: {len(packs)} packs"
+    copy = made.clone.with_name("control")
+    two.ok(two.user, "cp", "-a", str(made.clone), str(copy))
+    done = two.run(two.user, "sh", "-c", line, cwd=made.clone, env=env)
+    assert done.code == 0, f"the line, as printed: {line}\n{done}"
+    lost = held - objects(made.clone)
+    assert not lost, f"{len(lost)} of {len(held)} objects are gone"
+    said = two.tessr(two.user, made.clone, "check", "--tree", "default", env=env)
+    assert said.code == 1 and b"DEC-999" in said.err, f"answered once the object is there: {said}"
+    if git == "git 2.34.1":
+        clone, copied_to = (str(path).replace("'", "'\"'\"'") for path in (made.clone, copy))
+        control = line.replace(" --no-auto-maintenance", "").replace(clone, copied_to)
+        assert control != line and str(clone) not in control, control
+        two.run(two.user, "sh", "-c", control, cwd=copy, env=env)
+        assert held - objects(copy), "the control: without that word, git deletes objects of the clone"

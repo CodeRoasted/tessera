@@ -28,7 +28,7 @@ from typing import Any
 import pytest
 
 from support.scripted import BODY, CUT, SILENT, WHOLE, Paced, Scripted
-from support.serving import credential, local_clone, serve_in_thread
+from support.serving import bringing, credential, local_clone, serve_in_thread
 from tessr import API_VERSION, product_version
 from tessr.doors import cli
 from tessr.doors import client as client_module
@@ -125,11 +125,13 @@ def _socket_timeouts(monkeypatch) -> list[float | None]:
     return given
 
 
-def test_ac238_the_client_waits_the_bound_its_engine_names_not_its_own(world, monkeypatch):
-    """The client's own environment names another budget (500 s, whose bound would be 1030 s): the engine's bound,
-    7 s, is the one waited."""
-    named = 7
-    monkeypatch.setenv(RETRY_ENV, "500")
+@pytest.mark.parametrize("budget, named, waited", [(None, 7, 7), ("1", 100, 100), ("500", 7, 1030)])
+def test_ac238_the_client_waits_the_larger_of_its_engine_s_bound_and_its_own_budget_s(world, monkeypatch, budget, named, waited):
+    """The engine names its bound, and a client whose own environment names a larger budget waits by that one: twice the sum
+    of the budget and 15 s (ADR-3.4). A client that names none waits the engine's, however short."""
+    monkeypatch.delenv(RETRY_ENV, raising=False)
+    if budget is not None:
+        monkeypatch.setenv(RETRY_ENV, budget)
     repo = world.repo("repo")
     engine = Scripted(repo, build_digest(), [WHOLE], answer_seconds=named)
     given = _socket_timeouts(monkeypatch)
@@ -138,9 +140,9 @@ def test_ac238_the_client_waits_the_bound_its_engine_names_not_its_own(world, mo
     finally:
         engine.stop()
     assert answer == (200, {"answered": True}), answer
-    assert given and all(value == named for value in given), (
-        f"the client gave its socket the timeouts {given}; the engine names answer_seconds {named}, so each "
-        f"operation waits at most {named} s")
+    assert given and all(value == waited for value in given), (
+        f"the client gave its socket the timeouts {given}; the engine names answer_seconds {named} and the client the "
+        f"budget {budget}, so each operation waits at most {waited} s")
 
 
 @pytest.mark.parametrize("request_", [MINT, STATUS], ids=("mint", "status"))
@@ -260,12 +262,13 @@ def _long_mint(shutdown_queued: threading.Event, minting: threading.Event) -> ty
     return LongMint
 
 
-def _mint_of_the_old_build(port: int, key: str, clone: tuple[str, str], answers: list[tuple[int, dict[str, Any]]]) -> None:
+def _mint_of_the_old_build(port: int, key: str, clone: tuple[str, str], repo: Path,
+                           answers: list[tuple[int, dict[str, Any]]]) -> None:
     """A client of the old engine's build minting: its request carries that build."""
     conn = HTTPConnection("127.0.0.1", port, timeout=120)
     try:
         conn.request("POST", "/v1/mint",
-                     body=json.dumps({"registry": "dec", "title": "Long", "plan": False}).encode("utf-8"),
+                     body=json.dumps(bringing(repo, {"registry": "dec", "title": "Long", "plan": False})).encode("utf-8"),
                      headers={**credential(key, clone, "POST", "/v1/mint"), "X-Tessera-API": str(API_VERSION),
                               "X-Tessera-Engine": product_version(), BUILD_HEADER: OTHER_BUILD,
                               "Content-Type": "application/json"})
@@ -285,7 +288,7 @@ def test_ac238_a_replacement_during_a_long_mint_waits_for_it_and_is_answered_by_
     # An engine of another build whose package on disk is still its own, so it serves that build's mint (ADR-3.3.15).
     served.engine.build = served.engine.on_disk.build = OTHER_BUILD
     minted: list[tuple[int, dict[str, Any]]] = []
-    sender = threading.Thread(target=_mint_of_the_old_build, args=(served.engine.port, served.engine.key, served.engine.clone, minted),
+    sender = threading.Thread(target=_mint_of_the_old_build, args=(served.engine.port, served.engine.key, served.engine.clone, repo, minted),
                               daemon=True)
     sender.start()
     assert minting.wait(timeout=60), "the old engine never began the mint"

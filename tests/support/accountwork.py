@@ -26,8 +26,9 @@ path = "docs/rul"
 
 [mcp]""")
 UNCOMMITTED = "Found nowhere else.\n"
-FETCH = re.compile(rb"git -c fetch\.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head \S+ ([0-9a-f]{40})")
-"""The repair of a missing object (ADR-29.2.5)."""
+REPAIR = re.compile(r"^\s*next: (?:[^:]*, )?(?:[^:]* then )?(?:fetch the object|take again what is damaged|which git fetches again|"
+                    r"write the index of a pack again): (.*?)(?:; (?:where |<repository> |\S*(?:'[^']*'\S*)*/pack keeps ).*)?$", re.M)
+"""The line of `next` that brings back a missing object or a damaged pack (ADR-29.2.5), as the user pastes it."""
 DIGESTS = """import hashlib, json, os, sys
 out = {}
 for folder, _, files in os.walk(sys.argv[1]):
@@ -150,7 +151,7 @@ def local_work(two: Accounts) -> Work:
     two.write(two.user, clone / ".tessera/registries.toml", configured(TWO_REGISTRIES, ""))
     made.git("add", "-A")
     made.git("commit", "-q", "-m", "configuration")
-    for argv in (("setup", "converge"), ("mint", "dec", "First")):
+    for argv in (("setup", "converge", "--new-ledger", "dec", "--new-ledger", "rul"), ("mint", "dec", "First")):
         said = two.tessr(two.user, clone, *argv)
         assert said.code == 0, f"{' '.join(argv)} in Local mode: {said}"
     made.git("add", "-A")
@@ -291,15 +292,22 @@ def copied(made: Work, told: Told, code: int) -> None:
         made.two.ok(made.two.user, "sh", "-c", told.repair, cwd=made.tree)
 
 
+def repair(said) -> str | None:
+    """The line of `next` that brings an object or a pack back; None where the command says no such line."""
+    told = REPAIR.search(said.err.decode("utf-8", "replace"))
+    return None if told is None else told[1]
+
+
 def answered(two: Accounts, tree: Path, *argv: str):
-    """The user's command in `tree`, once each fetch that `next` asks for is done, each for another object. Where a branch
-    names a commit that the copy lacks, git says so and exits 1, though it has brought the object that it was asked for."""
-    asked = set()
+    """The user's command in `tree`, once each repair that `next` asks for is run as printed: each exits 0, and none is asked
+    for twice."""
+    asked: list[str] = []
     while True:
         said = two.tessr(two.user, tree, *argv)
-        fetch = FETCH.search(said.err)
-        if fetch is None:
+        line = repair(said)
+        if line is None:
             return said
-        assert fetch[1] not in asked and len(asked) < 40, f"asked again for an object, or for too many: {said}"
-        asked.add(fetch[1])
-        two.run(two.user, "sh", "-c", fetch[0].decode(), cwd=tree)
+        assert line not in asked and len(asked) < 40, f"the same repair asked again, or too many: {said}"
+        asked.append(line)
+        done = two.run(two.user, "sh", "-c", line, cwd=tree)
+        assert done.code == 0, f"the repair as printed: {line}\n{done}"

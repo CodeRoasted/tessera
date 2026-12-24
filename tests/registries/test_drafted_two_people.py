@@ -115,7 +115,7 @@ def stopped_between_two_files(world, monkeypatch, at: str) -> tuple[Path, str]:
     again. With it, the refusal it printed."""
     with arranging("the set-up"):
         _, a = drafting(world)
-        service, write_new, write_atomic = in_process(world, a), engine._write_new, engine.write_atomic
+        service, write_new, rewrite_file = in_process(world, a), engine._write_new, engine.rewrite_file
 
         def appears(path: Path, data: bytes) -> bool:
             if path == a / SECOND == a / at:
@@ -125,11 +125,11 @@ def stopped_between_two_files(world, monkeypatch, at: str) -> tuple[Path, str]:
         def denied(path: Path, *args, **options) -> None:
             if path == a / PLAN == a / at:
                 raise unwritten(path, PermissionError(13, "Permission denied"))
-            write_atomic(path, *args, **options)
+            rewrite_file(path, *args, **options)
 
         with monkeypatch.context() as patch, pytest.raises(TesseraError) as refused:
             patch.setattr(engine, "_write_new", appears)
-            patch.setattr(engine, "write_atomic", denied)
+            patch.setattr(engine, "rewrite_file", denied)
             service.draft_stop()
         assert refused.value.diagnostics[0].code == "E-SYNC-CONFLICT", refused.value
         if at == SECOND:

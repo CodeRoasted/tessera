@@ -16,7 +16,7 @@ import pytest
 
 from support.builds import (CLI_MODULES, CLIENT_MODULES, HELP_MODULES, build_environments, build_of, engine_stopped,
                             loaded_modules, version_bumped)
-from support.serving import STUB_CLONE, credential, local_clone, run_engine, stop_engine
+from support.serving import STUB_CLONE, answering, asked_of, bringing, credential, local_clone, run_engine, stop_engine
 from support.world import WAIT_SECONDS, clone_of, path_first, shortened_client_waits, write_sitecustomize
 from tessr.doors.client import START_INTERVAL_SECONDS, START_TIMEOUT_SECONDS
 from tessr.foundation.lock import held
@@ -69,7 +69,7 @@ def test_endpoint_file_and_request_guards(world):
 
     def call(headers):
         conn = http.client.HTTPConnection("127.0.0.1", info["port"], timeout=10)
-        conn.request("GET", "/v1/status", headers=headers)
+        conn.request("GET", "/v1/status", body=json.dumps(bringing(clone)), headers=headers)
         response = conn.getresponse()
         body = json.loads(response.read())
         conn.close()
@@ -358,7 +358,7 @@ def _send(engine, method, path, body):
     from tessr.foundation.wire import build_digest
 
     conn = http.client.HTTPConnection("127.0.0.1", engine.port, timeout=30)
-    conn.request(method, path, body=json.dumps(body).encode(), headers={
+    conn.request(method, path, body=json.dumps(asked_of(engine, method, path, body)).encode(), headers={
         **credential(engine.key, engine.clone, method, path), "X-Tessera-API": str(API_VERSION),
         "X-Tessera-Engine": product_version(), "X-Tessera-Build": build_digest(), "Content-Type": "application/json"})
     response = conn.getresponse()
@@ -383,7 +383,7 @@ def test_ac14b_internal_failure_phases(world, monkeypatch):
     try:
         status, payload = _send(engine, "POST", "/v1/converge", STARTING)
         assert status == 200, payload
-        service = engine.service
+        service = answering(engine)
 
         def broken(*args, **kwargs):
             raise RuntimeError("injected fault")
@@ -450,7 +450,7 @@ def test_a_response_carries_the_coordinate_its_operation_read(world, monkeypatch
     head = world.git(repo, "rev-parse", "HEAD")
     engine, serving = _real_engine(repo)
     try:
-        monkeypatch.setattr(engine.service, "coordinate", lambda: "f" * 40)
+        monkeypatch.setattr(type(engine.service), "coordinate", lambda self: "f" * 40)
         for method, path, body in (("GET", "/v1/status", {}), ("POST", "/v1/converge", STARTING)):
             status, payload = _send(engine, method, path, body)
             assert status == 200 and payload["coordinate"] == head, (path, payload["coordinate"], head)
@@ -704,7 +704,10 @@ def test_ac183_a_setting_of_no_value_of_its_kind_is_refused_before_any_engine_st
                                 stderr=appended, timeout=60)
     written = log.read_bytes()[len(after):].decode("utf-8").splitlines()
     assert engine.returncode == 1 and len(written) == 1, (engine.returncode, written)
-    assert f"error[E-CONFIG-ENV]: {variable}: " in written[0] and f"found {value}." in written[0], written
+    said = f"error[E-CONFIG-ENV]: {variable}: "
+    assert said in written[0] and kind in written[0], written
+    assert not re.search(rf"(?<![\w.-]){re.escape(value)}(?![\w.])", written[0].split(said, 1)[1].replace(kind, "").replace(
+        f"({default})", "")), f"the log holds a value that a variable gave (ADR-3.2.2, Secrets): {written[0]}"
     assert not (repo / ".git/tessera/engine.json").exists(), "the engine wrote its endpoint, so it took its lock"
 
 

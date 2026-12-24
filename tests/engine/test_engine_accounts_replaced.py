@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from support.accountgits import partial
 from support.accounts import PYTHON, ROOT, Accounts, lines, refused
 from support.world import WAIT_SECONDS
 
@@ -214,6 +215,25 @@ exec "{two.git_program}" "$@"
     assert holding == "", f"records of root's clone hold the user's bytes: {holding}"
 
 
+def test_a_clone_put_in_place_just_before_root_fetches_a_lacking_object_starts_no_program(two):
+    # refs: AC-draft-6aa761-1
+    """Root's partial clone lacks a cited document, so root's git fetches it: a git asked in a clone of the user's would
+    start the program that `core.sshCommand` names there."""
+    clone, _, _ = partial(two, ROOT, shared_folder(two))
+    decoy, ran = hostile(two, clone)
+    exchange = Exchange(two, clone, decoy)
+    program = two.program("fetching/git", f"""case " $* " in *" fetch "*) if [ -d "{decoy}" ]; then {exchange.move}; fi;; esac
+exec "{two.git_program}" "$@"
+""")
+    env = {**exchange.environment(), "PATH": f"{program.parent}:{two.path}"}
+    said = two.tessr(ROOT, clone, "check", "--tree", "default", env=env)
+    assert lines(exchange.calls) == ["exchanged"], f"the premise: a git that fetches: {said}"
+    two.no_engine("after its idle time")
+    assert lines(ran) == [], f"programs of the user's clone ran, by name and account: {sorted(set(lines(ran)))}"
+    two.run(ROOT, two.git_program, "fetch", "origin", cwd=clone, env=two.environment(ROOT, GIT_DIR=str(clone / ".git")))
+    assert "ssh 0" in lines(ran), f"the premise: that program runs as root by a git told where the clone is: {lines(ran)}"
+
+
 def test_a_clone_put_in_the_place_of_root_s_runs_nothing_where_root_is_the_effective_account_alone(two):
     # refs: AC-draft-6aa761-1
     """The user is the real account, as in a setuid program of root's, and `GIT_DIR` names the clone."""
@@ -338,7 +358,7 @@ def test_a_clone_replaced_just_after_root_s_command_found_it_is_refused(two, pos
     engines = two.engines()
     two.no_engine("after its idle time", WAIT_SECONDS - (time.monotonic() - began))
     unchanged(two, outside, before)
-    refused(said, found=str(two.user), following="run the command again")
+    refused(said, found=str(two.user), following=f"run it as {two.user}")
     assert engines == [], "root's command started an engine in the user's clone"
 
 

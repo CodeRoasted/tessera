@@ -1,20 +1,17 @@
 """What root's `safe.directory` grants, and what names a clone there (ADR-3.2.2, "Another account"): where nothing names
-the clone of another account, root is refused before `tessr` writes a file, told what the setting grants, and served once
-it has run the command that it was given."""
+the clone of another account, root is refused before `tessr` writes a file, told to run it as the owner and nothing
+else, and served once it has set the value that UG-19.1 gives."""
 
 from __future__ import annotations
 
-import re
-import shlex
 from pathlib import Path
 
 import pytest
 
 from support.accounts import ROOT, Accounts, refused
 
-GRANT = re.compile(r"run it as (?P<owner>\S+); or, only if everyone who can write in (?P<where>.+) may have root's rights, "
-                   r"since git runs with them each program that the configuration there names: (?P<command>git config "
-                   r"--global --add safe\.directory (?P<path>.+)), then run the command again")
+EXPECTED = "a clone that root owns, or one that root's own git configuration trusts"
+"""What a refusal of root expects, wherever the folder is another account's."""
 
 
 @pytest.fixture
@@ -52,21 +49,25 @@ exit $code
     return f"{program.parent}:{two.path}"
 
 
-def told_to_trust(two, said, place: Path) -> str:
-    """The refusal names `place` and the user, and says what the setting grants. The command that it gives."""
-    following = refused(said, found=(str(place), str(two.user)))
-    told = GRANT.fullmatch(following)
-    assert told is not None, f"`next` says what safe.directory grants, then how to set it: {following!r}"
-    named = (told["owner"], shlex.split(told["where"]), shlex.split(told["path"]))
-    assert named == (str(two.user), [str(place)], [str(place)]), following
-    return told["command"]
+def told_the_owner(two, said, place: Path) -> None:
+    """The refusal names `place` and the user, and says to run it as the user; nothing it prints names the setting."""
+    refused(said, found=(str(place), str(two.user)), following=f"run it as {two.user}")
+    text = (said.out + said.err).decode("utf-8", "replace")
+    assert f"expected {EXPECTED}" in text, f"`expected` says whose clone root is served in: {said}"
+    assert "safe.directory" not in text and "git config" not in text, f"no line gives root the setting: {said}"
+
+
+def trusted(two, *places: Path) -> None:
+    """The command of UG-19.1, run by root as the guide gives it, once for each folder."""
+    for place in places:
+        two.ok(ROOT, "sh", "-c", 'git config --global --add safe.directory "$1"', "sh", str(place), cwd=Path("/"))
 
 
 @pytest.mark.parametrize("git", ["the newest git", "git 2.34.1 as released"])
-def test_root_is_told_what_safe_directory_grants_before_anything_is_written(two, git):
+def test_root_is_told_to_run_as_the_owner_before_anything_is_written(two, git):
     # refs: AC-draft-6aa761-1
     """The git that checks no owner would serve root, and run what the user's configuration names: `tessr` reads the
-    owners itself. The path holds a space and a quote, and the command is run as printed."""
+    owners itself. The path holds a space and a quote."""
     clone = two.clone(two.user, "it's a clone")
     two.ok(two.user, "rm", "-rf", str(clone / ".git/tessera"))
     path = owner_blind(two) if git != "the newest git" else two.path
@@ -77,23 +78,23 @@ def test_root_is_told_what_safe_directory_grants_before_anything_is_written(two,
         engines = two.engines()
         two.kill_engines()
         assert (two.tree(clone), engines) == (before, []), f"{argv}: a file or an engine left in the clone: {said}"
-        command = told_to_trust(two, said, clone)
-    two.ok(ROOT, "sh", "-c", command, cwd=clone, env=env)
+        told_the_owner(two, said, clone)
+    trusted(two, clone)
     assert refuses_the_document(two.tessr(ROOT, clone, "check", env=env)), "root's own answer, once it ran the command"
 
 
 @pytest.mark.parametrize("git", ["the newest git", "git 2.34.1 as released"])
-def test_root_is_told_to_name_the_store_of_a_scope_that_the_user_fetched(two, git):
+def test_root_is_refused_the_store_of_a_scope_that_the_user_fetched(two, git):
     # refs: AC-draft-6aa761-1
     clone = two.scoped(two.user)
     store = clone / ".git/tessera" / next(path for path in two.stores(clone) if path.startswith("scopes/"))
     two.trusts(clone)
     env = two.environment(ROOT, PATH=owner_blind(two) if git != "the newest git" else two.path)
     before = two.tree(store)
-    command = told_to_trust(two, two.tessr(ROOT, clone, "check", env=env), store)
+    told_the_owner(two, two.tessr(ROOT, clone, "check", env=env), store)
     two.kill_engines()
     assert two.tree(store) == before, "root's tessr wrote in a store that nothing names"
-    two.ok(ROOT, "sh", "-c", command, cwd=clone, env=env)
+    trusted(two, store)
     assert refuses_the_document(two.tessr(ROOT, clone, "check", env=env)), "root's own answer, once it ran the command"
 
 
@@ -111,7 +112,7 @@ def judged(two, clone: Path, cases: dict[str, dict[str, str | None]], served: bo
             if served:
                 assert refuses_the_document(said), f"not served: {said}"
             else:
-                told_to_trust(two, said, clone)
+                told_the_owner(two, said, clone)
         except AssertionError as error:
             wrong.append(f"--- {name}: {error}")
         two.as_root("rm", "-rf", str(clone / ".git/tessera"))
@@ -163,24 +164,22 @@ def test_a_git_that_does_not_know_a_form_sends_root_to_the_exact_path(two):
     env = two.environment(ROOT, PATH=exact_only(two))
     premise = two.run(ROOT, "git", "status", cwd=clone, env=env)
     assert premise.code != 0 and b"dubious ownership" in premise.err, f"the premise: this git refuses the clone: {premise}"
-    command = told_to_trust(two, two.tessr(ROOT, clone, "check", env=env), clone)
-    two.ok(ROOT, "sh", "-c", command, cwd=clone, env=env)
+    told_the_owner(two, two.tessr(ROOT, clone, "check", env=env), clone)
+    trusted(two, clone)
     assert refuses_the_document(two.tessr(ROOT, clone, "check", env=env)), "root's own answer, once it ran the command"
 
 
-def test_a_folder_named_as_every_folder_gives_no_command(two):
+def test_a_clone_named_as_every_folder_is_refused_as_any_other(two):
     # refs: AC-draft-6aa761-1
-    """Git reads `<folder>/*` as every folder below `<folder>`: a command would grant more than it says."""
     clone = two.clone(two.user, "*")
-    refused(two.tessr(ROOT, clone, "check"), found=(str(clone), str(two.user)), following=f"run it as {two.user}")
+    told_the_owner(two, two.tessr(ROOT, clone, "check"), clone)
     assert two.engines() == []
 
 
 @pytest.mark.parametrize("name", ["a*", "?", "[a]"])
-def test_the_command_for_a_folder_named_as_a_pattern_names_it_alone(two, name):
+def test_the_path_of_a_clone_named_as_a_pattern_names_it_alone(two, name):
     # refs: AC-draft-6aa761-1
     clone, beside = two.clone(two.user, name), two.clone(two.user, "a")
-    command = told_to_trust(two, two.tessr(ROOT, clone, "check"), clone)
-    two.ok(ROOT, "sh", "-c", command, cwd=clone)
+    trusted(two, clone)
     assert refuses_the_document(two.tessr(ROOT, clone, "check"))
-    told_to_trust(two, two.tessr(ROOT, beside, "check"), beside)
+    told_the_owner(two, two.tessr(ROOT, beside, "check"), beside)

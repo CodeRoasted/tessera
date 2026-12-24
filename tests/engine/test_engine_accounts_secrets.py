@@ -12,7 +12,8 @@ from pathlib import Path
 import pytest
 
 from support import kbimport
-from support.accounts import PYTHON, ROOT, Accounts, refused, set_aside
+from support.accountgits import partial, unfetched
+from support.accounts import PYTHON, ROOT, Accounts, lines, refused, set_aside
 from support.kbrepos import Sandbox, scoped_fixture
 
 UMASKS = [0, 0o022, 0o077]
@@ -98,20 +99,8 @@ def test_the_user_reads_the_pack_and_the_ledger_that_root_brought(two, umask):
     # refs: AC-draft-6aa761-1
     """The user's clone is a partial one, on a commit behind the remote's branch, and lacks a document of that branch
     that cites a number never allocated. Root's `check` of the branch fetches it, and root's `mint` writes a Ledger."""
-    first = two.clone(two.user)
-    remote, clone = first.parent / "clone.git", first.parent / "partial"
-    git = two.git_program
-    two.ok(two.user, git, "config", "uploadpack.allowFilter", "true", cwd=remote)
-    two.ok(two.user, git, "config", "uploadpack.allowAnySHA1InWant", "true", cwd=remote)
-    two.ok(two.user, git, "clone", "-q", "--filter=blob:none", f"file://{remote}", str(clone))
-    two.write(two.user, first / "docs/dec/DEC-1.md", "# DEC-1 — First\n\nThe remote's, which cites DEC-999.\n")
-    for argv in (("add", "docs/dec/DEC-1.md"), ("commit", "-q", "-m", "edited"), ("push", "-q", "origin", "main")):
-        two.ok(two.user, git, *argv, cwd=first)
-    two.ok(two.user, git, "fetch", "-q", cwd=clone)
-    lacking = two.environment(ROOT, GIT_NO_LAZY_FETCH="1", GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="safe.directory",
-                              GIT_CONFIG_VALUE_0="*")
-    blob = two.ok(two.user, git, "rev-parse", "origin/main:docs/dec/DEC-1.md", cwd=clone)
-    assert two.run(ROOT, git, "cat-file", "-e", blob, cwd=clone, env=lacking).code, "the premise: the clone lacks it"
+    clone, remote, blob = partial(two, two.user, two.root / f"clones-{two.user}")
+    git, lacking = two.git_program, unfetched(two)
     two.trusts(clone, remote)
     said = two.tessr(ROOT, clone, "check", "--tree", "default", umask=umask)
     assert refuses_the_document(said), said
@@ -130,6 +119,30 @@ def test_the_user_reads_the_pack_and_the_ledger_that_root_brought(two, umask):
     assert listed == ledger, f"git lists the Ledger to the user:\n{ledger}\n{listed}"
     said = two.tessr(two.user, clone, "check", "--tree", "default")
     assert refuses_the_document(said), f"the user's own answer: {said}"
+
+
+@pytest.mark.parametrize("url", ["a URL", "a relative path"])
+def test_root_s_fetch_of_a_lacking_object_reads_the_settings_of_the_user_s_clone(two, url):
+    # refs: AC-draft-6aa761-1
+    """`origin` is the clone's promisor, by its URL, then by a path that git reads from the clone's top. No git of root's is
+    told where the clone is by `GIT_DIR`, since git then checks no owner."""
+    clone, remote, blob = partial(two, two.user, two.root / f"clones-{two.user}")
+    if url == "a relative path":
+        two.ok(two.user, two.git_program, "config", "remote.origin.url", "../clone.git", cwd=clone)
+    two.trusts(clone, remote)
+    log = two.open_log("told")
+    path = two.program("told/git", f'echo "${{GIT_DIR-unset}} $PWD $*" | tr "\\n" " " >> "{log}"; echo >> "{log}"\n'
+                                   f'exec "{two.git_program}" "$@"\n').parent
+    said = two.tessr(ROOT, clone, "check", "--tree", "default", env=two.environment(ROOT, PATH=f"{path}:{two.path}"))
+    assert refuses_the_document(said), said
+    two.kill_engines()
+    assert two.run(ROOT, two.git_program, "cat-file", "-e", blob, cwd=clone, env=unfetched(two)).code == 0, "root brought it"
+    calls = lines(log)
+    assert any(" fetch " in call for call in calls), f"the premise: a git that fetches: {calls}"
+    named = [call for call in calls if call.startswith(f"{clone}")]
+    assert not named, f"a git of root's is told where the user's clone is: {named}"
+    two.as_root("rm", "-rf", str(clone / ".git/tessera"))
+    assert two.tessr(two.user, clone, "check", "--tree", "default") == said, "the user's own answer"
 
 
 def test_a_tmpdir_of_the_user_s_receives_nothing_of_root_s(two):
@@ -151,32 +164,39 @@ def test_a_tmpdir_of_the_user_s_receives_nothing_of_root_s(two):
     assert two.tree(folder) == {}
 
 
-@pytest.mark.parametrize("cache", ["holds a link", "does not exist"])
-def test_a_knowledge_folder_s_cache_is_root_s_own(two, tmp_path, cache):
-    # refs: AC-draft-6aa761-1
-    """`HOME` is the user's, as after `su -m`: there the user can put a link at the name of a file that root's engine
-    writes. The knowledge folder itself is one that everyone may read."""
+def readable_knowledge(two, tmp_path: Path) -> Path:
+    """A knowledge folder of root's that everyone may read, whose one file is trusted."""
     box = Sandbox(tmp_path / "box")
     try:
         file = kbimport.exported(box, scoped_fixture(box), tmp_path / "out")
         made = kbimport.folder(tmp_path / "reader/kb", [file], kbimport.trust(trusted=(file.name,)))
     finally:
         box.stop()
-    folder, home, outside = two.root / "reader/kb", two.root / f"home-{two.user}", two.root / "outside"
+    folder = two.root / "reader/kb"
     two.as_root("cp", "-R", str(made.parent), str(folder.parent))
-    two.as_root("sh", "-c", f'chown -R 0:0 "{folder.parent}" && chmod -R a+rX "{folder.parent}" && mkdir "{outside}" && '
-                            f'echo outside > "{outside}/file"')
+    two.as_root("sh", "-c", 'chown -R 0:0 "$1" && chmod -R a+rX "$1"', "sh", str(folder.parent))
+    return folder
+
+
+@pytest.mark.parametrize("cache", ["holds a link", "does not exist"])
+def test_a_knowledge_folder_s_cache_is_root_s_own(two, tmp_path, cache):
+    # refs: AC-draft-6aa761-1
+    """`HOME` is the user's, as after `su -m`: there the user can put a link at the name of a file that root's engine
+    writes. The knowledge folder itself is one that everyone may read."""
+    folder = readable_knowledge(two, tmp_path)
+    home, outside = two.root / f"home-{two.user}", two.root / "outside"
+    two.as_root("sh", "-c", f'mkdir "{outside}" && echo outside > "{outside}/file"')
     named = {"HOME": str(home), "TESSR_KB_DIR": str(folder), "XDG_CACHE_HOME": None}
     if cache == "holds a link":
-        said = two.tessr(two.user, folder.parent, "find", "adr", "engine", env=two.environment(two.user, **named))
-        assert said.code == 0, f"the premise: the knowledge folder answers the user: {said}"
+        said = two.tessr(two.user, folder.parent, "find", "adr", "vault", env=two.environment(two.user, **named))
+        assert said.code == 0 and re.search(rb"ADR-\d", said.out), f"the premise: the knowledge folder answers the user: {said}"
         two.kill_engines()
         logs = [path for path in two.tree(home / ".cache") if path.endswith("/engine.log")]
         assert len(logs) == 1, f"the premise: the user's engine names its folder: {logs}"
         two.ok(two.user, "ln", "-sf", str(outside / "file"), str(home / ".cache" / logs[0]))
     before = (two.tree(home), two.tree(outside))
     env = two.environment(ROOT, **named)
-    said = two.tessr(ROOT, folder.parent, "find", "adr", "engine", env=env)
+    said = two.tessr(ROOT, folder.parent, "find", "adr", "vault", env=env)
     engines = two.engines()
     two.kill_engines()
     after = (two.tree(home), two.tree(outside))
@@ -184,9 +204,24 @@ def test_a_knowledge_folder_s_cache_is_root_s_own(two, tmp_path, cache):
     assert not changed, f"root's tessr wrote in the user's folder, or outside: {sorted(changed)[:5]}"
     refused(said, found=str(two.user), following="set XDG_CACHE_HOME to a folder of root's, then run the command again")
     assert engines == [], "root's command started an engine"
-    under_sudo = two.tessr(ROOT, folder.parent, "find", "adr", "engine", env={**env, "SUDO_UID": str(two.user)})
+    under_sudo = two.tessr(ROOT, folder.parent, "find", "adr", "vault", env={**env, "SUDO_UID": str(two.user)})
     refused(under_sudo, following="run it without sudo")
     own = two.root / "cache-of-root"
     two.as_root("mkdir", str(own))
-    said = two.tessr(ROOT, folder.parent, "find", "adr", "engine", env={**env, "XDG_CACHE_HOME": str(own)})
+    said = two.tessr(ROOT, folder.parent, "find", "adr", "vault", env={**env, "XDG_CACHE_HOME": str(own)})
     assert said.code == 0 and re.search(rb"ADR-\d", said.out), f"answered once `next` is done: {said}"
+
+
+@pytest.mark.parametrize("umask", [0o000, 0o022], ids=lambda umask: f"umask {umask:03o}")
+def test_what_root_keeps_of_a_knowledge_folder_is_root_s_alone(two, tmp_path, umask):
+    # refs: AC-draft-6aa761-1
+    folder = readable_knowledge(two, tmp_path)
+    cache = two.root / "cache-of-root"
+    two.as_root("mkdir", str(cache))
+    env = two.environment(ROOT, TESSR_KB_DIR=str(folder), XDG_CACHE_HOME=str(cache))
+    said = two.tessr(ROOT, folder.parent, "find", "adr", "vault", env=env, umask=umask)
+    assert said.code == 0, said
+    two.kill_engines()
+    made = {path: f"{mode & 0o7777:04o}" for path, (mode, *_) in two.tree(cache / "tessera/kb").items()
+            if mode & 0o170000 == 0o100000}
+    assert made and set(made.values()) == {"0600"}, made

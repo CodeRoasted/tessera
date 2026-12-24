@@ -61,6 +61,7 @@ def varied(world: World) -> tuple[Path, str]:
                  CONFIGURATION: (repo / CONFIGURATION).read_text("utf-8") + CAP})
     start = world.commit_all(repo, "the name gone, a cap")
     write(repo, {"docs/items.md": ITEMS + "\nMore, by SPEC-1.4.2.\n", "docs/bad.md": BAD, "docs/spec/SPEC-1.md": RETITLED,
+                 "docs/note/NOTE-2.md": LONG + "\nEdited.\n",
                  CONFIGURATION: (repo / CONFIGURATION).read_text("utf-8") + f'\n[horizon]\nstart = "{start}"\n'})
     world.commit_all(repo, "the horizon")
     return repo, start

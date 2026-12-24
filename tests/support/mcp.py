@@ -11,7 +11,7 @@ import threading
 import time
 from pathlib import Path
 
-from support.serving import credential, serving_endpoint
+from support.serving import RUNS_NO_GIT, bringing, credential, serving_endpoint
 from support.world import INTERPRETER, INTERPRETER_ENV, Drained, clone_of, write_lf
 
 
@@ -158,7 +158,8 @@ def declare_mcp(world, repo: Path, clients=(CLIENT,), max_results: int | None = 
 
 def engine_post(world, repo: Path, method: str, path: str, body: dict | None, door: bool = True,
                 client: str = CLIENT) -> tuple[int, bytes]:
-    """One engine request answered as raw bytes, with the MCP door's headers unless `door` is False."""
+    """One engine request of the world's environment answered as raw bytes, with the MCP door's headers unless `door` is
+    False."""
     from tessr import API_VERSION, product_version
     from tessr.foundation.wire import build_digest
 
@@ -169,7 +170,8 @@ def engine_post(world, repo: Path, method: str, path: str, body: dict | None, do
     if door:
         headers.update({"X-Tessera-Door": "mcp", "X-Tessera-Client": client})
     conn = http.client.HTTPConnection("127.0.0.1", info["port"], timeout=120)
-    conn.request(method, path, body=json.dumps(body).encode("utf-8") if body is not None else None, headers=headers)
+    sent = body if (method, path) in RUNS_NO_GIT else bringing(repo, body, world.variables())
+    conn.request(method, path, body=json.dumps(sent).encode("utf-8") if sent is not None else None, headers=headers)
     response = conn.getresponse()
     data = response.read()
     conn.close()
