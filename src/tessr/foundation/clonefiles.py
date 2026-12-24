@@ -26,7 +26,7 @@ from typing import TypeVar
 
 from .environment import may
 from .errors import TesseraError
-from .opened import Foldered, Misplaced, is_root, leads_out, read, spot, spot_in, stream_at
+from .opened import Foldered, Misplaced, is_root, leads_out, linked, read, spot, spot_in, stream_at
 
 Name = str | bytes | os.PathLike[str]
 T = TypeVar("T")
@@ -109,6 +109,12 @@ def exists(path: Name) -> bool:
 
 def is_link(path: Name) -> bool:
     return stat.S_ISLNK(standing(path)) if is_root() else Path(path).is_symlink()
+
+
+def refuse_link(path: Name, kind: str) -> None:
+    """Root's command refused where a link stands at `path`, the place of a `kind`."""
+    if is_root() and is_link(path):
+        raise _ended(linked(os.fsdecode(path), kind))
 
 
 def stands(path: Name) -> bool:

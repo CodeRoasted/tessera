@@ -2162,7 +2162,11 @@ class Service:
         the clone's is then written by the first command that reads an object (ADR-29.2.5): for the engine once it holds
         the clone's lock."""
         git_dir = Path(self.runtime.git_dir)
-        for path in (git_dir, *(path for _, path, _, _ in _stores(git_dir.joinpath(*foreign_scopes.STORES)))):
+        try:
+            stores = [path for _, path, _, _ in _stores(git_dir.joinpath(*foreign_scopes.STORES))]
+        except TesseraError:  # a link in root's way, which refuses the command that reads there
+            stores = []
+        for path in (git_dir, *stores):
             try:
                 trust.store(path)
                 objectview.clear(path)
