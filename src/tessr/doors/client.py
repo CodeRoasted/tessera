@@ -27,10 +27,10 @@ from ..foundation.runtime import (CLONE_ID_FILE, Runtime, lock_holder_step, log_
                                   nameless, no_room, no_room_refusal, remove, said, unwritten, write_whole)
 from ..foundation.settings import engine_settings
 from ..kb import kbfolder as folders
-from ..foundation.wire import (BUILD_HEADER, CLONE_HEADER, GIT_DIR_HEADER, KEY_BYTES, NAMED_CLONES, NONCE_BYTES,
-                               NONCE_HEADER, PACKAGE, PROOF_HEADER, PROOF_SCHEME, REGISTRIES_FILE, SEARCH_ENTRIES,
-                               SEARCHED, STOPPING_MESSAGE, build_digest, client_proof, clone_value, disk_build,
-                               engine_proof, git_dir_header, is_hex, is_read, own_build, same_proof)
+from ..foundation.wire import (BUILD_HEADER, CLONE_HEADER, FETCH_NEXT, GIT_DIR_HEADER, KEY_BYTES, LEDGER_WRITES,
+                               NAMED_CLONES, NONCE_BYTES, NONCE_HEADER, PACKAGE, PROOF_HEADER, PROOF_SCHEME,
+                               REGISTRIES_FILE, SEARCH_ENTRIES, SEARCHED, STOPPING_MESSAGE, build_digest, client_proof,
+                               clone_value, disk_build, engine_proof, git_dir_header, is_hex, is_read, own_build, same_proof)
 
 START_TIMEOUT_SECONDS = 15.0
 START_INTERVAL_SECONDS = 2.0
@@ -1397,8 +1397,9 @@ def _failed(what: str, when: str, exc: BaseException) -> str:
 
 def _lost(method: str, path: str, body: dict[str, Any] | None, lost: Lost) -> TesseraError:
     """`E-ENGINE-LOST`: a request whose answer was lost after it was sent, not sent again. Lost before the
-    bound, it is a side effect, and `next` names the state to read before sending it again; at the bound, it may be
-    any request, still served, and `next` names `tessr system engine stop` first, which ends it, then that state, or for a
+    bound, it is a side effect, and `next` names the state to read before sending it again, after a fetch when it may
+    have written a Ledger (`LEDGER_WRITES`), which `tessr status` reads as last fetched; at the bound, it may be any
+    request, still served, and `next` names `tessr system engine stop` first, which ends it, then that state, or for a
     read the command again; at the bound before a side effect's go-ahead, its body was not sent, and `next` names
     `tessr system engine stop`, then the command again."""
     if lost.unsent:
@@ -1410,11 +1411,12 @@ def _lost(method: str, path: str, body: dict[str, Any] | None, lost: Lost) -> Te
     if path == MINT_PATH:
         registry = (body or {}).get("registry", "")
         state = ("before minting again, read every number granted and the entry the mint wrote: "
-                 f"tessr status {operand(registry)} && git status")
+                 f"{FETCH_NEXT} && tessr status {operand(registry)} && git status")
     elif is_read(method, path, body):
         state = "run the command again"
     else:
-        state = "read the state before sending it again: tessr status && git status"
+        fetched = f"{FETCH_NEXT} && " if path in LEDGER_WRITES else ""
+        state = f"read the state before sending it again: {fetched}tessr status && git status"
     if lost.late:
         return fail("E-ENGINE-LOST", path, "no answer within the answer bound the engine names, so the request may "
                     "still be served; it was not sent again", "the engine's whole answer within its answer bound",

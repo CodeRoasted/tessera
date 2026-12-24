@@ -76,7 +76,9 @@ def form_error(location: str, message: str, found: str, next_action: str) -> Tes
 
 
 def _content(node: Node) -> list[ContentLine]:
-    if node.kind == "heading":
+    """The source lines of the text a label rule reads in `node`: an item's first block if it is a paragraph, none
+    otherwise; a heading's or a paragraph's own lines."""
+    if node.kind != "item":
         return node.block.lines
     first = node.block.children[0] if node.block.children else None
     return first.lines if first is not None and first.kind == "paragraph" else []
