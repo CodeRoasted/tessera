@@ -2,7 +2,7 @@ Status: running
 
 # For the owner: one page
 
-**What a user gains.** Sixteen defects of Tessera are now known, each run with the real tool, and each with a red test but the ones that say otherwise. Four could cost a user their work or their trust:
+**What a user gains.** Sixteen defects of Tessera are now known, each run with the real tool, each with a red test marked as an expected failure. Four could cost a user their work or their trust:
 - a full disk cuts a document short, and the command says that it succeeded (1);
 - one number is given to two documents, by doing what `tessr` prints (5);
 - a colleague whose clone is old deletes the team's live ledgers (6);
@@ -16,7 +16,7 @@ The two groups that land next repair 1, 6, 4 and parts of 9 and 11 (tried on the
 - **187 new test functions in 117 new files**, and five old tests that could not fail as they said.
 - **Three models**, checked by two releases of TLC: the engine that ends or is replaced, the numbers after a reset, a purge or a clear, and a draft validated by two people at once. What they found was run again with the real tool.
 - **A search** of 1,171 invented histories of a team, with crashes, full disks and lying remotes, in 6 hours: one new defect (7).
-- Every piece was judged by somebody who had not written it. Nearly all were cut or refused once.
+- Every piece was judged by somebody who had not written it. Nearly all were cut or refused once. The last small repairs that a judge asked for were checked by the lead alone.
 
 **What was not proved.**
 - **The numbers model passes only with our proposals built in.** The design as built does not pass it.
