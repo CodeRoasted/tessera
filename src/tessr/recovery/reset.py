@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+from collections.abc import Collection
 from dataclasses import dataclass, replace
 from typing import Any, Callable
 
@@ -28,7 +29,8 @@ from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import Runtime
 from ..foundation.wire import canonical_json
 from ..registries import ledger, moves
-from ..registries.allocator import Allocator, advances, lease, restoring
+from ..registries.allocator import Allocator, lease, restoring
+from ..registries.held import Choice
 from ..registries.entries import judge, proven_path, stated_number
 from ..registries.granted import committer_day, stamped_days
 from ..registries.index import DerivedIndex
@@ -239,16 +241,23 @@ class Reset:
         return allocator.ended(key, None if self.state.local_mode else
                                {allocator.view_of(ref): commit for ref, commit in self._records.items()})
 
-    def _mark(self, key: str, remote_head: str | None) -> dict[str, Any] | None:
-        """This clone's mark of `key`; where the Ledger is gone, the head of the view when it is newer, which git's own
-        fetch brought and no command read. No mark moves: a plan writes none."""
-        mark = self.runtime.high_water().get(key)
-        if remote_head is not None or self.state.local_mode:
-            return mark
-        ref = f"{ledger.FETCHED_PREFIX}{self.state.remote}/{key}"
-        viewed = self.git.refs(ref).get(ref)
-        newer = advances(self.git, self.runtime, self.state.remote, False, {key: viewed}) if viewed is not None else []
-        return {"ledger": newer[0].head, "counter": newer[0].counter} if newer else mark
+    def _refuse_unjoined(self, registry: Registry | GlobalRegistry, request: Request, remote_head: str | None,
+                         history: Collection[str], numbers: set[int]) -> None:
+        """Refuse a plan while git still holds in this clone a head of the Ledger, outside the joined `history`, that records a
+        number none of its commits does (`numbers`, ADR-2.2, *A reset asks which*): the Ledger lost it, or its owner took it
+        back. `--include` joins one, and `--unknown released` leaves out the others."""
+        if request.unknown == "released":
+            return
+        allocator = Allocator(self.git, self.runtime, self.state)
+        held = allocator.beside(registry.key, ledger.read_head(self.git, remote_head) if remote_head is not None else None,
+                                {allocator.view_of(ref): commit for ref, commit in self._records.items()})
+        left = tuple((head.commit, unjoined) for head in held.heads if head.rows and head.commit not in history
+                     and (unjoined := head.numbers - numbers))
+        if left:
+            choice = Choice(registry.key, registry.prefix, left)
+            raise fail("E-RESET-HISTORY", ledger.ledger_ref(registry.key), "git still holds in this clone what no joined history "
+                       f"records{choice.mixed}", "each such ledger head joined, or left out on purpose", choice.found,
+                       choice.next(None if request.floor is None else str(request.floor), request.include))
 
     # -- reading ---------------------------------------------------------------------------------------------
 
@@ -404,7 +413,7 @@ class Reset:
         key = registry.key
         self.runtime.high_water()  # a file that does not read is refused before any fetch (AC-451)
         remote_head, remote_resets = self._remote(key)
-        mark = self._mark(key, remote_head)
+        mark = self.runtime.high_water().get(key)
         if remote_head is not None:  # a key the other kind of registry took: its epoch would replace the holder's rows
             check_unaccepted(self.git, self.state, key, remote_head)
         seen = mark["ledger"] if mark else None
@@ -428,6 +437,7 @@ class Reset:
                 if w1[0] is None or value > w1[0]:
                     w1 = (value, commit)
             numbers.update(row.number for row in rows)
+        self._refuse_unjoined(registry, request, remote_head, history, numbers)
         top_counter = max((counter for counter, _, _ in history.values()), default=None)
         if mark is not None and (seen_missing or top_counter is None or mark["counter"] > top_counter):
             if request.unknown != "released":

@@ -28,7 +28,7 @@ from ..foundation.settings import DEFAULT_RETRY_SECONDS, RETRY_ENV
 from ..foundation.wire import FETCH_NEXT, level_next
 from . import fetchlines, ledger, moves
 from .granting import Given, LandedAbove, Landings, Places, Taken, following
-from .held import Asked, Held, Holder, Passed, Said, before_each
+from .held import Asked, Choice, Held, Holder, Passed, Said, before_each
 from .held import numbers as giving
 from .ledger import FETCHED_FLOOR_PREFIX, FETCHED_RESET_PREFIX, FLOOR_PREFIX, RESET_PREFIX
 from .returning import Absent, gone_next, held_elsewhere, question
@@ -117,6 +117,13 @@ def lease(ref: str, expected: str | None) -> str:
     value, or none, and the remote refuses it when the ref moved after the advertisement. Every push of a Ledger commit
     names its ref's expected value so, and so does every ref a publication or a reset pushes; none is ever forced."""
     return f"--force-with-lease={ref}:{expected or ''}"
+
+
+def owned(lost: str, repairs: str, command: str, taken: str) -> str:
+    """The `next:` of a Ledger the remote holds without all this clone saw (ADR-2.2, *A head taken back on purpose is the
+    owner's to say*): the repair of a loss, or nothing."""
+    return (f"if the ledger lost {lost}, its owner {repairs}, and an agent stops and asks its user: {command}; if its owner "
+            f"took {taken} back on purpose: run nothing, and take a fresh clone")
 
 
 REGRESSED = "the ledger regressed: it is not the last-seen head or a descendant of it"
@@ -403,12 +410,14 @@ class Allocator:
                  rng: random.Random | None = None, sleep: Callable[[float], None] = time.sleep,
                  clock: Callable[[], float] = time.monotonic, today: Callable[[], str] = ledger.today,
                  seen: dict[str, str] | None = None, lost: Callable[[], None] = nobody_told,
-                 landings: Landings | None = None, said: Memo[str, Said | None] | None = None):
+                 landings: Landings | None = None, said: Memo[str, Said | None] | None = None, asks: bool = False):
         """`seen`, where the heads the current command read are recorded (`marked`), None when no mark moves by what
         it reads (a plan, the MCP door, the language server). `lost`, called once each attempt of a write has lost and
         the write goes on, so the engine tells the clients waiting on it (ADR-3.4). `landings`, what landed on the default
         branch, which every grant is judged against (`child`). `said`, what the engine read of each Ledger commit
-        (`held.said_by`)."""
+        (`held.said_by`). `asks`, whether the command asks a person before it puts a Ledger back, and so looks for the newest
+        head of it that git holds (`_absent`)."""
+        self.asks = asks
         self.git = git
         self.lost = lost
         self.landings = landings
@@ -523,15 +532,22 @@ class Allocator:
         if found is None:
             found = self._held.get((key, commit, above))
         if found is None:
-            ref = self.view_ref(key)
-            marks = self.runtime.high_water_read() or {}
-            found = self._held[key, commit, above] = self._holder.held(
-                Asked(key, head, ref, self.listed().get(ref), marks.get(key, {}).get("ledger"), partial(self._ended, key)), above)
+            found = self._held[key, commit, above] = self.beside(key, head, self.listed(), above)
         return found
 
-    def _ended(self, key: str, commit: str, counter: int) -> bool:
+    def beside(self, key: str, head: ledger.LedgerHead | None, listed: dict[str, str], above: int | None = None) -> Held:
+        """The heads of the Ledger `key` that git still holds beside `head`, None where it is gone, its records and its view
+        read from `listed`; none in Local mode, where git's own fetch writes no Ledger."""
+        if self.state.local_mode:
+            return Held()
+        ref, viewed = self.view_ref(key), self.before.get(key)
+        return self._holder.held(Asked(
+            key, head, ref, listed.get(ref), (self.runtime.high_water_read() or {}).get(key, {}).get("ledger"),
+            partial(self._ended, key, listed), frozenset() if viewed is None else frozenset({viewed})), above)
+
+    def _ended(self, key: str, listed: dict[str, str], commit: str, counter: int) -> bool:
         """Whether a purge or a clear recorded the end of the head `commit`, judged as a mark is (`_covered`)."""
-        return self._covered(Marked(key, commit, counter, None, ABSENT), *self._covering(self.listed()))
+        return self._covered(Marked(key, commit, counter, None, ABSENT), *self._covering(listed))
 
     def passed(self, registry: Registry | GlobalRegistry, head: ledger.LedgerHead | None, given: Collection[int],
                start: int | None = None) -> frozenset[int]:
@@ -1059,22 +1075,46 @@ class Allocator:
         out: dict[str, ConvergenceRefusal] = {}
         for mark in uncovered:
             refused, absent = self._regression(mark, listed), self._absent(mark, listed)
+            if isinstance(absent, Choice):
+                refused, absent = self._undecided(absent), None
             out[mark.registry] = ConvergenceRefusal(refused, mark.registry) if absent is None else Gone(refused, (absent,))
         return out
 
-    def _absent(self, mark: Marked, listed: dict[str, str]) -> Absent | None:
+    @staticmethod
+    def _undecided(choice: Choice) -> TesseraError:
+        """The refusal of a Ledger that is gone and that no one head puts back whole (ADR-2.2)."""
+        return fail("E-ALLOC-REGRESSION", ledger.ledger_ref(choice.registry), "the ledger is gone, and no one head of it that "
+                    f"this clone holds records every number given{choice.mixed}", "one head that records every number given",
+                    choice.found, choice.next("<a number above the last one given>"))
+
+    def _absent(self, mark: Marked, listed: dict[str, str]) -> Absent | Choice | None:
         """The Ledger of `mark` where a person may put it back: no head in `listed`, nothing recording its end
         (`_recorded_end`), the mark's commit in this clone, and in Local mode no view of a remote that holds it. Its head is
-        the newest this clone holds: the mark, or the head the view stood at before a plan's own fetch pruned it (`before`)."""
+        the newest this clone holds of those that descend from the mark (ADR-2.2), else the mark; the choice of a reset where
+        another head the clone holds records a number which that one does not. A command that asks nobody (`asks`) reads the
+        mark alone."""
         if mark.head is not None or mark.standing == PRUNED or self._recorded_end(mark.registry, listed) \
                 or held_elsewhere(self.git, self.state, mark.registry) is not None:
             return None
-        viewed = self.before.get(mark.registry)
-        if viewed is not None and viewed != mark.seen and self.git.has_commit(viewed) and self.git.is_ancestor(mark.seen, viewed):
-            found = ledger.read_head(self.git, viewed)
-            if found is not None and found.registry == mark.registry:
-                return Absent(mark.registry, viewed, found.counter)
-        return Absent(mark.registry, mark.seen, mark.counter)
+        held = [head for head in self.beside(mark.registry, None, listed).heads if head.rows] if self.asks else []
+        seen = ledger.read_head(self.git, mark.seen) if held else None
+        if seen is None:
+            return Absent(mark.registry, mark.seen, mark.counter)
+        given = seen.by_number().keys()
+        newer = next((head for head in held if ledger.descends(self.git, head.commit, mark.seen)), None)
+        whole = given if newer is None else newer.numbers
+        if any(head.numbers - whole for head in held):
+            return Choice(mark.registry, self._prefix(mark.registry, seen), tuple(
+                (head.commit, left) for head in held if (left := head.numbers - given)))
+        return Absent(mark.registry, mark.seen, mark.counter) if newer is None else Absent(
+            mark.registry, newer.commit, newer.counter)
+
+    def _prefix(self, key: str, head: ledger.LedgerHead) -> str:
+        """The prefix a refusal writes the numbers of the Ledger `key` with: the declared one, else the last that `head`
+        records."""
+        declared = self.state.registries.get(key) or (
+            self.state.names if self.state.names is not None and self.state.names.key == key else None)
+        return declared.prefix if declared is not None else head.prefixes[-1] if head.prefixes else key
 
     def _recorded_end(self, registry: str, listed: dict[str, str]) -> bool:
         """Whether a floor of `listed` records a purge of the Ledger of `registry`, or the clear's witness lists it
@@ -1172,7 +1212,8 @@ class Allocator:
         the purge that raises the floor to the mark (rule 3), the message naming the floor whose line is the highest;
         when only the witness lists the Ledger deleted, the reset's plan (rule 4); when the Ledger is gone and nothing
         records its end, the command that asks a person (`returning.gone_next`); else the push that restores the mark over
-        an ancestor of it (`restoring`, rule 5). No `next` writes a Ledger ref a floor or the witness records as deleted,
+        an ancestor of it (`restoring`, rule 5). Where the remote holds a Ledger, the push and the reset are each the first
+        of two routes, since its owner may have taken the grants back on purpose (`owned`). No `next` writes a Ledger ref a floor or the witness records as deleted,
         nor one that is gone. In remote mode
         the message says the way out of whoever may not push (`STUCK`)."""
         registry, (floors, cleared) = mark.registry, self._covering(listed)
@@ -1181,7 +1222,7 @@ class Allocator:
                         for key, _, purged_at, _ in floor.purged if key == registry), key=lambda line: (-line[0], line[1]))
         deleted = _listed_deleted(registry, cleared)
         if mark.standing == OTHER:
-            found, then, why = f"{mark.head}, which carries another history", joining(registry), f"; {JOINING}"
+            found, then, why = f"{mark.head}, which carries another history", self._joined(mark), f"; {JOINING}"
         elif lines:
             highest, ref = lines[0]
             why = f"; the floor {ref} records its purge at counter {highest}, below this clone's mark at {mark.counter}"
@@ -1190,12 +1231,19 @@ class Allocator:
             then = gone_next(self.git, self.state, registry, f"{joining(registry)} --floor <a number above the last one given>"
                             if mark.standing == PRUNED else None)
         elif mark.standing == PRUNED or deleted:
-            then = joining(registry)
-        else:
+            then = self._joined(mark)
+        elif self.state.local_mode:
             then = restoring(self.state, registry, mark.seen, mark.head)
+        else:
+            then = owned("this head", "restores it", restoring_command(self.state, registry, mark.seen, mark.head), "it")
         return fail("E-ALLOC-REGRESSION", ledger.ledger_ref(registry),
                     f"{REGRESSED}{'' if self.state.local_mode else f'; {STUCK}'}{why}",
                     f"{mark.seen} or a descendant", found, then)
+
+    def _joined(self, mark: Marked) -> str:
+        """The `next:` of a Ledger that the reset's plan joins to what this clone saw (`joining`)."""
+        command = joining(mark.registry)
+        return command if self.state.local_mode or mark.head is None else owned("these numbers", "joins them", command, "them")
 
     def ended(self, registry: str, listed: dict[str, str] | None = None) -> bool:
         """Whether a floor records a purge of the Ledger of `registry`, or the clear's witness lists it deleted: in the view, or

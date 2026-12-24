@@ -2232,6 +2232,7 @@ class Service:
         self._operation.read = False
         self._operation.seen = {}
         self._operation.passed = {}
+        self._operation.asks = False
         MARK_AGAIN.set(MARK_NEXT)
 
     def coordinate_read(self) -> str | None:
@@ -2333,7 +2334,7 @@ class Service:
             seen = seen.setdefault((state.local_mode, state.remote), {})
         return Allocator(self.git if git is None else git, self.runtime, state, retry_seconds=self.retry_seconds, pace=self.pace, rng=self.rng,
                          sleep=self.sleep, clock=self.clock, seen=seen, lost=self.lost, landings=_Landings(self.git, self.index, state),
-                         said=self.ledger_commits)
+                         said=self.ledger_commits, asks=getattr(self._operation, "asks", False))
 
     def seen(self) -> list[Any]:
         """The marks the current operation's reads move (ADR-2.2, rule 2): each Ledger head it read that is not its
@@ -4739,6 +4740,7 @@ class Service:
         `command` before any write (ADR-34.2.9)."""
         from ..registries import attributes
 
+        self._operation.asks = True
         state = self.desired()
         unknown = [key for key in new_ledgers if not state.declares_ledger(key)]
         if unknown:
@@ -5187,6 +5189,7 @@ class Service:
         try:
             if groups:
                 allocator = self.allocator(state)
+                allocator.gives()
                 first = self._mint_first(state, allocator, groups, requests, owners, renders, outcomes)
                 if first is not None:
                     for key, refusal in first.below.items():
@@ -5234,7 +5237,6 @@ class Service:
         that landed (`Allocator.next_refused`)."""
         _, heads = self._converge(state, apply=True, named=named, fetched=first is not None)
         allocator.reread()
-        allocator.gives()
         heads, landed_above = allocator.next_refused(groups, heads)
         wanted: dict[str, Wanting] = {}
         pending: dict[str, list[int]] = {}
@@ -6514,6 +6516,7 @@ class Service:
         a Ledger, its tree was not judged against. The missing ledgers it would write in are started first, on the
         validation's word (`VALIDATION_WORD`), or refused before the tree is judged (`_sync_starts`), as is a grant below
         a number that landed; every other one waits."""
+        self._operation.asks = True
         word = VALIDATION_WORD.get()
         drafting = self._drafting()
         if drafting is not None:
@@ -7250,16 +7253,16 @@ class Service:
         """The working tree, the heads among `refs` a sync writes on, and its layout there (`_sync_layout`)."""
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         heads = self._granting_heads(state, refs, tree)
-        return tree, heads, self._sync_layout(state, tree, heads)
+        return tree, heads, self._sync_layout(state, tree, heads, gives=True)
 
     def _granting_heads(self, state: DesiredState, refs: dict[str, str], tree: WorktreeTree
                         ) -> dict[str, ledger.LedgerHead | None]:
         """The heads among `refs` a sync writes on, their `map` read as `tree`'s drafts read it (`_as_granting`)."""
         return self._as_granting(state, {**self._act_heads(state, refs), **self._projected(state, refs)}, tree)
 
-    def _sync_layout(self, state: DesiredState, tree: WorktreeTree, heads: dict[str, ledger.LedgerHead | None]
-                     ) -> _Layout:
-        """What a sync of `tree` grants, against `heads` (each declared registry's, a projected initial head where it
+    def _sync_layout(self, state: DesiredState, tree: WorktreeTree, heads: dict[str, ledger.LedgerHead | None],
+                     gives: bool = False) -> _Layout:
+        """What a sync of `tree` grants, or with `gives` is about to grant (`Allocator.gives`), against `heads` (each declared registry's, a projected initial head where it
         has no ledger, and the Global registry's, which judges the targets of the stale Citations it rewrites,
         `_stale_rewrites`): the grants of each registry in grant order (`_grants`), every refusal found before any grant
         raised (a draft file whose first line lost its id, `E-SYNC-CONFLICT`; a candidate an `adopt` line names that
@@ -7277,6 +7280,8 @@ class Service:
                     row = grant.draft.row
                     grant.source, grant.title = tree.read(grant.registry.path)[row.start:row.end], grant.draft.title or ""
         allocator = self.allocator(state)
+        if gives:
+            allocator.gives()
         floors = allocator.floors(allocator.listed())
         finals = {key: _numbered(allocator, state.registries[key], items, heads[key])
                   for key, items in grants.items()}
@@ -7582,7 +7587,6 @@ class Service:
 
         keys = sorted({*layout.grants, *layout.consumed}, key=lambda key: key.encode("utf-8"))
         if keys:
-            allocator.gives()
             allocator.write({key: partial(compute, key=key) for key in keys}, fetched, landed=landed,
                             ids=lambda _, result: [final for final, _, fresh in result[0] if fresh])
         return [mapping for key in keys for mapping in mappings.get(key, [])], layout.known, written

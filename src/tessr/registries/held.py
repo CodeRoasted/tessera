@@ -103,6 +103,46 @@ def before_each(runs: Iterable[Passed], given: Iterable[int]) -> dict[int, tuple
     return out
 
 
+@dataclass(frozen=True)
+class Choice:
+    """The question that `heads` put to the owner of the numbers of `registry`, each a commit and the numbers it records that
+    nothing joined does: whether the Ledger lost them, or its owner took them back on purpose, which no commit tells."""
+
+    registry: str
+    prefix: str
+    heads: tuple[tuple[str, frozenset[int]], ...]
+
+    @property
+    def found(self) -> str:
+        return "; ".join(f"{self._listed(numbers)} in {commit}" for commit, numbers in self.heads)
+
+    @property
+    def mixed(self) -> str:
+        """What ends the message where there are several, which one answer may not fit."""
+        return ("; where some were lost and others taken back, type --include for each lost one, and --unknown released"
+                if len(self.heads) > 1 else "")
+
+    def next(self, floor: str | None = None, include: Iterable[str] = ()) -> str:
+        """The two resets, each with the options already typed."""
+        typed = [f"--include {operand(name)}" for name in include]
+        ends = [*([f"--floor {floor}"] if floor is not None else []), "--plan"]
+        lost = " ".join([*typed, *(f"--include {commit}" for commit, _ in self.heads), *ends])
+        back = " ".join([*typed, "--unknown released", *ends])
+        reset = f"tessr ledger reset {operand(self.registry)}"
+        return f"if the ledger lost them: {reset} {lost}; if they were taken back on purpose: {reset} {back}"
+
+    def _listed(self, numbers: frozenset[int]) -> str:
+        """The ids, three consecutive ones or more as a run."""
+        runs: list[list[int]] = []
+        for number in sorted(numbers):
+            if runs and runs[-1][-1] == number - 1:
+                runs[-1].append(number)
+            else:
+                runs.append([number])
+        return ", ".join(f"{self.prefix}-{run[0]} to {self.prefix}-{run[-1]}" if len(run) > 2 else
+                         ", ".join(f"{self.prefix}-{number}" for number in run) for run in runs)
+
+
 PASSED_FIELDS = ("passed_over", "passed_notices")
 """The fields of an answer that `notices` gives."""
 
@@ -235,6 +275,8 @@ class Asked:
     view: str | None
     mark: str | None
     ended: Callable[[str, int], bool]
+    also: frozenset[str] = frozenset()
+    """The commits this clone held in its view when the run began, which its own fetch may have pruned."""
 
 
 class Holder:
@@ -255,7 +297,7 @@ class Holder:
         saved = self.runtime.held_read().get(asked.ref, {})
         logged = _logged(self.git, asked.ref)
         trusted = saved.get("log") in logged.entries
-        found, searched = set(logged.commits), False
+        found, searched = {*logged.commits, *asked.also}, False
         if not trusted:
             if asked.registry not in self._searched or self.writes and asked.registry not in self._entered:
                 if self.writes:
@@ -281,7 +323,8 @@ class Holder:
         out = []
         for apart in _apart(self.git, base, mine):
             for commit in apart.newest():
-                if not apart.shares_a_grant(self.git, commit) or asked.ended(commit, said[commit].counter):
+                if not (apart.shares_a_grant(self.git, commit) or self._of_the_mark(asked.mark, base, commit)) \
+                        or asked.ended(commit, said[commit].counter):
                     continue
                 head = ledger.read_head(self.git, commit)
                 if head is None:
@@ -292,6 +335,13 @@ class Holder:
                         draft: number for draft, final in head.giving
                         if (number := int(final.rpartition("-")[2])) in rows and rows[number].state not in ledger.VACATED}))
         return out
+
+    def _of_the_mark(self, mark: str | None, base: str, commit: str) -> bool:
+        """Whether `commit` shares a grant with the clone's `mark`, where that is not `base`."""
+        if mark is None or mark == base or not self.git.has_commit(mark):
+            return False
+        return any(apart.shares_a_grant(self.git, commit) if commit in apart.parents else _gave(self.git, commit)
+                   for apart in _apart(self.git, mark, (commit,)))
 
     @staticmethod
     def _thrown_away(asked: Asked, gone: list[dict[str, Any]]) -> list[Head]:
