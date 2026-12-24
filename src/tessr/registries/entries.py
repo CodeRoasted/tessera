@@ -370,12 +370,18 @@ def holding(judgement: Judgement, lines: dict[int, str]) -> dict[int, str]:
 
 def recorded_at(registry: Registry, head: LedgerHead | None) -> Callable[[str], str | None]:
     """What a `relink` line names for an id of `registry` when it names the entry's recorded locator in `head`: its
-    repository path, `<file>#<key>` for a row; None for an id of another registry or an entry `head` does not hold."""
+    repository path, `<file>#<key>` for a row, an id under a former prefix read in the declared one, as the moves file
+    is read (`declared_place`); None for an id of another registry or an entry `head` does not hold."""
     def recorded(entry_id: str) -> str | None:
         number = registry.id_number(entry_id) if entry_id.startswith(f"{registry.prefix}-") else None
         row = head.row(number) if head is not None and number is not None else None
-        return None if row is None else relink_path(registry, row.locator)
+        return None if row is None else declared_place(registry, relink_path(registry, row.locator))
     return recorded
+
+
+def declared_place(registry: Registry, member: str) -> str:
+    """`member` as the moves file is read (`moves.row_declared`): of two spellings of one place, one."""
+    return moving.row_declared(member, registry.declared_form)
 
 
 def relink_path(registry: Registry, locator: str) -> str:
@@ -733,9 +739,10 @@ def _judge_file(git: Git, registry: Registry, head: LedgerHead | None, tree: Tre
     if relinked and absent:
         taken = {entry.member for entry in judgement.entries.values() if entry.member is not None}
         for row, key in list(absent):
-            member = relinked.get(row.number)
-            if member is not None and member in judgement.candidates and member not in taken:
-                written = member[len(registry.path) + len(LOCATOR_MARK):]
+            path, _, named = relinked.get(row.number, "").partition(LOCATOR_MARK)
+            written = keys.get(named) if path == registry.path else None
+            member = None if written is None else registry.repo_path(LOCATOR_MARK + written)
+            if member in judgement.candidates and member not in taken:
                 judgement.entries[row.number] = EntryState(row, registry.entry_id(row.number), RELINKED,
                                                            registry.path, written)
                 taken.add(member)

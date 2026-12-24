@@ -420,7 +420,8 @@ def keep(git: Git, index: DerivedIndex, judgement: Judgement, default: str | Non
         if was == "" or not recorded or not any(document.title for document in life.own):
             continue
         last = next((document.title for document in past if document.title), None)
-        lined = not landed[number] and not retired and (entry.entry_id, entry.member) in lines
+        lined = not landed[number] and not retired and entry.member is not None \
+            and (entry.entry_id, moving.row_declared(entry.member, registry.declared_form)) in lines
         its_own = bool(life.had) or any(document.title in recorded or _records(git, entry.row, document)
                                         or any(document.same_text(other) for other in (*landed[number], *past))
                                         for document in life.own)

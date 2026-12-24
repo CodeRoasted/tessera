@@ -95,7 +95,7 @@ from ..registries.adoption import owning_registry
 from ..registries.changed_names import ChangedNames, changed_names
 from ..registries.converge import landed as landed_numbers, records, taken_message, taken_next, taken_over
 from ..registries.drafts import Draft, choices, given, granted_all as granted_drafts, stated as stated_drafts
-from ..registries.entries import (BOUND, FOLLOWED, PENDING, recorded_at, RELEASED, RELINKED, REMOVED, RETIRED, SHALLOW, UNBOUND, EntryState, Judgement, judge, judge_all,
+from ..registries.entries import (BOUND, FOLLOWED, PENDING, declared_place, recorded_at, RELEASED, RELINKED, REMOVED, RETIRED, SHALLOW, UNBOUND, EntryState, Judgement, judge, judge_all,
                                   final_removals, landed_removals, released_error, admitted, removal_admitted, citers, landed_clause, landed_pending, pending_next, places, removed_error, removing_commit, shallow_error,
                                   restorable, sole_candidate, unbound_error)
 from ..registries.index import DerivedIndex
@@ -2925,8 +2925,8 @@ def stated_holder_next(git: Git, index: DerivedIndex, state: DesiredState, regis
                        member: str, stated: int | None) -> str | None:
     """The `next:` of an unregistered candidate that states the number of an Entry this clone's Ledger holds and that is
     no plain adoption, None for any other. A pending Entry (AC-30, ADR-26.2.24.7): its relink alone where the candidate
-    has the title its number was given under and this clone gave it, else the choice, which names the title of a mint
-    (AC-30: none for an adoption); a number of its own alone where the Entry's document landed under another title. An
+    has the title its number was given under and this clone gave it, else the choice, which names that title, and none
+    where the Ledger recorded none; a number of its own alone where the Entry's document landed under another title. An
     Entry bound to another document (ADR-2.2, *The number then goes to the document that landed*), where the default
     branch states its number in `member` and not at its recorded place: the relink `--now`, alone where that branch
     lacks the document the Entry is bound to, else the choice."""
@@ -2942,7 +2942,8 @@ def stated_holder_next(git: Git, index: DerivedIndex, state: DesiredState, regis
         if any(title and grant.named is not None and ledger.title_line(grant.named) == title
                and grant.clone == held_clone_id(git.git_dir()) for grant in given):
             return f"tessr relink {pending.entry_id} {path}"
-        return relink_or_own(registry, number, given[0].title if given else None, member, title)
+        was = next((ledger.title_line(grant.named) for grant in given if grant.named is not None), None)
+        return relink_or_own(registry, number, was, member, title)
     entry = judgement.entries.get(stated) if stated is not None else None
     if entry is None or not entry.resolves or not landed_instead(git, index, state, registry, entry.row, member):
         return None
@@ -4377,7 +4378,7 @@ def _stale_relink(state: DesiredState, judgements: dict[str, Judgement], changes
     entry = judgements[registry.key].entries.get(parsed.number)
     if entry is None:
         return f"{entry_id} was never granted"
-    if entry.state == RELINKED and entry.member == path:
+    if entry.state == RELINKED and declared_place(registry, entry.member) == path:
         return None
     if registry.key in changes and changes[registry.key].asks(parsed.number, path):
         return None
@@ -4386,7 +4387,8 @@ def _stale_relink(state: DesiredState, judgements: dict[str, Judgement], changes
     if entry.state == RETIRED:
         return f"{entry_id} is retired"
     judgement = judgements[registry.key]
-    held = path in judgement.candidates or any(other.member == path for other in judgement.entries.values())
+    held = path in {declared_place(registry, member) for member in
+                    (*judgement.candidates, *(other.member for other in judgement.entries.values() if other.member))}
     return None if held else f"this tree holds no {path}"
 
 

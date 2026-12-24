@@ -43,6 +43,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..documents.address import PROVISIONAL_TOKEN, provisional_prefix
+from ..documents.rows import LOCATOR_MARK
 from ..foundation.errors import Diagnostic, TesseraError, fail, literal
 from ..foundation.gitio import Git
 from ..config.config import DRAFT_ALL, DesiredState, Registry, source_ref
@@ -79,6 +80,7 @@ REQUIRED = {SECTION: (0, 2, 4), CONFIRM: (0, 3), DRAFT: (0, 1), ADOPT: (0,), REL
             DRAFTING: ()}
 """The fields after the kind that a line of each kind must not leave empty, where the line has them."""
 _GENERATION = re.compile(r"0|[1-9][0-9]*")
+_ROW_ID = re.compile(r"[A-Z][A-Z0-9]*-[1-9][0-9]*")
 MOVES_NEXT = f"edit or delete the line in {MOVES_FILE}"
 
 
@@ -126,6 +128,13 @@ class Confirmation:
     def line(self) -> str:
         return (f"{CONFIRM}\t{self.address}\t{escape(self.source_title)}\t{escape(self.target_title)}\t"
                 f"{self.source_body}\n")
+
+
+def row_declared(member: str, declared: Callable[[str], str]) -> str:
+    """`member` with the id that names its row, `<file>#<id>`, read through `declared`: a row under a former prefix is the
+    same place (ADR-1.2, ADR-5.2). A file's path, and a row keyed by its text, stay as written."""
+    path, mark, key = member.rpartition(LOCATOR_MARK)
+    return path + mark + declared(key) if mark and _ROW_ID.fullmatch(key) else member
 
 
 def _keyed(move: SectionMove | Confirmation) -> tuple[str, str, str | None, tuple[str, str]]:
@@ -182,7 +191,8 @@ class Moves:
 
     def reading(self, declared: Callable[[str], str]) -> "Moves":
         """These lines with each Address read through `declared`: a `section` line's `<from>` and `<to>`, a `draft`
-        line's Provisional id; an `adopt` line names a path, kept as written."""
+        line's Provisional id, a `relink` line's id and the id that names its row (`row_declared`); an `adopt` line
+        names a path, kept as written."""
         addressed = {SECTION: (0, 2), CONFIRM: (0,), DRAFT: (0,), RELINK: (0,), RELEASED: (0, 1), RETIRE: (0, 2),
                      RESTORE: (0,)}
         out = []
@@ -192,6 +202,8 @@ class Moves:
                 continue
             fields = tuple(declared(field) if index in addressed[line.kind] and field else field
                            for index, field in enumerate(line.fields))
+            if line.kind == RELINK:
+                fields = (fields[0], row_declared(fields[1], declared))
             out.append(Line(line.number, line.kind, fields))
         return Moves(tuple(out))
 
