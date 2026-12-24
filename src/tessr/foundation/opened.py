@@ -52,8 +52,9 @@ class Folder:
         found = os.fstat(fd)
         self.owner, self.group = found.st_uid, found.st_gid
 
-    def __del__(self) -> None:
-        os.close(self.fd)
+    def __del__(self, close: Callable[[int], None] = os.close) -> None:
+        """`close` is bound here: the interpreter ends a module's names before the last folders."""
+        close(self.fd)
 
 
 class Clone:
