@@ -4154,6 +4154,13 @@ def missing_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
             f"reads as bound\n{paint.next('tessr explain E-ALLOC-ABSENT', '  ')}" for item in payload.get("missing", ())]
 
 
+def passed_lines(payload: dict[str, Any], paint: _Paint) -> list[str]:
+    """The `notice[ledger]` of each run of numbers that a grant, or its plan, stepped over because a Ledger head git still
+    holds records them (ADR-2.2); a validation's are its sync's."""
+    return [f"tessr: {paint.notice('ledger')}: {item['message']}\n  next: {item['next']}"
+            for item in payload.get("sync", payload).get("passed_notices", ())]
+
+
 def horizon_notice(item: dict[str, Any], paint: _Paint) -> str:
     """One `notice[horizon]` (ADR-6.2): what a move of the horizon frees, printed by `tessr setup horizon`, and by
     `check` and the commit hook on the tree that moves it."""
@@ -4843,6 +4850,8 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
                        if command == "status" else []),
                      *floor_notices(payload, colour.out)]:
             print(line)
+        for line in passed_lines(payload, colour.err):
+            print(colour.errors(line), file=sys.stderr)
         if "refusal" in payload:
             print(colour.errors(rendered(payload["refusal"], f"tessr {command}")), file=sys.stderr)
     return payload.get("exit", EXIT_OK) if "error" in payload or "refusal" in payload else EXIT_OK

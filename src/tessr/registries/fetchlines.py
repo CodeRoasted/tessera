@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..foundation.gitio import Git
+from ..foundation.gitio import Git, forget, remembered
 from ..foundation.wire import VIEW_PREFIXES, names_view_of, refspec_destination
 from . import ledger
 
@@ -59,8 +59,17 @@ def is_tesseras(value: str) -> bool:
     return refspec_destination(value).startswith(VIEW_PREFIXES)
 
 
-def lines(git: Git) -> list[Line]:
-    """Every value of every `remote.<name>.fetch` of the clone's configuration, in git's order."""
+def _lines_key(git: Git) -> tuple:
+    return git.reader_key, "fetch-lines"
+
+
+def lines(git: Git) -> tuple[Line, ...]:
+    """Every value of every `remote.<name>.fetch` of the clone's configuration, in git's order, read once a request and again
+    once the request changed one (`apply`, `remove`)."""
+    return remembered(_lines_key(git), lambda: tuple(_listed(git)))
+
+
+def _listed(git: Git) -> list[Line]:
     listed = git.run("config", "--null", "--get-regexp", r"^remote\..*\.fetch$")
     out = []
     for record in listed.stdout.split(b"\0"):
@@ -108,6 +117,7 @@ def apply(git: Git, repair: Repair) -> None:
                   line.value)
     for value in repair.wrote:
         git.check("config", "--local", "--add", f"{_KEY_START}{repair.remote}{_KEY_END}", value)
+    forget(_lines_key(git))
 
 
 def remove(git: Git, found: list[Line]) -> None:
@@ -115,3 +125,4 @@ def remove(git: Git, found: list[Line]) -> None:
     for line in dict.fromkeys(found):
         git.check("config", "--local", "--fixed-value", "--unset-all", f"{_KEY_START}{line.remote}{_KEY_END}",
                   line.value)
+    forget(_lines_key(git))
