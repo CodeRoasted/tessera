@@ -15286,7 +15286,7 @@ On a fixture whose File registry `criteria` declares the field `Status`, an `enu
 
 ## AC-draft-a47165-2 — numbers_from declares that a Registry's numbers come from elsewhere, and the keys that contradict it are refused
 
-Decided by no ruling yet, not built. The fixture that this criterion and those up to AC-draft-a47165-18 share: a bare
+Decided by no ruling yet, not built. The fixture that this criterion and those up to AC-draft-a47165-21 share: a bare
 remote whose `main` holds `text/0001-one.md`, `text/0002-two.md` and `text/4030-three.md`, each titled and with a body
 of its own, and a configuration that declares the Registry `rfcs` (prefix `RFC`, directory `text`, `file_name =
 "{n:04}-{title}.md"`, `candidates = "named"`, `numbers_from = "the pull request that adds the document"`, no
@@ -15380,6 +15380,9 @@ Decided by no ruling yet, not built. On copies of the fixture of AC-draft-a47165
   files, `E-ENTRY-TAKEN`, `tessr brief RFC-4033` exits 1, and `tessr sync` records neither, names both files and exits 1. A later commit renames the
   second, unchanged, to `text/4034-other.md`: `tessr sync` then records both numbers. On a copy, a later commit deletes
   the first instead: `tessr sync` still records neither, and `tessr adopt text/4033-other.md` grants the number.
+- With both files on `main`, `A` runs `tessr adopt text/4033-x.md` and `B` `tessr adopt text/4033-other.md`, their pushes held to
+  meet. One exits 0. The other exits 1, `E-ENTRY-TAKEN`, naming the document that has the row, and prints no `granted`.
+- `tessr check --changed` on a branch that only adds the `exclude` gives the same `E-ENTRY-UNRECORDED`.
 - **The stated limit**: `main` forced back before the landing, unrecorded, a branch that adds `text/4033-other.md`
   passes.
 
@@ -15486,7 +15489,8 @@ Decided by no ruling yet, not built. On copies of the fixture of AC-draft-a47165
   changes no document.
 - An Entry moved unchanged on `main` has its new path in the row after the next `tessr sync`.
 - With a remote whose hook refuses each push to `refs/heads/`, the command succeeds. With one that refuses `refs/tessera/`,
-  it exits 1 and quotes the refusal.
+  it exits 2, `E-ALLOC-REMOTE`, and quotes the refusal. Its `next:` names `tessr sync`, and no output holds `tessr mint` or
+  `--provisional`.
 - In a tree that drafts, and in a repository whose Default branch sets `policy.draft = "all"`, `tessr sync` prints the
   validation and moves no ref.
 
@@ -15517,7 +15521,8 @@ Decided by no ruling yet, not built. On copies of the fixture of AC-draft-a47165
 - With 500 commits on `main` since the last recording, 3 of which change the configuration, a first `tessr check` runs at
   most 5 `git log` processes more than over the same history under a Registry that counts, and a second one none more.
 - **The stated limits**, each on its own copy, after which `text/4033-other.md` passes on a branch: `main` forced back
-  before C1; the file deleted on `main`, then a clone's own older line of commits made the first-parent one by `git pull
+  before C1; on a Ledger with no R yet, `cfg` dropping the key and merged after C1, then the file deleted; the file deleted
+  on `main`, then a clone's own older line of commits made the first-parent one by `git pull
   --no-rebase` and `git push`; the file moved unchanged to `text/4037-x.md` by a push past the check.
 
 ## AC-draft-a47165-18 — A recorded document reverted, then landed again, is led back to its own number
@@ -15527,8 +15532,53 @@ Decided by no ruling yet, not built. On the fixture of AC-draft-a47165-2, once `
   and once it lands `tessr sync` records the retirement.
 - A branch that then adds `text/4033-x.md` again, with an edit, passes with one `notice[given]` that says that `RFC-4033` is
   retired and names `tessr ledger restore RFC-4033`, to be run once the file has landed.
-- After that landing, the command run as printed drafts its line. Landed, and after `tessr sync`, `tessr brief RFC-4033`
+- Once that has landed, `tessr check --tree default` exits 1 with one `E-ENTRY-TAKEN` at `text/4033-x.md`, its `next:` holding
+  the restore and the rename, and a `tessr sync` leaves it. A copy where `RFC-1` is retired and its file kept has no
+  finding for it, before and after another landing.
+- The command run as printed drafts its line. Landed, and after `tessr sync`, `tessr brief RFC-4033`
   prints the document as `bound`, and the check exits 0.
 - A branch that instead adds another document at that same path gets the same notice, whose second choice is the rename.
 - A branch that adds `text/4033-other.md` is refused `E-ENTRY-TAKEN` there, its `next:` naming the path `text/4033-x.md` for
   the case where it is the same document.
+
+## AC-draft-a47165-19 — The commit that declares the key lands every document it brings, and the first tessr sync writes the recording point
+
+Decided by no ruling yet, not built. On copies of the fixture of AC-draft-a47165-2 that count first: `counter_start = 1` in the place of `numbers_from`, a Ledger with 1, 2 and
+4030, and `text/4033-x.md` landed and never adopted. K is the commit that then declares the key.
+- After K, `tessr check --tree default` is red at `rfcs`, `E-ENTRY-UNRECORDED`, `next: tessr sync`, and at `text/4033-x.md`. One
+  `tessr sync` records 4033, and the check exits 0. On a copy where the file was adopted before K, `tessr sync` grants
+  nothing, writes one Ledger commit that names the tip as R, and the check exits 0. A second one writes nothing.
+- K also renames `text/4033-x.md`, unchanged, to `text/4033-xx.md`: the same, the row naming `4033-xx.md`. With
+  `text/4033-other.md` beside it, unadopted too, `tessr sync` grants 4033 to neither, names both and exits 1.
+- The key landed, dropped, and put back, `text/4033-x.md` landed under the first declaration and deleted while the key was
+  dropped: the check of `main` names it, and a branch that adds `text/4033-other.md` is refused `E-ENTRY-TAKEN`.
+- An R written, the key dropped, `text/4035-z.md` landed and moved unchanged to `text/4036-z.md`: `tessr sync` grants neither
+  number, and the check says `E-ENTRY-UNREGISTERED` as in a Registry that counts.
+- Over 1,500 documents, once the first R is written, the git commands of a warm `tessr check` are those of the same Registry
+  under `counter_start`.
+
+## AC-draft-a47165-20 — What landed is read the same in every clone, after a forced push and after a change of schema
+
+Decided by no ruling yet, not built. On copies of the fixture of AC-draft-a47165-2:
+- R names a commit whose `exclude` hides `40*.md`. `main` is forced back before it, `text/4033-x.md` lands, then is deleted.
+  A clone that holds the dropped commit and a fresh one print the same `E-ENTRY-UNRECORDED`, and `tessr sync` in either
+  records 4033.
+- R, and the landing and the deletion of `text/4033-x.md` after it, stand under a schema number this build does not read. A
+  commit then changes the `schema` line alone to the one it reads. The check of `main` names the document, and `tessr
+  sync` records it.
+- A commit of such a schema between two that the build reads is read under the one before it.
+- In a shallow clone that lacks a commit after R, `tessr check` and `tessr sync` are refused with the shallow refusal of
+  every other command, and nothing is written.
+
+## AC-draft-a47165-21 — A recording leaves unsettled what it did not grant, and never grants a second number to a recorded document
+
+Decided by no ruling yet, not built. On copies of the fixture of AC-draft-a47165-2:
+- `text/4033-x.md` and `text/4033-other.md` land, then `text/4050-w.md`. After two runs of `tessr sync`, and after 4051 has
+  landed and been recorded, both files of 4033 are still refused `E-ENTRY-TAKEN`, and with one of them deleted, a third
+  document at 4033 is refused.
+- `text/4033-x.md` is recorded, then moved unchanged to `text/4040-x.md` on `main`: `E-ENTRY-NAME`, and `tessr sync` grants no
+  4040. Once `RFC-4033` is retired, with the retirement landed, `tessr sync` records 4040.
+- After a recording, `tessr retire RFC-1 --now --force` writes a Ledger commit: the next `tessr check` reads from the same R.
+- A prefix with a Reset floor at 4040: `text/4033-x.md` landed is refused for the floor, and `tessr sync` grants it nothing.
+- `text/4033-x.md` lands, is deleted, and lands again at the same path with an edit, unrecorded: one document, which one
+  `tessr sync` records.

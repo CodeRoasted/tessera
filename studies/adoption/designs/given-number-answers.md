@@ -91,3 +91,18 @@ always contested: a person chooses, and no order of runs decides.
 | C, `13_the_first_recording_creates_the_ledger` | the case `landed` is dropped |
 | new, C15's first bullet | a day with no recording: three landings, what each branch gets, one `tessr sync` |
 | new, C15's sixth bullet | `tessr sync` from another branch with edited files |
+
+## The judgement
+
+| Point | Decision | Where |
+|---|---|---|
+| Cases 1, 2, 7 | Rules: the commit that declares the key lands all it brings; nothing lands while the key is dropped | Record 2.2; C19 |
+| Case 3 | The first R is written by the first `tessr sync` after the key landed, even with nothing to grant, and the Default branch is red until then. **Admitted** before that: a drop of the key hides a landing. Reading every configuration's history would cure it, at the cost of every Registry that counts | Record 2.2, 4; C17, C19; design, first lines |
+| Cases 4, 5 | Rules: the first readable configuration after an unreadable one that has none before it; an R that the tip does not descend from is set aside | Record 2.2; C20 |
+| Case 6 | Rule: the loser of the race is refused | Record 2.4; C7 |
+| A document at a retired path | A finding on the Default branch, not a notice alone | Record 2.3; C18 |
+| `mint with --provisional` | The `next:` names `tessr sync`. Exit 2 is kept, and C15 corrected | Record 2.4; C15 |
+| The surviving faults | Each has a bullet | C7, C19, C20, C21 |
+
+**Tests this asks for**: C19, C20 and C21, all new; in C7 the two people and `--changed`; in C15 the exit code and the `next:`; in
+C17 a fourth stated limit; in C18 the red `main`, and a `main` that must be red before the restore, not green.
