@@ -7385,6 +7385,8 @@ class Service:
                                                                    _draft_taken(layout, items, numbered))
             for grant, (final, number, granted) in zip(items, numbered):
                 if grant.kind == movesfile.DRAFT and not registry.is_file:
+                    if granted:
+                        self._another_final_refusal(grant, head, tree)
                     self._final_path_refusal(state, tree, grant, layout.final_path(grant, number), final, number, granted)
             fresh = [(grant, final, number) for grant, (final, number, granted) in zip(items, numbered) if granted]
             recorded = dict(head.granted)
@@ -7467,6 +7469,7 @@ class Service:
             registry, numbered, head = items[0].registry, layout.finals[key], heads[key]
             for grant, (final, number, fresh) in zip(items, numbered):
                 if grant.kind == movesfile.DRAFT and not registry.is_file and fresh:
+                    self._another_final_refusal(grant, head, tree)
                     self._final_path_refusal(state, tree, grant, layout.final_path(grant, number), final, number, True)
             occupied = allocator.taken_refusal(head, [
                 ledger.Row(number, ledger.ACTIVE, _granted_locator(layout, grant, final, number), "")
@@ -7499,6 +7502,35 @@ class Service:
             raise fail("E-SYNC-CONFLICT", path, f"another file holds the final path of {grant.name}, {final}; nothing "
                        f"of {grant.registry.key} is granted", "no file at the final path", "an existing file",
                        f"move {path} away, then sync again: tessr sync")
+
+    def _another_final_refusal(self, grant: _Grant, head: ledger.LedgerHead, tree: Tree) -> None:
+        """Refuse `E-SYNC-CONFLICT` a new number for the draft file of `grant` where the `map` of `head` gives its id a
+        number read as another document's, and the path that number's row records holds a file that `HEAD` does not
+        (ADR-2.2): the draft retitled after a run stopped beside it, or a second document under its id, which nothing on
+        the disk tells apart. A number given to a drafted adoption is another document's: no draft file ever had it."""
+        registry = grant.registry
+        own = {number for draft in head.stated if draft.draft == grant.name for number in draft.taken}
+        for name, final in head.giving:
+            number = parse_address(final).number
+            if registry.declared_form(name) != grant.name or number in own:
+                continue
+            path = _recorded_path(registry, head, number)
+            if path is None or path == grant.draft.path or not os.path.lexists(self.worktree / path):
+                continue
+            held = f"{tree.commit}:{path}"
+            if tree.commit is not None and self.git.read_paths([held])[held] is not None:
+                continue
+            given = ledger.granted_under(self.git, head.commit, {number}).get(number) or ()
+            title = next((one.title for one in given if one.title is not None), None)
+            if title is None:
+                continue
+            again = "validate again: tessr draft stop --plan" if movesfile.VALIDATING.get() else "sync again: tessr sync"
+            raise fail("E-SYNC-CONFLICT", path, f"{grant.name} was given {registry.declared_form(final)} under another title, "
+                       f"and no commit holds this file: it is that draft, retitled since, or another document; nothing of "
+                       f"{registry.key} is granted", f'this file committed, or {grant.draft.path} titled "{title}"',
+                       f'an uncommitted file, and the title "{grant.title}"',
+                       f"if {path} is another document, commit it; if it is the same one, give {grant.draft.path} back the "
+                       f"title expected above, and change the title once it has its number; then {again}")
 
     def _left_by_a_stop(self, state: DesiredState, tree: Tree, draft: drafts.Draft, final: str, path: str) -> bytes | None:
         """The bytes at `path`, the final path of the draft file `draft` that the `map` gives `final`, where a run stopped
