@@ -8,7 +8,7 @@ from __future__ import annotations
 import pytest
 
 from support.rewritten import (BEFORE, CITING, DEC_1, DEC_2, NOTES, ROWS, ROWS_STALE, SCOPE, SHIFTED, STALE, UNHOOKED, alike,
-                               anchor, corrected, desk, dropping, either, forked, listing, many, moved, replayed_flat,
+                               anchor, back, corrected, desk, dropping, either, forked, listing, many, moved, replayed_flat,
                                right_yet_refused, swapping)
 
 RIGHT = "Alpha is DEC-1.2.\n"
@@ -112,6 +112,68 @@ def test_rows_of_another_number_in_the_old_tip_are_found_where_one_commit_alone_
     replayed_flat(here)
     assert here.read() == ROWS and here.told(old) == ROWS_STALE
     repaired_once(here, old, RIGHT_ROWS)
+
+
+LISTED = "# Rules\n\n- DEC-1.1\n\nOne.\n\nTwo.\n\nThree.\n"
+"""One row, and text that parts it from the end of the file."""
+
+
+def back_beside(world, more: str, after: str = SHIFTED, fixed: str = "DEC-1.2"):
+    """The row is corrected in the merge of `main`, whose list is `after`; the next commit adds `more` at the end; a flat
+    rebase drops the merge. The desk and O."""
+    right = LISTED.replace("DEC-1.1", fixed)
+    here = desk(world)
+    here.topic({NOTES: LISTED})
+    here.land({DEC_1: after})
+    here.must(*UNHOOKED, "merge", "-q", "--no-ff", "--no-commit", "main")
+    here.commit({NOTES: right}, "the merge")
+    old = here.commit({NOTES: right + more})
+    replayed_flat(here)
+    assert here.read() == LISTED + more, "the correction is gone with the merge"
+    return here, old
+
+
+def test_a_row_that_is_back_beside_a_new_one_is_said_not_checked(world):
+    # refs: AC-draft-0b0003-1, ADR-6.2, UG-10.2, UGD-8.3
+    """No earlier commit holds two rows, and the only one that wrote `- DEC-1.1` held one: nothing is guessed."""
+    here, old = back_beside(world, "- DEC-1.3\n")
+    assert here.check_lines("--tree", "HEAD", "--was", old) == [*back(old, 2), anchor("DEC-1.1", 1)]
+    assert here.told(old) == [], "it is no finding"
+    said = here.tessr("check", "--tree", "HEAD", "--was", old, "--json").json()["rewritten"]["alike"]
+    assert [(item["path"], item["lines"], item["was"], item["back"]) for item in said] == [(NOTES, [3, 10], [old], True)], said
+    here.tessr("fix", "--was", old)
+    assert here.read() == LISTED + "- DEC-1.3\n", "a repair writes nothing"
+
+
+def test_a_row_that_is_back_alone_is_said_in_the_words_of_one(world):
+    # refs: ADR-6.2
+    """The first commit held two rows and another drops one: the row that is back stands alone, and so does O's."""
+    here = desk(world)
+    other = "- DEC-2.reach\n"
+    here.topic({NOTES: LISTED + other})
+    here.land({DEC_1: SHIFTED})
+    here.must(*UNHOOKED, "merge", "-q", "--no-ff", "--no-commit", "main")
+    right = LISTED.replace("DEC-1.1", "DEC-1.2")
+    here.commit({NOTES: right + other}, "the merge")
+    old = here.commit({NOTES: right})
+    replayed_flat(here)
+    assert here.read() == LISTED
+    assert here.check_lines("--tree", "HEAD", "--was", old) == [*back(old, 1), anchor("DEC-1.1")]
+
+
+def test_a_sentence_in_the_place_of_the_new_row_leaves_the_finding(world):
+    # refs: AC-draft-0b0003-1, ADR-6.2
+    here, old = back_beside(world, "Beta is DEC-1.3.\n")
+    assert here.told(old) == [("E-CITE-STALE", "notes.md:3:3", "DEC-1.2", "DEC-1.1")]
+    assert here.check_lines("--tree", "HEAD", "--was", old, code=1)[1:] == [either(old)]
+
+
+@pytest.mark.parametrize("more", ["- DEC-1.2\n", "Beta is DEC-1.2.\n"], ids=["a-row", "a-sentence"])
+def test_where_main_moved_nothing_a_row_that_is_back_is_not_said(world, more):
+    # refs: AC-draft-0b0003-1, ADR-6.2
+    """In the merge the author wrote the row for another item; the first writing is back, and means what it meant."""
+    here, old = back_beside(world, more, listing("Alpha.", "Beta.", "Gamma."))
+    assert here.check_lines("--tree", "HEAD", "--was", old) == []
 
 
 def test_a_conflict_solved_back_to_the_old_line_is_asked_about_and_a_new_line_is_not(world):

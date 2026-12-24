@@ -5,6 +5,8 @@ input, from git's own record alone (AC-draft-0b0003-2)."""
 
 from __future__ import annotations
 
+import os
+
 import pytest
 
 from support.managers import HUSKY_H, HUSKY_WRAPPER
@@ -191,18 +193,23 @@ def test_a_line_below_another_command_is_named_with_the_line_that_does_no_harm(w
 
 # -- with no input ------------------------------------------------------------------------------------------------------------------
 
-def _without_input(here: Desk) -> None:
-    own(here, "post-rewrite", "#!/bin/sh\ntessr system post-rewrite $1 </dev/null\necho $? > .git/code\n")
+NO_INPUT = pytest.mark.parametrize("given", ["</dev/null", pytest.param("<&-", marks=pytest.mark.skipif(
+    os.name == "nt", reason="a shell closes the standard input"))], ids=["empty", "closed"])
 
 
+def _without_input(here: Desk, given: str = "</dev/null") -> None:
+    own(here, "post-rewrite", f"#!/bin/sh\ntessr system post-rewrite $1 {given}\necho $? > .git/code\n")
+
+
+@NO_INPUT
 @pytest.mark.parametrize("backend", [(), ("--apply",)], ids=["merge", "apply"])
-def test_a_rebase_that_stopped_is_judged_from_gits_own_record(world, backend):
+def test_a_rebase_that_stopped_is_judged_from_gits_own_record(world, backend, given):
     # refs: AC-draft-0b0003-2, ADR-26.2.18
     here = desk(world)
     here.land({"other.md": "One.\n"})
     old = here.topic({NOTES: CITING}, {"other.md": "One, of the branch.\n"})
     here.land({DEC_1: SHIFTED, "other.md": "One, of main.\n"})
-    _without_input(here)
+    _without_input(here, given)
     assert here.said("rebase", *backend, "main", code=1) == []
     here.write({"other.md": "One, of both.\n"})
     here.must("add", "-A")
@@ -210,10 +217,11 @@ def test_a_rebase_that_stopped_is_judged_from_gits_own_record(world, backend):
     assert here.said("rebase", "--continue") == told(old)
 
 
-def test_a_rebase_and_an_amend_are_judged_from_gits_own_record(world):
+@NO_INPUT
+def test_a_rebase_and_an_amend_are_judged_from_gits_own_record(world, given):
     # refs: AC-draft-0b0003-2, ADR-26.2.18
     here, old = forked(world)
-    _without_input(here)
+    _without_input(here, given)
     assert here.said("rebase", "main") == told(old)
     amended = here.at()
     here.write({DEC_1: listing("Newer.", "New.", "Alpha.", "Beta.")})
@@ -223,10 +231,11 @@ def test_a_rebase_and_an_amend_are_judged_from_gits_own_record(world):
         f"tessr: the amend is made, and {SETTLE}"]
 
 
-def test_a_rebase_that_applied_patches_in_one_go_is_said_not_checked(world):
+@NO_INPUT
+def test_a_rebase_that_applied_patches_in_one_go_is_said_not_checked(world, given):
     # refs: AC-draft-0b0003-2, ADR-26.2.18
     here, _ = forked(world)
-    _without_input(here)
+    _without_input(here, given)
     lines = here.said("rebase", "--apply", "main")
     assert here.read(".git/code") == "1\n"
     assert len(lines) == 2 and lines[0].startswith("tessr: error[E-CLI-USAGE]: ") and \
@@ -234,13 +243,14 @@ def test_a_rebase_that_applied_patches_in_one_go_is_said_not_checked(world):
     assert here.verdict("--was", "ORIG_HEAD") == [STALE]
 
 
-def test_an_amend_that_git_kept_no_record_of_is_said_not_checked(world):
+@NO_INPUT
+def test_an_amend_that_git_kept_no_record_of_is_said_not_checked(world, given):
     # refs: ADR-26.2.18
     here = desk(world)
     here.must("config", "core.logAllRefUpdates", "false")
     (here.repo / ".git/logs/HEAD").unlink()
     here.topic({NOTES: CITING})
-    _without_input(here)
+    _without_input(here, given)
     here.write({DEC_1: SHIFTED})
     here.must("add", "-A")
     lines = here.said("commit", "--amend", "--no-verify", "--no-edit")

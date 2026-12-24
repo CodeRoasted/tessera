@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from support.rewritten import (CITING, DEC_1, NOTES, SETTLE, SHIFTED, UNHOOKED, Desk, anchor, corrected, desk, dropping, either,
+from support.rewritten import (CITING, DEC_1, NOTES, SETTLE, SHIFTED, UNHOOKED, Desk, anchor, back, corrected, desk, dropping, either,
                                forked, many, moved, right_yet_refused, said, swapping)
 from support.world import run_bounded, write_lf
 
@@ -25,6 +25,20 @@ def test_a_correction_lost_with_its_merge_is_told_with_the_tip_the_branch_had(wo
     lines = here.said("rebase", "--force-rebase", "main")
     assert here.read() == CITING
     assert lines == told(old)
+
+
+def test_a_row_that_is_back_beside_a_new_one_is_said_by_the_hook_which_then_ends(world):
+    # refs: ADR-6.2, ADR-26.2.18, UG-10.2
+    """The notice alone: a rebase that gives no finding has no last line, and the next commit repeats nothing."""
+    listed = "# Rules\n\n- DEC-1.1\n\nOne.\n\nTwo.\n\nThree.\n"
+    right = listed.replace("DEC-1.1", "DEC-1.2")
+    here, old = corrected(world, listed, right, after=({NOTES: right + "- DEC-1.3\n"},))
+    lines = here.said("rebase", "--force-rebase", "main")
+    assert here.read() == listed + "- DEC-1.3\n"
+    assert lines == [*back(old, 2), anchor("DEC-1.1", 1)]
+    here.write({"more.md": "More.\n"})
+    here.must("add", "-A")
+    assert here.said("commit", "-m", "more") == []
 
 
 @pytest.mark.parametrize("last", [True, False], ids=["the-last", "not-the-last"])

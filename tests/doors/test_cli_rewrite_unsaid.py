@@ -7,20 +7,16 @@ import os
 
 import pytest
 
-from support.rewritten import (CITING, DEC_1, NOTES, ROWS, SHIFTED, UNHOOKED, alike, desk, forked,
-                               unchecked)
+from support.rewritten import (CITING, DEC_1, NOTES, ROWS, SHIFTED, UNHOOKED, alike, back, choice, desk, either, forked, left,
+                               moved, unchecked)
 from support.world import write_lf
 
 POST_REWRITE = ".git/hooks/post-rewrite"
 
 
-def silent(reason: str):
-    return pytest.mark.xfail(strict=True, raises=AssertionError, reason=reason)
-
-
-def _again(here, files: dict[str, str], *back: str) -> list[str]:
+def _again(here, files: dict[str, str], *how: str) -> list[str]:
     """The branch goes back one commit, and what Tessera says as its work is committed again with `files`."""
-    here.must("reset", "-q", *back, "HEAD~")
+    here.must("reset", "-q", *how, "HEAD~")
     here.write(files)
     here.must("add", "-A")
     return here.said("commit", "-m", "again")
@@ -30,9 +26,8 @@ def _again(here, files: dict[str, str], *back: str) -> list[str]:
 
 @pytest.mark.parametrize("first", [
     pytest.param(None, id="once"),
-    pytest.param(CITING, id="twice", marks=silent("two commits left hold the line: neither tells it, and nothing says so")),
-    pytest.param(CITING + "\nMore of it.\n", id="twice-and-more-written",
-                 marks=silent("two commits left hold the line: neither tells it, and nothing says so"))])
+    pytest.param(CITING, id="twice"),
+    pytest.param(CITING + "\nMore of it.\n", id="twice-and-more-written")])
 def test_a_line_is_told_however_often_its_branch_was_reset(world, first):
     # refs: AC-draft-0b0003-3, ADR-6.2
     """The first reset moves nothing: the same line is committed again, for the same item."""
@@ -40,9 +35,10 @@ def test_a_line_is_told_however_often_its_branch_was_reset(world, first):
     here.topic({"plain.md": "Not cited.\n"}, {NOTES: CITING})
     if first is not None:
         assert _again(here, {NOTES: first}, "--soft") == [], "nothing has moved yet"
+    old = here.at()
     lines = _again(here, {DEC_1: SHIFTED}, "--soft")
-    assert here.read().startswith(CITING) and any(line.startswith("tessr: notice[rewrite]: notes.md") for line in lines), \
-        f"Alpha is DEC-1.2 now, and the line says DEC-1.1: {lines}"
+    assert here.read().startswith(CITING) and lines[:2] == [left(old), choice()], \
+        f"Alpha is DEC-1.2 now, the line says DEC-1.1, and {old[:12]} is the last commit left: {lines}"
 
 
 def _reset(world, *acts: tuple[str, ...], old: dict[str, str] | None = None):
@@ -129,7 +125,6 @@ def test_a_linked_worktree_is_told_of_its_own_reset_alone(world):
 
 # -- rows alike that nothing matches ---------------------------------------------------------------------------------------
 
-@silent("after a reset, the lines alike that are not judged are not said")
 def test_rows_that_a_reset_leaves_unjudged_are_said(world):
     # refs: AC-draft-0b0003-3, ADR-6.2, UG-10.2
     here = desk(world)
@@ -145,8 +140,7 @@ LISTED = "# Rules\n\n- DEC-1.1\n\nOne.\n\nTwo.\n\nThree.\n"
 
 @pytest.mark.parametrize("more", [
     pytest.param("Beta is DEC-1.3.\n", id="a-sentence"),
-    pytest.param("- DEC-1.3\n", id="a-row-alike", marks=silent(
-        "no earlier commit holds as many rows as the old tip: the row that is back is neither judged nor said"))])
+    pytest.param("- DEC-1.3\n", id="a-row-alike")])
 def test_a_row_that_is_back_is_told_whatever_was_written_after_its_correction(world, more):
     # refs: AC-draft-0b0003-2, ADR-6.2, UG-10.2
     """The branch corrects its row in the merge of `main`, then writes one more line; a flat rebase drops the merge."""
@@ -158,14 +152,14 @@ def test_a_row_that_is_back_is_told_whatever_was_written_after_its_correction(wo
     here.commit({NOTES: LISTED.replace("DEC-1.1", "DEC-1.2") + more})
     lines = here.said("rebase", "--force-rebase", "main")
     assert here.read() == LISTED + more, "the correction is gone with the merge"
-    assert any(": notes.md:" in line for line in lines), lines
+    old = here.at("ORIG_HEAD")
+    assert lines[:2] == (back(old, 2) if more.startswith("-") else [moved("rebase", old, "notes.md:3:3"), either(old)]), lines
 
 
 # -- what a hook cannot read ------------------------------------------------------------------------------------------------
 
 @pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="a file the user cannot read")
 @pytest.mark.parametrize("path", ["logs/HEAD", "logs/refs/heads/topic"])
-@silent("the pre-commit hook ends in a traceback, and the commit is stopped")
 def test_a_reflog_that_cannot_be_read_stops_no_commit(world, path):
     # refs: AC-draft-0b0003-3, ADR-6.2
     """Git needs only to write there, and commits."""
@@ -184,7 +178,7 @@ def test_a_reflog_that_cannot_be_read_stops_no_commit(world, path):
 @pytest.mark.skipif(os.name == "nt", reason="a shell closes the standard input")
 @pytest.mark.parametrize("given", [
     pytest.param("</dev/null", id="empty"),
-    pytest.param("<&-", id="closed", marks=silent("the command ends in a traceback and says nothing of the rebase"))])
+    pytest.param("<&-", id="closed")])
 def test_a_tool_that_gives_the_command_no_input_is_told_from_gits_record(world, given):
     # refs: AC-draft-0b0003-2, ADR-26.2.18
     here, old = forked(world)
