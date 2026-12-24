@@ -1,0 +1,1 @@
+exec /opt/numbers/venv/bin/python /home/user/wt/p5a/trials/uniqueness/run.py --src /home/user/wt/p5j/src --part cases --only '^(R3|R4|R5|R6|K|W):' --logs /dev/shm/p5-judge/a/logs3 --json /dev/shm/p5-judge/a/third.jsonl

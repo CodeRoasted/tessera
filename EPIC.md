@@ -141,6 +141,8 @@ For the pull request:
 
 ## Verdicts
 
+- **The ledger contract, first judge**, 2026-12-24, 00:14 UTC: **accepted** (`7c3c0381`), with the limits of ADR-2.4; the publication of what Local mode recorded stays. He refused `e7be3d7d`, `98174fff` and `2f9096d7`: twelve ways found, each repaired and held by a test. Search on `ce286e18`: 129 trials, 6 broken, transcripts read: one a stated limit, two faults of the harness, three small findings that give no number twice (below); on `7c3c0381`, another seed, 89 trials, 0 broken. By hand: 18 orders of the release outside a reset, 12 of the publication. Not tried: 255 of 294 kill points, a hosted remote, a shallow clone that fetches a deleted head. Report `judges/ledger-first-judge.md`, scripts `judges/ledger-trials/`, harness `epic/numbers--trust-search`.
+
 - **The ledger contract, second judge**, 2026-12-24, 00:10 UTC: **accepted** (code `7c3c0381`, which is the code of the final tree `de405b29`), on condition of a green whole run but for `AGENTS.md`. Ordinary work holds: upgrade from main's build, both builds on one remote, fork, read mirror, shallow clone, Local mode and back, first install, a deleted Ledger put back. Git processes, main / new: check 46 / 46, mint 33 / 30, sync 118 / 121, adopt 39 / 34, validation's plan 846 / 855; `adopt --plan` 16 / 29. 12 of his 13 faults planted against the repaired tests were caught. Report: `judges/ledger-second-judge.md`.
 
 - **Piece 1**, 2026-12-23. Recovery, registries and 23 related files, `-m "not slow"`: 2241 passed, 4 failed, 7 skipped, 2 xfailed; the 4 fail on main too (findings 6 and 26, not repaired here). `tessr check`: 0 findings. One more network call for a clear or a purge; `mint` and `check` unchanged. Without the repair, a test goes red for each, but for two halves that no test holds yet: a commit read by its own configuration (A4), and the drafts of one group of requests (A21).
@@ -167,6 +169,7 @@ Trial merge at `6af0e69e` with `44e941ef`; seven files conflict. In `recovery/re
 
 ## Follow-ups
 
+- Ledger contract, from its first judge: `tessr fix` on a view not fetched rewrites a citation of an id that two documents had, in silence (ADR-2.4 names `sync` alone); a number minted while its registry was withdrawn on main is refused with a push that is rejected, where main accepts it (`tessr system fetch` leads out).
 - **For the release notes of the ledger contract:** after the upgrade, a stray number that landed above the counter and was deleted long ago stops every mint and adoption; `check` and `init` say nothing before. The printed way out works, but it has to land.
 - Ledger contract, left open by its second judge, none a number given twice but the third, which main has too:
   - a badly named file of a registry that waits for its Ledger also stops `adopt` and `sync` in the other registries (`mint` goes on); tested by nothing;

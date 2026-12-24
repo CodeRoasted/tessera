@@ -127,3 +127,19 @@ N2 bounds (t25.py): the same after a clear (s3); not by the printed way back, `r
 A clear records what a grant counts from, by the same reader (`Floor.in_force`), so never less. Seen: Horizon before the purge's commit: 5 (floor 3, then 4 and 5 given), next DEC-6; at it, and after it: the freed 3 is left out, 2 recorded, next DEC-3;
 two purges, the first freed, the second by a clone whose mark (3) stood above the head (2): its line says 3, recorded 3, next DEC-4, with a clear and without; a mark above a rewound Ledger and no purge: 3, next DEC-4;
 two prefixes, the Horizon between their purges: 5 and 1, next DEC-6 and NOT-2. No number that is held is left out. Not tried: a Registry whose prefix changed between the two; a reinstall whose configuration drops the Horizon.
+
+# VERDICT on 7c3c0381 (epic/numbers--ledger-build, text at abc71a7e): ACCEPTED, with the limits of ADR-2.4. C3 stays.
+Search on ce286e18: 87 cases, 6 interleavings, 7 walks, 29 killed engines (20 of 294 kill points). On 7c3c0381, seed 100: 21 interleavings, 14 walks and more, none broken.
+
+| Case broken | What happened | What it is |
+|---|---|---|
+| replaced_then_deleted (R6) | mark on one history at 3, view on another at 4, ref deleted, `y`: the mark put back, DEC-4 again | limit: "A mark and a view on two histories, the Ledger then deleted … What the other history gave is given again" |
+| validated_after_a_reset_released_its_number (R5) | two drafts had DEC-1 on two histories; the reset released it; each has a new number, 2 and 3 | right: "A number that the Ledger released is no draft's" (ADR-2.2). The harness calls DEC-1 then DEC-2 two numbers |
+| stale_citation_of_two (R5) | `tessr fix`, which fetches nothing, in a clone whose view holds one `map` line: the Citation goes to DEC-1, silent | the case is that of "A Citation of a draft that stands on another branch" (ADR-2.4), but the sentence names `tessr sync --plan` alone, and here both numbers were given: `tessr fix` on an old view is NOT stated. Finding F1 |
+| two_local_publish (K) | "its ledger was deleted by: setup converge": the clone's own ref goes once the remote holds the Ledger | the harness: it is the contract ("A Ledger that was published waits no more"); repaired (5224eb98), run again: held |
+| draft_of_a_held_key (W) | another clone took the row's key; `draft stop`: E-DRAFT-FINDINGS, `next: tessr check`: 0 findings, for ever | NOT stated. Finding F2, on main too, the same printed line `next: tessr check`; `tessr system fetch` leads out |
+| purge_by_mistake_while_minting (W) | b minted while dec was withdrawn on main; once declared again its mint: E-MINT-REGISTRY, `next: git push origin main && …`, rejected | NOT stated, NEW: held on main be154a71, whose mint does not move origin/main. Finding F3 (t50.py); `tessr system fetch` leads out |
+
+Second seed whole, on 7c3c0381 (seed 100): 21 interleavings, 20 walks, 48 killed engines (39 of 294 points): 89 trials, 0 broken. R3 is not put to the test by these three parts: only by the 12 to 14 cases and by hand.
+Not tried: 235 of 294 kill points or more; the 87 cases on 7c3c0381 itself (they ran on ce286e18; three lines of clear.py differ); a hosted remote; a prefix changed between two purges; a reinstall that drops the Horizon;
+partial and shallow clones for the fetch of a deleted head; faults for `reused`, for the shallow guard (planted, not seen) and for `row_of_a_held_key` (planted, not seen).
