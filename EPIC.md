@@ -12,7 +12,7 @@ Status: running
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 1. Schema upgrade | **a pull request of the owner's side since 2026-12-24 00:30**; nothing more is pushed on its branch | `epic/check--ready-schema-upgrade` | 7c4bf796 |
-| 2. Renamed files | **a pull request of the owner's side since 2026-12-24 01:30 (its clock)**; nothing more is pushed on its branch. Asked for, after the hook: the judge's eight scripts turned into tests, on a branch of their own | `epic/check--ready-renamed-files` | 0edddc3f |
+| 2. Renamed files | **a pull request of the owner's side since 2026-12-24 01:30 (its clock)**; nothing more is pushed on its branch. The tests asked for are ready, on `epic/check--ready-renamed-tests` | `epic/check--ready-renamed-files` | 0edddc3f |
 | 3a. A conflict across a fence; git settings that change a verdict (findings 4, 38) | **ready**: accepted, whole suite green (run 51480424449) | `epic/check--ready-conflicts` | 622848c1 |
 | 3. What else falsifies a citation (1, 3, 6, the waiting line, a prefix changed twice) | contract final after two reviews; two testers (`--falsified-tests`, `--scope-tests`) | `epic/check--falsified` | 062a2115 |
 | 3b. Exchanged names | written upstream; second review at e5998882: 8 of 16 points closed, **four block** (`REVIEW-names-change-hands.md`). For its author; judged apart, after piece 2 | `contract/dated-places-2` | e5998882 |
@@ -236,6 +236,17 @@ For the pull request:
 > 9. The limit is in the guide: after a merge that stops on a page that shows markers, look for the markers yourself.
 > 10. Left out: a section moved in a file that itself moved, handed off with its code.
 
+### 5. Ten more tests of the renamed files
+
+- **Branch and commit:** `epic/check--ready-renamed-tests` d265e6de: 0edddc3f and tests alone, 232 lines in two files. **Before it:** the pull request of the renamed files (2).
+- **Verdict:** no judge read them; they are asked for by the owner's side. Each passes on the build and was seen to fail with its fault planted: the eight that only the judge's scripts caught, and the two that nothing caught.
+- **Tests:** the whole suite on GitHub, run 51481642785: 9956 passed in the six parallel parts, 24 in the slow part, 26 skipped, 2 expected failures, none failed.
+- **To know:** two of them hold what the build does where ADR-21.2 decides nothing (a text, or a place, that an `exclude` left out at the baseline makes no entry old).
+
+For the pull request:
+
+> Ten tests for the renamed files under `enforce = "new"`, each for a fault that no test caught: files outside `docs/`, files that are not markdown, table rows, a storage moved since the baseline, more than 256 files, the horizon, one record kept for two commits, and what an exclude left out. No product code.
+
 ## Next step
 
 **The Founder's order of 2026-12-23, night: start nothing new; finish what is open; hand off the rest; then stop.** As of 2026-12-24 00:29 UTC:
@@ -243,7 +254,7 @@ For the pull request:
 1. Piece 5a: ready since 2026-12-24.
 2. Piece 3a: ready since 2026-12-24.
 3. Piece 4: its judge closes with two inventories; the designer writes one general rule for each root; the tester ends (`epic/check--hook-tests` 47fb562e holds the first three points); one repair on `epic/check--ready-hook`; one more judge. If that judge refuses, it is handed off.
-4. Then, asked by the owner's side: the eight scripts of the renamed files' judge (`epic/check--judges`, `judges/renamed-files/second/hand7/`) turned into tests, on `epic/check--renamed-more-tests`, from main once the pull request has landed, or from 0edddc3f.
+4. The tests asked for on the renamed files: ready since 2026-12-24.
 5. `Status: done`, and the page for the owner.
 
 Handed off (`HANDOFF.md`): the rest of 3 (prefixes, waiting lines, the scope's URL, exchanged sections), finding 17, 5b, 5c, 6, 7, and what `epic/numbers` found in our files.
