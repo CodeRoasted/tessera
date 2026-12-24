@@ -14,6 +14,7 @@ from support.oldnotes import REGISTRIES, Notes, doc, one_letter_changed
 OLD, ONE = doc("old", 600), doc("one", 600)
 ARCHIVED, ARCHIVED_NAMED = "docs/notes/archive/old.md", "docs/notes/archive/NOTE-50.md"
 TARGET = "docs/notes/NOTE-50.md"
+PLAIN = "docs/notes/old.txt"
 EXCLUDE = 'exclude = ["archive/**"]'
 NAMED, ALL = 'candidates = "named"', 'candidates = "all"'
 
@@ -73,6 +74,26 @@ def test_a_document_the_storage_held_passes_unedited_whatever_the_configuration_
 def test_the_same_document_moved_and_edited_before_its_adoption_is_new(world, case):
     # refs: AC-draft-26e73e-2
     notes, end = adopted(world, *{**UNREAD, **READ}[case], edit=one_letter_changed)
+    notes.judged(end, None, "default")
+
+
+@pytest.mark.parametrize("case", ["named-exclude, moved", "named-exclude, all now, in place"], ids=["text", "place"])
+def test_an_entry_is_not_old_by_the_text_or_the_place_of_a_document_an_exclude_left_out(world, case):
+    # refs: AC-draft-26e73e-2
+    """What the Ledger records of the Entry is, at B, the text of the document left out, or its place alone: adopted as
+    it was where it moved, then edited; or edited where it stands, then adopted."""
+    by_place = UNREAD[case][3] is None
+    notes, end = adopted(world, *UNREAD[case], edit=one_letter_changed if by_place else lambda text: text)
+    if not by_place:
+        notes.passes(end, "default")
+        notes.land(end, one_letter_changed(OLD))
+    notes.judged(end, None, "default")
+
+
+def test_a_file_that_is_not_markdown_was_no_document_of_the_storage(world):
+    # refs: AC-draft-26e73e-2
+    """Every `.md` file under the storage path is a candidate (ADR-5.2), and no other is."""
+    notes, end = adopted(world, PLAIN, (ALL,), to=TARGET)
     notes.judged(end, None, "default")
 
 
