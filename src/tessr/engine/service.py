@@ -11560,7 +11560,7 @@ class Service:
             raise _unreached(remote, "reading the default branch failed", listed, again)
         repoint = fetch_and_record_next(self.git, remote)
         Allocator.refuse_other_default(listed.lines, remote, branch, repoint)
-        tip = next((oid for oid, _, found in (line.partition("\t") for line in listed.text.splitlines())
+        tip = next((oid for oid, _, found in (line.partition("\t") for line in listed.lines)
                     if found == name), None)
         if tip is None:
             raise fail("E-CONFIG-SOURCE", head_ref(remote), f"the clone's record of the remote's HEAD names {branch}, a "

@@ -798,7 +798,7 @@ class Allocator:
         listed = self.git.run_within(ASK_SECONDS, "ls-remote", self.remote, *refs)
         if listed is None or listed.returncode != 0:
             return frozenset(keys)
-        return frozenset(refs[line.partition("\t")[2]] for line in listed.text.splitlines()
+        return frozenset(refs[line.partition("\t")[2]] for line in listed.lines
                          if line.partition("\t")[2] in refs)
 
     def landed_refusal(self, key: str, head: ledger.LedgerHead, given: Given) -> LandedAbove | None:

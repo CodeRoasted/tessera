@@ -18,7 +18,8 @@ def holder_next(git: Git, state: DesiredState, *refs: str) -> str | None:
         if other == state.remote:
             continue
         answered = git.run_within(ASK_SECONDS, "ls-remote", other, *refs)
-        if answered is not None and answered.returncode == 0 and answered.text.strip():
+        if answered is not None and answered.returncode == 0 and any(
+                line.partition("\t")[2] in refs for line in answered.lines):
             return f"git remote rename {state.remote} fork && git remote rename {other} {state.remote} && tessr system fetch"
     return None
 

@@ -734,7 +734,7 @@ class Reset:
         listed = self.git.run("ls-remote", remote, branch)
         if listed.returncode != 0:
             raise remote_error(remote, "reading the default branch failed", listed)
-        tip = next((line.partition("\t")[0] for line in listed.text.splitlines() if line.endswith(f"\t{branch}")), None)
+        tip = next((line.partition("\t")[0] for line in listed.lines if line.endswith(f"\t{branch}")), None)
         if tip is not None and not self.git.has_commit(tip):
             fetched = self.git.run("fetch", "--no-auto-maintenance", "--no-write-fetch-head", "--refmap=", remote, branch)
             if fetched.returncode != 0 or not self.git.has_commit(tip):
