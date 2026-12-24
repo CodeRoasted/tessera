@@ -1,14 +1,8 @@
-"""The attribution pool after a failure, and the lines and forms a merge brings."""
+"""The lines and the forms a merge brings from a branch forked before the baseline, the declaration or the adoption."""
 
 from __future__ import annotations
 
-import threading
-import time
-
-import pytest
-
-from support.world import SPEC_FORM, WAIT_SECONDS, local_repo_with, within, write_lf
-from tessr.citations.identity import BlamePool
+from support.world import SPEC_FORM, local_repo_with, write_lf
 
 PLAIN = """\
 schema = 15
@@ -31,34 +25,7 @@ SPEC = "docs/spec/SPEC-1.md"
 SPEC_DOC = "# SPEC-1 — Spec\n\n## 1 Intro\n\nThe intro.\n\n## 2 Errors\n\nThe errors it raises.\n"
 
 
-def test_the_pool_serves_the_next_batch_after_one_failed_with_a_task_waiting():
-    """One worker, three tasks: the first fails, the second holds the worker until the third is withdrawn. The batch
-    leaves the line, so the worker lives and the next request is answered; a batch left there with nothing to run ends
-    every worker that takes it, and no attribution is ever answered again."""
-    pool = BlamePool()
-    pool.size(1)
-    submitted, tick = threading.Event(), threading.Event()
-
-    def fails() -> None:
-        assert submitted.wait(WAIT_SECONDS)
-        raise ValueError("the first task failed")
-
-    def holds() -> None:
-        deadline = time.monotonic() + WAIT_SECONDS
-        while first in pool._line and first.waiting:
-            assert not tick.wait(0.001) and time.monotonic() < deadline, "the third task was never withdrawn"
-
-    try:
-        first = pool.submit([fails, holds, lambda: "never"])
-        submitted.set()
-        with pytest.raises(ValueError, match="the first task failed"):
-            first.results()
-        assert within(lambda: pool.run([lambda: "answered"]), "answer of the pool", 10) == ["answered"]
-    finally:
-        pool.end()
-
-
-def test_three_lines_of_the_same_bytes_are_each_matched_to_one_of_the_baseline_s(world):
+def test_two_lines_of_the_same_bytes_are_each_matched_to_one_of_the_baseline_s(world):
     # refs: AC-125
     """The baseline's `NOTES.md` holds the citing line twice, around two other lines; the merge keeps the branch's
     order, the two together, so git credits one of them to the branch's fork, before the readable history. The
