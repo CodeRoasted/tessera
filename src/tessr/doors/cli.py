@@ -1801,17 +1801,10 @@ LEFT_COMMITTED = "tessr: the commit is not stopped, and no later check repeats t
 
 def left_notices(said: dict[str, Any], paint: _Paint) -> list[str]:
     """What the commit hook says of each line this commit writes again after a `git reset`, that cites another section
-    here (ADR-6.2), and that each choice takes every line."""
-    if not said.get("left"):
-        return []
-    out = [f"tessr: {paint.notice('rewrite')}: {item['location']}: {item['address']} cited \"{item['meaning']}\" in "
+    here (ADR-6.2), each with its own choice."""
+    return [f"tessr: {paint.notice('rewrite')}: {item['location']}: {item['address']} cited \"{item['meaning']}\" in "
            f"{item['was'][:12]}, which you left, and cites \"{item['now']}\" in this commit\n"
-           + paint.next(item["next"], "  ") for item in said["left"]]
-    return [*out, *([_each_choice(said["whole"], paint)] if said.get("whole") else [])]
-
-
-def _each_choice(ending: str, paint: _Paint) -> str:
-    return f"tessr: {paint.notice('rewrite')}: {EACH_CHOICE}{ending} it"
+           + paint.next(item["next"], "  ") for item in said.get("left", ())]
 
 
 POST_MERGE_REFUSED = "tessr: CI will refuse this merge commit; undo or repair it before you push"
@@ -4328,9 +4321,7 @@ def rewrite_notices(said: dict[str, Any], paint: _Paint, positions: list[str] | 
     """What `check` and the hooks say beside the findings of a work git rewrote (ADR-6.2): that each choice takes every
     line; the lines not judged; the right lines a later check refuses; the commits a squash lists that this clone
     lacks; the lines it keeps; and the Anchor for `positions`, by default the items the lines not judged cite."""
-    if said.get("left"):  # the commit hook's alone, which prints them itself
-        said = {name: value for name, value in said.items() if name != "whole"}
-    out = [_each_choice(said["whole"], paint)] if said.get("whole") else []
+    out = [f"tessr: {paint.notice('rewrite')}: {EACH_CHOICE}{said['whole']} it"] if said.get("whole") else []
     for item in said.get("alike", ()):
         count, was = len(item["lines"]), [commit[:12] for commit in item["was"]]
         count_of = quantity(count, "line", "lines") + ("" if item.get("several") else " alike")

@@ -122,7 +122,8 @@ class OldLine:
 
 @dataclass(frozen=True)
 class Alike:
-    """The lines of one shape in one file that no order matches with those of `tips`, or with `several` one line whose
+    """The lines of one shape in one file that no order matches with those of `tips`, those of another work with the same
+    bytes included, or with `several` one line whose
     versions in the old work lead to more than one section; `citations`, those of a section they hold; `names`, the
     file's names in the tips; `wrote`, the commits that wrote such a line there."""
 
@@ -229,11 +230,11 @@ def rewritten_files(git: Git, commit: str, block: list[str]) -> set[str]:
 
 def changed_files(git: Git, tree: Tree, told: Told, default: str | None) -> set[str]:
     """The files a line of the rewritten work can stand in: those the rewritten commits of `tree` change, or, for a
-    squash not committed yet, those `tree` changes; after a `git reset`, both."""
-    if told.squash:
+    squash not committed yet, those `tree` changes, as for the commit after a `git
+    reset`."""
+    if told.squash or told.left:
         return _uncommitted_files(git, tree)
-    written = rewritten_files(git, tree.commit, rewritten_block(git, tree.commit, told, default))
-    return written | _uncommitted_files(git, tree) if told.left else written
+    return rewritten_files(git, tree.commit, rewritten_block(git, tree.commit, told, default))
 
 
 def _uncommitted_files(git: Git, tree: Tree) -> set[str]:
@@ -559,7 +560,8 @@ def old_lines(git: Git, attributor: "Attributor", tree: Tree, table: CitationTab
         found = attributor.credited(listed, [*block, *([] if loose else [tree.commit])], contents)
         return {**found, **{path: dict.fromkeys(lines[path], zero) for path in lines.keys() & unlisted}}
 
-    ours = _credited(_shaped(table, texts, judged), table, credited, lambda _, by: by in brought or by == zero)
+    every = _shaped(table, texts, judged)
+    ours = _credited(every, table, credited, lambda _, by: by in brought or by == zero)
     search = _Search(git, attributor, tree, tips, own, parents, ours, table_of)
     out.names = {path: {path} for path in ours}
     for tip in tips:
@@ -585,8 +587,23 @@ def old_lines(git: Git, attributor: "Attributor", tree: Tree, table: CitationTab
         if citation.path in ours and _section(citation):
             cited.setdefault((citation.path, citation.line), []).append(citation)
 
+    def of_another_work(path: str, shape: Shape, held: list[_Held]) -> list[_Line]:
+        """The lines of the shape that no rewritten commit brought by blame, that have the bytes of a line of `held` and
+        that blame gives to a commit no tip holds: as a row repaired after a first squash, which the second brings
+        too."""
+        theirs, there = {line.text for item in held for line in item.lines}, {line.number for line in ours[path][shape]}
+        doubt = {line.number: line for line in every[path][shape] if line.number not in there and line.text in theirs}
+        if not doubt:
+            return []
+        at = {number: table.git_line[(path, number)] for number in doubt}
+        by = attributor.credited({path: sorted(at.values())}, [
+            *(f"^{tip}" for tip in tips), *([] if loose else [tree.commit])], contents)[path]
+        older = {commit for commit in {by[line] for line in at.values()}
+                 if any(git.is_ancestor(commit, tip) for tip in tips)}
+        return [line for number, line in doubt.items() if by[at[number]] not in older]
+
     def alike(path: str, shape: Shape, held: list[_Held]) -> None:
-        mine = ours[path][shape]
+        mine = sorted([*ours[path][shape], *of_another_work(path, shape, held)], key=lambda line: line.number)
         out.alike.append(Alike(path, tuple(line.number for line in mine),
                                tuple(citation for line in mine for citation in cited[(path, line.number)]),
                                tuple(item.tip for item in held), tuple(item.name for item in held),
@@ -645,7 +662,12 @@ class Question:
     """Whether the line is not committed yet."""
 
     def next(self, told: Told, lines: int, rewritten: int, keep: str) -> str:
-        """The choice when `lines` lines are asked about, `rewritten` of them with a rewrite."""
+        """The choice when `lines` lines are asked about, `rewritten` of them with a rewrite; after a `git reset`, what to
+        write in this line, and no command, which would take lines nobody asked about."""
+        if told.left:
+            repair = {"E-CITE-STALE": f"write {self.finding.expected}",
+                      "E-CITE-DROPPED": "correct or remove the citation"}.get(self.finding.code, "write its new address")
+            return f'if you meant "{self.meaning}": {repair}; if you meant "{self.now}": {KEEP_REWRITTEN}'
         was = short(self.tip)
         each = f"to repair the citations of {self.address}"
         if self.finding.code == "E-CITE-STALE":
@@ -754,11 +776,9 @@ class Rewriting:
     def _left(self, asked: list[Question]) -> dict[str, Any]:
         """The lines of the commits a `git reset` left that the next commit writes again and that cite another section
         there: `left`, each with the title it had, the title it has, its choice, and `position`, the Address its section
-        holds by a place in a list; `whole`, as `notices` gives it."""
+        holds by a place in a list."""
         fresh = [question for question in asked if question.fresh and question.now is not None]
-        lines = {(question.path, question.line) for question in asked}
         return {"left": [{"location": question.finding.location, "address": question.address, "meaning": question.meaning,
                           "now": question.now, "was": question.tip, "next": question.finding.next,
                           **({"position": question.position} if question.position is not None else {})}
-                         for question in fresh],
-                **({"whole": "commit"} if len(lines) > 1 else {})} if fresh else {}
+                         for question in fresh]} if fresh else {}

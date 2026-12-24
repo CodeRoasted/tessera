@@ -3018,7 +3018,7 @@ class Service:
 
     def _left(self, left: Sequence[str], index_file: str | None) -> dict[str, Any]:
         """What the commit hook says of the lines a commit writes again after a `git reset` from `left` (ADR-6.2), each
-        one a check told nothing passes: `left`, `whole`, and `positions`, the Addresses of theirs a list position gives.
+        one a check told nothing passes: `left`, and `positions`, the Addresses of theirs a list position gives.
         It is told and refused for none, so what cannot be judged so is not said."""
         git = self.history_git.with_index(index_file)
         try:
@@ -3031,8 +3031,7 @@ class Service:
         refused = {error.location for error in plain.errors}
         said = [item for item in found.rewritten.get("left", ()) if item["location"] not in refused]
         positions = sorted({item["position"] for item in said if "position" in item}, key=in_number)
-        return {**found.rewritten, "left": [{name: value for name, value in item.items() if name != "position"}
-                                            for item in said],
+        return {"left": [{name: value for name, value in item.items() if name != "position"} for item in said],
                 **({"positions": positions} if positions else {})} if said else {}
 
     def fix(self, plan_only: bool, paths: list[str] | None = None, *was: str) -> dict[str, Any]:
