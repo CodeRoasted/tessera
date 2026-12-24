@@ -30,8 +30,8 @@ LISTINGS = ("multi-pack-index", "multi-pack-index.d")
 """The multi-pack-index and the folder of a chain of them, which git can write again."""
 UNGRAPHED = "-c core.commitGraph=false"
 UNMAINTAINED = "--no-auto-maintenance"
-"""On every fetch that a line prints into the clone's own objects (ADR-29.2.5): the `git gc --auto` that a fetch can start deletes the packs of a store
-that it reads from a repository with no ref to them."""
+"""On every fetch that a line prints into the clone's own objects (ADR-29.2.5): the
+`git gc --auto` that a fetch can start deletes the packs of a store that it reads from a repository with no ref to them."""
 FIRST = (".pack", ".idx", ".promisor")
 """The files of a pack, in the order that a line names them; any other follows."""
 

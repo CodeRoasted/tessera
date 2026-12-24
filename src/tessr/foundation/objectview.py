@@ -5,10 +5,8 @@ view never changes. A view belongs to one object store: the clone's, or that of 
 
 from __future__ import annotations
 
-import errno
 import hashlib
 import os
-import shutil
 import threading
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
@@ -17,7 +15,7 @@ from typing import NamedTuple
 
 from .errors import fail
 from .gitio import read_private
-from .runtime import remove, remove_tree, rename, unwritten, write_atomic
+from .runtime import move, remove, remove_tree, rename, unwritten, write_atomic
 
 FOLDER = ("tessera", "view")
 """Where a repository's views lie, under its git directory."""
@@ -29,6 +27,8 @@ _ELSEWHERE = frozenset({"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "G
                         "GIT_NAMESPACE", "GIT_OBJECT_DIRECTORY", "GIT_SHALLOW_FILE", "GIT_WORK_TREE"})
 """The variables that lead git to a file outside its git directory."""
 _PACKS = "objects/pack"
+TEMPORARY = "tmp_"
+"""What the name of a file that git's own upkeep deletes starts with, in a folder of packs."""
 _CONFIG = """[core]
 \trepositoryformatversion = 1
 \tbare = true
@@ -194,31 +194,11 @@ def take(made: Path, objects: Path, object_format: str) -> None:
             if _taken(objects, name):
                 continue
         for file in sorted(pack.parent.glob(f"{pack.stem}.*"), key=lambda path: path.suffix == ".idx"):
-            _move(file, objects / "pack" / f"{name}{file.suffix}")
+            move(file, objects / "pack" / f"{name}{file.suffix}", TEMPORARY)
 
 
 def _taken(objects: Path, name: str) -> bool:
     return any(os.path.lexists(objects / "pack" / f"{name}{suffix}") for suffix in (".pack", ".idx"))
-
-
-def _move(source: Path, target: Path) -> None:
-    """`source` renamed to `target`, or, from another disk, copied beside it first under a name that git's upkeep
-    deletes."""
-    try:
-        try:
-            rename(source, target)
-        except OSError as refusal:
-            if refusal.errno != errno.EXDEV:
-                raise
-            beside = target.with_name(f"tmp_{target.name}.{os.getpid()}.{threading.get_ident()}")
-            try:
-                shutil.copy(source, beside)
-                rename(beside, target)
-            finally:
-                if os.path.lexists(beside):
-                    remove(beside)
-    except OSError as refusal:
-        raise unwritten(target, refusal) from refusal
 
 
 def alternate(path: str) -> str:
