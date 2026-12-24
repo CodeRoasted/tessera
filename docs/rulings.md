@@ -2321,7 +2321,7 @@ AC-535; AC-536.
    head against its High-water mark, before any configuration is validated. Nothing in that fetch depends on a
    schema. In Local mode it has nothing to fetch.
 2. **After the fetch, while a bump is in flight, the fetch reads the configuration that `check` judges the bump
-   with.** The fetch then reads the Desired state as just fetched. When it is still of another schema (UGD-7.1.14),
+   with.** The fetch then reads the Desired state as just fetched. When it is still of an older schema (UGD-7.1.14),
    the working tree's own configuration takes its place, if this tool validates it. From it the fetch reads the
    foreign scopes it fetches and its configuration line: `configuration: worktree (default branch at schema <n>,
    this tool reads schema <m>)`, and under `--json` `{"source": "tree", "tree": "worktree", "default_schema",
@@ -2338,10 +2338,10 @@ AC-535; AC-536.
    `tessr ledger` verbs. The staged adoption keeps its silent no-op (UGD-7.3.3.2). A Ledger write made under a
    configuration that has not landed would change what every clone reads before that configuration lands, so a
    writer reads only a Desired state that this tool validates, as the consent of ADR-5.2 is read.
-5. **A Desired state of another integer schema is no defect to repair.** Its refusal names both schemas and two
-   routes: the bump landed alone and judged by its own configuration (`tessr check --tree staged`), or the verb run
-   with a tool of the Default branch's schema until the bump lands. It never says "repair
-   `.tessera/registries.toml`", which today sends the owner of a correct bump to edit a correct file.
+5. **A Desired state of an older integer schema is no defect to repair.** Its refusal names both schemas and one
+   route: the bump landed alone and judged by its own configuration (`tessr check --tree staged`). It never says
+   "repair `.tessera/registries.toml`", which today sends the owner of a correct bump to edit a correct file. On a
+   newer one, every command that reads it refuses, its `next:` to upgrade `tessr` and leave the number as it is.
 6. **A bump that changes `[allocator]`, `[project]` or `[scopes]` is refused `E-CHECK-BUMP`.** The tables are
    compared as plain TOML, as written, after the bump's own renames (as `citations.record` is read as
    `citations.history`). A bump that `check` accepts then locates the same Default branch and declares the same
@@ -2657,8 +2657,10 @@ of its own schema under its own gates.
    bumps the configuration with the pinned version of the Action in the same commit is refused the same way.
 3. **The bump carries no document, so a change of shape reaches the guide before its bump.** A bump that changes
    a judged path beside its configuration stops the advance: once it lands, the effective identity baseline stays
-   on a commit of the schema before it, which this build reads at no configuration. ADR-6.2's refusal of such a bump
-   is load-bearing (point 8 says why). Tessera's repository therefore never needs a document in its bump:
+   on a commit of the schema before it. When no release carried that schema, this build reads that commit at no
+   configuration, and ADR-6.2's refusal of such a bump is load-bearing (point 8 says why). When a release carried
+   it, the build reads the commit, and only this ruling keeps documents out of Tessera's own bump. Tessera's
+   repository therefore never needs a document in its bump:
    - **The guide states no schema number** (AC-586). It writes the schema the build reads as
      `<schema>`, which the replay reads as the build's number. A bump then changes no chapter, and its replayed
      examples pass with the new build unchanged.
@@ -2670,7 +2672,7 @@ of its own schema under its own gates.
    - **A value's meaning never changes under the same spelling** in Tessera's own schema: a new meaning is a new
      value, added, then the old value removed, the same two steps. A key or a value that no configuration holds and no
      release has carried may change its meaning as it stands (ADR-1.2). Among the other values, `enforce =
-     "new"` gaining the ratchet at schema 15 is the one exception (RUL-214).
+     "new"` at schema 15 is the one exception (RUL-214): it gains the ratchet, and changes which entries are old.
    - The decision records and criteria lead the build as always, their criteria postponed (ADR-1.2). The word leaves
      after the bump, in an ordinary change judged by its configuration.
    - **While a criterion is postponed, no test cites it.** The suite refuses such a test, and it refuses a criterion
@@ -2703,10 +2705,11 @@ of its own schema under its own gates.
    1. **The identity baseline at the tip.** A change that declares `[identity] baseline = <the Default branch's
       tip>`, alone, judged by the old build (`E-CHECK-BASELINE` verifies it), lands.
    2. **No judged path lands between 1 and 3.** A change of a document stops the advance before the bump's base, and
-      the bump is refused `E-CHECK-BUMP` until step 1 is made again at the new tip. A change outside the judged
-      paths may land: the advance crosses it. A change of the configuration that changes the node keys, a Registry
-      declared or dropped, a storage moved, `[global]` or `citations.exclude` edited, stops the advance as a
-      document's change does: it lands before step 1 or after step 4, never between them.
+      the bump, from a schema that no release carried, is refused `E-CHECK-BUMP` until step 1 is made again at the
+      new tip. A change outside the judged paths may land: the advance crosses it. A change of the configuration that
+      changes the node keys, a Registry declared or dropped, a storage moved, `[global]` or `citations.exclude`
+      edited, stops the advance as a document's change does: it lands before step 1 or after step 4, never between
+      them.
    3. **The bump's pull request,** two commits on the tip after step 1: the bump of point 1, then the pins of point
       5. It is rebased onto the tip if the tip moves, never updated by a merge of the Default branch into it, so each
       of its commits is a commit of the new schema made on a commit the advance reaches. Its gates: `tessera`, whose
@@ -2717,21 +2720,22 @@ of its own schema under its own gates.
 7. **What breaks if this ruling is wrong.**
    - **The bump with a document in it,** landed past its refusal: every later identity verdict of a Citation that
      the old-schema baseline holds passes unread. Measured below, it hid an `E-CITE-IDENTITY`.
-   - **The bump before step 1, or after a document landed since:** `E-CHECK-BUMP` on its pull request, loud.
+   - **The bump before step 1, or after a document landed since, from a schema that no release carried:**
+     `E-CHECK-BUMP` on its pull request, loud.
    - **The pins in a pull request of their own,** before the bump: the new build plans every drafting pull request
      against a Default branch of the old schema, a writer that waits (RUL-208.4). After it: the old build cannot
      read the Default branch, and its `tessr system fetch` refuses every validation until the pins land. Either way
      no drafted pull request is validated for the time between the two merges.
    - **The bump squashed or rebased on merge:** the pinned commit is in no history of the Default branch, and every
      validation stops at `fetch_build` until a new pin lands.
-   - **A Registry declared between step 1 and the bump:** the advance stops at its merge, and the bump is refused
-     `E-CHECK-BUMP` until step 1 is made again at the new tip, loud. Declared at any other time, it is an ordinary
-     change of the configuration: the schema is unchanged, every build of that schema reads it, no pin moves and no
-     writer waits.
+   - **A Registry declared between step 1 and the bump, from a schema that no release carried:** the advance stops
+     at its merge, and the bump is refused `E-CHECK-BUMP` until step 1 is made again at the new tip, loud. Declared
+     at any other time, it is an ordinary change of the configuration: the schema is unchanged, every build of that
+     schema reads it, no pin moves and no writer waits.
    - **The build first, or the configuration first, in two pull requests:** the Default branch holds a commit whose
      own build cannot read its configuration, and its own Action refuses it, `E-CONFIG-SCHEMA`.
 8. **A read point whose configuration this build cannot read covers nothing** (ADR-6.2). When the effective
-   identity baseline C is a commit whose configuration is of another schema and is not carried to a read point this
+   identity baseline C is a commit whose configuration is of another, unreleased schema and is not carried to a read point this
    build reads, every Citation with segments that C holds is `E-CITE-HISTORY`, as a line older than its readable
    boundary is, and is never resolved unread. AC-585 states it. Without this rule, such a C gives those citations no
    lineage verdict at all.
@@ -2792,13 +2796,14 @@ file renamed, 159 test files rewritten to the new number):
 spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 
 1. **`"new"` keeps its spelling at schema 15 and gains the ratchet.** A cap judges an old Entry against the larger of
-   the cap and its size at the baseline (ADR-21.2), except `section_max_bytes` (RUL-215). `enforce` accepts
+   the cap and its size at the baseline (ADR-21.2), except `section_max_bytes` (RUL-215). Which entries are old is
+   RUL-216's. `enforce` accepts
    `"all"` and `"new"`, as at schema 14: no value is added and none is removed.
-2. **Why: the value means what it meant.** `"new"` still judges by the whole shape what its baseline does not hold,
-   and still grandfathers the debt of what it holds: an old Entry is never edited and never has to change to pass.
+2. **Why: the value keeps its purpose.** `"new"` still judges by the whole shape what its baseline does not hold,
+   and still grandfathers the debt of what it holds: a document nobody changed never has to change to pass.
    The ratchet only stops that debt from growing. A value that let it grow with no bound would go unused.
-3. **This case only.** RUL-213.3.3 stands for every other value: a new meaning is a new value, added, then the old
-   value removed.
+3. **`"new"` only.** RUL-213.3.3 stands for every other value: a new meaning is a new value, added, then the old
+   value removed. `"new"` changes its meaning once, at schema 15: the ratchet, and which entries are old.
 4. **What it does to the bump.**
    - **The bump is still the `schema` line alone** (RUL-213.1, AC-593): no configuration rewrites `"new"`.
    - **The guide replay is unchanged, and AC-586 holds.** No chapter shows an old Entry growing under a cap, so every
@@ -2808,15 +2813,16 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
      replayed, so no gate sees it.
 5. **What breaks if this is wrong.** A reader who holds the meaning of schema 14 expects an old Entry to grow under
    `"new"`. The commit that grows it past its cap is refused, `E-SHAPE-BYTES`, `E-SHAPE-LINES` or `E-SHAPE-SECTIONS`,
-   naming the cap and, except under `section_max_bytes`, the size at the baseline, and the bump over such an
-   Entry is refused at the bump (AC-593). The misreading costs a refusal, never a document judged another way in silence. A repository that needs old entries
-   to grow past their caps gets a value of its own, added as point 3 says.
+   naming the cap and, except under `section_max_bytes`, the size at the baseline when that size is the limit, and the
+   bump over such an Entry is refused at the bump (AC-593). The misreading costs a refusal, never a document judged
+   another way in silence. A repository that needs old entries to grow past their caps gets a value of its own, added as
+   point 3 says.
 6. **Not chosen:**
    - **A new value, with `"new"` removed in the bump.** Every configuration under `"new"` would rewrite the value
      in its bump, for a meaning its readers already give the word.
    - **A third value, `"frozen"`, beside `"new"` and `"all"`.** It would go unused.
 
-**Informs:** RUL-213; ADR-1.2; ADR-21.2; AC-586; AC-592; AC-593.
+**Informs:** RUL-213; RUL-216; ADR-1.2; ADR-21.2; AC-586; AC-592; AC-593.
 
 ## RUL-215 — section_max_bytes counts each heading's own text, and an old text over it passes only while it is unchanged
 
@@ -2836,3 +2842,59 @@ spelling, which RUL-213.3.3 rules out for every value of Tessera's own schema.
 4. **What it costs:** ADR-21.4. **What stays open:** a way for a command's own rewrite to pass, this key included.
 
 **Informs:** RUL-213; RUL-214; ADR-1.2; ADR-8.2; ADR-21.2; ADR-21.5; AC-592; AC-597; AC-598.
+
+## RUL-216 — Under enforce = "new", a document that stood when the shape was set passes until it is edited, and an Entry that stood then may be edited up to its size then
+
+**Date:** 2026-12-23.
+
+**Decision:** settles which documents count as old under `enforce = "new"` at schema 15 (ADR-21.2).
+
+The words used here:
+
+- A Registry's **shape** says what its documents must contain, and its **caps** how large they may be. `enforce = "new"`
+  asks the whole shape of new documents only.
+- The **baseline** is the Default branch just before the commit that set `enforce = "new"`, or that commit itself when
+  it also declares the Registry.
+- An **Entry** is a document that has a number, or a numbered row of a file that lists them.
+- A **record** is a line the Ledger keeps about an Entry: its text, and its place, which is its file or its row. The
+  Ledger writes one when it grants the number, and one each time it learns that the Entry moved.
+- The **room** of an Entry is the size it may reach.
+
+1. **A document that stood in the baseline passes while nobody edits it**, whatever its number or place today. So does
+   an exact copy of it. A change of line endings, or of blank lines at the end, is no edit.
+2. **An Entry that stood in the baseline is old, and may be edited.** Only the caps judge it, and its room under each is
+   the larger of the cap and its size in the baseline. `section_max_bytes` alone gives no such room: an old
+   text over it passes only while it is unchanged (RUL-215). Tessera finds the document that the Entry was in the
+   baseline in this order, and stops at the first found:
+   1. the document whose file name or row states the Entry's number, when only one does;
+   2. else, for each record of the Entry from the oldest to the newest: a document with the recorded text, or, if there
+      is none, the document at the recorded place.
+3. **Everything else is new**, and must meet the whole shape.
+4. **Why.** Before schema 15, Tessera looked in the baseline only at the place where the Entry stands today. Once a file
+   had moved, a document nobody had touched could be refused, and a new document could pass as old. The records say
+   where the Entry was before, and with which text.
+5. **What follows from it:**
+   - An Entry deleted, then put back and edited under its own number, is still old.
+   - A document that stood in the baseline with no number is old once it has one. If it was both moved and edited before
+     it got its number, it is new. In a draft, it gets its number when the draft is validated.
+   - A document whose text holds its new number is new: writing the number there is itself an edit.
+   - A branch and the Default branch it lands on give one answer, save for a waiting draft in the two cases below.
+   - **A record never takes room away.** Once a move is recorded, an edit that was refused may pass, and none that
+     passed is refused. There are three exceptions. A reset of the Ledger that joins two histories may change which
+     record is the oldest. A draft that waits for its number may lose its room when another clone first grants a number
+     to the same file with another text, or when a file name of the baseline states the number that the draft gets.
+   - **The price: some new documents pass as old.** A new document written over an old one's file, given a number at an
+     old one's place, or moved there once the move is recorded, takes the old one's room, and the rest of the shape does
+     not judge it. The stricter rules that were tried refused more honest edits of old documents.
+6. **What breaks if this is wrong.**
+   - An edit of an old document is refused as if the document were new. Its author puts the text back, or makes the
+     document meet the shape. Or the shape is set again: one commit removes it, the next one declares it, and every
+     document that stands there is then old. A row given a new number cannot be put back, since its text holds the
+     number.
+   - An old Entry gets less room than its own size in the baseline, when another document stood there at a
+     place that the Entry had left, or with a text that the Entry had had. This is rare, and accepted.
+   - A new document passes in the room of an old one.
+   - The shape refuses no document that nobody edited, in any case.
+
+**Informs:** RUL-213; RUL-214; RUL-215; ADR-1.2; ADR-5.2; ADR-21.2; ADR-21.5; AC-439; AC-592; AC-593;
+AC-594; AC-595; AC-598; AC-612; AC-613.

@@ -13,6 +13,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from support.check import located, shim
 from support.lsp import Session
 from support.world import padded_storage, run_bounded, strict_policy, write_lf
@@ -337,3 +339,50 @@ def test_an_unmerged_path_is_a_file_of_the_working_tree(world):
     assert result.code == 1, result
     assert first_line(result.out) == "1 finding in 1 file", result.out
     assert located(result) == [("E-CITE-UNKNOWN", "docs/dec/DEC-1.md:9:5")], result.err
+
+
+ADOPTING = REGISTRIES.replace('path = "docs/dec"\n', 'path = "docs/dec"\nfile_name = "{PREFIX}-{n}-{title}.md"\n'
+                              ) + "\n[policy]\nadopt_on_commit = true\n"
+UNADOPTABLE = {
+    "a number an Entry holds": ("docs/dec/DEC-1-other.md",),
+    "a number two files state": ("docs/dec/DEC-7-p.md", "docs/dec/DEC-7-q.md"),
+    "an id of another numbering": ("docs/dec/eip-1.md",),
+    "a tree that drafts": ("docs/dec/plain.md",),
+}
+
+
+@pytest.mark.parametrize("staged", [False, True], ids=["untracked", "staged"])
+@pytest.mark.parametrize("beside", [False, True], ids=["alone", "beside an adoptable file"])
+@pytest.mark.parametrize("case", sorted(UNADOPTABLE))
+def test_check_exits_1_on_a_candidate_the_commit_hook_would_not_adopt(world, tmp_path, case, beside, staged):
+    # refs: AC-298, ADR-26.2.13
+    """`✓ 0 findings` and exit 0 are given only where a commit of those bytes passes: under `policy.adopt_on_commit` a
+    candidate the hook does not adopt is an Unfinished finding, and `notice[adopt]` counts the others alone."""
+    _, clone = untracked_clone(world, ADOPTING, first="docs/dec/DEC-1-use-git.md")
+    assert world.tessr(clone, "setup", "hooks").code == 0
+    drafts = case == "a tree that drafts"
+    if drafts:
+        world.git(clone, "switch", "-q", "-c", "work")
+        started = world.tessr(clone, "draft", "start")
+        assert started.code == 0, started.out + started.err
+        world.commit_all(clone, "Draft every act")
+    refused = list(UNADOPTABLE[case])
+    for path in (*refused, *(("docs/dec/free.md",) if beside else ())):
+        write_lf(clone / path, "# Other\n")
+    if drafts and beside:
+        refused.append("docs/dec/free.md")
+    if staged:
+        world.git(clone, "add", "-A")
+    shown, answer = checked(world, clone), checked(world, clone, "--json").json()
+    world.git(clone, "add", "-A")
+    committed = run_bounded(["git", "commit", "-m", "candidates"], cwd=clone, env={**world.env, **shim(tmp_path)},
+                            capture_output=True, encoding="utf-8")
+    said = committed.stdout + committed.stderr
+    assert committed.returncode != 0 and "tessr: error[E-" in said, said
+    assert shown.code == 1 and not first_line(shown.out).startswith("✓"), \
+        f"check passed a tree whose commit the hook refuses:\n{shown.out}\n{said}"
+    assert (answer["exit"], answer["errors"]) == (1, []), answer
+    assert sorted(error["location"].split(":")[0] for error in answer["unfinished"]) == sorted(refused), answer
+    counted = 1 if beside and not drafts else 0
+    assert answer.get("adopt", {"count": 0})["count"] == counted, answer
+    assert ("notice[adopt]" in shown.out) == bool(counted), shown.out

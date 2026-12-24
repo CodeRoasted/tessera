@@ -1,0 +1,4 @@
+#!/bin/sh
+# Tessera pre-commit hook (tessr 0.1.0.dev6); edits are replaced.
+command -v tessr >/dev/null 2>&1 || { printf '%s\n' 'tessr: error[E-HOOK-TESSR]: pre-commit: this hook runs tessr, which is not on the PATH git gave it, so the commit is not checked and is refused; expected tessr on PATH, or no Tessera hook in this clone, found the hook and no tessr.' '  next: uv tool install tessr' >&2; exit 1; }
+exec tessr system pre-commit

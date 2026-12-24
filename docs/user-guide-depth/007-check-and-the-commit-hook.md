@@ -21,7 +21,7 @@ the configuration your Default branch holds (UG-15.1). Section 1.10 says which o
 | C3 unregistered | every candidate no row resolves to, and every declared name no Ledger row binds (UGD-12); refused in `staged` and in a commit, allowed in `worktree` (unfinished, printed as a notice: UGD-7.2) | `E-ENTRY-UNREGISTERED`, `E-NAME-UNREGISTERED` |
 | C4 citations | every Citation of the scope (UGD-8.2), exactly one verdict each (sections 1.5 and 1.7) | `E-CITE-UNKNOWN`, `E-CITE-PADDED`, `E-CITE-WIDTH`, `E-CITE-SECTION`, `E-CITE-PENDING`, `E-CITE-PROVISIONAL`, `E-CITE-STALE`, `E-CITE-IDENTITY`, `E-CITE-HISTORY`, `E-CITE-DROPPED`, `E-RESOLVE-SHALLOW`; `E-CITE-RELEASED`, `E-CITE-REMOVED`, `E-CITE-FROM`; `E-CITE-NAME-RETIRED`; and every unresolved git conflict of a markdown file of the scope, `E-CHECK-CONFLICT` |
 | C5 links | every relative markdown link, image and reference definition in a markdown file of the scope, outside code, not in a history file: its target path, and its `#anchor` | `E-LINK-TARGET`, `E-LINK-ANCHOR` |
-| C6 shapes | every Entry of a Registry declaring an Entry shape (UGD-14): its sections and fields, its caps in lines, bytes and sections, the cap on each heading's own text, and the Registry's Entry count; refused in `staged` and in a commit, allowed in `worktree` (unfinished, printed as a notice: UGD-7.2), read with the configuration C2 to C4 use; under `enforce = "new"`, a grandfathered Entry is judged by its caps alone (UGD-14.5.3, UGD-14.5.4) | `E-SHAPE-SECTION`, `E-SHAPE-FIELD`, `E-SHAPE-LINES`, `E-SHAPE-BYTES`, `E-SHAPE-SECTIONS`, `E-SHAPE-COUNT` |
+| C6 shapes | every Entry of a Registry declaring an Entry shape (UGD-14): its sections and fields, its caps in lines, bytes and sections, the cap on each heading's own text, and the Registry's Entry count; refused in `staged` and in a commit, allowed in `worktree` (unfinished, printed as a notice: UGD-7.2), read with the configuration C2 to C4 use; under `enforce = "new"`, a text unchanged since the baseline is not refused, and a grandfathered Entry is judged by its caps alone (UGD-14.5) | `E-SHAPE-SECTION`, `E-SHAPE-FIELD`, `E-SHAPE-LINES`, `E-SHAPE-BYTES`, `E-SHAPE-SECTIONS`, `E-SHAPE-COUNT` |
 
 ### 1.2. C4: unresolved merge conflicts
 
@@ -91,9 +91,16 @@ A conflict is three lines in order:
 A `|||||||` line between the first two, git's `diff3` style, belongs to the conflict. Each conflict is one finding, at
 its first line.
 
-Only markdown files of the Citation scope are read, outside markdown code. A conflict shown in a code block, as a
-guide to merging shows one, is text. A test fixture or a source file that holds markers is not read. A line of seven
-`=` under a paragraph, with no marker around it, is a heading's underline and no conflict.
+Only markdown files of the Citation scope are read, whole, code included. A conflict is text only where one fenced code
+block, or one raw HTML block, holds its three marker lines, as a guide to merging shows one. A conflict with a marker
+outside that block, or in another one, is refused: git writes its markers on a line that opens or closes a fence as on
+any other. One case passes. In a file that itself shows a conflict, or one of its marker lines, one block can hold
+markers of git's beside the example's, and together they can read as a whole conflict. After a merge that stops on such
+a file, look for the markers yourself.
+
+Where one of the markers stands in a code block, the `next:` begins `if the markers are text, show all three in one code
+block, or indent each by one space; else `. A test fixture or a source file that holds markers is not read. A line of
+seven `=` under a paragraph, with no marker around it, is a heading's underline and no conflict.
 
 In the file of a File registry of heading rows, each side's rows are many lines. The `next:` then reads `keep both
 sides' rows, each heading with its own lines, delete the marker lines, then stage the file: git add docs/tasks.md`.
@@ -715,7 +722,7 @@ stamp: worktree 532f1e9b0607, 1 path differs (41e33bc99c0b) · worktree (declare
 Any other change mixed with one of the four is refused before C2. The refusal's `next:` names the parts in an order
 that passes:
 
-1. A schema bump comes first of all, since this build reads no configuration of the schema before it.
+1. A schema bump comes first of all, since this build judges with no configuration of the schema before it.
 2. Then, beside a relocation, a form change, or a declaration that edits a Registry the Default branch holds, come
    the change to the outcome lists and the patterns added to a Registry's `storage.exclude`. The judgement reads
    those lists over the whole Registry. The added patterns alone pass as an ordinary configuration change.
@@ -796,7 +803,7 @@ configuration differs from the Desired state:
 |---|---|---|
 | registries it adds or removes, each its whole table with its storage table; the `title`, `names`, `description` and `prefix` of registries it keeps; `global.prefix`; a `[global]` table the Desired state lacks; and, beside a Registry it adds, entries added to the three outcome lists | a declaration (section 1.17) | its own configuration, the entries it adds to the outcome lists read for the findings of the registries it adds alone |
 | one or more registries' `storage.path`, `storage.kind` with the `rows` table the new kind needs or forbids, `storage.file_name` and `storage.exclude`, a directory Registry's `storage.candidates`, and `citations.exclude` and `citations.history` patterns re-rooted from the old path to the new one | a relocation (section 1.16) | its own configuration |
-| its schema, while this tool cannot read the Default branch's | a schema bump (section 1.14) | its own configuration |
+| its schema, raised to this tool's | a schema bump (section 1.14) | its own configuration |
 | the Document form or the Row form of registries it keeps | a form change (section 1.13) | its own configuration |
 | `identity.baseline`, and `identity.vouched` with it, once `E-CHECK-BASELINE` accepts the declaration (section 1.15) | a baseline declaration | the configuration it replaces, but for the identity baseline, which is the declared one |
 | items added to or removed from `citations.exclude`, `citations.history` and `citations.debt`, every other file of the tree equal to the Default branch's | an outcome-only change | its own three lists, and the configuration it replaces for every other key |
@@ -822,9 +829,8 @@ C2): a form change lands alone. `--changed` judges it as the full check does (UG
 
 ### 1.14. A schema bump
 
-This tool cannot read the Desired state when the Default branch's configuration is of another schema. That happens
-only while a bump is in flight. C2 to C4 then judge a `staged`, `worktree` or `<rev>` tree with that tree's own
-configuration. `--tree default` is unchanged.
+A bump is in flight while the Default branch's configuration is of an older schema than this tool's. C2 to C4 then judge
+a `staged`, `worktree` or `<rev>` tree with that tree's own configuration. `--tree default` is unchanged.
 
 The output says so in three places:
 
@@ -839,7 +845,7 @@ judge with it.
 
 #### 1.14.1. What a bump may not carry
 
-A bump lands alone. A tree whose configuration is of another schema is refused `E-CHECK-BUMP` (exit 1, at
+Some keys of the configuration land apart from the bump. The bump is refused `E-CHECK-BUMP` (exit 1, at
 `.tessera/registries.toml`, before C2) when any of these differs from the Desired state's:
 
 - its Registry set (keys and prefixes);
@@ -873,21 +879,33 @@ These are not compared, or not refused:
 
 The comparison reads the Desired state's `registries.toml` as plain TOML, since this tool cannot load it.
 
-#### 1.14.2. A bump needs an identity baseline
+#### 1.14.2. The history a bump is judged through
 
-This build reads only its own schema, so a bump makes every Citation with segments written before it `E-CITE-HISTORY`
-unless an identity baseline covers it. Stage the bump on a Default branch whose identity baseline advances to its tip
-(section 1.15).
+This build judges your tree with its own schema alone. In history, and at the tip of a Scope (UGD-8.2), it also reads
+every released schema, one that a version of `tessr` on the package index has carried. So a bump from a released schema
+needs no identity baseline: each Citation is judged through the history written before the bump, as in any other commit.
 
-A bump is refused `E-CHECK-BUMP` before C2 in three cases:
+- An identity baseline you declared before the bump stays valid, wherever it stands.
+- A document may change beside the bump, and is judged as in any commit. Use it to repair an Entry the new schema
+  refuses. If the Entry must stay that long, shorten it in the bump's commit. Once the bump has landed, raise the cap
+  in a commit of its own, land it, then put the text back.
+- A change to `[identity] baseline` is refused `E-CHECK-BUMP`. Its `next:` lands the bump first, in the words of where
+  you stand: `commit the schema bump alone and push it to origin main, then commit the change to identity.baseline and
+  push it` in Remote mode, `land the schema bump, already committed: git push origin main; commit the change to
+  identity.baseline and push it` once you committed the bump there, `commit the schema bump alone, then the change to
+  identity.baseline` in Local mode, and `land the schema bump alone on main (merge or pull request), then the change to
+  identity.baseline` from another branch. The new baseline names the landed bump or a later commit.
 
-- its Default branch declares no identity baseline;
-- its effective identity baseline does not reach the bump's tree as its read point, because a commit since it changed
-  a judged path;
-- the bump changes the identity baseline.
+A bump from a schema no release has carried is refused `E-CHECK-BUMP` before C2 unless an identity baseline covers it:
+its Default branch declares one that advances to its tip (section 1.15), and the bump changes no judged path but the
+configuration. The `next:` is `with a tessr that reads schema <n>, set baseline = "<the default branch's tip>" under
+[identity] and land it alone, then stage the bump on it`. When a baseline reaches the bump and the bump also changes it,
+the `next:` is the one above, which lands the bump first.
 
-The `next:` is `declare [identity] baseline = <the default branch's tip> and land it alone, then stage the bump on
-it`.
+A configuration of a newer schema than this build's is no bump. Whether the Judged tree or the Default branch holds it,
+the run stops after C1 with `E-CONFIG-SCHEMA`, whose `next:` is `upgrade tessr to a build that reads schema <n>, and
+leave schema = <n> as it is`. On a newer Default branch, every command that reads its configuration is refused the same
+way, whatever number your tree states.
 
 #### 1.14.3. The other commands during a bump
 
@@ -895,7 +913,7 @@ it`.
   makes first, locate the remote and the Default branch from the working tree's `allocator.remote` and
   `project.default_branch`, read as plain TOML. They fetch the Default branch, the ledgers, the reset refs and the
   floors, and check each Ledger head against its High-water mark, before any configuration is read. A fetch then
-  reads the Desired state as just fetched. While it is of another schema, the working tree's own configuration takes
+  reads the Desired state as just fetched. While it is of an older schema, the working tree's own configuration takes
   its place, if this tool reads it: the foreign scopes fetched are its own, and the configuration line is `worktree
   (default branch at schema <n>, this tool reads schema <m>)`, `{"source": "tree", "tree": "worktree",
   "default_schema", "tool_schema"}` under `--json`. In Local mode the answer carries that line too.
@@ -905,9 +923,8 @@ it`.
   `tessr retire`, `tessr adopt`, `tessr setup converge` and the `tessr ledger` commands exit 1 with `E-CONFIG-SCHEMA`
   at the Desired state's `schema` key, after any fetch they make. The staged adoption of the commit hook writes
   nothing (section 3.3.2).
-- **The refusal names the bump.** Its `next:` names both schemas and two routes: land the bump alone, judged by its
-  own configuration (`tessr check --tree staged`), or run the command with a tool of the Default branch's schema until
-  the bump lands.
+- **The refusal names the bump.** Its `next:` names both schemas and one route: land the bump alone, judged by its own
+  configuration (`tessr check --tree staged`).
 
 ### 1.15. An identity baseline
 
@@ -924,8 +941,9 @@ unless the commit it names:
 
 - is a first-parent commit of the Default branch;
 - descends from the current identity baseline;
-- gives, judged as `check --tree <commit>` judges it, no Citation with segments outside the records the verdict
-  `E-CITE-STALE`, `E-CITE-IDENTITY`, `E-CITE-DROPPED` or `E-CITE-HISTORY`, ignored or not.
+- can be judged by `check --tree <commit>`, which gives no Citation with segments outside the records the verdict
+  `E-CITE-STALE`, `E-CITE-IDENTITY`, `E-CITE-DROPPED` or `E-CITE-HISTORY`, ignored or not. This build judges no tree of
+  an older schema, so after a schema bump, name the landed bump or a later commit.
 
 When the commit `check` judges is a first-parent commit of the Default branch that would pass that test, `--json`
 names it as `baseline_candidate`. Otherwise `baseline_candidate` is `null`.
@@ -1346,7 +1364,8 @@ unfinished finding is printed on standard error after the findings, as the stage
 `unfinished`, each as its finding, and the key is present only when it holds one; it keeps `errors` empty while `exit`
 is 1.
 
-So `✓ 0 findings` and exit 0 mean a commit of those bytes passes:
+So `✓ 0 findings` and exit 0 mean a commit of those bytes passes, but for what the commit alone shows of a file the
+commit hook adopts (section 3.3):
 
 <!-- replay
 cd ..
@@ -2182,9 +2201,17 @@ then gives a number to each Unregistered file or row the commit stages that no e
 `adopted` line each. With the key absent or `false` it writes nothing and prints nothing, and the check refuses the
 file.
 
-Under the policy, outside a schema bump, `tessr check` of your working tree neither counts nor lists those candidates
-as unfinished. It prints one line for them all, which changes no exit: `tessr: notice[adopt]: the commit hook adopts 1
-candidate of this tree (policy.adopt_on_commit)`.
+Under the policy, outside a schema bump, `tessr check` of your working tree neither counts nor lists the candidates the
+hook would adopt as unfinished. It prints one line for them all, which changes no exit: `tessr: notice[adopt]: the
+commit hook adopts 1 candidate of this tree (policy.adopt_on_commit)`.
+
+A candidate the hook would not adopt stays an unfinished finding, exit 1: one it withholds (section 3.3.1) or whose
+number is taken or stated by two files, every one of a tree that drafts, and every one while the Default branch's
+configuration is refused or the tree changes the mode. `check` decides it from this clone's view of the ledgers.
+
+Three things show at the commit alone: a number another clone granted since your last fetch, and, of a candidate the
+hook adopts, a refused Document form and a broken Entry shape. The hook adopts that candidate, then refuses the commit,
+with `E-FORM-LABEL` or `E-SHAPE-FIELD` for instance.
 
 The policy is read from the Desired state, never from the staged `.tessera/`, so a branch cannot grant itself the
 consent. Turning it on or off never requires reinstalling the hook.
@@ -2228,8 +2255,9 @@ never reused, unless the Horizon moves past them (UG-17.2).
 
 #### 3.3.2. During a schema bump the consent is absent
 
-A bump is in flight when the Desired state is of another schema than this tool reads: its registries file parses as TOML
-and declares an integer `schema` other than this tool's (UGD-7.1).
+A bump is in flight when the Desired state is of an older schema than this tool's: its registries file parses as TOML
+and declares a lower integer `schema` (UGD-7.1). The adoption does the same when that number is higher, and `check` then
+refuses the commit.
 
 The staged adoption then writes nothing, does not converge, prints nothing and exits 0, as with the policy absent,
 whatever `policy.adopt_on_commit` that file holds. A consent is read only from a Desired state this tool validates, and
@@ -2409,6 +2437,12 @@ history whose configuration validated. The repair therefore grants itself no len
 
 A tree whose own configuration is refused too is refused at its own key. The Default branch's refusal is located at its
 ref, `origin/main:.tessera/registries.toml#registries.decisions.title`.
+
+`tessr system fetch`, and the lazy fetch of `check`, `brief` and `resolve`, read the configuration that judges your
+working tree, so both run during a repair. They run during a move between Local mode and a remote too, whose tree is
+judged by the mode it leaves: a move to Local mode still fetches from the remote, and a move to a remote fetches no
+Ledger. Where the tree is judged by neither configuration, `tessr system fetch` gives the refusal, and a lazy fetch
+counts as failed: the run gives its first answer.
 
 #### 3.4.5. A move staged, then an edit not staged
 
@@ -2675,7 +2709,8 @@ Every other code is refused `E-IGNORE-CODE`, at the item's `code` key:
 - a configuration code (`E-CONFIG-*`, C1);
 - a code of a cannot-judge exit 2 (`E-CHECK-LEDGER`, `E-CHECK-SHALLOW`, `E-RESOLVE-SHALLOW`, `E-GIT-VERSION`);
 - `E-CHECK-BUMP`;
-- `E-CHECK-CONFLICT`: a conflict is never a false positive, and markers meant as text belong in a code block;
+- `E-CHECK-CONFLICT`: a conflict is never a false positive, and markers meant as text belong in one code
+  block that holds them all;
 - `E-FORM-PORTABLE`: a name that is not portable, or that collides, breaks a checkout on another system, so it is never
   a false positive (UGD-16.1);
 - a code of C5 or C6;
