@@ -3,9 +3,10 @@ documents at `old.md`, `other.md` and `last.md`; a branch leaves at each of thes
 three documents, a new text or nothing: 625 trees, and 256 where two of the documents have one text. Each is read staged
 and committed, and two authors follow what `check` prints, one taking the first action of every choice, one the second.
 
-The parallel half judges one tree of each kind, 130 kinds of three texts. The slow half judges every tree, staged for the
-first author and committed for the second, and one of each kind the other way round, so nothing is left to a draw. A tree has a Registry of its own, whose three texts no other Registry holds: one `tessr check` judges as
-many trees as there are Registries, and each round gives each Registry its next tree."""
+The parallel half judges one tree of each kind, 130 kinds of three texts. The slow half judges every tree, for each
+author, staged and committed, so nothing is left to a draw. A tree has a Registry of its own, whose three texts no other
+Registry holds: one `tessr check` judges as many trees as there are Registries, and each round gives each Registry its
+next tree."""
 
 from __future__ import annotations
 
@@ -210,10 +211,8 @@ def misplaced(forest: Forest, planted: dict[str, Tree], author: str, equal: bool
 
 
 FAST = [(False, "kinds", 130, "first", False), (False, "kinds", 130, "second", True)]
-SLOW = [(False, "all", 625, "first", False), (False, "all", 625, "second", True),
-        (False, "kinds", 130, "first", True), (False, "kinds", 130, "second", False),
-        (True, "all", 256, "first", False), (True, "all", 256, "second", True),
-        (True, "kinds", 160, "first", True), (True, "kinds", 160, "second", False)]
+SLOW = [(equal, "all", 256 if equal else 625, author, committed)
+        for equal, author, committed in itertools.product((False, True), AUTHORS, (False, True))]
 
 
 @pytest.mark.parametrize("equal, which, count, author, committed", [
