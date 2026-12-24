@@ -200,6 +200,20 @@ Answers are read at each step: `git fetch -q origin owner/answers && git show or
 3. The mutation campaign is cut to the files whose fault loses data or passes a wrong citation; the rest is a hand-off with the command that resumes it.
 4. What is accepted goes together on `epic/proof--ready`, brought up to main, its whole suite run on GitHub.
 
+## Hand-offs
+
+Each says what is done, what is left, and how to go on.
+
+1. **The map of the promises** (`tools/measure/promises/*.jsonl`; one JSON object a line: id, says, quote, harm, by, verdict, fault, red, note).
+   - Left: AC-515 to AC-609, the guide in depth, the knowledge base guide: not started, by the Founder's order.
+   - Left: a "held" line is right nearly always (the judges planted the samples again); **a criterion can still have clauses that no line names.** The judges listed the clauses of 6 to 8 criteria of each range before they read the map, and found gaps in most. Those of harm data and citation were then added; the others were not looked for.
+   - Left: the promises of output and time that were judged by reading. Their faults are written: `ac-322-418-not-planted.jsonl` (106, for the tree `0e2b4969`) and `ac-419-514-not-planted.jsonl` (93). To plant them: `python3 tools/mutation/plant.py --copy DIR FAULTS.jsonl --out RESULTS.jsonl`, `DIR` a detached worktree of that tree.
+   - Left: 4 promises of Windows alone (AC-188, AC-192), AC-16 behind a proxy.
+2. **Mutation.** 16,139 mutants outside the files that can lose data or pass a wrong citation were not run; what is left of the others is in the table above. The verdicts are kept in `tools/mutation/`. The docstring of `whole_run.py` says how to go on.
+3. **The generated search:** `tools/measure/team_search.py`, its docstring gives the one command. It cannot see a line that moved to another document, changed line ends or blank lines.
+4. **The suite:** the audit's two passes met a part of the tests. One suspect is not proved: `test_ac130_explicit_no_other_verb_purges` runs commands that are refused and reads no result. `scene.diff` was never run on whole files.
+5. **`models/engine-succession`:** whether two engines on one clone (defect 12) can harm numbers was not tried. **`models/number-endings`:** several registries in one push, the Global registry, retirement and restore are not in it.
+
 ## Marks to remove when another branch lands
 
 Each is a strict expected failure: the suite turns red as soon as the repair is in and the mark is still there.
