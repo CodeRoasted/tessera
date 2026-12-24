@@ -30,21 +30,23 @@ mutant, alone, was green under each test that the map gives for its line, and no
 `--against` compares with the verdicts of earlier campaigns (`replay` in whole_draw.py); a `timeout` is counted apart,
 neither a kill nor a survivor.
 
-`--keep tools/mutation` writes the compact form that the repository holds, under 2 MB:
-- `whole-results.tsv.gz`: a row for each mutant that has a verdict, its strings escaped as in JSON; `start` and `end`
+`--keep tools/mutation` writes the compact form that the repository holds, under 2 MB. Each file is gzip written in
+base64, since no file of `tools/` may hold the CR byte that compressed bytes hold by chance (AC-186);
+`base64 -d FILE.gz.b64 | gunzip` reads one:
+- `whole-results.tsv.gz.b64`: a row for each mutant that has a verdict, its strings escaped as in JSON; `start` and `end`
   are its bytes in the file at the campaign's commit; `ran` and `beside` the tests it met alone and in a group, as
-  numbers and spans of numbers in `whole-tests.json.gz`;
-- `whole-tests.json.gz`: the campaign's `commit`, the names of the map's `tests` in their order, those `banned` and
+  numbers and spans of numbers in `whole-tests.json.gz.b64`;
+- `whole-tests.json.gz.b64`: the campaign's `commit`, the names of the map's `tests` in their order, those `banned` and
   why, and those `trusted` (whole_run.py);
-- `whole-ids.txt.gz`: the id of every mutant drawn, in their order; `whole-settled.jsonl.gz`: what the draw leaves out;
-- `whole-unreached.txt.gz`: the statements that no test reaches (whole_map.py).
+- `whole-ids.txt.gz.b64`: the id of every mutant drawn, in their order; `whole-settled.jsonl.gz.b64`: what the draw leaves out;
+- `whole-unreached.txt.gz.b64`: the statements that no test reaches (whole_map.py).
 
 To go on with the campaign on another machine:
 1. two worktrees of the commit, detached (a copy for each worker), and a `slot` on the PATH (whole_run.py);
-2. the draw: `gunzip -k whole-settled.jsonl.gz`, then `whole_draw.py --tree COPY --settled whole-settled.jsonl --lean
+2. the draw: `base64 -d whole-settled.jsonl.gz.b64 | gunzip > whole-settled.jsonl`, then `whole_draw.py --tree COPY --settled whole-settled.jsonl --lean
    doors/,config/,kb/ --out mutants.jsonl`. It draws 36,220 mutants, then leaves 2,181 out, one mutant a statement being
    kept in those three domains, the least dangerous ones, so that the first pass ends in its hours: 34,039. Their ids
-   must be those of `whole-ids.txt.gz`;
+   must be those of `whole-ids.txt.gz.b64`;
 3. the map, about 5 hours of 4 processors: the suite under whole_lines.py, whose opening says how, then `whole_map.py share`
    and `whole_map.py build`;
 4. `whole_report.py --mutants mutants.jsonl --results results.jsonl --restore tools/mutation` writes the rows again and,
@@ -60,6 +62,7 @@ is preferred to one that crashed. `--kills` ends with the count on the standard 
 from __future__ import annotations
 
 import argparse
+import base64
 import ast
 import collections
 import gzip
@@ -244,12 +247,12 @@ def keep(mutants: list[dict], rows: list[dict], last: dict[str, dict], results: 
     tests = {"commit": COMMIT, "map": stamp, "tests": maps.get(stamp, []),
              "banned": {row["banned"]: row.get("said", "") for row in rows if "banned" in row},
              "trusted": [[row["trusted"], row["in"]] for row in rows if "trusted" in row]}
-    texts = {"whole-results.tsv.gz": "\n".join(lines) + "\n", "whole-tests.json.gz": json.dumps(tests, indent=0),
-             "whole-ids.txt.gz": "".join(f"{m['id']}\n" for m in mutants)}
-    for name, source in (("whole-settled.jsonl.gz", "settled.jsonl"), ("whole-unreached.txt.gz", "whole_unreached.txt")):
+    texts = {"whole-results.tsv.gz.b64": "\n".join(lines) + "\n", "whole-tests.json.gz.b64": json.dumps(tests, indent=0),
+             "whole-ids.txt.gz.b64": "".join(f"{m['id']}\n" for m in mutants)}
+    for name, source in (("whole-settled.jsonl.gz.b64", "settled.jsonl"), ("whole-unreached.txt.gz.b64", "whole_unreached.txt")):
         if (results.parent / source).exists():
             texts[name] = (results.parent / source).read_text("utf-8")
-    packed = {name: gzip.compress(text.encode("utf-8"), 9, mtime=0) for name, text in texts.items()}
+    packed = {name: base64.encodebytes(gzip.compress(text.encode("utf-8"), 9, mtime=0)) for name, text in texts.items()}
     size = sum(map(len, packed.values()))
     if size > 2_000_000:
         print(f"{size} bytes in all, over 2 MB: nothing written", file=sys.stderr)
@@ -260,10 +263,14 @@ def keep(mutants: list[dict], rows: list[dict], last: dict[str, dict], results: 
     return 0
 
 
+def unpacked(path: Path) -> bytes:
+    return gzip.decompress(base64.decodebytes(path.read_bytes()))
+
+
 def restore(folder: Path, results: Path) -> int:
     """The rows again, from the compact form; never over a file that stands."""
-    tests = json.loads(gzip.decompress((folder / "whole-tests.json.gz").read_bytes()))
-    lines = gzip.decompress((folder / "whole-results.tsv.gz").read_bytes()).decode("utf-8").splitlines()
+    tests = json.loads(unpacked(folder / "whole-tests.json.gz.b64"))
+    lines = unpacked(folder / "whole-results.tsv.gz.b64").decode("utf-8").splitlines()
     clock = {"at": time.strftime("%d %H:%M:%S", time.gmtime())}
     found = [{"banned": test, "said": why} | clock for test, why in tests["banned"].items()]
     found += [{"trusted": test, "in": place} | clock for test, place in tests["trusted"]]
