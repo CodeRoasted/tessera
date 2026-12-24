@@ -98,7 +98,18 @@ Built over an imported Knowledge base too (section 2.10). Not built: `--follow`.
   about why something was dropped finds nothing, and nothing says a filter ran.
 - **It is an engine read**: one read row of the endpoint table (ADR-3), `POST /v1/find`, opened to the command line
   and to the MCP door, over a clone and over an imported Knowledge base alike (section 2.10). It carries a Coordinate stamp, writes
-  no file, no Ledger and no ref, and never fetches.
+  no file and no Ledger. It fetches in one case only, below.
+- **It never answers from a Ledger the clone does not hold** (AC-draft-32c1f8-9). A fresh `git clone` brings no Ledger,
+  and a Registry with none has no Entry to search: the answer was empty, exit 0, and said nothing of it. An agent then
+  reports that no decision binds its task. So where the clone holds no Ledger of a Registry the query reads, `find`
+  from the command line fetches the ledgers once, as `brief` does (ADR-26.2.8).
+  - **Where the fetch brings none**, offline or in the pause after a failed one, the query is refused `E-CHECK-LEDGER`,
+    exit 2, its `next:` the fetch, then the query as typed. `--every-registry` and `--plan` are refused alike, since
+    each counts entries by the Ledger.
+  - **It has no `--fetched`.** That option states a fetch to `check`, whose messages depend on it. After `tessr system
+    fetch`, `find` has the ledgers and fetches nothing.
+  - **It does not fetch to be fresher.** A clone that holds its ledgers is read as last fetched, and the stamp names
+    them. A query names no number above the view, so nothing in it says that the view is old.
 - **What it claims** (RUL-198):
   - read under the same reporting rules, `find` is as accurate as grep, and no more accurate;
   - it works on any repository Tessera reads, and on a Knowledge base file with no repository behind it;

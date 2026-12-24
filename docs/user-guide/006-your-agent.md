@@ -66,6 +66,9 @@ Run its `next:` line, which commits what it wrote and lands it on your Default b
 - the Claude Code plugin in `.claude/plugins/tessera`;
 - the `[mcp]` table of your configuration, which admits Claude Code to the MCP door.
 
+Where `.claude/skills` is a link to another folder of the clone, the files go there, and the `git add` line names them
+there. A link that leads out of the clone is refused, and nothing is written.
+
 Run it again whenever you change the registries, and after you upgrade `tessr`. Everything it writes is under the
 MIT-0 licence: your copy is yours.
 

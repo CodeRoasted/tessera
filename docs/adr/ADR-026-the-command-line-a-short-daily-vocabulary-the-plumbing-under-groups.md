@@ -479,7 +479,8 @@ may filter on and what each filter leaves, with no text.
   as a Citation (`E-CITE-UNKNOWN`), as a candidate's stated number (`E-ENTRY-UNREGISTERED`), as the id or the
   successor that a drafted act names (`E-DRAFT-CONFLICT`, ADR-34.2.9) or as an Address asked for (`E-RESOLVE-UNKNOWN`),
   or a declared Registry with no Ledger in the view (`E-CHECK-LEDGER`). They then judge again, and answer the second
-  judgement alone.
+  judgement alone. `find` fetches so for the last case alone, a Registry it reads with no Ledger in the view
+  (ADR-36.2).
   - **A fetch that moves nothing is judged once** (built on 2026-11-17; from the measurement of the second dry run
     on a private documentation repository, where every `check` judged twice). When the fetch leaves every ledger, reset witness and floor ref of the
     view where the first judgement read it, the second judgement would read the same inputs and give the same

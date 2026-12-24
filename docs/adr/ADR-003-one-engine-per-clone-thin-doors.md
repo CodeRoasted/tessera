@@ -258,7 +258,9 @@ working tree), and each read must answer the same question the same way whicheve
     shows it, `git add -A` takes it, and it is deleted by hand.
   - **A symbolic link is replaced, never followed.** Where the file to write is one, the whole file takes the link's
     place, and the target, inside the repository or outside, keeps its bytes: nothing is lost, and git shows the change
-    of kind. Written through, a command could change a file that no repository holds.
+    of kind. Written through, a command could change a file that no repository holds. A command that reads the file
+    first, to write its text back, is refused where the link leads out of the clone, and so is one that a link in the
+    place of a folder leads out of it (ADR-draft-32c1f8-1.2.6).
   - **What breaks if this is wrong.** A command cuts a document to the bytes that were free, prints that it wrote it,
     and exits 0: what the file held and no commit holds is lost.
 - **A full disk is a limit, never a defect** (AC-632). A write the disk has no room for (`ENOSPC`, `EDQUOT`;

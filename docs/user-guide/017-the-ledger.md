@@ -15,7 +15,8 @@ that ref.
 A `git clone` does not bring the ledgers. Once `tessr init` or `tessr setup hooks` has run in a clone, `git fetch`
 and `git pull` bring them with your branches. Every command that mints, converges or syncs fetches them into your
 clone's view; one that gives a number fetches your Default branch too. `tessr check`, `tessr brief` and `tessr resolve`
-read that view, and fetch once when they meet a number above it. The commit hook fetches once, only before it refuses a
+read that view, and fetch once when they meet a number above it, or no Ledger. `tessr find` fetches once where the
+view holds no Ledger of a Registry it searches. The commit hook fetches once, only before it refuses a
 commit for numbers above the view. Your editor and the MCP door never fetch. `tessr system fetch` fetches them on
 demand.
 

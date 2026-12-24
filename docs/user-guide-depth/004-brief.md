@@ -390,6 +390,7 @@ bound on a table row's `node.text` and `node.table_header` (UGD-6).
 | `configuration` | the configuration that judged the tree (UGD-7.1) |
 | `ledger_digest` | the 12 hex digits of the stamp's ledgers part: the first of the SHA-256 of one line `<key>\t<head>\n` per Ledger the configuration declares, in key order by bytes, `<head>` the head the brief read, empty when the clone's view holds none |
 | `fetched` | `"run"` when this run fetched the ledgers, else `null` |
+| `unread` | the paths of the files Tessera failed to read, which `notice[unread]` names (UGD-20.2), present only when there is one |
 | `engine_version` | the engine's version (UGD-21) |
 | `resolved.by` | `address`, or `name` (with `name`, the name matched) |
 | `entry` | in `node`, in each item of `cites` and in each group of `cited_by` and each of its citers: the Address of the Entry of the node the item names by `address`, equal to `address` when that node is an Entry, `null` where the item names no node, as a dangling Citation's item or a citer outside every Entry. A reader cites it as it cites an Address the brief returned, never one it derived by cutting a section's labels |
@@ -462,8 +463,9 @@ The MCP door passes the `did you mean:` lines through in its error result, each 
 ## 8. `tessr find`
 
 `tessr find <registry> [<word>…]` searches one Registry of the Judged tree and answers each passage it keeps inside its
-Entry (UG-4.5). It reads and never writes, and it never fetches. The MCP door's `find` takes the same query and
-answers the bytes `tessr find --json` prints (UGD-6.3.1).
+Entry (UG-4.5). It reads and never writes. In a clone that holds no Ledger of a Registry the query reads, it fetches the
+ledgers once, as `brief` does, or is refused `E-CHECK-LEDGER` (UGD-7.1.8.1). The MCP door's `find` takes the same query
+and answers the bytes `tessr find --json` prints (UGD-6.3.1).
 
 ### 8.1. What is searched
 
@@ -580,7 +582,8 @@ left out until the answer fits its bytes.
 ### 8.7. The `--json` output
 
 `{"registry": {"key", "prefix", "title"}, "stages", "total": {"entries", "parts", "passages"}, "hits", "bounds",
-"coordinate", "configuration", "ledger_digest"}`. With `--every-registry`, `registry` is `null`.
+"coordinate", "configuration", "ledger_digest", "fetched"}`. With `--every-registry`, `registry` is `null`. `fetched` is
+`"run"` when this run fetched the ledgers, else `null`.
 
 - A stage is `{"stage", "filter", "entries", "parts", "passages"}` with what its row adds: `"by_state"` at stage 0,
   `"not_written"` and `"off_shape"` at stage 3, `"any_word"` and `"per_word"` at stage 4.

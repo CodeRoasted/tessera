@@ -236,6 +236,8 @@ tessr: error[E-FIND-REGISTRY]: tessr find: src is a path, and a query reads a re
   next: search code and undeclared files with grep; for a registry, name one registry: decisions (DEC), lexicon (TERM)
 ```
 
+In a fresh clone, the first query fetches the ledgers. Offline there, it is refused rather than answered empty.
+
 An answer holds 12 hits unless you ask otherwise, best match first. `--list` prints each hit on one line, without its
 text, `--order address` sorts by Address, and the line under a cut answer says which `--offset` reads on.
 

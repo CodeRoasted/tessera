@@ -19,7 +19,7 @@ the configuration your Default branch holds (UG-15.1). Section 1.10 says which o
 | C1 configuration | the configuration (UGD-15) at the Judged tree's `.tessera/` (for `default`, the Desired state), its ignore list included (UGD-7.3) | `E-CONFIG-*`, `E-IGNORE-CODE`, `E-IGNORE-DUPLICATE`; `E-CONVERGE-PREFIX` for a Registry's key renamed (section 1.17) |
 | C2 entries | every Ledger row's state (UGD-9), every file name (UGD-16.1, UGD-9), every form rule (UGD-8.1, UGD-12); the Global registry's entries, names and declaring rows (UGD-12) | `E-ENTRY-UNBOUND`, `E-FORM-NAME`, `E-FORM-PORTABLE`, `E-ENTRY-NAME`, `E-FORM-ANCHOR`, `E-FORM-LABEL`, `E-FORM-ROWS`, `E-NAME-SHAPE`, `E-NAME-DUPLICATE`, `E-NAME-UNBOUND`, `E-NAME-RELEASED`; for a tree that changes the declared registries (section 1.17), `E-CONVERGE-REMOVED` and `E-CONVERGE-PREFIX` |
 | C3 unregistered | every candidate no row resolves to, and every declared name no Ledger row binds (UGD-12); refused in `staged` and in a commit, allowed in `worktree` (unfinished, printed as a notice: UGD-7.2) | `E-ENTRY-UNREGISTERED`, `E-NAME-UNREGISTERED` |
-| C4 citations | every Citation of the scope (UGD-8.2), exactly one verdict each (sections 1.5 and 1.7) | `E-CITE-UNKNOWN`, `E-CITE-PADDED`, `E-CITE-WIDTH`, `E-CITE-SECTION`, `E-CITE-PENDING`, `E-CITE-PROVISIONAL`, `E-CITE-STALE`, `E-CITE-IDENTITY`, `E-CITE-HISTORY`, `E-CITE-DROPPED`, `E-RESOLVE-SHALLOW`; `E-CITE-RELEASED`, `E-CITE-REMOVED`, `E-CITE-FROM`; `E-CITE-NAME-RETIRED`; and every unresolved git conflict of a markdown file of the scope, `E-CHECK-CONFLICT` |
+| C4 citations | every Citation of the scope (UGD-8.2), exactly one verdict each (sections 1.5 and 1.7) | `E-CITE-UNKNOWN`, `E-CITE-PADDED`, `E-CITE-WIDTH`, `E-CITE-SECTION`, `E-CITE-PENDING`, `E-CITE-PROVISIONAL`, `E-CITE-STALE`, `E-CITE-IDENTITY`, `E-CITE-HISTORY`, `E-CITE-DROPPED`, `E-RESOLVE-SHALLOW`; `E-CITE-RELEASED`, `E-CITE-REMOVED`, `E-CITE-FROM`; `E-CITE-NAME-RETIRED`; every unresolved git conflict of a markdown file of the scope, `E-CHECK-CONFLICT`; and every markdown file of the scope nested too deep, `E-CHECK-DEPTH` (UGD-8.2.8) |
 | C5 links | every relative markdown link, image and reference definition in a markdown file of the scope, outside code, not in a history file: its target path, and its `#anchor` | `E-LINK-TARGET`, `E-LINK-ANCHOR` |
 | C6 shapes | every Entry of a Registry declaring an Entry shape (UGD-14): its sections and fields, its caps in lines, bytes and sections, the cap on each heading's own text, and the Registry's Entry count; refused in `staged` and in a commit, allowed in `worktree` (unfinished, printed as a notice: UGD-7.2), read with the configuration C2 to C4 use; under `enforce = "new"`, a text unchanged since the baseline is not refused, and a grandfathered Entry is judged by its caps alone (UGD-14.5) | `E-SHAPE-SECTION`, `E-SHAPE-FIELD`, `E-SHAPE-LINES`, `E-SHAPE-BYTES`, `E-SHAPE-SECTIONS`, `E-SHAPE-COUNT` |
 
@@ -454,6 +454,11 @@ writes it (section 1.8.3).
 The staged tree, by hand or in the commit hook, fetches only when every finding of its first judgement is a number
 above the view, or a Registry with no Ledger in it: a commit that passes, or that is refused for anything else, never
 reaches the network. Offline it answers at once, as below, and tries again a minute later at most.
+
+`tessr brief` and `tessr resolve` fetch so for an Address above the view or a Registry with no Ledger. `tessr find`
+fetches so when a Registry the query reads has no Ledger in the view, as in a fresh clone, and never to be fresher.
+Offline it is refused `E-CHECK-LEDGER`, `next: tessr system fetch && tessr find <the query as typed>`, since an empty
+answer would read as if no Entry matched.
 
 The run does not fetch:
 
@@ -915,8 +920,8 @@ way, whatever number your tree states.
 
 #### 1.14.3. The other commands during a bump
 
-- **A fetch.** `tessr system fetch`, the lazy fetch of `check`, `brief` and `resolve`, and the fetch `tessr sync`
-  makes first, locate the remote and the Default branch from the working tree's `allocator.remote` and
+- **A fetch.** `tessr system fetch`, the lazy fetch of `check`, `brief`, `resolve` and `find`, and the fetch `tessr
+  sync` makes first, locate the remote and the Default branch from the working tree's `allocator.remote` and
   `project.default_branch`, read as plain TOML. They fetch the Default branch, the ledgers, the reset refs and the
   floors, and check each Ledger head against its High-water mark, before any configuration is read. A fetch then
   reads the Desired state as just fetched. While it is of an older schema, the working tree's own configuration takes
@@ -1909,7 +1914,7 @@ The text is for people. A script reads `--json`, which prints this object canoni
 | `untracked_judged` | the paths the verdict's untracked clause counts, sorted as UTF-8 bytes, present only when it holds one |
 | `untracked_links` | section 2.5 |
 | `debt`, `debt_grown` | section 2.4.2 |
-| `directives` | present whenever C4 ran, empty when the files it read hold no directive (UG-8.7): one item per directive, in path and line order, with its `path`, `line` and `column`, its `form`, `"line"` or `"next-line"`, the line it names, `target` (`null` for a `tessr:ignore-next-line` on its file's last line), its `reason`, empty for none, and `unread`, each thing it takes out with its `kind`, `"citation"`, `"name"` or `"link"`, its `line`, `column` and text as `written` |
+| `directives` | present whenever C4 ran, empty when the files it read hold no directive (UG-8.7): one item per directive, in path and line order, with its `path`, `line` and `column`, its `form`, `"line"` or `"next-line"`, the line it names, `target` (`null` for a `tessr:ignore-next-line` on its file's last line), its `reason`, empty for none, and `unread`, each thing it takes out with its `kind`, `"citation"`, `"name"` or `"link"`, its `line`, `column` and text as `written`. Where several directives take out one line, the first lists it, and each later one has `unread` empty and `same_as`, the `<line>:<column>` of the first |
 
 The object holds the same fields and bytes whatever the text layout, `--verbose` included.
 
@@ -2507,9 +2512,9 @@ history whose configuration validated. The repair therefore grants itself no len
 A tree whose own configuration is refused too is refused at its own key. The Default branch's refusal is located at its
 ref, `origin/main:.tessera/registries.toml#registries.decisions.title`.
 
-`tessr system fetch`, and the lazy fetch of `check`, `brief` and `resolve`, read the configuration that judges your
-working tree, so both run during a repair. They run during a move between Local mode and a remote too, whose tree is
-judged by the mode it leaves: a move to Local mode still fetches from the remote, and a move to a remote fetches no
+`tessr system fetch`, and the lazy fetch of `check`, `brief`, `resolve` and `find`, read the configuration that judges
+your working tree, so both run during a repair. They run during a move between Local mode and a remote too, whose tree
+is judged by the mode it leaves: a move to Local mode still fetches from the remote, and a move to a remote fetches no
 Ledger. Where the tree is judged by neither configuration, `tessr system fetch` gives the refusal, and a lazy fetch
 counts as failed: the run gives its first answer.
 
@@ -2780,6 +2785,7 @@ Every other code is refused `E-IGNORE-CODE`, at the item's `code` key:
 - `E-CHECK-BUMP`;
 - `E-CHECK-CONFLICT`: a conflict is never a false positive, and markers meant as text belong in one code
   block that holds them all;
+- `E-CHECK-DEPTH`: past the limit the file is not read as a page shows it, so a Citation could hide there;
 - `E-FORM-PORTABLE`: a name that is not portable, or that collides, breaks a checkout on another system, so it is never
   a false positive (UGD-16.1);
 - a code of C5 or C6;

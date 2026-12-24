@@ -12366,7 +12366,8 @@ and `superseded`; a File registry `rulings` of heading rows, whose shape declare
   rows, and no text. Every hit of `tessr find adr <word>` carries `registry` `adr`. The `find` tool's description
   says that a word matches as a substring, so a word is written as its stem, with the example that "sign" finds
   "signs" and "signing";
-- every run leaves the tree, each Ledger's ref and the remote-tracking refs as they were, and starts no fetch.
+- in a clone that holds the four ledgers, every run leaves the tree, each Ledger's ref and the remote-tracking refs as
+  they were, and starts no fetch.
 
 ## AC-497 — Every filter of find is derived from a declaration: a predicate on a field or a value the Entry shape does not declare is refused before any text is read, its next line naming what is declared
 
@@ -16772,3 +16773,168 @@ then `EIO`, inside the engine, from the push on.
   `tessr mint` and `tessr system fetch` each exit 1 with `E-ALLOC-REGRESSION`: no number is given, and `ADR-4` is not
   given twice.
 - Local mode gives the first clause, the head read from the clone's own ref.
+
+## AC-draft-32c1f8-2 — A markdown file nested past 32 levels is refused at its line, and stops no other answer
+
+On a repository with a directory Registry `adr` holding `ADR-1` and `ADR-2`:
+
+- `notes.md`, whose third line is 1,000 `>` then ` see ADR-1`: `tessr check` exits 1 with one finding, `E-CHECK-DEPTH`
+  at `notes.md:3:1`, its `expected` `at most 32 block quotes and list items inside one another`, and its `next:` `nest
+  it less, or, if nothing in the file should cite, list it in citations.exclude`. `tessr brief ADR-1` exits 0 and lists
+  `notes.md:3` among its citers. `tessr brief ADR-2`, `tessr find adr <word>` and `tessr mint adr "<title>"` exit 0.
+- The same line with `* ` 600 times, and with `> * ` 300 times, gives the same finding and the same answers.
+- 32 levels, of block quotes, of list items or of both, give no finding, and 33 give it. The line of the finding is the
+  first that passes the limit, and a file with ten such lines has one finding.
+- The same line with `ADR-999`, which no Ledger grants, gives `E-CITE-UNKNOWN` too.
+- With one backtick at the end of each of two lines nested past the limit, and `ADR-999` between them, `check` exits 1:
+  no pair of marks makes the file pass.
+- Inside a fenced code block, 1,000 `>` give no finding.
+- An item of `.tessera/ignore.toml` that names `E-CHECK-DEPTH` is refused `E-IGNORE-CODE`. A file that
+  `citations.exclude` matches gives no finding.
+- A link whose destination holds 32 parentheses inside one another is judged as a link. With 33 it is no link, and an id
+  in its text is a Citation as before.
+
+## AC-draft-32c1f8-3 — Every reader's time is linear in the file it reads
+
+For each construct below, a file of `n` bytes and one of `4n` bytes are made of it. `n` is large enough for the first to
+take 50 ms of processor time or more. The least of three processor times of the read of the second is at most 8 times
+that of the first: a linear reader gives 4, and a quadratic one gives 16. The time is that of the engine process, not of
+the clock, so the load of the machine does not decide the verdict.
+
+- **In a markdown file**, each of these repeated to fill the file, on one line and on lines of its own where both are
+  possible:
+  - `[a](b`, `[`, `![`, `[a][`, `[a]: b`, and `[` as many times as links that follow them;
+  - `<!--a`, `a <?`, `<!A`, `<![CDATA[`, `<a b="`, `<` and `&`;
+  - runs of backticks of rising length, one backtick, and a line of backticks that opens no code block;
+  - `*a`, `_a`, `*a_`, `**a *b`, and one long run of `*`;
+  - a line of text then `=`; `# a` followed by a long run of spaces and a word; a long run of spaces before a line end;
+  - rows and cells of a table; items of a list, at one level and at 32; block quotes; and 32 levels followed by empty
+    lines;
+  - a code block never closed; the marker lines of a merge conflict, all of the first kind or in turn;
+  - `ADR-1`, `ADR-1.1.1` with as many segments as fill the file, `x::ADR-1`, and `tessr:ignore a` on one line.
+- **The same texts as** a document of a directory Registry, a File registry of heading rows with an Entry shape, the
+  Lexicon, and a file that is not markdown, for `tessr check`.
+- **In TOML**: keys, tables, arrays, strings and comments, in `.tessera/registries.toml` and in `.tessera/ignore.toml`.
+- **In `.tessera/moves`**: lines of each kind, those that name one Address among them.
+- **In a Ledger**: a counter commit whose files hold as many lines, or as long a line, as fill them.
+
+And:
+
+- `check --json` of the file of `4n` bytes is at most 5 times as long as that of the file of `n` bytes, for each
+  construct. On a line `ADR-1 <!-- tessr:ignore a --> <!-- tessr:ignore b -->`, `directives` holds two items: the first
+  has one item in `unread`, and the second has `unread` empty and `same_as` the line and column of the first. Neither is
+  `E-IGNORE-UNUSED`. On a line with two directives and nothing else, both are.
+- With `exclude = ["*a*a*a*a*a*a*a*a*a*a*a*a*b"]` in the staged configuration and a file whose name is 60 `a`, `tessr
+  check --tree staged` and `tessr setup validate --worktree` end within 10 s, and the next command is answered. The same
+  pattern in `citations.exclude`, `citations.history` and `links.untracked` does the same. Each pattern of the present
+  tests matches what it matched.
+- Every file of this repository, and random texts made of the constructs above, 32 levels deep at most, give the
+  citations, links, headings and anchors they gave before the bound.
+
+## AC-draft-32c1f8-4 — A number of more than 4300 digits names no Entry, and fails no command
+
+`N` is a number of 5,000 digits that begins with 1. No command below ends in `E-ENGINE-INTERNAL`, and after each, `tessr
+brief ADR-1` exits 0 unless the clause says otherwise.
+
+- `ADR-N` and `ADR-N.2` in a markdown file and in a code file: `tessr check` exits 1 with `E-CITE-UNKNOWN` at each, and
+  so for the prefix of the Global registry.
+- Under the relaxed cite policy, `ADR-` followed by 5,000 zeros and `1` cites `ADR-1`.
+- A file of the Registry's folder whose heading is `# ADR-N — Title`, and one whose name holds `N`: `check` judges each
+  as a file that states no number.
+- A `relink`, a `retire`, a `restore` and a `section` line of `.tessera/moves` that hold `N`: `check` exits 1 with
+  `E-MOVES-LINE` at the line.
+- A counter commit pushed by hand whose `counter`, entries or granted numbers hold `N`: `tessr system fetch`, `check`
+  and `brief` exit 1 with `E-ALLOC-REGRESSION`, as for any commit that is not a Tessera Ledger commit.
+- An integer `N`, 33 nested arrays, 33 nested inline tables and a key of 33 dotted parts, each in
+  `.tessera/registries.toml` and in `.tessera/ignore.toml`: `check` exits 1 with `E-CONFIG-SYNTAX` at that file. 32 of
+  each parse.
+- `tessr find adr --n N` exits 1 with `E-FIND-RANGE`, and `tessr resolve ADR-N` with `E-RESOLVE-ADDRESS`.
+
+## AC-draft-32c1f8-5 — A failure to read one file is said at that file, and other answers go on
+
+A test makes the reader of markdown raise an error for `bad.md` alone, inside the engine. The repository holds `ADR-1`
+and `ADR-2`, a broken Citation in `other.md`, and Citers of `ADR-1` in `bad.md` and in `good.md`.
+
+- `tessr check` exits 2. It prints `E-ENGINE-INTERNAL` at `bad.md:1:1` and the `E-CITE-UNKNOWN` of `other.md`.
+- `tessr brief ADR-1` exits 0, lists `good.md`, and prints `tessr: notice[unread]: bad.md` with the reason on standard
+  error. Its `--json` holds `"unread": ["bad.md"]`. With no such file, no answer holds the key.
+- `tessr find adr <word>`, `tessr resolve ADR-1` and `tessr mint adr "<title>"` exit 0.
+- When the file that fails is that of `ADR-2`, `tessr brief ADR-2` exits 2 with `E-ENGINE-INTERNAL` at that file, and
+  `tessr brief ADR-1` exits 0.
+- Once the reader no longer fails, with the file unchanged and the engine still running, the next `check` and `brief`
+  read it.
+
+## AC-draft-32c1f8-6 — No command writes, or copies in, a file outside the clone through a link
+
+`OUT` is a folder outside the clone that holds `f`, a file whose text is `SECRET`. After each command of the first three
+clauses, `OUT` holds what it held, no file of the clone holds `SECRET`, `git status --porcelain` is as before, and no
+Ledger moved.
+
+- **A folder.** With `docs/adr` replaced by a link to `OUT`, `tessr mint adr "<title>"`, `tessr mint adr "<title>"
+  --provisional` each exit 2 with `E-ENGINE-UNREACHABLE`, `found` naming `docs/adr` and `next:` `make docs/adr a folder
+  of the clone, not a link, then run the command again`. So do `tessr setup agents` with `.claude` a link to `OUT`,
+  `tessr draft start` with `.tessera` one, `tessr registry move` into a folder below such a link, and `tessr setup
+  hooks` with `core.hooksPath` a folder of the tree that is one.
+- **A folder above.** The same holds with the link one folder higher, `docs`, and with a link to a link.
+- **A file read to be written back.** With `AGENTS.md` a link to `OUT/f`, `tessr setup agents --edit AGENTS.md` exits 2
+  with `E-ENGINE-UNREACHABLE`, its `next:` `make AGENTS.md a file of the clone, not a link, then run the command again`,
+  and its `--plan` prints no byte of `f`. So do `tessr draft start` for `.tessera/moves` and `tessr setup converge` for
+  `.gitattributes`.
+- **Into the git directory.** With `.claude` a link to `.git`, `tessr setup agents` is refused alike.
+- **Inside the clone.** With `.claude/skills` a link to `../.agents/skills`, `tessr setup agents` exits 0, writes the
+  skills below `.agents/skills`, and names them there in what it prints and in its `next:` line. That line, run as
+  printed, leaves no file of the command untracked.
+- **A file that is a link inside the clone**, and that a command writes, is replaced, and its target keeps its bytes.
+- **The account's own hooks.** With `core.hooksPath` set to a folder outside the clone, `tessr setup hooks` writes there
+  as before.
+- A clone whose own path goes through a link serves every command.
+
+## AC-draft-32c1f8-7 — A Registry whose storage is reached through a link is refused before a number, its next line naming the folder to declare
+
+The Default branch holds `docs/kept` with the documents of `adr`, and `docs/adr`, a link to `kept`. The Registry
+declares `path = "docs/adr"`.
+
+- `tessr mint adr "<title>"` and `tessr mint adr "<title>" --provisional` each exit 1 with `E-CONVERGE-PATH`, `found`
+  naming `docs/adr` and `docs/kept`. The `next:` is `set path = "docs/kept" in [registries.adr.storage] of
+  .tessera/registries.toml, land that change on main, then run the command again`. The counter of `adr` is as before,
+  and no file is written.
+- After that line is done, `tessr check` exits 0, every Entry has the number it had, and `tessr mint adr "<title>"`
+  writes its file in `docs/kept`.
+- A File registry whose file is a link to a file of the clone, `docs/lexicon.md` among them, is refused alike, its
+  `next:` naming the file to declare.
+
+## AC-draft-32c1f8-8 — An id in underscores is a citation where markdown shows emphasis, and only there
+
+On a repository whose Registry `adr` holds `ADR-1` and `ADR-2`, in a markdown file:
+
+- `_ADR-999_`, `__ADR-999__`, `___ADR-999___`, `_ADR-999 is old_`, `_see ADR-999_` and `*_ADR-999_*` each give
+  `E-CITE-UNKNOWN` at the `A`, as `*ADR-999*` does: in a paragraph, a heading, a table cell, a list item, a block quote,
+  the text of a link, and where the emphasis ends on a later line.
+- `_ADR-1_` is among the citers of `tessr brief ADR-1`, in the editor's links and in the Prompt hint of a prompt that
+  holds it. `_ADR-1.9_` is `E-CITE-SECTION`.
+- `my_ADR-999_file`, `_ADR-999_file`, `my_ADR-999_`, `_ADR-999` with no underscore that closes it, `\_ADR-999\_`, and
+  `_ADR-999_` in a code span, in a code block, in a raw HTML block, in a link destination and in front matter cite
+  nothing, as before.
+- `_ADR-999_` in a file that is not markdown cites nothing, as before.
+- An id in a Former prefix, a Provisional id, a padded id, and an id of another Scope between underscores read as they
+  do between asterisks.
+- **The rewriters.** Where `tessr fix`, `tessr sync`, `tessr draft stop`, `tessr registry move` or `tessr registry
+  migrate` rewrites `*<id>*`, it rewrites `_<id>_` too, and leaves both underscores. After a validation, no
+  `_ADR-draft-<clone>-<k>_` whose draft took a number is left.
+
+## AC-draft-32c1f8-9 — tessr find fetches the ledgers a query lacks, and refuses rather than answer without them
+
+The clone is a fresh `git clone`, with the ledgers on its remote and none in the clone, and `ADR-1` holds the word
+`cache`.
+
+- `tessr find adr cache` exits 0 with the hit in `ADR-1`, and its stamp ends ` (fetched by this run)`. A second run
+  gives the same hits, and starts no fetch. So do `tessr find --every-registry cache`, `tessr find adr --n 1` and `tessr
+  find --plan`, each in a fresh clone, and `--json` holds `"fetched": "run"`, then `null`.
+- With the remote out of reach, each of them exits 2 with `E-CHECK-LEDGER`, prints no hit and no count, and has the
+  `next:` line `tessr system fetch && tessr find <the operands as typed>`. Within the 60 s that follow, a second one is
+  refused alike and starts no fetch. After `tessr system fetch` with the remote back, the query is answered.
+- In a clone that holds the Ledger of every Registry the query reads, `find` starts no fetch, with the remote in reach
+  or not.
+- In a clone that holds the Ledger of `adr` and not that of `rulings`, `tessr find adr cache` starts no fetch, and
+  `tessr find rulings cache` fetches.
+- In Local mode, and from the MCP door, `find` starts no fetch of its own.

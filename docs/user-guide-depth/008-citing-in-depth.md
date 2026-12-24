@@ -529,8 +529,13 @@ The rules at the token's edges:
 - The match is extended segment by segment only while the next `.` is followed by a character a segment can start
   with. A final `.` followed by whitespace, a closing bracket or the end of the line is punctuation, never a
   segment: `see DEC-3.` cites `DEC-3`.
-- The character after the match must not be `[A-Za-z0-9_]`, so `DEC-1x` and `DEC-11` never yield `DEC-1`. A `-` may
-  follow: `DEC-1-use-postgres.md` cites `DEC-1`.
+- A number of more than 4,300 digits, leading zeros left out, is the number of no Entry: `E-CITE-UNKNOWN`.
+- In a markdown file's prose, an underscore that opens or closes emphasis is no part of a word: `_DEC-12_` and
+  `__see DEC-12__` cite `DEC-12`, as `*DEC-12*` does. Only an underscore that markdown shows as emphasis counts.
+  `my_DEC-12_file`, `_DEC-12_file` and a lone `_DEC-12` cite nothing, and neither does `_DEC-12_` in a file that is not
+  markdown. To write the id in emphasis and cite nothing, put it in a code span: ``_`DEC-12`_``.
+- The character after the match, such an underscore aside, must not be `[A-Za-z0-9_]`, so `DEC-1x` and `DEC-11` never
+  yield `DEC-1`. A `-` may follow: `DEC-1-use-postgres.md` cites `DEC-1`.
 - A range cites its two ends. `DEC-5–DEC-13`, with an en or em dash, spaced or not, is two citations, `DEC-5` and
   `DEC-13`, exactly as `DEC-5 to DEC-13` is. The entries between them are not cited, since an Address is never
   inferred. Cite an Entry by its own Address when its citers matter. A hyphen is no range separator: `DEC-5-DEC-13`
@@ -969,6 +974,13 @@ Citation, and `tessr brief` ends with `excluded from citation scope: 4 files`.
 
 To read a file again, first correct its citations that lead nowhere, since each one is refused once the pattern is
 gone. Then remove its pattern, and land that change on your Default branch.
+
+#### 2.8.3. A file nested very deep
+
+Block quotes and list items are read up to 32 inside one another. Past that, the rest of the line is read as plain
+text, and `check` refuses the file, `E-CHECK-DEPTH`, at the first such line. Nest it less. A file that is test data, and
+should cite nothing, goes in `citations.exclude`. A link destination holds at most 32 parentheses inside one another,
+unless `<` and `>` enclose it; past that it is no link.
 
 ### 2.9. The untracked files the working tree reads
 

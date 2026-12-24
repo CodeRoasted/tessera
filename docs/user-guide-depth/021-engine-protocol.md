@@ -204,9 +204,9 @@ plan`.
 
 ### 6.2. The lazy fetch and a foreign Scope's fetch
 
-A `check`, `brief` or `resolve` asks for the lazy fetch with `"lazy_fetch": true`. The engine fetches the ledgers on the
-serial queue as a job of its own, and the read waits for it no longer than 5 s from its ask. After a lazy fetch that
-failed or ran out of time, none runs for 60 s (UGD-7.1). The request stays a read.
+A `check`, `brief`, `resolve` or `find` asks for the lazy fetch with `"lazy_fetch": true`. The engine fetches the
+ledgers on the serial queue as a job of its own, and the read waits for it no longer than 5 s from its ask. After a lazy
+fetch that failed or ran out of time, none runs for 60 s (UGD-7.1). The request stays a read.
 
 A foreign Scope's fetch writes its store alone. So it runs beside the serial queue, on the request's thread, under a
 lock that lets one fetch of a Scope run at a time. This covers the lazy fetch's scopes, within 60 s of their own, and
@@ -692,15 +692,16 @@ The request has no body, and no door may call it. The answer comes from the engi
 ### 13.20. `POST /v1/find`
 
 The request is `{"registry"?, "n"?, "title"?, "section"?, "heading"?, "depth"?, "kind"?, "where"?, "words"?, "regex"?,
-"any"?, "plan"?, "list"?, "order"?, "tree"?, "offset"?, "max_results"?, "max_bytes"?, "bounds"?}`: what `tessr find`
-takes, each option under its name (UGD-4.8). `section`, `kind` and `where` are arrays of strings, and `words` an array
-of strings or one string, split as a shell splits words.
+"any"?, "plan"?, "list"?, "order"?, "tree"?, "offset"?, "max_results"?, "max_bytes"?, "bounds"?, "lazy_fetch"?}`: what
+`tessr find` takes, each option under its name (UGD-4.8). `section`, `kind` and `where` are arrays of strings, and
+`words` an array of strings or one string, split as a shell splits words.
 
 The answer is UGD-4.8.7's. `bounds`, a door's, hold over the query's own: no more hits than its `max_results`, and the
 last hits left out until the answer fits its `max_bytes`. An answer that still passes them is `E-MCP-BOUND`.
 
 The query is read against the configuration before any Ledger or document is, so a refusal reads nothing else. It
-never fetches.
+fetches with `"lazy_fetch": true` alone, as for `/v1/check`, when a Registry it reads has no Ledger in the view, and
+answers `fetched` as `/v1/brief` does.
 
 ## 14. The plan endpoints
 
