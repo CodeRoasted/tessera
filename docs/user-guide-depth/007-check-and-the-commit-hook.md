@@ -1346,7 +1346,8 @@ unfinished finding is printed on standard error after the findings, as the stage
 `unfinished`, each as its finding, and the key is present only when it holds one; it keeps `errors` empty while `exit`
 is 1.
 
-So `✓ 0 findings` and exit 0 mean a commit of those bytes passes:
+So `✓ 0 findings` and exit 0 mean a commit of those bytes passes, but for what the commit alone shows of a file the
+commit hook adopts (section 3.3):
 
 <!-- replay
 cd ..
@@ -2188,8 +2189,11 @@ commit hook adopts 1 candidate of this tree (policy.adopt_on_commit)`.
 
 A candidate the hook would not adopt stays an unfinished finding, exit 1: one it withholds (section 3.3.1) or whose
 number is taken or stated by two files, every one of a tree that drafts, and every one while the Default branch's
-configuration is refused or the tree changes the mode. `check` decides it from this clone's view of the ledgers: a
-number another clone granted since your last fetch shows at the commit alone.
+configuration is refused or the tree changes the mode. `check` decides it from this clone's view of the ledgers.
+
+Three things show at the commit alone: a number another clone granted since your last fetch, and, of a candidate the
+hook adopts, a refused Document form and a broken Entry shape. The hook adopts that candidate, then refuses the commit,
+with `E-FORM-LABEL` or `E-SHAPE-FIELD` for instance.
 
 The policy is read from the Desired state, never from the staged `.tessera/`, so a branch cannot grant itself the
 consent. Turning it on or off never requires reinstalling the hook.
