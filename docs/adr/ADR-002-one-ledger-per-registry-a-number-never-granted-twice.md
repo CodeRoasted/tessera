@@ -1041,8 +1041,10 @@ discover it at merge.
       ledger head this clone holds, records it, and origin's ledger does not`. It names each run of numbers that it
       steps over, `DEC-4 to DEC-6 are passed over: <12 hex>, a ledger head this clone holds, records them, and origin's
       ledger does not`, and none that it does not reach. Its `next:` is `if the ledger lost it, its owner joins it:
-      tessr ledger reset adr --include <sha> --plan; if it was taken back on purpose, nothing is left to do`. `--json`
-      holds `"passed_over"`, one `{"first", "last", "head"}` for each notice: two ids, and the head's whole commit id.
+      tessr ledger reset adr --include <sha> --plan; if it was taken back on purpose, nothing is left to do`, and for a
+      run of numbers `lost them`, `joins them` and `if they were`. `--json` holds `"passed_over"`, one `{"registry",
+      "remote", "first", "last", "head"}` for each notice: `first` and `last` are ids, and `head` is the whole commit
+      id. The command line writes the notice from it.
     - **A draft that such a head granted keeps its number** (AC-625): its line in that head's `map` is obeyed, below the
       Ledger's counter too. Where the Ledger gave that number to another document since, or a floor covers it, the draft
       takes a new one.
