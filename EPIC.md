@@ -261,7 +261,7 @@ Each is a strict expected failure: the suite turns red as soon as the repair is 
   - the 3 of `tests/foundation/test_runtime_short_write.py` (defect 1);
   - in `tests/recovery/test_clear_numbers.py`: `test_a_clear_from_a_clone_that_is_behind_deletes_no_declared_ledger` (defect 6) and `test_a_number_that_a_clear_says_stays_taken_is_not_granted_again` (defect 9, E);
   - in `tests/recovery/test_purge_numbers.py`: `test_a_purge_from_a_clone_that_is_behind_leaves_no_number_to_grant_again` and `test_a_purge_that_a_move_of_the_horizon_overtakes_leaves_no_number_to_grant_again` (defect 6).
-- **`claudia/dev7-group2`** (tried at `7cbc4866`, 05:00 UTC, on the joined tree: 81 test files, 355 pass, 29 are expected failures, 14 fail). It holds the seven above, and:
+- **`claudia/dev7-group2`** (tried at `7cbc4866`, 04:58 UTC, on the joined tree: 81 test files, 355 pass, 29 are expected failures, 14 fail). It holds the seven above, and:
   - **marks to remove, the tests pass:**
     - `tests/recovery/test_clear_numbers.py`: `test_a_clone_that_is_behind_a_purge_and_a_clear_is_told_no_push_that_repeats_a_number` (defect 9, A);
     - `tests/recovery/test_purge_numbers.py`: the case `undone` alone of `test_a_ledger_rewound_after_a_purge_…` (defect 9, C; `other_prefix` and `restarted` keep their marks);
@@ -271,7 +271,7 @@ Each is a strict expected failure: the suite turns red as soon as the repair is 
   - **tests to adapt, no defect:** `tests/registries/test_allocator_late_start.py` must run `setup converge` first (the head of `tests/support/endings.py` says how), then loses its mark; the case `docs/plan.md` of `test_the_next_lines_…`: its set-up ends in `PermissionError` there, so it judges nothing yet.
   - **to read:** `tests/doors/test_cli_plans_promises.py`: `setup horizon HEAD --plan` is refused there, `E-CHECK-START`, since the check of that commit gives `E-CITE-IDENTITY` at `docs/plan.md:3:5`; on `main` it is not. A stricter rule, by what is read, and then the test names an earlier commit; whoever lands it should make sure.
   - **two files that both branches added**, a conflict for git: `tests/foundation/test_runtime_short_write.py` and `tests/recovery/test_reset_floor.py`. The trial took the second group's.
-  - **still red there, so still open:** defect 5 (`test_allocator_put_back.py`), defect 8 (`test_identity_twin_lines.py`), defect 7, 9 C in two cases, 11 (the late draft, and the plan that changes after its digest), 13, 14, and answers 5 and 6.
+  - **still red there, so still open:** defect 5 (`test_allocator_put_back.py`), defect 8 (`test_identity_twin_lines.py`), defects 2, 3, 7, 9 C in two cases, 10, 11 (the late draft, and the plan that changes after its digest), 12, 13 and 14, and answers 5 and 6.
 
 ## Rules that were broken
 
